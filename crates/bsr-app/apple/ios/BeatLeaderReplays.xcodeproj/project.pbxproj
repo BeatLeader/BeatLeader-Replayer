@@ -1,0 +1,251 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		B5A1105000000000000000C1 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = B5A1105000000000000000B1 /* Assets.xcassets */; };
+		B5A1105000000000000000C2 /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = B5A1105000000000000000B4 /* PrivacyInfo.xcprivacy */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		B5A1105000000000000000B0 /* BeatLeaderReplays.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = BeatLeaderReplays.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B5A1105000000000000000B1 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		B5A1105000000000000000B2 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		B5A1105000000000000000B3 /* BeatLeaderReplays.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = BeatLeaderReplays.entitlements; sourceTree = "<group>"; };
+		B5A1105000000000000000B4 /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; lastKnownFileType = text.xml; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		B5A1105000000000000000A1 = {
+			isa = PBXGroup;
+			children = (
+				B5A1105000000000000000B2 /* Info.plist */,
+				B5A1105000000000000000B1 /* Assets.xcassets */,
+				B5A1105000000000000000B3 /* BeatLeaderReplays.entitlements */,
+				B5A1105000000000000000B4 /* PrivacyInfo.xcprivacy */,
+				B5A1105000000000000000A2 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		B5A1105000000000000000A2 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B5A1105000000000000000B0 /* BeatLeaderReplays.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		B5A1105000000000000000D0 /* BeatLeaderReplays */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = B5A1105000000000000000F3 /* Build configuration list for PBXNativeTarget "BeatLeaderReplays" */;
+			buildPhases = (
+				B5A1105000000000000000E1 /* Resources */,
+				B5A1105000000000000000E2 /* Copy the cargo executable */,
+				B5A1105000000000000000E3 /* Embed the ReeSabers module */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BeatLeaderReplays;
+			productName = BeatLeaderReplays;
+			productReference = B5A1105000000000000000B0 /* BeatLeaderReplays.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		B5A1105000000000000000A0 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastUpgradeCheck = 2720;
+				TargetAttributes = {
+					B5A1105000000000000000D0 = {
+						CreatedOnToolsVersion = 27.2;
+					};
+				};
+			};
+			buildConfigurationList = B5A1105000000000000000F0 /* Build configuration list for PBXProject "BeatLeaderReplays" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = B5A1105000000000000000A1;
+			productRefGroup = B5A1105000000000000000A2 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				B5A1105000000000000000D0 /* BeatLeaderReplays */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		B5A1105000000000000000E1 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B5A1105000000000000000C1 /* Assets.xcassets in Resources */,
+				B5A1105000000000000000C2 /* PrivacyInfo.xcprivacy in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		B5A1105000000000000000E2 /* Copy the cargo executable */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+				"$(BSR_APP_BINARY)",
+			);
+			name = "Copy the cargo executable";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(EXECUTABLE_PATH)",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# (iOS 1) The app's executable is cargo's (crates/bsr-app, built for aarch64-apple-ios or aarch64-apple-ios-sim):\n# Xcode never runs cargo; it copies the binary named by BSR_APP_BINARY into the bundle before its own signing.\nset -e\nB=\"${BSR_APP_BINARY}\"\nif [ -z \"$B\" ] || [ ! -f \"$B\" ]; then\n  echo \"error: BSR_APP_BINARY must name the cargo-built bsr-app (aarch64-apple-ios for a device, aarch64-apple-ios-sim for the simulator)\"\n  exit 1\nfi\nP=$(xcrun vtool -show-build \"$B\" | awk '/ platform / {print $2; exit}')\ncase \"$PLATFORM_NAME:$P\" in\n  iphonesimulator:IOSSIMULATOR|iphoneos:IOS) ;;\n  *) echo \"error: $B is built for $P, not for $PLATFORM_NAME\"; exit 1 ;;\nesac\nmkdir -p \"${TARGET_BUILD_DIR}/${EXECUTABLE_FOLDER_PATH}\"\ncp -f \"$B\" \"${TARGET_BUILD_DIR}/${EXECUTABLE_PATH}\"\nchmod 755 \"${TARGET_BUILD_DIR}/${EXECUTABLE_PATH}\"\necho \"bsr-app ($P) -> ${TARGET_BUILD_DIR}/${EXECUTABLE_PATH}\"\n";
+		};
+		B5A1105000000000000000E3 /* Embed the ReeSabers module */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Embed the ReeSabers module";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(TARGET_BUILD_DIR)/$(FRAMEWORKS_FOLDER_PATH)/ReeSabers.framework/ReeSabers",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "# The ReeSabers module (ReeSabers-Rust tools/build.py --ios: ReeSabers.framework per platform), named by\n# BSR_REESABERS_FRAMEWORK: copied into the bundle's Frameworks and signed with the app's identity (the app opens it by its\n# path). Without it the app is built without ReeSabers.\nset -e\nF=\"${BSR_REESABERS_FRAMEWORK}\"\nif [ -z \"$F\" ]; then\n  echo \"note: no BSR_REESABERS_FRAMEWORK: the app is built without ReeSabers\"\n  exit 0\nfi\nif [ ! -f \"$F/ReeSabers\" ] || [ ! -f \"$F/Info.plist\" ]; then\n  echo \"error: BSR_REESABERS_FRAMEWORK must name a ReeSabers.framework (ReeSabers-Rust tools/build.py --ios)\"\n  exit 1\nfi\nP=$(xcrun vtool -show-build \"$F/ReeSabers\" | awk '/ platform / {print $2; exit}')\ncase \"$PLATFORM_NAME:$P\" in\n  iphonesimulator:IOSSIMULATOR|iphoneos:IOS) ;;\n  *) echo \"error: $F is built for $P, not for $PLATFORM_NAME\"; exit 1 ;;\nesac\nD=\"${TARGET_BUILD_DIR}/${FRAMEWORKS_FOLDER_PATH}/ReeSabers.framework\"\nmkdir -p \"$D\"\ncp -f \"$F/ReeSabers\" \"$F/Info.plist\" \"$D/\"\nchmod 755 \"$D/ReeSabers\"\nif [ \"${CODE_SIGNING_ALLOWED}\" != \"NO\" ] && [ -n \"${EXPANDED_CODE_SIGN_IDENTITY}\" ]; then\n  codesign --force --sign \"${EXPANDED_CODE_SIGN_IDENTITY}\" --timestamp=none \"$D\"\nfi\necho \"ReeSabers ($P) -> $D\"\n";
+		};
+/* End PBXShellScriptBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		B5A1105000000000000000F1 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				BSR_APP_BINARY = "";
+				BSR_REESABERS_FRAMEWORK = "";
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 5;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 0.1.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				STRIP_INSTALLED_PRODUCT = NO;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = NO;
+			};
+			name = Debug;
+		};
+		B5A1105000000000000000F2 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ARCHS = arm64;
+				BSR_APP_BINARY = "";
+				BSR_REESABERS_FRAMEWORK = "";
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 5;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				MARKETING_VERSION = 0.1.0;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				STRIP_INSTALLED_PRODUCT = NO;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = NO;
+			};
+			name = Release;
+		};
+		B5A1105000000000000000F4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = BeatLeaderReplays.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.beatleader.replay;
+				PRODUCT_NAME = BeatLeaderReplays;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+			};
+			name = Debug;
+		};
+		B5A1105000000000000000F5 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				CODE_SIGN_STYLE = Automatic;
+				"CODE_SIGN_ENTITLEMENTS[sdk=iphoneos*]" = BeatLeaderReplays.entitlements;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.beatleader.replay;
+				PRODUCT_NAME = BeatLeaderReplays;
+				SUPPORTS_MACCATALYST = NO;
+				SUPPORTS_MAC_DESIGNED_FOR_IPHONE_IPAD = NO;
+				SUPPORTS_XR_DESIGNED_FOR_IPHONE_IPAD = NO;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		B5A1105000000000000000F0 /* Build configuration list for PBXProject "BeatLeaderReplays" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B5A1105000000000000000F1 /* Debug */,
+				B5A1105000000000000000F2 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		B5A1105000000000000000F3 /* Build configuration list for PBXNativeTarget "BeatLeaderReplays" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				B5A1105000000000000000F4 /* Debug */,
+				B5A1105000000000000000F5 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = B5A1105000000000000000A0 /* Project object */;
+}

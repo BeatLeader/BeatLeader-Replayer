@@ -1,0 +1,1608 @@
+{
+ "cases": [
+  [
+   "scoreId=4863480",
+   {
+    "kind": "score",
+    "scoreId": "4863480",
+    "playlist": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "scoreId=4863480&playlist=96124",
+   {
+    "kind": "score",
+    "scoreId": "4863480",
+    "playlist": "96124"
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": "96124",
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "link=https%3A%2F%2Fcdn.otherreplays.beatleader.com%2F123-76561198000000000-ExpertPlus-Standard-ABCDEF.bsortemp",
+   {
+    "kind": "link",
+    "link": "https://cdn.otherreplays.beatleader.com/123-76561198000000000-ExpertPlus-Standard-ABCDEF.bsortemp",
+    "playlist": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "link=https://cdn.replays.beatleader.xyz/1-2-ExpertPlus-Standard-AB.bsor&playlist=0f7f4c1e2c8d4b4a9b1e3f1d2c3b4a5e",
+   {
+    "kind": "link",
+    "link": "https://cdn.replays.beatleader.xyz/1-2-ExpertPlus-Standard-AB.bsor",
+    "playlist": "0f7f4c1e2c8d4b4a9b1e3f1d2c3b4a5e"
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": "0f7f4c1e2c8d4b4a9b1e3f1d2c3b4a5e",
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "link=https%3A%2F%2Fcdn.discordapp.com%2Fattachments%2F1%2F2%2Freplay.bsor%3Fex%3D1%26is%3D2",
+   {
+    "kind": "link",
+    "link": "https://cdn.discordapp.com/attachments/1/2/replay.bsor?ex=1&is=2",
+    "playlist": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "playlist=96124",
+   {
+    "kind": "playlist",
+    "playlist": "96124"
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": "96124",
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "playlist=0f7f4c1e2c8d4b4a9b1e3f1d2c3b4a5e&scoreId=9",
+   {
+    "kind": "score",
+    "scoreId": "9",
+    "playlist": "0f7f4c1e2c8d4b4a9b1e3f1d2c3b4a5e"
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": "0f7f4c1e2c8d4b4a9b1e3f1d2c3b4a5e",
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "map=https%3A%2F%2Fr2cdn.beatsaver.com%2Fabc.zip&bsor=https%3A%2F%2Fcdn.replays.beatleader.com%2Fx.bsor",
+   {
+    "kind": "files",
+    "map": "https://r2cdn.beatsaver.com/abc.zip",
+    "bsor": "https://cdn.replays.beatleader.com/x.bsor"
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "id=3f2a1&playerID=76561198012345678&difficulty=Expert&mode=Standard&context=general",
+   {
+    "kind": "playerScore",
+    "id": "3f2a1",
+    "hash": null,
+    "playerID": "76561198012345678",
+    "difficulty": "Expert",
+    "mode": "Standard",
+    "context": "general"
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "hash=ABCDEF0123456789ABCDEF0123456789ABCDEF01&playerID=7&difficulty=ExpertPlus&mode=Standard",
+   {
+    "kind": "playerScore",
+    "id": null,
+    "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+    "playerID": "7",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "context": "general"
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "id=3f2a1&difficulty=ExpertPlus&mode=Standard",
+   {
+    "kind": "preview",
+    "source": {"key":"3f2a1"},
+    "difficulty": "ExpertPlus",
+    "mode": "Standard"
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "hash=abcdef0123456789abcdef0123456789abcdef01&difficulty=Hard&mode=OneSaber",
+   {
+    "kind": "preview",
+    "source": {"hash":"abcdef0123456789abcdef0123456789abcdef01"},
+    "difficulty": "Hard",
+    "mode": "OneSaber"
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "mapLink=https%3A%2F%2Fcdn.songs.beatleader.xyz%2Fx.zip",
+   {
+    "kind": "preview",
+    "source": {"zip":"https://cdn.songs.beatleader.xyz/x.zip"},
+    "difficulty": null,
+    "mode": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "hash=abcdef0123456789abcdef0123456789abcdef01&difficulty=ExpertPlus&mode=Standard&scoreId=35116810",
+   {
+    "kind": "mapScore",
+    "scoreId": "35116810",
+    "source": {"hash":"abcdef0123456789abcdef0123456789abcdef01"},
+    "difficulty": "ExpertPlus",
+    "mode": "Standard"
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "scoreId=7794006&jd=18.5&cpx=0.000&cpy=1.750&cpz=2.000&crx=0.000&cry=0.000&time=61250&speed=150",
+   {
+    "kind": "score",
+    "scoreId": "7794006",
+    "playlist": null
+   },
+   {
+    "time": "61250",
+    "speed": "150",
+    "jd": "18.5",
+    "cpx": "0.000",
+    "cpy": "1.750",
+    "cpz": "2.000",
+    "crx": "0.000",
+    "cry": "0.000",
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "scoreId=1&env=bts&forceFpv=true&whole=1&mirror=0&hsvConfig=12",
+   {
+    "kind": "score",
+    "scoreId": "1",
+    "playlist": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": "bts",
+    "forceFpv": "true",
+    "whole": "1",
+    "mirror": "0",
+    "hsvConfig": "12",
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "scoreId=1&time=0&speed=0",
+   {
+    "kind": "score",
+    "scoreId": "1",
+    "playlist": null
+   },
+   {
+    "time": "0",
+    "speed": "0",
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "time=5000",
+   null,
+   {
+    "time": "5000",
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "",
+   null,
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "hash=abcdef0123456789abcdef0123456789abcdef01&difficulty=ExpertPlus&mode=Standard&zen=1&stream=1&time=211000",
+   {
+    "kind": "preview",
+    "source": {"hash":"abcdef0123456789abcdef0123456789abcdef01"},
+    "difficulty": "ExpertPlus",
+    "mode": "Standard"
+   },
+   {
+    "time": "211000",
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": "1",
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": "1",
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "scoreId=35119148&hide=notes,bombs,chains,arcs,walls,sabers&hud=0&stream=1&time=211000",
+   {
+    "kind": "score",
+    "scoreId": "35119148",
+    "playlist": null
+   },
+   {
+    "time": "211000",
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": "notes,bombs,chains,arcs,walls,sabers",
+    "hud": "0",
+    "stream": "1",
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "id=3f2a1&zen=true&zenWalls=decor",
+   {
+    "kind": "preview",
+    "source": {"key":"3f2a1"},
+    "difficulty": null,
+    "mode": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": "true",
+    "zenWalls": "decor",
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "scoreId=1&hide=all&hud=1",
+   {
+    "kind": "score",
+    "scoreId": "1",
+    "playlist": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": "all",
+    "hud": "1",
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "hash=abcdef0123456789abcdef0123456789abcdef01&zen=on&zenWalls=ALL&hide=decor,headset,unknown",
+   {
+    "kind": "preview",
+    "source": {"hash":"abcdef0123456789abcdef0123456789abcdef01"},
+    "difficulty": null,
+    "mode": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": "on",
+    "zenWalls": "ALL",
+    "hide": "decor,headset,unknown",
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "scoreId=4863480&reesaber=5.7,6",
+   {
+    "kind": "score",
+    "scoreId": "4863480",
+    "playlist": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": "5.7,6",
+    "reesetup": null
+   }
+  ],
+  [
+   "scoreId=4863480&reesaber=5%2C6.8&reesetup=player",
+   {
+    "kind": "score",
+    "scoreId": "4863480",
+    "playlist": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": "5,6.8",
+    "reesetup": "player"
+   }
+  ],
+  [
+   "scoreId=4863480&time=61250&reesetup=eyJ2ZXJzaW9uIjoxLCJlcXVpcHBlZCI6eyJsZWZ0U2FiZXJzIjpbeyJwcmVzZXRJZCI6NSwiZmlsZUlkIjo3LCJjb2xvclNldHRpbmdzIjp7InR5cGUiOjN9fV0sInJpZ2h0U2FiZXJzIjpbeyJwcmVzZXRJZCI6NSwiZmlsZUlkIjo3LCJjb2xvclNldHRpbmdzIjp7InR5cGUiOjN9fV0sImJvbWJzIjpbeyJwcmVzZXRJZCI6NiwiZmlsZUlkIjo4LCJ0d2Vha3MiOnsic2NhbGVNdWx0aXBsaWVyIjowLjV9fV19fQ",
+   {
+    "kind": "score",
+    "scoreId": "4863480",
+    "playlist": null
+   },
+   {
+    "time": "61250",
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": "eyJ2ZXJzaW9uIjoxLCJlcXVpcHBlZCI6eyJsZWZ0U2FiZXJzIjpbeyJwcmVzZXRJZCI6NSwiZmlsZUlkIjo3LCJjb2xvclNldHRpbmdzIjp7InR5cGUiOjN9fV0sInJpZ2h0U2FiZXJzIjpbeyJwcmVzZXRJZCI6NSwiZmlsZUlkIjo3LCJjb2xvclNldHRpbmdzIjp7InR5cGUiOjN9fV0sImJvbWJzIjpbeyJwcmVzZXRJZCI6NiwiZmlsZUlkIjo4LCJ0d2Vha3MiOnsic2NhbGVNdWx0aXBsaWVyIjowLjV9fV19fQ"
+   }
+  ],
+  [
+   "hash=abcdef0123456789abcdef0123456789abcdef01&difficulty=ExpertPlus&mode=Standard&reesetup=none",
+   {
+    "kind": "preview",
+    "source": {"hash":"abcdef0123456789abcdef0123456789abcdef01"},
+    "difficulty": "ExpertPlus",
+    "mode": "Standard"
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": "none"
+   }
+  ]
+ ],
+ "views": [
+  [
+   "scoreId=4863480",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "scoreId=4863480&playlist=96124",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "link=https%3A%2F%2Fcdn.otherreplays.beatleader.com%2F123-76561198000000000-ExpertPlus-Standard-ABCDEF.bsortemp",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "link=https://cdn.replays.beatleader.xyz/1-2-ExpertPlus-Standard-AB.bsor&playlist=0f7f4c1e2c8d4b4a9b1e3f1d2c3b4a5e",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "link=https%3A%2F%2Fcdn.discordapp.com%2Fattachments%2F1%2F2%2Freplay.bsor%3Fex%3D1%26is%3D2",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "playlist=96124",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "playlist=0f7f4c1e2c8d4b4a9b1e3f1d2c3b4a5e&scoreId=9",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "map=https%3A%2F%2Fr2cdn.beatsaver.com%2Fabc.zip&bsor=https%3A%2F%2Fcdn.replays.beatleader.com%2Fx.bsor",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "id=3f2a1&playerID=76561198012345678&difficulty=Expert&mode=Standard&context=general",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "hash=ABCDEF0123456789ABCDEF0123456789ABCDEF01&playerID=7&difficulty=ExpertPlus&mode=Standard",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "id=3f2a1&difficulty=ExpertPlus&mode=Standard",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "hash=abcdef0123456789abcdef0123456789abcdef01&difficulty=Hard&mode=OneSaber",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "mapLink=https%3A%2F%2Fcdn.songs.beatleader.xyz%2Fx.zip",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "hash=abcdef0123456789abcdef0123456789abcdef01&difficulty=ExpertPlus&mode=Standard&scoreId=35116810",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "scoreId=7794006&jd=18.5&cpx=0.000&cpy=1.750&cpz=2.000&crx=0.000&cry=0.000&time=61250&speed=150",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "scoreId=1&env=bts&forceFpv=true&whole=1&mirror=0&hsvConfig=12",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "scoreId=1&time=0&speed=0",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "time=5000",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "hash=abcdef0123456789abcdef0123456789abcdef01&difficulty=ExpertPlus&mode=Standard&zen=1&stream=1&time=211000",
+   {
+    "zen": true,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": true
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true,
+    "autoplayOnLoad": true,
+    "loopReplays": true,
+    "orthographicBackEnabled": false,
+    "orthographicRightEnabled": false,
+    "orthographicTopEnabled": false
+   },
+   0,
+   []
+  ],
+  [
+   "scoreId=35119148&hide=notes,bombs,chains,arcs,walls,sabers&hud=0&stream=1&time=211000",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": ["notes","bombs","chains","arcs","walls","sabers"],
+    "hud": false,
+    "stream": true
+   },
+   {
+    "showNotes": false,
+    "showBombs": false,
+    "showChains": false,
+    "showArcs": false,
+    "showWalls": false,
+    "showDecorWalls": true,
+    "showSabers": false,
+    "showHeadset": true,
+    "showHud": false,
+    "autoplayOnLoad": true,
+    "loopReplays": true,
+    "orthographicBackEnabled": false,
+    "orthographicRightEnabled": false,
+    "orthographicTopEnabled": false
+   },
+   63,
+   ["notes","bombs","chains","arcs","walls","sabers"]
+  ],
+  [
+   "id=3f2a1&zen=true&zenWalls=decor",
+   {
+    "zen": true,
+    "zenWalls": "decor",
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true,
+    "zenWalls": "decor"
+   },
+   0,
+   []
+  ],
+  [
+   "scoreId=1&hide=all&hud=1",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": ["notes","bombs","chains","arcs","walls","decor","sabers","headset"],
+    "hud": true,
+    "stream": false
+   },
+   {
+    "showNotes": false,
+    "showBombs": false,
+    "showChains": false,
+    "showArcs": false,
+    "showWalls": false,
+    "showDecorWalls": false,
+    "showSabers": false,
+    "showHeadset": false,
+    "showHud": true
+   },
+   255,
+   ["notes","bombs","chains","arcs","walls","decor","sabers","headset"]
+  ],
+  [
+   "hash=abcdef0123456789abcdef0123456789abcdef01&zen=on&zenWalls=ALL&hide=decor,headset,unknown",
+   {
+    "zen": true,
+    "zenWalls": "all",
+    "hide": ["decor","headset"],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": false,
+    "showSabers": true,
+    "showHeadset": false,
+    "zenWalls": "all"
+   },
+   192,
+   ["decor","headset"]
+  ],
+  [
+   "scoreId=4863480&reesaber=5.7,6",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "scoreId=4863480&reesaber=5%2C6.8&reesetup=player",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "scoreId=4863480&time=61250&reesetup=eyJ2ZXJzaW9uIjoxLCJlcXVpcHBlZCI6eyJsZWZ0U2FiZXJzIjpbeyJwcmVzZXRJZCI6NSwiZmlsZUlkIjo3LCJjb2xvclNldHRpbmdzIjp7InR5cGUiOjN9fV0sInJpZ2h0U2FiZXJzIjpbeyJwcmVzZXRJZCI6NSwiZmlsZUlkIjo3LCJjb2xvclNldHRpbmdzIjp7InR5cGUiOjN9fV0sImJvbWJzIjpbeyJwcmVzZXRJZCI6NiwiZmlsZUlkIjo4LCJ0d2Vha3MiOnsic2NhbGVNdWx0aXBsaWVyIjowLjV9fV19fQ",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "hash=abcdef0123456789abcdef0123456789abcdef01&difficulty=ExpertPlus&mode=Standard&reesetup=none",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "zen=0&zenWalls=x&hide=&hud=",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "zen=YES&hud=false&hide= Notes , ARCS ,,walls&stream=true",
+   {
+    "zen": true,
+    "zenWalls": null,
+    "hide": ["notes","arcs","walls"],
+    "hud": false,
+    "stream": true
+   },
+   {
+    "showNotes": false,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": false,
+    "showWalls": false,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true,
+    "showHud": false,
+    "autoplayOnLoad": true,
+    "loopReplays": true,
+    "orthographicBackEnabled": false,
+    "orthographicRightEnabled": false,
+    "orthographicTopEnabled": false
+   },
+   25,
+   ["notes","arcs","walls"]
+  ],
+  [
+   "hud=maybe&stream=0&zenWalls= decor ",
+   {
+    "zen": false,
+    "zenWalls": "decor",
+    "hide": [],
+    "hud": false,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true,
+    "showHud": false,
+    "zenWalls": "decor"
+   },
+   0,
+   []
+  ],
+  [
+   "hide=all,notes&zen=1&zen=0",
+   {
+    "zen": true,
+    "zenWalls": null,
+    "hide": ["notes","bombs","chains","arcs","walls","decor","sabers","headset"],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": false,
+    "showBombs": false,
+    "showChains": false,
+    "showArcs": false,
+    "showWalls": false,
+    "showDecorWalls": false,
+    "showSabers": false,
+    "showHeadset": false
+   },
+   255,
+   ["notes","bombs","chains","arcs","walls","decor","sabers","headset"]
+  ]
+ ]
+}

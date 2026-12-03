@@ -1,0 +1,42 @@
+[package]
+name = "bsr-engine"
+description = "WebGPU rendering engine for Beat Saber replays"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+bsr-pack = { path = "../bsr-pack" }
+bsr-game = { path = "../bsr-game" }
+bsr-format = { path = "../bsr-format" }
+bsr-particles = { path = "../bsr-particles" }
+bsr-ext = { path = "../bsr-ext" }
+# the pack format only: the web player's converter is the lazily loaded bsr-vivify-web module
+bsr-vivify = { path = "../bsr-vivify", default-features = false }
+serde_json = "1.0"
+bytemuck.workspace = true
+glam.workspace = true
+log.workspace = true
+
+# The web build talks to the browser's WebGPU only (no WebGL backend compiled in).
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "30", default-features = false, features = ["std", "wgsl", "webgpu"] }
+# createRenderPipelineAsync (async_pipelines.rs)
+wasm-bindgen.workspace = true
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "dx12", "vulkan"] }
+# an extension module built as a native library (ext.rs)
+libloading = "0.8"
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+wgpu = { version = "30", default-features = false, features = ["metal"] }
+
+[dev-dependencies]
+naga = { version = "30.0.1", features = ["wgsl-in"] }
+pollster.workspace = true
+flate2 = "1.1"
+
+[features]
+# The Vivify converter in-process (bsr-shot, bsr-native). Never in the web build: there it's the lazy bsr-vivify-web module.
+vivify = ["bsr-vivify/convert"]

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=BeatLeader Replays
+GenericName=Beat Saber replay viewer
+Comment=Watch BeatLeader replays and preview Beat Saber maps
+Exec=beatleader-replays --open %U
+Icon=com.beatleader.replay
+Terminal=false
+Categories=Game;
+Keywords=Beat Saber;BeatLeader;replay;bsor;
+MimeType=application/x-bsor;application/x-bsorlist;application/x-bplist;x-scheme-handler/beatleader-replays;
+StartupWMClass=com.beatleader.replay

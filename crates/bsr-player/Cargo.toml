@@ -1,0 +1,26 @@
+[package]
+name = "bsr-player"
+description = "The player of the page and the native app: sessions as the replay and the map arrive, the setup in slices, the map preview, the viewer's settings, the frame (bsr-web wraps it for the page, bsr-app for the native app)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+bsr-engine = { path = "../bsr-engine" }
+bsr-format = { path = "../bsr-format" }
+bsr-game = { path = "../bsr-game" }
+bsr-pack = { path = "../bsr-pack" }
+bsr-ext = { path = "../bsr-ext" }
+glam.workspace = true
+serde_json = "1.0.154"
+
+# wgpu features as bsr-engine's
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wgpu = { version = "30", default-features = false, features = ["std", "wgsl", "webgpu"] }
+
+[target.'cfg(not(target_arch = "wasm32"))'.dependencies]
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "dx12", "vulkan"] }
+
+[dev-dependencies]
+pollster.workspace = true
+flate2 = "1.1"

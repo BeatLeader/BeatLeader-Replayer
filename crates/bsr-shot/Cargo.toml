@@ -1,0 +1,25 @@
+[package]
+name = "bsr-shot"
+description = "Renders the shots of a PC reference capture (pcref) natively and compares them with the game's frames"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+bsr-engine = { path = "../bsr-engine" }
+bsr-ext = { path = "../bsr-ext" }
+bsr-format = { path = "../bsr-format" }
+bsr-game = { path = "../bsr-game" }
+bsr-pack = { path = "../bsr-pack" }
+bsr-particles = { path = "../bsr-particles" }
+flate2 = "1.1"
+lewton = "0.10"
+glam.workspace = true
+pollster.workspace = true
+image.workspace = true
+serde_json = "1.0"
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "dx12", "vulkan"] }
+
+[features]
+# the in-process Vivify converter: off in the default build
+vivify = ["bsr-engine/vivify"]

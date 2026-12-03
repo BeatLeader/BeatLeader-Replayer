@@ -1,0 +1,760 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+	<!-- Safari on iPhone has no page fullscreen; added to the Home Screen the page opens without Safari's bars, under a
+	     translucent status bar -->
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+	<meta name="apple-mobile-web-app-title" content="BL Replays" />
+	<title>Beat Saber web replays</title>
+	<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48 64x64" />
+	<link rel="icon" type="image/png" href="assets/img/favicon-16x16.png" sizes="16x16" />
+	<link rel="icon" type="image/png" href="assets/img/favicon-32x32.png" sizes="32x32" />
+	<link rel="icon" type="image/png" href="assets/img/favicon-96x96.png" sizes="96x96" />
+	<link rel="icon" type="image/png" href="assets/img/favicon-128.png" sizes="128x128" />
+	<link rel="icon" type="image/png" href="assets/img/favicon-196x196.png" sizes="196x196" />
+	<link rel="apple-touch-icon" sizes="152x152" href="assets/img/apple-touch-icon-152x152.png" />
+	<!-- The load starts here: the wasm at once (?wasm=<path>: another build), then early.js requests the score, replay,
+	     map and environment pack before main.js's module graph is in; the module graph is preloaded in one wave. -->
+	<script>
+		window.__bsrWasm = fetch(new URLSearchParams(location.search).get('wasm') || './pkg/bsr_web_bg.wasm');
+		// the overlay mode: a transparent page from the first paint
+		if (new URLSearchParams(location.search).get('overlay') === '1' && window.parent !== window) document.documentElement.classList.add('overlay');
+		// inside another page's frame: no Home button
+		if (window.parent !== window) document.documentElement.classList.add('inFrame');
+		// the empty URL: the start page from the first paint
+		if (!/[?&](scoreId|link|map|bsor|id|hash|mapLink|playlist|env|overlay|live)=/.test(location.search)) document.documentElement.classList.add('startEarly');
+	</script>
+	<!-- The page says why when it cannot start (a load failure, a script error or rejection before window.__bsrReady, or
+	     no player after 30 s) instead of staying black. An error box main.js already shows is left alone. -->
+	<script>
+		(function () {
+			var shown = false;
+			function show(detail) {
+				if (shown || window.__bsrReady) return;
+				var el = document.getElementById('error');
+				if (!el) {
+					document.addEventListener('DOMContentLoaded', function () { show(detail); });
+					return;
+				}
+				if (el.style.display === 'flex') return;
+				shown = true;
+				window.__bsrStartShown = true;
+				el.textContent = '';
+				var box = document.createElement('div');
+				box.style.cssText = 'max-width: min(760px, 100%); display: flex; flex-direction: column; gap: 12px; align-items: center';
+				var title = document.createElement('div');
+				title.textContent = 'The player did not start.';
+				var text = document.createElement('pre');
+				text.textContent = detail;
+				text.style.cssText = 'margin: 0; max-height: 40vh; overflow: auto; white-space: pre-wrap; word-break: break-word; text-align: left; font-size: 12px; opacity: 0.85';
+				var reload = document.createElement('button');
+				reload.textContent = 'Reload';
+				reload.addEventListener('click', function () { location.reload(); });
+				box.append(title, '\n', text, '\n', reload);
+				el.appendChild(box);
+				el.style.display = 'flex';
+			}
+			window.addEventListener('error', function (e) {
+				if (window.__bsrReady) return;
+				var t = e.target;
+				// only a script or stylesheet that did not load counts (not a blocked avatar)
+				if (t && t !== window && t.tagName) {
+					if (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && /modulepreload|stylesheet/.test(t.rel))) show('Could not load ' + (t.src || t.href) + '.');
+					return;
+				}
+				show(String(e.message || e.error || 'Script error') + (e.filename ? '\n' + e.filename + (e.lineno ? ':' + e.lineno : '') : ''));
+			}, true);
+			window.addEventListener('unhandledrejection', function (e) {
+				var r = e.reason;
+				show(String((r && (r.stack || r.message)) || r));
+			});
+			setTimeout(function () { show('Nothing started within 30 seconds (a slow connection, or a script that failed to load).'); }, 30000);
+		})();
+	</script>
+	<link rel="modulepreload" href="./early.js" />
+	<link rel="modulepreload" href="./pkg/bsr_web.js" />
+	<link rel="modulepreload" href="./loader.js" />
+	<link rel="modulepreload" href="./pack.js" />
+	<link rel="modulepreload" href="./settings.js" />
+	<link rel="modulepreload" href="./net.js" />
+	<link rel="modulepreload" href="./customlevels.js" />
+	<script type="module" async src="./early.js"></script>
+	<link rel="modulepreload" href="./main.js" />
+	<link rel="modulepreload" href="./song.js" />
+	<link rel="modulepreload" href="./streamed-song.js" />
+	<link rel="modulepreload" href="./ui.js" />
+	<link rel="modulepreload" href="./panel.js" />
+	<link rel="modulepreload" href="./fullscreen.js" />
+	<link rel="modulepreload" href="./timeline.js" />
+	<link rel="modulepreload" href="./hud.js" />
+	<link rel="modulepreload" href="./camera.js" />
+	<link rel="modulepreload" href="./info.js" />
+	<link rel="modulepreload" href="./extras.js" />
+	<link rel="modulepreload" href="./gameplay.js" />
+	<link rel="modulepreload" href="./colors.js" />
+	<link rel="modulepreload" href="./viewer.js" />
+	<link rel="modulepreload" href="./map-settings.js" />
+	<link rel="modulepreload" href="./notes.js" />
+	<link rel="modulepreload" href="./hitsounds.js" />
+	<link rel="modulepreload" href="./volume.js" />
+	<link rel="modulepreload" href="./playlist.js" />
+	<link rel="modulepreload" href="./overlay.js" />
+	<link rel="modulepreload" href="./icons.js" />
+	<link rel="modulepreload" href="./query.js" />
+	<link rel="modulepreload" href="./start.js" />
+	<link rel="modulepreload" href="./preview-ui.js" />
+	<link rel="modulepreload" href="./env-shots.js" />
+	<link rel="stylesheet" href="./ui.css" />
+</head>
+<!-- Every setting input's id is its settings.js key (Settings.bind). -->
+<body id="body" class="showControls">
+	<div id="stage">
+		<canvas id="view"></canvas>
+		<div id="hudLayer"></div>
+		<button id="orthographicBackFullscreen" class="orthoFullscreen" style="right: 0.5%; bottom: 25%" title="Show fullscreen this camera"><svg class="enterFullscreen" viewBox="0 0 20 20"><path d="M7 3H2v5h2V5h3V3zM18 8V3h-5v2h3v3h2zM13 17v-2h3v-3h2v5h-5zM4 12H2v5h5v-2H4v-3z"></path></svg><svg class="exitFullscreen" viewBox="0 0 20 20"><path d="M8 8V3H6v3H2v2h6zM12 8h6V6h-4V3h-2v5zM12 17v-5h6v2h-4v3h-2zM8 12H2v2h4v3h2v-5z"></path></svg></button>
+		<button id="orthographicRightFullscreen" class="orthoFullscreen" style="right: 0.5%; top: 25%" title="Show fullscreen this camera"><svg class="enterFullscreen" viewBox="0 0 20 20"><path d="M7 3H2v5h2V5h3V3zM18 8V3h-5v2h3v3h2zM13 17v-2h3v-3h2v5h-5zM4 12H2v5h5v-2H4v-3z"></path></svg><svg class="exitFullscreen" viewBox="0 0 20 20"><path d="M8 8V3H6v3H2v2h6zM12 8h6V6h-4V3h-2v5zM12 17v-5h6v2h-4v3h-2zM8 12H2v2h4v3h2v-5z"></path></svg></button>
+		<button id="orthographicTopFullscreen" class="orthoFullscreen" style="left: 0.5%; bottom: 25%" title="Show fullscreen this camera"><svg class="enterFullscreen" viewBox="0 0 20 20"><path d="M7 3H2v5h2V5h3V3zM18 8V3h-5v2h3v3h2zM13 17v-2h3v-3h2v5h-5zM4 12H2v5h5v-2H4v-3z"></path></svg><svg class="exitFullscreen" viewBox="0 0 20 20"><path d="M8 8V3H6v3H2v2h6zM12 8h6V6h-4V3h-2v5zM12 17v-5h6v2h-4v3h-2zM8 12H2v2h4v3h2v-5z"></path></svg></button>
+		<button id="orthographicMainFullscreen" class="orthoFullscreen" style="left: 0.5%; top: 25%" title="Show fullscreen this camera"><svg class="enterFullscreen" viewBox="0 0 20 20"><path d="M7 3H2v5h2V5h3V3zM18 8V3h-5v2h3v3h2zM13 17v-2h3v-3h2v5h-5zM4 12H2v5h5v-2H4v-3z"></path></svg><svg class="exitFullscreen" viewBox="0 0 20 20"><path d="M8 8V3H6v3H2v2h6zM12 8h6V6h-4V3h-2v5zM12 17v-5h6v2h-4v3h-2zM8 12H2v2h4v3h2v-5z"></path></svg></button>
+		<div id="miniChrome" aria-hidden="true">
+			<div id="miniDrag" title="Drag to move"><span class="grip"></span></div>
+			<button id="miniExpand" class="miniButton" title="Expand the player"><i class="fas fa-maximize"></i></button>
+		</div>
+	</div>
+	<div id="hud"></div>
+	<div id="loading"></div>
+	<button id="skipIntro" class="glassButton" style="display: none">Skip intro</button>
+	<!-- The top left corner shows and hides with the bar: Home, and on phones the song and player chips (ui.js
+	     placeDetails moves them). -->
+	<div id="corner">
+		<a id="homeButton" class="glassButton homeButton" href="./" title="Home: the start page"><i class="fas fa-home"></i><span>Home</span></a>
+		<div id="details" role="group" aria-label="Song and player">
+			<div id="songChip" class="chip" tabindex="0" aria-haspopup="true">
+				<img id="songImage" class="chipImage" alt="" />
+				<span class="chipText"><span class="chipTitle"><span id="songName"></span><span id="songSubTitle" class="chipSubTitle"></span></span><span class="chipSub"><span id="songDifficulty" class="diffBadge"></span><span id="songMode" class="modeBadge"></span><span id="songSubName"></span><span id="songMapper" class="chipMapper"></span></span></span>
+				<div id="songCard" class="card"><div class="cardInner" id="songCardBody"></div></div>
+			</div>
+			<div id="playerChip" class="chip" tabindex="0" aria-haspopup="true">
+				<img id="playerAvatar" class="chipImage round" alt="" />
+				<span class="chipText"><span id="playerName" class="chipTitle"></span><span class="chipSub"><img id="playerCountry" class="flag" alt="" /><span id="playerSub"></span></span></span>
+				<div id="playerCard" class="card"><div class="cardInner" id="playerCardBody"></div></div>
+			</div>
+		</div>
+	</div>
+
+	<div id="controls" role="toolbar" aria-label="Replay controls">
+		<div id="timeline" aria-label="Seek">
+			<div id="timelineGraph">
+				<canvas id="timelineCanvas"></canvas>
+				<div id="timelinePlayedClip"><canvas id="timelinePlayedCanvas"></canvas></div>
+				<canvas id="timelineOverlay"></canvas>
+			</div>
+			<div id="timelineTrack">
+				<div id="timelineBuffered"></div>
+				<div id="playhead"></div>
+			</div>
+			<div id="timelineKnob"></div>
+			<canvas id="timelineMarkers"></canvas>
+			<p id="timelineHover"></p>
+		</div>
+		<div id="barRow">
+			<div id="barLeft">
+				<button id="barPrevious" class="barButton playlistOnly" title="Previous replay (Shift+P)"><i class="fas fa-backward-step"></i></button>
+				<button id="controlsPause" class="barButton playButton play" title="Play / pause (space)"><span class="bar bar-1"></span><span class="bar bar-2"></span><span class="bar bar-3"></span></button>
+				<button id="barNext" class="barButton playlistOnly" title="Next replay (Shift+N)"><i class="fas fa-forward-step"></i></button>
+				<!-- the current time and, in the map view, the seek steps; ui.js placeTime may move it to the bar's centre -->
+				<div id="barMid">
+					<p id="songTime"><span id="songProgress">0:00</span><span class="timeSep"> / </span><span id="songDuration">-:--</span><span id="songBeat" title="The current beat (Time in beats, Timeline tab)"></span></p>
+				</div>
+				<div id="infoChips"></div>
+			</div>
+			<div id="barRight">
+				<button id="hiddenObjects" class="barButton pill hiddenObjects" type="button" hidden><i class="fas fa-eye-slash"></i><span id="hiddenObjectsText" class="hiddenObjectsText"></span></button>
+				<div id="speedControl" class="popoverHost">
+					<button id="speedButton" class="barButton pill" title="Replay speed (- / +)"><span class="songSpeedPercent">1x</span><span class="songEffectiveSpeed" title="Effective speed around mistakes"></span></button>
+					<div id="speedPopover" class="popover">
+						<div class="popoverTitle">Speed <output class="songSpeedPercent">1x</output></div>
+						<input id="speedSlider" class="settingRange speedSlider" title="Replay speed" type="range" min="0" max="2" step="0.01" />
+						<div id="speedPresets" class="presetRow"></div>
+					</div>
+				</div>
+				<div id="volumeControl" class="popoverHost">
+					<button id="controlsVolume" class="barButton" title="Volume (↑ / ↓, M mutes)"><i class="fas fa-volume-up"></i></button>
+					<div id="volumeSliderContainer" class="popover">
+						<div class="popoverTitle">Volume <span class="segmented volumeMode" role="group" aria-label="Volume controls"><button type="button" data-mixed="false" title="The master volume only">Simple</button><button type="button" data-mixed="true" title="The master, the music's and hit sounds' parts of it and the sound delay">Mixer</button></span></div>
+						<div class="row range" title="Everything you hear: music and hit sounds (↑ / ↓, M mutes)"><span class="rowLabel">Master</span><input id="volumeSlider" data-key="volume" class="settingRange" title="Master volume" type="range" min="0" max="1" step="0.005" value="0.3" /><output class="volumeMasterLabel rowValue">30%</output></div>
+						<div class="row range volMixer" title="The music, relative to the master (100%: the master's level)"><span class="rowLabel">Music</span><input id="musicSlider" data-key="musicMix" class="settingRange" title="Music, relative to the master" type="range" min="0" max="1" step="0.005" value="1" /><output class="volumeMusicLabel rowValue">100%</output></div>
+						<div class="row range volMixer" title="The hit sounds, relative to the master (100%: the master's level)"><span class="rowLabel">Hit sounds</span><input id="hitSoundSlider" data-key="hitSoundMix" class="settingRange" title="Hit sounds, relative to the master" type="range" min="0" max="1" step="0.005" value="0.5" /><output class="volumeHitsLabel rowValue">50%</output></div>
+						<div class="row range volMixer" title="How far the picture runs ahead of the sound (double-click: 0)."><span class="rowLabel">Sound delay</span><input id="delaySlider" data-key="soundDelay" class="settingRange" title="Sound delay" type="range" min="-1" max="1" step="0.01" value="0" /><output class="songDelayPercent rowValue">0s</output></div>
+					</div>
+				</div>
+				<button id="effectsToggle" class="barButton effectsToggle" type="button" hidden><span class="effectsIcon"></span></button>
+				<button id="settingsButton" class="controlsSettings barButton" title="Settings"><i class="fas fa-gear"></i></button>
+				<button class="povswitch barButton" title="First person view (shift+f)"><i class="fas fa-vr-cardboard"></i></button>
+				<button class="controlsFullscreen barButton" title="Enter fullscreen (f)"><i class="fas fa-expand enterFullscreen"></i><i class="fas fa-compress exitFullscreen"></i></button>
+				<button id="overlayCollapse" class="barButton overlayOnly" title="Collapse the player into a small view"><i class="fas fa-minimize"></i></button>
+				<button id="overlayClose" class="barButton overlayOnly" title="Close the player"><i class="fas fa-xmark"></i></button>
+			</div>
+		</div>
+	</div>
+
+	<div id="settingsContainer" class="panel" role="dialog" aria-label="Settings">
+		<div class="panelHeader">
+			<span class="panelTitle">Settings</span>
+			<button id="settingsClose" class="iconButton" title="Close"><i class="fas fa-xmark"></i></button>
+		</div>
+		<div id="mapSettingsBanner" class="mapSettingsBanner" role="status" hidden>
+			<div class="mapSettingsHead">
+				<i class="fas fa-sliders-h" aria-hidden="true"></i>
+				<div class="mapSettingsText"><b id="mapSettingsTitle"></b> <span id="mapSettingsDetail"></span></div>
+				<button type="button" id="mapSettingsToggle" class="settingButton">Revert</button>
+			</div>
+			<details id="mapSettingsMore"><summary>Details</summary><ul id="mapSettingsList"></ul></details>
+		</div>
+		<div class="tab-container">
+			<nav class="tab-buttons">
+				<!-- the mapview, cinema and chroma tabs show only for the loads they apply to (ui.js showLoadTab) -->
+				<button class="settings-tab-button tab-button" data-tab="mapview" hidden><i class="fas fa-map"></i><span>Map view</span></button>
+				<button class="settings-tab-button tab-button active" data-tab="player"><i class="fas fa-gamepad"></i><span>Player</span></button>
+				<button class="settings-tab-button tab-button" data-tab="notes"><i class="fas fa-cube"></i><span>Notes</span></button>
+				<button class="settings-tab-button tab-button" data-tab="sabers"><i class="fas fa-wand-sparkles"></i><span>Sabers</span></button>
+				<button class="settings-tab-button tab-button" data-tab="graphics"><i class="fas fa-display"></i><span>Graphics</span></button>
+				<button class="settings-tab-button tab-button" data-tab="environment"><i class="fas fa-mountain-city"></i><span>Environment</span></button>
+				<button class="settings-tab-button tab-button" data-tab="cinema" hidden><i class="fas fa-film"></i><span>Cinema</span></button>
+				<button class="settings-tab-button tab-button" data-tab="chroma" hidden><i class="fas fa-lightbulb"></i><span>Chroma</span></button>
+				<button class="settings-tab-button tab-button" data-tab="colors"><i class="fas fa-palette"></i><span>Colors</span></button>
+				<button class="settings-tab-button tab-button" data-tab="hitscores"><i class="fas fa-bullseye"></i><span>Hit scores</span></button>
+				<button class="settings-tab-button tab-button" data-tab="camera"><i class="fas fa-video"></i><span>Camera</span></button>
+				<button class="settings-tab-button tab-button" data-tab="audio"><i class="fas fa-volume-up"></i><span>Audio</span></button>
+				<button class="settings-tab-button tab-button" data-tab="playback"><i class="fas fa-circle-play"></i><span>Playback</span></button>
+				<button class="settings-tab-button tab-button" data-tab="timeline"><i class="fas fa-xmarks-lines"></i><span>Timeline</span></button>
+				<button class="settings-tab-button tab-button" data-tab="files"><i class="fas fa-folder-open"></i><span>Files</span></button>
+			</nav>
+			<div class="tab-content">
+				<section class="settings-tab-pane tab-pane" data-tab="mapview">
+					<h3>Notes</h3>
+					<div class="row mapViewPreviewOnly" id="mapViewNotesRow" title="Cut every note, let them fly past, or hide them (Zen Mode)."><span class="rowLabel">Notes</span></div>
+					<p class="hint mapViewPreviewOnly">Auto-cut cuts every note on its beat; Pass-through lets them fly past. Zen Mode shows only the light show: no notes, bombs, chains, arcs or walls (?zen=1 in a link).</p>
+					<div class="row mapViewPreviewOnly mapViewZenOnly" hidden title="Which walls stay in Zen Mode.">
+						<span class="rowLabel">Walls in Zen Mode</span>
+						<select id="zenWalls" class="settingSelect"><option value="none">None (the game's)</option><option value="decor">Decorative only</option><option value="all">All (Chroma's)</option></select>
+					</div>
+					<p class="hint mapViewPreviewOnly mapViewZenOnly" hidden>Decorative walls are fake or untouchable walls and walls outside the four lanes (?zenWalls=none, decor or all in a link). 90 / 360 maps don't turn in Zen Mode.</p>
+					<p class="hint mapViewReplayOnly">This replay plays inside the map view; "Map preview" in the bar goes back at the same time. Replays have no Zen Mode: hide notes or walls in <button type="button" class="linkButton inlineLink" data-goto="player">Player</button>.</p>
+					<h3>Seeking</h3>
+					<p class="hint">The two boxes in the bar are seek steps in beats: the wheel steps by the first, Ctrl + wheel by the second. Scroll a box to double or halve it, Shift + scroll for ±1; "Mouse wheel seeks" in <button type="button" class="linkButton inlineLink" data-goto="playback">Playback</button> turns the wheel off.</p>
+					<h3>Bookmarks</h3>
+					<div class="row" title="The mapper's bookmarks on the timeline; click one to jump there."><span class="rowLabel">Show bookmarks</span><label class="switch"><input type="checkbox" id="mapBookmarks" /><span class="slider"></span></label></div>
+					<p class="hint">[ and ] jump to the previous and next bookmark.</p>
+					<h3>Your maps</h3>
+					<div class="row" title="Reload your map here each time your editor saves it."><span class="rowLabel">Reload on save</span><label class="switch"><input type="checkbox" id="mapHotReload" /><span class="slider"></span></label></div>
+					<p id="mapViewWatch" class="hint"></p>
+					<div class="buttonRow"><button type="button" id="mapViewLocal" class="settingButton"><i class="fas fa-folder-open"></i> My maps…</button></div>
+				</section>
+				<section class="settings-tab-pane tab-pane active" data-tab="player">
+					<h3>Note jump</h3>
+					<div class="row" title="Use the replay's jump distance, the game's settings, or a fixed one.">
+						<span class="rowLabel">Note jump</span>
+						<select id="noteJumpType" class="settingSelect"><option value="replay">Recorded</option><option value="dynamic">Dynamic</option><option value="static">Static</option><option value="distance">Fixed distance</option></select>
+					</div>
+					<div class="row jumpOption" data-jump="dynamic" title="Brings notes closer or further away, as in the game.">
+						<span class="rowLabel">Start beat offset</span>
+						<select id="noteJumpStartBeatOffset" class="settingSelect"><option value="-0.5">Closest (-0.5)</option><option value="-0.25">Closer (-0.25)</option><option value="0">Default (0)</option><option value="0.25">Further (+0.25)</option><option value="0.5">Furthest (+0.5)</option></select>
+					</div>
+					<div class="row range jumpOption" data-jump="static" title="Seconds a note takes to reach you once it appears.">
+						<span class="rowLabel">Reaction time</span>
+						<input id="noteJumpFixedDuration" class="settingRange" type="range" min="0.2" max="1.5" step="0.01" value="0.5" /><output id="noteJumpFixedDurationLabel" class="rowValue">0.5</output>
+					</div>
+					<div class="row range jumpOption jdRow" data-jump="distance" title="How far away notes appear; click the mark for the map's default.">
+						<span class="rowLabel">Jump distance</span>
+						<span class="jdSlider">
+							<input id="jd" class="settingRange" type="range" min="5" max="50" step="0.2" />
+							<span class="jdMarks"><span id="jdTick" class="jdTick" title="The map's default jump distance (click to use it)"><span id="jdPoint" class="jdPoint">0</span></span><span id="vnjsjdTick" class="jdTick vnjs" title="The jump distance with the map's speed changes." style="display: none"><span id="vnjsjdPoint" class="jdPoint">0</span></span></span>
+						</span>
+						<output id="jdLabel" class="rowValue">-</output>
+					</div>
+					<h3>Visuals</h3>
+					<div class="row" title="Hide the cut halves of notes."><span class="rowLabel">Reduce debris</span><label class="switch"><input type="checkbox" id="reducedDebris" /><span class="slider"></span></label></div>
+					<div class="row" title="No flash where notes appear."><span class="rowLabel">Hide note spawn effect</span><label class="switch"><input type="checkbox" id="hideNoteSpawnEffect" /><span class="slider"></span></label></div>
+					<div class="row" title="How bright arcs are, as in the game.">
+						<span class="rowLabel">Arcs visibility</span>
+						<select id="arcVisibility" class="settingSelect"><option value="none">None</option><option value="low">Low</option><option value="standard">Standard</option><option value="high">High</option></select>
+					</div>
+					<div class="row" title="Show the score, combo and accuracy."><span class="rowLabel">HUD</span><label class="switch"><input type="checkbox" id="showHud" /><span class="slider"></span></label></div>
+					<div class="row" title="Show the viewer's and the replay's frame rates."><span class="rowLabel">FPS counter</span><label class="switch"><input type="checkbox" id="showFps" /><span class="slider"></span></label></div>
+					<p class="hint tabLink">The environment effects filter is in <button type="button" class="linkButton inlineLink" data-goto="environment">Environment</button>.</p>
+					<!-- the object switches: draw-only page values, never saved -->
+					<h3 id="objectsSection">Objects</h3>
+					<div class="row" title="Show the notes and their cut effects."><span class="rowLabel">Notes</span><label class="switch"><input type="checkbox" id="showNotes" /><span class="slider"></span></label></div>
+					<div class="row" title="Show the bombs."><span class="rowLabel">Bombs</span><label class="switch"><input type="checkbox" id="showBombs" /><span class="slider"></span></label></div>
+					<div class="row" title="Show the chains and their cut effects."><span class="rowLabel">Chains</span><label class="switch"><input type="checkbox" id="showChains" /><span class="slider"></span></label></div>
+					<div class="row" title="Show the arcs."><span class="rowLabel">Arcs</span><label class="switch"><input type="checkbox" id="showArcs" /><span class="slider"></span></label></div>
+					<div class="row" title="Show the walls a player can touch."><span class="rowLabel">Walls</span><label class="switch"><input type="checkbox" id="showWalls" /><span class="slider"></span></label></div>
+					<div class="row" title="Show the light-show walls: fake ones and those outside the lanes."><span class="rowLabel">Decorative walls</span><label class="switch"><input type="checkbox" id="showDecorWalls" /><span class="slider"></span></label></div>
+					<div class="row" title="Show the sabers and their trails (replays only)."><span class="rowLabel">Sabers</span><label class="switch"><input type="checkbox" id="showSabers" /><span class="slider"></span></label></div>
+					<div class="row" title="Show the player's headset (replays only)."><span class="rowLabel">Headset</span><label class="switch"><input type="checkbox" id="showHeadset" /><span class="slider"></span></label></div>
+					<p class="hint">Until you reload the page (?hide=notes,walls,... in a link hides them from the start). Only the drawing changes: sounds (<button type="button" class="linkButton inlineLink" data-goto="audio">Audio</button>), scores and the light show go on.</p>
+					<h3>Viewer</h3>
+					<div class="row" title="Use the settings a map asks for, without saving over yours."><span class="rowLabel">Map settings overrides</span><select id="mapSettingsOverrides" class="settingSelect"><option value="apply">Apply</option><option value="ignore">Ignore</option></select></div>
+					<div class="row" title="Panel and bar animations; Follow system respects reduced motion."><span class="rowLabel">UI animations</span><select id="uiAnimations" class="settingSelect"><option value="system">Follow system</option><option value="always">Always</option><option value="never">Never</option></select></div>
+					<div class="row" title="Notes fly straight to their place, without the jump."><span class="rowLabel">No jumps</span><label class="switch"><input type="checkbox" id="disableJumps" /><span class="slider"></span></label></div>
+					<div class="row" title="Show the replay's modifiers: ghost notes, disappearing arrows, small notes."><span class="rowLabel">Modifier visuals</span><label class="switch"><input type="checkbox" id="showNoteModifierVisuals" /><span class="slider"></span></label></div>
+					<p class="hint tabLink">Note size and the error / 115 highlights are in <button type="button" class="linkButton inlineLink" data-goto="notes">Notes</button>.</p>
+					<div class="row" title="Show collision boxes for notes and walls."><span class="rowLabel">Hitboxes</span><label class="switch"><input type="checkbox" id="showHitboxes" /><span class="slider"></span></label></div>
+					<div class="row" title="Smooth motion between recorded frames; off shows each frame as is."><span class="rowLabel">Interpolate replay frames</span><label class="switch"><input type="checkbox" id="interpolateFrames" /><span class="slider"></span></label></div>
+					<div class="row range" title="How visible the player's headset model is (0: hidden)."><span class="rowLabel">Headset opacity</span><input id="headsetOpacity" class="settingRange" type="range" min="0" max="100" step="1" value="100" /><output id="headsetOpacityLabel" class="rowValue">100</output></div>
+					<div id="replayExtras" style="display: none">
+						<h3>Replay data</h3>
+						<div id="HeartBeatQuest" class="row" style="display: none" title="Show the heart rate recorded by the HeartBeat mod."><span class="rowLabel">Heart rate (HeartBeat mod)</span><label class="switch"><input type="checkbox" id="showHeartrate" /><span class="slider"></span></label></div>
+						<div id="EyeTracking" style="display: none">
+							<div class="row" title="Show where the player was looking (eye-tracking headsets)."><span class="rowLabel">Eye tracking</span><label class="switch"><input type="checkbox" id="showEyeTracking" /><span class="slider"></span></label></div>
+							<div class="row range" title="Smooths the gaze over this time; 0 shows every sample."><span class="rowLabel">Eye tracking smoothing</span><input id="eyeTrackingSmoothing" class="settingRange" type="range" min="0" max="100" step="5" value="40" /><output id="eyeTrackingSmoothingLabel" class="rowValue">40</output></div>
+						</div>
+						<div id="reesabers:tricks-replay" class="row" style="display: none" title="Show saber tricks recorded by the ReeSabers mod."><span class="rowLabel">Tricks (ReeSabers mod)</span><label class="switch"><input type="checkbox" id="showTreecks" /><span class="slider"></span></label></div>
+					</div>
+				</section>
+				<section class="settings-tab-pane tab-pane" data-tab="notes">
+					<h3>Size</h3>
+					<div class="row range" title="Note and bomb size; looks only, 100% is the game's."><span class="rowLabel">Note size</span><input id="noteScale" class="settingRange" type="range" min="50" max="150" step="5" value="100" /><output id="noteScaleLabel" class="rowValue">100</output></div>
+					<h3>Highlights</h3>
+					<div class="row" title="Mark misses, bad cuts and bomb hits; hit walls turn yellow."><span class="rowLabel">Highlight errors</span><label class="switch"><input type="checkbox" id="highlightErrors" /><span class="slider"></span></label></div>
+					<div class="row" title="Mark the notes cut for a full 115."><span class="rowLabel">Highlight 115s</span><label class="switch"><input type="checkbox" id="highlight115s" /><span class="slider"></span></label></div>
+					<div class="row range" title="How fast the gradients move (cycles per second; 0: still)."><span class="rowLabel">Gradient motion</span><input id="hlGradientSpeed" class="settingRange" type="range" min="0" max="2" step="0.1" value="0.5" /><output id="hlGradientSpeedLabel" class="rowValue">0.5</output></div>
+					<h3>Outline</h3>
+					<div class="row hlRow" data-cat="miss" title="An outline on missed notes."><span class="rowLabel">Misses</span><span class="hlPaint"><select id="hlOutlineMiss" class="settingSelect hlMode" aria-label="Misses' outline"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlOutlineMissColor" class="hlColor" aria-label="Misses' outline color" /><button type="button" class="hlSwatch" aria-label="Edit the misses' outline gradient"></button><input type="hidden" id="hlOutlineMissGradient" /></span></div>
+					<div class="row hlRow" data-cat="badCut" title="An outline on bad cuts and hit bombs."><span class="rowLabel">Bad cuts</span><span class="hlPaint"><select id="hlOutlineBadCut" class="settingSelect hlMode" aria-label="Bad cuts' outline"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlOutlineBadCutColor" class="hlColor" aria-label="Bad cuts' outline color" /><button type="button" class="hlSwatch" aria-label="Edit the bad cuts' outline gradient"></button><input type="hidden" id="hlOutlineBadCutGradient" /></span></div>
+					<div class="row hlRow" data-cat="perfect" title="An outline on 115 cuts."><span class="rowLabel">115s</span><span class="hlPaint"><select id="hlOutline115" class="settingSelect hlMode" aria-label="115s' outline"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlOutline115Color" class="hlColor" aria-label="115s' outline color" /><button type="button" class="hlSwatch" aria-label="Edit the 115s' outline gradient"></button><input type="hidden" id="hlOutline115Gradient" /></span></div>
+					<div class="row range" title="Outline thickness; each step adds 6 mm around the note."><span class="rowLabel">Outline width</span><input id="hlOutlineWidth" class="settingRange" type="range" min="1" max="8" step="0.5" value="3" /><output id="hlOutlineWidthLabel" class="rowValue">3</output></div>
+					<div class="row" title="Let the outline glow with the bloom; off draws it flat."><span class="rowLabel">Outline glow</span><label class="switch"><input type="checkbox" id="hlOutlineGlow" /><span class="slider"></span></label></div>
+					<h3>Arrow / dot</h3>
+					<div class="row hlRow" data-cat="miss" title="Recolor the arrow or dot of missed notes."><span class="rowLabel">Misses</span><span class="hlPaint"><select id="hlDecalMiss" class="settingSelect hlMode" aria-label="Misses' arrow / dot"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlDecalMissColor" class="hlColor" aria-label="Misses' arrow / dot color" /><button type="button" class="hlSwatch" aria-label="Edit the misses' arrow / dot gradient"></button><input type="hidden" id="hlDecalMissGradient" /></span></div>
+					<div class="row hlRow" data-cat="badCut" title="Recolor the arrow or dot of bad cuts."><span class="rowLabel">Bad cuts</span><span class="hlPaint"><select id="hlDecalBadCut" class="settingSelect hlMode" aria-label="Bad cuts' arrow / dot"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlDecalBadCutColor" class="hlColor" aria-label="Bad cuts' arrow / dot color" /><button type="button" class="hlSwatch" aria-label="Edit the bad cuts' arrow / dot gradient"></button><input type="hidden" id="hlDecalBadCutGradient" /></span></div>
+					<div class="row hlRow" data-cat="perfect" title="Recolor the arrow or dot of 115 cuts."><span class="rowLabel">115s</span><span class="hlPaint"><select id="hlDecal115" class="settingSelect hlMode" aria-label="115s' arrow / dot"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlDecal115Color" class="hlColor" aria-label="115s' arrow / dot color" /><button type="button" class="hlSwatch" aria-label="Edit the 115s' arrow / dot gradient"></button><input type="hidden" id="hlDecal115Gradient" /></span></div>
+					<h3>Tint</h3>
+					<p class="hint">Added to the note's own color, strongest at its edges.</p>
+					<div class="row hlRow" data-cat="miss" title="Tint missed notes."><span class="rowLabel">Misses</span><span class="hlPaint"><select id="hlTintMiss" class="settingSelect hlMode" aria-label="Misses' tint"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlTintMissColor" class="hlColor" aria-label="Misses' tint color" /><button type="button" class="hlSwatch" aria-label="Edit the misses' tint gradient"></button><input type="hidden" id="hlTintMissGradient" /></span></div>
+					<div class="row hlRow" data-cat="badCut" title="Tint bad cuts and hit bombs."><span class="rowLabel">Bad cuts</span><span class="hlPaint"><select id="hlTintBadCut" class="settingSelect hlMode" aria-label="Bad cuts' tint"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlTintBadCutColor" class="hlColor" aria-label="Bad cuts' tint color" /><button type="button" class="hlSwatch" aria-label="Edit the bad cuts' tint gradient"></button><input type="hidden" id="hlTintBadCutGradient" /></span></div>
+					<div class="row hlRow" data-cat="perfect" title="Tint 115 cuts."><span class="rowLabel">115s</span><span class="hlPaint"><select id="hlTint115" class="settingSelect hlMode" aria-label="115s' tint"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlTint115Color" class="hlColor" aria-label="115s' tint color" /><button type="button" class="hlSwatch" aria-label="Edit the 115s' tint gradient"></button><input type="hidden" id="hlTint115Gradient" /></span></div>
+				</section>
+				<section class="settings-tab-pane tab-pane" data-tab="sabers">
+					<h3>Trails</h3>
+					<div class="row" title="How the saber trails look.">
+						<span class="rowLabel">Trail type</span>
+						<select class="settingSelect" id="trailType"><option value="bright" selected>Bright (the game's)</option><option value="dim">Dim</option><option value="timeDependence">Time dependence</option><option value="slim">Slim</option><option value="none">None</option></select>
+					</div>
+					<div class="row range trailGame" title="Trail brightness (the game's default is 0.5)."><span class="rowLabel">Trail intensity</span><input id="saberTrailIntensity" class="settingRange" type="range" min="0" max="1" step="0.05" value="1" /><output id="saberTrailIntensityLabel" class="rowValue">1</output></div>
+					<div class="row range trailGame" title="Trail length in frames at 60 FPS; the game's is 24."><span class="rowLabel">Trail length</span><input id="gameTrailLength" class="settingRange" type="range" min="1" max="100" step="1" value="24" /><output id="gameTrailLengthLabel" class="rowValue">24</output></div>
+					<div class="row range trailStyled" title="Trail length in frames at 60 FPS."><span class="rowLabel">Trail length</span><input id="trailLength" class="settingRange" type="range" min="0" max="100" step="1" value="20" /><output id="trailLengthLabel" class="rowValue">20</output></div>
+					<div class="row range trailAny" title="How much of the blade the trail covers, from the tip."><span class="rowLabel">Trail width</span><input id="trailWidth" class="settingRange" type="range" min="5" max="100" step="1" value="100" /><output id="trailWidthLabel" class="rowValue">100</output></div>
+					<div class="row" title="A thin line following the saber tip, with any trail type."><span class="rowLabel">Tip trail</span><label class="switch"><input type="checkbox" id="tipTrail" /><span class="slider"></span></label></div>
+					<div class="row color" title="The time dependence trail's color for good values."><span class="rowLabel">Good TD color</span><input type="color" id="goodTdColor" value="#00FF00" /></div>
+					<div class="row color" title="The time dependence trail's color for bad values."><span class="rowLabel">Bad TD color</span><input type="color" id="badTdColor" value="#FF0000" /></div>
+					<h3>Sabers</h3>
+					<div class="row range" title="How thick the sabers are, 100% being normal."><span class="rowLabel">Saber width</span><input id="saberWidth" class="settingRange" type="range" min="0" max="200" step="1" value="100" /><output id="saberWidthLabel" class="rowValue">100</output></div>
+					<div class="row range" title="Moves the sabers along their blades (looks only)."><span class="rowLabel">Saber z offset</span><input id="saberOffset" class="settingRange" type="range" min="-0.5" max="0.5" step="0.05" value="0" /><output id="saberOffsetLabel" class="rowValue">0</output></div>
+					<div class="row range" title="Smooths head and saber motion over this time (looks only)."><span class="rowLabel">Movement smoothing</span><input id="movementSmoothing" class="settingRange" type="range" min="0" max="200" step="5" value="0" /><output id="movementSmoothingLabel" class="rowValue">0</output></div>
+					<div class="row" title="Show saber axes."><span class="rowLabel">Saber axes</span><label class="switch"><input type="checkbox" id="showSaberAxes" /><span class="slider"></span></label></div>
+				</section>
+				<section class="settings-tab-pane tab-pane" data-tab="graphics">
+					<h3>Quality</h3>
+					<div class="row range" title="Render resolution: 1 matches the screen, lower is faster."><span class="rowLabel">Resolution scale</span><input id="pixelRatio" class="settingRange" type="range" min="0.1" max="3" step="0.1" value="1" /><output id="pixelRatioLabel" class="rowValue">1</output></div>
+					<div class="row" title="Distortion from cut rings, walls and the environment, as in the game."><span class="rowLabel">Screen distortion</span><label class="switch"><input type="checkbox" id="screenDisplacementEffects" /><span class="slider"></span></label></div>
+					<div class="row" title="Shockwave rings on note cuts (0: none).">
+						<span class="rowLabel">Shockwaves</span>
+						<select id="maxShockwaveParticles" class="settingSelect"><option value="0">0</option><option value="1">1</option></select>
+					</div>
+					<div class="row" title="The game's glow; off looks like the game without bloom."><span class="rowLabel">Bloom</span><label class="switch"><input type="checkbox" id="mainEffect" /><span class="slider"></span></label></div>
+					<div class="row" title="Smooths jagged edges (MSAA): Off or 4x."><span class="rowLabel">Anti-aliasing</span><select id="antiAliasing" class="settingSelect"><option value="0">Off</option><option value="4">4x</option></select></div>
+					<div class="row" title="Firefox on Windows (after a reload): max speed or no memory growth."><span class="rowLabel">Firefox canvas (reload)</span><select id="firefoxCanvas" class="settingSelect"><option value="auto">Auto</option><option value="fast">Max frame rate</option><option value="safe">No memory growth</option></select></div>
+					<p class="hint tabLink">The environment's settings (mirror, smoke, parts...) are in <button type="button" class="linkButton inlineLink" data-goto="environment">Environment</button>.</p>
+				</section>
+				<section class="settings-tab-pane tab-pane" data-tab="environment">
+					<h3>Environment</h3>
+					<div class="row" title="The map's environment, or Classic: a light stage that loads fast.">
+						<span class="rowLabel">Environment</span>
+						<select id="environment" class="settingSelect"><option value="map">Map's environment</option><option value="classic">Classic</option></select>
+					</div>
+					<h3>Light show</h3>
+					<div class="row" title="The map's light show: all effects, fewer strobes, or none.">
+						<span class="rowLabel">Environment effects</span>
+						<select id="environmentEffects" class="settingSelect"><option value="all">All effects</option><option value="strobeFilter">Strobe filter</option><option value="none">No effects</option></select>
+					</div>
+					<h3>Quality</h3>
+					<div class="row" title="Floor reflection quality, as in the game.">
+						<span class="rowLabel">Mirror</span>
+						<select id="mirrorQuality" class="settingSelect"><option value="off">Off</option><option value="medium">Medium</option><option value="high">High</option></select>
+					</div>
+					<div class="row" title="The environments' smoke, as in the game."><span class="rowLabel">Smoke</span><label class="switch"><input type="checkbox" id="smokeGraphics" /><span class="slider"></span></label></div>
+					<h3 id="envPartsHead">Parts <span class="envPartsAll"><button type="button" id="envPartsShowAll" class="sectionAll" title="Show every part of this environment">Show all</button><button type="button" id="envPartsHideAll" class="sectionAll" title="Hide every part of this environment: only the notes, walls, sabers and HUD stay">Hide all</button></span></h3>
+					<div id="envParts"></div>
+					<div class="modEnvLinks">
+						<h3>Map mods</h3>
+						<p class="hint" data-mod="chroma">Chroma's <b>Disable environment enhancements</b> is in the <button type="button" class="linkButton inlineLink" data-goto="chroma">Chroma</button> tab.</p>
+						<p class="hint" data-mod="cinema">Cinema's <b>Force Big Mirror</b> and <b>Environment overrides</b> are in the <button type="button" class="linkButton inlineLink" data-goto="cinema">Cinema</button> tab.</p>
+					</div>
+				</section>
+				<!-- BeatSaberTheater's PluginConfig settings that apply to a replay -->
+				<section class="settings-tab-pane tab-pane" data-tab="cinema">
+					<h3>Video</h3>
+					<div class="row" title="Play the map's video on a screen, synced to the song."><span class="rowLabel">Video</span><label class="switch"><input type="checkbox" id="cinemaVideos" /><span class="slider"></span></label></div>
+					<p class="hint" id="cinemaStatus"></p>
+					<div class="row" title="The video's highest resolution; higher uses more data."><span class="rowLabel">Video quality</span><select id="cinemaQuality" class="settingSelect"><option value="1080">1080p</option><option value="720">720p</option><option value="480">480p</option></select></div>
+					<div class="row cinemaOffsetRow" title="Shift this map's video: + starts it earlier, - later.">
+						<span class="rowLabel">Video offset</span>
+						<output id="cinemaOffsetValue" class="rowValue">0 ms</output>
+					</div>
+					<div class="segmented cinemaOffset" role="group" aria-label="Video offset">
+						<button type="button" data-offset="-1000" title="Starts the video later (-1000 ms)">−1 s</button><button type="button" data-offset="-100" title="Starts the video later (-100 ms)">−100</button><button type="button" data-offset="-20" title="Starts the video later (-20 ms)">−20</button><button type="button" data-offset="0" title="The map's own offset">Reset</button><button type="button" data-offset="20" title="Starts the video earlier (+20 ms)">+20</button><button type="button" data-offset="100" title="Starts the video earlier (+100 ms)">+100</button><button type="button" data-offset="1000" title="Starts the video earlier (+1000 ms)">+1 s</button>
+					</div>
+					<h3>Screen</h3>
+					<div class="row" title="Bend the screen around you; a map's own curve still applies."><span class="rowLabel">Curved screen</span><label class="switch"><input type="checkbox" id="cinemaCurvedScreen" /><span class="slider"></span></label></div>
+					<div class="row" title="Let the environment show through the screen."><span class="rowLabel">Transparent screen</span><label class="switch"><input type="checkbox" id="cinemaTransparency" /><span class="slider"></span></label></div>
+					<div class="row range" title="Round the screen's corners (a map's own setting wins)."><span class="rowLabel">Corner roundness</span><input id="cinemaCornerRoundness" class="settingRange" type="range" min="0" max="100" step="1" value="0" /><output id="cinemaCornerRoundnessLabel" class="rowValue">0</output></div>
+					<h3>Environment</h3>
+					<div class="row" title="Play maps from unsupported environments in Big Mirror."><span class="rowLabel">Force Big Mirror</span><label class="switch"><input type="checkbox" id="cinemaOverrideEnvironment" /><span class="slider"></span></label></div>
+					<div class="row" title="Let the video config change the environment; off keeps the map's."><span class="rowLabel">Environment overrides</span><label class="switch"><input type="checkbox" id="cinemaEnvironmentOverrides" /><span class="slider"></span></label></div>
+				</section>
+				<!-- Chroma's own settings (Chroma/Settings/Config.cs) that apply to a replay -->
+				<section class="settings-tab-pane tab-pane" data-tab="chroma">
+					<h3>Chroma</h3>
+					<p class="hint" id="chromaStatus"></p>
+					<div class="row" title="Keep the map from changing the environment; its colors still apply."><span class="rowLabel">Disable environment enhancements</span><label class="switch"><input type="checkbox" id="chromaEnvironmentDisabled" /><span class="slider"></span></label></div>
+					<div class="row" title="Notes keep the color scheme's colors; walls and arcs stay Chroma's."><span class="rowLabel">Disable note coloring</span><label class="switch"><input type="checkbox" id="chromaNoteColorsDisabled" /><span class="slider"></span></label></div>
+					<div class="row" title="Drop Chroma on maps that only suggest it."><span class="rowLabel">Disable Chroma events</span><label class="switch"><input type="checkbox" id="chromaEventsDisabled" /><span class="slider"></span></label></div>
+					<p class="hint">Use Custom Environment isn't available here. Force Zen Mode Walls is "All" in Map view's Walls in Zen Mode.</p>
+				</section>
+				<section class="settings-tab-pane tab-pane" data-tab="colors">
+					<h3>Player's settings</h3>
+					<div class="row" title="Use the player's own colors and hit score config."><span class="rowLabel">Apply player's settings</span><label class="switch"><input type="checkbox" id="applyPlayerSettings" /><span class="slider"></span></label></div>
+					<h3>Override colors</h3>
+					<div class="row" title="Use your color scheme instead of the map's (Chroma still wins)."><span class="rowLabel">Override default colors</span><label class="switch"><input type="checkbox" id="colorOverride" /><span class="slider"></span></label></div>
+					<div id="colorOverrideDetails">
+						<div class="row" title="Recolor everything, or only notes, sabers and walls.">
+							<span class="rowLabel">Override</span>
+							<select id="colorOverrideType" class="settingSelect"><option value="all">All</option><option value="notes">Notes only</option></select>
+						</div>
+						<div class="row" title="Start from a scheme; ‹ / › or ↑ / ↓ step through them."><span class="rowLabel">Preset</span><span class="selectStepper"><button type="button" class="stepButton" data-step="-1" data-for="colorPreset" title="Previous scheme" aria-label="Previous scheme">‹</button><select id="colorPreset" class="settingSelect" data-step-skip="custom"></select><button type="button" class="stepButton" data-step="1" data-for="colorPreset" title="Next scheme" aria-label="Next scheme">›</button></span></div>
+						<div class="schemeGrid">
+							<label class="schemeColor" title="Left: notes, arcs, chains, the saber and its trail."><input type="color" id="saberAColor" /><span>Saber A</span></label>
+							<label class="schemeColor" title="Right: notes, arcs, chains, the saber and its trail."><input type="color" id="saberBColor" /><span>Saber B</span></label>
+							<label class="schemeColor" title="Walls"><input type="color" id="wallColor" /><span>Obstacles</span></label>
+							<label class="schemeColor lightsColor" title="The lights' first color (usually red)."><input type="color" id="redEventColor" /><span>Lights 0</span></label>
+							<label class="schemeColor lightsColor" title="The lights' second color (usually blue)."><input type="color" id="blueEventColor" /><span>Lights 1</span></label>
+							<label class="schemeColor lightsColor" title="The first light color while boosted."><input type="color" id="environment0BoostColor" /><span>Boost 0</span></label>
+							<label class="schemeColor lightsColor" title="The second light color while boosted."><input type="color" id="environment1BoostColor" /><span>Boost 1</span></label>
+						</div>
+					</div>
+					<div id="profileColors">
+						<h3>Player's colors</h3>
+						<p class="hint">The replay player's profile colors. Supporters on Patreon show theirs to everyone, link previews included.</p>
+						<div class="schemeGrid profileGrid">
+							<label class="schemeColor profileColor" title="Left saber (saber A)"><input type="color" id="leftSaberColor" value="#bf2121" /><span>Left saber</span><button type="button" class="clearColor" data-clear="leftSaberColor" title="Not set">&times;</button></label>
+							<label class="schemeColor profileColor" title="Right saber (saber B)"><input type="color" id="rightSaberColor" value="#335aff" /><span>Right saber</span><button type="button" class="clearColor" data-clear="rightSaberColor" title="Not set">&times;</button></label>
+							<label class="schemeColor profileColor" title="Walls"><input type="color" id="obstaclesColor" /><span>Obstacles</span><button type="button" class="clearColor" data-clear="obstaclesColor" title="Not set">&times;</button></label>
+							<label class="schemeColor profileColor" title="The lights' first color (usually red)."><input type="color" id="environmentColor0" /><span>Lights 0</span><button type="button" class="clearColor" data-clear="environmentColor0" title="Not set">&times;</button></label>
+							<label class="schemeColor profileColor" title="The lights' second color (usually blue)."><input type="color" id="environmentColor1" /><span>Lights 1</span><button type="button" class="clearColor" data-clear="environmentColor1" title="Not set">&times;</button></label>
+							<label class="schemeColor profileColor" title="The lights' white color."><input type="color" id="environmentColorW" /><span>White</span><button type="button" class="clearColor" data-clear="environmentColorW" title="Not set">&times;</button></label>
+							<label class="schemeColor profileColor" title="The first light color while boosted."><input type="color" id="environmentColor0Boost" /><span>Boost 0</span><button type="button" class="clearColor" data-clear="environmentColor0Boost" title="Not set">&times;</button></label>
+							<label class="schemeColor profileColor" title="The second light color while boosted."><input type="color" id="environmentColor1Boost" /><span>Boost 1</span><button type="button" class="clearColor" data-clear="environmentColor1Boost" title="Not set">&times;</button></label>
+							<label class="schemeColor profileColor" title="The lights' white color while boosted."><input type="color" id="environmentColorWBoost" /><span>White boost</span><button type="button" class="clearColor" data-clear="environmentColorWBoost" title="Not set">&times;</button></label>
+						</div>
+						<p id="profileColorsNote" class="hint"></p>
+					</div>
+					<h3>Viewer colors</h3>
+					<div class="row color" title="The back lights' first color, used once you change it."><span class="rowLabel">Background lights 0</span><input type="color" id="redBGColor" /></div>
+					<div class="row color" title="The back lights' second color, used once you change it."><span class="rowLabel">Background lights 1</span><input type="color" id="blueBGColor" /></div>
+					<div class="row color" title="The bombs' color."><span class="rowLabel">Bombs</span><input type="color" id="bombColor" /></div>
+					<div class="row color" title="The color behind the scene."><span class="rowLabel">Page background</span><input type="color" id="backgroundColor" /></div>
+					<button class="settingButton" id="resetColors"><i class="fas fa-rotate-right"></i> Reset colors</button>
+				</section>
+				<section class="settings-tab-pane tab-pane" data-tab="hitscores">
+					<h3>Hit scores</h3>
+					<div class="row" title="Show the scores flying from cuts, and miss marks."><span class="rowLabel">Hit scores</span><label class="switch"><input type="checkbox" id="hitScores" /><span class="slider"></span></label></div>
+					<div class="row" title="Show the configs' texts in italics."><span class="rowLabel">Italic config texts</span><label class="switch"><input type="checkbox" id="hitScoreItalics" /><span class="slider"></span></label></div>
+					<p id="hsvActive" class="hint"></p>
+					<h3>Configs</h3>
+					<div id="hsvList" class="hsvList" role="listbox" aria-label="Hit score configs"></div>
+					<div class="buttonRow hsvButtons">
+						<button id="hsvNew" class="settingButton" title="Make a new config from a starting point."><i class="fas fa-plus"></i> New</button>
+						<button id="hsvImportFile" class="settingButton" title="Import a config file (.json, .hsv, .hsvconfig)."><i class="fas fa-file-import"></i> File</button>
+						<button id="hsvImportPaste" class="settingButton" title="Paste a config's JSON"><i class="fas fa-copy"></i> Paste</button>
+						<button id="hsvImportUrl" class="settingButton" title="A config's URL, or a BeatLeader config id / link"><i class="fas fa-link"></i> URL</button>
+						<button id="hsvExport" class="settingButton" title="Save the selected config as a file."><i class="fas fa-file-export"></i> Export</button>
+						<input type="file" id="hsvFile" accept=".json,.hsv,.hsvconfig,application/json" hidden />
+					</div>
+					<div id="hsvImport" class="hsvImport" hidden>
+						<textarea id="hsvImportText" rows="6" spellcheck="false" placeholder="{ &quot;majorVersion&quot;: 3, ... }"></textarea>
+						<input id="hsvImportLink" type="text" spellcheck="false" placeholder="https://... or a BeatLeader config id / ?hsvConfig= link" />
+						<div class="buttonRow"><button id="hsvImportGo" class="settingButton">Import</button><button id="hsvImportCancel" class="settingButton">Cancel</button></div>
+					</div>
+					<p id="hsvMessage" class="hint hsvMessage" role="status"></p>
+					<h3>BeatLeader</h3>
+					<div id="hsvServer" class="hsvServer"></div>
+					<h3>Editor</h3>
+					<div id="hsvEditor" class="hsvEditor"></div>
+				</section>
+				<section class="settings-tab-pane tab-pane" data-tab="camera">
+					<h3>Camera</h3>
+					<div class="segmented" id="cameraMode"><button data-mode="free" class="active">Free camera</button><button data-mode="pov">First person</button></div>
+					<p id="cameraPreviewHint" class="hint" hidden>In the map preview, Player sees through the player's eyes, 1.7 m up. The First person settings below are for replays.</p>
+					<div class="buttonRow">
+						<button id="cameraToLeft" class="settingButton" title="Left camera (Shift+Q)">&lt; Left</button>
+						<button id="cameraToCenter" class="settingButton" title="Center camera, the default (Shift+R)">Center</button>
+						<button id="cameraToRight" class="settingButton" title="Right camera (Shift+E)">Right &gt;</button>
+					</div>
+					<div class="buttonRow">
+						<button id="cameraSave" class="settingButton" title="Save the camera's position and angle.">Save</button>
+						<button id="cameraRestore" class="settingButton" title="Go back to the saved camera.">Restore</button>
+					</div>
+					<div class="row" title="Start with the saved camera."><span class="rowLabel">Saved camera as default</span><label class="switch"><input type="checkbox" id="savedCameraDefault" /><span class="slider"></span></label></div>
+					<!-- data-camera: the section's view for the panel's camera peek -->
+					<h3 data-camera="fpv">First person</h3>
+					<div class="row range" title="First person field of view."><span class="rowLabel">Field of view</span><input id="fov" class="settingRange" type="range" min="30" max="150" step="1" value="60" /><output id="fovLabel" class="rowValue">60°</output></div>
+					<div class="row range" title="How far behind the head the camera sits."><span class="rowLabel">Z position offset</span><input id="cameraZPosition" class="settingRange" type="range" min="-5" max="5" step="0.1" value="1" /><output id="cameraZPositionLabel" class="rowValue">1m</output></div>
+					<div class="row range uprightOff" title="Tilt the camera up or down."><span class="rowLabel">X rotation offset</span><input id="cameraXRotation" class="settingRange" type="range" min="-100" max="100" step="1" value="0" /><output id="cameraXRotationLabel" class="rowValue">0°</output></div>
+					<div class="row range uprightOn" hidden title="Tilt the levelled camera up or down."><span class="rowLabel">X rotation (tilt)</span><input id="cameraUprightTilt" class="settingRange" type="range" min="-100" max="100" step="1" value="0" /><output id="cameraUprightTiltLabel" class="rowValue">0°</output></div>
+					<div class="row range" title="How fast the camera follows head movement; lower is smoother."><span class="rowLabel">Position smoothing</span><input id="cameraPositionSmoothing" class="settingRange" type="range" min="0.1" max="50" step="0.1" value="10" /><output id="cameraPositionSmoothingLabel" class="rowValue">10</output></div>
+					<div class="row range" title="How fast the camera follows head turns; lower is smoother."><span class="rowLabel">Rotation smoothing</span><input id="cameraRotationSmoothing" class="settingRange" type="range" min="0.1" max="50" step="0.1" value="4" /><output id="cameraRotationSmoothingLabel" class="rowValue">4</output></div>
+					<div class="row" title="Keep the camera level, ignoring the player's average head tilt."><span class="rowLabel">Force look upright</span><label class="switch"><input type="checkbox" id="forceForwardLookDirection" /><span class="slider"></span></label></div>
+					<div class="row" title="Remember whether first person was on."><span class="rowLabel">Remember first person</span><label class="switch"><input type="checkbox" id="saveFpvToggle" /><span class="slider"></span></label></div>
+					<h3 data-camera="top">Top camera</h3>
+					<div class="row" title="Show the view from above."><span class="rowLabel">Show (bottom left)</span><label class="switch"><input type="checkbox" id="orthographicTopEnabled" /><span class="slider"></span></label></div>
+					<div class="row range" title="How much the view shows; higher shows more."><span class="rowLabel">Zoom</span><input id="orthographicTopFrustum" class="settingRange" type="range" min="0.5" max="5" step="0.01" value="1.8" /><output id="orthographicTopFrustumLabel" class="rowValue">1.8</output></div>
+					<div class="row range" title="How far the view draws."><span class="rowLabel">Render distance</span><input id="orthographicTopFar" class="settingRange" type="range" min="0.1" max="50" step="0.1" value="10" /><output id="orthographicTopFarLabel" class="rowValue">10</output></div>
+					<div class="row range" title="Moves the view left / right (metres; double-click: 0)"><span class="rowLabel">Left / right</span><input id="orthographicTopPanX" class="settingRange" type="range" min="-3" max="3" step="0.05" value="0" /><output id="orthographicTopPanXLabel" class="rowValue">0 m</output></div>
+					<div class="row range" title="Moves the view back / forward along the track (metres; double-click: 0)"><span class="rowLabel">Back / forward</span><input id="orthographicTopPanY" class="settingRange" type="range" min="-3" max="3" step="0.05" value="0" /><output id="orthographicTopPanYLabel" class="rowValue">0 m</output></div>
+					<h3 data-camera="right">Right camera</h3>
+					<div class="row" title="Show the view from the right."><span class="rowLabel">Show (top right)</span><label class="switch"><input type="checkbox" id="orthographicRightEnabled" /><span class="slider"></span></label></div>
+					<div class="row range" title="How much the view shows; higher shows more."><span class="rowLabel">Zoom</span><input id="orthographicRightFrustum" class="settingRange" type="range" min="0.5" max="5" step="0.01" value="1.8" /><output id="orthographicRightFrustumLabel" class="rowValue">1.8</output></div>
+					<div class="row range" title="How far the view draws."><span class="rowLabel">Render distance</span><input id="orthographicRightFar" class="settingRange" type="range" min="0.1" max="50" step="0.1" value="10" /><output id="orthographicRightFarLabel" class="rowValue">10</output></div>
+					<div class="row range" title="Moves the view back / forward along the track (metres; double-click: 0)"><span class="rowLabel">Back / forward</span><input id="orthographicRightPanX" class="settingRange" type="range" min="-3" max="3" step="0.05" value="0" /><output id="orthographicRightPanXLabel" class="rowValue">0 m</output></div>
+					<div class="row range" title="Moves the view down / up (metres; double-click: 0)"><span class="rowLabel">Down / up</span><input id="orthographicRightPanY" class="settingRange" type="range" min="-3" max="3" step="0.05" value="0" /><output id="orthographicRightPanYLabel" class="rowValue">0 m</output></div>
+					<h3 data-camera="back">Back camera</h3>
+					<div class="row" title="Show the view from behind."><span class="rowLabel">Show (bottom right)</span><label class="switch"><input type="checkbox" id="orthographicBackEnabled" /><span class="slider"></span></label></div>
+					<div class="row range" title="How much the view shows; higher shows more."><span class="rowLabel">Zoom</span><input id="orthographicBackFrustum" class="settingRange" type="range" min="0.5" max="5" step="0.01" value="1.8" /><output id="orthographicBackFrustumLabel" class="rowValue">1.8</output></div>
+					<div class="row range" title="How far the view draws."><span class="rowLabel">Render distance</span><input id="orthographicBackFar" class="settingRange" type="range" min="0.1" max="50" step="0.1" value="10" /><output id="orthographicBackFarLabel" class="rowValue">10</output></div>
+					<div class="row range" title="Moves the view left / right (metres; double-click: 0)"><span class="rowLabel">Left / right</span><input id="orthographicBackPanX" class="settingRange" type="range" min="-3" max="3" step="0.05" value="0" /><output id="orthographicBackPanXLabel" class="rowValue">0 m</output></div>
+					<div class="row range" title="Moves the view down / up (metres; double-click: 0)"><span class="rowLabel">Down / up</span><input id="orthographicBackPanY" class="settingRange" type="range" min="-3" max="3" step="0.05" value="0" /><output id="orthographicBackPanYLabel" class="rowValue">0 m</output></div>
+				</section>
+				<section class="settings-tab-pane tab-pane" data-tab="audio">
+					<h3>Volume</h3>
+					<div class="row" title="The bar's volume: the master alone, or the master, its parts and the delay."><span class="rowLabel">Volume popover</span><span class="segmented volumeMode" role="group" aria-label="Volume popover"><button type="button" data-mixed="false">Simple</button><button type="button" data-mixed="true">Mixer</button></span></div>
+					<div class="row range" title="Everything you hear: music and hit sounds (↑ / ↓, M mutes)"><span class="rowLabel">Master</span><input id="masterSettingsSlider" data-key="volume" class="settingRange" type="range" min="0" max="1" step="0.005" value="0.3" /><output class="volumeMasterLabel rowValue">30%</output></div>
+					<div class="row range" title="The music, relative to the master (100%: the master's level)"><span class="rowLabel">Music</span><input id="musicSettingsSlider" data-key="musicMix" class="settingRange" type="range" min="0" max="1" step="0.005" value="1" /><output class="volumeMusicLabel rowValue">100%</output></div>
+					<div class="row range" title="The hit sounds, relative to the master (100%: the master's level)"><span class="rowLabel">Hit sounds</span><input id="hitSoundSettingsSlider" data-key="hitSoundMix" class="settingRange" type="range" min="0" max="1" step="0.005" value="0.5" /><output class="volumeHitsLabel rowValue">50%</output></div>
+					<div class="row range" title="How far the picture runs ahead of the sound (double-click: 0)."><span class="rowLabel">Sound delay</span><input id="delaySettingsSlider" data-key="soundDelay" class="settingRange" type="range" min="-1" max="1" step="0.01" value="0" /><output class="songDelayPercent rowValue">0s</output></div>
+					<h3>Hit sounds</h3>
+					<div class="row" title="Play hit sounds only for notes actually cut."><span class="rowLabel">Real hit sounds</span><label class="switch"><input type="checkbox" id="realHitsounds" /><span class="slider"></span></label></div>
+					<div class="row" title="The sound of a cut; Custom plays your own file.">
+						<span class="rowLabel">Hit sound</span>
+						<select id="hitSoundChoice" class="settingSelect"><option value="click">Classic</option><option value="game">Game</option><option value="attack-snap">Attack snap</option><option value="ios-keyboard-click">iOS keyboard click</option><option value="phonk-cowbell">Phonk cowbell</option><option value="quiet-hihat">Quiet hi-hat</option><option value="tick">Tick</option><option value="tongue-click">Tongue click</option><option value="custom">Custom</option></select>
+					</div>
+					<div class="row" id="customHitSoundRow" title="A sound file (.mp3, .wav, .ogg) with its hit at 0.185 s.">
+						<span class="rowLabel">Custom sound</span>
+						<span class="rowControls"><button id="hitsoundsButton" class="settingButton">Choose file</button></span>
+						<input id="hitSoundPicker" style="display: none" type="file" accept=".mp3, .wav, .ogg" />
+					</div>
+					<div class="row" title="A bad cut's sound: silence, or the game's sound.">
+						<span class="rowLabel">Bad cut sound</span>
+						<select id="badCutSound" class="settingSelect"><option value="none">None</option><option value="game">Game</option></select>
+					</div>
+					<h3>Speed</h3>
+					<div class="row" id="pitchCompensationContainer" title="Keep the song's pitch at other speeds (0.5-2x)."><span class="rowLabel">Pitch compensation</span><label class="switch"><input type="checkbox" id="pitchCompensation" /><span class="slider"></span></label></div>
+					<div class="row range" id="pitchCompensationTresholdContainer" title="Below this speed the pitch isn't kept (0.07-0.5)."><span class="rowLabel">Pitch compensation threshold</span><input id="pitchCompensationTreshold" class="settingRange" type="range" min="0.07" max="0.5" step="0.01" value="0.1" /><output id="pitchCompensationTresholdLabel" class="rowValue">0.1</output></div>
+				</section>
+				<section class="settings-tab-pane tab-pane" data-tab="playback">
+					<h3>Playback</h3>
+					<div class="row range phoneOnly" title="Replay speed"><span class="rowLabel">Speed</span><input class="settingRange speedSlider" title="Replay speed" type="range" min="0" max="2" step="0.01" /><output class="songSpeedPercent rowValue">1x</output></div>
+					<div class="row" title="Start playing as soon as a replay loads."><span class="rowLabel">Autoplay on load</span><label class="switch"><input type="checkbox" id="autoplayOnLoad" /><span class="slider"></span></label></div>
+					<div id="autoplayWarning" class="hint" style="display: none">Your browser blocks autoplay with sound; allow it for this site.</div>
+					<div class="row" title="Pause when you switch to another tab or app."><span class="rowLabel">Pause when hidden</span><label class="switch"><input type="checkbox" id="pauseOnUnfocus" /><span class="slider"></span></label></div>
+					<div class="row" title="Start the replay again when it ends."><span class="rowLabel">Loop</span><label class="switch"><input type="checkbox" id="loopReplays" /><span class="slider"></span></label></div>
+					<div class="row" title="Download the whole replay and song before playing."><span class="rowLabel">Download files first</span><label class="switch"><input type="checkbox" id="downloadFilesFirst" /><span class="slider"></span></label></div>
+					<div class="row" title="Skip the empty start of a map."><span class="rowLabel">Auto skip intro</span><label class="switch"><input type="checkbox" id="autoSkipIntro" /><span class="slider"></span></label></div>
+					<div class="row" title="Skip the empty end of a map."><span class="rowLabel">Auto skip outro</span><label class="switch"><input type="checkbox" id="autoSkipOutro" /><span class="slider"></span></label></div>
+					<h3>Seeking</h3>
+					<div class="row range" title="How far ← / → and J / L skip, in seconds at 1x."><span class="rowLabel">Arrow keys skip</span><input id="skipSeconds" class="settingRange" type="range" min="0.5" max="30" step="0.5" value="5" /><output id="skipSecondsLabel" class="rowValue">5 s</output></div>
+					<div class="row range" title="How far Shift + ← / → skip, in seconds at 1x."><span class="rowLabel">Shift + arrow keys skip</span><input id="skipSecondsShift" class="settingRange" type="range" min="0.05" max="5" step="0.05" value="0.5" /><output id="skipSecondsShiftLabel" class="rowValue">0.5 s</output></div>
+					<div class="row" title="Scroll over the scene to seek (Shift: finer steps)."><span class="rowLabel">Mouse wheel seeks</span><label class="switch"><input type="checkbox" id="wheelSeek" /><span class="slider"></span></label></div>
+					<h3>Slow motion on mistakes</h3>
+					<div class="row" title="Slow down playback around misses, bad cuts and bombs (U)"><span class="rowLabel">Slow down around mistakes</span><label class="switch"><input type="checkbox" id="autoSpeedControls" /><span class="slider"></span></label></div>
+					<div class="row range" title="The playback speed around mistakes."><span class="rowLabel">Speed multiplier</span><input id="speedSlow" class="settingRange" type="range" min="0.01" max="2" step="0.01" value="0.2" /><output id="speedSlowLabel" class="rowValue">0.2</output></div>
+					<div class="row range" title="When slow motion starts, in seconds from the mistake."><span class="rowLabel">Seconds before</span><input id="offsetSlowBeginning" class="settingRange" type="range" min="-1" max="1" step="0.01" value="-0.3" /><output id="offsetSlowBeginningLabel" class="rowValue">-0.3</output></div>
+					<div class="row range" title="When slow motion ends, in seconds after the mistake."><span class="rowLabel">Seconds after</span><input id="offsetSlowEnding" class="settingRange" type="range" min="-1" max="1" step="0.01" value="0" /><output id="offsetSlowEndingLabel" class="rowValue">0</output></div>
+					<div class="row" title="Slow down around misses."><span class="rowLabel">On misses</span><label class="switch"><input type="checkbox" id="slowOnMiss" /><span class="slider"></span></label></div>
+					<div class="row" title="Slow down around bad cuts."><span class="rowLabel">On bad cuts</span><label class="switch"><input type="checkbox" id="slowOnBadCut" /><span class="slider"></span></label></div>
+					<div class="row" title="Slow down around bomb hits."><span class="rowLabel">On bombs</span><label class="switch"><input type="checkbox" id="slowOnBomb" /><span class="slider"></span></label></div>
+					<h3>Random replay</h3>
+					<div class="row" title="Play a random replay when this one ends."><span class="rowLabel">Random replay at the end</span><label class="switch"><input type="checkbox" id="autoplayRandomScore" /><span class="slider"></span></label></div>
+					<div class="row" title="Where random replays come from; Friends and Me need a login."><span class="rowLabel">Source</span><select id="randomScoreSource" class="settingSelect"><option value="all">All</option><option value="friends">Friends</option><option value="me">Me</option></select></div>
+				</section>
+				<section class="settings-tab-pane tab-pane" data-tab="timeline">
+					<h3>Timeline</h3>
+					<div class="row" title="The current beat after the time: in the map view (map previews and the replays opened there), always, or never.">
+						<span class="rowLabel">Time in beats</span>
+						<select id="beatTime" class="settingSelect"><option value="mapView">Map view</option><option value="always">Always</option><option value="off">Off</option></select>
+					</div>
+					<div class="row" title="The current time (and the map view's beat steps) in the middle of the bar; where the bar has no room for it, it stays after the play buttons."><span class="rowLabel">Time in the middle</span><label class="switch"><input type="checkbox" id="barCenterTime" /><span class="slider"></span></label></div>
+					<h3>Markers</h3>
+					<div class="row" title="Mark the player's pauses on the timeline."><span class="rowLabel"><img class="markerIcon" src="assets/img/pause-timeline.png" alt="" />Pauses</span><label class="switch"><input type="checkbox" id="pauseMarkers" /><span class="slider"></span></label></div>
+					<div class="row" title="Mark misses on the timeline."><span class="rowLabel"><img class="markerIcon" src="assets/img/miss-timeline.png" alt="" />Misses</span><label class="switch"><input type="checkbox" id="missMarkers" /><span class="slider"></span></label></div>
+					<div class="row" title="Mark bad cuts on the timeline."><span class="rowLabel"><img class="markerIcon" src="assets/img/badCut-timeline.png" alt="" />Bad cuts</span><label class="switch"><input type="checkbox" id="badCutMarkers" /><span class="slider"></span></label></div>
+					<div class="row" title="Mark bomb hits on the timeline."><span class="rowLabel"><img class="markerIcon" src="assets/img/bomb-timeline.png" alt="" />Bombs</span><label class="switch"><input type="checkbox" id="bombMarkers" /><span class="slider"></span></label></div>
+					<div class="row" title="Mark wall hits on the timeline."><span class="rowLabel"><img class="markerIcon" src="assets/img/wall-timeline.png" alt="" />Walls</span><label class="switch"><input type="checkbox" id="wallMarkers" /><span class="slider"></span></label></div>
+					<div class="row" title="Mark where the replay starts and where the player failed."><span class="rowLabel"><img class="markerIcon" src="assets/img/fail-timeline.png" alt="" />Start and fail</span><label class="switch"><input type="checkbox" id="failMarkers" /><span class="slider"></span></label></div>
+					<div class="row" title="Mark where the longest 115 streak starts."><span class="rowLabel"><img class="markerIcon" src="assets/img/maxStreak-timeline.png" alt="" />115 streak</span><label class="switch"><input type="checkbox" id="maxStreakMarkers" /><span class="slider"></span></label></div>
+				</section>
+				<section class="settings-tab-pane tab-pane" data-tab="files">
+					<h3>Replays</h3>
+					<div class="buttonColumn">
+						<button id="openFiles" class="settingButton" title="Open a .bsor replay and its map .zip, or drop them here."><i class="fas fa-folder-open"></i> Open replay files</button>
+						<input id="file" type="file" accept=".bsor,.bsortemp,.zip,.bplist,.bsorlist" multiple hidden />
+					</div>
+					<!-- hidden on iOS / iPadOS and in the overlay -->
+					<div id="appRow">
+						<h3>BeatLeader Replays app</h3>
+						<div class="buttonColumn">
+							<button id="openInAppButton" class="settingButton" title="Open this replay in the app, at this time and camera."><i class="fas fa-up-right"></i> Watch in the BeatLeader Replays app</button>
+							<p class="hint">No app yet? <a class="inlineLink" href="https://beatleader.com/app" target="_blank" rel="noopener">Get the app</a></p>
+						</div>
+					</div>
+					<h3>Local maps</h3>
+					<div class="buttonColumn">
+						<button id="selectCustomLevelsFolder" class="settingButton" title="Choose your CustomLevels folder so maps load from your disk."><i class="fas fa-folder-open"></i> Select CustomLevels folder</button>
+						<button id="clearCustomLevelsFolder" class="settingButton" title="Forget the chosen folder."><i class="fas fa-xmark"></i> Clear selection</button>
+						<p id="customLevelsFolderStatus" class="hint">No CustomLevels folder selected.</p>
+					</div>
+					<h3>Playlists</h3>
+					<div class="buttonColumn" id="playlistOpenContainer">
+						<div class="playlistOpenRow"><input id="playlistOpenInput" class="playlistField" type="text" placeholder="Playlist id or link" title="A BeatLeader playlist: its id, guid or link" /><button id="playlistOpenButton" class="settingButton" title="Open the playlist">Open</button></div>
+						<button id="playlistFileButton" class="settingButton" title="Open a .bplist or .bsorlist playlist, or drop it here."><i class="fas fa-list-ul"></i> Open playlist file</button>
+						<input id="playlistFilePicker" type="file" accept=".bplist,.bsorlist,.json" hidden />
+						<p id="playlistOpenStatus" class="hint error"></p>
+					</div>
+					<h3>Settings</h3>
+					<div class="buttonRow">
+						<button id="exportSettings" class="settingButton" title="Export settings to a file."><i class="fas fa-file-export"></i> Export</button>
+						<button id="importSettings" class="settingButton" title="Import settings from a file."><i class="fas fa-file-import"></i> Import</button>
+					</div>
+					<input id="importSettingsPicker" style="display: none" type="file" accept=".json" />
+				</section>
+			</div>
+		</div>
+	</div>
+
+	<div id="playlistPanel">
+		<button id="playlistToggle" title="Hide playlist"><i class="fas fa-chevron-right"></i></button>
+		<div id="playlistContent">
+			<div id="playlistHeader">
+				<label id="playlistCoverContainer"><img id="playlistCover" alt="" /><span id="playlistCoverEdit" title="Change cover"><i class="fas fa-image"></i></span><input id="playlistCoverInput" type="file" accept=".jpg,.jpeg,.png,.gif" disabled /></label>
+				<div id="playlistInfo">
+					<a id="playlistTitle" target="_blank" rel="noopener"></a>
+					<a id="playlistOwner" target="_blank" rel="noopener"><img id="playlistOwnerAvatar" alt="" /><span id="playlistOwnerName"></span></a>
+					<div id="playlistBadges"><button id="playlistVisibility" class="playlistBadge" disabled></button><span id="playlistRole" class="playlistBadge"><i class="fas fa-user-pen"></i> You can edit</span></div>
+				</div>
+				<div id="playlistHeaderButtons"><button id="playlistEditInfo" class="playlistIconButton" title="Edit title and description"><i class="fas fa-pen"></i></button><button id="playlistCopy" class="playlistIconButton" title="Copy to your playlists"><i class="fas fa-copy"></i></button></div>
+			</div>
+			<p id="playlistDescription"></p>
+			<form id="playlistInfoForm">
+				<input id="playlistTitleInput" class="playlistField" maxlength="200" placeholder="Title" required />
+				<textarea id="playlistDescriptionInput" class="playlistField" maxlength="2000" rows="3" placeholder="Description"></textarea>
+				<div class="playlistFormButtons"><button type="submit" class="playlistIconButton" title="Save"><i class="fas fa-check"></i></button><button type="button" id="playlistInfoCancel" class="playlistIconButton" title="Cancel"><i class="fas fa-xmark"></i></button></div>
+			</form>
+			<div id="playlistNav">
+				<button id="playlistPrevious" class="playlistIconButton" title="Previous replay (Shift+P)"><i class="fas fa-backward-step"></i></button>
+				<span id="playlistPosition"></span>
+				<button id="playlistNext" class="playlistIconButton" title="Next replay (Shift+N)"><i class="fas fa-forward-step"></i></button>
+				<span id="playlistCountdown"><span id="playlistCountdownText"></span><button id="playlistCountdownCancel" class="playlistIconButton" title="Cancel"><i class="fas fa-xmark"></i></button></span>
+				<label class="playlistToggleLabel" title="Play the next replay when one ends"><span class="toggleButtonLabel">Autoplay</span><span class="switch"><input type="checkbox" id="playlistAutoplay" /><span class="slider"></span></span></label>
+			</div>
+			<div id="playlistMapOptions">
+				<select id="playlistPick" class="settingSelect" title="Which score to watch on each map"><option value="nomods">Top score without modifiers</option><option value="top">Top score</option><option value="player">My score</option></select>
+				<select id="playlistDifficulties" class="settingSelect" title="Which difficulties of each map to watch: its hardest, the ones the playlist picked, or every one"><option value="top">Top difficulty</option><option value="playlist">Playlist difficulties</option><option value="all">All difficulties</option></select>
+			</div>
+			<div id="playlistVote"></div>
+			<p id="playlistStatus"></p>
+			<div id="playlistItems"></div>
+		</div>
+	</div>
+	<div id="playlistPicker">
+		<div id="playlistPickerDialog" role="dialog" aria-label="Add to playlist">
+			<div id="playlistPickerHead"><b>Add to playlist</b><button id="playlistPickerClose" class="playlistIconButton" title="Close (Esc)"><i class="fas fa-xmark"></i></button></div>
+			<textarea id="playlistPickerNote" class="playlistField" rows="2" maxlength="500"></textarea>
+			<small id="playlistPickerNoteHint"></small>
+			<p id="playlistPickerStatus"></p>
+			<div id="playlistPickerList"></div>
+			<form id="playlistPickerCreate"><input id="playlistPickerTitle" class="playlistField" maxlength="200" placeholder="Title" value="Favorite replays" required /><button type="submit" class="playlistButton">Create</button></form>
+			<button id="playlistPickerNew" class="playlistMore"><i class="fas fa-plus"></i> New replay playlist</button>
+		</div>
+	</div>
+
+	<div id="randomReplay" class="glass" style="display: none">
+		<div id="randomReplayControls">
+			<img id="randomReplayImage" alt="" />
+			<div id="randomReplayButtons">
+				<button id="randomReplayCancel" class="iconButton" title="Cancel random replay playing"><i class="fas fa-xmark"></i></button>
+				<button id="randomReplayReroll" class="iconButton" title="Reroll random selection"><i class="fas fa-rotate-right"></i></button>
+			</div>
+		</div>
+		<div id="randomReplayInfo">
+			<a href="#" id="randomReplayNext"></a>
+			<span id="randomReplayPlayerName"></span>
+			<span id="randomReplaySongName"></span>
+		</div>
+	</div>
+
+	<div id="ctxMenu" class="glass">
+		<div class="panel-menu" role="menu">
+			<div id="copyURL" class="menuitem" role="menuitem" tabindex="0"><span class="menuitem-icon"><i class="fas fa-link"></i></span><span class="menuitem-label">Copy URL</span></div>
+			<div id="copyURLtime" class="menuitem" role="menuitem" tabindex="0"><span class="menuitem-icon"><i class="fas fa-link"></i></span><span class="menuitem-label">Copy URL with time and speed</span></div>
+			<div id="addToPlaylist" class="menuitem" role="menuitem" tabindex="0"><span class="menuitem-icon"><i class="fas fa-list-ul"></i></span><span class="menuitem-label">Add to playlist</span></div>
+			<div id="copyURLcamera" class="menuitem" role="menuitem" tabindex="0"><span class="menuitem-icon"><i class="fas fa-link"></i></span><span class="menuitem-label">Copy URL with time, speed, JD and camera</span></div>
+			<div id="openInApp" class="menuitem" role="menuitem" tabindex="0" title="The BeatLeader Replays app (the desktop player) at this time, speed, JD and camera"><span class="menuitem-icon"><i class="fas fa-up-right"></i></span><span class="menuitem-label">Open in the app</span></div>
+		</div>
+	</div>
+
+	<div id="startPage">
+		<div class="startBg" aria-hidden="true"><img id="startBgImage" alt="" /></div>
+		<main class="startCard" aria-labelledby="startTitle">
+			<div class="startHead">
+				<h1 id="startTitle">Beat Saber web replays</h1>
+				<div class="segmented startTabs" role="tablist" aria-label="Open">
+					<button type="button" role="tab" id="startTabReplays" aria-selected="true">Replays</button><button type="button" role="tab" id="startTabMaps" aria-selected="false">Maps</button>
+				</div>
+			</div>
+			<form id="startForm" class="startForm" autocomplete="off" onsubmit="return false">
+				<input id="startInput" type="text" inputmode="url" spellcheck="false" enterkeyhint="go" placeholder="Score id or link" aria-describedby="startHint" />
+				<button type="submit" class="startOpen">Open</button>
+				<button type="button" id="startFile" class="startIconButton" title="Open a file (.bsor, a map .zip, .bplist, .bsorlist)" aria-label="Open a file"><i class="fas fa-folder-open"></i></button>
+				<input id="startFileInput" type="file" multiple hidden />
+			</form>
+			<p id="startHint" class="startHint" aria-live="polite"></p>
+			<section class="startList" aria-labelledby="startListTitle">
+				<div class="startListHead">
+					<h2 id="startListTitle"></h2>
+					<div class="segmented startSource" role="group" aria-label="Which maps"><button type="button" data-source="trending" aria-pressed="true">Trending</button><button type="button" data-source="local" aria-pressed="false">My maps</button></div>
+					<button type="button" id="startRandom" class="startRandom" title="A random BeatLeader replay"><i class="fas fa-circle-play"></i> Random replay</button>
+				</div>
+				<div id="startLocal" class="startLocal" hidden>
+					<div class="localBar">
+						<input type="search" class="localFilter" placeholder="Filter: song, artist, mapper" aria-label="Filter your maps" spellcheck="false" />
+						<label class="localWipSwitch" title="Your work in progress: CustomWIPLevels instead of CustomLevels"><span>WIP</span><span class="switch"><input type="checkbox" class="localWip" aria-label="Work in progress maps (CustomWIPLevels)" /><span class="slider"></span></span></label>
+						<button type="button" class="startIconButton localRefresh" title="Read the folder again" aria-label="Read the folder again"><i class="fas fa-rotate-right"></i></button>
+						<button type="button" class="startOpen localPick" title="Your Beat Saber folder, CustomLevels or CustomWIPLevels, or one map's folder">Choose folder</button>
+					</div>
+					<div class="localInfo"><span class="localWhere"></span><button type="button" class="linkButton inlineLink localGrant" hidden>Allow reading it</button></div>
+					<p class="startHint localStatus" aria-live="polite"></p>
+					<p class="startHint localNote" hidden>This browser cannot keep a folder open (only Chrome and Edge can): a chosen folder is read once, and a map does not reload when you save it. A map's zip can be dropped on the page too.</p>
+					<input type="file" class="localInput" webkitdirectory multiple hidden />
+					<div class="startItems localItems" role="list"></div>
+				</div>
+				<div id="startItems" class="startItems" role="list"></div>
+			</section>
+		</main>
+	</div>
+	<div id="drop">Drop a .bsor (and its map .zip), or a map .zip alone</div>
+	<div id="error"></div>
+	<script type="module" src="./main.js"></script>
+</body>
+</html>

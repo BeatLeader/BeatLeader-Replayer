@@ -1,0 +1,16 @@
+[package]
+name = "bsr-format"
+description = "Beat Saber data formats: streaming zip, BSOR replays, info and difficulty files, environment packs"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+# Pure Rust, no threads, no filesystem: runs in wasm32-unknown-unknown and in the native tests.
+[dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { version = "1.0.154", features = ["raw_value"] }
+miniz_oxide = { version = "0.9.1", default-features = false, features = ["with-alloc"] }
+
+[dev-dependencies]
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = "1.0.154"

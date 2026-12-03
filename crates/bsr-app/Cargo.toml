@@ -1,0 +1,95 @@
+[package]
+name = "bsr-app"
+description = "The native app (docs/Native.md): the page's player (bsr-player) in a window with the platform's services: files, network and its cache, audio and the song clock, hit sounds, Vivify on a thread, hot reload"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+bsr-engine = { path = "../bsr-engine", features = ["vivify"] }
+bsr-format = { path = "../bsr-format" }
+bsr-player = { path = "../bsr-player" }
+bsr-shell = { path = "../bsr-shell" }
+bsr-vivify = { path = "../bsr-vivify" }
+flate2 = "1.1"
+# JPEG covers, GIF animated avatars (gif + weezl: MIT OR Apache-2.0), WebP environment screenshots (image-webp: MIT OR Apache-2.0)
+image = { workspace = true, features = ["jpeg", "gif", "webp"] }
+lewton = "0.10"
+pollster.workspace = true
+serde_json = "1.0.154"
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "dx12", "vulkan"] }
+winit = "0.30.13"
+cpal = "0.18"
+# hot reload
+notify = "8"
+# egui's bundled fonts stay off: the system's fonts are loaded at run time
+egui = { version = "0.37", default-features = false }
+egui-winit = { version = "0.37", default-features = false }
+egui-wgpu = { version = "0.37", default-features = false }
+# feature libm-math: the C runtime's float math replaced by libm's (what wasm's std uses); always: the spectrogram's cos as V8's
+libm = "0.2"
+
+[features]
+libm-math = []
+
+# build.rs rasterizes the map-type / statistics SVG icons: resvg / usvg (Apache-2.0 OR MIT) on tiny-skia (BSD-3-Clause),
+# no text or raster images
+[build-dependencies]
+resvg = { version = "0.50", default-features = false }
+
+# folder dialog; Cinema video: Media Foundation source reader, D3D11 hardware decoding; media controls:
+# SystemMediaTransportControls (cover as a stream, window interop: Win32_System_WinRT)
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_Media_MediaFoundation", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Foundation", "Media", "Storage_Streams", "Win32_System_WinRT"] }
+
+# HTTP over the OS's TLS: SChannel on Windows, Security.framework on Apple
+[target.'cfg(not(target_os = "linux"))'.dependencies]
+ureq = { version = "3", default-features = false, features = ["native-tls"] }
+
+# Linux: rustls + ring with the system's certificates (no OpenSSL to match across distributions); XDG portal file chooser
+# and MPRIS over D-Bus (zbus, pure Rust: no libdbus); arboard: the X11 clipboard (also through XWayland)
+[target.'cfg(target_os = "linux")'.dependencies]
+ureq = { version = "3", default-features = false, features = ["rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls-native-certs = "0.8"
+zbus = { version = "5", default-features = false, features = ["blocking-api", "async-io"] }
+arboard = { version = "3", default-features = false }
+libc = "0.2"
+# Wayland clipboard (MIT; pinned to the version whose dependencies are winit's Wayland ones); x11-dl (MIT / Apache-2.0,
+# winit's Xlib loader): synthetic keys to the app's own X11 window
+smithay-clipboard = "=0.7.2"
+x11-dl = "2.21"
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+wgpu = { version = "30", default-features = false, features = ["metal"] }
+# Cinema / Vivify video: VideoToolbox decompression (macOS and iOS); objc2 bindings: Zlib OR Apache-2.0 OR MIT
+objc2-core-foundation = { version = "0.3", default-features = false, features = ["std", "CFBase", "CFData", "CFDictionary", "CFNumber", "CFString"] }
+objc2-core-media = { version = "0.3", default-features = false, features = ["std", "objc2-core-video", "CMBase", "CMBlockBuffer", "CMFormatDescription", "CMSampleBuffer", "CMTime"] }
+objc2-core-video = { version = "0.3", default-features = false, features = ["std", "CVBase", "CVBuffer", "CVImageBuffer", "CVPixelBuffer", "CVReturn"] }
+objc2-video-toolbox = { version = "0.3", default-features = false, features = ["std", "objc2-core-media", "objc2-core-video", "VTBase", "VTErrors", "VTDecompressionProperties", "VTDecompressionSession", "VTSession", "VTUtilities"] }
+
+# iOS / iPadOS: UIKit's scene delegate (winit 0.30 has no scenes), document picker, audio session, media controls;
+# libc: getrusage, thread CPU time, task_info, mmap'd fonts
+[target.'cfg(target_os = "ios")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+libc = "0.2"
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSArray", "NSString", "NSURL", "NSData", "NSDictionary", "NSValue", "NSNotification", "NSOperation", "NSError", "NSSet", "NSEnumerator", "NSObject"] }
+objc2-ui-kit = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "objc2-uniform-type-identifiers", "UIApplication", "UIResponder", "UIScene", "UISceneDefinitions", "UISceneOptions", "UISceneSession", "UIOpenURLContext", "UIView", "UIViewController", "UIWindow", "UIWindowScene", "UIPasteboard", "UIOrientation", "UIWindowSceneGeometryPreferences", "UIWindowSceneGeometryPreferencesIOS", "UIDocumentPickerViewController", "UIImage", "UIGeometry", "UIScreen"] }
+objc2-avf-audio = { version = "0.3", default-features = false, features = ["std", "AVAudioSession", "AVAudioSessionTypes"] }
+objc2-media-player = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-core-foundation", "MPMediaItem", "MPNowPlayingInfoCenter", "MPRemoteCommand", "MPRemoteCommandCenter", "MPRemoteCommandEvent"] }
+objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTType"] }
+
+# macOS: folder dialog (NSOpenPanel), clipboard (NSPasteboard), mmap'd system fonts (libc)
+[target.'cfg(target_os = "macos")'.dependencies]
+objc2 = "0.6"
+block2 = "0.6"
+libc = "0.2"
+# NSWorkspace + NSError: the default-app state and "Make default" (LaunchServices)
+objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSArray", "NSString", "NSURL", "NSData", "NSDictionary", "NSValue", "NSAppleEventDescriptor", "NSAppleEventManager", "NSNotification", "NSOperation", "NSError"] }
+objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSApplication", "NSOpenPanel", "NSPanel", "NSPasteboard", "NSResponder", "NSSavePanel", "NSWindow", "NSImage", "NSWorkspace", "objc2-core-foundation", "objc2-uniform-type-identifiers"] }
+objc2-media-player = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-app-kit", "objc2-core-foundation", "MPMediaItem", "MPNowPlayingInfoCenter", "MPRemoteCommand", "MPRemoteCommandCenter", "MPRemoteCommandEvent"] }
+# holds the default Metal device (keeps dual-GPU MacBooks on the discrete GPU); device removal notifications
+objc2-metal = { version = "0.3", default-features = false, features = ["std", "block2", "MTLDevice"] }
+objc2-uniform-type-identifiers = { version = "0.3", default-features = false, features = ["std", "UTType"] }
+# the video crates: the target_vendor = "apple" section

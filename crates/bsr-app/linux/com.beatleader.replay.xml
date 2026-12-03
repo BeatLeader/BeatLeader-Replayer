@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- (Native 14) The app's file types for the desktop's MIME database (usr/share/mime/packages in the AppImage:
+     installed by an AppImage integration tool, or by the app's own Set up into $XDG_DATA_HOME/mime/packages).
+     (Links 1) .bsor / .bsortemp with the replay's magic (0x442d3d69 little-endian: bytes 69 3d 2d 44), the BeatLeader
+     replay playlist (.bsorlist) and the map playlist (.bplist), both JSON. -->
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-bsor">
+    <comment>Beat Saber replay (BeatLeader)</comment>
+    <magic priority="50">
+      <match type="little32" value="0x442d3d69" offset="0"/>
+    </magic>
+    <glob pattern="*.bsor"/>
+    <glob pattern="*.bsortemp"/>
+  </mime-type>
+  <mime-type type="application/x-bsorlist">
+    <comment>BeatLeader replay playlist</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.bsorlist"/>
+  </mime-type>
+  <mime-type type="application/x-bplist">
+    <comment>Beat Saber playlist</comment>
+    <sub-class-of type="application/json"/>
+    <glob pattern="*.bplist"/>
+  </mime-type>
+</mime-info>

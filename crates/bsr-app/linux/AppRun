@@ -1,0 +1,7 @@
+#!/bin/sh
+# (Native 14) BeatLeader Replays' AppImage entry point: the program inside the image with the arguments as given (the
+# AppImage runtime keeps its own --appimage-* switches). Nothing is bundled but the program and the ReeSabers module
+# (opened by its path beside the program): the system's libraries (libc, ALSA, Vulkan, X11 / Wayland) are the system's
+# own, so no library path is set.
+HERE="$(dirname "$(readlink -f "$0")")"
+exec "$HERE/usr/bin/beatleader-replays" "$@"

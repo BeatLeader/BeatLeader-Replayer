@@ -1,0 +1,18 @@
+target/
+web/pkg/
+# bsr-vivify-web's wasm module
+web/pkg-vivify/
+tools/serve.pid
+*.bsenv
+# game-derived data, served from cdn.envs.beatleader.com (web/data.js is committed); data-upload/ = data_manifest.py's output
+web/envs/
+web/objects.bsobj.gz
+web/gameclips.bssfx.gz
+data-upload/
+# extension modules built in other repositories (served like the game data: data_manifest.py)
+web/ext/
+# built by `cargo run --release -p bsr-classic` (the deploy workflow too)
+web/assets/classic.bsenv.gz
+.wrangler/
+__pycache__/
+tools/serve-*.pid

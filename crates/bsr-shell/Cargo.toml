@@ -1,0 +1,15 @@
+[package]
+name = "bsr-shell"
+description = "The web shell's logic in Rust for the native app (ports of web/*.js: query.js, net.js / loader.js URL forms, hitsounds.js's plan), platform-neutral, no GPU"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+# WHATWG URLs, as the page's URL / URLSearchParams
+url = "2"
+# cos / sin as V8's Math.cos / sin (fdlibm kernels): layouts match the page to the last bit
+libm = "0.2"
+
+[dev-dependencies]
+serde_json = "1.0.154"

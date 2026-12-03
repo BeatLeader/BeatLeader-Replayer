@@ -1,0 +1,516 @@
+{
+ "version": 1,
+ "shots": {
+  "bigmirror": [
+   {
+    "large": "bigmirror-1.webp",
+    "small": "bigmirror-1-960.webp",
+    "t": 75.0
+   },
+   {
+    "large": "bigmirror-2.webp",
+    "small": "bigmirror-2-960.webp",
+    "t": 99.0
+   }
+  ],
+  "billie": [
+   {
+    "large": "billie-1.webp",
+    "small": "billie-1-960.webp",
+    "t": 68.0
+   },
+   {
+    "large": "billie-2.webp",
+    "small": "billie-2-960.webp",
+    "t": 115.0
+   }
+  ],
+  "britney": [
+   {
+    "large": "britney-1.webp",
+    "small": "britney-1-960.webp",
+    "t": 57.0
+   },
+   {
+    "large": "britney-2.webp",
+    "small": "britney-2-960.webp",
+    "t": 117.0
+   }
+  ],
+  "bts": [
+   {
+    "large": "bts-1.webp",
+    "small": "bts-1-960.webp",
+    "t": 70.0
+   },
+   {
+    "large": "bts-2.webp",
+    "small": "bts-2-960.webp",
+    "t": 81.0
+   }
+  ],
+  "coldplay": [
+   {
+    "large": "coldplay-1.webp",
+    "small": "coldplay-1-960.webp",
+    "t": 7.0
+   }
+  ],
+  "collider": [
+   {
+    "large": "collider-1.webp",
+    "small": "collider-1-960.webp",
+    "t": 68.0
+   },
+   {
+    "large": "collider-2.webp",
+    "small": "collider-2-960.webp",
+    "t": 105.0
+   }
+  ],
+  "crabrave": [
+   {
+    "large": "crabrave-1.webp",
+    "small": "crabrave-1-960.webp",
+    "t": 96.0
+   }
+  ],
+  "daftpunk": [
+   {
+    "large": "daftpunk-1.webp",
+    "small": "daftpunk-1-960.webp",
+    "t": 29.0
+   },
+   {
+    "large": "daftpunk-2.webp",
+    "small": "daftpunk-2-960.webp",
+    "t": 44.0
+   }
+  ],
+  "dragons": [
+   {
+    "large": "dragons-1.webp",
+    "small": "dragons-1-960.webp",
+    "t": 45.0
+   },
+   {
+    "large": "dragons-2.webp",
+    "small": "dragons-2-960.webp",
+    "t": 103.0
+   }
+  ],
+  "dragons2": [
+   {
+    "large": "dragons2-1.webp",
+    "small": "dragons2-1-960.webp",
+    "t": 41.0
+   },
+   {
+    "large": "dragons2-2.webp",
+    "small": "dragons2-2-960.webp",
+    "t": 65.0
+   }
+  ],
+  "edm": [
+   {
+    "large": "edm-1.webp",
+    "small": "edm-1-960.webp",
+    "t": 62.0
+   },
+   {
+    "large": "edm-2.webp",
+    "small": "edm-2-960.webp",
+    "t": 127.0
+   }
+  ],
+  "fitbeat": [
+   {
+    "large": "fitbeat-1.webp",
+    "small": "fitbeat-1-960.webp",
+    "t": 67.0
+   }
+  ],
+  "gaga": [
+   {
+    "large": "gaga-1.webp",
+    "small": "gaga-1-960.webp",
+    "t": 97.0
+   },
+   {
+    "large": "gaga-2.webp",
+    "small": "gaga-2-960.webp",
+    "t": 101.0
+   }
+  ],
+  "glassdesert": [
+   {
+    "large": "glassdesert-1.webp",
+    "small": "glassdesert-1-960.webp",
+    "t": 90.0
+   }
+  ],
+  "greenday": [
+   {
+    "large": "greenday-1.webp",
+    "small": "greenday-1-960.webp",
+    "t": 87.0
+   }
+  ],
+  "greendaygrenade": [
+   {
+    "large": "greendaygrenade-1.webp",
+    "small": "greendaygrenade-1-960.webp",
+    "t": 74.0
+   },
+   {
+    "large": "greendaygrenade-2.webp",
+    "small": "greendaygrenade-2-960.webp",
+    "t": 89.0
+   }
+  ],
+  "grid": [
+   {
+    "large": "grid-1.webp",
+    "small": "grid-1-960.webp",
+    "t": 27.0
+   }
+  ],
+  "halloween": [
+   {
+    "large": "halloween-1.webp",
+    "small": "halloween-1-960.webp",
+    "t": 98.0
+   }
+  ],
+  "halloween2": [
+   {
+    "large": "halloween2-1.webp",
+    "small": "halloween2-1-960.webp",
+    "t": 63.0
+   },
+   {
+    "large": "halloween2-2.webp",
+    "small": "halloween2-2-960.webp",
+    "t": 82.0
+   }
+  ],
+  "hiphop": [
+   {
+    "large": "hiphop-1.webp",
+    "small": "hiphop-1-960.webp",
+    "t": 39.0
+   },
+   {
+    "large": "hiphop-2.webp",
+    "small": "hiphop-2-960.webp",
+    "t": 132.0
+   }
+  ],
+  "interscope": [
+   {
+    "large": "interscope-1.webp",
+    "small": "interscope-1-960.webp",
+    "t": 5.0
+   }
+  ],
+  "kaleidoscope": [
+   {
+    "large": "kaleidoscope-1.webp",
+    "small": "kaleidoscope-1-960.webp",
+    "t": 63.0
+   },
+   {
+    "large": "kaleidoscope-2.webp",
+    "small": "kaleidoscope-2-960.webp",
+    "t": 107.0
+   }
+  ],
+  "kda": [
+   {
+    "large": "kda-1.webp",
+    "small": "kda-1-960.webp",
+    "t": 41.0
+   },
+   {
+    "large": "kda-2.webp",
+    "small": "kda-2-960.webp",
+    "t": 72.0
+   }
+  ],
+  "lattice": [
+   {
+    "large": "lattice-1.webp",
+    "small": "lattice-1-960.webp",
+    "t": 16.0
+   },
+   {
+    "large": "lattice-2.webp",
+    "small": "lattice-2-960.webp",
+    "t": 33.0
+   }
+  ],
+  "linkinpark": [
+   {
+    "large": "linkinpark-1.webp",
+    "small": "linkinpark-1-960.webp",
+    "t": 48.0
+   },
+   {
+    "large": "linkinpark-2.webp",
+    "small": "linkinpark-2-960.webp",
+    "t": 57.0
+   }
+  ],
+  "linkinpark2": [
+   {
+    "large": "linkinpark2-1.webp",
+    "small": "linkinpark2-1-960.webp",
+    "t": 114.0
+   },
+   {
+    "large": "linkinpark2-2.webp",
+    "small": "linkinpark2-2-960.webp",
+    "t": 156.0
+   }
+  ],
+  "lizzo": [
+   {
+    "large": "lizzo-1.webp",
+    "small": "lizzo-1-960.webp",
+    "t": 18.0
+   }
+  ],
+  "metallica": [
+   {
+    "large": "metallica-1.webp",
+    "small": "metallica-1-960.webp",
+    "t": 97.0
+   },
+   {
+    "large": "metallica-2.webp",
+    "small": "metallica-2-960.webp",
+    "t": 104.0
+   }
+  ],
+  "monstercat": [
+   {
+    "large": "monstercat-1.webp",
+    "small": "monstercat-1-960.webp",
+    "t": 58.0
+   },
+   {
+    "large": "monstercat-2.webp",
+    "small": "monstercat-2-960.webp",
+    "t": 123.0
+   }
+  ],
+  "monstercat2": [
+   {
+    "large": "monstercat2-1.webp",
+    "small": "monstercat2-1-960.webp",
+    "t": 92.0
+   },
+   {
+    "large": "monstercat2-2.webp",
+    "small": "monstercat2-2-960.webp",
+    "t": 122.0
+   }
+  ],
+  "nice": [
+   {
+    "large": "nice-1.webp",
+    "small": "nice-1-960.webp",
+    "t": 35.0
+   },
+   {
+    "large": "nice-2.webp",
+    "small": "nice-2-960.webp",
+    "t": 51.0
+   }
+  ],
+  "origins": [
+   {
+    "large": "origins-1.webp",
+    "small": "origins-1-960.webp",
+    "t": 41.0
+   }
+  ],
+  "panic": [
+   {
+    "large": "panic-1.webp",
+    "small": "panic-1-960.webp",
+    "t": 69.0
+   },
+   {
+    "large": "panic-2.webp",
+    "small": "panic-2-960.webp",
+    "t": 120.0
+   }
+  ],
+  "panic2": [
+   {
+    "large": "panic2-1.webp",
+    "small": "panic2-1-960.webp",
+    "t": 24.0
+   },
+   {
+    "large": "panic2-2.webp",
+    "small": "panic2-2-960.webp",
+    "t": 148.0
+   }
+  ],
+  "prism": [
+   {
+    "large": "prism-1.webp",
+    "small": "prism-1-960.webp",
+    "t": 62.0
+   },
+   {
+    "large": "prism-2.webp",
+    "small": "prism-2-960.webp",
+    "t": 142.0
+   }
+  ],
+  "prodigy": [
+   {
+    "large": "prodigy-1.webp",
+    "small": "prodigy-1-960.webp",
+    "t": 11.0
+   }
+  ],
+  "pyro": [
+   {
+    "large": "pyro-1.webp",
+    "small": "pyro-1-960.webp",
+    "t": 53.0
+   },
+   {
+    "large": "pyro-2.webp",
+    "small": "pyro-2-960.webp",
+    "t": 121.0
+   }
+  ],
+  "queen": [
+   {
+    "large": "queen-1.webp",
+    "small": "queen-1-960.webp",
+    "t": 86.0
+   },
+   {
+    "large": "queen-2.webp",
+    "small": "queen-2-960.webp",
+    "t": 126.0
+   }
+  ],
+  "rocket": [
+   {
+    "large": "rocket-1.webp",
+    "small": "rocket-1-960.webp",
+    "t": 13.0
+   },
+   {
+    "large": "rocket-2.webp",
+    "small": "rocket-2-960.webp",
+    "t": 18.0
+   }
+  ],
+  "rockmixtape": [
+   {
+    "large": "rockmixtape-1.webp",
+    "small": "rockmixtape-1-960.webp",
+    "t": 70.0
+   },
+   {
+    "large": "rockmixtape-2.webp",
+    "small": "rockmixtape-2-960.webp",
+    "t": 137.0
+   }
+  ],
+  "skrillex": [
+   {
+    "large": "skrillex-1.webp",
+    "small": "skrillex-1-960.webp",
+    "t": 102.0
+   }
+  ],
+  "thefirst": [
+   {
+    "large": "thefirst-1.webp",
+    "small": "thefirst-1-960.webp",
+    "t": 90.0
+   },
+   {
+    "large": "thefirst-2.webp",
+    "small": "thefirst-2-960.webp",
+    "t": 107.0
+   }
+  ],
+  "therollingstones": [
+   {
+    "large": "therollingstones-1.webp",
+    "small": "therollingstones-1-960.webp",
+    "t": 117.0
+   }
+  ],
+  "thesecond": [
+   {
+    "large": "thesecond-1.webp",
+    "small": "thesecond-1-960.webp",
+    "t": 20.0
+   },
+   {
+    "large": "thesecond-2.webp",
+    "small": "thesecond-2-960.webp",
+    "t": 28.0
+   }
+  ],
+  "theweeknd": [
+   {
+    "large": "theweeknd-1.webp",
+    "small": "theweeknd-1-960.webp",
+    "t": 76.0
+   },
+   {
+    "large": "theweeknd-2.webp",
+    "small": "theweeknd-2-960.webp",
+    "t": 115.0
+   }
+  ],
+  "timbaland": [
+   {
+    "large": "timbaland-1.webp",
+    "small": "timbaland-1-960.webp",
+    "t": 3.0
+   },
+   {
+    "large": "timbaland-2.webp",
+    "small": "timbaland-2-960.webp",
+    "t": 16.0
+   }
+  ],
+  "triangle": [
+   {
+    "large": "triangle-1.webp",
+    "small": "triangle-1-960.webp",
+    "t": 47.0
+   }
+  ],
+  "weave": [
+   {
+    "large": "weave-1.webp",
+    "small": "weave-1-960.webp",
+    "t": 41.0
+   },
+   {
+    "large": "weave-2.webp",
+    "small": "weave-2-960.webp",
+    "t": 56.0
+   },
+   {
+    "large": "weave-3.webp",
+    "small": "weave-3-960.webp",
+    "t": 67.0
+   }
+  ]
+ }
+}

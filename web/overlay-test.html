@@ -1,0 +1,103 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>Overlay host test</title>
+	<link rel="icon" href="data:," />
+	<!-- A stand-in overlay host page. ?player=<player page URL> (another port tests the cross-origin path);
+	     window.__host: {overlay, clicks, events}. -->
+	<style>
+		:root { color-scheme: dark; }
+		body { margin: 0; font: 14px/1.5 system-ui, -apple-system, Segoe UI, sans-serif; background: #15161c; color: #e9e9ef; }
+		header { position: sticky; top: 0; display: flex; align-items: center; gap: 16px; padding: 12px 20px; background: #20222b; border-bottom: 1px solid #2c2f3a; z-index: 1; }
+		header b { font-size: 18px; }
+		header nav a { color: #b9a6ff; margin-right: 12px; text-decoration: none; }
+		main { max-width: 980px; margin: 0 auto; padding: 20px 16px 200px; }
+		.scores { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+		.score { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 14px; border-radius: 12px; background: #20222b; border: 1px solid #2c2f3a; }
+		.score small { display: block; color: #9a9cab; }
+		button { font: inherit; border: 0; border-radius: 8px; padding: 6px 12px; background: #7c4dff; color: #fff; cursor: pointer; }
+		button.alt { background: #333645; }
+		#log { margin-top: 20px; padding: 12px; border-radius: 12px; background: #101116; color: #9a9cab; white-space: pre-wrap; font: 12px/1.5 ui-monospace, Consolas, monospace; min-height: 160px; }
+		#clickPad { margin-top: 20px; height: 900px; overflow: hidden; border-radius: 12px; background: repeating-linear-gradient(45deg, #1b1d25, #1b1d25 20px, #20222b 20px, #20222b 40px); padding: 20px 16px 0; color: #9a9cab; text-align: center; }
+		/* busy rows under the overlay, to see the glass blur */
+		.busy { display: grid; grid-template-columns: 60px 1fr 90px 90px; gap: 6px 10px; align-items: center; margin: 14px auto 0; max-width: 900px; text-align: left; }
+		.busy span { padding: 4px 8px; border-radius: 6px; font-weight: 600; color: #fff; }
+		.busy .rank { background: #333645; }
+		.busy .name { background: transparent; color: #ff9a3c; }
+		.busy .acc { background: #6a2fa0; text-align: center; }
+		.busy .pp { background: #1f4f8f; text-align: center; }
+		.controls { display: flex; flex-wrap: wrap; gap: 8px; margin: 16px 0; }
+	</style>
+</head>
+<body>
+	<header><b>BeatLeader (stand-in)</b><nav><a href="#ranking">Ranking</a><a href="#leaderboards">Leaderboards</a><a href="#clans">Clans</a></nav></header>
+	<main>
+		<h2>Recent scores</h2>
+		<div class="scores" id="scores"></div>
+		<div class="controls">
+			<button class="alt" id="collapse">Collapse</button>
+			<button class="alt" id="expand">Expand</button>
+			<button class="alt" id="close">Close</button>
+			<button class="alt" id="playlist">Open playlist 5</button>
+			<button class="alt" id="live">Open live</button>
+			<button class="alt" id="preview">Open map preview</button>
+		</div>
+		<div id="log"></div>
+		<div id="clickPad">The page underneath: clicks here are counted (<span id="clickCount">0</span>)<div class="busy" id="busy"></div></div>
+	</main>
+	<script type="module">
+		import {ReplayOverlay} from './overlay-host.js';
+		const params = new URLSearchParams(location.search);
+		const playerUrl = params.get('player') || new URL('./', location.href).href;
+		const overlay = new ReplayOverlay({playerUrl});
+		const host = (window.__host = {overlay, clicks: [], events: []});
+		const log = text => {
+			const el = document.getElementById('log');
+			el.textContent = `${new Date().toISOString().slice(11, 23)} ${text}\n` + el.textContent.slice(0, 4000);
+		};
+		['ready', 'layout', 'score', 'navigate', 'closerequest', 'closed', 'timeout', 'destroyed'].forEach(type =>
+			overlay.addEventListener(type, e => {
+				host.events.push({type, detail: e.detail, at: Math.round(performance.now())});
+				// the website routes it; here only logged
+				if (type === 'navigate') e.preventDefault();
+				log(`${type} ${JSON.stringify(type === 'layout' ? {mode: e.detail.mode, regions: e.detail.regions.length} : e.detail || {}).slice(0, 300)}`);
+			})
+		);
+		const scores = [
+			['35116810', 'I Swear I\'ll Be Just Fine', 'BTS environment'],
+			['35110440', 'Big Mirror vanilla', 'catalog'],
+			['34906924', 'Why Do I', 'Pyro (the video cover)'],
+			['35062340', 'Disappearing Now', 'Lady Gaga chroma'],
+		];
+		const box = document.getElementById('scores');
+		for (const [id, name, sub] of scores) {
+			const row = document.createElement('div');
+			row.className = 'score';
+			row.innerHTML = `<div>${name}<small>${sub} · score ${id}</small></div>`;
+			const b = document.createElement('button');
+			b.textContent = 'Watch';
+			b.dataset.score = id;
+			b.addEventListener('click', () => overlay.open({scoreId: id}));
+			row.appendChild(b);
+			box.appendChild(row);
+		}
+		const busy = document.getElementById('busy');
+		for (let i = 1; i <= 24; i++) busy.insertAdjacentHTML('beforeend', `<span class="rank">#${i}</span><span class="name">Player ${i} · Can't Feel My Face · Expert+</span><span class="acc">${(96 - i * 0.37).toFixed(2)}%</span><span class="pp">${(410 - i * 6.1).toFixed(1)}pp</span>`);
+		document.getElementById('collapse').onclick = () => overlay.collapse();
+		document.getElementById('expand').onclick = () => overlay.expand();
+		document.getElementById('close').onclick = () => overlay.close();
+		document.getElementById('playlist').onclick = () => overlay.open({playlist: '5'});
+		// ?live=<channel> (with ?player=...?liveSocket= for a local mock), ?preview=<BeatSaver key>
+		document.getElementById('live').onclick = () => overlay.open({live: params.get('live') || 'mockstreamer'});
+		document.getElementById('preview').onclick = () => overlay.open({preview: {id: params.get('preview') || '32693'}});
+		// ?open=<score id>[&mode=collapsed]: opened at load
+		if (params.get('open')) overlay.open({scoreId: params.get('open')}, {mode: params.get('mode') || null});
+		document.addEventListener('click', e => {
+			host.clicks.push({x: e.clientX, y: e.clientY, target: e.target.id || e.target.tagName});
+			document.getElementById('clickCount').textContent = host.clicks.length;
+		});
+	</script>
+</body>
+</html>

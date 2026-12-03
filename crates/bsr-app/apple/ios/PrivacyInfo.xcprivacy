@@ -1,0 +1,48 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- (TestFlight 1) The app's privacy manifest (docs/Native.md 27), copied to the bundle root by the project's Resources
+     phase. Apple: "Privacy manifest files", "Describing data use in privacy manifests", "Describing use of required
+     reason API" (developer.apple.com/documentation/bundleresources).
+     - No tracking, no tracking domains.
+     - Nothing collected: the app sends the BeatLeader / BeatSaver APIs and CDNs only what each request needs (score,
+       player and map ids, map hashes) and keeps no account; its cache, settings and logs stay on the device (a tester
+       sends Documents/Logs from Files by their own choice). Apple: data "processed only on device is not collected".
+     - The required-reason APIs: a symbol scan (nm -u) of the release device binary (out/tf3, sha256 0fc95dfc...):
+       - stat / fstat / fstatat / lstat (Rust std::fs): the cache's entry sizes and times (eviction, net.rs), the log's
+         size (applog.rs) inside the container: C617.1; the map folders and files a person picked (My maps' info.dat
+         times for the order, a watched map's time and size, the picker's copies): 3B52.1; My maps shows each map's
+         age ("3 days ago", start.rs): DDA9.1.
+       - mach_absolute_time (cpal's audio stream instants, wgpu-hal's Metal presentation timer): elapsed time between
+         the app's own events: 35F9.1.
+       - none of the disk space (statfs / statvfs ...), active keyboard or UserDefaults APIs. -->
+<plist version="1.0">
+<dict>
+	<key>NSPrivacyTracking</key>
+	<false/>
+	<key>NSPrivacyTrackingDomains</key>
+	<array/>
+	<key>NSPrivacyCollectedDataTypes</key>
+	<array/>
+	<key>NSPrivacyAccessedAPITypes</key>
+	<array>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategoryFileTimestamp</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>C617.1</string>
+				<string>3B52.1</string>
+				<string>DDA9.1</string>
+			</array>
+		</dict>
+		<dict>
+			<key>NSPrivacyAccessedAPIType</key>
+			<string>NSPrivacyAccessedAPICategorySystemBootTime</string>
+			<key>NSPrivacyAccessedAPITypeReasons</key>
+			<array>
+				<string>35F9.1</string>
+			</array>
+		</dict>
+	</array>
+</dict>
+</plist>

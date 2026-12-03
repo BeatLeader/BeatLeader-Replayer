@@ -1,0 +1,8 @@
+[package]
+name = "bsr-ext"
+description = "The protocol between the viewer and an extension module (a separately built program that draws through the viewer): the messages the viewer sends, the command stream a module answers with. MIT, unlike the rest of the workspace."
+edition.workspace = true
+version.workspace = true
+license = "MIT"
+
+[dependencies]

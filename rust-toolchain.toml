@@ -1,0 +1,4 @@
+[toolchain]
+# egui 0.36+ needs Rust 1.95+; 1.100.0 = the MacBook's stable. Pinned so the machine's default toolchain stays as it is.
+channel = "1.100.0"
+targets = ["wasm32-unknown-unknown"]

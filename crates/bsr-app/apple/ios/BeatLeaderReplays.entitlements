@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- (iOS 1) A device build's entitlements (the project applies them for iphoneos only; the simulator's ad-hoc build has
+     none). The increased memory limit (design 3.6 (4)): "only available on some device models"; the device round logs
+     whether os_proc_available_memory rises with it. Automatic signing adds the capability to the App ID. -->
+<plist version="1.0">
+<dict>
+	<key>com.apple.developer.kernel.increased-memory-limit</key>
+	<true/>
+</dict>
+</plist>

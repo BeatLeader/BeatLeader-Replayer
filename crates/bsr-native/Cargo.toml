@@ -1,0 +1,18 @@
+[package]
+name = "bsr-native"
+description = "Headless native runner: renders frames to PNG for tests and reference comparisons"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+flate2 = "1.1"
+bsr-engine = { path = "../bsr-engine", features = ["vivify"] }
+bsr-format = { path = "../bsr-format" }
+bsr-game = { path = "../bsr-game" }
+bsr-pack = { path = "../bsr-pack" }
+serde_json = "1.0"
+glam.workspace = true
+pollster.workspace = true
+image.workspace = true
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "dx12", "vulkan"] }

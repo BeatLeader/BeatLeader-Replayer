@@ -1,0 +1,4 @@
+# Not uploaded as static assets: the game-derived data, which a deployed page fetches from cdn.envs.beatleader.com
+envs/
+objects.bsobj.gz
+gameclips.bssfx.gz

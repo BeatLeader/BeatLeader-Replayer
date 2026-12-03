@@ -1,0 +1,17 @@
+[package]
+name = "bsr-classic"
+description = "Offline packer: the JS player's own stage (models and textures in assets/) -> the classic environment pack"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+flate2 = "1.1"
+bsr-pack = { path = "../bsr-pack" }
+serde_json = "1.0"
+glam = { workspace = true }
+image = { workspace = true, features = ["jpeg"] }
+
+[dev-dependencies]
+bsr-game = { path = "../bsr-game" }
+bsr-format = { path = "../bsr-format" }

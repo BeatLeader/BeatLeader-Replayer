@@ -1,0 +1,299 @@
+{
+ "texts": [
+  [
+   "{\"playlistTitle\":\"BL\",\"customData\":{\"syncURL\":\"https://api.beatleader.com/playlist/guid/0123456789abcdef0123456789abcdef\"},\"songs\":[{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"key\":\"1a2b\",\"songName\":\"Song\",\"levelAuthorName\":\"Mapper\",\"difficulties\":[{\"characteristic\":\"Standard\",\"name\":\"ExpertPlus\"},{\"name\":\"Hard\"}]},{\"hash\":\"ffffffffffffffffffffffffffffffffffffffff\"},{\"key\":\"nohash\",\"songName\":\"skipped\"},null,{\"hash\":\"0000000000000000000000000000000000000001\",\"songName\":\"With score\",\"customData\":{\"scoreId\":123}}]}",
+   "a.bplist",
+   {
+    "id": "0123456789abcdef0123456789abcdef"
+   }
+  ],
+  [
+   "{\"playlistTitle\":\"BL2\",\"customData\":{\"syncUrl\":\"https://api.beatleader.xyz/playlist/77\"},\"songs\":[]}",
+   "b.bplist",
+   {
+    "id": "77"
+   }
+  ],
+  [
+   "{\"playlistTitle\":\"Other sync\",\"customData\":{\"syncURL\":\"https://example.com/list/5\"},\"songs\":[{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"key\":\"1a2b\",\"songName\":\"Song\",\"levelAuthorName\":\"Mapper\",\"difficulties\":[{\"characteristic\":\"Standard\",\"name\":\"ExpertPlus\"},{\"name\":\"Hard\"}]},{\"hash\":\"ffffffffffffffffffffffffffffffffffffffff\"},{\"key\":\"nohash\",\"songName\":\"skipped\"},null,{\"hash\":\"0000000000000000000000000000000000000001\",\"songName\":\"With score\",\"customData\":{\"scoreId\":123}}]}",
+   "c.bplist",
+   {
+    "id": null,
+    "local": true,
+    "type": "maps",
+    "title": "Other sync",
+    "author": "",
+    "description": "",
+    "cover": "",
+    "isPublic": false,
+    "role": "viewer",
+    "owner": null,
+    "itemCount": 3,
+    "items": [{"id":1,"hash":"abcdef0123456789abcdef0123456789abcdef01","key":"1a2b","songName":"Song","levelAuthorName":"Mapper","difficulties":[{"name":"ExpertPlus","characteristic":"Standard"},{"name":"Hard","characteristic":"Standard"}],"description":null},{"id":2,"hash":"ffffffffffffffffffffffffffffffffffffffff","key":null,"songName":"","levelAuthorName":"","difficulties":[],"description":null},{"id":3,"hash":"0000000000000000000000000000000000000001","key":null,"songName":"With score","levelAuthorName":"","difficulties":[],"description":null}]
+   }
+  ],
+  [
+   "{\"playlistAuthor\":\"me\",\"playlistDescription\":\"desc\",\"image\":\"base64,iVBORw0KGgo=\",\"songs\":[{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"key\":\"1a2b\",\"songName\":\"Song\",\"levelAuthorName\":\"Mapper\",\"difficulties\":[{\"characteristic\":\"Standard\",\"name\":\"ExpertPlus\"},{\"name\":\"Hard\"}]},{\"hash\":\"ffffffffffffffffffffffffffffffffffffffff\"},{\"key\":\"nohash\",\"songName\":\"skipped\"},null,{\"hash\":\"0000000000000000000000000000000000000001\",\"songName\":\"With score\",\"customData\":{\"scoreId\":123}}]}",
+   "My list.bplist",
+   {
+    "id": null,
+    "local": true,
+    "type": "maps",
+    "title": "My list",
+    "author": "me",
+    "description": "desc",
+    "cover": "data:image/png;base64,iVBORw0KGgo=",
+    "isPublic": false,
+    "role": "viewer",
+    "owner": null,
+    "itemCount": 3,
+    "items": [{"id":1,"hash":"abcdef0123456789abcdef0123456789abcdef01","key":"1a2b","songName":"Song","levelAuthorName":"Mapper","difficulties":[{"name":"ExpertPlus","characteristic":"Standard"},{"name":"Hard","characteristic":"Standard"}],"description":null},{"id":2,"hash":"ffffffffffffffffffffffffffffffffffffffff","key":null,"songName":"","levelAuthorName":"","difficulties":[],"description":null},{"id":3,"hash":"0000000000000000000000000000000000000001","key":null,"songName":"With score","levelAuthorName":"","difficulties":[],"description":null}]
+   }
+  ],
+  [
+   "{\"image\":\"data:image/jpeg;base64,/9j/\",\"songs\":[]}",
+   "Other.JSON",
+   {
+    "id": null,
+    "local": true,
+    "type": "maps",
+    "title": "Other",
+    "author": "",
+    "description": "",
+    "cover": "data:image/jpeg;base64,/9j/",
+    "isPublic": false,
+    "role": "viewer",
+    "owner": null,
+    "itemCount": 0,
+    "items": []
+   }
+  ],
+  [
+   "{\"image\":\"iVBORw0KGgo=\",\"songs\":[{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"key\":\"1a2b\",\"songName\":\"Song\",\"levelAuthorName\":\"Mapper\",\"difficulties\":[{\"characteristic\":\"Standard\",\"name\":\"ExpertPlus\"},{\"name\":\"Hard\"}]}]}",
+   "",
+   {
+    "id": null,
+    "local": true,
+    "type": "maps",
+    "title": "Playlist",
+    "author": "",
+    "description": "",
+    "cover": "data:image/png;base64,iVBORw0KGgo=",
+    "isPublic": false,
+    "role": "viewer",
+    "owner": null,
+    "itemCount": 1,
+    "items": [{"id":1,"hash":"abcdef0123456789abcdef0123456789abcdef01","key":"1a2b","songName":"Song","levelAuthorName":"Mapper","difficulties":[{"name":"ExpertPlus","characteristic":"Standard"},{"name":"Hard","characteristic":"Standard"}],"description":null}]
+   }
+  ],
+  [
+   "{\"playlistTitle\":\"\",\"songs\":[]}",
+   "x.txt",
+   {
+    "id": null,
+    "local": true,
+    "type": "maps",
+    "title": "x.txt",
+    "author": "",
+    "description": "",
+    "cover": "",
+    "isPublic": false,
+    "role": "viewer",
+    "owner": null,
+    "itemCount": 0,
+    "items": []
+   }
+  ]
+ ],
+ "picks": [
+  [
+   [],
+   "top",
+   null
+  ],
+  [
+   [],
+   "nomods",
+   null
+  ],
+  [
+   [],
+   "player",
+   null
+  ],
+  [
+   [
+    {"id":1,"modifiers":"FS"},
+    {"id":2,"modifiers":""},
+    {"id":3}
+   ],
+   "top",
+   {
+    "id": 1,
+    "modifiers": "FS"
+   }
+  ],
+  [
+   [
+    {"id":1,"modifiers":"FS"},
+    {"id":2,"modifiers":""},
+    {"id":3}
+   ],
+   "nomods",
+   {
+    "id": 2,
+    "modifiers": ""
+   }
+  ],
+  [
+   [
+    {"id":1,"modifiers":"FS"},
+    {"id":2,"modifiers":""},
+    {"id":3}
+   ],
+   "player",
+   {
+    "id": 2,
+    "modifiers": ""
+   }
+  ],
+  [
+   [
+    {"id":4}
+   ],
+   "top",
+   {
+    "id": 4
+   }
+  ],
+  [
+   [
+    {"id":4}
+   ],
+   "nomods",
+   {
+    "id": 4
+   }
+  ],
+  [
+   [
+    {"id":4}
+   ],
+   "player",
+   {
+    "id": 4
+   }
+  ],
+  [
+   [
+    {"id":5,"modifiers":"SF"}
+   ],
+   "top",
+   {
+    "id": 5,
+    "modifiers": "SF"
+   }
+  ],
+  [
+   [
+    {"id":5,"modifiers":"SF"}
+   ],
+   "nomods",
+   {
+    "id": 5,
+    "modifiers": "SF"
+   }
+  ],
+  [
+   [
+    {"id":5,"modifiers":"SF"}
+   ],
+   "player",
+   {
+    "id": 5,
+    "modifiers": "SF"
+   }
+  ]
+ ],
+ "bsorlists": [
+  [
+   "{\"playlistTitle\":\"Synced\",\"replays\":[{\"replayType\":\"score\",\"id\":4863480,\"description\":\"A note\",\"playerId\":\"76561198\",\"playerName\":\"Player\",\"leaderboardId\":\"1a2b3c91\",\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"songName\":\"Song\",\"levelAuthorName\":\"Mapper\",\"difficulty\":\"expertPlus\",\"characteristic\":\"Standard\",\"replayUrl\":\"https://cdn.replays.beatleader.com/4863480-76561198-ExpertPlus-Standard-ABCDEF.bsor\"},{\"replayType\":\"attempt\",\"id\":\"12\",\"description\":\"   \",\"playerId\":\"76561198\",\"playerName\":\"Player\",\"leaderboardId\":\"1a2b3c91\",\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"songName\":\"Song\",\"levelAuthorName\":\"Mapper\",\"difficulty\":\"expertPlus\",\"characteristic\":\"Standard\",\"replayUrl\":\" https://cdn.otherreplays.beatleader.com/12.bsortemp \"},{\"replayType\":\"ATTEMPT\",\"id\":13,\"description\":\"A note\",\"playerId\":\"76561198\",\"playerName\":\"Player\",\"leaderboardId\":\"1a2b3c91\",\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"songName\":\"Song\",\"levelAuthorName\":\"Mapper\",\"difficulty\":\"expertPlus\",\"characteristic\":\"Standard\",\"replayUrl\":\"http://cdn.otherreplays.beatleader.com/13.bsortemp\"},{\"replayType\":\"score\",\"id\":14},{\"replayType\":\"Score\",\"id\":\"+15\",\"playerName\":\"Only a name\",\"songName\":\"\",\"hash\":\"not a hash\",\"difficulty\":\"hard\",\"characteristic\":\"\"},{\"replayType\":\"score\",\"id\":1.5,\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\"},{\"replayType\":\"score\",\"id\":\"abc\",\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\"},{\"replayType\":\"clip\",\"id\":16,\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\"},{\"replayType\":\"score\",\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\"},null,7,\"text\",{\"replayType\":\"score\",\"id\":17,\"leaderboardId\":99,\"description\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"playerId\":5,\"playerName\":7}],\"customData\":{\"syncURL\":\"https://api.beatleader.com/playlist/guid/0123456789abcdef0123456789abcdef\",\"type\":\"replays\"}}",
+   "a.bsorlist",
+   {
+    "id": "0123456789abcdef0123456789abcdef"
+   }
+  ],
+  [
+   "{\"playlistTitle\":\"Mine\",\"playlistAuthor\":\"me\",\"playlistDescription\":\"desc\",\"image\":\"base64,iVBORw0KGgo=\",\"replays\":[{\"replayType\":\"score\",\"id\":4863480,\"description\":\"A note\",\"playerId\":\"76561198\",\"playerName\":\"Player\",\"leaderboardId\":\"1a2b3c91\",\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"songName\":\"Song\",\"levelAuthorName\":\"Mapper\",\"difficulty\":\"expertPlus\",\"characteristic\":\"Standard\",\"replayUrl\":\"https://cdn.replays.beatleader.com/4863480-76561198-ExpertPlus-Standard-ABCDEF.bsor\"},{\"replayType\":\"attempt\",\"id\":\"12\",\"description\":\"   \",\"playerId\":\"76561198\",\"playerName\":\"Player\",\"leaderboardId\":\"1a2b3c91\",\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"songName\":\"Song\",\"levelAuthorName\":\"Mapper\",\"difficulty\":\"expertPlus\",\"characteristic\":\"Standard\",\"replayUrl\":\" https://cdn.otherreplays.beatleader.com/12.bsortemp \"},{\"replayType\":\"ATTEMPT\",\"id\":13,\"description\":\"A note\",\"playerId\":\"76561198\",\"playerName\":\"Player\",\"leaderboardId\":\"1a2b3c91\",\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"songName\":\"Song\",\"levelAuthorName\":\"Mapper\",\"difficulty\":\"expertPlus\",\"characteristic\":\"Standard\",\"replayUrl\":\"http://cdn.otherreplays.beatleader.com/13.bsortemp\"},{\"replayType\":\"score\",\"id\":14},{\"replayType\":\"Score\",\"id\":\"+15\",\"playerName\":\"Only a name\",\"songName\":\"\",\"hash\":\"not a hash\",\"difficulty\":\"hard\",\"characteristic\":\"\"},{\"replayType\":\"score\",\"id\":1.5,\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\"},{\"replayType\":\"score\",\"id\":\"abc\",\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\"},{\"replayType\":\"clip\",\"id\":16,\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\"},{\"replayType\":\"score\",\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\"},null,7,\"text\",{\"replayType\":\"score\",\"id\":17,\"leaderboardId\":99,\"description\":\"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\",\"playerId\":5,\"playerName\":7}],\"customData\":{\"syncURL\":\"https://example.com/x/5\"}}",
+   "b.bsorlist",
+   {
+    "id": null,
+    "local": true,
+    "type": "replays",
+    "title": "Mine",
+    "author": "me",
+    "description": "desc",
+    "cover": "data:image/png;base64,iVBORw0KGgo=",
+    "isPublic": false,
+    "role": "viewer",
+    "owner": null,
+    "itemCount": 6,
+    "items": [{"id":1,"fromFile":true,"replayType":"score","replayId":4863480,"scoreId":4863480,"replay":"https://cdn.replays.beatleader.com/4863480-76561198-ExpertPlus-Standard-ABCDEF.bsor","hidden":false,"description":"A note","player":{"id":"76561198","name":"Player"},"leaderboard":{"id":"1a2b3c91","songName":"Song","author":"","mapper":"Mapper","coverImage":"https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.jpg","difficultyName":"ExpertPlus","modeName":"Standard","stars":null}},{"id":2,"fromFile":true,"replayType":"attempt","replayId":12,"scoreId":null,"replay":"https://cdn.otherreplays.beatleader.com/12.bsortemp","hidden":false,"description":null,"player":{"id":"76561198","name":"Player"},"leaderboard":{"id":"1a2b3c91","songName":"Song","author":"","mapper":"Mapper","coverImage":"https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.jpg","difficultyName":"ExpertPlus","modeName":"Standard","stars":null}},{"id":3,"fromFile":true,"replayType":"attempt","replayId":13,"scoreId":null,"replay":null,"hidden":true,"description":"A note","player":{"id":"76561198","name":"Player"},"leaderboard":{"id":"1a2b3c91","songName":"Song","author":"","mapper":"Mapper","coverImage":"https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.jpg","difficultyName":"ExpertPlus","modeName":"Standard","stars":null}},{"id":4,"fromFile":true,"replayType":"score","replayId":14,"scoreId":14,"replay":null,"hidden":true,"description":null,"player":null,"leaderboard":{"id":null,"songName":"Unknown map","author":"","mapper":"","coverImage":null,"difficultyName":"","modeName":"Standard","stars":null}},{"id":5,"fromFile":true,"replayType":"score","replayId":15,"scoreId":15,"replay":null,"hidden":false,"description":null,"player":{"id":null,"name":"Only a name"},"leaderboard":{"id":null,"songName":"Unknown map","author":"","mapper":"","coverImage":null,"difficultyName":"Hard","modeName":"Standard","stars":null}},{"id":6,"fromFile":true,"replayType":"score","replayId":17,"scoreId":17,"replay":null,"hidden":false,"description":"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","player":{"id":"5","name":"7"},"leaderboard":{"id":"99","songName":"Unknown map","author":"","mapper":"","coverImage":null,"difficultyName":"","modeName":"Standard","stars":null}}]
+   }
+  ],
+  [
+   "{\"replays\":[{\"replayType\":\"score\",\"id\":4863480,\"description\":\"A note\",\"playerId\":\"76561198\",\"playerName\":\"Player\",\"leaderboardId\":\"1a2b3c91\",\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"songName\":\"Song\",\"levelAuthorName\":\"Mapper\",\"difficulty\":\"expertPlus\",\"characteristic\":\"Standard\",\"replayUrl\":\"https://cdn.replays.beatleader.com/4863480-76561198-ExpertPlus-Standard-ABCDEF.bsor\"}]}",
+   "My replays.BSORLIST",
+   {
+    "id": null,
+    "local": true,
+    "type": "replays",
+    "title": "My replays",
+    "author": "",
+    "description": "",
+    "cover": "",
+    "isPublic": false,
+    "role": "viewer",
+    "owner": null,
+    "itemCount": 1,
+    "items": [{"id":1,"fromFile":true,"replayType":"score","replayId":4863480,"scoreId":4863480,"replay":"https://cdn.replays.beatleader.com/4863480-76561198-ExpertPlus-Standard-ABCDEF.bsor","hidden":false,"description":"A note","player":{"id":"76561198","name":"Player"},"leaderboard":{"id":"1a2b3c91","songName":"Song","author":"","mapper":"Mapper","coverImage":"https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.jpg","difficultyName":"ExpertPlus","modeName":"Standard","stars":null}}]
+   }
+  ],
+  [
+   "{\"replays\":[],\"image\":\"data:image/jpeg;base64,/9j/\"}",
+   "Other.json",
+   {
+    "id": null,
+    "local": true,
+    "type": "replays",
+    "title": "Other",
+    "author": "",
+    "description": "",
+    "cover": "data:image/jpeg;base64,/9j/",
+    "isPublic": false,
+    "role": "viewer",
+    "owner": null,
+    "itemCount": 0,
+    "items": []
+   }
+  ],
+  [
+   "{\"replays\":[]}",
+   "",
+   {
+    "id": null,
+    "local": true,
+    "type": "replays",
+    "title": "Playlist",
+    "author": "",
+    "description": "",
+    "cover": "",
+    "isPublic": false,
+    "role": "viewer",
+    "owner": null,
+    "itemCount": 0,
+    "items": []
+   }
+  ]
+ ]
+}

@@ -1,0 +1,2243 @@
+{
+ "requests": [
+  [
+   {
+    "_chroma": {"_disableChromaEvents":false,"_disableEnvironmentEnhancements":false,"_disableNoteColoring":false},
+    "_colors": {"_overrideDefaultColors":false},
+    "_environments": {"_overrideEnvironments":false},
+    "_graphics": {"_maxShockwaveParticles":0,"_mirrorGraphicsSettings":3},
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":"AllEffects","_hideNoteSpawnEffect":true}
+   },
+   "Easy",
+   {
+    "values": {"hideNoteSpawnEffect":true,"environmentEffects":"all","environment":"map","colorOverride":false,"mirrorQuality":"high","maxShockwaveParticles":"0","chromaEventsDisabled":false,"chromaEnvironmentDisabled":false,"chromaNoteColorsDisabled":false},
+    "sources": {"hideNoteSpawnEffect":"_playerOptions._hideNoteSpawnEffect: true","environmentEffects":"_playerOptions._environmentEffectsFilterDefaultPreset: \"AllEffects\"","environment":"_environments._overrideEnvironments: false","colorOverride":"_colors._overrideDefaultColors: false","mirrorQuality":"_graphics._mirrorGraphicsSettings: 3","maxShockwaveParticles":"_graphics._maxShockwaveParticles: 0","chromaEventsDisabled":"_chroma._disableChromaEvents: false","chromaEnvironmentDisabled":"_chroma._disableEnvironmentEnhancements: false","chromaNoteColorsDisabled":"_chroma._disableNoteColoring: false"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_chroma": {"_disableChromaEvents":false,"_disableEnvironmentEnhancements":false,"_disableNoteColoring":false},
+    "_colors": {"_overrideDefaultColors":false},
+    "_environments": {"_overrideEnvironments":false},
+    "_graphics": {"_maxShockwaveParticles":0,"_mirrorGraphicsSettings":3},
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":"AllEffects","_hideNoteSpawnEffect":true}
+   },
+   "Hard",
+   {
+    "values": {"hideNoteSpawnEffect":true,"environmentEffects":"all","environment":"map","colorOverride":false,"mirrorQuality":"high","maxShockwaveParticles":"0","chromaEventsDisabled":false,"chromaEnvironmentDisabled":false,"chromaNoteColorsDisabled":false},
+    "sources": {"hideNoteSpawnEffect":"_playerOptions._hideNoteSpawnEffect: true","environmentEffects":"_playerOptions._environmentEffectsFilterDefaultPreset: \"AllEffects\"","environment":"_environments._overrideEnvironments: false","colorOverride":"_colors._overrideDefaultColors: false","mirrorQuality":"_graphics._mirrorGraphicsSettings: 3","maxShockwaveParticles":"_graphics._maxShockwaveParticles: 0","chromaEventsDisabled":"_chroma._disableChromaEvents: false","chromaEnvironmentDisabled":"_chroma._disableEnvironmentEnhancements: false","chromaNoteColorsDisabled":"_chroma._disableNoteColoring: false"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_chroma": {"_disableChromaEvents":false,"_disableEnvironmentEnhancements":false,"_disableNoteColoring":false},
+    "_colors": {"_overrideDefaultColors":false},
+    "_environments": {"_overrideEnvironments":false},
+    "_graphics": {"_maxShockwaveParticles":0,"_mirrorGraphicsSettings":3},
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":"AllEffects","_hideNoteSpawnEffect":true}
+   },
+   "ExpertPlus",
+   {
+    "values": {"hideNoteSpawnEffect":true,"environment":"map","colorOverride":false,"mirrorQuality":"high","maxShockwaveParticles":"0","chromaEventsDisabled":false,"chromaEnvironmentDisabled":false,"chromaNoteColorsDisabled":false},
+    "sources": {"hideNoteSpawnEffect":"_playerOptions._hideNoteSpawnEffect: true","environment":"_environments._overrideEnvironments: false","colorOverride":"_colors._overrideDefaultColors: false","mirrorQuality":"_graphics._mirrorGraphicsSettings: 3","maxShockwaveParticles":"_graphics._maxShockwaveParticles: 0","chromaEventsDisabled":"_chroma._disableChromaEvents: false","chromaEnvironmentDisabled":"_chroma._disableEnvironmentEnhancements: false","chromaNoteColorsDisabled":"_chroma._disableNoteColoring: false"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_chroma": {"_disableChromaEvents":false,"_disableEnvironmentEnhancements":false,"_disableNoteColoring":false},
+    "_colors": {"_overrideDefaultColors":false},
+    "_environments": {"_overrideEnvironments":false},
+    "_graphics": {"_maxShockwaveParticles":0,"_mirrorGraphicsSettings":3},
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":"AllEffects","_hideNoteSpawnEffect":true}
+   },
+   "expertplus",
+   {
+    "values": {"hideNoteSpawnEffect":true,"environment":"map","colorOverride":false,"mirrorQuality":"high","maxShockwaveParticles":"0","chromaEventsDisabled":false,"chromaEnvironmentDisabled":false,"chromaNoteColorsDisabled":false},
+    "sources": {"hideNoteSpawnEffect":"_playerOptions._hideNoteSpawnEffect: true","environment":"_environments._overrideEnvironments: false","colorOverride":"_colors._overrideDefaultColors: false","mirrorQuality":"_graphics._mirrorGraphicsSettings: 3","maxShockwaveParticles":"_graphics._maxShockwaveParticles: 0","chromaEventsDisabled":"_chroma._disableChromaEvents: false","chromaEnvironmentDisabled":"_chroma._disableEnvironmentEnhancements: false","chromaNoteColorsDisabled":"_chroma._disableNoteColoring: false"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_chroma": {"_disableChromaEvents":false,"_disableEnvironmentEnhancements":false,"_disableNoteColoring":false},
+    "_colors": {"_overrideDefaultColors":false},
+    "_environments": {"_overrideEnvironments":false},
+    "_graphics": {"_maxShockwaveParticles":0,"_mirrorGraphicsSettings":3},
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":"AllEffects","_hideNoteSpawnEffect":true}
+   },
+   "",
+   {
+    "values": {"hideNoteSpawnEffect":true,"environmentEffects":"all","environment":"map","colorOverride":false,"mirrorQuality":"high","maxShockwaveParticles":"0","chromaEventsDisabled":false,"chromaEnvironmentDisabled":false,"chromaNoteColorsDisabled":false},
+    "sources": {"hideNoteSpawnEffect":"_playerOptions._hideNoteSpawnEffect: true","environmentEffects":"_playerOptions._environmentEffectsFilterDefaultPreset: \"AllEffects\"","environment":"_environments._overrideEnvironments: false","colorOverride":"_colors._overrideDefaultColors: false","mirrorQuality":"_graphics._mirrorGraphicsSettings: 3","maxShockwaveParticles":"_graphics._maxShockwaveParticles: 0","chromaEventsDisabled":"_chroma._disableChromaEvents: false","chromaEnvironmentDisabled":"_chroma._disableEnvironmentEnhancements: false","chromaNoteColorsDisabled":"_chroma._disableNoteColoring: false"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":"AllEffects","_environmentEffectsFilterExpertPlusPreset":"NoEffects"}
+   },
+   "Easy",
+   {
+    "values": {"environmentEffects":"all"},
+    "sources": {"environmentEffects":"_playerOptions._environmentEffectsFilterDefaultPreset: \"AllEffects\""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":"AllEffects","_environmentEffectsFilterExpertPlusPreset":"NoEffects"}
+   },
+   "Hard",
+   {
+    "values": {"environmentEffects":"all"},
+    "sources": {"environmentEffects":"_playerOptions._environmentEffectsFilterDefaultPreset: \"AllEffects\""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":"AllEffects","_environmentEffectsFilterExpertPlusPreset":"NoEffects"}
+   },
+   "ExpertPlus",
+   {
+    "values": {"environmentEffects":"none"},
+    "sources": {"environmentEffects":"_playerOptions._environmentEffectsFilterExpertPlusPreset: \"NoEffects\""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":"AllEffects","_environmentEffectsFilterExpertPlusPreset":"NoEffects"}
+   },
+   "expertplus",
+   {
+    "values": {"environmentEffects":"none"},
+    "sources": {"environmentEffects":"_playerOptions._environmentEffectsFilterExpertPlusPreset: \"NoEffects\""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":"AllEffects","_environmentEffectsFilterExpertPlusPreset":"NoEffects"}
+   },
+   "",
+   {
+    "values": {"environmentEffects":"all"},
+    "sources": {"environmentEffects":"_playerOptions._environmentEffectsFilterDefaultPreset: \"AllEffects\""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":"StrobeFilter"}
+   },
+   "Easy",
+   {
+    "values": {"environmentEffects":"strobeFilter"},
+    "sources": {"environmentEffects":"_playerOptions._environmentEffectsFilterDefaultPreset: \"StrobeFilter\""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":"StrobeFilter"}
+   },
+   "Hard",
+   {
+    "values": {"environmentEffects":"strobeFilter"},
+    "sources": {"environmentEffects":"_playerOptions._environmentEffectsFilterDefaultPreset: \"StrobeFilter\""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":"StrobeFilter"}
+   },
+   "ExpertPlus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":"StrobeFilter"}
+   },
+   "expertplus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":"StrobeFilter"}
+   },
+   "",
+   {
+    "values": {"environmentEffects":"strobeFilter"},
+    "sources": {"environmentEffects":"_playerOptions._environmentEffectsFilterDefaultPreset: \"StrobeFilter\""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_chroma": {"_disableEnvironmentEnhancements":false},
+    "_graphics": {"_mainEffectGraphicsSettings":1,"_maxShockwaveParticles":0,"_screenDisplacementEffectsEnabled":true},
+    "_modifiers": {"_noFailOn0Energy":true},
+    "_playerOptions": {"_leftHanded":false,"_noteJumpDurationTypeSettings":"Dynamic","_reduceDebris":false}
+   },
+   "Easy",
+   {
+    "values": {"reducedDebris":false,"mainEffect":true,"screenDisplacementEffects":true,"maxShockwaveParticles":"0","chromaEnvironmentDisabled":false},
+    "sources": {"reducedDebris":"_playerOptions._reduceDebris: false","mainEffect":"_graphics._mainEffectGraphicsSettings: 1","screenDisplacementEffects":"_graphics._screenDisplacementEffectsEnabled: true","maxShockwaveParticles":"_graphics._maxShockwaveParticles: 0","chromaEnvironmentDisabled":"_chroma._disableEnvironmentEnhancements: false"},
+    "skipped": [{"path":"_modifiers._noFailOn0Energy","value":true,"reason":"recorded in the replay (its modifiers)"},{"path":"_playerOptions._leftHanded","value":false,"reason":"recorded in the replay"},{"path":"_playerOptions._noteJumpDurationTypeSettings","value":"Dynamic","reason":"the replay's jump distance applies (Note jump: Recorded)"}],
+    "invalid": []
+   },
+   [
+    ["[Modifiers] No Fail","true","recorded in the replay (its modifiers)"],
+    ["[Player Options] Left Handed Mode","false","recorded in the replay"],
+    ["[Player Options] Jump Duration Type","\"Dynamic\"","the replay's jump distance applies (Note jump: Recorded)"]
+   ]
+  ],
+  [
+   {
+    "_chroma": {"_disableEnvironmentEnhancements":false},
+    "_graphics": {"_mainEffectGraphicsSettings":1,"_maxShockwaveParticles":0,"_screenDisplacementEffectsEnabled":true},
+    "_modifiers": {"_noFailOn0Energy":true},
+    "_playerOptions": {"_leftHanded":false,"_noteJumpDurationTypeSettings":"Dynamic","_reduceDebris":false}
+   },
+   "Hard",
+   {
+    "values": {"reducedDebris":false,"mainEffect":true,"screenDisplacementEffects":true,"maxShockwaveParticles":"0","chromaEnvironmentDisabled":false},
+    "sources": {"reducedDebris":"_playerOptions._reduceDebris: false","mainEffect":"_graphics._mainEffectGraphicsSettings: 1","screenDisplacementEffects":"_graphics._screenDisplacementEffectsEnabled: true","maxShockwaveParticles":"_graphics._maxShockwaveParticles: 0","chromaEnvironmentDisabled":"_chroma._disableEnvironmentEnhancements: false"},
+    "skipped": [{"path":"_modifiers._noFailOn0Energy","value":true,"reason":"recorded in the replay (its modifiers)"},{"path":"_playerOptions._leftHanded","value":false,"reason":"recorded in the replay"},{"path":"_playerOptions._noteJumpDurationTypeSettings","value":"Dynamic","reason":"the replay's jump distance applies (Note jump: Recorded)"}],
+    "invalid": []
+   },
+   [
+    ["[Modifiers] No Fail","true","recorded in the replay (its modifiers)"],
+    ["[Player Options] Left Handed Mode","false","recorded in the replay"],
+    ["[Player Options] Jump Duration Type","\"Dynamic\"","the replay's jump distance applies (Note jump: Recorded)"]
+   ]
+  ],
+  [
+   {
+    "_chroma": {"_disableEnvironmentEnhancements":false},
+    "_graphics": {"_mainEffectGraphicsSettings":1,"_maxShockwaveParticles":0,"_screenDisplacementEffectsEnabled":true},
+    "_modifiers": {"_noFailOn0Energy":true},
+    "_playerOptions": {"_leftHanded":false,"_noteJumpDurationTypeSettings":"Dynamic","_reduceDebris":false}
+   },
+   "ExpertPlus",
+   {
+    "values": {"reducedDebris":false,"mainEffect":true,"screenDisplacementEffects":true,"maxShockwaveParticles":"0","chromaEnvironmentDisabled":false},
+    "sources": {"reducedDebris":"_playerOptions._reduceDebris: false","mainEffect":"_graphics._mainEffectGraphicsSettings: 1","screenDisplacementEffects":"_graphics._screenDisplacementEffectsEnabled: true","maxShockwaveParticles":"_graphics._maxShockwaveParticles: 0","chromaEnvironmentDisabled":"_chroma._disableEnvironmentEnhancements: false"},
+    "skipped": [{"path":"_modifiers._noFailOn0Energy","value":true,"reason":"recorded in the replay (its modifiers)"},{"path":"_playerOptions._leftHanded","value":false,"reason":"recorded in the replay"},{"path":"_playerOptions._noteJumpDurationTypeSettings","value":"Dynamic","reason":"the replay's jump distance applies (Note jump: Recorded)"}],
+    "invalid": []
+   },
+   [
+    ["[Modifiers] No Fail","true","recorded in the replay (its modifiers)"],
+    ["[Player Options] Left Handed Mode","false","recorded in the replay"],
+    ["[Player Options] Jump Duration Type","\"Dynamic\"","the replay's jump distance applies (Note jump: Recorded)"]
+   ]
+  ],
+  [
+   {
+    "_chroma": {"_disableEnvironmentEnhancements":false},
+    "_graphics": {"_mainEffectGraphicsSettings":1,"_maxShockwaveParticles":0,"_screenDisplacementEffectsEnabled":true},
+    "_modifiers": {"_noFailOn0Energy":true},
+    "_playerOptions": {"_leftHanded":false,"_noteJumpDurationTypeSettings":"Dynamic","_reduceDebris":false}
+   },
+   "expertplus",
+   {
+    "values": {"reducedDebris":false,"mainEffect":true,"screenDisplacementEffects":true,"maxShockwaveParticles":"0","chromaEnvironmentDisabled":false},
+    "sources": {"reducedDebris":"_playerOptions._reduceDebris: false","mainEffect":"_graphics._mainEffectGraphicsSettings: 1","screenDisplacementEffects":"_graphics._screenDisplacementEffectsEnabled: true","maxShockwaveParticles":"_graphics._maxShockwaveParticles: 0","chromaEnvironmentDisabled":"_chroma._disableEnvironmentEnhancements: false"},
+    "skipped": [{"path":"_modifiers._noFailOn0Energy","value":true,"reason":"recorded in the replay (its modifiers)"},{"path":"_playerOptions._leftHanded","value":false,"reason":"recorded in the replay"},{"path":"_playerOptions._noteJumpDurationTypeSettings","value":"Dynamic","reason":"the replay's jump distance applies (Note jump: Recorded)"}],
+    "invalid": []
+   },
+   [
+    ["[Modifiers] No Fail","true","recorded in the replay (its modifiers)"],
+    ["[Player Options] Left Handed Mode","false","recorded in the replay"],
+    ["[Player Options] Jump Duration Type","\"Dynamic\"","the replay's jump distance applies (Note jump: Recorded)"]
+   ]
+  ],
+  [
+   {
+    "_chroma": {"_disableEnvironmentEnhancements":false},
+    "_graphics": {"_mainEffectGraphicsSettings":1,"_maxShockwaveParticles":0,"_screenDisplacementEffectsEnabled":true},
+    "_modifiers": {"_noFailOn0Energy":true},
+    "_playerOptions": {"_leftHanded":false,"_noteJumpDurationTypeSettings":"Dynamic","_reduceDebris":false}
+   },
+   "",
+   {
+    "values": {"reducedDebris":false,"mainEffect":true,"screenDisplacementEffects":true,"maxShockwaveParticles":"0","chromaEnvironmentDisabled":false},
+    "sources": {"reducedDebris":"_playerOptions._reduceDebris: false","mainEffect":"_graphics._mainEffectGraphicsSettings: 1","screenDisplacementEffects":"_graphics._screenDisplacementEffectsEnabled: true","maxShockwaveParticles":"_graphics._maxShockwaveParticles: 0","chromaEnvironmentDisabled":"_chroma._disableEnvironmentEnhancements: false"},
+    "skipped": [{"path":"_modifiers._noFailOn0Energy","value":true,"reason":"recorded in the replay (its modifiers)"},{"path":"_playerOptions._leftHanded","value":false,"reason":"recorded in the replay"},{"path":"_playerOptions._noteJumpDurationTypeSettings","value":"Dynamic","reason":"the replay's jump distance applies (Note jump: Recorded)"}],
+    "invalid": []
+   },
+   [
+    ["[Modifiers] No Fail","true","recorded in the replay (its modifiers)"],
+    ["[Player Options] Left Handed Mode","false","recorded in the replay"],
+    ["[Player Options] Jump Duration Type","\"Dynamic\"","the replay's jump distance applies (Note jump: Recorded)"]
+   ]
+  ],
+  [
+   {
+    "_graphics": {"_smokeGraphicsSettings":0}
+   },
+   "Easy",
+   {
+    "values": {"smokeGraphics":false},
+    "sources": {"smokeGraphics":"_graphics._smokeGraphicsSettings: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_smokeGraphicsSettings":0}
+   },
+   "Hard",
+   {
+    "values": {"smokeGraphics":false},
+    "sources": {"smokeGraphics":"_graphics._smokeGraphicsSettings: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_smokeGraphicsSettings":0}
+   },
+   "ExpertPlus",
+   {
+    "values": {"smokeGraphics":false},
+    "sources": {"smokeGraphics":"_graphics._smokeGraphicsSettings: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_smokeGraphicsSettings":0}
+   },
+   "expertplus",
+   {
+    "values": {"smokeGraphics":false},
+    "sources": {"smokeGraphics":"_graphics._smokeGraphicsSettings: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_smokeGraphicsSettings":0}
+   },
+   "",
+   {
+    "values": {"smokeGraphics":false},
+    "sources": {"smokeGraphics":"_graphics._smokeGraphicsSettings: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_colors": {"_overrideDefaultColors":true},
+    "_playerOptions": {"_noTextsAndHuds":true,"_sfxVolume":0,"_saberTrailIntensity":0}
+   },
+   "Easy",
+   {
+    "values": {"showHud":false,"saberTrailIntensity":0,"hitSoundMix":0,"colorOverride":true},
+    "sources": {"showHud":"_playerOptions._noTextsAndHuds: true","saberTrailIntensity":"_playerOptions._saberTrailIntensity: 0","hitSoundMix":"_playerOptions._sfxVolume: 0","colorOverride":"_colors._overrideDefaultColors: true"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_colors": {"_overrideDefaultColors":true},
+    "_playerOptions": {"_noTextsAndHuds":true,"_sfxVolume":0,"_saberTrailIntensity":0}
+   },
+   "Hard",
+   {
+    "values": {"showHud":false,"saberTrailIntensity":0,"hitSoundMix":0,"colorOverride":true},
+    "sources": {"showHud":"_playerOptions._noTextsAndHuds: true","saberTrailIntensity":"_playerOptions._saberTrailIntensity: 0","hitSoundMix":"_playerOptions._sfxVolume: 0","colorOverride":"_colors._overrideDefaultColors: true"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_colors": {"_overrideDefaultColors":true},
+    "_playerOptions": {"_noTextsAndHuds":true,"_sfxVolume":0,"_saberTrailIntensity":0}
+   },
+   "ExpertPlus",
+   {
+    "values": {"showHud":false,"saberTrailIntensity":0,"hitSoundMix":0,"colorOverride":true},
+    "sources": {"showHud":"_playerOptions._noTextsAndHuds: true","saberTrailIntensity":"_playerOptions._saberTrailIntensity: 0","hitSoundMix":"_playerOptions._sfxVolume: 0","colorOverride":"_colors._overrideDefaultColors: true"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_colors": {"_overrideDefaultColors":true},
+    "_playerOptions": {"_noTextsAndHuds":true,"_sfxVolume":0,"_saberTrailIntensity":0}
+   },
+   "expertplus",
+   {
+    "values": {"showHud":false,"saberTrailIntensity":0,"hitSoundMix":0,"colorOverride":true},
+    "sources": {"showHud":"_playerOptions._noTextsAndHuds: true","saberTrailIntensity":"_playerOptions._saberTrailIntensity: 0","hitSoundMix":"_playerOptions._sfxVolume: 0","colorOverride":"_colors._overrideDefaultColors: true"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_colors": {"_overrideDefaultColors":true},
+    "_playerOptions": {"_noTextsAndHuds":true,"_sfxVolume":0,"_saberTrailIntensity":0}
+   },
+   "",
+   {
+    "values": {"showHud":false,"saberTrailIntensity":0,"hitSoundMix":0,"colorOverride":true},
+    "sources": {"showHud":"_playerOptions._noTextsAndHuds: true","saberTrailIntensity":"_playerOptions._saberTrailIntensity: 0","hitSoundMix":"_playerOptions._sfxVolume: 0","colorOverride":"_colors._overrideDefaultColors: true"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_sfxVolume":1.4}
+   },
+   "Easy",
+   {
+    "values": {"hitSoundMix":1},
+    "sources": {"hitSoundMix":"_playerOptions._sfxVolume: 1.4"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_sfxVolume":1.4}
+   },
+   "Hard",
+   {
+    "values": {"hitSoundMix":1},
+    "sources": {"hitSoundMix":"_playerOptions._sfxVolume: 1.4"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_sfxVolume":1.4}
+   },
+   "ExpertPlus",
+   {
+    "values": {"hitSoundMix":1},
+    "sources": {"hitSoundMix":"_playerOptions._sfxVolume: 1.4"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_sfxVolume":1.4}
+   },
+   "expertplus",
+   {
+    "values": {"hitSoundMix":1},
+    "sources": {"hitSoundMix":"_playerOptions._sfxVolume: 1.4"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_sfxVolume":1.4}
+   },
+   "",
+   {
+    "values": {"hitSoundMix":1},
+    "sources": {"hitSoundMix":"_playerOptions._sfxVolume: 1.4"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_environments": {"_overrideEnvironmenrts":false},
+    "_graphics": {"_mainEffectGraphicsSetting":1}
+   },
+   "Easy",
+   {
+    "values": {"environment":"map"},
+    "sources": {"environment":"_environments._overrideEnvironments: absent (false)"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_environments": {"_overrideEnvironmenrts":false},
+    "_graphics": {"_mainEffectGraphicsSetting":1}
+   },
+   "Hard",
+   {
+    "values": {"environment":"map"},
+    "sources": {"environment":"_environments._overrideEnvironments: absent (false)"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_environments": {"_overrideEnvironmenrts":false},
+    "_graphics": {"_mainEffectGraphicsSetting":1}
+   },
+   "ExpertPlus",
+   {
+    "values": {"environment":"map"},
+    "sources": {"environment":"_environments._overrideEnvironments: absent (false)"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_environments": {"_overrideEnvironmenrts":false},
+    "_graphics": {"_mainEffectGraphicsSetting":1}
+   },
+   "expertplus",
+   {
+    "values": {"environment":"map"},
+    "sources": {"environment":"_environments._overrideEnvironments: absent (false)"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_environments": {"_overrideEnvironmenrts":false},
+    "_graphics": {"_mainEffectGraphicsSetting":1}
+   },
+   "",
+   {
+    "values": {"environment":"map"},
+    "sources": {"environment":"_environments._overrideEnvironments: absent (false)"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_colors": {}
+   },
+   "Easy",
+   {
+    "values": {"colorOverride":false},
+    "sources": {"colorOverride":"_colors._overrideDefaultColors: absent (false)"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_colors": {}
+   },
+   "Hard",
+   {
+    "values": {"colorOverride":false},
+    "sources": {"colorOverride":"_colors._overrideDefaultColors: absent (false)"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_colors": {}
+   },
+   "ExpertPlus",
+   {
+    "values": {"colorOverride":false},
+    "sources": {"colorOverride":"_colors._overrideDefaultColors: absent (false)"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_colors": {}
+   },
+   "expertplus",
+   {
+    "values": {"colorOverride":false},
+    "sources": {"colorOverride":"_colors._overrideDefaultColors: absent (false)"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_colors": {}
+   },
+   "",
+   {
+    "values": {"colorOverride":false},
+    "sources": {"colorOverride":"_colors._overrideDefaultColors: absent (false)"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_environments": {"_overrideEnvironments":true}
+   },
+   "Easy",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [{"path":"_environments._overrideEnvironments","value":true,"reason":"true: the viewer keeps no override environments"}],
+    "invalid": []
+   },
+   [
+    ["[Environments] Override Default Environments","true","true: the viewer keeps no override environments"]
+   ]
+  ],
+  [
+   {
+    "_environments": {"_overrideEnvironments":true}
+   },
+   "Hard",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [{"path":"_environments._overrideEnvironments","value":true,"reason":"true: the viewer keeps no override environments"}],
+    "invalid": []
+   },
+   [
+    ["[Environments] Override Default Environments","true","true: the viewer keeps no override environments"]
+   ]
+  ],
+  [
+   {
+    "_environments": {"_overrideEnvironments":true}
+   },
+   "ExpertPlus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [{"path":"_environments._overrideEnvironments","value":true,"reason":"true: the viewer keeps no override environments"}],
+    "invalid": []
+   },
+   [
+    ["[Environments] Override Default Environments","true","true: the viewer keeps no override environments"]
+   ]
+  ],
+  [
+   {
+    "_environments": {"_overrideEnvironments":true}
+   },
+   "expertplus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [{"path":"_environments._overrideEnvironments","value":true,"reason":"true: the viewer keeps no override environments"}],
+    "invalid": []
+   },
+   [
+    ["[Environments] Override Default Environments","true","true: the viewer keeps no override environments"]
+   ]
+  ],
+  [
+   {
+    "_environments": {"_overrideEnvironments":true}
+   },
+   "",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [{"path":"_environments._overrideEnvironments","value":true,"reason":"true: the viewer keeps no override environments"}],
+    "invalid": []
+   },
+   [
+    ["[Environments] Override Default Environments","true","true: the viewer keeps no override environments"]
+   ]
+  ],
+  [
+   {
+    "_graphics": {"_mainEffectGraphicsSettings":true}
+   },
+   "Easy",
+   {
+    "values": {"mainEffect":true},
+    "sources": {"mainEffect":"_graphics._mainEffectGraphicsSettings: true"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mainEffectGraphicsSettings":true}
+   },
+   "Hard",
+   {
+    "values": {"mainEffect":true},
+    "sources": {"mainEffect":"_graphics._mainEffectGraphicsSettings: true"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mainEffectGraphicsSettings":true}
+   },
+   "ExpertPlus",
+   {
+    "values": {"mainEffect":true},
+    "sources": {"mainEffect":"_graphics._mainEffectGraphicsSettings: true"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mainEffectGraphicsSettings":true}
+   },
+   "expertplus",
+   {
+    "values": {"mainEffect":true},
+    "sources": {"mainEffect":"_graphics._mainEffectGraphicsSettings: true"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mainEffectGraphicsSettings":true}
+   },
+   "",
+   {
+    "values": {"mainEffect":true},
+    "sources": {"mainEffect":"_graphics._mainEffectGraphicsSettings: true"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mainEffectGraphicsSettings":0}
+   },
+   "Easy",
+   {
+    "values": {"mainEffect":false},
+    "sources": {"mainEffect":"_graphics._mainEffectGraphicsSettings: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mainEffectGraphicsSettings":0}
+   },
+   "Hard",
+   {
+    "values": {"mainEffect":false},
+    "sources": {"mainEffect":"_graphics._mainEffectGraphicsSettings: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mainEffectGraphicsSettings":0}
+   },
+   "ExpertPlus",
+   {
+    "values": {"mainEffect":false},
+    "sources": {"mainEffect":"_graphics._mainEffectGraphicsSettings: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mainEffectGraphicsSettings":0}
+   },
+   "expertplus",
+   {
+    "values": {"mainEffect":false},
+    "sources": {"mainEffect":"_graphics._mainEffectGraphicsSettings: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mainEffectGraphicsSettings":0}
+   },
+   "",
+   {
+    "values": {"mainEffect":false},
+    "sources": {"mainEffect":"_graphics._mainEffectGraphicsSettings: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":"0","_smokeGraphicsSettings":"True"}
+   },
+   "Easy",
+   {
+    "values": {"mirrorQuality":"off","smokeGraphics":true},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: \"0\"","smokeGraphics":"_graphics._smokeGraphicsSettings: \"True\""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":"0","_smokeGraphicsSettings":"True"}
+   },
+   "Hard",
+   {
+    "values": {"mirrorQuality":"off","smokeGraphics":true},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: \"0\"","smokeGraphics":"_graphics._smokeGraphicsSettings: \"True\""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":"0","_smokeGraphicsSettings":"True"}
+   },
+   "ExpertPlus",
+   {
+    "values": {"mirrorQuality":"off","smokeGraphics":true},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: \"0\"","smokeGraphics":"_graphics._smokeGraphicsSettings: \"True\""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":"0","_smokeGraphicsSettings":"True"}
+   },
+   "expertplus",
+   {
+    "values": {"mirrorQuality":"off","smokeGraphics":true},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: \"0\"","smokeGraphics":"_graphics._smokeGraphicsSettings: \"True\""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":"0","_smokeGraphicsSettings":"True"}
+   },
+   "",
+   {
+    "values": {"mirrorQuality":"off","smokeGraphics":true},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: \"0\"","smokeGraphics":"_graphics._smokeGraphicsSettings: \"True\""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":1}
+   },
+   "Easy",
+   {
+    "values": {"mirrorQuality":"medium"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 1"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":1}
+   },
+   "Hard",
+   {
+    "values": {"mirrorQuality":"medium"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 1"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":1}
+   },
+   "ExpertPlus",
+   {
+    "values": {"mirrorQuality":"medium"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 1"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":1}
+   },
+   "expertplus",
+   {
+    "values": {"mirrorQuality":"medium"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 1"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":1}
+   },
+   "",
+   {
+    "values": {"mirrorQuality":"medium"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 1"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":2}
+   },
+   "Easy",
+   {
+    "values": {"mirrorQuality":"medium"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 2"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":2}
+   },
+   "Hard",
+   {
+    "values": {"mirrorQuality":"medium"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 2"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":2}
+   },
+   "ExpertPlus",
+   {
+    "values": {"mirrorQuality":"medium"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 2"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":2}
+   },
+   "expertplus",
+   {
+    "values": {"mirrorQuality":"medium"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 2"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":2}
+   },
+   "",
+   {
+    "values": {"mirrorQuality":"medium"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 2"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":2.5}
+   },
+   "Easy",
+   {
+    "values": {"mirrorQuality":"medium"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 2.5"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":2.5}
+   },
+   "Hard",
+   {
+    "values": {"mirrorQuality":"medium"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 2.5"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":2.5}
+   },
+   "ExpertPlus",
+   {
+    "values": {"mirrorQuality":"medium"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 2.5"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":2.5}
+   },
+   "expertplus",
+   {
+    "values": {"mirrorQuality":"medium"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 2.5"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":2.5}
+   },
+   "",
+   {
+    "values": {"mirrorQuality":"medium"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 2.5"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":3.5,"_maxShockwaveParticles":-0.5}
+   },
+   "Easy",
+   {
+    "values": {"mirrorQuality":"high","maxShockwaveParticles":"0"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 3.5","maxShockwaveParticles":"_graphics._maxShockwaveParticles: -0.5"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":3.5,"_maxShockwaveParticles":-0.5}
+   },
+   "Hard",
+   {
+    "values": {"mirrorQuality":"high","maxShockwaveParticles":"0"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 3.5","maxShockwaveParticles":"_graphics._maxShockwaveParticles: -0.5"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":3.5,"_maxShockwaveParticles":-0.5}
+   },
+   "ExpertPlus",
+   {
+    "values": {"mirrorQuality":"high","maxShockwaveParticles":"0"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 3.5","maxShockwaveParticles":"_graphics._maxShockwaveParticles: -0.5"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":3.5,"_maxShockwaveParticles":-0.5}
+   },
+   "expertplus",
+   {
+    "values": {"mirrorQuality":"high","maxShockwaveParticles":"0"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 3.5","maxShockwaveParticles":"_graphics._maxShockwaveParticles: -0.5"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":3.5,"_maxShockwaveParticles":-0.5}
+   },
+   "",
+   {
+    "values": {"mirrorQuality":"high","maxShockwaveParticles":"0"},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: 3.5","maxShockwaveParticles":"_graphics._maxShockwaveParticles: -0.5"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":" +2 ","_mainEffectGraphicsSettings":"-1","_smokeGraphicsSettings":" false "}
+   },
+   "Easy",
+   {
+    "values": {"mirrorQuality":"medium","mainEffect":true,"smokeGraphics":false},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: \" +2 \"","mainEffect":"_graphics._mainEffectGraphicsSettings: \"-1\"","smokeGraphics":"_graphics._smokeGraphicsSettings: \" false \""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":" +2 ","_mainEffectGraphicsSettings":"-1","_smokeGraphicsSettings":" false "}
+   },
+   "Hard",
+   {
+    "values": {"mirrorQuality":"medium","mainEffect":true,"smokeGraphics":false},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: \" +2 \"","mainEffect":"_graphics._mainEffectGraphicsSettings: \"-1\"","smokeGraphics":"_graphics._smokeGraphicsSettings: \" false \""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":" +2 ","_mainEffectGraphicsSettings":"-1","_smokeGraphicsSettings":" false "}
+   },
+   "ExpertPlus",
+   {
+    "values": {"mirrorQuality":"medium","mainEffect":true,"smokeGraphics":false},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: \" +2 \"","mainEffect":"_graphics._mainEffectGraphicsSettings: \"-1\"","smokeGraphics":"_graphics._smokeGraphicsSettings: \" false \""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":" +2 ","_mainEffectGraphicsSettings":"-1","_smokeGraphicsSettings":" false "}
+   },
+   "expertplus",
+   {
+    "values": {"mirrorQuality":"medium","mainEffect":true,"smokeGraphics":false},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: \" +2 \"","mainEffect":"_graphics._mainEffectGraphicsSettings: \"-1\"","smokeGraphics":"_graphics._smokeGraphicsSettings: \" false \""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_mirrorGraphicsSettings":" +2 ","_mainEffectGraphicsSettings":"-1","_smokeGraphicsSettings":" false "}
+   },
+   "",
+   {
+    "values": {"mirrorQuality":"medium","mainEffect":true,"smokeGraphics":false},
+    "sources": {"mirrorQuality":"_graphics._mirrorGraphicsSettings: \" +2 \"","mainEffect":"_graphics._mainEffectGraphicsSettings: \"-1\"","smokeGraphics":"_graphics._smokeGraphicsSettings: \" false \""},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_maxShockwaveParticles":2}
+   },
+   "Easy",
+   {
+    "values": {"maxShockwaveParticles":"1"},
+    "sources": {"maxShockwaveParticles":"_graphics._maxShockwaveParticles: 2"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_maxShockwaveParticles":2}
+   },
+   "Hard",
+   {
+    "values": {"maxShockwaveParticles":"1"},
+    "sources": {"maxShockwaveParticles":"_graphics._maxShockwaveParticles: 2"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_maxShockwaveParticles":2}
+   },
+   "ExpertPlus",
+   {
+    "values": {"maxShockwaveParticles":"1"},
+    "sources": {"maxShockwaveParticles":"_graphics._maxShockwaveParticles: 2"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_maxShockwaveParticles":2}
+   },
+   "expertplus",
+   {
+    "values": {"maxShockwaveParticles":"1"},
+    "sources": {"maxShockwaveParticles":"_graphics._maxShockwaveParticles: 2"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_maxShockwaveParticles":2}
+   },
+   "",
+   {
+    "values": {"maxShockwaveParticles":"1"},
+    "sources": {"maxShockwaveParticles":"_graphics._maxShockwaveParticles: 2"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_maxShockwaveParticles":0}
+   },
+   "Easy",
+   {
+    "values": {"maxShockwaveParticles":"0"},
+    "sources": {"maxShockwaveParticles":"_graphics._maxShockwaveParticles: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_maxShockwaveParticles":0}
+   },
+   "Hard",
+   {
+    "values": {"maxShockwaveParticles":"0"},
+    "sources": {"maxShockwaveParticles":"_graphics._maxShockwaveParticles: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_maxShockwaveParticles":0}
+   },
+   "ExpertPlus",
+   {
+    "values": {"maxShockwaveParticles":"0"},
+    "sources": {"maxShockwaveParticles":"_graphics._maxShockwaveParticles: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_maxShockwaveParticles":0}
+   },
+   "expertplus",
+   {
+    "values": {"maxShockwaveParticles":"0"},
+    "sources": {"maxShockwaveParticles":"_graphics._maxShockwaveParticles: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_maxShockwaveParticles":0}
+   },
+   "",
+   {
+    "values": {"maxShockwaveParticles":"0"},
+    "sources": {"maxShockwaveParticles":"_graphics._maxShockwaveParticles: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_screenDisplacementEffectsEnabled":0}
+   },
+   "Easy",
+   {
+    "values": {"screenDisplacementEffects":false},
+    "sources": {"screenDisplacementEffects":"_graphics._screenDisplacementEffectsEnabled: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_screenDisplacementEffectsEnabled":0}
+   },
+   "Hard",
+   {
+    "values": {"screenDisplacementEffects":false},
+    "sources": {"screenDisplacementEffects":"_graphics._screenDisplacementEffectsEnabled: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_screenDisplacementEffectsEnabled":0}
+   },
+   "ExpertPlus",
+   {
+    "values": {"screenDisplacementEffects":false},
+    "sources": {"screenDisplacementEffects":"_graphics._screenDisplacementEffectsEnabled: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_screenDisplacementEffectsEnabled":0}
+   },
+   "expertplus",
+   {
+    "values": {"screenDisplacementEffects":false},
+    "sources": {"screenDisplacementEffects":"_graphics._screenDisplacementEffectsEnabled: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": {"_screenDisplacementEffectsEnabled":0}
+   },
+   "",
+   {
+    "values": {"screenDisplacementEffects":false},
+    "sources": {"screenDisplacementEffects":"_graphics._screenDisplacementEffectsEnabled: 0"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_reduceDebris":"true","_hideNoteSpawnEffect":true},
+    "_chroma": {"_disableNoteColoring":1},
+    "_graphics": {"_mirrorGraphicsSettings":"high"}
+   },
+   "Easy",
+   {
+    "values": {"hideNoteSpawnEffect":true},
+    "sources": {"hideNoteSpawnEffect":"_playerOptions._hideNoteSpawnEffect: true"},
+    "skipped": [],
+    "invalid": [{"path":"_playerOptions._reduceDebris","value":"true"},{"path":"_graphics._mirrorGraphicsSettings","value":"high"},{"path":"_chroma._disableNoteColoring","value":1}]
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_reduceDebris":"true","_hideNoteSpawnEffect":true},
+    "_chroma": {"_disableNoteColoring":1},
+    "_graphics": {"_mirrorGraphicsSettings":"high"}
+   },
+   "Hard",
+   {
+    "values": {"hideNoteSpawnEffect":true},
+    "sources": {"hideNoteSpawnEffect":"_playerOptions._hideNoteSpawnEffect: true"},
+    "skipped": [],
+    "invalid": [{"path":"_playerOptions._reduceDebris","value":"true"},{"path":"_graphics._mirrorGraphicsSettings","value":"high"},{"path":"_chroma._disableNoteColoring","value":1}]
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_reduceDebris":"true","_hideNoteSpawnEffect":true},
+    "_chroma": {"_disableNoteColoring":1},
+    "_graphics": {"_mirrorGraphicsSettings":"high"}
+   },
+   "ExpertPlus",
+   {
+    "values": {"hideNoteSpawnEffect":true},
+    "sources": {"hideNoteSpawnEffect":"_playerOptions._hideNoteSpawnEffect: true"},
+    "skipped": [],
+    "invalid": [{"path":"_playerOptions._reduceDebris","value":"true"},{"path":"_graphics._mirrorGraphicsSettings","value":"high"},{"path":"_chroma._disableNoteColoring","value":1}]
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_reduceDebris":"true","_hideNoteSpawnEffect":true},
+    "_chroma": {"_disableNoteColoring":1},
+    "_graphics": {"_mirrorGraphicsSettings":"high"}
+   },
+   "expertplus",
+   {
+    "values": {"hideNoteSpawnEffect":true},
+    "sources": {"hideNoteSpawnEffect":"_playerOptions._hideNoteSpawnEffect: true"},
+    "skipped": [],
+    "invalid": [{"path":"_playerOptions._reduceDebris","value":"true"},{"path":"_graphics._mirrorGraphicsSettings","value":"high"},{"path":"_chroma._disableNoteColoring","value":1}]
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_reduceDebris":"true","_hideNoteSpawnEffect":true},
+    "_chroma": {"_disableNoteColoring":1},
+    "_graphics": {"_mirrorGraphicsSettings":"high"}
+   },
+   "",
+   {
+    "values": {"hideNoteSpawnEffect":true},
+    "sources": {"hideNoteSpawnEffect":"_playerOptions._hideNoteSpawnEffect: true"},
+    "skipped": [],
+    "invalid": [{"path":"_playerOptions._reduceDebris","value":"true"},{"path":"_graphics._mirrorGraphicsSettings","value":"high"},{"path":"_chroma._disableNoteColoring","value":1}]
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":1}
+   },
+   "Easy",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": [{"path":"_playerOptions._environmentEffectsFilterDefaultPreset","value":1}]
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":1}
+   },
+   "Hard",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": [{"path":"_playerOptions._environmentEffectsFilterDefaultPreset","value":1}]
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":1}
+   },
+   "ExpertPlus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":1}
+   },
+   "expertplus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_environmentEffectsFilterDefaultPreset":1}
+   },
+   "",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": [{"path":"_playerOptions._environmentEffectsFilterDefaultPreset","value":1}]
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_saberTrailIntensity":3}
+   },
+   "Easy",
+   {
+    "values": {"saberTrailIntensity":1},
+    "sources": {"saberTrailIntensity":"_playerOptions._saberTrailIntensity: 3"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_saberTrailIntensity":3}
+   },
+   "Hard",
+   {
+    "values": {"saberTrailIntensity":1},
+    "sources": {"saberTrailIntensity":"_playerOptions._saberTrailIntensity: 3"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_saberTrailIntensity":3}
+   },
+   "ExpertPlus",
+   {
+    "values": {"saberTrailIntensity":1},
+    "sources": {"saberTrailIntensity":"_playerOptions._saberTrailIntensity: 3"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_saberTrailIntensity":3}
+   },
+   "expertplus",
+   {
+    "values": {"saberTrailIntensity":1},
+    "sources": {"saberTrailIntensity":"_playerOptions._saberTrailIntensity: 3"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_saberTrailIntensity":3}
+   },
+   "",
+   {
+    "values": {"saberTrailIntensity":1},
+    "sources": {"saberTrailIntensity":"_playerOptions._saberTrailIntensity: 3"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_saberTrailIntensity":true,"_reduceDebris":0.5,"_noTextsAndHuds":null}
+   },
+   "Easy",
+   {
+    "values": {"reducedDebris":true,"saberTrailIntensity":1},
+    "sources": {"reducedDebris":"_playerOptions._reduceDebris: 0.5","saberTrailIntensity":"_playerOptions._saberTrailIntensity: true"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_saberTrailIntensity":true,"_reduceDebris":0.5,"_noTextsAndHuds":null}
+   },
+   "Hard",
+   {
+    "values": {"reducedDebris":true,"saberTrailIntensity":1},
+    "sources": {"reducedDebris":"_playerOptions._reduceDebris: 0.5","saberTrailIntensity":"_playerOptions._saberTrailIntensity: true"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_saberTrailIntensity":true,"_reduceDebris":0.5,"_noTextsAndHuds":null}
+   },
+   "ExpertPlus",
+   {
+    "values": {"reducedDebris":true,"saberTrailIntensity":1},
+    "sources": {"reducedDebris":"_playerOptions._reduceDebris: 0.5","saberTrailIntensity":"_playerOptions._saberTrailIntensity: true"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_saberTrailIntensity":true,"_reduceDebris":0.5,"_noTextsAndHuds":null}
+   },
+   "expertplus",
+   {
+    "values": {"reducedDebris":true,"saberTrailIntensity":1},
+    "sources": {"reducedDebris":"_playerOptions._reduceDebris: 0.5","saberTrailIntensity":"_playerOptions._saberTrailIntensity: true"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_playerOptions": {"_saberTrailIntensity":true,"_reduceDebris":0.5,"_noTextsAndHuds":null}
+   },
+   "",
+   {
+    "values": {"reducedDebris":true,"saberTrailIntensity":1},
+    "sources": {"reducedDebris":"_playerOptions._reduceDebris: 0.5","saberTrailIntensity":"_playerOptions._saberTrailIntensity: true"},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   null,
+   "Easy",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   null,
+   "Hard",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   null,
+   "ExpertPlus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   null,
+   "expertplus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   null,
+   "",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": 5
+   },
+   "Easy",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": 5
+   },
+   "Hard",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": 5
+   },
+   "ExpertPlus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": 5
+   },
+   "expertplus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_graphics": 5
+   },
+   "",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   [],
+   "Easy",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   [],
+   "Hard",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   [],
+   "ExpertPlus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   [],
+   "expertplus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   [],
+   "",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [],
+    "invalid": []
+   },
+   []
+  ],
+  [
+   {
+    "_countersPlus": {"_mainEnabled":false},
+    "_uiTweaks": {"_comboEnabled":false},
+    "_chroma": {"_forceZenModeWalls":true}
+   },
+   "Easy",
+   {
+    "values": {"zenWalls":"all"},
+    "sources": {"zenWalls":"_chroma._forceZenModeWalls: true"},
+    "skipped": [{"path":"_countersPlus._mainEnabled","value":false,"reason":"Counters+ is not part of the viewer's HUD"},{"path":"_uiTweaks._comboEnabled","value":false,"reason":"UITweaks is not part of the viewer's HUD"}],
+    "invalid": []
+   },
+   [
+    ["[Counters+] 1 setting","","Counters+ is not part of the viewer's HUD"],
+    ["[UITweaks] 1 setting","","UITweaks is not part of the viewer's HUD"]
+   ]
+  ],
+  [
+   {
+    "_countersPlus": {"_mainEnabled":false},
+    "_uiTweaks": {"_comboEnabled":false},
+    "_chroma": {"_forceZenModeWalls":true}
+   },
+   "Hard",
+   {
+    "values": {"zenWalls":"all"},
+    "sources": {"zenWalls":"_chroma._forceZenModeWalls: true"},
+    "skipped": [{"path":"_countersPlus._mainEnabled","value":false,"reason":"Counters+ is not part of the viewer's HUD"},{"path":"_uiTweaks._comboEnabled","value":false,"reason":"UITweaks is not part of the viewer's HUD"}],
+    "invalid": []
+   },
+   [
+    ["[Counters+] 1 setting","","Counters+ is not part of the viewer's HUD"],
+    ["[UITweaks] 1 setting","","UITweaks is not part of the viewer's HUD"]
+   ]
+  ],
+  [
+   {
+    "_countersPlus": {"_mainEnabled":false},
+    "_uiTweaks": {"_comboEnabled":false},
+    "_chroma": {"_forceZenModeWalls":true}
+   },
+   "ExpertPlus",
+   {
+    "values": {"zenWalls":"all"},
+    "sources": {"zenWalls":"_chroma._forceZenModeWalls: true"},
+    "skipped": [{"path":"_countersPlus._mainEnabled","value":false,"reason":"Counters+ is not part of the viewer's HUD"},{"path":"_uiTweaks._comboEnabled","value":false,"reason":"UITweaks is not part of the viewer's HUD"}],
+    "invalid": []
+   },
+   [
+    ["[Counters+] 1 setting","","Counters+ is not part of the viewer's HUD"],
+    ["[UITweaks] 1 setting","","UITweaks is not part of the viewer's HUD"]
+   ]
+  ],
+  [
+   {
+    "_countersPlus": {"_mainEnabled":false},
+    "_uiTweaks": {"_comboEnabled":false},
+    "_chroma": {"_forceZenModeWalls":true}
+   },
+   "expertplus",
+   {
+    "values": {"zenWalls":"all"},
+    "sources": {"zenWalls":"_chroma._forceZenModeWalls: true"},
+    "skipped": [{"path":"_countersPlus._mainEnabled","value":false,"reason":"Counters+ is not part of the viewer's HUD"},{"path":"_uiTweaks._comboEnabled","value":false,"reason":"UITweaks is not part of the viewer's HUD"}],
+    "invalid": []
+   },
+   [
+    ["[Counters+] 1 setting","","Counters+ is not part of the viewer's HUD"],
+    ["[UITweaks] 1 setting","","UITweaks is not part of the viewer's HUD"]
+   ]
+  ],
+  [
+   {
+    "_countersPlus": {"_mainEnabled":false},
+    "_uiTweaks": {"_comboEnabled":false},
+    "_chroma": {"_forceZenModeWalls":true}
+   },
+   "",
+   {
+    "values": {"zenWalls":"all"},
+    "sources": {"zenWalls":"_chroma._forceZenModeWalls: true"},
+    "skipped": [{"path":"_countersPlus._mainEnabled","value":false,"reason":"Counters+ is not part of the viewer's HUD"},{"path":"_uiTweaks._comboEnabled","value":false,"reason":"UITweaks is not part of the viewer's HUD"}],
+    "invalid": []
+   },
+   [
+    ["[Counters+] 1 setting","","Counters+ is not part of the viewer's HUD"],
+    ["[UITweaks] 1 setting","","UITweaks is not part of the viewer's HUD"]
+   ]
+  ],
+  [
+   {
+    "_uiTweaks": {"_comboEnabled":false,"_energyEnabled":false},
+    "_modifiers": {"_noFailOn0Energy":true,"_songSpeed":"Faster"},
+    "_playerOptions": {"_leftHanded":false,"_playerHeight":1.8,"_adaptiveSfx":2},
+    "_noteTweaks": {"_x":1},
+    "_graphics": {"_burnMarkTrailsEnabled":true}
+   },
+   "Easy",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [{"path":"_uiTweaks._comboEnabled","value":false,"reason":"UITweaks is not part of the viewer's HUD"},{"path":"_uiTweaks._energyEnabled","value":false,"reason":"UITweaks is not part of the viewer's HUD"},{"path":"_modifiers._noFailOn0Energy","value":true,"reason":"recorded in the replay (its modifiers)"},{"path":"_modifiers._songSpeed","value":"Faster","reason":"recorded in the replay (its modifiers)"},{"path":"_playerOptions._leftHanded","value":false,"reason":"recorded in the replay"},{"path":"_playerOptions._playerHeight","value":1.8,"reason":"recorded in the replay"},{"path":"_playerOptions._adaptiveSfx","value":2,"reason":"the viewer's hit sounds are its own mix"},{"path":"_noteTweaks._x","value":1,"reason":"NoteTweaks is not part of the viewer"},{"path":"_graphics._burnMarkTrailsEnabled","value":true,"reason":"the viewer draws no saber burn marks"}],
+    "invalid": []
+   },
+   [
+    ["[Modifiers] No Fail","true","recorded in the replay (its modifiers)"],
+    ["[Modifiers] Song Speed","\"Faster\"","recorded in the replay (its modifiers)"],
+    ["[Player Options] Left Handed Mode","false","recorded in the replay"],
+    ["[Player Options] Player Height","1.8","recorded in the replay"],
+    ["[Player Options] Adaptive SFX","2","the viewer's hit sounds are its own mix"],
+    ["[Graphics] Burn Mark Trails","true","the viewer draws no saber burn marks"],
+    ["[UITweaks] 2 settings","","UITweaks is not part of the viewer's HUD"],
+    ["[NoteTweaks] 1 setting","","NoteTweaks is not part of the viewer"]
+   ]
+  ],
+  [
+   {
+    "_uiTweaks": {"_comboEnabled":false,"_energyEnabled":false},
+    "_modifiers": {"_noFailOn0Energy":true,"_songSpeed":"Faster"},
+    "_playerOptions": {"_leftHanded":false,"_playerHeight":1.8,"_adaptiveSfx":2},
+    "_noteTweaks": {"_x":1},
+    "_graphics": {"_burnMarkTrailsEnabled":true}
+   },
+   "Hard",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [{"path":"_uiTweaks._comboEnabled","value":false,"reason":"UITweaks is not part of the viewer's HUD"},{"path":"_uiTweaks._energyEnabled","value":false,"reason":"UITweaks is not part of the viewer's HUD"},{"path":"_modifiers._noFailOn0Energy","value":true,"reason":"recorded in the replay (its modifiers)"},{"path":"_modifiers._songSpeed","value":"Faster","reason":"recorded in the replay (its modifiers)"},{"path":"_playerOptions._leftHanded","value":false,"reason":"recorded in the replay"},{"path":"_playerOptions._playerHeight","value":1.8,"reason":"recorded in the replay"},{"path":"_playerOptions._adaptiveSfx","value":2,"reason":"the viewer's hit sounds are its own mix"},{"path":"_noteTweaks._x","value":1,"reason":"NoteTweaks is not part of the viewer"},{"path":"_graphics._burnMarkTrailsEnabled","value":true,"reason":"the viewer draws no saber burn marks"}],
+    "invalid": []
+   },
+   [
+    ["[Modifiers] No Fail","true","recorded in the replay (its modifiers)"],
+    ["[Modifiers] Song Speed","\"Faster\"","recorded in the replay (its modifiers)"],
+    ["[Player Options] Left Handed Mode","false","recorded in the replay"],
+    ["[Player Options] Player Height","1.8","recorded in the replay"],
+    ["[Player Options] Adaptive SFX","2","the viewer's hit sounds are its own mix"],
+    ["[Graphics] Burn Mark Trails","true","the viewer draws no saber burn marks"],
+    ["[UITweaks] 2 settings","","UITweaks is not part of the viewer's HUD"],
+    ["[NoteTweaks] 1 setting","","NoteTweaks is not part of the viewer"]
+   ]
+  ],
+  [
+   {
+    "_uiTweaks": {"_comboEnabled":false,"_energyEnabled":false},
+    "_modifiers": {"_noFailOn0Energy":true,"_songSpeed":"Faster"},
+    "_playerOptions": {"_leftHanded":false,"_playerHeight":1.8,"_adaptiveSfx":2},
+    "_noteTweaks": {"_x":1},
+    "_graphics": {"_burnMarkTrailsEnabled":true}
+   },
+   "ExpertPlus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [{"path":"_uiTweaks._comboEnabled","value":false,"reason":"UITweaks is not part of the viewer's HUD"},{"path":"_uiTweaks._energyEnabled","value":false,"reason":"UITweaks is not part of the viewer's HUD"},{"path":"_modifiers._noFailOn0Energy","value":true,"reason":"recorded in the replay (its modifiers)"},{"path":"_modifiers._songSpeed","value":"Faster","reason":"recorded in the replay (its modifiers)"},{"path":"_playerOptions._leftHanded","value":false,"reason":"recorded in the replay"},{"path":"_playerOptions._playerHeight","value":1.8,"reason":"recorded in the replay"},{"path":"_playerOptions._adaptiveSfx","value":2,"reason":"the viewer's hit sounds are its own mix"},{"path":"_noteTweaks._x","value":1,"reason":"NoteTweaks is not part of the viewer"},{"path":"_graphics._burnMarkTrailsEnabled","value":true,"reason":"the viewer draws no saber burn marks"}],
+    "invalid": []
+   },
+   [
+    ["[Modifiers] No Fail","true","recorded in the replay (its modifiers)"],
+    ["[Modifiers] Song Speed","\"Faster\"","recorded in the replay (its modifiers)"],
+    ["[Player Options] Left Handed Mode","false","recorded in the replay"],
+    ["[Player Options] Player Height","1.8","recorded in the replay"],
+    ["[Player Options] Adaptive SFX","2","the viewer's hit sounds are its own mix"],
+    ["[Graphics] Burn Mark Trails","true","the viewer draws no saber burn marks"],
+    ["[UITweaks] 2 settings","","UITweaks is not part of the viewer's HUD"],
+    ["[NoteTweaks] 1 setting","","NoteTweaks is not part of the viewer"]
+   ]
+  ],
+  [
+   {
+    "_uiTweaks": {"_comboEnabled":false,"_energyEnabled":false},
+    "_modifiers": {"_noFailOn0Energy":true,"_songSpeed":"Faster"},
+    "_playerOptions": {"_leftHanded":false,"_playerHeight":1.8,"_adaptiveSfx":2},
+    "_noteTweaks": {"_x":1},
+    "_graphics": {"_burnMarkTrailsEnabled":true}
+   },
+   "expertplus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [{"path":"_uiTweaks._comboEnabled","value":false,"reason":"UITweaks is not part of the viewer's HUD"},{"path":"_uiTweaks._energyEnabled","value":false,"reason":"UITweaks is not part of the viewer's HUD"},{"path":"_modifiers._noFailOn0Energy","value":true,"reason":"recorded in the replay (its modifiers)"},{"path":"_modifiers._songSpeed","value":"Faster","reason":"recorded in the replay (its modifiers)"},{"path":"_playerOptions._leftHanded","value":false,"reason":"recorded in the replay"},{"path":"_playerOptions._playerHeight","value":1.8,"reason":"recorded in the replay"},{"path":"_playerOptions._adaptiveSfx","value":2,"reason":"the viewer's hit sounds are its own mix"},{"path":"_noteTweaks._x","value":1,"reason":"NoteTweaks is not part of the viewer"},{"path":"_graphics._burnMarkTrailsEnabled","value":true,"reason":"the viewer draws no saber burn marks"}],
+    "invalid": []
+   },
+   [
+    ["[Modifiers] No Fail","true","recorded in the replay (its modifiers)"],
+    ["[Modifiers] Song Speed","\"Faster\"","recorded in the replay (its modifiers)"],
+    ["[Player Options] Left Handed Mode","false","recorded in the replay"],
+    ["[Player Options] Player Height","1.8","recorded in the replay"],
+    ["[Player Options] Adaptive SFX","2","the viewer's hit sounds are its own mix"],
+    ["[Graphics] Burn Mark Trails","true","the viewer draws no saber burn marks"],
+    ["[UITweaks] 2 settings","","UITweaks is not part of the viewer's HUD"],
+    ["[NoteTweaks] 1 setting","","NoteTweaks is not part of the viewer"]
+   ]
+  ],
+  [
+   {
+    "_uiTweaks": {"_comboEnabled":false,"_energyEnabled":false},
+    "_modifiers": {"_noFailOn0Energy":true,"_songSpeed":"Faster"},
+    "_playerOptions": {"_leftHanded":false,"_playerHeight":1.8,"_adaptiveSfx":2},
+    "_noteTweaks": {"_x":1},
+    "_graphics": {"_burnMarkTrailsEnabled":true}
+   },
+   "",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [{"path":"_uiTweaks._comboEnabled","value":false,"reason":"UITweaks is not part of the viewer's HUD"},{"path":"_uiTweaks._energyEnabled","value":false,"reason":"UITweaks is not part of the viewer's HUD"},{"path":"_modifiers._noFailOn0Energy","value":true,"reason":"recorded in the replay (its modifiers)"},{"path":"_modifiers._songSpeed","value":"Faster","reason":"recorded in the replay (its modifiers)"},{"path":"_playerOptions._leftHanded","value":false,"reason":"recorded in the replay"},{"path":"_playerOptions._playerHeight","value":1.8,"reason":"recorded in the replay"},{"path":"_playerOptions._adaptiveSfx","value":2,"reason":"the viewer's hit sounds are its own mix"},{"path":"_noteTweaks._x","value":1,"reason":"NoteTweaks is not part of the viewer"},{"path":"_graphics._burnMarkTrailsEnabled","value":true,"reason":"the viewer draws no saber burn marks"}],
+    "invalid": []
+   },
+   [
+    ["[Modifiers] No Fail","true","recorded in the replay (its modifiers)"],
+    ["[Modifiers] Song Speed","\"Faster\"","recorded in the replay (its modifiers)"],
+    ["[Player Options] Left Handed Mode","false","recorded in the replay"],
+    ["[Player Options] Player Height","1.8","recorded in the replay"],
+    ["[Player Options] Adaptive SFX","2","the viewer's hit sounds are its own mix"],
+    ["[Graphics] Burn Mark Trails","true","the viewer draws no saber burn marks"],
+    ["[UITweaks] 2 settings","","UITweaks is not part of the viewer's HUD"],
+    ["[NoteTweaks] 1 setting","","NoteTweaks is not part of the viewer"]
+   ]
+  ],
+  [
+   {
+    "_playerOptions": {"_unknownField":1},
+    "_somethingElse": {"_a":1},
+    "_environments": {"_overrideEnvironments":1}
+   },
+   "Easy",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [{"path":"_environments._overrideEnvironments","value":1,"reason":"true: the viewer keeps no override environments"}],
+    "invalid": []
+   },
+   [
+    ["[Environments] Override Default Environments","1","true: the viewer keeps no override environments"]
+   ]
+  ],
+  [
+   {
+    "_playerOptions": {"_unknownField":1},
+    "_somethingElse": {"_a":1},
+    "_environments": {"_overrideEnvironments":1}
+   },
+   "Hard",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [{"path":"_environments._overrideEnvironments","value":1,"reason":"true: the viewer keeps no override environments"}],
+    "invalid": []
+   },
+   [
+    ["[Environments] Override Default Environments","1","true: the viewer keeps no override environments"]
+   ]
+  ],
+  [
+   {
+    "_playerOptions": {"_unknownField":1},
+    "_somethingElse": {"_a":1},
+    "_environments": {"_overrideEnvironments":1}
+   },
+   "ExpertPlus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [{"path":"_environments._overrideEnvironments","value":1,"reason":"true: the viewer keeps no override environments"}],
+    "invalid": []
+   },
+   [
+    ["[Environments] Override Default Environments","1","true: the viewer keeps no override environments"]
+   ]
+  ],
+  [
+   {
+    "_playerOptions": {"_unknownField":1},
+    "_somethingElse": {"_a":1},
+    "_environments": {"_overrideEnvironments":1}
+   },
+   "expertplus",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [{"path":"_environments._overrideEnvironments","value":1,"reason":"true: the viewer keeps no override environments"}],
+    "invalid": []
+   },
+   [
+    ["[Environments] Override Default Environments","1","true: the viewer keeps no override environments"]
+   ]
+  ],
+  [
+   {
+    "_playerOptions": {"_unknownField":1},
+    "_somethingElse": {"_a":1},
+    "_environments": {"_overrideEnvironments":1}
+   },
+   "",
+   {
+    "values": {},
+    "sources": {},
+    "skipped": [{"path":"_environments._overrideEnvironments","value":1,"reason":"true: the viewer keeps no override environments"}],
+    "invalid": []
+   },
+   [
+    ["[Environments] Override Default Environments","1","true: the viewer keeps no override environments"]
+   ]
+  ]
+ ],
+ "marks": [
+  [
+   null,
+   {}
+  ],
+  [
+   {},
+   {}
+  ],
+  [
+   {
+    "settings": []
+   },
+   {}
+  ],
+  [
+   {
+    "settings": ["notes"]
+   },
+   {
+    "notes": {"text":"Set by this Vivify map: its own notes, bombs and chains are drawn instead of the game's; the note size and highlights do not apply to them.","lock":true}
+   }
+  ],
+  [
+   {
+    "settings": ["trailType","trailLength","tipTrail","saberWidth","noteScale"]
+   },
+   {
+    "trailType": {"text":"This Vivify map draws its own saber trails: every trail type shows them; None hides all trails.","lock":false},
+    "trailLength": {"text":"Set by this Vivify map: it draws its own saber trails, at the game's length and width, whatever the trail style, length, width or tip trail.","lock":true},
+    "tipTrail": {"text":"Set by this Vivify map: it draws its own saber trails, at the game's length and width, whatever the trail style, length, width or tip trail.","lock":true},
+    "saberWidth": {"text":"Set by this Vivify map: its own sabers are drawn at their own size.","lock":true},
+    "noteScale": {"text":"Set by this Vivify map.","lock":true}
+   }
+  ],
+  [
+   {
+    "settings": ["goodTdColor","badTdColor","gameTrailLength","trailWidth","notes","trailType"]
+   },
+   {
+    "goodTdColor": {"text":"Set by this Vivify map: it draws its own saber trails, at the game's length and width, whatever the trail style, length, width or tip trail.","lock":true},
+    "badTdColor": {"text":"Set by this Vivify map: it draws its own saber trails, at the game's length and width, whatever the trail style, length, width or tip trail.","lock":true},
+    "gameTrailLength": {"text":"Set by this Vivify map: it draws its own saber trails, at the game's length and width, whatever the trail style, length, width or tip trail.","lock":true},
+    "trailWidth": {"text":"Set by this Vivify map: it draws its own saber trails, at the game's length and width, whatever the trail style, length, width or tip trail.","lock":true},
+    "notes": {"text":"Set by this Vivify map: its own notes, bombs and chains are drawn instead of the game's; the note size and highlights do not apply to them.","lock":true},
+    "trailType": {"text":"This Vivify map draws its own saber trails: every trail type shows them; None hides all trails.","lock":false}
+   }
+  ]
+ ]
+}

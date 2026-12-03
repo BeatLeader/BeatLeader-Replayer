@@ -1,0 +1,65 @@
+# Builds web/pkg and deploys the viewer to the Cloudflare Worker of wrangler.jsonc.
+# Repository secrets:
+#   CLOUDFLARE_API_TOKEN   "Edit Cloudflare Workers" template token for the account and the beatleader.com zone
+#   CLOUDFLARE_ACCOUNT_ID  that account's id
+# The game-derived data is not in the repo: upload data-upload/ (tools/data_manifest.py) to cdn.envs.beatleader.com
+# before pushing a new web/data.js.
+name: Deploy
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+# a newer push waits for the running deploy
+concurrency:
+  group: deploy
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      # rust-toolchain.toml's channel and wasm32 target
+      - name: Rust toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      # the local build's version; it fetches the wasm-bindgen CLI matching Cargo.lock
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: wasm-pack@0.13.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+
+      - name: Check the page's scripts
+        run: for f in web/*.js; do node --check "$f"; done
+
+      - name: Build web/pkg
+        run: wasm-pack build crates/bsr-web --target web --out-dir ../../web/pkg --release
+
+      # the Vivify converter, loaded only for difficulties requiring Vivify
+      - name: Build web/pkg-vivify
+        run: wasm-pack build crates/bsr-vivify-web --target web --out-dir ../../web/pkg-vivify --release
+
+      # not game-derived: built here and deployed with the page
+      - name: Build the classic environment pack
+        run: cargo run --release -p bsr-classic
+
+      # ?v=<commit> on every same-origin module / wasm URL (Safari ran cached modulepreloads of older modules next to a
+      # new wasm: a black page); fails on any relative .js / .wasm reference left unversioned
+      - name: Version the module URLs
+        run: node tools/version_modules.mjs web "${GITHUB_SHA::8}"
+
+      - name: Deploy
+        uses: cloudflare/wrangler-action@v3
+        with:
+          apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          wranglerVersion: "4"
+          command: deploy

@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!-- (TestFlight 1) xcodebuild -exportArchive's options for TestFlight / the App Store (docs/Native.md 27); the keys as
+     `xcodebuild -help` (Xcode 27.2) lists them under "Available keys for -exportOptionsPlist".
+     - method app-store-connect, destination upload: Xcode signs the archive for distribution (automatic signing: it
+       makes the Apple Distribution certificate and the App Store profile when missing) and uploads it to App Store
+       Connect. testflight-upload.sh first exports a local copy (destination export) to check its entitlements.
+     - manageAppVersionAndBuildNumber false: the build number is the project's CURRENT_PROJECT_VERSION, unchanged
+       (it must be higher for every upload).
+     - uploadSymbols true: the dSYMs in the archive go with it (cargo's release build has no debug info, so none yet).
+     - testFlightInternalTestingOnly false: the build may go to external testers too. -->
+<plist version="1.0">
+<dict>
+	<key>method</key>
+	<string>app-store-connect</string>
+	<key>destination</key>
+	<string>upload</string>
+	<key>teamID</key>
+	<string>KMC5NA9YG7</string>
+	<key>signingStyle</key>
+	<string>automatic</string>
+	<key>uploadSymbols</key>
+	<true/>
+	<key>manageAppVersionAndBuildNumber</key>
+	<false/>
+	<key>testFlightInternalTestingOnly</key>
+	<false/>
+</dict>
+</plist>
