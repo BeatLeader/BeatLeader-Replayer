@@ -1052,7 +1052,7 @@ function resetPage(l) {
 }
 
 // A load's own URL parameters (?env= stays: beside a replay it is the page's environment choice).
-const REPLAY_URL_PARAMS = ['scoreId', 'link', 'is', 'hm', 'playerID', 'id', 'hash', 'difficulty', 'mode', 'context', 'time', 'speed', 'jd', 'mapLink', 'songLink', 'playlist', 'map', 'bsor', 't', 'live', 'tarfPath', 'tarfpath'];
+const REPLAY_URL_PARAMS = ['scoreId', 'link', 'is', 'hm', 'playerID', 'id', 'hash', 'difficulty', 'mode', 'context', 'time', 'speed', 'jd', 'mapLink', 'songLink', 'playlist', 'map', 'bsor', 't', 'live', 'tarfPath', 'tarfpath', 'taLive', 'taSocket', 'liveSource', 'livesource', 'playerId', 'playerid'];
 
 function replayUrl(source) {
 	const p = new URLSearchParams(location.search);
@@ -1264,12 +1264,13 @@ function openPreview(source, {difficulty = null, mode = null, updateUrl = true, 
 }
 
 // The live view (?live=): its loads are newLoad's, marked `l.live`.
-async function startLive(playerId) {
+async function startLive(playerId, options = null) {
+	leaveLive();
 	const start = ++liveStarts;
 	currentSource = null;
 	// the cards show before any load
 	startPage.hide();
-	const m = await import('./live.js');
+	const m = await (options ? import('./ta-live.js') : import('./live.js'));
 	// left before the module came
 	if (start !== liveStarts) return;
 	// a map's environment from its info.dat, its pack started ahead
@@ -1280,7 +1281,8 @@ async function startLive(playerId) {
 		startPack(pack);
 		return {scene, pack};
 	};
-	liveView = new m.LiveView({params, settings, song, player: () => player, load: () => load, pending: () => pending, dropPending, newLoad, seek, currentTime, duration, notify: ui.notify, hitSoundsRefresh: () => hitSounds.refreshTimes(true), mark, loadedEnv: () => loadedEnv, envOfInfo, packOf: scene => envOverride(settings) || packOf(scenes, scene)});
+	const Live = options ? m.TaLiveView : m.LiveView;
+	liveView = new Live({params, settings, song, player: () => player, load: () => load, pending: () => pending, dropPending, newLoad, seek, currentTime, duration, notify: ui.notify, hitSoundsRefresh: () => hitSounds.refreshTimes(true), mark, loadedEnv: () => loadedEnv, envOfInfo, packOf: scene => envOverride(settings) || packOf(scenes, scene)}, options || {});
 	bsr.live = liveView;
 	liveView.start(playerId);
 }
@@ -2053,7 +2055,9 @@ async function main() {
 	// with a playlist only, the playlist opens its first replay
 	if (playlistId) playlist.open(playlistId);
 	const target = loadOf(params);
-	if (target && target.kind === 'tarf') {
+	if (target && target.kind === 'taLive') {
+		startLive(target.playerId, {socket: target.socket || undefined});
+	} else if (target && target.kind === 'tarf') {
 		newLoad(loader => loader.loadTarfUrl(target.path, target.map), {startTime});
 	} else if (target && target.kind === 'live') {
 		startLive(target.playerId);

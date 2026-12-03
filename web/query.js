@@ -119,6 +119,9 @@ export function loadOf(params) {
 		return v === null || v.trim() === '' ? null : v.trim();
 	};
 	if (get('tarfPath') || get('tarfpath')) return {kind: 'tarf', path: get('tarfPath') || get('tarfpath'), map: get('map')};
+	const liveSource = get('liveSource') || get('livesource');
+	const taPlayer = get('taLive') || (['ta', 'cocu'].includes(liveSource) && (get('playerId') || get('playerid') || get('live')));
+	if (taPlayer) return {kind: 'taLive', playerId: taPlayer, socket: get('taSocket') || (liveSource === 'cocu' ? 'wss://ws.compcube.net' : null)};
 	const live = get('live');
 	if (live && /^[A-Za-z0-9_-]{1,32}$/.test(live)) return {kind: 'live', playerId: live};
 	const id = get('id');
