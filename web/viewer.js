@@ -14,7 +14,7 @@ const ARC_INTENSITY = {none: 0, low: 0.5, standard: 1, high: 1.5};
 // QualitySettings.MirrorQuality as offered (the game's Low is not)
 const MIRROR = {off: 0, medium: 1, high: 2};
 // EnvironmentEffectsFilterPreset: All effects, Strobe filter, No effects
-const EFFECTS = {all: 0, strobeFilter: 1, none: 2};
+const EFFECTS = {all: 0, strobeFilter: 1, none: 2, off: 3};
 // Player.set_chroma's order
 const CHROMA_KEYS = ['chromaEventsDisabled', 'chromaEnvironmentDisabled', 'chromaNoteColorsDisabled'];
 

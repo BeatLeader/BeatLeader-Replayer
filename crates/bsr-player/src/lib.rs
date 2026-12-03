@@ -1074,6 +1074,7 @@ impl Player {
         let preset = match preset {
             1 => EffectsFilter::StrobeFilter,
             2 => EffectsFilter::NoEffects,
+            3 => EffectsFilter::Off,
             _ => EffectsFilter::AllEffects,
         };
         if preset == self.effects_filter {

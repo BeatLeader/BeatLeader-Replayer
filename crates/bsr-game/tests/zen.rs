@@ -111,7 +111,7 @@ fn zen_transform_drops_the_objects() {
     assert!(cut.notes.len() >= 7 && cut.arcs.len() == 1 && cut.chains.len() == 1, "notes {} arcs {} chains {}", cut.notes.len(), cut.arcs.len(), cut.chains.len());
     assert!(cut.obstacles.len() >= 2, "walls {}", cut.obstacles.len());
     assert!(!cut_replay.notes.is_empty());
-    for walls in [ZenWalls::None, ZenWalls::Decorative, ZenWalls::All] {
+    for walls in [ZenWalls::None, ZenWalls::Decorative, ZenWalls::NonInteractable, ZenWalls::All] {
         let zen = ZenMode { walls };
         let (level, replay) = preview(&m, "Standard", Some(zen));
         assert!(level.notes.is_empty() && level.arcs.is_empty() && level.chains.is_empty(), "{zen:?}: notes {} arcs {} chains {}", level.notes.len(), level.arcs.len(), level.chains.len());
@@ -133,6 +133,12 @@ fn zen_transform_drops_the_objects() {
                 assert_eq!(level.obstacles.len(), decor.len());
                 assert!(level.obstacles.iter().zip(decor).all(|(a, b)| same(a, b)));
                 assert!((0..level.obstacles.len()).all(|i| level.wall_is_decorative(i)));
+            }
+            ZenWalls::NonInteractable => {
+                let expected: Vec<_> = (0..cut.obstacles.len()).filter(|&i| cut.wall_is_non_interactable(i)).map(|i| &cut.obstacles[i]).collect();
+                assert_eq!(level.obstacles.len(), expected.len());
+                assert!(level.obstacles.iter().zip(expected).all(|(a, b)| same(a, b)));
+                assert!((0..level.obstacles.len()).all(|i| level.wall_is_non_interactable(i)));
             }
             ZenWalls::None => assert!(level.obstacles.is_empty(), "walls {}", level.obstacles.len()),
         }

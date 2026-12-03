@@ -929,6 +929,20 @@ impl Heck {
         self.tracks[track as usize].slot_of[prop as usize] != u32::MAX
     }
 
+    /// Whether any AnimateTrack event on `(track, prop)` assigns a non-null point definition.
+    pub fn has_prop_value(&self, track: u32, prop: Prop) -> bool {
+        let Some(t) = self.tracks.get(track as usize) else { return false };
+        let s = t.slot_of[prop as usize];
+        s != u32::MAX && self.slots[s as usize].events.iter().any(|e| e.def.is_some())
+    }
+
+    /// Whether any AssignPathAnimation event on `(track, prop)` assigns a non-null point definition.
+    pub fn has_path_value(&self, track: u32, prop: PathProp) -> bool {
+        let Some(t) = self.tracks.get(track as usize) else { return false };
+        let s = t.path_of[prop as usize];
+        s != u32::MAX && self.path_slots[s as usize].events.iter().any(|e| e.def.is_some())
+    }
+
     /// A property at any time without a frame (the slow path: past frames of a recursion).
     pub fn value_at(&self, track: u32, prop: Prop, t: f32, pf: &ProviderFrame) -> Option<PValue> {
         let s = self.tracks[track as usize].slot_of[prop as usize];

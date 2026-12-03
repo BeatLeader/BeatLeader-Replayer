@@ -22,7 +22,7 @@ export const OBJECT_KINDS = [
 ];
 // The walls a Zen preview keeps (Player.start_preview_zen's codes): none (the game's Zen), the decorative ones, all
 // (Chroma's Force Zen Mode Walls).
-export const ZEN_WALLS = {none: 0, decor: 1, all: 2};
+export const ZEN_WALLS = {none: 0, decor: 1, all: 2, nonInteractable: 3};
 
 const truthy = v => v !== null && ['1', 'true', 'yes', 'on'].includes(v.trim().toLowerCase());
 
@@ -45,7 +45,8 @@ export function viewOf(params) {
 	const all = names.includes('all');
 	const hide = OBJECT_KINDS.map(k => k[0]).filter(n => all || names.includes(n));
 	const hud = get('hud');
-	const zenWalls = (get('zenWalls') || '').trim().toLowerCase();
+	const rawWalls = (get('zenWalls') || '').trim().toLowerCase();
+	const zenWalls = rawWalls === 'noninteractable' ? 'nonInteractable' : rawWalls;
 	return {zen: truthy(get('zen')), zenWalls: zenWalls in ZEN_WALLS ? zenWalls : null, hide, hud: hud === null || hud.trim() === '' ? null : truthy(hud), stream: truthy(get('stream'))};
 }
 

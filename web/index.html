@@ -238,7 +238,7 @@
 					<p class="hint mapViewPreviewOnly">Auto-cut cuts every note on its beat; Pass-through lets them fly past. Zen Mode shows only the light show: no notes, bombs, chains, arcs or walls (?zen=1 in a link).</p>
 					<div class="row mapViewPreviewOnly mapViewZenOnly" hidden title="Which walls stay in Zen Mode.">
 						<span class="rowLabel">Walls in Zen Mode</span>
-						<select id="zenWalls" class="settingSelect"><option value="none">None (the game's)</option><option value="decor">Decorative only</option><option value="all">All (Chroma's)</option></select>
+						<select id="zenWalls" class="settingSelect"><option value="none">None (the game's)</option><option value="decor">Decorative only</option><option value="nonInteractable">Non-interactable only</option><option value="all">All (Chroma's)</option></select>
 					</div>
 					<p class="hint mapViewPreviewOnly mapViewZenOnly" hidden>Decorative walls are fake or untouchable walls and walls outside the four lanes (?zenWalls=none, decor or all in a link). 90 / 360 maps don't turn in Zen Mode.</p>
 					<p class="hint mapViewReplayOnly">This replay plays inside the map view; "Map preview" in the bar goes back at the same time. Replays have no Zen Mode: hide notes or walls in <button type="button" class="linkButton inlineLink" data-goto="player">Player</button>.</p>
@@ -378,7 +378,7 @@
 					<h3>Light show</h3>
 					<div class="row" title="The map's light show: all effects, fewer strobes, or none.">
 						<span class="rowLabel">Environment effects</span>
-						<select id="environmentEffects" class="settingSelect"><option value="all">All effects</option><option value="strobeFilter">Strobe filter</option><option value="none">No effects</option></select>
+						<select id="environmentEffects" class="settingSelect"><option value="all">All effects</option><option value="strobeFilter">Strobe filter</option><option value="none">No effects</option><option value="off">Lights off</option></select>
 					</div>
 					<h3>Quality</h3>
 					<div class="row" title="Floor reflection quality, as in the game.">

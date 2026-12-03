@@ -149,7 +149,7 @@ eq('playlist replay link', q.parsePlaylistId('https://replayx.beatleader.com/?pl
 	eq('mask: all', q.hiddenMask(get(q.viewPage(V('hide=all')))), 255);
 	eq('mask: an absent key is shown', q.hiddenMask(get({})), 0);
 	eq('names', q.hiddenNames(get(q.viewPage(V('hide=sabers,bombs')))), ['bombs', 'sabers']);
-	eq('zen walls codes (Player.start_preview_zen)', q.ZEN_WALLS, {none: 0, decor: 1, all: 2});
+	eq('zen walls codes (Player.start_preview_zen)', q.ZEN_WALLS, {none: 0, decor: 1, all: 2, nonInteractable: 3});
 	const r = q.parseReplayQuery('https://replayx.beatleader.com/?scoreId=123&stream=1&hide=notes&zen=1&zenWalls=all');
 	eq('pasted stream link: stream dropped', r.kind === 'page' && r.query, 'scoreId=123&hide=notes&zen=1&zenWalls=all');
 }

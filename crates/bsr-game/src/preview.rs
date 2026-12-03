@@ -60,19 +60,22 @@ pub enum ZenWalls {
     /// The game's Zen Mode.
     #[default]
     None,
-    /// The viewer's own choice: the decorative walls only ([`crate::level::decorative_wall`]).
+    /// Decorative walls only: fake, permanently uninteractable, and walls outside the four lanes.
     Decorative,
     /// Chroma's Force Zen Mode Walls (the mod's setting or a map's `_settings._chroma._forceZenModeWalls`), on every map
     /// version.
     All,
+    /// Strictly non-interactable walls only: fake or permanently uninteractable Noodle walls (matches ChroViewer).
+    NonInteractable,
 }
 
 impl ZenWalls {
-    /// The page's code: 0 None, 1 Decorative, 2 All (anything else: None).
+    /// The page's code: 0 None, 1 Decorative, 2 All, 3 NonInteractable (anything else: None).
     pub fn from_code(code: u32) -> ZenWalls {
         match code {
             1 => ZenWalls::Decorative,
             2 => ZenWalls::All,
+            3 => ZenWalls::NonInteractable,
             _ => ZenWalls::None,
         }
     }
@@ -82,6 +85,7 @@ impl ZenWalls {
             ZenWalls::None => 0,
             ZenWalls::Decorative => 1,
             ZenWalls::All => 2,
+            ZenWalls::NonInteractable => 3,
         }
     }
 }
