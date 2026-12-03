@@ -16,7 +16,7 @@ export const gameView = params.get('bench') !== null || params.get('t') !== null
 // setting's classic stage.
 export function envOverride(settings) {
 	const env = params.get('env');
-	if (env && ['scoreId', 'link', 'map', 'playlist'].some(k => params.get(k) !== null)) return env;
+	if (env && ['scoreId', 'link', 'map', 'playlist', 'tarfPath', 'tarfpath', 'live'].some(k => params.get(k) !== null)) return env;
 	return settings.get('environment') === 'classic' ? 'classic' : null;
 }
 

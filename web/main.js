@@ -685,6 +685,10 @@ function newLoad(open, {startTime = 0, preview = false, keepSong = false, mapVie
 				l.mapView.mode = l.mapView.mode || i.mode || null;
 			}
 		},
+		recorded: header => later(() => {
+			colors.recordedColors(header.colors);
+			hitScoresUi.recordedProfile(header.hsv);
+		}),
 		score: data => {
 			later(() => info.score(data));
 			// a replay in the map view: its map's hash (a ?id=<key>&scoreId= URL names only the key)
@@ -1032,6 +1036,8 @@ function resetPage(l) {
 	document.getElementById('error').style.display = 'none';
 	ui.reset();
 	info.reset();
+	colors.recordedColors();
+	hitScoresUi.recordedProfile();
 	introSkip.reset();
 	random.reset();
 	gameView.reset(l.first);
@@ -1046,7 +1052,7 @@ function resetPage(l) {
 }
 
 // A load's own URL parameters (?env= stays: beside a replay it is the page's environment choice).
-const REPLAY_URL_PARAMS = ['scoreId', 'link', 'is', 'hm', 'playerID', 'id', 'hash', 'difficulty', 'mode', 'context', 'time', 'speed', 'jd', 'mapLink', 'songLink', 'playlist', 'map', 'bsor', 't', 'live'];
+const REPLAY_URL_PARAMS = ['scoreId', 'link', 'is', 'hm', 'playerID', 'id', 'hash', 'difficulty', 'mode', 'context', 'time', 'speed', 'jd', 'mapLink', 'songLink', 'playlist', 'map', 'bsor', 't', 'live', 'tarfPath', 'tarfpath'];
 
 function replayUrl(source) {
 	const p = new URLSearchParams(location.search);
@@ -1184,6 +1190,8 @@ function showStartPage() {
 	player.reset('', '');
 	ui.reset();
 	info.reset();
+	colors.recordedColors();
+	hitScoresUi.recordedProfile();
 	introSkip.reset();
 	random.reset();
 	hitSounds.reset();
@@ -1203,7 +1211,7 @@ function showStartPage() {
 }
 
 function openFiles(files) {
-	const bsor = files.find(f => /\.bsor(temp)?$/i.test(f.name));
+	const bsor = files.find(f => /\.(bsor(temp)?|tarf)$/i.test(f.name));
 	const zip = files.find(f => /\.zip$/i.test(f.name));
 	const bplist = files.find(f => /\.(bplist|bsorlist)$/i.test(f.name));
 	if (!bsor && bplist) {
@@ -1216,7 +1224,7 @@ function openFiles(files) {
 		return;
 	}
 	if (!bsor) {
-		fail('Drop a .bsor replay, a map .zip or a .bplist / .bsorlist playlist');
+		fail('Drop a .bsor or .tarf replay, a map .zip or a .bplist / .bsorlist playlist');
 		return;
 	}
 	currentSource = null;
@@ -2045,7 +2053,9 @@ async function main() {
 	// with a playlist only, the playlist opens its first replay
 	if (playlistId) playlist.open(playlistId);
 	const target = loadOf(params);
-	if (target && target.kind === 'live') {
+	if (target && target.kind === 'tarf') {
+		newLoad(loader => loader.loadTarfUrl(target.path, target.map), {startTime});
+	} else if (target && target.kind === 'live') {
 		startLive(target.playerId);
 	} else if (target && target.kind === 'mapScore') {
 		openMapScore(target.scoreId, {source: target.source, hash: target.source.hash || null, difficulty: target.difficulty, mode: target.mode}, {updateUrl: false, startTime});

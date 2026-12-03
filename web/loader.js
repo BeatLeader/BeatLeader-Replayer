@@ -521,8 +521,9 @@ export class Loader {
 		await this.pushZipStream(response.body, +response.headers.get('content-length') || 0);
 	}
 
-	// ?link=: a BSOR URL; the map comes by the replay's hash.
+	// ?link=: a BSOR or TARF URL; the map comes by the replay's hash.
 	loadLink(link) {
+		if (/\.tarf(?:[?#]|$)/i.test(link)) return this.loadTarfUrl(link);
 		this.player.reset('', '');
 		this.streamReplay(normalizeLink(replaceCdnUrl(link)), null, info => this.loadMap({hash: info.hash, mode: info.mode, difficulty: info.difficulty}));
 	}
@@ -537,8 +538,10 @@ export class Loader {
 
 	// Local files (drag and drop / file input): a .bsor and optionally the map's .zip, else the map by hash.
 	async loadFiles(bsorFile, zipFile) {
+		const bytes = new Uint8Array(await bsorFile.arrayBuffer());
+		if (bytes[0] === 84 && bytes[1] === 65 && bytes[2] === 82 && bytes[3] === 70) return this.loadTarf(bytes, zipFile);
 		this.player.reset('', '');
-		const info = JSON.parse(this.player.replay_whole(new Uint8Array(await bsorFile.arrayBuffer())));
+		const info = JSON.parse(this.player.replay_whole(bytes));
 		this.mark('replayHead');
 		this.hooks.info({player: info.playerName, song: info.songName, mapper: info.mapper, difficulty: info.difficulty, mode: info.mode, replay: info});
 		this.replayDone();
@@ -547,6 +550,54 @@ export class Loader {
 			await this.pushZipStream(zipFile.stream(), zipFile.size);
 		} else {
 			this.loadMap({hash: info.hash, mode: info.mode, difficulty: info.difficulty});
+		}
+	}
+
+	// TARF is decoded once, then fed through the Rust player's existing replay path. Embedded files take precedence
+	// over the network map; an explicitly supplied zip takes precedence over embedded files.
+	async loadTarfUrl(url, mapUrl = null) {
+		try {
+			this.hooks.status('TARF replay');
+			const response = await fetchOk(url, {signal: this.signal});
+			await this.loadTarf(new Uint8Array(await response.arrayBuffer()), null, mapUrl);
+		} catch (e) {
+			this.fail(`TARF replay: ${e.message || e}`);
+		}
+	}
+
+	async loadTarf(bytes, zipFile = null, mapUrl = null) {
+		const {parseTarf} = await import('./tarf.js');
+		const replay = await parseTarf(bytes);
+		if (this.signal.aborted) return;
+		this.tarf = replay;
+		this.player.reset(replay.info.mode, replay.info.difficulty);
+		const info = JSON.parse(this.player.replay_whole(replay.bsor));
+		this.mapHash = normalizeHash(info.hash);
+		this.mark('replayHead');
+		this.hooks.info({player: info.playerName, song: info.songName, mapper: info.mapper, difficulty: info.difficulty, mode: info.mode, replay: info});
+		if (this.hooks.recorded) this.hooks.recorded(replay.header);
+		this.replayDone();
+		if (zipFile || mapUrl) {
+			this.mapRequested = true;
+			if (zipFile) await this.pushZipStream(zipFile.stream(), zipFile.size);
+			else await this.fetchZip(mapUrl, []);
+		} else if (replay.mapFiles) {
+			this.mapRequested = true;
+			const files = replay.mapFiles;
+			const find = name => [...files].find(([key]) => key.toLowerCase() === name.toLowerCase())?.[1];
+			const infoBytes = [...files].find(([key]) => /(^|\/)info\.dat$/i.test(key))?.[1];
+			if (!infoBytes) throw new Error('embedded TARF map has no Info.dat');
+			const map = JSON.parse(this.player.map_info(infoBytes));
+			this.setEnvironment(map.environment);
+			for (const [name, data] of files) this.player.map_file(name, data);
+			this.player.map_files_done();
+			this.mark('mapFiles');
+			const song = map.songFilename && find(map.songFilename);
+			if (song && this.song) this.hooks.song.whole(song);
+			this.mapDone();
+			this.resolveMapComplete();
+		} else {
+			await this.loadMap({hash: info.hash, mode: info.mode, difficulty: info.difficulty});
 		}
 	}
 

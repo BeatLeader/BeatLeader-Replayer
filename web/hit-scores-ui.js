@@ -145,6 +145,12 @@ export class HitScoresUi {
 		return null;
 	}
 
+	recordedProfile(profile = null) {
+		const result = profile && hsv.loadConfig(profile.json);
+		this.recordedConfig = result && result.usable ? result.config : null;
+		this.resolve();
+	}
+
 	resolve() {
 		let entry = null;
 		let label = '';
@@ -154,6 +160,9 @@ export class HitScoresUi {
 		} else if (!this.gameView && this.settings.get('applyPlayerSettings') && this.playerConfig) {
 			entry = {kind: 'hsv', config: this.playerConfig.config};
 			label = `The replay player's config "${this.playerConfig.name}" (Apply player's settings)`;
+		} else if (!this.gameView && this.settings.get('applyPlayerSettings') && this.recordedConfig) {
+			entry = {kind: 'hsv', config: this.recordedConfig};
+			label = "The replay's recorded HitScoreVisualizer profile";
 		} else {
 			const id = this.selectedId();
 			const e = this.entryOf(id) || this.entryOf('master');

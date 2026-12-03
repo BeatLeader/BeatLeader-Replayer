@@ -118,6 +118,7 @@ export function loadOf(params) {
 		const v = params.get(k);
 		return v === null || v.trim() === '' ? null : v.trim();
 	};
+	if (get('tarfPath') || get('tarfpath')) return {kind: 'tarf', path: get('tarfPath') || get('tarfpath'), map: get('map')};
 	const live = get('live');
 	if (live && /^[A-Za-z0-9_-]{1,32}$/.test(live)) return {kind: 'live', playerId: live};
 	const id = get('id');
@@ -156,7 +157,7 @@ export function parseReplayQuery(text) {
 			if (id) return {kind: 'playlist', id};
 		}
 	}
-	if (/\.bsor(temp)?$/i.test(path) || /^cdn\.replays\.beatleader\./i.test(url.hostname)) return {kind: 'link', link: url.href};
+	if (/\.(bsor(temp)?|tarf)$/i.test(path) || /^cdn\.replays\.beatleader\./i.test(url.hostname)) return {kind: 'link', link: url.href};
 	// a link to a replay player (this one, the old one, a local copy)
 	const load = loadOf(url.searchParams);
 	if (load && load.kind !== 'preview') {

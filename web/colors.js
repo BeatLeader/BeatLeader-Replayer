@@ -186,6 +186,17 @@ export class Colors {
 		return !this.gameView && !!this.settings.get('applyPlayerSettings');
 	}
 
+	// Recorded colors are the base scheme; explicit viewer overrides and BeatLeader profile settings still win.
+	recordedColors(colors = null) {
+		const keys = {saberA: 'saberA', saberB: 'saberB', obstacle: 'walls', environment0: 'light0', environment1: 'light1', environmentWhite: 'lightW', environment0Boost: 'light0Boost', environment1Boost: 'light1Boost', environmentWhiteBoost: 'lightWBoost'};
+		this.recorded = {};
+		for (const [source, target] of Object.entries(keys)) {
+			const c = colors && colors[source];
+			if (c) this.recorded[target] = '#' + [c.r, c.g, c.b].map(n => Math.round(Math.max(0, Math.min(1, n)) * 255).toString(16).padStart(2, '0')).join('');
+		}
+		this.apply();
+	}
+
 	// The replay's player with its profileSettings, or null when the replay unloads.
 	replayPlayer(p) {
 		if (!p) {
@@ -316,6 +327,7 @@ export class Colors {
 			lightWBoost: null,
 			bombs: pick(s.bombColor, DEFAULT_COLORS.bombColor),
 		};
+		for (const [key, color] of Object.entries(this.recorded || {})) if (!override[key]) override[key] = color;
 		if (this.applies()) {
 			const p = this.profile;
 			const set = (key, value) => value && (override[key] = value);

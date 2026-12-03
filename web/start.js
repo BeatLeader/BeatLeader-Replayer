@@ -15,11 +15,11 @@ const COUNT = 12;
 const DAY = 86400;
 
 const HINTS = {
-	replays: 'A score id, a BeatLeader score link, a replay link (this player or replay.beatleader), a .bsor link or a playlist',
+	replays: 'A score id, a BeatLeader score link, a replay link (this player or replay.beatleader), a .bsor or .tarf link or a playlist',
 	maps: 'A bsr code (3f2a1, !bsr 3f2a1), a BeatSaver or BeatLeader map page, a map hash or a zip link',
 };
 const PLACEHOLDERS = {replays: 'Score id or link', maps: 'bsr code, map page or zip link'};
-const ACCEPT = {replays: '.bsor,.bsortemp,.zip,.bplist,.bsorlist', maps: '.zip'};
+const ACCEPT = {replays: '.bsor,.bsortemp,.tarf,.zip,.bplist,.bsorlist', maps: '.zip'};
 
 function storageGet(store, key) {
 	try {

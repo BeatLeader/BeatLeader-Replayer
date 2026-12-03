@@ -1,0 +1,5 @@
+# Replay fixtures
+
+`ta-captured.tarf` comes from BeatKhana `backend-ts/test/fixtures/live-ac/assembled.tarf`. It contains captured motion and event records, not generated motion. The source fixture has a controlled anticheat test header, so it is not an unmodified production archive. Its motion/event/footer records are preserved byte for byte: SHA-256 `db578f2dfc45767aae4a2ae35c662e0149d1bce259223a8387d34622059bd0dc`. It contains 3,098 frames, 1,073 events, 1,073 notes (1,061 good cuts) and map hash `547697D4B7139C67E9823B7AF6C7F9BC8C31B0EC`.
+
+Run `node tools/tarf-tests.mjs` for captured-data and corruption checks. Additional file paths or HTTP URLs can be passed as arguments. `--bsor-dir /tmp/replayx-bsor` also writes the adapted BSOR files for independent Rust validation with `cargo run -p bsr-format --example replay-check -- <file.bsor>`.
