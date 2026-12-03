@@ -74,8 +74,17 @@ pub struct HsvView {
 enum Gather {
     #[default]
     Idle,
-    Running { serial: u32, t: f64, end: f64, acc: HsvStats, seen: std::collections::HashSet<u64> },
-    Done { serial: u32, stats: Arc<HsvStats> },
+    Running {
+        serial: u32,
+        t: f64,
+        end: f64,
+        acc: HsvStats,
+        seen: std::collections::HashSet<u64>,
+    },
+    Done {
+        serial: u32,
+        stats: Arc<HsvStats>,
+    },
 }
 
 #[derive(Default)]
@@ -98,12 +107,16 @@ pub(super) struct HsvApp {
 
 /// Whether a local config list entry is `id` ("local:<id>").
 fn is_local(x: &Json, id: &str) -> bool {
-    x.get("id").map(Json::to_js_string).is_some_and(|i| format!("local:{i}") == id)
+    x.get("id")
+        .map(Json::to_js_string)
+        .is_some_and(|i| format!("local:{i}") == id)
 }
 
 /// addLocal's id: Date.now() in base 36 and four random base-36 digits.
 fn random_id() -> String {
-    let ms = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_millis() as u64);
+    let ms = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64);
     let b36 = |mut n: u64, len: Option<usize>| {
         let digits = b"0123456789abcdefghijklmnopqrstuvwxyz";
         let mut s = Vec::new();
@@ -121,16 +134,27 @@ fn random_id() -> String {
     use std::hash::{BuildHasher, Hasher};
     let mut h = r.build_hasher();
     h.write_u64(ms);
-    format!("{}{}", b36(ms, None), b36(h.finish() % (36u64.pow(4)), Some(4)))
+    format!(
+        "{}{}",
+        b36(ms, None),
+        b36(h.finish() % (36u64.pow(4)), Some(4))
+    )
 }
 
 impl App {
     fn hsv_local(&self) -> Vec<Json> {
-        self.settings.get("hitScoreConfigs").and_then(Json::as_array).map(<[Json]>::to_vec).unwrap_or_default()
+        self.settings
+            .get("hitScoreConfigs")
+            .and_then(Json::as_array)
+            .map(<[Json]>::to_vec)
+            .unwrap_or_default()
     }
 
     fn hsv_selected(&self) -> String {
-        self.settings.get("hitScoreConfig").filter(|v| v.truthy()).map_or_else(|| "master".to_owned(), Json::to_js_string)
+        self.settings
+            .get("hitScoreConfig")
+            .filter(|v| v.truthy())
+            .map_or_else(|| "master".to_owned(), Json::to_js_string)
     }
 
     fn hsv_message(&mut self, text: &str, error: bool, undo: bool) {
@@ -156,7 +180,14 @@ impl App {
         let name: String = name.chars().take(64).collect();
         let mut item = vec![
             ("id".into(), Json::str(&id)),
-            ("name".into(), Json::Str(if name.is_empty() { "Config".into() } else { name })),
+            (
+                "name".into(),
+                Json::Str(if name.is_empty() {
+                    "Config".into()
+                } else {
+                    name
+                }),
+            ),
             ("config".into(), config),
             ("updated".into(), Json::Num(Self::wall_ms())),
         ];
@@ -171,7 +202,9 @@ impl App {
     }
 
     fn wall_ms() -> f64 {
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0.0, |d| d.as_millis() as f64)
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0.0, |d| d.as_millis() as f64)
     }
 
     pub(super) fn hsv_select(&mut self, id: &str) {
@@ -182,7 +215,9 @@ impl App {
     /// The editor's change of a local config.
     pub(super) fn hsv_edit(&mut self, id: &str, config: Json) {
         let mut list = self.hsv_local();
-        let Some(item) = list.iter_mut().find(|x| is_local(x, id)) else { return };
+        let Some(item) = list.iter_mut().find(|x| is_local(x, id)) else {
+            return;
+        };
         if let Json::Obj(o) = item {
             obj_set(o, "config", config);
             obj_set(o, "updated", Json::Num(Self::wall_ms()));
@@ -201,23 +236,36 @@ impl App {
     /// removeLocal: deleted with Undo; a selected one gives way to the Classic look.
     pub(super) fn hsv_delete(&mut self, id: &str) {
         let mut list = self.hsv_local();
-        let Some(i) = list.iter().position(|x| is_local(x, id)) else { return };
+        let Some(i) = list.iter().position(|x| is_local(x, id)) else {
+            return;
+        };
         let removed = list.remove(i);
         let was = self.hsv_selected() == id;
         self.hsv_save_local(list);
         if was {
             self.hsv_select("master");
         }
-        let name = removed.get("name").map(Json::to_js_string).unwrap_or_default();
+        let name = removed
+            .get("name")
+            .map(Json::to_js_string)
+            .unwrap_or_default();
         self.hsv_message(&format!("Deleted \"{name}\"."), false, true);
         self.hsv_ui.undo = Some((i, removed, was));
     }
 
     pub(super) fn hsv_undo(&mut self) {
-        let Some((i, removed, was)) = self.hsv_ui.undo.take() else { return };
+        let Some((i, removed, was)) = self.hsv_ui.undo.take() else {
+            return;
+        };
         let mut list = self.hsv_local();
-        let id = removed.get("id").map(Json::to_js_string).unwrap_or_default();
-        let name = removed.get("name").map(Json::to_js_string).unwrap_or_default();
+        let id = removed
+            .get("id")
+            .map(Json::to_js_string)
+            .unwrap_or_default();
+        let name = removed
+            .get("name")
+            .map(Json::to_js_string)
+            .unwrap_or_default();
         list.insert(i.min(list.len()), removed);
         self.hsv_save_local(list);
         if was {
@@ -231,7 +279,15 @@ impl App {
     pub(super) fn hsv_import_text(&mut self, text: &str, name: &str) -> bool {
         match hsvedit::import_text(text, name) {
             Ok((config, message, warn)) => {
-                self.hsv_add(if name.is_empty() { "Imported config" } else { name }, config, None);
+                self.hsv_add(
+                    if name.is_empty() {
+                        "Imported config"
+                    } else {
+                        name
+                    },
+                    config,
+                    None,
+                );
                 self.hsv_message(&message, warn, false);
                 self.hsv_ui.imported = true;
                 true
@@ -251,19 +307,46 @@ impl App {
             return;
         }
         let (url, id, name) = match hsvedit::config_id_of(link) {
-            Some(id) => (format!("{}/hsvconfig/{id}", bsr_shell::sources::api_url("replayx.beatleader.com")), Some(id), String::new()),
+            Some(id) => (
+                format!(
+                    "{}/hsvconfig/{id}",
+                    bsr_shell::sources::api_url("replayx.beatleader.com")
+                ),
+                Some(id),
+                String::new(),
+            ),
             None => {
                 let lower = link.to_ascii_lowercase();
-                let skip = if lower.starts_with("https://") { Some(8) } else if lower.starts_with("http://") { Some(7) } else { None };
+                let skip = if lower.starts_with("https://") {
+                    Some(8)
+                } else if lower.starts_with("http://") {
+                    Some(7)
+                } else {
+                    None
+                };
                 let Some(rest) = skip.map(|k| &link[k..]) else {
-                    self.hsv_message(&format!("Not imported: {link} is not an http(s) URL"), true, false);
+                    self.hsv_message(
+                        &format!("Not imported: {link} is not an http(s) URL"),
+                        true,
+                        false,
+                    );
                     return;
                 };
                 // The name: the URL's last path segment, decoded, its extension off.
                 let path = rest.split(['?', '#']).next().unwrap_or("");
-                let file = path.split_once('/').map_or("", |(_, p)| p.rsplit('/').next().unwrap_or(""));
+                let file = path
+                    .split_once('/')
+                    .map_or("", |(_, p)| p.rsplit('/').next().unwrap_or(""));
                 let n = hsvedit::import_name(&percent(file));
-                (link.to_owned(), None, if n.is_empty() { "Imported config".into() } else { n })
+                (
+                    link.to_owned(),
+                    None,
+                    if n.is_empty() {
+                        "Imported config".into()
+                    } else {
+                        n
+                    },
+                )
             }
         };
         let r = self.net.get(&url, Cache::None, false);
@@ -271,12 +354,23 @@ impl App {
     }
 
     pub(super) fn hsv_import_reply(&mut self, reply: &Reply) -> bool {
-        let Some(k) = self.hsv_ui.imports.iter().position(|(r, _, _)| *r == reply.id) else { return false };
+        let Some(k) = self
+            .hsv_ui
+            .imports
+            .iter()
+            .position(|(r, _, _)| *r == reply.id)
+        else {
+            return false;
+        };
         let (_, id, name) = self.hsv_ui.imports.remove(k);
         let body = match &reply.result {
             Ok(b) => String::from_utf8_lossy(b).into_owned(),
             Err(e) => {
-                let why = if id.is_some() && reply.status == Some(404) { "no such config, or it is private".to_owned() } else { e.to_string() };
+                let why = if id.is_some() && reply.status == Some(404) {
+                    "no such config, or it is private".to_owned()
+                } else {
+                    e.to_string()
+                };
                 self.hsv_message(&format!("Not imported: {why}"), true, false);
                 self.hsv_ui.imported = false;
                 return true;
@@ -288,15 +382,36 @@ impl App {
                 let config = data.get("config").cloned().unwrap_or(Json::Null);
                 let r = bsr_shell::hsv::load_config(&config);
                 if r.config.is_none() {
-                    let why = r.error.clone().unwrap_or_else(|| bsr_shell::hsv::state_description(r.state, None));
+                    let why = r
+                        .error
+                        .clone()
+                        .unwrap_or_else(|| bsr_shell::hsv::state_description(r.state, None));
                     self.hsv_message(&format!("Not imported: {why}"), true, false);
                     self.hsv_ui.imported = false;
                     return true;
                 }
-                let cname = data.get("name").map(Json::to_js_string).filter(|n| !n.is_empty()).unwrap_or_else(|| format!("BeatLeader config {id}"));
-                let json = if config.truthy() { config } else { r.config.as_ref().map(bsr_shell::hsv::write_config).unwrap_or(Json::Null) };
+                let cname = data
+                    .get("name")
+                    .map(Json::to_js_string)
+                    .filter(|n| !n.is_empty())
+                    .unwrap_or_else(|| format!("BeatLeader config {id}"));
+                let json = if config.truthy() {
+                    config
+                } else {
+                    r.config
+                        .as_ref()
+                        .map(bsr_shell::hsv::write_config)
+                        .unwrap_or(Json::Null)
+                };
                 self.hsv_add(&cname, json, Some(id));
-                self.hsv_message(&format!("Imported BeatLeader config \"{}\".", data.get("name").map(Json::to_js_string).unwrap_or_default()), false, false);
+                self.hsv_message(
+                    &format!(
+                        "Imported BeatLeader config \"{}\".",
+                        data.get("name").map(Json::to_js_string).unwrap_or_default()
+                    ),
+                    false,
+                    false,
+                );
                 self.hsv_ui.imported = true;
             }
             None => {
@@ -317,36 +432,64 @@ impl App {
     pub(super) fn hsv_export(&mut self) {
         let sel = self.hsv_selected();
         let entry = if let Some(l) = sel.strip_prefix("local:") {
-            self.hsv_local().into_iter().find(|x| x.get("id").map(Json::to_js_string).as_deref() == Some(l)).map(|x| (x.get("name").map(Json::to_js_string).unwrap_or_default(), x.get("config").cloned().unwrap_or(Json::Null)))
+            self.hsv_local()
+                .into_iter()
+                .find(|x| x.get("id").map(Json::to_js_string).as_deref() == Some(l))
+                .map(|x| {
+                    (
+                        x.get("name").map(Json::to_js_string).unwrap_or_default(),
+                        x.get("config").cloned().unwrap_or(Json::Null),
+                    )
+                })
         } else {
-            hsvedit::BUILTINS.iter().find(|b| b.0 == sel).and_then(|b| hsvedit::builtin_json(b.0).map(|j| (b.1.to_owned(), j)))
+            hsvedit::BUILTINS
+                .iter()
+                .find(|b| b.0 == sel)
+                .and_then(|b| hsvedit::builtin_json(b.0).map(|j| (b.1.to_owned(), j)))
         };
         let Some((name, json)) = entry.filter(|e| e.1.truthy()) else {
-            self.hsv_message("The game's look is not a HitScoreVisualizer config: nothing to export.", true, false);
+            self.hsv_message(
+                "The game's look is not a HitScoreVisualizer config: nothing to export.",
+                true,
+                false,
+            );
             return;
         };
         if self.pending_file.is_none() {
             let kind = crate::platform::FileDialog::ExportHsv;
-            self.pending_file = Some((kind, crate::platform::file_dialog(kind, hsvedit::export_name(&name))));
+            self.pending_file = Some((
+                kind,
+                crate::platform::file_dialog(kind, hsvedit::export_name(&name)),
+            ));
             self.hsv_ui.export = Some((name, json));
         }
     }
 
-    pub(super) fn hsv_files(&mut self, kind: crate::platform::FileDialog, paths: &[std::path::PathBuf]) {
+    pub(super) fn hsv_files(
+        &mut self,
+        kind: crate::platform::FileDialog,
+        paths: &[std::path::PathBuf],
+    ) {
         use crate::platform::FileDialog as F;
         match kind {
             F::ImportHsv => {
                 let Some(p) = paths.first() else { return };
                 match std::fs::read_to_string(p) {
                     Ok(text) => {
-                        let name = hsvedit::import_name(&p.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default());
+                        let name = hsvedit::import_name(
+                            &p.file_name()
+                                .map(|f| f.to_string_lossy().into_owned())
+                                .unwrap_or_default(),
+                        );
                         self.hsv_import_text(&text, &name);
                     }
                     Err(e) => self.hsv_message(&format!("Not imported: {e}"), true, false),
                 }
             }
             F::ExportHsv => {
-                let Some((name, json)) = self.hsv_ui.export.take() else { return };
+                let Some((name, json)) = self.hsv_ui.export.take() else {
+                    return;
+                };
                 let Some(p) = paths.first() else { return };
                 match std::fs::write(p, json.stringify_pretty()) {
                     Ok(()) => self.hsv_message(&format!("Exported \"{name}\"."), false, false),
@@ -365,21 +508,44 @@ impl App {
         if let Some((_, name, _)) = &self.hsv_ui.shared {
             return format!("Shared config \"{name}\" (this page's link)");
         }
-        let player = self.overlay.as_ref().and_then(|o| o.player_config.as_ref()).is_some_and(|(_, c)| c.is_some());
+        let player = self
+            .overlay
+            .as_ref()
+            .and_then(|o| o.player_config.as_ref())
+            .is_some_and(|(_, c)| c.is_some());
         if !self.applier.game_view && self.settings.truthy("applyPlayerSettings") && player {
-            return format!("The replay player's config \"{}\" (Apply player's settings)", self.hsv_ui.player_name.clone().unwrap_or_default());
+            return format!(
+                "The replay player's config \"{}\" (Apply player's settings)",
+                self.hsv_ui.player_name.clone().unwrap_or_default()
+            );
         }
         let sel = self.hsv_selected();
         if let Some(b) = hsvedit::BUILTINS.iter().find(|b| b.0 == sel) {
             return format!("Playing: {}", b.1);
         }
-        let local = sel.strip_prefix("local:").and_then(|l| self.hsv_local().into_iter().find(|x| x.get("id").map(Json::to_js_string).as_deref() == Some(l)));
+        let local = sel.strip_prefix("local:").and_then(|l| {
+            self.hsv_local()
+                .into_iter()
+                .find(|x| x.get("id").map(Json::to_js_string).as_deref() == Some(l))
+        });
         match local {
             Some(x) => {
                 let name = x.get("name").map(Json::to_js_string).unwrap_or_default();
-                let usable = x.get("config").map(bsr_shell::hsv::load_config).is_some_and(|r| r.usable);
+                let usable = x
+                    .get("config")
+                    .map(bsr_shell::hsv::load_config)
+                    .is_some_and(|r| r.usable);
                 let has = x.get("config").is_some_and(Json::truthy);
-                format!("Playing: {name}{}", if usable { "" } else if has { " (not usable: the Classic look plays)" } else { " (loading)" })
+                format!(
+                    "Playing: {name}{}",
+                    if usable {
+                        ""
+                    } else if has {
+                        " (not usable: the Classic look plays)"
+                    } else {
+                        " (loading)"
+                    }
+                )
             }
             None => "Playing: Classic".into(),
         }
@@ -387,28 +553,65 @@ impl App {
 
     /// The editor's replay statistics: three 10 s windows of hit score records a frame, once per load.
     pub(super) fn hsv_stats_step(&mut self) {
-        let replay = self.load.as_ref().is_some_and(|l| l.loader.session.is_some() && !l.loader.is_preview());
-        let tl = self.timeline.as_ref().filter(|t| t.0 == self.serial).and_then(|t| t.1.clone());
-        let (Some(tl), true) = (tl, replay) else { return };
-        let (Some(first), Some(last)) = (tl.notes.first().map(|n| n[0]), tl.notes.last().map(|n| n[0])) else { return };
+        let replay = self
+            .load
+            .as_ref()
+            .is_some_and(|l| l.loader.session.is_some() && !l.loader.is_preview());
+        let tl = self
+            .timeline
+            .as_ref()
+            .filter(|t| t.0 == self.serial)
+            .and_then(|t| t.1.clone());
+        let (Some(tl), true) = (tl, replay) else {
+            return;
+        };
+        let (Some(first), Some(last)) = (
+            tl.notes.first().map(|n| n[0]),
+            tl.notes.last().map(|n| n[0]),
+        ) else {
+            return;
+        };
         let serial = self.serial;
         let fresh = match &self.hsv_ui.gather {
             Gather::Idle => true,
             Gather::Running { serial: s, .. } | Gather::Done { serial: s, .. } => *s != serial,
         };
         if fresh {
-            self.hsv_ui.gather = Gather::Running { serial, t: first - 2.0, end: last + 3.0, acc: HsvStats::default(), seen: Default::default() };
+            self.hsv_ui.gather = Gather::Running {
+                serial,
+                t: first - 2.0,
+                end: last + 3.0,
+                acc: HsvStats::default(),
+                seen: Default::default(),
+            };
         }
         for _ in 0..3 {
-            let Gather::Running { t, end, acc, seen, .. } = &mut self.hsv_ui.gather else { return };
-            let recs: Vec<f64> = self.player.hit_scores((*t + 10.0) as f32, 10.0).into_iter().map(f64::from).collect();
+            let Gather::Running {
+                t, end, acc, seen, ..
+            } = &mut self.hsv_ui.gather
+            else {
+                return;
+            };
+            let recs: Vec<f64> = self
+                .player
+                .hit_scores((*t + 10.0) as f32, 10.0)
+                .into_iter()
+                .map(f64::from)
+                .collect();
             for k in 0..recs.len() / bsr_shell::hit_scores::REC {
                 let r = bsr_shell::hit_scores::decode(&recs, k);
                 if !seen.insert(r.event.to_bits()) {
                     continue;
                 }
                 match r.kind {
-                    "good" => acc.cuts.push(Cut { gameplay: r.gameplay, total: r.before + r.center + r.after_final + r.definition[5], before: r.before, center: r.center, after: r.after_final, td: r.cut_normal[2].abs() }),
+                    "good" => acc.cuts.push(Cut {
+                        gameplay: r.gameplay,
+                        total: r.before + r.center + r.after_final + r.definition[5],
+                        before: r.before,
+                        center: r.center,
+                        after: r.after_final,
+                        td: r.cut_normal[2].abs(),
+                    }),
                     "miss" => acc.misses += 1,
                     "bad" => acc.bad += 1,
                     "bomb" => acc.bombs += 1,
@@ -427,11 +630,26 @@ impl App {
 
     pub(super) fn hsv_view(&mut self) -> HsvView {
         let stats = match &self.hsv_ui.gather {
-            Gather::Done { serial, stats } if *serial == self.serial => StatsView::Ready(stats.clone()),
-            _ if self.load.as_ref().is_some_and(|l| l.loader.session.is_some() && !l.loader.is_preview()) => StatsView::Pending,
+            Gather::Done { serial, stats } if *serial == self.serial => {
+                StatsView::Ready(stats.clone())
+            }
+            _ if self
+                .load
+                .as_ref()
+                .is_some_and(|l| l.loader.session.is_some() && !l.loader.is_preview()) =>
+            {
+                StatsView::Pending
+            }
             _ => StatsView::None,
         };
-        HsvView { message: self.hsv_ui.message.clone(), serial: self.hsv_ui.serial, imported: self.hsv_ui.imported, active: self.hsv_active(), shared: self.hsv_ui.shared.as_ref().map(|s| s.1.clone()), stats }
+        HsvView {
+            message: self.hsv_ui.message.clone(),
+            serial: self.hsv_ui.serial,
+            imported: self.hsv_ui.imported,
+            active: self.hsv_active(),
+            shared: self.hsv_ui.shared.as_ref().map(|s| s.1.clone()),
+            stats,
+        }
     }
 }
 

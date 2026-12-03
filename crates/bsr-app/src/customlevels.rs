@@ -21,9 +21,11 @@ pub struct Found {
 /// `cache_file` None: in memory only (--no-save).
 pub fn spawn_find(root: PathBuf, hash: String, cache_file: Option<PathBuf>) -> Receiver<Found> {
     let (tx, rx) = channel();
-    let _ = std::thread::Builder::new().name("customlevels".into()).spawn(move || {
-        let _ = tx.send(find(&root, &hash, cache_file.as_deref()));
-    });
+    let _ = std::thread::Builder::new()
+        .name("customlevels".into())
+        .spawn(move || {
+            let _ = tx.send(find(&root, &hash, cache_file.as_deref()));
+        });
     rx
 }
 
@@ -35,22 +37,35 @@ pub fn find(root: &Path, hash: &str, cache_file: Option<&Path>) -> Found {
     let t0 = std::time::Instant::now();
     let mut out = Found::default();
     let target = normalize_replay_hash(hash);
-    let Ok(entries) = std::fs::read_dir(root) else { return out };
+    let Ok(entries) = std::fs::read_dir(root) else {
+        return out;
+    };
     if target.is_empty() {
         return out;
     }
     out.attempted = true;
-    let mut dirs: Vec<(String, PathBuf)> = entries.flatten().filter(|e| e.file_type().is_ok_and(|t| t.is_dir())).map(|e| (e.file_name().to_string_lossy().into_owned(), e.path())).collect();
+    let mut dirs: Vec<(String, PathBuf)> = entries
+        .flatten()
+        .filter(|e| e.file_type().is_ok_and(|t| t.is_dir()))
+        .map(|e| (e.file_name().to_string_lossy().into_owned(), e.path()))
+        .collect();
     // Sorted so runs repeat.
     dirs.sort_by(|a, b| a.0.cmp(&b.0));
     out.folders = dirs.len();
     let key = cache_key(root);
-    let mut all: Json = cache_file.and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| bsr_shell::json::parse(&t).ok()).filter(|j| matches!(j, Json::Obj(_))).unwrap_or(Json::Obj(Vec::new()));
+    let mut all: Json = cache_file
+        .and_then(|p| std::fs::read_to_string(p).ok())
+        .and_then(|t| bsr_shell::json::parse(&t).ok())
+        .filter(|j| matches!(j, Json::Obj(_)))
+        .unwrap_or(Json::Obj(Vec::new()));
     let mut cache = HashCache::from_json(all.get(&key));
     let lower: Vec<String> = dirs.iter().map(|d| d.0.to_lowercase()).collect();
     cache.prune(&|n| lower.iter().any(|l| l == n));
     let by_name = |n: &str| lower.iter().position(|l| l == n);
-    let mut found = cache.folder_of(&target).and_then(by_name).map(|i| dirs[i].1.clone());
+    let mut found = cache
+        .folder_of(&target)
+        .and_then(by_name)
+        .map(|i| dirs[i].1.clone());
     out.from_cache = found.is_some();
     if found.is_none() {
         let names: Vec<String> = dirs.iter().map(|d| d.0.clone()).collect();
@@ -63,8 +78,16 @@ pub fn find(root: &Path, hash: &str, cache_file: Option<&Path>) -> Found {
                 Step::Skip => {}
                 Step::Hash => {
                     let dir = &dirs[i].1;
-                    let Some(info) = crate::load::find_file(dir, "Info.dat").and_then(|p| std::fs::read(p).ok()) else { continue };
-                    let Some(h) = bsr_shell::songcore::level_hash(&info, &mut |name| crate::load::find_file(dir, name).and_then(|p| std::fs::read(p).ok())) else { continue };
+                    let Some(info) =
+                        crate::load::find_file(dir, "Info.dat").and_then(|p| std::fs::read(p).ok())
+                    else {
+                        continue;
+                    };
+                    let Some(h) = bsr_shell::songcore::level_hash(&info, &mut |name| {
+                        crate::load::find_file(dir, name).and_then(|p| std::fs::read(p).ok())
+                    }) else {
+                        continue;
+                    };
                     out.hashed += 1;
                     cache.set(&lower[i], &h);
                     if h == target {
@@ -94,36 +117,65 @@ mod tests {
     #[test]
     fn finds_maps_by_hash() {
         // Beside the test binary, in the target folder.
-        let root = std::env::current_exe().unwrap().parent().unwrap().join(format!("bsr-customlevels-test-{}", std::process::id()));
+        let root = std::env::current_exe()
+            .unwrap()
+            .parent()
+            .unwrap()
+            .join(format!("bsr-customlevels-test-{}", std::process::id()));
         let cache = root.join("local-hashes.json");
         let levels = root.join("CustomLevels");
         let map = |name: &str, song: &str| {
             let d = levels.join(name);
             std::fs::create_dir_all(&d).unwrap();
-            let info = format!(r#"{{"_version":"2.0.0","_songName":"{song}","_difficultyBeatmapSets":[{{"_beatmapCharacteristicName":"Standard","_difficultyBeatmaps":[{{"_difficulty":"Easy","_beatmapFilename":"Easy.dat"}}]}}]}}"#);
+            let info = format!(
+                r#"{{"_version":"2.0.0","_songName":"{song}","_difficultyBeatmapSets":[{{"_beatmapCharacteristicName":"Standard","_difficultyBeatmaps":[{{"_difficulty":"Easy","_beatmapFilename":"Easy.dat"}}]}}]}}"#
+            );
             std::fs::write(d.join("Info.dat"), &info).unwrap();
-            std::fs::write(d.join("Easy.dat"), format!(r#"{{"_notes":[],"_song":"{song}"}}"#)).unwrap();
+            std::fs::write(
+                d.join("Easy.dat"),
+                format!(r#"{{"_notes":[],"_song":"{song}"}}"#),
+            )
+            .unwrap();
             let read = |n: &str| std::fs::read(d.join(n)).ok();
             bsr_shell::songcore::level_hash(info.as_bytes(), &mut |n| read(n)).unwrap()
         };
         let a = map("1a (A - x)", "A");
         let b = map("1b (B - y)", "B");
         let c = map("zz", "C");
-        std::fs::rename(levels.join("zz"), levels.join(format!("{} (C)", c.to_uppercase()))).unwrap();
+        std::fs::rename(
+            levels.join("zz"),
+            levels.join(format!("{} (C)", c.to_uppercase())),
+        )
+        .unwrap();
         let f = super::find(&levels, &b, Some(&cache));
-        assert!(f.attempted && f.dir.as_deref() == Some(levels.join("1b (B - y)").as_path()), "{f:?}");
+        assert!(
+            f.attempted && f.dir.as_deref() == Some(levels.join("1b (B - y)").as_path()),
+            "{f:?}"
+        );
         assert_eq!((f.folders, f.from_cache), (3, false));
         // The folder named by the hash: found without hashing.
-        let f = super::find(&levels, &format!("custom_level_{}", c.to_uppercase()), Some(&cache));
+        let f = super::find(
+            &levels,
+            &format!("custom_level_{}", c.to_uppercase()),
+            Some(&cache),
+        );
         assert!(f.dir.is_some() && f.hashed == 0, "{f:?}");
         let f = super::find(&levels, &b, Some(&cache));
         assert!(f.from_cache && f.hashed == 0, "{f:?}");
         let f = super::find(&levels, &a, Some(&cache));
         assert!(f.dir.is_some(), "{f:?}");
         // Not there: the named folder, never hashed yet, is hashed once; then everything comes from the cache.
-        let f = super::find(&levels, "ffffffffffffffffffffffffffffffffffffffff", Some(&cache));
+        let f = super::find(
+            &levels,
+            "ffffffffffffffffffffffffffffffffffffffff",
+            Some(&cache),
+        );
         assert!(f.attempted && f.dir.is_none() && f.hashed <= 1, "{f:?}");
-        let f = super::find(&levels, "ffffffffffffffffffffffffffffffffffffffff", Some(&cache));
+        let f = super::find(
+            &levels,
+            "ffffffffffffffffffffffffffffffffffffffff",
+            Some(&cache),
+        );
         assert!(f.attempted && f.dir.is_none() && f.hashed == 0, "{f:?}");
         assert!(!super::find(&levels, "short", None).attempted);
     }

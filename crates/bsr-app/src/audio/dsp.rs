@@ -36,10 +36,15 @@ impl Kernel {
                 if u >= HALF_WIDTH {
                     return 0.0;
                 }
-                let sinc = if u == 0.0 { 1.0 } else { (std::f64::consts::PI * u).sin() / (std::f64::consts::PI * u) };
+                let sinc = if u == 0.0 {
+                    1.0
+                } else {
+                    (std::f64::consts::PI * u).sin() / (std::f64::consts::PI * u)
+                };
                 // Blackman over [-HALF_WIDTH, HALF_WIDTH]
                 let x = 0.5 + 0.5 * (u / HALF_WIDTH);
-                let w = 0.42 - 0.5 * (2.0 * std::f64::consts::PI * x).cos() + 0.08 * (4.0 * std::f64::consts::PI * x).cos();
+                let w = 0.42 - 0.5 * (2.0 * std::f64::consts::PI * x).cos()
+                    + 0.08 * (4.0 * std::f64::consts::PI * x).cos();
                 (sinc * w) as f32
             })
             .collect();
@@ -106,8 +111,24 @@ impl Wsola {
     pub fn new(song_rate: f64, rate: f64, origin: f64) -> Wsola {
         let window = ((song_rate * 0.020) as usize).max(64) & !1;
         let hop = window / 2;
-        let hann = (0..window).map(|i| (0.5 - 0.5 * (2.0 * std::f64::consts::PI * i as f64 / window as f64).cos()) as f32).collect();
-        Wsola { window, hop, search: (song_rate * 0.015) as i64, hann, rate, origin, blocks: 0, previous: None, tail: vec![[0.0; 2]; window - hop], out: Default::default(), out_start: 0 }
+        let hann = (0..window)
+            .map(|i| {
+                (0.5 - 0.5 * (2.0 * std::f64::consts::PI * i as f64 / window as f64).cos()) as f32
+            })
+            .collect();
+        Wsola {
+            window,
+            hop,
+            search: (song_rate * 0.015) as i64,
+            hann,
+            rate,
+            origin,
+            blocks: 0,
+            previous: None,
+            tail: vec![[0.0; 2]; window - hop],
+            out: Default::default(),
+            out_start: 0,
+        }
     }
 
     /// The nominal input frame of stretched-stream frame `j`.
@@ -122,7 +143,8 @@ impl Wsola {
     /// One more block of `hop` output frames. False: an input frame it needs is not decoded yet (try again later).
     pub fn step(&mut self, src: &dyn Source) -> bool {
         let w = self.window as i64;
-        let nominal = (self.origin + (self.blocks as f64 * self.hop as f64) * self.rate).round() as i64;
+        let nominal =
+            (self.origin + (self.blocks as f64 * self.hop as f64) * self.rate).round() as i64;
         // the candidate window most like the previous window's natural continuation (mono correlation of every other
         // frame)
         let pick = match self.previous {
@@ -133,8 +155,13 @@ impl Wsola {
                 if src.frame(hi + w).is_none() || src.frame(natural + w).is_none() {
                     return false;
                 }
-                let target: Vec<f32> = (0..w).step_by(2).map(|k| Self::mono(src, natural + k).unwrap_or(0.0)).collect();
-                let region: Vec<f32> = (lo..hi + w).map(|i| Self::mono(src, i).unwrap_or(0.0)).collect();
+                let target: Vec<f32> = (0..w)
+                    .step_by(2)
+                    .map(|k| Self::mono(src, natural + k).unwrap_or(0.0))
+                    .collect();
+                let region: Vec<f32> = (lo..hi + w)
+                    .map(|i| Self::mono(src, i).unwrap_or(0.0))
+                    .collect();
                 let mut best = (f32::MIN, nominal);
                 let mut c = 0usize;
                 while c as i64 <= hi - lo {
@@ -211,36 +238,55 @@ mod tests {
             if i >= self.frames {
                 return None;
             }
-            let v = if i < 0 { 0.0 } else { (2.0 * std::f64::consts::PI * self.hz * i as f64 / self.rate).sin() as f32 };
+            let v = if i < 0 {
+                0.0
+            } else {
+                (2.0 * std::f64::consts::PI * self.hz * i as f64 / self.rate).sin() as f32
+            };
             Some([v, v])
         }
     }
 
     /// Zero crossings per second (twice the frequency).
     fn crossings(v: &[f32], rate: f64) -> f64 {
-        let n = v.windows(2).filter(|w| (w[0] < 0.0) != (w[1] < 0.0)).count();
+        let n = v
+            .windows(2)
+            .filter(|w| (w[0] < 0.0) != (w[1] < 0.0))
+            .count();
         n as f64 / (v.len() as f64 / rate)
     }
 
     #[test]
     fn resampled_keeps_the_tone() {
-        let src = Tone { rate: 44100.0, hz: 1000.0, frames: 441000 };
+        let src = Tone {
+            rate: 44100.0,
+            hz: 1000.0,
+            frames: 441000,
+        };
         let k = Kernel::new();
         let step = 44100.0 / 48000.0;
-        let out: Vec<f32> = (0..48000).map(|n| k.read(&src, 1000.0 + n as f64 * step, step).unwrap()[0]).collect();
+        let out: Vec<f32> = (0..48000)
+            .map(|n| k.read(&src, 1000.0 + n as f64 * step, step).unwrap()[0])
+            .collect();
         let hz = crossings(&out, 48000.0) / 2.0;
         assert!((hz - 1000.0).abs() < 2.0, "{hz}");
         let peak = out.iter().fold(0f32, |a, b| a.max(b.abs()));
         assert!((peak - 1.0).abs() < 0.01, "{peak}");
         // at 2x speed the tone doubles (the pitch moves) and stays clean
         let step2 = 2.0 * step;
-        let out2: Vec<f32> = (0..24000).map(|n| k.read(&src, 1000.0 + n as f64 * step2, step2).unwrap()[0]).collect();
+        let out2: Vec<f32> = (0..24000)
+            .map(|n| k.read(&src, 1000.0 + n as f64 * step2, step2).unwrap()[0])
+            .collect();
         assert!((crossings(&out2, 48000.0) / 2.0 - 2000.0).abs() < 4.0);
     }
 
     #[test]
     fn stretched_keeps_the_pitch() {
-        let src = Tone { rate: 44100.0, hz: 440.0, frames: 441000 };
+        let src = Tone {
+            rate: 44100.0,
+            hz: 440.0,
+            frames: 441000,
+        };
         for rate in [0.5, 1.5, 2.0] {
             let mut w = Wsola::new(44100.0, rate, 0.0);
             let out: Vec<f32> = (0..44100).map(|j| w.frame(&src, j).unwrap()[0]).collect();
@@ -248,7 +294,11 @@ mod tests {
             assert!((hz - 440.0).abs() < 6.0, "rate {rate}: {hz} Hz");
         }
         // a stall: past the decoded part
-        let short = Tone { rate: 44100.0, hz: 440.0, frames: 2000 };
+        let short = Tone {
+            rate: 44100.0,
+            hz: 440.0,
+            frames: 2000,
+        };
         let mut w = Wsola::new(44100.0, 1.5, 0.0);
         assert!((0..4000).map(|j| w.frame(&short, j)).any(|f| f.is_none()));
     }

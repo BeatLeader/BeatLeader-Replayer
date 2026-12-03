@@ -107,7 +107,8 @@ impl Wav {
                 }
                 fmt = Some((tag, channels, rate, align, bits));
             } else if id == b"data" {
-                let (tag, channels, rate, align, bits) = fmt.ok_or("the data chunk comes before the fmt chunk")?;
+                let (tag, channels, rate, align, bits) =
+                    fmt.ok_or("the data chunk comes before the fmt chunk")?;
                 let sample = match (tag, bits) {
                     (1, 8) => Sample::U8,
                     (1, 16) => Sample::I16,
@@ -117,7 +118,9 @@ impl Wav {
                     (3, 64) => Sample::F64,
                     (1, n) => return Err(format!("{n}-bit PCM is not read")),
                     (3, n) => return Err(format!("{n}-bit floats are not read")),
-                    (t, _) => return Err(format!("format tag {t:#x} (compressed WAV) is not read")),
+                    (t, _) => {
+                        return Err(format!("format tag {t:#x} (compressed WAV) is not read"))
+                    }
                 };
                 if channels == 0 || rate == 0 {
                     return Err("no channels or no rate".into());
@@ -128,11 +131,21 @@ impl Wav {
                 }
                 let end = body.saturating_add(size).min(b.len());
                 let whole = (end - body) / frame * frame;
-                return Ok(Wav { rate, channels, sample, data: body..body + whole });
+                return Ok(Wav {
+                    rate,
+                    channels,
+                    sample,
+                    data: body..body + whole,
+                });
             }
             at = body.saturating_add(size).saturating_add(size & 1);
         }
-        Err(if fmt.is_some() { "no data chunk" } else { "no fmt chunk" }.into())
+        Err(if fmt.is_some() {
+            "no data chunk"
+        } else {
+            "no fmt chunk"
+        }
+        .into())
     }
 
     pub fn frames(&self) -> usize {
@@ -153,10 +166,25 @@ impl Wav {
         match self.sample {
             Sample::U8 => (f32::from(b[at]) - 128.0) / 128.0,
             Sample::I16 => f32::from(i16::from_le_bytes([b[at], b[at + 1]])) / 32768.0,
-            Sample::I24 => ((i32::from_le_bytes([0, b[at], b[at + 1], b[at + 2]]) >> 8) as f64 / 8_388_608.0) as f32,
-            Sample::I32 => (f64::from(i32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]])) / 2_147_483_648.0) as f32,
+            Sample::I24 => {
+                ((i32::from_le_bytes([0, b[at], b[at + 1], b[at + 2]]) >> 8) as f64 / 8_388_608.0)
+                    as f32
+            }
+            Sample::I32 => {
+                (f64::from(i32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]))
+                    / 2_147_483_648.0) as f32
+            }
             Sample::F32 => f32::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3]]),
-            Sample::F64 => f64::from_le_bytes([b[at], b[at + 1], b[at + 2], b[at + 3], b[at + 4], b[at + 5], b[at + 6], b[at + 7]]) as f32,
+            Sample::F64 => f64::from_le_bytes([
+                b[at],
+                b[at + 1],
+                b[at + 2],
+                b[at + 3],
+                b[at + 4],
+                b[at + 5],
+                b[at + 6],
+                b[at + 7],
+            ]) as f32,
         }
     }
 
@@ -165,7 +193,11 @@ impl Wav {
         let n = self.bytes();
         let at = self.data.start + i * self.channels as usize * n;
         let l = self.sample_at(b, at);
-        let r = if self.channels > 1 { self.sample_at(b, at + n) } else { l };
+        let r = if self.channels > 1 {
+            self.sample_at(b, at + n)
+        } else {
+            l
+        };
         (l, r)
     }
 }
@@ -176,7 +208,15 @@ pub(crate) mod tests {
 
     /// A WAV file's bytes: `tag` (1 PCM, 3 float, 0xfffe extensible with `sub`), the frames' raw sample bytes, and an
     /// optional odd-sized chunk before the data (the padding rule).
-    pub(crate) fn make(tag: u16, sub: u16, channels: u16, rate: u32, bits: u16, data: &[u8], junk: bool) -> Vec<u8> {
+    pub(crate) fn make(
+        tag: u16,
+        sub: u16,
+        channels: u16,
+        rate: u32,
+        bits: u16,
+        data: &[u8],
+        junk: bool,
+    ) -> Vec<u8> {
         let mut fmt = Vec::new();
         fmt.extend_from_slice(&tag.to_le_bytes());
         fmt.extend_from_slice(&channels.to_le_bytes());
@@ -234,30 +274,62 @@ pub(crate) mod tests {
         // 8-bit unsigned, mono
         let (w, f) = all(&make(1, 0, 1, 22050, 8, &[0, 128, 255, 64], false));
         assert_eq!((w.rate, w.channels), (22050, 1));
-        assert_eq!(f, vec![(-1.0, -1.0), (0.0, 0.0), (127.0 / 128.0, 127.0 / 128.0), (-0.5, -0.5)]);
+        assert_eq!(
+            f,
+            vec![
+                (-1.0, -1.0),
+                (0.0, 0.0),
+                (127.0 / 128.0, 127.0 / 128.0),
+                (-0.5, -0.5)
+            ]
+        );
         // 16-bit stereo
-        let d: Vec<u8> = [i16::MIN, i16::MAX, 0, -16384].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let d: Vec<u8> = [i16::MIN, i16::MAX, 0, -16384]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
         let (_, f) = all(&make(1, 0, 2, 44100, 16, &d, false));
         assert_eq!(f, vec![(-1.0, 32767.0 / 32768.0), (0.0, -0.5)]);
         // 24-bit stereo, with an odd chunk before the data
-        let d: Vec<u8> = [-8_388_608i32, 8_388_607, 4_194_304, -1].iter().flat_map(|v| v.to_le_bytes()[..3].to_vec()).collect();
+        let d: Vec<u8> = [-8_388_608i32, 8_388_607, 4_194_304, -1]
+            .iter()
+            .flat_map(|v| v.to_le_bytes()[..3].to_vec())
+            .collect();
         let (_, f) = all(&make(1, 0, 2, 48000, 24, &d, true));
-        assert_eq!(f, vec![(-1.0, (8_388_607.0 / 8_388_608.0f64) as f32), (0.5, (-1.0 / 8_388_608.0f64) as f32)]);
+        assert_eq!(
+            f,
+            vec![
+                (-1.0, (8_388_607.0 / 8_388_608.0f64) as f32),
+                (0.5, (-1.0 / 8_388_608.0f64) as f32)
+            ]
+        );
         // 32-bit integers
-        let d: Vec<u8> = [i32::MIN, 1 << 30].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let d: Vec<u8> = [i32::MIN, 1 << 30]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
         let (_, f) = all(&make(1, 0, 2, 96000, 32, &d, false));
         assert_eq!(f, vec![(-1.0, 0.5)]);
         // 32-bit floats, extensible, 4 channels (channels 0 and 1 play)
-        let d: Vec<u8> = [0.25f32, -0.75, 9.0, 9.0, 1.5, 0.0, 9.0, 9.0].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let d: Vec<u8> = [0.25f32, -0.75, 9.0, 9.0, 1.5, 0.0, 9.0, 9.0]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
         let (w, f) = all(&make(0xfffe, 3, 4, 32000, 32, &d, false));
         assert_eq!(w.channels, 4);
         assert_eq!(f, vec![(0.25, -0.75), (1.5, 0.0)]);
         // 64-bit floats
-        let d: Vec<u8> = [0.125f64, -0.5].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let d: Vec<u8> = [0.125f64, -0.5]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
         let (_, f) = all(&make(3, 0, 1, 8000, 64, &d, false));
         assert_eq!(f, vec![(0.125, 0.125), (-0.5, -0.5)]);
         // PCM in an extensible header
-        let d: Vec<u8> = [16384i16, -16384].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let d: Vec<u8> = [16384i16, -16384]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
         let (_, f) = all(&make(0xfffe, 1, 2, 44100, 16, &d, false));
         assert_eq!(f, vec![(0.5, -0.5)]);
     }
@@ -265,10 +337,15 @@ pub(crate) mod tests {
     #[test]
     fn refuses_and_trims() {
         assert!(Wav::parse(b"RIFF\0\0\0\0WAVEdata\0\0\0\0").is_err());
-        assert!(Wav::parse(&make(2, 0, 2, 44100, 4, &[0; 8], false)).unwrap_err().contains("compressed"));
+        assert!(Wav::parse(&make(2, 0, 2, 44100, 4, &[0; 8], false))
+            .unwrap_err()
+            .contains("compressed"));
         assert!(Wav::parse(&make(1, 0, 2, 44100, 12, &[0; 6], false)).is_err());
         // a data size past the file's end (a recording's header) and a partial last frame: the whole frames there
-        let d: Vec<u8> = [1000i16, 2000, 3000].iter().flat_map(|v| v.to_le_bytes()).collect();
+        let d: Vec<u8> = [1000i16, 2000, 3000]
+            .iter()
+            .flat_map(|v| v.to_le_bytes())
+            .collect();
         let mut b = make(1, 0, 2, 44100, 16, &d, false);
         let n = b.len();
         b[n - 6 - 4..n - 6].copy_from_slice(&0xffff_fff0u32.to_le_bytes());

@@ -48,16 +48,37 @@ pub fn add(ui: &egui::Ui, rect: Rect, radius: f32, fill: Color32) {
     }
     // On the start page the environment picture's filtered copy lies behind, not the scene.
     if let Some(b) = BACKDROP.with(|c| c.get()) {
-        ui.painter().rect_filled(rect, radius, b.base.gamma_multiply(opacity));
+        ui.painter()
+            .rect_filled(rect, radius, b.base.gamma_multiply(opacity));
         if let Some((tex, place, a)) = b.image {
-            let f = |p: egui::Pos2| egui::pos2((p.x - place.left()) / place.width(), (p.y - place.top()) / place.height());
+            let f = |p: egui::Pos2| {
+                egui::pos2(
+                    (p.x - place.left()) / place.width(),
+                    (p.y - place.top()) / place.height(),
+                )
+            };
             let uv = Rect::from_min_max(f(rect.min), f(rect.max));
             let g = (a * opacity * 255.0).round() as u8;
-            ui.painter().add(egui::epaint::RectShape::filled(rect, radius, Color32::from_rgba_premultiplied(g, g, g, g)).with_texture(tex, uv));
+            ui.painter().add(
+                egui::epaint::RectShape::filled(
+                    rect,
+                    radius,
+                    Color32::from_rgba_premultiplied(g, g, g, g),
+                )
+                .with_texture(tex, uv),
+            );
         }
         return;
     }
-    ui.painter().add(egui_wgpu::Callback::new_paint_callback(rect, Glass { rect, radius, opacity, slot: AtomicU32::new(u32::MAX) }));
+    ui.painter().add(egui_wgpu::Callback::new_paint_callback(
+        rect,
+        Glass {
+            rect,
+            radius,
+            opacity,
+            slot: AtomicU32::new(u32::MAX),
+        },
+    ));
 }
 
 /// The Kawase offsets (half-size texels) for a Gaussian of `sigma` (full-size px): d = i + 0.5 while their variances
@@ -205,34 +226,93 @@ struct CV { @builtin(position) p: vec4f, @location(0) @interpolate(flat) i: u32 
 "#;
 
 fn layout_entry(binding: u32, ty: wgpu::BindingType) -> wgpu::BindGroupLayoutEntry {
-    wgpu::BindGroupLayoutEntry { binding, visibility: wgpu::ShaderStages::VERTEX_FRAGMENT, ty, count: None }
+    wgpu::BindGroupLayoutEntry {
+        binding,
+        visibility: wgpu::ShaderStages::VERTEX_FRAGMENT,
+        ty,
+        count: None,
+    }
 }
 
 impl GlassRes {
     pub fn new(device: &wgpu::Device, target: wgpu::TextureFormat) -> GlassRes {
-        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor { label: Some("glass"), source: wgpu::ShaderSource::Wgsl(SHADER.into()) });
-        let tex = wgpu::BindingType::Texture { sample_type: wgpu::TextureSampleType::Float { filterable: true }, view_dimension: wgpu::TextureViewDimension::D2, multisampled: false };
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("glass"),
+            source: wgpu::ShaderSource::Wgsl(SHADER.into()),
+        });
+        let tex = wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        };
         let samp = wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering);
         let pass_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("glass pass"),
-            entries: &[layout_entry(0, tex), layout_entry(1, samp), layout_entry(2, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: true, min_binding_size: wgpu::BufferSize::new(32) })],
+            entries: &[
+                layout_entry(0, tex),
+                layout_entry(1, samp),
+                layout_entry(
+                    2,
+                    wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: true,
+                        min_binding_size: wgpu::BufferSize::new(32),
+                    },
+                ),
+            ],
         });
         let comp_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("glass composite"),
             entries: &[
                 layout_entry(0, tex),
                 layout_entry(1, samp),
-                layout_entry(2, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Uniform, has_dynamic_offset: false, min_binding_size: wgpu::BufferSize::new(16) }),
-                layout_entry(3, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: true }, has_dynamic_offset: false, min_binding_size: wgpu::BufferSize::new(48) }),
+                layout_entry(
+                    2,
+                    wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: wgpu::BufferSize::new(16),
+                    },
+                ),
+                layout_entry(
+                    3,
+                    wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Storage { read_only: true },
+                        has_dynamic_offset: false,
+                        min_binding_size: wgpu::BufferSize::new(48),
+                    },
+                ),
             ],
         });
-        let pipeline = |layout: &wgpu::BindGroupLayout, vs: &str, fs: &str, format: wgpu::TextureFormat, blend: Option<wgpu::BlendState>| {
-            let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor { label: Some("glass"), bind_group_layouts: &[Some(layout)], immediate_size: 0 });
+        let pipeline = |layout: &wgpu::BindGroupLayout,
+                        vs: &str,
+                        fs: &str,
+                        format: wgpu::TextureFormat,
+                        blend: Option<wgpu::BlendState>| {
+            let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+                label: Some("glass"),
+                bind_group_layouts: &[Some(layout)],
+                immediate_size: 0,
+            });
             device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
                 label: Some(fs),
                 layout: Some(&pl),
-                vertex: wgpu::VertexState { module: &module, entry_point: Some(vs), compilation_options: Default::default(), buffers: &[] },
-                fragment: Some(wgpu::FragmentState { module: &module, entry_point: Some(fs), compilation_options: Default::default(), targets: &[Some(wgpu::ColorTargetState { format, blend, write_mask: wgpu::ColorWrites::ALL })] }),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some(vs),
+                    compilation_options: Default::default(),
+                    buffers: &[],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(fs),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format,
+                        blend,
+                        write_mask: wgpu::ColorWrites::ALL,
+                    })],
+                }),
                 primitive: wgpu::PrimitiveState::default(),
                 depth_stencil: None,
                 multisample: wgpu::MultisampleState::default(),
@@ -242,11 +322,55 @@ impl GlassRes {
         };
         let down = pipeline(&pass_layout, "vs", "down", FORMAT, None);
         let kawase = pipeline(&pass_layout, "vs", "kawase", FORMAT, None);
-        let composite = pipeline(&comp_layout, "cvs", "cfs", target, Some(wgpu::BlendState::ALPHA_BLENDING));
-        let linear = device.create_sampler(&wgpu::SamplerDescriptor { label: Some("glass"), mag_filter: wgpu::FilterMode::Linear, min_filter: wgpu::FilterMode::Linear, ..Default::default() });
-        let uniforms = device.create_buffer(&wgpu::BufferDescriptor { label: Some("glass passes"), size: SLOT * 64, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
-        let params = device.create_buffer(&wgpu::BufferDescriptor { label: Some("glass rects"), size: 256 + 48 * 8, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
-        GlassRes { down, kawase, composite, pass_layout, comp_layout, linear, uniforms, uniform_slots: 64, params, param_slots: 8, targets: None, scene: None, screen: [1, 1], ppp: 1.0, regions: Vec::new(), done: false, comp_group: None, last: 0, used: Instant::now(), passes: 0 }
+        let composite = pipeline(
+            &comp_layout,
+            "cvs",
+            "cfs",
+            target,
+            Some(wgpu::BlendState::ALPHA_BLENDING),
+        );
+        let linear = device.create_sampler(&wgpu::SamplerDescriptor {
+            label: Some("glass"),
+            mag_filter: wgpu::FilterMode::Linear,
+            min_filter: wgpu::FilterMode::Linear,
+            ..Default::default()
+        });
+        let uniforms = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("glass passes"),
+            size: SLOT * 64,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        let params = device.create_buffer(&wgpu::BufferDescriptor {
+            label: Some("glass rects"),
+            size: 256 + 48 * 8,
+            usage: wgpu::BufferUsages::STORAGE
+                | wgpu::BufferUsages::UNIFORM
+                | wgpu::BufferUsages::COPY_DST,
+            mapped_at_creation: false,
+        });
+        GlassRes {
+            down,
+            kawase,
+            composite,
+            pass_layout,
+            comp_layout,
+            linear,
+            uniforms,
+            uniform_slots: 64,
+            params,
+            param_slots: 8,
+            targets: None,
+            scene: None,
+            screen: [1, 1],
+            ppp: 1.0,
+            regions: Vec::new(),
+            done: false,
+            comp_group: None,
+            last: 0,
+            used: Instant::now(),
+            passes: 0,
+        }
     }
 
     /// A frame with glass; the rects follow from the callbacks.
@@ -270,30 +394,43 @@ impl GlassRes {
     }
 
     fn targets(&mut self, device: &wgpu::Device) -> [u32; 2] {
-        let size = [self.screen[0].div_ceil(2).max(1), self.screen[1].div_ceil(2).max(1)];
+        let size = [
+            self.screen[0].div_ceil(2).max(1),
+            self.screen[1].div_ceil(2).max(1),
+        ];
         if self.targets.as_ref().is_none_or(|t| t.size != size) {
             let make = || {
                 device
                     .create_texture(&wgpu::TextureDescriptor {
                         label: Some("glass blur"),
-                        size: wgpu::Extent3d { width: size[0], height: size[1], depth_or_array_layers: 1 },
+                        size: wgpu::Extent3d {
+                            width: size[0],
+                            height: size[1],
+                            depth_or_array_layers: 1,
+                        },
                         mip_level_count: 1,
                         sample_count: 1,
                         dimension: wgpu::TextureDimension::D2,
                         format: FORMAT,
-                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+                        usage: wgpu::TextureUsages::RENDER_ATTACHMENT
+                            | wgpu::TextureUsages::TEXTURE_BINDING,
                         view_formats: &[],
                     })
                     .create_view(&wgpu::TextureViewDescriptor::default())
             };
-            self.targets = Some(Targets { size, views: [make(), make()] });
+            self.targets = Some(Targets {
+                size,
+                views: [make(), make()],
+            });
         }
         size
     }
 
     /// Every region's blur into `enc`.
     fn blur(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, enc: &mut wgpu::CommandEncoder) {
-        let Some(scene) = self.scene.clone() else { return };
+        let Some(scene) = self.scene.clone() else {
+            return;
+        };
         if self.regions.is_empty() {
             return;
         }
@@ -303,13 +440,27 @@ impl GlassRes {
         let slots = (self.regions.len() * (offsets.len() + 1)) as u64;
         if slots > self.uniform_slots {
             self.uniform_slots = slots.next_power_of_two();
-            self.uniforms = device.create_buffer(&wgpu::BufferDescriptor { label: Some("glass passes"), size: SLOT * self.uniform_slots, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+            self.uniforms = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("glass passes"),
+                size: SLOT * self.uniform_slots,
+                usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
         }
         let inv = [1.0 / half[0] as f32, 1.0 / half[1] as f32];
         let mut data = vec![0u8; (SLOT * slots) as usize];
         let mut slot = 0usize;
         let mut put = |bounds: [u32; 4], offset: f32| {
-            let v: [f32; 8] = [bounds[0] as f32, bounds[1] as f32, bounds[2] as f32, bounds[3] as f32, inv[0], inv[1], offset, 0.0];
+            let v: [f32; 8] = [
+                bounds[0] as f32,
+                bounds[1] as f32,
+                bounds[2] as f32,
+                bounds[3] as f32,
+                inv[0],
+                inv[1],
+                offset,
+                0.0,
+            ];
             let at = slot * SLOT as usize;
             for (k, x) in v.iter().enumerate() {
                 data[at + 4 * k..at + 4 * k + 4].copy_from_slice(&x.to_le_bytes());
@@ -333,9 +484,22 @@ impl GlassRes {
                 label: Some("glass pass"),
                 layout: &self.pass_layout,
                 entries: &[
-                    wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(view) },
-                    wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.linear) },
-                    wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &self.uniforms, offset: 0, size: wgpu::BufferSize::new(32) }) },
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::Sampler(&self.linear),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 2,
+                        resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                            buffer: &self.uniforms,
+                            offset: 0,
+                            size: wgpu::BufferSize::new(32),
+                        }),
+                    },
                 ],
             })
         };
@@ -347,14 +511,26 @@ impl GlassRes {
             let dst = k % 2;
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("glass blur"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: &t.views[dst], depth_slice: None, resolve_target: None, ops: wgpu::Operations { load: wgpu::LoadOp::Load, store: wgpu::StoreOp::Store } })],
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &t.views[dst],
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
                 ..Default::default()
             });
             pass.set_pipeline(if k == 0 { &self.down } else { &self.kawase });
             for (r, slots) in self.regions.iter().zip(&slots_of) {
                 let b = r.half;
                 pass.set_scissor_rect(b[0], b[1], b[2] - b[0], b[3] - b[1]);
-                pass.set_bind_group(0, if k == 0 { &from_scene } else { &from[1 - dst] }, &[slots[k]]);
+                pass.set_bind_group(
+                    0,
+                    if k == 0 { &from_scene } else { &from[1 - dst] },
+                    &[slots[k]],
+                );
                 pass.draw(0..3, 0..1);
             }
         }
@@ -363,13 +539,25 @@ impl GlassRes {
         let n = self.regions.len() as u64;
         if n > self.param_slots {
             self.param_slots = n.next_power_of_two();
-            self.params = device.create_buffer(&wgpu::BufferDescriptor { label: Some("glass rects"), size: 256 + 48 * self.param_slots, usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
+            self.params = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("glass rects"),
+                size: 256 + 48 * self.param_slots,
+                usage: wgpu::BufferUsages::STORAGE
+                    | wgpu::BufferUsages::UNIFORM
+                    | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
         }
         let mut p: Vec<f32> = vec![0.0; 64];
         p[..4].copy_from_slice(&[1.0 / half[0] as f32, 1.0 / half[1] as f32, SATURATE, 0.0]);
         for r in &self.regions {
             p.extend_from_slice(&r.px);
-            p.extend_from_slice(&[r.half[0] as f32, r.half[1] as f32, r.half[2] as f32, r.half[3] as f32]);
+            p.extend_from_slice(&[
+                r.half[0] as f32,
+                r.half[1] as f32,
+                r.half[2] as f32,
+                r.half[3] as f32,
+            ]);
             p.extend_from_slice(&[r.radius, r.opacity, 0.0, 0.0]);
         }
         let bytes: Vec<u8> = p.iter().flat_map(|v| v.to_le_bytes()).collect();
@@ -378,17 +566,42 @@ impl GlassRes {
             label: Some("glass composite"),
             layout: &self.comp_layout,
             entries: &[
-                wgpu::BindGroupEntry { binding: 0, resource: wgpu::BindingResource::TextureView(&t.views[self.last]) },
-                wgpu::BindGroupEntry { binding: 1, resource: wgpu::BindingResource::Sampler(&self.linear) },
-                wgpu::BindGroupEntry { binding: 2, resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &self.params, offset: 0, size: wgpu::BufferSize::new(16) }) },
-                wgpu::BindGroupEntry { binding: 3, resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding { buffer: &self.params, offset: 256, size: wgpu::BufferSize::new(48 * n) }) },
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&t.views[self.last]),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::Sampler(&self.linear),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 2,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: &self.params,
+                        offset: 0,
+                        size: wgpu::BufferSize::new(16),
+                    }),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 3,
+                    resource: wgpu::BindingResource::Buffer(wgpu::BufferBinding {
+                        buffer: &self.params,
+                        offset: 256,
+                        size: wgpu::BufferSize::new(48 * n),
+                    }),
+                },
             ],
         }));
     }
 
     /// `--glass-bench`: `batches` times, 20 blurs of this frame in one command buffer, submitted and waited for. Returns
     /// the medians per blur (CPU encoding ms, GPU ms = the wait less an empty submission's) and the regions.
-    pub fn bench(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, batches: usize) -> (f64, f64, usize) {
+    pub fn bench(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        batches: usize,
+    ) -> (f64, f64, usize) {
         const N: usize = 20;
         let median = |mut v: Vec<f64>| {
             v.sort_by(f64::total_cmp);
@@ -397,7 +610,9 @@ impl GlassRes {
         let mut empty = Vec::new();
         for _ in 0..batches {
             let t0 = Instant::now();
-            queue.submit(Some(device.create_command_encoder(&Default::default()).finish()));
+            queue.submit(Some(
+                device.create_command_encoder(&Default::default()).finish(),
+            ));
             let _ = device.poll(wgpu::PollType::wait_indefinitely());
             empty.push(t0.elapsed().as_secs_f64() * 1000.0);
         }
@@ -423,13 +638,27 @@ impl GlassRes {
 }
 
 impl egui_wgpu::CallbackTrait for Glass {
-    fn prepare(&self, _device: &wgpu::Device, _queue: &wgpu::Queue, screen: &egui_wgpu::ScreenDescriptor, _enc: &mut wgpu::CommandEncoder, res: &mut egui_wgpu::CallbackResources) -> Vec<wgpu::CommandBuffer> {
-        let Some(g) = res.get_mut::<GlassRes>() else { return Vec::new() };
+    fn prepare(
+        &self,
+        _device: &wgpu::Device,
+        _queue: &wgpu::Queue,
+        screen: &egui_wgpu::ScreenDescriptor,
+        _enc: &mut wgpu::CommandEncoder,
+        res: &mut egui_wgpu::CallbackResources,
+    ) -> Vec<wgpu::CommandBuffer> {
+        let Some(g) = res.get_mut::<GlassRes>() else {
+            return Vec::new();
+        };
         if g.scene.is_none() {
             return Vec::new();
         }
         let k = screen.pixels_per_point;
-        let px = [self.rect.left() * k, self.rect.top() * k, self.rect.right() * k, self.rect.bottom() * k];
+        let px = [
+            self.rect.left() * k,
+            self.rect.top() * k,
+            self.rect.right() * k,
+            self.rect.bottom() * k,
+        ];
         let half_w = screen.size_in_pixels[0].div_ceil(2);
         let half_h = screen.size_in_pixels[1].div_ceil(2);
         let lo_x = ((px[0] / 2.0).floor().max(0.0) as u32).min(half_w);
@@ -440,11 +669,22 @@ impl egui_wgpu::CallbackTrait for Glass {
             return Vec::new();
         }
         self.slot.store(g.regions.len() as u32, Ordering::Relaxed);
-        g.regions.push(Region { px, radius: self.radius * k, opacity: self.opacity, half: [lo_x, lo_y, hi_x, hi_y] });
+        g.regions.push(Region {
+            px,
+            radius: self.radius * k,
+            opacity: self.opacity,
+            half: [lo_x, lo_y, hi_x, hi_y],
+        });
         Vec::new()
     }
 
-    fn finish_prepare(&self, device: &wgpu::Device, queue: &wgpu::Queue, enc: &mut wgpu::CommandEncoder, res: &mut egui_wgpu::CallbackResources) -> Vec<wgpu::CommandBuffer> {
+    fn finish_prepare(
+        &self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        enc: &mut wgpu::CommandEncoder,
+        res: &mut egui_wgpu::CallbackResources,
+    ) -> Vec<wgpu::CommandBuffer> {
         if let Some(g) = res.get_mut::<GlassRes>() {
             if !g.done {
                 g.done = true;
@@ -454,9 +694,16 @@ impl egui_wgpu::CallbackTrait for Glass {
         Vec::new()
     }
 
-    fn paint(&self, _info: egui::PaintCallbackInfo, pass: &mut wgpu::RenderPass<'static>, res: &egui_wgpu::CallbackResources) {
+    fn paint(
+        &self,
+        _info: egui::PaintCallbackInfo,
+        pass: &mut wgpu::RenderPass<'static>,
+        res: &egui_wgpu::CallbackResources,
+    ) {
         let slot = self.slot.load(Ordering::Relaxed);
-        let Some(g) = res.get::<GlassRes>() else { return };
+        let Some(g) = res.get::<GlassRes>() else {
+            return;
+        };
         let Some(group) = &g.comp_group else { return };
         if slot == u32::MAX || slot as usize >= g.regions.len() {
             return;
@@ -486,12 +733,19 @@ mod tests {
                 })
                 .sum();
             let want = (f64::from(sigma) / 2.0).powi(2) - 1.0 / 16.0 - 1.0 / 6.0;
-            assert!((var - want).abs() < 0.06, "scale {scale}: {var} vs {want} ({offsets:?})");
+            assert!(
+                (var - want).abs() < 0.06,
+                "scale {scale}: {var} vs {want} ({offsets:?})"
+            );
             assert!(offsets.len() <= 16);
             // Each step stays within the blur so far: no visible taps.
             let mut acc = 0.0f64;
             for &d in &offsets {
-                assert!(f64::from(d) <= acc.sqrt() + 1.0, "scale {scale}: step {d} over sigma {}", acc.sqrt());
+                assert!(
+                    f64::from(d) <= acc.sqrt() + 1.0,
+                    "scale {scale}: step {d} over sigma {}",
+                    acc.sqrt()
+                );
                 let n = f64::from(d).floor();
                 acc += n * n + (f64::from(d) - n) * (2.0 * n + 1.0);
             }

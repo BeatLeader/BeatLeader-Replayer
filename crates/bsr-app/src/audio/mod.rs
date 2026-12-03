@@ -28,7 +28,11 @@ pub enum SongEvent {
     /// The first frames are decoded: a voice can start.
     Playable,
     /// A mono song repeats channel 0 in `right`.
-    Complete { left: Vec<f32>, right: Vec<f32>, rate: f32 },
+    Complete {
+        left: Vec<f32>,
+        right: Vec<f32>,
+        rate: f32,
+    },
     Failed(String),
 }
 
@@ -64,8 +68,18 @@ struct SongReader {
 impl SongReader {
     fn new(input: SongInput) -> SongReader {
         match input {
-            SongInput::Bytes(data) => SongReader { data, pos: 0, rx: None, streamed: false },
-            SongInput::Stream(rx) => SongReader { data: Vec::new(), pos: 0, rx: Some(rx), streamed: true },
+            SongInput::Bytes(data) => SongReader {
+                data,
+                pos: 0,
+                rx: None,
+                streamed: false,
+            },
+            SongInput::Stream(rx) => SongReader {
+                data: Vec::new(),
+                pos: 0,
+                rx: Some(rx),
+                streamed: true,
+            },
         }
     }
 
@@ -77,7 +91,10 @@ impl SongReader {
                 Ok(SongPiece::Data(d)) => self.data.extend_from_slice(&d),
                 Ok(SongPiece::End) | Err(_) => self.rx = None,
                 Ok(SongPiece::Failed(e)) => {
-                    eprintln!("The song's download stopped at {} bytes ({e})", self.data.len());
+                    eprintln!(
+                        "The song's download stopped at {} bytes ({e})",
+                        self.data.len()
+                    );
                     self.rx = None;
                 }
             }
@@ -113,7 +130,10 @@ impl std::io::Seek for SongReader {
             }
         };
         if p < 0 {
-            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "a seek before the start"));
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "a seek before the start",
+            ));
         }
         self.pos = p as usize;
         Ok(self.pos as u64)
@@ -153,18 +173,31 @@ pub fn decode_clip(bytes: &[u8]) -> Result<Clip, String> {
                 pcm.push(l);
                 pcm.push(r);
             }
-            return Ok(Clip { rate: f64::from(w.rate), pcm });
+            return Ok(Clip {
+                rate: f64::from(w.rate),
+                pcm,
+            });
         }
-        f => return Err(format!("the sound is {}, which the app does not play yet (Ogg Vorbis and WAV only)", f.name())),
+        f => {
+            return Err(format!(
+                "the sound is {}, which the app does not play yet (Ogg Vorbis and WAV only)",
+                f.name()
+            ))
+        }
     }
-    let mut r = lewton::inside_ogg::OggStreamReader::new(std::io::Cursor::new(bytes)).map_err(|e| e.to_string())?;
+    let mut r = lewton::inside_ogg::OggStreamReader::new(std::io::Cursor::new(bytes))
+        .map_err(|e| e.to_string())?;
     let channels = r.ident_hdr.audio_channels.max(1) as usize;
     let rate = r.ident_hdr.audio_sample_rate as f64;
     let mut pcm = Vec::new();
     while let Some(p) = r.read_dec_packet_itl().map_err(|e| e.to_string())? {
         for f in p.chunks_exact(channels) {
             let l = f[0] as f32 / 32768.0;
-            let rr = if channels > 1 { f[1] as f32 / 32768.0 } else { l };
+            let rr = if channels > 1 {
+                f[1] as f32 / 32768.0
+            } else {
+                l
+            };
             pcm.push(l);
             pcm.push(rr);
         }
@@ -181,7 +214,10 @@ fn decode_song(input: SongInput, out: Sender<Decoded>) {
         wav::Format::Ogg => decode_ogg(r, out),
         wav::Format::Wav => decode_wav(&r.all(), out),
         f => {
-            let _ = out.send(Decoded::Failed(format!("the song is {}, which the app does not play yet (Ogg Vorbis and WAV only)", f.name())));
+            let _ = out.send(Decoded::Failed(format!(
+                "the song is {}, which the app does not play yet (Ogg Vorbis and WAV only)",
+                f.name()
+            )));
         }
     }
 }
@@ -190,7 +226,9 @@ fn decode_wav(bytes: &[u8], out: Sender<Decoded>) {
     let w = match wav::Wav::parse(bytes) {
         Ok(w) => w,
         Err(e) => {
-            let _ = out.send(Decoded::Failed(format!("the song's WAV can't be read ({e})")));
+            let _ = out.send(Decoded::Failed(format!(
+                "the song's WAV can't be read ({e})"
+            )));
             return;
         }
     };
@@ -200,7 +238,14 @@ fn decode_wav(bytes: &[u8], out: Sender<Decoded>) {
         let (l, r) = w.frame(bytes, i);
         chunk.push(l);
         chunk.push(r);
-        if chunk.len() == CHUNK * 2 && out.send(Decoded::Chunk(Arc::from(std::mem::replace(&mut chunk, Vec::with_capacity(CHUNK * 2))))).is_err() {
+        if chunk.len() == CHUNK * 2
+            && out
+                .send(Decoded::Chunk(Arc::from(std::mem::replace(
+                    &mut chunk,
+                    Vec::with_capacity(CHUNK * 2),
+                ))))
+                .is_err()
+        {
             return;
         }
     }
@@ -230,10 +275,20 @@ fn decode_ogg(reader: SongReader, out: Sender<Decoded>) {
                     // i16 / 32768 as bsr-shot converts; a mono song plays on both channels
                     let l = f[0] as f32 / 32768.0;
                     chunk.push(l);
-                    chunk.push(if channels > 1 { f[1] as f32 / 32768.0 } else { l });
+                    chunk.push(if channels > 1 {
+                        f[1] as f32 / 32768.0
+                    } else {
+                        l
+                    });
                     if chunk.len() == CHUNK * 2 {
                         any = true;
-                        if out.send(Decoded::Chunk(Arc::from(std::mem::replace(&mut chunk, Vec::with_capacity(CHUNK * 2))))).is_err() {
+                        if out
+                            .send(Decoded::Chunk(Arc::from(std::mem::replace(
+                                &mut chunk,
+                                Vec::with_capacity(CHUNK * 2),
+                            ))))
+                            .is_err()
+                        {
                             return;
                         }
                     }
@@ -266,10 +321,21 @@ impl Audio {
         let (output, rate, channels) = match kind {
             OutputKind::Null => {
                 let wav = match mix_out {
-                    Some(p) => Some(output::WavWriter::create(p, output::NULL_RATE).map_err(|e| e.to_string())?),
+                    Some(p) => Some(
+                        output::WavWriter::create(p, output::NULL_RATE)
+                            .map_err(|e| e.to_string())?,
+                    ),
                     None => None,
                 };
-                (output::null(Mixer::new(rx, shared.clone(), output::NULL_RATE as f64), epoch, wav), output::NULL_RATE, 2)
+                (
+                    output::null(
+                        Mixer::new(rx, shared.clone(), output::NULL_RATE as f64),
+                        epoch,
+                        wav,
+                    ),
+                    output::NULL_RATE,
+                    2,
+                )
             }
             OutputKind::Device => {
                 // iOS: the playback audio session first (cpal sets none)
@@ -322,7 +388,11 @@ impl Audio {
         let start = r.start as f64 / r.rate;
         let end = (r.start + r.frames) as f64 / r.rate;
         let at = start + (self.now() - r.playback);
-        let cap = if r.running { end + MAX_CLOCK_LEAD } else { start };
+        let cap = if r.running {
+            end + MAX_CLOCK_LEAD
+        } else {
+            start
+        };
         let ctx = at.min(cap).max(self.last_ctx);
         self.last_ctx = ctx;
         ctx
@@ -346,7 +416,10 @@ impl Audio {
         self.right.clear();
         self.decode_started = Some(Instant::now());
         self.decode_ms = (None, None);
-        std::thread::Builder::new().name("song decode".into()).spawn(move || decode_song(input, out)).expect("the decode thread");
+        std::thread::Builder::new()
+            .name("song decode".into())
+            .spawn(move || decode_song(input, out))
+            .expect("the decode thread");
         // the mixer gets the song's rate with Decoded::Rate in poll
         self.song_rate = 44100.0;
         self.decode = Some((self.serial, rx));
@@ -378,15 +451,23 @@ impl Audio {
                         let _ = self.tx.send(Cmd::Chunk(c));
                         if !self.clock.copy_ready {
                             self.clock.copy_ready = true;
-                            self.decode_ms.0 = self.decode_started.map(|t| t.elapsed().as_secs_f64() * 1000.0);
+                            self.decode_ms.0 = self
+                                .decode_started
+                                .map(|t| t.elapsed().as_secs_f64() * 1000.0);
                             events.push(SongEvent::Playable);
                         }
                     }
                     Decoded::Done => {
                         let _ = self.tx.send(Cmd::SongComplete);
                         self.clock.duration = self.left.len() as f64 / self.song_rate;
-                        self.decode_ms.1 = self.decode_started.map(|t| t.elapsed().as_secs_f64() * 1000.0);
-                        events.push(SongEvent::Complete { left: std::mem::take(&mut self.left), right: std::mem::take(&mut self.right), rate: self.song_rate as f32 });
+                        self.decode_ms.1 = self
+                            .decode_started
+                            .map(|t| t.elapsed().as_secs_f64() * 1000.0);
+                        events.push(SongEvent::Complete {
+                            left: std::mem::take(&mut self.left),
+                            right: std::mem::take(&mut self.right),
+                            rate: self.song_rate as f32,
+                        });
                         done = true;
                     }
                     Decoded::Failed(e) => {
@@ -458,7 +539,8 @@ impl Audio {
 
     pub fn set_pitch_compensation(&mut self, enabled: bool, threshold: f64) {
         let (ctx, now) = (self.ctx(), self.now());
-        self.clock.set_pitch_compensation(enabled, threshold, ctx, now);
+        self.clock
+            .set_pitch_compensation(enabled, threshold, ctx, now);
         let _ = self.tx.send(Cmd::Threshold(self.clock.threshold));
         self.flush();
     }
@@ -470,7 +552,9 @@ impl Audio {
 
     /// hitsounds.js setVolume.
     pub fn set_hit_volume(&self, v: f64) {
-        let _ = self.tx.send(Cmd::HitGain((v * bsr_shell::hitplan::GAIN) as f32));
+        let _ = self
+            .tx
+            .send(Cmd::HitGain((v * bsr_shell::hitplan::GAIN) as f32));
     }
 
     /// Stops the output; returns the recorded mix's file.
@@ -537,14 +621,17 @@ mod tests {
         // cut short in the last page: the samples so far, no failure
         let last_page = ogg.windows(4).rposition(|w| w == b"OggS").unwrap();
         let (tx, rx) = channel();
-        tx.send(SongPiece::Data(ogg[..last_page + 100].to_vec())).unwrap();
+        tx.send(SongPiece::Data(ogg[..last_page + 100].to_vec()))
+            .unwrap();
         tx.send(SongPiece::Failed("cut".into())).unwrap();
         let (_, pcm, f) = run_input(SongInput::Stream(rx));
         assert_eq!(f, None);
         assert!(!pcm.is_empty() && pcm.len() < whole.len() && pcm[..] == whole[..pcm.len()]);
         // a WAV streamed: decoded once it is all in
         let n = CHUNK + 3;
-        let data: Vec<u8> = (0..n).flat_map(|i| (i as i16).wrapping_mul(3).to_le_bytes()).collect();
+        let data: Vec<u8> = (0..n)
+            .flat_map(|i| (i as i16).wrapping_mul(3).to_le_bytes())
+            .collect();
         let wav = wav::tests::make(1, 0, 1, 22050, 16, &data, true);
         let (tx, rx) = channel();
         for c in wav.chunks(100) {
@@ -559,7 +646,9 @@ mod tests {
     #[test]
     fn decodes_a_wav_song() {
         let n = CHUNK + 7;
-        let data: Vec<u8> = (0..n).flat_map(|i| (((i % 200) as i16 - 100) * 100).to_le_bytes()).collect();
+        let data: Vec<u8> = (0..n)
+            .flat_map(|i| (((i % 200) as i16 - 100) * 100).to_le_bytes())
+            .collect();
         let (rate, pcm, failed) = run(wav::tests::make(1, 0, 1, 22050, 16, &data, true));
         assert_eq!((rate, failed), (Some(22050.0), None));
         assert_eq!(pcm.len(), n * 2);

@@ -33,12 +33,12 @@ pub struct State {
     pub speed: f64,
 }
 
-#[cfg(windows)]
-use win as sys;
 #[cfg(target_vendor = "apple")]
 use mac as sys;
 #[cfg(target_os = "linux")]
 use mpris as sys;
+#[cfg(windows)]
+use win as sys;
 
 #[cfg(windows)]
 type Backend = windows::Media::SystemMediaTransportControls;
@@ -51,7 +51,10 @@ type Backend = mpris::Mpris;
 #[path = "media_linux.rs"]
 mod mpris;
 
-#[cfg_attr(not(any(windows, target_vendor = "apple", target_os = "linux")), allow(dead_code))]
+#[cfg_attr(
+    not(any(windows, target_vendor = "apple", target_os = "linux")),
+    allow(dead_code)
+)]
 pub struct Media {
     rx: Receiver<Command>,
     #[cfg(any(windows, target_vendor = "apple", target_os = "linux"))]
@@ -69,14 +72,35 @@ impl Media {
         let (tx, rx) = channel();
         #[cfg(any(windows, target_vendor = "apple", target_os = "linux"))]
         {
-            let sys = if enabled { sys::open(window, tx).map_err(|e| eprintln!("media controls: {e}")).ok() } else { None };
+            let sys = if enabled {
+                sys::open(window, tx)
+                    .map_err(|e| eprintln!("media controls: {e}"))
+                    .ok()
+            } else {
+                None
+            };
             let available = sys.is_some();
-            Media { rx, sys, meta_key: None, status: None, timeline_at: None, timeline_key: (0, 0, false), available }
+            Media {
+                rx,
+                sys,
+                meta_key: None,
+                status: None,
+                timeline_at: None,
+                timeline_key: (0, 0, false),
+                available,
+            }
         }
         #[cfg(not(any(windows, target_vendor = "apple", target_os = "linux")))]
         {
             let _ = (window, tx, enabled);
-            Media { rx, meta_key: None, status: None, timeline_at: None, timeline_key: (0, 0, false), available: false }
+            Media {
+                rx,
+                meta_key: None,
+                status: None,
+                timeline_at: None,
+                timeline_key: (0, 0, false),
+                available: false,
+            }
         }
     }
 
@@ -93,7 +117,9 @@ impl Media {
         }
         #[cfg(target_os = "linux")]
         {
-            self.sys.as_ref().map(|m| serde_json::json!({"bus": m.name}))
+            self.sys
+                .as_ref()
+                .map(|m| serde_json::json!({"bus": m.name}))
         }
         #[cfg(not(any(target_vendor = "apple", target_os = "linux")))]
         {
@@ -115,7 +141,15 @@ impl Media {
                 self.status = None;
                 return (!news.is_empty()).then(|| news.into());
             };
-            let key = format!("{}\n{}\n{}\n{}", s.title, s.artist, s.album, s.cover.as_ref().map_or(0, |c| std::sync::Arc::as_ptr(c) as usize));
+            let key = format!(
+                "{}\n{}\n{}\n{}",
+                s.title,
+                s.artist,
+                s.album,
+                s.cover
+                    .as_ref()
+                    .map_or(0, |c| std::sync::Arc::as_ptr(c) as usize)
+            );
             if self.meta_key.as_deref() != Some(key.as_str()) {
                 self.meta_key = Some(key);
                 match sys::metadata(b, s) {
@@ -136,9 +170,16 @@ impl Media {
             // the timeline: on a change of the duration or the state, a jump, and every second while playing
             let ticks = |t: f64| (t.max(0.0) * 1e7) as i64;
             let tk = (ticks(s.duration), ticks(s.time), s.playing);
-            let due = self.timeline_at.is_none_or(|at| at.elapsed().as_secs_f64() >= 1.0);
+            let due = self
+                .timeline_at
+                .is_none_or(|at| at.elapsed().as_secs_f64() >= 1.0);
             let jumped = (tk.1 - self.timeline_key.1).abs() > 20_000_000 && !s.playing;
-            if s.duration > 0.0 && (tk.0 != self.timeline_key.0 || tk.2 != self.timeline_key.2 || jumped || (s.playing && due)) {
+            if s.duration > 0.0
+                && (tk.0 != self.timeline_key.0
+                    || tk.2 != self.timeline_key.2
+                    || jumped
+                    || (s.playing && due))
+            {
                 self.timeline_key = tk;
                 self.timeline_at = Some(std::time::Instant::now());
                 let _ = sys::timeline(b, s.time.clamp(0.0, s.duration), s.duration);
@@ -167,8 +208,12 @@ mod mac {
     use objc2_core_foundation::CGSize;
     use objc2_foundation::{NSData, NSMutableDictionary, NSNumber, NSObjectProtocol, NSString};
     use objc2_media_player::{
-        MPChangePlaybackPositionCommandEvent, MPMediaItemArtwork, MPMediaItemPropertyAlbumTitle, MPMediaItemPropertyArtist, MPMediaItemPropertyArtwork, MPMediaItemPropertyPlaybackDuration, MPMediaItemPropertyTitle, MPNowPlayingInfoCenter, MPNowPlayingInfoPropertyElapsedPlaybackTime,
-        MPNowPlayingInfoPropertyPlaybackRate, MPNowPlayingPlaybackState, MPRemoteCommand, MPRemoteCommandCenter, MPRemoteCommandEvent, MPRemoteCommandHandlerStatus,
+        MPChangePlaybackPositionCommandEvent, MPMediaItemArtwork, MPMediaItemPropertyAlbumTitle,
+        MPMediaItemPropertyArtist, MPMediaItemPropertyArtwork, MPMediaItemPropertyPlaybackDuration,
+        MPMediaItemPropertyTitle, MPNowPlayingInfoCenter,
+        MPNowPlayingInfoPropertyElapsedPlaybackTime, MPNowPlayingInfoPropertyPlaybackRate,
+        MPNowPlayingPlaybackState, MPRemoteCommand, MPRemoteCommandCenter, MPRemoteCommandEvent,
+        MPRemoteCommandHandlerStatus,
     };
 
     /// playbackState is macOS / Mac Catalyst API (iOS takes the state from the info's rate): set only where the center
@@ -189,7 +234,13 @@ mod mac {
         let keep = image.clone();
         let handler = RcBlock::new(move |_size: CGSize| NonNull::from(&*keep));
         // SAFETY: the handler returns the image it keeps alive
-        let a = unsafe { MPMediaItemArtwork::initWithBoundsSize_requestHandler(MPMediaItemArtwork::alloc(), size, &handler) };
+        let a = unsafe {
+            MPMediaItemArtwork::initWithBoundsSize_requestHandler(
+                MPMediaItemArtwork::alloc(),
+                size,
+                &handler,
+            )
+        };
         Some((a, size))
     }
 
@@ -199,10 +250,14 @@ mod mac {
         // SAFETY: a property read on the main thread
         let size = unsafe { image.size() };
         let keep = image.clone();
-        let handler = RcBlock::new(move |_size: CGSize| -> NonNull<objc2_ui_kit::UIImage> { NonNull::from(&*keep) });
+        let handler = RcBlock::new(move |_size: CGSize| -> NonNull<objc2_ui_kit::UIImage> {
+            NonNull::from(&*keep)
+        });
         // SAFETY: -[MPMediaItemArtwork initWithBoundsSize:requestHandler:] (iOS 10+) with a block returning the UIImage it
         // keeps alive
-        let a: Retained<MPMediaItemArtwork> = unsafe { objc2::msg_send![MPMediaItemArtwork::alloc(), initWithBoundsSize: size, requestHandler: &*handler] };
+        let a: Retained<MPMediaItemArtwork> = unsafe {
+            objc2::msg_send![MPMediaItemArtwork::alloc(), initWithBoundsSize: size, requestHandler: &*handler]
+        };
         Some((a, size))
     }
     use std::cell::RefCell;
@@ -214,7 +269,10 @@ mod mac {
         _targets: Vec<Retained<AnyObject>>,
     }
 
-    pub fn open(_window: &winit::window::Window, tx: std::sync::mpsc::Sender<Command>) -> Result<Mac, String> {
+    pub fn open(
+        _window: &winit::window::Window,
+        tx: std::sync::mpsc::Sender<Command>,
+    ) -> Result<Mac, String> {
         if objc2::MainThreadMarker::new().is_none() {
             return Err("not on the main thread".into());
         }
@@ -223,17 +281,22 @@ mod mac {
         unsafe {
             let cc = MPRemoteCommandCenter::sharedCommandCenter();
             let mut targets = Vec::new();
-            let add = |cmd: &MPRemoteCommand, c: Command, targets: &mut Vec<Retained<AnyObject>>| {
-                cmd.setEnabled(true);
-                let tx = tx.clone();
-                let block = RcBlock::new(move |_e: NonNull<MPRemoteCommandEvent>| {
-                    let _ = tx.send(c);
-                    MPRemoteCommandHandlerStatus::Success
-                });
-                targets.push(cmd.addTargetWithHandler(&block));
-            };
+            let add =
+                |cmd: &MPRemoteCommand, c: Command, targets: &mut Vec<Retained<AnyObject>>| {
+                    cmd.setEnabled(true);
+                    let tx = tx.clone();
+                    let block = RcBlock::new(move |_e: NonNull<MPRemoteCommandEvent>| {
+                        let _ = tx.send(c);
+                        MPRemoteCommandHandlerStatus::Success
+                    });
+                    targets.push(cmd.addTargetWithHandler(&block));
+                };
             // play and pause both toggle, as on the page
-            add(&cc.togglePlayPauseCommand(), Command::TogglePlay, &mut targets);
+            add(
+                &cc.togglePlayPauseCommand(),
+                Command::TogglePlay,
+                &mut targets,
+            );
             add(&cc.playCommand(), Command::TogglePlay, &mut targets);
             add(&cc.pauseCommand(), Command::TogglePlay, &mut targets);
             add(&cc.nextTrackCommand(), Command::Next, &mut targets);
@@ -251,7 +314,11 @@ mod mac {
             targets.push(seek.addTargetWithHandler(&block));
             let center = MPNowPlayingInfoCenter::defaultCenter();
             set_state(&center, MPNowPlayingPlaybackState::Stopped);
-            Ok(Mac { center, info: RefCell::new(NSMutableDictionary::new()), _targets: targets })
+            Ok(Mac {
+                center,
+                info: RefCell::new(NSMutableDictionary::new()),
+                _targets: targets,
+            })
         }
     }
 
@@ -279,7 +346,14 @@ mod mac {
     /// Returns the cover's state for the log (NSImage decodes JPEG / PNG / GIF).
     pub fn metadata(m: &Mac, s: &State) -> Result<String, String> {
         // SAFETY: MediaPlayer's constant keys
-        let (title, artist, album, art) = unsafe { (MPMediaItemPropertyTitle, MPMediaItemPropertyArtist, MPMediaItemPropertyAlbumTitle, MPMediaItemPropertyArtwork) };
+        let (title, artist, album, art) = unsafe {
+            (
+                MPMediaItemPropertyTitle,
+                MPMediaItemPropertyArtist,
+                MPMediaItemPropertyAlbumTitle,
+                MPMediaItemPropertyArtwork,
+            )
+        };
         set(m, title, Some(&NSString::from_str(&s.title)));
         set(m, artist, Some(&NSString::from_str(&s.artist)));
         set(m, album, Some(&NSString::from_str(&s.album)));
@@ -309,10 +383,21 @@ mod mac {
     }
 
     pub fn status(m: &Mac, playing: bool, speed: f64) -> Result<(), String> {
-        set_state(&m.center, if playing { MPNowPlayingPlaybackState::Playing } else { MPNowPlayingPlaybackState::Paused });
+        set_state(
+            &m.center,
+            if playing {
+                MPNowPlayingPlaybackState::Playing
+            } else {
+                MPNowPlayingPlaybackState::Paused
+            },
+        );
         // SAFETY: the rate key is MediaPlayer's constant
         unsafe {
-            set(m, MPNowPlayingInfoPropertyPlaybackRate, Some(&num(if playing { speed.max(0.0) } else { 0.0 })));
+            set(
+                m,
+                MPNowPlayingInfoPropertyPlaybackRate,
+                Some(&num(if playing { speed.max(0.0) } else { 0.0 })),
+            );
         }
         publish(m);
         Ok(())
@@ -322,7 +407,11 @@ mod mac {
         // SAFETY: MediaPlayer's constant keys
         unsafe {
             set(m, MPMediaItemPropertyPlaybackDuration, Some(&num(duration)));
-            set(m, MPNowPlayingInfoPropertyElapsedPlaybackTime, Some(&num(t)));
+            set(
+                m,
+                MPNowPlayingInfoPropertyElapsedPlaybackTime,
+                Some(&num(t)),
+            );
         }
         publish(m);
         Ok(())
@@ -332,10 +421,22 @@ mod mac {
     pub fn readback(m: &Mac) -> serde_json::Value {
         // SAFETY: the info center's own dictionary, read on the main thread; its values' kinds checked by downcasts
         unsafe {
-            let state = if m.center.respondsToSelector(objc2::sel!(playbackState)) { m.center.playbackState() } else { MPNowPlayingPlaybackState::Unknown };
+            let state = if m.center.respondsToSelector(objc2::sel!(playbackState)) {
+                m.center.playbackState()
+            } else {
+                MPNowPlayingPlaybackState::Unknown
+            };
             let info = m.center.nowPlayingInfo();
-            let text = |k: &NSString| info.as_ref().and_then(|d| d.objectForKey(k)).and_then(|o| o.downcast_ref::<NSString>().map(|s| s.to_string()));
-            let number = |k: &NSString| info.as_ref().and_then(|d| d.objectForKey(k)).and_then(|o| o.downcast_ref::<NSNumber>().map(|n| n.doubleValue()));
+            let text = |k: &NSString| {
+                info.as_ref()
+                    .and_then(|d| d.objectForKey(k))
+                    .and_then(|o| o.downcast_ref::<NSString>().map(|s| s.to_string()))
+            };
+            let number = |k: &NSString| {
+                info.as_ref()
+                    .and_then(|d| d.objectForKey(k))
+                    .and_then(|o| o.downcast_ref::<NSNumber>().map(|n| n.doubleValue()))
+            };
             let artwork = info.as_ref().and_then(|d| d.objectForKey(MPMediaItemPropertyArtwork)).and_then(|o| o.downcast::<MPMediaItemArtwork>().ok()).map(|a| {
                 let b = a.bounds();
                 #[cfg(target_os = "macos")]
@@ -363,20 +464,33 @@ mod win {
     use super::{Command, State};
     use windows::core::HSTRING;
     use windows::Foundation::{TimeSpan, TypedEventHandler};
-    use windows::Media::{MediaPlaybackStatus, MediaPlaybackType, PlaybackPositionChangeRequestedEventArgs, SystemMediaTransportControls, SystemMediaTransportControlsButton, SystemMediaTransportControlsButtonPressedEventArgs, SystemMediaTransportControlsTimelineProperties};
+    use windows::Media::{
+        MediaPlaybackStatus, MediaPlaybackType, PlaybackPositionChangeRequestedEventArgs,
+        SystemMediaTransportControls, SystemMediaTransportControlsButton,
+        SystemMediaTransportControlsButtonPressedEventArgs,
+        SystemMediaTransportControlsTimelineProperties,
+    };
     use windows::Storage::Streams::{IRandomAccessStream, RandomAccessStreamReference};
     use windows::Win32::Foundation::HWND;
     use windows::Win32::System::WinRT::ISystemMediaTransportControlsInterop;
 
-    pub fn open(window: &winit::window::Window, tx: std::sync::mpsc::Sender<Command>) -> Result<SystemMediaTransportControls, String> {
+    pub fn open(
+        window: &winit::window::Window,
+        tx: std::sync::mpsc::Sender<Command>,
+    ) -> Result<SystemMediaTransportControls, String> {
         use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
         let hwnd = match window.window_handle().map_err(|e| e.to_string())?.as_raw() {
             RawWindowHandle::Win32(h) => HWND(h.hwnd.get() as *mut core::ffi::c_void),
             _ => return Err("not a Win32 window".into()),
         };
-        let interop = windows::core::factory::<SystemMediaTransportControls, ISystemMediaTransportControlsInterop>().map_err(|e| e.to_string())?;
+        let interop = windows::core::factory::<
+            SystemMediaTransportControls,
+            ISystemMediaTransportControlsInterop,
+        >()
+        .map_err(|e| e.to_string())?;
         // SAFETY: the window's handle, alive while the app runs; the interface the interop gives back is the type's
-        let smtc: SystemMediaTransportControls = unsafe { interop.GetForWindow(hwnd) }.map_err(|e| e.to_string())?;
+        let smtc: SystemMediaTransportControls =
+            unsafe { interop.GetForWindow(hwnd) }.map_err(|e| e.to_string())?;
         (|| -> windows::core::Result<()> {
             smtc.SetIsEnabled(true)?;
             smtc.SetIsPlayEnabled(true)?;
@@ -387,10 +501,14 @@ mod win {
             smtc.SetIsRewindEnabled(true)?;
             smtc.SetPlaybackStatus(MediaPlaybackStatus::Closed)?;
             let t = tx.clone();
-            smtc.ButtonPressed(&TypedEventHandler::<SystemMediaTransportControls, SystemMediaTransportControlsButtonPressedEventArgs>::new(move |_, args| {
+            smtc.ButtonPressed(&TypedEventHandler::<
+                SystemMediaTransportControls,
+                SystemMediaTransportControlsButtonPressedEventArgs,
+            >::new(move |_, args| {
                 if let Some(a) = args.as_ref() {
                     let c = match a.Button()? {
-                        SystemMediaTransportControlsButton::Play | SystemMediaTransportControlsButton::Pause => Some(Command::TogglePlay),
+                        SystemMediaTransportControlsButton::Play
+                        | SystemMediaTransportControlsButton::Pause => Some(Command::TogglePlay),
                         SystemMediaTransportControlsButton::Next => Some(Command::Next),
                         SystemMediaTransportControlsButton::Previous => Some(Command::Previous),
                         SystemMediaTransportControlsButton::FastForward => Some(Command::Step(1)),
@@ -403,9 +521,14 @@ mod win {
                 }
                 Ok(())
             }))?;
-            smtc.PlaybackPositionChangeRequested(&TypedEventHandler::<SystemMediaTransportControls, PlaybackPositionChangeRequestedEventArgs>::new(move |_, args| {
+            smtc.PlaybackPositionChangeRequested(&TypedEventHandler::<
+                SystemMediaTransportControls,
+                PlaybackPositionChangeRequestedEventArgs,
+            >::new(move |_, args| {
                 if let Some(a) = args.as_ref() {
-                    let _ = tx.send(Command::SeekTo(a.RequestedPlaybackPosition()?.Duration as f64 / 1e7));
+                    let _ = tx.send(Command::SeekTo(
+                        a.RequestedPlaybackPosition()?.Duration as f64 / 1e7,
+                    ));
                 }
                 Ok(())
             }))?;
@@ -446,9 +569,11 @@ mod win {
     fn thumbnail(bytes: &[u8]) -> windows::core::Result<RandomAccessStreamReference> {
         use windows::Win32::System::WinRT::{CreateRandomAccessStreamOverStream, BSOS_DEFAULT};
         // SAFETY: the bytes are copied into the new stream; the stream object is reference-counted by its wrappers
-        let mem = unsafe { windows::Win32::UI::Shell::SHCreateMemStream(Some(bytes)) }.ok_or_else(|| windows::core::Error::from(windows::Win32::Foundation::E_OUTOFMEMORY))?;
+        let mem = unsafe { windows::Win32::UI::Shell::SHCreateMemStream(Some(bytes)) }
+            .ok_or_else(|| windows::core::Error::from(windows::Win32::Foundation::E_OUTOFMEMORY))?;
         // SAFETY: as above
-        let stream: IRandomAccessStream = unsafe { CreateRandomAccessStreamOverStream(&mem, BSOS_DEFAULT) }?;
+        let stream: IRandomAccessStream =
+            unsafe { CreateRandomAccessStreamOverStream(&mem, BSOS_DEFAULT) }?;
         RandomAccessStreamReference::CreateFromStream(&stream)
     }
 
@@ -457,16 +582,30 @@ mod win {
         smtc.SetPlaybackStatus(MediaPlaybackStatus::Closed)
     }
 
-    pub fn status(smtc: &SystemMediaTransportControls, playing: bool, speed: f64) -> windows::core::Result<()> {
-        smtc.SetPlaybackStatus(if playing { MediaPlaybackStatus::Playing } else { MediaPlaybackStatus::Paused })?;
+    pub fn status(
+        smtc: &SystemMediaTransportControls,
+        playing: bool,
+        speed: f64,
+    ) -> windows::core::Result<()> {
+        smtc.SetPlaybackStatus(if playing {
+            MediaPlaybackStatus::Playing
+        } else {
+            MediaPlaybackStatus::Paused
+        })?;
         if speed > 0.0 {
             smtc.SetPlaybackRate(speed)?;
         }
         Ok(())
     }
 
-    pub fn timeline(smtc: &SystemMediaTransportControls, t: f64, duration: f64) -> windows::core::Result<()> {
-        let span = |s: f64| TimeSpan { Duration: (s * 1e7) as i64 };
+    pub fn timeline(
+        smtc: &SystemMediaTransportControls,
+        t: f64,
+        duration: f64,
+    ) -> windows::core::Result<()> {
+        let span = |s: f64| TimeSpan {
+            Duration: (s * 1e7) as i64,
+        };
         let tl = SystemMediaTransportControlsTimelineProperties::new()?;
         tl.SetStartTime(span(0.0))?;
         tl.SetEndTime(span(duration))?;

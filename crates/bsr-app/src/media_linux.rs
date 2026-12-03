@@ -30,7 +30,11 @@ struct Shared {
 
 impl Shared {
     fn track_path(&self) -> String {
-        if self.has_track { format!("/com/beatleader/replay/track/{}", self.track) } else { "/org/mpris/MediaPlayer2/TrackList/NoTrack".into() }
+        if self.has_track {
+            format!("/com/beatleader/replay/track/{}", self.track)
+        } else {
+            "/org/mpris/MediaPlayer2/TrackList/NoTrack".into()
+        }
     }
 
     /// The position now (µs): the last one given, run on by the rate while playing.
@@ -64,7 +68,14 @@ impl Shared {
         }
         if self.has_track {
             put("xesam:title", Value::from(self.title.clone()));
-            put("xesam:artist", Value::from(if self.artist.is_empty() { Vec::<String>::new() } else { vec![self.artist.clone()] }));
+            put(
+                "xesam:artist",
+                Value::from(if self.artist.is_empty() {
+                    Vec::<String>::new()
+                } else {
+                    vec![self.artist.clone()]
+                }),
+            );
             put("xesam:album", Value::from(self.album.clone()));
             if self.length_us > 0 {
                 put("mpris:length", Value::from(self.length_us));
@@ -157,7 +168,11 @@ impl Player {
         self.send(Command::SeekTo(((at + offset).max(0)) as f64 / 1e6));
     }
     fn set_position(&self, track_id: ObjectPath<'_>, position: i64) {
-        let current = self.shared.lock().map(|s| s.track_path()).unwrap_or_default();
+        let current = self
+            .shared
+            .lock()
+            .map(|s| s.track_path())
+            .unwrap_or_default();
         if track_id.as_str() == current && position >= 0 {
             self.send(Command::SeekTo(position as f64 / 1e6));
         }
@@ -166,11 +181,18 @@ impl Player {
 
     #[zbus(property)]
     fn playback_status(&self) -> String {
-        self.shared.lock().map(|s| s.status()).unwrap_or("Stopped").into()
+        self.shared
+            .lock()
+            .map(|s| s.status())
+            .unwrap_or("Stopped")
+            .into()
     }
     #[zbus(property)]
     fn rate(&self) -> f64 {
-        self.shared.lock().map(|s| if s.playing { s.rate } else { 1.0 }).unwrap_or(1.0)
+        self.shared
+            .lock()
+            .map(|s| if s.playing { s.rate } else { 1.0 })
+            .unwrap_or(1.0)
     }
     #[zbus(property)]
     fn set_rate(&mut self, _rate: f64) {}
@@ -229,9 +251,25 @@ pub struct Mpris {
 }
 
 pub fn open(_window: &winit::window::Window, tx: Sender<Command>) -> Result<Mpris, String> {
-    let shared = Arc::new(Mutex::new(Shared { rate: 1.0, ..Shared::default() }));
+    let shared = Arc::new(Mutex::new(Shared {
+        rate: 1.0,
+        ..Shared::default()
+    }));
     let e = |e: zbus::Error| format!("MPRIS: {e}");
-    let conn = zbus::blocking::connection::Builder::session().map_err(e)?.serve_at(PATH, Root).map_err(e)?.serve_at(PATH, Player { tx, shared: shared.clone() }).map_err(e)?.build().map_err(e)?;
+    let conn = zbus::blocking::connection::Builder::session()
+        .map_err(e)?
+        .serve_at(PATH, Root)
+        .map_err(e)?
+        .serve_at(
+            PATH,
+            Player {
+                tx,
+                shared: shared.clone(),
+            },
+        )
+        .map_err(e)?
+        .build()
+        .map_err(e)?;
     let name = match conn.request_name(BASE_NAME) {
         Ok(()) => BASE_NAME.to_owned(),
         Err(_) => {
@@ -240,7 +278,10 @@ pub fn open(_window: &winit::window::Window, tx: Sender<Command>) -> Result<Mpri
             n
         }
     };
-    println!("{}", serde_json::json!({"event": "mpris", "name": name, "path": PATH, "unique": conn.unique_name().map(|u| u.as_str().to_owned())}));
+    println!(
+        "{}",
+        serde_json::json!({"event": "mpris", "name": name, "path": PATH, "unique": conn.unique_name().map(|u| u.as_str().to_owned())})
+    );
     Ok(Mpris { conn, shared, name })
 }
 
@@ -259,7 +300,13 @@ fn changed(m: &Mpris, props: &[&str]) {
         body.insert(p, v);
     }
     drop(s);
-    if let Err(e) = m.conn.emit_signal(None::<&str>, PATH, "org.freedesktop.DBus.Properties", "PropertiesChanged", &(PLAYER, body, Vec::<&str>::new())) {
+    if let Err(e) = m.conn.emit_signal(
+        None::<&str>,
+        PATH,
+        "org.freedesktop.DBus.Properties",
+        "PropertiesChanged",
+        &(PLAYER, body, Vec::<&str>::new()),
+    ) {
         eprintln!("MPRIS: {e}");
     }
 }
@@ -277,7 +324,9 @@ fn cover_file(bytes: &[u8]) -> Result<String, String> {
     } else {
         "img"
     };
-    let dir = crate::platform::user_dirs().cache.ok_or("no cache folder")?;
+    let dir = crate::platform::user_dirs()
+        .cache
+        .ok_or("no cache folder")?;
     std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
     let path = dir.join(format!("mpris-cover.{kind}"));
     std::fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
@@ -285,7 +334,11 @@ fn cover_file(bytes: &[u8]) -> Result<String, String> {
 }
 
 pub fn metadata(m: &Mpris, s: &State) -> Result<String, String> {
-    let art = s.cover.as_ref().filter(|b| !b.is_empty()).map(|b| cover_file(b));
+    let art = s
+        .cover
+        .as_ref()
+        .filter(|b| !b.is_empty())
+        .map(|b| cover_file(b));
     let cover = match &art {
         Some(Ok(u)) => format!("set {u}"),
         Some(Err(e)) => format!("error: {e}"),
@@ -299,15 +352,37 @@ pub fn metadata(m: &Mpris, s: &State) -> Result<String, String> {
         sh.album = s.album.clone();
         sh.art_url = art.and_then(Result::ok);
     }
-    changed(m, &["Metadata", "CanPlay", "CanPause", "CanSeek", "PlaybackStatus"]);
+    changed(
+        m,
+        &[
+            "Metadata",
+            "CanPlay",
+            "CanPause",
+            "CanSeek",
+            "PlaybackStatus",
+        ],
+    );
     Ok(cover)
 }
 
 pub fn clear(m: &Mpris) -> Result<(), String> {
     if let Ok(mut sh) = m.shared.lock() {
-        *sh = Shared { rate: 1.0, track: sh.track, ..Shared::default() };
+        *sh = Shared {
+            rate: 1.0,
+            track: sh.track,
+            ..Shared::default()
+        };
     }
-    changed(m, &["Metadata", "CanPlay", "CanPause", "CanSeek", "PlaybackStatus"]);
+    changed(
+        m,
+        &[
+            "Metadata",
+            "CanPlay",
+            "CanPause",
+            "CanSeek",
+            "PlaybackStatus",
+        ],
+    );
     Ok(())
 }
 
@@ -342,7 +417,10 @@ pub fn timeline(m: &Mpris, t: f64, duration: f64) -> Result<(), String> {
         changed(m, &["Metadata"]);
     }
     if let Some(p) = seeked {
-        if let Err(e) = m.conn.emit_signal(None::<&str>, PATH, PLAYER, "Seeked", &(p,)) {
+        if let Err(e) = m
+            .conn
+            .emit_signal(None::<&str>, PATH, PLAYER, "Seeked", &(p,))
+        {
             eprintln!("MPRIS: {e}");
         }
     }

@@ -4,7 +4,10 @@
 
 use std::sync::Arc;
 
-use bsr_shell::hitplan::{self, Choice, PlannedSound, BAD_GAIN, GAME_GAIN, HIT, REAL_LEAD, REAL_WINDOW, RESULT_BAD, RESULT_MISS, STATIC_WINDOW, STRIDE, SWAP_LATENCY};
+use bsr_shell::hitplan::{
+    self, Choice, PlannedSound, BAD_GAIN, GAME_GAIN, HIT, REAL_LEAD, REAL_WINDOW, RESULT_BAD,
+    RESULT_MISS, STATIC_WINDOW, STRIDE, SWAP_LATENCY,
+};
 
 use crate::audio::mixer::{Clip, Cmd, Hit};
 use crate::audio::Audio;
@@ -36,16 +39,26 @@ pub fn parse_game_clips(bytes: &[u8]) -> Result<GameClips, String> {
         return Err("not a game clips file".into());
     }
     let n = u32::from_le_bytes(bytes[8..12].try_into().unwrap()) as usize;
-    let header: serde_json::Value = serde_json::from_slice(&bytes[12..12 + n]).map_err(|e| e.to_string())?;
+    let header: serde_json::Value =
+        serde_json::from_slice(&bytes[12..12 + n]).map_err(|e| e.to_string())?;
     let base = 12 + n;
     let rate = header["rate"].as_f64().unwrap_or(44100.0);
-    let mut sets = GameClips { long: Vec::new(), short: Vec::new(), bad: Vec::new() };
+    let mut sets = GameClips {
+        long: Vec::new(),
+        short: Vec::new(),
+        bad: Vec::new(),
+    };
     for c in header["clips"].as_array().ok_or("no clips")? {
         let samples = c["samples"].as_u64().unwrap_or(0) as usize;
         let offset = base + c["offset"].as_u64().unwrap_or(0) as usize;
         let mut pcm = Vec::with_capacity(samples * 2);
         for k in 0..samples {
-            let s = i16::from_le_bytes(bytes[offset + 2 * k..offset + 2 * k + 2].try_into().unwrap()) as f32 / 32768.0;
+            let s = i16::from_le_bytes(
+                bytes[offset + 2 * k..offset + 2 * k + 2]
+                    .try_into()
+                    .unwrap(),
+            ) as f32
+                / 32768.0;
             pcm.push(s);
             pcm.push(s);
         }
@@ -109,15 +122,45 @@ impl Default for HitSounds {
 
 impl HitSounds {
     pub fn new() -> HitSounds {
-        HitSounds { choice: Choice::Bundled(0), buffer: None, hit: hitplan::SOUNDS[0].hit, level: 1.0, game: None, times: None, sounds: None, envs: Vec::new(), real_clips: None, real: false, next: 0, pending: Vec::new(), done: f64::NEG_INFINITY, under: None, voice: None, seek_reset: true, next_id: 1, log: Vec::new() }
+        HitSounds {
+            choice: Choice::Bundled(0),
+            buffer: None,
+            hit: hitplan::SOUNDS[0].hit,
+            level: 1.0,
+            game: None,
+            times: None,
+            sounds: None,
+            envs: Vec::new(),
+            real_clips: None,
+            real: false,
+            next: 0,
+            pending: Vec::new(),
+            done: f64::NEG_INFINITY,
+            under: None,
+            voice: None,
+            seek_reset: true,
+            next_id: 1,
+            log: Vec::new(),
+        }
     }
 
     /// `custom`: the uploaded sound (a custom choice without one plays nothing).
     pub fn set_choice(&mut self, choice: Choice, custom: Option<&[u8]>) -> Result<(), String> {
         let (buffer, hit, level) = match choice {
-            Choice::Bundled(i) => (Some(Arc::new(crate::audio::decode_clip(SOUND_FILES[i])?)), hitplan::SOUNDS[i].hit, 10f64.powf(hitplan::SOUNDS[i].db / 20.0)),
+            Choice::Bundled(i) => (
+                Some(Arc::new(crate::audio::decode_clip(SOUND_FILES[i])?)),
+                hitplan::SOUNDS[i].hit,
+                10f64.powf(hitplan::SOUNDS[i].db / 20.0),
+            ),
             Choice::Game => (None, HIT, GAME_GAIN),
-            Choice::Custom => (custom.map(crate::audio::decode_clip).transpose()?.map(Arc::new), HIT, 1.0),
+            Choice::Custom => (
+                custom
+                    .map(crate::audio::decode_clip)
+                    .transpose()?
+                    .map(Arc::new),
+                HIT,
+                1.0,
+            ),
         };
         self.choice = choice;
         self.buffer = buffer;
@@ -133,7 +176,9 @@ impl HitSounds {
 
     /// Empty with realHitsounds.
     pub fn pitches(&self) -> Vec<f64> {
-        self.sounds.as_ref().map_or_else(Vec::new, |s| s.iter().map(|x| x.pitch).collect())
+        self.sounds
+            .as_ref()
+            .map_or_else(Vec::new, |s| s.iter().map(|x| x.pitch).collect())
     }
 
     pub fn reset(&mut self, audio: &mut Audio) {
@@ -268,17 +313,28 @@ impl HitSounds {
         let now = audio.current_time();
         let speed = audio.clock.speed;
         let ctx_now = audio.ctx();
-        let window = if self.real { REAL_WINDOW } else { STATIC_WINDOW * speed };
+        let window = if self.real {
+            REAL_WINDOW
+        } else {
+            STATIC_WINDOW * speed
+        };
         let mut skip_passed = false;
         if self.seek_reset {
             self.seek_reset = false;
             self.cancel(audio);
-            let from = if self.real { now + inputs.sound_delay } else { now - window + (self.hit_point() / hitplan::PITCH_MAX) * speed };
+            let from = if self.real {
+                now + inputs.sound_delay
+            } else {
+                now - window + (self.hit_point() / hitplan::PITCH_MAX) * speed
+            };
             self.next = self.first_after(from, false);
             self.done = f64::NEG_INFINITY;
             skip_passed = true;
         }
-        let under = format!("{speed}|{}", if self.real { inputs.sound_delay } else { 0.0 });
+        let under = format!(
+            "{speed}|{}",
+            if self.real { inputs.sound_delay } else { 0.0 }
+        );
         let voice = audio.clock.voice().map(|_| audio.clock.voice_serial);
         if self.under.as_deref() != Some(under.as_str()) || voice != self.voice {
             self.under = Some(under);
@@ -315,7 +371,9 @@ impl HitSounds {
                 continue;
             }
             let h = self.sound_time(i, speed, inputs.sound_delay);
-            let Some(when) = audio.clock.context_time_at(h) else { break };
+            let Some(when) = audio.clock.context_time_at(h) else {
+                break;
+            };
             if when > horizon {
                 break;
             }
@@ -347,7 +405,11 @@ impl HitSounds {
             return game.long.get(self.real_clips.as_ref()?[i]).cloned();
         }
         let s = &self.sounds.as_ref()?[i];
-        let set = if s.set == hitplan::ClipSet::Short { &game.short } else { &game.long };
+        let set = if s.set == hitplan::ClipSet::Short {
+            &game.short
+        } else {
+            &game.long
+        };
         set.get(s.clip?).cloned()
     }
 
@@ -357,7 +419,16 @@ impl HitSounds {
     }
 
     #[allow(clippy::too_many_arguments)]
-    fn start(&mut self, audio: &mut Audio, i: usize, h: f64, when: f64, ctx_now: f64, late: f64, inputs: &Inputs) {
+    fn start(
+        &mut self,
+        audio: &mut Audio,
+        i: usize,
+        h: f64,
+        when: f64,
+        ctx_now: f64,
+        late: f64,
+        inputs: &Inputs,
+    ) {
         let Some(clip) = self.clip_of(i) else { return };
         let id = self.id();
         let mut ids = vec![id];
@@ -365,7 +436,11 @@ impl HitSounds {
         let mut curve = None;
         let mut stop_at = None;
         let mut rate = 1.0;
-        let s = if self.real { None } else { self.sounds.as_ref().map(|v| v[i].clone()) };
+        let s = if self.real {
+            None
+        } else {
+            self.sounds.as_ref().map(|v| v[i].clone())
+        };
         if let Some(s) = &s {
             let game = self.choice == Choice::Game;
             let base = s.mult as f64 * self.level;
@@ -377,7 +452,9 @@ impl HitSounds {
                 let (et, ev) = self.envs[i].clone().unwrap();
                 let mut first = true;
                 for k in 0..et.len() {
-                    let Some(c) = audio.clock.context_time_at(et[k] as f64) else { continue };
+                    let Some(c) = audio.clock.context_time_at(et[k] as f64) else {
+                        continue;
+                    };
                     let v = (base * ev[k] as f64) as f32;
                     if first || c + SWAP_LATENCY <= when {
                         gains.push((ctx_now.max(when), v));
@@ -394,7 +471,10 @@ impl HitSounds {
             } else if s.result == RESULT_MISS {
                 let length = (clip.duration() - self.hit_point()) / s.pitch;
                 if length > 0.01 {
-                    let values = hitplan::miss_curve(length).into_iter().map(|v| v * base as f32).collect();
+                    let values = hitplan::miss_curve(length)
+                        .into_iter()
+                        .map(|v| v * base as f32)
+                        .collect();
                     curve = Some((note_at.max(ctx_now), length, values));
                 }
             }
@@ -408,7 +488,16 @@ impl HitSounds {
                             if let Some(bad) = game.bad.get(b).cloned() {
                                 let bid = self.id();
                                 ids.push(bid);
-                                audio.send(Cmd::Hit(Box::new(Hit { id: bid, clip: bad, when: swap, offset: 0.0, rate: s.pitch, gains: vec![(f64::NEG_INFINITY, (BAD_GAIN * GAME_GAIN) as f32)], curve: None, stop_at: None })));
+                                audio.send(Cmd::Hit(Box::new(Hit {
+                                    id: bid,
+                                    clip: bad,
+                                    when: swap,
+                                    offset: 0.0,
+                                    rate: s.pitch,
+                                    gains: vec![(f64::NEG_INFINITY, (BAD_GAIN * GAME_GAIN) as f32)],
+                                    curve: None,
+                                    stop_at: None,
+                                })));
                             }
                         }
                     } else {
@@ -431,7 +520,16 @@ impl HitSounds {
                 offset = 0.0;
             }
         }
-        audio.send(Cmd::Hit(Box::new(Hit { id, clip, when: at, offset, rate, gains, curve, stop_at })));
+        audio.send(Cmd::Hit(Box::new(Hit {
+            id,
+            clip,
+            when: at,
+            offset,
+            rate,
+            gains,
+            curve,
+            stop_at,
+        })));
         let t = self.times.as_ref().unwrap()[i] as f64;
         if when > ctx_now + MIN_AHEAD {
             self.pending.push(Pending { i, t, h, when, ids });

@@ -22,7 +22,12 @@ pub(super) fn pending_fill(ctx: &egui::Context) -> Color32 {
     let e = k * k * (3.0 - 2.0 * k);
     let from = rgba(255, 255, 255, 0.05);
     let mix = |a: u8, b: u8| (a as f32 + (b as f32 - a as f32) * e).round() as u8;
-    Color32::from_rgba_premultiplied(mix(from.r(), to.r()), mix(from.g(), to.g()), mix(from.b(), to.b()), mix(from.a(), to.a()))
+    Color32::from_rgba_premultiplied(
+        mix(from.r(), to.r()),
+        mix(from.g(), to.g()),
+        mix(from.b(), to.b()),
+        mix(from.a(), to.a()),
+    )
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -48,7 +53,12 @@ pub enum LbState {
     Failed,
     /// The difficulty has no BeatLeader leaderboard.
     NoBoard,
-    Page { id: String, page: u32, pages: u32, rows: Vec<LbRow> },
+    Page {
+        id: String,
+        page: u32,
+        pages: u32,
+        rows: Vec<LbRow>,
+    },
 }
 
 #[derive(Clone, Debug)]
@@ -87,7 +97,12 @@ impl Ui {
         let slash_w = text_width(ui, "/", &font(12.0, Weight::Regular));
         let ctrl_w = text_width(ui, "Ctrl", &font(10.0, Weight::Semibold)) + 6.0;
         let box_w = 1.0 + 3.0 + value_w + slash_w + value_w + 3.0 + 1.0;
-        (value_w, slash_w, ctrl_w, 8.0 + 10.0 + 6.0 + box_w + 6.0 + ctrl_w + box_w + 8.0)
+        (
+            value_w,
+            slash_w,
+            ctrl_w,
+            8.0 + 10.0 + 6.0 + box_w + 6.0 + ctrl_w + box_w + 8.0,
+        )
     }
 
     /// The width of the precision group and the trophy button.
@@ -96,15 +111,39 @@ impl Ui {
     }
 
     /// The tools at `x` on the bar's row (centre `cy`).
-    pub(super) fn map_view_tools(&mut self, ui: &mut egui::Ui, x: f32, cy: f32, mv: &MapViewUi, actions: &mut Vec<Action>) {
+    pub(super) fn map_view_tools(
+        &mut self,
+        ui: &mut egui::Ui,
+        x: f32,
+        cy: f32,
+        mv: &MapViewUi,
+        actions: &mut Vec<Action>,
+    ) {
         let (value_w, slash_w, ctrl_w, w) = self.precision_metrics(ui);
         let group = Rect::from_min_size(pos2(x, cy - 22.0), vec2(w, 44.0));
-        ui.painter().rect_filled(group, 12.0, rgba(255, 255, 255, 0.05));
+        ui.painter()
+            .rect_filled(group, 12.0, rgba(255, 255, 255, 0.05));
         // The icon: a small up-down arrow.
         let ic = pos2(group.left() + 8.0 + 5.0, cy);
         let faint = style::FAINT;
-        ui.painter().add(egui::Shape::convex_polygon(vec![ic + vec2(0.0, -7.0), ic + vec2(4.0, -2.5), ic + vec2(-4.0, -2.5)], faint, Stroke::NONE));
-        ui.painter().add(egui::Shape::convex_polygon(vec![ic + vec2(0.0, 7.0), ic + vec2(-4.0, 2.5), ic + vec2(4.0, 2.5)], faint, Stroke::NONE));
+        ui.painter().add(egui::Shape::convex_polygon(
+            vec![
+                ic + vec2(0.0, -7.0),
+                ic + vec2(4.0, -2.5),
+                ic + vec2(-4.0, -2.5),
+            ],
+            faint,
+            Stroke::NONE,
+        ));
+        ui.painter().add(egui::Shape::convex_polygon(
+            vec![
+                ic + vec2(0.0, 7.0),
+                ic + vec2(-4.0, 2.5),
+                ic + vec2(4.0, 2.5),
+            ],
+            faint,
+            Stroke::NONE,
+        ));
         let mut bx = group.left() + 8.0 + 10.0 + 6.0;
         let mut values = mv.precision;
         let mut changed = false;
@@ -115,36 +154,87 @@ impl Ui {
             let hovered = ui.rect_contains_pointer(br);
             let editing = self.precision_edit.as_ref().is_some_and(|e| e.0 == b);
             ui.painter().rect_filled(br, 8.0, rgba(0, 0, 0, 0.32));
-            ui.painter().rect_stroke(br, 8.0, Stroke::new(1.0, if hovered || editing { rgba(232, 49, 125, 0.7) } else { rgba(255, 255, 255, 0.14) }), StrokeKind::Inside);
-            let tip = if b == 0 { "Mouse wheel over the scene: steps of this many beats (scroll over a value: x2 / ÷2, Shift + scroll: ±1)" } else { "Ctrl + mouse wheel over the scene: steps of this many beats (scroll over a value: x2 / ÷2, Shift + scroll: ±1)" };
+            ui.painter().rect_stroke(
+                br,
+                8.0,
+                Stroke::new(
+                    1.0,
+                    if hovered || editing {
+                        rgba(232, 49, 125, 0.7)
+                    } else {
+                        rgba(255, 255, 255, 0.14)
+                    },
+                ),
+                StrokeKind::Inside,
+            );
+            let tip = if b == 0 {
+                "Mouse wheel over the scene: steps of this many beats (scroll over a value: x2 / ÷2, Shift + scroll: ±1)"
+            } else {
+                "Ctrl + mouse wheel over the scene: steps of this many beats (scroll over a value: x2 / ÷2, Shift + scroll: ±1)"
+            };
             let mut vx = br.left() + 4.0;
             if b == 1 {
-                ui.painter().text(pos2(vx + 2.0, cy), Align2::LEFT_CENTER, "Ctrl", font(10.0, Weight::Semibold), faint);
+                ui.painter().text(
+                    pos2(vx + 2.0, cy),
+                    Align2::LEFT_CENTER,
+                    "Ctrl",
+                    font(10.0, Weight::Semibold),
+                    faint,
+                );
                 vx += ctrl_w;
             }
             for part in 0..2 {
                 let vr = Rect::from_min_size(pos2(vx, cy - 11.0), vec2(value_w, 22.0));
                 let id = Id::unique("precision").with(b).with(part);
                 let r = ui.interact(vr, id, Sense::CLICK).on_hover_text(tip);
-                let focused = self.precision_edit.as_ref().is_some_and(|e| e.0 == b && e.1 == part);
+                let focused = self
+                    .precision_edit
+                    .as_ref()
+                    .is_some_and(|e| e.0 == b && e.1 == part);
                 if focused {
                     ui.painter().rect_filled(vr, 5.0, style::ACCENT);
                 } else if r.hovered() {
                     ui.painter().rect_filled(vr, 5.0, rgba(255, 255, 255, 0.08));
                 }
                 let shown = match &self.precision_edit {
-                    Some((eb, ep, text)) if *eb == b && *ep == part && !text.is_empty() => text.clone(),
+                    Some((eb, ep, text)) if *eb == b && *ep == part && !text.is_empty() => {
+                        text.clone()
+                    }
                     _ => values[b][part].to_string(),
                 };
-                ui.painter().text(vr.center(), Align2::CENTER_CENTER, shown, font(13.0, Weight::Semibold), if focused { Color32::WHITE } else { style::TEXT });
+                ui.painter().text(
+                    vr.center(),
+                    Align2::CENTER_CENTER,
+                    shown,
+                    font(13.0, Weight::Semibold),
+                    if focused { Color32::WHITE } else { style::TEXT },
+                );
                 if r.hovered() {
-                    ui.ctx().set_cursor_icon(if focused { egui::CursorIcon::Text } else { egui::CursorIcon::ResizeVertical });
+                    ui.ctx().set_cursor_icon(if focused {
+                        egui::CursorIcon::Text
+                    } else {
+                        egui::CursorIcon::ResizeVertical
+                    });
                     // The wheel over a value: x2 / ÷2, Shift ±1.
                     let wheel = ui.ctx().input(|i| {
-                        i.events.iter().filter_map(|e| match e {
-                            egui::Event::MouseWheel { delta, modifiers, .. } => Some((if delta.y != 0.0 { delta.y } else if modifiers.shift { delta.x } else { 0.0 }, modifiers.shift)),
-                            _ => None,
-                        }).collect::<Vec<_>>()
+                        i.events
+                            .iter()
+                            .filter_map(|e| match e {
+                                egui::Event::MouseWheel {
+                                    delta, modifiers, ..
+                                } => Some((
+                                    if delta.y != 0.0 {
+                                        delta.y
+                                    } else if modifiers.shift {
+                                        delta.x
+                                    } else {
+                                        0.0
+                                    },
+                                    modifiers.shift,
+                                )),
+                                _ => None,
+                            })
+                            .collect::<Vec<_>>()
                     });
                     for (d, shift) in wheel {
                         if d == 0.0 {
@@ -152,7 +242,11 @@ impl Ui {
                         }
                         // egui's delta moves the content: positive is the wheel up (the page's deltaY < 0).
                         let up = d > 0.0;
-                        values[b][part] = if shift { mapview::nudge_value(values[b][part], up) } else { mapview::scale_value(values[b][part], up) };
+                        values[b][part] = if shift {
+                            mapview::nudge_value(values[b][part], up)
+                        } else {
+                            mapview::scale_value(values[b][part], up)
+                        };
                         changed = true;
                     }
                 }
@@ -162,7 +256,13 @@ impl Ui {
                 }
                 vx += value_w;
                 if part == 0 {
-                    ui.painter().text(pos2(vx + slash_w / 2.0, cy), Align2::CENTER_CENTER, "/", font(12.0, Weight::Regular), faint);
+                    ui.painter().text(
+                        pos2(vx + slash_w / 2.0, cy),
+                        Align2::CENTER_CENTER,
+                        "/",
+                        font(12.0, Weight::Regular),
+                        faint,
+                    );
                     vx += slash_w;
                 }
             }
@@ -183,11 +283,22 @@ impl Ui {
                             }
                         }
                     }
-                    egui::Event::Key { key, pressed: true, modifiers, .. } => {
+                    egui::Event::Key {
+                        key,
+                        pressed: true,
+                        modifiers,
+                        ..
+                    } => {
                         let v = values[b][part];
                         let next = match key {
-                            egui::Key::ArrowUp | egui::Key::ArrowDown => Some(if modifiers.shift { mapview::nudge_value(v, key == egui::Key::ArrowUp) } else { mapview::scale_value(v, key == egui::Key::ArrowUp) }),
-                            egui::Key::PageUp | egui::Key::PageDown => Some(mapview::scale_value(v, key == egui::Key::PageUp)),
+                            egui::Key::ArrowUp | egui::Key::ArrowDown => Some(if modifiers.shift {
+                                mapview::nudge_value(v, key == egui::Key::ArrowUp)
+                            } else {
+                                mapview::scale_value(v, key == egui::Key::ArrowUp)
+                            }),
+                            egui::Key::PageUp | egui::Key::PageDown => {
+                                Some(mapview::scale_value(v, key == egui::Key::PageUp))
+                            }
                             egui::Key::Home => Some(mapview::PRECISION_MIN),
                             egui::Key::End => Some(mapview::PRECISION_MAX),
                             egui::Key::Enter => {
@@ -223,7 +334,13 @@ impl Ui {
                 None => {}
             }
             // A press elsewhere commits it (the input's blur).
-            if self.precision_edit.is_some() && ui.ctx().input(|i| i.pointer.any_pressed()) && !ui.ctx().input(|i| i.pointer.interact_pos()).is_some_and(|p| group.contains(p)) {
+            if self.precision_edit.is_some()
+                && ui.ctx().input(|i| i.pointer.any_pressed())
+                && !ui
+                    .ctx()
+                    .input(|i| i.pointer.interact_pos())
+                    .is_some_and(|p| group.contains(p))
+            {
                 self.commit_precision(&mut values, &mut changed);
             }
         }
@@ -233,7 +350,17 @@ impl Ui {
         let lb = Rect::from_min_size(pos2(group.right() + 6.0, cy - 20.0), vec2(40.0, 40.0));
         if !mv.lb_button {
             self.lb_open = false;
-        } else if bar_button(ui, &mut self.icons, lb, Id::unique("lbButton"), "trophy", self.lb_open).on_hover_text("BeatLeader leaderboard of this difficulty").clicked() {
+        } else if bar_button(
+            ui,
+            &mut self.icons,
+            lb,
+            Id::unique("lbButton"),
+            "trophy",
+            self.lb_open,
+        )
+        .on_hover_text("BeatLeader leaderboard of this difficulty")
+        .clicked()
+        {
             self.lb_open = !self.lb_open;
             self.popover = None;
         }
@@ -260,10 +387,21 @@ impl Ui {
         if let Some(t) = self.flags.get(&cc) {
             return t.as_ref().map(|t| t.id());
         }
-        let tex = FLAGS.iter().find(|(n, _)| *n == cc).and_then(|(_, png)| image::load_from_memory(png).ok()).map(|img| {
-            let img = img.to_rgba8();
-            self.ctx.load_texture(format!("flag-{cc}"), egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw()), egui::TextureOptions::LINEAR)
-        });
+        let tex = FLAGS
+            .iter()
+            .find(|(n, _)| *n == cc)
+            .and_then(|(_, png)| image::load_from_memory(png).ok())
+            .map(|img| {
+                let img = img.to_rgba8();
+                self.ctx.load_texture(
+                    format!("flag-{cc}"),
+                    egui::ColorImage::from_rgba_unmultiplied(
+                        [img.width() as usize, img.height() as usize],
+                        img.as_raw(),
+                    ),
+                    egui::TextureOptions::LINEAR,
+                )
+            });
         let id = tex.as_ref().map(|t| t.id());
         self.flags.insert(cc, tex);
         id
@@ -275,7 +413,14 @@ impl Ui {
         }
         let tex = image::load_from_memory(bytes).ok().map(|img| {
             let img = img.thumbnail(64, 64).to_rgba8();
-            self.ctx.load_texture(format!("avatar-{url}"), egui::ColorImage::from_rgba_unmultiplied([img.width() as usize, img.height() as usize], img.as_raw()), egui::TextureOptions::LINEAR)
+            self.ctx.load_texture(
+                format!("avatar-{url}"),
+                egui::ColorImage::from_rgba_unmultiplied(
+                    [img.width() as usize, img.height() as usize],
+                    img.as_raw(),
+                ),
+                egui::TextureOptions::LINEAR,
+            )
         });
         let id = tex.as_ref().map(|t| t.id());
         self.avatars.insert(url.to_owned(), tex);
@@ -284,7 +429,13 @@ impl Ui {
 
     /// The leaderboard's popover over its button; asks for its page every frame while open (the app fetches what it
     /// lacks).
-    pub(super) fn leaderboard(&mut self, ui: &mut egui::Ui, screen: Rect, mv: &MapViewUi, actions: &mut Vec<Action>) {
+    pub(super) fn leaderboard(
+        &mut self,
+        ui: &mut egui::Ui,
+        screen: Rect,
+        mv: &MapViewUi,
+        actions: &mut Vec<Action>,
+    ) {
         if self.lb_anchor == Rect::NOTHING {
             return;
         }
@@ -312,7 +463,11 @@ impl Ui {
         let list_h = (content + empty_h).min(list_max);
         let paged = matches!(mv.lb, Some(LbState::Page { .. }));
         let h = 12.0 + 22.0 + 6.0 + list_h + if paged { 8.0 + 28.0 } else { 0.0 } + 12.0;
-        let left = self.lb_anchor.left().min(screen.right() - style::GUTTER - w).max(screen.left() + style::GUTTER);
+        let left = self
+            .lb_anchor
+            .left()
+            .min(screen.right() - style::GUTTER - w)
+            .max(screen.left() + style::GUTTER);
         let rect = Rect::from_min_size(pos2(left, self.lb_anchor.top() - 14.0 - h), vec2(w, h));
         let mut close = false;
         // The popover and the bridge down to its button.
@@ -483,17 +638,54 @@ impl Ui {
     }
 
     /// A map-view replay's way back to the preview: a chip at `x`.
-    pub(super) fn back_chip(&mut self, ui: &mut egui::Ui, x: f32, cy: f32, actions: &mut Vec<Action>) -> f32 {
+    pub(super) fn back_chip(
+        &mut self,
+        ui: &mut egui::Ui,
+        x: f32,
+        cy: f32,
+        actions: &mut Vec<Action>,
+    ) -> f32 {
         let tf = font(13.0, Weight::Semibold);
         let sf = font(11.0, Weight::Regular);
-        let w = 6.0 + 32.0 + 8.0 + text_width(ui, "Map preview", &tf).max(text_width(ui, "Back, at this time", &sf)) + 10.0;
+        let w = 6.0
+            + 32.0
+            + 8.0
+            + text_width(ui, "Map preview", &tf).max(text_width(ui, "Back, at this time", &sf))
+            + 10.0;
         let rect = Rect::from_min_size(pos2(x, cy - 22.0), vec2(w, 44.0));
-        let r = ui.interact(rect, Id::unique("backToPreview"), Sense::CLICK).on_hover_text("Back to the map preview, at this time");
-        ui.painter().rect_filled(rect, 12.0, if r.hovered() { rgba(255, 255, 255, 0.12) } else { rgba(255, 255, 255, 0.05) });
-        self.icons.paint(ui, "arrow-left", Rect::from_center_size(pos2(rect.left() + 6.0 + 16.0, cy), vec2(18.0, 18.0)), style::TEXT);
+        let r = ui
+            .interact(rect, Id::unique("backToPreview"), Sense::CLICK)
+            .on_hover_text("Back to the map preview, at this time");
+        ui.painter().rect_filled(
+            rect,
+            12.0,
+            if r.hovered() {
+                rgba(255, 255, 255, 0.12)
+            } else {
+                rgba(255, 255, 255, 0.05)
+            },
+        );
+        self.icons.paint(
+            ui,
+            "arrow-left",
+            Rect::from_center_size(pos2(rect.left() + 6.0 + 16.0, cy), vec2(18.0, 18.0)),
+            style::TEXT,
+        );
         let tx = rect.left() + 6.0 + 32.0 + 8.0;
-        ui.painter().text(pos2(tx, cy - 1.0), Align2::LEFT_BOTTOM, "Map preview", tf, style::TEXT);
-        ui.painter().text(pos2(tx, cy + 1.0), Align2::LEFT_TOP, "Back, at this time", sf, style::DIM);
+        ui.painter().text(
+            pos2(tx, cy - 1.0),
+            Align2::LEFT_BOTTOM,
+            "Map preview",
+            tf,
+            style::TEXT,
+        );
+        ui.painter().text(
+            pos2(tx, cy + 1.0),
+            Align2::LEFT_TOP,
+            "Back, at this time",
+            sf,
+            style::DIM,
+        );
         if r.clicked() {
             actions.push(Action::BackToPreview);
         }

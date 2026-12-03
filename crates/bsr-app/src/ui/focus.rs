@@ -183,7 +183,11 @@ impl Keys {
     /// A range's new value for its keys (None: no change). Without a range key an off-step value (a recorded JD 18.99 on
     /// a 0.2 step) is left as it is, never snapped.
     pub fn range(&self, value: f64, min: f64, max: f64, step: f64) -> Option<f64> {
-        let step = if step > 0.0 { step } else { (max - min) / 100.0 };
+        let step = if step > 0.0 {
+            step
+        } else {
+            (max - min) / 100.0
+        };
         let big = ((max - min) / 10.0).max(step);
         let mut v = value;
         let mut moved = false;
@@ -232,7 +236,12 @@ pub fn item(ui: &egui::Ui, id: Id, rect: Rect, radius: f32, clicked: bool) -> Ke
         }
         if s.visible {
             // :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
-            ui.painter().rect_stroke(rect.expand(1.0), radius + 1.0, Stroke::new(2.0, super::style::ACCENT), StrokeKind::Outside);
+            ui.painter().rect_stroke(
+                rect.expand(1.0),
+                radius + 1.0,
+                Stroke::new(2.0, super::style::ACCENT),
+                StrokeKind::Outside,
+            );
         }
         Keys(s.keys.clone())
     })
@@ -240,7 +249,11 @@ pub fn item(ui: &egui::Ui, id: Id, rect: Rect, radius: f32, clicked: bool) -> Ke
 
 /// Whether the control `id` has the focus and Enter / Space came this frame (a button's click).
 pub fn activated(id: Id) -> bool {
-    STATE.with_borrow(|s| s.drawing && s.focused == Some(id) && s.keys.iter().any(|k| matches!(k, Key::Enter | Key::Space)))
+    STATE.with_borrow(|s| {
+        s.drawing
+            && s.focused == Some(id)
+            && s.keys.iter().any(|k| matches!(k, Key::Enter | Key::Space))
+    })
 }
 
 /// Whether Tab moved the focus at the last panel's end (an open list closes then).
@@ -275,7 +288,10 @@ pub fn set_active(i: Option<usize>) {
 pub fn type_ahead(c: char) -> String {
     STATE.with_borrow_mut(|s| {
         let now = Instant::now();
-        let fresh = s.typed.1.is_none_or(|t| now.duration_since(t).as_millis() >= 700);
+        let fresh = s
+            .typed
+            .1
+            .is_none_or(|t| now.duration_since(t).as_millis() >= 700);
         if fresh {
             s.typed.0.clear();
         }
@@ -305,8 +321,14 @@ pub fn list_move(active: usize, n: usize, k: &Key) -> usize {
 /// The first option from `active` (the next one for a single letter) whose text starts with `typed`, wrapping.
 pub fn find_typed(texts: &[&str], active: usize, typed: &str) -> Option<usize> {
     let n = texts.len();
-    let start = if typed.chars().count() > 1 { active } else { active + 1 };
-    (0..n).map(|k| (start + k) % n).find(|&i| texts[i].trim().to_lowercase().starts_with(typed))
+    let start = if typed.chars().count() > 1 {
+        active
+    } else {
+        active + 1
+    };
+    (0..n)
+        .map(|k| (start + k) % n)
+        .find(|&i| texts[i].trim().to_lowercase().starts_with(typed))
 }
 
 #[cfg(test)]
@@ -318,8 +340,14 @@ mod tests {
         let k = |v: Vec<Key>| Keys(v);
         // A 0..100 step 1 range: arrows one step, Page keys 10, the ends.
         assert_eq!(k(vec![Key::Right]).range(50.0, 0.0, 100.0, 1.0), Some(51.0));
-        assert_eq!(k(vec![Key::Down, Key::Down]).range(50.0, 0.0, 100.0, 1.0), Some(48.0));
-        assert_eq!(k(vec![Key::PageUp]).range(95.0, 0.0, 100.0, 1.0), Some(100.0));
+        assert_eq!(
+            k(vec![Key::Down, Key::Down]).range(50.0, 0.0, 100.0, 1.0),
+            Some(48.0)
+        );
+        assert_eq!(
+            k(vec![Key::PageUp]).range(95.0, 0.0, 100.0, 1.0),
+            Some(100.0)
+        );
         assert_eq!(k(vec![Key::Home]).range(5.0, 0.0, 100.0, 1.0), Some(0.0));
         assert_eq!(k(vec![Key::End]).range(100.0, 0.0, 100.0, 1.0), None);
         // A step bigger than a tenth: the Page keys step by it.
@@ -328,7 +356,10 @@ mod tests {
         assert_eq!(k(vec![Key::Up]).range(0.1, 0.0, 1.0, 0.1), Some(0.2));
         // No range key: an off-step value stays.
         assert_eq!(k(vec![]).range(18.99, 1.0, 40.0, 0.2), None);
-        assert_eq!(k(vec![Key::Enter, Key::Space]).range(18.99, 1.0, 40.0, 0.2), None);
+        assert_eq!(
+            k(vec![Key::Enter, Key::Space]).range(18.99, 1.0, 40.0, 0.2),
+            None
+        );
         // A range key snaps it.
         assert_eq!(k(vec![Key::Right]).range(18.99, 1.0, 40.0, 0.2), Some(19.2));
     }

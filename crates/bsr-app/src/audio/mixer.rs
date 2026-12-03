@@ -168,14 +168,23 @@ impl Mixer {
             suspended: false,
             ctx: 0,
             tapped: 0,
-            record: Record { rate, running: true, ..Record::default() },
+            record: Record {
+                rate,
+                running: true,
+                ..Record::default()
+            },
         }
     }
 
     fn command(&mut self, cmd: Cmd) {
         match cmd {
             Cmd::Song(rate) => {
-                self.song = Some(Song { rate, chunks: Vec::with_capacity(4096), frames: 0, complete: false });
+                self.song = Some(Song {
+                    rate,
+                    chunks: Vec::with_capacity(4096),
+                    frames: 0,
+                    complete: false,
+                });
                 self.voice = None;
             }
             Cmd::Chunk(c) => {
@@ -190,10 +199,27 @@ impl Mixer {
                 }
             }
             Cmd::Clock(c) => match c {
-                Command::Start { voice, when, offset, rate } => {
+                Command::Start {
+                    voice,
+                    when,
+                    offset,
+                    rate,
+                } => {
                     let song_rate = self.song.as_ref().map_or(44100.0, |s| s.rate);
-                    let stretch = (voice == Voice::Stretched && rate.max(self.threshold) != 1.0).then(|| Wsola::new(song_rate, rate.max(self.threshold), offset * song_rate));
-                    self.voice = Some(SongVoice { kind: voice, when, offset, rate, started: false, pos: 0.0, stretch, stalled: false });
+                    let stretch = (voice == Voice::Stretched && rate.max(self.threshold) != 1.0)
+                        .then(|| {
+                            Wsola::new(song_rate, rate.max(self.threshold), offset * song_rate)
+                        });
+                    self.voice = Some(SongVoice {
+                        kind: voice,
+                        when,
+                        offset,
+                        rate,
+                        started: false,
+                        pos: 0.0,
+                        stretch,
+                        stalled: false,
+                    });
                     self.record.stalled_at = None;
                 }
                 Command::Stop => self.voice = None,
@@ -204,7 +230,8 @@ impl Mixer {
                             let song_rate = self.song.as_ref().map_or(44100.0, |s| s.rate);
                             let nominal = v.stretch.as_ref().map_or(v.pos, |w| w.nominal(v.pos));
                             let tempo = rate.max(self.threshold);
-                            v.stretch = (tempo != 1.0).then(|| Wsola::new(song_rate, tempo, nominal));
+                            v.stretch =
+                                (tempo != 1.0).then(|| Wsola::new(song_rate, tempo, nominal));
                             v.pos = if tempo != 1.0 { 0.0 } else { nominal };
                         }
                         v.rate = rate;
@@ -218,7 +245,13 @@ impl Mixer {
             Cmd::Master(g) => self.master = g,
             Cmd::Hit(h) => {
                 let gain = h.gains.first().map_or(1.0, |g| g.1);
-                self.hits.push(HitVoice { hit: h, started: false, pos: 0.0, gain_at: 0, gain });
+                self.hits.push(HitVoice {
+                    hit: h,
+                    started: false,
+                    pos: 0.0,
+                    gain_at: 0,
+                    gain,
+                });
             }
             Cmd::Cancel(ids) => self.hits.retain(|h| h.started || !ids.contains(&h.hit.id)),
             Cmd::Threshold(t) => self.threshold = t,
@@ -227,7 +260,9 @@ impl Mixer {
 
     /// The song voice's sample at context time `t` (s).
     fn song_sample(&mut self, t: f64) -> [f32; 2] {
-        let (Some(v), Some(song)) = (&mut self.voice, &self.song) else { return [0.0; 2] };
+        let (Some(v), Some(song)) = (&mut self.voice, &self.song) else {
+            return [0.0; 2];
+        };
         if !v.started {
             if t < v.when {
                 return [0.0; 2];
@@ -251,7 +286,11 @@ impl Mixer {
         let out = match &mut v.stretch {
             // resampled at the speed (the copy), or the stretched voice at 1x
             None => {
-                let step = if v.kind == Voice::Resampled { v.rate * step_song } else { step_song };
+                let step = if v.kind == Voice::Resampled {
+                    v.rate * step_song
+                } else {
+                    step_song
+                };
                 let need = v.pos.floor() as i64 + Kernel::reach(step);
                 if song.frame(need).is_none() {
                     None
@@ -275,7 +314,11 @@ impl Mixer {
                             if i < self.0.out_start {
                                 return Some([0.0; 2]);
                             }
-                            self.0.out.get((i - self.0.out_start) as usize).copied().or(Some([0.0; 2]))
+                            self.0
+                                .out
+                                .get((i - self.0.out_start) as usize)
+                                .copied()
+                                .or(Some([0.0; 2]))
                         }
                     }
                     let s = self.kernel.read(&Stretched(w), v.pos, step_song);
@@ -339,7 +382,11 @@ impl Mixer {
                     let x = ((t - start) / duration).min(1.0) * (values.len() - 1) as f64;
                     let k = (x as usize).min(values.len() - 1);
                     let f = (x - k as f64) as f32;
-                    g = if k + 1 < values.len() { values[k] + (values[k + 1] - values[k]) * f } else { values[k] };
+                    g = if k + 1 < values.len() {
+                        values[k] + (values[k + 1] - values[k]) * f
+                    } else {
+                        values[k]
+                    };
                 }
             }
             let step = hit.rate * hit.clip.rate / rate;
@@ -354,7 +401,13 @@ impl Mixer {
 
     /// Renders `out` (interleaved, `channels` per frame) whose first frame plays at `playback` (s, the app's clock);
     /// `tap`: the mix before the master gain (stereo), for the recording.
-    pub fn render(&mut self, out: &mut [f32], channels: usize, playback: f64, mut tap: Option<&mut Vec<f32>>) {
+    pub fn render(
+        &mut self,
+        out: &mut [f32],
+        channels: usize,
+        playback: f64,
+        mut tap: Option<&mut Vec<f32>>,
+    ) {
         while let Ok(cmd) = self.rx.try_recv() {
             self.command(cmd);
         }
@@ -369,7 +422,11 @@ impl Mixer {
             for f in 0..frames {
                 let t = (self.ctx + f as u64) as f64 / self.rate;
                 let s = self.song_sample(t);
-                let h = if self.hits.is_empty() { [0.0; 2] } else { self.hit_sample(t) };
+                let h = if self.hits.is_empty() {
+                    [0.0; 2]
+                } else {
+                    self.hit_sample(t)
+                };
                 let l = s[0] * self.song_gain + h[0] * self.hit_gain;
                 let r = s[1] * self.song_gain + h[1] * self.hit_gain;
                 if let Some(t) = tap.as_deref_mut() {

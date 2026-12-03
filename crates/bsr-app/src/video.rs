@@ -67,7 +67,12 @@ enum Cmd {
 
 #[cfg_attr(not(any(windows, target_vendor = "apple")), allow(dead_code))]
 enum Ev {
-    Opened { width: u32, height: u32, duration: f64, hardware: bool },
+    Opened {
+        width: u32,
+        height: u32,
+        duration: f64,
+        hardware: bool,
+    },
     Frame(u32, Frame),
     End(u32),
     Failed(String),
@@ -135,7 +140,9 @@ impl Stats {
     }
 
     pub fn json(&self) -> serde_json::Value {
-        let ms = |k: usize| (self.0[k].load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e4).round() / 100.0;
+        let ms = |k: usize| {
+            (self.0[k].load(std::sync::atomic::Ordering::Relaxed) as f64 / 1e4).round() / 100.0
+        };
         let n = |k: usize| self.0[k].load(std::sync::atomic::Ordering::Relaxed);
         serde_json::json!({"readSampleMs": ms(0), "lockMs": ms(1), "copyMs": ms(2), "fragmentMs": ms(3), "frames": n(4), "rgbaFrames": n(5), "reused": n(6)})
     }
@@ -145,8 +152,33 @@ impl VideoElement {
     pub fn open(input: Input) -> VideoElement {
         let (cmd, cmd_rx) = channel();
         let (ev_tx, ev) = sync_channel(AHEAD + 1);
-        let _ = std::thread::Builder::new().name("video decode".into()).spawn(move || decode(input, cmd_rx, ev_tx));
-        VideoElement { cmd, ev, gen: 0, width: 0, height: 0, duration: 0.0, hardware: false, ready: false, failed: None, refused: None, paused: true, rate: 1.0, time: 0.0, seeking: None, ended: false, eos: false, stalled: false, queue: VecDeque::new(), last_ts: None, shown: 0, decoded: 0, downloaded: None }
+        let _ = std::thread::Builder::new()
+            .name("video decode".into())
+            .spawn(move || decode(input, cmd_rx, ev_tx));
+        VideoElement {
+            cmd,
+            ev,
+            gen: 0,
+            width: 0,
+            height: 0,
+            duration: 0.0,
+            hardware: false,
+            ready: false,
+            failed: None,
+            refused: None,
+            paused: true,
+            rate: 1.0,
+            time: 0.0,
+            seeking: None,
+            ended: false,
+            eos: false,
+            stalled: false,
+            queue: VecDeque::new(),
+            last_ts: None,
+            shown: 0,
+            decoded: 0,
+            downloaded: None,
+        }
     }
 
     /// The shown frame's time.
@@ -155,12 +187,22 @@ impl VideoElement {
     }
 
     pub fn aspect(&self) -> Option<f64> {
-        (self.ready && self.width > 0 && self.height > 0).then(|| f64::from(self.width) / f64::from(self.height))
+        (self.ready && self.width > 0 && self.height > 0)
+            .then(|| f64::from(self.width) / f64::from(self.height))
     }
 
     /// The element's state for the sync rules.
     pub fn element(&self, youtube: bool, preload_auto: bool) -> bsr_shell::cinema::Element {
-        bsr_shell::cinema::Element { youtube, ready: self.ready, playing: !self.paused, seeking: self.seeking.is_some(), ended: self.ended, buffered: !self.stalled, preload_auto, time: self.seeking.unwrap_or(self.time) }
+        bsr_shell::cinema::Element {
+            youtube,
+            ready: self.ready,
+            playing: !self.paused,
+            seeking: self.seeking.is_some(),
+            ended: self.ended,
+            buffered: !self.stalled,
+            preload_auto,
+            time: self.seeking.unwrap_or(self.time),
+        }
     }
 
     pub fn play(&mut self) {
@@ -196,7 +238,12 @@ impl VideoElement {
     fn pull(&mut self) {
         while self.queue.len() < AHEAD {
             match self.ev.try_recv() {
-                Ok(Ev::Opened { width, height, duration, hardware }) => {
+                Ok(Ev::Opened {
+                    width,
+                    height,
+                    duration,
+                    hardware,
+                }) => {
                     self.width = width;
                     self.height = height;
                     self.duration = duration;
@@ -219,7 +266,9 @@ impl VideoElement {
                     self.refused = Some(e.clone());
                     self.failed = Some(e);
                 }
-                Ok(Ev::Downloaded(from, status, ms, bytes)) => self.downloaded = Some((from, status, ms, bytes)),
+                Ok(Ev::Downloaded(from, status, ms, bytes)) => {
+                    self.downloaded = Some((from, status, ms, bytes))
+                }
                 Err(_) => break,
             }
         }
@@ -241,11 +290,16 @@ impl VideoElement {
         } else if !self.paused && self.ready {
             let last = self.queue.back().map(|f| f.ts + f.dur).or(self.last_ts);
             // a decoder behind the clock: the element buffers, its time holds
-            self.stalled = !self.eos && self.queue.is_empty() && last.is_some_and(|l| self.time >= l);
+            self.stalled =
+                !self.eos && self.queue.is_empty() && last.is_some_and(|l| self.time >= l);
             if !self.stalled {
                 self.time += dt * self.rate;
             }
-            if self.eos && self.queue.is_empty() && self.duration > 0.0 && self.time >= self.duration.min(last.unwrap_or(self.duration)) {
+            if self.eos
+                && self.queue.is_empty()
+                && self.duration > 0.0
+                && self.time >= self.duration.min(last.unwrap_or(self.duration))
+            {
                 self.ended = true;
                 self.paused = true;
                 self.time = self.time.min(self.duration.max(last.unwrap_or(0.0)));
@@ -300,7 +354,9 @@ fn decode(input: Input, cmd: Receiver<Cmd>, ev: SyncSender<Ev>) {
 #[cfg(target_vendor = "apple")]
 fn decode(input: Input, cmd: Receiver<Cmd>, ev: SyncSender<Ev>) {
     let ev2 = ev.clone();
-    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || vt::decode(input, cmd, ev)));
+    let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
+        vt::decode(input, cmd, ev)
+    }));
     if let Err(p) = r {
         panicked(&ev2, p);
     }
@@ -313,7 +369,11 @@ mod vt;
 /// A decode thread's panic, reported to the element.
 #[cfg(any(windows, target_vendor = "apple"))]
 fn panicked(ev: &SyncSender<Ev>, p: Box<dyn std::any::Any + Send>) {
-    let why = p.downcast_ref::<&str>().map(|s| (*s).to_owned()).or_else(|| p.downcast_ref::<String>().cloned()).unwrap_or_default();
+    let why = p
+        .downcast_ref::<&str>()
+        .map(|s| (*s).to_owned())
+        .or_else(|| p.downcast_ref::<String>().cloned())
+        .unwrap_or_default();
     let _ = ev.send(Ev::Failed(format!("the decoder stopped ({why})")));
 }
 
@@ -333,7 +393,13 @@ fn bgrx_to_rgba(src: &[u8], dst: &mut [u8]) {
 #[cfg(any(windows, target_vendor = "apple"))]
 trait Fragments {
     type Seg: Segment;
-    fn open(&mut self, index: &crate::mp4::Fragmented, head: &[u8], data: &[u8], k: usize) -> Result<Self::Seg, String>;
+    fn open(
+        &mut self,
+        index: &crate::mp4::Fragmented,
+        head: &[u8],
+        data: &[u8],
+        k: usize,
+    ) -> Result<Self::Seg, String>;
     fn whole(&mut self, bytes: Vec<u8>, cmd: Receiver<Cmd>, ev: &SyncSender<Ev>);
 }
 
@@ -376,12 +442,19 @@ const RANGE_AHEAD: u64 = 2 << 20;
 /// moved onto the video's timeline; a seek opens the fragment holding its target once its bytes are in. A file that is
 /// not fragmented decodes whole once it is in.
 #[cfg(any(windows, target_vendor = "apple"))]
-fn stream<F: Fragments>(rx: Receiver<crate::net::Stream>, opener: Option<crate::net::Opener>, cmd: Receiver<Cmd>, ev: &SyncSender<Ev>, dec: &mut F) {
+fn stream<F: Fragments>(
+    rx: Receiver<crate::net::Stream>,
+    opener: Option<crate::net::Opener>,
+    cmd: Receiver<Cmd>,
+    ev: &SyncSender<Ev>,
+    dec: &mut F,
+) {
     use crate::mp4::Fragmented;
     use crate::net::Stream;
     let (mut buf, mut index, mut done) = (Vec::<u8>::new(), Fragmented::default(), false);
     // fragments go by time: the next one is the one after `next_at` (s)
-    let (mut gen, mut target, mut next_at, mut ended, mut opened) = (0u32, None::<f64>, 0.0f64, false, false);
+    let (mut gen, mut target, mut next_at, mut ended, mut opened) =
+        (0u32, None::<f64>, 0.0f64, false, false);
     // a far seek's range request: its news, its bytes (from file offset `shift`), their index, its start
     let mut range: Option<(Receiver<Stream>, Vec<u8>, Fragmented, std::time::Instant)> = None;
     // the fragment being read: its start (s), its segment
@@ -392,15 +465,28 @@ fn stream<F: Fragments>(rx: Receiver<crate::net::Stream>, opener: Option<crate::
         let waiting = cur.is_none() && !done && range.is_none();
         let mut first = true;
         loop {
-            let got = if waiting && first { rx.recv_timeout(std::time::Duration::from_millis(5)).ok() } else { rx.try_recv().ok() };
+            let got = if waiting && first {
+                rx.recv_timeout(std::time::Duration::from_millis(5)).ok()
+            } else {
+                rx.try_recv().ok()
+            };
             first = false;
             match got {
                 Some(Stream::Data(d)) => buf.extend_from_slice(&d),
-                Some(Stream::Done { from, status, ms, bytes }) => {
+                Some(Stream::Done {
+                    from,
+                    status,
+                    ms,
+                    bytes,
+                }) => {
                     done = true;
                     let _ = ev.send(Ev::Downloaded(from, status, ms, bytes));
                 }
-                Some(Stream::Failed { status, message, refusal }) => {
+                Some(Stream::Failed {
+                    status,
+                    message,
+                    refusal,
+                }) => {
                     let why = match status {
                         Some(404) => "the proxy has no such video".to_owned(),
                         Some(s) if !(200..300).contains(&s) => format!("HTTP {s} ({message})"),
@@ -427,7 +513,9 @@ fn stream<F: Fragments>(rx: Receiver<crate::net::Stream>, opener: Option<crate::
                     Stream::Data(d) => rbuf.extend_from_slice(&d),
                     Stream::Done { .. } => {}
                     Stream::Failed { message, .. } => {
-                        eprintln!("video: the range request failed ({message}): waiting for the download");
+                        eprintln!(
+                            "video: the range request failed ({message}): waiting for the download"
+                        );
                         drop_it = true;
                         break;
                     }
@@ -452,7 +540,11 @@ fn stream<F: Fragments>(rx: Receiver<crate::net::Stream>, opener: Option<crate::
             return;
         }
         // the commands: a stop, the latest seek
-        let mut c = if ended && cur.is_none() && done { cmd.recv().ok().or(Some(Cmd::Stop)) } else { cmd.try_recv().ok() };
+        let mut c = if ended && cur.is_none() && done {
+            cmd.recv().ok().or(Some(Cmd::Stop))
+        } else {
+            cmd.try_recv().ok()
+        };
         while let Some(x) = c {
             match x {
                 Cmd::Stop => return,
@@ -467,20 +559,45 @@ fn stream<F: Fragments>(rx: Receiver<crate::net::Stream>, opener: Option<crate::
         }
         // a seek far past the download: a range request from its subsegment
         if let (Some(t), Some(op)) = (target, opener.as_ref()) {
-            let have = index.frags.iter().any(|f| t < f.end) || range.as_ref().is_some_and(|r| r.2.frags.iter().any(|f| t >= f.start - 1e-3 && t < f.end));
+            let have = index.frags.iter().any(|f| t < f.end)
+                || range
+                    .as_ref()
+                    .is_some_and(|r| r.2.frags.iter().any(|f| t >= f.start - 1e-3 && t < f.end));
             if !have && !done {
-                if let Some(&(_, _, off, _)) = index.sidx.iter().find(|s| t < s.1).or(index.sidx.last()) {
-                    let coming = range.as_ref().is_some_and(|r| off >= r.2.shift && off <= r.2.shift + r.1.len() as u64 + RANGE_AHEAD);
+                if let Some(&(_, _, off, _)) =
+                    index.sidx.iter().find(|s| t < s.1).or(index.sidx.last())
+                {
+                    let coming = range.as_ref().is_some_and(|r| {
+                        off >= r.2.shift && off <= r.2.shift + r.1.len() as u64 + RANGE_AHEAD
+                    });
                     if off > buf.len() as u64 + RANGE_AHEAD && !coming {
-                        println!("{}", serde_json::json!({"event": "videoRange", "t": t, "from": off, "downloaded": buf.len()}));
-                        range = Some((op.open(off), Vec::new(), index.range(off), std::time::Instant::now()));
+                        println!(
+                            "{}",
+                            serde_json::json!({"event": "videoRange", "t": t, "from": off, "downloaded": buf.len()})
+                        );
+                        range = Some((
+                            op.open(off),
+                            Vec::new(),
+                            index.range(off),
+                            std::time::Instant::now(),
+                        ));
                     }
                 }
             }
         }
         // the fragment holding the seek's target, else the next one by time (the download's or the range's)
         if cur.is_none() {
-            let in_range = |t: f64, by_end: bool| range.as_ref().and_then(|r| r.2.frags.iter().position(|f| if by_end { f.end > t + 1e-4 } else { t >= f.start - 1e-3 && t < f.end }));
+            let in_range = |t: f64, by_end: bool| {
+                range.as_ref().and_then(|r| {
+                    r.2.frags.iter().position(|f| {
+                        if by_end {
+                            f.end > t + 1e-4
+                        } else {
+                            t >= f.start - 1e-3 && t < f.end
+                        }
+                    })
+                })
+            };
             let pick: Option<(bool, usize)> = match target {
                 Some(t) => index
                     .frags
@@ -488,11 +605,22 @@ fn stream<F: Fragments>(rx: Receiver<crate::net::Stream>, opener: Option<crate::
                     .position(|f| t < f.end)
                     .map(|k| (false, k))
                     .or_else(|| in_range(t, false).map(|k| (true, k)))
-                    .or_else(|| (done && !index.frags.is_empty()).then(|| (false, index.frags.len() - 1))),
-                None => index.frags.iter().position(|f| f.end > next_at + 1e-4).map(|k| (false, k)).or_else(|| in_range(next_at, true).map(|k| (true, k))),
+                    .or_else(|| {
+                        (done && !index.frags.is_empty()).then(|| (false, index.frags.len() - 1))
+                    }),
+                None => index
+                    .frags
+                    .iter()
+                    .position(|f| f.end > next_at + 1e-4)
+                    .map(|k| (false, k))
+                    .or_else(|| in_range(next_at, true).map(|k| (true, k))),
             };
             let Some((from_range, k)) = pick else {
-                if done && target.is_none() && index.frags.last().is_none_or(|f| next_at >= f.end - 1e-4) && !ended {
+                if done
+                    && target.is_none()
+                    && index.frags.last().is_none_or(|f| next_at >= f.end - 1e-4)
+                    && !ended
+                {
                     ended = true;
                     if ev.send(Ev::End(gen)).is_err() {
                         return;
@@ -504,7 +632,10 @@ fn stream<F: Fragments>(rx: Receiver<crate::net::Stream>, opener: Option<crate::
             let seg = match (&range, from_range) {
                 (Some((_, rbuf, ridx, at)), true) => {
                     if ridx.frags.len() == 1 && k == 0 {
-                        println!("{}", serde_json::json!({"event": "videoRangeFirst", "ms": (at.elapsed().as_secs_f64() * 10000.0).round() / 10.0, "start": ridx.frags[0].start}));
+                        println!(
+                            "{}",
+                            serde_json::json!({"event": "videoRangeFirst", "ms": (at.elapsed().as_secs_f64() * 10000.0).round() / 10.0, "start": ridx.frags[0].start})
+                        );
                     }
                     dec.open(ridx, &buf, rbuf, k)
                 }
@@ -524,9 +655,21 @@ fn stream<F: Fragments>(rx: Receiver<crate::net::Stream>, opener: Option<crate::
             STATS.add(3, seg_at.elapsed());
             if !opened {
                 opened = true;
-                let duration = if index.duration > 0.0 { index.duration } else { index.frags.last().map_or(0.0, |f| f.end) };
+                let duration = if index.duration > 0.0 {
+                    index.duration
+                } else {
+                    index.frags.last().map_or(0.0, |f| f.end)
+                };
                 let (width, height) = r.size();
-                if ev.send(Ev::Opened { width, height, duration, hardware: r.hardware() }).is_err() {
+                if ev
+                    .send(Ev::Opened {
+                        width,
+                        height,
+                        duration,
+                        hardware: r.hardware(),
+                    })
+                    .is_err()
+                {
                     return;
                 }
             }
@@ -567,7 +710,9 @@ fn stream<F: Fragments>(rx: Receiver<crate::net::Stream>, opener: Option<crate::
 
 #[cfg(windows)]
 fn decode_modes(input: Input, cmd: Receiver<Cmd>, ev: SyncSender<Ev>, modes: &[bool]) {
-    use windows::Win32::Media::MediaFoundation::{MFShutdown, MFStartup, MFSTARTUP_NOSOCKET, MF_VERSION};
+    use windows::Win32::Media::MediaFoundation::{
+        MFShutdown, MFStartup, MFSTARTUP_NOSOCKET, MF_VERSION,
+    };
     use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITHREADED};
     let ev2 = ev.clone();
     let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || unsafe {
@@ -599,7 +744,10 @@ fn decode_modes(input: Input, cmd: Receiver<Cmd>, ev: SyncSender<Ev>, modes: &[b
         match reader {
             Some(r) => r.run(cmd, ev),
             None => {
-                let _ = ev.send(Ev::Failed(format!("the video cannot be opened ({})", last.map_or_else(String::new, |e| e.to_string()))));
+                let _ = ev.send(Ev::Failed(format!(
+                    "the video cannot be opened ({})",
+                    last.map_or_else(String::new, |e| e.to_string())
+                )));
             }
         }
         let _ = MFShutdown();
@@ -620,7 +768,8 @@ mod tests {
     #[test]
     #[ignore]
     fn decodes_a_file() {
-        let path = PathBuf::from(std::env::var("BSR_TEST_VIDEO").expect("BSR_TEST_VIDEO names an MP4"));
+        let path =
+            PathBuf::from(std::env::var("BSR_TEST_VIDEO").expect("BSR_TEST_VIDEO names an MP4"));
         for hw in [true, false] {
             for bytes in ["file", "bytes", "remux", "stream"] {
                 let input = match bytes {
@@ -637,7 +786,12 @@ mod tests {
                                 }
                                 std::thread::sleep(Duration::from_millis(60));
                             }
-                            let _ = tx.send(crate::net::Stream::Done { from: "test", status: Some(200), ms: 0.0, bytes: raw.len() });
+                            let _ = tx.send(crate::net::Stream::Done {
+                                from: "test",
+                                status: Some(200),
+                                ms: 0.0,
+                                bytes: raw.len(),
+                            });
                         });
                         Input::Stream(rx, None)
                     }
@@ -645,7 +799,12 @@ mod tests {
                         let raw = std::fs::read(&path).unwrap();
                         let t = Instant::now();
                         let out = crate::mp4::defragment(&raw).expect("a fragmented MP4");
-                        println!("defragment: {} -> {} bytes in {:?}", raw.len(), out.len(), t.elapsed());
+                        println!(
+                            "defragment: {} -> {} bytes in {:?}",
+                            raw.len(),
+                            out.len(),
+                            t.elapsed()
+                        );
                         Input::Bytes(out)
                     }
                 };
@@ -658,11 +817,25 @@ mod tests {
                 let mut seeked = false;
                 while t0.elapsed() < Duration::from_secs(15) {
                     match ev.recv_timeout(Duration::from_millis(100)) {
-                        Ok(Ev::Opened { width, height, duration, hardware }) => log.push(format!("opened {width}x{height} {duration:.2} s hw {hardware} at {:?}", t0.elapsed())),
+                        Ok(Ev::Opened {
+                            width,
+                            height,
+                            duration,
+                            hardware,
+                        }) => log.push(format!(
+                            "opened {width}x{height} {duration:.2} s hw {hardware} at {:?}",
+                            t0.elapsed()
+                        )),
                         Ok(Ev::Frame(g, f)) => {
                             frames += 1;
                             if frames <= 2 || g == 1 {
-                                log.push(format!("frame gen {g} ts {:.3} dur {:.3} px0 {:?} at {:?}", f.ts, f.dur, &f.rgba[..4], t0.elapsed()));
+                                log.push(format!(
+                                    "frame gen {g} ts {:.3} dur {:.3} px0 {:?} at {:?}",
+                                    f.ts,
+                                    f.dur,
+                                    &f.rgba[..4],
+                                    t0.elapsed()
+                                ));
                             }
                             if g == 1 {
                                 break;
@@ -673,7 +846,9 @@ mod tests {
                             }
                         }
                         Ok(Ev::End(g)) => log.push(format!("end gen {g}")),
-                        Ok(Ev::Downloaded(..)) => log.push(format!("downloaded at {:?}", t0.elapsed())),
+                        Ok(Ev::Downloaded(..)) => {
+                            log.push(format!("downloaded at {:?}", t0.elapsed()))
+                        }
                         Ok(Ev::Failed(e) | Ev::Refused(e)) => {
                             log.push(format!("failed: {e}"));
                             break;
@@ -682,7 +857,12 @@ mod tests {
                     }
                 }
                 let _ = cmd.send(Cmd::Stop);
-                println!("hw {hw} bytes {bytes}: {} frames in {:?}: {}", frames, t0.elapsed(), log.join(" | "));
+                println!(
+                    "hw {hw} bytes {bytes}: {} frames in {:?}: {}",
+                    frames,
+                    t0.elapsed(),
+                    log.join(" | ")
+                );
             }
         }
     }
@@ -694,18 +874,23 @@ mod tests {
     fn orders_agree() {
         use std::sync::atomic::Ordering::Relaxed;
         use windows::Win32::Media::MediaFoundation::{MFStartup, MFSTARTUP_NOSOCKET, MF_VERSION};
-        let path = PathBuf::from(std::env::var("BSR_TEST_VIDEO").expect("BSR_TEST_VIDEO names an MP4"));
+        let path =
+            PathBuf::from(std::env::var("BSR_TEST_VIDEO").expect("BSR_TEST_VIDEO names an MP4"));
         let raw = std::fs::read(&path).unwrap();
         let bytes = crate::mp4::defragment(&raw).unwrap_or(raw);
         unsafe {
-            let _ = windows::Win32::System::Com::CoInitializeEx(None, windows::Win32::System::Com::COINIT_MULTITHREADED);
+            let _ = windows::Win32::System::Com::CoInitializeEx(
+                None,
+                windows::Win32::System::Com::COINIT_MULTITHREADED,
+            );
             MFStartup(MF_VERSION, MFSTARTUP_NOSOCKET).unwrap();
         }
         for hw in [true, false] {
             let mut got = Vec::new();
             for force in [false, true] {
                 FORCE_BGRA.store(force, Relaxed);
-                let r = unsafe { mf::Reader::open(&Input::Bytes(bytes.clone()), hw) }.expect("the reader opens");
+                let r = unsafe { mf::Reader::open(&Input::Bytes(bytes.clone()), hw) }
+                    .expect("the reader opens");
                 let mut skip = Some(10.0);
                 let first = unsafe { r.next(&mut skip) }.unwrap().expect("a frame");
                 let (copy0, n0) = (STATS.0[2].load(Relaxed), STATS.0[4].load(Relaxed));
@@ -735,7 +920,13 @@ mod tests {
             let (a, b) = (&got[0], &got[1]);
             let max = a.2.iter().zip(&b.2).map(|(x, y)| x.abs_diff(*y)).max();
             let differ = a.2.iter().zip(&b.2).filter(|(x, y)| x != y).count();
-            println!("hw {hw}: rgba_out {} vs {}: same ts {}, {differ} bytes of {} differ (max {max:?})", a.0, b.0, a.1 == b.1, a.2.len());
+            println!(
+                "hw {hw}: rgba_out {} vs {}: same ts {}, {differ} bytes of {} differ (max {max:?})",
+                a.0,
+                b.0,
+                a.1 == b.1,
+                a.2.len()
+            );
             assert_eq!(a.1, b.1);
             assert!(max.unwrap_or(0) <= 2, "the two orders give other pixels");
         }
@@ -749,7 +940,10 @@ mod mf {
     use windows::core::{Interface, HSTRING, PCWSTR};
     use windows::Win32::Foundation::HMODULE;
     use windows::Win32::Graphics::Direct3D::D3D_DRIVER_TYPE_HARDWARE;
-    use windows::Win32::Graphics::Direct3D11::{D3D11CreateDevice, ID3D11Device, ID3D11Multithread, D3D11_CREATE_DEVICE_BGRA_SUPPORT, D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_SDK_VERSION};
+    use windows::Win32::Graphics::Direct3D11::{
+        D3D11CreateDevice, ID3D11Device, ID3D11Multithread, D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+        D3D11_CREATE_DEVICE_VIDEO_SUPPORT, D3D11_SDK_VERSION,
+    };
     use windows::Win32::Media::MediaFoundation::*;
     use windows::Win32::System::Com::StructuredStorage::PROPVARIANT;
     use windows::Win32::UI::Shell::SHCreateMemStream;
@@ -765,7 +959,17 @@ mod mf {
         pub unsafe fn new() -> windows::core::Result<Hw> {
             unsafe {
                 let mut d: Option<ID3D11Device> = None;
-                D3D11CreateDevice(None, D3D_DRIVER_TYPE_HARDWARE, HMODULE::default(), D3D11_CREATE_DEVICE_VIDEO_SUPPORT | D3D11_CREATE_DEVICE_BGRA_SUPPORT, None, D3D11_SDK_VERSION, Some(&mut d), None, None)?;
+                D3D11CreateDevice(
+                    None,
+                    D3D_DRIVER_TYPE_HARDWARE,
+                    HMODULE::default(),
+                    D3D11_CREATE_DEVICE_VIDEO_SUPPORT | D3D11_CREATE_DEVICE_BGRA_SUPPORT,
+                    None,
+                    D3D11_SDK_VERSION,
+                    Some(&mut d),
+                    None,
+                    None,
+                )?;
                 let d = d.ok_or_else(windows::core::Error::empty)?;
                 if let Ok(m) = d.cast::<ID3D11Multithread>() {
                     let _ = m.SetMultithreadProtected(true);
@@ -775,7 +979,10 @@ mod mf {
                 MFCreateDXGIDeviceManager(&mut token, &mut manager)?;
                 let manager = manager.ok_or_else(windows::core::Error::empty)?;
                 manager.ResetDevice(&d, token)?;
-                Ok(Hw { _device: d, manager })
+                Ok(Hw {
+                    _device: d,
+                    manager,
+                })
             }
         }
     }
@@ -796,7 +1003,8 @@ mod mf {
 
     /// mfapi.h's MFVideoFormat_ABGR32 (D3DFMT_A8B8G8R8: R G B A in memory; Windows 10+), missing from the windows crate.
     #[allow(non_upper_case_globals)]
-    const MFVideoFormat_ABGR32: windows::core::GUID = windows::core::GUID::from_u128(0x00000020_0000_0010_8000_00aa00389b71);
+    const MFVideoFormat_ABGR32: windows::core::GUID =
+        windows::core::GUID::from_u128(0x00000020_0000_0010_8000_00aa00389b71);
 
     thread_local! {
         /// One video per decode thread.
@@ -830,13 +1038,18 @@ mod mf {
                     attrs.SetUINT32(&MF_SOURCE_READER_ENABLE_VIDEO_PROCESSING, 1)?;
                 }
                 let reader = match input {
-                    Input::File(p) => MFCreateSourceReaderFromURL(&HSTRING::from(p.as_os_str()), &attrs)?,
+                    Input::File(p) => {
+                        MFCreateSourceReaderFromURL(&HSTRING::from(p.as_os_str()), &attrs)?
+                    }
                     Input::Bytes(b) | Input::Clip(b, _) => {
-                        let stream = SHCreateMemStream(Some(b)).ok_or_else(windows::core::Error::empty)?;
+                        let stream =
+                            SHCreateMemStream(Some(b)).ok_or_else(windows::core::Error::empty)?;
                         let bs = MFCreateMFByteStreamOnStream(&stream)?;
                         // the source resolver's content type: MP4 unless a Vivify clip says WebM
                         let mime = match input {
-                            Input::Clip(_, kind) if kind.eq_ignore_ascii_case("webm") => "video/webm\0",
+                            Input::Clip(_, kind) if kind.eq_ignore_ascii_case("webm") => {
+                                "video/webm\0"
+                            }
                             _ => "video/mp4\0",
                         };
                         if let Ok(a) = bs.cast::<IMFAttributes>() {
@@ -850,7 +1063,9 @@ mod mf {
                 reader.SetStreamSelection(MF_SOURCE_READER_ALL_STREAMS.0 as u32, false)?;
                 reader.SetStreamSelection(VIDEO, true)?;
                 // RGBA where the video processor gives it (the hardware path's D3D11 one), else RGB32
-                let output = |subtype: &windows::core::GUID, full_range: bool| -> windows::core::Result<IMFMediaType> {
+                let output = |subtype: &windows::core::GUID,
+                              full_range: bool|
+                 -> windows::core::Result<IMFMediaType> {
                     let t = MFCreateMediaType()?;
                     t.SetGUID(&MF_MT_MAJOR_TYPE, &MFMediaType_Video)?;
                     t.SetGUID(&MF_MT_SUBTYPE, subtype)?;
@@ -864,17 +1079,41 @@ mod mf {
                 if !force_bgra {
                     // the full 0-255 range, as RGB32 gives by default: the D3D11 video processor's ABGR32 is 16-235
                     // without it
-                    rgba_out = reader.SetCurrentMediaType(VIDEO, None, &output(&MFVideoFormat_ABGR32, true)?).is_ok();
+                    rgba_out = reader
+                        .SetCurrentMediaType(VIDEO, None, &output(&MFVideoFormat_ABGR32, true)?)
+                        .is_ok();
                 }
                 if !rgba_out {
-                    reader.SetCurrentMediaType(VIDEO, None, &output(&MFVideoFormat_RGB32, false)?)?;
+                    reader.SetCurrentMediaType(
+                        VIDEO,
+                        None,
+                        &output(&MFVideoFormat_RGB32, false)?,
+                    )?;
                 }
                 let cur = reader.GetCurrentMediaType(VIDEO)?;
-                rgba_out = rgba_out && cur.GetGUID(&MF_MT_SUBTYPE).is_ok_and(|g| g == MFVideoFormat_ABGR32);
+                rgba_out = rgba_out
+                    && cur
+                        .GetGUID(&MF_MT_SUBTYPE)
+                        .is_ok_and(|g| g == MFVideoFormat_ABGR32);
                 let size = cur.GetUINT64(&MF_MT_FRAME_SIZE)?;
                 let (width, height) = ((size >> 32) as u32, size as u32);
-                let duration = reader.GetPresentationAttribute(MF_SOURCE_READER_MEDIASOURCE.0 as u32, &MF_PD_DURATION).ok().and_then(|p: PROPVARIANT| u64::try_from(&p).ok()).map_or(0.0, |d| d as f64 / 1e7);
-                Ok(Reader { reader, width, height, duration, hardware, rgba_out, _hw: None })
+                let duration = reader
+                    .GetPresentationAttribute(
+                        MF_SOURCE_READER_MEDIASOURCE.0 as u32,
+                        &MF_PD_DURATION,
+                    )
+                    .ok()
+                    .and_then(|p: PROPVARIANT| u64::try_from(&p).ok())
+                    .map_or(0.0, |d| d as f64 / 1e7);
+                Ok(Reader {
+                    reader,
+                    width,
+                    height,
+                    duration,
+                    hardware,
+                    rgba_out,
+                    _hw: None,
+                })
             }
         }
 
@@ -882,7 +1121,8 @@ mod mf {
         pub unsafe fn seek(&self, t: f64) -> windows::core::Result<()> {
             unsafe {
                 let pv = PROPVARIANT::from((t.max(0.0) * 1e7).round() as i64);
-                self.reader.SetCurrentPosition(&windows::core::GUID::zeroed(), &pv)
+                self.reader
+                    .SetCurrentPosition(&windows::core::GUID::zeroed(), &pv)
             }
         }
 
@@ -893,9 +1133,19 @@ mod mf {
                     let (mut flags, mut ts) = (0u32, 0i64);
                     let mut sample: Option<IMFSample> = None;
                     let read_at = std::time::Instant::now();
-                    self.reader.ReadSample(VIDEO, 0, None, Some(&mut flags), Some(&mut ts), Some(&mut sample))?;
+                    self.reader.ReadSample(
+                        VIDEO,
+                        0,
+                        None,
+                        Some(&mut flags),
+                        Some(&mut ts),
+                        Some(&mut sample),
+                    )?;
                     if flags & MF_SOURCE_READERF_ERROR.0 as u32 != 0 {
-                        return Err(windows::core::Error::new(windows::core::HRESULT(-1), format!("the stream failed (flags {flags:#x})")));
+                        return Err(windows::core::Error::new(
+                            windows::core::HRESULT(-1),
+                            format!("the stream failed (flags {flags:#x})"),
+                        ));
                     }
                     if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
                         return Ok(None);
@@ -903,7 +1153,9 @@ mod mf {
                     let Some(sample) = sample else { continue };
                     super::STATS.add(0, read_at.elapsed());
                     let t = ts as f64 / 1e7;
-                    let dur = sample.GetSampleDuration().map_or(1.0 / 30.0, |d| d as f64 / 1e7);
+                    let dur = sample
+                        .GetSampleDuration()
+                        .map_or(1.0 / 30.0, |d| d as f64 / 1e7);
                     if let Some(s) = *skip {
                         if t + dur <= s + 1e-4 {
                             continue;
@@ -915,16 +1167,32 @@ mod mf {
             }
         }
 
-        unsafe fn frame(&self, sample: &IMFSample, ts: f64, dur: f64) -> windows::core::Result<Frame> {
+        unsafe fn frame(
+            &self,
+            sample: &IMFSample,
+            ts: f64,
+            dur: f64,
+        ) -> windows::core::Result<Frame> {
             unsafe {
                 let pool = POOL.with(super::Pool::clone);
                 let rgba = self.pixels(sample, &pool)?;
-                Ok(Frame { ts, dur, width: self.width, height: self.height, rgba, pool: Some(pool) })
+                Ok(Frame {
+                    ts,
+                    dur,
+                    width: self.width,
+                    height: self.height,
+                    rgba,
+                    pool: Some(pool),
+                })
             }
         }
 
         /// A sample's pixels as RGBA rows, read by the 2D buffer's pitch.
-        unsafe fn pixels(&self, sample: &IMFSample, pool: &super::Pool) -> windows::core::Result<Vec<u8>> {
+        unsafe fn pixels(
+            &self,
+            sample: &IMFSample,
+            pool: &super::Pool,
+        ) -> windows::core::Result<Vec<u8>> {
             unsafe {
                 let (w, h) = (self.width as usize, self.height as usize);
                 let lock_at = std::time::Instant::now();
@@ -939,7 +1207,8 @@ mod mf {
                         out.copy_from_slice(std::slice::from_raw_parts(p, w * h * 4));
                     } else {
                         for y in 0..h {
-                            let row = std::slice::from_raw_parts(p.offset(pitch * y as isize), w * 4);
+                            let row =
+                                std::slice::from_raw_parts(p.offset(pitch * y as isize), w * 4);
                             let o = &mut out[y * w * 4..(y + 1) * w * 4];
                             if rgba_out {
                                 o.copy_from_slice(row);
@@ -956,7 +1225,10 @@ mod mf {
                     if !OUT_LOGGED.swap(true, std::sync::atomic::Ordering::Relaxed) {
                         let a = out[..w * 4].chunks_exact(4).map(|p| p[3]);
                         let (lo, hi) = a.fold((255u8, 0u8), |(lo, hi), x| (lo.min(x), hi.max(x)));
-                        println!("{}", serde_json::json!({"event": "videoOut", "order": if rgba_out { "rgba" } else { "bgrx" }, "pitch": pitch, "width": w, "alpha": [lo, hi], "px0": &out[..4]}));
+                        println!(
+                            "{}",
+                            serde_json::json!({"event": "videoOut", "order": if rgba_out { "rgba" } else { "bgrx" }, "pitch": pitch, "width": w, "alpha": [lo, hi], "px0": &out[..4]})
+                        );
                     }
                 };
                 if let Ok(b2) = buf.cast::<IMF2DBuffer>() {
@@ -981,7 +1253,15 @@ mod mf {
         /// The decode loop, until Stop or the element is gone.
         pub unsafe fn run(self, cmd: Receiver<Cmd>, ev: SyncSender<Ev>) {
             unsafe {
-                if ev.send(Ev::Opened { width: self.width, height: self.height, duration: self.duration, hardware: self.hardware }).is_err() {
+                if ev
+                    .send(Ev::Opened {
+                        width: self.width,
+                        height: self.height,
+                        duration: self.duration,
+                        hardware: self.hardware,
+                    })
+                    .is_err()
+                {
                     return;
                 }
                 let (mut gen, mut skip, mut ended) = (0u32, None::<f64>, false);
@@ -1018,12 +1298,20 @@ mod mf {
                     let (mut flags, mut ts) = (0u32, 0i64);
                     let mut sample: Option<IMFSample> = None;
                     let read_at = std::time::Instant::now();
-                    if let Err(e) = self.reader.ReadSample(VIDEO, 0, None, Some(&mut flags), Some(&mut ts), Some(&mut sample)) {
+                    if let Err(e) = self.reader.ReadSample(
+                        VIDEO,
+                        0,
+                        None,
+                        Some(&mut flags),
+                        Some(&mut ts),
+                        Some(&mut sample),
+                    ) {
                         let _ = ev.send(Ev::Failed(format!("decode: {e}")));
                         return;
                     }
                     if flags & MF_SOURCE_READERF_ERROR.0 as u32 != 0 {
-                        let _ = ev.send(Ev::Failed(format!("the stream failed (flags {flags:#x})")));
+                        let _ =
+                            ev.send(Ev::Failed(format!("the stream failed (flags {flags:#x})")));
                         return;
                     }
                     if flags & MF_SOURCE_READERF_ENDOFSTREAM.0 as u32 != 0 {
@@ -1036,7 +1324,9 @@ mod mf {
                     let Some(sample) = sample else { continue };
                     super::STATS.add(0, read_at.elapsed());
                     let t = ts as f64 / 1e7;
-                    let dur = sample.GetSampleDuration().map_or(1.0 / 30.0, |d| d as f64 / 1e7);
+                    let dur = sample
+                        .GetSampleDuration()
+                        .map_or(1.0 / 30.0, |d| d as f64 / 1e7);
                     // a seek's frames that end before its target are not converted
                     if let Some(s) = skip {
                         if t + dur <= s + 1e-4 {
@@ -1077,25 +1367,51 @@ mod mf {
     impl MfFragments {
         pub fn new(modes: &[bool]) -> MfFragments {
             // SAFETY: a D3D11 device made on this thread (COM and Media Foundation started by the caller)
-            let hw = if modes.contains(&true) { unsafe { Hw::new() }.ok() } else { None };
-            MfFragments { hw, modes: modes.to_vec() }
+            let hw = if modes.contains(&true) {
+                unsafe { Hw::new() }.ok()
+            } else {
+                None
+            };
+            MfFragments {
+                hw,
+                modes: modes.to_vec(),
+            }
         }
     }
 
     impl super::Fragments for MfFragments {
         type Seg = Reader;
 
-        fn open(&mut self, index: &crate::mp4::Fragmented, head: &[u8], data: &[u8], k: usize) -> Result<Reader, String> {
-            let seg = index.segment_of(head, data, k).ok_or_else(|| format!("fragment {k} cannot be read"))?;
+        fn open(
+            &mut self,
+            index: &crate::mp4::Fragmented,
+            head: &[u8],
+            data: &[u8],
+            k: usize,
+        ) -> Result<Reader, String> {
+            let seg = index
+                .segment_of(head, data, k)
+                .ok_or_else(|| format!("fragment {k} cannot be read"))?;
             let input = Input::Bytes(seg);
             // SAFETY: readers on this thread's Media Foundation, the shared device alive with self
-            unsafe { self.hw.as_ref().and_then(|h| Reader::open_with(&input, Some(h)).ok()).map(Ok).unwrap_or_else(|| Reader::open_with(&input, None)) }.map_err(|e| format!("fragment {k}: {e}"))
+            unsafe {
+                self.hw
+                    .as_ref()
+                    .and_then(|h| Reader::open_with(&input, Some(h)).ok())
+                    .map(Ok)
+                    .unwrap_or_else(|| Reader::open_with(&input, None))
+            }
+            .map_err(|e| format!("fragment {k}: {e}"))
         }
 
         fn whole(&mut self, bytes: Vec<u8>, cmd: Receiver<Cmd>, ev: &SyncSender<Ev>) {
             let input = Input::Bytes(bytes);
             // SAFETY: as above
-            match self.modes.iter().find_map(|&h| unsafe { Reader::open(&input, h) }.ok()) {
+            match self
+                .modes
+                .iter()
+                .find_map(|&h| unsafe { Reader::open(&input, h) }.ok())
+            {
                 Some(r) => unsafe { r.run(cmd, ev.clone()) },
                 None => {
                     let _ = ev.send(Ev::Failed("the video cannot be opened".into()));

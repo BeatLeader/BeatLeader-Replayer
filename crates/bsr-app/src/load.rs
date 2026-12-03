@@ -19,11 +19,29 @@ pub enum Source {
     /// A .bsor URL or path: the map by the replay's hash.
     Link(String),
     /// URLs or paths.
-    Files { map: String, bsor: String },
-    PlayerScore { id: Option<String>, hash: Option<String>, player_id: String, difficulty: String, mode: String, context: String },
-    Preview { map: PreviewMap, mode: Option<String>, difficulty: Option<String>, pass_through: bool },
+    Files {
+        map: String,
+        bsor: String,
+    },
+    PlayerScore {
+        id: Option<String>,
+        hash: Option<String>,
+        player_id: String,
+        difficulty: String,
+        mode: String,
+        context: String,
+    },
+    Preview {
+        map: PreviewMap,
+        mode: Option<String>,
+        difficulty: Option<String>,
+        pass_through: bool,
+    },
     /// A replay inside the map view opened cold (?hash= / ?id= + scoreId).
-    MapScore { score_id: String, map: PreviewMap },
+    MapScore {
+        score_id: String,
+        map: PreviewMap,
+    },
     /// A BeatLeader playlist id or guid.
     Playlist(String),
 }
@@ -54,15 +72,50 @@ impl Source {
             query::Load::Score { score_id, .. } => Source::Score(score_id),
             query::Load::Link { link, .. } => Source::Link(link),
             query::Load::Files { map, bsor } => Source::Files { map, bsor },
-            query::Load::PlayerScore { id, hash, player_id, difficulty, mode, context } => Source::PlayerScore { id, hash, player_id, difficulty, mode, context },
-            query::Load::Preview { source, difficulty, mode } => Source::Preview { map: source.into(), mode, difficulty, pass_through: false },
-            query::Load::Playlist { playlist } => Source::Playlist(query::parse_playlist_id(&playlist).unwrap_or(playlist)),
-            query::Load::MapScore { score_id, source, .. } => Source::MapScore { score_id, map: source.into() },
+            query::Load::PlayerScore {
+                id,
+                hash,
+                player_id,
+                difficulty,
+                mode,
+                context,
+            } => Source::PlayerScore {
+                id,
+                hash,
+                player_id,
+                difficulty,
+                mode,
+                context,
+            },
+            query::Load::Preview {
+                source,
+                difficulty,
+                mode,
+            } => Source::Preview {
+                map: source.into(),
+                mode,
+                difficulty,
+                pass_through: false,
+            },
+            query::Load::Playlist { playlist } => {
+                Source::Playlist(query::parse_playlist_id(&playlist).unwrap_or(playlist))
+            }
+            query::Load::MapScore {
+                score_id, source, ..
+            } => Source::MapScore {
+                score_id,
+                map: source.into(),
+            },
         })
     }
 
     pub fn preview(map: PreviewMap) -> Source {
-        Source::Preview { map, mode: None, difficulty: None, pass_through: false }
+        Source::Preview {
+            map,
+            mode: None,
+            difficulty: None,
+            pass_through: false,
+        }
     }
 
     pub fn is_preview(&self) -> bool {
@@ -191,7 +244,11 @@ pub struct Loader {
     /// None: the hash cache stays in memory.
     pub hash_cache: Option<PathBuf>,
     /// The running search: its answer, the hash, the folder URL to download from otherwise.
-    local_find: Option<(Receiver<crate::customlevels::Found>, String, Option<Option<String>>)>,
+    local_find: Option<(
+        Receiver<crate::customlevels::Found>,
+        String,
+        Option<Option<String>>,
+    )>,
     /// The 40-character hash the map downloads were for.
     map_lookup: Option<String>,
     /// The second CustomLevels search once the downloads failed (the download's message), and whether it ran.
@@ -309,10 +366,18 @@ pub fn find_file(dir: &Path, name: &str) -> Option<PathBuf> {
         None => (None, lower.clone()),
     };
     let base = match sub {
-        Some(s) => std::fs::read_dir(dir).ok()?.flatten().find(|e| e.file_name().to_string_lossy().to_lowercase() == s)?.path(),
+        Some(s) => std::fs::read_dir(dir)
+            .ok()?
+            .flatten()
+            .find(|e| e.file_name().to_string_lossy().to_lowercase() == s)?
+            .path(),
         None => dir.to_owned(),
     };
-    std::fs::read_dir(&base).ok()?.flatten().find(|e| e.file_name().to_string_lossy().to_lowercase() == file).map(|e| e.path())
+    std::fs::read_dir(&base)
+        .ok()?
+        .flatten()
+        .find(|e| e.file_name().to_string_lossy().to_lowercase() == file)
+        .map(|e| e.path())
 }
 
 fn sets_of(player: &Player) -> Option<Vec<DifficultySet>> {
@@ -322,14 +387,33 @@ fn sets_of(player: &Player) -> Option<Vec<DifficultySet>> {
             .iter()
             .map(|s| DifficultySet {
                 characteristic: s["characteristic"].as_str().unwrap_or("").to_owned(),
-                difficulties: s["difficulties"].as_array().map_or_else(Vec::new, |d| d.iter().map(|d| query::Difficulty { difficulty: d["difficulty"].as_str().unwrap_or("").to_owned(), rank: d["rank"].as_i64().unwrap_or(0) as i32, label: d["label"].as_str().map(str::to_owned) }).collect()),
+                difficulties: s["difficulties"].as_array().map_or_else(Vec::new, |d| {
+                    d.iter()
+                        .map(|d| query::Difficulty {
+                            difficulty: d["difficulty"].as_str().unwrap_or("").to_owned(),
+                            rank: d["rank"].as_i64().unwrap_or(0) as i32,
+                            label: d["label"].as_str().map(str::to_owned),
+                        })
+                        .collect()
+                }),
             })
             .collect(),
     )
 }
 
 fn sets_from_beatsaver_version(v: &Value) -> Vec<DifficultySet> {
-    let diffs: Vec<(String, String, Option<String>)> = v["diffs"].as_array().map_or_else(Vec::new, |d| d.iter().map(|d| (d["characteristic"].as_str().unwrap_or("").to_owned(), d["difficulty"].as_str().unwrap_or("").to_owned(), d["label"].as_str().map(str::to_owned))).collect());
+    let diffs: Vec<(String, String, Option<String>)> =
+        v["diffs"].as_array().map_or_else(Vec::new, |d| {
+            d.iter()
+                .map(|d| {
+                    (
+                        d["characteristic"].as_str().unwrap_or("").to_owned(),
+                        d["difficulty"].as_str().unwrap_or("").to_owned(),
+                        d["label"].as_str().map(str::to_owned),
+                    )
+                })
+                .collect()
+        });
     query::sets_from_beatsaver(&diffs)
 }
 
@@ -407,7 +491,9 @@ impl Loader {
 
     /// A staged switch given up hands the map zip back to the load that plays on.
     pub fn take_zip(&mut self) -> Option<Vec<u8>> {
-        self.zip.take().or_else(|| self.keep.as_mut().and_then(|k| k.zip.take()))
+        self.zip
+            .take()
+            .or_else(|| self.keep.as_mut().and_then(|k| k.zip.take()))
     }
 
     pub fn give_zip(&mut self, zip: Vec<u8>) {
@@ -426,7 +512,11 @@ impl Loader {
             cover_zips: self.cover_zips.clone(),
             zip: self.zip.take(),
             local: self.local.clone(),
-            environment: self.environment.clone().or_else(|| self.session.as_ref().and_then(|s| s["environment"].as_str().map(str::to_owned))),
+            environment: self.environment.clone().or_else(|| {
+                self.session
+                    .as_ref()
+                    .and_then(|s| s["environment"].as_str().map(str::to_owned))
+            }),
             env_override: self.env_override.clone(),
             sets: self.sets.clone(),
         }
@@ -435,7 +525,14 @@ impl Loader {
     /// A switch inside the map view on the map the player still has: a preview swaps at once,
     /// a score once its data names the same map and difficulty. When the map can't be kept, the load goes on as a fresh
     /// one (`unswapped`: the caller loads the song again). A staged preview's constructor ends focused on the switch.
-    pub fn swap(source: Source, kept: KeptMap, player: &mut Player, net: &mut Net, staged: bool, zen_walls: Option<u32>) -> Loader {
+    pub fn swap(
+        source: Source,
+        kept: KeptMap,
+        player: &mut Player,
+        net: &mut Net,
+        staged: bool,
+        zen_walls: Option<u32>,
+    ) -> Loader {
         match &source {
             Source::Score(id) => {
                 let mut l = Loader::blank(&source);
@@ -446,9 +543,16 @@ impl Loader {
                 l.pending.insert(r, Want::Score);
                 l
             }
-            Source::Preview { mode, difficulty, pass_through, .. } => {
+            Source::Preview {
+                mode,
+                difficulty,
+                pass_through,
+                ..
+            } => {
                 let m = mode.clone().unwrap_or_else(|| kept.mode.clone());
-                let d = difficulty.clone().unwrap_or_else(|| kept.difficulty.clone());
+                let d = difficulty
+                    .clone()
+                    .unwrap_or_else(|| kept.difficulty.clone());
                 if !keep_map(staged, player, &m, &d) {
                     let mut l = Loader::new(source.clone(), player, net);
                     l.unswapped = true;
@@ -461,7 +565,11 @@ impl Loader {
                 l.zen_walls = zen_walls;
                 l.preview = Some((*pass_through, Some(m.clone()), Some(d.clone()), false));
                 l.replay_ready = true;
-                let sets = if kept.sets.is_empty() { sets_of(player).unwrap_or_default() } else { kept.sets.clone() };
+                let sets = if kept.sets.is_empty() {
+                    sets_of(player).unwrap_or_default()
+                } else {
+                    kept.sets.clone()
+                };
                 if let Err(e) = l.choose(player, &sets) {
                     l.fail(&e);
                     return l;
@@ -512,7 +620,14 @@ impl Loader {
                 l.pending.insert(r, Want::Score);
             }
             Source::Link(link) => {
-                let url = if is_url(&link) { sources::normalize_link(&sources::replace_cdn_url(&link, "replayx.beatleader.com"), l.api) } else { link };
+                let url = if is_url(&link) {
+                    sources::normalize_link(
+                        &sources::replace_cdn_url(&link, "replayx.beatleader.com"),
+                        l.api,
+                    )
+                } else {
+                    link
+                };
                 let r = get_or_file(net, &url, Cache::Immutable);
                 l.pending.insert(r, Want::Replay);
             }
@@ -523,23 +638,47 @@ impl Loader {
                 let z = get_or_file(net, &map, Cache::Immutable);
                 l.pending.insert(z, Want::Zip(Vec::new()));
             }
-            Source::PlayerScore { ref id, ref hash, ref player_id, ref difficulty, ref mode, ref context } => match hash {
+            Source::PlayerScore {
+                ref id,
+                ref hash,
+                ref player_id,
+                ref difficulty,
+                ref mode,
+                ref context,
+            } => match hash {
                 Some(h) => {
-                    let r = net.get(&sources::player_score_url(l.api, context, player_id, h, difficulty, mode), Cache::Mutable, false);
+                    let r = net.get(
+                        &sources::player_score_url(l.api, context, player_id, h, difficulty, mode),
+                        Cache::Mutable,
+                        false,
+                    );
                     l.pending.insert(r, Want::PlayerScore);
                 }
                 None => {
-                    let r = net.get(&sources::beatsaver_by_id(id.as_deref().unwrap_or("")), Cache::Mutable, false);
+                    let r = net.get(
+                        &sources::beatsaver_by_id(id.as_deref().unwrap_or("")),
+                        Cache::Mutable,
+                        false,
+                    );
                     l.pending.insert(r, Want::BeatSaverKey);
                 }
             },
-            Source::Preview { map, mode, difficulty, pass_through } => {
+            Source::Preview {
+                map,
+                mode,
+                difficulty,
+                pass_through,
+            } => {
                 l.preview = Some((pass_through, mode, difficulty, false));
                 l.replay_ready = true;
                 match map {
                     PreviewMap::Zip(z) => {
                         l.map_requested = true;
-                        let url = if is_url(&z) { sources::normalize_link(&z, l.api) } else { z };
+                        let url = if is_url(&z) {
+                            sources::normalize_link(&z, l.api)
+                        } else {
+                            z
+                        };
                         let r = get_or_file(net, &url, Cache::Immutable);
                         l.pending.insert(r, Want::Zip(Vec::new()));
                     }
@@ -561,7 +700,11 @@ impl Loader {
                         l.score = Some(serde_json::json!({ "hash": h }));
                     }
                     PreviewMap::Leaderboard(id) => {
-                        let r = net.get(&sources::leaderboard_url(l.api, &id, 1, 1), Cache::Mutable, false);
+                        let r = net.get(
+                            &sources::leaderboard_url(l.api, &id, 1, 1),
+                            Cache::Mutable,
+                            false,
+                        );
                         l.pending.insert(r, Want::Leaderboard);
                     }
                 }
@@ -587,8 +730,11 @@ impl Loader {
 
     /// The preview's played difficulty.
     fn choose(&mut self, player: &mut Player, sets: &[DifficultySet]) -> Result<(), String> {
-        let Some(p) = &mut self.preview else { return Ok(()) };
-        let pick = query::pick_difficulty(sets, p.1.as_deref(), p.2.as_deref()).ok_or("This map has no playable difficulty.")?;
+        let Some(p) = &mut self.preview else {
+            return Ok(());
+        };
+        let pick = query::pick_difficulty(sets, p.1.as_deref(), p.2.as_deref())
+            .ok_or("This map has no playable difficulty.")?;
         p.3 = true;
         self.sets = sets.to_vec();
         self.pick = Some(pick.clone());
@@ -625,7 +771,14 @@ impl Loader {
     }
 
     /// `folder`: the mirror's folder URL when known (Some(None): none, the zips only).
-    fn load_map(&mut self, net: &mut Net, hash: &str, folder: Option<Option<String>>, mode: &str, difficulty: &str) {
+    fn load_map(
+        &mut self,
+        net: &mut Net,
+        hash: &str,
+        folder: Option<Option<String>>,
+        mode: &str,
+        difficulty: &str,
+    ) {
         if self.map_requested {
             return;
         }
@@ -641,7 +794,11 @@ impl Loader {
             if let Some(root) = self.custom_levels.clone() {
                 self.status = "local map".into();
                 self.mark("customLevelsSearch");
-                self.local_find = Some((crate::customlevels::spawn_find(root, id.clone(), self.hash_cache.clone()), hash.to_owned(), folder));
+                self.local_find = Some((
+                    crate::customlevels::spawn_find(root, id.clone(), self.hash_cache.clone()),
+                    hash.to_owned(),
+                    folder,
+                ));
                 return;
             }
         }
@@ -661,7 +818,11 @@ impl Loader {
                 Some(Some(f)) => self.fetch_folder(net, &f),
                 Some(None) => self.zip_fallbacks(net, &key),
                 None => {
-                    let r = net.get(&sources::map_by_hash_url(self.api, &key), Cache::Mutable, false);
+                    let r = net.get(
+                        &sources::map_by_hash_url(self.api, &key),
+                        Cache::Mutable,
+                        false,
+                    );
                     self.pending.insert(r, Want::MapFolderLookup(key));
                 }
             }
@@ -681,12 +842,18 @@ impl Loader {
     /// The map's downloads failed: the CustomLevels folder is searched once more (a map saved meanwhile is found).
     fn map_net_failed(&mut self, message: String) {
         let hash = self.map_lookup.clone().filter(|_| !self.local_retried);
-        let id = hash.as_deref().map(sources::normalize_hash).unwrap_or_default();
+        let id = hash
+            .as_deref()
+            .map(sources::normalize_hash)
+            .unwrap_or_default();
         match (self.custom_levels.clone(), id.len() >= 40) {
             (Some(root), true) => {
                 self.local_retried = true;
                 self.mark("customLevelsRetry");
-                self.local_retry = Some((crate::customlevels::spawn_find(root, id, self.hash_cache.clone()), message));
+                self.local_retry = Some((
+                    crate::customlevels::spawn_find(root, id, self.hash_cache.clone()),
+                    message,
+                ));
             }
             _ => self.fail(&message),
         }
@@ -694,7 +861,8 @@ impl Loader {
 
     fn zip_fallbacks(&mut self, net: &mut Net, key: &str) {
         let r = net.get(&sources::beatsaver_by_hash(key), Cache::Mutable, false);
-        self.pending.insert(r, Want::BeatSaverVersions(key.to_owned()));
+        self.pending
+            .insert(r, Want::BeatSaverVersions(key.to_owned()));
     }
 
     fn fetch_zip(&mut self, net: &mut Net, mut fallbacks: Vec<String>) {
@@ -705,7 +873,12 @@ impl Loader {
         }
         let url = fallbacks.remove(0);
         // Inflated entry by entry as it downloads, with downloadFilesFirst too (only the song waits then).
-        self.zip_dl = Some(ZipDownload { rx: net.stream(&url), url, fallbacks, bytes: Vec::new() });
+        self.zip_dl = Some(ZipDownload {
+            rx: net.stream(&url),
+            url,
+            fallbacks,
+            bytes: Vec::new(),
+        });
     }
 
     /// Once per frame: the CustomLevels searches, the folder's song download and the zip download.
@@ -715,7 +888,10 @@ impl Loader {
         let answer = self.local_find.as_ref().and_then(|f| f.0.try_recv().ok());
         if let Some(found) = answer {
             let (_, hash, folder) = self.local_find.take().unwrap();
-            println!("{}", serde_json::json!({"event": "customLevels", "hash": hash, "found": found.dir.as_ref().map(|d| d.display().to_string()), "attempted": found.attempted, "folders": found.folders, "hashed": found.hashed, "fromCache": found.from_cache, "ms": (found.ms * 10.0).round() / 10.0}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "customLevels", "hash": hash, "found": found.dir.as_ref().map(|d| d.display().to_string()), "attempted": found.attempted, "folders": found.folders, "hashed": found.hashed, "fromCache": found.from_cache, "ms": (found.ms * 10.0).round() / 10.0})
+            );
             let loaded = match &found.dir {
                 Some(dir) => match self.load_local(player, dir, true) {
                     Ok(()) => true,
@@ -743,7 +919,10 @@ impl Loader {
         if let Some(found) = retry {
             let (_, message) = self.local_retry.take().unwrap();
             let hash = self.map_lookup.clone().unwrap_or_default();
-            println!("{}", serde_json::json!({"event": "customLevels", "retry": true, "hash": hash, "found": found.dir.as_ref().map(|d| d.display().to_string()), "attempted": found.attempted, "folders": found.folders, "hashed": found.hashed, "fromCache": found.from_cache, "ms": (found.ms * 10.0).round() / 10.0}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "customLevels", "retry": true, "hash": hash, "found": found.dir.as_ref().map(|d| d.display().to_string()), "attempted": found.attempted, "folders": found.folders, "hashed": found.hashed, "fromCache": found.from_cache, "ms": (found.ms * 10.0).round() / 10.0})
+            );
             match &found.dir {
                 Some(dir) => match self.load_local(player, dir, true) {
                     Ok(()) => {
@@ -767,11 +946,18 @@ impl Loader {
                             let _ = tx.send(SongPiece::Data(b));
                         }
                     }
-                    Stream::Done { from, status, ms, bytes } => {
+                    Stream::Done {
+                        from,
+                        status,
+                        ms,
+                        bytes,
+                    } => {
                         end = Some(Ok((from, status, ms, bytes)));
                         break;
                     }
-                    Stream::Failed { status, message, .. } => {
+                    Stream::Failed {
+                        status, message, ..
+                    } => {
                         end = Some(Err((status, message)));
                         break;
                     }
@@ -781,11 +967,17 @@ impl Loader {
                 let url = d.url.clone();
                 let piece = match e {
                     Ok((from, status, ms, bytes)) => {
-                        println!("{}", serde_json::json!({"event": "request", "url": url, "from": from, "status": status, "ms": (ms * 10.0).round() / 10.0, "bytes": bytes, "error": null, "streamed": true}));
+                        println!(
+                            "{}",
+                            serde_json::json!({"event": "request", "url": url, "from": from, "status": status, "ms": (ms * 10.0).round() / 10.0, "bytes": bytes, "error": null, "streamed": true})
+                        );
                         SongPiece::End
                     }
                     Err((status, message)) => {
-                        println!("{}", serde_json::json!({"event": "request", "url": url, "from": "net", "status": status, "ms": null, "bytes": d.bytes, "error": message, "streamed": true}));
+                        println!(
+                            "{}",
+                            serde_json::json!({"event": "request", "url": url, "from": "net", "status": status, "ms": null, "bytes": d.bytes, "error": message, "streamed": true})
+                        );
                         SongPiece::Failed(message)
                     }
                 };
@@ -803,17 +995,26 @@ impl Loader {
 
     /// One frame's zip pieces, and its end.
     fn poll_zip(&mut self, player: &mut Player, net: &mut Net) {
-        let Some(mut z) = self.zip_dl.take() else { return };
+        let Some(mut z) = self.zip_dl.take() else {
+            return;
+        };
         let mut end = None;
         let mut pieces = Vec::new();
         while let Ok(m) = z.rx.try_recv() {
             match m {
                 Stream::Data(b) => pieces.push(b),
-                Stream::Done { from, status, ms, bytes } => {
+                Stream::Done {
+                    from,
+                    status,
+                    ms,
+                    bytes,
+                } => {
                     end = Some(Ok((from, status, ms, bytes)));
                     break;
                 }
-                Stream::Failed { status, message, .. } => {
+                Stream::Failed {
+                    status, message, ..
+                } => {
                     end = Some(Err((status, message)));
                     break;
                 }
@@ -852,7 +1053,10 @@ impl Loader {
         match end {
             None => self.zip_dl = Some(z),
             Some(Err((status, message))) => {
-                println!("{}", serde_json::json!({"event": "request", "url": z.url, "from": "net", "status": status, "ms": null, "bytes": z.bytes.len(), "error": message, "streamed": true}));
+                println!(
+                    "{}",
+                    serde_json::json!({"event": "request", "url": z.url, "from": "net", "status": status, "ms": null, "bytes": z.bytes.len(), "error": message, "streamed": true})
+                );
                 if z.bytes.is_empty() {
                     if z.fallbacks.is_empty() {
                         self.map_net_failed(format!("Map was not found ({message})"));
@@ -864,7 +1068,10 @@ impl Loader {
                 }
             }
             Some(Ok((from, status, ms, bytes))) => {
-                println!("{}", serde_json::json!({"event": "request", "url": z.url, "from": from, "status": status, "ms": (ms * 10.0).round() / 10.0, "bytes": bytes, "error": null, "streamed": true}));
+                println!(
+                    "{}",
+                    serde_json::json!({"event": "request", "url": z.url, "from": from, "status": status, "ms": (ms * 10.0).round() / 10.0, "bytes": bytes, "error": null, "streamed": true})
+                );
                 self.mark("zip");
                 if let Err(e) = player.map_zip_end() {
                     self.fail(&format!("map zip: {}", e.0));
@@ -936,7 +1143,12 @@ impl Loader {
 
     /// An unstreamed zip song entry, taken whole once the session and the whole zip are both in.
     fn whole_zip_song(&mut self, player: &mut Player) {
-        if self.song.is_none() && self.map_complete && self.session.is_some() && !self.song_streamed && !self.whole_song_taken {
+        if self.song.is_none()
+            && self.map_complete
+            && self.session.is_some()
+            && !self.song_streamed
+            && !self.whole_song_taken
+        {
             self.whole_song_taken = true;
             self.song = Some(player.take_song().map_or(Song::None, Song::Bytes));
         }
@@ -945,7 +1157,11 @@ impl Loader {
     /// fetchFolder: info.dat, then the played difficulty's files at their mirrored paths, then the song.
     fn fetch_folder(&mut self, net: &mut Net, folder: &str) {
         self.status = "map folder".into();
-        let folder = if folder.ends_with('/') { folder.to_owned() } else { format!("{folder}/") };
+        let folder = if folder.ends_with('/') {
+            folder.to_owned()
+        } else {
+            format!("{folder}/")
+        };
         self.folder_url = Some(folder.clone());
         let r = net.get(&format!("{folder}info.dat"), Cache::Immutable, false);
         self.pending.insert(r, Want::FolderInfo);
@@ -956,23 +1172,36 @@ impl Loader {
         player.map_reset();
         self.environment = None;
         self.folder_url = None;
-        self.pending.retain(|_, w| !matches!(w, Want::FolderFile(_) | Want::FolderSong));
+        self.pending
+            .retain(|_, w| !matches!(w, Want::FolderFile(_) | Want::FolderSong));
         // The zip's song replaces the folder's streamed one.
         self.song_dl = None;
         self.song_tx = None;
         self.song_renew |= std::mem::take(&mut self.song_streamed);
-        let key = self.cover_zips.first().and_then(|z| z.rsplit('/').next()).map(|f| f.trim_end_matches(".zip").to_owned()).unwrap_or_default();
+        let key = self
+            .cover_zips
+            .first()
+            .and_then(|z| z.rsplit('/').next())
+            .map(|f| f.trim_end_matches(".zip").to_owned())
+            .unwrap_or_default();
         self.zip_fallbacks(net, &key);
     }
 
     /// A local map folder; `song` false: a reload in place keeps the song.
-    pub fn load_local(&mut self, player: &mut Player, dir: &Path, song: bool) -> Result<(), String> {
+    pub fn load_local(
+        &mut self,
+        player: &mut Player,
+        dir: &Path,
+        song: bool,
+    ) -> Result<(), String> {
         self.status = "local map".into();
-        let info_path = find_file(dir, "Info.dat").ok_or_else(|| format!("The folder {} holds no map (no Info.dat).", dir.display()))?;
+        let info_path = find_file(dir, "Info.dat")
+            .ok_or_else(|| format!("The folder {} holds no map (no Info.dat).", dir.display()))?;
         let info_bytes = std::fs::read(&info_path).map_err(|e| e.to_string())?;
         player.map_file("Info.dat", &info_bytes);
         self.choose_from_info(player)?;
-        let info: Value = serde_json::from_str(&player.map_info(&info_bytes).map_err(|e| e.0)?).map_err(|e| e.to_string())?;
+        let info: Value = serde_json::from_str(&player.map_info(&info_bytes).map_err(|e| e.0)?)
+            .map_err(|e| e.to_string())?;
         self.mark("mapInfo");
         self.set_environment(info["environment"].as_str().map(str::to_owned));
         let mut watched = vec![info_path];
@@ -985,16 +1214,25 @@ impl Loader {
                 watched.push(p);
             }
         }
-        if let Some(cover) = info["coverImageFilename"].as_str().filter(|c| !c.is_empty()) {
+        if let Some(cover) = info["coverImageFilename"]
+            .as_str()
+            .filter(|c| !c.is_empty())
+        {
             if let Some(Ok(bytes)) = find_file(dir, cover).map(std::fs::read) {
                 player.map_file(cover, &bytes);
             }
         }
         player.map_files_done();
         self.mark("mapFiles");
-        self.local = Some(LocalMap { dir: dir.to_owned(), watched });
+        self.local = Some(LocalMap {
+            dir: dir.to_owned(),
+            watched,
+        });
         if song {
-            let bytes = info["songFilename"].as_str().and_then(|n| find_file(dir, n)).and_then(|p| std::fs::read(p).ok());
+            let bytes = info["songFilename"]
+                .as_str()
+                .and_then(|n| find_file(dir, n))
+                .and_then(|p| std::fs::read(p).ok());
             self.song = Some(bytes.map_or(Song::None, Song::Bytes));
         }
         self.map_complete = true;
@@ -1017,11 +1255,19 @@ impl Loader {
 
     /// Once per frame.
     pub fn poll_replay(&mut self, player: &mut Player, net: &mut Net) {
-        let Some(mut s) = self.stream.take() else { return };
+        let Some(mut s) = self.stream.take() else {
+            return;
+        };
         match self.stream_step(player, &mut s) {
             Ok(true) => {
                 // The whole file for the disk cache.
-                let whole = [&s.head.1[..], &s.frames.1[..], s.tail.1.get(s.lead()..).unwrap_or(&[]), &s.custom.1[..]].concat();
+                let whole = [
+                    &s.head.1[..],
+                    &s.frames.1[..],
+                    s.tail.1.get(s.lead()..).unwrap_or(&[]),
+                    &s.custom.1[..],
+                ]
+                .concat();
                 net.store(&s.url, &whole);
             }
             Ok(false) => self.stream = Some(s),
@@ -1050,9 +1296,14 @@ impl Loader {
             if !head {
                 return Ok(false);
             }
-            let info = player.replay_head(&s.head.1).map_err(|e| e.0)?.ok_or("the replay info does not fit the head request")?;
+            let info = player
+                .replay_head(&s.head.1)
+                .map_err(|e| e.0)?
+                .ok_or("the replay info does not fit the head request")?;
             let info: Value = serde_json::from_str(&info).unwrap_or(Value::Null);
-            if info["framesAt"].as_u64() != Some(s.layout.0) || info["framesEnd"].as_u64() != Some(s.layout.1) {
+            if info["framesAt"].as_u64() != Some(s.layout.0)
+                || info["framesEnd"].as_u64() != Some(s.layout.1)
+            {
                 return Err("the replay's offsets do not match the file".into());
             }
             self.mark("replayHead");
@@ -1071,7 +1322,9 @@ impl Loader {
             if lead > 0 && s.tail.1.len() >= lead {
                 player.replay_last_frame(&s.tail.1[..lead]);
             }
-            player.replay_tail(s.tail.1.get(lead..).unwrap_or(&[])).map_err(|e| e.0)?;
+            player
+                .replay_tail(s.tail.1.get(lead..).unwrap_or(&[]))
+                .map_err(|e| e.0)?;
             self.mark("replayTail");
             s.stage = 2;
         }
@@ -1124,7 +1377,12 @@ impl Loader {
     }
 
     fn try_start(&mut self, player: &mut Player) {
-        if self.started || !self.replay_ready || !self.map_ready || self.failed.is_some() || (self.zen_hold && self.zen_walls.is_some()) {
+        if self.started
+            || !self.replay_ready
+            || !self.map_ready
+            || self.failed.is_some()
+            || (self.zen_hold && self.zen_walls.is_some())
+        {
             return;
         }
         let r = match (self.preview.as_ref().map(|p| p.0), self.zen_walls) {
@@ -1162,7 +1420,9 @@ impl Loader {
 
     /// `false`: not this load's reply.
     pub fn on_reply(&mut self, player: &mut Player, net: &mut Net, reply: Reply) -> bool {
-        let Some(want) = self.pending.remove(&reply.id) else { return false };
+        let Some(want) = self.pending.remove(&reply.id) else {
+            return false;
+        };
         let reply_url = match &reply.target {
             crate::net::Target::Url(u) => Some(u.clone()),
             crate::net::Target::File(_) => None,
@@ -1178,16 +1438,34 @@ impl Loader {
                 self.mark("score");
                 let data = ok.as_deref().and_then(json);
                 let Some(data) = data.filter(|d| !d["playerId"].is_null()) else {
-                    self.fail(&if err.is_some() { format!("score: {}", why()) } else { "Score not found".into() });
+                    self.fail(&if err.is_some() {
+                        format!("score: {}", why())
+                    } else {
+                        "Score not found".into()
+                    });
                     return true;
                 };
-                let mode = data["difficulty"]["modeName"].as_str().unwrap_or("Standard").to_owned();
-                let difficulty = data["difficulty"]["difficultyName"].as_str().map(str::to_owned).or_else(|| sources::difficulty_from_id(data["difficulty"]["value"].as_u64().unwrap_or(0) as u32).map(str::to_owned)).unwrap_or_default();
+                let mode = data["difficulty"]["modeName"]
+                    .as_str()
+                    .unwrap_or("Standard")
+                    .to_owned();
+                let difficulty = data["difficulty"]["difficultyName"]
+                    .as_str()
+                    .map(str::to_owned)
+                    .or_else(|| {
+                        sources::difficulty_from_id(
+                            data["difficulty"]["value"].as_u64().unwrap_or(0) as u32,
+                        )
+                        .map(str::to_owned)
+                    })
+                    .unwrap_or_default();
                 let hash = data["song"]["hash"].as_str().unwrap_or("").to_owned();
                 // A map-view switch on the same map and difficulty only swaps the replay in.
                 let norm = sources::normalize_hash(&hash).to_lowercase();
                 let kept = self.keep.take();
-                let same = kept.as_ref().is_some_and(|k| k.hash.as_deref().is_some_and(|h| norm.starts_with(h)));
+                let same = kept
+                    .as_ref()
+                    .is_some_and(|k| k.hash.as_deref().is_some_and(|h| norm.starts_with(h)));
                 let swapped = same && keep_map(self.staged, player, &mode, &difficulty);
                 if kept.is_some() && !swapped {
                     self.unswapped = true;
@@ -1195,11 +1473,26 @@ impl Loader {
                 if !swapped {
                     player.reset(&mode, &difficulty);
                 }
-                let folder = data["song"].get("mapFolderUrl").map(|f| f.as_str().map(str::to_owned));
-                let replay = sources::replace_cdn_url(data["replay"].as_str().unwrap_or(""), "replayx.beatleader.com");
+                let folder = data["song"]
+                    .get("mapFolderUrl")
+                    .map(|f| f.as_str().map(str::to_owned));
+                let replay = sources::replace_cdn_url(
+                    data["replay"].as_str().unwrap_or(""),
+                    "replayx.beatleader.com",
+                );
                 let o = &data["offsets"];
-                let (frames, notes, custom) = (o["frames"].as_f64().unwrap_or(0.0), o["notes"].as_f64().unwrap_or(0.0), o["customData"].as_f64().unwrap_or(0.0));
-                let layout = (frames > 0.0 && notes > frames).then(|| (frames as u64, notes as u64 - 1, (custom > notes).then(|| custom as u64 - 1)));
+                let (frames, notes, custom) = (
+                    o["frames"].as_f64().unwrap_or(0.0),
+                    o["notes"].as_f64().unwrap_or(0.0),
+                    o["customData"].as_f64().unwrap_or(0.0),
+                );
+                let layout = (frames > 0.0 && notes > frames).then(|| {
+                    (
+                        frames as u64,
+                        notes as u64 - 1,
+                        (custom > notes).then(|| custom as u64 - 1),
+                    )
+                });
                 let stream = self.stream_replays && !net.is_cached(&replay);
                 self.score = Some(data);
                 match kept.filter(|_| swapped) {
@@ -1215,7 +1508,11 @@ impl Loader {
                         // The offsets are known: head, tail and frames at once.
                         let op = net.opener(&replay);
                         let (fa, fe, cd) = layout;
-                        let tail_from = if fe >= fa + 4 + FRAME_SIZE { fe - FRAME_SIZE } else { fe };
+                        let tail_from = if fe >= fa + 4 + FRAME_SIZE {
+                            fe - FRAME_SIZE
+                        } else {
+                            fe
+                        };
                         self.stream = Some(ReplayStream {
                             url: replay.clone(),
                             head: (Some(op.open_range(0, Some(fa + 4))), Vec::new(), false),
@@ -1238,7 +1535,12 @@ impl Loader {
                 }
             }
             Want::PlayerScore => {
-                let id = ok.as_deref().and_then(json).and_then(|d| d["id"].as_u64().map(|i| i.to_string()).or_else(|| d["id"].as_str().map(str::to_owned)));
+                let id = ok.as_deref().and_then(json).and_then(|d| {
+                    d["id"]
+                        .as_u64()
+                        .map(|i| i.to_string())
+                        .or_else(|| d["id"].as_str().map(str::to_owned))
+                });
                 match id {
                     Some(id) => {
                         let r = net.get(&sources::score_url(self.api, &id), Cache::Mutable, false);
@@ -1255,8 +1557,21 @@ impl Loader {
                     return true;
                 };
                 let hash = v["hash"].as_str().unwrap_or("").to_lowercase();
-                if let Source::PlayerScore { player_id, difficulty, mode, context, .. } = &self.source {
-                    let r = net.get(&sources::player_score_url(self.api, context, player_id, &hash, difficulty, mode), Cache::Mutable, false);
+                if let Source::PlayerScore {
+                    player_id,
+                    difficulty,
+                    mode,
+                    context,
+                    ..
+                } = &self.source
+                {
+                    let r = net.get(
+                        &sources::player_score_url(
+                            self.api, context, player_id, &hash, difficulty, mode,
+                        ),
+                        Cache::Mutable,
+                        false,
+                    );
                     self.pending.insert(r, Want::PlayerScore);
                     return true;
                 }
@@ -1268,9 +1583,24 @@ impl Loader {
                 self.load_map(net, &hash, None, &m, &d);
             }
             Want::BeatSaverHash => {
-                let hash = self.score.as_ref().and_then(|s| s["hash"].as_str()).unwrap_or("").to_owned();
+                let hash = self
+                    .score
+                    .as_ref()
+                    .and_then(|s| s["hash"].as_str())
+                    .unwrap_or("")
+                    .to_owned();
                 let d = ok.as_deref().and_then(json);
-                let v = d.as_ref().and_then(|d| d["versions"].as_array().and_then(|vs| vs.iter().find(|x| x["hash"].as_str().is_some_and(|h| h.eq_ignore_ascii_case(&hash))).cloned()));
+                let v = d.as_ref().and_then(|d| {
+                    d["versions"].as_array().and_then(|vs| {
+                        vs.iter()
+                            .find(|x| {
+                                x["hash"]
+                                    .as_str()
+                                    .is_some_and(|h| h.eq_ignore_ascii_case(&hash))
+                            })
+                            .cloned()
+                    })
+                });
                 if let Some(v) = v {
                     if let Err(e) = self.choose(player, &sets_from_beatsaver_version(&v)) {
                         self.fail(&e);
@@ -1288,11 +1618,25 @@ impl Loader {
                 };
                 if let Some(p) = &mut self.preview {
                     if p.2.is_none() {
-                        p.2 = lb["difficulty"]["difficultyName"].as_str().map(str::to_owned);
+                        p.2 = lb["difficulty"]["difficultyName"]
+                            .as_str()
+                            .map(str::to_owned);
                         p.1 = lb["difficulty"]["modeName"].as_str().map(str::to_owned);
                     }
                 }
-                let diffs: Vec<(String, String, Option<String>)> = lb["song"]["difficulties"].as_array().map_or_else(Vec::new, |d| d.iter().map(|d| (d["modeName"].as_str().unwrap_or("").to_owned(), d["difficultyName"].as_str().unwrap_or("").to_owned(), None)).collect());
+                let diffs: Vec<(String, String, Option<String>)> = lb["song"]["difficulties"]
+                    .as_array()
+                    .map_or_else(Vec::new, |d| {
+                        d.iter()
+                            .map(|d| {
+                                (
+                                    d["modeName"].as_str().unwrap_or("").to_owned(),
+                                    d["difficultyName"].as_str().unwrap_or("").to_owned(),
+                                    None,
+                                )
+                            })
+                            .collect()
+                    });
                 if !diffs.is_empty() {
                     if let Err(e) = self.choose(player, &query::sets_from_beatsaver(&diffs)) {
                         self.fail(&e);
@@ -1305,7 +1649,10 @@ impl Loader {
                 self.load_map(net, &hash, Some(folder), &m, &d);
             }
             Want::MapFolderLookup(key) => {
-                let folder = ok.as_deref().and_then(json).and_then(|d| d["mapFolderUrl"].as_str().map(str::to_owned));
+                let folder = ok
+                    .as_deref()
+                    .and_then(json)
+                    .and_then(|d| d["mapFolderUrl"].as_str().map(str::to_owned));
                 match folder {
                     Some(f) => self.fetch_folder(net, &f),
                     None => self.zip_fallbacks(net, &key),
@@ -1313,8 +1660,21 @@ impl Loader {
             }
             Want::BeatSaverVersions(key) => {
                 // The current version's download URL: first when it is this hash, else last.
-                let current = ok.as_deref().and_then(json).and_then(|d| d["versions"].get(0).map(|v| (v["hash"].as_str().unwrap_or("").to_owned(), v["downloadURL"].as_str().unwrap_or("").to_owned())));
-                let list = sources::zip_fallbacks(&key, current.as_ref().filter(|(_, u)| !u.is_empty()).map(|(h, u)| (h.as_str(), u.as_str())));
+                let current = ok.as_deref().and_then(json).and_then(|d| {
+                    d["versions"].get(0).map(|v| {
+                        (
+                            v["hash"].as_str().unwrap_or("").to_owned(),
+                            v["downloadURL"].as_str().unwrap_or("").to_owned(),
+                        )
+                    })
+                });
+                let list = sources::zip_fallbacks(
+                    &key,
+                    current
+                        .as_ref()
+                        .filter(|(_, u)| !u.is_empty())
+                        .map(|(h, u)| (h.as_str(), u.as_str())),
+                );
                 self.fetch_zip(net, list);
             }
             Want::Replay => match ok {
@@ -1323,7 +1683,11 @@ impl Loader {
                     match player.replay_whole(&bytes) {
                         Ok(info) => {
                             let info: Value = serde_json::from_str(&info).unwrap_or(Value::Null);
-                            let (hash, mode, difficulty) = (info["hash"].as_str().unwrap_or("").to_owned(), info["mode"].as_str().unwrap_or("").to_owned(), info["difficulty"].as_str().unwrap_or("").to_owned());
+                            let (hash, mode, difficulty) = (
+                                info["hash"].as_str().unwrap_or("").to_owned(),
+                                info["mode"].as_str().unwrap_or("").to_owned(),
+                                info["difficulty"].as_str().unwrap_or("").to_owned(),
+                            );
                             self.replay_info = Some(info);
                             self.replay_done(player);
                             // A replay alone: the map by its hash.
@@ -1347,7 +1711,11 @@ impl Loader {
                             return true;
                         }
                     }
-                    match player.map_info(&bytes).ok().and_then(|t| serde_json::from_str::<Value>(&t).ok()) {
+                    match player
+                        .map_info(&bytes)
+                        .ok()
+                        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+                    {
                         Some(info) => {
                             self.mark("mapInfo");
                             self.set_environment(info["environment"].as_str().map(str::to_owned));
@@ -1355,13 +1723,21 @@ impl Loader {
                             let files = info["files"].as_array().cloned().unwrap_or_default();
                             self.folder_files = files.len();
                             for f in files {
-                                let (name, path) = (f[0].as_str().unwrap_or("").to_owned(), f[1].as_str().unwrap_or("").to_owned());
-                                let r = net.get(&format!("{folder}{path}"), Cache::Immutable, false);
+                                let (name, path) = (
+                                    f[0].as_str().unwrap_or("").to_owned(),
+                                    f[1].as_str().unwrap_or("").to_owned(),
+                                );
+                                let r =
+                                    net.get(&format!("{folder}{path}"), Cache::Immutable, false);
                                 self.pending.insert(r, Want::FolderFile(name));
                             }
                             let song_url = format!("{folder}{}", sources::MIRROR_SONG);
                             if self.stream_songs {
-                                self.song_dl = Some(SongDownload { rx: net.stream(&song_url), url: song_url, bytes: 0 });
+                                self.song_dl = Some(SongDownload {
+                                    rx: net.stream(&song_url),
+                                    url: song_url,
+                                    bytes: 0,
+                                });
                                 self.new_song_stream();
                             } else {
                                 let r = net.get(&song_url, Cache::Immutable, false);
@@ -1397,7 +1773,9 @@ impl Loader {
                 Some(bytes) => {
                     self.mark("zip");
                     self.zip_url = reply_url;
-                    let r = player.map_zip_push(&bytes).and_then(|_| player.map_zip_end());
+                    let r = player
+                        .map_zip_push(&bytes)
+                        .and_then(|_| player.map_zip_end());
                     if let Err(e) = r {
                         self.fail(&format!("map zip: {}", e.0));
                         return true;
@@ -1430,7 +1808,11 @@ impl Loader {
 
 /// A command-line argument or the open box's text: a local path, a page query, else the replay forms then the map
 /// forms (`tab`: the open box's tab picks one set). The page parameters it carries go to `params`.
-pub fn source_of_text(text: &str, tab: Option<bool>, params: &mut query::Params) -> Result<Option<Source>, String> {
+pub fn source_of_text(
+    text: &str,
+    tab: Option<bool>,
+    params: &mut query::Params,
+) -> Result<Option<Source>, String> {
     use bsr_shell::query::{MapQuery, Params, ReplayQuery};
     if let Some(s) = local_source(text) {
         return Ok(Some(s));
@@ -1475,7 +1857,12 @@ pub fn local_source(arg: &str) -> Option<Source> {
     if p.is_dir() {
         return Some(Source::preview(PreviewMap::Folder(p.to_owned())));
     }
-    match p.extension().and_then(|e| e.to_str()).map(str::to_lowercase).as_deref() {
+    match p
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_lowercase)
+        .as_deref()
+    {
         Some("zip") => Some(Source::preview(PreviewMap::Zip(arg.to_owned()))),
         Some("bsor") => Some(Source::Link(arg.to_owned())),
         _ => None,

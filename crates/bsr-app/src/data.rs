@@ -21,14 +21,22 @@ pub enum Location {
 
 impl Data {
     pub fn new(dir: Option<PathBuf>) -> Data {
-        let start = DATA_JS.find("export const DATA = ").expect("data.js: DATA") + "export const DATA = ".len();
+        let start = DATA_JS.find("export const DATA = ").expect("data.js: DATA")
+            + "export const DATA = ".len();
         let text = DATA_JS[start..].trim_end().trim_end_matches(';');
-        Data { json: serde_json::from_str(text).expect("data.js: its JSON"), dir }
+        Data {
+            json: serde_json::from_str(text).expect("data.js: its JSON"),
+            dir,
+        }
     }
 
     /// An environment scene's pack (unknown: weave).
     pub fn pack_of(&self, scene: &str) -> String {
-        self.json["scenes"].get(scene).and_then(|v| v.as_str()).unwrap_or("weave").to_owned()
+        self.json["scenes"]
+            .get(scene)
+            .and_then(|v| v.as_str())
+            .unwrap_or("weave")
+            .to_owned()
     }
 
     fn locate(&self, name: &str, local: &Path) -> Location {
@@ -49,14 +57,22 @@ impl Data {
 
     /// The classic pack in the `--data-dir` folder; None: the embedded copy.
     pub fn classic_file(&self) -> Option<PathBuf> {
-        self.dir.as_ref().map(|d| d.join("assets").join("classic.bsenv.gz"))
+        self.dir
+            .as_ref()
+            .map(|d| d.join("assets").join("classic.bsenv.gz"))
     }
 
     pub fn objects(&self) -> Location {
-        self.locate(self.json["objects"].as_str().unwrap(), Path::new("objects.bsobj.gz"))
+        self.locate(
+            self.json["objects"].as_str().unwrap(),
+            Path::new("objects.bsobj.gz"),
+        )
     }
 
     pub fn sfx(&self) -> Location {
-        self.locate(self.json["sfx"].as_str().unwrap(), Path::new("gameclips.bssfx.gz"))
+        self.locate(
+            self.json["sfx"].as_str().unwrap(),
+            Path::new("gameclips.bssfx.gz"),
+        )
     }
 }

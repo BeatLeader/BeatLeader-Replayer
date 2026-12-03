@@ -14,12 +14,18 @@ const RANDOM_SECONDS: f64 = 10.0;
 
 /// Logged out, every score source is "general".
 fn random_url() -> String {
-    format!("{}/score/random?scoreSource=general", bsr_shell::sources::api_url("replayx.beatleader.com"))
+    format!(
+        "{}/score/random?scoreSource=general",
+        bsr_shell::sources::api_url("replayx.beatleader.com")
+    )
 }
 
 /// A score's id, a number or a string.
 pub(super) fn score_id(score: &Value) -> Option<String> {
-    score["id"].as_u64().map(|i| i.to_string()).or_else(|| score["id"].as_str().map(str::to_owned))
+    score["id"]
+        .as_u64()
+        .map(|i| i.to_string())
+        .or_else(|| score["id"].as_str().map(str::to_owned))
 }
 
 #[derive(Default)]
@@ -52,23 +58,36 @@ impl App {
     pub(super) fn tick_random(&mut self) {
         let t = self.ui_time;
         let d = self.duration();
-        let replay = self.load.as_ref().is_some_and(|l| l.loader.session.is_some() && !l.loader.is_preview() && l.map_view.is_none());
+        let replay = self.load.as_ref().is_some_and(|l| {
+            l.loader.session.is_some() && !l.loader.is_preview() && l.map_view.is_none()
+        });
         let at_end = replay && d > 0.0 && (t - d).abs() < 0.1;
         // A playlist plays its own next replay.
-        let on = !self.random.canceled && !self.playlist.active && self.settings.truthy("autoplayRandomScore") && !self.settings.truthy("loopReplays") && self.opts.held.is_none() && at_end;
+        let on = !self.random.canceled
+            && !self.playlist.active
+            && self.settings.truthy("autoplayRandomScore")
+            && !self.settings.truthy("loopReplays")
+            && self.opts.held.is_none()
+            && at_end;
         if !on {
             self.random.since = None;
             return;
         }
         match &self.random.score {
             None => {
-                let waiting = self.random.failed_at.is_some_and(|f| f.elapsed().as_secs() < 10);
+                let waiting = self
+                    .random
+                    .failed_at
+                    .is_some_and(|f| f.elapsed().as_secs() < 10);
                 if self.random.req.is_none() && !waiting {
                     self.random.req = Some(self.net.get(&random_url(), Cache::None, false));
                 }
             }
             Some(score) => {
-                let since = *self.random.since.get_or_insert_with(std::time::Instant::now);
+                let since = *self
+                    .random
+                    .since
+                    .get_or_insert_with(std::time::Instant::now);
                 if since.elapsed().as_secs_f64() >= RANDOM_SECONDS {
                     let id = score_id(score).unwrap_or_default();
                     self.play_random(id);
@@ -91,7 +110,13 @@ impl App {
     pub(super) fn random_reply(&mut self, reply: &Reply) -> bool {
         if self.random.req == Some(reply.id) {
             self.random.req = None;
-            match reply.result.as_ref().ok().and_then(|b| serde_json::from_slice::<Value>(b).ok()).filter(|s| !s["id"].is_null()) {
+            match reply
+                .result
+                .as_ref()
+                .ok()
+                .and_then(|b| serde_json::from_slice::<Value>(b).ok())
+                .filter(|s| !s["id"].is_null())
+            {
                 Some(score) => {
                     let cover = score["song"]["cover"].as_str().unwrap_or("").to_owned();
                     if std::mem::take(&mut self.random.instant) {
@@ -126,7 +151,9 @@ impl App {
             player: s["player"]["name"].as_str().unwrap_or("").to_owned(),
             song: s["song"]["name"].as_str().unwrap_or("").to_owned(),
             cover: self.random.cover.clone(),
-            seconds: (RANDOM_SECONDS - since.elapsed().as_secs_f64()).ceil().max(1.0) as u32,
+            seconds: (RANDOM_SECONDS - since.elapsed().as_secs_f64())
+                .ceil()
+                .max(1.0) as u32,
         })
     }
 
@@ -165,21 +192,59 @@ impl App {
         let session = self.load.as_ref()?.loader.session.clone()?;
         let preview = self.load.as_ref().is_some_and(|l| l.loader.is_preview());
         let s = |k: &str| session[k].as_str().unwrap_or("").to_owned();
-        let (title, sub, author, mapper) = (s("songName"), s("songSubName"), s("songAuthor"), s("mapper"));
+        let (title, sub, author, mapper) = (
+            s("songName"),
+            s("songSubName"),
+            s("songAuthor"),
+            s("mapper"),
+        );
         // "Expert+", then the characteristic when not Standard.
-        let (diff, mode) = self.load.as_ref().map_or((String::new(), String::new()), |l| (l.loader.difficulty.clone(), l.loader.mode.clone()));
+        let (diff, mode) = self
+            .load
+            .as_ref()
+            .map_or((String::new(), String::new()), |l| {
+                (l.loader.difficulty.clone(), l.loader.mode.clone())
+            });
         let diff = crate::ui::difficulty_name(&diff);
-        let diff = if !diff.is_empty() && !mode.is_empty() && mode != "Standard" { format!("{diff} {mode}") } else { diff };
-        let (artist, album) = if preview {
-            (if author.is_empty() { sub } else { author }, ["Map preview".to_owned(), diff, mapper].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · "))
+        let diff = if !diff.is_empty() && !mode.is_empty() && mode != "Standard" {
+            format!("{diff} {mode}")
         } else {
-            let player = self.card.player.as_ref().and_then(|p| p["name"].as_str()).map(str::to_owned).unwrap_or_default();
+            diff
+        };
+        let (artist, album) = if preview {
+            (
+                if author.is_empty() { sub } else { author },
+                ["Map preview".to_owned(), diff, mapper]
+                    .into_iter()
+                    .filter(|x| !x.is_empty())
+                    .collect::<Vec<_>>()
+                    .join(" · "),
+            )
+        } else {
+            let player = self
+                .card
+                .player
+                .as_ref()
+                .and_then(|p| p["name"].as_str())
+                .map(str::to_owned)
+                .unwrap_or_default();
             (sub, player)
         };
         let (art_cover, _) = self.art();
         let cover = art_cover.or_else(|| self.cover.as_ref().and_then(|c| c.1.clone()));
-        let playing = self.load.as_ref().is_some_and(|l| l.started) && self.opts.held.is_none() && self.audio.clock.playing;
-        Some(crate::media::State { title, artist, album, cover, time: self.ui_time, duration: self.duration(), playing, speed: self.audio.clock.speed })
+        let playing = self.load.as_ref().is_some_and(|l| l.started)
+            && self.opts.held.is_none()
+            && self.audio.clock.playing;
+        Some(crate::media::State {
+            title,
+            artist,
+            album,
+            cover,
+            time: self.ui_time,
+            duration: self.duration(),
+            playing,
+            speed: self.audio.clock.speed,
+        })
     }
 
     /// Next / previous without a playlist: a random replay / this replay's start.
@@ -193,7 +258,9 @@ impl App {
             }
             C::Step(dir) => {
                 let skip = self.settings.num("skipSeconds");
-                let step = (self.audio.clock.speed * if skip.is_finite() { skip.max(0.0) } else { 0.0 }).max(0.01);
+                let step = (self.audio.clock.speed
+                    * if skip.is_finite() { skip.max(0.0) } else { 0.0 })
+                .max(0.01);
                 let t = self.current_time();
                 self.seek(t + dir as f64 * step);
             }
@@ -209,7 +276,11 @@ impl App {
                 let at = self.playlist.current.as_ref().map(|c| c.0);
                 if self.playlist.active && at.is_some_and(|i| i > 0) {
                     self.playlist_go(-1);
-                } else if self.load.as_ref().is_some_and(|l| l.loader.session.is_some()) {
+                } else if self
+                    .load
+                    .as_ref()
+                    .is_some_and(|l| l.loader.session.is_some())
+                {
                     self.seek(0.0);
                 }
             }
@@ -271,7 +342,14 @@ impl App {
                     p.push(("map", map.clone()));
                     p.push(("bsor", bsor.clone()));
                 }
-                Source::PlayerScore { id, hash, player_id, difficulty, mode, context } => {
+                Source::PlayerScore {
+                    id,
+                    hash,
+                    player_id,
+                    difficulty,
+                    mode,
+                    context,
+                } => {
                     match (id, hash) {
                         (_, Some(h)) => p.push(("hash", h.clone())),
                         (Some(i), None) => p.push(("id", i.clone())),
@@ -308,19 +386,31 @@ impl App {
             let mut out = String::new();
             for b in s.bytes() {
                 match b {
-                    b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'*' | b'-' | b'.' | b'_' => out.push(b as char),
+                    b'a'..=b'z' | b'A'..=b'Z' | b'0'..=b'9' | b'*' | b'-' | b'.' | b'_' => {
+                        out.push(b as char)
+                    }
                     b' ' => out.push('+'),
                     _ => out += &format!("%{b:02X}"),
                 }
             }
             out
         };
-        let mut s = format!("https://replayx.beatleader.com/?{}", p.iter().map(|(k, v)| format!("{k}={}", enc(v))).collect::<Vec<_>>().join("&"));
+        let mut s = format!(
+            "https://replayx.beatleader.com/?{}",
+            p.iter()
+                .map(|(k, v)| format!("{k}={}", enc(v)))
+                .collect::<Vec<_>>()
+                .join("&")
+        );
         if with_camera {
             s += &format!("&{}", self.cameras.position_query());
         }
         if with_time {
-            s += &format!("&time={}&speed={}", (self.current_time() * 1000.0).round(), (self.base_speed() * 100.0).round());
+            s += &format!(
+                "&time={}&speed={}",
+                (self.current_time() * 1000.0).round(),
+                (self.base_speed() * 100.0).round()
+            );
         }
         Some(s)
     }
@@ -338,13 +428,23 @@ impl App {
 
     /// The time the crash box's Reload starts again at, once the replay played.
     pub fn current_time_after_crash(&self) -> Option<f64> {
-        self.load.as_ref().filter(|l| l.started).map(|_| self.ui_time)
+        self.load
+            .as_ref()
+            .filter(|l| l.started)
+            .map(|_| self.ui_time)
     }
 
     pub fn toggle_loop(&mut self) {
         let on = !self.settings.truthy("loopReplays");
         self.set("loopReplays", Json::Bool(on));
-        self.notify(if on { "Loop Replays: On" } else { "Loop Replays: Off" }, "repeat");
+        self.notify(
+            if on {
+                "Loop Replays: On"
+            } else {
+                "Loop Replays: Off"
+            },
+            "repeat",
+        );
     }
 
     /// The master by 0.05 (fine: 0.025).
@@ -352,14 +452,18 @@ impl App {
         let master = bsr_shell::settings_apply::volume_levels(&self.settings).master;
         let v = bsr_shell::settings_apply::step_volume(master, up, fine);
         self.apply(crate::ui::Action::Volume("volume", v));
-        self.notify(&format!("Volume: {}%", (v * 100.0).round()), if up { "volume-up" } else { "volume-down" });
+        self.notify(
+            &format!("Volume: {}%", (v * 100.0).round()),
+            if up { "volume-up" } else { "volume-down" },
+        );
     }
 
     /// The master only.
     pub fn toggle_mute(&mut self) {
         match self.muted_volume.take() {
             None => {
-                self.muted_volume = Some(bsr_shell::settings_apply::volume_levels(&self.settings).master);
+                self.muted_volume =
+                    Some(bsr_shell::settings_apply::volume_levels(&self.settings).master);
                 self.apply(crate::ui::Action::Volume("volume", 0.0));
                 self.notify("Muted", "volume-mute");
             }
@@ -372,33 +476,66 @@ impl App {
 
     /// A beat (fine: 0.1 beat) through the map's BPM changes.
     pub fn beat_step(&mut self, forward: bool, fine: bool) {
-        if !self.load.as_ref().is_some_and(|l| l.loader.session.is_some()) {
+        if !self
+            .load
+            .as_ref()
+            .is_some_and(|l| l.loader.session.is_some())
+        {
             return;
         }
         let step = if fine { 0.1 } else { 1.0 } * if forward { 1.0 } else { -1.0 };
         let t = self.current_time();
-        let to = self.player.beat_to_time((self.player.time_to_beat(t as f32) as f64 + step) as f32) as f64;
+        let to = self
+            .player
+            .beat_to_time((self.player.time_to_beat(t as f32) as f64 + step) as f32)
+            as f64;
         self.seek(to.max(0.0));
-        self.notify(&format!("{}{}", if forward { "+" } else { "-" }, if fine { "0.1 Beat" } else { "1 Beat" }), if forward { "step-forward" } else { "step-backward" });
+        self.notify(
+            &format!(
+                "{}{}",
+                if forward { "+" } else { "-" },
+                if fine { "0.1 Beat" } else { "1 Beat" }
+            ),
+            if forward {
+                "step-forward"
+            } else {
+                "step-backward"
+            },
+        );
     }
 
     pub fn toggle_slow_mo(&mut self) {
         let on = !self.settings.truthy("autoSpeedControls");
         self.set("autoSpeedControls", Json::Bool(on));
-        self.notify(if on { "Slow-mo on mistakes: On" } else { "Slow-mo on mistakes: Off" }, "robot");
+        self.notify(
+            if on {
+                "Slow-mo on mistakes: On"
+            } else {
+                "Slow-mo on mistakes: Off"
+            },
+            "robot",
+        );
     }
 
     /// The skip, then a second without checks.
     fn skip_to(&mut self, t: f64) {
         self.event("skipTo", json!({"to": t}));
         self.seek(t);
-        self.skip.cooldown_until = Some(std::time::Instant::now() + std::time::Duration::from_millis(SKIP_COOLDOWN_MS));
+        self.skip.cooldown_until =
+            Some(std::time::Instant::now() + std::time::Duration::from_millis(SKIP_COOLDOWN_MS));
     }
 
     pub fn skip_intro_key(&mut self) {
         let kind = self.skip.kind;
         if !kind.is_empty() {
-            self.notify(if kind == "intro" { "Skip Intro" } else { "Skip Outro" }, "forward-fast");
+            self.notify(
+                if kind == "intro" {
+                    "Skip Intro"
+                } else {
+                    "Skip Outro"
+                },
+                "forward-fast",
+            );
         }
         self.skip_now();
     }
@@ -439,7 +576,11 @@ impl App {
                 }
             }
         }
-        if self.skip.cooldown_until.is_some_and(|u| std::time::Instant::now() < u) {
+        if self
+            .skip
+            .cooldown_until
+            .is_some_and(|u| std::time::Instant::now() < u)
+        {
             return;
         }
         let playing = self.audio.clock.playing;

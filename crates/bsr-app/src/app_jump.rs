@@ -29,7 +29,11 @@ pub struct JdView {
 impl App {
     /// GameView.reset
     pub(super) fn jd_new_load(&mut self) {
-        self.jd = Jd { label: "-".into(), value: self.jd.value, ..Jd::default() };
+        self.jd = Jd {
+            label: "-".into(),
+            value: self.jd.value,
+            ..Jd::default()
+        };
     }
 
     /// GameView.sessionStarted: jump settings apply to the session from now on.
@@ -53,7 +57,12 @@ impl App {
             return;
         }
         let (jd, recorded, over) = (info[0] as f64, info[2] as f64, info[4] as f64);
-        let kind = self.settings.get("noteJumpType").and_then(Json::as_str).unwrap_or("replay").to_owned();
+        let kind = self
+            .settings
+            .get("noteJumpType")
+            .and_then(Json::as_str)
+            .unwrap_or("replay")
+            .to_owned();
         let set = if over > 0.0 {
             Some(over)
         } else if kind == "replay" {
@@ -76,7 +85,10 @@ impl App {
             // Its listeners apply the slider's distance.
             self.set("noteJumpType", Json::str("distance"));
         } else if self.applier.session {
-            self.dispatch(vec![Call::SetJump { kind: JUMP_DISTANCE, value: v }]);
+            self.dispatch(vec![Call::SetJump {
+                kind: JUMP_DISTANCE,
+                value: v,
+            }]);
         }
         self.jd_label();
         self.event("jd", json!({"value": v, "label": self.jd.label}));
@@ -112,6 +124,11 @@ impl App {
     }
 
     pub(super) fn jd_view(&self) -> Option<JdView> {
-        self.applier.session.then(|| JdView { value: self.jd.value, default: self.jd.default, vnjs: self.jd.vnjs, label: self.jd.label.clone() })
+        self.applier.session.then(|| JdView {
+            value: self.jd.value,
+            default: self.jd.default,
+            vnjs: self.jd.vnjs,
+            label: self.jd.label.clone(),
+        })
     }
 }

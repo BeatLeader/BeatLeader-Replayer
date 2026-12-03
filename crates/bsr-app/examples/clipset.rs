@@ -8,7 +8,10 @@ fn main() {
     let text = args.first().cloned().unwrap_or_default();
     let secs: u64 = args.get(1).and_then(|s| s.parse().ok()).unwrap_or(20);
     let mut clip = arboard::Clipboard::new().expect("the X11 clipboard");
-    println!("clipset pid {} owns CLIPBOARD for {secs} s: {text}", std::process::id());
+    println!(
+        "clipset pid {} owns CLIPBOARD for {secs} s: {text}",
+        std::process::id()
+    );
     let until = std::time::Instant::now() + std::time::Duration::from_secs(secs);
     match clip.set().wait_until(until).text(text) {
         Ok(()) => println!("clipset done"),

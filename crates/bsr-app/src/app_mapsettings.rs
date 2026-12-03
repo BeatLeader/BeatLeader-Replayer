@@ -29,7 +29,15 @@ impl App {
     /// keeps the load's Revert / Apply.
     pub(super) fn map_settings_tick(&mut self) {
         let Some(l) = self.load.as_ref() else { return };
-        let stage = if l.vivify_done && l.session_seen { 3 } else if l.session_seen { 2 } else if l.loader.map_ready || l.loader.failed.is_some() { 1 } else { 0 };
+        let stage = if l.vivify_done && l.session_seen {
+            3
+        } else if l.session_seen {
+            2
+        } else if l.loader.map_ready || l.loader.failed.is_some() {
+            1
+        } else {
+            0
+        };
         if stage == 0 || self.map_settings.read == (self.serial, stage) {
             return;
         }
@@ -49,14 +57,23 @@ impl App {
         }
         self.map_settings.key = Some(raw.clone());
         let v = json::parse(&raw).unwrap_or(Json::Null);
-        let req = v.get("settings").filter(|s| s.truthy()).map(|s| map_request(s, v.get("difficulty").and_then(Json::as_str).unwrap_or("")));
+        let req = v
+            .get("settings")
+            .filter(|s| s.truthy())
+            .map(|s| map_request(s, v.get("difficulty").and_then(Json::as_str).unwrap_or("")));
         if let Some(r) = req.as_ref().filter(|r| !r.invalid.is_empty()) {
-            eprintln!("map settings: values Heck cannot convert, left out: {}", Json::Arr(r.invalid.iter().map(|(p, _)| Json::str(p)).collect()).stringify());
+            eprintln!(
+                "map settings: values Heck cannot convert, left out: {}",
+                Json::Arr(r.invalid.iter().map(|(p, _)| Json::str(p)).collect()).stringify()
+            );
         }
         self.map_settings.request = req.clone();
         self.map_settings.marks.clear();
-        let applied = !self.applier.game_view && !self.settings.is("mapSettingsOverrides", "ignore");
-        let changed = self.settings.set_map(req.map(|r| (r.values, r.sources)), applied);
+        let applied =
+            !self.applier.game_view && !self.settings.is("mapSettingsOverrides", "ignore");
+        let changed = self
+            .settings
+            .set_map(req.map(|r| (r.values, r.sources)), applied);
         self.event("mapSettings", serde_json::json!({"keys": self.settings.map.as_ref().map(|m| m.values.len()), "applied": applied, "changed": changed}));
         self.apply_changed(changed);
     }
@@ -64,7 +81,10 @@ impl App {
     /// The banner's Revert / Apply, for this load.
     pub(super) fn map_settings_apply(&mut self, on: bool) {
         let changed = self.settings.apply_map(on);
-        self.event("mapSettingsApply", serde_json::json!({"on": on, "changed": changed}));
+        self.event(
+            "mapSettingsApply",
+            serde_json::json!({"on": on, "changed": changed}),
+        );
         self.apply_changed(changed);
     }
 
@@ -76,9 +96,33 @@ impl App {
             return None;
         }
         let keys = map.map_or_else(Vec::new, |m| {
-            m.values.iter().map(|(k, v)| (k.clone(), v.clone(), self.settings.user_value(k).cloned(), json::obj_get(&m.sources, k).and_then(Json::as_str).unwrap_or("").to_owned())).collect()
+            m.values
+                .iter()
+                .map(|(k, v)| {
+                    (
+                        k.clone(),
+                        v.clone(),
+                        self.settings.user_value(k).cloned(),
+                        json::obj_get(&m.sources, k)
+                            .and_then(Json::as_str)
+                            .unwrap_or("")
+                            .to_owned(),
+                    )
+                })
+                .collect()
         });
-        let skipped = self.map_settings.request.as_ref().map_or_else(Vec::new, |r| skipped_lines(&r.skipped));
-        Some(Arc::new(MapSettingsView { has_map: map.is_some(), applied: map.is_some_and(|m| m.applied), game_view: self.applier.game_view, keys, skipped, marks: marks.clone() }))
+        let skipped = self
+            .map_settings
+            .request
+            .as_ref()
+            .map_or_else(Vec::new, |r| skipped_lines(&r.skipped));
+        Some(Arc::new(MapSettingsView {
+            has_map: map.is_some(),
+            applied: map.is_some_and(|m| m.applied),
+            game_view: self.applier.game_view,
+            keys,
+            skipped,
+            marks: marks.clone(),
+        }))
     }
 }

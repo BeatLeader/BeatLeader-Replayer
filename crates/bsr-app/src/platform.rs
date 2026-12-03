@@ -30,9 +30,15 @@ pub struct UserDirs {
 /// %APPDATA%\BeatLeader\Replays (roaming: the settings), %LOCALAPPDATA%\BeatLeader\Replays for the logs and its cache.
 #[cfg(windows)]
 pub fn user_dirs() -> UserDirs {
-    let under = |var: &str| std::env::var_os(var).map(|a| PathBuf::from(a).join("BeatLeader").join("Replays"));
+    let under = |var: &str| {
+        std::env::var_os(var).map(|a| PathBuf::from(a).join("BeatLeader").join("Replays"))
+    };
     let local = under("LOCALAPPDATA");
-    UserDirs { config: under("APPDATA"), cache: local.as_ref().map(|l| l.join("cache")), logs: local }
+    UserDirs {
+        config: under("APPDATA"),
+        cache: local.as_ref().map(|l| l.join("cache")),
+        logs: local,
+    }
 }
 
 /// ~/Library/{Application Support, Caches, Logs}/<bundle id>.
@@ -40,7 +46,11 @@ pub fn user_dirs() -> UserDirs {
 pub fn user_dirs() -> UserDirs {
     let library = std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library"));
     let under = |d: &str| library.as_ref().map(|l| l.join(d).join(BUNDLE_ID));
-    UserDirs { config: under("Application Support"), cache: under("Caches"), logs: under("Logs") }
+    UserDirs {
+        config: under("Application Support"),
+        cache: under("Caches"),
+        logs: under("Logs"),
+    }
 }
 
 /// The app's container.
@@ -54,9 +64,18 @@ pub fn user_dirs() -> UserDirs {
 #[cfg(not(any(windows, target_os = "macos", target_os = "ios")))]
 pub fn user_dirs() -> UserDirs {
     let home = std::env::var_os("HOME").map(PathBuf::from);
-    let xdg = |var: &str, dflt: &str| std::env::var_os(var).map(PathBuf::from).or_else(|| home.as_ref().map(|h| h.join(dflt))).map(|d| d.join("beatleader-replays"));
+    let xdg = |var: &str, dflt: &str| {
+        std::env::var_os(var)
+            .map(PathBuf::from)
+            .or_else(|| home.as_ref().map(|h| h.join(dflt)))
+            .map(|d| d.join("beatleader-replays"))
+    };
     let state = xdg("XDG_STATE_HOME", ".local/state");
-    UserDirs { config: xdg("XDG_CONFIG_HOME", ".config"), cache: xdg("XDG_CACHE_HOME", ".cache"), logs: state }
+    UserDirs {
+        config: xdg("XDG_CONFIG_HOME", ".config"),
+        cache: xdg("XDG_CACHE_HOME", ".cache"),
+        logs: state,
+    }
 }
 
 /// The release build is a GUI-subsystem program: without inherited stdout / stderr it attaches to the parent's console
@@ -68,7 +87,15 @@ pub fn attach_parent_console() {
         fn GetStdHandle(which: u32) -> isize;
         fn SetStdHandle(which: u32, handle: isize) -> i32;
         fn AttachConsole(pid: u32) -> i32;
-        fn CreateFileW(name: *const u16, access: u32, share: u32, security: *const std::ffi::c_void, disposition: u32, flags: u32, template: isize) -> isize;
+        fn CreateFileW(
+            name: *const u16,
+            access: u32,
+            share: u32,
+            security: *const std::ffi::c_void,
+            disposition: u32,
+            flags: u32,
+            template: isize,
+        ) -> isize;
     }
     const STD_OUTPUT_HANDLE: u32 = -11i32 as u32;
     const STD_ERROR_HANDLE: u32 = -12i32 as u32;
@@ -91,7 +118,15 @@ pub fn attach_parent_console() {
         let conout = wide("CONOUT$");
         for which in [STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
             if missing(which) {
-                let h = CreateFileW(conout.as_ptr(), GENERIC_READ_WRITE, FILE_SHARE_READ_WRITE, std::ptr::null(), OPEN_EXISTING, 0, 0);
+                let h = CreateFileW(
+                    conout.as_ptr(),
+                    GENERIC_READ_WRITE,
+                    FILE_SHARE_READ_WRITE,
+                    std::ptr::null(),
+                    OPEN_EXISTING,
+                    0,
+                    0,
+                );
                 if h != -1 {
                     SetStdHandle(which, h);
                 }
@@ -117,9 +152,20 @@ pub fn process_cpu_seconds() -> Option<f64> {
     #[link(name = "kernel32")]
     extern "system" {
         fn GetCurrentProcess() -> isize;
-        fn GetProcessTimes(process: isize, creation: *mut FileTime, exit: *mut FileTime, kernel: *mut FileTime, user: *mut FileTime) -> i32;
+        fn GetProcessTimes(
+            process: isize,
+            creation: *mut FileTime,
+            exit: *mut FileTime,
+            kernel: *mut FileTime,
+            user: *mut FileTime,
+        ) -> i32;
     }
-    let (mut c, mut e, mut k, mut u) = (FileTime::default(), FileTime::default(), FileTime::default(), FileTime::default());
+    let (mut c, mut e, mut k, mut u) = (
+        FileTime::default(),
+        FileTime::default(),
+        FileTime::default(),
+        FileTime::default(),
+    );
     // SAFETY: the pseudo handle of the current process and four valid out pointers
     let ok = unsafe { GetProcessTimes(GetCurrentProcess(), &mut c, &mut e, &mut k, &mut u) };
     if ok == 0 {
@@ -156,7 +202,13 @@ pub fn process_cpu_seconds() -> Option<f64> {
 fn group_threads(threads: Vec<(String, f64)>) -> Vec<(String, u32, f64)> {
     let mut out: Vec<(String, u32, f64)> = Vec::new();
     for (name, ms) in threads {
-        let name = if name.is_empty() { "(none)".to_owned() } else if name.starts_with("net ") && name[4..].chars().all(|c| c.is_ascii_digit()) { "net pool".to_owned() } else { name };
+        let name = if name.is_empty() {
+            "(none)".to_owned()
+        } else if name.starts_with("net ") && name[4..].chars().all(|c| c.is_ascii_digit()) {
+            "net pool".to_owned()
+        } else {
+            name
+        };
         match out.iter_mut().find(|o| o.0 == name) {
             Some(o) => {
                 o.1 += 1;
@@ -173,7 +225,10 @@ fn group_threads(threads: Vec<(String, f64)>) -> Vec<(String, u32, f64)> {
 #[cfg(target_vendor = "apple")]
 pub fn thread_cpu() -> Vec<(String, u32, f64)> {
     extern "C" {
-        fn mach_port_deallocate(task: libc::mach_port_t, name: libc::mach_port_t) -> libc::kern_return_t;
+        fn mach_port_deallocate(
+            task: libc::mach_port_t,
+            name: libc::mach_port_t,
+        ) -> libc::kern_return_t;
         // libc's task-port declarations are deprecated (for mach2): the C global the mach_task_self() macro reads
         static mach_task_self_: libc::mach_port_t;
     }
@@ -191,14 +246,26 @@ pub fn thread_cpu() -> Vec<(String, u32, f64)> {
             let th = *list.add(i);
             let mut info: libc::thread_extended_info = std::mem::zeroed();
             let mut count = libc::THREAD_EXTENDED_INFO_COUNT;
-            if libc::thread_info(th, libc::THREAD_EXTENDED_INFO as libc::thread_flavor_t, (&mut info as *mut libc::thread_extended_info).cast(), &mut count) == 0 {
+            if libc::thread_info(
+                th,
+                libc::THREAD_EXTENDED_INFO as libc::thread_flavor_t,
+                (&mut info as *mut libc::thread_extended_info).cast(),
+                &mut count,
+            ) == 0
+            {
                 let ms = (info.pth_user_time + info.pth_system_time) as f64 / 1e6;
-                let name = std::ffi::CStr::from_ptr(info.pth_name.as_ptr()).to_string_lossy().into_owned();
+                let name = std::ffi::CStr::from_ptr(info.pth_name.as_ptr())
+                    .to_string_lossy()
+                    .into_owned();
                 threads.push((name, ms));
             }
             mach_port_deallocate(task, th);
         }
-        libc::vm_deallocate(task, list as libc::vm_address_t, n as usize * std::mem::size_of::<libc::thread_act_t>());
+        libc::vm_deallocate(
+            task,
+            list as libc::vm_address_t,
+            n as usize * std::mem::size_of::<libc::thread_act_t>(),
+        );
     }
     group_threads(threads)
 }
@@ -223,7 +290,13 @@ pub fn thread_cpu() -> Vec<(String, u32, f64)> {
         fn Thread32First(snap: isize, entry: *mut ThreadEntry) -> i32;
         fn Thread32Next(snap: isize, entry: *mut ThreadEntry) -> i32;
         fn OpenThread(access: u32, inherit: i32, id: u32) -> isize;
-        fn GetThreadTimes(thread: isize, creation: *mut FileTime, exit: *mut FileTime, kernel: *mut FileTime, user: *mut FileTime) -> i32;
+        fn GetThreadTimes(
+            thread: isize,
+            creation: *mut FileTime,
+            exit: *mut FileTime,
+            kernel: *mut FileTime,
+            user: *mut FileTime,
+        ) -> i32;
         fn GetThreadDescription(thread: isize, description: *mut *mut u16) -> i32;
         fn LocalFree(mem: *mut u16) -> *mut u16;
         fn CloseHandle(h: isize) -> i32;
@@ -237,15 +310,29 @@ pub fn thread_cpu() -> Vec<(String, u32, f64)> {
             return Vec::new();
         }
         let me = GetCurrentProcessId();
-        let mut e = ThreadEntry { size: std::mem::size_of::<ThreadEntry>() as u32, usage: 0, thread: 0, owner: 0, base_pri: 0, delta_pri: 0, flags: 0 };
+        let mut e = ThreadEntry {
+            size: std::mem::size_of::<ThreadEntry>() as u32,
+            usage: 0,
+            thread: 0,
+            owner: 0,
+            base_pri: 0,
+            delta_pri: 0,
+            flags: 0,
+        };
         let mut ok = Thread32First(snap, &mut e);
         while ok != 0 {
             if e.owner == me {
                 let h = OpenThread(0x0800, 0, e.thread);
                 if h != 0 {
-                    let (mut c, mut x, mut k, mut u) = (FileTime::default(), FileTime::default(), FileTime::default(), FileTime::default());
+                    let (mut c, mut x, mut k, mut u) = (
+                        FileTime::default(),
+                        FileTime::default(),
+                        FileTime::default(),
+                        FileTime::default(),
+                    );
                     let ms = if GetThreadTimes(h, &mut c, &mut x, &mut k, &mut u) != 0 {
-                        let t = |f: &FileTime| (((f.high as u64) << 32) | f.low as u64) as f64 / 1e4;
+                        let t =
+                            |f: &FileTime| (((f.high as u64) << 32) | f.low as u64) as f64 / 1e4;
                         t(&k) + t(&u)
                     } else {
                         0.0
@@ -363,7 +450,9 @@ pub fn set_clipboard_text(text: &str) {
 pub fn clipboard_text() -> Option<String> {
     let board = objc2_app_kit::NSPasteboard::generalPasteboard();
     // SAFETY: NSPasteboardTypeString is AppKit's constant string
-    board.stringForType(unsafe { objc2_app_kit::NSPasteboardTypeString }).map(|s| s.to_string())
+    board
+        .stringForType(unsafe { objc2_app_kit::NSPasteboardTypeString })
+        .map(|s| s.to_string())
 }
 
 #[cfg(target_os = "macos")]
@@ -371,7 +460,9 @@ pub fn set_clipboard_text(text: &str) {
     let board = objc2_app_kit::NSPasteboard::generalPasteboard();
     board.clearContents();
     // SAFETY: as above
-    board.setString_forType(&objc2_foundation::NSString::from_str(text), unsafe { objc2_app_kit::NSPasteboardTypeString });
+    board.setString_forType(&objc2_foundation::NSString::from_str(text), unsafe {
+        objc2_app_kit::NSPasteboardTypeString
+    });
 }
 
 /// arboard (X11); under Wayland the window's own connection's data device, since XWayland's CLIPBOARD is not the
@@ -415,14 +506,18 @@ pub fn pick_folder() -> std::sync::mpsc::Receiver<Option<std::path::PathBuf>> {
     ios::folder_picker(tx);
     #[cfg(not(target_vendor = "apple"))]
     {
-        let _ = std::thread::Builder::new().name("folder dialog".into()).spawn(move || {
-            #[cfg(not(target_os = "linux"))]
-            let r = folder_dialog();
-            // Linux: the portal's folder chooser
-            #[cfg(target_os = "linux")]
-            let r = linux::portal_dialog(None, "", dialog_proof()).into_iter().next();
-            let _ = tx.send(r);
-        });
+        let _ = std::thread::Builder::new()
+            .name("folder dialog".into())
+            .spawn(move || {
+                #[cfg(not(target_os = "linux"))]
+                let r = folder_dialog();
+                // Linux: the portal's folder chooser
+                #[cfg(target_os = "linux")]
+                let r = linux::portal_dialog(None, "", dialog_proof())
+                    .into_iter()
+                    .next();
+                let _ = tx.send(r);
+            });
     }
     rx
 }
@@ -432,12 +527,24 @@ pub fn pick_folder() -> std::sync::mpsc::Receiver<Option<std::path::PathBuf>> {
 pub fn reduced_motion() -> bool {
     #[link(name = "user32")]
     extern "system" {
-        fn SystemParametersInfoW(action: u32, param: u32, value: *mut std::ffi::c_void, ini: u32) -> i32;
+        fn SystemParametersInfoW(
+            action: u32,
+            param: u32,
+            value: *mut std::ffi::c_void,
+            ini: u32,
+        ) -> i32;
     }
     const SPI_GETCLIENTAREAANIMATION: u32 = 0x1042;
     let mut on: i32 = 1;
     // SAFETY: the action writes one BOOL into `on`
-    let ok = unsafe { SystemParametersInfoW(SPI_GETCLIENTAREAANIMATION, 0, (&mut on as *mut i32).cast(), 0) };
+    let ok = unsafe {
+        SystemParametersInfoW(
+            SPI_GETCLIENTAREAANIMATION,
+            0,
+            (&mut on as *mut i32).cast(),
+            0,
+        )
+    };
     ok != 0 && on == 0
 }
 
@@ -464,7 +571,10 @@ pub enum FileDialog {
 /// The system's file dialog; the chosen paths arrive on the receiver (none: cancelled). Windows runs it on its own
 /// thread; Apple begins a modeless picker on the main thread (the caller's). `name`: a save dialog's file name (empty:
 /// its default).
-pub fn file_dialog(kind: FileDialog, name: String) -> std::sync::mpsc::Receiver<Vec<std::path::PathBuf>> {
+pub fn file_dialog(
+    kind: FileDialog,
+    name: String,
+) -> std::sync::mpsc::Receiver<Vec<std::path::PathBuf>> {
     let (tx, rx) = std::sync::mpsc::channel();
     #[cfg(target_os = "macos")]
     file_panel(kind, &name, tx);
@@ -473,19 +583,21 @@ pub fn file_dialog(kind: FileDialog, name: String) -> std::sync::mpsc::Receiver<
     ios::document_picker(kind, &name, tx);
     #[cfg(not(target_vendor = "apple"))]
     {
-        let _ = std::thread::Builder::new().name("file dialog".into()).spawn(move || {
-            #[cfg(windows)]
-            let r = file_dialog_windows(kind, &name);
-            // Linux: the XDG desktop portal's FileChooser
-            #[cfg(target_os = "linux")]
-            let r = linux::portal_dialog(Some(kind), &name, dialog_proof());
-            #[cfg(not(any(windows, target_os = "linux")))]
-            let r = {
-                let _ = (kind, name);
-                Vec::new()
-            };
-            let _ = tx.send(r);
-        });
+        let _ = std::thread::Builder::new()
+            .name("file dialog".into())
+            .spawn(move || {
+                #[cfg(windows)]
+                let r = file_dialog_windows(kind, &name);
+                // Linux: the XDG desktop portal's FileChooser
+                #[cfg(target_os = "linux")]
+                let r = linux::portal_dialog(Some(kind), &name, dialog_proof());
+                #[cfg(not(any(windows, target_os = "linux")))]
+                let r = {
+                    let _ = (kind, name);
+                    Vec::new()
+                };
+                let _ = tx.send(r);
+            });
     }
     rx
 }
@@ -508,7 +620,20 @@ pub struct PanelSpec {
 /// Mac's panels filter by type, not by name).
 #[cfg_attr(not(target_os = "macos"), allow(dead_code))]
 pub fn panel_spec(kind: FileDialog, name: &str) -> PanelSpec {
-    let open = |title: &'static str, message: &'static str, types: &'static [&'static str], dirs: bool, multiple: bool| PanelSpec { save: false, title, message, types, dirs, files: true, multiple, name: None };
+    let open = |title: &'static str,
+                message: &'static str,
+                types: &'static [&'static str],
+                dirs: bool,
+                multiple: bool| PanelSpec {
+        save: false,
+        title,
+        message,
+        types,
+        dirs,
+        files: true,
+        multiple,
+        name: None,
+    };
     match kind {
         FileDialog::ExportSettings => PanelSpec { save: true, title: "Export settings", message: "Settings (.json)", types: &["json"], dirs: false, files: true, multiple: false, name: Some("web-replays-settings.json".into()) },
         FileDialog::ExportHsv => PanelSpec { save: true, title: "Export the hit score config", message: "HitScoreVisualizer config (.json)", types: &["json"], dirs: false, files: true, multiple: false, name: Some(if name.is_empty() { "HitScoreVisualizerConfig.json".into() } else { name.to_owned() }) },
@@ -524,22 +649,45 @@ pub fn panel_spec(kind: FileDialog, name: &str) -> PanelSpec {
 
 /// --dialog-proof "<answer>|...": no panel is shown; each is configured as for real, logged as a "dialogProof" event and
 /// answered with the next answer (paths separated by ';', or `cancel`); past the last one, a cancel.
-pub static DIALOG_PROOF: std::sync::Mutex<Option<std::collections::VecDeque<Vec<std::path::PathBuf>>>> = std::sync::Mutex::new(None);
+pub static DIALOG_PROOF: std::sync::Mutex<
+    Option<std::collections::VecDeque<Vec<std::path::PathBuf>>>,
+> = std::sync::Mutex::new(None);
 
 #[cfg(any(target_vendor = "apple", target_os = "linux"))]
 fn dialog_proof() -> Option<Vec<std::path::PathBuf>> {
-    DIALOG_PROOF.lock().ok().and_then(|mut p| p.as_mut().map(|q| q.pop_front().unwrap_or_default()))
+    DIALOG_PROOF
+        .lock()
+        .ok()
+        .and_then(|mut p| p.as_mut().map(|q| q.pop_front().unwrap_or_default()))
 }
 
 #[cfg(target_os = "macos")]
 fn url_paths(urls: &[objc2::rc::Retained<objc2_foundation::NSURL>]) -> Vec<std::path::PathBuf> {
-    urls.iter().filter_map(|u| u.path()).map(|p| std::path::PathBuf::from(p.to_string())).collect()
+    urls.iter()
+        .filter_map(|u| u.path())
+        .map(|p| std::path::PathBuf::from(p.to_string()))
+        .collect()
 }
 
 /// A configured panel read back from the object itself, with the answer it is given.
 #[cfg(target_os = "macos")]
-fn log_panel(dialog: &str, kind: &str, panel: &objc2_app_kit::NSSavePanel, open: Option<&objc2_app_kit::NSOpenPanel>, answer: &[std::path::PathBuf]) {
-    let types: Vec<serde_json::Value> = panel.allowedContentTypes().iter().map(|t| serde_json::json!([t.identifier().to_string(), t.preferredFilenameExtension().map(|e| e.to_string())])).collect();
+fn log_panel(
+    dialog: &str,
+    kind: &str,
+    panel: &objc2_app_kit::NSSavePanel,
+    open: Option<&objc2_app_kit::NSOpenPanel>,
+    answer: &[std::path::PathBuf],
+) {
+    let types: Vec<serde_json::Value> = panel
+        .allowedContentTypes()
+        .iter()
+        .map(|t| {
+            serde_json::json!([
+                t.identifier().to_string(),
+                t.preferredFilenameExtension().map(|e| e.to_string())
+            ])
+        })
+        .collect();
     let mut v = serde_json::json!({"event": "dialogProof", "dialog": dialog, "kind": kind, "panel": if open.is_some() { "NSOpenPanel" } else { "NSSavePanel" }, "title": panel.title().to_string(), "message": panel.message().to_string(), "types": types, "shown": false, "answer": answer.iter().map(|p| p.display().to_string()).collect::<Vec<_>>()});
     match open {
         Some(o) => {
@@ -573,9 +721,15 @@ fn file_panel(kind: FileDialog, name: &str, tx: std::sync::mpsc::Sender<Vec<std:
     panel.setMessage(Some(&NSString::from_str(spec.message)));
     // the types first, with the folder type where folders are chosen (else canChooseDirectories reads back false),
     // then the open panel's choices
-    let mut types: Vec<Retained<UTType>> = spec.types.iter().filter_map(|e| UTType::typeWithFilenameExtension(&NSString::from_str(e))).collect();
+    let mut types: Vec<Retained<UTType>> = spec
+        .types
+        .iter()
+        .filter_map(|e| UTType::typeWithFilenameExtension(&NSString::from_str(e)))
+        .collect();
     if spec.dirs {
-        types.extend(UTType::typeWithIdentifier(&NSString::from_str("public.folder")));
+        types.extend(UTType::typeWithIdentifier(&NSString::from_str(
+            "public.folder",
+        )));
     }
     panel.setAllowedContentTypes(&NSArray::from_retained_slice(&types));
     if let Some(o) = &open {
@@ -587,9 +741,18 @@ fn file_panel(kind: FileDialog, name: &str, tx: std::sync::mpsc::Sender<Vec<std:
         panel.setNameFieldStringValue(&NSString::from_str(n));
     }
     if let Some(answer) = dialog_proof() {
-        log_panel("file", &format!("{kind:?}"), &panel, open.as_deref(), &answer);
+        log_panel(
+            "file",
+            &format!("{kind:?}"),
+            &panel,
+            open.as_deref(),
+            &answer,
+        );
         // the completion's own conversion, the given paths as the panel's URLs
-        let urls: Vec<Retained<NSURL>> = answer.iter().map(|p| NSURL::fileURLWithPath(&NSString::from_str(&p.to_string_lossy()))).collect();
+        let urls: Vec<Retained<NSURL>> = answer
+            .iter()
+            .map(|p| NSURL::fileURLWithPath(&NSString::from_str(&p.to_string_lossy())))
+            .collect();
         let _ = tx.send(url_paths(&urls));
         return;
     }
@@ -613,9 +776,15 @@ fn file_panel(kind: FileDialog, name: &str, tx: std::sync::mpsc::Sender<Vec<std:
 #[cfg(windows)]
 fn file_dialog_windows(kind: FileDialog, name: &str) -> Vec<std::path::PathBuf> {
     use windows::core::{w, Interface, HSTRING, PCWSTR};
-    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE};
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_INPROC_SERVER,
+        COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+    };
     use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
-    use windows::Win32::UI::Shell::{FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog, IShellItem, FOS_ALLOWMULTISELECT, FOS_FORCEFILESYSTEM, SIGDN_FILESYSPATH};
+    use windows::Win32::UI::Shell::{
+        FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog, IShellItem,
+        FOS_ALLOWMULTISELECT, FOS_FORCEFILESYSTEM, SIGDN_FILESYSPATH,
+    };
     type Paths = windows::core::Result<Vec<std::path::PathBuf>>;
     // SAFETY: COM on this thread (STA, as the dialogs want), released at the end; each path string freed after copying
     unsafe {
@@ -631,7 +800,10 @@ fn file_dialog_windows(kind: FileDialog, name: &str) -> Vec<std::path::PathBuf> 
         let save = |filter: PCWSTR, file: &str, title: PCWSTR| -> Paths {
             let d: IFileSaveDialog = CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?;
             let fd: IFileDialog = d.cast()?;
-            fd.SetFileTypes(&[COMDLG_FILTERSPEC { pszName: filter, pszSpec: w!("*.json") }])?;
+            fd.SetFileTypes(&[COMDLG_FILTERSPEC {
+                pszName: filter,
+                pszSpec: w!("*.json"),
+            }])?;
             fd.SetFileName(&HSTRING::from(file))?;
             fd.SetDefaultExtension(w!("json"))?;
             fd.SetTitle(title)?;
@@ -641,7 +813,11 @@ fn file_dialog_windows(kind: FileDialog, name: &str) -> Vec<std::path::PathBuf> 
         let open = |multiple: bool, filters: &[COMDLG_FILTERSPEC], title: PCWSTR| -> Paths {
             let d: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
             let options = d.GetOptions()? | FOS_FORCEFILESYSTEM;
-            d.SetOptions(if multiple { options | FOS_ALLOWMULTISELECT } else { options })?;
+            d.SetOptions(if multiple {
+                options | FOS_ALLOWMULTISELECT
+            } else {
+                options
+            })?;
             d.SetFileTypes(filters)?;
             d.SetTitle(title)?;
             d.Show(None)?;
@@ -654,7 +830,10 @@ fn file_dialog_windows(kind: FileDialog, name: &str) -> Vec<std::path::PathBuf> 
             }
             Ok(out)
         };
-        let filter = |name: PCWSTR, spec: PCWSTR| COMDLG_FILTERSPEC { pszName: name, pszSpec: spec };
+        let filter = |name: PCWSTR, spec: PCWSTR| COMDLG_FILTERSPEC {
+            pszName: name,
+            pszSpec: spec,
+        };
         let map_folder = filter(w!("A map's folder (its Info.dat)"), w!("Info.dat"));
         let result = match kind {
             FileDialog::ExportSettings => save(w!("Settings (*.json)"), "web-replays-settings.json", w!("Export settings")),
@@ -674,18 +853,26 @@ fn file_dialog_windows(kind: FileDialog, name: &str) -> Vec<std::path::PathBuf> 
 
 #[cfg(windows)]
 fn folder_dialog() -> Option<std::path::PathBuf> {
-    use windows::Win32::System::Com::{CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_INPROC_SERVER, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE};
-    use windows::Win32::UI::Shell::{FileOpenDialog, IFileOpenDialog, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, SIGDN_FILESYSPATH};
+    use windows::Win32::System::Com::{
+        CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_INPROC_SERVER,
+        COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+    };
+    use windows::Win32::UI::Shell::{
+        FileOpenDialog, IFileOpenDialog, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
+    };
     // SAFETY: COM on this thread (STA, as the dialog wants), released at the end; the path string freed after copying
     unsafe {
         if CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_err() {
             return None;
         }
         let result = (|| -> windows::core::Result<std::path::PathBuf> {
-            let dialog: IFileOpenDialog = CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+            let dialog: IFileOpenDialog =
+                CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
             let options = dialog.GetOptions()?;
             dialog.SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)?;
-            dialog.SetTitle(windows::core::w!("A map's folder, CustomLevels or CustomWIPLevels"))?;
+            dialog.SetTitle(windows::core::w!(
+                "A map's folder, CustomLevels or CustomWIPLevels"
+            ))?;
             dialog.Show(None)?;
             let item = dialog.GetResult()?;
             let name = item.GetDisplayName(SIGDN_FILESYSPATH)?;
@@ -710,18 +897,29 @@ fn folder_panel(tx: std::sync::mpsc::Sender<Option<std::path::PathBuf>>) {
     panel.setCanChooseDirectories(true);
     panel.setCanChooseFiles(false);
     panel.setAllowsMultipleSelection(false);
-    panel.setMessage(Some(&NSString::from_str("A map's folder, CustomLevels or CustomWIPLevels")));
+    panel.setMessage(Some(&NSString::from_str(
+        "A map's folder, CustomLevels or CustomWIPLevels",
+    )));
     // --dialog-proof: no panel shown, the given folder as its answer
     if let Some(answer) = dialog_proof() {
         log_panel("folder", "MapsFolder", &panel, Some(&panel), &answer);
-        let urls: Vec<objc2::rc::Retained<objc2_foundation::NSURL>> = answer.iter().map(|p| objc2_foundation::NSURL::fileURLWithPath(&NSString::from_str(&p.to_string_lossy()))).collect();
+        let urls: Vec<objc2::rc::Retained<objc2_foundation::NSURL>> = answer
+            .iter()
+            .map(|p| {
+                objc2_foundation::NSURL::fileURLWithPath(&NSString::from_str(&p.to_string_lossy()))
+            })
+            .collect();
         let _ = tx.send(url_paths(&urls).into_iter().next());
         return;
     }
     let tx = std::sync::Mutex::new(Some(tx));
     let answered = panel.clone();
     let handler = block2::RcBlock::new(move |response: NSModalResponse| {
-        let path = (response == NSModalResponseOK).then(|| answered.URLs().firstObject()).flatten().and_then(|url| url.path()).map(|p| std::path::PathBuf::from(p.to_string()));
+        let path = (response == NSModalResponseOK)
+            .then(|| answered.URLs().firstObject())
+            .flatten()
+            .and_then(|url| url.path())
+            .map(|p| std::path::PathBuf::from(p.to_string()));
         if let Some(tx) = tx.lock().ok().and_then(|mut t| t.take()) {
             let _ = tx.send(path);
         }
@@ -738,11 +936,26 @@ fn folder_dialog() -> Option<std::path::PathBuf> {
 mod shell {
     #[link(name = "shell32")]
     extern "system" {
-        pub fn ShellExecuteW(hwnd: isize, op: *const u16, file: *const u16, params: *const u16, dir: *const u16, show: i32) -> isize;
+        pub fn ShellExecuteW(
+            hwnd: isize,
+            op: *const u16,
+            file: *const u16,
+            params: *const u16,
+            dir: *const u16,
+            show: i32,
+        ) -> isize;
     }
     #[link(name = "advapi32")]
     extern "system" {
-        pub fn RegGetValueW(key: isize, sub: *const u16, value: *const u16, flags: u32, kind: *mut u32, data: *mut u16, bytes: *mut u32) -> i32;
+        pub fn RegGetValueW(
+            key: isize,
+            sub: *const u16,
+            value: *const u16,
+            flags: u32,
+            kind: *mut u32,
+            data: *mut u16,
+            bytes: *mut u32,
+        ) -> i32;
     }
     pub const HKEY_CURRENT_USER: isize = 0x8000_0001u32 as i32 as isize;
     pub const RRF_RT_REG_SZ: u32 = 0x2;
@@ -762,7 +975,14 @@ pub fn open_url(url: &str) {
     let (op, file) = (wide("open"), wide(url));
     // SAFETY: NUL-terminated wide strings that live through the call
     unsafe {
-        shell::ShellExecuteW(0, op.as_ptr(), file.as_ptr(), std::ptr::null(), std::ptr::null(), 1);
+        shell::ShellExecuteW(
+            0,
+            op.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            1,
+        );
     }
 }
 
@@ -773,7 +993,9 @@ pub fn open_url(url: &str) {
         return;
     }
     if let Ok(mut child) = std::process::Command::new("/usr/bin/open").arg(url).spawn() {
-        let _ = std::thread::Builder::new().name("open".into()).spawn(move || child.wait());
+        let _ = std::thread::Builder::new()
+            .name("open".into())
+            .spawn(move || child.wait());
     }
 }
 
@@ -816,7 +1038,16 @@ pub fn open_settings(uri: &str) -> bool {
     }
     let (op, file) = (wide("open"), wide(uri));
     // SAFETY: NUL-terminated wide strings that live through the call; > 32 is success
-    unsafe { shell::ShellExecuteW(0, op.as_ptr(), file.as_ptr(), std::ptr::null(), std::ptr::null(), 1) > 32 }
+    unsafe {
+        shell::ShellExecuteW(
+            0,
+            op.as_ptr(),
+            file.as_ptr(),
+            std::ptr::null(),
+            std::ptr::null(),
+            1,
+        ) > 32
+    }
 }
 
 /// A REG_SZ value under HKEY_CURRENT_USER (Steam's SteamPath).
@@ -826,7 +1057,17 @@ pub fn user_registry_text(sub: &str, value: &str) -> Option<String> {
     let mut buf = vec![0u16; 1024];
     let mut bytes = (buf.len() * 2) as u32;
     // SAFETY: the buffer's size in bytes is passed; the value is NUL-terminated by RegGetValueW
-    let r = unsafe { shell::RegGetValueW(shell::HKEY_CURRENT_USER, s.as_ptr(), v.as_ptr(), shell::RRF_RT_REG_SZ, std::ptr::null_mut(), buf.as_mut_ptr(), &mut bytes) };
+    let r = unsafe {
+        shell::RegGetValueW(
+            shell::HKEY_CURRENT_USER,
+            s.as_ptr(),
+            v.as_ptr(),
+            shell::RRF_RT_REG_SZ,
+            std::ptr::null_mut(),
+            buf.as_mut_ptr(),
+            &mut bytes,
+        )
+    };
     if r != 0 {
         return None;
     }
@@ -842,7 +1083,10 @@ static OPENED: std::sync::Mutex<Vec<PathBuf>> = std::sync::Mutex::new(Vec::new()
 pub fn take_opened_files() -> Vec<PathBuf> {
     #[cfg(target_vendor = "apple")]
     {
-        OPENED.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default()
+        OPENED
+            .lock()
+            .map(|mut v| std::mem::take(&mut *v))
+            .unwrap_or_default()
     }
     #[cfg(not(target_vendor = "apple"))]
     {
@@ -857,7 +1101,10 @@ static OPENED_URLS: std::sync::Mutex<Vec<String>> = std::sync::Mutex::new(Vec::n
 pub fn take_opened_urls() -> Vec<String> {
     #[cfg(target_vendor = "apple")]
     {
-        OPENED_URLS.lock().map(|mut v| std::mem::take(&mut *v)).unwrap_or_default()
+        OPENED_URLS
+            .lock()
+            .map(|mut v| std::mem::take(&mut *v))
+            .unwrap_or_default()
     }
     #[cfg(not(target_vendor = "apple"))]
     {
@@ -931,12 +1178,21 @@ mod open_docs {
                 let _: () = msg_send![&*manager, setEventHandler: &*handler, andSelector: objc2::sel!(handleGetURL:withReply:), forEventClass: 0x4755_524cu32, andEventID: 0x4755_524cu32];
                 std::mem::forget(handler);
             }
-            println!("{}", serde_json::json!({"event": "openDocumentsHandler", "installed": true, "getUrl": true}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "openDocumentsHandler", "installed": true, "getUrl": true})
+            );
         });
         // SAFETY: AppKit's constant notification name; the observer (kept for the process) runs the block on the
         // posting (main) thread
         unsafe {
-            let observer = NSNotificationCenter::defaultCenter().addObserverForName_object_queue_usingBlock(Some(objc2_app_kit::NSApplicationWillFinishLaunchingNotification), None, None, &block);
+            let observer = NSNotificationCenter::defaultCenter()
+                .addObserverForName_object_queue_usingBlock(
+                    Some(objc2_app_kit::NSApplicationWillFinishLaunchingNotification),
+                    None,
+                    None,
+                    &block,
+                );
             std::mem::forget(observer);
         }
     }
@@ -993,13 +1249,27 @@ impl Drop for Mapped {
 pub fn map_file(path: &std::path::Path) -> Option<std::sync::Arc<dyn AsRef<[u8]> + Send + Sync>> {
     use std::os::fd::AsRawFd;
     let file = std::fs::File::open(path).ok()?;
-    let len = usize::try_from(file.metadata().ok()?.len()).ok().filter(|&l| l > 0)?;
+    let len = usize::try_from(file.metadata().ok()?.len())
+        .ok()
+        .filter(|&l| l > 0)?;
     // SAFETY: a private read-only mapping of the whole open file; it stays valid after the descriptor closes
-    let ptr = unsafe { libc::mmap(std::ptr::null_mut(), len, libc::PROT_READ, libc::MAP_PRIVATE, file.as_raw_fd(), 0) };
+    let ptr = unsafe {
+        libc::mmap(
+            std::ptr::null_mut(),
+            len,
+            libc::PROT_READ,
+            libc::MAP_PRIVATE,
+            file.as_raw_fd(),
+            0,
+        )
+    };
     if ptr == libc::MAP_FAILED {
         return None;
     }
-    Some(std::sync::Arc::new(Mapped { ptr: ptr as *const u8, len }))
+    Some(std::sync::Arc::new(Mapped {
+        ptr: ptr as *const u8,
+        len,
+    }))
 }
 
 #[cfg(test)]
@@ -1010,18 +1280,47 @@ mod tests {
     #[test]
     fn panels_as_the_dialogs() {
         use FileDialog as F;
-        let all = [F::OpenReplays, F::ImportSettings, F::ExportSettings, F::ImportHsv, F::ExportHsv, F::OpenPlaylist, F::HitSound, F::StartReplays, F::StartMaps];
+        let all = [
+            F::OpenReplays,
+            F::ImportSettings,
+            F::ExportSettings,
+            F::ImportHsv,
+            F::ExportHsv,
+            F::OpenPlaylist,
+            F::HitSound,
+            F::StartReplays,
+            F::StartMaps,
+        ];
         for k in all {
             let s = panel_spec(k, "");
-            assert!(!s.title.is_empty() && !s.types.is_empty() && s.files, "{k:?}");
-            assert_eq!(s.save, matches!(k, F::ExportSettings | F::ExportHsv), "{k:?}");
+            assert!(
+                !s.title.is_empty() && !s.types.is_empty() && s.files,
+                "{k:?}"
+            );
+            assert_eq!(
+                s.save,
+                matches!(k, F::ExportSettings | F::ExportHsv),
+                "{k:?}"
+            );
             assert_eq!(s.name.is_some(), s.save, "{k:?}");
         }
         let start = panel_spec(F::StartReplays, "");
-        assert!(start.dirs && start.multiple && ["bsor", "bsortemp", "zip", "bplist", "bsorlist"].iter().all(|t| start.types.contains(t)));
+        assert!(
+            start.dirs
+                && start.multiple
+                && ["bsor", "bsortemp", "zip", "bplist", "bsorlist"]
+                    .iter()
+                    .all(|t| start.types.contains(t))
+        );
         assert!(panel_spec(F::StartMaps, "").dirs);
         assert_eq!(panel_spec(F::HitSound, "").types, &["mp3", "wav", "ogg"]);
-        assert_eq!(panel_spec(F::ExportHsv, "Mine.json").name.as_deref(), Some("Mine.json"));
-        assert_eq!(panel_spec(F::ExportSettings, "").name.as_deref(), Some("web-replays-settings.json"));
+        assert_eq!(
+            panel_spec(F::ExportHsv, "Mine.json").name.as_deref(),
+            Some("Mine.json")
+        );
+        assert_eq!(
+            panel_spec(F::ExportSettings, "").name.as_deref(),
+            Some("web-replays-settings.json")
+        );
     }
 }

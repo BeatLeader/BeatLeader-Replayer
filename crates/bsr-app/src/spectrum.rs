@@ -9,7 +9,13 @@ pub const ROWS: usize = 128;
 const FFT_SIZE: usize = 1024;
 const FLOOR_DB: f64 = 60.0;
 
-const RAMP: [(f64, [f64; 4]); 5] = [(0.0, [12.0, 11.0, 20.0, 0.0]), (0.3, [64.0, 34.0, 120.0, 150.0]), (0.55, [142.0, 84.0, 233.0, 210.0]), (0.8, [232.0, 49.0, 125.0, 240.0]), (1.0, [255.0, 214.0, 232.0, 255.0])];
+const RAMP: [(f64, [f64; 4]); 5] = [
+    (0.0, [12.0, 11.0, 20.0, 0.0]),
+    (0.3, [64.0, 34.0, 120.0, 150.0]),
+    (0.55, [142.0, 84.0, 233.0, 210.0]),
+    (0.8, [232.0, 49.0, 125.0, 240.0]),
+    (1.0, [255.0, 214.0, 232.0, 255.0]),
+];
 
 fn ramp(v: f64) -> [f64; 4] {
     if v <= 0.0 {
@@ -63,15 +69,37 @@ fn fft(re: &mut [f32], im: &mut [f32], cos: &[f32], sin: &[f32]) {
 
 /// RGBA, COLUMNS x ROWS, low frequencies at the bottom.
 pub fn spectrogram(pcm: &[f32], rate: f64) -> Vec<u8> {
-    let (pcm, rate): (Vec<f32>, f64) = if rate <= 32000.0 { (pcm.to_vec(), rate) } else { ((0..pcm.len() / 2).map(|i| (0.5 * (pcm[2 * i] as f64 + pcm[2 * i + 1] as f64)) as f32).collect(), rate / 2.0) };
+    let (pcm, rate): (Vec<f32>, f64) = if rate <= 32000.0 {
+        (pcm.to_vec(), rate)
+    } else {
+        (
+            (0..pcm.len() / 2)
+                .map(|i| (0.5 * (pcm[2 * i] as f64 + pcm[2 * i + 1] as f64)) as f32)
+                .collect(),
+            rate / 2.0,
+        )
+    };
     let size = FFT_SIZE;
     let pi = std::f64::consts::PI;
-    let cos: Vec<f32> = (0..size / 2).map(|k| libm::cos((2.0 * pi * k as f64) / size as f64) as f32).collect();
-    let sin: Vec<f32> = (0..size / 2).map(|k| libm::sin((2.0 * pi * k as f64) / size as f64) as f32).collect();
-    let hann: Vec<f32> = (0..size).map(|i| (0.5 - 0.5 * libm::cos((2.0 * pi * i as f64) / (size - 1) as f64)) as f32).collect();
+    let cos: Vec<f32> = (0..size / 2)
+        .map(|k| libm::cos((2.0 * pi * k as f64) / size as f64) as f32)
+        .collect();
+    let sin: Vec<f32> = (0..size / 2)
+        .map(|k| libm::sin((2.0 * pi * k as f64) / size as f64) as f32)
+        .collect();
+    let hann: Vec<f32> = (0..size)
+        .map(|i| (0.5 - 0.5 * libm::cos((2.0 * pi * i as f64) / (size - 1) as f64)) as f32)
+        .collect();
     let (lo, hi) = (40.0f64, 11000f64.min(rate / 2.0));
     let bin_hz = rate / size as f64;
-    let edges: Vec<usize> = (0..=ROWS).map(|r| ((lo * (hi / lo).powf(r as f64 / ROWS as f64)) / bin_hz).round().min((size / 2 - 1) as f64).max(1.0) as usize).collect();
+    let edges: Vec<usize> = (0..=ROWS)
+        .map(|r| {
+            ((lo * (hi / lo).powf(r as f64 / ROWS as f64)) / bin_hz)
+                .round()
+                .min((size / 2 - 1) as f64)
+                .max(1.0) as usize
+        })
+        .collect();
     let (mut re, mut im) = (vec![0f32; size], vec![0f32; size]);
     let mut power = vec![0f32; COLUMNS * ROWS];
     let mut peak = 1e-12f64;
@@ -81,14 +109,20 @@ pub fn spectrogram(pcm: &[f32], rate: f64) -> Vec<u8> {
         let start = centre - (size / 2) as i64;
         for i in 0..size {
             let j = start + i as i64;
-            re[i] = if j >= 0 && j < span { (pcm[j as usize] as f64 * hann[i] as f64) as f32 } else { 0.0 };
+            re[i] = if j >= 0 && j < span {
+                (pcm[j as usize] as f64 * hann[i] as f64) as f32
+            } else {
+                0.0
+            };
             im[i] = 0.0;
         }
         fft(&mut re, &mut im, &cos, &sin);
         for r in 0..ROWS {
             let a = edges[r];
             let b = (a + 1).max(edges[r + 1]);
-            let sum: f64 = (a..b).map(|k| re[k] as f64 * re[k] as f64 + im[k] as f64 * im[k] as f64).sum();
+            let sum: f64 = (a..b)
+                .map(|k| re[k] as f64 * re[k] as f64 + im[k] as f64 * im[k] as f64)
+                .sum();
             let p = (sum / (b - a) as f64) as f32;
             power[c * ROWS + r] = p;
             if p as f64 > peak {

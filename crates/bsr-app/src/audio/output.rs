@@ -22,7 +22,12 @@ impl WavWriter {
     pub fn create(path: PathBuf, rate: u32) -> std::io::Result<WavWriter> {
         let mut file = std::io::BufWriter::new(std::fs::File::create(&path)?);
         file.write_all(&Self::header(rate, 0))?;
-        Ok(WavWriter { file, path, frames: 0, rate })
+        Ok(WavWriter {
+            file,
+            path,
+            frames: 0,
+            rate,
+        })
     }
 
     fn header(rate: u32, frames: u64) -> Vec<u8> {
@@ -65,8 +70,14 @@ impl WavWriter {
 }
 
 pub enum Output {
-    Null { stop: Arc<AtomicBool>, thread: Option<std::thread::JoinHandle<Option<WavWriter>>> },
-    Device { stream: cpal::Stream, wav: Arc<Mutex<Option<WavWriter>>> },
+    Null {
+        stop: Arc<AtomicBool>,
+        thread: Option<std::thread::JoinHandle<Option<WavWriter>>>,
+    },
+    Device {
+        stream: cpal::Stream,
+        wav: Arc<Mutex<Option<WavWriter>>>,
+    },
 }
 
 /// The null device's rate: the usual WASAPI mix rate.
@@ -105,18 +116,30 @@ pub fn null(mut mixer: Mixer, epoch: Instant, wav: Option<WavWriter>) -> Output 
             wav
         })
         .expect("the audio thread");
-    Output::Null { stop, thread: Some(thread) }
+    Output::Null {
+        stop,
+        thread: Some(thread),
+    }
 }
 
 /// The default output device, its rate and channels.
-pub fn device(make: impl FnOnce(f64) -> Mixer, epoch: Instant, wav_path: Option<PathBuf>) -> Result<(Output, u32, u16), String> {
+pub fn device(
+    make: impl FnOnce(f64) -> Mixer,
+    epoch: Instant,
+    wav_path: Option<PathBuf>,
+) -> Result<(Output, u32, u16), String> {
     use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
     let host = cpal::default_host();
-    let device = host.default_output_device().ok_or("no audio output device")?;
+    let device = host
+        .default_output_device()
+        .ok_or("no audio output device")?;
     let supported = device.default_output_config().map_err(|e| e.to_string())?;
     // WASAPI shared mode mixes in f32
     if supported.sample_format() != cpal::SampleFormat::F32 {
-        return Err(format!("the output device mixes {:?}, not f32", supported.sample_format()));
+        return Err(format!(
+            "the output device mixes {:?}, not f32",
+            supported.sample_format()
+        ));
     }
     let rate = supported.sample_rate() as u32;
     let channels = supported.channels() as u16;
@@ -134,11 +157,19 @@ pub fn device(make: impl FnOnce(f64) -> Mixer, epoch: Instant, wav_path: Option<
             move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
                 let ts = info.timestamp();
                 // the playback instant's lead over the callback, moved onto the app's clock
-                let ahead = ts.playback.saturating_duration_since(ts.callback).as_secs_f64();
+                let ahead = ts
+                    .playback
+                    .saturating_duration_since(ts.callback)
+                    .as_secs_f64();
                 let playback = Instant::now().duration_since(epoch).as_secs_f64() + ahead;
                 tap.clear();
                 let recording = tap_wav.try_lock().map(|w| w.is_some()).unwrap_or(false);
-                mixer.render(data, channels as usize, playback, recording.then_some(&mut tap));
+                mixer.render(
+                    data,
+                    channels as usize,
+                    playback,
+                    recording.then_some(&mut tap),
+                );
                 if recording {
                     if let Ok(mut w) = tap_wav.try_lock() {
                         if let Some(w) = w.as_mut() {

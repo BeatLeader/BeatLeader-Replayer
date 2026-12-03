@@ -23,13 +23,21 @@ pub fn threads() -> Vec<(String, f64)> {
     let tick = unsafe { libc::sysconf(libc::_SC_CLK_TCK) };
     let tick = if tick > 0 { tick as f64 } else { 100.0 };
     let mut out = Vec::new();
-    let Ok(dir) = std::fs::read_dir("/proc/self/task") else { return out };
+    let Ok(dir) = std::fs::read_dir("/proc/self/task") else {
+        return out;
+    };
     for e in dir.flatten() {
         let p = e.path();
-        let name = std::fs::read_to_string(p.join("comm")).map(|s| s.trim_end().to_owned()).unwrap_or_default();
-        let Ok(stat) = std::fs::read_to_string(p.join("stat")) else { continue };
+        let name = std::fs::read_to_string(p.join("comm"))
+            .map(|s| s.trim_end().to_owned())
+            .unwrap_or_default();
+        let Ok(stat) = std::fs::read_to_string(p.join("stat")) else {
+            continue;
+        };
         // the fields after the command's closing parenthesis: state is field 3, utime 14, stime 15
-        let Some(rest) = stat.rfind(')').map(|i| &stat[i + 1..]) else { continue };
+        let Some(rest) = stat.rfind(')').map(|i| &stat[i + 1..]) else {
+            continue;
+        };
         let f: Vec<&str> = rest.split_whitespace().collect();
         let ticks = |i: usize| f.get(i).and_then(|v| v.parse::<f64>().ok()).unwrap_or(0.0);
         out.push((name, (ticks(11) + ticks(12)) / tick * 1000.0));
@@ -54,15 +62,23 @@ thread_local! {
 /// A Wayland window's own connection's clipboard; else X11's, made at the first use.
 pub fn init_clipboard(window: &winit::window::Window) {
     use winit::raw_window_handle::{HasDisplayHandle, RawDisplayHandle};
-    let Ok(h) = window.display_handle() else { return };
+    let Ok(h) = window.display_handle() else {
+        return;
+    };
     if let RawDisplayHandle::Wayland(w) = h.as_raw() {
         // SAFETY: winit's wl_display, alive while the event loop lives; drop_clipboard ends the clipboard's worker
         // before main drops the event loop
         let c = unsafe { smithay_clipboard::Clipboard::new(w.display.as_ptr()) };
         CLIP.with(|cell| *cell.borrow_mut() = Some(Clip::Wayland(c)));
-        println!("{}", serde_json::json!({"event": "clipboard", "via": "wayland"}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "clipboard", "via": "wayland"})
+        );
     } else {
-        println!("{}", serde_json::json!({"event": "clipboard", "via": "x11"}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "clipboard", "via": "x11"})
+        );
     }
 }
 
@@ -89,7 +105,10 @@ fn with_clip<T>(f: impl FnOnce(&mut Clip) -> Option<T>) -> Option<T> {
 
 pub fn clipboard_text() -> Option<String> {
     with_clip(|c| match c {
-        Clip::Wayland(w) => w.load().map_err(|e| eprintln!("clipboard (wayland): {e}")).ok(),
+        Clip::Wayland(w) => w
+            .load()
+            .map_err(|e| eprintln!("clipboard (wayland): {e}"))
+            .ok(),
         Clip::X11(x) => x.get_text().ok(),
     })
 }
@@ -100,7 +119,10 @@ pub fn set_clipboard_text(text: &str) {
             w.store(text.to_owned());
             Some(())
         }
-        Clip::X11(x) => x.set_text(text.to_owned()).map_err(|e| eprintln!("clipboard: {e}")).ok(),
+        Clip::X11(x) => x
+            .set_text(text.to_owned())
+            .map_err(|e| eprintln!("clipboard: {e}"))
+            .ok(),
     });
 }
 
@@ -108,11 +130,23 @@ pub fn set_clipboard_text(text: &str) {
 /// release sent with XSendEvent, which winit turns into ModifiersChanged and KeyboardInput like a real key's. Keys like
 /// "ctrl+v", "Return" (X keysym names after the modifiers).
 pub fn x11_proof_input(window: &winit::window::Window, spec: &str) -> Result<(), String> {
-    use winit::raw_window_handle::{HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle};
+    use winit::raw_window_handle::{
+        HasDisplayHandle, HasWindowHandle, RawDisplayHandle, RawWindowHandle,
+    };
     use x11_dl::xlib;
-    let RawDisplayHandle::Xlib(d) = window.display_handle().map_err(|e| e.to_string())?.as_raw() else { return Err("not an X11 window".into()) };
-    let RawWindowHandle::Xlib(w) = window.window_handle().map_err(|e| e.to_string())?.as_raw() else { return Err("not an X11 window".into()) };
-    let display = d.display.ok_or("no Xlib display")?.as_ptr().cast::<xlib::Display>();
+    let RawDisplayHandle::Xlib(d) = window.display_handle().map_err(|e| e.to_string())?.as_raw()
+    else {
+        return Err("not an X11 window".into());
+    };
+    let RawWindowHandle::Xlib(w) = window.window_handle().map_err(|e| e.to_string())?.as_raw()
+    else {
+        return Err("not an X11 window".into());
+    };
+    let display = d
+        .display
+        .ok_or("no Xlib display")?
+        .as_ptr()
+        .cast::<xlib::Display>();
     let win = w.window;
     let x = xlib::Xlib::open().map_err(|e| e.to_string())?;
     // SAFETY: winit's own Xlib display and window, used on the main thread (the event loop's), as winit itself does
@@ -141,7 +175,23 @@ pub fn x11_proof_input(window: &winit::window::Window, spec: &str) -> Result<(),
         }
         let root = (x.XDefaultRootWindow)(display);
         for ty in [xlib::KeyPress, xlib::KeyRelease] {
-            let key = xlib::XKeyEvent { type_: ty, serial: 0, send_event: xlib::True, display, window: win, root, subwindow: 0, time: xlib::CurrentTime, x: 10, y: 10, x_root: 10, y_root: 10, state, keycode: u32::from(code), same_screen: xlib::True };
+            let key = xlib::XKeyEvent {
+                type_: ty,
+                serial: 0,
+                send_event: xlib::True,
+                display,
+                window: win,
+                root,
+                subwindow: 0,
+                time: xlib::CurrentTime,
+                x: 10,
+                y: 10,
+                x_root: 10,
+                y_root: 10,
+                state,
+                keycode: u32::from(code),
+                same_screen: xlib::True,
+            };
             let mut ev = xlib::XEvent { key };
             // mask 0: the event goes to the window's creator, this app
             (x.XSendEvent)(display, win, xlib::False, 0, &mut ev);
@@ -158,7 +208,9 @@ pub fn open_url(url: &str) {
     }
     match std::process::Command::new("xdg-open").arg(url).spawn() {
         Ok(mut child) => {
-            let _ = std::thread::Builder::new().name("xdg-open".into()).spawn(move || child.wait());
+            let _ = std::thread::Builder::new()
+                .name("xdg-open".into())
+                .spawn(move || child.wait());
         }
         Err(e) => eprintln!("xdg-open: {e}"),
     }
@@ -176,7 +228,10 @@ pub fn set_portal_parent(window: &winit::window::Window) {
         Ok(RawWindowHandle::Xcb(h)) => format!("x11:{:x}", h.window.get()),
         _ => String::new(),
     };
-    println!("{}", serde_json::json!({"event": "portalParent", "parent": parent}));
+    println!(
+        "{}",
+        serde_json::json!({"event": "portalParent", "parent": parent})
+    );
     if let Ok(mut p) = PORTAL_PARENT.lock() {
         *p = parent;
     }
@@ -196,8 +251,20 @@ pub struct PortalSpec {
 /// Windows' titles and filters; a map's folder is picked by its Info.dat as on Windows (the portal picks files or
 /// folders, not both). `None`: the folder dialog.
 pub fn portal_spec(kind: Option<FileDialog>, name: &str) -> PortalSpec {
-    let open = |title: &'static str, filters: Vec<(&'static str, Vec<&'static str>)>, multiple: bool| PortalSpec { save: false, title, filters, multiple, directory: false, name: None };
-    let info = ("A map's folder (its Info.dat)", vec!["Info.dat", "info.dat"]);
+    let open = |title: &'static str,
+                filters: Vec<(&'static str, Vec<&'static str>)>,
+                multiple: bool| PortalSpec {
+        save: false,
+        title,
+        filters,
+        multiple,
+        directory: false,
+        name: None,
+    };
+    let info = (
+        "A map's folder (its Info.dat)",
+        vec!["Info.dat", "info.dat"],
+    );
     match kind {
         None => PortalSpec { save: false, title: "A map's folder, CustomLevels or CustomWIPLevels", filters: Vec::new(), multiple: false, directory: true, name: None },
         Some(FileDialog::ExportSettings) => PortalSpec { save: true, title: "Export settings", filters: vec![("Settings (*.json)", vec!["*.json"])], multiple: false, directory: false, name: Some("web-replays-settings.json".into()) },
@@ -216,7 +283,11 @@ pub fn portal_spec(kind: Option<FileDialog>, name: &str) -> PortalSpec {
 pub fn uri_path(uri: &str) -> Option<PathBuf> {
     let rest = uri.strip_prefix("file://")?;
     // a host part, if any: file://localhost/path
-    let rest = if rest.starts_with('/') { rest } else { &rest[rest.find('/')?..] };
+    let rest = if rest.starts_with('/') {
+        rest
+    } else {
+        &rest[rest.find('/')?..]
+    };
     let b = rest.as_bytes();
     let mut out = Vec::with_capacity(b.len());
     let mut i = 0;
@@ -254,7 +325,10 @@ const DEST: &str = "org.freedesktop.portal.Desktop";
 const DESKTOP: &str = "/org/freedesktop/portal/desktop";
 
 /// The options a spec sends (a{sv}).
-fn options<'a>(spec: &'a PortalSpec, token: &'a str) -> HashMap<&'static str, zbus::zvariant::Value<'a>> {
+fn options<'a>(
+    spec: &'a PortalSpec,
+    token: &'a str,
+) -> HashMap<&'static str, zbus::zvariant::Value<'a>> {
     use zbus::zvariant::Value;
     let mut o: HashMap<&'static str, Value<'a>> = HashMap::new();
     o.insert("handle_token", Value::from(token));
@@ -266,7 +340,16 @@ fn options<'a>(spec: &'a PortalSpec, token: &'a str) -> HashMap<&'static str, zb
         o.insert("directory", Value::from(true));
     }
     if !spec.filters.is_empty() {
-        let filters: Vec<(String, Vec<(u32, String)>)> = spec.filters.iter().map(|(n, globs)| ((*n).to_owned(), globs.iter().map(|g| (0u32, (*g).to_owned())).collect())).collect();
+        let filters: Vec<(String, Vec<(u32, String)>)> = spec
+            .filters
+            .iter()
+            .map(|(n, globs)| {
+                (
+                    (*n).to_owned(),
+                    globs.iter().map(|g| (0u32, (*g).to_owned())).collect(),
+                )
+            })
+            .collect();
         o.insert("current_filter", Value::from(filters[0].clone()));
         o.insert("filters", Value::from(filters));
     }
@@ -283,20 +366,31 @@ fn spec_json(method: &str, parent: &str, spec: &PortalSpec) -> serde_json::Value
 
 /// The chosen paths (none: cancelled, closed, or no portal); blocks the caller's thread. `proof`: --dialog-proof's
 /// answer, logged and returned without a request, or `portal:<s>`: the real dialog, closed by the app after s seconds.
-pub fn portal_dialog(kind: Option<FileDialog>, name: &str, proof: Option<Vec<PathBuf>>) -> Vec<PathBuf> {
+pub fn portal_dialog(
+    kind: Option<FileDialog>,
+    name: &str,
+    proof: Option<Vec<PathBuf>>,
+) -> Vec<PathBuf> {
     let spec = portal_spec(kind, name);
     let method = if spec.save { "SaveFile" } else { "OpenFile" };
     let parent = PORTAL_PARENT.lock().map(|p| p.clone()).unwrap_or_default();
     let dialog = kind.map_or_else(|| "MapsFolder".to_owned(), |k| format!("{k:?}"));
     let mut real_for = None;
     if let Some(answer) = proof {
-        let secs = answer.first().and_then(|p| p.to_str()).and_then(|s| s.strip_prefix("portal:")).and_then(|s| s.parse::<f64>().ok());
+        let secs = answer
+            .first()
+            .and_then(|p| p.to_str())
+            .and_then(|s| s.strip_prefix("portal:"))
+            .and_then(|s| s.parse::<f64>().ok());
         match secs {
             Some(s) => real_for = Some(s),
             None => {
                 let uris: Vec<String> = answer.iter().map(|p| file_uri(p)).collect();
                 let paths: Vec<PathBuf> = uris.iter().filter_map(|u| uri_path(u)).collect();
-                println!("{}", serde_json::json!({"event": "dialogProof", "dialog": dialog, "portal": spec_json(method, &parent, &spec), "shown": false, "uris": uris, "answer": paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>()}));
+                println!(
+                    "{}",
+                    serde_json::json!({"event": "dialogProof", "dialog": dialog, "portal": spec_json(method, &parent, &spec), "shown": false, "uris": uris, "answer": paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>()})
+                );
                 return paths;
             }
         }
@@ -305,36 +399,73 @@ pub fn portal_dialog(kind: Option<FileDialog>, name: &str, proof: Option<Vec<Pat
         Ok(p) => p,
         Err(e) => {
             eprintln!("file dialog ({dialog}): the desktop portal: {e}");
-            println!("{}", serde_json::json!({"event": "dialogPortal", "dialog": dialog, "error": e}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "dialogPortal", "dialog": dialog, "error": e})
+            );
             Vec::new()
         }
     }
 }
 
-fn portal_call(spec: &PortalSpec, method: &str, parent: &str, dialog: &str, close_after: Option<f64>) -> Result<Vec<PathBuf>, String> {
+fn portal_call(
+    spec: &PortalSpec,
+    method: &str,
+    parent: &str,
+    dialog: &str,
+    close_after: Option<f64>,
+) -> Result<Vec<PathBuf>, String> {
     use zbus::blocking::{Connection, Proxy};
     use zbus::zvariant::{OwnedObjectPath, OwnedValue};
     static SERIAL: std::sync::atomic::AtomicU32 = std::sync::atomic::AtomicU32::new(0);
     let e = |e: zbus::Error| e.to_string();
     let conn = Connection::session().map_err(e)?;
-    let token = format!("bsr{}_{}", std::process::id(), SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed));
+    let token = format!(
+        "bsr{}_{}",
+        std::process::id(),
+        SERIAL.fetch_add(1, std::sync::atomic::Ordering::Relaxed)
+    );
     // the request's object path is known before the call (the sender's unique name, ':' dropped and '.' as '_', and
     // the token): its Response is subscribed to first, so it cannot come before the subscription
-    let unique = conn.unique_name().map(|u| u.as_str().trim_start_matches(':').replace('.', "_")).ok_or("no unique name")?;
+    let unique = conn
+        .unique_name()
+        .map(|u| u.as_str().trim_start_matches(':').replace('.', "_"))
+        .ok_or("no unique name")?;
     let expected = format!("{DESKTOP}/request/{unique}/{token}");
-    let request = Proxy::new(&conn, DEST, expected.as_str(), "org.freedesktop.portal.Request").map_err(e)?;
+    let request = Proxy::new(
+        &conn,
+        DEST,
+        expected.as_str(),
+        "org.freedesktop.portal.Request",
+    )
+    .map_err(e)?;
     let mut responses = request.receive_signal("Response").map_err(e)?;
-    let chooser = Proxy::new(&conn, DEST, DESKTOP, "org.freedesktop.portal.FileChooser").map_err(e)?;
+    let chooser =
+        Proxy::new(&conn, DEST, DESKTOP, "org.freedesktop.portal.FileChooser").map_err(e)?;
     let opts = options(spec, &token);
     let at = std::time::Instant::now();
-    let handle: OwnedObjectPath = chooser.call(method, &(parent, spec.title, opts)).map_err(e)?;
-    println!("{}", serde_json::json!({"event": "dialogPortal", "dialog": dialog, "method": method, "handle": handle.as_str(), "expected": handle.as_str() == expected, "portal": spec_json(method, parent, spec), "shown": true}));
+    let handle: OwnedObjectPath = chooser
+        .call(method, &(parent, spec.title, opts))
+        .map_err(e)?;
+    println!(
+        "{}",
+        serde_json::json!({"event": "dialogPortal", "dialog": dialog, "method": method, "handle": handle.as_str(), "expected": handle.as_str() == expected, "portal": spec_json(method, parent, spec), "shown": true})
+    );
     if let Some(secs) = close_after {
         // the real dialog stays up for `secs`, then the app closes it itself
         std::thread::sleep(std::time::Duration::from_secs_f64(secs));
-        let req = Proxy::new(&conn, DEST, handle.as_str(), "org.freedesktop.portal.Request").map_err(e)?;
+        let req = Proxy::new(
+            &conn,
+            DEST,
+            handle.as_str(),
+            "org.freedesktop.portal.Request",
+        )
+        .map_err(e)?;
         let closed: Result<(), zbus::Error> = req.call("Close", &());
-        println!("{}", serde_json::json!({"event": "dialogPortal", "dialog": dialog, "closed": closed.is_ok(), "error": closed.err().map(|x| x.to_string()), "afterMs": (at.elapsed().as_secs_f64() * 1000.0).round()}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "dialogPortal", "dialog": dialog, "closed": closed.is_ok(), "error": closed.err().map(|x| x.to_string()), "afterMs": (at.elapsed().as_secs_f64() * 1000.0).round()})
+        );
         return Ok(Vec::new());
     }
     // an older portal names another request path: wait on that one
@@ -342,21 +473,44 @@ fn portal_call(spec: &PortalSpec, method: &str, parent: &str, dialog: &str, clos
     let signals: &mut zbus::blocking::proxy::SignalIterator<'_> = if handle.as_str() == expected {
         &mut responses
     } else {
-        let p = Proxy::new(&conn, DEST, handle.as_str(), "org.freedesktop.portal.Request").map_err(e)?;
+        let p = Proxy::new(
+            &conn,
+            DEST,
+            handle.as_str(),
+            "org.freedesktop.portal.Request",
+        )
+        .map_err(e)?;
         other = p.receive_signal("Response").map_err(e)?;
         &mut other
     };
     let msg = signals.next().ok_or("the portal's connection closed")?;
-    let (code, results): (u32, HashMap<String, OwnedValue>) = msg.body().deserialize().map_err(e)?;
-    let uris: Vec<String> = results.get("uris").and_then(|v| v.try_clone().ok()).and_then(|v| Vec::<String>::try_from(v).ok()).unwrap_or_default();
-    println!("{}", serde_json::json!({"event": "dialogPortal", "dialog": dialog, "response": code, "uris": uris, "ms": (at.elapsed().as_secs_f64() * 1000.0).round()}));
-    Ok(if code == 0 { uris.iter().filter_map(|u| uri_path(u)).collect() } else { Vec::new() })
+    let (code, results): (u32, HashMap<String, OwnedValue>) =
+        msg.body().deserialize().map_err(e)?;
+    let uris: Vec<String> = results
+        .get("uris")
+        .and_then(|v| v.try_clone().ok())
+        .and_then(|v| Vec::<String>::try_from(v).ok())
+        .unwrap_or_default();
+    println!(
+        "{}",
+        serde_json::json!({"event": "dialogPortal", "dialog": dialog, "response": code, "uris": uris, "ms": (at.elapsed().as_secs_f64() * 1000.0).round()})
+    );
+    Ok(if code == 0 {
+        uris.iter().filter_map(|u| uri_path(u)).collect()
+    } else {
+        Vec::new()
+    })
 }
 
 /// fontconfig's best match for `pattern` (fc-match): the file, the face index (the low 16 bits; a variable font's
 /// named instance in the high ones), the family, the languages it covers.
 pub fn font_match(pattern: &str) -> Option<(PathBuf, u32, String, String)> {
-    let out = std::process::Command::new("fc-match").arg("-f").arg("%{file}\\n%{index}\\n%{family[0]}\\n%{lang}\\n").arg(pattern).output().ok()?;
+    let out = std::process::Command::new("fc-match")
+        .arg("-f")
+        .arg("%{file}\\n%{index}\\n%{family[0]}\\n%{lang}\\n")
+        .arg(pattern)
+        .output()
+        .ok()?;
     if !out.status.success() {
         return None;
     }
@@ -382,16 +536,36 @@ mod tests {
     #[test]
     fn portal_specs_as_the_dialogs() {
         use FileDialog as F;
-        for k in [F::OpenReplays, F::ImportSettings, F::ExportSettings, F::ImportHsv, F::ExportHsv, F::OpenPlaylist, F::HitSound, F::StartReplays, F::StartMaps] {
+        for k in [
+            F::OpenReplays,
+            F::ImportSettings,
+            F::ExportSettings,
+            F::ImportHsv,
+            F::ExportHsv,
+            F::OpenPlaylist,
+            F::HitSound,
+            F::StartReplays,
+            F::StartMaps,
+        ] {
             let s = portal_spec(Some(k), "");
-            assert!(!s.title.is_empty() && !s.filters.is_empty() && !s.directory, "{k:?}");
-            assert_eq!(s.save, matches!(k, F::ExportSettings | F::ExportHsv), "{k:?}");
+            assert!(
+                !s.title.is_empty() && !s.filters.is_empty() && !s.directory,
+                "{k:?}"
+            );
+            assert_eq!(
+                s.save,
+                matches!(k, F::ExportSettings | F::ExportHsv),
+                "{k:?}"
+            );
             assert_eq!(s.name.is_some(), s.save, "{k:?}");
         }
         let start = portal_spec(Some(F::StartReplays), "");
         assert!(start.multiple && start.filters[1].1.contains(&"Info.dat"));
         assert!(portal_spec(None, "").directory);
-        assert_eq!(portal_spec(Some(F::ExportHsv), "Mine.json").name.as_deref(), Some("Mine.json"));
+        assert_eq!(
+            portal_spec(Some(F::ExportHsv), "Mine.json").name.as_deref(),
+            Some("Mine.json")
+        );
     }
 
     #[test]
@@ -400,8 +574,14 @@ mod tests {
         let u = file_uri(p);
         assert!(u.starts_with("file:///home/a%20b/"));
         assert_eq!(uri_path(&u).as_deref(), Some(p));
-        assert_eq!(uri_path("file://localhost/tmp/x%2Fy").as_deref(), Some(Path::new("/tmp/x/y")));
+        assert_eq!(
+            uri_path("file://localhost/tmp/x%2Fy").as_deref(),
+            Some(Path::new("/tmp/x/y"))
+        );
         assert_eq!(uri_path("https://x/y"), None);
-        assert_eq!(uri_path("file:///tmp/100%").as_deref(), Some(Path::new("/tmp/100%")));
+        assert_eq!(
+            uri_path("file:///tmp/100%").as_deref(),
+            Some(Path::new("/tmp/100%"))
+        );
     }
 }

@@ -53,7 +53,16 @@ const BLOCK: u32 = 0xA1;
 const BLOCK_DURATION: u32 = 0x9B;
 const REFERENCE_BLOCK: u32 = 0xFB;
 /// The Segment's children: where a Cluster of unknown size ends.
-const TOP: [u32; 8] = [0x114D_9B74, INFO, TRACKS, CLUSTER, 0x1C53_BB6B, 0x1254_C367, 0x1043_A770, 0x1941_A469];
+const TOP: [u32; 8] = [
+    0x114D_9B74,
+    INFO,
+    TRACKS,
+    CLUSTER,
+    0x1C53_BB6B,
+    0x1254_C367,
+    0x1043_A770,
+    0x1941_A469,
+];
 
 /// An element ID at `i` (its marker bits kept, as the IDs are written): (id, its length).
 fn id_at(b: &[u8], i: usize) -> Option<(u32, usize)> {
@@ -106,16 +115,26 @@ fn el_at(b: &[u8], i: usize, to: usize) -> Option<El> {
     if end > to || body > to {
         return None;
     }
-    Some(El { id, body, end, unknown: size.is_none() })
+    Some(El {
+        id,
+        body,
+        end,
+        unknown: size.is_none(),
+    })
 }
 
 fn uint(b: &[u8], e: El) -> u64 {
-    b[e.body..e.end].iter().take(8).fold(0u64, |v, x| (v << 8) | u64::from(*x))
+    b[e.body..e.end]
+        .iter()
+        .take(8)
+        .fold(0u64, |v, x| (v << 8) | u64::from(*x))
 }
 
 fn float(b: &[u8], e: El) -> f64 {
     match e.end - e.body {
-        4 => f64::from(f32::from_be_bytes(b[e.body..e.end].try_into().unwrap_or([0; 4]))),
+        4 => f64::from(f32::from_be_bytes(
+            b[e.body..e.end].try_into().unwrap_or([0; 4]),
+        )),
         8 => f64::from_be_bytes(b[e.body..e.end].try_into().unwrap_or([0; 8])),
         _ => 0.0,
     }
@@ -181,14 +200,21 @@ pub fn demux(b: &[u8]) -> Result<Track, String> {
     let mut track = Track::default();
     let mut number = None;
     let mut default_duration = 0.0;
-    for entry in children(b, tracks.body, tracks.end)?.into_iter().filter(|e| e.id == TRACK_ENTRY) {
+    for entry in children(b, tracks.body, tracks.end)?
+        .into_iter()
+        .filter(|e| e.id == TRACK_ENTRY)
+    {
         let mut t = Track::default();
         let (mut num, mut kind, mut dd) = (0u64, 0u64, 0u64);
         for e in children(b, entry.body, entry.end)? {
             match e.id {
                 TRACK_NUMBER => num = uint(b, e),
                 TRACK_TYPE => kind = uint(b, e),
-                CODEC_ID => t.codec = String::from_utf8_lossy(&b[e.body..e.end]).trim_end_matches('\0').to_owned(),
+                CODEC_ID => {
+                    t.codec = String::from_utf8_lossy(&b[e.body..e.end])
+                        .trim_end_matches('\0')
+                        .to_owned()
+                }
                 CODEC_PRIVATE => t.private = b[e.body..e.end].to_vec(),
                 DEFAULT_DURATION => dd = uint(b, e),
                 VIDEO => {
@@ -227,13 +253,26 @@ pub fn demux(b: &[u8]) -> Result<Track, String> {
     let secs = |tc: i64| tc as f64 * scale / 1e9;
     // the frames: (pts, offset, size, key, a stated duration)
     let mut frames: Vec<(f64, usize, usize, bool, Option<f64>)> = Vec::new();
-    let block = |b: &[u8], body: usize, end: usize, cluster: i64, simple: bool, key_group: bool, dur: Option<f64>, frames: &mut Vec<(f64, usize, usize, bool, Option<f64>)>| -> Result<(), String> {
+    let block = |b: &[u8],
+                 body: usize,
+                 end: usize,
+                 cluster: i64,
+                 simple: bool,
+                 key_group: bool,
+                 dur: Option<f64>,
+                 frames: &mut Vec<(f64, usize, usize, bool, Option<f64>)>|
+     -> Result<(), String> {
         let (tn, tl) = size_at(b, body).ok_or("a broken block")?;
         if tn != Some(number) {
             return Ok(());
         }
         let at = body + tl;
-        let rel = i16::from_be_bytes(b.get(at..at + 2).ok_or("a broken block")?.try_into().unwrap_or([0; 2]));
+        let rel = i16::from_be_bytes(
+            b.get(at..at + 2)
+                .ok_or("a broken block")?
+                .try_into()
+                .unwrap_or([0; 2]),
+        );
         let flags = *b.get(at + 2).ok_or("a broken block")?;
         let key = if simple { flags & 0x80 != 0 } else { key_group };
         let pts = secs(cluster + i64::from(rel));
@@ -261,7 +300,10 @@ pub fn demux(b: &[u8]) -> Result<Track, String> {
                 BLOCK_GROUP => {
                     let g = children(b, e.body, e.end)?;
                     let refs = g.iter().any(|x| x.id == REFERENCE_BLOCK);
-                    let dur = g.iter().find(|x| x.id == BLOCK_DURATION).map(|x| secs(uint(b, *x) as i64));
+                    let dur = g
+                        .iter()
+                        .find(|x| x.id == BLOCK_DURATION)
+                        .map(|x| secs(uint(b, *x) as i64));
                     if let Some(bl) = g.iter().find(|x| x.id == BLOCK) {
                         block(b, bl.body, bl.end, tc, false, !refs, dur, &mut frames)?;
                     }
@@ -279,11 +321,29 @@ pub fn demux(b: &[u8]) -> Result<Track, String> {
         .map(|i| {
             let (pts, offset, size, sync, dur) = frames[i];
             let next = frames.get(i + 1).map(|f| f.0 - pts).filter(|d| *d > 0.0);
-            let dur = dur.filter(|d| *d > 0.0).or(next).unwrap_or(if default_duration > 0.0 { default_duration } else { 1.0 / 30.0 });
-            VSample { offset, size, dts: pts, pts, dur, sync }
+            let dur = dur
+                .filter(|d| *d > 0.0)
+                .or(next)
+                .unwrap_or(if default_duration > 0.0 {
+                    default_duration
+                } else {
+                    1.0 / 30.0
+                });
+            VSample {
+                offset,
+                size,
+                dts: pts,
+                pts,
+                dur,
+                sync,
+            }
         })
         .collect();
-    track.duration = if duration > 0.0 { duration * scale / 1e9 } else { track.samples.last().map_or(0.0, |s| s.pts + s.dur) };
+    track.duration = if duration > 0.0 {
+        duration * scale / 1e9
+    } else {
+        track.samples.last().map_or(0.0, |s| s.pts + s.dur)
+    };
     Ok(track)
 }
 
@@ -327,7 +387,15 @@ pub fn vp9_keyframe(frame: &[u8]) -> Option<Vp9Config> {
     if r.f(8)? != 0x49 || r.f(8)? != 0x83 || r.f(8)? != 0x42 {
         return None;
     }
-    let bit_depth = if profile >= 2 { if r.f(1)? == 1 { 12 } else { 10 } } else { 8 };
+    let bit_depth = if profile >= 2 {
+        if r.f(1)? == 1 {
+            12
+        } else {
+            10
+        }
+    } else {
+        8
+    };
     let color_space = r.f(3)? as u8;
     let (full_range, sx, sy) = if color_space != 7 {
         let range = r.f(1)? == 1;
@@ -347,7 +415,16 @@ pub fn vp9_keyframe(frame: &[u8]) -> Option<Vp9Config> {
     };
     let width = r.f(16)? + 1;
     let height = r.f(16)? + 1;
-    Some(Vp9Config { profile, bit_depth, color_space, full_range, subsampling_x: sx, subsampling_y: sy, width, height })
+    Some(Vp9Config {
+        profile,
+        bit_depth,
+        color_space,
+        full_range,
+        subsampling_x: sx,
+        subsampling_y: sy,
+        width,
+        height,
+    })
 }
 
 /// Most significant bit first.
@@ -407,29 +484,101 @@ mod tests {
     #[test]
     fn reads_the_video_frames() {
         let ebml = el(EBML, &el(0x4282, b"webm"));
-        let info = el(INFO, &[el(TIMECODE_SCALE, &[0x0f, 0x42, 0x40]), el(DURATION, &1000.0f64.to_be_bytes())].concat());
-        let audio = el(TRACK_ENTRY, &[el(TRACK_NUMBER, &[1]), el(TRACK_TYPE, &[2]), el(CODEC_ID, b"A_OPUS")].concat());
+        let info = el(
+            INFO,
+            &[
+                el(TIMECODE_SCALE, &[0x0f, 0x42, 0x40]),
+                el(DURATION, &1000.0f64.to_be_bytes()),
+            ]
+            .concat(),
+        );
+        let audio = el(
+            TRACK_ENTRY,
+            &[
+                el(TRACK_NUMBER, &[1]),
+                el(TRACK_TYPE, &[2]),
+                el(CODEC_ID, b"A_OPUS"),
+            ]
+            .concat(),
+        );
         let colour = el(COLOUR, &[el(0x55B1, &[1]), el(0x55B9, &[1])].concat());
-        let video = el(TRACK_ENTRY, &[el(TRACK_NUMBER, &[2]), el(TRACK_TYPE, &[1]), el(CODEC_ID, b"V_VP9"), el(VIDEO, &[el(PIXEL_WIDTH, &[0x05, 0x00]), el(PIXEL_HEIGHT, &[0x02, 0xd0]), colour].concat())].concat());
+        let video = el(
+            TRACK_ENTRY,
+            &[
+                el(TRACK_NUMBER, &[2]),
+                el(TRACK_TYPE, &[1]),
+                el(CODEC_ID, b"V_VP9"),
+                el(
+                    VIDEO,
+                    &[
+                        el(PIXEL_WIDTH, &[0x05, 0x00]),
+                        el(PIXEL_HEIGHT, &[0x02, 0xd0]),
+                        colour,
+                    ]
+                    .concat(),
+                ),
+            ]
+            .concat(),
+        );
         let tracks = el(TRACKS, &[audio, video].concat());
-        let group = el(BLOCK_GROUP, &[el(BLOCK, &[&[0x82u8, 0, 66, 0][..], &[30u8; 4][..]].concat()), el(REFERENCE_BLOCK, &[0xdf])].concat());
-        let c1 = el(CLUSTER, &[el(TIMECODE, &[0]), simple(2, 0, true, 10, 5), simple(1, 0, true, 99, 3), simple(2, 33, false, 20, 6), group].concat());
-        let c2 = unknown(CLUSTER, &[el(TIMECODE, &[0x03, 0xe8]), simple(2, 0, true, 40, 2), simple(2, 33, false, 50, 3)].concat());
+        let group = el(
+            BLOCK_GROUP,
+            &[
+                el(BLOCK, &[&[0x82u8, 0, 66, 0][..], &[30u8; 4][..]].concat()),
+                el(REFERENCE_BLOCK, &[0xdf]),
+            ]
+            .concat(),
+        );
+        let c1 = el(
+            CLUSTER,
+            &[
+                el(TIMECODE, &[0]),
+                simple(2, 0, true, 10, 5),
+                simple(1, 0, true, 99, 3),
+                simple(2, 33, false, 20, 6),
+                group,
+            ]
+            .concat(),
+        );
+        let c2 = unknown(
+            CLUSTER,
+            &[
+                el(TIMECODE, &[0x03, 0xe8]),
+                simple(2, 0, true, 40, 2),
+                simple(2, 33, false, 50, 3),
+            ]
+            .concat(),
+        );
         let cues = el(0x1C53_BB6B, &[0u8; 4]);
         let seg = el(SEGMENT, &[info, tracks, c1, c2, cues].concat());
         let file = [ebml, seg].concat();
         let t = demux(&file).unwrap();
         assert_eq!((t.codec.as_str(), t.width, t.height), ("V_VP9", 1280, 720));
-        assert_eq!((t.colour.matrix, t.colour.range, t.colour.primaries), (Some(1), Some(1), None));
+        assert_eq!(
+            (t.colour.matrix, t.colour.range, t.colour.primaries),
+            (Some(1), Some(1), None)
+        );
         assert!((t.duration - 1.0).abs() < 1e-9);
-        let got: Vec<(f64, bool, usize)> = t.samples.iter().map(|s| (s.pts, s.sync, s.size)).collect();
-        assert_eq!(got, vec![(0.0, true, 5), (0.033, false, 6), (0.066, false, 4), (1.0, true, 2), (1.033, false, 3)]);
+        let got: Vec<(f64, bool, usize)> =
+            t.samples.iter().map(|s| (s.pts, s.sync, s.size)).collect();
+        assert_eq!(
+            got,
+            vec![
+                (0.0, true, 5),
+                (0.033, false, 6),
+                (0.066, false, 4),
+                (1.0, true, 2),
+                (1.033, false, 3)
+            ]
+        );
         let fills = [10u8, 20, 30, 40, 50];
         for (s, f) in t.samples.iter().zip(fills) {
             assert!(file[s.offset..s.offset + s.size].iter().all(|x| *x == f));
         }
         // each lasts until the next (the last: 1/30 s, nothing else stated)
-        assert!((t.samples[2].dur - 0.934).abs() < 1e-9 && (t.samples[4].dur - 1.0 / 30.0).abs() < 1e-9);
+        assert!(
+            (t.samples[2].dur - 0.934).abs() < 1e-9 && (t.samples[4].dur - 1.0 / 30.0).abs() < 1e-9
+        );
         assert!(demux(b"not a webm").is_err());
     }
 
@@ -445,9 +594,25 @@ mod tests {
         while bits.len() % 8 != 0 {
             bits.push('0');
         }
-        let bytes: Vec<u8> = bits.as_bytes().chunks(8).map(|c| u8::from_str_radix(std::str::from_utf8(c).unwrap(), 2).unwrap()).collect();
+        let bytes: Vec<u8> = bits
+            .as_bytes()
+            .chunks(8)
+            .map(|c| u8::from_str_radix(std::str::from_utf8(c).unwrap(), 2).unwrap())
+            .collect();
         let c = vp9_keyframe(&bytes).unwrap();
-        assert_eq!(c, Vp9Config { profile: 0, bit_depth: 8, color_space: 2, full_range: false, subsampling_x: true, subsampling_y: true, width: 1280, height: 720 });
+        assert_eq!(
+            c,
+            Vp9Config {
+                profile: 0,
+                bit_depth: 8,
+                color_space: 2,
+                full_range: false,
+                subsampling_x: true,
+                subsampling_y: true,
+                width: 1280,
+                height: 720
+            }
+        );
         // an inter frame (frame_type 1)
         assert!(vp9_keyframe(&[0b1000_0110, 0]).is_none());
     }

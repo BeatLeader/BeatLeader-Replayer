@@ -13,9 +13,15 @@ fn main() {
     }
     let kind = args.get(2).map_or("i16", String::as_str);
     let mono = args.iter().any(|a| a == "mono");
-    let every: usize = args.iter().find_map(|a| a.strip_prefix("every=")).and_then(|v| v.parse().ok()).unwrap_or(1).max(1);
+    let every: usize = args
+        .iter()
+        .find_map(|a| a.strip_prefix("every="))
+        .and_then(|v| v.parse().ok())
+        .unwrap_or(1)
+        .max(1);
     let bytes = std::fs::read(&args[0]).expect("read the song");
-    let mut r = lewton::inside_ogg::OggStreamReader::new(std::io::Cursor::new(bytes)).expect("Ogg Vorbis");
+    let mut r =
+        lewton::inside_ogg::OggStreamReader::new(std::io::Cursor::new(bytes)).expect("Ogg Vorbis");
     let channels = r.ident_hdr.audio_channels.max(1) as usize;
     let rate = r.ident_hdr.audio_sample_rate / every as u32;
     let mut frames: Vec<[i16; 2]> = Vec::new();
@@ -61,6 +67,15 @@ fn main() {
     out.extend_from_slice(b"data");
     out.extend_from_slice(&(data.len() as u32).to_le_bytes());
     out.extend_from_slice(&data);
-    std::fs::File::create(&args[1]).and_then(|mut f| f.write_all(&out)).expect("write the WAV");
-    println!("{} frames, {} Hz, {} ch, {kind}: {} bytes -> {}", frames.len(), rate, out_ch, out.len(), args[1]);
+    std::fs::File::create(&args[1])
+        .and_then(|mut f| f.write_all(&out))
+        .expect("write the WAV");
+    println!(
+        "{} frames, {} Hz, {} ch, {kind}: {} bytes -> {}",
+        frames.len(),
+        rate,
+        out_ch,
+        out.len(),
+        args[1]
+    );
 }

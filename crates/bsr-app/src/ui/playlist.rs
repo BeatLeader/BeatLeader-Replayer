@@ -14,37 +14,93 @@ const ROW_H: f32 = 46.0;
 impl Ui {
     /// The playlist's panel at the window's right: collapsed it slides out but its tab, which stays on the window's edge;
     /// with the controls hidden (`hidden`: 1 - their visibility) it goes entirely.
-    pub(super) fn playlist_panel(&mut self, ui: &egui::Ui, screen: Rect, p: &PlaylistView, collapsed: bool, hidden: f32, actions: &mut Vec<Action>) {
+    pub(super) fn playlist_panel(
+        &mut self,
+        ui: &egui::Ui,
+        screen: Rect,
+        p: &PlaylistView,
+        collapsed: bool,
+        hidden: f32,
+        actions: &mut Vec<Action>,
+    ) {
         let top = screen.top() + 56.0;
         let bottom = screen.bottom() - style::BAR_H - 24.0;
-        let c = widgets::ease(widgets::anim(ui.ctx(), Id::unique("playlist-collapse"), collapsed, 0.45));
+        let c = widgets::ease(widgets::anim(
+            ui.ctx(),
+            Id::unique("playlist-collapse"),
+            collapsed,
+            0.45,
+        ));
         // translateX(100% + gutter) collapsed, (100% + 60px) hidden.
         let mut dx = (PANEL_W + style::GUTTER) * c;
         dx += (PANEL_W + 60.0 - dx) * hidden.clamp(0.0, 1.0);
         if dx >= PANEL_W + 59.5 {
             return;
         }
-        let rect = Rect::from_min_max(pos2(screen.right() - style::GUTTER - PANEL_W, top), pos2(screen.right() - style::GUTTER, bottom.max(top + 160.0))).translate(vec2(dx, 0.0));
+        let rect = Rect::from_min_max(
+            pos2(screen.right() - style::GUTTER - PANEL_W, top),
+            pos2(screen.right() - style::GUTTER, bottom.max(top + 160.0)),
+        )
+        .translate(vec2(dx, 0.0));
         // The collapse tab on the panel's left edge, over the panel's border where they meet.
-        let tab = Rect::from_min_size(pos2(rect.left() - 28.0 + 1.0, rect.center().y - 28.0), vec2(28.0, 56.0));
-        egui::Area::new(Id::unique("playlist-toggle")).fixed_pos(tab.min).constrain(false).order(egui::Order::Foreground).show(ui.ctx(), |ui| {
-            let (tab, resp) = ui.allocate_exact_size(tab.size(), Sense::CLICK);
-            let resp = resp.on_hover_text(if collapsed { "Show playlist" } else { "Hide playlist" });
-            // box-shadow: -10px 8px 18px -6px (egui's spread is unsigned: none).
-            let shadow = egui::epaint::Shadow { offset: [-10, 8], blur: 18, spread: 0, color: rgba(0, 0, 0, 0.3) };
-            let corners = egui::CornerRadius { nw: style::RADIUS as u8, sw: style::RADIUS as u8, ne: 0, se: 0 };
-            ui.painter().add(shadow.as_shape(tab, corners));
-            super::glass::add(ui, tab, style::RADIUS, style::PANEL);
-            ui.painter().rect_filled(tab, corners, style::PANEL);
-            ui.painter().rect_stroke(tab, corners, Stroke::new(1.0, style::BORDER), StrokeKind::Inside);
-            // Collapsed, the chevron turns to point back in.
-            let color = if resp.hovered() { Color32::WHITE } else { style::DIM };
-            self.icons.paint_rotated(ui, "chevron-right", Rect::from_center_size(tab.center(), vec2(14.0, 14.0)), color, std::f32::consts::PI * c);
-            widgets::probe(ui, || "playlist:toggle".into(), tab, Some(collapsed));
-            if resp.clicked() {
-                actions.push(Action::Set("playlistCollapsed".into(), bsr_shell::json::Json::Bool(!collapsed)));
-            }
-        });
+        let tab = Rect::from_min_size(
+            pos2(rect.left() - 28.0 + 1.0, rect.center().y - 28.0),
+            vec2(28.0, 56.0),
+        );
+        egui::Area::new(Id::unique("playlist-toggle"))
+            .fixed_pos(tab.min)
+            .constrain(false)
+            .order(egui::Order::Foreground)
+            .show(ui.ctx(), |ui| {
+                let (tab, resp) = ui.allocate_exact_size(tab.size(), Sense::CLICK);
+                let resp = resp.on_hover_text(if collapsed {
+                    "Show playlist"
+                } else {
+                    "Hide playlist"
+                });
+                // box-shadow: -10px 8px 18px -6px (egui's spread is unsigned: none).
+                let shadow = egui::epaint::Shadow {
+                    offset: [-10, 8],
+                    blur: 18,
+                    spread: 0,
+                    color: rgba(0, 0, 0, 0.3),
+                };
+                let corners = egui::CornerRadius {
+                    nw: style::RADIUS as u8,
+                    sw: style::RADIUS as u8,
+                    ne: 0,
+                    se: 0,
+                };
+                ui.painter().add(shadow.as_shape(tab, corners));
+                super::glass::add(ui, tab, style::RADIUS, style::PANEL);
+                ui.painter().rect_filled(tab, corners, style::PANEL);
+                ui.painter().rect_stroke(
+                    tab,
+                    corners,
+                    Stroke::new(1.0, style::BORDER),
+                    StrokeKind::Inside,
+                );
+                // Collapsed, the chevron turns to point back in.
+                let color = if resp.hovered() {
+                    Color32::WHITE
+                } else {
+                    style::DIM
+                };
+                self.icons.paint_rotated(
+                    ui,
+                    "chevron-right",
+                    Rect::from_center_size(tab.center(), vec2(14.0, 14.0)),
+                    color,
+                    std::f32::consts::PI * c,
+                );
+                widgets::probe(ui, || "playlist:toggle".into(), tab, Some(collapsed));
+                if resp.clicked() {
+                    actions.push(Action::Set(
+                        "playlistCollapsed".into(),
+                        bsr_shell::json::Json::Bool(!collapsed),
+                    ));
+                }
+            });
         // Not constrained to the window: it slides out past its right edge.
         egui::Area::new(Id::unique("playlist-panel")).fixed_pos(rect.min).constrain(false).order(egui::Order::Middle).show(ui.ctx(), |ui| {
             let (rect, _) = ui.allocate_exact_size(rect.size(), Sense::hover());
@@ -186,68 +242,155 @@ impl Ui {
     }
 
     /// The "Add to playlist" picker: the app's own playlists (a click adds), a new one by its name.
-    pub(super) fn playlist_picker(&mut self, ui: &mut egui::Ui, screen: Rect, view: &View, actions: &mut Vec<Action>) {
-        let Some((target, folder)) = self.picker.clone() else { return };
-        let own = view.own_playlists.as_ref().map(|o| o.list.clone()).unwrap_or_default();
+    pub(super) fn playlist_picker(
+        &mut self,
+        ui: &mut egui::Ui,
+        screen: Rect,
+        view: &View,
+        actions: &mut Vec<Action>,
+    ) {
+        let Some((target, folder)) = self.picker.clone() else {
+            return;
+        };
+        let own = view
+            .own_playlists
+            .as_ref()
+            .map(|o| o.list.clone())
+            .unwrap_or_default();
         let w = 360.0;
         let h = 150.0 + own.len().min(8) as f32 * 32.0;
         let rect = Rect::from_center_size(screen.center(), vec2(w, h));
         let mut close = false;
-        egui::Area::new(Id::unique("playlist-picker")).fixed_pos(rect.min).order(egui::Order::Foreground).show(ui.ctx(), |ui| {
-            let (rect, _) = ui.allocate_exact_size(rect.size(), Sense::CLICK);
-            glass(ui, rect, style::RADIUS, style::PANEL);
-            widgets::probe(ui, || "picker:panel".into(), rect, None);
-            let x = rect.left() + 16.0;
-            let mut y = rect.top() + 14.0;
-            ui.painter().text(pos2(x, y), Align2::LEFT_TOP, "Add to playlist", font(15.0, Weight::Semibold), style::TEXT);
-            y += 22.0;
-            let what = match (&target, &folder) {
-                (Some(t), _) => format!("{}{}{}", if t.song.is_empty() { &t.hash } else { &t.song }, if t.difficulty.is_empty() { String::new() } else { format!(" · {}", difficulty_name(&t.difficulty)) }, if t.score.is_some() { " · this replay" } else { "" }),
-                (None, Some(d)) => d.file_name().map(|f| f.to_string_lossy().into_owned()).unwrap_or_default(),
-                _ => String::new(),
-            };
-            let f = font(12.0, Weight::Regular);
-            ui.painter().text(pos2(x, y), Align2::LEFT_TOP, ellipsize(ui, &what, &f, w - 32.0), f, style::DIM);
-            y += 22.0;
-            let mut add = |file: Option<std::path::PathBuf>, new: Option<String>| {
-                match (&target, &folder) {
-                    (Some(t), _) => actions.push(Action::PlaylistAdd { file, new, target: t.clone() }),
-                    (None, Some(d)) => actions.push(Action::PlaylistAddFolder { file, new, dir: d.clone() }),
-                    _ => {}
+        egui::Area::new(Id::unique("playlist-picker"))
+            .fixed_pos(rect.min)
+            .order(egui::Order::Foreground)
+            .show(ui.ctx(), |ui| {
+                let (rect, _) = ui.allocate_exact_size(rect.size(), Sense::CLICK);
+                glass(ui, rect, style::RADIUS, style::PANEL);
+                widgets::probe(ui, || "picker:panel".into(), rect, None);
+                let x = rect.left() + 16.0;
+                let mut y = rect.top() + 14.0;
+                ui.painter().text(
+                    pos2(x, y),
+                    Align2::LEFT_TOP,
+                    "Add to playlist",
+                    font(15.0, Weight::Semibold),
+                    style::TEXT,
+                );
+                y += 22.0;
+                let what = match (&target, &folder) {
+                    (Some(t), _) => format!(
+                        "{}{}{}",
+                        if t.song.is_empty() { &t.hash } else { &t.song },
+                        if t.difficulty.is_empty() {
+                            String::new()
+                        } else {
+                            format!(" · {}", difficulty_name(&t.difficulty))
+                        },
+                        if t.score.is_some() {
+                            " · this replay"
+                        } else {
+                            ""
+                        }
+                    ),
+                    (None, Some(d)) => d
+                        .file_name()
+                        .map(|f| f.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    _ => String::new(),
+                };
+                let f = font(12.0, Weight::Regular);
+                ui.painter().text(
+                    pos2(x, y),
+                    Align2::LEFT_TOP,
+                    ellipsize(ui, &what, &f, w - 32.0),
+                    f,
+                    style::DIM,
+                );
+                y += 22.0;
+                let mut add = |file: Option<std::path::PathBuf>, new: Option<String>| {
+                    match (&target, &folder) {
+                        (Some(t), _) => actions.push(Action::PlaylistAdd {
+                            file,
+                            new,
+                            target: t.clone(),
+                        }),
+                        (None, Some(d)) => actions.push(Action::PlaylistAddFolder {
+                            file,
+                            new,
+                            dir: d.clone(),
+                        }),
+                        _ => {}
+                    }
+                    close = true;
+                };
+                for (k, (path, title, n)) in own.iter().take(8).enumerate() {
+                    let r = Rect::from_min_size(pos2(x - 4.0, y), vec2(w - 24.0, 30.0));
+                    let resp = ui.interact(r, Id::unique("picker-item").with(k), Sense::CLICK);
+                    ui.painter().rect_filled(
+                        r,
+                        8.0,
+                        if resp.hovered() {
+                            rgba(255, 255, 255, 0.1)
+                        } else {
+                            rgba(255, 255, 255, 0.04)
+                        },
+                    );
+                    ui.painter().text(
+                        pos2(r.left() + 10.0, r.center().y),
+                        Align2::LEFT_CENTER,
+                        title,
+                        font(13.0, Weight::Regular),
+                        style::TEXT,
+                    );
+                    ui.painter().text(
+                        pos2(r.right() - 10.0, r.center().y),
+                        Align2::RIGHT_CENTER,
+                        format!("{n}"),
+                        font(11.0, Weight::Regular),
+                        style::FAINT,
+                    );
+                    widgets::probe(ui, || format!("picker:item:{k}"), r, None);
+                    if resp.clicked() {
+                        add(Some(path.clone()), None);
+                    }
+                    y += 32.0;
                 }
-                close = true;
-            };
-            for (k, (path, title, n)) in own.iter().take(8).enumerate() {
-                let r = Rect::from_min_size(pos2(x - 4.0, y), vec2(w - 24.0, 30.0));
-                let resp = ui.interact(r, Id::unique("picker-item").with(k), Sense::CLICK);
-                ui.painter().rect_filled(r, 8.0, if resp.hovered() { rgba(255, 255, 255, 0.1) } else { rgba(255, 255, 255, 0.04) });
-                ui.painter().text(pos2(r.left() + 10.0, r.center().y), Align2::LEFT_CENTER, title, font(13.0, Weight::Regular), style::TEXT);
-                ui.painter().text(pos2(r.right() - 10.0, r.center().y), Align2::RIGHT_CENTER, format!("{n}"), font(11.0, Weight::Regular), style::FAINT);
-                widgets::probe(ui, || format!("picker:item:{k}"), r, None);
-                if resp.clicked() {
-                    add(Some(path.clone()), None);
+                y += 4.0;
+                let fr = Rect::from_min_size(pos2(x, y), vec2(w - 32.0 - 90.0, 28.0));
+                let te = egui::TextEdit::singleline(&mut self.picker_name)
+                    .id(Id::unique("picker-name"))
+                    .font(font(13.0, Weight::Regular))
+                    .hint_text("A new playlist's name");
+                let resp = ui.put(fr, te);
+                widgets::probe(ui, || "picker:name".into(), fr, None);
+                let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+                let cb = Rect::from_min_size(pos2(fr.right() + 8.0, y), vec2(82.0, 28.0));
+                widgets::probe(ui, || "picker:create".into(), cb, None);
+                if (pill(ui, cb, Id::unique("picker-create"), "Create", true, 12.5).clicked()
+                    || enter)
+                    && !self.picker_name.trim().is_empty()
+                {
+                    let n = self.picker_name.trim().to_owned();
+                    add(None, Some(n));
                 }
-                y += 32.0;
-            }
-            y += 4.0;
-            let fr = Rect::from_min_size(pos2(x, y), vec2(w - 32.0 - 90.0, 28.0));
-            let te = egui::TextEdit::singleline(&mut self.picker_name).id(Id::unique("picker-name")).font(font(13.0, Weight::Regular)).hint_text("A new playlist's name");
-            let resp = ui.put(fr, te);
-            widgets::probe(ui, || "picker:name".into(), fr, None);
-            let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            let cb = Rect::from_min_size(pos2(fr.right() + 8.0, y), vec2(82.0, 28.0));
-            widgets::probe(ui, || "picker:create".into(), cb, None);
-            if (pill(ui, cb, Id::unique("picker-create"), "Create", true, 12.5).clicked() || enter) && !self.picker_name.trim().is_empty() {
-                let n = self.picker_name.trim().to_owned();
-                add(None, Some(n));
-            }
-            y += 38.0;
-            let cancel = Rect::from_min_size(pos2(rect.right() - 16.0 - 80.0, y), vec2(80.0, 26.0));
-            widgets::probe(ui, || "picker:cancel".into(), cancel, None);
-            if pill(ui, cancel, Id::unique("picker-cancel"), "Cancel", false, 12.5).clicked() {
-                close = true;
-            }
-        });
+                y += 38.0;
+                let cancel =
+                    Rect::from_min_size(pos2(rect.right() - 16.0 - 80.0, y), vec2(80.0, 26.0));
+                widgets::probe(ui, || "picker:cancel".into(), cancel, None);
+                if pill(
+                    ui,
+                    cancel,
+                    Id::unique("picker-cancel"),
+                    "Cancel",
+                    false,
+                    12.5,
+                )
+                .clicked()
+                {
+                    close = true;
+                }
+            });
         if close {
             self.picker = None;
             self.picker_name.clear();
@@ -255,52 +398,127 @@ impl Ui {
     }
 
     /// The Files tab's Playlists section: the app's own (a click opens one), a .bplist file, an id or link.
-    pub(super) fn files_playlists(&mut self, ui: &mut egui::Ui, y: &mut f32, left: f32, width: f32, view: &View, actions: &mut Vec<Action>) {
+    pub(super) fn files_playlists(
+        &mut self,
+        ui: &mut egui::Ui,
+        y: &mut f32,
+        left: f32,
+        width: f32,
+        view: &View,
+        actions: &mut Vec<Action>,
+    ) {
         let x = left + 10.0;
         let w = width - 20.0;
-        let own = view.own_playlists.as_ref().map(|o| o.list.clone()).unwrap_or_default();
+        let own = view
+            .own_playlists
+            .as_ref()
+            .map(|o| o.list.clone())
+            .unwrap_or_default();
         if own.is_empty() {
             *y += hint(ui, pos2(x, *y), w, "Your playlists show here: add a map or a replay with \"Add to playlist\" (a right click on the scene, a leaderboard row or a My maps card).", style::FAINT) + 6.0;
         }
         for (k, (path, title, n)) in own.iter().enumerate() {
             let r = Rect::from_min_size(pos2(x, *y), vec2(w, 30.0));
             let resp = ui.interact(r, Id::unique("files-playlist").with(k), Sense::CLICK);
-            ui.painter().rect_filled(r, 8.0, if resp.hovered() { rgba(255, 255, 255, 0.08) } else { rgba(255, 255, 255, 0.03) });
-            ui.painter().text(pos2(r.left() + 10.0, r.center().y), Align2::LEFT_CENTER, title, font(13.0, Weight::Regular), style::TEXT);
-            ui.painter().text(pos2(r.right() - 10.0, r.center().y), Align2::RIGHT_CENTER, format!("{n} item{}", if *n == 1 { "" } else { "s" }), font(11.0, Weight::Regular), style::FAINT);
+            ui.painter().rect_filled(
+                r,
+                8.0,
+                if resp.hovered() {
+                    rgba(255, 255, 255, 0.08)
+                } else {
+                    rgba(255, 255, 255, 0.03)
+                },
+            );
+            ui.painter().text(
+                pos2(r.left() + 10.0, r.center().y),
+                Align2::LEFT_CENTER,
+                title,
+                font(13.0, Weight::Regular),
+                style::TEXT,
+            );
+            ui.painter().text(
+                pos2(r.right() - 10.0, r.center().y),
+                Align2::RIGHT_CENTER,
+                format!("{n} item{}", if *n == 1 { "" } else { "s" }),
+                font(11.0, Weight::Regular),
+                style::FAINT,
+            );
             widgets::probe(ui, || format!("files:playlist:{k}"), r, None);
             if resp.clicked() {
-                actions.push(Action::PlaylistOpenFile { path: path.clone(), own: true });
+                actions.push(Action::PlaylistOpenFile {
+                    path: path.clone(),
+                    own: true,
+                });
             }
             *y += 34.0;
         }
         *y += 4.0;
         let fr = Rect::from_min_size(pos2(x, *y), vec2(w - 90.0, 28.0));
-        let te = egui::TextEdit::singleline(&mut self.playlist_link).id(Id::unique("files-playlist-link")).font(font(13.0, Weight::Regular)).hint_text("A BeatLeader playlist id or link");
+        let te = egui::TextEdit::singleline(&mut self.playlist_link)
+            .id(Id::unique("files-playlist-link"))
+            .font(font(13.0, Weight::Regular))
+            .hint_text("A BeatLeader playlist id or link");
         let resp = ui.put(fr, te);
         widgets::probe(ui, || "files:playlistLink".into(), fr, None);
         let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
         let ob = Rect::from_min_size(pos2(fr.right() + 8.0, *y), vec2(82.0, 28.0));
         widgets::probe(ui, || "files:playlistOpen".into(), ob, None);
-        if (widgets::activated(&pill(ui, ob, Id::unique("files-playlist-open"), "Open", false, 12.5)) || enter) && !self.playlist_link.trim().is_empty() {
+        if (widgets::activated(&pill(
+            ui,
+            ob,
+            Id::unique("files-playlist-open"),
+            "Open",
+            false,
+            12.5,
+        )) || enter)
+            && !self.playlist_link.trim().is_empty()
+        {
             actions.push(Action::PlaylistOpen(self.playlist_link.trim().to_owned()));
         }
         *y += 36.0;
         let f = font(13.0, Weight::Regular);
         let bw = 12.0 + 14.0 + 7.0 + text_width(ui, "Open .bplist file", &f) + 14.0;
         let br = Rect::from_min_size(pos2(x, *y), vec2(bw, 30.0));
-        let r = pill(ui, br, Id::unique("files-bplist"), "", false, 13.0).on_hover_text("A .bplist playlist file (a BeatLeader one by its sync URL, else each map's top score)");
-        self.icons.paint(ui, "folder-open", Rect::from_min_size(pos2(br.left() + 12.0, br.center().y - 7.0), vec2(14.0, 14.0)), style::TEXT);
-        ui.painter().text(pos2(br.left() + 12.0 + 14.0 + 7.0, br.center().y), Align2::LEFT_CENTER, "Open .bplist file", f, style::TEXT);
+        let r = pill(ui, br, Id::unique("files-bplist"), "", false, 13.0).on_hover_text(
+            "A .bplist playlist file (a BeatLeader one by its sync URL, else each map's top score)",
+        );
+        self.icons.paint(
+            ui,
+            "folder-open",
+            Rect::from_min_size(
+                pos2(br.left() + 12.0, br.center().y - 7.0),
+                vec2(14.0, 14.0),
+            ),
+            style::TEXT,
+        );
+        ui.painter().text(
+            pos2(br.left() + 12.0 + 14.0 + 7.0, br.center().y),
+            Align2::LEFT_CENTER,
+            "Open .bplist file",
+            f,
+            style::TEXT,
+        );
         widgets::probe(ui, || "files:bplist".into(), br, None);
         if widgets::activated(&r) {
-            actions.push(Action::FileDialog(crate::platform::FileDialog::OpenPlaylist));
+            actions.push(Action::FileDialog(
+                crate::platform::FileDialog::OpenPlaylist,
+            ));
         }
         *y += 38.0;
     }
 }
 
 /// The picker's target for a leaderboard row: the shown map with the row's score.
-pub fn row_target(base: Option<&AddTarget>, difficulty: &str, mode: &str, score: &str) -> Option<AddTarget> {
-    base.map(|b| AddTarget { difficulty: difficulty.to_owned(), mode: mode.to_owned(), score: Some(score.to_owned()), ..b.clone() })
+pub fn row_target(
+    base: Option<&AddTarget>,
+    difficulty: &str,
+    mode: &str,
+    score: &str,
+) -> Option<AddTarget> {
+    base.map(|b| AddTarget {
+        difficulty: difficulty.to_owned(),
+        mode: mode.to_owned(),
+        score: Some(score.to_owned()),
+        ..b.clone()
+    })
 }

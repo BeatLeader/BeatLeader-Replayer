@@ -34,18 +34,18 @@ use extras::Random;
 #[path = "app_cards.rs"]
 mod cards;
 use cards::CardState;
-#[path = "app_speed.rs"]
-pub mod speed;
-#[path = "app_mapsettings.rs"]
-mod mapsettings;
-#[path = "app_jump.rs"]
-pub mod jump;
-#[path = "app_hsv.rs"]
-pub mod hsv_app;
-#[path = "app_playlist.rs"]
-pub mod playlist_app;
 #[path = "app_cinema.rs"]
 mod cinema_app;
+#[path = "app_hsv.rs"]
+pub mod hsv_app;
+#[path = "app_jump.rs"]
+pub mod jump;
+#[path = "app_mapsettings.rs"]
+mod mapsettings;
+#[path = "app_playlist.rs"]
+pub mod playlist_app;
+#[path = "app_speed.rs"]
+pub mod speed;
 #[path = "app_vivify_video.rs"]
 mod vivify_video_app;
 
@@ -302,7 +302,10 @@ pub struct App {
     cover: Option<(u32, Option<std::sync::Arc<Vec<u8>>>)>,
     /// The last frame's scene time, for the UI.
     ui_time: f64,
-    pending_file: Option<(crate::platform::FileDialog, std::sync::mpsc::Receiver<Vec<PathBuf>>)>,
+    pending_file: Option<(
+        crate::platform::FileDialog,
+        std::sync::mpsc::Receiver<Vec<PathBuf>>,
+    )>,
     /// The hit sound choice a cancelled Custom file dialog goes back to.
     hit_sound_previous: Option<String>,
     /// None when the HUD's assets did not decode.
@@ -316,19 +319,29 @@ pub struct App {
     pub env_shots: envshots::EnvShots,
     assoc: links_app::AssocUi,
     /// The app's own playlists' listing, read at most every 2 s.
-    own_playlists: Option<(std::time::Instant, std::sync::Arc<playlist_app::OwnPlaylists>)>,
+    own_playlists: Option<(
+        std::time::Instant,
+        std::sync::Arc<playlist_app::OwnPlaylists>,
+    )>,
     /// The last second's frame times, for the HUD's FPS texts.
     frame_times: std::collections::VecDeque<f64>,
     fps_text: (f64, f64, f64),
     /// Per load serial.
-    timeline: Option<(u32, Option<std::sync::Arc<crate::ui::timeline::TimelineData>>)>,
+    timeline: Option<(
+        u32,
+        Option<std::sync::Arc<crate::ui::timeline::TimelineData>>,
+    )>,
     /// The start page's trending replays and maps: (fetched at ms, the list); requests are (id, list, cover index).
     start_lists: [Option<(f64, crate::ui::StartList)>; 2],
     start_reqs: Vec<(u64, usize, Option<usize>)>,
     /// The editor bookmarks of the timeline's load.
     bookmarks: Option<std::sync::Arc<Vec<crate::ui::timeline::Bookmark>>>,
     /// The map view's spectrogram: (load serial, its thread's answer, the picture).
-    spectrum: Option<(u32, Option<std::sync::mpsc::Receiver<std::sync::Arc<Vec<u8>>>>, Option<std::sync::Arc<Vec<u8>>>)>,
+    spectrum: Option<(
+        u32,
+        Option<std::sync::mpsc::Receiver<std::sync::Arc<Vec<u8>>>>,
+        Option<std::sync::Arc<Vec<u8>>>,
+    )>,
     pub store: crate::store::Store,
     /// The map view's precision boxes: [[n, d], [n, d]].
     pub precision: [[u32; 2]; 2],
@@ -365,7 +378,9 @@ pub struct App {
 /// The start page's lists: the most viewed replays of the past 14 days' scores, the most played maps of the past 7 days.
 fn trending_url(which: usize) -> String {
     let api = bsr_shell::sources::api_url("replayx.beatleader.com");
-    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs()) as i64;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs()) as i64;
     const DAY: i64 = 86400;
     if which == 0 {
         format!("{api}/scores/all?sortBy=replaysWatched&order=desc&date_from={}&leaderboardContext=general&count=12", now - 14 * DAY)
@@ -377,9 +392,15 @@ fn trending_url(which: usize) -> String {
 /// 1.2k, 34k, 5.6M
 fn compact_count(n: f64) -> String {
     if n >= 1e6 {
-        format!("{}M", bsr_shell::json::js_to_fixed(n / 1e6, if n >= 1e7 { 0 } else { 1 }))
+        format!(
+            "{}M",
+            bsr_shell::json::js_to_fixed(n / 1e6, if n >= 1e7 { 0 } else { 1 })
+        )
     } else if n >= 1e3 {
-        format!("{}k", bsr_shell::json::js_to_fixed(n / 1e3, if n >= 1e4 { 0 } else { 1 }))
+        format!(
+            "{}k",
+            bsr_shell::json::js_to_fixed(n / 1e3, if n >= 1e4 { 0 } else { 1 })
+        )
     } else {
         bsr_shell::json::js_number(n)
     }
@@ -395,25 +416,37 @@ fn start_items(which: usize, data: &Value) -> Option<Vec<crate::ui::StartItem>> 
                     let (lb, p) = (&x["leaderboard"], &x["player"]);
                     let acc = x["accuracy"].as_f64().unwrap_or(0.0);
                     crate::ui::StartItem {
-                        open: x["id"].as_u64().map(|i| i.to_string()).unwrap_or_else(|| s(&x["id"])),
+                        open: x["id"]
+                            .as_u64()
+                            .map(|i| i.to_string())
+                            .unwrap_or_else(|| s(&x["id"])),
                         song: s(&lb["song"]["name"]),
                         sub: s(&lb["song"]["mapper"]),
                         difficulty: s(&lb["difficulty"]["difficultyName"]),
                         mode: s(&lb["difficulty"]["modeName"]),
                         player: s(&p["name"]),
-                        acc: if acc > 0.0 { format!("{}%", bsr_shell::json::js_to_fixed(acc * 100.0, 2)) } else { String::new() },
+                        acc: if acc > 0.0 {
+                            format!("{}%", bsr_shell::json::js_to_fixed(acc * 100.0, 2))
+                        } else {
+                            String::new()
+                        },
                         stat: compact_count(x["replaysWatched"].as_f64().unwrap_or(0.0)),
                         cover_url: s(&lb["song"]["coverImage"]),
                         cover: None,
                     }
                 } else {
                     let diffs = x["difficulties"].as_array().map_or(0, Vec::len);
-                    let plays: f64 = x["difficulties"].as_array().map_or(0.0, |d| d.iter().map(|d| d["plays"].as_f64().unwrap_or(0.0)).sum());
+                    let plays: f64 = x["difficulties"].as_array().map_or(0.0, |d| {
+                        d.iter().map(|d| d["plays"].as_f64().unwrap_or(0.0)).sum()
+                    });
                     crate::ui::StartItem {
                         open: s(&x["hash"]),
                         song: s(&x["name"]),
                         sub: s(&x["mapper"]),
-                        difficulty: format!("{diffs} difficult{}", if diffs == 1 { "y" } else { "ies" }),
+                        difficulty: format!(
+                            "{diffs} difficult{}",
+                            if diffs == 1 { "y" } else { "ies" }
+                        ),
                         mode: String::new(),
                         player: String::new(),
                         acc: String::new(),
@@ -430,12 +463,16 @@ fn start_items(which: usize, data: &Value) -> Option<Vec<crate::ui::StartItem>> 
 /// The colour presets: every environment's default scheme.
 pub fn color_schemes() -> &'static [Value] {
     static SCHEMES: std::sync::OnceLock<Vec<Value>> = std::sync::OnceLock::new();
-    SCHEMES.get_or_init(|| serde_json::from_str::<Vec<Value>>(include_str!("../../../web/assets/color-schemes.json")).unwrap_or_default())
+    SCHEMES.get_or_init(|| {
+        serde_json::from_str::<Vec<Value>>(include_str!("../../../web/assets/color-schemes.json"))
+            .unwrap_or_default()
+    })
 }
 
 /// Custom, then every preset by its name.
 pub fn color_preset_options() -> &'static [(&'static str, &'static str)] {
-    static OPTIONS: std::sync::OnceLock<Vec<(&'static str, &'static str)>> = std::sync::OnceLock::new();
+    static OPTIONS: std::sync::OnceLock<Vec<(&'static str, &'static str)>> =
+        std::sync::OnceLock::new();
     OPTIONS.get_or_init(|| {
         let mut o = vec![("custom", "Custom")];
         for p in color_schemes() {
@@ -449,22 +486,39 @@ pub fn color_preset_options() -> &'static [(&'static str, &'static str)] {
 
 /// Covers come from the BeatLeader and BeatSaver CDNs only.
 fn cover_host_ok(url: &str) -> bool {
-    let host = url.strip_prefix("https://").and_then(|r| r.split('/').next()).unwrap_or("");
-    ["beatleader.xyz", "beatleader.com", "beatleader.net", "beatsaver.com"].iter().any(|d| host == *d || host.ends_with(&format!(".{d}")))
+    let host = url
+        .strip_prefix("https://")
+        .and_then(|r| r.split('/').next())
+        .unwrap_or("");
+    [
+        "beatleader.xyz",
+        "beatleader.com",
+        "beatleader.net",
+        "beatsaver.com",
+    ]
+    .iter()
+    .any(|d| host == *d || host.ends_with(&format!(".{d}")))
 }
 
 fn hooks() -> bsr_player::Hooks {
     use std::sync::OnceLock;
     static EPOCH: OnceLock<std::time::Instant> = OnceLock::new();
     fn now_ms() -> f64 {
-        EPOCH.get_or_init(std::time::Instant::now).elapsed().as_secs_f64() * 1000.0
+        EPOCH
+            .get_or_init(std::time::Instant::now)
+            .elapsed()
+            .as_secs_f64()
+            * 1000.0
     }
     fn random() -> f64 {
         use std::sync::atomic::{AtomicU64, Ordering};
         static S: AtomicU64 = AtomicU64::new(0);
         let mut x = S.load(Ordering::Relaxed);
         if x == 0 {
-            x = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0x9e37_79b9, |d| d.as_nanos() as u64) | 1;
+            x = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0x9e37_79b9, |d| d.as_nanos() as u64)
+                | 1;
         }
         x ^= x << 13;
         x ^= x >> 7;
@@ -475,7 +529,11 @@ fn hooks() -> bsr_player::Hooks {
     fn warn(s: &str) {
         eprintln!("warn: {s}");
     }
-    bsr_player::Hooks { now_ms, random, warn }
+    bsr_player::Hooks {
+        now_ms,
+        random,
+        warn,
+    }
 }
 
 /// The settings file and the cache folder in the per-user folders.
@@ -509,21 +567,41 @@ impl App {
             // everything but the shader compiler.
             let g = player.gpu();
             let t = std::time::Instant::now();
-            drop(bsr_engine::renderer::Renderer::new(&g.device, &g.queue, SCENE_VIEW));
-            init_marks.push(("rendererAgainMs".to_owned(), (t.elapsed().as_secs_f64() * 10000.0).round() / 10.0));
+            drop(bsr_engine::renderer::Renderer::new(
+                &g.device, &g.queue, SCENE_VIEW,
+            ));
+            init_marks.push((
+                "rendererAgainMs".to_owned(),
+                (t.elapsed().as_secs_f64() * 10000.0).round() / 10.0,
+            ));
             init_marks.push(("afterProfile".to_owned(), since()));
         }
         let scene = Scene::new(player.gpu(), width, height);
         let (settings_default, cache_default) = default_dirs();
-        let net = Net::new(opts.cache_dir.clone().or(cache_default), opts.offline.clone());
-        net.set_proof_switches(opts.fail_once.clone(), opts.net_throttle_mbps, opts.hold_request.clone());
+        let net = Net::new(
+            opts.cache_dir.clone().or(cache_default),
+            opts.offline.clone(),
+        );
+        net.set_proof_switches(
+            opts.fail_once.clone(),
+            opts.net_throttle_mbps,
+            opts.hold_request.clone(),
+        );
         let data = Data::new(opts.data_dir.clone());
-        let audio = Audio::new(opts.audio.clone().unwrap_or(OutputKind::Null), opts.mix_out.clone(), opts.master)?;
+        let audio = Audio::new(
+            opts.audio.clone().unwrap_or(OutputKind::Null),
+            opts.mix_out.clone(),
+            opts.master,
+        )?;
         init_marks.push(("audio".to_owned(), since()));
         // The settings file (the page's localStorage `settings`) under the page layer.
         let file = opts.settings_file.clone().or(settings_default);
         let stored = file.as_ref().and_then(|f| std::fs::read_to_string(f).ok());
-        let mut page = if opts.game_settings || opts.held.is_some() { settings::game_settings() } else { Vec::new() };
+        let mut page = if opts.game_settings || opts.held.is_some() {
+            settings::game_settings()
+        } else {
+            Vec::new()
+        };
         // The URL's view over GAME_SETTINGS.
         for (k, v) in bsr_shell::query::view_page(&opts.view) {
             bsr_shell::json::obj_set(&mut page, &k, v);
@@ -648,18 +726,45 @@ impl App {
         app.zen = app.opts.view.zen;
         app.store = crate::store::Store::open(app.settings_path.as_ref(), app.opts.no_save);
         app.assoc_start();
-        app.precision = bsr_shell::mapview::parse_precision(app.store.text(bsr_shell::mapview::STORAGE_KEY).as_deref());
-        let cap = app.opts.cache_cap_mb.or_else(|| app.store.get(CACHE_CAP_KEY).and_then(Json::as_f64).map(|v| v as u64)).unwrap_or(CACHE_CAP_MB);
-        app.net.set_cache_cap(cap << 20, app.opts.cache_dry, app.opts.cache_evict_at.map(std::time::Duration::from_secs_f64));
+        app.precision = bsr_shell::mapview::parse_precision(
+            app.store.text(bsr_shell::mapview::STORAGE_KEY).as_deref(),
+        );
+        let cap = app
+            .opts
+            .cache_cap_mb
+            .or_else(|| {
+                app.store
+                    .get(CACHE_CAP_KEY)
+                    .and_then(Json::as_f64)
+                    .map(|v| v as u64)
+            })
+            .unwrap_or(CACHE_CAP_MB);
+        app.net.set_cache_cap(
+            cap << 20,
+            app.opts.cache_dry,
+            app.opts
+                .cache_evict_at
+                .map(std::time::Duration::from_secs_f64),
+        );
         // The shared hit score config, never in the game's view.
-        if let Some(id) = app.opts.hsv_config.clone().filter(|_| !app.applier.game_view) {
+        if let Some(id) = app
+            .opts
+            .hsv_config
+            .clone()
+            .filter(|_| !app.applier.game_view)
+        {
             app.hsv_request(&id, true);
             if let Some(o) = &mut app.overlay {
                 o.url_config = Some((id, None));
             }
         }
         app.ree_init();
-        app.clock_log = app.opts.clock_log.as_ref().and_then(|p| std::fs::File::create(p).ok()).map(std::io::BufWriter::new);
+        app.clock_log = app
+            .opts
+            .clock_log
+            .as_ref()
+            .and_then(|p| std::fs::File::create(p).ok())
+            .map(std::io::BufWriter::new);
         if let Some(s) = app.opts.speed {
             app.speed.from_url = true;
             app.set_speed(s / 100.0);
@@ -672,7 +777,12 @@ impl App {
         let init = app.applier.init(&app.settings);
         app.dispatch(init);
         // The shell's own listeners at the start (pitch compensation, the volumes, the sound).
-        let shell: Vec<Call> = app.applier.changed(&app.settings, None).into_iter().filter(|c| !c.is_player()).collect();
+        let shell: Vec<Call> = app
+            .applier
+            .changed(&app.settings, None)
+            .into_iter()
+            .filter(|c| !c.is_player())
+            .collect();
         app.dispatch(shell);
         // A load's first frame waits for the objects file.
         app.objects = Some(fetch_data(&mut app.net, app.data.objects()));
@@ -680,7 +790,12 @@ impl App {
             app.open(s);
         }
         // ?playlist= beside a score: the panel with that score's item.
-        if let Some(p) = app.opts.playlist.clone().filter(|_| !matches!(app.opts.source, Some(Source::Playlist(_)))) {
+        if let Some(p) = app
+            .opts
+            .playlist
+            .clone()
+            .filter(|_| !matches!(app.opts.source, Some(Source::Playlist(_))))
+        {
             if let Some(Source::Score(id)) = &app.opts.source {
                 app.playlist.want_score = Some(id.clone());
             }
@@ -714,15 +829,25 @@ impl App {
         use bsr_shell::settings_apply::{brighten, SCHEME_KEYS};
         // Custom without a stored sound opens the file dialog; a cancel goes back.
         if key == "hitSoundChoice" {
-            let before = self.settings.get("hitSoundChoice").and_then(Json::as_str).unwrap_or("click").to_owned();
+            let before = self
+                .settings
+                .get("hitSoundChoice")
+                .and_then(Json::as_str)
+                .unwrap_or("click")
+                .to_owned();
             if value.as_str() == Some("custom") {
                 if before != "custom" || self.hit_sound_previous.is_none() {
                     self.hit_sound_previous = Some(before);
                 }
-                let stored = self.settings.get("hitSound").and_then(Json::as_str).is_some_and(|b| !b.is_empty());
+                let stored = self
+                    .settings
+                    .get("hitSound")
+                    .and_then(Json::as_str)
+                    .is_some_and(|b| !b.is_empty());
                 if !stored && self.pending_file.is_none() {
                     let kind = crate::platform::FileDialog::HitSound;
-                    self.pending_file = Some((kind, crate::platform::file_dialog(kind, String::new())));
+                    self.pending_file =
+                        Some((kind, crate::platform::file_dialog(kind, String::new())));
                 }
             } else if let Some(v) = value.as_str() {
                 self.hit_sound_previous = Some(v.to_owned());
@@ -731,14 +856,26 @@ impl App {
         // A preset sets its scheme and bright event colours; 'custom' or an unknown id changes nothing.
         if key == "colorPreset" {
             let id = value.as_str().unwrap_or("").to_owned();
-            let Some(p) = color_schemes().iter().find(|p| p["id"].as_str() == Some(id.as_str())) else { return };
+            let Some(p) = color_schemes()
+                .iter()
+                .find(|p| p["id"].as_str() == Some(id.as_str()))
+            else {
+                return;
+            };
             for k in SCHEME_KEYS {
                 if let Some(v) = p[k].as_str() {
                     self.settings.write(k, Json::str(v));
                 }
             }
-            for (from, to) in [("redEventColor", "redBrightEventColor"), ("blueEventColor", "blueBrightEventColor")] {
-                let c = self.settings.get(from).map(Json::to_js_string).unwrap_or_default();
+            for (from, to) in [
+                ("redEventColor", "redBrightEventColor"),
+                ("blueEventColor", "blueBrightEventColor"),
+            ] {
+                let c = self
+                    .settings
+                    .get(from)
+                    .map(Json::to_js_string)
+                    .unwrap_or_default();
                 self.settings.write(to, Json::str(&brighten(&c)));
             }
             self.settings.write("colorPreset", Json::str(&id));
@@ -780,13 +917,52 @@ impl App {
         }
         if self.diag_text.is_none() || self.frames % 30 == 0 {
             let n = self.frame_ms.len().min(120);
-            let cpu = if n == 0 { 0.0 } else { self.frame_ms[self.frame_ms.len() - n..].iter().map(|c| *c as f64).sum::<f64>() / n as f64 };
+            let cpu = if n == 0 {
+                0.0
+            } else {
+                self.frame_ms[self.frame_ms.len() - n..]
+                    .iter()
+                    .map(|c| *c as f64)
+                    .sum::<f64>()
+                    / n as f64
+            };
             let session = self.load.as_ref().and_then(|l| l.loader.session.as_ref());
-            let song = session.and_then(|s| s["songName"].as_str()).unwrap_or("").to_owned();
-            let player = self.card.player.as_ref().and_then(|p| p["name"].as_str()).map(str::to_owned).or_else(|| self.load.as_ref().and_then(|l| l.loader.replay_info.as_ref()).and_then(|r| r["playerName"].as_str()).map(str::to_owned)).filter(|p| !p.is_empty());
-            let title = if session.is_some() { format!("{song}{}", player.map_or(String::new(), |p| format!(" · {p}"))) } else { String::new() };
+            let song = session
+                .and_then(|s| s["songName"].as_str())
+                .unwrap_or("")
+                .to_owned();
+            let player = self
+                .card
+                .player
+                .as_ref()
+                .and_then(|p| p["name"].as_str())
+                .map(str::to_owned)
+                .or_else(|| {
+                    self.load
+                        .as_ref()
+                        .and_then(|l| l.loader.replay_info.as_ref())
+                        .and_then(|r| r["playerName"].as_str())
+                        .map(str::to_owned)
+                })
+                .filter(|p| !p.is_empty());
+            let title = if session.is_some() {
+                format!(
+                    "{song}{}",
+                    player.map_or(String::new(), |p| format!(" · {p}"))
+                )
+            } else {
+                String::new()
+            };
             let env = self.loaded_env.clone().unwrap_or_default();
-            self.diag_text = Some(format!("{env}{} · frame cpu {} ms", if title.is_empty() { String::new() } else { format!(" · {title}") }, bsr_shell::json::js_to_fixed(cpu, 3)));
+            self.diag_text = Some(format!(
+                "{env}{} · frame cpu {} ms",
+                if title.is_empty() {
+                    String::new()
+                } else {
+                    format!(" · {title}")
+                },
+                bsr_shell::json::js_to_fixed(cpu, 3)
+            ));
         }
         self.diag_text.clone()
     }
@@ -839,11 +1015,50 @@ impl App {
         let f = |x: f64| x as f32;
         let u = bsr_shell::json::to_uint32;
         match c {
-            Call::SetFpv { z_offset, x_rotation, position_smoothing, rotation_smoothing, force_upright, fov, upright_tilt } => p.set_fpv(f(z_offset), f(x_rotation), f(position_smoothing), f(rotation_smoothing), force_upright, f(fov), f(upright_tilt)),
+            Call::SetFpv {
+                z_offset,
+                x_rotation,
+                position_smoothing,
+                rotation_smoothing,
+                force_upright,
+                fov,
+                upright_tilt,
+            } => p.set_fpv(
+                f(z_offset),
+                f(x_rotation),
+                f(position_smoothing),
+                f(rotation_smoothing),
+                force_upright,
+                f(fov),
+                f(upright_tilt),
+            ),
             Call::SetCameraMode(m) => p.set_camera_mode(u(m)),
-            Call::SetFreeCamera { x, y, z, yaw, pitch, fov } => p.set_free_camera(f(x), f(y), f(z), f(yaw), f(pitch), f(fov)),
+            Call::SetFreeCamera {
+                x,
+                y,
+                z,
+                yaw,
+                pitch,
+                fov,
+            } => p.set_free_camera(f(x), f(y), f(z), f(yaw), f(pitch), f(fov)),
             Call::SnapCamera => p.snap_camera(),
-            Call::SetView { no_jumps, modifier_visuals, smoothing_ms, saber_offset, tricks, highlight_errors, highlight_perfect } => p.set_view(no_jumps, modifier_visuals, f(smoothing_ms), f(saber_offset), tricks, highlight_errors, highlight_perfect),
+            Call::SetView {
+                no_jumps,
+                modifier_visuals,
+                smoothing_ms,
+                saber_offset,
+                tricks,
+                highlight_errors,
+                highlight_perfect,
+            } => p.set_view(
+                no_jumps,
+                modifier_visuals,
+                f(smoothing_ms),
+                f(saber_offset),
+                tricks,
+                highlight_errors,
+                highlight_perfect,
+            ),
             Call::SetStartJump { kind, value } => p.set_start_jump(u(kind), f(value)),
             Call::SetJump { kind, value } => p.set_jump(u(kind), f(value)),
             Call::SetColors(j) => {
@@ -851,23 +1066,85 @@ impl App {
                     eprintln!("colors: {}", e.0);
                 }
             }
-            Call::SetSwitches { debris, saber_width, game_trail } => p.set_switches(debris, f(saber_width), game_trail),
+            Call::SetSwitches {
+                debris,
+                saber_width,
+                game_trail,
+            } => p.set_switches(debris, f(saber_width), game_trail),
             Call::SetGameTrail { length, cover } => p.set_game_trail(f(length), f(cover)),
-            Call::SetTrailStyle { kind, length, good, bad, cover, tip } => p.set_trail_style(u(kind), f(length), &rgb(good), &rgb(bad), f(cover), tip),
+            Call::SetTrailStyle {
+                kind,
+                length,
+                good,
+                bad,
+                cover,
+                tip,
+            } => p.set_trail_style(u(kind), f(length), &rgb(good), &rgb(bad), f(cover), tip),
             Call::LoadHeadsetModel => {
                 let obj = include_str!("../../../web/assets/models/quest.obj");
                 p.set_headset_model(obj);
             }
-            Call::SetDebugViews { hitboxes, axes, headset, gaze, gaze_smoothing_ms } => p.set_debug_views(hitboxes, axes, f(headset), gaze, f(gaze_smoothing_ms)),
-            Call::SetGameOptions { hide_spawn_effect, arc_intensity, trail_intensity, smoke, screen_displacement, shockwaves, mirror, bloom } => p.set_game_options(hide_spawn_effect, f(arc_intensity), f(trail_intensity), smoke, screen_displacement, shockwaves, u(mirror), bloom),
+            Call::SetDebugViews {
+                hitboxes,
+                axes,
+                headset,
+                gaze,
+                gaze_smoothing_ms,
+            } => p.set_debug_views(hitboxes, axes, f(headset), gaze, f(gaze_smoothing_ms)),
+            Call::SetGameOptions {
+                hide_spawn_effect,
+                arc_intensity,
+                trail_intensity,
+                smoke,
+                screen_displacement,
+                shockwaves,
+                mirror,
+                bloom,
+            } => p.set_game_options(
+                hide_spawn_effect,
+                f(arc_intensity),
+                f(trail_intensity),
+                smoke,
+                screen_displacement,
+                shockwaves,
+                u(mirror),
+                bloom,
+            ),
             Call::SetAntiAliasing(l) => p.set_anti_aliasing(u(l)),
             Call::SetEffectsFilter(x) => p.set_effects_filter(u(x)),
             Call::SetEnvParts(json) => p.set_env_parts(&json),
-            Call::SetSideView { index, enabled, frustum, far, pan_x, pan_y } => p.set_side_view(u(index), enabled, f(frustum), f(far), f(pan_x), f(pan_y)),
-            Call::SetSideViewFullscreen(i) => p.set_side_view_fullscreen(bsr_shell::json::to_int32(i)),
-            Call::SetChroma { events_disabled, environment_disabled, note_colors_disabled } => p.set_chroma(events_disabled, environment_disabled, note_colors_disabled),
-            Call::SetNoteStyle { scale, outline_width, gradient_speed, outline_glow, paints } => p.set_note_style(f(scale), f(outline_width), f(gradient_speed), outline_glow, &paints),
-            Call::PitchCompensation { enabled, threshold } => self.audio.set_pitch_compensation(enabled, threshold),
+            Call::SetSideView {
+                index,
+                enabled,
+                frustum,
+                far,
+                pan_x,
+                pan_y,
+            } => p.set_side_view(u(index), enabled, f(frustum), f(far), f(pan_x), f(pan_y)),
+            Call::SetSideViewFullscreen(i) => {
+                p.set_side_view_fullscreen(bsr_shell::json::to_int32(i))
+            }
+            Call::SetChroma {
+                events_disabled,
+                environment_disabled,
+                note_colors_disabled,
+            } => p.set_chroma(events_disabled, environment_disabled, note_colors_disabled),
+            Call::SetNoteStyle {
+                scale,
+                outline_width,
+                gradient_speed,
+                outline_glow,
+                paints,
+            } => p.set_note_style(
+                f(scale),
+                f(outline_width),
+                f(gradient_speed),
+                outline_glow,
+                &paints,
+            ),
+            Call::PitchCompensation { enabled, threshold } => {
+                self.audio.set_pitch_compensation(enabled, threshold)
+            }
             Call::Environment => self.environment_changed(),
             Call::ApplyMap(on) => {
                 let changed = self.settings.apply_map(on);
@@ -898,13 +1175,23 @@ impl App {
     fn on_player(&mut self, player: Option<&Value>) {
         self.ree_player(player);
         self.card.player = player.cloned();
-        self.art.avatar_url = player.and_then(|p| p["avatar"].as_str()).filter(|a| !a.is_empty()).map(str::to_owned);
-        let ps = player.and_then(|p| p.get("profileSettings")).filter(|v| !v.is_null()).map(|v| bsr_shell::json::parse(&v.to_string()).unwrap_or(Json::Null));
+        self.art.avatar_url = player
+            .and_then(|p| p["avatar"].as_str())
+            .filter(|a| !a.is_empty())
+            .map(str::to_owned);
+        let ps = player
+            .and_then(|p| p.get("profileSettings"))
+            .filter(|v| !v.is_null())
+            .map(|v| bsr_shell::json::parse(&v.to_string()).unwrap_or(Json::Null));
         if player.is_none() || ps.is_some() {
             let calls = self.applier.replay_player(&self.settings, ps.as_ref());
             self.dispatch(calls);
         }
-        let id = ps.as_ref().and_then(|p| p.get("hsvConfigId")).filter(|v| !matches!(v, Json::Null)).map(Json::to_js_string);
+        let id = ps
+            .as_ref()
+            .and_then(|p| p.get("hsvConfigId"))
+            .filter(|v| !matches!(v, Json::Null))
+            .map(Json::to_js_string);
         let Some(o) = &mut self.overlay else { return };
         if o.player_config.as_ref().map(|(i, _)| i) == id.as_ref() {
             return;
@@ -919,7 +1206,10 @@ impl App {
     /// GET /hsvconfig/{id} for the shared config or the replay player's. Without the page's login cookie: public
     /// configs only.
     fn hsv_request(&mut self, id: &str, shared: bool) {
-        let url = format!("{}/hsvconfig/{id}", bsr_shell::sources::api_url("replayx.beatleader.com"));
+        let url = format!(
+            "{}/hsvconfig/{id}",
+            bsr_shell::sources::api_url("replayx.beatleader.com")
+        );
         let r = self.net.get(&url, Cache::Mutable, false);
         self.hsv_req.push((r, id.to_owned(), shared));
     }
@@ -927,8 +1217,15 @@ impl App {
     /// At most once per five minutes, then its covers.
     pub fn load_start_list(&mut self, which: usize) {
         let now = self.ms();
-        let fresh = self.start_lists[which].as_ref().is_some_and(|(at, l)| *l != crate::ui::StartList::Failed && now - at < 5.0 * 60_000.0);
-        if fresh || self.start_reqs.iter().any(|r| r.1 == which && r.2.is_none()) {
+        let fresh = self.start_lists[which]
+            .as_ref()
+            .is_some_and(|(at, l)| *l != crate::ui::StartList::Failed && now - at < 5.0 * 60_000.0);
+        if fresh
+            || self
+                .start_reqs
+                .iter()
+                .any(|r| r.1 == which && r.2.is_none())
+        {
             return;
         }
         let r = self.net.get(&trending_url(which), Cache::Mutable, false);
@@ -937,12 +1234,19 @@ impl App {
     }
 
     fn start_reply(&mut self, reply: &Reply) -> bool {
-        let Some(k) = self.start_reqs.iter().position(|(r, _, _)| *r == reply.id) else { return false };
+        let Some(k) = self.start_reqs.iter().position(|(r, _, _)| *r == reply.id) else {
+            return false;
+        };
         let (_, which, item) = self.start_reqs.remove(k);
         let now = self.ms();
         match item {
             None => {
-                let items = reply.result.as_ref().ok().and_then(|b| serde_json::from_slice::<Value>(b).ok()).and_then(|d| start_items(which, &d));
+                let items = reply
+                    .result
+                    .as_ref()
+                    .ok()
+                    .and_then(|b| serde_json::from_slice::<Value>(b).ok())
+                    .and_then(|d| start_items(which, &d));
                 match items {
                     Some(items) => {
                         for (i, it) in items.iter().enumerate() {
@@ -957,7 +1261,9 @@ impl App {
                 }
             }
             Some(i) => {
-                if let (Some((_, crate::ui::StartList::Items(items))), Ok(bytes)) = (&mut self.start_lists[which], &reply.result) {
+                if let (Some((_, crate::ui::StartList::Items(items))), Ok(bytes)) =
+                    (&mut self.start_lists[which], &reply.result)
+                {
                     if let Some(it) = items.get_mut(i) {
                         it.cover = Some(std::sync::Arc::new(bytes.to_vec()));
                     }
@@ -969,20 +1275,48 @@ impl App {
 
     /// GET /hsvconfig/{id}: {name, config}; a usable config plays.
     fn hsv_reply(&mut self, reply: &Reply) -> bool {
-        let Some(k) = self.hsv_req.iter().position(|(r, _, _)| *r == reply.id) else { return false };
+        let Some(k) = self.hsv_req.iter().position(|(r, _, _)| *r == reply.id) else {
+            return false;
+        };
         let (_, id, shared) = self.hsv_req.remove(k);
-        let data = reply.result.as_ref().ok().and_then(|b| serde_json::from_slice::<Value>(b).ok());
-        let config = data.as_ref().and_then(|d| d.get("config")).map(|c| bsr_shell::json::parse(&c.to_string()).unwrap_or(Json::Null)).map(|c| bsr_shell::hsv::load_config(&c)).filter(|r| r.usable).and_then(|r| r.config);
+        let data = reply
+            .result
+            .as_ref()
+            .ok()
+            .and_then(|b| serde_json::from_slice::<Value>(b).ok());
+        let config = data
+            .as_ref()
+            .and_then(|d| d.get("config"))
+            .map(|c| bsr_shell::json::parse(&c.to_string()).unwrap_or(Json::Null))
+            .map(|c| bsr_shell::hsv::load_config(&c))
+            .filter(|r| r.usable)
+            .and_then(|r| r.config);
         if config.is_none() {
-            eprintln!("hit score config {id}: not usable ({})", reply.result.as_ref().map_or_else(|e| e.to_string(), |b| format!("{} bytes", b.len())));
+            eprintln!(
+                "hit score config {id}: not usable ({})",
+                reply
+                    .result
+                    .as_ref()
+                    .map_or_else(|e| e.to_string(), |b| format!("{} bytes", b.len()))
+            );
         }
         // The name for the tab's "Playing" line; the shared config's JSON for its Import.
-        let name = data.as_ref().and_then(|d| d["name"].as_str()).unwrap_or("").to_owned();
+        let name = data
+            .as_ref()
+            .and_then(|d| d["name"].as_str())
+            .unwrap_or("")
+            .to_owned();
         if config.is_some() {
             if shared {
-                let json = data.as_ref().map(|d| bsr_shell::json::parse(&d["config"].to_string()).unwrap_or(Json::Null)).unwrap_or(Json::Null);
+                let json = data
+                    .as_ref()
+                    .map(|d| bsr_shell::json::parse(&d["config"].to_string()).unwrap_or(Json::Null))
+                    .unwrap_or(Json::Null);
                 self.hsv_ui.shared = Some((id.clone(), name.clone(), json));
-                self.hsv_message_pub(&format!("Shared config \"{name}\" plays on this page (import it to keep it)."), false);
+                self.hsv_message_pub(
+                    &format!("Shared config \"{name}\" plays on this page (import it to keep it)."),
+                    false,
+                );
             } else {
                 self.hsv_ui.player_name = Some(name);
             }
@@ -990,7 +1324,11 @@ impl App {
             self.hsv_message_pub(&format!("The shared config {id} could not be loaded"), true);
         }
         if let Some(o) = &mut self.overlay {
-            let slot = if shared { &mut o.url_config } else { &mut o.player_config };
+            let slot = if shared {
+                &mut o.url_config
+            } else {
+                &mut o.player_config
+            };
             if slot.as_ref().is_some_and(|(i, _)| *i == id) {
                 *slot = Some((id, config));
                 o.resolve(&self.settings, self.applier.game_view);
@@ -1000,11 +1338,23 @@ impl App {
     }
 
     fn hit_inputs(&self) -> (f64, bool, bool) {
-        (if self.settings.num("soundDelay").is_nan() { 0.0 } else { self.settings.num("soundDelay") }, self.settings.truthy("realHitsounds"), self.settings.is("badCutSound", "game"))
+        (
+            if self.settings.num("soundDelay").is_nan() {
+                0.0
+            } else {
+                self.settings.num("soundDelay")
+            },
+            self.settings.truthy("realHitsounds"),
+            self.settings.is("badCutSound", "game"),
+        )
     }
 
     fn refresh_hit_times(&mut self) {
-        if !self.load.as_ref().is_some_and(|l| l.loader.session.is_some()) {
+        if !self
+            .load
+            .as_ref()
+            .is_some_and(|l| l.loader.session.is_some())
+        {
             return;
         }
         let (sound_delay, real, bad_game) = self.hit_inputs();
@@ -1012,14 +1362,34 @@ impl App {
         let cut = || player.cut_sounds();
         let times = || player.hit_times(true);
         let envs = || player.cut_sound_envelopes();
-        let inputs = hits::Inputs { sound_delay, real, bad_game, cut_sounds: &cut, hit_times: &times, envelopes: &envs };
+        let inputs = hits::Inputs {
+            sound_delay,
+            real,
+            bad_game,
+            cut_sounds: &cut,
+            hit_times: &times,
+            envelopes: &envs,
+        };
         self.hits.refresh_times(&mut self.audio, &inputs);
     }
 
     fn refresh_hit_buffer(&mut self) {
-        let choice = Choice::from_setting(self.settings.get("hitSoundChoice").and_then(Json::as_str).unwrap_or("click"));
-        let custom = self.settings.get("hitSound").and_then(Json::as_str).filter(|s| !s.is_empty()).and_then(|b64| base64(b64));
-        if (choice == Choice::Game || self.settings.is("badCutSound", "game")) && self.hits.game.is_none() && self.sfx.is_none() {
+        let choice = Choice::from_setting(
+            self.settings
+                .get("hitSoundChoice")
+                .and_then(Json::as_str)
+                .unwrap_or("click"),
+        );
+        let custom = self
+            .settings
+            .get("hitSound")
+            .and_then(Json::as_str)
+            .filter(|s| !s.is_empty())
+            .and_then(|b64| base64(b64));
+        if (choice == Choice::Game || self.settings.is("badCutSound", "game"))
+            && self.hits.game.is_none()
+            && self.sfx.is_none()
+        {
             self.sfx = Some(fetch_data(&mut self.net, self.data.sfx()));
         }
         let r = self.hits.set_choice(choice, custom.as_deref());
@@ -1028,7 +1398,10 @@ impl App {
             eprintln!("hit sound: {e}");
             // An undecodable custom sound is dropped; the choice stays.
             if choice == Choice::Custom && custom.is_some() {
-                self.notify(&format!("The hit sound file does not play: {e}"), "file-import");
+                self.notify(
+                    &format!("The hit sound file does not play: {e}"),
+                    "file-import",
+                );
                 self.set("hitSound", Json::str(""));
             }
         }
@@ -1091,7 +1464,11 @@ impl App {
         loader.zen_walls = (preview && self.zen).then(|| self.zen_walls_code());
         loader.zen_hold = loader.zen_walls.is_some();
         // Held, the first load with ?time=, an earlier gesture or autoplayOnLoad play at once.
-        let gesture = self.opts.held.is_some() || self.opts.play || (first && self.opts.time_param) || self.had_gesture || self.settings.truthy("autoplayOnLoad");
+        let gesture = self.opts.held.is_some()
+            || self.opts.play
+            || (first && self.opts.time_param)
+            || self.had_gesture
+            || self.settings.truthy("autoplayOnLoad");
         self.chroma_map = false;
         let start_time = self.opts.held.unwrap_or(self.opts.start_time);
         loader.stream_replays = !(self.settings.truthy("downloadFilesFirst") || self.opts.whole);
@@ -1101,8 +1478,40 @@ impl App {
         loader.start_time = start_time;
         let score_id = cold_view.map(|(id, _)| id);
         let map_score = score_id.is_some();
-        self.load = Some(Load { loader, env: None, env_done: false, song_ready: keep_song, song_handled: keep_song, held_pcm: false, vivify: None, vivify_checked: false, vivify_done: false, vivify_map: false, session_seen: false, ready: false, started: false, drawn: false, shown: false, gesture: gesture || keep_song, start_time, keep_song, watch: None, reload_at: None, finished: false, player_seen: false, player_req: None, map_view, swap: false, resume: false, score_id, song_note: None });
-        self.event("open", json!({"preview": preview, "keepSong": keep_song, "mapScore": map_score}));
+        self.load = Some(Load {
+            loader,
+            env: None,
+            env_done: false,
+            song_ready: keep_song,
+            song_handled: keep_song,
+            held_pcm: false,
+            vivify: None,
+            vivify_checked: false,
+            vivify_done: false,
+            vivify_map: false,
+            session_seen: false,
+            ready: false,
+            started: false,
+            drawn: false,
+            shown: false,
+            gesture: gesture || keep_song,
+            start_time,
+            keep_song,
+            watch: None,
+            reload_at: None,
+            finished: false,
+            player_seen: false,
+            player_req: None,
+            map_view,
+            swap: false,
+            resume: false,
+            score_id,
+            song_note: None,
+        });
+        self.event(
+            "open",
+            json!({"preview": preview, "keepSong": keep_song, "mapScore": map_score}),
+        );
         // The loading screen's picture.
         if !keep_song && self.opts.held.is_none() && self.opts.bench.is_none() {
             self.env_load_show(true);
@@ -1132,7 +1541,9 @@ impl App {
     }
 
     fn playing(&self) -> bool {
-        self.load.as_ref().is_some_and(|l| l.started) && self.audio.clock.playing && self.opts.held.is_none()
+        self.load.as_ref().is_some_and(|l| l.started)
+            && self.audio.clock.playing
+            && self.opts.held.is_none()
     }
 
     /// At the song's end or the replay's fail time the replay loops or finishes.
@@ -1141,7 +1552,12 @@ impl App {
         if !self.playing() || !(duration > 0.0) {
             return;
         }
-        let fail = self.load.as_ref().and_then(|l| l.loader.replay_info.as_ref()).and_then(|i| i["failTime"].as_f64()).unwrap_or(0.0);
+        let fail = self
+            .load
+            .as_ref()
+            .and_then(|l| l.loader.replay_info.as_ref())
+            .and_then(|i| i["failTime"].as_f64())
+            .unwrap_or(0.0);
         if t >= duration || (fail > 0.0 && t >= fail) {
             if self.settings.truthy("loopReplays") {
                 self.seek(0.0);
@@ -1161,14 +1577,26 @@ impl App {
         if !self.overlay.as_ref().is_some_and(|o| o.button_visible()) || w <= 0.0 || h <= 0.0 {
             return false;
         }
-        let c: Vec<f64> = self.player.camera_state().iter().map(|&v| v as f64).collect();
-        let (q, f) = ([-c[3], -c[4], -c[5], c[6]], 1.0 / (c[7] * std::f64::consts::PI / 360.0).tan());
+        let c: Vec<f64> = self
+            .player
+            .camera_state()
+            .iter()
+            .map(|&v| v as f64)
+            .collect();
+        let (q, f) = (
+            [-c[3], -c[4], -c[5], c[6]],
+            1.0 / (c[7] * std::f64::consts::PI / 360.0).tan(),
+        );
         let rot = |v: [f64; 3]| {
             let [qx, qy, qz, qw] = q;
             let tx = 2.0 * (qy * v[2] - qz * v[1]);
             let ty = 2.0 * (qz * v[0] - qx * v[2]);
             let tz = 2.0 * (qx * v[1] - qy * v[0]);
-            [v[0] + qw * tx + (qy * tz - qz * ty), v[1] + qw * ty + (qz * tx - qx * tz), v[2] + qw * tz + (qx * ty - qy * tx)]
+            [
+                v[0] + qw * tx + (qy * tz - qz * ty),
+                v[1] + qw * ty + (qz * tx - qx * tz),
+                v[2] + qw * tz + (qx * ty - qy * tx),
+            ]
         };
         let mut pts = Vec::new();
         for (u, v) in [(-0.5, 0.135), (0.5, 0.135), (0.5, -0.135), (-0.5, -0.135)] {
@@ -1176,13 +1604,18 @@ impl App {
             if p[2] < 0.05 {
                 return false;
             }
-            pts.push(((f / (w / h)) * p[0] / p[2] * w * 0.5 + w * 0.5, -f * p[1] / p[2] * h * 0.5 + h * 0.5));
+            pts.push((
+                (f / (w / h)) * p[0] / p[2] * w * 0.5 + w * 0.5,
+                -f * p[1] / p[2] * h * 0.5 + h * 0.5,
+            ));
         }
         // Inside the convex quad: the same side of every edge.
-        let sides: Vec<f64> = (0..4).map(|i| {
-            let (a, b) = (pts[i], pts[(i + 1) % 4]);
-            (b.0 - a.0) * (y - a.1) - (b.1 - a.1) * (x - a.0)
-        }).collect();
+        let sides: Vec<f64> = (0..4)
+            .map(|i| {
+                let (a, b) = (pts[i], pts[(i + 1) % 4]);
+                (b.0 - a.0) * (y - a.1) - (b.1 - a.1) * (x - a.0)
+            })
+            .collect();
         sides.iter().all(|s| *s >= 0.0) || sides.iter().all(|s| *s <= 0.0)
     }
 
@@ -1215,7 +1648,12 @@ impl App {
             return self.audio.clock.duration;
         }
         let s = self.load.as_ref().and_then(|l| l.loader.session.as_ref());
-        s.map_or(0.0, |s| s["replayEnd"].as_f64().unwrap_or(0.0).max(s["songDuration"].as_f64().unwrap_or(0.0)))
+        s.map_or(0.0, |s| {
+            s["replayEnd"]
+                .as_f64()
+                .unwrap_or(0.0)
+                .max(s["songDuration"].as_f64().unwrap_or(0.0))
+        })
     }
 
     /// Clamped to the song.
@@ -1269,16 +1707,23 @@ impl App {
 
     /// ?env= next to a replay, else the Environment setting's 'classic' stage; None: the map's.
     fn env_override(&self) -> Option<String> {
-        self.opts.env.clone().or_else(|| (self.settings.get("environment").and_then(Json::as_str) == Some("classic")).then(|| "classic".to_owned()))
+        self.opts.env.clone().or_else(|| {
+            (self.settings.get("environment").and_then(Json::as_str) == Some("classic"))
+                .then(|| "classic".to_owned())
+        })
     }
 
     /// The playing replay moves to the chosen pack; the player's environment steps set its light show up again.
     fn environment_changed(&mut self) {
         let over = self.env_override();
         let Some(l) = &mut self.load else { return };
-        let Some(scene) = l.loader.environment.clone() else { return };
+        let Some(scene) = l.loader.environment.clone() else {
+            return;
+        };
         let env = over.unwrap_or_else(|| self.data.pack_of(&scene));
-        if self.loaded_env.as_deref() == Some(env.as_str()) || self.env_loading.as_ref().is_some_and(|(p, _)| *p == env) {
+        if self.loaded_env.as_deref() == Some(env.as_str())
+            || self.env_loading.as_ref().is_some_and(|(p, _)| *p == env)
+        {
             return;
         }
         l.env = Some(env.clone());
@@ -1289,7 +1734,10 @@ impl App {
     /// An inflated pack into the player; its steps follow in `pump`.
     fn env_bytes(&mut self, pack: String, bytes: &[u8]) {
         self.player.env_stream_begin();
-        let pushed = self.player.env_push(bytes).and_then(|_| self.player.env_stream_end());
+        let pushed = self
+            .player
+            .env_push(bytes)
+            .and_then(|_| self.player.env_stream_end());
         match pushed {
             Ok(()) => self.env_loading = Some((pack, EnvStage::Stepping)),
             Err(e) => {
@@ -1300,7 +1748,9 @@ impl App {
     }
 
     fn env_reply(&mut self, reply: &Reply) -> bool {
-        let Some((pack, EnvStage::Fetching(id))) = &self.env_loading else { return false };
+        let Some((pack, EnvStage::Fetching(id))) = &self.env_loading else {
+            return false;
+        };
         if *id != reply.id {
             return false;
         }
@@ -1316,7 +1766,9 @@ impl App {
     }
 
     fn start_env(&mut self, pack: &str) {
-        if self.loaded_env.as_deref() == Some(pack) || self.env_loading.as_ref().is_some_and(|(p, _)| p == pack) {
+        if self.loaded_env.as_deref() == Some(pack)
+            || self.env_loading.as_ref().is_some_and(|(p, _)| p == pack)
+        {
             return;
         }
         // The classic stage isn't on the data CDN: embedded, or the --data-dir folder's file.
@@ -1328,7 +1780,10 @@ impl App {
                 }
                 None => {
                     let mut bytes = Vec::with_capacity(crate::data::CLASSIC_PACK.len() * 4);
-                    match std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(crate::data::CLASSIC_PACK), &mut bytes) {
+                    match std::io::Read::read_to_end(
+                        &mut flate2::read::GzDecoder::new(crate::data::CLASSIC_PACK),
+                        &mut bytes,
+                    ) {
                         Ok(_) => self.env_bytes(pack.to_owned(), &bytes),
                         Err(e) => eprintln!("environment classic: gzip: {e}"),
                     }
@@ -1357,10 +1812,22 @@ impl App {
                 Err(e) => (None, Some(e.to_string())),
             };
             // "at": ms since the start when it arrived; the request went out "ms" before.
-            println!("{}", json!({"event": "request", "at": (self.ms() * 10.0).round() / 10.0, "url": what, "from": r.from, "status": r.status, "ms": (r.ms * 10.0).round() / 10.0, "bytes": bytes, "error": error}));
+            println!(
+                "{}",
+                json!({"event": "request", "at": (self.ms() * 10.0).round() / 10.0, "url": what, "from": r.from, "status": r.status, "ms": (r.ms * 10.0).round() / 10.0, "bytes": bytes, "error": error})
+            );
             if self.requests.len() < 300 {
-                let size = r.result.as_ref().map_or_else(|e| json!(e.to_string()), |b| json!(b.len()));
-                self.requests.push(json!([(self.ms() * 10.0).round() / 10.0, what, r.from, (r.ms * 10.0).round() / 10.0, size]));
+                let size = r
+                    .result
+                    .as_ref()
+                    .map_or_else(|e| json!(e.to_string()), |b| json!(b.len()));
+                self.requests.push(json!([
+                    (self.ms() * 10.0).round() / 10.0,
+                    what,
+                    r.from,
+                    (r.ms * 10.0).round() / 10.0,
+                    size
+                ]));
             }
             if self.objects == Some(r.id) {
                 self.objects = None;
@@ -1374,7 +1841,12 @@ impl App {
                 continue;
             }
             if self.sfx == Some(r.id) {
-                match r.result.as_ref().map_err(|e| e.to_string()).and_then(|b| hits::parse_game_clips(b)) {
+                match r
+                    .result
+                    .as_ref()
+                    .map_err(|e| e.to_string())
+                    .and_then(|b| hits::parse_game_clips(b))
+                {
                     Ok(g) => {
                         self.hits.game = Some(g);
                         self.refresh_hit_times();
@@ -1383,17 +1855,40 @@ impl App {
                 }
                 continue;
             }
-            if self.env_reply(&r) || self.cinema_reply(&r) || self.hsv_reply(&r) || self.hsv_import_reply(&r) || self.playlist_reply(&r) || self.start_reply(&r) || self.lb_reply(&r) || self.cover_reply(&r) || self.art_reply(&r) || self.random_reply(&r) || self.card_reply(&r) || self.ree_reply(&r) {
+            if self.env_reply(&r)
+                || self.cinema_reply(&r)
+                || self.hsv_reply(&r)
+                || self.hsv_import_reply(&r)
+                || self.playlist_reply(&r)
+                || self.start_reply(&r)
+                || self.lb_reply(&r)
+                || self.cover_reply(&r)
+                || self.art_reply(&r)
+                || self.random_reply(&r)
+                || self.card_reply(&r)
+                || self.ree_reply(&r)
+            {
                 continue;
             }
-            if self.load.as_ref().is_some_and(|l| l.player_req == Some(r.id)) {
-                let p = r.result.as_ref().ok().and_then(|b| serde_json::from_slice::<Value>(b).ok()).filter(|p| p.is_object());
+            if self
+                .load
+                .as_ref()
+                .is_some_and(|l| l.player_req == Some(r.id))
+            {
+                let p = r
+                    .result
+                    .as_ref()
+                    .ok()
+                    .and_then(|b| serde_json::from_slice::<Value>(b).ok())
+                    .filter(|p| p.is_object());
                 if let Some(p) = p {
                     self.on_player(Some(&p));
                 }
                 continue;
             }
-            let Some(r) = self.pending_reply(r) else { continue };
+            let Some(r) = self.pending_reply(r) else {
+                continue;
+            };
             let Some(l) = &mut self.load else { continue };
             if let Some(v) = &mut l.vivify {
                 if v.on_reply(&mut self.player, &mut self.net, &r) {
@@ -1422,7 +1917,11 @@ impl App {
                     }
                     let right = self.player.audio_link_wanted().then_some(right);
                     if self.load.as_ref().is_some_and(|l| l.loader.is_preview()) {
-                        self.spectrum = Some((self.serial, Some(crate::spectrum::spawn(left.clone(), rate as f64)), None));
+                        self.spectrum = Some((
+                            self.serial,
+                            Some(crate::spectrum::spawn(left.clone(), rate as f64)),
+                            None,
+                        ));
                     }
                     self.player.set_song_pcm(left, rate, true, right);
                     if let Some(l) = &mut self.load {
@@ -1441,7 +1940,10 @@ impl App {
                     self.audio.no_song();
                     if let Some(l) = &mut self.load {
                         l.song_ready = true;
-                        l.song_note = Some((format!("No sound: {e}"), std::time::Instant::now() + std::time::Duration::from_secs(12)));
+                        l.song_note = Some((
+                            format!("No sound: {e}"),
+                            std::time::Instant::now() + std::time::Duration::from_secs(12),
+                        ));
                     }
                 }
             }
@@ -1466,14 +1968,32 @@ impl App {
         }
         // The replay's player: the score's, else /player/<id> once the replay names it.
         if !l.player_seen {
-            let score_player = l.loader.score.as_ref().map(|s| s["player"].clone()).filter(Value::is_object);
-            let id = l.loader.replay_info.as_ref().and_then(|i| i["playerId"].as_str().map(str::to_owned).or_else(|| i["playerId"].as_u64().map(|v| v.to_string()))).filter(|i| !i.is_empty());
+            let score_player = l
+                .loader
+                .score
+                .as_ref()
+                .map(|s| s["player"].clone())
+                .filter(Value::is_object);
+            let id = l
+                .loader
+                .replay_info
+                .as_ref()
+                .and_then(|i| {
+                    i["playerId"]
+                        .as_str()
+                        .map(str::to_owned)
+                        .or_else(|| i["playerId"].as_u64().map(|v| v.to_string()))
+                })
+                .filter(|i| !i.is_empty());
             if let Some(p) = score_player {
                 l.player_seen = true;
                 self.on_player(Some(&p));
             } else if let Some(id) = id {
                 l.player_seen = true;
-                let url = format!("{}/player/{id}", bsr_shell::sources::api_url("replayx.beatleader.com"));
+                let url = format!(
+                    "{}/player/{id}",
+                    bsr_shell::sources::api_url("replayx.beatleader.com")
+                );
                 l.player_req = Some(self.net.get(&url, Cache::Mutable, false));
             }
         }
@@ -1481,7 +2001,12 @@ impl App {
         let l = self.load.as_mut().unwrap();
         if l.env.is_none() {
             if let Some(scene) = l.loader.environment.clone() {
-                let pack = l.loader.env_override.clone().or(over).unwrap_or_else(|| self.data.pack_of(&scene));
+                let pack = l
+                    .loader
+                    .env_override
+                    .clone()
+                    .or(over)
+                    .unwrap_or_else(|| self.data.pack_of(&scene));
                 l.env = Some(pack.clone());
                 let keep = l.keep_song;
                 self.event("environment", json!({"scene": scene, "pack": pack}));
@@ -1493,7 +2018,8 @@ impl App {
         }
         let l = self.load.as_mut().unwrap();
         // The song once the map's files bring it; a streamed one as soon as it starts, and every later stream replacing it.
-        if !l.song_handled || l.loader.song_renew || matches!(l.loader.song, Some(Song::Stream(_))) {
+        if !l.song_handled || l.loader.song_renew || matches!(l.loader.song, Some(Song::Stream(_)))
+        {
             if let Some(song) = l.loader.song.take() {
                 l.song_handled = true;
                 l.loader.song_renew = false;
@@ -1521,7 +2047,8 @@ impl App {
             }
         }
         let l = self.load.as_mut().unwrap();
-        if !l.env_done && l.env.is_some() && self.env_loading.is_none() && self.loaded_env == l.env {
+        if !l.env_done && l.env.is_some() && self.env_loading.is_none() && self.loaded_env == l.env
+        {
             l.env_done = true;
             l.loader.mark("envLoaded");
         }
@@ -1530,7 +2057,11 @@ impl App {
         // Vivify, once the session and every map file are in.
         if l.session_seen && !l.vivify_checked && l.loader.map_complete {
             l.vivify_checked = true;
-            let version = l.loader.replay_info.as_ref().and_then(|r| r["gameVersion"].as_str().map(str::to_owned));
+            let version = l
+                .loader
+                .replay_info
+                .as_ref()
+                .and_then(|r| r["gameVersion"].as_str().map(str::to_owned));
             // A switch keeps the map's Vivify content when this replay's conversion would be the same.
             if l.swap {
                 if crate::vivify::content_fits(self.vivify_content, version.as_deref()) {
@@ -1541,7 +2072,17 @@ impl App {
                 }
             }
             l.vivify_map = self.player.vivify_request() != "null";
-            l.vivify = if self.opts.no_vivify { None } else { VivifyLoad::open(&self.player, version.as_deref(), l.loader.folder_url.clone(), l.loader.local.as_ref().map(|m| m.dir.clone()), l.loader.cover_zips.clone()) };
+            l.vivify = if self.opts.no_vivify {
+                None
+            } else {
+                VivifyLoad::open(
+                    &self.player,
+                    version.as_deref(),
+                    l.loader.folder_url.clone(),
+                    l.loader.local.as_ref().map(|m| m.dir.clone()),
+                    l.loader.cover_zips.clone(),
+                )
+            };
             if l.vivify_map && self.opts.no_vivify {
                 l.loader.mark("vivifyOff");
                 println!("{}", json!({"event": "vivifyOff", "vivifyMap": true}));
@@ -1562,7 +2103,11 @@ impl App {
         self.map_settings_tick();
         // A held Zen preview starts now that the map's settings request (_forceZenModeWalls) is read.
         let walls = self.zen_walls_code();
-        if let Some(l) = self.load.as_mut().filter(|l| l.loader.zen_hold && l.loader.map_ready) {
+        if let Some(l) = self
+            .load
+            .as_mut()
+            .filter(|l| l.loader.zen_hold && l.loader.map_ready)
+        {
             l.loader.start_zen(&mut self.player, walls);
         }
         self.maybe_start();
@@ -1574,8 +2119,11 @@ impl App {
         if l.loader.session.is_some() && !l.session_seen {
             l.session_seen = true;
             // The Chroma tab shows while the difficulty requires or suggests Chroma, or names its legacy lighting.
-            let c: Value = serde_json::from_str(&self.player.map_chroma_capability()).unwrap_or(Value::Null);
-            self.chroma_map = ["required", "suggested", "legacy"].iter().any(|k| c[*k].as_bool() == Some(true));
+            let c: Value =
+                serde_json::from_str(&self.player.map_chroma_capability()).unwrap_or(Value::Null);
+            self.chroma_map = ["required", "suggested", "legacy"]
+                .iter()
+                .any(|k| c[*k].as_bool() == Some(true));
             let preview = l.loader.is_preview();
             let local = l.loader.local.as_ref().map(|m| m.watched.clone());
             if preview && self.settings.truthy("mapHotReload") {
@@ -1606,12 +2154,22 @@ impl App {
     fn maybe_start(&mut self) {
         let held = self.opts.held.is_some();
         let Some(l) = &mut self.load else { return };
-        if l.ready || l.loader.session.is_none() || !l.env_done || !l.song_ready || !l.vivify_done || !l.shown {
+        if l.ready
+            || l.loader.session.is_none()
+            || !l.env_done
+            || !l.song_ready
+            || !l.vivify_done
+            || !l.shown
+        {
             return;
         }
         if held && l.held_pcm {
-            let a: Value = serde_json::from_str(&self.player.audio_link_state()).unwrap_or(Value::Null);
-            if a["wanted"].as_bool() == Some(true) && a["reads"].as_bool() == Some(true) && a["analysis"]["exact"].as_bool() != Some(true) {
+            let a: Value =
+                serde_json::from_str(&self.player.audio_link_state()).unwrap_or(Value::Null);
+            if a["wanted"].as_bool() == Some(true)
+                && a["reads"].as_bool() == Some(true)
+                && a["analysis"]["exact"].as_bool() != Some(true)
+            {
                 return;
             }
         }
@@ -1658,7 +2216,11 @@ impl App {
             self.playing_since = Some(self.audio.now());
         }
         self.hits.resync();
-        let marks = self.load.as_ref().map(|l| l.loader.marks.clone()).unwrap_or_default();
+        let marks = self
+            .load
+            .as_ref()
+            .map(|l| l.loader.marks.clone())
+            .unwrap_or_default();
         self.event("playback", json!({"marks": marks}));
     }
 
@@ -1669,7 +2231,15 @@ impl App {
         if !w.take() {
             return;
         }
-        let Source::Preview { map, mode, difficulty, pass_through } = l.loader.source.clone() else { return };
+        let Source::Preview {
+            map,
+            mode,
+            difficulty,
+            pass_through,
+        } = l.loader.source.clone()
+        else {
+            return;
+        };
         let dir = match &map {
             crate::load::PreviewMap::Folder(d) => d.clone(),
             _ => return,
@@ -1678,23 +2248,48 @@ impl App {
             return;
         }
         // A half-written save waits for the next change.
-        let watched = l.loader.local.as_ref().map(|m| m.watched.clone()).unwrap_or_default();
-        let unreadable = watched.iter().filter(|p| p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("dat") || e.eq_ignore_ascii_case("json"))).any(|p| {
-            let Ok(bytes) = std::fs::read(p) else { return false };
-            let text = String::from_utf8_lossy(&bytes);
-            serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')).is_err()
-        });
+        let watched = l
+            .loader
+            .local
+            .as_ref()
+            .map(|m| m.watched.clone())
+            .unwrap_or_default();
+        let unreadable = watched
+            .iter()
+            .filter(|p| {
+                p.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+                    e.eq_ignore_ascii_case("dat") || e.eq_ignore_ascii_case("json")
+                })
+            })
+            .any(|p| {
+                let Ok(bytes) = std::fs::read(p) else {
+                    return false;
+                };
+                let text = String::from_utf8_lossy(&bytes);
+                serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}')).is_err()
+            });
         if unreadable {
-            self.event("notice", json!({"text": "The saved map does not read yet: waiting for the next save"}));
+            self.event(
+                "notice",
+                json!({"text": "The saved map does not read yet: waiting for the next save"}),
+            );
             return;
         }
         let Some(l) = &mut self.load else { return };
-        let (mode, difficulty) = (mode.or(Some(l.loader.mode.clone())), difficulty.or(Some(l.loader.difficulty.clone())));
+        let (mode, difficulty) = (
+            mode.or(Some(l.loader.mode.clone())),
+            difficulty.or(Some(l.loader.difficulty.clone())),
+        );
         let watch = l.watch.take();
         let t = self.current_time();
         let at = std::time::Instant::now();
         self.event("reload", json!({"t": t}));
-        let keep = Source::Preview { map: crate::load::PreviewMap::Folder(dir), mode, difficulty, pass_through };
+        let keep = Source::Preview {
+            map: crate::load::PreviewMap::Folder(dir),
+            mode,
+            difficulty,
+            pass_through,
+        };
         let started = self.load.as_ref().is_some_and(|l| l.started);
         self.open_with(keep, started);
         if let Some(l) = &mut self.load {
@@ -1709,7 +2304,8 @@ impl App {
 
     /// False when the engine held: the scene keeps its frame.
     pub fn frame(&mut self, width: u32, height: u32) -> bool {
-        if !self.hidden && (self.scene.width != width.max(1) || self.scene.height != height.max(1)) {
+        if !self.hidden && (self.scene.width != width.max(1) || self.scene.height != height.max(1))
+        {
             self.scene = Scene::new(self.player.gpu(), width, height);
         }
         self.pump();
@@ -1736,9 +2332,20 @@ impl App {
         // ?bench sweeps the held time at its fps once playback started.
         // The sweep starts once a ReeSabers setup is on, as the page's bench waits for it.
         let started = self.load.as_ref().is_some_and(|l| l.started) && self.ree_settled();
-        if let (Some(fps), Some(held), true, false) = (self.opts.bench, self.opts.held, started, self.bench_done) {
-            let replay_end = self.load.as_ref().and_then(|l| l.loader.session.as_ref()).and_then(|s| s["replayEnd"].as_f64()).filter(|e| *e > 0.0);
-            let end = self.opts.bench_end.or(replay_end).unwrap_or_else(|| self.duration());
+        if let (Some(fps), Some(held), true, false) =
+            (self.opts.bench, self.opts.held, started, self.bench_done)
+        {
+            let replay_end = self
+                .load
+                .as_ref()
+                .and_then(|l| l.loader.session.as_ref())
+                .and_then(|s| s["replayEnd"].as_f64())
+                .filter(|e| *e > 0.0);
+            let end = self
+                .opts
+                .bench_end
+                .or(replay_end)
+                .unwrap_or_else(|| self.duration());
             t = held + self.bench_frame as f64 / fps;
             if self.bench_frame == 0 {
                 self.bench_cpu.0 = crate::platform::process_cpu_seconds();
@@ -1758,7 +2365,17 @@ impl App {
             use std::io::Write;
             let r = self.audio.record();
             let ctx = self.audio.ctx();
-            let _ = writeln!(log, "[{now:.6},{ctx:.6},{:.6},{},{},{},{:.6},{},{}]", self.music_t, self.audio.clock.playing as u8, r.start, r.tap, r.playback, r.running as u8, self.audio.clock.speed);
+            let _ = writeln!(
+                log,
+                "[{now:.6},{ctx:.6},{:.6},{},{},{},{:.6},{},{}]",
+                self.music_t,
+                self.audio.clock.playing as u8,
+                r.start,
+                r.tap,
+                r.playback,
+                r.running as u8,
+                self.audio.clock.speed
+            );
         }
         self.ui_time = t;
         if let Some((kind, rx)) = &self.pending_file {
@@ -1773,12 +2390,23 @@ impl App {
             }
         }
         self.pump_my_maps();
-        let calls = if self.shot.is_some() { Vec::new() } else { self.cameras.update(dt) };
+        let calls = if self.shot.is_some() {
+            Vec::new()
+        } else {
+            self.cameras.update(dt)
+        };
         self.dispatch(calls);
         if let Some(i) = self.shot.map(|s| s.0) {
             let p = self.opts.poses[i];
             let fov = self.opts.fov;
-            self.player.set_free_camera(p[0] as f32, p[1] as f32, p[2] as f32, p[3] as f32, p[4] as f32, fov as f32);
+            self.player.set_free_camera(
+                p[0] as f32,
+                p[1] as f32,
+                p[2] as f32,
+                p[3] as f32,
+                p[4] as f32,
+                fov as f32,
+            );
         }
         // The hit sounds' plan (the page polls every 10 ms).
         let playing = self.load.as_ref().is_some_and(|l| l.started) && self.opts.held.is_none();
@@ -1788,10 +2416,22 @@ impl App {
             let cut = || player.cut_sounds();
             let times = || player.hit_times(true);
             let envs = || player.cut_sound_envelopes();
-            let inputs = hits::Inputs { sound_delay, real, bad_game, cut_sounds: &cut, hit_times: &times, envelopes: &envs };
+            let inputs = hits::Inputs {
+                sound_delay,
+                real,
+                bad_game,
+                cut_sounds: &cut,
+                hit_times: &times,
+                envelopes: &envs,
+            };
             self.hits.plan(&mut self.audio, playing, &inputs);
         }
-        if self.opts.held.is_none() && self.load.as_ref().is_some_and(|l| l.loader.session.is_some()) {
+        if self.opts.held.is_none()
+            && self
+                .load
+                .as_ref()
+                .is_some_and(|l| l.loader.session.is_some())
+        {
             if !self.load.as_ref().is_some_and(|l| l.loader.is_preview()) {
                 self.tick_speed(t);
             }
@@ -1799,14 +2439,30 @@ impl App {
             let duration = if self.audio.clock.duration > 0.0 {
                 self.audio.clock.duration
             } else {
-                let known = self.load.as_ref().and_then(|l| l.loader.session.as_ref()).and_then(|s| s["songDuration"].as_f64()).unwrap_or(0.0);
-                known.max(if self.audio.decoding() { self.audio.decoded_seconds() } else { 0.0 })
+                let known = self
+                    .load
+                    .as_ref()
+                    .and_then(|l| l.loader.session.as_ref())
+                    .and_then(|s| s["songDuration"].as_f64())
+                    .unwrap_or(0.0);
+                known.max(if self.audio.decoding() {
+                    self.audio.decoded_seconds()
+                } else {
+                    0.0
+                })
             };
             self.tick_skip(t, duration);
             self.jd_tick(t);
         }
         let length = self.audio.clock.duration;
-        if length > 0.0 && length != self.song_length && self.load.as_ref().is_some_and(|l| l.loader.session.is_some()) && self.opts.held.is_none() {
+        if length > 0.0
+            && length != self.song_length
+            && self
+                .load
+                .as_ref()
+                .is_some_and(|l| l.loader.session.is_some())
+            && self.opts.held.is_none()
+        {
             self.song_length = length;
             self.player.set_song_length(length as f32);
         }
@@ -1821,38 +2477,66 @@ impl App {
         let l = self.load.as_ref();
         let interpolate = self.settings.truthy("interpolateFrames");
         let scene_t = match l {
-            Some(l) if l.loader.session.is_some() && !l.loader.is_preview() && !interpolate => self.player.frame_time(t),
+            Some(l) if l.loader.session.is_some() && !l.loader.is_preview() && !interpolate => {
+                self.player.frame_time(t)
+            }
             _ => t,
         };
         // The hit scores' quads go before Player.frame; none in a map preview.
         let session = l.is_some_and(|l| l.loader.session.is_some());
         let preview = l.is_some_and(|l| l.loader.is_preview());
-        let context = l.and_then(|l| l.loader.score.as_ref()).and_then(|s| s["validContexts"].as_f64());
+        let context = l
+            .and_then(|l| l.loader.score.as_ref())
+            .and_then(|s| s["validContexts"].as_f64());
         if let Some(o) = &mut self.overlay {
             o.upload(&mut self.player);
-            o.hit_scores(&mut self.player, scene_t, session && !preview, &self.settings, context);
+            o.hit_scores(
+                &mut self.player,
+                scene_t,
+                session && !preview,
+                &self.settings,
+                context,
+            );
         }
         // Cinema's newest video frame goes before Player.frame too.
-        let cinema_playing = self.load.as_ref().is_some_and(|l| l.started) && self.audio.clock.playing && self.opts.held.is_none();
+        let cinema_playing = self.load.as_ref().is_some_and(|l| l.started)
+            && self.audio.clock.playing
+            && self.opts.held.is_none();
         let tick_at = std::time::Instant::now();
         self.cinema_tick(t, cinema_playing);
         self.cinema.tick_ms += tick_at.elapsed().as_secs_f64() * 1000.0;
         self.vivify_videos_tick(cinema_playing);
         let a = std::time::Instant::now();
         // A map-view switch holds the last frame until its session is in.
-        let hold = self.hidden || self.load.as_ref().is_some_and(|l| l.swap && l.loader.session.is_none());
-        let drew = if hold { false } else { match self.player.prepare(scene_t, self.scene.width, self.scene.height) {
-            Ok(true) => {
-                self.player.render(&self.scene.view, self.scene.width, self.scene.height, scene_t);
-                self.player.finish_frame();
-                true
+        let hold = self.hidden
+            || self
+                .load
+                .as_ref()
+                .is_some_and(|l| l.swap && l.loader.session.is_none());
+        let drew = if hold {
+            false
+        } else {
+            match self
+                .player
+                .prepare(scene_t, self.scene.width, self.scene.height)
+            {
+                Ok(true) => {
+                    self.player.render(
+                        &self.scene.view,
+                        self.scene.width,
+                        self.scene.height,
+                        scene_t,
+                    );
+                    self.player.finish_frame();
+                    true
+                }
+                Ok(false) => false,
+                Err(e) => {
+                    eprintln!("frame: {}", e.0);
+                    false
+                }
             }
-            Ok(false) => false,
-            Err(e) => {
-                eprintln!("frame: {}", e.0);
-                false
-            }
-        } };
+        };
         let cpu = a.elapsed().as_secs_f64() * 1000.0;
         if self.opts.bench.is_some() && started && drew {
             self.bench.push([t, cpu]);
@@ -1864,13 +2548,26 @@ impl App {
             self.frame_times.pop_front();
         }
         if ms - self.fps_text.2 >= 100.0 {
-            let replay_fps = if session { self.player.replay_fps(t as f32) as f64 } else { 0.0 };
+            let replay_fps = if session {
+                self.player.replay_fps(t as f32) as f64
+            } else {
+                0.0
+            };
             self.fps_text = (self.frame_times.len() as f64, replay_fps, ms);
         }
         let playing = self.playing();
         let held = self.opts.held.is_some();
-        let (finished, waiting) = self.load.as_ref().map_or((false, false), |l| (l.finished, l.ready && !l.started && !l.gesture));
-        let ui = bsr_shell::hud::HudUi { session, preview, paused: session && !held && !playing && !finished && !waiting, finished, fps: self.fps_text.0, replay_fps: self.fps_text.1 };
+        let (finished, waiting) = self.load.as_ref().map_or((false, false), |l| {
+            (l.finished, l.ready && !l.started && !l.gesture)
+        });
+        let ui = bsr_shell::hud::HudUi {
+            session,
+            preview,
+            paused: session && !held && !playing && !finished && !waiting,
+            finished,
+            fps: self.fps_text.0,
+            replay_fps: self.fps_text.1,
+        };
         if let Some(o) = &mut self.overlay {
             o.hud(&mut self.player, &ui, &self.settings);
         }
@@ -1915,7 +2612,9 @@ impl App {
     /// At most every 0.5 s unless `force`. The time is checked first, so a change within 0.5 s stays dirty for a later
     /// frame.
     fn save_settings(&mut self, now: f64, force: bool) {
-        let Some(f) = self.settings_path.as_ref().filter(|_| !self.opts.no_save) else { return };
+        let Some(f) = self.settings_path.as_ref().filter(|_| !self.opts.no_save) else {
+            return;
+        };
         if (force || now - self.saved_at > 0.5) && self.settings.take_dirty() {
             self.saved_at = now;
             if let Some(d) = f.parent() {
@@ -1943,18 +2642,28 @@ impl App {
         }
         let ready = self.load.as_ref().is_some_and(|l| l.started);
         if !ready {
-            if self.load.as_ref().is_some_and(|l| l.loader.failed.is_some()) {
+            if self
+                .load
+                .as_ref()
+                .is_some_and(|l| l.loader.failed.is_some())
+            {
                 self.exit = true;
             }
             return;
         }
         match self.shot {
             None => {
-                if self.opts.shot_hud && !self.overlay.as_ref().is_some_and(|o| o.settled()) || !self.ree_settled() {
+                if self.opts.shot_hud && !self.overlay.as_ref().is_some_and(|o| o.settled())
+                    || !self.ree_settled()
+                {
                     return;
                 }
                 // The page layer: never saved into the user's settings.
-                for (k, v) in [("showHud", Json::Bool(false)), ("trailType", Json::str("none")), ("reducedDebris", Json::Bool(true))] {
+                for (k, v) in [
+                    ("showHud", Json::Bool(false)),
+                    ("trailType", Json::str("none")),
+                    ("reducedDebris", Json::Bool(true)),
+                ] {
                     if k == "showHud" && self.opts.shot_hud {
                         continue;
                     }
@@ -1970,13 +2679,20 @@ impl App {
                 self.shot = Some((0, 0));
             }
             // Vivify's videos and Cinema's screen show their held-time frames first, waiting at most VIDEO_SETTLE frames.
-            Some((i, n)) if n + 1 >= self.opts.settle && (self.vivify_videos_settled() && self.cinema_settled() || n + 1 >= self.opts.settle + VIDEO_SETTLE) => {
+            Some((i, n))
+                if n + 1 >= self.opts.settle
+                    && (self.vivify_videos_settled() && self.cinema_settled()
+                        || n + 1 >= self.opts.settle + VIDEO_SETTLE) =>
+            {
                 let out = self.opts.out.clone().unwrap();
                 let path = PathBuf::from(format!("{}-p{i}.png", out.display()));
                 let rgba = self.scene.read_rgba(self.player.gpu());
                 let (w, h) = (self.scene.width, self.scene.height);
                 // The page's screenshot is an opaque canvas.
-                let opaque: Vec<u8> = rgba.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2], 255]).collect();
+                let opaque: Vec<u8> = rgba
+                    .chunks_exact(4)
+                    .flat_map(|p| [p[0], p[1], p[2], 255])
+                    .collect();
                 if let Some(d) = path.parent() {
                     let _ = std::fs::create_dir_all(d);
                 }
@@ -1984,7 +2700,10 @@ impl App {
                     eprintln!("shot {}: {e}", path.display());
                 }
                 self.shots.push(path.clone());
-                self.event("shot", json!({"pose": i, "path": path.display().to_string()}));
+                self.event(
+                    "shot",
+                    json!({"pose": i, "path": path.display().to_string()}),
+                );
                 if i + 1 < self.opts.poses.len() {
                     self.shot = Some((i + 1, 0));
                 } else {
@@ -1997,9 +2716,12 @@ impl App {
 
     /// --script: actions at wall times since playback ("seek:<t>", "speed:<r>", "pause", "resume", "set:<key>=<json>").
     fn run_script(&mut self) {
-        let Some(since) = self.playing_since else { return };
+        let Some(since) = self.playing_since else {
+            return;
+        };
         let wall = self.audio.now() - since;
-        while self.script_at < self.opts.script.len() && self.opts.script[self.script_at].0 <= wall {
+        while self.script_at < self.opts.script.len() && self.opts.script[self.script_at].0 <= wall
+        {
             let action = self.opts.script[self.script_at].1.clone();
             self.script_at += 1;
             let (name, arg) = action.split_once(':').unwrap_or((action.as_str(), ""));
@@ -2026,7 +2748,9 @@ impl App {
 
     /// On unless turned off; --vsync overrides it for a run.
     pub fn vsync(&self) -> bool {
-        self.opts.vsync.unwrap_or_else(|| !matches!(self.store.get(VSYNC_KEY), Some(Json::Bool(false))))
+        self.opts
+            .vsync
+            .unwrap_or_else(|| !matches!(self.store.get(VSYNC_KEY), Some(Json::Bool(false))))
     }
 
     /// The main thread's ms in Cinema's per-frame work, all frames.
@@ -2036,7 +2760,10 @@ impl App {
 
     /// A load opened from the UI: the parameters' start time, and the song starts without another click.
     pub fn open_query(&mut self, source: Source, params: &bsr_shell::query::Params) {
-        self.opts.start_time = params.get("time").and_then(|t| t.parse::<f64>().ok()).map_or(0.0, |ms| ms / 1000.0);
+        self.opts.start_time = params
+            .get("time")
+            .and_then(|t| t.parse::<f64>().ok())
+            .map_or(0.0, |ms| ms / 1000.0);
         self.had_gesture = true;
         self.open(source);
         if let Some(l) = &mut self.load {
@@ -2047,27 +2774,58 @@ impl App {
     /// The app as the UI reads it this frame.
     pub fn view(&mut self, fullscreen: bool) -> crate::ui::View {
         let pov = self.cameras.active();
-        let start = [self.start_lists[0].as_ref().map(|l| l.1.clone()), self.start_lists[1].as_ref().map(|l| l.1.clone())];
+        let start = [
+            self.start_lists[0].as_ref().map(|l| l.1.clone()),
+            self.start_lists[1].as_ref().map(|l| l.1.clone()),
+        ];
         let notice = self.notice_view();
         let my_maps = self.my_maps_view();
-        let (art_cover, avatar) = if self.load.is_some() { self.art() } else { (None, None) };
+        let (art_cover, avatar) = if self.load.is_some() {
+            self.art()
+        } else {
+            (None, None)
+        };
         // The card the UI's last pass asked for.
-        let cards = self.cards_wanted.take().map(|song| std::sync::Arc::new(self.cards(song)));
-        let ui_zoom = self.store.get(UI_ZOOM_KEY).and_then(Json::as_f64).unwrap_or(1.0) as f32;
+        let cards = self
+            .cards_wanted
+            .take()
+            .map(|song| std::sync::Arc::new(self.cards(song)));
+        let ui_zoom = self
+            .store
+            .get(UI_ZOOM_KEY)
+            .and_then(Json::as_f64)
+            .unwrap_or(1.0) as f32;
         let hsv = self.hsv_view();
         self.local_hash_tick();
         self.playlist_tick();
         let playlist = self.playlist_view();
-        if self.own_playlists.as_ref().is_none_or(|o| o.0.elapsed().as_secs_f64() > 2.0) {
-            self.own_playlists = Some((std::time::Instant::now(), std::sync::Arc::new(self.own_playlists())));
+        if self
+            .own_playlists
+            .as_ref()
+            .is_none_or(|o| o.0.elapsed().as_secs_f64() > 2.0)
+        {
+            self.own_playlists = Some((
+                std::time::Instant::now(),
+                std::sync::Arc::new(self.own_playlists()),
+            ));
         }
         let own_playlists = self.own_playlists.as_ref().map(|o| o.1.clone());
         let add_target = self.add_target_current();
-        let cache_cap_mb = self.opts.cache_cap_mb.or_else(|| self.store.get(CACHE_CAP_KEY).and_then(Json::as_f64).map(|v| v as u64)).unwrap_or(CACHE_CAP_MB);
+        let cache_cap_mb = self
+            .opts
+            .cache_cap_mb
+            .or_else(|| {
+                self.store
+                    .get(CACHE_CAP_KEY)
+                    .and_then(Json::as_f64)
+                    .map(|v| v as u64)
+            })
+            .unwrap_or(CACHE_CAP_MB);
         let profile_colors = self.applier.profile.clone();
         let profile_applies = self.applier.profile_applies(&self.settings);
         // Not logged in: never the viewer's own replay.
-        let profile_note = bsr_shell::settings_apply::profile_note(&self.settings, self.applier.game_view, false);
+        let profile_note =
+            bsr_shell::settings_apply::profile_note(&self.settings, self.applier.game_view, false);
         let diag = self.diag_line();
         let (vsync, present) = (self.vsync(), self.present_text.clone());
         self.assoc_tick();
@@ -2077,21 +2835,63 @@ impl App {
         let stream = self.opts.view.stream;
         let switching = self.pending.is_some();
         let ree = self.ree_view();
-        let Some(l) = &self.load else { return crate::ui::View { pov, fullscreen, speed: self.speed.base, start, notice, my_maps, ui_zoom, hsv, playlist, own_playlists, cache_cap_mb, profile_colors, profile_applies, profile_note, diag, env_bg: self.env_shots.view(), vsync, present, assoc, notes, hidden, stream, ree, ..Default::default() } };
+        let Some(l) = &self.load else {
+            return crate::ui::View {
+                pov,
+                fullscreen,
+                speed: self.speed.base,
+                start,
+                notice,
+                my_maps,
+                ui_zoom,
+                hsv,
+                playlist,
+                own_playlists,
+                cache_cap_mb,
+                profile_colors,
+                profile_applies,
+                profile_note,
+                diag,
+                env_bg: self.env_shots.view(),
+                vsync,
+                present,
+                assoc,
+                notes,
+                hidden,
+                stream,
+                ree,
+                ..Default::default()
+            };
+        };
         let session = l.loader.session.as_ref();
         // Player.bpm_regions: [start beat, start time, bpm, ...], once per load.
         if session.is_some() && self.timing.as_ref().map(|t| t.0) != Some(self.serial) {
             let r = self.player.bpm_regions();
-            let regions: Vec<bsr_format::timing::BpmRegion> = r.chunks_exact(3).map(|c| bsr_format::timing::BpmRegion { start_beat: c[0], start_time: c[1], bpm: c[2] }).collect();
+            let regions: Vec<bsr_format::timing::BpmRegion> = r
+                .chunks_exact(3)
+                .map(|c| bsr_format::timing::BpmRegion {
+                    start_beat: c[0],
+                    start_time: c[1],
+                    bpm: c[2],
+                })
+                .collect();
             let start_bpm = regions.first().map_or(120.0, |r| r.bpm);
-            self.timing = Some((self.serial, std::sync::Arc::new(bsr_format::timing::BpmTimeline { start_bpm, regions })));
+            self.timing = Some((
+                self.serial,
+                std::sync::Arc::new(bsr_format::timing::BpmTimeline { start_bpm, regions }),
+            ));
         }
         if session.is_some() && self.cover.as_ref().map(|c| c.0) != Some(self.serial) {
-            self.cover = Some((self.serial, self.player.map_cover().map(std::sync::Arc::new)));
+            self.cover = Some((
+                self.serial,
+                self.player.map_cover().map(std::sync::Arc::new),
+            ));
         }
         // The timeline's accuracy graph and markers, once per load.
         if session.is_some() && self.timeline.as_ref().map(|t| t.0) != Some(self.serial) {
-            let data = (!l.loader.is_preview()).then(|| crate::ui::timeline::TimelineData::from_json(&self.player.timeline())).flatten();
+            let data = (!l.loader.is_preview())
+                .then(|| crate::ui::timeline::TimelineData::from_json(&self.player.timeline()))
+                .flatten();
             self.timeline = Some((self.serial, data));
             let bm = crate::ui::timeline::bookmarks_from_json(&self.player.map_bookmarks());
             self.bookmarks = (!bm.is_empty()).then(|| std::sync::Arc::new(bm));
@@ -2099,23 +2899,60 @@ impl App {
         let str_of = |v: &Value, k: &str| v[k].as_str().unwrap_or("").to_owned();
         // The profile's name (else the replay's) and the chip's sub line.
         let profile = self.card.player.as_ref();
-        let player_sub = match (l.loader.score.as_ref().and_then(|s| s["accuracy"].as_f64()).filter(|a| *a != 0.0), profile.and_then(|p| p["rank"].as_f64()).filter(|r| *r != 0.0)) {
+        let player_sub = match (
+            l.loader
+                .score
+                .as_ref()
+                .and_then(|s| s["accuracy"].as_f64())
+                .filter(|a| *a != 0.0),
+            profile
+                .and_then(|p| p["rank"].as_f64())
+                .filter(|r| *r != 0.0),
+        ) {
             (Some(acc), _) => {
-                let pp = l.loader.score.as_ref().and_then(|s| s["pp"].as_f64()).filter(|p| *p > 0.0);
-                format!("{}%{}", bsr_shell::json::js_to_fixed(acc * 100.0, 2), pp.map_or(String::new(), |p| format!(" · {}pp", bsr_shell::json::js_to_fixed(p, 2))))
+                let pp = l
+                    .loader
+                    .score
+                    .as_ref()
+                    .and_then(|s| s["pp"].as_f64())
+                    .filter(|p| *p > 0.0);
+                format!(
+                    "{}%{}",
+                    bsr_shell::json::js_to_fixed(acc * 100.0, 2),
+                    pp.map_or(String::new(), |p| format!(
+                        " · {}pp",
+                        bsr_shell::json::js_to_fixed(p, 2)
+                    ))
+                )
             }
             (None, Some(r)) => format!("#{r}"),
             _ => String::new(),
         };
         let song = session.map(|s| {
-            let sub = [str_of(s, "songSubName"), str_of(s, "songAuthor")].into_iter().filter(|x| !x.is_empty()).collect::<Vec<_>>().join(" · ");
+            let sub = [str_of(s, "songSubName"), str_of(s, "songAuthor")]
+                .into_iter()
+                .filter(|x| !x.is_empty())
+                .collect::<Vec<_>>()
+                .join(" · ");
             crate::ui::SongInfo {
                 title: str_of(s, "songName"),
                 sub,
                 difficulty: str_of(s, "difficulty"),
-                player: profile.map(|p| str_of(p, "name")).filter(|p| !p.is_empty()).or_else(|| l.loader.replay_info.as_ref().map(|r| str_of(r, "playerName")).filter(|p| !p.is_empty())),
+                player: profile
+                    .map(|p| str_of(p, "name"))
+                    .filter(|p| !p.is_empty())
+                    .or_else(|| {
+                        l.loader
+                            .replay_info
+                            .as_ref()
+                            .map(|r| str_of(r, "playerName"))
+                            .filter(|p| !p.is_empty())
+                    }),
                 player_sub: player_sub.clone(),
-                player_country: profile.and_then(|p| p["country"].as_str()).filter(|c| !c.is_empty()).map(str::to_lowercase),
+                player_country: profile
+                    .and_then(|p| p["country"].as_str())
+                    .filter(|c| !c.is_empty())
+                    .map(str::to_lowercase),
             }
         });
         // The page's #loading lines.
@@ -2125,7 +2962,8 @@ impl App {
                 lines.push(l.loader.status.clone());
             }
             if session.is_some() {
-                let s: Value = serde_json::from_str(&self.player.replay_status()).unwrap_or(Value::Null);
+                let s: Value =
+                    serde_json::from_str(&self.player.replay_status()).unwrap_or(Value::Null);
                 if s["framesComplete"].as_bool() == Some(false) {
                     let n = s["framesReceived"].as_u64().unwrap_or(0);
                     lines.push(match s["frameCount"].as_u64().filter(|c| *c > 0) {
@@ -2135,11 +2973,19 @@ impl App {
                 }
                 let d = self.duration();
                 if self.audio.decoding() && self.audio.decoded_seconds() < d - 1.0 {
-                    lines.push(format!("song {} s decoded", bsr_shell::json::js_to_fixed(self.audio.decoded_seconds(), 0)));
+                    lines.push(format!(
+                        "song {} s decoded",
+                        bsr_shell::json::js_to_fixed(self.audio.decoded_seconds(), 0)
+                    ));
                 }
             } else {
                 if !l.loader.is_preview() {
-                    if !l.loader.marks.iter().any(|m| m.0 == "replayHead" || m.0 == "replay") {
+                    if !l
+                        .loader
+                        .marks
+                        .iter()
+                        .any(|m| m.0 == "replayHead" || m.0 == "replay")
+                    {
                         lines.push("replay…".into());
                     } else if !l.loader.replay_ready {
                         lines.push("replay frames…".into());
@@ -2158,7 +3004,11 @@ impl App {
             lines.join("\n")
         };
         let loading_text = if session.is_none() && l.loader.failed.is_none() {
-            match (l.loader.is_preview(), l.loader.map_ready, l.loader.replay_ready) {
+            match (
+                l.loader.is_preview(),
+                l.loader.map_ready,
+                l.loader.replay_ready,
+            ) {
                 (true, true, _) => "Downloading song...",
                 (true, false, _) => "Downloading map...",
                 (false, _, false) => "Downloading replay...",
@@ -2167,10 +3017,17 @@ impl App {
         } else {
             ""
         };
-        let gesture_text = session.is_some() && l.ready && !l.started && !l.gesture && self.opts.held.is_none();
+        let gesture_text =
+            session.is_some() && l.ready && !l.started && !l.gesture && self.opts.held.is_none();
         // A song without sound says why once the load's own steps are done.
         let status = match &l.song_note {
-            Some((note, until)) if status.is_empty() && l.loader.failed.is_none() && std::time::Instant::now() < *until => note.clone(),
+            Some((note, until))
+                if status.is_empty()
+                    && l.loader.failed.is_none()
+                    && std::time::Instant::now() < *until =>
+            {
+                note.clone()
+            }
             _ => status,
         };
         // How far the streamed frames and the decoded song reach (None: all of both is in), and the track's title.
@@ -2186,19 +3043,33 @@ impl App {
                 if let Some(s) = song {
                     parts.push(format!("song decoded to {}", crate::ui::format_seconds(s)));
                 }
-                let reach = frames.unwrap_or(f64::INFINITY).min(song.unwrap_or(f64::INFINITY)).min(d);
+                let reach = frames
+                    .unwrap_or(f64::INFINITY)
+                    .min(song.unwrap_or(f64::INFINITY))
+                    .min(d);
                 ((reach / d) as f32, format!("Loaded: {}", parts.join(" · ")))
             })
         };
-        let (eye_tracking, tricks) = if session.is_some() { (self.player.has_eye_tracking(), self.player.has_tricks()) } else { (false, false) };
+        let (eye_tracking, tricks) = if session.is_some() {
+            (self.player.has_eye_tracking(), self.player.has_tricks())
+        } else {
+            (false, false)
+        };
         // `active` follows Disable Chroma events.
         let chroma_status = if self.chroma_map {
-            let c: Value = serde_json::from_str(&self.player.map_chroma_capability()).unwrap_or(Value::Null);
+            let c: Value =
+                serde_json::from_str(&self.player.map_chroma_capability()).unwrap_or(Value::Null);
             let on = |k: &str| c[k].as_bool() == Some(true);
             if on("required") {
-                "This difficulty requires Chroma, so Disable Chroma events doesn’t change it.".to_owned()
+                "This difficulty requires Chroma, so Disable Chroma events doesn’t change it."
+                    .to_owned()
             } else if on("suggested") {
-                if on("active") { "This difficulty suggests Chroma." } else { "This difficulty suggests Chroma; Disable Chroma events turns it off." }.to_owned()
+                if on("active") {
+                    "This difficulty suggests Chroma."
+                } else {
+                    "This difficulty suggests Chroma; Disable Chroma events turns it off."
+                }
+                .to_owned()
             } else if on("active") {
                 "This difficulty uses Chroma’s legacy lighting events.".to_owned()
             } else {
@@ -2208,10 +3079,21 @@ impl App {
             String::new()
         };
         let (cinema_map, cinema) = self.cinema_view();
-        if self.env_parts.0.is_none_or(|t| t.elapsed().as_secs_f32() > 1.0) {
+        if self
+            .env_parts
+            .0
+            .is_none_or(|t| t.elapsed().as_secs_f32() > 1.0)
+        {
             let list: Value = serde_json::from_str(&self.player.env_parts()).unwrap_or(Value::Null);
             let s = |v: &Value| v.as_str().unwrap_or("").to_owned();
-            self.env_parts = (Some(std::time::Instant::now()), list.as_array().map_or_else(Vec::new, |a| a.iter().map(|p| (s(&p["key"]), s(&p["name"]), s(&p["group"]))).collect()));
+            self.env_parts = (
+                Some(std::time::Instant::now()),
+                list.as_array().map_or_else(Vec::new, |a| {
+                    a.iter()
+                        .map(|p| (s(&p["key"]), s(&p["name"]), s(&p["group"])))
+                        .collect()
+                }),
+            );
         }
         crate::ui::View {
             assoc,
@@ -2247,18 +3129,33 @@ impl App {
             cover: art_cover.or_else(|| self.cover.as_ref().and_then(|c| c.1.clone())),
             player_avatar: avatar,
             random: self.random_view(),
-            timeline: self.timeline.as_ref().filter(|t| t.0 == self.serial).and_then(|t| t.1.clone()),
+            timeline: self
+                .timeline
+                .as_ref()
+                .filter(|t| t.0 == self.serial)
+                .and_then(|t| t.1.clone()),
             start,
-            bookmarks: self.bookmarks.clone().filter(|_| self.timeline.as_ref().is_some_and(|t| t.0 == self.serial)),
-            spectrum: self.spectrum.as_mut().filter(|s| s.0 == self.serial).and_then(|s| {
-                if let Some(p) = s.1.as_ref().and_then(|rx| rx.try_recv().ok()) {
-                    s.2 = Some(p);
-                    s.1 = None;
-                }
-                s.2.clone()
-            }),
+            bookmarks: self
+                .bookmarks
+                .clone()
+                .filter(|_| self.timeline.as_ref().is_some_and(|t| t.0 == self.serial)),
+            spectrum: self
+                .spectrum
+                .as_mut()
+                .filter(|s| s.0 == self.serial)
+                .and_then(|s| {
+                    if let Some(p) = s.1.as_ref().and_then(|rx| rx.try_recv().ok()) {
+                        s.2 = Some(p);
+                        s.1 = None;
+                    }
+                    s.2.clone()
+                }),
             map_view: self.map_view_ui(),
-            timing: self.timing.as_ref().filter(|t| t.0 == self.serial && session.is_some()).map(|t| t.1.clone()),
+            timing: self
+                .timing
+                .as_ref()
+                .filter(|t| t.0 == self.serial && session.is_some())
+                .map(|t| t.1.clone()),
             notice,
             map_key: self.map_key(),
             my_maps,
@@ -2279,7 +3176,11 @@ impl App {
             env_bg: self.env_shots.view(),
             loading_text: loading_text.to_owned(),
             gesture_text,
-            camera: if loading_text.is_empty() && !gesture_text { Vec::new() } else { self.player.camera_state() },
+            camera: if loading_text.is_empty() && !gesture_text {
+                Vec::new()
+            } else {
+                self.player.camera_state()
+            },
             notes,
             zen_pill: l.loader.is_preview() && self.zen,
             hidden,
@@ -2311,7 +3212,12 @@ impl App {
             A::Seek(t) => self.seek(t),
             A::Speed(r) => self.set_speed(r),
             // The clamped value, stored as a string.
-            A::Volume(key, v) => self.set(key, Json::str(&bsr_shell::json::js_number(bsr_shell::settings_apply::clamp01(v)))),
+            A::Volume(key, v) => self.set(
+                key,
+                Json::str(&bsr_shell::json::js_number(
+                    bsr_shell::settings_apply::clamp01(v),
+                )),
+            ),
             A::Set(k, v) => self.set(&k, v),
             A::Open { text, maps } => {
                 let mut params = bsr_shell::query::Params::default();
@@ -2325,8 +3231,15 @@ impl App {
             A::Notes(choice) => self.set_notes(choice),
             A::Difficulty { mode, difficulty } => {
                 let Some(l) = &self.load else { return true };
-                let Source::Preview { map, .. } = l.loader.source.clone() else { return true };
-                let source = Source::Preview { map, mode: Some(mode), difficulty: Some(difficulty), pass_through: self.pass_through };
+                let Source::Preview { map, .. } = l.loader.source.clone() else {
+                    return true;
+                };
+                let source = Source::Preview {
+                    map,
+                    mode: Some(mode),
+                    difficulty: Some(difficulty),
+                    pass_through: self.pass_through,
+                };
                 self.open_query(source, &bsr_shell::query::Params::default());
             }
             A::Pov(on) => {
@@ -2359,7 +3272,9 @@ impl App {
             A::BackToPreview => self.back_to_preview(),
             A::Prefetch(id) => self.prefetch(id),
             A::OpenUrl(url) => {
-                if url.starts_with("https://beatleader.com/") || url.starts_with("https://beatsaver.com/maps/") {
+                if url.starts_with("https://beatleader.com/")
+                    || url.starts_with("https://beatsaver.com/maps/")
+                {
                     crate::platform::open_url(&url);
                 }
             }
@@ -2368,11 +3283,16 @@ impl App {
             A::MapSettingsApply(on) => self.map_settings_apply(on),
             A::FileDialog(kind) => {
                 if self.pending_file.is_none() {
-                    self.pending_file = Some((kind, crate::platform::file_dialog(kind, String::new())));
+                    self.pending_file =
+                        Some((kind, crate::platform::file_dialog(kind, String::new())));
                 }
             }
             A::HsvSelect(id) => self.hsv_select(&id),
-            A::HsvAdd { name, json, message } => {
+            A::HsvAdd {
+                name,
+                json,
+                message,
+            } => {
                 self.hsv_add(&name, json, None);
                 if let Some(m) = message {
                     self.hsv_message_pub(&m, false);
@@ -2398,7 +3318,16 @@ impl App {
             A::PlaylistPlay(i, key) => self.playlist_play(i, key),
             A::PlaylistStep(dir) => self.playlist_go(dir),
             A::PlaylistClose => self.playlist_close(),
-            A::PlaylistAdd { file, new, target } => self.playlist_add(file, new, &target.hash, &target.song, &target.mapper, &target.difficulty, &target.mode, target.score),
+            A::PlaylistAdd { file, new, target } => self.playlist_add(
+                file,
+                new,
+                &target.hash,
+                &target.song,
+                &target.mapper,
+                &target.difficulty,
+                &target.mode,
+                target.score,
+            ),
             A::PlaylistAddFolder { file, new, dir } => self.playlist_add_folder(file, new, &dir),
             A::PlaylistRemove(i) => self.playlist_remove(i),
             A::CacheCap(mb) => {
@@ -2415,8 +3344,12 @@ impl App {
             A::JdInput(v) => self.jd_input(v),
             A::JdDefault => self.jd_default(),
             A::UiZoom(z) => {
-                self.store.set(UI_ZOOM_KEY, Json::Num(((z as f64) * 100.0).round() / 100.0));
-                self.notify(&format!("UI scale: {}%", ((z as f64) * 100.0).round()), "expand");
+                self.store
+                    .set(UI_ZOOM_KEY, Json::Num(((z as f64) * 100.0).round() / 100.0));
+                self.notify(
+                    &format!("UI scale: {}%", ((z as f64) * 100.0).round()),
+                    "expand",
+                );
             }
             A::MapsLocal(on) => self.set_maps_local(on),
             A::MapsWip(on) => self.set_maps_wip(on),
@@ -2428,7 +3361,10 @@ impl App {
             A::CopyAppLink => self.copy_app_link(),
             A::Assoc(a) => self.assoc_action(a),
             A::Ree(a) => self.ree_action(a),
-            A::OpenMap(dir) => self.open_query(Source::preview(crate::load::PreviewMap::Folder(dir)), &bsr_shell::query::Params::default()),
+            A::OpenMap(dir) => self.open_query(
+                Source::preview(crate::load::PreviewMap::Folder(dir)),
+                &bsr_shell::query::Params::default(),
+            ),
         }
         true
     }
@@ -2450,18 +3386,38 @@ impl App {
 
     /// --report
     pub fn report(&mut self) -> Value {
-        let marks = self.load.as_ref().map(|l| l.loader.marks.clone()).unwrap_or_default();
+        let marks = self
+            .load
+            .as_ref()
+            .map(|l| l.loader.marks.clone())
+            .unwrap_or_default();
         let rec = self.audio.record();
         let mut sorted = self.frame_ms.clone();
         sorted.sort_by(|a, b| a.total_cmp(b));
-        let pct = |p: f64| sorted.get(((sorted.len() as f64 - 1.0) * p).round() as usize).copied().unwrap_or(0.0);
+        let pct = |p: f64| {
+            sorted
+                .get(((sorted.len() as f64 - 1.0) * p).round() as usize)
+                .copied()
+                .unwrap_or(0.0)
+        };
         // per thread name over the sweep, ms per frame, the costliest first
         let bench_threads: Vec<Value> = {
             let (a, b) = &self.bench_threads;
             let n = self.bench.len().max(1) as f64;
-            let mut d: Vec<(String, f64)> = b.iter().map(|(name, _, ms)| (name.clone(), (ms - a.iter().find(|x| x.0 == *name).map_or(0.0, |x| x.2)) / n)).filter(|(_, v)| *v > 0.0).collect();
+            let mut d: Vec<(String, f64)> = b
+                .iter()
+                .map(|(name, _, ms)| {
+                    (
+                        name.clone(),
+                        (ms - a.iter().find(|x| x.0 == *name).map_or(0.0, |x| x.2)) / n,
+                    )
+                })
+                .filter(|(_, v)| *v > 0.0)
+                .collect();
             d.sort_by(|x, y| y.1.total_cmp(&x.1));
-            d.into_iter().map(|(name, v)| json!([name, (v * 1000.0).round() / 1000.0])).collect()
+            d.into_iter()
+                .map(|(name, v)| json!([name, (v * 1000.0).round() / 1000.0]))
+                .collect()
         };
         json!({
             "marks": marks,
@@ -2501,7 +3457,9 @@ pub(crate) fn base64_encode(bytes: &[u8]) -> String {
     const A: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
     let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
     for c in bytes.chunks(3) {
-        let n = (u32::from(c[0]) << 16) | (u32::from(*c.get(1).unwrap_or(&0)) << 8) | u32::from(*c.get(2).unwrap_or(&0));
+        let n = (u32::from(c[0]) << 16)
+            | (u32::from(*c.get(1).unwrap_or(&0)) << 8)
+            | u32::from(*c.get(2).unwrap_or(&0));
         for k in 0..4 {
             if k <= c.len() {
                 out.push(A[((n >> (18 - 6 * k)) & 63) as usize] as char);

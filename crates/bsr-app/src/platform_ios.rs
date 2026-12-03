@@ -10,8 +10,14 @@ use std::ptr::NonNull;
 
 use objc2::rc::Retained;
 use objc2::{define_class, ClassType, MainThreadMarker, MainThreadOnly, Message};
-use objc2_foundation::{NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSSet, NSString, NSURL};
-use objc2_ui_kit::{UIApplication, UIDocumentPickerDelegate, UIOpenURLContext, UIResponder, UIScene, UISceneConnectionOptions, UISceneDelegate, UISceneSession, UIView, UIWindow, UIWindowScene, UIWindowSceneDelegate};
+use objc2_foundation::{
+    NSNotification, NSNotificationCenter, NSObject, NSObjectProtocol, NSSet, NSString, NSURL,
+};
+use objc2_ui_kit::{
+    UIApplication, UIDocumentPickerDelegate, UIOpenURLContext, UIResponder, UIScene,
+    UISceneConnectionOptions, UISceneDelegate, UISceneSession, UIView, UIWindow, UIWindowScene,
+    UIWindowSceneDelegate,
+};
 
 /// Ms since the process started, for the event log.
 fn ms() -> f64 {
@@ -38,7 +44,10 @@ fn state_name(scene: &UIScene) -> &'static str {
 }
 
 fn scene_event(what: &str, scene: &UIScene) {
-    println!("{}", serde_json::json!({"event": "scene", "what": what, "state": state_name(scene), "ms": ms()}));
+    println!(
+        "{}",
+        serde_json::json!({"event": "scene", "what": what, "state": state_name(scene), "ms": ms()})
+    );
 }
 
 define_class!(
@@ -52,7 +61,12 @@ define_class!(
 
     unsafe impl UISceneDelegate for SceneDelegate {
         #[unsafe(method(scene:willConnectToSession:options:))]
-        fn scene_will_connect(&self, scene: &UIScene, _session: &UISceneSession, options: &UISceneConnectionOptions) {
+        fn scene_will_connect(
+            &self,
+            scene: &UIScene,
+            _session: &UISceneSession,
+            options: &UISceneConnectionOptions,
+        ) {
             scene_event("willConnect", scene);
             if let Ok(ws) = Retained::downcast::<UIWindowScene>(scene.retain()) {
                 SCENE.with(|s| *s.borrow_mut() = Some(ws));
@@ -60,7 +74,8 @@ define_class!(
             // the launch's own links / files; nil on a plain launch, which the binding's URLContexts() takes for
             // non-null and panics on
             // SAFETY: -[UISceneConnectionOptions URLContexts], a nullable NSSet
-            let contexts: Option<Retained<NSSet<UIOpenURLContext>>> = unsafe { objc2::msg_send![options, URLContexts] };
+            let contexts: Option<Retained<NSSet<UIOpenURLContext>>> =
+                unsafe { objc2::msg_send![options, URLContexts] };
             if let Some(c) = contexts {
                 take_url_contexts(&c, "launch");
             }
@@ -110,16 +125,27 @@ fn take_url_contexts(contexts: &NSSet<UIOpenURLContext>, when: &str) {
         if url.isFileURL() {
             match opened_file(&url) {
                 Some(p) => {
-                    println!("{}", serde_json::json!({"event": "sceneFile", "when": when, "inPlace": in_place, "path": p.display().to_string(), "ms": ms()}));
+                    println!(
+                        "{}",
+                        serde_json::json!({"event": "sceneFile", "when": when, "inPlace": in_place, "path": p.display().to_string(), "ms": ms()})
+                    );
                     if let Ok(mut o) = super::OPENED.lock() {
                         o.push(p);
                     }
                 }
-                None => eprintln!("scene: a file URL that could not be read ({})", url.absoluteString().map(|s| s.to_string()).unwrap_or_default()),
+                None => eprintln!(
+                    "scene: a file URL that could not be read ({})",
+                    url.absoluteString()
+                        .map(|s| s.to_string())
+                        .unwrap_or_default()
+                ),
             }
         } else if let Some(s) = url.absoluteString() {
             let link = s.to_string();
-            println!("{}", serde_json::json!({"event": "sceneUrl", "when": when, "link": crate::instance::short(&link), "ms": ms()}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "sceneUrl", "when": when, "link": crate::instance::short(&link), "ms": ms()})
+            );
             if let Ok(mut q) = super::OPENED_URLS.lock() {
                 q.push(link);
             }
@@ -138,7 +164,10 @@ fn opened_file(url: &NSURL) -> Option<PathBuf> {
     }
     let dir = std::env::temp_dir().join("Opened");
     let _ = std::fs::create_dir_all(&dir);
-    let name = path.file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_else(|| "file".into());
+    let name = path
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| "file".into());
     let mut dest = dir.join(&name);
     let mut n = 1;
     while dest.exists() {
@@ -150,7 +179,10 @@ fn opened_file(url: &NSURL) -> Option<PathBuf> {
     unsafe { url.stopAccessingSecurityScopedResource() };
     match copied {
         Ok(bytes) => {
-            println!("{}", serde_json::json!({"event": "openedCopy", "from": path.display().to_string(), "to": dest.display().to_string(), "bytes": bytes}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "openedCopy", "from": path.display().to_string(), "to": dest.display().to_string(), "bytes": bytes})
+            );
             Some(dest)
         }
         Err(e) => {
@@ -162,22 +194,36 @@ fn opened_file(url: &NSURL) -> Option<PathBuf> {
 
 /// winit's window put into the connected scene once both exist: a window without a scene is not shown in a scene app.
 fn attach() {
-    let Some(scene) = SCENE.with(|s| s.borrow().clone()) else { return };
-    let Some(window) = WINDOW.with(|w| w.borrow().clone()) else { return };
-    if window.windowScene().is_some_and(|ws| Retained::as_ptr(&ws) == Retained::as_ptr(&scene)) {
+    let Some(scene) = SCENE.with(|s| s.borrow().clone()) else {
+        return;
+    };
+    let Some(window) = WINDOW.with(|w| w.borrow().clone()) else {
+        return;
+    };
+    if window
+        .windowScene()
+        .is_some_and(|ws| Retained::as_ptr(&ws) == Retained::as_ptr(&scene))
+    {
         return;
     }
     window.setWindowScene(Some(&scene));
     window.makeKeyAndVisible();
     let frame = window.frame();
-    println!("{}", serde_json::json!({"event": "sceneAttach", "frame": [frame.size.width, frame.size.height], "ms": ms()}));
+    println!(
+        "{}",
+        serde_json::json!({"event": "sceneAttach", "frame": [frame.size.width, frame.size.height], "ms": ms()})
+    );
 }
 
 /// Right after winit made its window.
 pub fn attach_window(window: &winit::window::Window) {
     use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    let Ok(handle) = window.window_handle() else { return };
-    let RawWindowHandle::UiKit(h) = handle.as_raw() else { return };
+    let Ok(handle) = window.window_handle() else {
+        return;
+    };
+    let RawWindowHandle::UiKit(h) = handle.as_raw() else {
+        return;
+    };
     // SAFETY: winit's own UIView (alive as long as its window), used on the main thread
     let view: &UIView = unsafe { h.ui_view.cast::<UIView>().as_ref() };
     let Some(uiwindow) = view.window() else {
@@ -187,7 +233,10 @@ pub fn attach_window(window: &winit::window::Window) {
     let had_scene = uiwindow.windowScene().is_some();
     WINDOW.with(|w| *w.borrow_mut() = Some(uiwindow));
     let connected = SCENE.with(|s| s.borrow().is_some());
-    println!("{}", serde_json::json!({"event": "winitWindow", "sceneConnected": connected, "windowHadScene": had_scene, "ms": ms()}));
+    println!(
+        "{}",
+        serde_json::json!({"event": "winitWindow", "sceneConnected": connected, "windowHadScene": had_scene, "ms": ms()})
+    );
     attach();
 }
 
@@ -195,26 +244,55 @@ pub fn attach_window(window: &winit::window::Window) {
 /// notifications.
 pub fn install() {
     let class = SceneDelegate::class();
-    println!("{}", serde_json::json!({"event": "sceneDelegateClass", "name": class.name().to_string_lossy(), "ms": ms()}));
+    println!(
+        "{}",
+        serde_json::json!({"event": "sceneDelegateClass", "name": class.name().to_string_lossy(), "ms": ms()})
+    );
     let center = NSNotificationCenter::defaultCenter();
     // SAFETY: UIKit's constant notification names
     let names = unsafe {
         [
-            ("didFinishLaunching", objc2_ui_kit::UIApplicationDidFinishLaunchingNotification),
-            ("didBecomeActive", objc2_ui_kit::UIApplicationDidBecomeActiveNotification),
-            ("willResignActive", objc2_ui_kit::UIApplicationWillResignActiveNotification),
-            ("willEnterForeground", objc2_ui_kit::UIApplicationWillEnterForegroundNotification),
-            ("didEnterBackground", objc2_ui_kit::UIApplicationDidEnterBackgroundNotification),
-            ("willTerminate", objc2_ui_kit::UIApplicationWillTerminateNotification),
-            ("didReceiveMemoryWarning", objc2_ui_kit::UIApplicationDidReceiveMemoryWarningNotification),
+            (
+                "didFinishLaunching",
+                objc2_ui_kit::UIApplicationDidFinishLaunchingNotification,
+            ),
+            (
+                "didBecomeActive",
+                objc2_ui_kit::UIApplicationDidBecomeActiveNotification,
+            ),
+            (
+                "willResignActive",
+                objc2_ui_kit::UIApplicationWillResignActiveNotification,
+            ),
+            (
+                "willEnterForeground",
+                objc2_ui_kit::UIApplicationWillEnterForegroundNotification,
+            ),
+            (
+                "didEnterBackground",
+                objc2_ui_kit::UIApplicationDidEnterBackgroundNotification,
+            ),
+            (
+                "willTerminate",
+                objc2_ui_kit::UIApplicationWillTerminateNotification,
+            ),
+            (
+                "didReceiveMemoryWarning",
+                objc2_ui_kit::UIApplicationDidReceiveMemoryWarningNotification,
+            ),
         ]
     };
     for (label, name) in names {
         let block = block2::RcBlock::new(move |_n: NonNull<NSNotification>| {
-            println!("{}", serde_json::json!({"event": "uiApp", "what": label, "ms": ms()}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "uiApp", "what": label, "ms": ms()})
+            );
         });
         // SAFETY: the observer (kept for the process) runs the block on the posting (main) thread
-        let observer = unsafe { center.addObserverForName_object_queue_usingBlock(Some(name), None, None, &block) };
+        let observer = unsafe {
+            center.addObserverForName_object_queue_usingBlock(Some(name), None, None, &block)
+        };
         std::mem::forget(observer);
     }
 }
@@ -223,7 +301,9 @@ pub fn install() {
 pub fn user_dirs() -> super::UserDirs {
     let home = std::env::var_os("HOME").map(PathBuf::from);
     super::UserDirs {
-        config: home.as_ref().map(|h| h.join("Library").join("Application Support")),
+        config: home
+            .as_ref()
+            .map(|h| h.join("Library").join("Application Support")),
         cache: home.as_ref().map(|h| h.join("Library").join("Caches")),
         logs: home.as_ref().map(|h| h.join("Documents").join("Logs")),
     }
@@ -247,8 +327,12 @@ pub fn open_url(url: &str) {
     if !url.starts_with("https://") {
         return;
     }
-    let Some(mtm) = MainThreadMarker::new() else { return };
-    let Some(u) = NSURL::URLWithString(&NSString::from_str(url)) else { return };
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let Some(u) = NSURL::URLWithString(&NSString::from_str(url)) else {
+        return;
+    };
     let app = UIApplication::sharedApplication(mtm);
     let options = objc2_foundation::NSDictionary::new();
     // SAFETY: an empty options dictionary, no completion handler
@@ -269,7 +353,8 @@ pub fn corner_safe_insets() -> Option<[f32; 4]> {
         // SAFETY: iOS 26's +[UIViewLayoutRegion safeAreaLayoutRegionWithCornerAdaptation:] (axis 0 none, 1 horizontal,
         // 2 vertical) and -[UIView edgeInsetsForLayoutRegion:] on the main thread; the class's presence checked above
         unsafe {
-            let region: Option<Retained<AnyObject>> = objc2::msg_send![class, safeAreaLayoutRegionWithCornerAdaptation: axis];
+            let region: Option<Retained<AnyObject>> =
+                objc2::msg_send![class, safeAreaLayoutRegionWithCornerAdaptation: axis];
             let region = region?;
             Some(objc2::msg_send![&*window, edgeInsetsForLayoutRegion: &*region])
         }
@@ -279,7 +364,10 @@ pub fn corner_safe_insets() -> Option<[f32; 4]> {
     if LAST.with(|l| l.replace(out)) != out {
         let plain = window.safeAreaInsets();
         let h = at(1);
-        println!("{}", serde_json::json!({"event": "cornerInsets", "vertical": out, "horizontal": h.map(|h| [h.top, h.left, h.bottom, h.right]), "plain": [plain.top, plain.left, plain.bottom, plain.right]}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "cornerInsets", "vertical": out, "horizontal": h.map(|h| [h.top, h.left, h.bottom, h.right]), "plain": [plain.top, plain.left, plain.bottom, plain.right]})
+        );
     }
     Some(out)
 }
@@ -290,8 +378,12 @@ pub fn open_own_link(url: &str) {
     if !url.starts_with("beatleader-replays://") {
         return;
     }
-    let Some(mtm) = MainThreadMarker::new() else { return };
-    let Some(u) = NSURL::URLWithString(&NSString::from_str(url)) else { return };
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
+    let Some(u) = NSURL::URLWithString(&NSString::from_str(url)) else {
+        return;
+    };
     let app = UIApplication::sharedApplication(mtm);
     let options = objc2_foundation::NSDictionary::new();
     // SAFETY: as open_url
@@ -309,18 +401,31 @@ pub fn take_pause_request() -> Option<&'static str> {
 /// Before the audio device opens: the playback category (plays with the silent switch on; Now Playing needs it), the
 /// session active, its interruption / route-change notifications watched. cpal's iOS host sets neither.
 pub fn audio_session_start() {
-    use objc2_avf_audio::{AVAudioSession, AVAudioSessionCategoryPlayback, AVAudioSessionInterruptionNotification, AVAudioSessionInterruptionTypeKey, AVAudioSessionRouteChangeNotification, AVAudioSessionRouteChangeReasonKey};
+    use objc2_avf_audio::{
+        AVAudioSession, AVAudioSessionCategoryPlayback, AVAudioSessionInterruptionNotification,
+        AVAudioSessionInterruptionTypeKey, AVAudioSessionRouteChangeNotification,
+        AVAudioSessionRouteChangeReasonKey,
+    };
     static WATCHED: std::sync::Once = std::sync::Once::new();
     // SAFETY: the shared session; the category is AVFAudio's constant
     let (category, active) = unsafe {
         let s = AVAudioSession::sharedInstance();
         let c = match AVAudioSessionCategoryPlayback {
-            Some(cat) => s.setCategory_error(cat).map_err(|e| e.localizedDescription().to_string()),
+            Some(cat) => s
+                .setCategory_error(cat)
+                .map_err(|e| e.localizedDescription().to_string()),
             None => Err("no playback category".into()),
         };
-        (c, s.setActive_error(true).map_err(|e| e.localizedDescription().to_string()))
+        (
+            c,
+            s.setActive_error(true)
+                .map_err(|e| e.localizedDescription().to_string()),
+        )
     };
-    println!("{}", serde_json::json!({"event": "audioSession", "category": category.err().unwrap_or_else(|| "playback".into()), "active": active.err().map_or(serde_json::Value::Bool(true), serde_json::Value::from)}));
+    println!(
+        "{}",
+        serde_json::json!({"event": "audioSession", "category": category.err().unwrap_or_else(|| "playback".into()), "active": active.err().map_or(serde_json::Value::Bool(true), serde_json::Value::from)})
+    );
     WATCHED.call_once(|| {
         let center = NSNotificationCenter::defaultCenter();
         // the notification's userInfo[key] as an unsigned number
@@ -328,12 +433,16 @@ pub fn audio_session_start() {
             // SAFETY: the posted notification, alive through the block; a dictionary read
             let info = unsafe { n.as_ref() }.userInfo()?;
             let v = info.objectForKey(key?)?;
-            v.downcast_ref::<objc2_foundation::NSNumber>().map(|n| n.unsignedIntegerValue())
+            v.downcast_ref::<objc2_foundation::NSNumber>()
+                .map(|n| n.unsignedIntegerValue())
         }
         let route = block2::RcBlock::new(|n: NonNull<NSNotification>| {
             // SAFETY: AVFAudio's constant key
             let reason = number(n, unsafe { AVAudioSessionRouteChangeReasonKey });
-            println!("{}", serde_json::json!({"event": "audioRoute", "reason": reason}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "audioRoute", "reason": reason})
+            );
             // AVAudioSessionRouteChangeReasonOldDeviceUnavailable: headphones out, a Bluetooth device gone
             if reason == Some(2) {
                 if let Ok(mut p) = PAUSE_REQUEST.lock() {
@@ -344,7 +453,10 @@ pub fn audio_session_start() {
         let interruption = block2::RcBlock::new(|n: NonNull<NSNotification>| {
             // SAFETY: as above
             let kind = number(n, unsafe { AVAudioSessionInterruptionTypeKey });
-            println!("{}", serde_json::json!({"event": "audioInterruption", "type": kind}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "audioInterruption", "type": kind})
+            );
             // AVAudioSessionInterruptionTypeBegan; the end resumes nothing: the user presses play
             if kind == Some(1) {
                 if let Ok(mut p) = PAUSE_REQUEST.lock() {
@@ -354,9 +466,17 @@ pub fn audio_session_start() {
         });
         // SAFETY: AVFAudio's constant names; the observers (kept for the process) run the blocks on the posting threads
         unsafe {
-            for (name, block) in [(AVAudioSessionRouteChangeNotification, &route), (AVAudioSessionInterruptionNotification, &interruption)] {
+            for (name, block) in [
+                (AVAudioSessionRouteChangeNotification, &route),
+                (AVAudioSessionInterruptionNotification, &interruption),
+            ] {
                 if let Some(name) = name {
-                    std::mem::forget(center.addObserverForName_object_queue_usingBlock(Some(name), None, None, block));
+                    std::mem::forget(center.addObserverForName_object_queue_usingBlock(
+                        Some(name),
+                        None,
+                        None,
+                        block,
+                    ));
                 }
             }
         }
@@ -376,13 +496,22 @@ pub fn request_orientation(which: &str) {
         eprintln!("orientation: no scene");
         return;
     };
-    let prefs = UIWindowSceneGeometryPreferencesIOS::initWithInterfaceOrientations(UIWindowSceneGeometryPreferencesIOS::alloc(), mask);
+    let prefs = UIWindowSceneGeometryPreferencesIOS::initWithInterfaceOrientations(
+        UIWindowSceneGeometryPreferencesIOS::alloc(),
+        mask,
+    );
     let handler = block2::RcBlock::new(|e: NonNull<objc2_foundation::NSError>| {
         // SAFETY: the error UIKit hands the block
-        println!("{}", serde_json::json!({"event": "orientationRefused", "error": unsafe { e.as_ref() }.localizedDescription().to_string()}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "orientationRefused", "error": unsafe { e.as_ref() }.localizedDescription().to_string()})
+        );
     });
     scene.requestGeometryUpdateWithPreferences_errorHandler(&prefs, Some(&handler));
-    println!("{}", serde_json::json!({"event": "orientationRequest", "which": which, "ms": ms()}));
+    println!(
+        "{}",
+        serde_json::json!({"event": "orientationRequest", "which": which, "ms": ms()})
+    );
 }
 
 /// The on-screen keyboard's height over the window in points (f32 bits; 0: none).
@@ -399,7 +528,10 @@ pub fn watch_keyboard() {
         // SAFETY: the posted notification; userInfo's end frame is an NSValue holding a CGRect (UIKit's documented
         // payload, read with -CGRectValue)
         let end: Option<CGRect> = unsafe {
-            n.as_ref().userInfo().and_then(|info| info.objectForKey(objc2_ui_kit::UIKeyboardFrameEndUserInfoKey)).map(|v| objc2::msg_send![&*v, CGRectValue])
+            n.as_ref()
+                .userInfo()
+                .and_then(|info| info.objectForKey(objc2_ui_kit::UIKeyboardFrameEndUserInfoKey))
+                .map(|v| objc2::msg_send![&*v, CGRectValue])
         };
         let Some(end) = end else { return };
         let height = WINDOW.with(|w| {
@@ -408,25 +540,38 @@ pub fn watch_keyboard() {
             // the keyboard's top in the window's points (its frame is in the screen's coordinate space)
             let space = w.screen().coordinateSpace();
             // SAFETY: -[UIView convertRect:fromCoordinateSpace:] (UICoordinateSpace) with the screen's space
-            let r: CGRect = unsafe { objc2::msg_send![&**w, convertRect: end, fromCoordinateSpace: &*space] };
+            let r: CGRect =
+                unsafe { objc2::msg_send![&**w, convertRect: end, fromCoordinateSpace: &*space] };
             let bottom = w.bounds().size.height;
             (bottom - r.origin.y).clamp(0.0, bottom) as f32
         });
         KEYBOARD.store(height.to_bits(), std::sync::atomic::Ordering::Relaxed);
-        println!("{}", serde_json::json!({"event": "keyboard", "height": height, "ms": ms()}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "keyboard", "height": height, "ms": ms()})
+        );
     });
     let center = NSNotificationCenter::defaultCenter();
     // SAFETY: UIKit's constant name; the observer (kept for the process) runs on the main thread
     unsafe {
-        std::mem::forget(center.addObserverForName_object_queue_usingBlock(Some(objc2_ui_kit::UIKeyboardWillChangeFrameNotification), None, None, &block));
+        std::mem::forget(center.addObserverForName_object_queue_usingBlock(
+            Some(objc2_ui_kit::UIKeyboardWillChangeFrameNotification),
+            None,
+            None,
+            &block,
+        ));
     }
 }
 
 /// Types text as the on-screen keyboard does: -[UIKeyInput insertText:] on winit's view; "\u{8}" deleteBackward.
 pub fn type_text(window: &winit::window::Window, text: &str) {
     use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
-    let Ok(handle) = window.window_handle() else { return };
-    let RawWindowHandle::UiKit(h) = handle.as_raw() else { return };
+    let Ok(handle) = window.window_handle() else {
+        return;
+    };
+    let RawWindowHandle::UiKit(h) = handle.as_raw() else {
+        return;
+    };
     // SAFETY: winit's own UIView (it implements UIKeyInput), on the main thread
     let view: &UIView = unsafe { h.ui_view.cast::<UIView>().as_ref() };
     for c in text.chars() {
@@ -435,7 +580,8 @@ pub fn type_text(window: &winit::window::Window, text: &str) {
             if c == '\u{8}' {
                 let _: () = objc2::msg_send![view, deleteBackward];
             } else {
-                let _: () = objc2::msg_send![view, insertText: &*NSString::from_str(&c.to_string())];
+                let _: () =
+                    objc2::msg_send![view, insertText: &*NSString::from_str(&c.to_string())];
             }
         }
     }
@@ -458,15 +604,25 @@ define_class!(
 
     unsafe impl UIDocumentPickerDelegate for PickerDelegate {
         #[unsafe(method(documentPicker:didPickDocumentsAtURLs:))]
-        fn picked(&self, _controller: &objc2_ui_kit::UIDocumentPickerViewController, urls: &objc2_foundation::NSArray<NSURL>) {
+        fn picked(
+            &self,
+            _controller: &objc2_ui_kit::UIDocumentPickerViewController,
+            urls: &objc2_foundation::NSArray<NSURL>,
+        ) {
             let paths: Vec<PathBuf> = urls.iter().filter_map(|u| picked_path(&u)).collect();
-            println!("{}", serde_json::json!({"event": "documentPicker", "picked": paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>()}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "documentPicker", "picked": paths.iter().map(|p| p.display().to_string()).collect::<Vec<_>>()})
+            );
             answer(paths);
         }
 
         #[unsafe(method(documentPickerWasCancelled:))]
         fn cancelled(&self, _controller: &objc2_ui_kit::UIDocumentPickerViewController) {
-            println!("{}", serde_json::json!({"event": "documentPicker", "picked": [], "cancelled": true}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "documentPicker", "picked": [], "cancelled": true})
+            );
             answer(Vec::new());
         }
     }
@@ -485,7 +641,10 @@ fn picked_path(url: &NSURL) -> Option<PathBuf> {
     if path.is_dir() || url.hasDirectoryPath() {
         // SAFETY: the folder's scope stays open (never stopped) while the app runs
         let scoped = unsafe { url.startAccessingSecurityScopedResource() };
-        println!("{}", serde_json::json!({"event": "pickedFolder", "path": path.display().to_string(), "scoped": scoped}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "pickedFolder", "path": path.display().to_string(), "scoped": scoped})
+        );
         return Some(path);
     }
     opened_file(url)
@@ -493,19 +652,33 @@ fn picked_path(url: &NSURL) -> Option<PathBuf> {
 
 /// Types from the panel's spec, presented over winit's view controller; the answer on `tx` (empty: cancelled). A save
 /// has no picker: the file goes into the app's Documents folder.
-pub fn document_picker(kind: super::FileDialog, name: &str, tx: std::sync::mpsc::Sender<Vec<PathBuf>>) {
+pub fn document_picker(
+    kind: super::FileDialog,
+    name: &str,
+    tx: std::sync::mpsc::Sender<Vec<PathBuf>>,
+) {
     use objc2_uniform_type_identifiers::UTType;
     let spec = super::panel_spec(kind, name);
     if spec.save {
         let dir = std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Documents"));
         let path = dir.map(|d| d.join(spec.name.clone().unwrap_or_else(|| "export.json".into())));
-        println!("{}", serde_json::json!({"event": "documentPicker", "kind": format!("{kind:?}"), "saveTo": path.as_ref().map(|p| p.display().to_string())}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "documentPicker", "kind": format!("{kind:?}"), "saveTo": path.as_ref().map(|p| p.display().to_string())})
+        );
         let _ = tx.send(path.into_iter().collect());
         return;
     }
-    let mut types: Vec<Retained<UTType>> = spec.types.iter().filter(|e| **e != "dat").filter_map(|e| UTType::typeWithFilenameExtension(&NSString::from_str(e))).collect();
+    let mut types: Vec<Retained<UTType>> = spec
+        .types
+        .iter()
+        .filter(|e| **e != "dat")
+        .filter_map(|e| UTType::typeWithFilenameExtension(&NSString::from_str(e)))
+        .collect();
     if spec.dirs {
-        types.extend(UTType::typeWithIdentifier(&NSString::from_str("public.folder")));
+        types.extend(UTType::typeWithIdentifier(&NSString::from_str(
+            "public.folder",
+        )));
     }
     present_picker(&format!("{kind:?}"), types, spec.multiple, tx);
 }
@@ -513,27 +686,46 @@ pub fn document_picker(kind: super::FileDialog, name: &str, tx: std::sync::mpsc:
 /// public.folder only; the folder's scope stays open for the session (picked_path).
 pub fn folder_picker(tx: std::sync::mpsc::Sender<Option<PathBuf>>) {
     let (inner, rx) = std::sync::mpsc::channel::<Vec<PathBuf>>();
-    let types = objc2_uniform_type_identifiers::UTType::typeWithIdentifier(&NSString::from_str("public.folder")).into_iter().collect();
+    let types = objc2_uniform_type_identifiers::UTType::typeWithIdentifier(&NSString::from_str(
+        "public.folder",
+    ))
+    .into_iter()
+    .collect();
     present_picker("Folder", types, false, inner);
-    let _ = std::thread::Builder::new().name("folder picker".into()).spawn(move || {
-        let _ = tx.send(rx.recv().ok().and_then(|v| v.into_iter().next()));
-    });
+    let _ = std::thread::Builder::new()
+        .name("folder picker".into())
+        .spawn(move || {
+            let _ = tx.send(rx.recv().ok().and_then(|v| v.into_iter().next()));
+        });
 }
 
-fn present_picker(kind: &str, types: Vec<Retained<objc2_uniform_type_identifiers::UTType>>, multiple: bool, tx: std::sync::mpsc::Sender<Vec<PathBuf>>) {
+fn present_picker(
+    kind: &str,
+    types: Vec<Retained<objc2_uniform_type_identifiers::UTType>>,
+    multiple: bool,
+    tx: std::sync::mpsc::Sender<Vec<PathBuf>>,
+) {
     let Some(mtm) = MainThreadMarker::new() else {
         let _ = tx.send(Vec::new());
         return;
     };
     let array = objc2_foundation::NSArray::from_retained_slice(&types);
-    let picker = objc2_ui_kit::UIDocumentPickerViewController::initForOpeningContentTypes_asCopy(mtm.alloc(), &array, false);
+    let picker = objc2_ui_kit::UIDocumentPickerViewController::initForOpeningContentTypes_asCopy(
+        mtm.alloc(),
+        &array,
+        false,
+    );
     picker.setAllowsMultipleSelection(multiple);
     // SAFETY: +new on the delegate's class (no ivars), on the main thread
-    let delegate: Retained<PickerDelegate> = unsafe { objc2::msg_send![PickerDelegate::class(), new] };
+    let delegate: Retained<PickerDelegate> =
+        unsafe { objc2::msg_send![PickerDelegate::class(), new] };
     picker.setDelegate(Some(objc2::runtime::ProtocolObject::from_ref(&*delegate)));
     let ids: Vec<String> = types.iter().map(|t| t.identifier().to_string()).collect();
     if let Some(answer) = super::dialog_proof() {
-        println!("{}", serde_json::json!({"event": "dialogProof", "dialog": kind, "picker": "UIDocumentPickerViewController", "types": ids, "multiple": picker.allowsMultipleSelection(), "shown": false, "answer": answer.iter().map(|p| p.display().to_string()).collect::<Vec<_>>()}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "dialogProof", "dialog": kind, "picker": "UIDocumentPickerViewController", "types": ids, "multiple": picker.allowsMultipleSelection(), "shown": false, "answer": answer.iter().map(|p| p.display().to_string()).collect::<Vec<_>>()})
+        );
         let _ = tx.send(answer);
         PICKER_VC.with(|p| *p.borrow_mut() = Some(picker));
         return;
@@ -543,7 +735,10 @@ fn present_picker(kind: &str, types: Vec<Retained<objc2_uniform_type_identifiers
     match root {
         Some(vc) => {
             vc.presentViewController_animated_completion(&picker, true, None);
-            println!("{}", serde_json::json!({"event": "documentPicker", "kind": kind, "types": ids, "multiple": multiple, "shown": true}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "documentPicker", "kind": kind, "types": ids, "multiple": multiple, "shown": true})
+            );
         }
         None => {
             eprintln!("document picker: no view controller to present it from");
@@ -558,7 +753,10 @@ pub fn dismiss_picker() {
     if let Some(p) = PICKER_VC.with(|p| p.borrow_mut().take()) {
         p.dismissViewControllerAnimated_completion(true, None);
         answer(Vec::new());
-        println!("{}", serde_json::json!({"event": "documentPicker", "dismissed": true}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "documentPicker", "dismissed": true})
+        );
     }
 }
 
@@ -583,17 +781,31 @@ pub fn phys_footprint_mb() -> Option<f64> {
     let mut info = TaskVmInfo::default();
     let mut count = (std::mem::size_of::<TaskVmInfo>() / 4) as libc::mach_msg_type_number_t;
     // SAFETY: the task's own port; the out struct's size in natural_t units as the count
-    let r = unsafe { libc::task_info(mach_task_self_, TASK_VM_INFO, (&mut info as *mut TaskVmInfo).cast(), &mut count) };
+    let r = unsafe {
+        libc::task_info(
+            mach_task_self_,
+            TASK_VM_INFO,
+            (&mut info as *mut TaskVmInfo).cast(),
+            &mut count,
+        )
+    };
     (r == 0).then(|| (info.phys_footprint as f64 / 1048576.0 * 10.0).round() / 10.0)
 }
 
 /// Posts UIKit's memory warning (winit turns it into MemoryWarning).
 pub fn post_memory_warning() {
-    let Some(mtm) = MainThreadMarker::new() else { return };
+    let Some(mtm) = MainThreadMarker::new() else {
+        return;
+    };
     let app = UIApplication::sharedApplication(mtm);
     let obj: &objc2::runtime::AnyObject = &app;
     // SAFETY: UIKit's constant name, the application as its object, on the main thread
-    unsafe { NSNotificationCenter::defaultCenter().postNotificationName_object(objc2_ui_kit::UIApplicationDidReceiveMemoryWarningNotification, Some(obj)) };
+    unsafe {
+        NSNotificationCenter::defaultCenter().postNotificationName_object(
+            objc2_ui_kit::UIApplicationDidReceiveMemoryWarningNotification,
+            Some(obj),
+        )
+    };
 }
 
 /// os_proc_available_memory() in MB: how much more the app may use before the system ends it (0 where no limit applies,
@@ -612,16 +824,36 @@ mod ct {
     #[link(name = "CoreText", kind = "framework")]
     extern "C" {
         pub static kCTFontURLAttribute: *const c_void;
-        pub fn CTFontCreateUIFontForLanguage(ui_type: u32, size: f64, language: *const c_void) -> *const c_void;
-        pub fn CTFontCreateWithName(name: *const c_void, size: f64, matrix: *const c_void) -> *const c_void;
+        pub fn CTFontCreateUIFontForLanguage(
+            ui_type: u32,
+            size: f64,
+            language: *const c_void,
+        ) -> *const c_void;
+        pub fn CTFontCreateWithName(
+            name: *const c_void,
+            size: f64,
+            matrix: *const c_void,
+        ) -> *const c_void;
         pub fn CTFontCopyAttribute(font: *const c_void, attribute: *const c_void) -> *const c_void;
         pub fn CTFontCopyPostScriptName(font: *const c_void) -> *const c_void;
     }
     #[link(name = "CoreFoundation", kind = "framework")]
     extern "C" {
-        pub fn CFStringCreateWithBytes(alloc: *const c_void, bytes: *const u8, len: isize, encoding: u32, external: u8) -> *const c_void;
-        pub fn CFStringGetCString(s: *const c_void, buf: *mut u8, size: isize, encoding: u32) -> u8;
-        pub fn CFURLGetFileSystemRepresentation(url: *const c_void, resolve: u8, buf: *mut u8, max: isize) -> u8;
+        pub fn CFStringCreateWithBytes(
+            alloc: *const c_void,
+            bytes: *const u8,
+            len: isize,
+            encoding: u32,
+            external: u8,
+        ) -> *const c_void;
+        pub fn CFStringGetCString(s: *const c_void, buf: *mut u8, size: isize, encoding: u32)
+            -> u8;
+        pub fn CFURLGetFileSystemRepresentation(
+            url: *const c_void,
+            resolve: u8,
+            buf: *mut u8,
+            max: isize,
+        ) -> u8;
         pub fn CFRelease(cf: *const c_void);
     }
     pub const UTF8: u32 = 0x0800_0100;
@@ -642,9 +874,13 @@ fn font_file_of(font: *const std::ffi::c_void) -> Option<(PathBuf, String)> {
         let mut path = None;
         if !url.is_null() {
             let mut buf = vec![0u8; 4096];
-            if ct::CFURLGetFileSystemRepresentation(url, 1, buf.as_mut_ptr(), buf.len() as isize) != 0 {
+            if ct::CFURLGetFileSystemRepresentation(url, 1, buf.as_mut_ptr(), buf.len() as isize)
+                != 0
+            {
                 let n = buf.iter().position(|&b| b == 0).unwrap_or(0);
-                path = Some(PathBuf::from(String::from_utf8_lossy(&buf[..n]).into_owned()));
+                path = Some(PathBuf::from(
+                    String::from_utf8_lossy(&buf[..n]).into_owned(),
+                ));
             }
             ct::CFRelease(url);
         }
@@ -665,7 +901,17 @@ fn font_file_of(font: *const std::ffi::c_void) -> Option<(PathBuf, String)> {
 /// The system UI font's file and PostScript name (CoreText's kCTFontUIFontSystem; `bold`: the emphasized one).
 pub fn system_font_file(bold: bool) -> Option<(PathBuf, String)> {
     // SAFETY: a new CTFont (no language: the user's), released by font_file_of
-    font_file_of(unsafe { ct::CTFontCreateUIFontForLanguage(if bold { ct::UI_EMPHASIZED } else { ct::UI_SYSTEM }, 13.0, std::ptr::null()) })
+    font_file_of(unsafe {
+        ct::CTFontCreateUIFontForLanguage(
+            if bold {
+                ct::UI_EMPHASIZED
+            } else {
+                ct::UI_SYSTEM
+            },
+            13.0,
+            std::ptr::null(),
+        )
+    })
 }
 
 /// A font by its PostScript name: its file, None when CoreText gave another font instead (it never fails: a missing name
@@ -674,7 +920,13 @@ pub fn named_font_file(ps_name: &str) -> Option<PathBuf> {
     // SAFETY: a CFString made from the UTF-8 bytes (released after the font is made), a new CTFont released by
     // font_file_of
     let font = unsafe {
-        let s = ct::CFStringCreateWithBytes(std::ptr::null(), ps_name.as_ptr(), ps_name.len() as isize, ct::UTF8, 0);
+        let s = ct::CFStringCreateWithBytes(
+            std::ptr::null(),
+            ps_name.as_ptr(),
+            ps_name.len() as isize,
+            ct::UTF8,
+            0,
+        );
         if s.is_null() {
             return None;
         }
@@ -682,27 +934,58 @@ pub fn named_font_file(ps_name: &str) -> Option<PathBuf> {
         ct::CFRelease(s);
         f
     };
-    font_file_of(font).filter(|(_, got)| got == ps_name).map(|(p, _)| p)
+    font_file_of(font)
+        .filter(|(_, got)| got == ps_name)
+        .map(|(p, _)| p)
 }
 
 /// The face of a font file whose PostScript name (the name table's id 6) is `ps_name`: 0 for a single font, the
 /// collection's index in a .ttc (iOS keeps PingFang, Hiragino and SF's faces in collections).
 pub fn face_index(bytes: &[u8], ps_name: &str) -> Option<u32> {
-    let be16 = |o: usize| bytes.get(o..o + 2).map(|b| u16::from_be_bytes([b[0], b[1]]) as usize);
-    let be32 = |o: usize| bytes.get(o..o + 4).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize);
-    let faces: Vec<usize> = if bytes.get(0..4) == Some(b"ttcf") { (0..be32(8)?).filter_map(|i| be32(12 + 4 * i)).collect() } else { vec![0] };
+    let be16 = |o: usize| {
+        bytes
+            .get(o..o + 2)
+            .map(|b| u16::from_be_bytes([b[0], b[1]]) as usize)
+    };
+    let be32 = |o: usize| {
+        bytes
+            .get(o..o + 4)
+            .map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize)
+    };
+    let faces: Vec<usize> = if bytes.get(0..4) == Some(b"ttcf") {
+        (0..be32(8)?).filter_map(|i| be32(12 + 4 * i)).collect()
+    } else {
+        vec![0]
+    };
     for (index, &at) in faces.iter().enumerate() {
         let tables = be16(at + 4)?;
-        let Some(name) = (0..tables).map(|t| at + 12 + 16 * t).find(|&r| bytes.get(r..r + 4) == Some(b"name")).and_then(|r| be32(r + 8)) else { continue };
+        let Some(name) = (0..tables)
+            .map(|t| at + 12 + 16 * t)
+            .find(|&r| bytes.get(r..r + 4) == Some(b"name"))
+            .and_then(|r| be32(r + 8))
+        else {
+            continue;
+        };
         let (count, strings) = (be16(name + 2)?, name + be16(name + 4)?);
         for k in 0..count {
             let rec = name + 6 + 12 * k;
-            let (platform, id, len, off) = (be16(rec)?, be16(rec + 6)?, be16(rec + 8)?, be16(rec + 10)?);
+            let (platform, id, len, off) =
+                (be16(rec)?, be16(rec + 6)?, be16(rec + 8)?, be16(rec + 10)?);
             if id != 6 {
                 continue;
             }
-            let Some(raw) = bytes.get(strings + off..strings + off + len) else { continue };
-            let text = if platform == 3 || platform == 0 { String::from_utf16_lossy(&raw.chunks_exact(2).map(|c| u16::from_be_bytes([c[0], c[1]])).collect::<Vec<_>>()) } else { raw.iter().map(|&c| c as char).collect() };
+            let Some(raw) = bytes.get(strings + off..strings + off + len) else {
+                continue;
+            };
+            let text = if platform == 3 || platform == 0 {
+                String::from_utf16_lossy(
+                    &raw.chunks_exact(2)
+                        .map(|c| u16::from_be_bytes([c[0], c[1]]))
+                        .collect::<Vec<_>>(),
+                )
+            } else {
+                raw.iter().map(|&c| c as char).collect()
+            };
             if text == ps_name {
                 return Some(index as u32);
             }
@@ -714,8 +997,16 @@ pub fn face_index(bytes: &[u8], ps_name: &str) -> Option<u32> {
 /// Whether face `index` has outlines egui draws (`glyf`, `CFF ` or `CFF2`): iOS 26's PingFang has only Apple's `hvgl`
 /// outlines, which egui (picking fallbacks by character map alone) draws as nothing.
 pub fn has_outlines(bytes: &[u8], index: u32) -> bool {
-    let be16 = |o: usize| bytes.get(o..o + 2).map(|b| u16::from_be_bytes([b[0], b[1]]) as usize);
-    let be32 = |o: usize| bytes.get(o..o + 4).map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize);
+    let be16 = |o: usize| {
+        bytes
+            .get(o..o + 2)
+            .map(|b| u16::from_be_bytes([b[0], b[1]]) as usize)
+    };
+    let be32 = |o: usize| {
+        bytes
+            .get(o..o + 4)
+            .map(|b| u32::from_be_bytes([b[0], b[1], b[2], b[3]]) as usize)
+    };
     let at = if bytes.get(0..4) == Some(b"ttcf") {
         match be32(8) {
             Some(n) if (index as usize) < n => be32(12 + 4 * index as usize),
@@ -724,6 +1015,13 @@ pub fn has_outlines(bytes: &[u8], index: u32) -> bool {
     } else {
         Some(0)
     };
-    let Some((at, tables)) = at.and_then(|a| Some((a, be16(a + 4)?))) else { return false };
-    (0..tables).any(|t| matches!(bytes.get(at + 12 + 16 * t..at + 16 + 16 * t), Some(b"glyf" | b"CFF " | b"CFF2")))
+    let Some((at, tables)) = at.and_then(|a| Some((a, be16(a + 4)?))) else {
+        return false;
+    };
+    (0..tables).any(|t| {
+        matches!(
+            bytes.get(at + 12 + 16 * t..at + 16 + 16 * t),
+            Some(b"glyf" | b"CFF " | b"CFF2")
+        )
+    })
 }

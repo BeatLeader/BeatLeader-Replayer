@@ -21,7 +21,12 @@ pub struct AssocView {
 pub const CARD_H: f32 = 104.0;
 
 impl Ui {
-    pub(super) fn consent_card(&mut self, ctx: &egui::Context, rect: Rect, actions: &mut Vec<Action>) {
+    pub(super) fn consent_card(
+        &mut self,
+        ctx: &egui::Context,
+        rect: Rect,
+        actions: &mut Vec<Action>,
+    ) {
         egui::Area::new(Id::unique("assoc-card")).fixed_pos(rect.min).order(egui::Order::Foreground).show(ctx, |ui| {
             let (r, _) = ui.allocate_exact_size(rect.size(), Sense::hover());
             glass(ui, r, style::RADIUS, style::PANEL);
@@ -44,7 +49,15 @@ impl Ui {
         });
     }
 
-    pub(super) fn files_links(&mut self, ui: &mut egui::Ui, y: &mut f32, left: f32, width: f32, view: &View, actions: &mut Vec<Action>) {
+    pub(super) fn files_links(
+        &mut self,
+        ui: &mut egui::Ui,
+        y: &mut f32,
+        left: f32,
+        width: f32,
+        view: &View,
+        actions: &mut Vec<Action>,
+    ) {
         let x = left + 10.0;
         let w = width - 20.0;
         *y += 10.0;
@@ -55,29 +68,62 @@ impl Ui {
             if !a.busy {
                 actions.push(Action::Assoc(AssocAction::Refresh));
             }
-            *y += hint(ui, pos2(x, *y), w, "Checking which app opens .bsor files and links…", style::FAINT) + 6.0;
+            *y += hint(
+                ui,
+                pos2(x, *y),
+                w,
+                "Checking which app opens .bsor files and links…",
+                style::FAINT,
+            ) + 6.0;
             return;
         };
         let f = font(13.0, Weight::Regular);
         for row in &s.rows {
             let r = Rect::from_min_size(pos2(x, *y), vec2(w, 26.0));
-            ui.painter().text(pos2(r.left(), r.center().y), Align2::LEFT_CENTER, row.what, font(13.0, Weight::Semibold), style::TEXT);
-            ui.painter().text(pos2(r.left() + 90.0, r.center().y), Align2::LEFT_CENTER, widgets::ellipsize(ui, &row.state, &f, w - 90.0), f.clone(), if row.here { style::TEXT } else { style::DIM });
+            ui.painter().text(
+                pos2(r.left(), r.center().y),
+                Align2::LEFT_CENTER,
+                row.what,
+                font(13.0, Weight::Semibold),
+                style::TEXT,
+            );
+            ui.painter().text(
+                pos2(r.left() + 90.0, r.center().y),
+                Align2::LEFT_CENTER,
+                widgets::ellipsize(ui, &row.state, &f, w - 90.0),
+                f.clone(),
+                if row.here { style::TEXT } else { style::DIM },
+            );
             widgets::probe(ui, || format!("assoc:row:{}", row.what), r, Some(row.here));
             *y += 26.0;
         }
         *y += 6.0;
-        let button = |ui: &egui::Ui, x: f32, y: f32, label: &str, id: &str, tip: &str| -> (f32, bool) {
-            let bf = font(13.0, Weight::Regular);
-            let bw = text_width(ui, label, &bf) + 28.0;
-            let br = Rect::from_min_size(pos2(x, y), vec2(bw, 30.0));
-            let resp = pill(ui, br, Id::unique("assoc-btn").with(id), label, false, 13.0).on_hover_text(tip);
-            widgets::probe(ui, || format!("assoc:{id}"), br, None);
-            (bw, widgets::activated(&resp) && !a.busy)
-        };
+        let button =
+            |ui: &egui::Ui, x: f32, y: f32, label: &str, id: &str, tip: &str| -> (f32, bool) {
+                let bf = font(13.0, Weight::Regular);
+                let bw = text_width(ui, label, &bf) + 28.0;
+                let br = Rect::from_min_size(pos2(x, y), vec2(bw, 30.0));
+                let resp = pill(ui, br, Id::unique("assoc-btn").with(id), label, false, 13.0)
+                    .on_hover_text(tip);
+                widgets::probe(ui, || format!("assoc:{id}"), br, None);
+                (bw, widgets::activated(&resp) && !a.busy)
+            };
         let mut bx = x;
         if s.managed {
-            let (bw, set) = button(ui, bx, *y, if s.registered && !s.other_copy { "Set up again" } else if s.other_copy { "Use this copy" } else { "Set up" }, "setup", "Open .bsor files, playlists and app links with this app.");
+            let (bw, set) = button(
+                ui,
+                bx,
+                *y,
+                if s.registered && !s.other_copy {
+                    "Set up again"
+                } else if s.other_copy {
+                    "Use this copy"
+                } else {
+                    "Set up"
+                },
+                "setup",
+                "Open .bsor files, playlists and app links with this app.",
+            );
             if set {
                 actions.push(Action::Assoc(AssocAction::SetUp));
             }
@@ -90,8 +136,16 @@ impl Ui {
                 bx += bw + 6.0;
             }
         }
-        let label = if cfg!(windows) { "Default apps…" } else { "Make default" };
-        let tip = if cfg!(windows) { "Open Windows' Default apps for this app." } else { "Make this app the default for .bsor, playlists and links." };
+        let label = if cfg!(windows) {
+            "Default apps…"
+        } else {
+            "Make default"
+        };
+        let tip = if cfg!(windows) {
+            "Open Windows' Default apps for this app."
+        } else {
+            "Make this app the default for .bsor, playlists and links."
+        };
         if s.registered || !s.managed {
             let (_, d) = button(ui, bx, *y, label, "default", tip);
             if d {
@@ -102,8 +156,17 @@ impl Ui {
         // On Linux .bplist's default too, off unless ticked (BSManager and the mod managers own the type).
         if cfg!(target_os = "linux") && s.managed {
             let r = Rect::from_min_size(pos2(left, *y), vec2(width, 32.0));
-            ui.painter().text(pos2(x, r.center().y), Align2::LEFT_CENTER, "Make default sets .bplist too", f.clone(), style::TEXT);
-            let sr = Rect::from_min_size(pos2(r.right() - 10.0 - 44.0, r.center().y - 12.0), vec2(44.0, 24.0));
+            ui.painter().text(
+                pos2(x, r.center().y),
+                Align2::LEFT_CENTER,
+                "Make default sets .bplist too",
+                f.clone(),
+                style::TEXT,
+            );
+            let sr = Rect::from_min_size(
+                pos2(r.right() - 10.0 - 44.0, r.center().y - 12.0),
+                vec2(44.0, 24.0),
+            );
             widgets::probe(ui, || "assoc:bplist".into(), sr, Some(a.bplist));
             if switch(ui, sr, Id::unique("assoc-bplist"), a.bplist).clicked() {
                 actions.push(Action::Assoc(AssocAction::Bplist(!a.bplist)));

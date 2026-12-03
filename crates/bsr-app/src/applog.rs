@@ -11,11 +11,17 @@ const ROTATE_AT: u64 = 4 << 20;
 
 /// "0.1.0 test 1" (BSR_APP_RELEASE at build time), else "0.1.0 dev".
 pub fn version() -> String {
-    format!("{} {}", env!("CARGO_PKG_VERSION"), option_env!("BSR_APP_RELEASE").unwrap_or("dev"))
+    format!(
+        "{} {}",
+        env!("CARGO_PKG_VERSION"),
+        option_env!("BSR_APP_RELEASE").unwrap_or("dev")
+    )
 }
 
 pub fn path() -> Option<std::path::PathBuf> {
-    crate::platform::user_dirs().logs.map(|d| d.join("bsr-app.log"))
+    crate::platform::user_dirs()
+        .logs
+        .map(|d| d.join("bsr-app.log"))
 }
 
 /// Called first in main.
@@ -28,7 +34,11 @@ pub fn init() {
         if std::fs::metadata(&p).is_ok_and(|m| m.len() > ROTATE_AT) {
             let _ = std::fs::rename(&p, p.with_file_name("bsr-app.old.log"));
         }
-        if let Ok(f) = std::fs::OpenOptions::new().create(true).append(true).open(&p) {
+        if let Ok(f) = std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(&p)
+        {
             if let Ok(mut slot) = FILE.lock() {
                 *slot = Some(f);
             }
@@ -83,11 +93,19 @@ pub fn civil_from_days(days: i64) -> (i64, i64, i64) {
 
 /// 2026-11-21T23:50:01.123Z
 fn utc_now() -> String {
-    let d = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap_or_default();
+    let d = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap_or_default();
     let secs = d.as_secs() as i64;
     let (days, rem) = (secs.div_euclid(86400), secs.rem_euclid(86400));
     let (year, month, day) = civil_from_days(days);
-    format!("{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{:03}Z", rem / 3600, rem / 60 % 60, rem % 60, d.subsec_millis())
+    format!(
+        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{:03}Z",
+        rem / 3600,
+        rem / 60 % 60,
+        rem % 60,
+        d.subsec_millis()
+    )
 }
 
 #[cfg(test)]

@@ -68,7 +68,18 @@ pub struct EnvBgView {
 impl std::fmt::Debug for EnvBgView {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         let key = |p: &Option<Arc<Picture>>| p.as_ref().map(|p| p.key);
-        f.debug_struct("EnvBgView").field("start", &key(&self.start)).field("load_on", &self.load_on).field("layers", &self.layers.iter().map(|l| l.as_ref().map(|l| (l.0.key, l.1))).collect::<Vec<_>>()).finish()
+        f.debug_struct("EnvBgView")
+            .field("start", &key(&self.start))
+            .field("load_on", &self.load_on)
+            .field(
+                "layers",
+                &self
+                    .layers
+                    .iter()
+                    .map(|l| l.as_ref().map(|l| (l.0.key, l.1)))
+                    .collect::<Vec<_>>(),
+            )
+            .finish()
     }
 }
 
@@ -131,7 +142,18 @@ pub fn parse_manifest(bytes: &[u8]) -> Option<Vec<(String, Vec<Shot>)>> {
     let out: Vec<(String, Vec<Shot>)> = shots
         .iter()
         .map(|(env, list)| {
-            let v = list.as_array().unwrap_or(&[]).iter().filter_map(|s| Some(Shot { env: env.clone(), large: s.get("large")?.as_str()?.to_owned(), small: s.get("small")?.as_str()?.to_owned() })).collect::<Vec<_>>();
+            let v = list
+                .as_array()
+                .unwrap_or(&[])
+                .iter()
+                .filter_map(|s| {
+                    Some(Shot {
+                        env: env.clone(),
+                        large: s.get("large")?.as_str()?.to_owned(),
+                        small: s.get("small")?.as_str()?.to_owned(),
+                    })
+                })
+                .collect::<Vec<_>>();
             (env.clone(), v)
         })
         .filter(|(_, v)| !v.is_empty())
@@ -150,7 +172,10 @@ impl EnvShots {
             return 0;
         }
         if self.rng == 0 {
-            self.rng = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0x9e37_79b9, |d| d.as_nanos() as u64) | 1;
+            self.rng = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .map_or(0x9e37_79b9, |d| d.as_nanos() as u64)
+                | 1;
         }
         // xorshift64*
         self.rng ^= self.rng >> 12;
@@ -162,7 +187,11 @@ impl EnvShots {
 
     pub fn view(&self) -> EnvBgView {
         let layer = |l: &Layer| l.pic.clone().map(|p| (p, l.shown));
-        EnvBgView { start: self.start.pic.clone().filter(|_| self.start.shown), load_on: self.on, layers: [layer(&self.layers[0]), layer(&self.layers[1])] }
+        EnvBgView {
+            start: self.start.pic.clone().filter(|_| self.start.shown),
+            load_on: self.on,
+            layers: [layer(&self.layers[0]), layer(&self.layers[1])],
+        }
     }
 }
 
@@ -188,7 +217,10 @@ impl App {
         let was = e.on;
         e.on = on;
         if was != on {
-            self.event("envShots", json!({"loading": on, "token": self.env_shots.token}));
+            self.event(
+                "envShots",
+                json!({"loading": on, "token": self.env_shots.token}),
+            );
         }
         if !on {
             self.env_shots.random_at = None;
@@ -228,7 +260,13 @@ impl App {
             if let Ok(r) = rx.try_recv() {
                 self.env_shots.manifest_req = None;
                 self.env_request_event(&r, "manifest");
-                self.env_shots.manifest = Some(r.result.as_ref().ok().and_then(|b| parse_manifest(b)).unwrap_or_default());
+                self.env_shots.manifest = Some(
+                    r.result
+                        .as_ref()
+                        .ok()
+                        .and_then(|b| parse_manifest(b))
+                        .unwrap_or_default(),
+                );
             }
         }
         if self.env_shots.manifest.is_some() && !self.env_shots.picks.is_empty() {
@@ -249,16 +287,30 @@ impl App {
             Err(e) => (None, Some(e.to_string())),
         };
         let at = self.ms();
-        println!("{}", json!({"event": "request", "at": (at * 10.0).round() / 10.0, "url": url, "from": r.from, "status": r.status, "ms": (r.ms * 10.0).round() / 10.0, "bytes": bytes, "error": error, "aside": what}));
+        println!(
+            "{}",
+            json!({"event": "request", "at": (at * 10.0).round() / 10.0, "url": url, "from": r.from, "status": r.status, "ms": (r.ms * 10.0).round() / 10.0, "bytes": bytes, "error": error, "aside": what})
+        );
         if self.requests.len() < 300 {
-            let size = r.result.as_ref().map_or_else(|e| json!(e.to_string()), |b| json!(b.len()));
-            self.requests.push(json!([(at * 10.0).round() / 10.0, url, r.from, (r.ms * 10.0).round() / 10.0, size]));
+            let size = r
+                .result
+                .as_ref()
+                .map_or_else(|e| json!(e.to_string()), |b| json!(b.len()));
+            self.requests.push(json!([
+                (at * 10.0).round() / 10.0,
+                url,
+                r.from,
+                (r.ms * 10.0).round() / 10.0,
+                size
+            ]));
         }
     }
 
     /// randomShot / shotFor, then showShot (the start page) or place (the loading screen) unless the load moved on.
     fn env_resolve(&mut self, p: PickWait) {
-        let Some(m) = &self.env_shots.manifest else { return };
+        let Some(m) = &self.env_shots.manifest else {
+            return;
+        };
         let shot = match &p.env {
             None => {
                 if m.is_empty() {
@@ -286,7 +338,10 @@ impl App {
         };
         if p.start {
             if self.load.is_none() {
-                self.event("envShots", json!({"pick": "start", "env": shot.env, "large": shot.large}));
+                self.event(
+                    "envShots",
+                    json!({"pick": "start", "env": shot.env, "large": shot.large}),
+                );
                 self.env_show_shot(None, &shot, false);
             }
             return;
@@ -305,9 +360,22 @@ impl App {
 
     /// showShot into a layer (None: the start page's), shown once decoded.
     fn env_show_shot(&mut self, layer: Option<usize>, shot: &Shot, flip: bool) {
-        let Some((w, h, ppp)) = self.env_shots.metrics else { return };
-        let src = format!("{BASE}{}", if wants_large(w, h, ppp) { &shot.large } else { &shot.small });
-        let kind = if layer.is_none() { Kind::Start } else { Kind::Load };
+        let Some((w, h, ppp)) = self.env_shots.metrics else {
+            return;
+        };
+        let src = format!(
+            "{BASE}{}",
+            if wants_large(w, h, ppp) {
+                &shot.large
+            } else {
+                &shot.small
+            }
+        );
+        let kind = if layer.is_none() {
+            Kind::Start
+        } else {
+            Kind::Load
+        };
         let l = match layer {
             None => &mut self.env_shots.start,
             Some(k) => &mut self.env_shots.layers[k],
@@ -320,10 +388,26 @@ impl App {
             return;
         }
         l.want = Some(src.clone());
-        self.env_shots.waiters.push(Waiter { layer, src: src.clone(), flip });
+        self.env_shots.waiters.push(Waiter {
+            layer,
+            src: src.clone(),
+            flip,
+        });
         let key = (src.clone(), kind);
-        let busy = self.env_shots.fetching.as_ref().is_some_and(|f| f.0 == src && f.1 == kind) || self.env_shots.decoding.as_ref().is_some_and(|d| d.0 == src && d.1 == kind);
-        if !busy && !self.env_shots.queue.contains(&key) && !self.env_shots.done.iter().any(|d| d.0 == key) {
+        let busy = self
+            .env_shots
+            .fetching
+            .as_ref()
+            .is_some_and(|f| f.0 == src && f.1 == kind)
+            || self
+                .env_shots
+                .decoding
+                .as_ref()
+                .is_some_and(|d| d.0 == src && d.1 == kind);
+        if !busy
+            && !self.env_shots.queue.contains(&key)
+            && !self.env_shots.done.iter().any(|d| d.0 == key)
+        {
             self.env_shots.queue.push_back(key);
         }
     }
@@ -339,12 +423,21 @@ impl App {
     /// Decoded pictures to their waiters, then the next GET or decode.
     fn env_pictures_tick(&mut self) {
         // A layer that asked for another picture meanwhile doesn't show it.
-        let ready: Vec<((String, Kind), Arc<Picture>)> = self.env_shots.done.iter().map(|(k, p)| (k.clone(), p.clone())).collect();
+        let ready: Vec<((String, Kind), Arc<Picture>)> = self
+            .env_shots
+            .done
+            .iter()
+            .map(|(k, p)| (k.clone(), p.clone()))
+            .collect();
         if !self.env_shots.waiters.is_empty() {
             let waiters = std::mem::take(&mut self.env_shots.waiters);
             let mut keep = Vec::new();
             for w in waiters {
-                let kind = if w.layer.is_none() { Kind::Start } else { Kind::Load };
+                let kind = if w.layer.is_none() {
+                    Kind::Start
+                } else {
+                    Kind::Load
+                };
                 let key = (w.src.clone(), kind);
                 if let Some((_, pic)) = ready.iter().find(|(k, _)| *k == key) {
                     let l = match w.layer {
@@ -401,12 +494,28 @@ impl App {
                     self.env_shots.next_key += 1;
                     let key = self.env_shots.next_key;
                     let (w, h, _) = self.env_shots.metrics.unwrap_or((1066.0, 666.0, 1.5));
-                    let env = self.env_shots.manifest.as_ref().and_then(|m| m.iter().find(|(_, v)| v.iter().any(|s| src.ends_with(&format!("/{}", s.large)) || src.ends_with(&format!("/{}", s.small)))).map(|(n, _)| n.clone())).unwrap_or_default();
+                    let env = self
+                        .env_shots
+                        .manifest
+                        .as_ref()
+                        .and_then(|m| {
+                            m.iter()
+                                .find(|(_, v)| {
+                                    v.iter().any(|s| {
+                                        src.ends_with(&format!("/{}", s.large))
+                                            || src.ends_with(&format!("/{}", s.small))
+                                    })
+                                })
+                                .map(|(n, _)| n.clone())
+                        })
+                        .unwrap_or_default();
                     let (tx, rx) = std::sync::mpsc::channel();
                     let s2 = src.clone();
-                    let _ = std::thread::Builder::new().name("env picture".into()).spawn(move || {
-                        let _ = tx.send(make_picture(key, &s2, env, &bytes, kind, w, h));
-                    });
+                    let _ = std::thread::Builder::new()
+                        .name("env picture".into())
+                        .spawn(move || {
+                            let _ = tx.send(make_picture(key, &s2, env, &bytes, kind, w, h));
+                        });
                     self.env_shots.decoding = Some((src, kind, rx));
                 }
                 Err(e) => {
@@ -424,8 +533,18 @@ impl App {
 }
 
 /// The decoded WebP with its kind's CSS filters baked in.
-fn make_picture(key: u64, src: &str, env: String, bytes: &[u8], kind: Kind, w: f32, h: f32) -> Result<Picture, String> {
-    let img = image::load_from_memory(bytes).map_err(|e| e.to_string())?.to_rgba8();
+fn make_picture(
+    key: u64,
+    src: &str,
+    env: String,
+    bytes: &[u8],
+    kind: Kind,
+    w: f32,
+    h: f32,
+) -> Result<Picture, String> {
+    let img = image::load_from_memory(bytes)
+        .map_err(|e| e.to_string())?
+        .to_rgba8();
     let (iw, ih) = (img.width() as usize, img.height() as usize);
     if iw == 0 || ih == 0 {
         return Err("an empty picture".into());
@@ -479,7 +598,13 @@ fn make_picture(key: u64, src: &str, env: String, bytes: &[u8], kind: Kind, w: f
             card = Some(Arc::new(to_image(&half, hw, hh)));
         }
     }
-    Ok(Picture { key, src: src.to_owned(), env, image: Arc::new(to_image(&px, iw, ih)), card })
+    Ok(Picture {
+        key,
+        src: src.to_owned(),
+        env,
+        image: Arc::new(to_image(&px, iw, ih)),
+        card,
+    })
 }
 
 /// The open box's backdrop where no picture shows (blurring a flat colour keeps it).
@@ -490,20 +615,30 @@ pub fn card_base() -> [u8; 3] {
         p[c] = START_BACK[c] as f32 * (1.0 - a) + START_OVERLAY[c] * a;
     }
     saturate(&mut p, GLASS_SATURATE);
-    [p[0].round().clamp(0.0, 255.0) as u8, p[1].round().clamp(0.0, 255.0) as u8, p[2].round().clamp(0.0, 255.0) as u8]
+    [
+        p[0].round().clamp(0.0, 255.0) as u8,
+        p[1].round().clamp(0.0, 255.0) as u8,
+        p[2].round().clamp(0.0, 255.0) as u8,
+    ]
 }
 
 fn to_image(px: &[f32], w: usize, h: usize) -> egui::ColorImage {
-    let bytes: Vec<u8> = px.iter().map(|v| v.round().clamp(0.0, 255.0) as u8).collect();
+    let bytes: Vec<u8> = px
+        .iter()
+        .map(|v| v.round().clamp(0.0, 255.0) as u8)
+        .collect();
     egui::ColorImage::from_rgba_unmultiplied([w, h], &bytes)
 }
 
 /// CSS saturate(s) (the feColorMatrix saturate matrix) on encoded values, clamped.
 pub fn saturate(p: &mut [f32], s: f32) {
     let (r, g, b) = (p[0], p[1], p[2]);
-    p[0] = ((0.213 + 0.787 * s) * r + (0.715 - 0.715 * s) * g + (0.072 - 0.072 * s) * b).clamp(0.0, 255.0);
-    p[1] = ((0.213 - 0.213 * s) * r + (0.715 + 0.285 * s) * g + (0.072 - 0.072 * s) * b).clamp(0.0, 255.0);
-    p[2] = ((0.213 - 0.213 * s) * r + (0.715 - 0.715 * s) * g + (0.072 + 0.928 * s) * b).clamp(0.0, 255.0);
+    p[0] = ((0.213 + 0.787 * s) * r + (0.715 - 0.715 * s) * g + (0.072 - 0.072 * s) * b)
+        .clamp(0.0, 255.0);
+    p[1] = ((0.213 - 0.213 * s) * r + (0.715 + 0.285 * s) * g + (0.072 - 0.072 * s) * b)
+        .clamp(0.0, 255.0);
+    p[2] = ((0.213 - 0.213 * s) * r + (0.715 - 0.715 * s) * g + (0.072 + 0.928 * s) * b)
+        .clamp(0.0, 255.0);
 }
 
 /// Three box blurs per axis on RGB, as Skia blurs a large sigma; edges clamped.
@@ -528,14 +663,22 @@ pub fn box_radii(sigma: f32) -> [usize; 3] {
     }
     let wl = wl.max(1);
     let wu = wl + 2;
-    let m = ((12.0 * sigma * sigma - n * (wl * wl) as f32 - 4.0 * n * wl as f32 - 3.0 * n) / (-4.0 * wl as f32 - 4.0)).round() as i64;
+    let m = ((12.0 * sigma * sigma - n * (wl * wl) as f32 - 4.0 * n * wl as f32 - 3.0 * n)
+        / (-4.0 * wl as f32 - 4.0))
+        .round() as i64;
     let r = |k: i64| (((if k < m { wl } else { wu }) - 1) / 2) as usize;
     [r(0), r(1), r(2)]
 }
 
 fn box_pass(src: &[f32], dst: &mut [f32], w: usize, h: usize, r: usize, horizontal: bool) {
     let (len, lines) = if horizontal { (w, h) } else { (h, w) };
-    let idx = |line: usize, i: usize| if horizontal { (line * w + i) * 4 } else { (i * w + line) * 4 };
+    let idx = |line: usize, i: usize| {
+        if horizontal {
+            (line * w + i) * 4
+        } else {
+            (i * w + line) * 4
+        }
+    };
     let norm = 1.0 / (2 * r + 1) as f32;
     for line in 0..lines {
         for c in 0..3 {
@@ -560,8 +703,20 @@ mod tests {
     fn manifest_and_width_rule() {
         let m = br#"{"version":1,"shots":{"weave":[{"large":"weave-1.webp","small":"weave-1-960.webp","t":3}],"empty":[],"bigmirror":[{"large":"b1.webp","small":"b1s.webp"},{"large":"b2.webp","small":"b2s.webp"}]}}"#;
         let p = parse_manifest(m).unwrap();
-        assert_eq!(p.iter().map(|(n, v)| (n.as_str(), v.len())).collect::<Vec<_>>(), [("weave", 1), ("bigmirror", 2)]);
-        assert_eq!(p[1].1[1], Shot { env: "bigmirror".into(), large: "b2.webp".into(), small: "b2s.webp".into() });
+        assert_eq!(
+            p.iter()
+                .map(|(n, v)| (n.as_str(), v.len()))
+                .collect::<Vec<_>>(),
+            [("weave", 1), ("bigmirror", 2)]
+        );
+        assert_eq!(
+            p[1].1[1],
+            Shot {
+                env: "bigmirror".into(),
+                large: "b2.webp".into(),
+                small: "b2s.webp".into()
+            }
+        );
         assert!(parse_manifest(b"{}").is_none());
         // 1066 x 666 at 1.5 -> 1599 > 1100; 700 x 500 at 1.5 -> 1050; at 3 -> capped at 2 -> 1400.
         assert!(wants_large(1066.0, 666.0, 1.5));
@@ -574,15 +729,23 @@ mod tests {
     fn filters() {
         // The boxes' variances add up to sigma^2 within a box's step.
         for sigma in [1.0f32, 4.0, 9.07, 27.0] {
-            let v: f32 = box_radii(sigma).iter().map(|&r| (((2 * r + 1) * (2 * r + 1)) as f32 - 1.0) / 12.0).sum();
-            assert!((v - sigma * sigma).abs() <= 2.0 * sigma + 2.0, "{sigma}: {v}");
+            let v: f32 = box_radii(sigma)
+                .iter()
+                .map(|&r| (((2 * r + 1) * (2 * r + 1)) as f32 - 1.0) / 12.0)
+                .sum();
+            assert!(
+                (v - sigma * sigma).abs() <= 2.0 * sigma + 2.0,
+                "{sigma}: {v}"
+            );
         }
         let mut flat = vec![100f32; 16 * 8 * 4];
         gaussian(&mut flat, 16, 8, 3.0);
         assert!(flat.iter().all(|v| (v - 100.0).abs() < 1e-3));
         let mut p = [200.0, 50.0, 10.0, 255.0];
         saturate(&mut p, 1.0);
-        assert!((p[0] - 200.0).abs() < 1e-3 && (p[1] - 50.0).abs() < 1e-3 && (p[2] - 10.0).abs() < 1e-3);
+        assert!(
+            (p[0] - 200.0).abs() < 1e-3 && (p[1] - 50.0).abs() < 1e-3 && (p[2] - 10.0).abs() < 1e-3
+        );
         let mut g = [80.0, 80.0, 80.0, 255.0];
         saturate(&mut g, 1.5);
         assert!(g[..3].iter().all(|v| (v - 80.0).abs() < 1e-2));

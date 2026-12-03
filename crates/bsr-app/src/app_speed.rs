@@ -5,10 +5,17 @@ use serde_json::json;
 
 use super::App;
 
-pub const MODIFIER_SPEEDS: [(&str, f64, &str); 3] = [("SS", 0.85, "Slower Song"), ("FS", 1.2, "Faster Song"), ("SF", 1.5, "Super Fast Song")];
+pub const MODIFIER_SPEEDS: [(&str, f64, &str); 3] = [
+    ("SS", 0.85, "Slower Song"),
+    ("FS", 1.2, "Faster Song"),
+    ("SF", 1.5, "Super Fast Song"),
+];
 
 pub fn speed_modifier(speed: f64) -> Option<(&'static str, &'static str)> {
-    MODIFIER_SPEEDS.iter().find(|m| (speed - m.1).abs() < 1e-4).map(|m| (m.0, m.2))
+    MODIFIER_SPEEDS
+        .iter()
+        .find(|m| (speed - m.1).abs() < 1e-4)
+        .map(|m| (m.0, m.2))
 }
 
 pub(super) struct Speed {
@@ -27,7 +34,15 @@ pub(super) struct Speed {
 
 impl Default for Speed {
     fn default() -> Speed {
-        Speed { base: 1.0, modifier: None, from_url: false, windows: Vec::new(), windows_for: None, last_effective: f64::NAN, slowed: None }
+        Speed {
+            base: 1.0,
+            modifier: None,
+            from_url: false,
+            windows: Vec::new(),
+            windows_for: None,
+            last_effective: f64::NAN,
+            slowed: None,
+        }
     }
 }
 
@@ -48,7 +63,11 @@ impl App {
         if self.speed.from_url {
             return;
         }
-        let info = self.load.as_ref().and_then(|l| l.loader.replay_info.clone()).unwrap_or(serde_json::Value::Null);
+        let info = self
+            .load
+            .as_ref()
+            .and_then(|l| l.loader.replay_info.clone())
+            .unwrap_or(serde_json::Value::Null);
         let mut speed = 1.0;
         if let Some(s) = info["speed"].as_f64().filter(|s| *s > 0.0001) {
             speed = s;
@@ -68,18 +87,39 @@ impl App {
     /// load's timeline or the settings change.
     fn miss_windows(&mut self) {
         let s = &self.settings;
-        let key = ["autoSpeedControls", "offsetSlowBeginning", "offsetSlowEnding", "slowOnMiss", "slowOnBadCut", "slowOnBomb"].iter().map(|k| s.get(k).map_or_else(String::new, |v| v.to_js_string())).collect::<Vec<_>>().join("|");
-        let data = self.timeline.as_ref().filter(|t| t.0 == self.serial).and_then(|t| t.1.clone());
+        let key = [
+            "autoSpeedControls",
+            "offsetSlowBeginning",
+            "offsetSlowEnding",
+            "slowOnMiss",
+            "slowOnBadCut",
+            "slowOnBomb",
+        ]
+        .iter()
+        .map(|k| s.get(k).map_or_else(String::new, |v| v.to_js_string()))
+        .collect::<Vec<_>>()
+        .join("|");
+        let data = self
+            .timeline
+            .as_ref()
+            .filter(|t| t.0 == self.serial)
+            .and_then(|t| t.1.clone());
         let id = (self.serial, format!("{key}|{}", data.is_some()));
         if self.speed.windows_for.as_ref() == Some(&id) {
             return;
         }
         self.speed.windows_for = Some(id);
         self.speed.windows.clear();
-        let Some(data) = data.filter(|_| s.truthy("autoSpeedControls")) else { return };
+        let Some(data) = data.filter(|_| s.truthy("autoSpeedControls")) else {
+            return;
+        };
         let num = |k: &str| {
             let v = s.num(k);
-            if v.is_finite() { v } else { 0.0 }
+            if v.is_finite() {
+                v
+            } else {
+                0.0
+            }
         };
         let (start, end) = (num("offsetSlowBeginning"), num("offsetSlowEnding"));
         let wanted = |kind: usize| match crate::ui::timeline::MARKER_TYPES[kind] {
@@ -88,10 +128,15 @@ impl App {
             "bomb" => s.truthy("slowOnBomb"),
             _ => false,
         };
-        let mut w: Vec<[f64; 2]> = data.markers.iter().filter(|m| wanted(m.kind)).map(|m| {
-            let a = (m.time + start).max(0.0);
-            [a, a.max(m.time + end)]
-        }).collect();
+        let mut w: Vec<[f64; 2]> = data
+            .markers
+            .iter()
+            .filter(|m| wanted(m.kind))
+            .map(|m| {
+                let a = (m.time + start).max(0.0);
+                [a, a.max(m.time + end)]
+            })
+            .collect();
         w.sort_by(|a, b| a[0].total_cmp(&b[0]));
         let mut merged: Vec<[f64; 2]> = Vec::new();
         for x in w {
@@ -105,7 +150,11 @@ impl App {
 
     /// How far into a slow window.
     fn in_miss_window(&self, t: f64) -> Option<f64> {
-        self.speed.windows.iter().find(|w| t >= w[0] && t <= w[1]).map(|w| t - w[0])
+        self.speed
+            .windows
+            .iter()
+            .find(|w| t >= w[0] && t <= w[1])
+            .map(|w| t - w[0])
     }
 
     /// The slow multiplier ramps in over |offsetSlowBeginning| / 3.
@@ -115,11 +164,21 @@ impl App {
             return self.speed.base;
         }
         // parseFloat(s.speedSlow || 0.2)
-        let slow = s.get("speedSlow").filter(|v| v.truthy()).map_or(0.2, |v| bsr_shell::json::js_parse_float(&v.to_js_string())).max(0.01);
-        let Some(into) = self.in_miss_window(t) else { return self.speed.base };
+        let slow = s
+            .get("speedSlow")
+            .filter(|v| v.truthy())
+            .map_or(0.2, |v| bsr_shell::json::js_parse_float(&v.to_js_string()))
+            .max(0.01);
+        let Some(into) = self.in_miss_window(t) else {
+            return self.speed.base;
+        };
         let begin = s.num("offsetSlowBeginning");
         let ramp = (if begin.is_finite() { begin } else { 0.0 }).abs() / 3.0;
-        let mult = if into < ramp { into / ramp * slow + (1.0 - into / ramp) } else { slow };
+        let mult = if into < ramp {
+            into / ramp * slow + (1.0 - into / ramp)
+        } else {
+            slow
+        };
         self.speed.base * mult
     }
 
@@ -131,9 +190,14 @@ impl App {
             self.speed.last_effective = effective;
             self.audio.set_speed(effective);
         }
-        let slowed = self.in_miss_window(t).map(|_| (effective * 100.0).round() / 100.0);
+        let slowed = self
+            .in_miss_window(t)
+            .map(|_| (effective * 100.0).round() / 100.0);
         if slowed.is_some() != self.speed.slowed.is_some() {
-            self.event("slowMo", json!({"on": slowed.is_some(), "t": t, "effective": effective}));
+            self.event(
+                "slowMo",
+                json!({"on": slowed.is_some(), "t": t, "effective": effective}),
+            );
         }
         self.speed.slowed = slowed;
     }
@@ -142,7 +206,10 @@ impl App {
     pub fn seek_before_slow(&mut self) {
         self.miss_windows();
         let w = self.speed.windows.first().copied();
-        self.event("seekSlow", json!({"windows": self.speed.windows.len(), "first": w}));
+        self.event(
+            "seekSlow",
+            json!({"windows": self.speed.windows.len(), "first": w}),
+        );
         if let Some(w) = w {
             self.seek((w[0] - 2.0).max(0.0));
         }

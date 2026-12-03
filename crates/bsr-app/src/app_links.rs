@@ -17,7 +17,13 @@ pub struct AssocUi {
     /// The card shows: an interactive start, never answered, nothing set up.
     pub ask: bool,
     pub state: Option<std::sync::Arc<crate::assoc::State>>,
-    rx: Option<std::sync::mpsc::Receiver<(&'static str, Option<Result<String, String>>, crate::assoc::State)>>,
+    rx: Option<
+        std::sync::mpsc::Receiver<(
+            &'static str,
+            Option<Result<String, String>>,
+            crate::assoc::State,
+        )>,
+    >,
     pub busy: bool,
     pub message: String,
     /// Linux: .bplist's default too.
@@ -52,7 +58,10 @@ impl App {
             self.event("assoc", json!({"action": "repoint", "result": note}));
             self.notify(&note, "link");
         }
-        self.assoc.ask = crate::assoc::consent_system() && !self.opts.no_save && self.store.get(ASSOC_KEY).is_none() && !crate::assoc::registered_quick();
+        self.assoc.ask = crate::assoc::consent_system()
+            && !self.opts.no_save
+            && self.store.get(ASSOC_KEY).is_none()
+            && !crate::assoc::registered_quick();
         if self.assoc.ask {
             self.event("assocAsk", json!({}));
         }
@@ -67,10 +76,14 @@ impl App {
             }
             AssocAction::Consent(answer) => {
                 if answer == 2 {
-                    self.store.set(ASSOC_KEY, bsr_shell::json::Json::str("never"));
+                    self.store
+                        .set(ASSOC_KEY, bsr_shell::json::Json::str("never"));
                 }
                 self.assoc.ask = false;
-                self.event("assoc", json!({"action": if answer == 2 { "never" } else { "notNow" }}));
+                self.event(
+                    "assoc",
+                    json!({"action": if answer == 2 { "never" } else { "notNow" }}),
+                );
             }
             AssocAction::Refresh => self.assoc_work("state"),
             AssocAction::SetUp => self.assoc_work("setup"),
@@ -95,23 +108,31 @@ impl App {
         let (instance, bplist) = (self.opts.instance_name.clone(), self.assoc.bplist);
         let (tx, rx) = std::sync::mpsc::channel();
         self.assoc.rx = Some(rx);
-        let _ = std::thread::Builder::new().name("assoc".into()).spawn(move || {
-            let r = match what {
-                "setup" => Some(crate::assoc::set_up(instance.as_deref(), bplist)),
-                "remove" => Some(crate::assoc::remove()),
-                _ => None,
-            };
-            let _ = tx.send((what, r, crate::assoc::state(instance.as_deref())));
-        });
+        let _ = std::thread::Builder::new()
+            .name("assoc".into())
+            .spawn(move || {
+                let r = match what {
+                    "setup" => Some(crate::assoc::set_up(instance.as_deref(), bplist)),
+                    "remove" => Some(crate::assoc::remove()),
+                    _ => None,
+                };
+                let _ = tx.send((what, r, crate::assoc::state(instance.as_deref())));
+            });
     }
 
     pub(super) fn assoc_tick(&mut self) {
-        let Some(got) = self.assoc.rx.as_ref().and_then(|rx| rx.try_recv().ok()) else { return };
+        let Some(got) = self.assoc.rx.as_ref().and_then(|rx| rx.try_recv().ok()) else {
+            return;
+        };
         let (what, r, state) = got;
         self.assoc.rx = None;
         self.assoc.busy = false;
         if let Some(r) = r {
-            let rows: Vec<serde_json::Value> = state.rows.iter().map(|r| json!([r.what, r.state, r.here])).collect();
+            let rows: Vec<serde_json::Value> = state
+                .rows
+                .iter()
+                .map(|r| json!([r.what, r.state, r.here]))
+                .collect();
             self.event("assoc", json!({"action": what, "ok": r.is_ok(), "result": r.as_ref().map_or_else(|e| e.clone(), |o| o.clone()), "registered": state.registered, "rows": rows}));
             self.assoc.message = match &r {
                 Ok(_) if what == "setup" => "Set up: .bsor, .bsorlist and BeatLeader app links open here (.bplist: in Open with).".into(),
@@ -124,7 +145,13 @@ impl App {
 
     pub(super) fn assoc_view(&self) -> crate::ui::links::AssocView {
         // Not over a stream's view.
-        crate::ui::links::AssocView { ask: self.assoc.ask && !self.opts.no_save && !self.opts.view.stream, state: self.assoc.state.clone(), busy: self.assoc.busy, message: self.assoc.message.clone(), bplist: self.assoc.bplist }
+        crate::ui::links::AssocView {
+            ask: self.assoc.ask && !self.opts.no_save && !self.opts.view.stream,
+            state: self.assoc.state.clone(),
+            busy: self.assoc.busy,
+            message: self.assoc.message.clone(),
+            bplist: self.assoc.bplist,
+        }
     }
 
     /// `from`: the channel, for the log. False when refused.
@@ -147,7 +174,10 @@ impl App {
     }
 
     pub fn link_refused(&mut self, reason: &str, text: &str, from: &str) {
-        self.event("deepLinkRefused", json!({"from": from, "reason": reason, "link": crate::instance::short(text)}));
+        self.event(
+            "deepLinkRefused",
+            json!({"from": from, "reason": reason, "link": crate::instance::short(text)}),
+        );
         self.notify(&format!("Link not opened: {reason}"), "link");
     }
 
@@ -155,7 +185,14 @@ impl App {
     /// A link that names no load only brings the window to the front.
     fn apply_link(&mut self, link: &deeplink::Link) {
         let p = &link.params;
-        self.opts.env = p.get("env").filter(|_| ["scoreId", "link", "map", "playlist"].iter().any(|k| p.get(k).is_some())).map(str::to_owned);
+        self.opts.env = p
+            .get("env")
+            .filter(|_| {
+                ["scoreId", "link", "map", "playlist"]
+                    .iter()
+                    .any(|k| p.get(k).is_some())
+            })
+            .map(str::to_owned);
         self.opts.jd = bsr_shell::settings_apply::query_jd(p.get("jd"));
         self.applier.query_jd = self.opts.jd;
         self.opts.whole = p.get("whole") == Some("1");
@@ -166,12 +203,19 @@ impl App {
             self.cameras = cameras;
             self.dispatch(calls);
         }
-        let speed = p.get("speed").map(bsr_shell::json::js_parse_float).filter(|s| (0.0..=200.0).contains(s));
+        let speed = p
+            .get("speed")
+            .map(bsr_shell::json::js_parse_float)
+            .filter(|s| (0.0..=200.0).contains(s));
         self.speed.from_url = speed.is_some();
         if let Some(s) = speed {
             self.set_speed(s / 100.0);
         }
-        if let Some(id) = p.get("hsvConfig").map(str::to_owned).filter(|_| !self.applier.game_view) {
+        if let Some(id) = p
+            .get("hsvConfig")
+            .map(str::to_owned)
+            .filter(|_| !self.applier.game_view)
+        {
             self.hsv_request(&id, true);
             if let Some(o) = &mut self.overlay {
                 o.url_config = Some((id, None));
@@ -188,9 +232,15 @@ impl App {
         self.ree_link(p.get("reesetup"), p.get("reesaber"));
         let changed = self.settings.relayer();
         self.apply_changed(changed);
-        let Some(source) = link.load().and_then(Source::from_query) else { return };
+        let Some(source) = link.load().and_then(Source::from_query) else {
+            return;
+        };
         self.open_query(source.clone(), p);
-        if let Some(pl) = p.get("playlist").and_then(bsr_shell::query::parse_playlist_id).filter(|_| !matches!(source, Source::Playlist(_))) {
+        if let Some(pl) = p
+            .get("playlist")
+            .and_then(bsr_shell::query::parse_playlist_id)
+            .filter(|_| !matches!(source, Source::Playlist(_)))
+        {
             if let Source::Score(id) = &source {
                 self.playlist.want_score = Some(id.clone());
             }
@@ -200,7 +250,10 @@ impl App {
 
     /// copyUrl with the time and camera, the origin swapped for beatleader-replays://open.
     pub fn copy_app_link(&mut self) {
-        match self.copy_url(true, true).and_then(|u| deeplink::app_link_of_page(&u)) {
+        match self
+            .copy_url(true, true)
+            .and_then(|u| deeplink::app_link_of_page(&u))
+        {
             Some(l) => {
                 crate::platform::set_clipboard_text(&l);
                 self.event("copied", json!({"url": l, "app": true}));

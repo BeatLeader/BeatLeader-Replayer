@@ -42,7 +42,12 @@ fn boxes(b: &[u8], from: usize, to: usize) -> Option<Vec<Bx>> {
         if len < 8 || end > to {
             return None;
         }
-        out.push(Bx { kind, start: i, body, end });
+        out.push(Bx {
+            kind,
+            start: i,
+            body,
+            end,
+        });
         i = end;
     }
     Some(out)
@@ -64,7 +69,12 @@ fn put_box(out: &mut Vec<u8>, kind: &[u8; 4], body: &[u8]) {
 
 /// A full box's payload: version, flags, then `rest`.
 fn full(version: u8, flags: u32, rest: &[u8]) -> Vec<u8> {
-    let mut v = vec![version, (flags >> 16) as u8, (flags >> 8) as u8, flags as u8];
+    let mut v = vec![
+        version,
+        (flags >> 16) as u8,
+        (flags >> 8) as u8,
+        flags as u8,
+    ];
     v.extend_from_slice(rest);
     v
 }
@@ -182,19 +192,35 @@ impl Fragmented {
             if end > b.len() {
                 return Ok(());
             }
-            let x = Bx { kind, start: i, body, end };
+            let x = Bx {
+                kind,
+                start: i,
+                body,
+                end,
+            };
             match &kind {
                 b"moov" => match fragmented_track(b, x) {
                     Some((trak, d)) => {
-                        let mdhd = child(b, child(b, trak, b"mdia").ok_or("no mdia")?, b"mdhd").ok_or("no mdhd")?;
+                        let mdhd = child(b, child(b, trak, b"mdia").ok_or("no mdia")?, b"mdhd")
+                            .ok_or("no mdhd")?;
                         self.scale = f64::from(timescale(b, mdhd).ok_or("no timescale")?.max(1));
                         self.moov = Some(x);
                         self.trak = Some(trak);
                         self.defaults = d;
                         // mvex's mehd: the whole length in the movie's timescale
-                        let movie = f64::from(child(b, x, b"mvhd").and_then(|h| timescale(b, h)).unwrap_or(1).max(1));
-                        if let Some(mehd) = child(b, x, b"mvex").and_then(|m| child(b, m, b"mehd")) {
-                            let d = if b.get(mehd.body) == Some(&1) { u64_at(b, mehd.body + 4) } else { u32_at(b, mehd.body + 4).map(u64::from) };
+                        let movie = f64::from(
+                            child(b, x, b"mvhd")
+                                .and_then(|h| timescale(b, h))
+                                .unwrap_or(1)
+                                .max(1),
+                        );
+                        if let Some(mehd) = child(b, x, b"mvex").and_then(|m| child(b, m, b"mehd"))
+                        {
+                            let d = if b.get(mehd.body) == Some(&1) {
+                                u64_at(b, mehd.body + 4)
+                            } else {
+                                u32_at(b, mehd.body + 4).map(u64::from)
+                            };
                             self.duration = d.map_or(0.0, |d| d as f64 / movie);
                         }
                     }
@@ -204,14 +230,35 @@ impl Fragmented {
                     // 12 bytes per reference (size, duration); offsets count from the box's end plus first_offset
                     let v1 = b.get(x.body) == Some(&1);
                     let scale = f64::from(u32_at(b, x.body + 8).unwrap_or(1).max(1));
-                    let (ept, first) = if v1 { (u64_at(b, x.body + 12).unwrap_or(0), u64_at(b, x.body + 20).unwrap_or(0)) } else { (u64::from(u32_at(b, x.body + 12).unwrap_or(0)), u64::from(u32_at(b, x.body + 16).unwrap_or(0))) };
+                    let (ept, first) = if v1 {
+                        (
+                            u64_at(b, x.body + 12).unwrap_or(0),
+                            u64_at(b, x.body + 20).unwrap_or(0),
+                        )
+                    } else {
+                        (
+                            u64::from(u32_at(b, x.body + 12).unwrap_or(0)),
+                            u64::from(u32_at(b, x.body + 16).unwrap_or(0)),
+                        )
+                    };
                     let at = x.body + 12 + if v1 { 16 } else { 8 } + 2;
-                    let count = b.get(at..at + 2).map_or(0, |c| u16::from_be_bytes([c[0], c[1]]) as usize);
+                    let count = b
+                        .get(at..at + 2)
+                        .map_or(0, |c| u16::from_be_bytes([c[0], c[1]]) as usize);
                     let (mut t, mut off) = (ept, x.end as u64 + self.shift + first);
                     for k in 0..count {
-                        let (Some(size), Some(dur)) = (u32_at(b, at + 2 + 12 * k), u32_at(b, at + 2 + 12 * k + 4)) else { break };
+                        let (Some(size), Some(dur)) =
+                            (u32_at(b, at + 2 + 12 * k), u32_at(b, at + 2 + 12 * k + 4))
+                        else {
+                            break;
+                        };
                         let size = u64::from(size & 0x7fff_ffff);
-                        self.sidx.push((t as f64 / scale, (t + u64::from(dur)) as f64 / scale, off, size));
+                        self.sidx.push((
+                            t as f64 / scale,
+                            (t + u64::from(dur)) as f64 / scale,
+                            off,
+                            size,
+                        ));
                         t += u64::from(dur);
                         off += size;
                     }
@@ -222,10 +269,18 @@ impl Fragmented {
                 b"moof" => self.moof = Some(x),
                 b"mdat" => {
                     if let (Some(m), Some(_)) = (self.moof.take(), self.trak) {
-                        let (samples, tfdt) = moof_samples(b, m, self.defaults, self.shift).ok_or_else(|| format!("a broken fragment at {}", m.start))?;
-                        let start = tfdt.map_or_else(|| self.frags.last().map_or(0.0, |f| f.end), |t| t as f64 / self.scale);
+                        let (samples, tfdt) = moof_samples(b, m, self.defaults, self.shift)
+                            .ok_or_else(|| format!("a broken fragment at {}", m.start))?;
+                        let start = tfdt.map_or_else(
+                            || self.frags.last().map_or(0.0, |f| f.end),
+                            |t| t as f64 / self.scale,
+                        );
                         let span: u64 = samples.iter().map(|s| u64::from(s.duration)).sum();
-                        self.frags.push(Frag { start, end: start + span as f64 / self.scale, samples });
+                        self.frags.push(Frag {
+                            start,
+                            end: start + span as f64 / self.scale,
+                            samples,
+                        });
                     }
                 }
                 _ => {}
@@ -242,12 +297,30 @@ impl Fragmented {
     /// An empty index for a range request's bytes (starting at file offset `shift`, on a moof), with this file's movie
     /// header and defaults.
     pub fn range(&self, shift: u64) -> Fragmented {
-        Fragmented { next: 0, moov: self.moov, trak: self.trak, defaults: self.defaults, scale: self.scale, duration: self.duration, progressive: false, moof: None, frags: Vec::new(), sidx: Vec::new(), shift }
+        Fragmented {
+            next: 0,
+            moov: self.moov,
+            trak: self.trak,
+            defaults: self.defaults,
+            scale: self.scale,
+            duration: self.duration,
+            progressive: false,
+            moof: None,
+            frags: Vec::new(),
+            sidx: Vec::new(),
+            shift,
+        }
     }
 
     /// Fragment `k` as a progressive file: its samples from `data`, the movie header from the file's start `head`.
     pub fn segment_of(&self, head: &[u8], data: &[u8], k: usize) -> Option<Vec<u8>> {
-        progressive(head, self.moov?, self.trak?, &self.frags.get(k)?.samples, data)
+        progressive(
+            head,
+            self.moov?,
+            self.trak?,
+            &self.frags.get(k)?.samples,
+            data,
+        )
     }
 
     /// The track's sample entry (the movie header in `head`, the file's start).
@@ -293,7 +366,14 @@ fn timed(samples: &[Sample], scale: f64, shift: f64) -> Vec<VSample> {
     samples
         .iter()
         .map(|s| {
-            let v = VSample { offset: s.offset, size: s.size as usize, dts: dts as f64 / scale, pts: (dts + i64::from(s.cts)) as f64 / scale - shift, dur: f64::from(s.duration) / scale, sync: s.sync };
+            let v = VSample {
+                offset: s.offset,
+                size: s.size as usize,
+                dts: dts as f64 / scale,
+                pts: (dts + i64::from(s.cts)) as f64 / scale - shift,
+                dur: f64::from(s.duration) / scale,
+                sync: s.sync,
+            };
             dts += i64::from(s.duration);
             v
         })
@@ -310,9 +390,14 @@ fn entry_of(b: &[u8], trak: Bx) -> Option<Entry> {
     let e = *boxes(b, stsd.body + 8, stsd.end)?.first()?;
     // a VisualSampleEntry's fields take 78 bytes (width at 24, height at 26), then come its boxes
     let u16_at = |i: usize| b.get(i..i + 2).map(|v| u16::from_be_bytes([v[0], v[1]]));
-    let (width, height) = (u32::from(u16_at(e.body + 24)?), u32::from(u16_at(e.body + 26)?));
+    let (width, height) = (
+        u32::from(u16_at(e.body + 24)?),
+        u32::from(u16_at(e.body + 26)?),
+    );
     let kids = boxes(b, e.body + 78, e.end).unwrap_or_default();
-    let config = kids.iter().find(|k| matches!(&k.kind, b"avcC" | b"hvcC" | b"vpcC" | b"av1C"));
+    let config = kids
+        .iter()
+        .find(|k| matches!(&k.kind, b"avcC" | b"hvcC" | b"vpcC" | b"av1C"));
     let mut shift = 0.0;
     if let Some(elst) = child(b, trak, b"edts").and_then(|edts| child(b, edts, b"elst")) {
         // the first edit that is not empty: its media time (an empty edit, -1, only delays the start: not read)
@@ -321,7 +406,11 @@ fn entry_of(b: &[u8], trak: Bx) -> Option<Entry> {
         let step = if v1 { 20 } else { 12 };
         for k in 0..count.min(4) {
             let at = elst.body + 8 + k * step;
-            let media = if v1 { u64_at(b, at + 8).map(|m| m as i64) } else { u32_at(b, at + 4).map(|m| i64::from(m as i32)) };
+            let media = if v1 {
+                u64_at(b, at + 8).map(|m| m as i64)
+            } else {
+                u32_at(b, at + 4).map(|m| i64::from(m as i32))
+            };
             match media {
                 Some(m) if m >= 0 => {
                     shift = m as f64 / scale;
@@ -332,7 +421,17 @@ fn entry_of(b: &[u8], trak: Bx) -> Option<Entry> {
             }
         }
     }
-    Some(Entry { codec: e.kind, width, height, config_kind: config.map_or(*b"    ", |c| c.kind), config: config.map(|c| b[c.body..c.end].to_vec()).unwrap_or_default(), shift, scale })
+    Some(Entry {
+        codec: e.kind,
+        width,
+        height,
+        config_kind: config.map_or(*b"    ", |c| c.kind),
+        config: config
+            .map(|c| b[c.body..c.end].to_vec())
+            .unwrap_or_default(),
+        shift,
+        scale,
+    })
 }
 
 /// A progressive MP4's first video track: its sample entry, every sample from the sample table, its length (s). None for
@@ -343,10 +442,14 @@ pub fn progressive_track(b: &[u8]) -> Option<(Entry, Vec<VSample>, f64)> {
     if find(&kids, b"mvex").is_some() {
         return None;
     }
-    let trak = kids.iter().copied().filter(|x| &x.kind == b"trak").find(|t| {
-        let hdlr = child(b, *t, b"mdia").and_then(|m| child(b, m, b"hdlr"));
-        hdlr.and_then(|h| b.get(h.body + 8..h.body + 12)) == Some(b"vide")
-    })?;
+    let trak = kids
+        .iter()
+        .copied()
+        .filter(|x| &x.kind == b"trak")
+        .find(|t| {
+            let hdlr = child(b, *t, b"mdia").and_then(|m| child(b, m, b"hdlr"));
+            hdlr.and_then(|h| b.get(h.body + 8..h.body + 12)) == Some(b"vide")
+        })?;
     let entry = entry_of(b, trak)?;
     let mdia = child(b, trak, b"mdia")?;
     let stbl = child(b, child(b, mdia, b"minf")?, b"stbl")?;
@@ -358,13 +461,25 @@ pub fn progressive_track(b: &[u8]) -> Option<(Entry, Vec<VSample>, f64)> {
     if n == 0 || n > 10_000_000 {
         return None;
     }
-    let sizes: Vec<u32> = if fixed != 0 { vec![fixed; n] } else { (0..n).map(|i| u32_at(b, stsz.body + 12 + 4 * i)).collect::<Option<_>>()? };
+    let sizes: Vec<u32> = if fixed != 0 {
+        vec![fixed; n]
+    } else {
+        (0..n)
+            .map(|i| u32_at(b, stsz.body + 12 + 4 * i))
+            .collect::<Option<_>>()?
+    };
     // the durations
     let stts = find(&st, b"stts")?;
     let mut durations = Vec::with_capacity(n);
     for k in 0..u32_at(b, stts.body + 4)? as usize {
-        let (count, delta) = (u32_at(b, stts.body + 8 + 8 * k)?, u32_at(b, stts.body + 12 + 8 * k)?);
-        durations.extend(std::iter::repeat_n(delta, (count as usize).min(n - durations.len().min(n))));
+        let (count, delta) = (
+            u32_at(b, stts.body + 8 + 8 * k)?,
+            u32_at(b, stts.body + 12 + 8 * k)?,
+        );
+        durations.extend(std::iter::repeat_n(
+            delta,
+            (count as usize).min(n - durations.len().min(n)),
+        ));
     }
     durations.resize(n, durations.last().copied().unwrap_or(1));
     // the composition offsets (version 1: signed)
@@ -373,8 +488,15 @@ pub fn progressive_track(b: &[u8]) -> Option<(Entry, Vec<VSample>, f64)> {
         let v1 = b.get(ctts.body) == Some(&1);
         let mut i = 0;
         for k in 0..u32_at(b, ctts.body + 4)? as usize {
-            let (count, off) = (u32_at(b, ctts.body + 8 + 8 * k)?, u32_at(b, ctts.body + 12 + 8 * k)?);
-            let off = if v1 { off as i32 } else { off.min(i32::MAX as u32) as i32 };
+            let (count, off) = (
+                u32_at(b, ctts.body + 8 + 8 * k)?,
+                u32_at(b, ctts.body + 12 + 8 * k)?,
+            );
+            let off = if v1 {
+                off as i32
+            } else {
+                off.min(i32::MAX as u32) as i32
+            };
             for _ in 0..count {
                 if i < n {
                     cts[i] = off;
@@ -396,13 +518,24 @@ pub fn progressive_track(b: &[u8]) -> Option<(Entry, Vec<VSample>, f64)> {
     }
     // the chunks' offsets and samples per chunk
     let chunks: Vec<u64> = if let Some(co) = find(&st, b"stco") {
-        (0..u32_at(b, co.body + 4)? as usize).map(|k| u32_at(b, co.body + 8 + 4 * k).map(u64::from)).collect::<Option<_>>()?
+        (0..u32_at(b, co.body + 4)? as usize)
+            .map(|k| u32_at(b, co.body + 8 + 4 * k).map(u64::from))
+            .collect::<Option<_>>()?
     } else {
         let co = find(&st, b"co64")?;
-        (0..u32_at(b, co.body + 4)? as usize).map(|k| u64_at(b, co.body + 8 + 8 * k)).collect::<Option<_>>()?
+        (0..u32_at(b, co.body + 4)? as usize)
+            .map(|k| u64_at(b, co.body + 8 + 8 * k))
+            .collect::<Option<_>>()?
     };
     let stsc = find(&st, b"stsc")?;
-    let runs: Vec<(u32, u32)> = (0..u32_at(b, stsc.body + 4)? as usize).map(|k| Some((u32_at(b, stsc.body + 8 + 12 * k)?, u32_at(b, stsc.body + 12 + 12 * k)?))).collect::<Option<_>>()?;
+    let runs: Vec<(u32, u32)> = (0..u32_at(b, stsc.body + 4)? as usize)
+        .map(|k| {
+            Some((
+                u32_at(b, stsc.body + 8 + 12 * k)?,
+                u32_at(b, stsc.body + 12 + 12 * k)?,
+            ))
+        })
+        .collect::<Option<_>>()?;
     let mut samples: Vec<Sample> = Vec::with_capacity(n);
     for (c, &start) in chunks.iter().enumerate() {
         let chunk = c as u32 + 1;
@@ -416,7 +549,13 @@ pub fn progressive_track(b: &[u8]) -> Option<(Entry, Vec<VSample>, f64)> {
             if off.checked_add(sizes[i] as usize)? > b.len() {
                 return None;
             }
-            samples.push(Sample { offset: off, size: sizes[i], duration: durations[i], sync: sync[i], cts: cts[i] });
+            samples.push(Sample {
+                offset: off,
+                size: sizes[i],
+                duration: durations[i],
+                sync: sync[i],
+                cts: cts[i],
+            });
             off += sizes[i] as usize;
         }
     }
@@ -432,23 +571,46 @@ pub fn progressive_track(b: &[u8]) -> Option<(Entry, Vec<VSample>, f64)> {
 fn fragmented_track(b: &[u8], moov: Bx) -> Option<(Bx, (u32, u32, u32))> {
     let moov_kids = boxes(b, moov.body, moov.end)?;
     let mvex = find(&moov_kids, b"mvex")?;
-    let traks: Vec<Bx> = moov_kids.iter().copied().filter(|x| &x.kind == b"trak").collect();
+    let traks: Vec<Bx> = moov_kids
+        .iter()
+        .copied()
+        .filter(|x| &x.kind == b"trak")
+        .collect();
     if traks.len() != 1 {
         return None;
     }
     let trex = child(b, mvex, b"trex")?;
     // trex: version/flags, track_ID, default description index, duration, size, flags
-    Some((traks[0], (u32_at(b, trex.body + 12)?, u32_at(b, trex.body + 16)?, u32_at(b, trex.body + 20)?)))
+    Some((
+        traks[0],
+        (
+            u32_at(b, trex.body + 12)?,
+            u32_at(b, trex.body + 16)?,
+            u32_at(b, trex.body + 20)?,
+        ),
+    ))
 }
 
 /// A moof's samples (their bytes' places in `b`) and its traf's tfdt (baseMediaDecodeTime), when it has one.
-fn moof_samples(b: &[u8], m: Bx, (d_dur, d_size, d_flags): (u32, u32, u32), shift: u64) -> Option<(Vec<Sample>, Option<u64>)> {
+fn moof_samples(
+    b: &[u8],
+    m: Bx,
+    (d_dur, d_size, d_flags): (u32, u32, u32),
+    shift: u64,
+) -> Option<(Vec<Sample>, Option<u64>)> {
     let mut samples = Vec::new();
     let mut tfdt = None;
     {
-        for traf in boxes(b, m.body, m.end)?.into_iter().filter(|x| &x.kind == b"traf") {
+        for traf in boxes(b, m.body, m.end)?
+            .into_iter()
+            .filter(|x| &x.kind == b"traf")
+        {
             if let Some(t) = child(b, traf, b"tfdt") {
-                tfdt = if b.get(t.body) == Some(&1) { u64_at(b, t.body + 4) } else { u32_at(b, t.body + 4).map(u64::from) };
+                tfdt = if b.get(t.body) == Some(&1) {
+                    u64_at(b, t.body + 4)
+                } else {
+                    u32_at(b, t.body + 4).map(u64::from)
+                };
             }
             let kids = boxes(b, traf.body, traf.end)?;
             let tfhd = find(&kids, b"tfhd")?;
@@ -494,8 +656,16 @@ fn moof_samples(b: &[u8], m: Bx, (d_dur, d_size, d_flags): (u32, u32, u32), shif
                 }
                 let mut off = usize::try_from(data).ok()?;
                 for k in 0..count {
-                    let mut s = Sample { duration: dur, size, ..Sample::default() };
-                    let mut fl = if k == 0 { first.unwrap_or(flags) } else { flags };
+                    let mut s = Sample {
+                        duration: dur,
+                        size,
+                        ..Sample::default()
+                    };
+                    let mut fl = if k == 0 {
+                        first.unwrap_or(flags)
+                    } else {
+                        flags
+                    };
                     if rf & 0x100 != 0 {
                         s.duration = u32_at(b, at)?;
                         at += 4;
@@ -510,7 +680,11 @@ fn moof_samples(b: &[u8], m: Bx, (d_dur, d_size, d_flags): (u32, u32, u32), shif
                     }
                     if rf & 0x800 != 0 {
                         let v = u32_at(b, at)?;
-                        s.cts = if version == 0 { v.min(i32::MAX as u32) as i32 } else { v as i32 };
+                        s.cts = if version == 0 {
+                            v.min(i32::MAX as u32) as i32
+                        } else {
+                            v as i32
+                        };
                         at += 4;
                     }
                     s.sync = fl & 0x0001_0000 == 0;
@@ -529,7 +703,13 @@ fn moof_samples(b: &[u8], m: Bx, (d_dur, d_size, d_flags): (u32, u32, u32), shif
 
 /// A progressive file of `samples` with moov's track (its sample description, edit list, handler kept). `b` holds the
 /// movie header, `sample_bytes` the samples (the same bytes, or a range request's).
-fn progressive(b: &[u8], moov: Bx, trak: Bx, samples: &[Sample], sample_bytes: &[u8]) -> Option<Vec<u8>> {
+fn progressive(
+    b: &[u8],
+    moov: Bx,
+    trak: Bx,
+    samples: &[Sample],
+    sample_bytes: &[u8],
+) -> Option<Vec<u8>> {
     if samples.is_empty() {
         return None;
     }
@@ -566,7 +746,12 @@ fn progressive(b: &[u8], moov: Bx, trak: Bx, samples: &[Sample], sample_bytes: &
             ctts.extend_from_slice(&o.to_be_bytes());
         }
     }
-    let syncs: Vec<u32> = samples.iter().enumerate().filter(|(_, s)| s.sync).map(|(i, _)| i as u32 + 1).collect();
+    let syncs: Vec<u32> = samples
+        .iter()
+        .enumerate()
+        .filter(|(_, s)| s.sync)
+        .map(|(i, _)| i as u32 + 1)
+        .collect();
     let mut stss = Vec::new();
     stss.extend_from_slice(&(syncs.len() as u32).to_be_bytes());
     for i in &syncs {
@@ -586,7 +771,11 @@ fn progressive(b: &[u8], moov: Bx, trak: Bx, samples: &[Sample], sample_bytes: &
     let mdhd = child(b, mdia, b"mdhd")?;
     let track_scale = timescale(b, mdhd)?;
     let movie_scale = timescale(b, child(b, moov, b"mvhd")?)?;
-    let movie_total = if track_scale > 0 { total * u64::from(movie_scale) / u64::from(track_scale) } else { 0 };
+    let movie_total = if track_scale > 0 {
+        total * u64::from(movie_scale) / u64::from(track_scale)
+    } else {
+        0
+    };
     let build = |offsets: &[u64]| -> Option<Vec<u8>> {
         let mut co64 = Vec::new();
         co64.extend_from_slice(&(offsets.len() as u32).to_be_bytes());
@@ -614,7 +803,13 @@ fn progressive(b: &[u8], moov: Bx, trak: Bx, samples: &[Sample], sample_bytes: &
             }
             Some(out)
         };
-        let mut minf_of = |x: Bx| if &x.kind == b"stbl" { rebuild(b, x, &mut stbl_of) } else { None };
+        let mut minf_of = |x: Bx| {
+            if &x.kind == b"stbl" {
+                rebuild(b, x, &mut stbl_of)
+            } else {
+                None
+            }
+        };
         let mut mdia_of = |x: Bx| match &x.kind {
             b"mdhd" => Some(with_duration(b, x, total)),
             b"minf" => rebuild(b, x, &mut minf_of),
@@ -684,11 +879,24 @@ mod tests {
         }
         assert!(!f.progressive);
         assert_eq!(f.frags.len(), 2);
-        assert_eq!((f.frags[0].start, f.frags[1].start), (0.0, 3.0 * 1001.0 / 30000.0));
+        assert_eq!(
+            (f.frags[0].start, f.frags[1].start),
+            (0.0, 3.0 * 1001.0 / 30000.0)
+        );
         let seg = f.segment(&file, 1).unwrap();
         let top = boxes(&seg, 0, seg.len()).unwrap();
         let moov = find(&top, b"moov").unwrap();
-        let stbl = child(&seg, child(&seg, child(&seg, child(&seg, moov, b"trak").unwrap(), b"mdia").unwrap(), b"minf").unwrap(), b"stbl").unwrap();
+        let stbl = child(
+            &seg,
+            child(
+                &seg,
+                child(&seg, child(&seg, moov, b"trak").unwrap(), b"mdia").unwrap(),
+                b"minf",
+            )
+            .unwrap(),
+            b"stbl",
+        )
+        .unwrap();
         let stsz = child(&seg, stbl, b"stsz").unwrap();
         assert_eq!(u32_at(&seg, stsz.body + 8), Some(2));
         let co64 = child(&seg, stbl, b"co64").unwrap();
@@ -713,51 +921,146 @@ mod tests {
         let mut f = Fragmented::default();
         f.feed(&file).unwrap();
         let e = f.entry(&file).expect("the sample entry");
-        assert_eq!((&e.codec, e.width, e.height, &e.config_kind, e.config.as_slice()), (b"avc1", 64, 48, b"avcC", &[1u8, 0x4d, 0, 0x1f, 0xff][..]));
+        assert_eq!(
+            (
+                &e.codec,
+                e.width,
+                e.height,
+                &e.config_kind,
+                e.config.as_slice()
+            ),
+            (b"avc1", 64, 48, b"avcC", &[1u8, 0x4d, 0, 0x1f, 0xff][..])
+        );
         assert!((e.shift - 1001.0 / 30000.0).abs() < 1e-12);
         let tick = 1001.0 / 30000.0;
         let s0 = f.samples(0, e.shift).unwrap();
         assert_eq!(s0.iter().map(|s| s.size).collect::<Vec<_>>(), vec![5, 7, 3]);
-        assert_eq!(s0.iter().map(|s| s.sync).collect::<Vec<_>>(), vec![true, false, false]);
+        assert_eq!(
+            s0.iter().map(|s| s.sync).collect::<Vec<_>>(),
+            vec![true, false, false]
+        );
         for (i, s) in s0.iter().enumerate() {
             // composition offsets of one tick each, the edit list's tick taken off
-            assert!((s.pts - i as f64 * tick).abs() < 1e-9 && (s.dts - i as f64 * tick).abs() < 1e-9 && (s.dur - tick).abs() < 1e-9);
-            assert!(file[s.offset..s.offset + s.size].iter().all(|b| *b == 10 + i as u8));
+            assert!(
+                (s.pts - i as f64 * tick).abs() < 1e-9
+                    && (s.dts - i as f64 * tick).abs() < 1e-9
+                    && (s.dur - tick).abs() < 1e-9
+            );
+            assert!(file[s.offset..s.offset + s.size]
+                .iter()
+                .all(|b| *b == 10 + i as u8));
         }
         let s1 = f.samples(1, e.shift).unwrap();
-        assert_eq!(s1.iter().map(|s| s.sync).collect::<Vec<_>>(), vec![false, false]);
+        assert_eq!(
+            s1.iter().map(|s| s.sync).collect::<Vec<_>>(),
+            vec![false, false]
+        );
         assert!((s1[0].pts + tick).abs() < 1e-9 && (s1[1].pts).abs() < 1e-9);
         let out = defragment(&file).unwrap();
         let (e2, all, length) = progressive_track(&out).expect("the progressive table");
         assert_eq!(e2, e);
         assert!((length - 5.0 * tick).abs() < 1e-9);
-        assert_eq!(all.iter().map(|s| s.size).collect::<Vec<_>>(), vec![5, 7, 3, 4, 6]);
-        assert_eq!(all.iter().map(|s| s.sync).collect::<Vec<_>>(), vec![true, false, false, false, false]);
+        assert_eq!(
+            all.iter().map(|s| s.size).collect::<Vec<_>>(),
+            vec![5, 7, 3, 4, 6]
+        );
+        assert_eq!(
+            all.iter().map(|s| s.sync).collect::<Vec<_>>(),
+            vec![true, false, false, false, false]
+        );
         let fills = [10u8, 11, 12, 20, 21];
         for (i, s) in all.iter().enumerate() {
-            assert!(out[s.offset..s.offset + s.size].iter().all(|b| *b == fills[i]), "sample {i}");
+            assert!(
+                out[s.offset..s.offset + s.size]
+                    .iter()
+                    .all(|b| *b == fills[i]),
+                "sample {i}"
+            );
             let cts = if i < 3 { tick } else { 0.0 };
-            assert!((s.pts - (i as f64 * tick + cts - tick)).abs() < 1e-9, "sample {i} pts {}", s.pts);
+            assert!(
+                (s.pts - (i as f64 * tick + cts - tick)).abs() < 1e-9,
+                "sample {i} pts {}",
+                s.pts
+            );
         }
         // a fragmented file has no progressive table
         assert!(progressive_track(&file).is_none());
     }
 
     fn sample_file() -> Vec<u8> {
-        let mvhd = bx(b"mvhd", &full(0, 0, &[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x03, 0xe8, 0, 0, 0, 0, 0, 1, 0, 0]));
+        let mvhd = bx(
+            b"mvhd",
+            &full(
+                0,
+                0,
+                &[
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x03, 0xe8, 0, 0, 0, 0, 0, 1, 0, 0,
+                ],
+            ),
+        );
         let tkhd = bx(b"tkhd", &full(0, 3, &[0; 80]));
-        let mdhd = bx(b"mdhd", &full(0, 0, &[0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x75, 0x30, 0, 0, 0, 0, 0x55, 0xc4, 0, 0]));
+        let mdhd = bx(
+            b"mdhd",
+            &full(
+                0,
+                0,
+                &[
+                    0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0x75, 0x30, 0, 0, 0, 0, 0x55, 0xc4, 0, 0,
+                ],
+            ),
+        );
         // an avc1 sample entry 64 x 48 with its avcC, and an edit list starting at 1001
         let mut visual = vec![0u8; 78];
         visual[7] = 1;
         visual[24..28].copy_from_slice(&[0, 64, 0, 48]);
         visual.extend_from_slice(&bx(b"avcC", &[1, 0x4d, 0, 0x1f, 0xff]));
-        let stsd = bx(b"stsd", &full(0, 0, &cat(&[vec![0, 0, 0, 1], bx(b"avc1", &visual)])));
-        let edts = bx(b"edts", &bx(b"elst", &full(0, 0, &[0, 0, 0, 1, 0, 0, 0x13, 0x8b, 0, 0, 0x03, 0xe9, 0, 1, 0, 0])));
-        let stbl = bx(b"stbl", &cat(&[stsd, bx(b"stts", &full(0, 0, &[0; 4])), bx(b"stsc", &full(0, 0, &[0; 4])), bx(b"stsz", &full(0, 0, &[0; 8])), bx(b"stco", &full(0, 0, &[0; 4]))]));
+        let stsd = bx(
+            b"stsd",
+            &full(0, 0, &cat(&[vec![0, 0, 0, 1], bx(b"avc1", &visual)])),
+        );
+        let edts = bx(
+            b"edts",
+            &bx(
+                b"elst",
+                &full(
+                    0,
+                    0,
+                    &[0, 0, 0, 1, 0, 0, 0x13, 0x8b, 0, 0, 0x03, 0xe9, 0, 1, 0, 0],
+                ),
+            ),
+        );
+        let stbl = bx(
+            b"stbl",
+            &cat(&[
+                stsd,
+                bx(b"stts", &full(0, 0, &[0; 4])),
+                bx(b"stsc", &full(0, 0, &[0; 4])),
+                bx(b"stsz", &full(0, 0, &[0; 8])),
+                bx(b"stco", &full(0, 0, &[0; 4])),
+            ]),
+        );
         let minf = bx(b"minf", &cat(&[bx(b"vmhd", &full(0, 1, &[0; 8])), stbl]));
-        let trak = bx(b"trak", &cat(&[tkhd, edts, bx(b"mdia", &cat(&[mdhd, bx(b"hdlr", &full(0, 0, b"\0\0\0\0vide")), minf]))]));
-        let trex = bx(b"trex", &full(0, 0, &[0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0x03, 0xe9, 0, 0, 0, 0, 0, 0x01, 0, 0]));
+        let trak = bx(
+            b"trak",
+            &cat(&[
+                tkhd,
+                edts,
+                bx(
+                    b"mdia",
+                    &cat(&[mdhd, bx(b"hdlr", &full(0, 0, b"\0\0\0\0vide")), minf]),
+                ),
+            ]),
+        );
+        let trex = bx(
+            b"trex",
+            &full(
+                0,
+                0,
+                &[
+                    0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 0x03, 0xe9, 0, 0, 0, 0, 0, 0x01, 0, 0,
+                ],
+            ),
+        );
         let moov = bx(b"moov", &cat(&[mvhd, trak, bx(b"mvex", &trex)]));
         let ftyp = bx(b"ftyp", b"dash\0\0\0\0iso6mp41");
         // a fragment: tfhd default-base-is-moof (0x020000), a trun with data offset, first sample flags, sizes, cts
@@ -766,7 +1069,14 @@ mod tests {
             let flags = 0x1 | 0x4 | 0x200 | if cts { 0x800 } else { 0 };
             trun_body.extend_from_slice(&(sizes.len() as u32).to_be_bytes());
             trun_body.extend_from_slice(&0u32.to_be_bytes()); // data offset, patched below
-            trun_body.extend_from_slice(&(if first_sync { 0x0200_0000u32 } else { 0x0101_0000 }).to_be_bytes());
+            trun_body.extend_from_slice(
+                &(if first_sync {
+                    0x0200_0000u32
+                } else {
+                    0x0101_0000
+                })
+                .to_be_bytes(),
+            );
             for s in sizes {
                 trun_body.extend_from_slice(&s.to_be_bytes());
                 if cts {
@@ -780,35 +1090,67 @@ mod tests {
             // the data offset: trun's first field after its count; moof(8) traf(8) tfhd(16) trun header(12) count(4)
             let at = 8 + 8 + 16 + 12 + 4;
             moof[at..at + 4].copy_from_slice(&off.to_be_bytes());
-            let data: Vec<u8> = sizes.iter().enumerate().flat_map(|(i, s)| vec![fill + i as u8; *s as usize]).collect();
+            let data: Vec<u8> = sizes
+                .iter()
+                .enumerate()
+                .flat_map(|(i, s)| vec![fill + i as u8; *s as usize])
+                .collect();
             cat(&[moof, bx(b"mdat", &data)])
         };
-        cat(&[ftyp, moov, frag(&[5, 7, 3], true, true, 10), frag(&[4, 6], false, false, 20)])
+        cat(&[
+            ftyp,
+            moov,
+            frag(&[5, 7, 3], true, true, 10),
+            frag(&[4, 6], false, false, 20),
+        ])
     }
 
     fn check_defragmented(out: &[u8]) {
         // read the new file back
         let top = boxes(&out, 0, out.len()).unwrap();
-        assert_eq!(top.iter().map(|x| x.kind).collect::<Vec<_>>(), vec![*b"ftyp", *b"moov", *b"mdat"]);
+        assert_eq!(
+            top.iter().map(|x| x.kind).collect::<Vec<_>>(),
+            vec![*b"ftyp", *b"moov", *b"mdat"]
+        );
         let moov = find(&top, b"moov").unwrap();
         assert!(child(&out, moov, b"mvex").is_none());
-        let stbl = child(&out, child(&out, child(&out, child(&out, moov, b"trak").unwrap(), b"mdia").unwrap(), b"minf").unwrap(), b"stbl").unwrap();
+        let stbl = child(
+            &out,
+            child(
+                &out,
+                child(&out, child(&out, moov, b"trak").unwrap(), b"mdia").unwrap(),
+                b"minf",
+            )
+            .unwrap(),
+            b"stbl",
+        )
+        .unwrap();
         let stsz = child(&out, stbl, b"stsz").unwrap();
         let co64 = child(&out, stbl, b"co64").unwrap();
         let stss = child(&out, stbl, b"stss").unwrap();
-        let sizes: Vec<u32> = (0..5).map(|i| u32_at(&out, stsz.body + 12 + 4 * i).unwrap()).collect();
+        let sizes: Vec<u32> = (0..5)
+            .map(|i| u32_at(&out, stsz.body + 12 + 4 * i).unwrap())
+            .collect();
         assert_eq!(sizes, vec![5, 7, 3, 4, 6]);
         let fills = [10u8, 11, 12, 20, 21];
         for i in 0..5 {
             let o = u64_at(&out, co64.body + 8 + 8 * i).unwrap() as usize;
-            assert!(out[o..o + sizes[i] as usize].iter().all(|b| *b == fills[i]), "sample {i}");
+            assert!(
+                out[o..o + sizes[i] as usize].iter().all(|b| *b == fills[i]),
+                "sample {i}"
+            );
         }
         // sync: sample 1 only (the first fragment's first-sample flags; trex's default 0x10000 is non-sync, as is
         // fragment two's first)
         assert_eq!(u32_at(&out, stss.body + 4), Some(1));
         assert_eq!(u32_at(&out, stss.body + 8), Some(1));
         // durations: trex default 1001 x 5, mdhd's in the track's scale, mvhd's in the movie's (1000 / 30000)
-        let mdhd = child(&out, child(&out, child(&out, moov, b"trak").unwrap(), b"mdia").unwrap(), b"mdhd").unwrap();
+        let mdhd = child(
+            &out,
+            child(&out, child(&out, moov, b"trak").unwrap(), b"mdia").unwrap(),
+            b"mdhd",
+        )
+        .unwrap();
         assert_eq!(u32_at(&out, mdhd.body + 16), Some(5005));
         let mvhd = child(&out, moov, b"mvhd").unwrap();
         assert_eq!(u32_at(&out, mvhd.body + 16), Some(166));

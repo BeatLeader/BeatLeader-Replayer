@@ -27,23 +27,48 @@ impl Watch {
     pub fn new(files: Vec<PathBuf>, poll: bool) -> Watch {
         use notify::Watcher;
         if poll {
-            return Watch { poll: Some((Instant::now(), files.iter().map(stamp).collect())), files, rx: None, _watcher: None, changed_at: None, events: 0 };
+            return Watch {
+                poll: Some((Instant::now(), files.iter().map(stamp).collect())),
+                files,
+                rx: None,
+                _watcher: None,
+                changed_at: None,
+                events: 0,
+            };
         }
         let (tx, rx) = channel();
         let names = files.clone();
         let watcher = notify::recommended_watcher(move |res: notify::Result<notify::Event>| {
             if let Ok(e) = res {
-                if e.paths.iter().any(|p| names.iter().any(|n| n == p || p.file_name() == n.file_name() && p.parent() == n.parent())) {
+                if e.paths.iter().any(|p| {
+                    names.iter().any(|n| {
+                        n == p || p.file_name() == n.file_name() && p.parent() == n.parent()
+                    })
+                }) {
                     let _ = tx.send(());
                 }
             }
         });
-        let mut dirs: Vec<PathBuf> = files.iter().filter_map(|f| f.parent().map(|p| p.to_owned())).collect();
+        let mut dirs: Vec<PathBuf> = files
+            .iter()
+            .filter_map(|f| f.parent().map(|p| p.to_owned()))
+            .collect();
         dirs.sort();
         dirs.dedup();
-        let watcher = watcher.ok().and_then(|mut w| dirs.iter().all(|d| w.watch(d, notify::RecursiveMode::NonRecursive).is_ok()).then_some(w));
+        let watcher = watcher.ok().and_then(|mut w| {
+            dirs.iter()
+                .all(|d| w.watch(d, notify::RecursiveMode::NonRecursive).is_ok())
+                .then_some(w)
+        });
         let polled = watcher.is_none();
-        Watch { poll: polled.then(|| (Instant::now(), files.iter().map(stamp).collect())), files, rx: (!polled).then_some(rx), _watcher: watcher, changed_at: None, events: 0 }
+        Watch {
+            poll: polled.then(|| (Instant::now(), files.iter().map(stamp).collect())),
+            files,
+            rx: (!polled).then_some(rx),
+            _watcher: watcher,
+            changed_at: None,
+            events: 0,
+        }
     }
 
     /// Whether the files changed and have been quiet since; call once per frame.

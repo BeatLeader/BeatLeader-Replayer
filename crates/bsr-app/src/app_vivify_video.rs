@@ -33,12 +33,16 @@ impl App {
     /// Once per frame before the player's frame.
     pub(super) fn vivify_videos_tick(&mut self, playing: bool) {
         if self.vvideos.serial != self.serial {
-            self.vvideos = VivifyVideos { serial: self.serial, ..VivifyVideos::default() };
+            self.vvideos = VivifyVideos {
+                serial: self.serial,
+                ..VivifyVideos::default()
+            };
         }
         if self.player.vivify_video_clip_type(0).is_none() {
             return;
         }
-        let frames: Vec<(usize, usize, f64, bool)> = serde_json::from_str(&self.player.vivify_video_frames()).unwrap_or_default();
+        let frames: Vec<(usize, usize, f64, bool)> =
+            serde_json::from_str(&self.player.vivify_video_frames()).unwrap_or_default();
         let now = self.ms();
         let dt = self.vvideos.last_ms.map_or(0.0, |p| (now - p) / 1000.0);
         self.vvideos.last_ms = Some(now);
@@ -53,17 +57,31 @@ impl App {
         }
         for (clip, time, on, textures) in by_clip {
             if !self.vvideos.clips.contains_key(&clip) {
-                let kind = self.player.vivify_video_clip_type(clip).unwrap_or_else(|| "webm".into());
-                let v = self.player.vivify_video_clip(clip).map(|b| VideoElement::open(Input::Clip(b, kind.clone())));
-                self.event("vivifyVideo", json!({"clip": clip, "type": kind, "textures": textures}));
+                let kind = self
+                    .player
+                    .vivify_video_clip_type(clip)
+                    .unwrap_or_else(|| "webm".into());
+                let v = self
+                    .player
+                    .vivify_video_clip(clip)
+                    .map(|b| VideoElement::open(Input::Clip(b, kind.clone())));
+                self.event(
+                    "vivifyVideo",
+                    json!({"clip": clip, "type": kind, "textures": textures}),
+                );
                 self.vvideos.clips.insert(clip, (v, kind));
             }
-            let Some((Some(v), kind)) = self.vvideos.clips.get_mut(&clip) else { continue };
+            let Some((Some(v), kind)) = self.vvideos.clips.get_mut(&clip) else {
+                continue;
+            };
             if let Some(e) = v.failed.take() {
                 eprintln!("Vivify video {clip} ({kind}): {e}");
                 let kind = kind.clone();
                 self.vvideos.clips.insert(clip, (None, kind.clone()));
-                self.event("vivifyVideoFailed", json!({"clip": clip, "type": kind, "why": e}));
+                self.event(
+                    "vivifyVideoFailed",
+                    json!({"clip": clip, "type": kind, "why": e}),
+                );
                 continue;
             }
             let run = on && playing;
@@ -74,7 +92,10 @@ impl App {
                 v.pause();
             }
             let el = v.element(false, true);
-            if el.ready && !el.seeking && ((el.time - time).abs() > DRIFT || (!run && (el.time - time).abs() > 1e-3)) {
+            if el.ready
+                && !el.seeking
+                && ((el.time - time).abs() > DRIFT || (!run && (el.time - time).abs() > 1e-3))
+            {
                 v.seek(time);
                 self.vvideos.seeks += 1;
             }
@@ -82,7 +103,9 @@ impl App {
                 self.vvideos.pending.insert(clip, f);
             }
             // A frame waits for its RenderTexture: the engine makes it at its first use.
-            let Some(f) = self.vvideos.pending.remove(&clip) else { continue };
+            let Some(f) = self.vvideos.pending.remove(&clip) else {
+                continue;
+            };
             let a = std::time::Instant::now();
             let mut all = true;
             for &texture in &textures {
@@ -119,15 +142,35 @@ impl App {
 /// are (Rgba16Float: byte / 255).
 fn copy_frame(app: &mut App, texture: usize, f: &Frame) -> bool {
     let first = !app.vvideos.logged.contains(&texture);
-    let Some(tex) = app.player.renderer().vivify.as_ref().and_then(|v| v.video_target(texture)) else { return false };
+    let Some(tex) = app
+        .player
+        .renderer()
+        .vivify
+        .as_ref()
+        .and_then(|v| v.video_target(texture))
+    else {
+        return false;
+    };
     let (w, h) = (f.width.min(tex.width()), f.height.min(tex.height()));
-    let (format, size) = (tex.format(), [tex.width(), tex.height(), tex.mip_level_count()]);
+    let (format, size) = (
+        tex.format(),
+        [tex.width(), tex.height(), tex.mip_level_count()],
+    );
     if first {
         app.vvideos.logged.push(texture);
-        println!("{}", json!({"event": "vivifyVideoTarget", "texture": texture, "format": format!("{format:?}"), "size": size, "frame": [f.width, f.height]}));
+        println!(
+            "{}",
+            json!({"event": "vivifyVideoTarget", "texture": texture, "format": format!("{format:?}"), "size": size, "frame": [f.width, f.height]})
+        );
     }
     let (gpu, renderer) = app.player.parts_mut();
-    let Some(tex) = renderer.vivify.as_ref().and_then(|v| v.video_target(texture)) else { return false };
+    let Some(tex) = renderer
+        .vivify
+        .as_ref()
+        .and_then(|v| v.video_target(texture))
+    else {
+        return false;
+    };
     if w == 0 || h == 0 {
         return false;
     }
@@ -162,7 +205,20 @@ fn copy_frame(app: &mut App, texture: usize, f: &Frame) -> bool {
         }
         _ => return false,
     };
-    gpu.queue.write_texture(tex.as_image_copy(), d.as_slice(), wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(w * bpp), rows_per_image: Some(h) }, wgpu::Extent3d { width: w, height: h, depth_or_array_layers: 1 });
+    gpu.queue.write_texture(
+        tex.as_image_copy(),
+        d.as_slice(),
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(w * bpp),
+            rows_per_image: Some(h),
+        },
+        wgpu::Extent3d {
+            width: w,
+            height: h,
+            depth_or_array_layers: 1,
+        },
+    );
     true
 }
 

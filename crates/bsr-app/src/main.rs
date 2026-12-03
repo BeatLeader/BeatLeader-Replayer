@@ -54,8 +54,8 @@ mod mp4;
 mod mymaps;
 mod net;
 mod overlay;
-mod spectrum;
 mod platform;
+mod spectrum;
 mod store;
 mod ui;
 mod video;
@@ -126,7 +126,10 @@ struct Args {
 fn apply_no_indirect(args: &Args) {
     if args.no_indirect {
         bsr_engine::gpu::INDIRECT_DRAWS.store(false, std::sync::atomic::Ordering::Relaxed);
-        println!("{}", serde_json::json!({"event": "noIndirectDraws", "indirectDraws": false}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "noIndirectDraws", "indirectDraws": false})
+        );
     }
 }
 
@@ -137,7 +140,11 @@ fn apply_no_indirect(args: &Args) {
 fn url_after_marker(cmdline: &str) -> Option<String> {
     let s = cmdline.trim_start();
     // Skip the program's name: quoted, else up to the first blank.
-    let rest = if let Some(q) = s.strip_prefix('"') { q.find('"').map_or("", |i| &q[i + 1..]) } else { s.find([' ', '\t']).map_or("", |i| &s[i..]) };
+    let rest = if let Some(q) = s.strip_prefix('"') {
+        q.find('"').map_or("", |i| &q[i + 1..])
+    } else {
+        s.find([' ', '\t']).map_or("", |i| &s[i..])
+    };
     let mut from = 0;
     while let Some(i) = rest[from..].find("--url") {
         let at = from + i;
@@ -145,7 +152,10 @@ fn url_after_marker(cmdline: &str) -> Option<String> {
         let after = &rest[at + "--url".len()..];
         if before_blank && after.starts_with([' ', '\t']) {
             let v = after.trim();
-            let v = v.strip_prefix('"').map(|x| x.strip_suffix('"').unwrap_or(x)).unwrap_or(v);
+            let v = v
+                .strip_prefix('"')
+                .map(|x| x.strip_suffix('"').unwrap_or(x))
+                .unwrap_or(v);
             return (!v.is_empty()).then(|| v.to_owned());
         }
         from = at + "--url".len();
@@ -159,10 +169,20 @@ mod url_marker_tests {
 
     #[test]
     fn the_raw_link() {
-        assert_eq!(u(r#""C:\Apps\BeatLeader Replays.exe" --url "beatleader-replays://open?scoreId=1""#).as_deref(), Some("beatleader-replays://open?scoreId=1"));
-        assert_eq!(u(r#"C:\a\bsr-app.exe --url beatleader-replays://open?scoreId=1"#).as_deref(), Some("beatleader-replays://open?scoreId=1"));
+        assert_eq!(
+            u(r#""C:\Apps\BeatLeader Replays.exe" --url "beatleader-replays://open?scoreId=1""#)
+                .as_deref(),
+            Some("beatleader-replays://open?scoreId=1")
+        );
+        assert_eq!(
+            u(r#"C:\a\bsr-app.exe --url beatleader-replays://open?scoreId=1"#).as_deref(),
+            Some("beatleader-replays://open?scoreId=1")
+        );
         assert_eq!(u(r#""C:\x --url y\app.exe" --instance-name p --url "beatleader-replays://open?a=1" --set x"#).as_deref(), Some(r#"beatleader-replays://open?a=1" --set x"#), "the rest is the link's (refused by the whitelist: a quote)");
-        assert_eq!(u(r#""C:\a.exe" --url "beatleader-replays://open?x=a\"" "#).as_deref(), Some(r#"beatleader-replays://open?x=a\""#));
+        assert_eq!(
+            u(r#""C:\a.exe" --url "beatleader-replays://open?x=a\"" "#).as_deref(),
+            Some(r#"beatleader-replays://open?x=a\""#)
+        );
         assert_eq!(u(r#""C:\a.exe" --urlx y"#), None);
         assert_eq!(u(r#""C:\a.exe" --url"#), None);
         assert_eq!(u(r#""C:\a.exe" --open "C:\r.bsor""#), None);
@@ -180,15 +200,23 @@ fn home_path(p: &str) -> PathBuf {
 fn script_entries(text: &str) -> Result<Vec<(f64, String)>, String> {
     let mut out = Vec::new();
     for entry in text.split(';').filter(|e| !e.trim().is_empty()) {
-        let (w, action) = entry.split_once('=').ok_or("a script entry: <seconds>=<action>")?;
-        out.push((w.trim().parse::<f64>().map_err(|_| "a script time")?, action.trim().to_owned()));
+        let (w, action) = entry
+            .split_once('=')
+            .ok_or("a script entry: <seconds>=<action>")?;
+        out.push((
+            w.trim().parse::<f64>().map_err(|_| "a script time")?,
+            action.trim().to_owned(),
+        ));
     }
     out.sort_by(|x, y| x.0.total_cmp(&y.0));
     Ok(out)
 }
 
 fn parse_args() -> Result<Args, String> {
-    let mut a = Args { size: (1280, 720), ..Args::default() };
+    let mut a = Args {
+        size: (1280, 720),
+        ..Args::default()
+    };
     a.opts.master = 1.0;
     a.opts.fov = 60.0;
     a.opts.settle = 90;
@@ -201,7 +229,23 @@ fn parse_args() -> Result<Args, String> {
     let mut fxc = false;
     while let Some(arg) = it.next() {
         let mut val = || it.next().ok_or_else(|| format!("{arg} needs a value"));
-        let automation = matches!(arg.as_str(), "--offscreen" | "--hidden" | "--t" | "--poses" | "--out" | "--script" | "--ui-script" | "--ui-rects" | "--exit-after" | "--report" | "--bench" | "--mix-out" | "--clock-log" | "--dump-settings");
+        let automation = matches!(
+            arg.as_str(),
+            "--offscreen"
+                | "--hidden"
+                | "--t"
+                | "--poses"
+                | "--out"
+                | "--script"
+                | "--ui-script"
+                | "--ui-rects"
+                | "--exit-after"
+                | "--report"
+                | "--bench"
+                | "--mix-out"
+                | "--clock-log"
+                | "--dump-settings"
+        );
         a.automated |= automation;
         match arg.as_str() {
             "--offscreen" => a.offscreen = true,
@@ -235,8 +279,15 @@ fn parse_args() -> Result<Args, String> {
                     o => return Err(format!("--present-mode {o}: fifo, mailbox or immediate")),
                 })
             }
-            "--lose-device-at" => a.lose_device_at = Some(val()?.parse().map_err(|_| "--lose-device-at: seconds")?),
-            "--media-readback" => a.media_readback = val()?.split(',').filter_map(|s| s.trim().parse().ok()).collect(),
+            "--lose-device-at" => {
+                a.lose_device_at = Some(val()?.parse().map_err(|_| "--lose-device-at: seconds")?)
+            }
+            "--media-readback" => {
+                a.media_readback = val()?
+                    .split(',')
+                    .filter_map(|s| s.trim().parse().ok())
+                    .collect()
+            }
             "--no-glass" => ui::glass::DISABLED.store(true, std::sync::atomic::Ordering::Relaxed),
             "--glass-bench" => ui::glass::BENCH.store(true, std::sync::atomic::Ordering::Relaxed),
             "--startup-profile" => a.opts.startup_profile = true,
@@ -248,12 +299,18 @@ fn parse_args() -> Result<Args, String> {
             "--window-pos" => {
                 let v = val()?;
                 let (x, y) = v.split_once(',').ok_or("--window-pos X,Y")?;
-                a.pos = Some((x.parse().map_err(|_| "--window-pos")?, y.parse().map_err(|_| "--window-pos")?));
+                a.pos = Some((
+                    x.parse().map_err(|_| "--window-pos")?,
+                    y.parse().map_err(|_| "--window-pos")?,
+                ));
             }
             "--size" => {
                 let v = val()?;
                 let (w, h) = v.split_once('x').ok_or("--size WxH")?;
-                a.size = (w.parse().map_err(|_| "--size")?, h.parse().map_err(|_| "--size")?);
+                a.size = (
+                    w.parse().map_err(|_| "--size")?,
+                    h.parse().map_err(|_| "--size")?,
+                );
             }
             "--audio" => {
                 a.opts.audio = Some(match val()?.as_str() {
@@ -268,12 +325,29 @@ fn parse_args() -> Result<Args, String> {
             "--set" => {
                 let v = val()?;
                 let (k, j) = v.split_once('=').ok_or("--set key=<json>")?;
-                a.opts.set.push((k.to_owned(), bsr_shell::json::parse(j).unwrap_or_else(|_| Json::str(j))));
+                a.opts.set.push((
+                    k.to_owned(),
+                    bsr_shell::json::parse(j).unwrap_or_else(|_| Json::str(j)),
+                ));
             }
-            "--poses" => a.opts.poses = val()?.split('/').map(|p| {
-                let v: Vec<f64> = p.split(',').map(|x| x.trim().parse().unwrap_or(0.0)).collect();
-                [v.first().copied().unwrap_or(0.0), v.get(1).copied().unwrap_or(1.7), v.get(2).copied().unwrap_or(0.0), v.get(3).copied().unwrap_or(0.0), v.get(4).copied().unwrap_or(0.0)]
-            }).collect(),
+            "--poses" => {
+                a.opts.poses = val()?
+                    .split('/')
+                    .map(|p| {
+                        let v: Vec<f64> = p
+                            .split(',')
+                            .map(|x| x.trim().parse().unwrap_or(0.0))
+                            .collect();
+                        [
+                            v.first().copied().unwrap_or(0.0),
+                            v.get(1).copied().unwrap_or(1.7),
+                            v.get(2).copied().unwrap_or(0.0),
+                            v.get(3).copied().unwrap_or(0.0),
+                            v.get(4).copied().unwrap_or(0.0),
+                        ]
+                    })
+                    .collect()
+            }
             "--fov" => a.opts.fov = val()?.parse().map_err(|_| "--fov")?,
             "--settle" => a.opts.settle = val()?.parse().map_err(|_| "--settle")?,
             "--out" => a.opts.out = Some(home_path(&val()?)),
@@ -290,12 +364,19 @@ fn parse_args() -> Result<Args, String> {
             "--cache-dir" => a.opts.cache_dir = Some(PathBuf::from(val()?)),
             "--cache-cap-mb" => a.opts.cache_cap_mb = val()?.parse().ok(),
             "--cache-evict-dry" => a.opts.cache_dry = true,
-            "--cache-evict-at" => a.opts.cache_evict_at = Some(val()?.parse().map_err(|_| "--cache-evict-at: seconds")?),
+            "--cache-evict-at" => {
+                a.opts.cache_evict_at =
+                    Some(val()?.parse().map_err(|_| "--cache-evict-at: seconds")?)
+            }
             "--env-shot-first" => a.opts.env_shot_first = true,
             "--settings" => a.opts.settings_file = Some(PathBuf::from(val()?)),
             "--offline" => a.opts.offline.push(val()?),
             "--fail-once" => a.opts.fail_once.push(val()?),
-            "--net-throttle-mbps" => a.opts.net_throttle_mbps = val()?.parse().map_err(|_| "--net-throttle-mbps: a number")?,
+            "--net-throttle-mbps" => {
+                a.opts.net_throttle_mbps = val()?
+                    .parse()
+                    .map_err(|_| "--net-throttle-mbps: a number")?
+            }
             "--no-range-seek" => a.opts.no_range_seek = true,
             "--hold-request" => a.opts.hold_request.push(val()?),
             "--video-bgra" => video::FORCE_BGRA.store(true, std::sync::atomic::Ordering::Relaxed),
@@ -303,7 +384,19 @@ fn parse_args() -> Result<Args, String> {
             // `cancel`: none.
             "--dialog-proof" => {
                 let v = val()?;
-                let answers = v.split('|').map(|a| if a.trim() == "cancel" { Vec::new() } else { a.split(';').filter(|p| !p.is_empty()).map(PathBuf::from).collect() }).collect();
+                let answers = v
+                    .split('|')
+                    .map(|a| {
+                        if a.trim() == "cancel" {
+                            Vec::new()
+                        } else {
+                            a.split(';')
+                                .filter(|p| !p.is_empty())
+                                .map(PathBuf::from)
+                                .collect()
+                        }
+                    })
+                    .collect();
                 if let Ok(mut p) = platform::DIALOG_PROOF.lock() {
                     *p = Some(answers);
                 }
@@ -321,7 +414,8 @@ fn parse_args() -> Result<Args, String> {
                 let link = platform::raw_command_line().and_then(|c| url_after_marker(&c));
                 #[cfg(not(windows))]
                 let link = it.next();
-                a.requests.push(instance::Request::Url(link.ok_or("--url needs a link")?));
+                a.requests
+                    .push(instance::Request::Url(link.ok_or("--url needs a link")?));
                 break;
             }
             // The file types' command: every argument after it is a file (or a link: Linux's %U).
@@ -342,7 +436,9 @@ fn parse_args() -> Result<Args, String> {
                 }
                 break;
             }
-            "--register" | "--unregister" | "--assoc-state" => a.assoc_cmd = Some(arg[2..].to_owned()),
+            "--register" | "--unregister" | "--assoc-state" => {
+                a.assoc_cmd = Some(arg[2..].to_owned())
+            }
             "--assoc-card" => a.opts.assoc_card = true,
             "--new-instance" => a.new_instance = true,
             "--instance-name" => a.instance_name = Some(val()?),
@@ -357,7 +453,9 @@ fn parse_args() -> Result<Args, String> {
             a.requests.push(instance::Request::Url(t));
             text = None;
         } else if let Some(p) = instance::local_path(&t) {
-            if p.extension().and_then(|e| e.to_str()).is_some_and(|e| e.eq_ignore_ascii_case("bplist") || e.eq_ignore_ascii_case("bsorlist")) {
+            if p.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+                e.eq_ignore_ascii_case("bplist") || e.eq_ignore_ascii_case("bsorlist")
+            }) {
                 a.initial_files.push(p.clone());
                 text = None;
             }
@@ -365,18 +463,28 @@ fn parse_args() -> Result<Args, String> {
         }
     }
     let plain = map.is_none() && bsor.is_none() && folder.is_none() && extra.is_empty();
-    a.forwardable = plain && (text.is_none() || a.requests.iter().any(|r| matches!(r, instance::Request::Files(_))));
+    a.forwardable = plain
+        && (text.is_none()
+            || a.requests
+                .iter()
+                .any(|r| matches!(r, instance::Request::Files(_))));
     // A link's whitelisted parameters become the page query; a refusal is shown once the window is up.
     for r in &a.requests {
         if let instance::Request::Url(u) = r {
             let packs = data::Data::new(None);
             match bsr_shell::deeplink::parse(u, &|p| packs.has_pack(p)) {
                 Ok(link) => {
-                    println!("{}", serde_json::json!({"event": "deepLink", "from": "commandLine", "params": link.params.to_query(), "dropped": link.dropped}));
+                    println!(
+                        "{}",
+                        serde_json::json!({"event": "deepLink", "from": "commandLine", "params": link.params.to_query(), "dropped": link.dropped})
+                    );
                     params = link.params.clone();
                 }
                 Err(reason) => {
-                    println!("{}", serde_json::json!({"event": "deepLinkRefused", "from": "commandLine", "reason": reason, "link": instance::short(u)}));
+                    println!(
+                        "{}",
+                        serde_json::json!({"event": "deepLinkRefused", "from": "commandLine", "reason": reason, "link": instance::short(u)})
+                    );
                     a.opts.link_refused = Some(reason);
                 }
             }
@@ -398,7 +506,13 @@ fn parse_args() -> Result<Args, String> {
     if source.is_none() {
         source = query::load_of(&params).and_then(Source::from_query);
     }
-    if let Some(Source::Preview { mode, difficulty, pass_through: p, .. }) = &mut source {
+    if let Some(Source::Preview {
+        mode,
+        difficulty,
+        pass_through: p,
+        ..
+    }) = &mut source
+    {
         if mode.is_none() {
             *mode = params.get("mode").map(str::to_owned);
         }
@@ -425,11 +539,23 @@ fn parse_args() -> Result<Args, String> {
         a.default_limits = true;
     }
     a.opts.draw_bundles = params.get("bundles").map(|b| b != "0");
-    a.opts.cinema_video = params.get("cinemaVideo").filter(|v| !v.is_empty()).map(str::to_owned);
-    a.opts.cinema_yt = params.get("cinemaYt").filter(|v| !v.is_empty()).map(str::to_owned);
-    a.opts.cinema_proxy = params.get("cinemaProxy").filter(|v| !v.is_empty()).map(str::to_owned);
+    a.opts.cinema_video = params
+        .get("cinemaVideo")
+        .filter(|v| !v.is_empty())
+        .map(str::to_owned);
+    a.opts.cinema_yt = params
+        .get("cinemaYt")
+        .filter(|v| !v.is_empty())
+        .map(str::to_owned);
+    a.opts.cinema_proxy = params
+        .get("cinemaProxy")
+        .filter(|v| !v.is_empty())
+        .map(str::to_owned);
     // Percent, 0..200.
-    a.opts.speed = params.get("speed").map(bsr_shell::json::js_parse_float).filter(|s| (0.0..=200.0).contains(s));
+    a.opts.speed = params
+        .get("speed")
+        .map(bsr_shell::json::js_parse_float)
+        .filter(|s| (0.0..=200.0).contains(s));
     if params.get("gameSettings") == Some("1") {
         a.opts.game_settings = true;
     }
@@ -462,13 +588,27 @@ fn parse_args() -> Result<Args, String> {
         return Err("--no-indirect-draws is for proof runs only (with --offscreen, --t, --poses, --ui-script ...)".into());
     }
     if a.opts.audio.is_none() {
-        a.opts.audio = Some(if a.automated || a.offscreen { audio::OutputKind::Null } else { audio::OutputKind::Device });
+        a.opts.audio = Some(if a.automated || a.offscreen {
+            audio::OutputKind::Null
+        } else {
+            audio::OutputKind::Device
+        });
     }
     a.dxc = gpu::dxc_path(a.dxc.as_deref(), fxc);
     a.opts.jd = bsr_shell::settings_apply::query_jd(params.get("jd"));
-    a.opts.playlist = params.get("playlist").and_then(bsr_shell::query::parse_playlist_id);
+    a.opts.playlist = params
+        .get("playlist")
+        .and_then(bsr_shell::query::parse_playlist_id);
     // Only next to a replay.
-    a.opts.env = params.get("env").filter(|e| !e.is_empty() && ["scoreId", "link", "map", "playlist"].iter().any(|k| params.get(k).is_some())).map(str::to_owned);
+    a.opts.env = params
+        .get("env")
+        .filter(|e| {
+            !e.is_empty()
+                && ["scoreId", "link", "map", "playlist"]
+                    .iter()
+                    .any(|k| params.get(k).is_some())
+        })
+        .map(str::to_owned);
     // An id, a ?hsvConfig= link or a /hsvconfig/<id> URL.
     a.opts.hsv_config = params.get("hsvConfig").and_then(|t| {
         let t = t.trim();
@@ -476,7 +616,17 @@ fn parse_args() -> Result<Args, String> {
             return Some(t.to_owned());
         }
         let lower = t.to_ascii_lowercase();
-        let after = |k: &str| lower.find(k).map(|p| t[p + k.len()..].chars().take_while(char::is_ascii_digit).collect::<String>()).filter(|d| !d.is_empty());
+        let after = |k: &str| {
+            lower
+                .find(k)
+                .map(|p| {
+                    t[p + k.len()..]
+                        .chars()
+                        .take_while(char::is_ascii_digit)
+                        .collect::<String>()
+                })
+                .filter(|d| !d.is_empty())
+        };
         after("hsvconfig=").or_else(|| after("/hsvconfig/"))
     });
     a.opts.reesetup = params.get("reesetup").map(str::to_owned);
@@ -494,15 +644,26 @@ fn parse_args() -> Result<Args, String> {
 fn finish(app: &mut App, args: &Args) {
     let wav = app.audio.finish();
     let mut report = app.report();
-    report["mix"] = wav.map_or(serde_json::Value::Null, |p| serde_json::json!(p.display().to_string()));
+    report["mix"] = wav.map_or(serde_json::Value::Null, |p| {
+        serde_json::json!(p.display().to_string())
+    });
     if let Some(p) = &args.opts.report {
         if let Err(e) = std::fs::write(p, serde_json::to_string_pretty(&report).unwrap()) {
             eprintln!("report {}: {e}", p.display());
         }
     }
-    let threads: Vec<serde_json::Value> = platform::thread_cpu().into_iter().map(|(n, c, ms)| serde_json::json!([n, c, (ms * 10.0).round() / 10.0])).collect();
-    println!("{}", serde_json::json!({"event": "threads", "threads": threads, "videoDecode": video::STATS.json(), "cinemaTickMs": (app.cinema_tick_ms() * 10.0).round() / 10.0}));
-    println!("{}", serde_json::json!({"event": "exit", "frames": app.frames, "firstFrameMs": app.first_frame_ms, "readyMs": app.ready_ms}));
+    let threads: Vec<serde_json::Value> = platform::thread_cpu()
+        .into_iter()
+        .map(|(n, c, ms)| serde_json::json!([n, c, (ms * 10.0).round() / 10.0]))
+        .collect();
+    println!(
+        "{}",
+        serde_json::json!({"event": "threads", "threads": threads, "videoDecode": video::STATS.json(), "cinemaTickMs": (app.cinema_tick_ms() * 10.0).round() / 10.0})
+    );
+    println!(
+        "{}",
+        serde_json::json!({"event": "exit", "frames": app.frames, "firstFrameMs": app.first_frame_ms, "readyMs": app.ready_ms})
+    );
 }
 
 fn limits(args: &Args) -> LimitsChoice {
@@ -517,7 +678,10 @@ fn limits(args: &Args) -> LimitsChoice {
 #[cfg(target_os = "macos")]
 fn gpu_device_event(default_device: &Option<(String, u64)>, ours: &Option<(String, u64)>) -> bool {
     let same = matches!((default_device, ours), (Some(d), Some(o)) if d.1 == o.1);
-    println!("{}", serde_json::json!({"event": "gpuDevice", "systemDefault": default_device.as_ref().map(|d| serde_json::json!({"name": d.0, "registryID": d.1})), "wgpu": ours.as_ref().map(|d| serde_json::json!({"name": d.0, "registryID": d.1})), "same": same}));
+    println!(
+        "{}",
+        serde_json::json!({"event": "gpuDevice", "systemDefault": default_device.as_ref().map(|d| serde_json::json!({"name": d.0, "registryID": d.1})), "wgpu": ours.as_ref().map(|d| serde_json::json!({"name": d.0, "registryID": d.1})), "same": same})
+    );
     same
 }
 
@@ -530,7 +694,10 @@ fn run_offscreen(args: Args) -> Result<(), String> {
     gpu_device_event(&default_device, &gpu::metal_device_of(&gpu));
     let mut app = App::new(gpu, args.size.0, args.size.1, args.opts.clone())?;
     if args.dump_settings {
-        println!("{}", Json::Obj(app.settings.effective().to_vec()).stringify());
+        println!(
+            "{}",
+            Json::Obj(app.settings.effective().to_vec()).stringify()
+        );
         return Ok(());
     }
     let started = std::time::Instant::now();
@@ -629,7 +796,13 @@ const PARK_RETRY: std::time::Duration = std::time::Duration::from_millis(250);
 static PANIC: std::sync::Mutex<Option<String>> = std::sync::Mutex::new(None);
 
 fn panic_message() -> String {
-    with_log_hint(PANIC.lock().ok().and_then(|p| p.clone()).unwrap_or_else(|| "panic".into()))
+    with_log_hint(
+        PANIC
+            .lock()
+            .ok()
+            .and_then(|p| p.clone())
+            .unwrap_or_else(|| "panic".into()),
+    )
 }
 
 /// Where a tester finds the files to send.
@@ -644,16 +817,33 @@ fn with_log_hint(mut message: String) -> String {
 fn install_panic_hook() {
     let default = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
-        let msg = info.payload().downcast_ref::<&str>().map(|s| (*s).to_owned()).or_else(|| info.payload().downcast_ref::<String>().cloned()).unwrap_or_else(|| "panic".into());
-        let at = info.location().map(|l| format!(" at {}:{}", l.file(), l.line())).unwrap_or_default();
+        let msg = info
+            .payload()
+            .downcast_ref::<&str>()
+            .map(|s| (*s).to_owned())
+            .or_else(|| info.payload().downcast_ref::<String>().cloned())
+            .unwrap_or_else(|| "panic".into());
+        let at = info
+            .location()
+            .map(|l| format!(" at {}:{}", l.file(), l.line()))
+            .unwrap_or_default();
         let text = format!("{msg}{at}");
         if let Ok(mut p) = PANIC.lock() {
             *p = Some(text.clone());
         }
         if let Some(dir) = platform::user_dirs().logs {
             let _ = std::fs::create_dir_all(&dir);
-            let entry = format!("{:?} {} {text}\n{}\n\n", std::time::SystemTime::now(), applog::version(), std::backtrace::Backtrace::force_capture());
-            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(dir.join("crash.log")) {
+            let entry = format!(
+                "{:?} {} {text}\n{}\n\n",
+                std::time::SystemTime::now(),
+                applog::version(),
+                std::backtrace::Backtrace::force_capture()
+            );
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(dir.join("crash.log"))
+            {
                 use std::io::Write;
                 let _ = f.write_all(entry.as_bytes());
             }
@@ -677,9 +867,21 @@ fn lost_reason(reason: wgpu::DeviceLostReason, message: &str) -> String {
 mod lost_tests {
     #[test]
     fn lost_reason_text() {
-        assert_eq!(super::lost_reason(wgpu::DeviceLostReason::Destroyed, ""), "Destroyed");
-        assert_eq!(super::lost_reason(wgpu::DeviceLostReason::Destroyed, "  "), "Destroyed");
-        assert_eq!(super::lost_reason(wgpu::DeviceLostReason::Unknown, "Device lost: DXGI_ERROR_DEVICE_REMOVED"), "Unknown: Device lost: DXGI_ERROR_DEVICE_REMOVED");
+        assert_eq!(
+            super::lost_reason(wgpu::DeviceLostReason::Destroyed, ""),
+            "Destroyed"
+        );
+        assert_eq!(
+            super::lost_reason(wgpu::DeviceLostReason::Destroyed, "  "),
+            "Destroyed"
+        );
+        assert_eq!(
+            super::lost_reason(
+                wgpu::DeviceLostReason::Unknown,
+                "Device lost: DXGI_ERROR_DEVICE_REMOVED"
+            ),
+            "Unknown: Device lost: DXGI_ERROR_DEVICE_REMOVED"
+        );
     }
 }
 
@@ -695,21 +897,41 @@ fn relaunch(time_ms: Option<f64>, no_vivify: bool) {
         args.push("--vivify".into());
         args.push("0".into());
     }
-    let Ok(exe) = std::env::current_exe() else { return };
+    let Ok(exe) = std::env::current_exe() else {
+        return;
+    };
     // macOS: a new instance of the bundle through LaunchServices, so it runs as the app proper.
     #[cfg(target_os = "macos")]
-    if let Some(bundle) = exe.ancestors().find(|p| p.extension().is_some_and(|e| e == "app")) {
-        match std::process::Command::new("/usr/bin/open").arg("-n").arg(bundle).arg("--args").args(&args).spawn() {
-            Ok(c) => println!("{}", serde_json::json!({"event": "relaunch", "open": c.id()})),
+    if let Some(bundle) = exe
+        .ancestors()
+        .find(|p| p.extension().is_some_and(|e| e == "app"))
+    {
+        match std::process::Command::new("/usr/bin/open")
+            .arg("-n")
+            .arg(bundle)
+            .arg("--args")
+            .args(&args)
+            .spawn()
+        {
+            Ok(c) => println!(
+                "{}",
+                serde_json::json!({"event": "relaunch", "open": c.id()})
+            ),
             Err(e) => eprintln!("relaunch: {e}"),
         }
         return;
     }
     // AppImage: the .AppImage file again, not the binary in its mount, which goes away with this process.
     #[cfg(target_os = "linux")]
-    let exe = std::env::var_os("APPIMAGE").map(PathBuf::from).filter(|p| p.is_file()).unwrap_or(exe);
+    let exe = std::env::var_os("APPIMAGE")
+        .map(PathBuf::from)
+        .filter(|p| p.is_file())
+        .unwrap_or(exe);
     match std::process::Command::new(exe).args(&args).spawn() {
-        Ok(c) => println!("{}", serde_json::json!({"event": "relaunch", "pid": c.id()})),
+        Ok(c) => println!(
+            "{}",
+            serde_json::json!({"event": "relaunch", "pid": c.id()})
+        ),
         Err(e) => eprintln!("relaunch: {e}"),
     }
 }
@@ -720,7 +942,8 @@ impl Shell {
         use winit::keyboard::KeyCode as K;
         let shift = self.modifiers.shift_key();
         // macOS: Cmd where Windows has Ctrl.
-        let ctrl = self.modifiers.control_key() || (cfg!(target_os = "macos") && self.modifiers.super_key());
+        let ctrl = self.modifiers.control_key()
+            || (cfg!(target_os = "macos") && self.modifiers.super_key());
         if pressed && code == K::KeyF && !shift && !ctrl {
             self.toggle_fullscreen();
             return;
@@ -750,7 +973,14 @@ impl Shell {
         if pressed && code == K::KeyH && !ctrl {
             if let (Some(ui), Some(app)) = (&mut self.ui, &mut self.app) {
                 ui.manual_hidden = !ui.manual_hidden;
-                app.notify(if ui.manual_hidden { "Controls: Hidden" } else { "Controls: Visible" }, if ui.manual_hidden { "eye-slash" } else { "eye" });
+                app.notify(
+                    if ui.manual_hidden {
+                        "Controls: Hidden"
+                    } else {
+                        "Controls: Visible"
+                    },
+                    if ui.manual_hidden { "eye-slash" } else { "eye" },
+                );
             }
             return;
         }
@@ -767,7 +997,9 @@ impl Shell {
             K::KeyE => 69,
             _ => 0,
         };
-        let (calls, notice) = app.cameras.key_down(&mut app.settings, &name, key_code, shift, false, true);
+        let (calls, notice) =
+            app.cameras
+                .key_down(&mut app.settings, &name, key_code, shift, false, true);
         app.dispatch(calls);
         if let Some((text, icon)) = notice {
             app.notify(text, icon);
@@ -776,7 +1008,9 @@ impl Shell {
         let alt = self.modifiers.alt_key();
         match code {
             // The map view's previous / next bookmark, by key code on any layout.
-            K::BracketLeft | K::BracketRight if !ctrl && !alt => app.bookmark_step(if code == K::BracketRight { 1 } else { -1 }),
+            K::BracketLeft | K::BracketRight if !ctrl && !alt => {
+                app.bookmark_step(if code == K::BracketRight { 1 } else { -1 })
+            }
             K::Space | K::KeyK => app.toggle_play(),
             K::KeyN if shift && !ctrl => {
                 app.apply(ui::Action::PlaylistStep(1));
@@ -791,16 +1025,31 @@ impl Shell {
             K::KeyU if !ctrl => app.toggle_slow_mo(),
             K::KeyI if !ctrl => app.skip_intro_key(),
             K::ArrowLeft | K::ArrowRight | K::KeyJ | K::KeyL => {
-                let v = app.settings.num(if shift { "skipSecondsShift" } else { "skipSeconds" });
+                let v = app.settings.num(if shift {
+                    "skipSecondsShift"
+                } else {
+                    "skipSeconds"
+                });
                 let step = (speed * if v > 0.0 { v } else { 0.0 }).max(0.01);
                 let t = app.current_time();
-                app.seek(if code == K::ArrowLeft || code == K::KeyJ { t - step } else { t + step });
+                app.seek(if code == K::ArrowLeft || code == K::KeyJ {
+                    t - step
+                } else {
+                    t + step
+                });
             }
             K::Minus | K::Equal if !ctrl => {
                 let change = if shift { 0.01 } else { 0.1 };
-                let next = if code == K::Equal { (speed + change).min(2.0) } else { (speed - change).max(0.0) };
+                let next = if code == K::Equal {
+                    (speed + change).min(2.0)
+                } else {
+                    (speed - change).max(0.0)
+                };
                 app.set_speed(next);
-                app.notify(&format!("Speed: {}%", bsr_shell::json::js_to_fixed(next * 100.0, 0)), "gauge-simple");
+                app.notify(
+                    &format!("Speed: {}%", bsr_shell::json::js_to_fixed(next * 100.0, 0)),
+                    "gauge-simple",
+                );
             }
             _ => {}
         }
@@ -816,7 +1065,9 @@ impl Shell {
     /// After a crash only the script's screenshots and exit run.
     fn run_crashed_script(&mut self, el: &winit::event_loop::ActiveEventLoop) {
         let wall = self.opened.elapsed().as_secs_f64();
-        while self.ui_script_at < self.args.ui_script.len() && self.args.ui_script[self.ui_script_at].0 <= wall {
+        while self.ui_script_at < self.args.ui_script.len()
+            && self.args.ui_script[self.ui_script_at].0 <= wall
+        {
             let action = self.args.ui_script[self.ui_script_at].1.clone();
             self.ui_script_at += 1;
             let (name, arg) = action.split_once(':').unwrap_or((action.as_str(), ""));
@@ -831,7 +1082,9 @@ impl Shell {
     /// The --ui-script's actions due now.
     fn run_ui_script(&mut self, el: &winit::event_loop::ActiveEventLoop) {
         let wall = self.opened.elapsed().as_secs_f64();
-        while self.ui_script_at < self.args.ui_script.len() && self.args.ui_script[self.ui_script_at].0 <= wall {
+        while self.ui_script_at < self.args.ui_script.len()
+            && self.args.ui_script[self.ui_script_at].0 <= wall
+        {
             let action = self.args.ui_script[self.ui_script_at].1.clone();
             self.ui_script_at += 1;
             if let Some(k) = action.strip_prefix("key:") {
@@ -857,7 +1110,10 @@ impl Shell {
                     "Equal" => Some(K::Equal),
                     _ => None,
                 };
-                println!("{}", serde_json::json!({"event": "uiScript", "at": wall, "action": action}));
+                println!(
+                    "{}",
+                    serde_json::json!({"event": "uiScript", "at": wall, "action": action})
+                );
                 if let Some(c) = code {
                     self.key(c, true);
                     self.key(c, false);
@@ -868,12 +1124,20 @@ impl Shell {
             if self.ios_script(el, wall, &action) {
                 continue;
             }
-            let (Some(app), Some(ui)) = (&mut self.app, &mut self.ui) else { return };
+            let (Some(app), Some(ui)) = (&mut self.app, &mut self.ui) else {
+                return;
+            };
             let (name, arg) = action.split_once(':').unwrap_or((action.as_str(), ""));
-            println!("{}", serde_json::json!({"event": "uiScript", "at": wall, "action": action}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "uiScript", "at": wall, "action": action})
+            );
             match name {
                 "ctx" => {
-                    let v: Vec<f32> = arg.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                    let v: Vec<f32> = arg
+                        .split(',')
+                        .filter_map(|x| x.trim().parse().ok())
+                        .collect();
                     if v.len() == 2 {
                         ui.ctx_menu = Some(egui::pos2(v[0], v[1]));
                     }
@@ -904,7 +1168,10 @@ impl Shell {
                 "tab" => ui.open_maps = arg == "maps",
                 "text" => ui.open_text = arg.to_owned(),
                 "submit" => {
-                    let a = ui::Action::Open { text: ui.open_text.trim().to_owned(), maps: ui.open_maps };
+                    let a = ui::Action::Open {
+                        text: ui.open_text.trim().to_owned(),
+                        maps: ui.open_maps,
+                    };
                     ui.open_box = false;
                     app.apply(a);
                 }
@@ -921,10 +1188,16 @@ impl Shell {
                 }
                 "picker" => ui.picker_open = arg != "0",
                 "move" => {
-                    let v: Vec<f32> = arg.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                    let v: Vec<f32> = arg
+                        .split(',')
+                        .filter_map(|x| x.trim().parse().ok())
+                        .collect();
                     if v.len() == 2 {
                         if let Some(w) = &self.window {
-                            let _ = w.set_cursor_position(winit::dpi::LogicalPosition::new(v[0] as f64, v[1] as f64));
+                            let _ = w.set_cursor_position(winit::dpi::LogicalPosition::new(
+                                v[0] as f64,
+                                v[1] as f64,
+                            ));
                         }
                     }
                 }
@@ -937,7 +1210,10 @@ impl Shell {
                 "notes" => app.set_notes(arg),
                 "section" => {
                     if let Some((tab, heading)) = arg.split_once(',') {
-                        ui.show_section(ui::Tab::of(tab), Box::leak(heading.to_owned().into_boxed_str()));
+                        ui.show_section(
+                            ui::Tab::of(tab),
+                            Box::leak(heading.to_owned().into_boxed_str()),
+                        );
                     }
                 }
                 "pov" => {
@@ -961,14 +1237,20 @@ impl Shell {
                     app.apply(ui::Action::BackToPreview);
                 }
                 "step" => {
-                    let v: Vec<i32> = arg.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                    let v: Vec<i32> = arg
+                        .split(',')
+                        .filter_map(|x| x.trim().parse().ok())
+                        .collect();
                     if v.len() == 2 {
                         app.map_view_step(v[0].max(0) as usize, v[1]);
                     }
                 }
                 "bm" => app.bookmark_step(arg.parse().unwrap_or(1)),
                 "precision" => {
-                    let v: Vec<u32> = arg.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+                    let v: Vec<u32> = arg
+                        .split(',')
+                        .filter_map(|x| x.trim().parse().ok())
+                        .collect();
                     if v.len() == 4 {
                         app.set_precision([[v[0], v[1]], [v[2], v[3]]]);
                     }
@@ -1022,7 +1304,10 @@ impl Shell {
                 "xkey" => {
                     if let Some(w) = &self.window {
                         let r = platform::linux::x11_proof_input(w, arg);
-                        println!("{}", serde_json::json!({"event": "xkey", "spec": arg, "ok": r.is_ok(), "error": r.err()}));
+                        println!(
+                            "{}",
+                            serde_json::json!({"event": "xkey", "spec": arg, "ok": r.is_ok(), "error": r.err()})
+                        );
                     }
                 }
                 "window" => {
@@ -1044,19 +1329,33 @@ impl Shell {
 
     /// The app's frames stop and a new device on a new surface draws the crash box (else the window stays black).
     fn device_lost(&mut self, reason: String) {
-        println!("{}", serde_json::json!({"event": "deviceLost", "reason": reason}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "deviceLost", "reason": reason})
+        );
         self.crashed = true;
         if let Some(app) = &mut self.app {
             app.audio.pause();
         }
-        let Some(window) = self.window.clone() else { return };
+        let Some(window) = self.window.clone() else {
+            return;
+        };
         // The old surface goes first: a window takes one swapchain at a time.
         self.surface = None;
-        let opened = gpu::open(Some(window.clone()), LimitsChoice::Adapter, self.args.vulkan, None).and_then(|(g, s)| {
+        let opened = gpu::open(
+            Some(window.clone()),
+            LimitsChoice::Adapter,
+            self.args.vulkan,
+            None,
+        )
+        .and_then(|(g, s)| {
             let s = s.ok_or("no surface")?;
             let size = surface_size(&window);
             let mut config = gpu::surface_config(&g, &s, size.width, size.height)?;
-            if s.get_capabilities(&g.adapter).usages.contains(wgpu::TextureUsages::COPY_SRC) {
+            if s.get_capabilities(&g.adapter)
+                .usages
+                .contains(wgpu::TextureUsages::COPY_SRC)
+            {
                 config.usage |= wgpu::TextureUsages::COPY_SRC;
             }
             s.configure(&g.device, &config);
@@ -1066,11 +1365,22 @@ impl Shell {
         });
         match opened {
             Ok((g, s, config, mut ui)) => {
-                println!("{}", serde_json::json!({"event": "deviceReplaced", "adapter": format!("{:?}", g.adapter.get_info().name)}));
-                ui.crash = Some(with_log_hint(format!("The graphics device was lost ({reason}). Reload starts the app again.")));
+                println!(
+                    "{}",
+                    serde_json::json!({"event": "deviceReplaced", "adapter": format!("{:?}", g.adapter.get_info().name)})
+                );
+                ui.crash = Some(with_log_hint(format!(
+                    "The graphics device was lost ({reason}). Reload starts the app again."
+                )));
                 // egui-winit takes a button press only after a pointer move: a click on Reload without a move did nothing.
-                let position = winit::dpi::PhysicalPosition::new(self.cursor.0 * self.scale, self.cursor.1 * self.scale);
-                let moved = winit::event::WindowEvent::CursorMoved { device_id: winit::event::DeviceId::dummy(), position };
+                let position = winit::dpi::PhysicalPosition::new(
+                    self.cursor.0 * self.scale,
+                    self.cursor.1 * self.scale,
+                );
+                let moved = winit::event::WindowEvent::CursorMoved {
+                    device_id: winit::event::DeviceId::dummy(),
+                    position,
+                };
                 ui.on_event(&window, &moved);
                 self.ui = Some(ui);
                 self.surface = Some(s);
@@ -1088,12 +1398,33 @@ impl Shell {
         }
         self.loop_counts[0] += 1;
         self.run_crashed_script(el);
-        let (Some(g), Some(s), Some(c), Some(window), Some(ui), Some(app)) = (&self.lost_gpu, &self.surface, &self.config, &self.window, &mut self.ui, &self.app) else { return };
-        let reload = ui.run(window, &ui::View::default(), &app.settings).into_iter().any(|a| matches!(a, ui::Action::Reload));
+        let (Some(g), Some(s), Some(c), Some(window), Some(ui), Some(app)) = (
+            &self.lost_gpu,
+            &self.surface,
+            &self.config,
+            &self.window,
+            &mut self.ui,
+            &self.app,
+        ) else {
+            return;
+        };
+        let reload = ui
+            .run(window, &ui::View::default(), &app.settings)
+            .into_iter()
+            .any(|a| matches!(a, ui::Action::Reload));
         if self.args.ui_rects.is_some() {
-            let (press, release, pos) = ui.ctx.input(|i| (i.pointer.any_pressed(), i.pointer.any_released(), i.pointer.interact_pos()));
+            let (press, release, pos) = ui.ctx.input(|i| {
+                (
+                    i.pointer.any_pressed(),
+                    i.pointer.any_released(),
+                    i.pointer.interact_pos(),
+                )
+            });
             if press || release {
-                println!("{}", serde_json::json!({"event": "lostInput", "press": press, "release": release, "at": pos.map(|p| [p.x, p.y]), "reload": reload}));
+                println!(
+                    "{}",
+                    serde_json::json!({"event": "lostInput", "press": press, "release": release, "at": pos.map(|p| [p.x, p.y]), "reload": reload})
+                );
             }
         }
         if reload {
@@ -1102,22 +1433,48 @@ impl Shell {
             quit!(self, el);
             return;
         }
-        if let wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) = s.get_current_texture() {
-            let view = f.texture.create_view(&wgpu::TextureViewDescriptor::default());
-            let mut enc = g.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("lost: ui") });
+        if let wgpu::CurrentSurfaceTexture::Success(f)
+        | wgpu::CurrentSurfaceTexture::Suboptimal(f) = s.get_current_texture()
+        {
+            let view = f
+                .texture
+                .create_view(&wgpu::TextureViewDescriptor::default());
+            let mut enc = g
+                .device
+                .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                    label: Some("lost: ui"),
+                });
             {
                 let _clear = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
                     label: Some("lost: clear"),
-                    color_attachments: &[Some(wgpu::RenderPassColorAttachment { view: &view, depth_slice: None, resolve_target: None, ops: wgpu::Operations { load: wgpu::LoadOp::Clear(wgpu::Color::BLACK), store: wgpu::StoreOp::Store } })],
+                    color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                        view: &view,
+                        depth_slice: None,
+                        resolve_target: None,
+                        ops: wgpu::Operations {
+                            load: wgpu::LoadOp::Clear(wgpu::Color::BLACK),
+                            store: wgpu::StoreOp::Store,
+                        },
+                    })],
                     ..Default::default()
                 });
             }
-            ui.paint(&g.device, &g.queue, &mut enc, &view, [c.width, c.height], None);
+            ui.paint(
+                &g.device,
+                &g.queue,
+                &mut enc,
+                &view,
+                [c.width, c.height],
+                None,
+            );
             g.queue.submit(Some(enc.finish()));
             if let Some(path) = self.ui_shot.take() {
                 if c.usage.contains(wgpu::TextureUsages::COPY_SRC) {
                     save_opaque(g, &f.texture, &path);
-                    println!("{}", serde_json::json!({"event": "uiShot", "path": path.display().to_string()}));
+                    println!(
+                        "{}",
+                        serde_json::json!({"event": "uiShot", "path": path.display().to_string()})
+                    );
                 }
             }
             g.queue.present(f);
@@ -1133,7 +1490,10 @@ impl Shell {
                 if self.opened.elapsed().as_secs_f64() >= at {
                     self.args.lose_device_at = None;
                     self.destroyed = true;
-                    println!("{}", serde_json::json!({"event": "deviceDestroy", "at": at}));
+                    println!(
+                        "{}",
+                        serde_json::json!({"event": "deviceDestroy", "at": at})
+                    );
                     app.player.gpu().device.destroy();
                 }
             }
@@ -1152,11 +1512,18 @@ impl Shell {
         }
         // The VSync setting applies as it changes.
         if let (Some(app), Some(s), Some(c)) = (&self.app, &self.surface, &mut self.config) {
-            let want = self.args.present_mode.filter(|m| self.present_modes.contains(m)).unwrap_or_else(|| gpu::present_mode(&self.present_modes, app.vsync()));
+            let want = self
+                .args
+                .present_mode
+                .filter(|m| self.present_modes.contains(m))
+                .unwrap_or_else(|| gpu::present_mode(&self.present_modes, app.vsync()));
             if c.present_mode != want {
                 c.present_mode = want;
                 s.configure(&app.player.gpu().device, c);
-                println!("{}", serde_json::json!({"event": "presentMode", "mode": format!("{want:?}"), "vsync": app.vsync()}));
+                println!(
+                    "{}",
+                    serde_json::json!({"event": "presentMode", "mode": format!("{want:?}"), "vsync": app.vsync()})
+                );
             }
         }
         // about_to_wait ticks the app's logic instead.
@@ -1169,9 +1536,16 @@ impl Shell {
         if !self.crashed {
             self.run_ui_script(el);
         }
-        let fullscreen = self.window.as_ref().is_some_and(|w| w.fullscreen().is_some());
+        let fullscreen = self
+            .window
+            .as_ref()
+            .is_some_and(|w| w.fullscreen().is_some());
         self.open_dropped();
-        let (Some(app), Some(_), Some(c), Some(window)) = (&mut self.app, &self.surface, &self.config, &self.window) else { return };
+        let (Some(app), Some(_), Some(c), Some(window)) =
+            (&mut self.app, &self.surface, &self.config, &self.window)
+        else {
+            return;
+        };
         // A panic in the frame or the UI pass shows the crash box over the last frame.
         let mut fullscreen_toggle = false;
         let mut reload = false;
@@ -1181,7 +1555,11 @@ impl Shell {
             let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
                 // pixelRatio: rendered pixels per screen pixel (0 / NaN: 1).
                 let ratio = app.settings.num("pixelRatio");
-                let ratio = if ratio.is_finite() && ratio > 0.0 { ratio.clamp(0.1, 3.0) } else { 1.0 };
+                let ratio = if ratio.is_finite() && ratio > 0.0 {
+                    ratio.clamp(0.1, 3.0)
+                } else {
+                    1.0
+                };
                 let max = app.player.gpu().device.limits().max_texture_dimension_2d;
                 let scaled = |v: u32| ((v as f64 * ratio).round() as u32).clamp(1, max);
                 app.frame(scaled(c.width), scaled(c.height));
@@ -1204,7 +1582,10 @@ impl Shell {
                     ui.crash = Some(panic_message());
                 }
                 // --ui-rects runs keep the crash box for real clicks.
-                if self.args.automated && self.args.ui_script.is_empty() && self.args.ui_rects.is_none() {
+                if self.args.automated
+                    && self.args.ui_script.is_empty()
+                    && self.args.ui_rects.is_none()
+                {
                     quit!(self, el);
                     return;
                 }
@@ -1240,7 +1621,10 @@ impl Shell {
                 let wall = self.opened.elapsed().as_secs_f64();
                 if wall >= at {
                     self.args.media_readback.remove(0);
-                    println!("{}", serde_json::json!({"event": "mediaReadback", "at": (wall * 100.0).round() / 100.0, "available": m.available, "info": m.readback()}));
+                    println!(
+                        "{}",
+                        serde_json::json!({"event": "mediaReadback", "at": (wall * 100.0).round() / 100.0, "available": m.available, "info": m.readback()})
+                    );
                 }
             }
         }
@@ -1248,17 +1632,35 @@ impl Shell {
             self.run_crashed_script(el);
         }
         self.write_rects();
-        let (Some(app), Some(s), Some(c), Some(_)) = (&mut self.app, &self.surface, &self.config, &self.window) else { return };
+        let (Some(app), Some(s), Some(c), Some(_)) =
+            (&mut self.app, &self.surface, &self.config, &self.window)
+        else {
+            return;
+        };
         let mut presented = false;
         match s.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => {
+            wgpu::CurrentSurfaceTexture::Success(f)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(f) => {
                 presented = true;
                 let gpu = app.player.gpu();
                 app.scene.copy_to(gpu, &f.texture);
                 if let Some(ui) = &mut self.ui {
-                    let view = f.texture.create_view(&wgpu::TextureViewDescriptor::default());
-                    let mut enc = gpu.device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("ui") });
-                    ui.paint(&gpu.device, &gpu.queue, &mut enc, &view, [c.width, c.height], Some(&app.scene.texture));
+                    let view = f
+                        .texture
+                        .create_view(&wgpu::TextureViewDescriptor::default());
+                    let mut enc =
+                        gpu.device
+                            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                                label: Some("ui"),
+                            });
+                    ui.paint(
+                        &gpu.device,
+                        &gpu.queue,
+                        &mut enc,
+                        &view,
+                        [c.width, c.height],
+                        Some(&app.scene.texture),
+                    );
                     gpu.queue.submit(Some(enc.finish()));
                 }
                 let readable = c.usage.contains(wgpu::TextureUsages::COPY_SRC);
@@ -1271,26 +1673,37 @@ impl Shell {
                 if let Some(path) = self.ui_shot.take() {
                     if readable {
                         save_opaque(gpu, &f.texture, &path);
-                        println!("{}", serde_json::json!({"event": "uiShot", "path": path.display().to_string()}));
+                        println!(
+                            "{}",
+                            serde_json::json!({"event": "uiShot", "path": path.display().to_string()})
+                        );
                     } else {
                         eprintln!("uishot: the swapchain takes no copies");
                     }
                 }
                 gpu.queue.present(f);
             }
-            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => s.configure(&app.player.gpu().device, c),
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+                s.configure(&app.player.gpu().device, c)
+            }
             // macOS: a hidden or covered window's layer gives no drawable, at once.
             _ => {
                 self.no_image += 1;
                 if self.no_image == NO_IMAGE_PARK {
-                    println!("{}", serde_json::json!({"event": "surfaceParked", "parked": !self.no_park}));
+                    println!(
+                        "{}",
+                        serde_json::json!({"event": "surfaceParked", "parked": !self.no_park})
+                    );
                 }
                 self.retry_at = std::time::Instant::now() + PARK_RETRY;
             }
         }
         if presented {
             if self.no_image >= NO_IMAGE_PARK {
-                println!("{}", serde_json::json!({"event": "surfaceParked", "parked": false, "after": self.no_image}));
+                println!(
+                    "{}",
+                    serde_json::json!({"event": "surfaceParked", "parked": false, "after": self.no_image})
+                );
             }
             self.no_image = 0;
         }
@@ -1306,8 +1719,13 @@ impl Shell {
             // Immediate is capped at twice the display's refresh, as Mailbox is: uncapped it burns CPU and GPU on frames
             // the display never shows.
             if unsynced {
-                let hz = w.current_monitor().and_then(|m| m.refresh_rate_millihertz()).map_or(60.0, |mhz| f64::from(mhz) / 1000.0).clamp(30.0, 500.0);
-                self.frame_due = Some(self.frame_started + std::time::Duration::from_secs_f64(1.0 / (2.0 * hz)));
+                let hz = w
+                    .current_monitor()
+                    .and_then(|m| m.refresh_rate_millihertz())
+                    .map_or(60.0, |mhz| f64::from(mhz) / 1000.0)
+                    .clamp(30.0, 500.0);
+                self.frame_due =
+                    Some(self.frame_started + std::time::Duration::from_secs_f64(1.0 / (2.0 * hz)));
             } else {
                 // iOS: about_to_wait draws the next frame itself.
                 #[cfg(not(target_os = "ios"))]
@@ -1321,11 +1739,17 @@ impl Shell {
     /// --ui-rects: the client origin (physical px), egui's pixels per point and each named control's rect (points) and
     /// state, written atomically when they change.
     fn write_rects(&mut self) {
-        let (Some(path), Some(ui), Some(w)) = (&self.args.ui_rects, &mut self.ui, &self.window) else { return };
+        let (Some(path), Some(ui), Some(w)) = (&self.args.ui_rects, &mut self.ui, &self.window)
+        else {
+            return;
+        };
         let Some(p) = ui.probe.take() else { return };
         let origin = w.inner_position().map(|p| [p.x, p.y]).unwrap_or([0, 0]);
         let size = w.inner_size();
-        let rects: serde_json::Map<String, serde_json::Value> = p.0.iter().map(|(n, r, s)| (n.clone(), serde_json::json!({"r": r, "on": s}))).collect();
+        let rects: serde_json::Map<String, serde_json::Value> =
+            p.0.iter()
+                .map(|(n, r, s)| (n.clone(), serde_json::json!({"r": r, "on": s})))
+                .collect();
         let text = serde_json::json!({"origin": origin, "size": [size.width, size.height], "ppp": ui.ctx.pixels_per_point(), "rects": rects}).to_string();
         if self.rects_written.as_deref() == Some(text.as_str()) {
             return;
@@ -1341,16 +1765,21 @@ impl Shell {
     fn hidden_tick(&mut self, el: &winit::event_loop::ActiveEventLoop) {
         let now = std::time::Instant::now();
         // A lost device answers nothing until redraw has put the crash box up.
-        if self.crashed || now < self.hidden_next || self.gpu_lost.lock().is_ok_and(|l| l.is_some()) {
+        if self.crashed || now < self.hidden_next || self.gpu_lost.lock().is_ok_and(|l| l.is_some())
+        {
             return;
         }
         self.hidden_next = now + std::time::Duration::from_millis(10);
         self.run_ui_script(el);
         self.open_dropped();
-        let (Some(app), Some(c)) = (&mut self.app, &self.config) else { return };
+        let (Some(app), Some(c)) = (&mut self.app, &self.config) else {
+            return;
+        };
         self.loop_counts[1] += 1;
         app.hidden = true;
-        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| app.frame(c.width, c.height)));
+        let r = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+            app.frame(c.width, c.height)
+        }));
         app.hidden = false;
         if r.is_err() {
             self.crashed = true;
@@ -1373,12 +1802,18 @@ impl Shell {
     /// Parked: nothing drawn, the logic paced as minimized. `waiting`: asked for the loop's wait; else for a draw, which
     /// a due retry allows.
     fn parked(&self, waiting: bool) -> bool {
-        self.inactive || (!self.no_park && (self.occluded || (self.no_image >= NO_IMAGE_PARK && (waiting || std::time::Instant::now() < self.retry_at))))
+        self.inactive
+            || (!self.no_park
+                && (self.occluded
+                    || (self.no_image >= NO_IMAGE_PARK
+                        && (waiting || std::time::Instant::now() < self.retry_at))))
     }
 
     /// Dropped files and the system's open-documents files, opened together.
     fn open_dropped(&mut self) {
-        let (Some(app), false) = (&mut self.app, self.dropped.is_empty() || self.crashed) else { return };
+        let (Some(app), false) = (&mut self.app, self.dropped.is_empty() || self.crashed) else {
+            return;
+        };
         let files = std::mem::take(&mut self.dropped);
         if app.open_files(&files) {
             if let Some(ui) = &mut self.ui {
@@ -1400,12 +1835,19 @@ impl Shell {
                 instance::Request::Files(_) => "files",
                 instance::Request::Activate => "activate",
             };
-            println!("{}", serde_json::json!({"event": "forwarded", "via": inc.via, "fromPid": inc.from_pid, "kind": kind, "pid": std::process::id()}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "forwarded", "via": inc.via, "fromPid": inc.from_pid, "kind": kind, "pid": std::process::id()})
+            );
             front = true;
             match inc.request {
                 instance::Request::Url(u) => {
                     // A link that loads closes the open box, as a drop does.
-                    if self.app.as_mut().is_some_and(|app| app.open_link(&u, inc.via) && app.has_load()) {
+                    if self
+                        .app
+                        .as_mut()
+                        .is_some_and(|app| app.open_link(&u, inc.via) && app.has_load())
+                    {
                         if let Some(ui) = &mut self.ui {
                             ui.open_box = false;
                         }
@@ -1418,9 +1860,17 @@ impl Shell {
                 instance::Request::Activate => {}
             }
         }
-        let via = if cfg!(target_os = "ios") { "scene" } else { "appleEvent" };
+        let via = if cfg!(target_os = "ios") {
+            "scene"
+        } else {
+            "appleEvent"
+        };
         for u in platform::take_opened_urls() {
-            if self.app.as_mut().is_some_and(|app| app.open_link(&u, via) && app.has_load()) {
+            if self
+                .app
+                .as_mut()
+                .is_some_and(|app| app.open_link(&u, via) && app.has_load())
+            {
                 if let Some(ui) = &mut self.ui {
                     ui.open_box = false;
                 }
@@ -1428,7 +1878,10 @@ impl Shell {
         }
         if !self.pending_files.is_empty() && self.pending_at.elapsed() >= FILE_BATCH {
             let files = std::mem::take(&mut self.pending_files);
-            println!("{}", serde_json::json!({"event": "fileBatch", "files": files.iter().map(|p| p.display().to_string()).collect::<Vec<_>>()}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "fileBatch", "files": files.iter().map(|p| p.display().to_string()).collect::<Vec<_>>()})
+            );
             self.dropped.extend(files);
         }
         if front {
@@ -1448,11 +1901,17 @@ impl Shell {
         #[cfg(target_os = "linux")]
         {
             use winit::raw_window_handle::{HasWindowHandle, RawWindowHandle};
-            if matches!(w.window_handle().map(|h| h.as_raw()), Ok(RawWindowHandle::Wayland(_))) {
+            if matches!(
+                w.window_handle().map(|h| h.as_raw()),
+                Ok(RawWindowHandle::Wayland(_))
+            ) {
                 w.request_user_attention(Some(winit::window::UserAttentionType::Informational));
             }
         }
-        println!("{}", serde_json::json!({"event": "toFront", "minimizedBefore": minimized}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "toFront", "minimizedBefore": minimized})
+        );
     }
 
     /// Automated runs: frames drawn and hidden ticks per 2 s.
@@ -1488,19 +1947,31 @@ impl Shell {
     fn touch(&mut self, t: &winit::event::Touch) {
         use winit::event::TouchPhase as P;
         let p = (t.location.x / self.scale, t.location.y / self.scale);
-        let view = self.config.as_ref().map_or((0.0, 0.0), |c| (f64::from(c.width) / self.scale, f64::from(c.height) / self.scale));
-        let over_ui = self.ui.as_ref().is_some_and(|u| u.over_ui(p.0 as f32, p.1 as f32));
+        let view = self.config.as_ref().map_or((0.0, 0.0), |c| {
+            (
+                f64::from(c.width) / self.scale,
+                f64::from(c.height) / self.scale,
+            )
+        });
+        let over_ui = self
+            .ui
+            .as_ref()
+            .is_some_and(|u| u.over_ui(p.0 as f32, p.1 as f32));
         let Some(app) = &mut self.app else { return };
         let mine = self.scene_touches.iter().any(|x| x.0 == t.id);
         if self.args.automated && t.phase == P::Started {
-            println!("{}", serde_json::json!({"event": "touch", "phase": "Started", "id": t.id, "at": [p.0, p.1], "overUi": over_ui, "hasLoad": app.has_load()}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "touch", "phase": "Started", "id": t.id, "at": [p.0, p.1], "overUi": over_ui, "hasLoad": app.has_load()})
+            );
         }
         match t.phase {
             P::Started => {
                 if over_ui || !app.has_load() {
                     return;
                 }
-                if self.scene_touches.is_empty() && app.restart_button_at(p.0, p.1, view.0, view.1) {
+                if self.scene_touches.is_empty() && app.restart_button_at(p.0, p.1, view.0, view.1)
+                {
                     app.restart();
                     return;
                 }
@@ -1523,7 +1994,10 @@ impl Shell {
         }
         if self.args.automated && matches!(t.phase, P::Ended | P::Cancelled) {
             let camera = self.app.as_ref().map(|a| a.cameras.position_query());
-            println!("{}", serde_json::json!({"event": "touch", "phase": format!("{:?}", t.phase), "id": t.id, "at": [p.0, p.1], "overUi": over_ui, "scene": self.scene_touches.len(), "camera": camera}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "touch", "phase": format!("{:?}", t.phase), "id": t.id, "at": [p.0, p.1], "overUi": over_ui, "scene": self.scene_touches.len(), "camera": camera})
+            );
         }
     }
 
@@ -1549,34 +2023,72 @@ impl Shell {
             s.configure(&app.player.gpu().device, c);
             self.no_image = 0;
         }
-        println!("{}", serde_json::json!({"event": "lifecycle", "inactive": on, "paused": paused, "footprintMB": platform::ios::phys_footprint_mb()}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "lifecycle", "inactive": on, "paused": paused, "footprintMB": platform::ios::phys_footprint_mb()})
+        );
     }
 
     /// A pause the audio session asked for (an interruption, headphones out).
     fn audio_pause(&mut self) {
-        let Some(why) = platform::ios::take_pause_request() else { return };
+        let Some(why) = platform::ios::take_pause_request() else {
+            return;
+        };
         let Some(app) = &mut self.app else { return };
         if app.audio.clock.playing {
             app.toggle_play();
-            app.notify(if why == "headphones" { "Paused: headphones disconnected" } else { "Paused" }, "pause");
+            app.notify(
+                if why == "headphones" {
+                    "Paused: headphones disconnected"
+                } else {
+                    "Paused"
+                },
+                "pause",
+            );
         }
         println!("{}", serde_json::json!({"event": "audioPause", "why": why}));
     }
 
     /// A touch at the window-event level, the same path as a finger's; `x`, `y` in points.
-    fn inject_touch(&mut self, el: &winit::event_loop::ActiveEventLoop, phase: winit::event::TouchPhase, id: u64, x: f64, y: f64) {
+    fn inject_touch(
+        &mut self,
+        el: &winit::event_loop::ActiveEventLoop,
+        phase: winit::event::TouchPhase,
+        id: u64,
+        x: f64,
+        y: f64,
+    ) {
         let Some(w) = self.window.clone() else { return };
         let location = winit::dpi::PhysicalPosition::new(x * self.scale, y * self.scale);
-        let t = winit::event::Touch { device_id: winit::event::DeviceId::dummy(), phase, location, force: None, id };
-        <Self as winit::application::ApplicationHandler>::window_event(self, el, w.id(), winit::event::WindowEvent::Touch(t));
+        let t = winit::event::Touch {
+            device_id: winit::event::DeviceId::dummy(),
+            phase,
+            location,
+            force: None,
+            id,
+        };
+        <Self as winit::application::ApplicationHandler>::window_event(
+            self,
+            el,
+            w.id(),
+            winit::event::WindowEvent::Touch(t),
+        );
     }
 
     /// touch:<start|move|end>,<id>,<x>,<y>; tap:<x>,<y>; drag:<x1>,<y1>,<x2>,<y2>,<secs>; pinch:<cx>,<cy>,<from>,<to>,<secs>;
     /// type:<text> (\b: backspace); orient:<portrait|landscape|any>; picker:dismiss; memwarn; openurl:<link>.
-    fn ios_script(&mut self, el: &winit::event_loop::ActiveEventLoop, wall: f64, action: &str) -> bool {
+    fn ios_script(
+        &mut self,
+        el: &winit::event_loop::ActiveEventLoop,
+        wall: f64,
+        action: &str,
+    ) -> bool {
         use winit::event::TouchPhase as P;
         let (name, arg) = action.split_once(':').unwrap_or((action, ""));
-        let nums: Vec<f64> = arg.split(',').filter_map(|x| x.trim().parse().ok()).collect();
+        let nums: Vec<f64> = arg
+            .split(',')
+            .filter_map(|x| x.trim().parse().ok())
+            .collect();
         let mut later = Vec::new();
         match name {
             "touch" => {
@@ -1587,7 +2099,11 @@ impl Shell {
                     Some("cancel") => P::Cancelled,
                     _ => P::Ended,
                 };
-                let n: Vec<f64> = v.iter().skip(1).filter_map(|x| x.trim().parse().ok()).collect();
+                let n: Vec<f64> = v
+                    .iter()
+                    .skip(1)
+                    .filter_map(|x| x.trim().parse().ok())
+                    .collect();
                 if n.len() == 3 {
                     self.inject_touch(el, phase, n[0] as u64, n[1], n[2]);
                 }
@@ -1601,10 +2117,16 @@ impl Shell {
                 self.inject_touch(el, P::Started, 2, nums[0], nums[1]);
                 for k in 1..=steps {
                     let f = k as f64 / steps as f64;
-                    let (x, y) = (nums[0] + (nums[2] - nums[0]) * f, nums[1] + (nums[3] - nums[1]) * f);
+                    let (x, y) = (
+                        nums[0] + (nums[2] - nums[0]) * f,
+                        nums[1] + (nums[3] - nums[1]) * f,
+                    );
                     later.push((wall + secs * f, format!("touch:move,2,{x},{y}")));
                 }
-                later.push((wall + secs + 0.05, format!("touch:end,2,{},{}", nums[2], nums[3])));
+                later.push((
+                    wall + secs + 0.05,
+                    format!("touch:end,2,{},{}", nums[2], nums[3]),
+                ));
             }
             "pinch" if nums.len() == 5 => {
                 let (cx, cy, from, to, secs) = (nums[0], nums[1], nums[2], nums[3], nums[4]);
@@ -1617,8 +2139,14 @@ impl Shell {
                     later.push((at, format!("touch:move,3,{},{cy}", cx - d / 2.0)));
                     later.push((at, format!("touch:move,4,{},{cy}", cx + d / 2.0)));
                 }
-                later.push((wall + secs + 0.05, format!("touch:end,3,{},{cy}", cx - to / 2.0)));
-                later.push((wall + secs + 0.05, format!("touch:end,4,{},{cy}", cx + to / 2.0)));
+                later.push((
+                    wall + secs + 0.05,
+                    format!("touch:end,3,{},{cy}", cx - to / 2.0),
+                ));
+                later.push((
+                    wall + secs + 0.05,
+                    format!("touch:end,4,{},{cy}", cx + to / 2.0),
+                ));
             }
             "type" => {
                 if let Some(w) = &self.window {
@@ -1631,10 +2159,16 @@ impl Shell {
             "openurl" => platform::ios::open_own_link(arg),
             _ => return false,
         }
-        println!("{}", serde_json::json!({"event": "uiScript", "at": wall, "action": action}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "uiScript", "at": wall, "action": action})
+        );
         // Follow-ups go into the script in time order.
         for (at, a) in later {
-            let i = self.args.ui_script[self.ui_script_at..].iter().position(|e| e.0 > at).map_or(self.args.ui_script.len(), |i| i + self.ui_script_at);
+            let i = self.args.ui_script[self.ui_script_at..]
+                .iter()
+                .position(|e| e.0 > at)
+                .map_or(self.args.ui_script.len(), |i| i + self.ui_script_at);
             self.args.ui_script.insert(i, (at, a));
         }
         true
@@ -1652,11 +2186,20 @@ fn surface_size(window: &winit::window::Window) -> winit::dpi::PhysicalSize<u32>
 
 fn save_opaque(gpu: &bsr_engine::gpu::Gpu, texture: &wgpu::Texture, path: &std::path::Path) {
     let rgba = gpu::read_bgra_texture(gpu, texture);
-    let opaque: Vec<u8> = rgba.chunks_exact(4).flat_map(|p| [p[0], p[1], p[2], 255]).collect();
+    let opaque: Vec<u8> = rgba
+        .chunks_exact(4)
+        .flat_map(|p| [p[0], p[1], p[2], 255])
+        .collect();
     if let Some(dir) = path.parent() {
         let _ = std::fs::create_dir_all(dir);
     }
-    if let Err(e) = image::save_buffer(path, &opaque, texture.width(), texture.height(), image::ColorType::Rgba8) {
+    if let Err(e) = image::save_buffer(
+        path,
+        &opaque,
+        texture.width(),
+        texture.height(),
+        image::ColorType::Rgba8,
+    ) {
         eprintln!("{}: {e}", path.display());
     }
 }
@@ -1671,16 +2214,25 @@ impl winit::application::ApplicationHandler for Shell {
         }
         let activate = self.args.activate.unwrap_or(!self.args.automated);
         #[allow(unused_mut)]
-        let mut attrs = winit::window::Window::default_attributes().with_title(format!("BeatLeader Replays {}", applog::version())).with_active(activate).with_visible(!self.args.hidden);
+        let mut attrs = winit::window::Window::default_attributes()
+            .with_title(format!("BeatLeader Replays {}", applog::version()))
+            .with_active(activate)
+            .with_visible(!self.args.hidden);
         // iOS: the whole screen, no status bar, every orientation (iPad multitasking resizes the window).
         #[cfg(not(target_os = "ios"))]
         {
-            attrs = attrs.with_inner_size(winit::dpi::PhysicalSize::new(self.args.size.0, self.args.size.1));
+            attrs = attrs.with_inner_size(winit::dpi::PhysicalSize::new(
+                self.args.size.0,
+                self.args.size.1,
+            ));
         }
         #[cfg(target_os = "ios")]
         {
             use winit::platform::ios::{ValidOrientations, WindowAttributesExtIOS};
-            attrs = attrs.with_prefers_status_bar_hidden(true).with_prefers_home_indicator_hidden(true).with_valid_orientations(ValidOrientations::LandscapeAndPortrait);
+            attrs = attrs
+                .with_prefers_status_bar_hidden(true)
+                .with_prefers_home_indicator_hidden(true)
+                .with_valid_orientations(ValidOrientations::LandscapeAndPortrait);
         }
         if let Some((x, y)) = self.args.pos {
             attrs = attrs.with_position(winit::dpi::PhysicalPosition::new(x, y));
@@ -1690,7 +2242,9 @@ impl winit::application::ApplicationHandler for Shell {
         {
             use winit::platform::windows::{IconExtWindows, WindowAttributesExtWindows};
             if let Ok(icon) = winit::window::Icon::from_resource(1, None) {
-                attrs = attrs.with_window_icon(Some(icon.clone())).with_taskbar_icon(Some(icon));
+                attrs = attrs
+                    .with_window_icon(Some(icon.clone()))
+                    .with_taskbar_icon(Some(icon));
             }
         }
         // Linux: the class / app id is the .desktop file's id (the dock takes its name and icon); X11 needs the icon too.
@@ -1698,9 +2252,19 @@ impl winit::application::ApplicationHandler for Shell {
         {
             use winit::platform::wayland::WindowAttributesExtWayland;
             use winit::platform::x11::WindowAttributesExtX11;
-            attrs = WindowAttributesExtX11::with_name(attrs, "com.beatleader.replay", "beatleader-replays");
-            attrs = WindowAttributesExtWayland::with_name(attrs, "com.beatleader.replay", "beatleader-replays");
-            if let Ok(img) = image::load_from_memory(include_bytes!("../../../web/assets/img/favicon-128.png")) {
+            attrs = WindowAttributesExtX11::with_name(
+                attrs,
+                "com.beatleader.replay",
+                "beatleader-replays",
+            );
+            attrs = WindowAttributesExtWayland::with_name(
+                attrs,
+                "com.beatleader.replay",
+                "beatleader-replays",
+            );
+            if let Ok(img) =
+                image::load_from_memory(include_bytes!("../../../web/assets/img/favicon-128.png"))
+            {
                 let rgba = img.to_rgba8();
                 let (w, h) = rgba.dimensions();
                 if let Ok(icon) = winit::window::Icon::from_rgba(rgba.into_raw(), w, h) {
@@ -1731,18 +2295,33 @@ impl winit::application::ApplicationHandler for Shell {
         // Linux: Wayland's own clipboard, else X11's.
         #[cfg(target_os = "linux")]
         platform::linux::init_clipboard(&window);
-        let wants_copy = self.args.read_swapchain || self.args.ui_script.iter().any(|(_, a)| a.starts_with("uishot"));
+        let wants_copy = self.args.read_swapchain
+            || self
+                .args
+                .ui_script
+                .iter()
+                .any(|(_, a)| a.starts_with("uishot"));
         // macOS: hold the system's default Metal device first (the GPU switch), so wgpu's high-performance adapter is a
         // powered GPU the system keeps.
         #[cfg(target_os = "macos")]
         let default_device = gpu::hold_system_default_device();
         let mut present_modes = Vec::new();
-        let result = gpu::open(Some(window.clone()), limits(&self.args), self.args.vulkan, self.args.dxc.as_deref()).and_then(|(g, s)| {
+        let result = gpu::open(
+            Some(window.clone()),
+            limits(&self.args),
+            self.args.vulkan,
+            self.args.dxc.as_deref(),
+        )
+        .and_then(|(g, s)| {
             let s = s.ok_or("no surface")?;
             let size = surface_size(&window);
             present_modes = s.get_capabilities(&g.adapter).present_modes;
             let mut config = gpu::surface_config(&g, &s, size.width, size.height)?;
-            if wants_copy && s.get_capabilities(&g.adapter).usages.contains(wgpu::TextureUsages::COPY_SRC) {
+            if wants_copy
+                && s.get_capabilities(&g.adapter)
+                    .usages
+                    .contains(wgpu::TextureUsages::COPY_SRC)
+            {
                 config.usage |= wgpu::TextureUsages::COPY_SRC;
             }
             s.configure(&g.device, &config);
@@ -1752,16 +2331,23 @@ impl winit::application::ApplicationHandler for Shell {
         });
         match result {
             Ok((mut app, s, c)) => {
-                app.present_text = gpu::present_text(&present_modes, app.player.gpu().adapter.get_info().backend);
-                println!("{}", serde_json::json!({"event": "presentModes", "offered": format!("{present_modes:?}"), "vsync": app.vsync()}));
+                app.present_text =
+                    gpu::present_text(&present_modes, app.player.gpu().adapter.get_info().backend);
+                println!(
+                    "{}",
+                    serde_json::json!({"event": "presentModes", "offered": format!("{present_modes:?}"), "vsync": app.vsync()})
+                );
                 self.present_modes = present_modes;
                 // A driver reset or a GPU switched off or removed: redraw shows the crash box on a new device.
                 let lost = self.gpu_lost.clone();
-                app.player.gpu().device.set_device_lost_callback(move |reason, message| {
-                    if let Ok(mut l) = lost.lock() {
-                        l.get_or_insert_with(|| lost_reason(reason, &message));
-                    }
-                });
+                app.player
+                    .gpu()
+                    .device
+                    .set_device_lost_callback(move |reason, message| {
+                        if let Ok(mut l) = lost.lock() {
+                            l.get_or_insert_with(|| lost_reason(reason, &message));
+                        }
+                    });
                 #[cfg(target_os = "macos")]
                 {
                     let ours = gpu::metal_device_of(app.player.gpu());
@@ -1773,27 +2359,48 @@ impl winit::application::ApplicationHandler for Shell {
                     }
                 }
                 let lim = app.player.gpu().device.limits();
-                println!("{}", serde_json::json!({"event": "window", "adapter": app.player.adapter_info(), "size": [c.width, c.height], "scale": self.scale, "audio": format!("{:?}", self.args.opts.audio), "limits": {"maxTextureDimension2D": lim.max_texture_dimension_2d, "maxBindGroups": lim.max_bind_groups, "maxStorageBufferBindingSize": lim.max_storage_buffer_binding_size}, "defaultLimits": self.args.default_limits}));
+                println!(
+                    "{}",
+                    serde_json::json!({"event": "window", "adapter": app.player.adapter_info(), "size": [c.width, c.height], "scale": self.scale, "audio": format!("{:?}", self.args.opts.audio), "limits": {"maxTextureDimension2D": lim.max_texture_dimension_2d, "maxBindGroups": lim.max_bind_groups, "maxStorageBufferBindingSize": lim.max_storage_buffer_binding_size}, "defaultLimits": self.args.default_limits})
+                );
                 // What the adapter lacks of WebGPU (the iOS simulator's Metal lacks indirect draws among others).
                 let dl = app.player.gpu().adapter.get_downlevel_capabilities();
-                println!("{}", serde_json::json!({"event": "gpuDownlevel", "missing": format!("{:?}", wgpu::DownlevelFlags::all() - dl.flags), "shaderModel": format!("{:?}", dl.shader_model), "features": format!("{:?}", app.player.gpu().device.features())}));
+                println!(
+                    "{}",
+                    serde_json::json!({"event": "gpuDownlevel", "missing": format!("{:?}", wgpu::DownlevelFlags::all() - dl.flags), "shaderModel": format!("{:?}", dl.shader_model), "features": format!("{:?}", app.player.gpu().device.features())})
+                );
                 let max_side = app.player.gpu().device.limits().max_texture_dimension_2d as usize;
-                match ui::Ui::new(&window, &app.player.gpu().device, gpu::SCENE_FORMAT, max_side) {
+                match ui::Ui::new(
+                    &window,
+                    &app.player.gpu().device,
+                    gpu::SCENE_FORMAT,
+                    max_side,
+                ) {
                     Ok(mut u) => {
                         u.hidden = self.args.no_ui;
                         if self.args.ui_rects.is_some() {
                             ui::Ui::record_rects();
                         }
                         self.ui = Some(u);
-                        println!("{}", serde_json::json!({"event": "fonts", "fallbacks": ui::style::FALLBACKS.get()}));
+                        println!(
+                            "{}",
+                            serde_json::json!({"event": "fonts", "fallbacks": ui::style::FALLBACKS.get()})
+                        );
                     }
                     Err(e) => eprintln!("the UI: {e} (running without it)"),
                 }
                 // Registering media controls takes the media keys from the user's own player (macOS, MPRIS, iOS): automated
                 // runs there register none unless --media-controls.
-                let enabled = !(cfg!(target_os = "macos") || cfg!(target_os = "linux") || cfg!(target_os = "ios")) || !self.args.automated || self.args.media_controls;
+                let enabled = !(cfg!(target_os = "macos")
+                    || cfg!(target_os = "linux")
+                    || cfg!(target_os = "ios"))
+                    || !self.args.automated
+                    || self.args.media_controls;
                 let m = media::Media::new(&window, enabled);
-                println!("{}", serde_json::json!({"event": "mediaControls", "available": m.available}));
+                println!(
+                    "{}",
+                    serde_json::json!({"event": "mediaControls", "available": m.available})
+                );
                 self.media = Some(m);
                 self.app = Some(app);
                 self.surface = Some(s);
@@ -1809,11 +2416,19 @@ impl winit::application::ApplicationHandler for Shell {
         }
     }
 
-    fn window_event(&mut self, el: &winit::event_loop::ActiveEventLoop, _id: winit::window::WindowId, event: winit::event::WindowEvent) {
+    fn window_event(
+        &mut self,
+        el: &winit::event_loop::ActiveEventLoop,
+        _id: winit::window::WindowId,
+        event: winit::event::WindowEvent,
+    ) {
         use winit::event::{ElementState, MouseButton, MouseScrollDelta, WindowEvent};
         if self.lost_gpu.is_some() && self.args.ui_rects.is_some() {
             if let winit::event::WindowEvent::MouseInput { state, button, .. } = &event {
-                println!("{}", serde_json::json!({"event": "lostWindowInput", "state": format!("{state:?}"), "button": format!("{button:?}")}));
+                println!(
+                    "{}",
+                    serde_json::json!({"event": "lostWindowInput", "state": format!("{state:?}"), "button": format!("{button:?}")})
+                );
             }
         }
         // egui first.
@@ -1826,7 +2441,8 @@ impl winit::application::ApplicationHandler for Shell {
         match event {
             WindowEvent::CloseRequested => quit!(self, el),
             WindowEvent::Resized(size) => {
-                if let (Some(app), Some(s), Some(c)) = (&self.app, &self.surface, &mut self.config) {
+                if let (Some(app), Some(s), Some(c)) = (&self.app, &self.surface, &mut self.config)
+                {
                     c.width = size.width.max(1);
                     c.height = size.height.max(1);
                     s.configure(&app.player.gpu().device, c);
@@ -1836,7 +2452,10 @@ impl winit::application::ApplicationHandler for Shell {
             WindowEvent::Occluded(o) => {
                 if o != self.occluded {
                     self.occluded = o;
-                    println!("{}", serde_json::json!({"event": "occluded", "on": o, "parked": o && !self.no_park}));
+                    println!(
+                        "{}",
+                        serde_json::json!({"event": "occluded", "on": o, "parked": o && !self.no_park})
+                    );
                     if !o {
                         self.no_image = 0;
                         if let Some(w) = &self.window {
@@ -1854,7 +2473,11 @@ impl winit::application::ApplicationHandler for Shell {
                     }
                 }
             }
-            WindowEvent::KeyboardInput { event, is_synthetic, .. } => {
+            WindowEvent::KeyboardInput {
+                event,
+                is_synthetic,
+                ..
+            } => {
                 if let winit::keyboard::PhysicalKey::Code(code) = event.physical_key {
                     let pressed = event.state == ElementState::Pressed;
                     // winit's synthetic press is a key held while the window regained focus: pressed in another window
@@ -1864,8 +2487,10 @@ impl winit::application::ApplicationHandler for Shell {
                     }
                     // Releases always reach the camera (a held W ends even if a field took the focus). A focused panel
                     // control takes every key but Esc, the F keys and Ctrl combinations.
-                    let ctrl = self.modifiers.control_key() || (cfg!(target_os = "macos") && self.modifiers.super_key());
-                    let ui_keys = ui_keys || self.ui.as_ref().is_some_and(|u| u.wants_key(code, ctrl));
+                    let ctrl = self.modifiers.control_key()
+                        || (cfg!(target_os = "macos") && self.modifiers.super_key());
+                    let ui_keys =
+                        ui_keys || self.ui.as_ref().is_some_and(|u| u.wants_key(code, ctrl));
                     if !ui_keys || !pressed {
                         self.key(code, pressed);
                     }
@@ -1874,17 +2499,28 @@ impl winit::application::ApplicationHandler for Shell {
             WindowEvent::CursorMoved { position, .. } => {
                 // CSS px, as the page's clientX / clientY.
                 self.cursor = (position.x / self.scale, position.y / self.scale);
-                let view = self.config.as_ref().map_or((0.0, 0.0), |c| (c.width as f64 / self.scale, c.height as f64 / self.scale));
+                let view = self.config.as_ref().map_or((0.0, 0.0), |c| {
+                    (c.width as f64 / self.scale, c.height as f64 / self.scale)
+                });
                 if let Some(app) = &mut self.app {
                     app.cameras.mouse_move(self.cursor.0, self.cursor.1);
                     app.hover_restart(self.cursor.0, self.cursor.1, view.0, view.1);
                 }
             }
-            WindowEvent::MouseInput { state, button: MouseButton::Left, .. } => {
-                let view = self.config.as_ref().map_or((0.0, 0.0), |c| (c.width as f64 / self.scale, c.height as f64 / self.scale));
+            WindowEvent::MouseInput {
+                state,
+                button: MouseButton::Left,
+                ..
+            } => {
+                let view = self.config.as_ref().map_or((0.0, 0.0), |c| {
+                    (c.width as f64 / self.scale, c.height as f64 / self.scale)
+                });
                 if let Some(app) = &mut self.app {
                     if state == ElementState::Pressed {
-                        if !ui_pointer && !taken && app.restart_button_at(self.cursor.0, self.cursor.1, view.0, view.1) {
+                        if !ui_pointer
+                            && !taken
+                            && app.restart_button_at(self.cursor.0, self.cursor.1, view.0, view.1)
+                        {
                             app.restart();
                         } else if !ui_pointer && !taken {
                             app.cameras.mouse_down(0, self.cursor.0, self.cursor.1);
@@ -1899,10 +2535,24 @@ impl winit::application::ApplicationHandler for Shell {
                 let shift = self.modifiers.shift_key();
                 let ctrl = self.modifiers.control_key() || self.modifiers.super_key();
                 let wheel = match delta {
-                    MouseScrollDelta::LineDelta(x, y) => bsr_shell::mapview::Wheel { delta_y: -(y as f64) * 100.0, delta_x: -(x as f64) * 100.0, shift, mode: 0 },
-                    MouseScrollDelta::PixelDelta(p) => bsr_shell::mapview::Wheel { delta_y: -p.y / self.scale, delta_x: -p.x / self.scale, shift, mode: 0 },
+                    MouseScrollDelta::LineDelta(x, y) => bsr_shell::mapview::Wheel {
+                        delta_y: -(y as f64) * 100.0,
+                        delta_x: -(x as f64) * 100.0,
+                        shift,
+                        mode: 0,
+                    },
+                    MouseScrollDelta::PixelDelta(p) => bsr_shell::mapview::Wheel {
+                        delta_y: -p.y / self.scale,
+                        delta_x: -p.x / self.scale,
+                        shift,
+                        mode: 0,
+                    },
                 };
-                if self.app.as_mut().is_some_and(|a| a.map_view_wheel(wheel, ctrl)) {
+                if self
+                    .app
+                    .as_mut()
+                    .is_some_and(|a| a.map_view_wheel(wheel, ctrl))
+                {
                     return;
                 }
                 // deltaY / 356 s times the speed (Shift: / 4000).
@@ -1919,8 +2569,14 @@ impl winit::application::ApplicationHandler for Shell {
                     }
                 }
             }
-            WindowEvent::MouseInput { state: ElementState::Pressed, button: MouseButton::Right, .. } if !ui_pointer => {
-                if let (Some(ui), true) = (&mut self.ui, self.app.as_ref().is_some_and(App::has_load)) {
+            WindowEvent::MouseInput {
+                state: ElementState::Pressed,
+                button: MouseButton::Right,
+                ..
+            } if !ui_pointer => {
+                if let (Some(ui), true) =
+                    (&mut self.ui, self.app.as_ref().is_some_and(App::has_load))
+                {
                     ui.ctx_menu = Some(egui::pos2(self.cursor.0 as f32, self.cursor.1 as f32));
                 }
             }
@@ -1963,7 +2619,10 @@ impl winit::application::ApplicationHandler for Shell {
         {
             let before = platform::ios::phys_footprint_mb();
             let textures = self.ui.as_mut().map_or(0, ui::Ui::memory_warning);
-            println!("{}", serde_json::json!({"event": "memoryWarning", "footprintMB": before, "uiTextures": textures, "availableMB": platform::ios::available_memory_mb()}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "memoryWarning", "footprintMB": before, "uiTextures": textures, "availableMB": platform::ios::available_memory_mb()})
+            );
         }
     }
 
@@ -1991,7 +2650,11 @@ impl winit::application::ApplicationHandler for Shell {
             self.audio_pause();
         }
         #[allow(unused_mut)]
-        let mut minimized = self.window.as_ref().and_then(|w| w.is_minimized()).unwrap_or(false);
+        let mut minimized = self
+            .window
+            .as_ref()
+            .and_then(|w| w.is_minimized())
+            .unwrap_or(false);
         // Linux: X11 sends no Occluded for an unmapped window.
         #[cfg(target_os = "linux")]
         if !self.no_park && self.window.as_ref().and_then(|w| w.is_visible()) == Some(false) {
@@ -1999,7 +2662,10 @@ impl winit::application::ApplicationHandler for Shell {
         }
         if minimized != self.minimized {
             self.minimized = minimized;
-            println!("{}", serde_json::json!({"event": "minimized", "on": minimized}));
+            println!(
+                "{}",
+                serde_json::json!({"event": "minimized", "on": minimized})
+            );
             if !minimized {
                 if let Some(w) = &self.window {
                     w.request_redraw();
@@ -2070,7 +2736,47 @@ fn run_window(args: Args) -> Result<(), String> {
     platform::install_open_documents();
     let no_park = args.no_park;
     let pending_files = args.initial_files.clone();
-    let mut shell = Shell { pending_files, pending_at: std::time::Instant::now(), args, app: None, ui: None, window: None, surface: None, config: None, error: None, modifiers: Default::default(), scale: 1.0, cursor: (0.0, 0.0), swapchain_reads: 0, opened: std::time::Instant::now(), ui_script_at: 0, ui_shot: None, dropped: Vec::new(), crashed: false, minimized: false, hidden_next: std::time::Instant::now(), occluded: false, no_image: 0, retry_at: std::time::Instant::now(), no_park, loop_counts: [0, 0], loop_since: std::time::Instant::now(), rects_written: None, media: None, present_modes: Vec::new(), gpu_lost: Arc::new(std::sync::Mutex::new(None)), lost_gpu: None, destroyed: false, frame_started: std::time::Instant::now(), frame_due: None, quit: false, redraw_events: 0, pumped: 0, scene_touches: Vec::new(), inactive: false };
+    let mut shell = Shell {
+        pending_files,
+        pending_at: std::time::Instant::now(),
+        args,
+        app: None,
+        ui: None,
+        window: None,
+        surface: None,
+        config: None,
+        error: None,
+        modifiers: Default::default(),
+        scale: 1.0,
+        cursor: (0.0, 0.0),
+        swapchain_reads: 0,
+        opened: std::time::Instant::now(),
+        ui_script_at: 0,
+        ui_shot: None,
+        dropped: Vec::new(),
+        crashed: false,
+        minimized: false,
+        hidden_next: std::time::Instant::now(),
+        occluded: false,
+        no_image: 0,
+        retry_at: std::time::Instant::now(),
+        no_park,
+        loop_counts: [0, 0],
+        loop_since: std::time::Instant::now(),
+        rects_written: None,
+        media: None,
+        present_modes: Vec::new(),
+        gpu_lost: Arc::new(std::sync::Mutex::new(None)),
+        lost_gpu: None,
+        destroyed: false,
+        frame_started: std::time::Instant::now(),
+        frame_due: None,
+        quit: false,
+        redraw_events: 0,
+        pumped: 0,
+        scene_touches: Vec::new(),
+        inactive: false,
+    };
     event_loop.run_app(&mut shell).map_err(|e| e.to_string())?;
     // Wayland: the clipboard's worker must end while winit's display is still there.
     #[cfg(target_os = "linux")]
@@ -2091,7 +2797,10 @@ fn main() {
     // The app decodes Vivify's VideoPlayer clips, so the engine makes their RenderTextures (off by default natively).
     bsr_engine::vivify_video::set_video_targets(true);
     #[cfg(feature = "libm-math")]
-    println!("{}", serde_json::json!({"event": "libmMath", "linked": libm_math::check()}));
+    println!(
+        "{}",
+        serde_json::json!({"event": "libmMath", "linked": libm_math::check()})
+    );
     let args = match parse_args() {
         Ok(a) => a,
         Err(e) => {
@@ -2104,20 +2813,44 @@ fn main() {
     }
     // One running app per user; macOS (LaunchServices) and iOS (one process) do it themselves.
     #[cfg(not(any(target_os = "macos", target_os = "ios")))]
-    if !args.new_instance && !args.offscreen && !args.dump_settings && (args.instance_name.is_some() || !args.automated) {
-        match instance::claim(args.instance_name.as_deref(), &args.requests, args.forwardable) {
-            instance::Claim::Primary => println!("{}", serde_json::json!({"event": "instance", "primary": true, "name": args.instance_name})),
+    if !args.new_instance
+        && !args.offscreen
+        && !args.dump_settings
+        && (args.instance_name.is_some() || !args.automated)
+    {
+        match instance::claim(
+            args.instance_name.as_deref(),
+            &args.requests,
+            args.forwardable,
+        ) {
+            instance::Claim::Primary => println!(
+                "{}",
+                serde_json::json!({"event": "instance", "primary": true, "name": args.instance_name})
+            ),
             instance::Claim::Forwarded(pid) => {
-                println!("{}", serde_json::json!({"event": "instance", "forwardedTo": pid, "requests": args.requests.len().max(1), "name": args.instance_name}));
+                println!(
+                    "{}",
+                    serde_json::json!({"event": "instance", "forwardedTo": pid, "requests": args.requests.len().max(1), "name": args.instance_name})
+                );
                 return;
             }
-            instance::Claim::Alone(why) => println!("{}", serde_json::json!({"event": "instance", "alone": why, "name": args.instance_name})),
+            instance::Claim::Alone(why) => println!(
+                "{}",
+                serde_json::json!({"event": "instance", "alone": why, "name": args.instance_name})
+            ),
         }
     }
     if !args.dump_settings {
-        println!("{}", serde_json::json!({"event": "shaderCompiler", "dxc": args.dxc, "vulkan": args.vulkan}));
+        println!(
+            "{}",
+            serde_json::json!({"event": "shaderCompiler", "dxc": args.dxc, "vulkan": args.vulkan})
+        );
     }
-    let r = if args.offscreen || args.dump_settings { run_offscreen(args) } else { run_window(args) };
+    let r = if args.offscreen || args.dump_settings {
+        run_offscreen(args)
+    } else {
+        run_window(args)
+    };
     if let Err(e) = r {
         eprintln!("bsr-app: {e}");
         std::process::exit(1);

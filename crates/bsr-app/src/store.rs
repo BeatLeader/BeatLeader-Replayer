@@ -13,12 +13,22 @@ pub struct Store {
 
 impl Store {
     pub fn open(settings: Option<&PathBuf>, read_only: bool) -> Store {
-        let path = settings.and_then(|s| s.parent()).map(|d| d.join("state.json"));
-        let values = path.as_ref().and_then(|p| std::fs::read_to_string(p).ok()).and_then(|t| json::parse(&t).ok()).and_then(|j| match j {
-            Json::Obj(o) => Some(o),
-            _ => None,
-        });
-        Store { path, values: values.unwrap_or_default(), read_only }
+        let path = settings
+            .and_then(|s| s.parent())
+            .map(|d| d.join("state.json"));
+        let values = path
+            .as_ref()
+            .and_then(|p| std::fs::read_to_string(p).ok())
+            .and_then(|t| json::parse(&t).ok())
+            .and_then(|j| match j {
+                Json::Obj(o) => Some(o),
+                _ => None,
+            });
+        Store {
+            path,
+            values: values.unwrap_or_default(),
+            read_only,
+        }
     }
 
     pub fn get(&self, key: &str) -> Option<&Json> {
@@ -38,7 +48,9 @@ impl Store {
     }
 
     fn save(&self) {
-        let Some(p) = self.path.as_ref().filter(|_| !self.read_only) else { return };
+        let Some(p) = self.path.as_ref().filter(|_| !self.read_only) else {
+            return;
+        };
         if let Some(d) = p.parent() {
             let _ = std::fs::create_dir_all(d);
         }
