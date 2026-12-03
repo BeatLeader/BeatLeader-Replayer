@@ -42,7 +42,9 @@ export function frameBytes(frames) {
 
 export function noteId(n) {
 	if (n.bsorNoteId !== undefined) return n.bsorNoteId;
-	return (n.scoringType === undefined ? 0 : n.scoringType + 2) * 10000 + n.lineIndex * 1000 + n.lineLayer * 100 + n.colorType * 10 + n.cutDirection;
+	// Structured TA/ScoreSaber identities match by time, cell, color and direction. Their scoring enums differ
+	// between game versions; the loaded map supplies scoring types. An original BSOR id above remains exact.
+	return n.lineIndex * 1000 + n.lineLayer * 100 + n.colorType * 10 + n.cutDirection;
 }
 
 export function eventSections({notes = [], walls = [], heights = [], pauses = []}) {
