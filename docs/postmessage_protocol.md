@@ -73,7 +73,7 @@ A single-view configuration has `version`, `source`, `settings`, `view`, `transp
 
 Configuration settings take priority over saved preferences, map settings and URL settings. They last for the current page and are not saved to the user's preferences. `replayx:ready.settings` lists the accepted keys and defaults; [web/settings.js](../web/settings.js) defines them. Use booleans for switches and finite numbers for numeric settings. String-backed sliders and selects also accept numbers. Unknown keys are rejected. Disabled upstream features, such as heart-rate display, remain unavailable.
 
-Useful graphics settings include `fpsLimit` (0 follows the display, otherwise up to 240), `pixelRatio` (resolution scale), `antiAliasing`, `mirrorQuality`, `mainEffect`, `smokeGraphics`, `screenDisplacementEffects`, `maxShockwaveParticles`, `gameTrailLength` and the orthographic view settings. `environment` accepts `map`, `classic`, an environment pack ID or a scene name. Color overrides use `colorOverride` and the existing color settings. Set `applyPlayerSettings: false` when viewer colors must also override BeatLeader profile colors. `firefoxCanvas` needs a page reload, so set it in the initial configuration file. Loading options such as `downloadFilesFirst` apply to subsequent loads.
+Useful graphics settings include `fpsLimit` (0 follows the display, otherwise up to 240), `pixelRatio` (resolution scale), `antiAliasing`, `mirrorQuality`, `mainEffect`, `smokeGraphics`, `screenDisplacementEffects`, `maxShockwaveParticles`, `gameTrailLength` and the orthographic view settings. `environment` accepts `map`, `classic`, an environment pack ID or a scene name. `hidePlatform` hides the player's platform in every environment. Color overrides use `colorOverride` and the existing color settings. Set `applyPlayerSettings: false` when viewer colors must also override BeatLeader profile colors. `firefoxCanvas` needs a page reload, so set it in the initial configuration file. Loading options such as `downloadFilesFirst` apply to subsequent loads.
 
 `lightshowMode: 'full-lightshow'` hides notes, bombs, arcs, chains, sabers, headset, score HUD and hit sounds while keeping fake or permanently non-interactable walls. Potentially interactable off-grid walls are hidden too. It leaves the underlying replay clock and scoring running. Set `lightshowMode: 'full'` to restore gameplay. `environmentEffects` controls lighting separately: `all`, `strobeFilter`, `none` (the game's default/static lightshow) or `off` (no mapped lighting events).
 
@@ -91,7 +91,7 @@ Useful graphics settings include `fpsLimit` (0 follows the display, otherwise up
 {kind: 'playlist', playlist: '96124'}
 ```
 
-A preview source contains exactly one of `hash`, `key` (BeatSaver code), `zip` or `leaderboard` (BeatLeader leaderboard ID). Difficulty and characteristic are optional. `taLive.socket` is a `ws:` or `wss:` server base; the viewer appends `/live/u/<player ID>`. Its `delay` is 0.1–30 song seconds, default 1.5. Example player IDs do not imply that a player is currently streaming. See [TARF](tarf.md) and [TA live](ta_live.md) for format support.
+A preview source contains exactly one of `hash`, `key` (BeatSaver code), `zip` or `leaderboard` (BeatLeader leaderboard ID). Difficulty and characteristic are optional. `replay: 'beatleader'` plays the best BeatLeader score of that map and difficulty whose replay file exists (of the top five) instead of the auto-cut preview, from `transport.time`; without one, the preview plays. `taLive.socket` is a `ws:` or `wss:` server base; the viewer appends `/live/u/<player ID>`. Its `delay` is 0.1–30 song seconds, default 1.5. Example player IDs do not imply that a player is currently streaming. See [TARF](tarf.md) and [TA live](ta_live.md) for format support.
 
 ### View and transport
 
@@ -118,10 +118,12 @@ showcase: {
   loop: true,
   maps: [
     {source: {key: '3f2a1'}, difficulty: 'ExpertPlus', mode: 'Standard', start: 10, duration: 20},
-    {source: {hash: '547697D4B7139C67E9823B7AF6C7F9BC8C31B0EC'}, start: 5, duration: 15}
+    {source: {hash: '547697D4B7139C67E9823B7AF6C7F9BC8C31B0EC'}, start: 5, duration: 15, replay: 'beatleader'}
   ]
 }
 ```
+
+An entry's `replay` works as on a preview source; lightshows ignore it.
 
 `start` and `duration` are seconds. Without a duration, the map plays to its end. `loop` defaults to true. Only the active map and its audio load; there is one audio track. Lightshow mode uses a Zen preview and defaults to `zenWalls: 'nonInteractable'`, unless a wall mode was already supplied. A failed map remains in the error state until another command; it is not silently skipped. This is a sequential preview, with no crossfade or preload of the next map.
 
@@ -131,9 +133,9 @@ Working development examples are [tarf.json](../web/examples/tarf.json) and [map
 
 All replies/events include `version: 1`.
 
-* `replayx:ready`: emitted after browser-control startup, and on ping. Includes `commands` and the settings defaults in `settings`. It means the control API is ready, not that a replay is loaded.
-* `replayx:state`: emitted every 250 ms to the parent and windows that have sent commands. Fields are `status` (`idle`, `loading`, `ready` or `error`, or a live waiting state), `source`, `ready`, `playing`, `time`, `duration`, `rate`, `audioBlocked`, `error`, `live` and `showcase`. `live` is null or `{playerId, status}`. `showcase` is null or `{index, count, mode}`; indexes start at zero.
-* `replayx:showcase-map`: emitted when a map is selected, before its download finishes. Includes `index`, `count` and `map`.
+* `replayx:ready`: emitted after browser-control startup, and on ping. Includes `commands`, the settings defaults in `settings` and the optional protocol additions in `features` (the compositor's `scoreBase` and `viewLabels`). It means the control API is ready, not that a replay is loaded.
+* `replayx:state`: emitted every 250 ms to the parent and windows that have sent commands. Fields are `status` (`idle`, `loading`, `ready` or `error`, or a live waiting state), `source`, `ready`, `playing`, `time`, `duration`, `rate`, `audioBlocked`, `error`, `live`, `showcase` and `preview`. `live` is null or `{playerId, status}`. `showcase` is null or `{index, count, mode}`; indexes start at zero, and `time`/`duration` are the current map's. `preview` is null or `{replay, replayAvailable}` for a preview source; `replayAvailable` is null while the replay is looked up.
+* `replayx:showcase-map`: emitted when a map is selected, before its download finishes. Includes `index`, `count` and `map`. An entry with `replay` sends it again with `replayAvailable` once the lookup answers.
 * `replayx:error`: an initial configuration-file failure, with `error`.
 * `replayx:result`: the command acknowledgement described above. `get-state` also includes effective `settings`.
 

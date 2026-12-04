@@ -56,7 +56,9 @@ All fields in `config.compositor` are optional on an update. Omitted fields keep
 | `scores` | `{rateHz:10}` by default; `0` disables score events, maximum `60`. |
 | `enabled` | `false` skips all POV rendering while keeping ingestion and transport alive. |
 
-A player has `id`, `source`, optional `name`, `avatarUrl`, `color`, `side`, `platformIds`, `offsetSeconds` and `settings`. IDs are unique strings up to 128 characters. Avatar/color metadata is accepted for integration; the current labels display names and status. `side` groups teams for automatic layouts (`rows`/`columns` choose the team split; 3v3 defaults to rows). `platformIds` is returned unchanged in score/state packets. A positive offset samples that player's replay **ahead**: `playerTime = compositorTime + offsetSeconds`. Negative player times clamp to zero. If the audio owner has a negative offset, the shared clock advances silently until that song reaches zero; pause, seek and rate still apply during this interval. Hidden players keep their source loaded but do not simulate or draw until visible again.
+A player has `id`, `source`, optional `name`, `avatarUrl`, `color`, `side`, `platformIds`, `offsetSeconds`, `settings` and `scoreBase`. IDs are unique strings up to 128 characters. Avatar/color metadata is accepted for integration; the current labels display names and status. `side` groups teams for automatic layouts (`rows`/`columns` choose the team split; 3v3 defaults to rows). `platformIds` is returned unchanged in score/state packets. A positive offset samples that player's replay **ahead**: `playerTime = compositorTime + offsetSeconds`. Negative player times clamp to zero. If the audio owner has a negative offset, the shared clock advances silently until that song reaches zero; pause, seek and rate still apply during this interval. Hidden players keep their source loaded but do not simulate or draw until visible again.
+
+`scoreBase` (`{songPosition, notesMissed, badCuts, bombHits, wallHits, maxCombo}`, all optional) carries a live stream's counts from before it was joined. The latest base for a song time up to the first drawn frame is added to the counts ReplayX sees; bases sent more than three seconds before a new recording starts are dropped.
 
 Sources use the same format as the single viewer:
 
@@ -72,7 +74,7 @@ Sources use the same format as the single viewer:
 
 For TA, `socket` can override the server base URL. Each live player uses one socket, even with several cameras. Downloads and TARF parsing are shared. Players keep separate replay state, cuts, colors, animated materials and draw buffers.
 
-A view has `id`, `player`, optional `rect`, `visible`, `renderScale` and `camera`. `rect` is `[x,y,width,height]` in **normalized canvas coordinates**, with `(0,0)` at the top left. Values must fit inside `[0,1]`, with positive width/height. Later views draw over earlier views when rectangles overlap. `renderScale` (0.1–2) overrides that player's `pixelRatio` for this perspective.
+A view has `id`, `player`, optional `rect`, `visible`, `renderScale`, `camera`, `waitingText`, `background` and `textColor`. `rect` is `[x,y,width,height]` in **normalized canvas coordinates**, with `(0,0)` at the top left. Values must fit inside `[0,1]`, with positive width/height. Later views draw over earlier views when rectangles overlap. `renderScale` (0.1–2) overrides that player's `pixelRatio` for this perspective. `waitingText` (at most 200 characters), `background` and `textColor` (CSS colours) stand in while the view's player has nothing on screen or has ended.
 
 Cameras are independent of replay ownership:
 
@@ -144,11 +146,11 @@ See [recorded example](../web/examples/compositor-recorded.json), [TA live examp
 `replayx:state` sends `{version:1,state}` at most four times per second. `replayx:get-state` returns an immediate result with `state` and the effective global settings. `state` contains:
 
 - `compositor:true`, `ready`, `audioReady`, `playing`, `time`, `duration`, `rate`, `audio`, `muted`, `audioBlocked`, `buffering`, `mapHash`, `map`, `beat`. `map` contains `{title,subtitle,author,mapper}`; `beat` uses the selected player’s actual beat-time conversion.
-- `players`: `{id,playerId,platformIds,status,error,time,duration,mapHash,environment,score,sabers}`. Failed players remain in the list. Status is `loading`, live connection status, `ready`, `playing` or `error`.
+- `players`: `{id,playerId,platformIds,status,error,time,duration,mapHash,environment,score,sabers}`. Failed players remain in the list. Status is `loading`, live connection status, `ready`, `playing`, `ended` (played to its last frame) or `error`.
 - `views`: visible `{id,player,rect}` definitions.
 - `diagnostics`: device/audio/target counts, prepared/rendered frame counters and JS/GPU asset-cache hits/misses.
 
-`replayx:scores` sends `{version:1,players:[{id,playerId,platformIds,score,time}]}` at `scores.rateHz`. Scores are sampled from the last rendered replay frame, so the numbers follow the visible pose. A hidden or not-yet-drawn player has `score:null`. Fields are `score`, `maxScore`, `multiplier`, `multiplierProgress`, `combo`, `maxCombo`, `mistakes`, `accuracy`, `energy`, `fullComboAccuracy`; accuracies/energy are 0–1. This is replay-derived scoring, not a separate authoritative tournament score feed.
+`replayx:scores` sends `{version:1,players:[{id,playerId,platformIds,score,time}]}` at `scores.rateHz`. Scores are sampled from the last rendered replay frame, so the numbers follow the visible pose. A hidden or not-yet-drawn player has `score:null`. Fields are `score`, `maxScore` (both with modifiers applied), `multiplier`, `multiplierProgress`, `combo`, `maxCombo`, `mistakes`, `accuracy`, `energy`, `fullComboAccuracy`, and TournamentAssistant's counters `notesMissed`, `badCuts`, `bombHits`, `wallHits`, `goodCuts` and `songPosition`; accuracies/energy are 0–1. This is replay-derived scoring, not a separate authoritative tournament score feed.
 
 ## ChroViewer packets
 
