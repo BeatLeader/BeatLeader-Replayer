@@ -383,6 +383,7 @@ function embedLoad(source, startTime = 0) {
 }
 
 async function embedConfigure(config) {
+	if (config.compositor) throw new Error('open /?compositor=1 to configure compositor players and views');
 	if (config.settings) settings.setPage(config.settings);
 	if (config.view) {
 		if (config.view.hideUI !== undefined) document.documentElement.classList.toggle('embed-hide-ui', config.view.hideUI);

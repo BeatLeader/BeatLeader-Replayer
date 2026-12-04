@@ -1,6 +1,7 @@
 // The public browser control API. It accepts commands from any window and origin. Each sender receives its own
 // acknowledgement; ready/state events are sent to the parent and to windows which have sent a command.
 import {defaults} from './settings.js';
+import {validateCompositor} from './compositor-protocol.js';
 
 export const EMBED_VERSION = 1;
 const commands = new Set(['ping', 'configure', 'config-url', 'load', 'settings', 'transport', 'get-state', 'go-live', 'stop']);
@@ -90,8 +91,9 @@ export function validateSource(value, base) {
 export function validateConfig(value, base) {
 	if (!object(value)) throw new Error('configuration must be an object');
 	if (value.version !== undefined && value.version !== EMBED_VERSION) throw new Error('unsupported configuration version');
-	for (const key of Object.keys(value)) if (!['version', 'settings', 'source', 'transport', 'view', 'showcase'].includes(key)) throw new Error(`unknown configuration field ${key}`);
+	for (const key of Object.keys(value)) if (!['version', 'settings', 'source', 'transport', 'view', 'showcase', 'compositor'].includes(key)) throw new Error(`unknown configuration field ${key}`);
 	const out = {version: EMBED_VERSION};
+	if (own(value, 'compositor')) out.compositor = validateCompositor(value.compositor, base);
 	if (own(value, 'settings')) out.settings = validateSettings(value.settings);
 	if (own(value, 'source')) out.source = validateSource(value.source, base);
 	if (own(value, 'transport')) out.transport = validateTransport(value.transport);
