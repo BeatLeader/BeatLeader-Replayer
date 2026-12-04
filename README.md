@@ -31,11 +31,16 @@ cargo run --release -p bsr-app
 
 Tests: `cargo test --release --workspace`, and `node tools/<name>-tests.mjs` for the page's scripts.
 
+## Docker
+
+Run `docker compose up --build -d`, then open `http://127.0.0.1:8080/`. See [Docker setup](docs/docker.md) for ports, configuration mounts and public HTTPS hosting.
+
 ## Browser integrations
 
 Open TARF recordings with `?tarfPath=<URL>` or the file picker, and TA live streams with
 `?liveSource=ta&playerId=<ID>`. Use `?config=<JSON URL>` or browser messages for a full setup.
 
+- [Compositor: players, cameras, transparent embedding and shared audio](docs/compositor.md)
 - [Browser messages and configuration](docs/postmessage_protocol.md)
 - [Query parameters](docs/query_parameters.md)
 - [TARF files](docs/tarf.md) and [TA live streams](docs/ta_live.md)
