@@ -48,6 +48,23 @@ A successful acknowledgement looks like this:
 
 `ok: true` means the request was accepted. Loading continues in the background; wait for `ready` in the state events before treating a replay as loaded. Invalid requests return `ok: false` with an `error`. Loading failures appear in later state events. Unknown message types are ignored.
 
+## Updating settings
+
+Send `replayx:settings` for changes made in an overlay editor. This keeps the iframe, replay, clock and compositor in place. Do not change the iframe URL or resend a source just to change graphics or colors.
+
+```js
+{type: 'replayx:settings', version: 1, requestId: 'quality',
+ settings: {fpsLimit: 45, pixelRatio: 0.6}}
+// Compositor only: patch one player's overrides and keep the other players untouched.
+{type: 'replayx:settings', version: 1, requestId: 'red-sabers', playerId: 'red',
+ settings: {customSaberEnabled: true, customSaberUrl: 'https://assets.example.com/red.saber'}}
+{type: 'replayx:get-state', version: 1, requestId: 'red-settings', playerId: 'red'}
+```
+
+`playerId` here is the compositor player's `id`, not a Steam ID. Without it, settings apply globally. Unknown IDs and player-scoped requests to the single viewer return an error. Scoped settings merge by key; scoped `get-state` returns that player's effective settings and echoes `playerId`.
+
+Most settings apply immediately. Changing environment or saber assets loads those assets in the background. `downloadFilesFirst` affects later source loads; `firefoxCanvas` is a startup option and still needs a reload. Setting a global value does not remove a player's explicit override.
+
 ## Configuration
 
 A JSON file contains the same object as `config` in a message. Load one with `?config=/broadcast.json`. It takes the place of the URL's initial source and supplies settings before GPU creation. File references resolve against the final configuration URL after redirects; message references resolve against the viewer page.
@@ -128,6 +145,6 @@ The older BeatLeader overlay API remains available with `?overlay=1` in an ifram
 
 Host commands are `ping`, `open`, `collapse`, `expand`, `close` and `host`. `open` accepts `scoreId`, `link`, `playlist`, `live`, or `preview: {id | hash, difficulty?, mode?}`, plus optional `time` **in milliseconds** and `mode: 'expanded' | 'collapsed'`. Entering/leaving BeatLeader live mode can reload the page. `host.capabilities: ['glass']` enables the shared backdrop effect. Replies are `ready`, `layout`, `score`, `navigate`, `closeRequest` and `closed`. Layout regions contain CSS-pixel `{id, x, y, w, h, r}` boxes, viewport dimensions and optional glass data. The full clipping/glass fields remain documented at the top of [web/overlay.js](../web/overlay.js).
 
-Use `replayx:*` commands for single-view control. ChroViewer compositor packets are a separate protocol; this page does not handle anticheat report files.
+The compositor accepts the ChroViewer compositor and multiview packets listed in [compositor.md](compositor.md#chroviewer-packets). Use `replayx:*` for new integrations. Anticheat report files are not supported.
 
 For uploaded sabers, use `customSaberEnabled` and `customSaberUrl`. [Custom saber bundles](custom_sabers.md) covers storage, conversion and map-assignment priority.

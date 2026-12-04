@@ -41,7 +41,7 @@ Wait for `replayx:ready`, then send configuration. A `replayx:result` reply conf
 
 ## Configuration
 
-All fields in `config.compositor` are optional on an update. Omitted fields keep their values. Shared settings merge by key; a supplied player's settings object replaces that player's overrides.
+All fields in `config.compositor` are optional on an update. Omitted fields keep their current values. Shared settings merge by key. In `configure`, a player's `settings` object replaces that player's overrides; use the scoped `settings` command below to patch individual keys.
 
 | Field | Meaning |
 | --- | --- |
@@ -115,6 +115,20 @@ The compositor accepts `ping`, `configure`, `config-url`, `settings`, `transport
 
 For live playback the audio owner's recording supplies the map and clock. Healthy players on that map share the slowest buffered edge, including offsets. Temporary starvation or a recorded TA pause holds the shared clock, preserving alignment and the single audio voice. Refill resumes it. Ordinary drift adjusts playback by at most 5%; it does not repeatedly replace the song. `replayx:go-live` explicitly seeks back to the live delay. A manual transport seek stops automatic following until go-live. A player on another live map waits without drawing until the owner's map matches; it cannot play a second song. A new recording resets that player's live state; the audio owner's new recording loads one new song. Offline players do not prevent active live players from starting.
 
+### Updating one player
+
+Use a scoped settings packet to change one person without rebuilding the player list:
+
+```js
+{type: 'replayx:settings', version: 1, requestId: 'red-quality', playerId: 'red',
+ settings: {pixelRatio: 0.5, customSaberEnabled: true, customSaberUrl: '/sabers/red.saber'}}
+{type: 'replayx:get-state', version: 1, requestId: 'red-settings', playerId: 'red'}
+```
+
+These patch existing overrides. Players, sources, camera targets and the song stay in place. A global `settings` packet has no `playerId`; per-player overrides continue to win. To replace or clear all of a player's overrides, use `configure` with the full membership list and `settings: {}` for that player.
+
+Two players using the same resolved saber URL share the download and conversion. Different URLs can choose different sabers. Each player's `sabers` state reports `{status, name, author, url, error}`; a failed replacement keeps the old model and reports the error. A successful command reply arrives before asset loading finishes.
+
 ## Configuration file
 
 Use `/?config=https%3A%2F%2Fexample.com%2Fmatch.json` or `/compositor.html?config=./match.json`. The root viewer detects a `compositor` configuration and opens the compositor entry point. The file is the same `config` object used in a message, with optional `version:1`; all source URLs resolve relative to the final configuration-file URL after redirects.
@@ -130,7 +144,7 @@ See [recorded example](../web/examples/compositor-recorded.json), [TA live examp
 `replayx:state` sends `{version:1,state}` at most four times per second. `replayx:get-state` returns an immediate result with `state` and the effective global settings. `state` contains:
 
 - `compositor:true`, `ready`, `audioReady`, `playing`, `time`, `duration`, `rate`, `audio`, `muted`, `audioBlocked`, `buffering`, `mapHash`, `map`, `beat`. `map` contains `{title,subtitle,author,mapper}`; `beat` uses the selected player’s actual beat-time conversion.
-- `players`: `{id,playerId,platformIds,status,error,time,duration,mapHash,environment,score}`. Failed players remain in the list. Status is `loading`, live connection status, `ready`, `playing` or `error`.
+- `players`: `{id,playerId,platformIds,status,error,time,duration,mapHash,environment,score,sabers}`. Failed players remain in the list. Status is `loading`, live connection status, `ready`, `playing` or `error`.
 - `views`: visible `{id,player,rect}` definitions.
 - `diagnostics`: device/audio/target counts, prepared/rendered frame counters and JS/GPU asset-cache hits/misses.
 

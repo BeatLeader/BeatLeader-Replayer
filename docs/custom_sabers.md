@@ -40,7 +40,9 @@ viewer.contentWindow.postMessage({
 
 Set a saber URL in global settings for a shared default, or in a player's settings for an individual choice. The same resolved URL is fetched and converted once per page. All cameras for that player use the selected model. Local uploads are scoped to browser origin and storage policy; hosted files work across separate viewer pages when CORS permits.
 
-A settings reply confirms acceptance. Saber loading finishes asynchronously. Use `__bsr.customSabers` in the viewer or `__bsr.players.get(id).customSabers` in the compositor for progress. `player.saber_report()` includes metadata, warnings, shader counts, setup timings and draw details.
+A settings reply confirms acceptance, not completion of the saber load. Read `state.sabers` in the single viewer or `state.players[].sabers` in the compositor for `{status, name, author, url, error}`. Status is `default`, `converting`, `loading`, `active` or `error`; a failed replacement can keep status `active` with an error because the previous model is still in use. For GPU details, call `player.saber_report()` in the developer console.
+
+For a compositor player, send the same `replayx:settings` packet with `playerId: 'red'`. It merges those keys into that player's settings without changing membership, reloading the replay or restarting audio. Omit `playerId` for a shared default. The parent overlay can expose its own file picker later and supply a hosted or same-origin blob URL.
 
 ## Testing original bundles
 

@@ -13,7 +13,7 @@ The socket receives binary protobuf `ReplayStreamPacket` messages from `protocol
 
 Playback buffers 1.5 song seconds before starting, holds at the received edge, and follows it until the viewer seeks. A `Go live` command returns to that delay. Pause packets hold the transport at their song time. End packets finalize the replay and its clear/fail/quit state. Browser audio permission can still require a click; accepting a message cannot grant Web Audio permission.
 
-The adapter does not apply every TA extension or authoritative score/combo/energy event. BeatLeader streams use their own socket protocol. Separate iframe viewers have independent clocks.
+The adapter does not apply every TA extension or authoritative score/combo/energy event. BeatLeader streams use their own socket protocol. For several synchronized replay cameras, use the [compositor](compositor.md), which owns the shared clock and audio.
 
 `tools/fixtures/ta-live-start.bin` is a captured production start packet. It covers TA's `PC` platform label, which must be translated to a canonical BSOR platform name before decoding the info section. Use `tools/ta-live-check.mjs` with a streaming player to check current server playback.
 
