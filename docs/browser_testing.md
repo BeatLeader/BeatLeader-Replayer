@@ -66,3 +66,23 @@ node tools/ta-live-check.mjs <player-id> wss://server.tournamentassistant.net:86
 The optional directory stores received binary packets. Exit 0 requires a real start packet and motion frames; exit 2 means no replay arrived during the 15-second window. An idle-channel connection is not a playback pass. Active production playback was verified on 2026-12-04 for player `76561198373666538` through Chromium/WebGPU: the rendered clock, packet sequences and received frame counts advanced without replay errors. The captured start-packet regression test covers the `PC` platform-label issue that prevented info decoding.
 
 The Windows replay-catalog tests need their external catalog and environment assets and are ignored by default. Windows OBS/Spout output is not covered by the browser suites.
+
+
+## Compositor
+
+Open `/examples/compositor.html` for a checkerboard parent with real recorded/live examples, or `/?config=/examples/compositor-recorded.json` directly. Gaps between POVs must show the checkerboard. Live examples depend on the named player actually streaming.
+
+```sh
+node tools/compositor-tests.mjs
+PUPPETEER_MODULE=/path/to/puppeteer-core CHROME_PATH=/path/to/chrome node tools/compositor-browser-tests.mjs http://127.0.0.1:3020/
+```
+
+The compositor suite checks transparent pixels outside POVs, two cameras sharing one simulation, playback and offsets, 2/6/8 players, audio handover, focus, resize and cleanup. It logs resolution, frame times and cache counters so results can be compared on the same machine and settings.
+
+
+```sh
+PUPPETEER_MODULE=/path/to/puppeteer-core CHROME_PATH=/path/to/chrome node tools/compositor-embed-tests.mjs http://127.0.0.1:3020/
+PUPPETEER_MODULE=/path/to/puppeteer-core CHROME_PATH=/path/to/chrome node tools/compositor-live-browser-tests.mjs http://127.0.0.1:3020/
+```
+
+The embed suite uses different parent/viewer origins and an opaque-origin sibling, then tests existing ChroViewer config/transport packets and root configuration-file startup. The live suite needs `ws` (included by puppeteer-core); it delivers unchanged captured production TA packets over a real local WebSocket and loads their actual map/audio. It checks advancing motion, two cameras using one socket/audio owner, starvation holding the song clock and source cleanup. Controlled delivery timing makes this reproducible even when the real production player is offline. `/examples/compositor-live.json` connects to the actual production TA server instead.

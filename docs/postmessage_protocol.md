@@ -1,5 +1,7 @@
 # Browser control
 
+Use the [compositor](compositor.md) when you need several replays or several cameras on one replay. Open `/compositor.html` or `/?compositor=1`. Space outside the POV rectangles is transparent.
+
 ReplayX accepts commands from any window or origin and can be embedded on any site. Send JavaScript objects, not JSON strings. Files fetched from another host still need CORS headers.
 
 Wait for `replayx:ready`, then send:

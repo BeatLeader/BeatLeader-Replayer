@@ -16,3 +16,6 @@ Playback buffers 1.5 song seconds before starting, holds at the received edge, a
 The adapter does not apply every TA extension or authoritative score/combo/energy event. BeatLeader streams use their own socket protocol. Separate iframe viewers have independent clocks.
 
 `tools/fixtures/ta-live-start.bin` is a captured production start packet. It covers TA's `PC` platform label, which must be translated to a canonical BSOR platform name before decoding the info section. Use `tools/ta-live-check.mjs` with a streaming player to check current server playback.
+
+
+`tools/fixtures/ta-live-captured.bin` holds 55 captured production packets for player `76561198373666538`, stream `ta-pc-5c31d260d5b741aeb3c95619a2c40834`. Each has a four-byte little-endian length prefix. The start packet is followed by chunks 553–606, covering about 146.865–161.254 seconds on map `48464C8EAB7624752B51E9782D0BE4F3D5650C06`. SHA-256: `9cac5e21e440533491b5aa0b8074415eb698674627befc9866ce6011d0af8af7`. The live browser test sends these packets over a local WebSocket and loads their map/audio. It delays delivery to check buffering and resumption, so the test also works when the production player is offline.

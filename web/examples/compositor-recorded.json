@@ -1,0 +1,64 @@
+{
+	"version": 1,
+	"compositor": {
+		"players": [
+			{
+				"id": "red",
+				"name": "Red player",
+				"side": 0,
+				"source": {
+					"kind": "tarf",
+					"path": "/fixtures/ta-captured.tarf"
+				}
+			},
+			{
+				"id": "blue",
+				"name": "Blue player",
+				"side": 1,
+				"source": {
+					"kind": "tarf",
+					"path": "/fixtures/ta-captured.tarf"
+				},
+				"settings": {
+					"colorOverride": true,
+					"saberAColor": "#ffbb33",
+					"saberBColor": "#33eecc"
+				}
+			}
+		],
+		"views": [
+			{
+				"id": "red-pov",
+				"player": "red",
+				"rect": [
+					0,
+					0,
+					0.49,
+					1
+				]
+			},
+			{
+				"id": "blue-pov",
+				"player": "blue",
+				"rect": [
+					0.51,
+					0,
+					0.49,
+					1
+				]
+			}
+		],
+		"audio": "red",
+		"settings": {
+			"fpsLimit": 60,
+			"pixelRatio": 0.75,
+			"mirrorQuality": "off"
+		},
+		"transport": {
+			"playing": false,
+			"time": 15,
+			"volume": 0.5,
+			"hitsoundVolume": 0.3
+		}
+	}
+}

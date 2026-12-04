@@ -8,6 +8,8 @@ Examples below are relative to the viewer root. `/fixtures/ta-captured.tarf` is 
 
 | Parameter | Description | Example |
 | --- | --- | --- |
+| `compositor` | `1` opens the compositor shell with a transparent background; configure players/views by messages or configuration file. | `?compositor=1` |
+| `multiview` | `1` is the legacy alias for `compositor=1`. New integrations should use compositor. | `?multiview=1` |
 | `config` | JSON configuration URL/path. Replaces initial source selection from other parameters; relative references inside it use the file's URL. | `?config=/examples/tarf.json` |
 | `tarfPath` | TARF replay URL/path. Uses its embedded map or downloads the map by hash. Optional `map` supplies a ZIP override. | `?tarfPath=/fixtures/ta-captured.tarf` |
 | `tarfpath` | Lowercase alias of `tarfPath`. | `?tarfpath=/recordings/play.tarf` |
