@@ -151,8 +151,15 @@ function state() {
 		duration: duration(),
 		rate: baseRate,
 		mapHash: mapHash(owner) || null,
-		map: owner?.info ? {title: owner.info.song || '', subtitle: '', author: '', mapper: owner.info.mapper || ''} : null,
-		beat: 0,
+		map: owner?.session
+			? {
+					title: owner.session.songName || '',
+					subtitle: owner.session.songSubName || '',
+					author: owner.session.songAuthor || '',
+					mapper: owner.session.mapper || ''
+				}
+			: null,
+		beat: owner?.ready ? owner.player.time_to_beat(clock() + owner.offset) : 0,
 		audio: owner?.id || null,
 		muted: config.audio === null,
 		audioBlocked: context.state !== 'running',
@@ -160,7 +167,7 @@ function state() {
 		players: [...players.values()].map((p) => ({
 			id: p.id,
 			platformIds: p.spec.platformIds || [],
-			playerId: p.source?.playerId || p.info?.replay?.playerID || null,
+			playerId: p.source?.playerId || p.info?.replay?.playerId || p.info?.replay?.playerID || null,
 			status: p.error ? 'error' : p.ready ? (song.playing && p.drawn ? 'playing' : 'ready') : p.live?.status || 'loading',
 			error: p.error || null,
 			time: p.time,
@@ -368,7 +375,7 @@ class Entry {
 			ready: (session) => {
 				if (!valid()) return;
 				this.session = session;
-				this.duration = session.duration || session.songDuration || 0;
+				this.duration = session.duration || session.songDuration || session.replayEnd || 0;
 				this.switches.session();
 				this.colors.apply();
 				this.mapSettings.load();
@@ -586,6 +593,7 @@ function syncAudio() {
 			if (serial !== audioSerial || disposed) return;
 			loadingAudio = false;
 			owner.duration = song.duration || owner.duration;
+			for (const entry of players.values()) if (mapHash(entry) === mapHash(owner)) entry.duration = song.duration || entry.duration;
 			const at =
 				owner.live && following ? Math.max(owner.live.first || 0, (owner.live.edge || 0) - owner.live.delay) : pendingTime + owner.offset;
 			pendingTime = Math.max(0, at - owner.offset);

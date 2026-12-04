@@ -106,6 +106,9 @@ try {
 	let state = (await command('get-state', {})).state;
 	assert.equal(state.ready, true, JSON.stringify(state));
 	assert.equal(state.diagnostics.devices, 1);
+	assert(state.beat > 0, 'state reports the actual beat');
+	assert(state.map.title, 'state includes the loaded map title');
+	assert(state.players[0].playerId, 'state retains replay player identity');
 	assert.equal(state.diagnostics.audioTracks, 1);
 	await page.waitForFunction(() => window.__bsr.rendered > 10);
 	const before = await page.evaluate(() => ({p: __bsr.prepared, r: __bsr.rendered}));
