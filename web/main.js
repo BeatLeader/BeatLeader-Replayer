@@ -2155,7 +2155,7 @@ async function main() {
 			const scene = l && l.session && !l.preview && !settings.get('interpolateFrames') ? player.frame_time(t) : t;
 			// a switch until its session is set up: the canvas keeps the last frame (the player has no session to draw)
 			if (!(l && (l.swap || l.keepCanvas) && !l.session)) {
-				hitScores.frame(scene, !!(l && l.session) && !l.preview);
+				hitScores.frame(scene, !!(l && l.session) && !l.preview && settings.get('lightshowMode') !== 'full-lightshow');
 				player.frame(scene);
 			}
 		} catch (e) {

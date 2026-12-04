@@ -340,7 +340,7 @@ export class Hud {
 		const now = performance.now();
 		const s = this.settings.settings;
 		const hud = ui.session && !ui.preview ? this.player.score_hud() : null;
-		const showHud = !!hud && hud.length > 0 && s.showHud;
+		const showHud = !!hud && hud.length > 0 && s.showHud && s.lightshowMode !== 'full-lightshow';
 		if (showHud) {
 			const misses = hud[6];
 			this.score.setText(String(Math.round(hud[0])).replace(/(\d)(?=(\d{3})+$)/g, '$1 '));

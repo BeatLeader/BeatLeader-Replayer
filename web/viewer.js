@@ -41,7 +41,7 @@ export class ViewerSwitches {
 			if (key === null || key === 'envParts') this.applyParts();
 			if (key === null || (key && key.startsWith('orthographic'))) this.applySideViews();
 			if (key === null || CHROMA_KEYS.includes(key)) this.applyChroma();
-			if (key === null || OBJECT_KINDS.some(k => k[1] === key)) this.applyObjects();
+			if (key === null || key === 'lightshowMode' || OBJECT_KINDS.some(k => k[1] === key)) this.applyObjects();
 		});
 		this.apply();
 		this.applyGame();

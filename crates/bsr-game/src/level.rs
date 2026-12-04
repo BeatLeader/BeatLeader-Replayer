@@ -291,6 +291,9 @@ pub struct NoteDef {
 
 #[derive(Clone, Debug)]
 pub struct ObstacleDef {
+    /// Visibility classes computed once from the source object and its tracks, never from an animated frame.
+    pub decorative: bool,
+    pub non_interactable: bool,
     pub beat: f32,
     pub time: f32,
     pub duration: f32,
@@ -1532,7 +1535,11 @@ impl Level {
             if let Some(len) = noodle.as_ref().filter(|_| mods.noodle).and_then(|n| n.size[2]) {
                 init_length = st(d(len) * 0.6f32 as f64);
             }
+            let noodle_ref = noodle.as_ref().filter(|_| mods.noodle);
+            let heck_ref = heck.as_deref().filter(|_| mods.noodle);
             obstacles.push(ObstacleDef {
+                decorative: decorative_wall_with_heck(o.fake, noodle_ref, heck_ref, move_offset.x, w),
+                non_interactable: o.fake || !wall_can_become_interactable(noodle_ref, heck_ref),
                 beat: o.beat,
                 time,
                 duration,
@@ -1971,14 +1978,12 @@ impl Level {
 
     /// [`decorative_wall_with_heck`] (Noodle's data and tracks only on a Noodle map).
     pub fn wall_is_decorative(&self, i: usize) -> bool {
-        let heck = self.heck.as_deref().filter(|_| self.mods.noodle);
-        self.obstacles.get(i).is_some_and(|o| decorative_wall_with_heck(o.fake, o.overrides.noodle.as_deref().filter(|_| self.mods.noodle), heck, o.move_offset.x, o.obstacle_width))
+        self.obstacles.get(i).is_some_and(|o| o.decorative)
     }
 
     /// Whether wall `i` is strictly non-interactable (fake or permanently uninteractable Noodle wall).
     pub fn wall_is_non_interactable(&self, i: usize) -> bool {
-        let heck = self.heck.as_deref().filter(|_| self.mods.noodle);
-        self.obstacles.get(i).is_some_and(|o| o.fake || !wall_can_become_interactable(o.overrides.noodle.as_deref().filter(|_| self.mods.noodle), heck))
+        self.obstacles.get(i).is_some_and(|o| o.non_interactable)
     }
 
     pub fn event_note(&self, event: usize) -> Option<u32> {

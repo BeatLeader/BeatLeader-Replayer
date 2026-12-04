@@ -485,7 +485,9 @@ pub mod hidden {
     pub const HEADSET: u32 = 64;
     /// bsr_game::level::decorative_wall: fake, Noodle-uninteractable, wholly outside the grid.
     pub const DECOR_WALLS: u32 = 128;
-    pub const ALL: u32 = 255;
+    /// Every wall that can interact with the player, including walls outside the four lanes.
+    pub const INTERACTABLE_WALLS: u32 = 256;
+    pub const ALL: u32 = 511;
 
     use bsr_game::timerow::GameplayType;
 
@@ -1994,8 +1996,15 @@ impl ObjectRenderer {
             )
         };
         let scheme_wall = wall_colors(colors.obstacle);
-        let wall_bits = hidden_kinds & (hidden::WALLS | hidden::DECOR_WALLS);
-        let wall_hidden = |o: &bsr_game::ObstacleState| wall_bits != 0 && hidden_kinds & (if level.wall_is_decorative(o.obstacle as usize) { hidden::DECOR_WALLS } else { hidden::WALLS }) != 0;
+        let wall_bits = hidden_kinds & (hidden::WALLS | hidden::DECOR_WALLS | hidden::INTERACTABLE_WALLS);
+        let wall_hidden = |o: &bsr_game::ObstacleState| {
+            if wall_bits == 0 {
+                return false;
+            }
+            let i = o.obstacle as usize;
+            (wall_bits & hidden::INTERACTABLE_WALLS != 0 && !level.wall_is_non_interactable(i))
+                || wall_bits & (if level.wall_is_decorative(i) { hidden::DECOR_WALLS } else { hidden::WALLS }) != 0
+        };
         for o in frame.obstacles.iter().filter(|o| !wall_hidden(o)) {
             if self.only_walls.is_some_and(|(a, b)| o.obstacle < a || o.obstacle > b) {
                 continue;

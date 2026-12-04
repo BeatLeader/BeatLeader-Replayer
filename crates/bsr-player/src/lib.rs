@@ -2438,7 +2438,7 @@ impl Player {
     }
 
     /// The viewer's object switches (draw-only: 1 notes, 2 bombs, 4 chains, 8 arcs, 16 walls in the grid, 32 sabers and
-    /// their trails, 64 the headset, 128 the decorative walls): the kinds left out of every view from the next frame,
+    /// their trails, 64 the headset, 128 the decorative walls, 256 every potentially interactable wall): the kinds left out of every view from the next frame,
     /// with their own visuals. The session plays on underneath (cuts, sounds, scores, the environment's reactions).
     /// 0 = everything drawn; kept across sessions.
     pub fn set_hidden_objects(&mut self, hidden: u32) {

@@ -183,9 +183,10 @@ export class HitSounds {
 		this.under = null;
 		this.seekReset = true;
 		this.log = [];
-		this.setVolume(volumeLevels(k => settings.get(k)).hit);
+		const volume = () => settings.get('lightshowMode') === 'full-lightshow' ? 0 : volumeLevels(k => settings.get(k)).hit;
+		this.setVolume(volume());
 		settings.onChange((s, key) => {
-			if (key === null || key === 'volume' || key === 'hitSoundMix') this.setVolume(volumeLevels(k => settings.get(k)).hit);
+			if (key === null || key === 'volume' || key === 'hitSoundMix' || key === 'lightshowMode') this.setVolume(volume());
 			if (key === null || key === 'realHitsounds') this.refreshTimes(true);
 			if (key === null || key === 'hitSoundChoice' || key === 'hitSound' || key === 'badCutSound') this.refreshBuffer();
 		});

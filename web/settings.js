@@ -131,6 +131,7 @@ export function defaults() {
 		chromaNoteColorsDisabled: false,
 		// the walls the map preview's Zen Mode keeps: 'none' (the game's), 'decor', 'all' (Chroma's Force Zen Mode Walls)
 		zenWalls: 'none',
+		lightshowMode: 'full',
 		colorOverride: false,
 		colorOverrideType: 'all',
 		colorPreset: 'thefirst',

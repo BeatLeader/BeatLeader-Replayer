@@ -62,7 +62,8 @@ export function viewPage(view) {
 
 // a switch set to false hides its kind
 export function hiddenMask(get) {
-	return OBJECT_KINDS.reduce((m, [, key, bit]) => (get(key) === false ? m | bit : m), 0);
+	const mask = OBJECT_KINDS.reduce((m, [, key, bit]) => (get(key) === false ? m | bit : m), 0);
+	return get('lightshowMode') === 'full-lightshow' ? mask | 1 | 2 | 4 | 8 | 32 | 64 | 256 : mask;
 }
 
 export function hiddenNames(get) {

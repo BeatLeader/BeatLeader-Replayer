@@ -105,6 +105,30 @@ fn preview(map: &LoadedMap, mode: &str, zen: Option<ZenMode>) -> (Level, Replay)
 }
 
 #[test]
+fn strict_walls_exclude_tracks_that_can_restore_interaction() {
+    let beatmap = r#"{"version":"3.3.0","colorNotes":[],"bombNotes":[],"basicBeatmapEvents":[],
+        "obstacles":[
+            {"b":4,"x":0,"y":0,"d":1,"w":1,"h":5,"customData":{"uninteractable":true}},
+            {"b":5,"x":0,"y":0,"d":1,"w":1,"h":5,"customData":{"uninteractable":true,"track":"animated"}},
+            {"b":6,"x":0,"y":0,"d":1,"w":1,"h":5,"customData":{"uninteractable":true,"track":"path"}},
+            {"b":7,"x":5,"y":0,"d":1,"w":1,"h":5}],
+        "customData":{"customEvents":[
+            {"b":0,"t":"AnimateTrack","d":{"track":"animated","duration":1,"interactable":[[0,0],[1,1]]}},
+            {"b":0,"t":"AssignPathAnimation","d":{"track":"path","interactable":[[0,0],[1,1]]}}]}}"#;
+    let map = load(beatmap, r#""_requirements":["Noodle Extensions"]"#);
+    let (all, _) = preview(&map, "Standard", None);
+    assert_eq!(all.obstacles.len(), 4);
+    assert!(all.wall_is_non_interactable(0));
+    assert!(!all.wall_is_non_interactable(1));
+    assert!(!all.wall_is_non_interactable(2));
+    assert!(!all.wall_is_non_interactable(3));
+    assert!(all.wall_is_decorative(3));
+    let (strict, _) = preview(&map, "Standard", Some(ZenMode { walls: ZenWalls::NonInteractable }));
+    assert_eq!(strict.obstacles.len(), 1);
+    assert_eq!(strict.obstacles[0].beat, 4.0);
+}
+
+#[test]
 fn zen_transform_drops_the_objects() {
     let m = map();
     let (cut, cut_replay) = preview(&m, "Standard", None);
