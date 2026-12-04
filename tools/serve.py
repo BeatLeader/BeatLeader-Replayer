@@ -31,6 +31,7 @@ import urllib.request
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.normpath(os.path.join(HERE, "..", "web"))
 CATALOG = os.path.normpath("D:/bsq-perf/pcref/webparity")
+FIXTURES = os.path.join(HERE, "fixtures")
 
 PROXY_HOSTS = re.compile(r"^([a-z0-9-]+\.)*(beatleader\.(com|xyz|net|pro)|beatsaver\.com|totalbs\.dev)$")
 PROXY_PASS_HEADERS = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified")
@@ -164,6 +165,13 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     }
 
     def translate_path(self, path):
+        fixture_path = urllib.parse.urlsplit(path).path
+        if fixture_path.startswith("/fixtures/"):
+            relative = urllib.request.url2pathname(fixture_path[len("/fixtures/"):])
+            full = os.path.abspath(os.path.join(FIXTURES, relative))
+            if os.path.commonpath([os.path.abspath(FIXTURES), full]) == os.path.abspath(FIXTURES):
+                return full
+            return os.path.join(FIXTURES, "not-found")
         p = path.split("?", 1)[0]
         if p.startswith("/catalog/"):
             rel = urllib.request.url2pathname(p[len("/catalog/"):])

@@ -22,6 +22,7 @@
 //   [--trace <file.json>]  a Chrome performance trace from the page load to playback (tools/longtasks.py)
 //   [--host]       the URL embeds the player (web/overlay-test.html): the player is the iframe whose URL has overlay=1;
 //                  playback, stats and --eval there, clicks / keys / the mouse in the page
+//   CHROME_PATH and PUPPETEER_MODULE select a local Chromium executable and puppeteer-core installation.
 //   [--script <file.js>]  after sampling: a Node module exporting async (page, {player, args, log}) => result, printed
 //                  as "script: <json>"
 //   [--net]        CDP request log: at the end (also after a failure) "net:" with the count, the open requests (age,
@@ -30,7 +31,7 @@
 //   [--loadTimeout <s>]  the page's load event (default 60)
 //   [--backgroundThrottling]  keep Chrome's throttling of hidden pages (puppeteer turns it off)
 //   [--pidFile <file>]  Chrome's PID written there   [--chromeArgs "<flags>"]  extra Chrome flags
-const puppeteer = require('C:/Users/vikto/Documents/BSDlcConverter/BeatSaber-Web-Replays/tools/headless-probe/node_modules/puppeteer-core');
+const puppeteer = require(process.env.PUPPETEER_MODULE || 'puppeteer-core');
 const path = require('path');
 const fs = require('fs');
 
@@ -49,7 +50,7 @@ const PROFILE = args.profile ? path.resolve(String(args.profile)) : path.join(pr
 
 (async () => {
 	const browser = await puppeteer.launch({
-		executablePath: 'C:/Program Files/Google/Chrome/Application/chrome.exe',
+		executablePath: process.env.CHROME_PATH || (process.platform === 'win32' ? 'C:/Program Files/Google/Chrome/Application/chrome.exe' : process.platform === 'darwin' ? '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome' : '/usr/bin/chromium'),
 		headless: 'new',
 		ignoreDefaultArgs: args.backgroundThrottling ? ['--disable-background-timer-throttling', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding'] : [],
 		args: [
@@ -151,7 +152,7 @@ const PROFILE = args.profile ? path.resolve(String(args.profile)) : path.join(pr
 				await new Promise(r => setTimeout(r, 100));
 			}
 		}
-		const replay = !!args.host || /[?&](scoreId|link|map|playlist)=/.test(URL);
+		const replay = !!args.host || /[?&](scoreId|link|map|playlist|tarfPath|tarfpath|taLive|live|config)=/.test(URL);
 		await target.waitForFunction(
 			replay => {
 				const b = window.__bsr;
