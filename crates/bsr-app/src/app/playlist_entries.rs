@@ -227,7 +227,7 @@ impl Board {
     }
 }
 
-/// Per hash for the app's life (None: not on BeatLeader).
+/// Per hash for the app's life (None: not on BeatLeader); a failed request is asked again next time.
 static BOARDS: Mutex<Option<HashMap<String, Option<MapBoards>>>> = Mutex::new(None);
 
 fn boards_cached(hash: &str) -> Option<Option<MapBoards>> {
@@ -326,7 +326,7 @@ impl App {
                     .find(|i| i.id == item)
                     .map(|i| i.hash.clone())
                     .unwrap_or_default();
-                if status.is_none_or(|c| c == 404) {
+                if data.is_some() || status == Some(404) {
                     let cached = data.clone().filter(|d| !d.is_null()).map(json::from_value);
                     if let Ok(mut cache) = BOARDS.lock() {
                         cache

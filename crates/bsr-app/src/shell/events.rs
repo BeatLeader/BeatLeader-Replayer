@@ -244,7 +244,7 @@ impl Shell {
 
     fn mouse_wheel(&mut self, delta: MouseScrollDelta) {
         let shift = self.modifiers.shift_key();
-        let ctrl = self.modifiers.control_key() || self.modifiers.super_key();
+        let ctrl = self.shortcut_modifier();
         let (delta_x, delta_y) = match delta {
             MouseScrollDelta::LineDelta(x, y) => (
                 -f64::from(x) * PIXELS_PER_LINE,

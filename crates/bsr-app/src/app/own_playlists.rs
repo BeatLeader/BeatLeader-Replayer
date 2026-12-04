@@ -9,7 +9,7 @@ use serde_json::{json, Value};
 use super::playlist::item_of_map;
 use super::App;
 use crate::net::json;
-use crate::ui::AddTarget;
+use crate::ui::{AddTarget, Icon};
 
 /// (file, title, maps)
 #[derive(Clone, Debug, Default)]
@@ -125,7 +125,7 @@ impl App {
                     ..
                 }) => (path, title, author, description, items),
                 _ => {
-                    self.notify("That playlist could not be read", None);
+                    self.notify("That playlist could not be read", Some(Icon::ListUl));
                     return;
                 }
             },
@@ -160,7 +160,7 @@ impl App {
             .iter()
             .any(|i| i.hash == hash && i.difficulties == difficulties && i.score_id == target.score)
         {
-            self.notify(&format!("Already in \"{title}\""), None);
+            self.notify(&format!("Already in \"{title}\""), Some(Icon::ListUl));
             return;
         }
         items.push(MapItem {
@@ -177,7 +177,7 @@ impl App {
             pl::write_bplist(&title, &author, &description, &items),
         ) {
             Ok(()) => {
-                self.notify(&format!("Added to \"{title}\""), None);
+                self.notify(&format!("Added to \"{title}\""), Some(Icon::ListUl));
                 self.event("playlistAdd", json!({"file": path.display().to_string(), "hash": target.hash, "difficulty": target.difficulty, "score": target.score, "items": items.len()}));
                 if self.playlist.path.as_ref() == Some(&path) {
                     if let Some(added) = items.pop() {
@@ -185,7 +185,7 @@ impl App {
                     }
                 }
             }
-            Err(e) => self.notify(&format!("Not added: {e}"), None),
+            Err(e) => self.notify(&format!("Not added: {e}"), Some(Icon::ListUl)),
         }
     }
 
@@ -197,7 +197,7 @@ impl App {
         dir: &Path,
     ) {
         let Some(hash) = super::mapview::folder_hash(dir) else {
-            self.notify("That folder holds no map", None);
+            self.notify("That folder holds no map", Some(Icon::ListUl));
             return;
         };
         let info: InfoDat = crate::load::find_file(dir, "Info.dat")

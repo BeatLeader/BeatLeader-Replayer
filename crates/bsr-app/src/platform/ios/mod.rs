@@ -49,7 +49,7 @@ pub(crate) const TRAITS: Traits = Traits {
     ..Traits::DESKTOP
 };
 
-pub(crate) const USER_AGENT_OS: &str = "native";
+pub(crate) const USER_AGENT_OS: &str = "iOS";
 /// The App Store takes no loose dylibs: the module is a framework.
 pub(crate) const REESABERS_MODULE_FILE: &str = "Frameworks/ReeSabers.framework/ReeSabers";
 pub(crate) const OPENED_LINKS_VIA: &str = "scene";

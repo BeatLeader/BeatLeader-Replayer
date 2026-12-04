@@ -197,7 +197,7 @@ impl UiAction {
                 "volume" => Some(Popover::Volume),
                 _ => None,
             }),
-            "picker" => UiAction::PickerOpen(arg != "0"),
+            "picker" if arg != "dismiss" => UiAction::PickerOpen(arg != "0"),
             "move" => UiAction::MoveCursor(pair(arg)),
             "play" | "pause" => UiAction::TogglePlay,
             "seek" => UiAction::Seek(arg.parse().unwrap_or(0.0)),
@@ -320,5 +320,30 @@ impl DialogButton {
             other => return DialogButton::Unknown(other.to_owned()),
         };
         DialogButton::File(file)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{DeviceAction, ScriptStep, UiAction};
+    use crate::platform::TRAITS;
+
+    fn action(text: &str) -> UiAction {
+        ScriptStep::parse(0.0, text.to_owned()).action
+    }
+
+    #[test]
+    fn picker_steps() {
+        assert!(matches!(action("picker:1"), UiAction::PickerOpen(true)));
+        assert!(matches!(action("picker:0"), UiAction::PickerOpen(false)));
+        let dismiss = action("picker:dismiss");
+        if TRAITS.device_test_actions {
+            assert!(matches!(
+                dismiss,
+                UiAction::Device(DeviceAction::DismissPicker)
+            ));
+        } else {
+            assert!(matches!(dismiss, UiAction::Unknown));
+        }
     }
 }

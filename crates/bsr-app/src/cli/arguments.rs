@@ -4,8 +4,9 @@ use clap::CommandFactory;
 
 use super::switches::Switches;
 
-/// The command line split before clap sees it. A value always takes the next argument, whatever it looks like, and
-/// unknown `--name value` pairs are page parameters, so clap gets only known switches, values attached.
+/// The command line split before clap sees it. A value is attached (`--name=value`) or else the next argument,
+/// whatever it looks like, and unknown switches with their values are page parameters, so clap gets only known
+/// switches, values attached.
 #[derive(Default)]
 pub(super) struct Arguments {
     pub(super) switches: Vec<String>,
@@ -41,16 +42,20 @@ impl Arguments {
                 }
                 _ => {}
             }
-            let Some(name) = argument.strip_prefix("--") else {
+            let Some(switch) = argument.strip_prefix("--") else {
                 split.text = Some(argument);
                 continue;
+            };
+            let (name, attached) = match switch.split_once('=') {
+                Some((name, value)) => (name, Some(value.to_owned())),
+                None => (switch, None),
             };
             let takes_value = known_switches.get(name).copied();
             if takes_value == Some(false) {
                 split.switches.push(argument);
                 continue;
             }
-            let Some(value) = arguments.next() else {
+            let Some(value) = attached.or_else(|| arguments.next()) else {
                 split.incomplete = Some(format!("{argument} needs a value"));
                 break;
             };
@@ -71,4 +76,41 @@ fn switch_names() -> HashMap<String, bool> {
         .get_arguments()
         .filter_map(|a| Some((a.get_long()?.to_owned(), a.get_action().takes_values())))
         .collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::Arguments;
+
+    fn split(line: &[&str]) -> Arguments {
+        Arguments::split(line.iter().map(|s| (*s).to_owned()))
+    }
+
+    #[test]
+    fn values_attached_or_next() {
+        let split = split(&[
+            "--dxc",
+            "--offscreen",
+            "--dxc=a=b",
+            "--time",
+            "12",
+            "--jd=18.5",
+            "link",
+        ]);
+        assert_eq!(split.switches, ["--dxc=--offscreen", "--dxc=a=b"]);
+        assert_eq!(
+            split.page_parameters,
+            [("time".into(), "12".into()), ("jd".into(), "18.5".into())]
+        );
+        assert_eq!(split.text.as_deref(), Some("link"));
+        assert!(split.incomplete.is_none());
+    }
+
+    #[test]
+    fn flags_and_missing_values() {
+        let split = split(&["--", "--offscreen", "--time"]);
+        assert_eq!(split.switches, ["--offscreen"]);
+        assert!(split.page_parameters.is_empty());
+        assert_eq!(split.incomplete.as_deref(), Some("--time needs a value"));
+    }
 }

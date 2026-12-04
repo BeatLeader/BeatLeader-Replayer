@@ -78,7 +78,7 @@ impl App {
             A::HsvStats => self.hsv_stats_step(),
             A::PlaylistOpen(text) => match bsr_shell::query::parse_playlist_id(&text) {
                 Some(id) => self.playlist_open(&id),
-                None => self.notify("Not a BeatLeader playlist id or link", None),
+                None => self.notify("Not a BeatLeader playlist id or link", Some(Icon::ListUl)),
             },
             A::PlaylistOpenFile { path, own } => self.playlist_open_file(&path, own),
             A::PlaylistPlay(index, key) => self.playlist_play(index, key),
