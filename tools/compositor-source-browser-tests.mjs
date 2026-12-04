@@ -54,6 +54,12 @@ try {
 	await page.waitForFunction(() => __bsr.state?.ready && __bsr.state.audioReady && !__bsr.state.players.some((p) => p.error), {
 		timeout: 180000
 	});
+	await configure({players: [{id: 'one', offsetSeconds: -1}], transport: {playing: false, time: 0}});
+	await page.waitForFunction(() => __bsr.state?.time < 0.05 && !__bsr.state.playing);
+	assert.equal(await page.evaluate(() => __bsr.song.playing), false, 'negative audio offset waits silently');
+	await configure({transport: {playing: true}});
+	await page.waitForFunction(() => __bsr.state.time > 1.2 && __bsr.song.playing, {timeout: 10000});
+	await configure({players: [{id: 'one', offsetSeconds: 0}], transport: {playing: true, time: 15}});
 	const songSerial = await page.evaluate(() => __bsr.song.serial);
 	await configure({players: [{id: 'one'}, {id: 'two', source, offsetSeconds: 2}]});
 	await page.waitForFunction(() => __bsr.state?.ready && __bsr.state.players.length === 2, {timeout: 180000});
@@ -73,10 +79,17 @@ try {
 	await page.waitForFunction(() => __bsr.state?.ready && __bsr.state.players[0]?.id === 'map', {timeout: 180000});
 	assert.equal(await page.evaluate(() => __bsr.state.map.title), 'een auto');
 	assert.equal(await page.evaluate(() => __bsr.state.players[0].error), null);
+	const previewSong = await page.evaluate(() => __bsr.song.serial);
+	await configure({
+		players: [{id: 'map', settings: {lightshowMode: 'full-lightshow', zenWalls: 'nonInteractable', environment: 'classic'}}]
+	});
+	await page.waitForFunction(() => __bsr.players.get('map')?.pack === 'classic' && __bsr.players.get('map').envDone, {timeout: 60000});
+	assert.equal(await page.evaluate(() => __bsr.song.serial), previewSong, 'environment switching keeps one existing song');
+
 	assert.equal(await page.evaluate(() => __bsr.errors.length), 0);
 	assert.equal(errors.length, 0, errors.join('\n'));
 	console.log(
-		'compositor-source-browser-tests: real 404 isolation/retry, TARF recovery, late join without audio restart and map lightshow preview pass'
+		'compositor-source-browser-tests: real 404 isolation/retry, TARF recovery, late join without audio restart and map lightshow/classic environment preview pass'
 	);
 } finally {
 	await browser.close();

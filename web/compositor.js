@@ -15,6 +15,7 @@ import {Hud} from './hud.js';
 import {EmbedControl, fetchConfig} from './embed.js';
 import {placements, legacyCompositor} from './compositor-protocol.js';
 import {CompositorAssets} from './compositor-assets.js';
+import {packUrl} from './pack.js';
 import {TaLiveView} from './ta-live.js';
 import {LiveSocket} from './live-socket.js';
 import {LiveFeed} from './live.js';
@@ -58,7 +59,8 @@ let lastFrame = 0,
 	lastState = 0,
 	lastScore = 0,
 	nextTarget = 1;
-let rateOverride = null;
+let rateOverride = null,
+	preroll = null;
 let pendingTime = 0,
 	baseRate = 1,
 	volume = 0.5,
@@ -77,7 +79,7 @@ const audioPlayer = new Proxy(
 const hitSounds = new HitSounds(audioPlayer, audioSettings, context, {
 	time: () => song.currentTime(),
 	speed: () => song.speed,
-	playing: () => !!owner?.ready && song.playing && wantedPlaying && !held,
+	playing: () => !!owner?.ready && song.playing && wantedPlaying && !held && !preroll,
 	contextTimeAt: (time) => song.contextTimeAt(time),
 	voice: () => song.source
 });
@@ -90,8 +92,31 @@ function report(error) {
 	console.error('compositor', error);
 }
 function clock() {
+	if (preroll) return Math.max(0, preroll.time + (wantedPlaying && !held ? (context.currentTime - preroll.at) * baseRate : 0));
 	return started ? Math.max(0, song.currentTime() - (owner?.offset || 0)) : pendingTime;
 }
+// Audio offsets can put the owner's song before zero. Keep the shared audio-context clock moving silently until
+// the song begins; no negative offset is ever passed to an AudioBufferSource or media element.
+function startSong(localTime) {
+	if (localTime < 0) {
+		song.pause();
+		song.seek(0);
+		preroll = {time: localTime - (owner?.offset || 0), at: context.currentTime};
+		context.resume().catch(() => {});
+	} else {
+		preroll = null;
+		song.start(localTime);
+		if (!wantedPlaying || held) song.pause();
+	}
+}
+function seekClock(time) {
+	pendingTime = time;
+	if (!started) return;
+	const local = time + (owner?.offset || 0);
+	if (local < 0 || preroll) startSong(local);
+	else song.seek(local);
+}
+
 function viewList() {
 	return config.views || config.players.map((p) => ({id: p.id, player: p.id}));
 }
@@ -112,9 +137,10 @@ function quality() {
 	};
 }
 function chooseOwner() {
-	if (config.audio === null) return [...players.values()].find((p) => p.source && !p.error) || null;
-	return config.audio !== undefined ? players.get(config.audio) || null : [...players.values()].find((p) => p.source && !p.error) || null;
+	const first = config.players.map((p) => players.get(p.id)).find((p) => p?.source && !p.error) || null;
+	return config.audio === undefined || config.audio === null ? first : players.get(config.audio) || null;
 }
+
 function mapHash(entry) {
 	return entry?.info?.replay?.hash?.toLowerCase() || entry?.loader?.mapHash || '';
 }
@@ -146,7 +172,7 @@ function state() {
 		ready:
 			players.size > 0 && [...players.values()].every((p) => p.ready || p.error) && (!owner || owner.error || (started && !loadingAudio)),
 		audioReady: started && !loadingAudio,
-		playing: started && song.playing && wantedPlaying && !held,
+		playing: started && (song.playing || !!preroll) && wantedPlaying && !held,
 		time: clock(),
 		duration: duration(),
 		rate: baseRate,
@@ -173,6 +199,7 @@ function state() {
 			time: p.time,
 			duration: p.duration,
 			mapHash: mapHash(p),
+			environment: p.pack || null,
 			score: scoreOf(p)
 		})),
 		views: visibleViews().map((v) => ({id: v.id, player: v.player, rect: v.rect})),
@@ -278,12 +305,12 @@ class Entry {
 		this.envTask = this.track(
 			(async () => {
 				if (previous) await previous.catch(() => {});
-				const bytes = await assets.pack(dataUrl(DATA.packs[pack] || pack));
+				const bytes = await assets.pack(packUrl(pack));
 				if (this.gone || pack !== this.pack) return;
 				this.player.env_stream_begin();
 				for (let at = 0; at < bytes.length; at += 65536) {
 					if (this.gone || pack !== this.pack) return;
-					const state = gpu.environment_chunk(this.player, DATA.packs[pack] || pack, bytes.subarray(at, at + 65536));
+					const state = gpu.environment_chunk(this.player, packUrl(pack), bytes.subarray(at, at + 65536));
 					if (state >= 1) this.player.step_env(3);
 					await yieldTask();
 				}
@@ -304,6 +331,7 @@ class Entry {
 	newLoad(run, options = {}) {
 		this.loader?.abort();
 		if (owner === this) {
+			preroll = null;
 			if (this.live) following = true;
 			audioSerial++;
 			audioKey = null;
@@ -566,6 +594,7 @@ function syncAudio() {
 	if (owner !== selected) {
 		pendingTime = clock();
 		owner = selected;
+		preroll = null;
 		if (owner?.live) following = true;
 		audioKey = null;
 		audioSerial++;
@@ -602,7 +631,7 @@ function syncAudio() {
 			pendingTime = Math.max(0, at - owner.offset);
 			song.setSpeed(baseRate);
 			song.setVolume(config.audio === null ? 0 : volume);
-			song.start(at);
+			startSong(at);
 			started = true;
 			liveAnchored = !!owner.live;
 			if (!wantedPlaying) song.pause();
@@ -664,13 +693,14 @@ async function configure(value) {
 		for (const entry of players.values()) gpu.release_targets(entry.player);
 	updateLabels();
 	if (started && owner && previousOffset !== owner.offset) {
-		song.seek(previousTime + owner.offset);
+		seekClock(previousTime);
 		hitSounds.resync();
 	}
 	syncAudio();
 	if (value.transport || patch.transport) await transport({...value.transport, ...patch.transport});
 }
 async function transport(value) {
+	if (preroll) preroll = {time: clock(), at: context.currentTime};
 	if (value.playing !== undefined) wantedPlaying = value.playing;
 	if (value.rate !== undefined) {
 		rateOverride = baseRate = value.rate;
@@ -681,13 +711,13 @@ async function transport(value) {
 	if (value.time !== undefined) {
 		pendingTime = value.time;
 		following = false;
-		if (started) song.seek(value.time + (owner?.offset || 0));
+		if (started) seekClock(value.time);
 		hitSounds.resync();
 	}
 	song.setVolume(config.audio === null ? 0 : volume);
 	audioSettings.setPage({...config.settings, ...owner?.spec.settings, volume: config.audio === null ? 0 : 1, hitSoundMix: hitVolume});
 	if (started) {
-		if (!wantedPlaying || held) song.pause();
+		if (!wantedPlaying || held || preroll) song.pause();
 		else song.resume();
 	}
 }
@@ -705,6 +735,7 @@ function stop() {
 	for (const entry of players.values()) entry.dispose();
 	players.clear();
 	owner = null;
+	preroll = null;
 	audioKey = null;
 	audioSerial++;
 	started = false;
@@ -806,6 +837,7 @@ function frame(now) {
 		syncAudio();
 		liveClock();
 		const t = clock();
+		if (preroll && t + (owner?.offset || 0) >= 0) startSong(t + owner.offset);
 		if (owner?.ready && owner.live && !visiblePlayers.has(owner.id) && owner.player.live_apply(t + owner.offset, 0.1))
 			hitSounds.refreshTimes(true);
 		if (!owner?.live && started && t >= duration() && duration() > 0) {

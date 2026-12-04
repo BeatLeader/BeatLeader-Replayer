@@ -41,7 +41,7 @@ Wait for `replayx:ready`, then send configuration. A `replayx:result` reply conf
 
 ## Configuration
 
-`config.compositor` accepts these fields. All are optional for an update. Omitted fields retain their current values.
+All fields in `config.compositor` are optional on an update. Omitted fields keep their values. Shared settings merge by key; a supplied player's settings object replaces that player's overrides.
 
 | Field | Meaning |
 | --- | --- |
@@ -56,7 +56,7 @@ Wait for `replayx:ready`, then send configuration. A `replayx:result` reply conf
 | `scores` | `{rateHz:10}` by default; `0` disables score events, maximum `60`. |
 | `enabled` | `false` skips all POV rendering while keeping ingestion and transport alive. |
 
-Players accept `id`, `source`, `name`, `avatarUrl`, `color`, `side`, `platformIds`, `offsetSeconds` and `settings`. IDs are unique strings up to 128 characters. Labels show names and status. Teams use `side`; rows/columns split teams, and 3v3 defaults to rows. `platformIds` are echoed in state and scores. A positive offset samples ahead: `playerTime = compositorTime + offsetSeconds`. Negative times clamp to zero. Hidden players keep their source loaded but skip simulation and rendering.
+A player has `id`, `source`, optional `name`, `avatarUrl`, `color`, `side`, `platformIds`, `offsetSeconds` and `settings`. IDs are unique strings up to 128 characters. Avatar/color metadata is accepted for integration; the current labels display names and status. `side` groups teams for automatic layouts (`rows`/`columns` choose the team split; 3v3 defaults to rows). `platformIds` is returned unchanged in score/state packets. A positive offset samples that player's replay **ahead**: `playerTime = compositorTime + offsetSeconds`. Negative player times clamp to zero. If the audio owner has a negative offset, the shared clock advances silently until that song reaches zero; pause, seek and rate still apply during this interval. Hidden players keep their source loaded but do not simulate or draw until visible again.
 
 Sources use the same format as the single viewer:
 
@@ -129,8 +129,8 @@ See [recorded example](../web/examples/compositor-recorded.json), [TA live examp
 
 `replayx:state` sends `{version:1,state}` at most four times per second. `replayx:get-state` returns an immediate result with `state` and the effective global settings. `state` contains:
 
-- `ready`, `audioReady`, `playing`, `time`, `duration`, `rate`, `audio`, `muted`, `audioBlocked`, `buffering`.
-- `players`: `{id,playerId,status,error,time,duration,mapHash,score}`. Failed players remain in the list. Status is `loading`, live connection status, `ready`, `playing` or `error`.
+- `compositor:true`, `ready`, `audioReady`, `playing`, `time`, `duration`, `rate`, `audio`, `muted`, `audioBlocked`, `buffering`, `mapHash`, `map`, `beat`. `map` contains `{title,subtitle,author,mapper}`; `beat` uses the selected player’s actual beat-time conversion.
+- `players`: `{id,playerId,platformIds,status,error,time,duration,mapHash,environment,score}`. Failed players remain in the list. Status is `loading`, live connection status, `ready`, `playing` or `error`.
 - `views`: visible `{id,player,rect}` definitions.
 - `diagnostics`: device/audio/target counts, prepared/rendered frame counters and JS/GPU asset-cache hits/misses.
 

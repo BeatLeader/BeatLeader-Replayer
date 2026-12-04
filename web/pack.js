@@ -98,7 +98,7 @@ export async function inflateAll(url) {
 const packs = new Map();
 
 // the classic stage is not game-derived: it ships with the page
-function packUrl(env) {
+export function packUrl(env) {
 	if (env === 'classic') return 'assets/classic.bsenv.gz';
 	const name = DATA.packs[env];
 	if (!name) throw new Error(`no environment pack "${env}"`);
