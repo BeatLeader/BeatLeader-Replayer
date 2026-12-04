@@ -60,6 +60,9 @@ ureq = { version = "3", default-features = false, features = ["native-tls"] }
 # Linux: rustls + ring with the system's certificates (no OpenSSL to match across distributions); XDG portal file chooser
 # and MPRIS over D-Bus (zbus, pure Rust: no libdbus); arboard: the X11 clipboard (also through XWayland)
 [target.'cfg(target_os = "linux")'.dependencies]
+# cpal's PulseAudio host (a pure-Rust client of the PulseAudio protocol, no libpulse): the default host wherever a
+# PulseAudio or pipewire-pulse server runs, so the sound follows the desktop's output; ALSA remains the fallback
+cpal = { version = "0.18", features = ["pulseaudio"] }
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
 rustls-native-certs = "0.8"
