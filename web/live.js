@@ -51,7 +51,7 @@ function esc(s) {
 }
 
 // The recording's sections into one load's player, in order (`carry`: a section cut at a message's end).
-class LiveFeed {
+export class LiveFeed {
 	constructor(load, recordingId, ready) {
 		this.load = load;
 		this.recordingId = recordingId;

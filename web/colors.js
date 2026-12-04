@@ -107,10 +107,17 @@ const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLower
 
 export class Colors {
 	// gameView: the profile colors are not applied
-	constructor(player, settings, {gameView = false} = {}) {
+	constructor(player, settings, {gameView = false, headless = false} = {}) {
 		this.player = player;
 		this.settings = settings;
 		this.gameView = gameView;
+		this.headless = headless;
+		if (headless) {
+			this.profile = Object.fromEntries(PROFILE_KEYS.map(k => [k, null]));
+			settings.onChange(() => this.apply());
+			this.apply();
+			return;
+		}
 		this.reset = $('resetColors');
 		this.presets = null;
 		this.preset = $('colorPreset');
@@ -355,6 +362,7 @@ export class Colors {
 		} catch (e) {
 			console.warn('colors', e);
 		}
+		if (this.headless) return;
 		// the overlay mode keeps the page transparent over the website
 		if (!document.documentElement.classList.contains('overlay')) document.body.style.backgroundColor = s.backgroundColor || '#000000';
 		const details = $('colorOverrideDetails');

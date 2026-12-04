@@ -266,8 +266,9 @@ export class Loader {
 	// push(bytes), end(), restart(), whole(bytes)}, ready(), failed(message), ...}
 	// `song` false: the page plays no audio. `keepSong`: a local map reloaded in place keeps its song playing.
 	// `keepMap`: the previous loader whose map the player keeps for a switch (only the replay is fetched).
-	constructor(player, hooks, {startTime = 0, whole = false, mirror = true, customLevels = null, song = true, keepSong = false, keepMap = null} = {}) {
+	constructor(player, hooks, {startTime = 0, whole = false, mirror = true, customLevels = null, song = true, keepSong = false, keepMap = null, resources = null} = {}) {
 		this.player = player;
+		this.resources = resources;
 		this.hooks = hooks;
 		this.startTime = startTime;
 		this.whole = whole;
@@ -558,16 +559,19 @@ export class Loader {
 	async loadTarfUrl(url, mapUrl = null) {
 		try {
 			this.hooks.status('TARF replay');
-			const response = await fetchOk(url, {signal: this.signal});
-			await this.loadTarf(new Uint8Array(await response.arrayBuffer()), null, mapUrl);
+			if (this.resources) await this.loadTarf(null, null, mapUrl, await this.resources.tarf(url));
+			else {
+				const response = await fetchOk(url, {signal: this.signal});
+				await this.loadTarf(new Uint8Array(await response.arrayBuffer()), null, mapUrl);
+			}
 		} catch (e) {
 			this.fail(`TARF replay: ${e.message || e}`);
 		}
 	}
 
-	async loadTarf(bytes, zipFile = null, mapUrl = null) {
+	async loadTarf(bytes, zipFile = null, mapUrl = null, parsed = null) {
 		const {parseTarf} = await import('./tarf.js');
-		const replay = await parseTarf(bytes);
+		const replay = parsed || await parseTarf(bytes);
 		if (this.signal.aborted) return;
 		if (!replay.frames.length) throw new Error('TARF recording has no complete motion frames');
 		this.tarf = replay;
@@ -882,7 +886,7 @@ export class Loader {
 		const request = path => {
 			if (!requests[path]) {
 				const prefetched = takePrefetchedFile(folderUrl + path);
-				const fresh = () => fetchOk(folderUrl + path, {signal: this.signal}).then(r => r.arrayBuffer());
+				const fresh = () => this.resources ? this.resources.bytes(folderUrl + path) : fetchOk(folderUrl + path, {signal: this.signal}).then(r => r.arrayBuffer());
 				requests[path] = prefetched ? prefetched.then(bytes => bytes || fresh()) : fresh();
 				requests[path].catch(() => {});
 			}
@@ -938,7 +942,7 @@ export class Loader {
 		this.hooks.status('map zip');
 		let response;
 		try {
-			response = await fetchOk(zipUrl, {signal: this.signal});
+			response = this.resources ? new Response(await this.resources.bytes(zipUrl)) : await fetchOk(zipUrl, {signal: this.signal});
 		} catch (e) {
 			if (this.signal.aborted) return;
 			if (fallbacks.length) return this.fetchZip(fallbacks.shift(), fallbacks);

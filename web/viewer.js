@@ -205,7 +205,8 @@ export class ViewerSwitches {
 			return on;
 		};
 		const any = [show('EyeTracking', this.player.has_eye_tracking()), show('reesabers:tricks-replay', this.player.has_tricks())].some(Boolean);
-		document.getElementById('replayExtras').style.display = any ? '' : 'none';
+		const extras = document.getElementById('replayExtras');
+		if (extras) extras.style.display = any ? '' : 'none';
 		// the Chroma tab: the difficulty requires or suggests Chroma or names its legacy lighting (the tab stays while
 		// Disable Chroma events turns it off, to turn it on again)
 		const c = JSON.parse(this.player.map_chroma_capability() || 'null');

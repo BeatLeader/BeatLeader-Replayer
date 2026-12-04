@@ -249,6 +249,7 @@ export class HitSounds {
 	// Choosing 'custom' without a stored file opens the file dialog; a cancelled one goes back to the previous choice.
 	setupPicker() {
 		const select = $('hitSoundChoice');
+		if (!select) return;
 		const row = $('customHitSoundRow');
 		const button = $('hitsoundsButton');
 		const picker = $('hitSoundPicker');

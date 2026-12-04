@@ -49,7 +49,7 @@ export function configIdOf(text) {
 }
 
 export class HitScoresUi {
-	constructor(hitScores, settings, {gameView = false, notify = () => {}} = {}) {
+	constructor(hitScores, settings, {gameView = false, notify = () => {}, headless = false} = {}) {
 		this.hitScores = hitScores;
 		this.settings = settings;
 		this.gameView = gameView;
@@ -67,6 +67,11 @@ export class HitScoresUi {
 		const s = settings.settings;
 		if (!Array.isArray(s.hitScoreConfigs)) s.hitScoreConfigs = [];
 		this.creating = false;
+		if (headless) {
+			settings.onChange(() => this.resolve());
+			this.resolve();
+			return;
+		}
 		$('hsvNew').addEventListener('click', () => {
 			this.creating = true;
 			this.renderEditor();

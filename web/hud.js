@@ -273,14 +273,15 @@ class Button extends Item {
 }
 
 export class Hud {
-	constructor(player, settings) {
+	constructor(player, settings, {headless = false} = {}) {
+		this.headless = headless;
 		this.player = player;
 		this.settings = settings;
-		this.layer = document.getElementById('hudLayer');
+		this.layer = headless ? document.createElement('div') : document.getElementById('hudLayer');
 		// kept by a ResizeObserver so place() reads no layout per frame
 		const stage = document.getElementById('stage');
 		this.stageSize = [window.innerWidth, window.innerHeight];
-		if (window.ResizeObserver) new ResizeObserver(() => (this.stageSize = [stage.clientWidth || 1, stage.clientHeight || 1])).observe(stage);
+		if (!headless && window.ResizeObserver) new ResizeObserver(() => (this.stageSize = [stage.clientWidth || 1, stage.clientHeight || 1])).observe(stage);
 		this.items = [];
 		this.ready = false;
 		this.key = '';
@@ -412,6 +413,7 @@ export class Hud {
 	// Places the visible DOM items: a canvas re-renders when its content or on-screen scale changed; transforms are
 	// written only when the camera, the viewport or an item changed.
 	place() {
+		if (this.headless) return;
 		const cam = this.player.camera_state();
 		const [W, H] = this.stageSize;
 		const dpr = window.devicePixelRatio || 1;

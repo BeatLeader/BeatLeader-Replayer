@@ -257,10 +257,11 @@ const norm = v => (typeof v === 'string' && v.trim() !== '' && isFinite(Number(v
 export class MapSettings {
 	// gameView: requests start not applied (game captures run through BeatLeader's replayer, which never shows Heck's
 	// prompt).
-	constructor(player, settings, {gameView = false} = {}) {
+	constructor(player, settings, {gameView = false, headless = false} = {}) {
 		this.player = player;
 		this.settings = settings;
 		this.gameView = gameView;
+		this.headless = headless;
 		this.request = null;
 		this.requestKey = undefined;
 		this.marks = {};
@@ -270,7 +271,7 @@ export class MapSettings {
 		this.detail = $('mapSettingsDetail');
 		this.list = $('mapSettingsList');
 		this.toggle = $('mapSettingsToggle');
-		this.toggle.addEventListener('click', () => this.settings.applyMap(!(this.settings.map && this.settings.map.applied)));
+		if (this.toggle) this.toggle.addEventListener('click', () => this.settings.applyMap(!(this.settings.map && this.settings.map.applied)));
 		settings.onChange((s, key) => {
 			if (key === 'mapSettingsOverrides') settings.applyMap(!this.gameView && s.mapSettingsOverrides !== 'ignore');
 		});
@@ -311,6 +312,7 @@ export class MapSettings {
 	}
 
 	render() {
+		if (this.headless) return;
 		const map = this.settings.map;
 		const marks = Object.keys(this.marks);
 		this.banner.hidden = !map && !marks.length;
