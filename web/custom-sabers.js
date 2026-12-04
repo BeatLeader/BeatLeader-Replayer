@@ -208,12 +208,16 @@ export class CustomSabers {
 			this.render();
 			return;
 		}
+		this.state = 'loading';
+		this.error = '';
+		this.render('Loading custom sabers…');
 		try {
 			const source = this.settings.get('customSaberUrl');
 			const record = source ? await fromUrl(source) : await saved();
 			if (!record) throw new Error('Upload a .saber file to choose your custom sabers.');
 			if (this.gone || token !== this.serial) return;
 			if (this.active === record) {
+				this.state = 'active';
 				this.render();
 				return;
 			}
