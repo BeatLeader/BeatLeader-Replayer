@@ -361,13 +361,14 @@ export class Hud {
 		this.ring.tick(now);
 		this.fps.show(!!ui.session && s.showFps);
 		if (s.showFps && ui.fps) this.fps.setText(ui.preview ? `FPS\nyour: ${ui.fps}` : `FPS\nyour: ${ui.fps}\nreplay: ${ui.replayFps}`);
-		const titleText = ui.finished ? 'THE END' : ui.paused ? 'PAUSED' : '';
+		const statusVisible = s.lightshowMode !== 'full-lightshow';
+		const titleText = statusVisible ? ui.finished ? 'THE END' : ui.paused ? 'PAUSED' : '' : '';
 		if (titleText) this.title.setText(titleText);
 		this.title.show(!!titleText && !!ui.session);
-		this.restartButton.show(!!ui.finished);
-		this.loadingText.show(!!ui.loadingText);
+		this.restartButton.show(statusVisible && !!ui.finished);
+		this.loadingText.show(statusVisible && !!ui.loadingText);
 		if (ui.loadingText) this.loadingText.setText(ui.loadingText);
-		this.gestureText.show(!!ui.gesture);
+		this.gestureText.show(statusVisible && !!ui.gesture);
 		// the score texts fade in once the song has loaded
 		if (ui.session && this.sessionSince === null) this.sessionSince = now;
 		if (!ui.session) this.sessionSince = null;

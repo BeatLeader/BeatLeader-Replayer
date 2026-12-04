@@ -569,6 +569,7 @@ export class Loader {
 		const {parseTarf} = await import('./tarf.js');
 		const replay = await parseTarf(bytes);
 		if (this.signal.aborted) return;
+		if (!replay.frames.length) throw new Error('TARF recording has no complete motion frames');
 		this.tarf = replay;
 		this.player.reset(replay.info.mode, replay.info.difficulty);
 		const info = JSON.parse(this.player.replay_whole(replay.bsor));

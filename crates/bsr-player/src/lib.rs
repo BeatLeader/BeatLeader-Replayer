@@ -2375,7 +2375,7 @@ impl Player {
     }
 
     /// Begins a map preview session in the game's Zen Mode: no note, bomb, chain or arc; `walls`: 0 none (the game's
-    /// Zen), 1 the decorative ones only, 2 all (Chroma's Force Zen Mode Walls). The stand-in player's frames are
+    /// Zen), 1 the decorative ones only, 2 all (Chroma's Force Zen Mode Walls), 3 strictly non-interactable walls. The stand-in player's frames are
     /// [`Player::start_preview`]'s. A change of the mode or the walls is a new session ([`Player::swap_replay`]).
     pub fn start_preview_zen(&mut self, walls: u32) -> Result<bool, Error> {
         self.start_preview_with(false, Some(bsr_game::preview::ZenMode { walls: bsr_game::preview::ZenWalls::from_code(walls) }))

@@ -164,7 +164,7 @@ export class TaLiveView {
 		const step = paused && !this.ended ? {action: 'hold'} : liveStep({t, edge: this.edge, finished: this.ended, following: this.following, holding: this.holding, delay: this.delay});
 		if (step.action === 'hold') { this.holding = true; if (this.page.song.playing) this.page.song.pause(); }
 		else if (step.action === 'resume') { this.holding = false; this.page.song.resume(); }
-		else if (step.action === 'seek') this.page.seek(step.to);
+		else if (step.action === 'seek') { this.page.seek(step.to); this.following = true; }
 	}
 
 	clampSeek(t) { return Math.max(this.first || 0, Math.min(this.edge === null ? t : this.edge, t)); }
@@ -176,7 +176,11 @@ export class TaLiveView {
 		else if (!this.holding) this.page.song.resume();
 		return true;
 	}
-	goLive() { this.following = true; this.userPaused = false; if (this.edge !== null) this.page.seek(Math.max(this.first || 0, this.edge - this.delay)); }
+	goLive() {
+		this.userPaused = false;
+		if (this.edge !== null) this.page.seek(Math.max(this.first || 0, this.edge - this.delay));
+		this.following = true;
+	}
 	holdText() { return this.holding && !this.userPaused ? 'Buffering TA live replay' : null; }
 	loadingText() { return this.error || `${this.status} TA live replay`; }
 	stop() {
