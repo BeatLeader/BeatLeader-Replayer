@@ -129,3 +129,5 @@ The older BeatLeader overlay API remains available with `?overlay=1` in an ifram
 Host commands are `ping`, `open`, `collapse`, `expand`, `close` and `host`. `open` accepts `scoreId`, `link`, `playlist`, `live`, or `preview: {id | hash, difficulty?, mode?}`, plus optional `time` **in milliseconds** and `mode: 'expanded' | 'collapsed'`. Entering/leaving BeatLeader live mode can reload the page. `host.capabilities: ['glass']` enables the shared backdrop effect. Replies are `ready`, `layout`, `score`, `navigate`, `closeRequest` and `closed`. Layout regions contain CSS-pixel `{id, x, y, w, h, r}` boxes, viewport dimensions and optional glass data. The full clipping/glass fields remain documented at the top of [web/overlay.js](../web/overlay.js).
 
 Use `replayx:*` commands for single-view control. ChroViewer compositor packets are a separate protocol; this page does not handle anticheat report files.
+
+For uploaded sabers, use `customSaberEnabled` and `customSaberUrl`. [Custom saber bundles](custom_sabers.md) covers storage, conversion and map-assignment priority.

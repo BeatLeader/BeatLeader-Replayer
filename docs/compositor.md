@@ -162,3 +162,5 @@ Default compositor quality disables MSAA, reflections and screen displacement, r
 `bsr_engine::compositor::Compositor` is platform-independent: a native host can render player cameras into retained targets, place them and draw the final pass into its own surface. `bsr_player::Player::new_with_samples` accepts a clone of the shared `Gpu`; `prepare` runs once before several renders. The native frontend has no compositor controls yet. Audio and input remain the native host's responsibility.
 
 See [browser_testing.md](browser_testing.md) for replay, live-stream and compositor tests, including transparency, camera sharing, transport and eight players.
+
+Sabers can be selected globally or per player with `customSaberEnabled` and `customSaberUrl`. Players using the same resolved URL share its download and converted bundle. Their immutable mesh buffers are shared; poses and mutable effects remain separate. Map-defined Vivify models and trails take priority. See [custom_sabers.md](custom_sabers.md).

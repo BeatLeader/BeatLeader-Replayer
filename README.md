@@ -80,3 +80,5 @@ Some parts come from other projects; their notices are kept in the source files:
 - The Teko font: SIL Open Font License 1.1
 - The project began as a rewrite of [BeatSaber-Web-Replays](https://github.com/BeatLeader/BeatSaber-Web-Replays)
   (MIT, © 2018 Supermedium), which the classic stage's models and textures come from.
+
+Custom `.saber` bundles can be uploaded in Settings → Sabers. See [custom saber support](docs/custom_sabers.md) for conversion, Vivify map priority, configuration and real-bundle tests.
