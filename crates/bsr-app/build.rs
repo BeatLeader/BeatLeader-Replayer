@@ -1,10 +1,20 @@
-//! Embeds the page's country flags (OUT_DIR/flags.rs) and rasterized map-type icons (OUT_DIR/maptypes.rs). On Windows
-//! MSVC, writes the exe's icon and version resource as a .res file for the linker (no rc.exe).
+//! Embeds the page's country flags (OUT_DIR/flags.rs), rasterized map-type icons (OUT_DIR/maptypes.rs) and the classic
+//! stage's pack (OUT_DIR/classic.bsenv.gz). On Windows MSVC, writes the exe's icon and version resource as a .res file
+//! for the linker (no rc.exe).
 
 fn main() {
     country_flags();
     map_type_icons();
+    classic_pack();
     windows_icon();
+}
+
+fn classic_pack() {
+    let assets = bsr_classic::assets();
+    println!("cargo:rerun-if-changed={}", assets.display());
+    let pack = bsr_classic::gzip(&bsr_classic::build(&assets));
+    let dest = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("classic.bsenv.gz");
+    std::fs::write(dest, pack).unwrap();
 }
 
 /// web/assets/flags/*.png by lowercase name, sorted.

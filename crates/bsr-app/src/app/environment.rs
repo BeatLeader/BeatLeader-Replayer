@@ -75,21 +75,13 @@ impl App {
         }
         // The classic stage isn't on the data CDN.
         if pack == crate::data::CLASSIC {
-            match self.data.classic_file() {
-                Some(path) => {
-                    let id = self.net.file(&path, true);
-                    self.env_loading = Some((pack.to_owned(), EnvStage::Fetching(id)));
-                }
-                None => {
-                    let mut bytes = Vec::with_capacity(crate::data::CLASSIC_PACK.len() * 4);
-                    match std::io::Read::read_to_end(
-                        &mut flate2::read::GzDecoder::new(crate::data::CLASSIC_PACK),
-                        &mut bytes,
-                    ) {
-                        Ok(_) => self.env_bytes(pack.to_owned(), &bytes),
-                        Err(e) => eprintln!("environment classic: gzip: {e}"),
-                    }
-                }
+            let mut bytes = Vec::with_capacity(crate::data::CLASSIC_PACK.len() * 4);
+            match std::io::Read::read_to_end(
+                &mut flate2::read::GzDecoder::new(crate::data::CLASSIC_PACK),
+                &mut bytes,
+            ) {
+                Ok(_) => self.env_bytes(pack.to_owned(), &bytes),
+                Err(e) => eprintln!("environment classic: gzip: {e}"),
             }
             return;
         }

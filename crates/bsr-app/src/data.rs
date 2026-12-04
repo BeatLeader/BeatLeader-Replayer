@@ -14,8 +14,8 @@ const DATA_PREFIX: &str = "export const DATA = ";
 const DEFAULT_PACK: &str = "weave";
 
 pub const CLASSIC: &str = "classic";
-/// The classic stage's pack (not game-derived), embedded in the exe.
-pub const CLASSIC_PACK: &[u8] = include_bytes!("../../../web/assets/classic.bsenv.gz");
+/// The classic stage's pack (not game-derived), built by build.rs.
+pub const CLASSIC_PACK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/classic.bsenv.gz"));
 
 #[derive(Default, Deserialize)]
 #[serde(default)]
@@ -86,13 +86,6 @@ impl Data {
     pub fn pack(&self, pack: &str) -> Option<Location> {
         let name = self.manifest.packs.get(pack)?;
         Some(self.locate(name, &Path::new("envs").join(format!("{pack}.bsenv.gz"))))
-    }
-
-    /// The classic pack in the `--data-dir` folder; None: the embedded copy.
-    pub fn classic_file(&self) -> Option<PathBuf> {
-        self.dir
-            .as_ref()
-            .map(|d| d.join("assets").join("classic.bsenv.gz"))
     }
 
     pub fn objects(&self) -> Location {

@@ -1107,9 +1107,10 @@ The proofs and numbers: docs/Progress.md "Native 8".
   glass runs none of it; a minimized window runs no UI pass; the textures go after 5 s without glass. The backdrop is
   the scene only (not egui's own panels below). `--no-glass` (comparisons), `--glass-bench` / ui-script `glassbench`.
 - **The classic stage** (settings environment 'classic', ?env= next to a replay: early.js envOverride): the pack
-  web/assets/classic.bsenv.gz embedded in the exe (334 KB; pack.js: it ships with the page, not on the data CDN), or the
-  web folder's with --data-dir; loaded through the player's existing environment stream; the Environment setting
-  switches the replay playing to the chosen pack (main.js's listener); the game's view keeps the map's.
+  embedded in the exe (334 KB; bsr-app's build.rs builds it with the bsr-classic library, the page gets its own copy
+  from the bsr-classic binary: pack.js, it ships with the page, not on the data CDN); loaded through the player's
+  existing environment stream; the Environment setting switches the replay playing to the chosen pack (main.js's
+  listener); the game's view keeps the map's.
 - **The settings panel's resets and hints** (panel.js Resets, index.html's hints): a changed row's ↺ after its label
   (its keys back to their defaults; not on rows a map's request holds), a section's Reset while one of its rows differs
   (the changed ones back, a toast "\"Visuals\" back to its defaults (2 settings)." with Undo for 8 s), the panes' static

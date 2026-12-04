@@ -42,9 +42,10 @@ clap = { version = "4.5", default-features = false, features = ["std", "derive"]
 libm-math = []
 
 # build.rs rasterizes the map-type / statistics SVG icons: resvg / usvg (Apache-2.0 OR MIT) on tiny-skia (BSD-3-Clause),
-# no text or raster images
+# no text or raster images; and builds the classic stage's pack
 [build-dependencies]
 resvg = { version = "0.50", default-features = false }
+bsr-classic = { path = "../bsr-classic" }
 
 # folder dialog; Cinema video: Media Foundation source reader, D3D11 hardware decoding; media controls:
 # SystemMediaTransportControls (cover as a stream, window interop: Win32_System_WinRT); the registry (file types), the

@@ -26,7 +26,6 @@ Then open `http://127.0.0.1:3020/?scoreId=<BeatLeader score id>`.
 The native app:
 
 ```sh
-cargo run --release -p bsr-classic
 cargo run --release -p bsr-app
 ```
 

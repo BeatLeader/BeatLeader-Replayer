@@ -1,6 +1,6 @@
 [package]
 name = "bsr-classic"
-description = "Offline packer: the JS player's own stage (models and textures in assets/) -> the classic environment pack"
+description = "The classic environment pack from the JS player's own stage (models and textures in assets/): built into bsr-app, written for the page by the binary"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

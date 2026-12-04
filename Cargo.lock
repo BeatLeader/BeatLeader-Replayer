@@ -402,6 +402,7 @@ dependencies = [
  "arboard",
  "base64",
  "block2 0.6.2",
+ "bsr-classic",
  "bsr-engine",
  "bsr-format",
  "bsr-player",
