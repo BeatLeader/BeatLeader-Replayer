@@ -57,7 +57,9 @@ try {
 	await page.setViewport({width: 1280, height: 720});
 	const errors = [];
 	page.on('pageerror', (e) => errors.push(e.message));
-	page.on('requestfailed', (r) => console.log('request failed:', r.url(), r.failure()?.errorText));
+	page.on('requestfailed', (r) => {
+		if (r.failure()?.errorText !== 'net::ERR_ABORTED') console.log('request failed:', r.url(), r.failure()?.errorText);
+	});
 	page.on('console', (m) => {
 		if (m.type() === 'error') errors.push(m.text());
 	});
