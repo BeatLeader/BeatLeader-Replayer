@@ -20,7 +20,6 @@
 export const PROTOCOL = 'bsr-overlay';
 export const VERSION = 1;
 // BeatLeader's hosts and any subdomain, and localhost for development
-export const ALLOWED_ORIGIN = /^(https:\/\/([a-z0-9-]+\.)*beatleader\.(com|xyz|net)|https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?)$/;
 // sent to the player on every `ready` (the `host` message)
 export const HOST_CAPABILITIES = ['glass'];
 const HOST_CLOSE_DELAY = 2500;
@@ -79,7 +78,6 @@ export class ReplayOverlay extends EventTarget {
 		super();
 		this.playerUrl = new URL(playerUrl, location.href);
 		this.playerOrigin = this.playerUrl.origin;
-		if (!ALLOWED_ORIGIN.test(this.playerOrigin)) throw new Error(`overlay-host: ${this.playerOrigin} is not an allowed player origin`);
 		this.zIndex = zIndex;
 		this.parent = parent;
 		this.readyTimeout = readyTimeout;
@@ -275,7 +273,7 @@ export class ReplayOverlay extends EventTarget {
 	}
 
 	receive(e) {
-		if (!this.iframe || e.source !== this.iframe.contentWindow || e.origin !== this.playerOrigin || !ALLOWED_ORIGIN.test(e.origin)) return;
+		if (!this.iframe || e.source !== this.iframe.contentWindow || e.origin !== this.playerOrigin) return;
 		const m = e.data;
 		if (!m || m.protocol !== PROTOCOL || m.version !== VERSION || typeof m.type !== 'string') return;
 		switch (m.type) {

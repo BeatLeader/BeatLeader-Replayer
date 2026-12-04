@@ -40,13 +40,15 @@ import {inlineIcons, icon} from './icons.js';
 import {net} from './net.js';
 import {ReeSabersUi} from './reesabers-ui.js';
 import {Cinema} from './cinema.js';
-import {loadOf, previewQuery, mapScoreQuery, sameMapView, viewOf, viewPage, hiddenNames, OBJECT_KINDS, ZEN_WALLS} from './query.js';
+import {loadOf, previewQuery, mapScoreQuery, sameMapView, viewOf, viewPage, hiddenNames, OBJECT_KINDS, ZEN_WALLS, integrationPage} from './query.js';
 import {StartPage} from './start.js';
 import {PreviewUi} from './preview-ui.js';
 import {LoadingBackground} from './env-shots.js';
 import {SeekPrecision, BookmarkStrip, WheelSteps, stepBeat, EffectsToggle} from './map-view.js';
 import {SongSpectrum} from './spectrum.js';
 import {MapsFolder, LocalWatch, watchNames} from './maps-folder.js';
+import {EmbedControl, fetchConfig} from './embed.js';
+import {Showcase} from './showcase.js';
 import {MapLeaderboard} from './leaderboard.js';
 import {collectDirectoryFiles, readMapFile} from './customlevels.js';
 import {stagedPlayer, commitWait} from './stage.js';
@@ -137,10 +139,11 @@ window.addEventListener('unhandledrejection', e => e.reason instanceof WebAssemb
 const gameSettings = gameViewPage;
 // the URL's view: page values (never saved) over the game's view
 const view = viewOf(params);
-const settings = new Settings({...(gameSettings ? GAME_SETTINGS : {}), ...viewPage(view)});
+const settings = new Settings({...(gameSettings ? GAME_SETTINGS : {}), ...viewPage(view), ...integrationPage(params)});
 bsr.settings = settings;
 bsr.view = view;
 if (view.stream) document.documentElement.classList.add('stream');
+if (['1', 'true'].includes(params.get('hideUI'))) document.documentElement.classList.add('embed-hide-ui');
 
 // pixelRatio: drawing-buffer pixels per device pixel; the device pixel ratio follows the window, so the size is checked
 // every frame. A new size reallocates the frame's targets (~70 bytes per pixel), so it applies once it held for
@@ -307,6 +310,102 @@ let gameView;
 let colors;
 let hitScores;
 let hitScoresUi;
+let embedControl;
+let embeddedSource = null;
+let embeddedTransport = {};
+let embeddedCamera = null;
+let showcase;
+
+function embedState() {
+	return {
+		status: bsr.error ? 'error' : load ? load.ready ? 'ready' : 'loading' : liveView ? liveView.status || 'waiting' : 'idle',
+		source: embeddedSource, ready: !!(load && load.ready), playing: !!(load && load.started && song && song.playing),
+		time: currentTime(), duration: duration(), rate: song ? song.speed : 1,
+		audioBlocked: !!(song && song.context.state !== 'running'), error: bsr.error || liveView?.error || null,
+		live: liveView ? {playerId: liveView.playerId, status: liveView.status || null} : null,
+		showcase: showcase ? showcase.state() : null,
+	};
+}
+
+function embedCamera() {
+	const c = embeddedCamera;
+	if (!c || !cameras) return;
+	cameras.rawHead = c.mode === 'raw';
+	cameras.setPov(c.mode !== 'free', true);
+	if (c.mode === 'free') {
+		for (const [i, key] of ['px', 'py', 'pz'].entries()) if (c[key] !== undefined) cameras.position[i] = c[key];
+		if (c.rx !== undefined) cameras.pitch = c.rx;
+		if (c.ry !== undefined) cameras.yaw = c.ry;
+	}
+	cameras.applyFpv();
+}
+
+function embedTransport(value) {
+	Object.assign(embeddedTransport, value);
+	if (value.volume !== undefined) settings.setPage({volume: String(value.volume)});
+	if (value.hitsoundVolume !== undefined) settings.setPage({hitSoundMix: String(value.hitsoundVolume)});
+	if (value.rate !== undefined) ui.speedHandler(value.rate);
+	if (liveView && value.playing !== undefined) {
+		liveView.userPaused = !value.playing;
+		if (!value.playing) liveView.following = false;
+	}
+	const l = load;
+	if (!l) return;
+	if (value.time !== undefined) {
+		if (l.started) seek(value.time);
+		else l.startTime = value.time;
+	}
+	if (value.playing === false) {
+		l.gesture = false;
+		if (song.playing) song.pause();
+	} else if (value.playing === true) {
+		l.gesture = true;
+		if (l.started) { if (!liveView || !liveView.holding) song.resume(); }
+		else if (l.ready) userGesture();
+	}
+}
+
+function embedLoad(source, startTime = 0) {
+	embeddedSource = source;
+	if (source === null) { leaveLive(); showStartPage(); canvas.style.visibility = 'hidden'; return; }
+	currentSource = source.kind === 'score' ? {scoreId: source.scoreId} : source.kind === 'link' ? {link: source.link} : null;
+	switch (source.kind) {
+		case 'tarf': newLoad(loader => loader.loadTarfUrl(source.path, source.map), {startTime}); break;
+		case 'link': newLoad(loader => loader.loadLink(source.link), {startTime}); break;
+		case 'score': newLoad(loader => loader.loadScore(source.scoreId, {countWatch: false}), {startTime}); break;
+		case 'files': newLoad(loader => loader.loadUrls(source.map, source.bsor), {startTime}); break;
+		case 'playlist': openPlaylist(source.playlist); break;
+		case 'preview': openPreview(source.source, {mode: source.mode, difficulty: source.difficulty, startTime, updateUrl: false}); break;
+		case 'live': return startLive(source.playerId);
+		case 'taLive': return startLive(source.playerId, {socket: source.socket, delay: source.delay});
+	}
+	embedCamera();
+}
+
+async function embedConfigure(config) {
+	if (config.settings) settings.setPage(config.settings);
+	if (config.view) {
+		if (config.view.hideUI !== undefined) document.documentElement.classList.toggle('embed-hide-ui', config.view.hideUI);
+		if (config.view.camera) embeddedCamera = config.view.camera;
+		if (config.view.zen !== undefined) {
+			if ('source' in config) previewZen = config.view.zen;
+			else setPreviewNotes(config.view.zen ? 'zen' : 'cut');
+		}
+	}
+	if ('source' in config) {
+		showcase.stop();
+		delete embeddedTransport.time;
+		await embedLoad(config.source, config.transport?.time || 0);
+	}
+	if ('showcase' in config) {
+		if (config.showcase) {
+			settings.setPage({loopReplays: false});
+			showcase.configure(config.showcase);
+		} else showcase.stop();
+	}
+	embedCamera();
+	if (config.transport) embedTransport(config.transport);
+}
 let switches;
 let mapSettings;
 let hitSounds;
@@ -472,7 +571,7 @@ function status() {
 
 // Without a user gesture (no autoplay, or the browser kept the AudioContext suspended) it waits for a click / space.
 function startPlayback(l) {
-	if (l !== load || l.started || !l.ready) return;
+	if (l !== load || l.started || !l.ready || embeddedTransport.playing === false) return;
 	// a live load starts its delay behind the recording's newest frame as it is now
 	if (l.live && l.live.startAt && held === null) l.startTime = l.live.startAt();
 	// a map reloaded in place or a switch plays the kept song on (a staged switch from a load that never started:
@@ -507,6 +606,7 @@ function startPlayback(l) {
 // A click anywhere but the controls, space, or the play button. After the start a click on the page changes nothing: a
 // paused replay stays paused, a finished one at THE END (a stray click or the end of a camera drag must not restart it).
 function userGesture() {
+	embeddedTransport.playing = true;
 	hadGesture = true;
 	const l = load;
 	// a live page before its first load: the gesture unlocks the audio for the load to come
@@ -536,6 +636,7 @@ function userGesture() {
 // `liveStage`: a live stream's next map or menu staged even when it is another map. `keepCanvas`: the canvas keeps the
 // last frame until the new session draws. `live(l)`: the live view's descriptor of the load.
 function newLoad(open, {startTime = 0, preview = false, keepSong = false, mapView = null, swap = false, stage = true, liveStage = false, keepCanvas = false, live = null} = {}) {
+	canvas.style.visibility = '';
 	if (!live) leaveLive();
 	if (pending) dropPending();
 	const previous = load;
@@ -800,6 +901,8 @@ function newLoad(open, {startTime = 0, preview = false, keepSong = false, mapVie
 			ui.loaded();
 			const replayInfo = l.replayInfo || {};
 			ui.setReplaySpeed(replayInfo, speedFromUrl);
+			if (embeddedTransport.rate !== undefined) ui.speedHandler(embeddedTransport.rate);
+			embedCamera();
 			info.session(session, l.loader.mode || replayInfo.mode || session.characteristic, l.loader.difficulty || replayInfo.difficulty || session.difficulty);
 			info.mapCover(player.map_cover());
 			if (held !== null) {
@@ -1048,11 +1151,12 @@ function resetPage(l) {
 	previewUi.load(l.preview, !!l.mapView);
 	gameView.setPreview(l.preview);
 	cameras.setPreview(l.preview);
+	embedCamera();
 	mapViewLoad(l, l.keepSong, sameMapView(l.previousView, l.mapView));
 }
 
 // A load's own URL parameters (?env= stays: beside a replay it is the page's environment choice).
-const REPLAY_URL_PARAMS = ['scoreId', 'link', 'is', 'hm', 'playerID', 'id', 'hash', 'difficulty', 'mode', 'context', 'time', 'speed', 'jd', 'mapLink', 'songLink', 'playlist', 'map', 'bsor', 't', 'live', 'tarfPath', 'tarfpath', 'taLive', 'taSocket', 'liveSource', 'livesource', 'playerId', 'playerid'];
+const REPLAY_URL_PARAMS = ['scoreId', 'link', 'is', 'hm', 'playerID', 'id', 'hash', 'difficulty', 'mode', 'context', 'time', 'speed', 'jd', 'mapLink', 'songLink', 'playlist', 'map', 'bsor', 't', 'live', 'tarfPath', 'tarfpath', 'taLive', 'taSocket', 'liveSource', 'livesource', 'playerId', 'playerid', 'scoreIdBL', 'replayUrl', 'characteristic'];
 
 function replayUrl(source) {
 	const p = new URLSearchParams(location.search);
@@ -1709,6 +1813,15 @@ function openInApp() {
 let speedFromUrl = false;
 
 async function main() {
+	const configPath = params.get('config');
+	let initialConfig = null;
+	let configError = null;
+	if (configPath) {
+		try {
+			initialConfig = await fetchConfig(configPath, location.href);
+			if (initialConfig.settings) settings.setPage(initialConfig.settings);
+		} catch (e) { configError = `configuration: ${e.message || e}`; }
+	}
 	if (!navigator.gpu) {
 		fail('This player needs WebGPU, which this browser does not provide.');
 		return;
@@ -2046,16 +2159,48 @@ async function main() {
 
 	scenes = await sceneIndex;
 
+	showcase = new Showcase({
+		open: (map, lightshow) => {
+			embeddedSource = {kind: 'preview', source: map.source, mode: map.mode, difficulty: map.difficulty};
+			previewZen = lightshow;
+			if (lightshow && !('zenWalls' in settings.page)) settings.setPage({zenWalls: 'nonInteractable'});
+			const l = openPreview(map.source, {mode: map.mode, difficulty: map.difficulty, startTime: map.start || 0, updateUrl: false});
+			l.gesture = embeddedTransport.playing !== false;
+			embedCamera();
+			return l;
+		},
+		pause: () => song.pause(), time: currentTime, duration,
+		changed: current => embedControl && embedControl.emit({type: 'replayx:showcase-map', ...current}),
+	});
+	embedControl = new EmbedControl({
+		configure: embedConfigure, transport: embedTransport, state: embedState, initialConfig,
+		settings: () => ({...settings.settings}),
+		goLive: () => { embedTransport({playing: true}); if (liveView) liveView.goLive(); },
+		stop: () => { showcase.stop(); embedLoad(null); },
+	});
+	bsr.embed = embedControl;
+	setInterval(() => {
+		showcase.tick();
+		embedControl.emit({type: 'replayx:state', ...embedState()});
+	}, 250);
+	await embedControl.queue;
+	if (configError) {
+		fail(configError);
+		embedControl.emit({type: 'replayx:error', error: configError});
+	}
 	const startTime = timeParam || 0;
 	const playlistId = parsePlaylistId(params.get('playlist') || '');
 	const state = history.state || {};
-	if (params.get('scoreId') || params.get('link')) {
+	if (!configPath && (params.get('scoreId') || params.get('link'))) {
 		currentSource = {scoreId: params.get('scoreId') || undefined, link: params.get('link') || undefined, playlistId: playlistId || undefined, playlistItemId: state.playlistItemId, playlistEntry: state.playlistEntry};
 	}
 	// with a playlist only, the playlist opens its first replay
-	if (playlistId) playlist.open(playlistId);
+	if (playlistId && !configPath) playlist.open(playlistId);
 	const target = loadOf(params);
-	if (target && target.kind === 'taLive') {
+	if (!configPath) embeddedSource = target;
+	if (configPath) {
+		if (!load && !liveView && !configError) startPage.show();
+	} else if (target && target.kind === 'taLive') {
 		startLive(target.playerId, {socket: target.socket || undefined});
 	} else if (target && target.kind === 'tarf') {
 		newLoad(loader => loader.loadTarfUrl(target.path, target.map), {startTime});
@@ -2063,10 +2208,10 @@ async function main() {
 		startLive(target.playerId);
 	} else if (target && target.kind === 'mapScore') {
 		openMapScore(target.scoreId, {source: target.source, hash: target.source.hash || null, difficulty: target.difficulty, mode: target.mode}, {updateUrl: false, startTime});
-	} else if (params.get('scoreId')) {
-		newLoad(loader => loader.loadScore(params.get('scoreId'), {countWatch: !gameSettings}), {startTime});
-	} else if (params.get('link')) {
-		newLoad(loader => loader.loadLink(params.get('link')), {startTime});
+	} else if (target && target.kind === 'score') {
+		newLoad(loader => loader.loadScore(target.scoreId, {countWatch: !gameSettings}), {startTime});
+	} else if (target && target.kind === 'link') {
+		newLoad(loader => loader.loadLink(target.link), {startTime});
 	} else if (params.get('map') && params.get('bsor')) {
 		newLoad(loader => loader.loadUrls(params.get('map'), params.get('bsor')), {startTime});
 	} else if (target && target.kind === 'playerScore') {
@@ -2107,9 +2252,16 @@ async function main() {
 	let songLength = 0;
 	let mediaAt = 0;
 	let benchFrame = 0;
+	let nextDraw = 0;
+	let drawInterval = 0;
 	if (benchFps !== null) bsr.bench = [];
 	const loop = now => {
 		if (playerDead()) return;
+		const cap = settings.num('fpsLimit');
+		const interval = cap > 0 && benchFps === null ? 1000 / Math.min(240, cap) : 0;
+		if (interval !== drawInterval) { nextDraw = now; drawInterval = interval; }
+		if (interval && now < nextDraw - 0.5) { requestAnimationFrame(loop); return; }
+		nextDraw = interval ? nextDraw + Math.max(1, Math.floor((now - nextDraw) / interval) + 1) * interval : now;
 		// nothing drawn while the overlay's host closed it or the start page covers the stage
 		if (overlay.mode === 'closed' || (!load && startPage.visible)) {
 			last = now;

@@ -359,6 +359,7 @@
 				<section class="settings-tab-pane tab-pane" data-tab="graphics">
 					<h3>Quality</h3>
 					<div class="row"><span class="rowLabel">Scene</span><select id="lightshowMode" class="settingSelect"><option value="full">Gameplay and lightshow</option><option value="full-lightshow">Lightshow only</option></select></div>
+					<div class="row range" title="0 follows the display. Limits rendering without changing the song clock."><span class="rowLabel">Frame rate limit</span><input id="fpsLimit" class="settingRange" type="range" min="0" max="240" step="1" value="0" /><output id="fpsLimitLabel" class="rowValue">0</output></div>
 					<div class="row range" title="Render resolution: 1 matches the screen, lower is faster."><span class="rowLabel">Resolution scale</span><input id="pixelRatio" class="settingRange" type="range" min="0.1" max="3" step="0.1" value="1" /><output id="pixelRatioLabel" class="rowValue">1</output></div>
 					<div class="row" title="Distortion from cut rings, walls and the environment, as in the game."><span class="rowLabel">Screen distortion</span><label class="switch"><input type="checkbox" id="screenDisplacementEffects" /><span class="slider"></span></label></div>
 					<div class="row" title="Shockwave rings on note cuts (0: none).">

@@ -15,9 +15,12 @@ export const gameView = params.get('bench') !== null || params.get('t') !== null
 // The pack replays play in instead of the map's (null: the map's): ?env= beside a replay, else the Environment
 // setting's classic stage.
 export function envOverride(settings) {
+	const chosen = settings.get('environment');
+	const selected = chosen && chosen !== 'map' ? DATA.scenes[chosen] || chosen : null;
+	if (settings.configuredKeys.has('environment')) return selected;
 	const env = params.get('env');
-	if (env && ['scoreId', 'link', 'map', 'playlist', 'tarfPath', 'tarfpath', 'live'].some(k => params.get(k) !== null)) return env;
-	return settings.get('environment') === 'classic' ? 'classic' : null;
+	if (env) return DATA.scenes[env] || env;
+	return selected;
 }
 
 // index.html's head started its request
@@ -35,7 +38,7 @@ let resolveEarlyPack;
 export const earlyPack = new Promise(resolve => (resolveEarlyPack = resolve));
 
 const scoreId = params.get('scoreId');
-if (scoreId && navigator.gpu) {
+if (scoreId && navigator.gpu && !params.has('config')) {
 	const settings = new Settings(gameView ? GAME_SETTINGS : {});
 	const whole = params.get('whole') === '1' || !!settings.get('downloadFilesFirst');
 	const override = envOverride(settings);

@@ -1,0 +1,19 @@
+{
+  "version": 1,
+  "source": {
+    "kind": "tarf",
+    "path": "/fixtures/ta-captured.tarf"
+  },
+  "settings": {
+    "pixelRatio": 0.75,
+    "fpsLimit": 60,
+    "mirrorQuality": "off",
+    "pauseOnUnfocus": false,
+    "autoplayRandomScore": false
+  },
+  "view": {
+    "hideUI": true,
+    "camera": {"mode": "pov"}
+  },
+  "transport": {"playing": true, "volume": 0.5}
+}

@@ -154,5 +154,13 @@ eq('playlist replay link', q.parsePlaylistId('https://replayx.beatleader.com/?pl
 	eq('pasted stream link: stream dropped', r.kind === 'page' && r.query, 'scoreId=123&hide=notes&zen=1&zenWalls=all');
 }
 
+eq('TARF URL', q.loadOf(new URLSearchParams('tarfPath=/recording.tarf')), {kind: 'tarf', path: '/recording.tarf', map: null});
+eq('ChroViewer TA URL', q.loadOf(new URLSearchParams('liveSource=ta&playerId=p22105033')), {kind: 'taLive', playerId: 'p22105033', socket: null});
+eq('map hash alias', q.loadOf(new URLSearchParams('map=' + 'A'.repeat(40))).source, {hash: 'a'.repeat(40)});
+eq('BeatLeader score alias', q.loadOf(new URLSearchParams('scoreIdBL=42')).scoreId, '42');
+eq('broadcast aliases', q.integrationPage(new URLSearchParams('maxFps=30&renderScale=0.5&lights=none&disableGameUI=true')), {fpsLimit: 30, pixelRatio: 0.5, showHud: false, environmentEffects: 'off'});
+eq('forced lightshow mask', q.hiddenMask(key => key === 'lightshowMode' ? 'full-lightshow' : true), 367);
+eq('strict wall query', q.viewOf(new URLSearchParams('zenWalls=nonInteractable')).zenWalls, 'nonInteractable');
+
 console.log(`query-tests: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

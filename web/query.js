@@ -116,7 +116,8 @@ export function parsePlaylistId(text) {
 // player's live stream (channel ids: letters, digits, _ and -, up to 32).
 export function loadOf(params) {
 	const get = k => {
-		const v = params.get(k);
+		const alias = {mode: 'characteristic', scoreId: 'scoreIdBL', link: 'replayUrl'}[k];
+		const v = params.get(k) || (alias && params.get(alias)) || null;
 		return v === null || v.trim() === '' ? null : v.trim();
 	};
 	if (get('tarfPath') || get('tarfpath')) return {kind: 'tarf', path: get('tarfPath') || get('tarfpath'), map: get('map')};
@@ -138,6 +139,11 @@ export function loadOf(params) {
 	}
 	if (id || hash || get('mapLink')) {
 		const source = hash ? {hash: hash.toLowerCase()} : id ? {key: id.toLowerCase()} : {zip: get('mapLink')};
+		return {kind: 'preview', source, difficulty: get('difficulty'), mode: get('mode')};
+	}
+	if (get('map')) {
+		const map = get('map');
+		const source = /^[0-9a-f]{40}$/i.test(map) ? {hash: map.toLowerCase()} : /^[0-9a-f]{1,8}$/i.test(map) ? {key: map.toLowerCase()} : {zip: map};
 		return {kind: 'preview', source, difficulty: get('difficulty'), mode: get('mode')};
 	}
 	if (get('playlist')) return {kind: 'playlist', playlist: get('playlist')};
@@ -203,6 +209,27 @@ export function parseMapQuery(text) {
 	}
 	if (load) return {error: 'That is a replay link: open it in the Replays tab.'};
 	return {error: 'This link names no map.'};
+}
+
+// Small broadcast settings stay convenient in links. Full settings objects belong in postMessage or a config file.
+export function integrationPage(params) {
+	const page = {};
+	const number = (names, min, max, key) => {
+		for (const name of names) {
+			const raw = params.get(name);
+			const n = Number(raw);
+			if (raw !== null && raw.trim() && Number.isFinite(n) && n >= min && n <= max) { page[key] = n; return; }
+		}
+	};
+	number(['fpsLimit', 'maxFps'], 0, 240, 'fpsLimit');
+	number(['pixelRatio', 'renderScale'], 0.1, 4, 'pixelRatio');
+	if (truthy(params.get('disableGameUI'))) page.showHud = false;
+	const lights = params.get('lights');
+	if (lights === 'full' || lights === 'full-lightshow') page.environmentEffects = 'all';
+	if (lights === 'static') page.environmentEffects = 'none';
+	if (lights === 'none') page.environmentEffects = 'off';
+	if (params.get('lightshow') === 'full-lightshow' || lights === 'full-lightshow') page.lightshowMode = 'full-lightshow';
+	return page;
 }
 
 // the old JS player's names
