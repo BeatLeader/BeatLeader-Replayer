@@ -58,6 +58,7 @@ let lastFrame = 0,
 	lastState = 0,
 	lastScore = 0,
 	nextTarget = 1;
+let rateOverride = null;
 let pendingTime = 0,
 	baseRate = 1,
 	volume = 0.5,
@@ -570,6 +571,7 @@ function syncAudio() {
 	audioKey = key;
 	const serial = ++audioSerial;
 	const descriptor = owner.descriptor;
+	if (rateOverride === null) baseRate = Math.max(0.01, Math.min(2, Number(owner.info?.replay?.speed) || 1));
 	loadingAudio = true;
 	started = false;
 	liveAnchored = false;
@@ -660,7 +662,7 @@ async function configure(value) {
 async function transport(value) {
 	if (value.playing !== undefined) wantedPlaying = value.playing;
 	if (value.rate !== undefined) {
-		baseRate = value.rate;
+		rateOverride = baseRate = value.rate;
 		song.setSpeed(baseRate);
 	}
 	if (value.volume !== undefined) volume = value.volume;
