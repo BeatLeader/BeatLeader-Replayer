@@ -39,6 +39,7 @@ import {prefetchScore, READY_AHEAD} from './loader.js';
 import {inlineIcons, icon} from './icons.js';
 import {net} from './net.js';
 import {ReeSabersUi} from './reesabers-ui.js';
+import {CustomSabers} from './custom-sabers.js';
 import {Cinema} from './cinema.js';
 import {loadOf, previewQuery, mapScoreQuery, sameMapView, viewOf, viewPage, hiddenNames, OBJECT_KINDS, ZEN_WALLS, integrationPage} from './query.js';
 import {StartPage} from './start.js';
@@ -1865,6 +1866,7 @@ async function main() {
 	// ReeSabers presets on the sabers: ?reesaber= / ?reesetup=, the replay player's setup or the viewer's own
 	const reesabersUi = new ReeSabersUi(player, settings, {gameView: gameSettings, params, onApplied: r => (bsr.reesabers = r)});
 	bsr.reesabersUi = reesabersUi;
+	bsr.customSabers = new CustomSabers(player, settings);
 	// the map's environment pack goes into the player while the page sets its UI up
 	earlyPack.then(env => {
 		if (!loadedEnv && !envLoading) loadEnvironment(env).catch(e => console.warn('environment', e));

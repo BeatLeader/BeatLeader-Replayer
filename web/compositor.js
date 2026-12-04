@@ -1,3 +1,4 @@
+import {CustomSabers} from './custom-sabers.js';
 // One canvas/device, one music clock and independent player simulations. Camera views refer to players by id.
 import init, {Compositor as GpuCompositor} from './pkg/bsr_web.js';
 import {DATA} from './data.js';
@@ -242,6 +243,7 @@ class Entry {
 		this.mapSettings = new MapSettings(this.player, this.settings, {headless: true});
 		this.switches = new ViewerSwitches(this.player, this.settings, {isHead: () => true});
 		this.colors = new Colors(this.player, this.settings, {headless: true});
+		this.customSabers = new CustomSabers(this.player, this.settings, {headless: true});
 		this.settings.onChange(() => this.apply());
 		this.tasks = new Set();
 		this.update(spec);
@@ -576,6 +578,7 @@ class Entry {
 	}
 	dispose() {
 		this.gone = true;
+		this.customSabers.dispose();
 		this.live?.stop();
 		this.videoTick?.();
 		this.videoTick = null;

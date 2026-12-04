@@ -351,6 +351,12 @@
 					<div class="row color" title="The time dependence trail's color for good values."><span class="rowLabel">Good TD color</span><input type="color" id="goodTdColor" value="#00FF00" /></div>
 					<div class="row color" title="The time dependence trail's color for bad values."><span class="rowLabel">Bad TD color</span><input type="color" id="badTdColor" value="#FF0000" /></div>
 					<h3>Sabers</h3>
+					<div id="customSabers">
+						<h3>Custom sabers</h3>
+						<div class="row"><span class="rowLabel">Custom saber bundle</span><button type="button" class="settingSelect">Upload .saber</button><input type="file" accept=".saber,application/octet-stream" hidden /></div>
+						<div class="row"><span class="rowLabel">Use uploaded sabers</span><label class="switch"><input type="checkbox" aria-label="Use uploaded sabers" /><span class="slider"></span></label></div>
+						<p class="hint" role="status" aria-live="polite">Using the default sabers.</p>
+					</div>
 					<div class="row range" title="How thick the sabers are, 100% being normal."><span class="rowLabel">Saber width</span><input id="saberWidth" class="settingRange" type="range" min="0" max="200" step="1" value="100" /><output id="saberWidthLabel" class="rowValue">100</output></div>
 					<div class="row range" title="Moves the sabers along their blades (looks only)."><span class="rowLabel">Saber z offset</span><input id="saberOffset" class="settingRange" type="range" min="-0.5" max="0.5" step="0.05" value="0" /><output id="saberOffsetLabel" class="rowValue">0</output></div>
 					<div class="row range" title="Smooths head and saber motion over this time (looks only)."><span class="rowLabel">Movement smoothing</span><input id="movementSmoothing" class="settingRange" type="range" min="0" max="200" step="5" value="0" /><output id="movementSmoothingLabel" class="rowValue">0</output></div>

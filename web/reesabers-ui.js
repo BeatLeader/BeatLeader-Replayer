@@ -75,7 +75,7 @@ export class ReeSabersUi {
 		this.mount();
 		settings.onChange((st, key) => {
 			if (this.quiet) return;
-			if (key === null || key === 'reesabersSetup' || key === 'reesabersSource') {
+			if (key === null || key === 'reesabersSetup' || key === 'reesabersSource' || key === 'customSaberEnabled') {
 				this.render();
 				this.scheduleApply();
 			}
@@ -222,7 +222,13 @@ export class ReeSabersUi {
 		const e = this.effective();
 		if (e && e.wait) return this.renderStatus();
 		try {
-			const result = await this.adapter.apply(e && e.setup, this.presets);
+			let setup = e && e.setup;
+			if (setup && this.settings.get('customSaberEnabled')) {
+				setup = rs.normalizeSetup(setup);
+				setup.equipped.leftSabers = [];
+				setup.equipped.rightSabers = [];
+			}
+			const result = await this.adapter.apply(setup, this.presets);
 			this.failure = '';
 			this.drawn = result;
 			if (!(this.url && this.url.setup && rs.isEmpty(this.url.setup))) this.applyError = result && result.errors.length ? result.errors.join('; ') : '';
@@ -315,6 +321,8 @@ export class ReeSabersUi {
 		this.root = el('div', {class: 'rsRoot'});
 		if (!pane) return;
 		this.pane = pane;
+		const custom = pane.querySelector('#customSabers');
+		custom?.remove();
 		this.subPanes = {settings: el('div', {class: 'subTabPane'}, ...pane.childNodes), reesabers: el('div', {class: 'subTabPane'}, this.root)};
 		this.subButtons = {};
 		const tabs = el(
@@ -331,6 +339,7 @@ export class ReeSabersUi {
 			this.showSub(this.sub === 'settings' ? 'reesabers' : 'settings', true);
 			this.subButtons[this.sub].focus();
 		});
+		if (custom) pane.append(custom);
 		pane.append(tabs, this.subPanes.settings, this.subPanes.reesabers);
 		this.subPicked = false;
 		this.showSub(this.url ? 'reesabers' : 'settings');
@@ -365,7 +374,8 @@ export class ReeSabersUi {
 		const from = e && e.from === 'player' ? "the player's setup" : e && e.from === 'link' ? 'the link' : 'your setup';
 		const drawn = this.drawn && this.drawn.slots ? this.drawnText(this.drawn.slots) : '';
 		let text;
-		if (this.url && this.url.pending) text = `Loading ${this.url.text}...`;
+		if (this.settings.get('customSaberEnabled')) text = `Uploaded sabers are enabled above.${drawn ? ` Drawing ${drawn}, from ${from}.` : ''}`;
+		else if (this.url && this.url.pending) text = `Loading ${this.url.text}...`;
 		else if (e && e.wait) text = "Looking for the player's setup...";
 		else if (this.failure) text = 'ReeSabers stopped with an error: the base game sabers show. A change to the setup starts it again.';
 		else if (drawn) text = `Drawing ${drawn}, from ${from}.`;
