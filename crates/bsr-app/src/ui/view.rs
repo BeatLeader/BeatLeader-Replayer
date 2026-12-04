@@ -1,0 +1,138 @@
+use bsr_shell::query::{DifficultySet, Pick};
+
+use crate::ui::{cards, extras, links, mapview, timeline, AddTarget, MapSettingsView, NotesChoice};
+
+#[derive(Clone, Debug, Default)]
+pub struct SongInfo {
+    pub title: String,
+    pub sub: String,
+    pub difficulty: String,
+    pub player: Option<String>,
+    pub player_sub: String,
+    pub player_country: Option<String>,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum SkipKind {
+    Intro,
+    Outro,
+}
+
+impl SkipKind {
+    pub fn id(self) -> &'static str {
+        match self {
+            SkipKind::Intro => "intro",
+            SkipKind::Outro => "outro",
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct CinemaView {
+    pub status: String,
+    pub offset: String,
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct View {
+    pub assoc: links::AssocView,
+    pub vsync: bool,
+    pub present: String,
+    pub cinema_map: bool,
+    pub chroma_map: bool,
+    pub cinema: Option<CinemaView>,
+    pub has_load: bool,
+    pub loaded: bool,
+    pub playing: bool,
+    pub time: f64,
+    pub duration: f64,
+    pub buffered: Option<(f32, String)>,
+    pub eye_tracking: bool,
+    pub tricks: bool,
+    pub chroma_status: String,
+    /// The side view filling the window (Back / Right / Top), None: Main.
+    pub side_fullscreen: Option<usize>,
+    pub speed: f64,
+    pub preview: bool,
+    pub sets: Vec<DifficultySet>,
+    pub pick: Option<Pick>,
+    pub song: Option<SongInfo>,
+    pub status: String,
+    pub error: Option<String>,
+    pub pov: bool,
+    pub fullscreen: bool,
+    pub local: bool,
+    pub serial: u32,
+    /// PNG / JPEG bytes.
+    pub cover: Option<std::sync::Arc<Vec<u8>>>,
+    pub timeline: Option<std::sync::Arc<timeline::TimelineData>>,
+    pub start: [Option<StartList>; 2],
+    pub bookmarks: Option<std::sync::Arc<Vec<timeline::Bookmark>>>,
+    /// RGBA, crate::audio::spectrogram COLUMNS x ROWS.
+    pub spectrum: Option<std::sync::Arc<Vec<u8>>>,
+    pub map_view: Option<mapview::MapViewUi>,
+    pub timing: Option<std::sync::Arc<bsr_format::timing::BpmTimeline>>,
+    pub notice: Option<extras::Notice>,
+    pub map_key: String,
+    pub my_maps: crate::app::my_maps::MyMapsView,
+    /// PNG / JPEG bytes.
+    pub player_avatar: Option<std::sync::Arc<Vec<u8>>>,
+    pub random: Option<crate::app::random_replay::RandomView>,
+    pub cards: Option<std::sync::Arc<cards::Cards>>,
+    /// The replay's modifier preset (SS / FS / SF) and its speed.
+    pub modifier_speed: Option<(&'static str, f64)>,
+    pub slowed: Option<f64>,
+    pub skip: Option<SkipKind>,
+    pub map_settings: Option<std::sync::Arc<MapSettingsView>>,
+    pub jump_distance: Option<crate::app::jump::JumpDistanceView>,
+    /// 1: none kept.
+    pub ui_zoom: f32,
+    pub hsv: crate::app::hsv::HsvView,
+    pub playlist: Option<std::sync::Arc<crate::app::playlist::PlaylistView>>,
+    pub own_playlists: Option<std::sync::Arc<crate::app::own_playlists::OwnPlaylists>>,
+    pub add_target: Option<AddTarget>,
+    pub cache_cap_mb: u64,
+    /// The replay player's profile scheme by PROFILE_KEYS (None: not set), whether it applies, the note under it.
+    pub profile_colors: [Option<String>; 9],
+    pub profile_applies: bool,
+    pub profile_note: String,
+    pub vivify_map: bool,
+    pub diag: Option<String>,
+    pub env_bg: crate::app::env_shots::EnvBgView,
+    pub loading_text: String,
+    pub gesture_text: bool,
+    pub camera: Vec<f32>,
+    pub notes: NotesChoice,
+    /// query.rs OBJECT_KINDS' names.
+    pub hidden: Vec<&'static str>,
+    pub zen_pill: bool,
+    pub stream: bool,
+    pub switching: bool,
+    /// The environment's pack ("thefirst", "classic") and its parts (key, name, "lights" | "objects" | "atmosphere").
+    pub env_pack: Option<String>,
+    pub env_parts: Vec<(String, String, String)>,
+    pub reesabers: Option<std::sync::Arc<crate::app::reesabers::ReeView>>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct StartItem {
+    /// What opens it: the score id, the map hash.
+    pub open: String,
+    pub song: String,
+    pub sub: String,
+    pub difficulty: String,
+    pub mode: String,
+    pub player: String,
+    pub acc: String,
+    /// Views (replays), plays this week (maps).
+    pub stat: String,
+    pub cover_url: String,
+    pub cover: Option<std::sync::Arc<Vec<u8>>>,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub enum StartList {
+    Loading,
+    Failed,
+    Items(Vec<StartItem>),
+}

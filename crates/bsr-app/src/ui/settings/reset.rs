@@ -1,0 +1,128 @@
+use bsr_shell::json::Json;
+use bsr_shell::settings::Settings;
+use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense};
+
+use super::panes::{self, Control, Item};
+use crate::ui::focus;
+use crate::ui::style::{self, font, rgba, Weight};
+use crate::ui::widgets;
+use crate::ui::Action;
+
+fn defaults_obj() -> &'static bsr_shell::settings::Obj {
+    static D: std::sync::OnceLock<bsr_shell::settings::Obj> = std::sync::OnceLock::new();
+    D.get_or_init(|| bsr_shell::settings::panel_defaults(true))
+}
+
+/// A value as compared: ranges store their input's string, the defaults numbers; colours in any case.
+fn reset_norm(v: Option<&Json>) -> String {
+    match v {
+        None => "undefined".into(),
+        Some(Json::Str(s)) => {
+            let hex =
+                s.len() == 7 && s.starts_with('#') && s[1..].chars().all(|c| c.is_ascii_hexdigit());
+            if hex {
+                s.to_lowercase()
+            } else if let Some(n) = s.trim().parse::<f64>().ok().filter(|n| n.is_finite()) {
+                bsr_shell::json::js_number(n)
+            } else {
+                s.clone()
+            }
+        }
+        Some(j @ (Json::Obj(_) | Json::Arr(_))) => j.stringify(),
+        Some(j) => j.to_js_string(),
+    }
+}
+
+pub(super) fn reset_changed(s: &Settings, key: &str) -> bool {
+    let Some(d) = bsr_shell::json::obj_get(defaults_obj(), key) else {
+        return false;
+    };
+    let v = if s.holder(key) == Some(bsr_shell::settings::Holder::Page) {
+        s.get(key)
+    } else {
+        s.user_value(key)
+    };
+    reset_norm(v) != reset_norm(Some(d))
+}
+
+/// A key's default as the reset writes it (a range's as its input's string, as the slider stores it).
+pub(super) fn reset_value(key: &str) -> Json {
+    let d = bsr_shell::json::obj_get(defaults_obj(), key)
+        .cloned()
+        .unwrap_or(Json::Null);
+    let range = panes::panes(&|k: &str| bsr_shell::json::obj_get(defaults_obj(), k).is_some())
+        .iter()
+        .flat_map(|p| p.items.iter())
+        .any(|i| matches!(i, Item::Row { controls, .. } if controls.iter().any(|c| matches!(c, Control::Range { key: k, .. } if *k == key))));
+    match (&d, range) {
+        (Json::Num(n), true) => Json::Str(bsr_shell::json::js_number(*n)),
+        _ => d,
+    }
+}
+
+pub(super) fn control_keys(c: &Control) -> Vec<String> {
+    match c {
+        Control::Check(k) | Control::Color(k) => vec![(*k).to_owned()],
+        Control::Range { key, .. } | Control::Select { key, .. } => {
+            vec![(*key).to_owned()]
+        }
+        Control::HighlightPaint { key, .. } => vec![
+            (*key).to_owned(),
+            format!("{key}Color"),
+            format!("{key}Gradient"),
+        ],
+        Control::JumpDistance => Vec::new(),
+    }
+    .into_iter()
+    .filter(|k| bsr_shell::json::obj_get(defaults_obj(), k).is_some())
+    .collect()
+}
+
+pub(super) fn row_reset(
+    ui: &egui::Ui,
+    label: Rect,
+    keys: &[&str],
+    s: &Settings,
+    actions: &mut Vec<Action>,
+) {
+    let changed: Vec<&str> = keys
+        .iter()
+        .copied()
+        .filter(|k| reset_changed(s, k))
+        .collect();
+    if changed.is_empty() {
+        return;
+    }
+    let r = Rect::from_min_size(
+        pos2(label.right() + 2.0, label.center().y - 10.0),
+        vec2(20.0, 20.0),
+    );
+    let defaults: Vec<String> = changed
+        .iter()
+        .map(|k| reset_value(k).to_js_string())
+        .collect();
+    let resp = ui
+        .interact(r, Id::unique(("row-reset", changed[0])), Sense::CLICK)
+        .on_hover_text(format!("Reset to default ({})", defaults.join(", ")));
+    if resp.hovered() {
+        ui.painter().rect_filled(r, 6.0, rgba(232, 49, 125, 0.3));
+    }
+    ui.painter().text(
+        r.center(),
+        Align2::CENTER_CENTER,
+        "\u{21ba}",
+        font(13.0, Weight::Regular),
+        if resp.hovered() {
+            Color32::WHITE
+        } else {
+            style::FAINT
+        },
+    );
+    widgets::probe(ui, || format!("reset:{}", changed[0]), r, None);
+    let keys = focus::item(ui, resp.id, r, 6.0, resp.clicked());
+    if resp.clicked() || keys.activate() {
+        for k in changed {
+            actions.push(Action::Set(k.to_owned(), reset_value(k)));
+        }
+    }
+}

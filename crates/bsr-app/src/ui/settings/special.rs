@@ -1,0 +1,373 @@
+use bsr_shell::json::Json;
+use egui::{pos2, vec2, Id, Rect, Sense};
+
+use super::banner;
+use super::colors::profile_colours;
+use super::panes::Special;
+use super::reset::row_reset;
+use super::rows::{paint_range_value, slider_rect, PaneCtx};
+use crate::platform::FileDialog;
+use crate::ui::format::finite;
+use crate::ui::style::{self, font, Weight};
+use crate::ui::widgets::{self, hint, pill, range, range_row, row, segmented, text_width};
+use crate::ui::{Action, NotesChoice, Ui, VolumeKey};
+
+/// (choice, label, title)
+const NOTES_CHOICES: [(NotesChoice, &str, &str); 3] = [
+    (
+        NotesChoice::Cut,
+        "Auto-cut",
+        "Every note cut perfectly on its beat",
+    ),
+    (
+        NotesChoice::Pass,
+        "Pass-through",
+        "The notes fly past untouched, as misses do",
+    ),
+    (
+        NotesChoice::Zen,
+        "Zen Mode",
+        "The game's Zen Mode: no notes, bombs, chains, arcs or walls; the light show alone",
+    ),
+];
+const CINEMA_OFFSET_STEPS: [(&str, f64); 7] = [
+    ("−1 s", -1000.0),
+    ("−100", -100.0),
+    ("−20", -20.0),
+    ("Reset", 0.0),
+    ("+20", 20.0),
+    ("+100", 100.0),
+    ("+1 s", 1000.0),
+];
+const CUSTOM_SOUND_TIP: &str = "A sound file (.mp3, .wav, .ogg) with its hit at 0.185 s.";
+
+fn text_button(ui: &egui::Ui, x: f32, y: f32, id: Id, label: &str) -> (f32, bool) {
+    let bw = text_width(ui, label, &font(13.0, Weight::Regular)) + 28.0;
+    let response = pill(
+        ui,
+        Rect::from_min_size(pos2(x, y), vec2(bw, 30.0)),
+        id,
+        label,
+        false,
+        13.0,
+    );
+    (bw, widgets::activated(&response))
+}
+
+impl Ui {
+    pub(super) fn special(
+        &mut self,
+        ui: &mut egui::Ui,
+        y: &mut f32,
+        special: Special,
+        cx: PaneCtx,
+        actions: &mut Vec<Action>,
+    ) {
+        match special {
+            Special::MapViewNotes => {
+                if cx.view.preview {
+                    notes_choice(ui, y, cx, actions);
+                }
+            }
+            Special::MapViewFolder => self.my_maps_folder(ui, y, cx, actions),
+            Special::CameraModes => camera_modes(ui, y, cx, actions),
+            Special::AudioVolume => self.volume_rows(ui, y, cx, actions),
+            Special::AudioCustomSound => {
+                if cx.s.is("hitSoundChoice", "custom") {
+                    custom_sound_row(ui, y, cx, actions);
+                }
+            }
+            Special::ColorsScheme => self.scheme_colours(ui, y, cx, actions),
+            Special::ColorsProfile => profile_colours(ui, y, cx, actions),
+            Special::ColorsReset => self.reset_colours_button(ui, y, cx, actions),
+            Special::EnvironmentParts => super::env_parts::environment_parts(ui, y, cx, actions),
+        }
+    }
+
+    pub(super) fn cinema_extras(
+        &mut self,
+        ui: &egui::Ui,
+        y: &mut f32,
+        cx: PaneCtx,
+        actions: &mut Vec<Action>,
+    ) {
+        let (left, width) = (cx.left, cx.width);
+        let c = cx.view.cinema.clone().unwrap_or_default();
+        if !c.status.is_empty() {
+            cx.status_hint(ui, y, &c.status, "cinema:status");
+        }
+        let r = Rect::from_min_size(pos2(left, *y), vec2(width, 36.0));
+        *y += 38.0;
+        row(ui, r, "Video offset");
+        paint_range_value(ui, r, &c.offset);
+        widgets::probe(ui, || format!("cinema:offset:{}", c.offset), r, None);
+        let labels: Vec<&str> = CINEMA_OFFSET_STEPS.iter().map(|s| s.0).collect();
+        let (seg, clicked) = widgets::segmented_wrap(
+            ui,
+            pos2(left + 10.0, *y),
+            Id::unique("cinema-offset"),
+            &labels,
+            usize::MAX,
+            false,
+            12.0,
+            width - 20.0,
+        );
+        if let Some(i) = clicked {
+            actions.push(Action::CinemaOffset(CINEMA_OFFSET_STEPS[i].1));
+        }
+        *y = seg.bottom() + 8.0;
+    }
+
+    fn my_maps_folder(
+        &mut self,
+        ui: &egui::Ui,
+        y: &mut f32,
+        cx: PaneCtx,
+        actions: &mut Vec<Action>,
+    ) {
+        let watch = if cx.view.local {
+            "This map's folder is watched."
+        } else {
+            "Open one of your own maps to reload it here on each save."
+        };
+        *y += hint(
+            ui,
+            pos2(cx.left + 10.0, *y),
+            cx.width - 20.0,
+            watch,
+            style::FAINT,
+        ) + 6.0;
+        if text_button(
+            ui,
+            cx.left + 10.0,
+            *y,
+            Id::unique("my-maps-button"),
+            "My maps…",
+        )
+        .1
+        {
+            self.settings_open = false;
+            self.open_box = true;
+            self.open_maps = true;
+            actions.push(Action::MapsLocal(true));
+        }
+        *y += 38.0;
+    }
+
+    fn volume_rows(&self, ui: &egui::Ui, y: &mut f32, cx: PaneCtx, actions: &mut Vec<Action>) {
+        let s = cx.s;
+        let r = cx.row_rect(y);
+        let lr = row(ui, r, "Volume popover");
+        row_reset(ui, lr, &["volumeMixed"], s, actions);
+        let labels = ["Simple", "Mixer"];
+        let seg_w = labels
+            .iter()
+            .map(|l| text_width(ui, l, &font(13.0, Weight::Semibold)) + 24.0)
+            .sum::<f32>()
+            + 6.0;
+        let (_, clicked) = segmented(
+            ui,
+            pos2(r.right() - 10.0 - seg_w, r.center().y - 16.0),
+            Id::unique("volume-mode-tab"),
+            &labels,
+            s.truthy("volumeMixed") as usize,
+            false,
+            13.0,
+        );
+        if let Some(i) = clicked {
+            actions.push(Action::Set("volumeMixed".into(), Json::Bool(i == 1)));
+        }
+        let levels = bsr_shell::settings_apply::volume_levels(s);
+        for (volume, label, value) in [
+            (VolumeKey::Master, "Master", levels.master),
+            (VolumeKey::Music, "Music", levels.music),
+            (VolumeKey::HitSounds, "Hit sounds", levels.hits),
+        ] {
+            let key = volume.setting();
+            let r = cx.row_rect(y);
+            let (lr, sw) = range_row(ui, r, label);
+            // A map's request may hold the hit sounds' part (_sfxVolume).
+            let locked = self.held(ui, s, key, lr);
+            if !locked {
+                row_reset(ui, lr, &[key], s, actions);
+            }
+            paint_range_value(ui, r, format!("{}%", (value * 100.0).round()));
+            let sr = slider_rect(r, sw);
+            widgets::probe(ui, || format!("range:{key}"), sr, None);
+            let moved = range(
+                ui,
+                sr,
+                Id::unique("audio").with(key),
+                value,
+                0.0,
+                1.0,
+                0.005,
+            );
+            if locked {
+                banner::dim(ui, sr);
+            } else if let Some(x) = moved {
+                actions.push(Action::Volume(volume, x));
+            }
+        }
+        let r = cx.row_rect(y);
+        let (lr, sw) = range_row(ui, r, "Sound delay");
+        row_reset(ui, lr, &["soundDelay"], s, actions);
+        let delay = finite(s.num("soundDelay"));
+        paint_range_value(ui, r, format!("{delay:.2}s"));
+        let sr = slider_rect(r, sw);
+        if let Some(v) = range(ui, sr, Id::unique("audio-delay"), delay, -1.0, 1.0, 0.01) {
+            actions.push(Action::Set("soundDelay".into(), Json::Num(v)));
+        }
+    }
+}
+
+fn notes_choice(ui: &egui::Ui, y: &mut f32, cx: PaneCtx, actions: &mut Vec<Action>) {
+    let view = cx.view;
+    let r = cx.row_rect(y);
+    let _ = ui
+        .interact(r, Id::unique("notes-row"), Sense::hover())
+        .on_hover_text("Cut every note, let them fly past, or hide them (Zen Mode).");
+    row(ui, r, "Notes");
+    let f = font(13.0, Weight::Semibold);
+    let widths: Vec<f32> = NOTES_CHOICES
+        .iter()
+        .map(|c| text_width(ui, c.1, &f) + 24.0)
+        .collect();
+    let seg_w = widths.iter().sum::<f32>() + 6.0;
+    let fits = 10.0 + text_width(ui, "Notes", &font(13.0, Weight::Regular)) + 12.0 + seg_w + 10.0
+        <= r.width();
+    let line = if fits { r } else { cx.row_rect(y) };
+    let at = if fits {
+        pos2(r.right() - 10.0 - seg_w, r.center().y - 16.0)
+    } else {
+        pos2(line.left() + 10.0, line.center().y - 16.0)
+    };
+    let mut x = at.x + 3.0;
+    for (k, c) in NOTES_CHOICES.iter().enumerate() {
+        let br = Rect::from_min_size(pos2(x, line.center().y - 14.0), vec2(widths[k], 28.0));
+        let _ = ui
+            .interact(br, Id::unique("notes-tip").with(k), Sense::hover())
+            .on_hover_text(c.2);
+        widgets::probe(
+            ui,
+            || format!("notes:{}", c.0.id()),
+            br,
+            Some(view.notes == c.0),
+        );
+        x += widths[k];
+    }
+    let chosen = NOTES_CHOICES
+        .iter()
+        .position(|c| c.0 == view.notes)
+        .unwrap_or(0);
+    let labels: Vec<&str> = NOTES_CHOICES.iter().map(|c| c.1).collect();
+    let (seg, clicked) = widgets::segmented_wrap(
+        ui,
+        at,
+        Id::unique("notes"),
+        &labels,
+        chosen,
+        true,
+        13.0,
+        if fits {
+            f32::INFINITY
+        } else {
+            line.width() - 20.0
+        },
+    );
+    *y = y.max(seg.bottom() + 4.0);
+    if let Some(i) = clicked {
+        actions.push(Action::Notes(NOTES_CHOICES[i].0));
+    }
+}
+
+fn camera_modes(ui: &egui::Ui, y: &mut f32, cx: PaneCtx, actions: &mut Vec<Action>) {
+    let view = cx.view;
+    let second = if view.preview {
+        "Player"
+    } else {
+        "First person"
+    };
+    let (seg, clicked) = segmented(
+        ui,
+        pos2(cx.left + 10.0, *y),
+        Id::unique("camera-mode"),
+        &["Free camera", second],
+        view.pov as usize,
+        false,
+        13.0,
+    );
+    if let Some(i) = clicked {
+        actions.push(Action::Pov(i == 1));
+    }
+    *y = seg.bottom() + 8.0;
+    if view.preview {
+        *y += hint(ui, pos2(cx.left + 10.0, *y), cx.width - 20.0, "In the map preview, Player sees through the player's eyes, 1.7 m up. The First person settings below are for replays.", style::FAINT) + 6.0;
+    }
+    let mut x = cx.left + 10.0;
+    for (label, which) in [
+        ("< Left", "left"),
+        ("Center", "center"),
+        ("Right >", "right"),
+    ] {
+        let (bw, clicked) = text_button(ui, x, *y, Id::unique("preset").with(which), label);
+        if clicked {
+            actions.push(Action::CameraPreset(which));
+        }
+        x += bw + 6.0;
+    }
+    *y += 36.0;
+    x = cx.left + 10.0;
+    for (label, action) in [
+        ("Save", Action::CameraSave),
+        ("Restore", Action::CameraRestore),
+    ] {
+        let (bw, clicked) = text_button(ui, x, *y, Id::unique("camera").with(label), label);
+        if clicked {
+            actions.push(action);
+        }
+        x += bw + 6.0;
+    }
+    *y += 38.0;
+}
+
+fn custom_sound_row(ui: &egui::Ui, y: &mut f32, cx: PaneCtx, actions: &mut Vec<Action>) {
+    let s = cx.s;
+    let r = cx.row_rect(y);
+    row(ui, r, "Custom sound");
+    let stored = s
+        .get("hitSound")
+        .and_then(Json::as_str)
+        .is_some_and(|b| !b.is_empty());
+    let name = s
+        .get("hitsoundName")
+        .and_then(Json::as_str)
+        .unwrap_or("")
+        .to_owned();
+    let mut label = if stored && !name.is_empty() {
+        name
+    } else {
+        "Choose file".to_owned()
+    };
+    let f = font(13.0, Weight::Regular);
+    let room = cx.width * 0.6 - 28.0;
+    if text_width(ui, &label, &f) > room {
+        while !label.is_empty() && text_width(ui, &format!("{label}…"), &f) > room {
+            label.pop();
+        }
+        label.push('…');
+    }
+    let bw = text_width(ui, &label, &f) + 28.0;
+    let br = Rect::from_min_size(
+        pos2(r.right() - 10.0 - bw, r.center().y - 15.0),
+        vec2(bw, 30.0),
+    );
+    let clicked = widgets::activated(
+        &pill(ui, br, Id::unique("hit-sound-file"), &label, false, 13.0)
+            .on_hover_text(CUSTOM_SOUND_TIP),
+    );
+    widgets::probe(ui, || "button:hitSoundFile".into(), br, None);
+    if clicked {
+        actions.push(Action::FileDialog(FileDialog::HitSound));
+    }
+}

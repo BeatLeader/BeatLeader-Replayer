@@ -1,5 +1,5 @@
-//! state.json beside the settings file: what the page keeps in localStorage and IndexedDB. Written atomically on
-//! change; read-only with --no-save.
+//! state.json beside the settings file: the app's own state, which a settings export never carries. Written
+//! atomically on change; read-only with --no-save.
 
 use std::path::PathBuf;
 

@@ -6,12 +6,12 @@ use egui::{pos2, vec2, Align2, Id, Rect, Sense};
 use super::style::{self, font, Weight};
 use super::widgets::{self, glass, hint, pill, switch, text_width};
 use super::{Action, Ui, View};
-use crate::app::links_app::AssocAction;
+use crate::app::file_associations::AssocAction;
 
 #[derive(Clone, Debug, Default)]
 pub struct AssocView {
     pub ask: bool,
-    pub state: Option<std::sync::Arc<crate::assoc::State>>,
+    pub state: Option<std::sync::Arc<crate::integration::file_associations::State>>,
     pub busy: bool,
     pub message: String,
     pub bplist: bool,
@@ -136,25 +136,22 @@ impl Ui {
                 bx += bw + 6.0;
             }
         }
-        let label = if cfg!(windows) {
-            "Default apps…"
-        } else {
-            "Make default"
-        };
-        let tip = if cfg!(windows) {
-            "Open Windows' Default apps for this app."
-        } else {
-            "Make this app the default for .bsor, playlists and links."
-        };
         if s.registered || !s.managed {
-            let (_, d) = button(ui, bx, *y, label, "default", tip);
+            let (_, d) = button(
+                ui,
+                bx,
+                *y,
+                crate::integration::file_associations::MAKE_DEFAULT_LABEL,
+                "default",
+                crate::integration::file_associations::MAKE_DEFAULT_TIP,
+            );
             if d {
                 actions.push(Action::Assoc(AssocAction::MakeDefault));
             }
         }
         *y += 38.0;
-        // On Linux .bplist's default too, off unless ticked (BSManager and the mod managers own the type).
-        if cfg!(target_os = "linux") && s.managed {
+        // .bplist's default only when ticked: BSManager and the mod managers own the type.
+        if crate::integration::file_associations::OFFERS_BPLIST_DEFAULT && s.managed {
             let r = Rect::from_min_size(pos2(left, *y), vec2(width, 32.0));
             ui.painter().text(
                 pos2(x, r.center().y),

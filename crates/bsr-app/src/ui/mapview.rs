@@ -1,19 +1,16 @@
-//! The map view's tools in the bar (web/map-view.js, leaderboard.js): the two seek-precision boxes, the leaderboard of
-//! the shown difficulty (a row the pointer rests on is fetched ahead), and a map-view replay's way back to the preview.
-
 use std::sync::Arc;
 
 use bsr_shell::mapview;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
+use super::icons::Icon;
 use super::style::{self, font, rgba, Weight};
 use super::widgets::{bar_button, ellipsize, glass, text_width};
 use super::{difficulty_name, Action, Ui};
 
-/// .lbRow.pending: a 1.1 s ease-in-out pulse between white 0.05 and --accent-soft (without motion the accent's tint).
 pub(super) fn pending_fill(ctx: &egui::Context) -> Color32 {
     let to = style::ACCENT_SOFT;
-    if super::widgets::MOTION.load(std::sync::atomic::Ordering::Relaxed) == 2 {
+    if super::widgets::motion() == super::widgets::Motion::Off {
         return to;
     }
     ctx.request_repaint();
@@ -44,14 +41,11 @@ pub struct LbRow {
     pub fc: bool,
 }
 
-/// The list as the app has it for the shown difficulty and page.
 #[derive(Clone, Debug, PartialEq)]
 pub enum LbState {
-    /// A map without its BeatSaver hash (a zip, a local folder).
     NoHash,
     Loading,
     Failed,
-    /// The difficulty has no BeatLeader leaderboard.
     NoBoard,
     Page {
         id: String,
@@ -63,18 +57,14 @@ pub enum LbState {
 
 #[derive(Clone, Debug)]
 pub struct MapViewUi {
-    /// A replay inside the map view.
     pub replay: bool,
-    /// The score playing.
     pub current: Option<String>,
-    /// The switch under way: "preview" or the score's id (its row pulses).
     pub pending: Option<String>,
     pub precision: [[u32; 2]; 2],
     pub difficulty: String,
     pub mode: String,
     pub lb: Option<LbState>,
-    /// A map with its BeatSaver hash, or a local / zip map whose SongCore hash BeatLeader knows.
-    pub lb_button: bool,
+    pub leaderboard_button: bool,
 }
 
 const LB_W: f32 = 420.0;
@@ -86,11 +76,9 @@ macro_rules! flag_table {
         include!(concat!(env!("OUT_DIR"), "/flags.rs"))
     };
 }
-/// web/assets/flags/<cc>.png, embedded at build time (build.rs).
 const FLAGS: &[(&str, &[u8])] = &flag_table!();
 
 impl Ui {
-    /// A value's, the slash's and "Ctrl"'s widths, and the precision group's.
     fn precision_metrics(&self, ui: &egui::Ui) -> (f32, f32, f32, f32) {
         let vf = font(13.0, Weight::Semibold);
         let value_w = (2.4 * text_width(ui, "0", &vf)).round();
@@ -105,12 +93,10 @@ impl Ui {
         )
     }
 
-    /// The width of the precision group and the trophy button.
     pub(super) fn map_view_tools_width(&self, ui: &egui::Ui) -> f32 {
         self.precision_metrics(ui).3 + 6.0 + 40.0 + 6.0
     }
 
-    /// The tools at `x` on the bar's row (centre `cy`).
     pub(super) fn map_view_tools(
         &mut self,
         ui: &mut egui::Ui,
@@ -123,7 +109,6 @@ impl Ui {
         let group = Rect::from_min_size(pos2(x, cy - 22.0), vec2(w, 44.0));
         ui.painter()
             .rect_filled(group, 12.0, rgba(255, 255, 255, 0.05));
-        // The icon: a small up-down arrow.
         let ic = pos2(group.left() + 8.0 + 5.0, cy);
         let faint = style::FAINT;
         ui.painter().add(egui::Shape::convex_polygon(
@@ -215,7 +200,6 @@ impl Ui {
                     } else {
                         egui::CursorIcon::ResizeVertical
                     });
-                    // The wheel over a value: x2 / ÷2, Shift ±1.
                     let wheel = ui.ctx().input(|i| {
                         i.events
                             .iter()
@@ -268,7 +252,6 @@ impl Ui {
             }
             bx = br.right() + 6.0;
         }
-        // The edited value's keys: digits, ↑ / ↓ x2 / ÷2 (Shift ±1), PageUp / PageDown, Home / End, Enter / Esc.
         if let Some((b, part, _)) = self.precision_edit.clone() {
             let events = ui.ctx().input(|i| i.events.clone());
             let mut close = None;
@@ -333,7 +316,6 @@ impl Ui {
                 Some(false) => self.precision_edit = None,
                 None => {}
             }
-            // A press elsewhere commits it (the input's blur).
             if self.precision_edit.is_some()
                 && ui.ctx().input(|i| i.pointer.any_pressed())
                 && !ui
@@ -348,30 +330,34 @@ impl Ui {
             actions.push(Action::Precision(values));
         }
         let lb = Rect::from_min_size(pos2(group.right() + 6.0, cy - 20.0), vec2(40.0, 40.0));
-        if !mv.lb_button {
-            self.lb_open = false;
+        if !mv.leaderboard_button {
+            self.leaderboard_open = false;
         } else if bar_button(
             ui,
             &mut self.icons,
             lb,
             Id::unique("lbButton"),
-            "trophy",
-            self.lb_open,
+            Icon::Trophy,
+            self.leaderboard_open,
         )
         .on_hover_text("BeatLeader leaderboard of this difficulty")
         .clicked()
         {
-            self.lb_open = !self.lb_open;
+            self.leaderboard_open = !self.leaderboard_open;
             self.popover = None;
         }
-        if mv.lb_button {
-            super::widgets::probe(ui, || "button:leaderboard".into(), lb, Some(self.lb_open));
-            self.places.lb.push(lb);
+        if mv.leaderboard_button {
+            super::widgets::probe(
+                ui,
+                || "button:leaderboard".into(),
+                lb,
+                Some(self.leaderboard_open),
+            );
+            self.places.leaderboard.push(lb);
         }
-        self.lb_anchor = lb;
+        self.leaderboard_anchor = lb;
     }
 
-    /// The typed text into the value (empty or not a number keeps the value).
     fn commit_precision(&mut self, values: &mut [[u32; 2]; 2], changed: &mut bool) {
         if let Some((b, part, text)) = self.precision_edit.take() {
             if let Some(v) = mapview::clamp_text(&text) {
@@ -381,7 +367,6 @@ impl Ui {
         }
     }
 
-    /// The flag of a country code (None: no such file).
     pub(super) fn flag(&mut self, cc: &str) -> Option<egui::TextureId> {
         let cc = cc.to_lowercase();
         if let Some(t) = self.flags.get(&cc) {
@@ -427,8 +412,6 @@ impl Ui {
         id
     }
 
-    /// The leaderboard's popover over its button; asks for its page every frame while open (the app fetches what it
-    /// lacks).
     pub(super) fn leaderboard(
         &mut self,
         ui: &mut egui::Ui,
@@ -436,10 +419,10 @@ impl Ui {
         mv: &MapViewUi,
         actions: &mut Vec<Action>,
     ) {
-        if self.lb_anchor == Rect::NOTHING {
+        if self.leaderboard_anchor == Rect::NOTHING {
             return;
         }
-        actions.push(Action::Leaderboard(self.lb_page));
+        actions.push(Action::Leaderboard(self.leaderboard_page));
         let w = LB_W.min(screen.width() - 2.0 * style::GUTTER);
         let list_max = 420f32.min(screen.height() - style::BAR_H - 140.0).max(80.0);
         let rows: Vec<LbRow> = match &mv.lb {
@@ -464,14 +447,18 @@ impl Ui {
         let paged = matches!(mv.lb, Some(LbState::Page { .. }));
         let h = 12.0 + 22.0 + 6.0 + list_h + if paged { 8.0 + 28.0 } else { 0.0 } + 12.0;
         let left = self
-            .lb_anchor
+            .leaderboard_anchor
             .left()
             .min(screen.right() - style::GUTTER - w)
             .max(screen.left() + style::GUTTER);
-        let rect = Rect::from_min_size(pos2(left, self.lb_anchor.top() - 14.0 - h), vec2(w, h));
+        let rect = Rect::from_min_size(
+            pos2(left, self.leaderboard_anchor.top() - 14.0 - h),
+            vec2(w, h),
+        );
         let mut close = false;
-        // The popover and the bridge down to its button.
-        self.places.lb.push(rect.union(self.lb_anchor));
+        self.places
+            .leaderboard
+            .push(rect.union(self.leaderboard_anchor));
         egui::Area::new(Id::unique("leaderboard")).fixed_pos(rect.min).order(egui::Order::Foreground).show(ui.ctx(), |ui| {
             let (rect, _) = ui.allocate_exact_size(rect.size(), Sense::CLICK);
             glass(ui, rect, style::RADIUS, style::PANEL);
@@ -498,7 +485,7 @@ impl Ui {
                     }
                     let ic = Rect::from_min_size(pos2(r.left() + 8.0, r.center().y - 13.0), vec2(26.0, 26.0));
                     ui.painter().rect_filled(ic, 7.0, style::ACCENT);
-                    self.icons.paint(ui, "cube", ic.shrink(5.0), Color32::WHITE);
+                    self.icons.paint(ui, Icon::Cube, ic.shrink(5.0), Color32::WHITE);
                     ui.painter().text(pos2(ic.right() + 10.0, r.center().y), Align2::LEFT_CENTER, "Map preview", font(13.0, Weight::Semibold), style::TEXT);
                     ui.painter().text(pos2(r.right() - 8.0, r.center().y), Align2::RIGHT_CENTER, "Every note cut on its beat", font(10.5, Weight::Regular), style::FAINT);
                     if resp.clicked() {
@@ -520,7 +507,6 @@ impl Ui {
                     let on = mv.current.as_deref() == Some(s.id.as_str());
                     let resp = ui.interact(r, Id::unique("lb-row").with(i), Sense::CLICK).on_hover_text(if on { "Playing now".to_owned() } else { format!("Watch {}'s replay from here (a right click: add it to a playlist)", s.name) });
                     super::widgets::probe(ui, || format!("lb:row:{i}"), r, Some(on));
-                    // The pending pulse goes over the current row's fill.
                     let pending = mv.pending.as_deref() == Some(s.id.as_str());
                     if pending {
                         super::widgets::probe(ui, || format!("lb:pending:{i}"), r, None);
@@ -536,7 +522,6 @@ impl Ui {
                     if resp.hovered() && !on {
                         hovered_row = Some(s.id.clone());
                     }
-                    // Rank 30 | avatar 26 | name | accuracy | pp (min 64), the modifiers under the name.
                     let line1 = if s.modifiers.is_empty() { r.center().y } else { r.top() + 5.0 + 9.0 };
                     let rank_right = r.left() + 8.0 + 30.0;
                     ui.painter().text(pos2(rank_right, r.center().y), Align2::RIGHT_CENTER, s.rank.to_string(), font(13.0, Weight::Semibold), style::DIM);
@@ -578,28 +563,25 @@ impl Ui {
                     if !s.modifiers.is_empty() {
                         ui.painter().text(pos2(av.right() + 8.0, r.bottom() - 5.0 - 7.0), Align2::LEFT_CENTER, s.modifiers.replace(',', " "), font(10.5, Weight::Regular), style::FAINT);
                     }
-                    // A right click: "Add to playlist" with this score.
                     if resp.secondary_clicked() {
-                        self.picker = super::playlist::row_target(self.add_base.as_ref(), &mv.difficulty, &mv.mode, &s.id).map(|t| (Some(t), None));
+                        self.playlist_picker = super::playlist::row_target(self.add_base.as_ref(), &mv.difficulty, &mv.mode, &s.id).map(|t| (Some(t), None));
                     }
                     if resp.clicked() && !on {
                         actions.push(Action::OpenScore(s.id.clone()));
-                        // In a narrow window the list covers the scene; a wide one keeps it for the next switch.
                         if screen.width() <= 520.0 {
                             close = true;
                         }
                     }
                 }
-                // A row the pointer rests on: its score and replay fetched ahead.
-                match (&hovered_row, &self.lb_hover) {
+                match (&hovered_row, &self.leaderboard_hover) {
                     (Some(id), Some((h, at, sent))) if h == id => {
                         if !*sent && at.elapsed().as_millis() >= PREFETCH_MS {
                             actions.push(Action::Prefetch(id.clone()));
-                            self.lb_hover = Some((h.clone(), *at, true));
+                            self.leaderboard_hover = Some((h.clone(), *at, true));
                         }
                     }
-                    (Some(id), _) => self.lb_hover = Some((id.clone(), std::time::Instant::now(), false)),
-                    (None, _) => self.lb_hover = None,
+                    (Some(id), _) => self.leaderboard_hover = Some((id.clone(), std::time::Instant::now(), false)),
+                    (None, _) => self.leaderboard_hover = None,
                 }
                 ui.allocate_space(vec2(width, (y - top).max(0.0)));
             });
@@ -614,11 +596,11 @@ impl Ui {
                     enabled && resp.clicked()
                 };
                 if nav(ui, inner.left(), "‹", *page > 1, "prev") {
-                    self.lb_page = page - 1;
+                    self.leaderboard_page = page - 1;
                 }
                 let pt = ui.painter().text(pos2(inner.left() + 34.0 + 8.0, ny + 14.0), Align2::LEFT_CENTER, format!("Page {page} / {pages}"), font(12.0, Weight::Regular), style::DIM);
                 if nav(ui, pt.right() + 8.0, "›", page < pages, "next") {
-                    self.lb_page = page + 1;
+                    self.leaderboard_page = page + 1;
                 }
                 let lf = font(12.0, Weight::Regular);
                 let lw = text_width(ui, "BeatLeader", &lf) + 4.0 + 12.0;
@@ -626,18 +608,17 @@ impl Ui {
                 let resp = ui.interact(lr, Id::unique("lb-site"), Sense::CLICK).on_hover_text("This leaderboard on beatleader.com (your browser)");
                 let c = if resp.hovered() { style::TEXT } else { style::DIM };
                 ui.painter().text(pos2(lr.left(), lr.center().y), Align2::LEFT_CENTER, "BeatLeader", lf, c);
-                self.icons.paint(ui, "up-right", Rect::from_min_size(pos2(lr.right() - 12.0, lr.center().y - 6.0), vec2(12.0, 12.0)), c);
+                self.icons.paint(ui, Icon::UpRight, Rect::from_min_size(pos2(lr.right() - 12.0, lr.center().y - 6.0), vec2(12.0, 12.0)), c);
                 if resp.clicked() {
                     actions.push(Action::OpenUrl(format!("https://beatleader.com/leaderboard/global/{id}/{page}")));
                 }
             }
         });
         if close {
-            self.lb_open = false;
+            self.leaderboard_open = false;
         }
     }
 
-    /// A map-view replay's way back to the preview: a chip at `x`.
     pub(super) fn back_chip(
         &mut self,
         ui: &mut egui::Ui,
@@ -667,7 +648,7 @@ impl Ui {
         );
         self.icons.paint(
             ui,
-            "arrow-left",
+            Icon::ArrowLeft,
             Rect::from_center_size(pos2(rect.left() + 6.0 + 16.0, cy), vec2(18.0, 18.0)),
             style::TEXT,
         );

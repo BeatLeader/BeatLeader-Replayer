@@ -1,0 +1,88 @@
+use bsr_engine::gpu::Gpu;
+
+use super::{SCENE_FORMAT, SCENE_VIEW};
+
+/// The swapchain's configuration (bsr-web's: Fifo, 2 frames of latency, opaque: the frame's alpha is the bloom mask).
+pub(crate) fn surface_config(
+    gpu: &Gpu,
+    surface: &wgpu::Surface<'_>,
+    width: u32,
+    height: u32,
+) -> Result<wgpu::SurfaceConfiguration, String> {
+    let capabilities = surface.get_capabilities(&gpu.adapter);
+    if !capabilities.formats.contains(&SCENE_FORMAT) {
+        return Err(format!(
+            "the surface offers no Bgra8Unorm ({:?})",
+            capabilities.formats
+        ));
+    }
+    if !capabilities.usages.contains(wgpu::TextureUsages::COPY_DST) {
+        return Err(format!(
+            "the surface's images take no copies ({:?})",
+            capabilities.usages
+        ));
+    }
+    Ok(wgpu::SurfaceConfiguration {
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_DST,
+        format: SCENE_FORMAT,
+        width: width.max(1),
+        height: height.max(1),
+        present_mode: wgpu::PresentMode::Fifo,
+        desired_maximum_frame_latency: 2,
+        alpha_mode: if capabilities
+            .alpha_modes
+            .contains(&wgpu::CompositeAlphaMode::Opaque)
+        {
+            wgpu::CompositeAlphaMode::Opaque
+        } else {
+            capabilities.alpha_modes[0]
+        },
+        view_formats: vec![SCENE_VIEW],
+        color_space: wgpu::SurfaceColorSpace::Auto,
+    })
+}
+
+/// VSync on: Fifo (every surface has it); off: Mailbox where offered (no tearing), else Immediate (may tear), else Fifo.
+pub(crate) fn present_mode(offered: &[wgpu::PresentMode], vsync: bool) -> wgpu::PresentMode {
+    use wgpu::PresentMode as P;
+    if vsync {
+        return P::Fifo;
+    }
+    [P::Mailbox, P::Immediate]
+        .into_iter()
+        .find(|m| offered.contains(m))
+        .unwrap_or(P::Fifo)
+}
+
+/// The Graphics tab's line under VSync: what Off gives on this surface.
+pub(crate) fn present_text(offered: &[wgpu::PresentMode]) -> String {
+    match present_mode(offered, false) {
+        wgpu::PresentMode::Mailbox => "Off here: up to twice the refresh rate, no tearing.",
+        wgpu::PresentMode::Immediate => "Off here: up to twice the refresh rate; it may tear.",
+        _ => "Off isn't available on this display.",
+    }
+    .to_owned()
+}
+
+#[cfg(test)]
+mod tests {
+    use wgpu::PresentMode as P;
+
+    use super::{present_mode, present_text};
+
+    /// The offers as DX12, NVIDIA's X11 driver and Metal report them.
+    #[test]
+    fn present_modes_for_vsync() {
+        let dx12 = [P::Mailbox, P::Fifo, P::Immediate];
+        let nvidia_x11 = [P::Fifo, P::FifoRelaxed, P::Immediate];
+        let metal = [P::Fifo, P::Immediate];
+        for offered in [&dx12[..], &nvidia_x11[..], &metal[..], &[P::Fifo][..]] {
+            assert_eq!(present_mode(offered, true), P::Fifo);
+        }
+        assert_eq!(present_mode(&dx12, false), P::Mailbox);
+        assert_eq!(present_mode(&nvidia_x11, false), P::Immediate);
+        assert_eq!(present_mode(&metal, false), P::Immediate);
+        assert_eq!(present_mode(&[P::Fifo], false), P::Fifo);
+        assert!(present_text(&metal).contains("may tear"));
+    }
+}

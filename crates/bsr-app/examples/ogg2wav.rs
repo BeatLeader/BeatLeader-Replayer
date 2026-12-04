@@ -5,13 +5,69 @@
 
 use std::io::Write;
 
+const FORMAT_PCM: u16 = 1;
+const FORMAT_IEEE_FLOAT: u16 = 3;
+
+#[derive(Clone, Copy)]
+enum SampleType {
+    U8,
+    I16,
+    I24,
+    I32,
+    F32,
+}
+
+impl SampleType {
+    fn parse(name: &str) -> SampleType {
+        match name {
+            "u8" => SampleType::U8,
+            "i16" => SampleType::I16,
+            "i24" => SampleType::I24,
+            "i32" => SampleType::I32,
+            "f32" => SampleType::F32,
+            other => panic!("sample type {other}"),
+        }
+    }
+
+    fn name(self) -> &'static str {
+        match self {
+            SampleType::U8 => "u8",
+            SampleType::I16 => "i16",
+            SampleType::I24 => "i24",
+            SampleType::I32 => "i32",
+            SampleType::F32 => "f32",
+        }
+    }
+
+    /// The WAV format tag and the bits per sample.
+    fn format(self) -> (u16, u16) {
+        match self {
+            SampleType::U8 => (FORMAT_PCM, 8),
+            SampleType::I16 => (FORMAT_PCM, 16),
+            SampleType::I24 => (FORMAT_PCM, 24),
+            SampleType::I32 => (FORMAT_PCM, 32),
+            SampleType::F32 => (FORMAT_IEEE_FLOAT, 32),
+        }
+    }
+
+    fn put(self, value: i16, data: &mut Vec<u8>) {
+        match self {
+            SampleType::U8 => data.push(((i32::from(value) >> 8) + 128) as u8),
+            SampleType::I16 => data.extend_from_slice(&value.to_le_bytes()),
+            SampleType::I24 => data.extend_from_slice(&(i32::from(value) << 8).to_le_bytes()[..3]),
+            SampleType::I32 => data.extend_from_slice(&(i32::from(value) << 16).to_le_bytes()),
+            SampleType::F32 => data.extend_from_slice(&(f32::from(value) / 32768.0).to_le_bytes()),
+        }
+    }
+}
+
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
     if args.len() < 2 {
         eprintln!("usage: ogg2wav <in.egg> <out.wav> [u8|i16|i24|i32|f32] [mono] [every=<n>]");
         std::process::exit(2);
     }
-    let kind = args.get(2).map_or("i16", String::as_str);
+    let sample_type = SampleType::parse(args.get(2).map_or("i16", String::as_str));
     let mono = args.iter().any(|a| a == "mono");
     let every: usize = args
         .iter()
@@ -20,46 +76,34 @@ fn main() {
         .unwrap_or(1)
         .max(1);
     let bytes = std::fs::read(&args[0]).expect("read the song");
-    let mut r =
+    let mut reader =
         lewton::inside_ogg::OggStreamReader::new(std::io::Cursor::new(bytes)).expect("Ogg Vorbis");
-    let channels = r.ident_hdr.audio_channels.max(1) as usize;
-    let rate = r.ident_hdr.audio_sample_rate / every as u32;
+    let channels = reader.ident_hdr.audio_channels.max(1) as usize;
+    let rate = reader.ident_hdr.audio_sample_rate / every as u32;
     let mut frames: Vec<[i16; 2]> = Vec::new();
-    while let Some(p) = r.read_dec_packet_itl().expect("decode") {
-        for f in p.chunks_exact(channels) {
-            frames.push([f[0], if channels > 1 { f[1] } else { f[0] }]);
+    while let Some(packet) = reader.read_dec_packet_itl().expect("decode") {
+        for frame in packet.chunks_exact(channels) {
+            frames.push([frame[0], if channels > 1 { frame[1] } else { frame[0] }]);
         }
     }
     let frames: Vec<[i16; 2]> = frames.into_iter().step_by(every).collect();
-    let out_ch: u16 = if mono { 1 } else { 2 };
-    let (tag, bits): (u16, u16) = match kind {
-        "u8" => (1, 8),
-        "i16" => (1, 16),
-        "i24" => (1, 24),
-        "i32" => (1, 32),
-        "f32" => (3, 32),
-        k => panic!("sample type {k}"),
-    };
-    let mut data = Vec::with_capacity(frames.len() * usize::from(out_ch) * usize::from(bits / 8));
-    for f in &frames {
-        for &v in &f[..usize::from(out_ch)] {
-            match kind {
-                "u8" => data.push(((i32::from(v) >> 8) + 128) as u8),
-                "i16" => data.extend_from_slice(&v.to_le_bytes()),
-                "i24" => data.extend_from_slice(&(i32::from(v) << 8).to_le_bytes()[..3]),
-                "i32" => data.extend_from_slice(&(i32::from(v) << 16).to_le_bytes()),
-                _ => data.extend_from_slice(&(f32::from(v) / 32768.0).to_le_bytes()),
-            }
+    let out_channels: u16 = if mono { 1 } else { 2 };
+    let (format, bits) = sample_type.format();
+    let mut data =
+        Vec::with_capacity(frames.len() * usize::from(out_channels) * usize::from(bits / 8));
+    for frame in &frames {
+        for &value in &frame[..usize::from(out_channels)] {
+            sample_type.put(value, &mut data);
         }
     }
-    let align = out_ch * bits / 8;
+    let align = out_channels * bits / 8;
     let mut out = Vec::with_capacity(data.len() + 44);
     out.extend_from_slice(b"RIFF");
     out.extend_from_slice(&(36 + data.len() as u32).to_le_bytes());
     out.extend_from_slice(b"WAVEfmt ");
     out.extend_from_slice(&16u32.to_le_bytes());
-    out.extend_from_slice(&tag.to_le_bytes());
-    out.extend_from_slice(&out_ch.to_le_bytes());
+    out.extend_from_slice(&format.to_le_bytes());
+    out.extend_from_slice(&out_channels.to_le_bytes());
     out.extend_from_slice(&rate.to_le_bytes());
     out.extend_from_slice(&(rate * u32::from(align)).to_le_bytes());
     out.extend_from_slice(&align.to_le_bytes());
@@ -71,10 +115,11 @@ fn main() {
         .and_then(|mut f| f.write_all(&out))
         .expect("write the WAV");
     println!(
-        "{} frames, {} Hz, {} ch, {kind}: {} bytes -> {}",
+        "{} frames, {} Hz, {} ch, {}: {} bytes -> {}",
         frames.len(),
         rate,
-        out_ch,
+        out_channels,
+        sample_type.name(),
         out.len(),
         args[1]
     );

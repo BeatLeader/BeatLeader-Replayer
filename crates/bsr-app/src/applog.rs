@@ -6,11 +6,20 @@ use std::io::Write;
 use std::sync::Mutex;
 
 static FILE: Mutex<Option<std::fs::File>> = Mutex::new(None);
-/// A log over this size at start is moved to bsr-app.old.log.
+const LOG_NAME: &str = "bsr-app.log";
+const OLD_LOG_NAME: &str = "bsr-app.old.log";
+/// A log over this size at start is moved to OLD_LOG_NAME.
 const ROTATE_AT: u64 = 4 << 20;
+const SECONDS_PER_DAY: i64 = 86400;
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Stream {
+    Stdout,
+    Stderr,
+}
 
 /// "0.1.0 test 1" (BSR_APP_RELEASE at build time), else "0.1.0 dev".
-pub fn version() -> String {
+pub(crate) fn version() -> String {
     format!(
         "{} {}",
         env!("CARGO_PKG_VERSION"),
@@ -18,35 +27,35 @@ pub fn version() -> String {
     )
 }
 
-pub fn path() -> Option<std::path::PathBuf> {
+fn path() -> Option<std::path::PathBuf> {
     crate::platform::user_dirs()
         .logs
-        .map(|d| d.join("bsr-app.log"))
+        .map(|dir| dir.join(LOG_NAME))
 }
 
 /// Called first in main.
-pub fn init() {
+pub(crate) fn init() {
     crate::platform::attach_parent_console();
-    if let Some(p) = path() {
-        if let Some(dir) = p.parent() {
+    if let Some(path) = path() {
+        if let Some(dir) = path.parent() {
             let _ = std::fs::create_dir_all(dir);
         }
-        if std::fs::metadata(&p).is_ok_and(|m| m.len() > ROTATE_AT) {
-            let _ = std::fs::rename(&p, p.with_file_name("bsr-app.old.log"));
+        if std::fs::metadata(&path).is_ok_and(|m| m.len() > ROTATE_AT) {
+            let _ = std::fs::rename(&path, path.with_file_name(OLD_LOG_NAME));
         }
-        if let Ok(f) = std::fs::OpenOptions::new()
+        if let Ok(file) = std::fs::OpenOptions::new()
             .create(true)
             .append(true)
-            .open(&p)
+            .open(&path)
         {
             if let Ok(mut slot) = FILE.lock() {
-                *slot = Some(f);
+                *slot = Some(file);
             }
         }
     }
     let args: Vec<String> = std::env::args().skip(1).collect();
     line(
-        false,
+        Stream::Stdout,
         format_args!(
             "{}",
             serde_json::json!({
@@ -64,22 +73,26 @@ pub fn init() {
 }
 
 /// Write errors are ignored: a GUI program without a console has no stdout.
-pub fn line(err: bool, args: std::fmt::Arguments<'_>) {
+pub(crate) fn line(stream: Stream, args: std::fmt::Arguments<'_>) {
     let text = std::fmt::format(args);
-    if err {
-        let _ = writeln!(std::io::stderr().lock(), "{text}");
-    } else {
-        let _ = writeln!(std::io::stdout().lock(), "{text}");
+    match stream {
+        Stream::Stderr => {
+            let _ = writeln!(std::io::stderr().lock(), "{text}");
+        }
+        Stream::Stdout => {
+            let _ = writeln!(std::io::stdout().lock(), "{text}");
+        }
     }
     if let Ok(mut slot) = FILE.lock() {
-        if let Some(f) = slot.as_mut() {
-            let _ = writeln!(f, "{} {}{text}", utc_now(), if err { "! " } else { "" });
+        if let Some(file) = slot.as_mut() {
+            let marker = if stream == Stream::Stderr { "! " } else { "" };
+            let _ = writeln!(file, "{} {marker}{text}", utc_now());
         }
     }
 }
 
 /// (year, month, day) of a day count since 1970-01-01: H. Hinnant's civil_from_days.
-pub fn civil_from_days(days: i64) -> (i64, i64, i64) {
+pub(crate) fn civil_from_days(days: i64) -> (i64, i64, i64) {
     let z = days + 719_468;
     let era = z.div_euclid(146_097);
     let doe = z - era * 146_097;
@@ -93,18 +106,21 @@ pub fn civil_from_days(days: i64) -> (i64, i64, i64) {
 
 /// 2026-11-21T23:50:01.123Z
 fn utc_now() -> String {
-    let d = std::time::SystemTime::now()
+    let since_epoch = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default();
-    let secs = d.as_secs() as i64;
-    let (days, rem) = (secs.div_euclid(86400), secs.rem_euclid(86400));
+    let seconds = since_epoch.as_secs() as i64;
+    let (days, of_day) = (
+        seconds.div_euclid(SECONDS_PER_DAY),
+        seconds.rem_euclid(SECONDS_PER_DAY),
+    );
     let (year, month, day) = civil_from_days(days);
     format!(
         "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{:03}Z",
-        rem / 3600,
-        rem / 60 % 60,
-        rem % 60,
-        d.subsec_millis()
+        of_day / 3600,
+        of_day / 60 % 60,
+        of_day % 60,
+        since_epoch.subsec_millis()
     )
 }
 
@@ -112,15 +128,15 @@ fn utc_now() -> String {
 mod tests {
     #[test]
     fn version_label() {
-        let v = super::version();
-        assert!(v.starts_with(env!("CARGO_PKG_VERSION")));
-        assert!(v.ends_with(option_env!("BSR_APP_RELEASE").unwrap_or("dev")));
+        let version = super::version();
+        assert!(version.starts_with(env!("CARGO_PKG_VERSION")));
+        assert!(version.ends_with(option_env!("BSR_APP_RELEASE").unwrap_or("dev")));
     }
 
     #[test]
     fn utc_format() {
-        let t = super::utc_now();
-        assert_eq!(t.len(), 24, "{t}");
-        assert!(t.starts_with("20") && t.ends_with('Z'), "{t}");
+        let time = super::utc_now();
+        assert_eq!(time.len(), 24, "{time}");
+        assert!(time.starts_with("20") && time.ends_with('Z'), "{time}");
     }
 }

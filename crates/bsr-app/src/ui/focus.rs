@@ -1,15 +1,8 @@
-//! The settings panel's keyboard focus (web/panel.js and the browser's focus rules): the panel's controls take the focus
-//! in their drawing order, Tab / Shift+Tab move it (wrapping), the focused control takes its keys. While a control has
-//! the focus every key is the panel's but Esc, the F keys and Ctrl combinations. A mouse click focuses its control
-//! without the ring; the keyboard shows it (:focus-visible). Ranges step as Chromium's RangeInputType (Page keys: a
-//! tenth of the range, at least a step).
-
 use std::cell::RefCell;
 use std::time::Instant;
 
 use egui::{Id, Rect, Stroke, StrokeKind};
 
-/// A key the panel's focused control may take.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Key {
     Up,
@@ -22,11 +15,8 @@ pub enum Key {
     PageDown,
     Enter,
     Space,
-    /// F4, Alt+↓, Alt+↑: a select's list opens.
     Open,
-    /// A typed letter (a select's type-ahead).
     Char(char),
-    /// Delete or Backspace.
     Delete,
     AltLeft,
     AltRight,
@@ -34,24 +24,16 @@ pub enum Key {
 
 #[derive(Default)]
 struct State {
-    /// The panel is being drawn (controls register).
     drawing: bool,
     open: bool,
     focused: Option<Id>,
-    /// The focus ring shows (the focus came from the keyboard).
     visible: bool,
-    /// This frame's focus order.
     order: Vec<Id>,
-    /// This frame's keys for the focused control.
     keys: Vec<Key>,
-    /// Tab presses (true: Shift).
     tabs: Vec<bool>,
     tabbed: bool,
-    /// Tab moved the focus: its control is scrolled into view when it is drawn next.
     scroll: bool,
-    /// The open select list's keyboard highlight.
     active: Option<usize>,
-    /// The type-ahead text and when the last letter came.
     typed: (String, Option<Instant>),
 }
 
@@ -59,11 +41,8 @@ thread_local! {
     static STATE: RefCell<State> = RefCell::new(State::default());
 }
 
-/// --ui-rects runs print the keys the open panel saw ("panelKeys" events).
 pub static PROBE_KEYS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
 
-/// The frame's keys (egui's input events, before the UI pass): kept for the panel's focused control while the panel is
-/// open and no text field has the focus.
 pub fn take_keys(events: &[egui::Event], panel_open: bool, text_focused: bool) {
     STATE.with_borrow_mut(|s| {
         s.keys.clear();
@@ -129,7 +108,6 @@ pub fn take_keys(events: &[egui::Event], panel_open: bool, text_focused: bool) {
     });
 }
 
-/// The settings panel's controls register from here until [`end_panel`].
 pub fn begin_panel() {
     STATE.with_borrow_mut(|s| {
         s.drawing = true;
@@ -137,8 +115,6 @@ pub fn begin_panel() {
     });
 }
 
-/// The panel's pass is over: Tab / Shift+Tab move the focus along this frame's order; a focus whose control is gone
-/// (another tab) is dropped.
 pub fn end_panel() {
     STATE.with_borrow_mut(|s| {
         s.drawing = false;
@@ -166,12 +142,10 @@ pub fn end_panel() {
     });
 }
 
-/// The keys a control gets this frame (empty unless it has the focus).
 #[derive(Clone, Debug, Default)]
 pub struct Keys(pub Vec<Key>);
 
 impl Keys {
-    /// Enter or Space: a button's click.
     pub fn activate(&self) -> bool {
         self.0.iter().any(|k| matches!(k, Key::Enter | Key::Space))
     }
@@ -202,7 +176,6 @@ impl Keys {
                 _ => continue,
             };
             moved = true;
-            // The input's value snaps to its step from min, inside the range.
             v = (min + ((v - min) / step).round() * step).clamp(min, max);
         }
         if !moved {
@@ -213,9 +186,6 @@ impl Keys {
     }
 }
 
-/// A control in the open panel, registered in the focus order; `clicked`: the mouse clicked it this frame (it takes the
-/// focus, no ring). Returns its keys while focused, and paints the ring while the focus came from the keyboard. Outside
-/// the panel: nothing.
 pub fn item(ui: &egui::Ui, id: Id, rect: Rect, radius: f32, clicked: bool) -> Keys {
     STATE.with_borrow_mut(|s| {
         if !s.drawing {
@@ -235,7 +205,6 @@ pub fn item(ui: &egui::Ui, id: Id, rect: Rect, radius: f32, clicked: bool) -> Ke
             ui.scroll_to_rect(rect, None);
         }
         if s.visible {
-            // :focus-visible { outline: 2px solid var(--accent); outline-offset: 1px }
             ui.painter().rect_stroke(
                 rect.expand(1.0),
                 radius + 1.0,
@@ -247,7 +216,6 @@ pub fn item(ui: &egui::Ui, id: Id, rect: Rect, radius: f32, clicked: bool) -> Ke
     })
 }
 
-/// Whether the control `id` has the focus and Enter / Space came this frame (a button's click).
 pub fn activated(id: Id) -> bool {
     STATE.with_borrow(|s| {
         s.drawing
@@ -256,17 +224,14 @@ pub fn activated(id: Id) -> bool {
     })
 }
 
-/// Whether Tab moved the focus at the last panel's end (an open list closes then).
 pub fn tabbed() -> bool {
     STATE.with_borrow(|s| s.tabbed)
 }
 
-/// Whether a control in the open panel has the keyboard focus (its keys are not the player's then).
 pub fn owns_keys() -> bool {
     STATE.with_borrow(|s| s.open && s.focused.is_some())
 }
 
-/// The focus moved to `id` by code (the moved chips' first), its ring as it was.
 pub fn focus_on(id: Id) {
     STATE.with_borrow_mut(|s| s.focused = Some(id));
 }
@@ -275,7 +240,6 @@ pub fn focused() -> Option<Id> {
     STATE.with_borrow(|s| s.focused)
 }
 
-/// The open list's keyboard highlight.
 pub fn active() -> Option<usize> {
     STATE.with_borrow(|s| s.active)
 }
@@ -284,7 +248,6 @@ pub fn set_active(i: Option<usize>) {
     STATE.with_borrow_mut(|s| s.active = i);
 }
 
-/// The type-ahead text with a new letter `c` (letters within 700 ms add up).
 pub fn type_ahead(c: char) -> String {
     STATE.with_borrow_mut(|s| {
         let now = Instant::now();
@@ -301,7 +264,6 @@ pub fn type_ahead(c: char) -> String {
     })
 }
 
-/// An open list's highlight moved by a key among `n` options (PageUp / PageDown: 8).
 pub fn list_move(active: usize, n: usize, k: &Key) -> usize {
     if n == 0 {
         return 0;
@@ -318,7 +280,6 @@ pub fn list_move(active: usize, n: usize, k: &Key) -> usize {
     }
 }
 
-/// The first option from `active` (the next one for a single letter) whose text starts with `typed`, wrapping.
 pub fn find_typed(texts: &[&str], active: usize, typed: &str) -> Option<usize> {
     let n = texts.len();
     let start = if typed.chars().count() > 1 {
@@ -338,7 +299,6 @@ mod tests {
     #[test]
     fn range_keys() {
         let k = |v: Vec<Key>| Keys(v);
-        // A 0..100 step 1 range: arrows one step, Page keys 10, the ends.
         assert_eq!(k(vec![Key::Right]).range(50.0, 0.0, 100.0, 1.0), Some(51.0));
         assert_eq!(
             k(vec![Key::Down, Key::Down]).range(50.0, 0.0, 100.0, 1.0),
@@ -350,17 +310,13 @@ mod tests {
         );
         assert_eq!(k(vec![Key::Home]).range(5.0, 0.0, 100.0, 1.0), Some(0.0));
         assert_eq!(k(vec![Key::End]).range(100.0, 0.0, 100.0, 1.0), None);
-        // A step bigger than a tenth: the Page keys step by it.
         assert_eq!(k(vec![Key::PageDown]).range(1.0, 0.0, 2.0, 0.5), Some(0.5));
-        // Decimals stay the step's.
         assert_eq!(k(vec![Key::Up]).range(0.1, 0.0, 1.0, 0.1), Some(0.2));
-        // No range key: an off-step value stays.
         assert_eq!(k(vec![]).range(18.99, 1.0, 40.0, 0.2), None);
         assert_eq!(
             k(vec![Key::Enter, Key::Space]).range(18.99, 1.0, 40.0, 0.2),
             None
         );
-        // A range key snaps it.
         assert_eq!(k(vec![Key::Right]).range(18.99, 1.0, 40.0, 0.2), Some(19.2));
     }
 

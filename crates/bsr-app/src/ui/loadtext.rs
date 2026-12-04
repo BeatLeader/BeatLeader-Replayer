@@ -1,8 +1,3 @@
-//! The DOM texts over the loading screen (web/hud.js TextItem with `dom`): the loading text while a load has no session
-//! yet, and the gesture prompt while a ready load waits for a click. As the page: the Teko-Bold MSDF atlas made an alpha
-//! image, the text drawn into a canvas of k pixels per font unit (k the on-screen scale quantized to quarter octaves;
-//! glyphs area-averaged as Chrome's high-quality drawImage scales down), that canvas placed through the camera.
-
 use egui::{pos2, Color32, Rect};
 
 use super::Ui;
@@ -10,20 +5,17 @@ use super::Ui;
 struct Item {
     text: String,
     layout: bsr_shell::hud::DomText,
-    /// The canvas made for (text, k).
     canvas: Option<(f64, egui::TextureHandle, [usize; 2])>,
 }
 
 #[derive(Default)]
 pub struct LoadText {
     font: Option<bsr_shell::hud::MsdfFont>,
-    /// The atlas as hud.js's alpha canvas: width, height, alpha.
     alpha: Option<(usize, usize, Vec<u8>)>,
     loading: Option<Item>,
     gesture: Option<Item>,
 }
 
-/// hud.js rotate: `v` by the unit quaternion (x, y, z, w).
 fn rotate(x: f64, y: f64, z: f64, w: f64, v: [f64; 3]) -> [f64; 3] {
     let t = [
         2.0 * (y * v[2] - z * v[1]),
@@ -37,9 +29,6 @@ fn rotate(x: f64, y: f64, z: f64, w: f64, v: [f64; 3]) -> [f64; 3] {
     ]
 }
 
-/// hud.js place: the on-screen scale k (canvas px per font unit, quantized to quarter octaves) and the canvas corners'
-/// screen points (top-left, top-right, bottom-left, bottom-right; CSS px from the stage's corner) for a canvas of
-/// `size` px, or None when the anchor or a corner is behind the near plane. `cam`: Player::camera_state.
 pub fn place(
     cam: &[f32],
     pos: [f64; 3],
@@ -67,7 +56,6 @@ pub fn place(
         ((u1 - u0) * k).ceil().max(1.0) as usize,
         ((v1 - v0) * k).ceil().max(1.0) as usize,
     ]);
-    // Element px (x right, y down) to world: from the plane rect's top-left, `a` metres per CSS px.
     let a = layout.unit * dpr / k;
     let o = [pos[0] + u0 * layout.unit, pos[1] + v1 * layout.unit, pos[2]];
     let mut out = [[0.0; 2]; 4];
@@ -90,8 +78,6 @@ pub fn place(
     Some((k, out))
 }
 
-/// TextItem.draw: the glyphs from the alpha atlas into a canvas of k px per font unit (each canvas pixel the area average
-/// of the atlas pixels under it), in #FAFAFA.
 pub fn render(
     alpha: &(usize, usize, Vec<u8>),
     layout: &bsr_shell::hud::DomText,
@@ -105,7 +91,6 @@ pub fn render(
     let mut acc = vec![0f64; cw * ch];
     let (aw, ah, a) = (alpha.0, alpha.1, &alpha.2);
     for ([gx, gy], [u, v, qw, qh]) in &layout.quads {
-        // The destination rect in canvas px.
         let (dx, dy, dw, dh) = ((u - u0) * k, (v1 - v) * k, qw * k, qh * k);
         if dw <= 0.0 || dh <= 0.0 {
             continue;
@@ -113,7 +98,6 @@ pub fn render(
         let (sx_per, sy_per) = (qw / dw, qh / dh);
         for y in (dy.floor().max(0.0) as usize)..((dy + dh).ceil() as usize).min(ch) {
             for x in (dx.floor().max(0.0) as usize)..((dx + dw).ceil() as usize).min(cw) {
-                // The pixel's part inside the destination rect, and its footprint in the atlas.
                 let (x0, x1) = ((x as f64).max(dx), ((x + 1) as f64).min(dx + dw));
                 let (y0, y1) = ((y as f64).max(dy), ((y + 1) as f64).min(dy + dh));
                 if x1 <= x0 || y1 <= y0 {
@@ -140,7 +124,6 @@ pub fn render(
                     sy += 1.0;
                 }
                 if area > 0.0 {
-                    // Overlapping glyphs combine source-over.
                     let cover = (x1 - x0) * (y1 - y0);
                     let src = sum / area / 255.0 * cover;
                     let d = &mut acc[y * cw + x];
@@ -157,8 +140,6 @@ pub fn render(
 }
 
 impl Ui {
-    /// The loading screen's texts this frame (`loading` empty for none), placed through the camera `cam` on the root
-    /// painter (over the loading picture, under the panels).
     pub(super) fn load_texts(
         &mut self,
         painter: &egui::Painter,
@@ -180,7 +161,7 @@ impl Ui {
                     let (w, h) = (i.width() as usize, i.height() as usize);
                     let mut rgba = i.into_raw();
                     bsr_player::msdf_alpha(&mut rgba);
-                    (w, h, rgba.chunks_exact(4).map(|p| p[3]).collect())
+                    (w, h, rgba.as_chunks::<4>().0.iter().map(|p| p[3]).collect())
                 });
         }
         let (Some(font), Some(alpha)) = (&lt.font, &lt.alpha) else {
@@ -188,7 +169,6 @@ impl Ui {
         };
         let dpr = painter.ctx().pixels_per_point() as f64;
         let ctx = painter.ctx().clone();
-        // loading.html's text and the prompt: anchor, width, wrapCount, shown.
         let specs: [(&str, [f64; 3], f64, f64, bool); 2] = [
             (loading, [0.0, 1.7, 0.999], 0.65, 16.0, true),
             (
@@ -296,13 +276,11 @@ mod tests {
         let font = bsr_shell::hud::MsdfFont::from_json(crate::overlay::HUD_FONT_JSON).unwrap();
         let t = font.dom_text("Downloading replay...", 0.65, 16.0, 1.0);
         assert!(t.quads.len() >= 18 && t.unit > 0.0);
-        // The camera at (0, 1.7, -1) looking +z, 60 degrees: the text centred on the screen, k a quarter octave.
         let cam = [0.0, 1.7, -1.0, 0.0, 0.0, 0.0, 1.0, 60.0, 0.0];
         let (k, c) = place(&cam, [0.0, 1.7, 0.999], &t, 1066.0, 666.0, 1.5, None).unwrap();
         assert!(((k.log2() * 4.0).round() - k.log2() * 4.0).abs() < 1e-9);
         let mid = [(c[0][0] + c[3][0]) / 2.0, (c[0][1] + c[3][1]) / 2.0];
         assert!((mid[0] - 533.0).abs() < 30.0, "{mid:?}");
-        // Behind the camera: nothing.
         assert!(place(
             &[0.0, 1.7, 3.0, 0.0, 0.0, 0.0, 1.0, 60.0, 0.0],
             [0.0, 1.7, 0.999],
@@ -313,7 +291,6 @@ mod tests {
             None
         )
         .is_none());
-        // The canvas: some coverage, nothing over full.
         let alpha = (4usize, 4usize, vec![255u8; 16]);
         let one = bsr_shell::hud::DomText {
             quads: vec![([0.0, 0.0], [0.0, 2.0, 2.0, 2.0])],
@@ -322,6 +299,6 @@ mod tests {
         };
         let (w, h, px) = render(&alpha, &one, 1.5);
         assert_eq!((w, h), (3, 3));
-        assert!(px.chunks_exact(4).all(|p| p[3] == 255));
+        assert!(px.as_chunks::<4>().0.iter().all(|p| p[3] == 255));
     }
 }

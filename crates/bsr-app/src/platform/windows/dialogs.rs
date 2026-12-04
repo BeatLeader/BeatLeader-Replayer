@@ -1,0 +1,129 @@
+use std::path::PathBuf;
+use std::sync::mpsc::Receiver;
+
+use windows::core::{w, Interface, HSTRING, PCWSTR};
+use windows::Win32::System::Com::{
+    CoCreateInstance, CoInitializeEx, CoTaskMemFree, CoUninitialize, CLSCTX_INPROC_SERVER,
+    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+};
+use windows::Win32::UI::Shell::Common::COMDLG_FILTERSPEC;
+use windows::Win32::UI::Shell::{
+    FileOpenDialog, FileSaveDialog, IFileDialog, IFileOpenDialog, IFileSaveDialog, IShellItem,
+    FOS_ALLOWMULTISELECT, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
+};
+
+use crate::platform::dialogs::{answer_on_thread, FileDialog};
+
+type Paths = windows::core::Result<Vec<PathBuf>>;
+
+pub(crate) fn pick_folder() -> Receiver<Option<PathBuf>> {
+    answer_on_thread("folder dialog", folder_dialog)
+}
+
+pub(crate) fn file_dialog(kind: FileDialog, name: String) -> Receiver<Vec<PathBuf>> {
+    answer_on_thread("file dialog", move || run_file_dialog(kind, &name))
+}
+
+fn path_of(item: &IShellItem) -> Option<PathBuf> {
+    // SAFETY: the display name freed after copying
+    unsafe {
+        let name = item.GetDisplayName(SIGDN_FILESYSPATH).ok()?;
+        let path = name.to_string().ok();
+        CoTaskMemFree(Some(name.0 as *const _));
+        path.map(PathBuf::from)
+    }
+}
+
+fn filter(name: PCWSTR, spec: PCWSTR) -> COMDLG_FILTERSPEC {
+    COMDLG_FILTERSPEC {
+        pszName: name,
+        pszSpec: spec,
+    }
+}
+
+fn save(filter_name: PCWSTR, file: &str, title: PCWSTR) -> Paths {
+    // SAFETY: COM objects on the caller's STA thread; the static strings live through the calls
+    unsafe {
+        let dialog: IFileSaveDialog =
+            CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?;
+        let dialog: IFileDialog = dialog.cast()?;
+        dialog.SetFileTypes(&[filter(filter_name, w!("*.json"))])?;
+        dialog.SetFileName(&HSTRING::from(file))?;
+        dialog.SetDefaultExtension(w!("json"))?;
+        dialog.SetTitle(title)?;
+        dialog.Show(None)?;
+        Ok(path_of(&dialog.GetResult()?).into_iter().collect())
+    }
+}
+
+fn open(multiple: bool, filters: &[COMDLG_FILTERSPEC], title: PCWSTR) -> Paths {
+    // SAFETY: COM objects on the caller's STA thread; the filters' static strings live through the calls
+    unsafe {
+        let dialog: IFileOpenDialog =
+            CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+        let options = dialog.GetOptions()? | FOS_FORCEFILESYSTEM;
+        dialog.SetOptions(if multiple {
+            options | FOS_ALLOWMULTISELECT
+        } else {
+            options
+        })?;
+        dialog.SetFileTypes(filters)?;
+        dialog.SetTitle(title)?;
+        dialog.Show(None)?;
+        let items = dialog.GetResults()?;
+        let mut paths = Vec::new();
+        for i in 0..items.GetCount()? {
+            if let Some(path) = path_of(&items.GetItemAt(i)?) {
+                paths.push(path);
+            }
+        }
+        Ok(paths)
+    }
+}
+
+fn run_file_dialog(kind: FileDialog, name: &str) -> Vec<PathBuf> {
+    // SAFETY: COM on this thread (STA, as the dialogs want), released at the end
+    unsafe {
+        if CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_err() {
+            return Vec::new();
+        }
+        let map_folder = filter(w!("A map's folder (its Info.dat)"), w!("Info.dat"));
+        let result = match kind {
+            FileDialog::ExportSettings => save(w!("Settings (*.json)"), "web-replays-settings.json", w!("Export settings")),
+            FileDialog::ExportHsv => save(w!("HitScoreVisualizer config (*.json)"), if name.is_empty() { "HitScoreVisualizerConfig.json" } else { name }, w!("Export the hit score config")),
+            FileDialog::ImportHsv => open(false, &[filter(w!("HitScoreVisualizer configs (*.json, *.hsv, *.hsvconfig)"), w!("*.json;*.hsv;*.hsvconfig"))], w!("Import a hit score config")),
+            FileDialog::OpenPlaylist => open(false, &[filter(w!("Playlists (*.bplist, *.bsorlist, *.json)"), w!("*.bplist;*.bsorlist;*.json"))], w!("Open a playlist")),
+            FileDialog::HitSound => open(false, &[filter(w!("Sounds (*.mp3, *.wav, *.ogg)"), w!("*.mp3;*.wav;*.ogg"))], w!("Choose a hit sound")),
+            FileDialog::ImportSettings => open(false, &[filter(w!("Settings (*.json)"), w!("*.json"))], w!("Import settings")),
+            FileDialog::OpenReplays => open(true, &[filter(w!("Replays and maps (*.bsor, *.bsortemp, *.zip)"), w!("*.bsor;*.bsortemp;*.zip"))], w!("Open replay files (a .bsor and its map's .zip)")),
+            FileDialog::StartReplays => open(true, &[filter(w!("Replays, map zips, playlists (*.bsor, *.bsortemp, *.zip, *.bplist, *.bsorlist)"), w!("*.bsor;*.bsortemp;*.zip;*.bplist;*.bsorlist")), map_folder], w!("Open a replay, a map or a playlist")),
+            FileDialog::StartMaps => open(true, &[filter(w!("Map zips (*.zip)"), w!("*.zip")), map_folder], w!("Open a map")),
+        };
+        CoUninitialize();
+        result.unwrap_or_default()
+    }
+}
+
+fn folder_dialog() -> Option<PathBuf> {
+    // SAFETY: COM on this thread (STA, as the dialog wants), released at the end
+    unsafe {
+        if CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_err() {
+            return None;
+        }
+        let result = (|| -> windows::core::Result<PathBuf> {
+            let dialog: IFileOpenDialog =
+                CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
+            let options = dialog.GetOptions()?;
+            dialog.SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)?;
+            dialog.SetTitle(w!("A map's folder, CustomLevels or CustomWIPLevels"))?;
+            dialog.Show(None)?;
+            let item = dialog.GetResult()?;
+            let name = item.GetDisplayName(SIGDN_FILESYSPATH)?;
+            let path = name.to_string().map_err(|_| windows::core::Error::empty());
+            CoTaskMemFree(Some(name.0 as *const _));
+            Ok(PathBuf::from(path?))
+        })();
+        CoUninitialize();
+        result.ok()
+    }
+}

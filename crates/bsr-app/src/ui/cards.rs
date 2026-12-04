@@ -1,11 +1,8 @@
-//! The bar's map and player cards (web/info.js songCard / playerCard) over their chip: shown while the chip or the card
-//! is hovered, or after a click on the chip until a click elsewhere or Esc (the page's :hover / :focus-within).
-
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::style::{self, font, rgba, Weight};
 use super::widgets::{glass, text_width};
-use super::{Action, Ui, View};
+use super::{Action, Icon, Ui, View};
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Cards {
@@ -16,7 +13,6 @@ pub struct Cards {
 #[derive(Clone, Debug, PartialEq)]
 pub enum Seg {
     Text(String),
-    /// A country's flag (its code, lowercase).
     Flag(String),
 }
 
@@ -26,7 +22,6 @@ pub struct MapType {
     pub tip: String,
     pub fg: Color32,
     pub bg: Color32,
-    /// web/assets/maptypes/<icon>.svg.
     pub icon: &'static str,
 }
 
@@ -35,11 +30,8 @@ macro_rules! svg_table {
         include!(concat!(env!("OUT_DIR"), "/maptypes.rs"))
     };
 }
-/// web/assets/maptypes/*.svg rasterized at build time (build.rs): (name, width, height, premultiplied RGBA).
 const SVG_ICONS: &[(&str, u32, u32, &[u8])] = &svg_table!();
 
-/// One of the website's icons as a texture, made once (kept in egui's temporary data): as drawn, or as a mask (white
-/// with the icon's alpha, tinted when drawn).
 pub fn svg_texture(ctx: &egui::Context, name: &str, mask: bool) -> Option<egui::TextureHandle> {
     let id = Id::unique(("svg-icon", name, mask));
     if let Some(t) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)) {
@@ -47,7 +39,9 @@ pub fn svg_texture(ctx: &egui::Context, name: &str, mask: bool) -> Option<egui::
     }
     let (_, w, h, rgba) = SVG_ICONS.iter().find(|i| i.0 == name)?;
     let px: Vec<Color32> = rgba
-        .chunks_exact(4)
+        .as_chunks::<4>()
+        .0
+        .iter()
         .map(|p| {
             if mask {
                 Color32::from_rgba_premultiplied(p[3], p[3], p[3], p[3])
@@ -84,15 +78,20 @@ pub struct Badge {
 pub struct StatPart {
     pub label: String,
     pub value: String,
-    /// The value before its label ("4.16 NPS").
     pub after: bool,
     pub tip: String,
 }
 
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum StatIcon {
+    Icon(Icon),
+    /// A picture of the build's SVG table.
+    Svg(&'static str),
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct StatLine {
-    /// An icons.js icon, or "svg:<name>" for one of the website's masks.
-    pub icon: Option<&'static str>,
+    pub icon: Option<StatIcon>,
     pub parts: Vec<StatPart>,
 }
 
@@ -113,14 +112,13 @@ pub struct Stat {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Link {
-    pub icon: &'static str,
+    pub icon: Icon,
     pub label: String,
     pub url: String,
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Card {
-    /// The player's: a round picture.
     pub round: bool,
     pub title: String,
     pub title_url: Option<String>,
@@ -129,7 +127,6 @@ pub struct Card {
     pub badges: Vec<Badge>,
     pub map_stats: Vec<StatLine>,
     pub stats: Vec<Stat>,
-    /// Text segments, bold or not.
     pub lines: Vec<Vec<(String, bool)>>,
     pub links: Vec<Link>,
 }
@@ -138,7 +135,6 @@ const W: f32 = 340.0;
 const PAD: f32 = 14.0;
 
 impl Ui {
-    /// A chip of this frame (0 the map's, 1 the player's); a click pins its card.
     pub(super) fn chip_card(&mut self, which: usize, rect: Rect, r: &egui::Response) {
         self.chip_rects[which] = rect;
         self.places.panels.push(rect);
@@ -147,7 +143,6 @@ impl Ui {
         }
     }
 
-    /// The card over its chip, when it shows; asks the app for its data (Action::Cards).
     pub(super) fn cards_ui(
         &mut self,
         ui: &mut egui::Ui,
@@ -158,7 +153,6 @@ impl Ui {
         let ctx = ui.ctx().clone();
         let pointer = ctx.input(|i| i.pointer.hover_pos());
         let over = |r: Rect| r != Rect::NOTHING && pointer.is_some_and(|p| r.contains(p));
-        // The card's ::before: an 18 px bridge under it to the chip.
         let mut shown = None;
         for which in 0..2 {
             let card = self.card_rects[which];
@@ -178,7 +172,6 @@ impl Ui {
                 shown = Some(which);
             }
         }
-        // A press outside the chip and its card unpins it (the page's blur).
         if ctx.input(|i| i.pointer.any_pressed()) {
             if let Some(p) = self.card_pinned {
                 if !over(self.chip_rects[p]) && !over(self.card_rects[p]) {
@@ -229,7 +222,6 @@ impl Ui {
         t: f32,
         actions: &mut Vec<Action>,
     ) {
-        // At most 520 px wide the card is a sheet between the gutters, 10 px above the bar.
         let sheet = screen.width() <= 520.0;
         let w = if sheet {
             screen.width() - 2.0 * style::GUTTER
@@ -237,7 +229,6 @@ impl Ui {
             W.min(screen.width() - 2.0 * style::GUTTER)
         };
         let inner_w = w - 2.0 * PAD;
-        // The height first: a pass that only measures.
         let h = self.card_layout(ui, card, inner_w, None, actions);
         let left = if sheet {
             screen.left() + style::GUTTER
@@ -266,7 +257,6 @@ impl Ui {
             });
     }
 
-    /// Lays the card's parts out from `at` (None: only measures); returns the content's height.
     fn card_layout(
         &mut self,
         ui: &egui::Ui,
@@ -278,7 +268,6 @@ impl Ui {
         let draw = at.is_some();
         let o = at.unwrap_or(pos2(0.0, 0.0));
         let p = ui.painter();
-        // The head: the picture, then the title, the sub line and the badges centred on it.
         let pic = 72.0;
         let tx = o.x + pic + 12.0;
         let tw = w - pic - 12.0;
@@ -306,7 +295,6 @@ impl Ui {
         });
         let flag_w = if flag.is_some() { 16.0 + 4.0 } else { 0.0 };
         let sub_g = p.layout(sub_text, sub_font, style::DIM, (tw - flag_w).max(10.0));
-        // The badges wrap, gap 4.
         let bf = font(11.0, Weight::Semibold);
         let mut chips: Vec<(f32, f32, usize)> = Vec::new();
         let (mut bx, mut by) = (0.0f32, 0.0f32);
@@ -392,7 +380,6 @@ impl Ui {
                     let r = Rect::from_min_size(at, vec2(24.0, 20.0));
                     p.rect_filled(r, 6.0, m.bg);
                     p.rect_stroke(r, 6.0, Stroke::new(2.0, m.fg), StrokeKind::Inside);
-                    // .mapType img: 15 x 13, object-fit contain: a square icon at 13 x 13.
                     match svg_texture(ui.ctx(), m.icon, false) {
                         Some(t) => {
                             p.image(
@@ -449,7 +436,6 @@ impl Ui {
             }
         }
         let mut y = o.y + head_h;
-        // The map's statistics: an icon, then the parts split by a faint bar.
         if !card.map_stats.is_empty() {
             y += 12.0;
             let lf = font(12.5, Weight::Regular);
@@ -457,23 +443,26 @@ impl Ui {
             for line in &card.map_stats {
                 let mut x = o.x + 20.0;
                 if draw {
-                    if let Some(icon) = line.icon {
-                        let ir = Rect::from_min_size(pos2(o.x, y + 2.0), vec2(14.0, 14.0));
-                        match icon
-                            .strip_prefix("svg:")
-                            .and_then(|n| svg_texture(ui.ctx(), n, true))
-                        {
-                            Some(t) => {
+                    let ir = Rect::from_min_size(pos2(o.x, y + 2.0), vec2(14.0, 14.0));
+                    match line.icon {
+                        Some(StatIcon::Svg(name)) => {
+                            if let Some(t) = svg_texture(ui.ctx(), name, true) {
                                 p.image(
                                     t.id(),
                                     ir,
                                     Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
                                     style::FAINT,
                                 );
-                                super::widgets::probe(ui, || format!("card:stat:{icon}"), ir, None);
+                                super::widgets::probe(
+                                    ui,
+                                    || format!("card:stat:svg:{name}"),
+                                    ir,
+                                    None,
+                                );
                             }
-                            None => self.icons.paint(ui, icon, ir, style::FAINT),
                         }
+                        Some(StatIcon::Icon(icon)) => self.icons.paint(ui, icon, ir, style::FAINT),
+                        None => {}
                     }
                     for (k, part) in line.parts.iter().enumerate() {
                         if k > 0 {
@@ -519,7 +508,6 @@ impl Ui {
             }
             y -= 3.0;
         }
-        // The play's stat grid: 3 columns, gap 6.
         if !card.stats.is_empty() {
             y += 12.0;
             let cw = (w - 12.0) / 3.0;

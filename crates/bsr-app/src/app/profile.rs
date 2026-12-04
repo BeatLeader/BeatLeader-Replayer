@@ -1,0 +1,43 @@
+use bsr_shell::json::Json;
+use serde_json::Value;
+
+use super::App;
+
+impl App {
+    /// The replay's BeatLeader player (None between replays): the card, the avatar, the profile's colors and its hit
+    /// score config.
+    pub(super) fn on_player(&mut self, player: Option<&Value>) {
+        self.reesabers_player(player);
+        self.card.player = player.cloned();
+        self.art.avatar_url = player
+            .and_then(|p| p["avatar"].as_str())
+            .filter(|a| !a.is_empty())
+            .map(str::to_owned);
+        let profile_settings = player
+            .and_then(|p| p.get("profileSettings"))
+            .filter(|v| !v.is_null())
+            .map(|v| bsr_shell::json::parse(&v.to_string()).unwrap_or(Json::Null));
+        if player.is_none() || profile_settings.is_some() {
+            let calls = self
+                .applier
+                .replay_player(&self.settings, profile_settings.as_ref());
+            self.dispatch(calls);
+        }
+        let config_id = profile_settings
+            .as_ref()
+            .and_then(|p| p.get("hsvConfigId"))
+            .filter(|v| !matches!(v, Json::Null))
+            .map(Json::to_js_string);
+        let Some(overlay) = &mut self.overlay else {
+            return;
+        };
+        if overlay.player_config.as_ref().map(|(i, _)| i) == config_id.as_ref() {
+            return;
+        }
+        overlay.player_config = config_id.clone().map(|i| (i, None));
+        overlay.resolve(&self.settings, self.applier.game_view);
+        if let Some(id) = config_id.filter(|_| !self.applier.game_view) {
+            self.hsv_request(&id, false);
+        }
+    }
+}

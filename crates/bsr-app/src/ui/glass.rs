@@ -12,13 +12,9 @@ use std::time::Instant;
 
 use egui::{Color32, Rect};
 
-/// `--no-glass`: the panels without the blur.
 pub static DISABLED: AtomicBool = AtomicBool::new(false);
-/// `--glass-bench`: the first glass frame's blur timed (a "glassBench" event).
 pub static BENCH: AtomicBool = AtomicBool::new(false);
 
-/// The start page's glass backdrop for this frame (None: the scene's blur): the colour behind, and the card picture
-/// over it (its texture, its place on the screen, its opacity).
 #[derive(Clone, Copy)]
 pub struct Backdrop {
     pub base: Color32,
@@ -29,7 +25,6 @@ thread_local! {
     pub static BACKDROP: std::cell::Cell<Option<Backdrop>> = const { std::cell::Cell::new(None) };
 }
 
-/// ui.css --blur: blur(18px) saturate(150%).
 const SIGMA_PT: f32 = 18.0;
 const SATURATE: f32 = 1.5;
 const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
@@ -37,7 +32,6 @@ const FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 const SLOT: u64 = 256;
 const MAX_PASSES: usize = 16;
 
-/// A glass rect behind what is drawn next (a panel's fill); none under an opaque fill.
 pub fn add(ui: &egui::Ui, rect: Rect, radius: f32, fill: Color32) {
     if fill.a() == 255 || DISABLED.load(Ordering::Relaxed) || !rect.is_positive() {
         return;
@@ -46,7 +40,6 @@ pub fn add(ui: &egui::Ui, rect: Rect, radius: f32, fill: Color32) {
     if opacity <= 0.0 {
         return;
     }
-    // On the start page the environment picture's filtered copy lies behind, not the scene.
     if let Some(b) = BACKDROP.with(|c| c.get()) {
         ui.painter()
             .rect_filled(rect, radius, b.base.gamma_multiply(opacity));
@@ -118,7 +111,6 @@ struct Region {
     px: [f32; 4],
     radius: f32,
     opacity: f32,
-    /// Half-size texels, [lo, hi).
     half: [u32; 4],
 }
 
@@ -127,7 +119,6 @@ struct Targets {
     views: [wgpu::TextureView; 2],
 }
 
-/// The glass's GPU state in egui-wgpu's callback resources.
 pub struct GlassRes {
     down: wgpu::RenderPipeline,
     kawase: wgpu::RenderPipeline,
@@ -140,17 +131,14 @@ pub struct GlassRes {
     params: wgpu::Buffer,
     param_slots: u64,
     targets: Option<Targets>,
-    /// This frame's source: the scene's raw Bgra8Unorm view.
     scene: Option<wgpu::TextureView>,
     screen: [u32; 2],
     ppp: f32,
     regions: Vec<Region>,
     done: bool,
     comp_group: Option<wgpu::BindGroup>,
-    /// Which target holds the blurred regions.
     last: usize,
     used: Instant,
-    /// The last blur's passes (for the bench).
     pub passes: usize,
 }
 
@@ -207,7 +195,6 @@ struct CV { @builtin(position) p: vec4f, @location(0) @interpolate(flat) i: u32 
 
 @fragment fn cfs(v: CV) -> @location(0) vec4f {
     let q = qs[v.i];
-    // The rounded box's coverage, 1 px of antialiasing at its edge.
     let c = (q.rect.xy + q.rect.zw) * 0.5;
     let h = (q.rect.zw - q.rect.xy) * 0.5;
     let r = min(q.misc.x, min(h.x, h.y));
@@ -373,7 +360,6 @@ impl GlassRes {
         }
     }
 
-    /// A frame with glass; the rects follow from the callbacks.
     pub fn begin(&mut self, scene: wgpu::TextureView, screen: [u32; 2], ppp: f32) {
         self.scene = Some(scene);
         self.screen = screen;
@@ -384,7 +370,6 @@ impl GlassRes {
         self.used = Instant::now();
     }
 
-    /// A frame without glass: the textures go after 5 s of none.
     pub fn idle(&mut self) {
         self.scene = None;
         self.regions.clear();
@@ -426,7 +411,6 @@ impl GlassRes {
         size
     }
 
-    /// Every region's blur into `enc`.
     fn blur(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, enc: &mut wgpu::CommandEncoder) {
         let Some(scene) = self.scene.clone() else {
             return;
@@ -505,8 +489,6 @@ impl GlassRes {
         };
         let from_scene = group(&scene);
         let from = [group(&t.views[0]), group(&t.views[1])];
-        // Step k (0: the downsample) writes target k % 2 and reads the other: one render pass per step, every region in
-        // it under its own scissor and mirror bounds.
         for k in 0..steps {
             let dst = k % 2;
             let mut pass = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -594,8 +576,6 @@ impl GlassRes {
         }));
     }
 
-    /// `--glass-bench`: `batches` times, 20 blurs of this frame in one command buffer, submitted and waited for. Returns
-    /// the medians per blur (CPU encoding ms, GPU ms = the wait less an empty submission's) and the regions.
     pub fn bench(
         &mut self,
         device: &wgpu::Device,
@@ -716,8 +696,6 @@ impl egui_wgpu::CallbackTrait for Glass {
 
 #[cfg(test)]
 mod tests {
-    /// The passes' variances add up to the Gaussian's at the half size (less the sampling's own), for the points scales
-    /// the app meets.
     #[test]
     fn kawase_matches_the_gaussian() {
         for scale in [1.0f32, 1.25, 1.5, 2.0, 3.0] {
@@ -738,7 +716,6 @@ mod tests {
                 "scale {scale}: {var} vs {want} ({offsets:?})"
             );
             assert!(offsets.len() <= 16);
-            // Each step stays within the blur so far: no visible taps.
             let mut acc = 0.0f64;
             for &d in &offsets {
                 assert!(

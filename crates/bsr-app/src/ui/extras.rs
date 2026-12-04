@@ -1,15 +1,12 @@
-//! The extras (web/extras.js, ui.js): the hotkey notification, the random replay's panel at the end, the context menu,
-//! the F2 help, the drop overlay, the crash box.
-
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
+use super::icons::Icon;
 use super::style::{self, font, rgba, Weight};
 use super::widgets::{ellipsize, glass, text_width};
-use super::{Action, Ui};
+use super::{Action, RandomAction, Ui};
 
-/// The F2 help's sections (ui.js HELP_SECTIONS, the keys the app has).
-const HELP: [(&str, &str, &[(&[&str], &str)]); 6] = [
-    ("Playback Controls", "play", &[
+const HELP: [(&str, Icon, &[(&[&str], &str)]); 6] = [
+    ("Playback Controls", Icon::Play, &[
         (&["Space", "K"], "Play / Pause"),
         (&["←", "J"], "Skip backward (hold Shift for the short step; both steps in Playback settings)"),
         (&["→", "L"], "Skip forward (hold Shift for the short step)"),
@@ -18,31 +15,31 @@ const HELP: [(&str, &str, &[(&[&str], &str)]); 6] = [
         (&["I"], "Skip intro / outro"),
         (&["Scroll"], "Scroll over the scene or the timeline to seek (hold Shift for fine adjust; the scene: \"Mouse wheel seeks\" in Playback settings)"),
     ]),
-    ("Map view", "bookmark", &[
+    ("Map view", Icon::Bookmark, &[
         (&["Scroll"], "Over the scene: step the song by the first seek box (beats, on its grid)"),
         (&["Ctrl", "Scroll"], "Over the scene: step by the second seek box"),
         (&["["], "Previous bookmark"),
         (&["]"], "Next bookmark"),
     ]),
-    ("Speed & Settings", "gauge-simple", &[
+    ("Speed & Settings", Icon::GaugeSimple, &[
         (&["+", "="], "Increase playback speed"),
         (&["-"], "Decrease playback speed"),
         (&["U"], "Toggle auto speed controls"),
         (&["O"], "Toggle loop replays"),
     ]),
-    ("Audio Controls", "volume-up", &[
+    ("Audio Controls", Icon::VolumeUp, &[
         (&["↑"], "Increase volume (hold Shift for fine adjust)"),
         (&["↓"], "Decrease volume (hold Shift for fine adjust)"),
         (&["M"], "Mute / Unmute"),
     ]),
-    ("Display Controls", "display", &[
+    ("Display Controls", Icon::Display, &[
         (&["F"], "Toggle fullscreen"),
         (&["H"], "Show / Hide controls"),
         (&["F2"], "Show this help guide"),
         (&["Ctrl", "O"], "Open a replay or a map"),
         (&["Ctrl", "+"], "Larger UI (Ctrl - smaller, Ctrl 0 back to 100%)"),
     ]),
-    ("Camera Controls", "video", &[
+    ("Camera Controls", Icon::Video, &[
         (&["Shift", "F"], "Toggle POV / Free camera"),
         (&["Shift", "Q"], "Move camera to left view"),
         (&["Shift", "R"], "Move camera to center view"),
@@ -54,17 +51,14 @@ const HELP: [(&str, &str, &[(&[&str], &str)]); 6] = [
 #[derive(Clone, Debug)]
 pub struct Notice {
     pub text: String,
-    pub icon: &'static str,
-    /// Seconds.
+    pub icon: Option<Icon>,
     pub age: f32,
 }
 
-/// hotkey-notification.js: the latest notice shows 1.5 s and fades in / out over 200 ms.
 pub const NOTICE_SECONDS: f32 = 1.5;
 const FADE: f32 = 0.2;
 
 impl Ui {
-    /// The notification above the bar's centre (bottom: the bar + 60 px).
     pub(super) fn notice(&mut self, ui: &egui::Ui, screen: Rect, n: &Notice) {
         let t = if n.age < FADE {
             n.age / FADE
@@ -98,11 +92,10 @@ impl Ui {
         );
         let icon =
             Rect::from_center_size(pos2(r.center().x, r.top() + 18.0 + 17.0), vec2(34.0, 34.0));
-        if let Some(tex) = self.icons.texture(
-            &self.ctx,
-            n.icon,
-            (34.0 * ui.ctx().pixels_per_point()).round() as u32,
-        ) {
+        if let Some(tex) = n.icon.and_then(|icon| {
+            let px = (34.0 * ui.ctx().pixels_per_point()).round() as u32;
+            self.icons.texture(&self.ctx, icon, px)
+        }) {
             p.image(
                 tex,
                 icon,
@@ -117,7 +110,6 @@ impl Ui {
             tf,
             Color32::from_rgb(0xfa, 0xfa, 0xfa).gamma_multiply(k),
         );
-        // "F2 for info", the key in its little box.
         let ny = icon.bottom() + 10.0 + 22.0 + 10.0 + 8.0;
         let kf = font(10.0, Weight::Semibold);
         let kw = text_width(ui, "F2", &kf) + 10.0;
@@ -148,12 +140,11 @@ impl Ui {
         );
     }
 
-    /// The random replay's countdown panel, bottom right above the bar.
     pub(super) fn random_panel(
         &mut self,
         ui: &egui::Ui,
         screen: Rect,
-        r: &crate::app::extras::RandomView,
+        r: &crate::app::random_replay::RandomView,
         actions: &mut Vec<Action>,
     ) {
         let w = 320f32.min(screen.width() - 2.0 * style::GUTTER);
@@ -192,8 +183,16 @@ impl Ui {
                     }
                 }
                 for (i, (icon, what, tip)) in [
-                    ("xmark", "cancel", "Cancel random replay playing"),
-                    ("rotate-right", "reroll", "Reroll random selection"),
+                    (
+                        Icon::Xmark,
+                        RandomAction::Cancel,
+                        "Cancel random replay playing",
+                    ),
+                    (
+                        Icon::RotateRight,
+                        RandomAction::Reroll,
+                        "Reroll random selection",
+                    ),
                 ]
                 .into_iter()
                 .enumerate()
@@ -241,7 +240,7 @@ impl Ui {
                     },
                 );
                 if resp.clicked() {
-                    actions.push(Action::Random("play"));
+                    actions.push(Action::Random(RandomAction::Play));
                 }
                 let f = font(13.0, Weight::Regular);
                 ui.painter().text(
@@ -261,15 +260,13 @@ impl Ui {
             });
     }
 
-    /// The context menu at the right click's point, kept inside the window.
-    pub(super) fn context_menu(
+    pub(super) fn context_menu_panel(
         &mut self,
         ui: &egui::Ui,
         screen: Rect,
         at: egui::Pos2,
         actions: &mut Vec<Action>,
     ) {
-        // The last, "Copy app link", mirrors the page's "Open in the app" (beatleader-replays://open?...).
         let items = [
             ("Copy URL", false, false),
             ("Copy URL with time and speed", true, false),
@@ -286,7 +283,6 @@ impl Ui {
             + 10.0
             + 10.0
             + 8.0;
-        // "Add to playlist" goes into the app's own playlists.
         let add = self.add_base.clone();
         let h = (items.len() + usize::from(add.is_some())) as f32 * 32.0 + 8.0;
         let pos = pos2(
@@ -294,7 +290,9 @@ impl Ui {
             (at.y - 10.0).clamp(screen.top() + 4.0, screen.bottom() - h - 4.0),
         );
         let mut close = false;
-        self.places.ctx.push(Rect::from_min_size(pos, vec2(w, h)));
+        self.places
+            .context_menu
+            .push(Rect::from_min_size(pos, vec2(w, h)));
         egui::Area::new(Id::unique("ctx-menu"))
             .fixed_pos(pos)
             .order(egui::Order::Foreground)
@@ -312,7 +310,7 @@ impl Ui {
                     }
                     self.icons.paint(
                         ui,
-                        "link",
+                        Icon::Link,
                         Rect::from_center_size(
                             pos2(r.left() + 10.0 + 9.0, r.center().y),
                             vec2(14.0, 14.0),
@@ -365,7 +363,7 @@ impl Ui {
                     }
                     self.icons.paint(
                         ui,
-                        "plus",
+                        Icon::Plus,
                         Rect::from_center_size(
                             pos2(r.left() + 10.0 + 9.0, r.center().y),
                             vec2(14.0, 14.0),
@@ -381,17 +379,16 @@ impl Ui {
                     );
                     super::widgets::probe(ui, || "ctx:addToPlaylist".into(), r, None);
                     if resp.clicked() {
-                        self.picker = Some((Some(t.clone()), None));
+                        self.playlist_picker = Some((Some(t.clone()), None));
                         close = true;
                     }
                 }
             });
         if close {
-            self.ctx_menu = None;
+            self.context_menu = None;
         }
     }
 
-    /// The F2 overlay (Esc, F2 or a click outside closes it).
     pub(super) fn help(&mut self, ui: &egui::Ui, screen: Rect) {
         let ctx = ui.ctx().clone();
         let mut close = false;
@@ -422,7 +419,7 @@ impl Ui {
                 );
                 self.icons.paint(
                     ui,
-                    "keyboard",
+                    Icon::Keyboard,
                     Rect::from_min_size(
                         pos2(head.left() + 32.0, head.center().y - 13.0),
                         vec2(26.0, 26.0),
@@ -448,7 +445,7 @@ impl Ui {
                 }
                 self.icons.paint(
                     ui,
-                    "xmark",
+                    Icon::Xmark,
                     Rect::from_center_size(cb.center(), vec2(18.0, 18.0)),
                     if cr.hovered() {
                         style::ACCENT
@@ -459,7 +456,6 @@ impl Ui {
                 if cr.clicked() {
                     close = true;
                 }
-                // The sections in columns of at least 380 px (the grid's auto-fit).
                 let body = Rect::from_min_max(
                     pos2(rect.left() + 32.0, head.bottom() + 28.0),
                     pos2(rect.right() - 32.0, rect.bottom() - 56.0),
@@ -484,7 +480,7 @@ impl Ui {
                             let mut y = col_y[c];
                             self.icons.paint(
                                 ui,
-                                icon,
+                                *icon,
                                 Rect::from_min_size(pos2(x, y + 2.0), vec2(17.0, 17.0)),
                                 style::ACCENT,
                             );
@@ -550,7 +546,6 @@ impl Ui {
         }
     }
 
-    /// A file over the window.
     pub(super) fn drop_overlay(&self, ui: &egui::Ui, screen: Rect) {
         let p = ui
             .painter()
@@ -583,7 +578,6 @@ impl Ui {
         );
     }
 
-    /// The player panicked: its message, Reload, and on a Vivify map whose content loaded "Play on without Vivify".
     pub(super) fn crash_box(
         &mut self,
         ui: &egui::Ui,

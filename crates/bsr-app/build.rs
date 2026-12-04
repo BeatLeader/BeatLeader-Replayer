@@ -2,6 +2,13 @@
 //! MSVC, writes the exe's icon and version resource as a .res file for the linker (no rc.exe).
 
 fn main() {
+    country_flags();
+    map_type_icons();
+    windows_icon();
+}
+
+/// web/assets/flags/*.png by lowercase name, sorted.
+fn country_flags() {
     let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/assets/flags");
     println!("cargo:rerun-if-changed={}", dir.display());
     let mut names: Vec<(String, std::path::PathBuf)> = std::fs::read_dir(&dir)
@@ -30,8 +37,6 @@ fn main() {
     out += "]\n";
     let dest = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("flags.rs");
     std::fs::write(dest, out).unwrap();
-    map_type_icons();
-    windows_icon();
 }
 
 /// web/assets/maptypes/*.svg as premultiplied RGBA, fitted and centred in ICON_PX squares (CSS `contain`).
@@ -98,8 +103,8 @@ fn windows_icon() {
     let count = u16_at(4) as usize;
     const RT_ICON: u16 = 3;
     const RT_GROUP_ICON: u16 = 14;
-    let mut res = Vec::new();
-    resource(&mut res, 0, 0, 0, &[]);
+    let mut resources = Vec::new();
+    resource(&mut resources, 0, 0, 0, &[]);
     let mut group = Vec::new();
     group.extend_from_slice(&0u16.to_le_bytes());
     group.extend_from_slice(&1u16.to_le_bytes());
@@ -112,19 +117,19 @@ fn windows_icon() {
             .expect("favicon.ico: an image past the file's end");
         let id = (i + 1) as u16;
         // MOVEABLE | DISCARDABLE
-        resource(&mut res, RT_ICON, id, 0x1010, image);
+        resource(&mut resources, RT_ICON, id, 0x1010, image);
         // GRPICONDIRENTRY: the ICONDIRENTRY's first 12 bytes, then the resource id instead of the offset
         group.extend_from_slice(&ico[e..e + 12]);
         group.extend_from_slice(&id.to_le_bytes());
     }
     // MOVEABLE | PURE | DISCARDABLE
-    resource(&mut res, RT_GROUP_ICON, 1, 0x1030, &group);
+    resource(&mut resources, RT_GROUP_ICON, 1, 0x1030, &group);
     // US English
     const RT_VERSION: u16 = 16;
     let version = version_info();
-    resource_lang(&mut res, RT_VERSION, 1, 0x0030, 0x0409, &version);
+    resource_lang(&mut resources, RT_VERSION, 1, 0x0030, 0x0409, &version);
     let dest = std::path::Path::new(&std::env::var("OUT_DIR").unwrap()).join("bsr-app-icon.res");
-    std::fs::write(&dest, res).unwrap();
+    std::fs::write(&dest, resources).unwrap();
     println!("cargo:rustc-link-arg-bins={}", dest.display());
 }
 
@@ -134,13 +139,18 @@ fn version_info() -> Vec<u8> {
     let pkg = env!("CARGO_PKG_VERSION");
     let release = std::env::var("BSR_APP_RELEASE").unwrap_or_else(|_| "dev".into());
     let label = format!("{pkg} {release}");
-    let mut n = pkg
+    let mut parts = pkg
         .split(['.', '-'])
         .map(|p| p.parse::<u16>().unwrap_or(0))
         .chain(std::iter::repeat(0));
-    let v: [u16; 4] = [n.next().unwrap(), n.next().unwrap(), n.next().unwrap(), 0];
-    let ms = ((v[0] as u32) << 16) | v[1] as u32;
-    let ls = ((v[2] as u32) << 16) | v[3] as u32;
+    let v: [u16; 4] = [
+        parts.next().unwrap(),
+        parts.next().unwrap(),
+        parts.next().unwrap(),
+        0,
+    ];
+    let version_high = ((v[0] as u32) << 16) | v[1] as u32;
+    let version_low = ((v[2] as u32) << 16) | v[3] as u32;
     let mut fixed = Vec::new();
     // dwSignature, dwStrucVersion, the file and product versions, the flags' mask and flags (VS_FF_PRERELEASE),
     // VOS_NT_WINDOWS32, VFT_APP, no subtype, no date
@@ -152,10 +162,10 @@ fn version_info() -> Vec<u8> {
     for d in [
         0xFEEF04BDu32,
         0x0001_0000,
-        ms,
-        ls,
-        ms,
-        ls,
+        version_high,
+        version_low,
+        version_high,
+        version_low,
         0x3F,
         prerelease,
         0x0004_0004,
@@ -212,24 +222,24 @@ fn version_node(
     value_len: u16,
     children: &[Vec<u8>],
 ) -> Vec<u8> {
-    let mut b = vec![0, 0];
-    b.extend_from_slice(&value_len.to_le_bytes());
-    b.extend_from_slice(&kind.to_le_bytes());
-    b.extend_from_slice(&utf16z(key));
-    while b.len() % 4 != 0 {
-        b.push(0);
+    let mut node = vec![0, 0];
+    node.extend_from_slice(&value_len.to_le_bytes());
+    node.extend_from_slice(&kind.to_le_bytes());
+    node.extend_from_slice(&utf16z(key));
+    while node.len() % 4 != 0 {
+        node.push(0);
     }
-    b.extend_from_slice(value);
-    for c in children {
-        while b.len() % 4 != 0 {
-            b.push(0);
+    node.extend_from_slice(value);
+    for child in children {
+        while node.len() % 4 != 0 {
+            node.push(0);
         }
-        b.extend_from_slice(c);
+        node.extend_from_slice(child);
     }
-    let len = (b.len() as u16).to_le_bytes();
-    b[0] = len[0];
-    b[1] = len[1];
-    b
+    let len = (node.len() as u16).to_le_bytes();
+    node[0] = len[0];
+    node[1] = len[1];
+    node
 }
 
 /// Type and name as ordinals, language neutral.
@@ -251,7 +261,7 @@ fn resource_lang(out: &mut Vec<u8>, kind: u16, name: u16, flags: u16, lang: u16,
     out.extend_from_slice(&0u32.to_le_bytes());
     out.extend_from_slice(&0u32.to_le_bytes());
     out.extend_from_slice(data);
-    while out.len() % 4 != 0 {
+    while !out.len().is_multiple_of(4) {
         out.push(0);
     }
 }

@@ -34,7 +34,7 @@ unary!(
 binary!(atan2f: f32, powf: f32, hypotf: f32, fmodf: f32, atan2: f64, pow: f64, hypot: f64, fmod: f64);
 
 /// Whether the overrides are the ones linked (a call through the C ABI symbol by name).
-pub fn check() -> bool {
+pub(crate) fn check() -> bool {
     extern "C" {
         #[link_name = "sinf"]
         fn c_sinf(x: f32) -> f32;

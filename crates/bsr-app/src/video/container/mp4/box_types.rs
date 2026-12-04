@@ -1,0 +1,36 @@
+pub(crate) type FourCc = [u8; 4];
+
+pub(super) const FILE_TYPE: FourCc = *b"ftyp";
+pub(super) const MOVIE: FourCc = *b"moov";
+pub(super) const MOVIE_HEADER: FourCc = *b"mvhd";
+pub(super) const MOVIE_EXTENDS: FourCc = *b"mvex";
+pub(super) const MOVIE_EXTENDS_HEADER: FourCc = *b"mehd";
+pub(super) const TRACK_EXTENDS: FourCc = *b"trex";
+pub(super) const TRACK: FourCc = *b"trak";
+pub(super) const TRACK_HEADER: FourCc = *b"tkhd";
+pub(super) const EDITS: FourCc = *b"edts";
+pub(super) const EDIT_LIST: FourCc = *b"elst";
+pub(super) const MEDIA: FourCc = *b"mdia";
+pub(super) const MEDIA_HEADER: FourCc = *b"mdhd";
+pub(super) const HANDLER: FourCc = *b"hdlr";
+pub(super) const MEDIA_INFORMATION: FourCc = *b"minf";
+pub(super) const SAMPLE_TABLE: FourCc = *b"stbl";
+pub(super) const SAMPLE_DESCRIPTION: FourCc = *b"stsd";
+pub(super) const DECODING_TIMES: FourCc = *b"stts";
+pub(super) const COMPOSITION_OFFSETS: FourCc = *b"ctts";
+pub(super) const SYNC_SAMPLES: FourCc = *b"stss";
+pub(super) const SAMPLE_SIZES: FourCc = *b"stsz";
+pub(super) const SAMPLES_PER_CHUNK: FourCc = *b"stsc";
+pub(super) const CHUNK_OFFSETS: FourCc = *b"stco";
+pub(super) const CHUNK_OFFSETS_64: FourCc = *b"co64";
+pub(super) const SEGMENT_INDEX: FourCc = *b"sidx";
+pub(super) const MOVIE_FRAGMENT: FourCc = *b"moof";
+pub(super) const TRACK_FRAGMENT: FourCc = *b"traf";
+pub(super) const TRACK_FRAGMENT_HEADER: FourCc = *b"tfhd";
+pub(super) const TRACK_FRAGMENT_DECODE_TIME: FourCc = *b"tfdt";
+pub(super) const TRACK_RUN: FourCc = *b"trun";
+pub(super) const MEDIA_DATA: FourCc = *b"mdat";
+
+pub(super) const VIDEO_HANDLER: FourCc = *b"vide";
+pub(super) const CODEC_CONFIGURATIONS: [FourCc; 4] = [*b"avcC", *b"hvcC", *b"vpcC", *b"av1C"];
+pub(super) const NO_CONFIGURATION: FourCc = *b"    ";

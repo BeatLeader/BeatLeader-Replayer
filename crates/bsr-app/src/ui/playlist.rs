@@ -1,19 +1,16 @@
-//! The playlist's panel (web/playlist.js) and the "Add to playlist" picker (the app's own playlists and a new one),
-//! opened from the context menu, a right click on a leaderboard row or a My maps card.
-
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
+use super::difficulty::{difficulty_color, difficulty_name};
+use super::icons::Icon;
 use super::style::{self, font, rgba, Weight};
 use super::widgets::{self, ellipsize, glass, hint, pill, text_width};
-use super::{difficulty_color, difficulty_name, Action, AddTarget, Ui, View};
-use crate::app::playlist_app::PlaylistView;
+use super::{Action, AddTarget, Ui, View};
+use crate::app::playlist::PlaylistView;
 
 const PANEL_W: f32 = 340.0;
 const ROW_H: f32 = 46.0;
 
 impl Ui {
-    /// The playlist's panel at the window's right: collapsed it slides out but its tab, which stays on the window's edge;
-    /// with the controls hidden (`hidden`: 1 - their visibility) it goes entirely.
     pub(super) fn playlist_panel(
         &mut self,
         ui: &egui::Ui,
@@ -31,7 +28,6 @@ impl Ui {
             collapsed,
             0.45,
         ));
-        // translateX(100% + gutter) collapsed, (100% + 60px) hidden.
         let mut dx = (PANEL_W + style::GUTTER) * c;
         dx += (PANEL_W + 60.0 - dx) * hidden.clamp(0.0, 1.0);
         if dx >= PANEL_W + 59.5 {
@@ -42,7 +38,6 @@ impl Ui {
             pos2(screen.right() - style::GUTTER, bottom.max(top + 160.0)),
         )
         .translate(vec2(dx, 0.0));
-        // The collapse tab on the panel's left edge, over the panel's border where they meet.
         let tab = Rect::from_min_size(
             pos2(rect.left() - 28.0 + 1.0, rect.center().y - 28.0),
             vec2(28.0, 56.0),
@@ -80,7 +75,6 @@ impl Ui {
                     Stroke::new(1.0, style::BORDER),
                     StrokeKind::Inside,
                 );
-                // Collapsed, the chevron turns to point back in.
                 let color = if resp.hovered() {
                     Color32::WHITE
                 } else {
@@ -88,7 +82,7 @@ impl Ui {
                 };
                 self.icons.paint_rotated(
                     ui,
-                    "chevron-right",
+                    Icon::ChevronRight,
                     Rect::from_center_size(tab.center(), vec2(14.0, 14.0)),
                     color,
                     std::f32::consts::PI * c,
@@ -101,7 +95,6 @@ impl Ui {
                     ));
                 }
             });
-        // Not constrained to the window: it slides out past its right edge.
         egui::Area::new(Id::unique("playlist-panel")).fixed_pos(rect.min).constrain(false).order(egui::Order::Middle).show(ui.ctx(), |ui| {
             let (rect, _) = ui.allocate_exact_size(rect.size(), Sense::hover());
             glass(ui, rect, style::RADIUS, style::PANEL);
@@ -114,7 +107,7 @@ impl Ui {
             ui.painter().text(pos2(x, y), Align2::LEFT_TOP, ellipsize(ui, title, &tf, w - 30.0), tf, style::TEXT);
             let close = Rect::from_min_size(pos2(rect.right() - 36.0, rect.top() + 8.0), vec2(26.0, 26.0));
             let cr = ui.interact(close, Id::unique("playlist-close"), Sense::CLICK).on_hover_text("Close the playlist");
-            self.icons.paint(ui, "xmark", Rect::from_center_size(close.center(), vec2(12.0, 12.0)), if cr.hovered() { style::TEXT } else { style::DIM });
+            self.icons.paint(ui, Icon::Xmark, Rect::from_center_size(close.center(), vec2(12.0, 12.0)), if cr.hovered() { style::TEXT } else { style::DIM });
             widgets::probe(ui, || "playlist:close".into(), close, None);
             if cr.clicked() {
                 actions.push(Action::PlaylistClose);
@@ -149,14 +142,13 @@ impl Ui {
                 widgets::probe(ui, || "playlist:countdown".into(), Rect::from_min_size(pos2(next.right() + 10.0, next.top()), vec2(80.0, 26.0)), None);
             }
             y += 36.0;
-            // A map playlist's difficulties (playlist.js DIFFICULTY_MODES).
             if p.maps {
                 const MODES: [(&str, &str); 3] = [("top", "Top difficulty"), ("playlist", "Playlist difficulties"), ("all", "All difficulties")];
                 let options: Vec<String> = MODES.iter().map(|m| m.1.to_owned()).collect();
                 let sr = Rect::from_min_size(pos2(x, y), vec2(w.min(220.0), 26.0));
                 let _ = ui.interact(sr, Id::unique("playlist-difficulties-tip"), Sense::hover()).on_hover_text("Which difficulties of each map to watch: its hardest, the ones the playlist picked, or every one");
                 widgets::probe(ui, || format!("playlist:difficulties:{}", p.difficulties), sr, None);
-                if let Some(i) = super::hsv::dropdown(&mut self.hsv.open_select, ui, sr, "playlistDifficulties", &options, MODES.iter().position(|m| m.0 == p.difficulties), true) {
+                if let Some(i) = widgets::dropdown(&mut self.hsv.open_select, ui, sr, "playlistDifficulties", &options, MODES.iter().position(|m| m.0 == p.difficulties), true) {
                     actions.push(Action::Set("playlistDifficulties".into(), bsr_shell::json::Json::str(MODES[i].0)));
                 }
                 y += 34.0;
@@ -180,7 +172,6 @@ impl Ui {
                     let song = if it.hidden { "This replay is private or was deleted".to_owned() } else if it.song.is_empty() { it.hash.clone() } else { it.song.clone() };
                     let sf = font(13.0, Weight::Semibold);
                     ui.painter().text(pos2(tx, r.top() + 13.0), Align2::LEFT_CENTER, ellipsize(ui, &song, &sf, right - tx), sf, if it.hidden { style::FAINT } else { style::TEXT });
-                    // The difficulty chips (a map item's entries, else its named difficulties), then the player / mapper.
                     let mut cx = tx;
                     let cy = r.top() + 32.0;
                     let chips: Vec<(String, String, Option<String>, bool)> = match &it.entries {
@@ -226,7 +217,7 @@ impl Ui {
                     if p.own {
                         let tr = Rect::from_center_size(pos2(r.right() - 15.0, r.center().y), vec2(22.0, 22.0));
                         let t = ui.interact(tr, Id::unique("playlist-remove").with(i), Sense::CLICK).on_hover_text("Remove from the playlist");
-                        self.icons.paint(ui, "trash-can", Rect::from_center_size(tr.center(), vec2(12.0, 12.0)), if t.hovered() { style::TEXT } else { style::FAINT });
+                        self.icons.paint(ui, Icon::TrashCan, Rect::from_center_size(tr.center(), vec2(12.0, 12.0)), if t.hovered() { style::TEXT } else { style::FAINT });
                         widgets::probe(ui, || format!("playlist:remove:{i}"), tr, None);
                         if t.clicked() {
                             actions.push(Action::PlaylistRemove(i));
@@ -241,7 +232,6 @@ impl Ui {
         });
     }
 
-    /// The "Add to playlist" picker: the app's own playlists (a click adds), a new one by its name.
     pub(super) fn playlist_picker(
         &mut self,
         ui: &mut egui::Ui,
@@ -249,7 +239,7 @@ impl Ui {
         view: &View,
         actions: &mut Vec<Action>,
     ) {
-        let Some((target, folder)) = self.picker.clone() else {
+        let Some((target, folder)) = self.playlist_picker.clone() else {
             return;
         };
         let own = view
@@ -358,7 +348,7 @@ impl Ui {
                 }
                 y += 4.0;
                 let fr = Rect::from_min_size(pos2(x, y), vec2(w - 32.0 - 90.0, 28.0));
-                let te = egui::TextEdit::singleline(&mut self.picker_name)
+                let te = egui::TextEdit::singleline(&mut self.playlist_picker_name)
                     .id(Id::unique("picker-name"))
                     .font(font(13.0, Weight::Regular))
                     .hint_text("A new playlist's name");
@@ -369,9 +359,9 @@ impl Ui {
                 widgets::probe(ui, || "picker:create".into(), cb, None);
                 if (pill(ui, cb, Id::unique("picker-create"), "Create", true, 12.5).clicked()
                     || enter)
-                    && !self.picker_name.trim().is_empty()
+                    && !self.playlist_picker_name.trim().is_empty()
                 {
-                    let n = self.picker_name.trim().to_owned();
+                    let n = self.playlist_picker_name.trim().to_owned();
                     add(None, Some(n));
                 }
                 y += 38.0;
@@ -392,12 +382,11 @@ impl Ui {
                 }
             });
         if close {
-            self.picker = None;
-            self.picker_name.clear();
+            self.playlist_picker = None;
+            self.playlist_picker_name.clear();
         }
     }
 
-    /// The Files tab's Playlists section: the app's own (a click opens one), a .bplist file, an id or link.
     pub(super) fn files_playlists(
         &mut self,
         ui: &mut egui::Ui,
@@ -484,7 +473,7 @@ impl Ui {
         );
         self.icons.paint(
             ui,
-            "folder-open",
+            Icon::FolderOpen,
             Rect::from_min_size(
                 pos2(br.left() + 12.0, br.center().y - 7.0),
                 vec2(14.0, 14.0),
@@ -508,7 +497,6 @@ impl Ui {
     }
 }
 
-/// The picker's target for a leaderboard row: the shown map with the row's score.
 pub fn row_target(
     base: Option<&AddTarget>,
     difficulty: &str,

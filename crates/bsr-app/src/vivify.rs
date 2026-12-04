@@ -1,20 +1,25 @@
-//! Vivify (web/vivify.js's flow): the session's request, the bundles in vivify.js's order (the map's files, the local
-//! folder, the map folder mirror, BeatLeader's mirror by CRC; only when the mirror holds none of the map's bundles: the
-//! repository, then the map's BeatSaver zip), the conversion on its own thread (the Android bundle fetched only when a
-//! pass's Windows program fails), then vivify_step slices until it draws.
+//! Vivify: the session's request, the bundles in search order (the map's files, the local folder, the map folder
+//! mirror, BeatLeader's mirror by CRC; only when the mirror holds none of the map's bundles: the repository, then the
+//! map's BeatSaver zip), the conversion on its own thread (the Android bundle fetched only when a pass's Windows
+//! program fails), then vivify_step slices until it draws.
 
 use std::path::PathBuf;
 use std::sync::mpsc::{channel, Receiver, Sender};
+use std::time::Instant;
 
 use bsr_player::Player;
 use bsr_shell::sources;
+use serde::Deserialize;
 use serde_json::Value;
 
-use crate::net::{Cache, Net, Reply};
+use crate::net::{json, Cache, Net, Reply};
 
-/// vivify.js STEP_MS.
-pub const STEP_MS: f64 = 8.0;
+/// One upload slice per frame, ms.
+const STEP_MS: f64 = 8.0;
+/// What `vivify_step` answers once the content draws.
+const STEP_DRAWS: u32 = 2;
 
+/// News from the conversion thread.
 enum Msg {
     AndroidWanted(usize),
     Pack(Vec<u8>, f64),
@@ -30,11 +35,37 @@ enum Fetch {
     Zip(Vec<String>),
 }
 
+/// Where a bundle is looked for, in order.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Search {
+    MapFiles,
+    Folder,
+    Mirror,
+    MirrorByCrc,
+    Repository,
+    Zip,
+    Missing,
+}
+
+impl Search {
+    fn next(self) -> Search {
+        match self {
+            Search::MapFiles => Search::Folder,
+            Search::Folder => Search::Mirror,
+            Search::Mirror => Search::MirrorByCrc,
+            Search::MirrorByCrc => Search::Repository,
+            Search::Repository => Search::Zip,
+            Search::Zip | Search::Missing => Search::Missing,
+        }
+    }
+}
+
 enum Stage {
     Bundle {
         name: &'static str,
         crc: Option<u64>,
-        step: u32,
+        search: Search,
+        /// Where the Windows bundle came from, while the Android one is looked for.
         other: Option<String>,
     },
     Converting,
@@ -42,7 +73,15 @@ enum Stage {
     Done,
 }
 
+#[derive(Default, Deserialize)]
+#[serde(default, rename_all = "camelCase")]
+struct RepositoryInfo {
+    #[serde(deserialize_with = "json::opt_string")]
+    download_url: Option<String>,
+}
+
 pub struct VivifyLoad {
+    /// bsr-vivify's conversion request.
     request: Value,
     stage: Stage,
     pending: Option<(u64, Fetch)>,
@@ -60,7 +99,7 @@ pub struct VivifyLoad {
     pub convert_ms: f64,
     /// The converted pack holds TextMeshPro text.
     has_text: bool,
-    t0: std::time::Instant,
+    started_at: Instant,
 }
 
 impl VivifyLoad {
@@ -85,7 +124,7 @@ impl VivifyLoad {
             stage: Stage::Bundle {
                 name: sources::VIVIFY_WINDOWS,
                 crc,
-                step: 0,
+                search: Search::MapFiles,
                 other: None,
             },
             pending: None,
@@ -102,7 +141,7 @@ impl VivifyLoad {
             marks: Vec::new(),
             convert_ms: 0.0,
             has_text: true,
-            t0: std::time::Instant::now(),
+            started_at: Instant::now(),
         })
     }
 
@@ -111,8 +150,10 @@ impl VivifyLoad {
     }
 
     fn mark(&mut self, name: &str) {
-        self.marks
-            .push((name.to_owned(), self.t0.elapsed().as_secs_f64() * 1000.0));
+        self.marks.push((
+            name.to_owned(),
+            self.started_at.elapsed().as_secs_f64() * 1000.0,
+        ));
     }
 
     fn fail(&mut self, e: &str) {
@@ -157,11 +198,11 @@ impl VivifyLoad {
     fn convert(&mut self, windows: Vec<u8>) {
         let request = self.request.clone();
         let (tx, rx) = channel();
-        let (atx, arx) = channel::<Option<Vec<u8>>>();
+        let (android_tx, android_rx) = channel::<Option<Vec<u8>>>();
         std::thread::Builder::new()
             .name("vivify".into())
             .spawn(move || {
-                let t = std::time::Instant::now();
+                let t = Instant::now();
                 let now = move || t.elapsed().as_secs_f64() * 1000.0;
                 let req: bsr_vivify::pack::Request = match serde_json::from_value(request) {
                     Ok(r) => r,
@@ -170,7 +211,7 @@ impl VivifyLoad {
                         return;
                     }
                 };
-                let c = match bsr_vivify::convert::begin(&windows, &req, &now) {
+                let conversion = match bsr_vivify::convert::begin(&windows, &req, &now) {
                     Ok(c) => c,
                     Err(e) => {
                         let _ = tx.send(Msg::Failed(e));
@@ -178,28 +219,34 @@ impl VivifyLoad {
                     }
                 };
                 drop(windows);
-                let android = if c.android_wanted() > 0 {
-                    let _ = tx.send(Msg::AndroidWanted(c.android_wanted()));
-                    arx.recv().ok().flatten()
+                let android = if conversion.android_wanted() > 0 {
+                    let _ = tx.send(Msg::AndroidWanted(conversion.android_wanted()));
+                    android_rx.recv().ok().flatten()
                 } else {
                     None
                 };
-                let pack = c.finish(android.as_deref(), &now);
+                let pack = conversion.finish(android.as_deref(), &now);
                 let _ = tx.send(Msg::Pack(pack, now()));
             })
             .expect("the Vivify thread");
         self.rx = Some(rx);
-        self.android_tx = Some(atx);
+        self.android_tx = Some(android_tx);
         self.stage = Stage::Converting;
     }
 
-    /// One step of the bundle search (vivify.js bundle): the synchronous sources at once, a request otherwise.
+    fn next_search(&mut self) {
+        if let Stage::Bundle { search, .. } = &mut self.stage {
+            *search = search.next();
+        }
+    }
+
+    /// The synchronous sources at once, a request otherwise.
     fn search(&mut self, player: &mut Player, net: &mut Net) {
         loop {
             let Stage::Bundle {
                 name,
                 crc,
-                step,
+                search,
                 ref other,
             } = self.stage
             else {
@@ -209,18 +256,13 @@ impl VivifyLoad {
             if self.pending.is_some() {
                 return;
             }
-            let next = |s: &mut Stage| {
-                if let Stage::Bundle { step, .. } = s {
-                    *step += 1;
-                }
-            };
-            match step {
-                0 => {
+            match search {
+                Search::MapFiles => {
                     if let Some(own) = player.map_extra_file(name) {
                         return self.found(Some(own), "map");
                     }
                 }
-                1 => {
+                Search::Folder => {
                     if let Some(p) = self
                         .local
                         .as_ref()
@@ -231,15 +273,15 @@ impl VivifyLoad {
                         }
                     }
                 }
-                2 => {
+                Search::Mirror => {
                     if let Some(f) = &self.folder_url {
                         let r = net.get(&format!("{f}{name}"), Cache::Immutable, false);
                         self.pending = Some((r, Fetch::Mirror));
-                        next(&mut self.stage);
+                        self.next_search();
                         return;
                     }
                 }
-                3 => {
+                Search::MirrorByCrc => {
                     if let Some(c) = crc {
                         let r = net.get(
                             &sources::vivify_mirror_bundle(c as u32),
@@ -247,12 +289,12 @@ impl VivifyLoad {
                             false,
                         );
                         self.pending = Some((r, Fetch::MirrorCrc));
-                        next(&mut self.stage);
+                        self.next_search();
                         return;
                     }
                 }
-                4 => {
-                    // once the mirror holds one bundle of the map it holds everything there is
+                Search::Repository => {
+                    // Once the mirror holds one bundle of the map it holds everything there is.
                     if other.as_deref().is_some_and(|o| o.starts_with("mirror")) {
                         return self.found(None, "");
                     }
@@ -263,36 +305,38 @@ impl VivifyLoad {
                             false,
                         );
                         self.pending = Some((r, Fetch::RepoInfo));
-                        next(&mut self.stage);
+                        self.next_search();
                         return;
                     }
                 }
-                5 => {
-                    if self.folder_url.is_none() {
-                        return self.found(None, "");
-                    }
-                    if let Some(zip) = &self.zip {
-                        let entry = bsr_format::zip::read_zip(zip).ok().and_then(|es| {
-                            es.into_iter()
-                                .find(|e| e.name.eq_ignore_ascii_case(name))
-                                .map(|e| e.data)
-                        });
-                        let ok = entry.is_some();
-                        return self.found(entry, if ok { "beatsaver zip" } else { "" });
-                    }
-                    let mut zips = self.cover_zips.clone();
-                    if zips.is_empty() {
-                        return self.found(None, "");
-                    }
-                    let url = zips.remove(0);
-                    let r = net.get(&url, Cache::Immutable, false);
-                    self.pending = Some((r, Fetch::Zip(zips)));
-                    return;
-                }
-                _ => return self.found(None, ""),
+                Search::Zip => return self.search_zip(net, name),
+                Search::Missing => return self.found(None, ""),
             }
-            next(&mut self.stage);
+            self.next_search();
         }
+    }
+
+    /// The map's zip: the one at hand, else the cover zips in turn.
+    fn search_zip(&mut self, net: &mut Net, name: &str) {
+        if self.folder_url.is_none() {
+            return self.found(None, "");
+        }
+        if let Some(zip) = &self.zip {
+            let entry = bsr_format::zip::read_zip(zip).ok().and_then(|es| {
+                es.into_iter()
+                    .find(|e| e.name.eq_ignore_ascii_case(name))
+                    .map(|e| e.data)
+            });
+            let ok = entry.is_some();
+            return self.found(entry, if ok { "beatsaver zip" } else { "" });
+        }
+        let mut zips = self.cover_zips.clone();
+        if zips.is_empty() {
+            return self.found(None, "");
+        }
+        let url = zips.remove(0);
+        let r = net.get(&url, Cache::Immutable, false);
+        self.pending = Some((r, Fetch::Zip(zips)));
     }
 
     /// A reply for this load (`false`: not this one's).
@@ -304,22 +348,22 @@ impl VivifyLoad {
             return false;
         }
         let (_, fetch) = self.pending.take().unwrap();
-        let ok = reply.result.as_ref().ok();
+        let body = reply.result.as_ref().ok();
         match fetch {
             Fetch::Mirror => {
-                if let Some(b) = ok {
+                if let Some(b) = body {
                     self.found(Some(b.clone()), "mirror");
                 }
             }
             Fetch::MirrorCrc => {
-                if let Some(b) = ok {
+                if let Some(b) = body {
                     self.found(Some(b.clone()), "mirror by CRC");
                 }
             }
             Fetch::RepoInfo => {
-                let url = ok
-                    .and_then(|b| serde_json::from_slice::<Value>(b).ok())
-                    .and_then(|v| v["downloadUrl"].as_str().map(str::to_owned));
+                let url = body
+                    .and_then(|b| json::parse::<RepositoryInfo>(b))
+                    .and_then(|info| info.download_url);
                 if let Some(u) = url {
                     let r = net.get(&u, Cache::Immutable, false);
                     self.pending = Some((r, Fetch::Repo));
@@ -327,11 +371,11 @@ impl VivifyLoad {
                 }
             }
             Fetch::Repo => {
-                if let Some(b) = ok {
+                if let Some(b) = body {
                     self.found(Some(b.clone()), "repository");
                 }
             }
-            Fetch::Zip(mut rest) => match ok {
+            Fetch::Zip(mut rest) => match body {
                 Some(b) => {
                     self.zip = Some(b.clone());
                 }
@@ -355,41 +399,9 @@ impl VivifyLoad {
     pub fn tick(&mut self, player: &mut Player, net: &mut Net) -> bool {
         match self.stage {
             Stage::Bundle { .. } => self.search(player, net),
-            Stage::Converting => {
-                let msgs: Vec<Msg> = self
-                    .rx
-                    .as_ref()
-                    .map(|rx| rx.try_iter().collect())
-                    .unwrap_or_default();
-                for m in msgs {
-                    match m {
-                        Msg::AndroidWanted(n) => {
-                            self.android_wanted = Some(n);
-                            let other = self.windows_from.clone();
-                            let crc = self.request["android_crc"].as_u64();
-                            self.stage = Stage::Bundle {
-                                name: sources::VIVIFY_ANDROID,
-                                crc,
-                                step: 0,
-                                other,
-                            };
-                            self.search(player, net);
-                        }
-                        Msg::Pack(pack, ms) => {
-                            self.convert_ms = ms;
-                            self.mark("vivifyConverted");
-                            self.has_text = pack_has_text(&pack);
-                            match player.vivify_begin(pack) {
-                                Ok(()) => self.stage = Stage::Stepping,
-                                Err(e) => self.fail(&e.0),
-                            }
-                        }
-                        Msg::Failed(e) => self.fail(&e),
-                    }
-                }
-            }
+            Stage::Converting => self.conversion_news(player, net),
             Stage::Stepping => match player.vivify_step(STEP_MS) {
-                Ok(2) => {
+                Ok(STEP_DRAWS) => {
                     self.mark("vivifyReady");
                     self.stage = Stage::Done;
                 }
@@ -401,7 +413,41 @@ impl VivifyLoad {
         self.done()
     }
 
-    /// vivify-keep.js: (TextMeshPro text drawn for this load's replay, the pack holds text); None until it draws.
+    fn conversion_news(&mut self, player: &mut Player, net: &mut Net) {
+        let msgs: Vec<Msg> = self
+            .rx
+            .as_ref()
+            .map(|rx| rx.try_iter().collect())
+            .unwrap_or_default();
+        for m in msgs {
+            match m {
+                Msg::AndroidWanted(n) => {
+                    self.android_wanted = Some(n);
+                    let other = self.windows_from.clone();
+                    let crc = self.request["android_crc"].as_u64();
+                    self.stage = Stage::Bundle {
+                        name: sources::VIVIFY_ANDROID,
+                        crc,
+                        search: Search::MapFiles,
+                        other,
+                    };
+                    self.search(player, net);
+                }
+                Msg::Pack(pack, ms) => {
+                    self.convert_ms = ms;
+                    self.mark("vivifyConverted");
+                    self.has_text = pack_has_text(&pack);
+                    match player.vivify_begin(pack) {
+                        Ok(()) => self.stage = Stage::Stepping,
+                        Err(e) => self.fail(&e.0),
+                    }
+                }
+                Msg::Failed(e) => self.fail(&e),
+            }
+        }
+    }
+
+    /// (TextMeshPro text drawn for this load's replay, the pack holds text); None until it draws.
     pub fn content(&self) -> Option<(bool, bool)> {
         (self.done() && self.error.is_none()).then(|| {
             (
@@ -412,10 +458,10 @@ impl VivifyLoad {
     }
 }
 
-/// vivify-keep.js packHasText: whether the prefabs section holds a renderer of kind "text". The layout: magic (8 bytes),
-/// version (u32 LE), the header's length (u32 LE), the header's JSON ({sections: {name: {offset, len}}}), the data from
-/// the next 16-byte boundary. A pack that does not read: true (converted again rather than kept).
-pub fn pack_has_text(pack: &[u8]) -> bool {
+/// Whether the prefabs section holds a renderer of kind "text". The layout: magic (8 bytes), version (u32 LE), the
+/// header's length (u32 LE), the header's JSON ({sections: {name: {offset, len}}}), the data from the next 16-byte
+/// boundary. A pack that does not read: true (converted again rather than kept).
+fn pack_has_text(pack: &[u8]) -> bool {
     let read = || -> Option<bool> {
         let len = u32::from_le_bytes(pack.get(12..16)?.try_into().ok()?) as usize;
         let head: Value = serde_json::from_slice(pack.get(16..16 + len)?).ok()?;
@@ -430,8 +476,7 @@ pub fn pack_has_text(pack: &[u8]) -> bool {
     read().unwrap_or(true)
 }
 
-/// vivify-keep.js contentFits: the content converted for (text drawn, has text) draws the same for a replay of
-/// `version`.
+/// Whether the content converted for (text drawn, has text) draws the same for a replay of `version`.
 pub fn content_fits(content: Option<(bool, bool)>, version: Option<&str>) -> bool {
     content.is_some_and(|(drawn, has_text)| {
         !has_text || drawn == bsr_vivify::pack::text_drawn(version)
@@ -442,7 +487,7 @@ pub fn content_fits(content: Option<(bool, bool)>, version: Option<&str>) -> boo
 mod tests {
     use super::*;
 
-    /// A pack's layout with a prefabs section holding `prefabs` (vivify-keep.js's reader's view of it).
+    /// A pack's layout with a prefabs section holding `prefabs`.
     fn pack(prefabs: &str) -> Vec<u8> {
         let head = format!(
             "{{\"sections\":{{\"prefabs\":{{\"offset\":0,\"len\":{}}}}}}}",
@@ -452,7 +497,7 @@ mod tests {
         b.extend_from_slice(&16u32.to_le_bytes());
         b.extend_from_slice(&(head.len() as u32).to_le_bytes());
         b.extend_from_slice(head.as_bytes());
-        while b.len() % 16 != 0 {
+        while !b.len().is_multiple_of(16) {
             b.push(0);
         }
         b.extend_from_slice(prefabs.as_bytes());
@@ -460,11 +505,11 @@ mod tests {
     }
 
     #[test]
-    fn packs_with_text_as_vivify_keep_js() {
+    fn packs_with_text() {
         assert!(pack_has_text(&pack("[{\"kind\":\"text\",\"x\":1}]")));
         assert!(!pack_has_text(&pack("[{\"kind\":\"mesh\"}]")));
         assert!(pack_has_text(b"BSRVIVPK"));
-        // no text: kept for any replay; text: only for the same game version's text gate
+        // No text: kept for any replay; text: only for the same game version's text gate.
         assert!(content_fits(Some((true, false)), Some("1.44.1_1")));
         assert!(!content_fits(Some((true, true)), Some("1.44.1_1")));
         assert!(content_fits(Some((false, true)), Some("1.44.1_1")));

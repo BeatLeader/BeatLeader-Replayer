@@ -1,0 +1,75 @@
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+use std::time::Instant;
+
+use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
+
+use super::Output;
+use crate::audio::mixer::Mixer;
+use crate::audio::wav::WavWriter;
+
+/// The default output device, its rate and channels; `make_mixer` gets the device's rate.
+pub(in crate::audio) fn open_device(
+    make_mixer: impl FnOnce(f64) -> Mixer,
+    epoch: Instant,
+    recording_path: Option<PathBuf>,
+) -> Result<(Output, u32, u16), String> {
+    let host = cpal::default_host();
+    let device = host
+        .default_output_device()
+        .ok_or("no audio output device")?;
+    let supported = device.default_output_config().map_err(|e| e.to_string())?;
+    // WASAPI shared mode mixes in f32
+    if supported.sample_format() != cpal::SampleFormat::F32 {
+        return Err(format!(
+            "the output device mixes {:?}, not f32",
+            supported.sample_format()
+        ));
+    }
+    let rate = supported.sample_rate() as u32;
+    let channels = supported.channels() as u16;
+    let config: cpal::StreamConfig = supported.into();
+    let mut mixer = make_mixer(rate as f64);
+    let recording = Arc::new(Mutex::new(match recording_path {
+        Some(path) => Some(WavWriter::create(path, rate).map_err(|e| e.to_string())?),
+        None => None,
+    }));
+    let callback_recording = recording.clone();
+    let mut tap = Vec::with_capacity(1 << 16);
+    let stream = device
+        .build_output_stream::<f32, _, _>(
+            config,
+            move |data: &mut [f32], info: &cpal::OutputCallbackInfo| {
+                let timestamp = info.timestamp();
+                // the playback instant's lead over the callback, moved onto the app's clock
+                let ahead = timestamp
+                    .playback
+                    .saturating_duration_since(timestamp.callback)
+                    .as_secs_f64();
+                let playback = Instant::now().duration_since(epoch).as_secs_f64() + ahead;
+                tap.clear();
+                let is_recording = callback_recording
+                    .try_lock()
+                    .map(|w| w.is_some())
+                    .unwrap_or(false);
+                mixer.render(
+                    data,
+                    channels as usize,
+                    playback,
+                    is_recording.then_some(&mut tap),
+                );
+                if is_recording {
+                    if let Ok(mut writer) = callback_recording.try_lock() {
+                        if let Some(writer) = writer.as_mut() {
+                            writer.write(&tap);
+                        }
+                    }
+                }
+            },
+            |e: cpal::Error| eprintln!("audio output: {e}"),
+            None,
+        )
+        .map_err(|e| e.to_string())?;
+    stream.play().map_err(|e| e.to_string())?;
+    Ok((Output::Device { stream, recording }, rate, channels))
+}

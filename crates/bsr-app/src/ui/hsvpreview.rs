@@ -7,12 +7,10 @@ use bsr_shell::tmp_text::{text_quads, TextOpts, TmpFont};
 use egui::epaint::{Mesh, Vertex, WHITE_UV};
 use egui::{pos2, Color32, Painter, Pos2, Rect, TextureHandle, TextureOptions};
 
-// The overlay's embedded assets: one copy in the exe.
 use crate::overlay::{SPRITES, TMP_FONT_JSON, TMP_FONT_PNG};
 const MISSED_PNG: &[u8] = SPRITES[0];
 const BAD_PNG: &[u8] = SPRITES[1];
 
-/// The page's preview background (hsv-editor.js BG).
 pub const BG: Color32 = Color32::from_rgb(0x0b, 0x0b, 0x12);
 
 pub struct Preview {
@@ -24,7 +22,6 @@ pub struct Preview {
     sprites: [(TextureHandle, [f32; 2]); 2],
 }
 
-/// FlyingScoreEffect's text options with HSV's rich text and the Italic setting.
 pub fn score_opts(italics: bool) -> TextOpts {
     let mut o = hit_scores::score_text();
     o.rich_text = true;
@@ -100,8 +97,6 @@ impl Preview {
         })
     }
 
-    /// The text in the colour (rgb 0..1 and alpha) centred in `rect` at most `max_scale` points per metre, `pad` points
-    /// in. Each glyph is a tinted parallelogram (italic shear, rotation); underline / strikethrough / mark quads solid.
     #[allow(clippy::too_many_arguments)]
     pub fn draw_text(
         &self,
@@ -186,7 +181,6 @@ impl Preview {
         }
     }
 
-    /// The game's MISS or X (`bad`) sprite, white at its own proportions, centred.
     pub fn draw_sprite(
         &self,
         painter: &Painter,
@@ -209,7 +203,6 @@ impl Preview {
     }
 }
 
-/// A textured quad: corners tl, tr, bl, br with their uvs.
 fn quad(m: &mut Mesh, p: [Pos2; 4], uv: [Pos2; 4], color: Color32) {
     let i = m.vertices.len() as u32;
     for k in 0..4 {
