@@ -440,6 +440,7 @@ pub struct Player {
     /// slices.
     vivify: Option<(bsr_game::vivify::VivifyShow, bsr_engine::vivify::Request)>,
     vivify_load: Option<Box<bsr_engine::vivify::VivifyLoad>>,
+    saber_load: Option<Box<bsr_engine::vivify::VivifyLoad>>,
     /// The song time of the last frame: the time the Vivify load's first frame shows (its pipelines gate it).
     vivify_time: f32,
     chroma: bsr_game::ChromaSettings,
@@ -667,6 +668,7 @@ impl Player {
             capture_freeze: None,
             vivify: None,
             vivify_load: None,
+            saber_load: None,
             vivify_time: 0.0,
             chroma: bsr_game::ChromaSettings::default(),
             preview: None,
@@ -1682,6 +1684,10 @@ impl Player {
                     first_person_on_track(&mut self.fpv_state, &self.fpv, &mut self.renderer.camera, head, s.frame.player, level.rotation_mode, upright, now);
                 }
             }
+        }
+        if let Some(v) = &mut self.renderer.custom_sabers {
+            if let Some(s) = &self.session { v.set_tracks(s.game.level(), s.game.track_frame(), time as f32); }
+            if v.hold(&self.gpu.device, time as f32) { return Ok(false); }
         }
         // after a seek, pipelines the new time needs still compiling: the canvas keeps its last frame until they are made
         if self.renderer.vivify.as_mut().is_some_and(|v| v.hold(&self.gpu.device, time as f32)) {
@@ -2826,6 +2832,43 @@ impl Player {
         inc.map.set_complete();
         inc.track_song();
         Ok(())
+    }
+
+    /// Locally converted .saber visuals; the map's own Vivify renderer stays independent.
+    pub fn saber_begin(&mut self, bytes: Vec<u8>) -> Result<(), Error> {
+        use bsr_game::vivify::{AssignEvent, PrefabSlot, TrailProps, VivifyShow};
+        let pack = bsr_engine::vivify::Pack::from_vec(bytes).map_err(|e| Error::new(&e))?;
+        let info = pack.tables.saber.as_ref().ok_or_else(|| Error::new("pack is not a custom saber"))?;
+        let mut show = VivifyShow::default();
+        for asset in &info.auxiliary {
+            show.prefabs.push(bsr_game::vivify::PrefabEvent { time: 0.0, asset: asset.clone(), id: None, tracks: Vec::new(), transform: Default::default(), destroyed: None });
+        }
+        for (hand, slot) in [PrefabSlot::SaberA, PrefabSlot::SaberB].into_iter().enumerate() {
+            show.assigns.push(AssignEvent { time: 0.0, ord: hand as u32, slot, tracks: Vec::new(), asset: Some(info.sides[hand].clone()), single: true, trail: None });
+            if let Some(trail) = &info.trails[hand] {
+                show.assigns.push(AssignEvent { time: 0.0, ord: (hand + 2) as u32, slot: if hand == 0 { PrefabSlot::TrailA } else { PrefabSlot::TrailB }, tracks: Vec::new(), asset: Some(trail.material.clone()), single: true,
+                    trail: Some(TrailProps { top: trail.top, bottom: trail.bottom, duration: trail.duration, sampling_frequency: 60, granularity: 60 }) });
+            }
+        }
+        self.saber_load = Some(Box::new(bsr_engine::vivify::VivifyLoad::new(&self.gpu.device, &self.gpu.queue, show, pack, &self.renderer)));
+        Ok(())
+    }
+
+    pub fn saber_step(&mut self, ms: f64) -> Result<u32, Error> {
+        let load = self.saber_load.as_mut().ok_or_else(|| Error::new("no custom saber loading"))?;
+        load.set_time(self.vivify_time);
+        let clock = Clock::new();
+        if !load.step(&self.gpu.device, &self.gpu.queue, self.renderer.async_pipelines(), &|| clock.elapsed(), ms) { return Ok(if load.waiting() { 1 } else { 0 }); }
+        let renderer = self.saber_load.take().unwrap().finish();
+        if !renderer.has_saber_draws() { return Err(Error::new(&format!("the saber has no drawable model on this device: {}", renderer.report))); }
+        self.renderer.set_custom_sabers(Some(renderer));
+        Ok(2)
+    }
+
+    pub fn saber_cancel(&mut self) { self.saber_load = None; }
+    pub fn saber_clear(&mut self) { self.saber_load = None; self.renderer.set_custom_sabers(None); }
+    pub fn saber_report(&self) -> String {
+        self.renderer.custom_sabers.as_ref().map_or_else(|| "null".into(), |v| v.saber_report().to_string())
     }
 
     /// What the session's Vivify needs (JSON; null when the played difficulty does not require Vivify): the converter's

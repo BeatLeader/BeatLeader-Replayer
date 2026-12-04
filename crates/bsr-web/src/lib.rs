@@ -1137,6 +1137,12 @@ impl Player {
         self.core.map_zip_end().map_err(js)
     }
 
+    pub fn saber_begin(&mut self, bytes: Vec<u8>) -> Result<(), JsValue> { self.core.saber_begin(bytes).map_err(js) }
+    pub fn saber_step(&mut self, ms: f64) -> Result<u32, JsValue> { self.core.saber_step(ms).map_err(js) }
+    pub fn saber_cancel(&mut self) { self.core.saber_cancel(); }
+    pub fn saber_clear(&mut self) { self.core.saber_clear() }
+    pub fn saber_report(&self) -> String { self.core.saber_report() }
+
     /// What the session's Vivify needs (JSON; null when the played difficulty does not require Vivify): the converter's
     /// request {prefabs, materials, windows_crc, android_crc} (the lazy module's input with the bundles) and whether the
     /// map's files hold the bundles (`bundles`: {windows, android}).

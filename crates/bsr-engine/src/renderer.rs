@@ -340,6 +340,7 @@ pub struct Renderer {
     pub overlay: crate::overlay::Overlay,
     /// A Vivify map's prefabs (in the main pass's queues) and Blits (after the MainEffect).
     pub vivify: Option<crate::vivify::VivifyRenderer>,
+    pub custom_sabers: Option<crate::vivify::VivifyRenderer>,
     /// An extension module's draws (crates/bsr-ext), and the input of its next frame.
     pub ext: Option<crate::ext::ExtRenderer>,
     /// The replay's game state at the frame, for the extension module's drivers.
@@ -622,6 +623,7 @@ impl Renderer {
             objects,
             overlay: crate::overlay::Overlay::default(),
             vivify: None,
+            custom_sabers: None,
             ext: None,
             ext_game: Default::default(),
             ext_eye: bsr_ext::Eye::Hmd,
@@ -1674,6 +1676,11 @@ impl Renderer {
         }
     }
 
+    pub fn set_custom_sabers(&mut self, sabers: Option<crate::vivify::VivifyRenderer>) {
+        self.objects.custom_sabers = sabers.as_ref().and_then(|v| v.skins.clone());
+        self.custom_sabers = sabers;
+    }
+
     pub fn set_vivify(&mut self, vivify: Option<crate::vivify::VivifyRenderer>) {
         self.objects.vivify = vivify.as_ref().and_then(|v| v.skins.clone());
         self.vivify = vivify;
@@ -2057,6 +2064,11 @@ impl Renderer {
                 self.soft_on = true;
             }
         }
+        if let Some(v) = &mut self.custom_sabers {
+            v.env_depth = soft_on;
+            v.prepare_samples(device, queue, time, time + self.shader_clock_offset, view, eye, self.camera.fov_y, self.camera.near, self.camera.far, width, height, self.samples, &self.objects.custom_saber_objects, &self.objects.custom_saber_trails, None);
+            if v.depth_now() && self.bundles.is_some() { soft_on = true; self.soft_on = true; }
+        }
         // Cinema's screens and bodies for this camera and the reflection, and a lone screen's glow in the pre-pass
         // (Theater's CustomBloomPrePass)
         let mirror_vp = mirror.is_some().then(|| Mat4::from_cols_array_2d(&frames[F_MIRROR].view_proj));
@@ -2078,7 +2090,7 @@ impl Renderer {
             x.encode_work(&mut encoder);
         }
         // the Vivify geometry programs' compute pre-pass, first in the frame
-        if let Some(v) = &self.vivify {
+        for v in self.vivify.iter().chain(self.custom_sabers.iter()) {
             v.encode_geometry(&mut encoder);
         }
         let t = self.targets.as_ref().unwrap();
@@ -2190,12 +2202,12 @@ impl Renderer {
             // the beatmap objects' and the Vivify map's ShadowCaster depth
             pass.set_bind_group(0, &self.frame_groups[G_SOFT][V_OBJECTS], &[]);
             self.objects.encode_soft_depth(&mut pass);
-            if let Some(v) = &self.vivify {
+            for v in self.vivify.iter().chain(self.custom_sabers.iter()) {
                 v.encode_depth(&mut pass);
             }
         }
         // the depth into the Vivify programs' `_CameraDepthTexture`, and the main light's screen-space shadows from it
-        if let (true, Some(v)) = (soft_on, &self.vivify) {
+        for v in self.vivify.iter().chain(self.custom_sabers.iter()).filter(|v| soft_on && v.depth_now()) {
             if v.depth_now() {
                 v.copy_depth(device, &mut encoder, &t.soft_depth);
                 v.encode_shadow_collect(device, &mut encoder);
@@ -2204,11 +2216,13 @@ impl Renderer {
         // 3. the main pass, in render passes around the grabs: queues < 3003, the resolved frame copied into the grab
         // texture, then queues >= 3003 over the kept color and depth; a Vivify GrabPass splits a part the same way
         let grab_at = MAIN_SEGMENTS.iter().position(|s| s.0 == GRAB_QUEUE).unwrap();
-        let vgrabs = self.vivify.as_ref().map(|v| v.grab_points()).unwrap_or_default();
+        let channels = [&self.vivify, &self.custom_sabers];
+        let mut vgrabs: Vec<_> = channels.iter().enumerate().flat_map(|(channel, v)| v.iter().flat_map(move |v| v.grab_points().into_iter().map(move |(q, pos, slot)| (q, pos, slot, channel)))).collect();
+        vgrabs.sort_by_key(|g| (g.0, g.3, g.1));
         let segment_of = |q: i32| MAIN_SEGMENTS.iter().position(|s| s.0 <= q && q < s.1).unwrap_or(0);
         // the next part starts at segment `k` (its environment and objects already drawn when `env_done`), the Vivify
         // draw order at `vfrom`, the Vivify grabs at `gi`
-        let (mut k, mut env_done, mut vfrom, mut gi) = (0usize, false, 0usize, 0usize);
+        let (mut k, mut env_done, mut vfrom, mut gi) = (0usize, false, [0usize; 2], 0usize);
         // the frame's own grab only when something reads it this frame: else the main pass runs as one part (a tile GPU
         // keeps the multisampled targets on chip)
         let own_grab = self.objects.reads_grab();
@@ -2247,15 +2261,19 @@ impl Renderer {
                         env_done = true;
                     }
                     let (lo, hi) = MAIN_SEGMENTS[k];
-                    let next = vgrabs.get(gi).filter(|g| segment_of(g.0) == k).map(|g| g.1);
-                    if let (Some(v), false) = (&self.vivify, self.frame_groups.is_empty()) {
-                        v.encode_queues_range(&mut pass, lo..hi, vfrom, next.unwrap_or(usize::MAX));
+                    let next = vgrabs.get(gi).filter(|g| segment_of(g.0) == k);
+                    if !self.frame_groups.is_empty() {
+                        for (channel, v) in channels.iter().enumerate().filter_map(|(i, v)| v.as_ref().map(|v| (i, v))) {
+                            let to = next.map_or(usize::MAX, |g| {
+                                if g.3 == channel { return g.1; }
+                                let end = v.queue_end(g.0);
+                                vgrabs[gi..].iter().find(|other| other.3 == channel).map_or(end, |other| end.min(other.1))
+                            });
+                            v.encode_queues_range(&mut pass, lo..hi, vfrom[channel], to);
+                            if next.is_some() { vfrom[channel] = to; }
+                        }
                     }
-                    if let Some(pos) = next {
-                        vfrom = pos;
-                        ending = 2;
-                        break;
-                    }
+                    if next.is_some() { ending = 2; break; }
                     if let (Some(x), false) = (&self.ext, self.frame_groups.is_empty()) {
                         x.encode_scene(&mut pass, ext_queues(lo, hi), bsr_ext::ViewKind::Main, &self.frame_groups[F_MAIN][V_OBJECTS]);
                     }
@@ -2274,10 +2292,12 @@ impl Renderer {
                     own_done = true;
                 }
                 _ => {
-                    if let Some(v) = &self.vivify {
-                        while gi < vgrabs.len() && vgrabs[gi].1 == vfrom {
-                            v.grab(device, &mut encoder, vgrabs[gi].2, &t.scene);
-                            gi += 1;
+                    if let Some((_, pos, _, channel)) = vgrabs.get(gi).copied() {
+                        if let Some(v) = channels[channel] {
+                            while gi < vgrabs.len() && vgrabs[gi].1 == pos && vgrabs[gi].3 == channel {
+                                v.grab(device, &mut encoder, vgrabs[gi].2, &t.scene);
+                                gi += 1;
+                            }
                         }
                     }
                 }

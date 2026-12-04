@@ -1632,6 +1632,17 @@ impl ObjectSkins {
         hide
     }
 
+    /// Map-owned visuals win over a viewer's replacement of the default model, including additive assignments.
+    pub fn owns_saber(&self, hand: usize, t: f32) -> bool {
+        let (prefabs, hide, _) = self.resolve(if hand == 0 { PrefabSlot::SaberA } else { PrefabSlot::SaberB }, std::iter::once(""), t);
+        hide || !prefabs.is_empty()
+    }
+
+    pub fn owns_trail(&self, hand: usize, t: f32) -> bool {
+        let (materials, hide) = self.trails(hand, t);
+        hide || !materials.is_empty()
+    }
+
     /// Whether saber `hand`'s model renderers are off at `t` (the fake glows follow the model).
     pub fn hides_saber(&self, hand: usize, t: f32) -> bool {
         self.resolve(if hand == 0 { PrefabSlot::SaberA } else { PrefabSlot::SaberB }, std::iter::once(""), t).1
@@ -2468,8 +2479,8 @@ fn upload_mesh(device: &wgpu::Device, vertices: &[u8], indices: &[u8], submeshes
         .fold(0.0f32, f32::max);
     // STORAGE: a geometry program's vertex module pulls them
     GpuMesh {
-        vb: device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("vivify vertices"), contents: &v, usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE }),
-        ib: device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("vivify indices"), contents: &i, usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::STORAGE }),
+        vb: crate::shared_assets::buffer(device, "vivify vertices", &v, wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE),
+        ib: crate::shared_assets::buffer(device, "vivify indices", &i, wgpu::BufferUsages::INDEX | wgpu::BufferUsages::STORAGE),
         submeshes,
         radius,
         index_count: (indices.len() / 4) as u32,
@@ -4404,6 +4415,18 @@ impl VivifyRenderer {
     }
 
     /// The last prepared frame (diagnostics).
+    pub fn saber_report(&self) -> serde_json::Value {
+        serde_json::json!({"saber": self.pack.tables.saber, "stats": self.pack.tables.stats, "warnings": self.pack.tables.log,
+            "runtimeWarnings": self.log, "load": self.load_report, "draws": self.draws.len(), "frame": self.frame_report()})
+    }
+
+    pub fn has_saber_draws(&self) -> bool {
+        let (Some(skins), Some(info)) = (&self.skins, &self.pack.tables.saber) else { return false };
+        info.sides.iter().all(|asset| skins.prefabs.iter().position(|p| p == asset).is_some_and(|k| {
+            self.pools.get(k).is_some_and(|pool| self.draws.iter().any(|d| pool.contains(&d.instance) && self.pipelines.contains_key(&d.pipe_key(self.samples))))
+        }))
+    }
+
     pub fn frame_report(&self) -> String {
         let mut s = String::new();
         for (ii, inst) in self.instances.iter().enumerate() {
@@ -4890,6 +4913,8 @@ impl VivifyRenderer {
 
     /// This frame's GrabPasses: (the draw's queue, its position in the draw order, the texture). The renderer ends its
     /// render pass there, calls [`Self::grab`] and goes on with [`Self::encode_queues_range`] from that position.
+    pub fn queue_end(&self, queue: i32) -> usize { self.order.partition_point(|&i| self.draws[i].queue as i32 <= queue) }
+
     pub fn grab_points(&self) -> Vec<(i32, usize, usize)> {
         self.grabs.iter().map(|&(pos, k)| (self.draws[self.order[pos]].queue as i32, pos, k)).collect()
     }
@@ -6184,7 +6209,7 @@ impl VivifyRenderer {
             let d3d = self.pack.tables.programs[d.program].reflection.d3d;
             overrides.clear();
             overrides.extend(inst.overrides[d.node].iter());
-            overrides.extend(inst.mpb.iter());
+            overrides.extend(inst.mpb.iter().filter(|value| self.accept_saber_override(d.material, &value.0)));
             let mut object_inv = None;
             let Some((regions, _)) = self.probe_groups.get(&(di, ADD_FACE + k)) else { continue };
             let spec = self.spec_boxes(di);
@@ -6219,7 +6244,7 @@ impl VivifyRenderer {
                 let d3d = self.pack.tables.programs[d.program].reflection.d3d;
                 overrides.clear();
                 overrides.extend(inst.overrides[d.node].iter());
-                overrides.extend(inst.mpb.iter());
+                overrides.extend(inst.mpb.iter().filter(|value| self.accept_saber_override(d.material, &value.0)));
                 let mut object_inv = None;
                 let Some((regions, _)) = self.probe_groups.get(&(di, face as u8)) else { continue };
                 let spec = self.spec_boxes(di);
@@ -6503,10 +6528,17 @@ impl VivifyRenderer {
         self.blit_of_material = done;
     }
 
+    fn accept_saber_override(&self, material: usize, name: &str) -> bool {
+        self.pack.tables.saber.as_ref().is_none_or(|s| s.color_bindings.iter().any(|(m, p)| *m == material && p == name))
+    }
+
     fn pipeline_label(&mut self, key: &PipeKey) -> String {
         let next = self.pipeline_ids.len() as u32;
         let id = *self.pipeline_ids.entry(key.clone()).or_insert(next);
-        format!("vivify {} {:?} x{} #{id}", self.pack.tables.programs[key.program].shader, key.state, key.samples)
+        let program = &self.pack.tables.programs[key.program];
+        let source = self.pack.wgsl(program);
+        let fingerprint = crate::shared_assets::hash(source);
+        format!("vivify {} {fingerprint:016x} {:?} x{} #{id}", program.shader, key.state, key.samples)
     }
 
     /// Creates the pipeline of `key` (an asynchronously primed descriptor: the same label returns the compiled one).
@@ -8111,7 +8143,7 @@ impl VivifyRenderer {
             // the Animator's values above the object's MaterialPropertyBlock (the first match wins)
             overrides.clear();
             overrides.extend(inst.overrides[d.node].iter());
-            overrides.extend(inst.mpb.iter());
+            overrides.extend(inst.mpb.iter().filter(|value| self.accept_saber_override(d.material, &value.0)));
             let mut object_inv = None;
             let spec = self.spec_boxes(di);
             for b in &d.blocks {
@@ -8926,6 +8958,25 @@ mod tests {
         assert!(draw.iter().all(|e| !matches!(e.ty, wgpu::BindingType::Buffer { ty: wgpu::BufferBindingType::Storage { read_only: false }, .. })));
         assert_eq!(crate::limits::exceeded(&[&draw], &wgpu::Limits::default()), None);
         assert!(compute_entries(&refl, "").is_empty());
+    }
+
+    #[test]
+    fn map_saber_ownership_follows_assignments() {
+        let mut tables = pack::PackTables { version: pack::VERSION, ..Default::default() };
+        tables.prefabs.insert("map-saber".into(), Vec::new());
+        let mut pack = Pack::from_vec(pack::PackWriter::default().finish(&tables)).unwrap();
+        pack.load_all().unwrap();
+        let mut show = VivifyShow::default();
+        show.assigns = vec![
+            bsr_game::vivify::AssignEvent { time: 2.0, ord: 0, slot: PrefabSlot::SaberA, tracks: Vec::new(), asset: Some("map-saber".into()), single: false, trail: None },
+            bsr_game::vivify::AssignEvent { time: 4.0, ord: 1, slot: PrefabSlot::SaberA, tracks: Vec::new(), asset: None, single: true, trail: None },
+        ];
+        let skins = ObjectSkins::new(&show, &pack, &mut Vec::new()).unwrap();
+        assert!(!skins.owns_saber(0, 1.0));
+        assert!(skins.owns_saber(0, 2.0), "additive map sabers still take priority over uploaded sabers");
+        assert!(!skins.hides_saber(0, 2.0), "an additive assignment retains the default model");
+        assert!(!skins.owns_saber(1, 2.0), "each hand is resolved independently");
+        assert!(!skins.owns_saber(0, 4.0), "returning to the default permits the uploaded model");
     }
 
     #[test]
