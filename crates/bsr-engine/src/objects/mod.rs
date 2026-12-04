@@ -1179,6 +1179,7 @@ impl ObjectRenderer {
 
     /// Loads the objects asset file (`objects.bsobj`, already inflated).
     pub fn load_assets(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, bytes: &[u8]) -> Result<AssetStats, String> {
+        let revision = crate::shared_assets::hash(bytes);
         let (assets, blob) = ObjectAssets::read(bytes).map_err(|e| e.to_string())?;
         let mut stats = AssetStats { meshes: assets.meshes.len(), textures: assets.textures.len(), ..Default::default() };
         let vr = assets.vertex_range;
@@ -1188,8 +1189,8 @@ impl ObjectRenderer {
         let mut indices = blob[ir.0 as usize..(ir.0 + ir.1) as usize].to_vec();
         indices.resize(indices.len().div_ceil(4) * 4, 0);
         stats.vertex_bytes = vertices.len();
-        let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("object vertices"), contents: vertices, usage: wgpu::BufferUsages::VERTEX });
-        let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("object indices"), contents: &indices, usage: wgpu::BufferUsages::INDEX });
+        let vertex_buffer = crate::shared_assets::buffer(device, "object vertices", vertices, wgpu::BufferUsages::VERTEX);
+        let index_buffer = crate::shared_assets::buffer(device, "object indices", &indices, wgpu::BufferUsages::INDEX);
         let mut meshes = HashMap::new();
         for (id, name) in MESH_NAMES {
             let m = assets.mesh(name).ok_or_else(|| format!("objects asset: no mesh {name}"))?;
@@ -1207,26 +1208,29 @@ impl ObjectRenderer {
                 Dimension::Cube => (wgpu::TextureDimension::D2, 6),
                 Dimension::D2 => (wgpu::TextureDimension::D2, 1),
             };
-            let tex = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(name),
-                size: wgpu::Extent3d { width: l0.width, height: l0.height, depth_or_array_layers: layers },
-                mip_level_count: t.levels.len() as u32,
-                sample_count: 1,
-                dimension,
-                format,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                view_formats: &[],
+            let tex = crate::shared_assets::texture(device, revision, name, t.levels.iter().map(|l| l.size as usize).sum(), || {
+                let tex = device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some(name),
+                    size: wgpu::Extent3d { width: l0.width, height: l0.height, depth_or_array_layers: layers },
+                    mip_level_count: t.levels.len() as u32,
+                    sample_count: 1,
+                    dimension,
+                    format,
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                    view_formats: &[],
+                });
+                for (mip, l) in t.levels.iter().enumerate() {
+                    let data = &blob[l.offset as usize..(l.offset + l.size) as usize];
+                    stats.texture_bytes += data.len();
+                    queue.write_texture(
+                        wgpu::TexelCopyTextureInfo { texture: &tex, mip_level: mip as u32, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+                        data,
+                        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(l.width * t.bytes_per_texel()), rows_per_image: Some(l.height) },
+                        wgpu::Extent3d { width: l.width, height: l.height, depth_or_array_layers: l.layers },
+                    );
+                }
+                tex
             });
-            for (mip, l) in t.levels.iter().enumerate() {
-                let data = &blob[l.offset as usize..(l.offset + l.size) as usize];
-                stats.texture_bytes += data.len();
-                queue.write_texture(
-                    wgpu::TexelCopyTextureInfo { texture: &tex, mip_level: mip as u32, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
-                    data,
-                    wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(l.width * t.bytes_per_texel()), rows_per_image: Some(l.height) },
-                    wgpu::Extent3d { width: l.width, height: l.height, depth_or_array_layers: l.layers },
-                );
-            }
             let view_dim = match t.dimension {
                 Dimension::D3 => wgpu::TextureViewDimension::D3,
                 Dimension::Cube => wgpu::TextureViewDimension::Cube,

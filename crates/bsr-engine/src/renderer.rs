@@ -312,6 +312,8 @@ pub struct Renderer {
     startup_pending: bool,
     env_pipelines: Vec<wgpu::RenderPipeline>,
     targets: Option<Targets>,
+    target_pool: Vec<Targets>,
+    target_pool_limit: usize,
     post: PostPipelines,
     fog_main: FogChain,
     fog_mirror: FogChain,
@@ -476,6 +478,10 @@ fn view_column3(view: Mat4) -> Vec3 {
 
 impl Renderer {
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat) -> Renderer {
+        Self::new_with_samples(device, queue, format, MAIN_SAMPLES)
+    }
+
+    pub fn new_with_samples(device: &wgpu::Device, queue: &wgpu::Queue, format: wgpu::TextureFormat, samples: u32) -> Renderer {
         let frame_layouts: Vec<wgpu::BindGroupLayout> =
             FRAME_VARIANTS.iter().map(|&m| device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("frame"), entries: &frame_entries(m) })).collect();
         let material_layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor { label: Some("material"), entries: &material_entries() });
@@ -582,18 +588,18 @@ impl Renderer {
             let fog_mirror = FogChain::new(device, &post, MIRROR_FOG_SIZE, true, 1000.0, false, &blue_noise);
             (post, fog_main, fog_mirror)
         };
-        let objects_of = || crate::objects::ObjectRenderer::new(device, queue, SCENE_FORMAT, depth_format, MAIN_SAMPLES, SOFT_DEPTH_FORMAT, objects_layout);
+        let objects_of = || crate::objects::ObjectRenderer::new(device, queue, SCENE_FORMAT, depth_format, samples, SOFT_DEPTH_FORMAT, objects_layout);
         #[cfg(not(target_arch = "wasm32"))]
         let ((post, fog_main, fog_mirror), objects, stencil_ref_pipeline) = std::thread::scope(|s| {
             let objects = s.spawn(objects_of);
-            let stencil = s.spawn(|| stencil_ref_pipeline(device, depth_format, MAIN_SAMPLES));
+            let stencil = s.spawn(|| stencil_ref_pipeline(device, depth_format, samples));
             let pf = post_and_fogs();
             (pf, objects.join().expect("the objects' pipelines"), stencil.join().expect("the stencil pipeline"))
         });
         #[cfg(target_arch = "wasm32")]
-        let ((post, fog_main, fog_mirror), objects, stencil_ref_pipeline) = (post_and_fogs(), objects_of(), stencil_ref_pipeline(device, depth_format, MAIN_SAMPLES));
+        let ((post, fog_main, fog_mirror), objects, stencil_ref_pipeline) = (post_and_fogs(), objects_of(), stencil_ref_pipeline(device, depth_format, samples));
         // the reflection shares the frame's formats and sample count (the objects draw it with the same pipelines)
-        let mirror_targets = MirrorTargets::new(device, crate::graphics::MirrorQuality::High.mono_size(), MAIN_SAMPLES, depth_format);
+        let mirror_targets = MirrorTargets::new(device, crate::graphics::MirrorQuality::High.mono_size(), samples, depth_format);
         let sky_params = device.create_buffer(&wgpu::BufferDescriptor { label: Some("sky params"), size: 16, usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST, mapped_at_creation: false });
         if let Some(a) = &async_pipelines {
             a.prime(false);
@@ -639,7 +645,7 @@ impl Renderer {
             mirror_quality: crate::graphics::MirrorQuality::High,
             post_process: true,
             hidden_env_parts: HashMap::new(),
-            samples: MAIN_SAMPLES,
+            samples: samples,
             side_views: crate::side_views::SideViews::default(),
             cinema: Default::default(),
             shader_clock_offset: 0.0,
@@ -657,6 +663,8 @@ impl Renderer {
             classic_objects_pending: false,
             env_pipelines: Vec::new(),
             targets: None,
+            target_pool: Vec::new(),
+            target_pool_limit: 0,
             post,
             fog_main,
             fog_mirror,
@@ -682,9 +690,15 @@ impl Renderer {
         if let Some(p) = self.pipeline_cache.get(key) {
             return Ok(p.clone());
         }
+        let shared_key = format!("{:016x}:{}:{:?}:{:?}", crate::shared_assets::hash(key), self.samples, self.bloom_format, self.depth_format);
+        if let Some(p) = crate::shared_assets::pipeline(device, &shared_key) {
+            self.pipeline_cache.insert(key.clone(), p.clone());
+            return Ok(p);
+        }
         // a primed key: the call below returns its asynchronously compiled pipeline
         self.primed.remove(key);
         let pipeline = self.create_pipeline(device, key)?;
+        crate::shared_assets::store_pipeline(device, shared_key, pipeline.clone());
         self.pipeline_cache.insert(key.clone(), pipeline.clone());
         Ok(pipeline)
     }
@@ -852,7 +866,7 @@ struct PipelineContext<'a> {
 }
 
 impl PipelineContext<'_> {
-    fn build(&self, device: &wgpu::Device, key: &PipelineKey, id: u32) -> wgpu::RenderPipeline {
+    fn build(&self, device: &wgpu::Device, key: &PipelineKey, _id: u32) -> wgpu::RenderPipeline {
         let (blend, mod_key, _) = pipeline_blend(key);
         let module = &self.modules[&mod_key];
         let s = key.state;
@@ -875,7 +889,7 @@ impl PipelineContext<'_> {
         let color_targets = [Some(wgpu::ColorTargetState { format: color_format, blend, write_mask: if s.color_write { wgpu::ColorWrites::ALL } else { wgpu::ColorWrites::empty() } })];
         device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
             // a primed descriptor is found again by its label: it names the sample count too
-            label: Some(&format!("{:?} {:?} {:?} x{samples} #{id}", key.family, key.defines, key.pass)),
+            label: Some(&format!("{:?} {:?} {:?} x{samples} #{:016x} {:?} {:?}", key.family, key.defines, key.pass, crate::shared_assets::hash(key), self.bloom_format, self.depth_format)),
             layout: Some(&self.layouts[frame_variant(key.family.frame_bindings())]),
             vertex: wgpu::VertexState { module, entry_point: Some("vs_main"), compilation_options: Default::default(), buffers },
             // D3D clockwise front faces; the mirrored view flips the winding and GL.invertCulling flips it back
@@ -1796,6 +1810,12 @@ impl Renderer {
         self.write_scene(queue);
     }
 
+    /// Keep up to `limit` inactive sizes for a host rendering several perspectives of one player.
+    pub fn set_target_pool_limit(&mut self, limit: usize) { self.target_pool_limit = limit.min(3); self.target_pool.truncate(self.target_pool_limit); }
+
+    /// Release perspective-sized attachments when a host hides or relayouts a player.
+    pub fn release_targets(&mut self) { self.targets = None; self.target_pool.clear(); }
+
     fn ensure_targets(&mut self, device: &wgpu::Device, width: u32, height: u32) {
         let mirror_size = self.mirror_quality.mono_size();
         if self.mirror_targets.size != mirror_size || self.mirror_targets.samples != self.samples {
@@ -1806,6 +1826,20 @@ impl Renderer {
         }
         if matches!(&self.targets, Some(t) if t.width == width && t.height == height && t.samples == self.samples) {
             return;
+        }
+        if let Some(index) = self.target_pool.iter().position(|t| t.width == width && t.height == height && t.samples == self.samples) {
+            let target = self.target_pool.swap_remove(index);
+            if let Some(old) = self.targets.replace(target) { self.target_pool.push(old); }
+            let target = self.targets.as_ref().unwrap();
+            self.objects.set_grab_texture(device, Some(&target.grab.create_view(&Default::default())));
+            if self.env.is_some() { self.rebuild_frame_groups(device); }
+            return;
+        }
+        if let Some(old) = self.targets.take() {
+            if self.target_pool_limit > 0 {
+                if self.target_pool.len() == self.target_pool_limit { self.target_pool.remove(0); }
+                self.target_pool.push(old);
+            }
         }
         let tex = |label: &str, usage: wgpu::TextureUsages| {
             device.create_texture(&wgpu::TextureDescriptor {

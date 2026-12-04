@@ -620,8 +620,13 @@ impl Player {
     /// The player on `gpu`, drawing frames of `format` (an sRGB one: the frame is the game's 8-bit sRGB LDR target).
     /// The first player's `hooks` are kept.
     pub fn new(gpu: Gpu, format: wgpu::TextureFormat, hooks: Hooks) -> Player {
+        Self::new_with_samples(gpu, format, hooks, 4)
+    }
+
+    /// A player on a shared device, with the initial antialiasing chosen by its host.
+    pub fn new_with_samples(gpu: Gpu, format: wgpu::TextureFormat, hooks: Hooks, samples: u32) -> Player {
         set_hooks(hooks);
-        let renderer = Box::new(Renderer::new(&gpu.device, &gpu.queue, format));
+        let renderer = Box::new(Renderer::new_with_samples(&gpu.device, &gpu.queue, format, samples));
         Player {
             gpu,
             renderer,
@@ -2075,6 +2080,18 @@ impl Player {
         c.position = Vec3::new(x, y, z);
         c.rotation = Quat::from_euler(EulerRot::YXZ, yaw.to_radians(), pitch.to_radians(), 0.0);
         c.fov_y = fov.clamp(10.0, 150.0);
+    }
+
+    /// The recorded head camera, including the player track, without POV smoothing or offsets.
+    pub fn recorded_camera(&self) -> Option<bsr_engine::Camera> {
+        let s = self.session.as_ref()?;
+        let mut camera = self.renderer.camera;
+        let head = s.frame.head;
+        (camera.position, camera.rotation) = match s.frame.player {
+            Some(p) => (p.transform_point3(head.position), bsr_game::noodle::matrix_rotation(&p) * head.rotation),
+            None => (head.position, head.rotation),
+        };
+        Some(camera)
     }
 
     /// The camera now: [x, y, z, yaw, pitch, fov] (yaw / pitch of its forward axis, degrees).
