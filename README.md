@@ -31,6 +31,16 @@ cargo run --release -p bsr-app
 
 Tests: `cargo test --release --workspace`, and `node tools/<name>-tests.mjs` for the page's scripts.
 
+## Browser integrations
+
+Open TARF recordings with `?tarfPath=<URL>` or the file picker, and TA live streams with
+`?liveSource=ta&playerId=<ID>`. Use `?config=<JSON URL>` or browser messages for a full setup.
+
+- [Browser messages and configuration](docs/postmessage_protocol.md)
+- [Query parameters](docs/query_parameters.md)
+- [TARF files](docs/tarf.md) and [TA live streams](docs/ta_live.md)
+- [Real-data browser tests](docs/browser_testing.md)
+
 ## Layout
 
 | Path                                      | What's there                                                             |
