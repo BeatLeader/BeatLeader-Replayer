@@ -325,6 +325,7 @@ function embedState() {
 		audioBlocked: !!(song && song.context.state !== 'running'), error: bsr.error || liveView?.error || null,
 		live: liveView ? {playerId: liveView.playerId, status: liveView.status || null} : null,
 		showcase: showcase ? showcase.state() : null,
+		sabers: bsr.customSabers?.snapshot() || null,
 	};
 }
 

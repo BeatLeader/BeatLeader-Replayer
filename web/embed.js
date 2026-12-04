@@ -186,11 +186,24 @@ export class EmbedControl {
 		else if (command === 'configure') await this.actions.configure(validateConfig(message.config, base));
 		else if (command === 'config-url') await this.configUrl(message.url, base);
 		else if (command === 'load') await this.actions.configure(validateConfig({source: message.source}, base));
-		else if (command === 'settings') await this.actions.configure(validateConfig({settings: message.settings}, base));
+		else if (command === 'settings') {
+			if (own(message, 'playerId')) {
+				this.requirePlayer(message.playerId);
+				await this.actions.playerSettings(message.playerId, validateSettings(message.settings));
+			} else await this.actions.configure(validateConfig({settings: message.settings}, base));
+		}
 		else if (command === 'transport') await this.actions.transport(validateTransport(message.transport));
 		else if (command === 'go-live') this.actions.goLive();
 		else if (command === 'stop') this.actions.stop();
-		if (command === 'get-state') return {settings: this.actions.settings()};
+		if (command === 'get-state') {
+			if (own(message, 'playerId')) this.requirePlayer(message.playerId);
+			return {settings: this.actions.settings(message.playerId), ...(own(message, 'playerId') ? {playerId: message.playerId} : {})};
+		}
+	}
+
+	requirePlayer(id) {
+		if (typeof id !== 'string' || !id.trim() || id.length > 128) throw new Error('playerId must be a nonempty compositor player ID, at most 128 characters');
+		if (!this.actions.playerSettings) throw new Error('playerId is only supported by the compositor');
 	}
 
 	dispose() {

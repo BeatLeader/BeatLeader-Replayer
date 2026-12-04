@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {inflateSync} from 'node:zlib';
-import {readdir, mkdir, writeFile} from 'node:fs/promises';
+import {readdir, mkdir, writeFile, readFile} from 'node:fs/promises';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
 const puppeteer = require(process.env.PUPPETEER_MODULE || 'puppeteer-core');
@@ -215,6 +215,75 @@ try {
 		composed.reports.every((r) => /: [1-9]\d* draws/.test(r.frame)),
 		'custom sabers render for both compositor players'
 	);
+	const differentFile = files.find((name) => name !== previous) || files[0];
+	const binary = (await readFile(path.join(corpus, differentFile))).toString('base64');
+	const urls = await compositor.evaluate(
+		({blob, binary}) => {
+			window.saberUpdateBefore = {
+				entries: [...__bsr.players.values()],
+				gpu: __bsr.gpu,
+				song: __bsr.song,
+				serial: __bsr.song.serial,
+				time: __bsr.state.time
+			};
+			const second = URL.createObjectURL(new Blob([Uint8Array.from(atob(binary), (c) => c.charCodeAt(0))]));
+			return [blob, second];
+		},
+		{blob, binary}
+	);
+	let saberRequests = 0;
+	compositor.on('request', (request) => {
+		if (request.url() === urls[0]) saberRequests++;
+	});
+	assert.equal((await command(compositor, 'settings', {playerId: 'one', settings: {customSaberUrl: urls[0], saberWidth: 75}})).ok, true);
+	await compositor.waitForFunction(
+		(url) =>
+			__bsr.players.get('one').customSabers.active &&
+			!__bsr.players.get('one').customSabers.active.bytes &&
+			__bsr.players.get('one').customSabers.snapshot().url === url &&
+			__bsr.players.get('one').customSabers.state === 'active',
+		{},
+		urls[0]
+	);
+	assert.equal((await command(compositor, 'settings', {playerId: 'two', settings: {customSaberUrl: urls[0]}})).ok, true);
+	await compositor.waitForFunction(() => __bsr.players.get('one').customSabers.active === __bsr.players.get('two').customSabers.active);
+	assert.equal(saberRequests, 1, 'same saber URL downloads and converts once for both players');
+	assert.equal((await command(compositor, 'settings', {playerId: 'two', settings: {customSaberUrl: urls[1]}})).ok, true);
+	await compositor.waitForFunction(
+		() =>
+			__bsr.players.get('two').customSabers.state === 'active' &&
+			__bsr.players.get('one').customSabers.active !== __bsr.players.get('two').customSabers.active
+	);
+	assert.equal((await command(compositor, 'settings', {settings: {fpsLimit: 45}})).ok, true);
+	const scoped = await command(compositor, 'get-state', {playerId: 'one'});
+	assert.equal(scoped.settings.saberWidth, 75, 'player settings patch survives subsequent patches');
+	assert.equal(scoped.playerId, 'one');
+	assert(
+		scoped.state.players.every((p) => p.sabers.status === 'active'),
+		'saber state is available over postMessage'
+	);
+	assert.equal((await command(compositor, 'settings', {playerId: 'absent', settings: {saberWidth: 1}})).ok, false);
+	assert.equal(
+		(await command(page, 'settings', {playerId: 'one', settings: {saberWidth: 1}})).ok,
+		false,
+		'single viewer rejects player scope'
+	);
+	assert(
+		await compositor.evaluate(() => {
+			const before = window.saberUpdateBefore,
+				entries = [...__bsr.players.values()];
+			return (
+				entries.length === before.entries.length &&
+				entries.every((p, i) => p === before.entries[i]) &&
+				__bsr.gpu === before.gpu &&
+				__bsr.song === before.song &&
+				__bsr.song.serial === before.serial &&
+				Math.abs(__bsr.state.time - before.time) < 0.02
+			);
+		}),
+		'live settings retain replay players, GPU, song and paused clock'
+	);
+	console.log('scoped settings, independent saber files and URL sharing pass');
 	await compositor.screenshot({path: path.join(output, 'compositor.png'), omitBackground: true});
 	await command(compositor, 'stop', {});
 	await compositor.close();

@@ -201,7 +201,8 @@ function state() {
 			duration: p.duration,
 			mapHash: mapHash(p),
 			environment: p.pack || null,
-			score: scoreOf(p)
+			score: scoreOf(p),
+			sabers: p.customSabers.snapshot()
 		})),
 		views: visibleViews().map((v) => ({id: v.id, player: v.player, rect: v.rect})),
 		diagnostics: {
@@ -650,6 +651,21 @@ function syncAudio() {
 	);
 }
 
+function playerSettings(id, values) {
+	const entry = players.get(id);
+	if (!entry) throw new Error(`unknown compositor player ${id}`);
+	const spec = {...entry.spec, settings: {...entry.spec.settings, ...values}};
+	config.players = config.players.map((p) => (p.id === id ? spec : p));
+	entry.update(spec);
+}
+
+function effectiveSettings(id) {
+	if (id === undefined) return {...defaults(), ...quality(), ...config.settings};
+	const entry = players.get(id);
+	if (!entry) throw new Error(`unknown compositor player ${id}`);
+	return {...entry.settings.settings};
+}
+
 async function configure(value) {
 	if (value.source || value.showcase || value.view) throw new Error('use compositor.players and compositor.views on the compositor page');
 	const patch = value.compositor || {};
@@ -979,7 +995,8 @@ try {
 		configure,
 		transport,
 		state,
-		settings: () => ({...defaults(), ...quality(), ...config.settings}),
+		settings: effectiveSettings,
+		playerSettings,
 		goLive,
 		stop
 	});

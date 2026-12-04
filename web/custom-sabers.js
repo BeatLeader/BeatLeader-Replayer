@@ -223,6 +223,17 @@ export class CustomSabers {
 		}
 	}
 
+	snapshot() {
+		const info = this.active && this.report?.saber;
+		return {
+			status: this.state,
+			name: info?.name || this.active?.name || null,
+			author: info?.author || null,
+			url: this.settings.get('customSaberUrl') || null,
+			error: this.error || null
+		};
+	}
+
 	dispose() {
 		this.gone = true;
 		this.serial++;
