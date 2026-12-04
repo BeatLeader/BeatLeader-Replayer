@@ -25,6 +25,28 @@ pub struct Blob {
 // ---------------------------------------------------------------------------------------------------------------
 // What the page asks the converter for
 
+/// Passive CustomSabers metadata. Unity scripts, event handlers and assemblies are never executed.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct SaberInfo {
+    pub name: String,
+    pub author: String,
+    pub sides: [String; 2],
+    #[serde(default)]
+    pub auxiliary: Vec<String>,
+    /// Material indices and shader properties that opt into live saber colors.
+    pub color_bindings: Vec<(usize, String)>,
+    pub trails: [Option<SaberTrail>; 2],
+    pub scripts_ignored: usize,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct SaberTrail {
+    pub material: String,
+    pub bottom: [f32; 3],
+    pub top: [f32; 3],
+    pub duration: f32,
+}
+
 /// The converter's input besides the bundles: the container names (lower-case) the played difficulty's events use and
 /// the bundles' CRCs (Info.dat `_assetBundle`).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -1025,6 +1047,9 @@ pub struct Stats {
 /// blob in the data area, so a reader can parse one section per slice of work ([`Pack::load_section`]).
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct PackTables {
+    /// A locally converted custom saber. None for ordinary Vivify maps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub saber: Option<SaberInfo>,
     pub version: u32,
     /// the Windows bundle's CRC-32 when the whole bundle was decoded
     pub windows_crc: Option<u32>,
@@ -1217,6 +1242,7 @@ impl PackWriter {
             log: tables.log.clone(),
             stats: tables.stats.clone(),
             videos: tables.videos.clone(),
+            saber: tables.saber.clone(),
             ..Default::default()
         };
         fn ser<T: Serialize>(v: &T) -> Vec<u8> {
