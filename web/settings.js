@@ -117,6 +117,8 @@ export function defaults() {
 		firefoxCanvas: 'auto',
 		// 'map' or 'classic' (the JS player's own stage)
 		environment: 'map',
+		// hides the environment's Platform part (envParts' 'obj:platform') in every environment
+		hidePlatform: false,
 		// Cinema / BeatSaberTheater: the mod's PluginConfig defaults; cinemaEnvironmentOverrides is the inverse of
 		// ForceDisableEnvironmentOverrides; cinemaOffsets: ms per map hash
 		cinemaVideos: true,
