@@ -2,6 +2,13 @@
 // interpolation and incremental live event handling on the existing path.
 import {encodeInfo} from './live-protocol.js';
 
+// BSOR's legacy name-length recovery recognizes its canonical platform strings. TA can send labels such as "PC".
+export function bsorPlatform(value) {
+	const platform = String(value || '').trim().toLowerCase();
+	if (platform === 'oculuspc') return 'oculuspc';
+	return /oculus|quest|android/.test(platform) ? 'oculus' : 'steam';
+}
+
 export function concat(parts) {
 	const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
 	let at = 0;

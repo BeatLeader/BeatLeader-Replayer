@@ -3,7 +3,7 @@
 import {decode} from './protobuf.js';
 import {TA_LIVE} from './ta-schema.js';
 import {encodeInfo, liveStep, backoffMs} from './live-protocol.js';
-import {frameBytes, eventSections} from './replay-bytes.js';
+import {frameBytes, eventSections, bsorPlatform} from './replay-bytes.js';
 
 export const TA_SOCKET = 'wss://server.tournamentassistant.net:8676';
 const difficulties = {1: 'Easy', 3: 'Normal', 5: 'Hard', 7: 'Expert', 9: 'ExpertPlus'};
@@ -26,7 +26,7 @@ export function taStartInfo(start, playerId) {
 		version: m.replayVersion || 'TA live', gameVersion: m.gameVersion || p.gameVersion,
 		timestamp: String(Math.floor((start.serverStartTimeUnixMs || start.clientStartTimeUnixMs) / 1000)),
 		playerID: p.playerId || playerId, playerName: p.playerId || playerId,
-		platform: m.platform || ({1: 'steam', 2: 'oculus', 3: 'Quest'}[p.platform]) || 'steam',
+		platform: bsorPlatform(({1: 'steam', 2: 'oculuspc', 3: 'oculus'}[p.platform]) || m.platform),
 		hash, songName: '', mapper: '', difficulty: b.difficultyName || difficulties[b.difficulty || m.difficulty] || 'ExpertPlus',
 		mode: (b.characteristic || m.characteristic || 'Standard').replace(/^Solo/i, ''), environment: m.environment || '',
 		modifiers: (b.modifiers && b.modifiers.length ? b.modifiers : m.modifiers || []).join(','),

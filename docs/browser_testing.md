@@ -63,6 +63,6 @@ node tools/ta-live-check.mjs <player-id>
 node tools/ta-live-check.mjs <player-id> wss://server.tournamentassistant.net:8676 /tmp/ta-packets
 ```
 
-The optional directory stores received packets. Exit 0 requires a start packet and motion frames; exit 2 means none arrived during the 15-second check. Run it with a player who is currently streaming.
+The optional directory stores received binary packets. Exit 0 requires a real start packet and motion frames; exit 2 means no replay arrived during the 15-second window. An idle-channel connection is not a playback pass. Active production playback was verified on 2026-12-04 for player `76561198373666538` through Chromium/WebGPU: the rendered clock, packet sequences and received frame counts advanced without replay errors. The captured start-packet regression test covers the `PC` platform-label issue that prevented info decoding.
 
 The Windows replay-catalog tests need their external catalog and environment assets and are ignored by default. Windows OBS/Spout output is not covered by the browser suites.

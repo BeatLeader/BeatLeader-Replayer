@@ -15,4 +15,4 @@ Playback buffers 1.5 song seconds before starting, holds at the received edge, a
 
 The adapter does not apply every TA extension or authoritative score/combo/energy event. BeatLeader streams use their own socket protocol. Separate iframe viewers have independent clocks.
 
-The TARF regression fixture checks captured motion and cuts through the shared byte adapter. Use an actively streaming player for an end-to-end live check; an idle socket does not provide playback data.
+`tools/fixtures/ta-live-start.bin` is a captured production start packet. It covers TA's `PC` platform label, which must be translated to a canonical BSOR platform name before decoding the info section. Use `tools/ta-live-check.mjs` with a streaming player to check current server playback.

@@ -3,7 +3,7 @@
 import {decode, WireReader, signed} from './protobuf.js';
 import {TARF} from './ta-schema.js';
 import {unpackJson} from './packed-json.js';
-import {bsorBytes, concat} from './replay-bytes.js';
+import {bsorBytes, concat, bsorPlatform} from './replay-bytes.js';
 
 const MAX_RECORD = 256 * 1024 * 1024;
 const utf8 = new TextEncoder();
@@ -75,7 +75,7 @@ export function tarfInfo(header, footer) {
 	return {
 		version: r.source === 2 ? r.sourceVersion : `TARF ${r.sourceVersion || '1'}`,
 		gameVersion: p.gameVersion, timestamp: String(Math.floor(header.recordedAtUnixMs / 1000)),
-		playerID: p.id, playerName: p.name, platform: p.platform || 'steam', trackingSystem: p.trackingSystem, hmd: p.hmd, controller: p.controller,
+		playerID: p.id, playerName: p.name, platform: bsorPlatform(p.platform), trackingSystem: p.trackingSystem, hmd: p.hmd, controller: p.controller,
 		hash: m.hash || m.levelId, songName: m.songName, mapper: m.mapper, difficulty: difficulties[m.difficulty] || 'ExpertPlus',
 		mode: m.characteristic || 'Standard', environment: m.environment, modifiers: (s.modifiers || []).join(','),
 		score: footer && footer.finalScore || 0, jumpDistance: s.jumpDistance || 0, leftHanded: !!s.leftHanded, height: s.playerHeight || 1.7,

@@ -4,7 +4,9 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {parseTarf} from '../web/tarf.js';
 import {taChunkRecords, taStartInfo, taSocketUrl} from '../web/ta-live.js';
-import {walkSections, playerCalls} from '../web/live-protocol.js';
+import {decode} from '../web/protobuf.js';
+import {TA_LIVE} from '../web/ta-schema.js';
+import {walkSections, playerCalls, readInfo, encodeInfo} from '../web/live-protocol.js';
 
 const replay = await parseTarf(new Uint8Array(await readFile(new URL('./fixtures/ta-captured.tarf', import.meta.url))));
 const {header} = replay;
@@ -51,3 +53,16 @@ assert.equal(taSocketUrl(header.player.id), `wss://server.tournamentassistant.ne
 assert.equal(taSocketUrl('player one', 'ws://localhost:8676'), 'ws://localhost:8676/live/u/player%20one');
 assert.throws(() => taSocketUrl('player', 'https://example.com'), /ws:/);
 console.log(`ta-live-tests: verified ${replay.frames.length} captured frames and ${actual.count} note records`);
+
+// Captured from the active production stream which exposed the non-BSOR "PC" platform label.
+const livePacket = decode(TA_LIVE, 'ReplayStreamPacket', new Uint8Array(await readFile(new URL('./fixtures/ta-live-start.bin', import.meta.url))));
+assert.equal(livePacket.start.replayMetadata.platform, 'PC');
+const liveInfo = taStartInfo(livePacket.start, livePacket.playerId);
+assert.equal(liveInfo.platform, 'steam');
+const encoded = encodeInfo(liveInfo);
+const [decoded, used] = readInfo(new DataView(encoded.buffer, encoded.byteOffset, encoded.byteLength), 0);
+assert.equal(used, encoded.length);
+assert.equal(decoded.playerID, livePacket.playerId);
+assert.equal(decoded.playerName, liveInfo.playerName);
+assert.equal(decoded.hash, liveInfo.hash);
+console.log('ta-live-tests: captured PC start packet consumes exactly one BSOR ReplayInfo');
