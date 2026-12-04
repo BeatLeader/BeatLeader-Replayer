@@ -45,4 +45,13 @@ assert.equal(
 	legacyCompositor({type: 'beatkhana:replay-compositor-transport', version: 1, playing: true, time: 12, rate: 1}, base).transport.time,
 	12
 );
-console.log('compositor-tests: protocol, relative sources, independent camera references, layout, focus and legacy transport pass');
+const based = validateCompositor({players: [{id: 'red', scoreBase: {songPosition: 41.2, notesMissed: 2, badCuts: 1, maxCombo: 118}}]}, base);
+assert.equal(based.players[0].scoreBase.notesMissed, 2);
+assert.throws(() => validateCompositor({players: [{id: 'red', scoreBase: {misses: 1}}]}, base), /unknown scoreBase field misses/);
+assert.throws(() => validateCompositor({players: [{id: 'red', scoreBase: {badCuts: -1}}]}, base), /scoreBase.badCuts/);
+const labelled = validateCompositor({views: [{id: 'v', player: 'red', waitingText: 'Waiting for Red', background: '#000000', textColor: 'white'}]}, base);
+assert.equal(labelled.views[0].waitingText, 'Waiting for Red');
+assert.throws(() => validateCompositor({views: [{id: 'v', player: 'red', waitingText: 'x'.repeat(201)}]}, base), /waitingText/);
+assert.equal(validateCompositor({players: [{id: 'p', source: {kind: 'preview', source: {key: '3f2a1'}, replay: 'beatleader'}}]}, base).players[0].source.replay, 'beatleader');
+assert.throws(() => validateCompositor({players: [{id: 'p', source: {kind: 'preview', source: {key: '3f2a1'}, replay: 'scoresaber'}}]}, base), /replay must be beatleader/);
+console.log('compositor-tests: protocol, relative sources, independent camera references, layout, focus, legacy transport, score bases and view labels pass');

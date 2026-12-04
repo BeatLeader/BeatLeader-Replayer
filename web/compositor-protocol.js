@@ -16,6 +16,9 @@ const keys = (value, allowed, name) => {
 	if (!object(value)) throw new Error(`${name} must be an object`);
 	for (const key of Object.keys(value)) if (!allowed.includes(key)) throw new Error(`unknown ${name} field ${key}`);
 };
+// TournamentAssistant's counts when a live stream was joined mid-song (compositor.js adds them to what it sees).
+export const SCORE_BASE = ['songPosition', 'notesMissed', 'badCuts', 'bombHits', 'wallHits', 'maxCombo'];
+
 function unique(items, name) {
 	if (new Set(items.map((p) => p.id)).size !== items.length) throw new Error(`duplicate ${name} id`);
 }
@@ -30,7 +33,7 @@ export function validateCompositor(value, base) {
 	if (own(out, 'players')) {
 		if (!Array.isArray(out.players) || out.players.length > 8) throw new Error('compositor.players must be an array of at most 8 players');
 		out.players = out.players.map((p) => {
-			keys(p, ['id', 'source', 'name', 'avatarUrl', 'color', 'offsetSeconds', 'settings', 'side', 'platformIds'], 'player');
+			keys(p, ['id', 'source', 'name', 'avatarUrl', 'color', 'offsetSeconds', 'settings', 'side', 'platformIds', 'scoreBase'], 'player');
 			const player = {...p, id: text(p.id, 'player.id')};
 			if (own(p, 'source')) player.source = validateSource(p.source, base);
 			if (player.source && !['tarf', 'link', 'files', 'score', 'preview', 'taLive', 'live'].includes(player.source.kind))
@@ -42,6 +45,10 @@ export function validateCompositor(value, base) {
 			if (own(p, 'offsetSeconds')) number(p.offsetSeconds, 'offsetSeconds', -86400, 86400);
 			for (const key of ['name', 'avatarUrl', 'color'])
 				if (own(p, key) && typeof p[key] !== 'string') throw new Error(`${key} must be a string`);
+			if (own(p, 'scoreBase')) {
+				keys(p.scoreBase, SCORE_BASE, 'scoreBase');
+				for (const key of Object.keys(p.scoreBase)) number(p.scoreBase[key], `scoreBase.${key}`, 0, 1e9);
+			}
 			return player;
 		});
 		unique(out.players, 'player');
@@ -49,10 +56,13 @@ export function validateCompositor(value, base) {
 	if (own(out, 'views')) {
 		if (!Array.isArray(out.views) || out.views.length > 16) throw new Error('compositor.views must be an array of at most 16 perspectives');
 		out.views = out.views.map((v) => {
-			keys(v, ['id', 'player', 'rect', 'visible', 'camera', 'renderScale'], 'view');
+			keys(v, ['id', 'player', 'rect', 'visible', 'camera', 'renderScale', 'waitingText', 'background', 'textColor'], 'view');
 			const view = {...v, id: text(v.id, 'view.id'), player: text(v.player, 'view.player')};
 			if (own(v, 'visible') && typeof v.visible !== 'boolean') throw new Error('view.visible must be a boolean');
 			if (own(v, 'renderScale')) number(v.renderScale, 'renderScale', 0.1, 2);
+			if (own(v, 'waitingText') && (typeof v.waitingText !== 'string' || v.waitingText.length > 200)) throw new Error('view.waitingText must be a string, at most 200 characters');
+			for (const key of ['background', 'textColor'])
+				if (own(v, key) && (typeof v[key] !== 'string' || (typeof CSS !== 'undefined' && !CSS.supports('color', v[key])))) throw new Error(`view.${key} must be a CSS colour`);
 			if (own(v, 'rect')) {
 				if (!Array.isArray(v.rect) || v.rect.length !== 4)
 					throw new Error('rect must be [x, y, width, height] in normalized canvas coordinates');

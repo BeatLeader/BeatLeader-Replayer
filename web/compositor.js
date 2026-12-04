@@ -14,7 +14,8 @@ import {HitScoresUi} from './hit-scores-ui.js';
 import {MapSettings} from './map-settings.js';
 import {Hud} from './hud.js';
 import {EmbedControl, fetchConfig} from './embed.js';
-import {placements, legacyCompositor} from './compositor-protocol.js';
+import {placements, legacyCompositor, SCORE_BASE} from './compositor-protocol.js';
+import {topScoreId} from './top-replay.js';
 import {CompositorAssets} from './compositor-assets.js';
 import {packUrl} from './pack.js';
 import {TaLiveView} from './ta-live.js';
@@ -133,6 +134,8 @@ function quality() {
 		mirrorQuality: 'off',
 		screenDisplacementEffects: false,
 		reducedDebris: true,
+		// the single viewer's side view from behind is a page control, not part of a POV
+		orthographicBackEnabled: false,
 		gameTrailLength: count > 4 ? 8 : count > 2 ? 10 : 12,
 		pixelRatio: count > 4 ? 0.65 : count > 2 ? 0.75 : 0.85
 	};
@@ -148,11 +151,22 @@ function mapHash(entry) {
 function duration() {
 	return Math.max(0, ...[...players.values()].map((p) => Math.max(0, p.duration - p.offset)));
 }
+// How many of a sorted list's times are at or before `time`.
+function countTo(times, time) {
+	let low = 0,
+		high = times.length;
+	while (low < high) {
+		const middle = (low + high) >> 1;
+		if (times[middle] <= time) low = middle + 1;
+		else high = middle;
+	}
+	return low;
+}
 function scoreOf(entry) {
 	if (!entry.ready || !entry.drawn) return null;
 	const values = entry.player.score_hud();
 	if (!values.length) return null;
-	return Object.fromEntries(
+	const score = Object.fromEntries(
 		[
 			'score',
 			'maxScore',
@@ -166,6 +180,27 @@ function scoreOf(entry) {
 			'fullComboAccuracy'
 		].map((key, i) => [key, values[i]])
 	);
+	const marks = entry.marks();
+	if (!marks) return score;
+	const base = entry.scoreBase() || {};
+	const misses = countTo(marks.miss, entry.time),
+		badCuts = countTo(marks.badCut, entry.time);
+	return {
+		...score,
+		maxCombo: Math.max(score.maxCombo, base.maxCombo || 0),
+		notesMissed: misses + (base.notesMissed || 0),
+		badCuts: badCuts + (base.badCuts || 0),
+		bombHits: countTo(marks.bomb, entry.time) + (base.bombHits || 0),
+		wallHits: countTo(marks.wall, entry.time) + (base.wallHits || 0),
+		goodCuts: countTo(marks.notes, entry.time) - misses - badCuts,
+		songPosition: entry.time
+	};
+}
+// The last frame of a replay played out: a TARF at its end, a TA recording after its end packet at its buffered edge.
+function ended(entry) {
+	if (!entry.ready || entry.source?.kind === 'preview') return false;
+	if (entry.live) return !!entry.live.ended && entry.live.edge !== null && entry.time >= entry.live.edge - 0.05;
+	return entry.duration > 0 && entry.time >= entry.duration - 0.05;
 }
 function state() {
 	return {
@@ -195,7 +230,7 @@ function state() {
 			id: p.id,
 			platformIds: p.spec.platformIds || [],
 			playerId: p.source?.playerId || p.info?.replay?.playerId || p.info?.replay?.playerID || null,
-			status: p.error ? 'error' : p.ready ? (song.playing && p.drawn ? 'playing' : 'ready') : p.live?.status || 'loading',
+			status: p.error ? 'error' : ended(p) ? 'ended' : p.ready ? (song.playing && p.drawn ? 'playing' : 'ready') : p.live?.status || 'loading',
 			error: p.error || null,
 			time: p.time,
 			duration: p.duration,
@@ -264,6 +299,9 @@ class Entry {
 	update(spec) {
 		this.spec = spec;
 		this.offset = spec.offsetSeconds || 0;
+		if (spec.scoreBase && JSON.stringify(spec.scoreBase) !== JSON.stringify(this.bases?.at(-1)?.value)) {
+			this.bases = [...(this.bases || []), {value: spec.scoreBase, at: performance.now()}].slice(-30);
+		}
 		this.settings.page = {...quality(), ...config.settings, ...spec.settings};
 		this.settings.setPage(this.settings.page);
 		const selected = this.settings.get('environment');
@@ -295,6 +333,31 @@ class Entry {
 		const value = jump === 1 ? s.num('noteJumpStartBeatOffset') : jump === 2 ? s.num('noteJumpFixedDuration') : 0;
 		p.set_start_jump(jump, value || 0);
 		if (this.ready) p.set_jump(jump, value || 0);
+	}
+	// TA's counts before a live stream was joined: the latest base sent for a song time up to the first frame drawn,
+	// kept once found. A new recording starts over.
+	scoreBase() {
+		if (!this.live) return null;
+		this.firstTime ??= this.time;
+		this.base ||= (this.bases || []).filter((b) => (b.value.songPosition ?? 0) <= this.firstTime + 0.05).at(-1)?.value || null;
+		return this.base;
+	}
+	// Sorted times of the notes, misses, bad cuts, bombs hit and walls entered, from the session's timeline. It grows
+	// while a replay's frames arrive, so it is read again now and then (a live one more often).
+	marks() {
+		const now = performance.now();
+		if (!this.timeline || now - this.timeline.at > (this.live ? 500 : 2000)) {
+			let data;
+			try {
+				data = JSON.parse(this.player.timeline() || '{}');
+			} catch (e) {
+				return null;
+			}
+			const times = (type) => (data.markers || []).filter((m) => m.type === type).map((m) => m.time).sort((a, b) => a - b);
+			const notes = (data.accuracy || []).map((a) => a[0]).sort((a, b) => a - b);
+			this.timeline = {at: now, notes, miss: times('miss'), badCut: times('badCut'), bomb: times('bomb'), wall: times('wall')};
+		}
+		return this.timeline;
 	}
 	environment(scene) {
 		this.scene = scene;
@@ -349,6 +412,11 @@ class Entry {
 		this.time = 0;
 		this.duration = 0;
 		this.drawn = false;
+		this.timeline = null;
+		// bases sent just before a recording's start packet are for it; older ones were for the last song
+		this.bases = (this.bases || []).filter((b) => performance.now() - b.at < 3000);
+		this.base = null;
+		this.firstTime = undefined;
 		this.switches.reset();
 		this.colors.recordedColors(null);
 		this.hitScoresUi.recordedProfile(null);
@@ -524,13 +592,21 @@ class Entry {
 					case 'score':
 						return loader.loadScore(source.scoreId, {countWatch: false});
 					case 'preview':
-						return loader.loadPreview(source.source, {
-							mode: source.mode,
-							difficulty: source.difficulty,
-							zen: this.settings.get('lightshowMode') === 'full-lightshow'
-						});
+						return source.replay === 'beatleader' ? this.openTopReplay(loader, source) : this.openPreview(loader, source);
 				}
 			});
+	}
+	openPreview(loader, source) {
+		return loader.loadPreview(source.source, {
+			mode: source.mode,
+			difficulty: source.difficulty,
+			zen: this.settings.get('lightshowMode') === 'full-lightshow'
+		});
+	}
+	async openTopReplay(loader, source) {
+		const scoreId = await topScoreId(source.source, source.difficulty, source.mode).catch(() => null);
+		this.replayAvailable = !!scoreId;
+		return scoreId ? loader.loadScore(scoreId, {countWatch: false}) : this.openPreview(loader, source);
 	}
 	openBeatLeader(source) {
 		const socket = (this.socket = new LiveSocket({url: liveSocketUrl(new URLSearchParams()).url, playerId: source.playerId}));
@@ -783,6 +859,7 @@ function updateLabels() {
 		name.hidden = !config.showNames;
 		const status = document.createElement('span');
 		label.append(name, status);
+		if (view.textColor) label.style.color = view.textColor;
 		labels.append(label);
 	}
 }
@@ -940,7 +1017,11 @@ function frame(now) {
 			for (const label of labels.children) {
 				const view = views.find((v) => v.id === label.dataset.view);
 				const entry = view && players.get(view.player);
-				label.lastChild.textContent = entry?.error || (entry?.ready ? '' : entry?.status || entry?.live?.status || 'Waiting for replay');
+				// a view's own waiting text and background stand in while its player has nothing on screen
+				const waiting = !!view?.waitingText && !entry?.error && (!entry?.drawn || ended(entry));
+				label.classList.toggle('waiting', waiting);
+				label.style.background = (waiting || !entry?.drawn) && view?.background ? view.background : '';
+				label.lastChild.textContent = entry?.error || (waiting ? view.waitingText : entry?.ready ? '' : entry?.status || entry?.live?.status || 'Waiting for replay');
 			}
 			const status = gpu.gpu_status();
 			if (status) throw new Error(status);
@@ -992,6 +1073,7 @@ try {
 	if (params.has('config')) initialConfig = await fetchConfig(params.get('config'), location.href);
 	control = new EmbedControl({
 		initialConfig,
+		features: ['scoreBase', 'viewLabels'],
 		configure,
 		transport,
 		state,
