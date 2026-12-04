@@ -1,0 +1,13 @@
+[package]
+name = "bsr-shell-core"
+description = "The page's shell logic every part shares (ports of web/*.js): JSON and numbers as JavaScript holds them, the URL's query, the settings, the hosts"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+# WHATWG URLs, as the page's URL / URLSearchParams
+url = "2"
+
+[dev-dependencies]
+serde_json = "1.0.154"

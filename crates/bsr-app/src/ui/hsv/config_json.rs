@@ -1,5 +1,5 @@
-use bsr_shell::hsvedit as e;
-use bsr_shell::json::{obj_remove, obj_set, Json};
+use bsr_shell_core::json::{obj_remove, obj_set, Json};
+use bsr_shell_hud::hsvedit as e;
 use egui::Color32;
 
 pub(super) fn list_mut<'a>(json: &'a mut Json, key: &str) -> Option<&'a mut Vec<Json>> {

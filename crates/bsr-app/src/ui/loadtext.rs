@@ -4,13 +4,13 @@ use super::Ui;
 
 struct Item {
     text: String,
-    layout: bsr_shell::hud::DomText,
+    layout: bsr_shell_hud::hud::DomText,
     canvas: Option<(f64, egui::TextureHandle, [usize; 2])>,
 }
 
 #[derive(Default)]
 pub struct LoadText {
-    font: Option<bsr_shell::hud::MsdfFont>,
+    font: Option<bsr_shell_hud::hud::MsdfFont>,
     alpha: Option<(usize, usize, Vec<u8>)>,
     loading: Option<Item>,
     gesture: Option<Item>,
@@ -32,7 +32,7 @@ fn rotate(x: f64, y: f64, z: f64, w: f64, v: [f64; 3]) -> [f64; 3] {
 pub fn place(
     cam: &[f32],
     pos: [f64; 3],
-    layout: &bsr_shell::hud::DomText,
+    layout: &bsr_shell_hud::hud::DomText,
     w: f64,
     h: f64,
     dpr: f64,
@@ -80,7 +80,7 @@ pub fn place(
 
 pub fn render(
     alpha: &(usize, usize, Vec<u8>),
-    layout: &bsr_shell::hud::DomText,
+    layout: &bsr_shell_hud::hud::DomText,
     k: f64,
 ) -> (usize, usize, Vec<u8>) {
     let [u0, v0, u1, v1] = layout.bounds;
@@ -153,7 +153,7 @@ impl Ui {
         }
         let lt = &mut self.load_text;
         if lt.font.is_none() {
-            lt.font = bsr_shell::hud::MsdfFont::from_json(crate::overlay::HUD_FONT_JSON).ok();
+            lt.font = bsr_shell_hud::hud::MsdfFont::from_json(crate::overlay::HUD_FONT_JSON).ok();
             lt.alpha = image::load_from_memory(crate::overlay::HUD_FONT_PNG)
                 .ok()
                 .map(|i| {
@@ -273,7 +273,7 @@ mod tests {
 
     #[test]
     fn placed_and_drawn_as_the_page() {
-        let font = bsr_shell::hud::MsdfFont::from_json(crate::overlay::HUD_FONT_JSON).unwrap();
+        let font = bsr_shell_hud::hud::MsdfFont::from_json(crate::overlay::HUD_FONT_JSON).unwrap();
         let t = font.dom_text("Downloading replay...", 0.65, 16.0, 1.0);
         assert!(t.quads.len() >= 18 && t.unit > 0.0);
         let cam = [0.0, 1.7, -1.0, 0.0, 0.0, 0.0, 1.0, 60.0, 0.0];
@@ -292,7 +292,7 @@ mod tests {
         )
         .is_none());
         let alpha = (4usize, 4usize, vec![255u8; 16]);
-        let one = bsr_shell::hud::DomText {
+        let one = bsr_shell_hud::hud::DomText {
             quads: vec![([0.0, 0.0], [0.0, 2.0, 2.0, 2.0])],
             bounds: [0.0, 0.0, 2.0, 2.0],
             unit: 1.0,

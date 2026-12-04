@@ -336,7 +336,7 @@ pub(in crate::ui) fn hand_built(tab: Tab) -> &'static [Item] {
         _ => return &[],
     };
     cell.get_or_init(|| {
-        let defaults = bsr_shell::settings::panel_defaults(true);
+        let defaults = bsr_shell_core::settings::panel_defaults(true);
         let is_setting = |k: &str| defaults.iter().any(|(d, _)| d == k);
         let Some((s, e)) = pane_body(INDEX_HTML, tab.id()) else {
             return Vec::new();

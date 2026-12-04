@@ -1,5 +1,5 @@
-use bsr_shell::json::Json;
-use bsr_shell::settings::Settings;
+use bsr_shell_core::json::Json;
+use bsr_shell_core::settings::Settings;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense};
 
 use super::panes::{self, Control, Item};
@@ -8,9 +8,9 @@ use crate::ui::style::{self, font, rgba, Weight};
 use crate::ui::widgets;
 use crate::ui::Action;
 
-fn defaults_obj() -> &'static bsr_shell::settings::Obj {
-    static D: std::sync::OnceLock<bsr_shell::settings::Obj> = std::sync::OnceLock::new();
-    D.get_or_init(|| bsr_shell::settings::panel_defaults(true))
+fn defaults_obj() -> &'static bsr_shell_core::settings::Obj {
+    static D: std::sync::OnceLock<bsr_shell_core::settings::Obj> = std::sync::OnceLock::new();
+    D.get_or_init(|| bsr_shell_core::settings::panel_defaults(true))
 }
 
 /// A value as compared: ranges store their input's string, the defaults numbers; colours in any case.
@@ -23,7 +23,7 @@ fn reset_norm(v: Option<&Json>) -> String {
             if hex {
                 s.to_lowercase()
             } else if let Some(n) = s.trim().parse::<f64>().ok().filter(|n| n.is_finite()) {
-                bsr_shell::json::js_number(n)
+                bsr_shell_core::json::js_number(n)
             } else {
                 s.clone()
             }
@@ -34,10 +34,10 @@ fn reset_norm(v: Option<&Json>) -> String {
 }
 
 pub(super) fn reset_changed(s: &Settings, key: &str) -> bool {
-    let Some(d) = bsr_shell::json::obj_get(defaults_obj(), key) else {
+    let Some(d) = bsr_shell_core::json::obj_get(defaults_obj(), key) else {
         return false;
     };
-    let v = if s.holder(key) == Some(bsr_shell::settings::Holder::Page) {
+    let v = if s.holder(key) == Some(bsr_shell_core::settings::Holder::Page) {
         s.get(key)
     } else {
         s.user_value(key)
@@ -47,15 +47,15 @@ pub(super) fn reset_changed(s: &Settings, key: &str) -> bool {
 
 /// A key's default as the reset writes it (a range's as its input's string, as the slider stores it).
 pub(super) fn reset_value(key: &str) -> Json {
-    let d = bsr_shell::json::obj_get(defaults_obj(), key)
+    let d = bsr_shell_core::json::obj_get(defaults_obj(), key)
         .cloned()
         .unwrap_or(Json::Null);
-    let range = panes::panes(&|k: &str| bsr_shell::json::obj_get(defaults_obj(), k).is_some())
+    let range = panes::panes(&|k: &str| bsr_shell_core::json::obj_get(defaults_obj(), k).is_some())
         .iter()
         .flat_map(|p| p.items.iter())
         .any(|i| matches!(i, Item::Row { controls, .. } if controls.iter().any(|c| matches!(c, Control::Range { key: k, .. } if *k == key))));
     match (&d, range) {
-        (Json::Num(n), true) => Json::Str(bsr_shell::json::js_number(*n)),
+        (Json::Num(n), true) => Json::Str(bsr_shell_core::json::js_number(*n)),
         _ => d,
     }
 }
@@ -74,7 +74,7 @@ pub(super) fn control_keys(c: &Control) -> Vec<String> {
         Control::JumpDistance => Vec::new(),
     }
     .into_iter()
-    .filter(|k| bsr_shell::json::obj_get(defaults_obj(), k).is_some())
+    .filter(|k| bsr_shell_core::json::obj_get(defaults_obj(), k).is_some())
     .collect()
 }
 

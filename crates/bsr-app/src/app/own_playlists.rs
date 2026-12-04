@@ -2,7 +2,7 @@
 
 use std::path::{Path, PathBuf};
 
-use bsr_shell::playlist::{self as pl, Bplist, MapItem};
+use bsr_shell_library::playlist::{self as pl, Bplist, MapItem};
 use serde::{Deserialize, Deserializer};
 use serde_json::{json, Value};
 

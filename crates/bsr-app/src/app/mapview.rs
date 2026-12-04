@@ -4,8 +4,8 @@
 use std::path::Path;
 use std::sync::mpsc::Receiver;
 
-use bsr_shell::json::Json;
-use bsr_shell::mapview::{self, Wheel};
+use bsr_shell_core::json::Json;
+use bsr_shell_play::mapview::{self, Wheel};
 use serde_json::json;
 
 use super::App;
@@ -29,7 +29,7 @@ pub(super) struct LocalHash {
 pub(super) fn folder_hash(dir: &Path) -> Option<String> {
     let info = crate::load::find_file(dir, "Info.dat")?;
     let bytes = std::fs::read(info).ok()?;
-    bsr_shell::songcore::level_hash(&bytes, &mut |name| {
+    bsr_shell_library::songcore::level_hash(&bytes, &mut |name| {
         crate::load::find_file(dir, name).and_then(|p| std::fs::read(p).ok())
     })
 }
@@ -47,7 +47,7 @@ fn zip_hash(zip: &[u8]) -> Option<String> {
         .name
         .rsplit_once('/')
         .map_or(String::new(), |(d, _)| format!("{d}/"));
-    bsr_shell::songcore::level_hash(&info.data, &mut |name| {
+    bsr_shell_library::songcore::level_hash(&info.data, &mut |name| {
         let want = format!("{base}{name}").to_lowercase();
         entries
             .iter()

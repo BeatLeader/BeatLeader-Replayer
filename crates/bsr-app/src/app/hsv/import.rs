@@ -1,8 +1,8 @@
 //! Imports from files, links and BeatLeader, exports through the save dialog, and the BeatLeader configs that play
 //! (the shared ?hsvConfig= and the replay player's).
 
-use bsr_shell::hsvedit;
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
+use bsr_shell_hud::hsvedit;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -39,13 +39,13 @@ struct ConfigReply {
 }
 
 fn to_shell_json(value: &Value) -> Json {
-    bsr_shell::json::parse(&value.to_string()).unwrap_or(Json::Null)
+    bsr_shell_core::json::parse(&value.to_string()).unwrap_or(Json::Null)
 }
 
 fn beatleader_config_url(id: &str) -> String {
     format!(
         "{}/hsvconfig/{id}",
-        bsr_shell::sources::api_url("replayx.beatleader.com")
+        bsr_shell_core::sources::api_url("replayx.beatleader.com")
     )
 }
 
@@ -151,14 +151,14 @@ impl App {
     }
 
     fn hsv_import_beatleader(&mut self, id: &str, body: &str) {
-        let data = bsr_shell::json::parse(body).unwrap_or(Json::Null);
+        let data = bsr_shell_core::json::parse(body).unwrap_or(Json::Null);
         let config = data.get("config").cloned().unwrap_or(Json::Null);
-        let loaded = bsr_shell::hsv::load_config(&config);
+        let loaded = bsr_shell_hud::hsv::load_config(&config);
         if loaded.config.is_none() {
             let why = loaded
                 .error
                 .clone()
-                .unwrap_or_else(|| bsr_shell::hsv::state_description(loaded.state, None));
+                .unwrap_or_else(|| bsr_shell_hud::hsv::state_description(loaded.state, None));
             self.hsv_import_failed(&format!("Not imported: {why}"));
             return;
         }
@@ -173,7 +173,7 @@ impl App {
             loaded
                 .config
                 .as_ref()
-                .map(bsr_shell::hsv::write_config)
+                .map(bsr_shell_hud::hsv::write_config)
                 .unwrap_or(Json::Null)
         };
         self.hsv_add(&name, config, Some(id.to_owned()));
@@ -286,7 +286,7 @@ impl App {
         let config = data
             .config
             .as_ref()
-            .map(|c| bsr_shell::hsv::load_config(&to_shell_json(c)))
+            .map(|c| bsr_shell_hud::hsv::load_config(&to_shell_json(c)))
             .filter(|r| r.usable)
             .and_then(|r| r.config);
         if config.is_none() {

@@ -4,7 +4,7 @@
 use std::sync::mpsc::{channel, Receiver};
 
 use bsr_player::Player;
-use bsr_shell::sources;
+use bsr_shell_core::sources;
 
 use super::{Loader, Song};
 use crate::audio::SongPiece;

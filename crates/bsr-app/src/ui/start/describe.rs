@@ -1,4 +1,4 @@
-use bsr_shell::query::{self, MapQuery, ReplayQuery};
+use bsr_shell_core::query::{self, MapQuery, ReplayQuery};
 
 use crate::load::{PreviewMap, Source};
 

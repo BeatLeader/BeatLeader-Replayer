@@ -1,4 +1,4 @@
-use bsr_shell::settings::Settings;
+use bsr_shell_core::settings::Settings;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense};
 
 use crate::ui::icons::Icon;

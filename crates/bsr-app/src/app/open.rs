@@ -178,7 +178,7 @@ impl App {
         }
         if let Some(at) = load.reload_at.take() {
             let ms = at.elapsed().as_secs_f64() * 1000.0;
-            let notes = self.player.cut_sounds().len() / bsr_shell::hitplan::STRIDE;
+            let notes = self.player.cut_sounds().len() / bsr_shell_play::hitplan::STRIDE;
             self.reloads.push(json!({"ms": ms, "notes": notes}));
         }
         let session = load.loader.session.clone().unwrap_or(Value::Null);
@@ -324,7 +324,7 @@ impl App {
     }
 
     /// A load opened from the UI: the parameters' start time, and the song starts without another click.
-    pub fn open_query(&mut self, source: Source, params: &bsr_shell::query::Params) {
+    pub fn open_query(&mut self, source: Source, params: &bsr_shell_core::query::Params) {
         self.opts.start_time = params
             .get("time")
             .and_then(|t| t.parse::<f64>().ok())

@@ -4,9 +4,9 @@ use std::time::{Duration, Instant};
 
 use bsr_engine::gpu::Gpu;
 use bsr_player::Player;
-use bsr_shell::camera::Cameras;
-use bsr_shell::settings::{self, Settings};
-use bsr_shell::settings_apply::{Applier, Call};
+use bsr_shell_core::settings::{self, Settings};
+use bsr_shell_play::camera::Cameras;
+use bsr_shell_play::settings_apply::{Applier, Call};
 use serde_json::json;
 
 use super::{App, Options, CAPTURE_FROZEN_FRAMES, PROCESS_START};
@@ -88,11 +88,11 @@ fn read_settings(opts: &Options, file: Option<&PathBuf>) -> Settings {
     } else {
         Vec::new()
     };
-    for (key, value) in bsr_shell::query::view_page(&opts.view) {
-        bsr_shell::json::obj_set(&mut page, &key, value);
+    for (key, value) in bsr_shell_core::query::view_page(&opts.view) {
+        bsr_shell_core::json::obj_set(&mut page, &key, value);
     }
     for (key, value) in &opts.set {
-        bsr_shell::json::obj_set(&mut page, key, value.clone());
+        bsr_shell_core::json::obj_set(&mut page, key, value.clone());
     }
     let mut settings = Settings::new(stored.as_deref(), page, opts.wide);
     settings.take_dirty();
@@ -211,8 +211,8 @@ impl App {
             bookmarks: None,
             spectrogram: None,
             store: Store::open(None, true),
-            precision: bsr_shell::mapview::DEFAULT_PRECISION,
-            wheel_steps: bsr_shell::mapview::WheelSteps::default(),
+            precision: bsr_shell_play::mapview::DEFAULT_PRECISION,
+            wheel_steps: bsr_shell_play::mapview::WheelSteps::default(),
             leaderboard_page: 1,
             leaderboards: Default::default(),
             local_hash: None,
@@ -252,8 +252,10 @@ impl App {
         self.zen = self.opts.view.zen;
         self.store = Store::open(self.settings_path.as_ref(), self.opts.no_save);
         self.assoc_start();
-        self.precision = bsr_shell::mapview::parse_precision(
-            self.store.text(bsr_shell::mapview::STORAGE_KEY).as_deref(),
+        self.precision = bsr_shell_play::mapview::parse_precision(
+            self.store
+                .text(bsr_shell_play::mapview::STORAGE_KEY)
+                .as_deref(),
         );
         let cap_mb = self.cache_cap_mb();
         self.net.set_cache_cap(

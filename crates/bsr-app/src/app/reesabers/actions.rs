@@ -1,8 +1,8 @@
 //! The Sabers tab's asks.
 
-use bsr_shell::json::Json;
-use bsr_shell::query::Params;
-use bsr_shell::reesabers::{self as rs, Link, PlayerSetup, Setup, Source};
+use bsr_shell_core::json::Json;
+use bsr_shell_core::query::Params;
+use bsr_shell_reesabers::reesabers::{self as rs, Link, PlayerSetup, Setup, Source};
 use serde_json::json;
 
 use super::view::{files_of, text_of, ReeAction};

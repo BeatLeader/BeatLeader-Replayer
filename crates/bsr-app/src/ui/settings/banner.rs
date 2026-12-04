@@ -1,6 +1,6 @@
-use bsr_shell::json::Json;
-use bsr_shell::mapsettings::norm;
-use bsr_shell::settings::{Holder, Settings};
+use bsr_shell_core::json::Json;
+use bsr_shell_core::settings::{Holder, Settings};
+use bsr_shell_play::mapsettings::norm;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::panes::{Control, Item};
@@ -70,7 +70,8 @@ fn shown(key: &str, value: Option<&Json>) -> String {
     if VOLUME_LABELS.iter().any(|v| v.0 == key) {
         return format!(
             "{}%",
-            (bsr_shell::settings_apply::clamp01(bsr_shell::json::js_parse_float(&text)) * 100.0)
+            (bsr_shell_play::settings_apply::clamp01(bsr_shell_core::json::js_parse_float(&text))
+                * 100.0)
                 .round()
         );
     }

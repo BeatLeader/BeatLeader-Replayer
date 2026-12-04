@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
 
 use super::App;
 
@@ -28,7 +28,7 @@ impl FromStr for ScriptAction {
             "set" => match arg.split_once('=') {
                 Some((key, value)) => ScriptAction::Set(
                     key.to_owned(),
-                    bsr_shell::json::parse(value).unwrap_or_else(|_| Json::str(value)),
+                    bsr_shell_core::json::parse(value).unwrap_or_else(|_| Json::str(value)),
                 ),
                 None => ScriptAction::Nothing,
             },

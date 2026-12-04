@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use bsr_shell::settings::Settings;
+use bsr_shell_core::settings::Settings;
 use egui::{pos2, vec2, Align2, Color32, Rect, Stroke};
 
 use super::{Bookmark, Marker, MarkerKind, TimelineData};
@@ -335,7 +335,7 @@ impl Ui {
             })
             .collect();
         let items: Vec<(f64, f64)> = xs.iter().copied().zip(widths.iter().copied()).collect();
-        let placed = bsr_shell::mapview::place_labels(
+        let placed = bsr_shell_play::mapview::place_labels(
             &items,
             w as f64,
             4.0,
@@ -383,7 +383,7 @@ impl Ui {
                     } else {
                         &b.name
                     },
-                    bsr_shell::json::js_number((b.beat * 1000.0).round() / 1000.0),
+                    bsr_shell_core::json::js_number((b.beat * 1000.0).round() / 1000.0),
                     format_seconds_precise(b.time)
                 ));
             if r.clicked() {
@@ -468,7 +468,7 @@ impl Ui {
         )];
         if spectrum {
             head.push((
-                format!("  beat {}", bsr_shell::json::js_to_fixed(beat(t), 2)),
+                format!("  beat {}", bsr_shell_core::json::js_to_fixed(beat(t), 2)),
                 style::DIM,
                 false,
             ));
@@ -478,13 +478,16 @@ impl Ui {
             if let Some(n) = d.next_note(t) {
                 if beats {
                     head.push((
-                        format!("  beat {}", bsr_shell::json::js_to_fixed(beat(n[0]), 3)),
+                        format!(
+                            "  beat {}",
+                            bsr_shell_core::json::js_to_fixed(beat(n[0]), 3)
+                        ),
                         style::DIM,
                         false,
                     ));
                 }
                 head.push((
-                    format!("  {}%", bsr_shell::json::js_to_fixed(n[1], 2)),
+                    format!("  {}%", bsr_shell_core::json::js_to_fixed(n[1], 2)),
                     Color32::WHITE,
                     false,
                 ));

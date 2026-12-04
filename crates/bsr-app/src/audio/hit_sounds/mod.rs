@@ -7,7 +7,7 @@ mod sound_start;
 
 use std::sync::Arc;
 
-use bsr_shell::hitplan::{self, Choice, PlannedSound, REAL_WINDOW, STATIC_WINDOW, STRIDE};
+use bsr_shell_play::hitplan::{self, Choice, PlannedSound, REAL_WINDOW, STATIC_WINDOW, STRIDE};
 
 pub(crate) use self::game_clips::{parse_game_clips, GameClips};
 use self::sound_start::SoundStart;

@@ -122,7 +122,10 @@ impl Shell {
                 };
                 app.set_speed(next);
                 app.notify(
-                    &format!("Speed: {}%", bsr_shell::json::js_to_fixed(next * 100.0, 0)),
+                    &format!(
+                        "Speed: {}%",
+                        bsr_shell_core::json::js_to_fixed(next * 100.0, 0)
+                    ),
                     Some(Icon::GaugeSimple),
                 );
             }

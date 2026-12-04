@@ -1,5 +1,5 @@
-use bsr_shell::json::Json;
-use bsr_shell::settings::Settings;
+use bsr_shell_core::json::Json;
+use bsr_shell_core::settings::Settings;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke};
 
 use super::banner;
@@ -319,7 +319,7 @@ impl Ui {
         let text = format!(
             "{}{}",
             s.get(key).map_or_else(String::new, |j| j.to_js_string()),
-            bsr_shell::settings::unit(key)
+            bsr_shell_core::settings::unit(key)
         );
         paint_range_value(ui, r, text);
         let sr = slider_rect(r, sw);
@@ -422,7 +422,7 @@ impl Ui {
                 Stroke::new(1.0, style::FAINT),
             );
             let pf = font(10.0, Weight::Regular);
-            let text = bsr_shell::json::js_to_fixed(d, 2);
+            let text = bsr_shell_core::json::js_to_fixed(d, 2);
             let tw = text_width(ui, &text, &pf);
             let pr = Rect::from_min_size(pos2(x - tw / 2.0, my + 4.0), vec2(tw, 12.0));
             let pr_response = ui
@@ -451,7 +451,7 @@ impl Ui {
             ui.painter().text(
                 pos2(x, sr.top() - 2.0),
                 Align2::CENTER_BOTTOM,
-                bsr_shell::json::js_to_fixed(v, 2),
+                bsr_shell_core::json::js_to_fixed(v, 2),
                 font(10.0, Weight::Regular),
                 VNJS_RED,
             );

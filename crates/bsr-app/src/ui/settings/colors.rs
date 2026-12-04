@@ -1,5 +1,5 @@
-use bsr_shell::json::Json;
-use bsr_shell::settings_apply::{profile_unset_shows, PROFILE_KEYS};
+use bsr_shell_core::json::Json;
+use bsr_shell_play::settings_apply::{profile_unset_shows, PROFILE_KEYS};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense};
 
 use super::banner;
@@ -111,7 +111,7 @@ impl Ui {
         cx: PaneCtx,
         actions: &mut Vec<Action>,
     ) {
-        if !bsr_shell::settings_apply::colors_changed(cx.s, &cx.view.profile_colors) {
+        if !bsr_shell_play::settings_apply::colors_changed(cx.s, &cx.view.profile_colors) {
             return;
         }
         let f = font(12.5, Weight::Regular);

@@ -1,0 +1,9 @@
+[package]
+name = "bsr-shell-reesabers"
+description = "ReeSabers setups as the page keeps them (ports of web/reesabers-*.js)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+bsr-shell-core = { path = "../bsr-shell-core" }

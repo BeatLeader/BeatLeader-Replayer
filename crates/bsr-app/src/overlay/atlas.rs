@@ -1,6 +1,6 @@
-use bsr_shell::hit_scores::HitScores;
-use bsr_shell::hud::Atlas;
-use bsr_shell::tmp_text::TmpFont;
+use bsr_shell_hud::hit_scores::HitScores;
+use bsr_shell_hud::hud::Atlas;
+use bsr_shell_hud::tmp_text::TmpFont;
 
 use super::assets::{HUD_FONT_PNG, SPRITES, TMP_FONT_JSON, TMP_FONT_PNG};
 

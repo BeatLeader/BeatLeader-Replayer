@@ -5,8 +5,8 @@
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
 
-use bsr_shell::customlevels::{normalize_replay_hash, search_order, step, HashCache, Step};
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
+use bsr_shell_library::customlevels::{normalize_replay_hash, search_order, step, HashCache, Step};
 
 #[derive(Clone, Debug, Default)]
 pub struct Found {
@@ -49,7 +49,7 @@ fn folders(root: &Path) -> Option<Vec<(String, PathBuf)>> {
 fn read_caches(cache_file: Option<&Path>) -> Json {
     cache_file
         .and_then(|p| std::fs::read_to_string(p).ok())
-        .and_then(|t| bsr_shell::json::parse(&t).ok())
+        .and_then(|t| bsr_shell_core::json::parse(&t).ok())
         .filter(|j| matches!(j, Json::Obj(_)))
         .unwrap_or(Json::Obj(Vec::new()))
 }
@@ -57,7 +57,7 @@ fn read_caches(cache_file: Option<&Path>) -> Json {
 fn level_hash(dir: &Path) -> Option<String> {
     let read = |name: &str| crate::load::find_file(dir, name).and_then(|p| std::fs::read(p).ok());
     let info = read("Info.dat")?;
-    bsr_shell::songcore::level_hash(&info, &mut |name| read(name))
+    bsr_shell_library::songcore::level_hash(&info, &mut |name| read(name))
 }
 
 fn find(root: &Path, hash: &str, cache_file: Option<&Path>) -> Found {
@@ -109,7 +109,7 @@ fn find(root: &Path, hash: &str, cache_file: Option<&Path>) -> Found {
     }
     if cache.dirty {
         if let (Some(p), Json::Obj(o)) = (cache_file, &mut caches) {
-            bsr_shell::json::obj_set(o, &key, cache.to_json());
+            bsr_shell_core::json::obj_set(o, &key, cache.to_json());
             if let Some(d) = p.parent() {
                 let _ = std::fs::create_dir_all(d);
             }
@@ -146,7 +146,7 @@ mod tests {
             )
             .unwrap();
             let read = |n: &str| std::fs::read(d.join(n)).ok();
-            bsr_shell::songcore::level_hash(info.as_bytes(), &mut |n| read(n)).unwrap()
+            bsr_shell_library::songcore::level_hash(info.as_bytes(), &mut |n| read(n)).unwrap()
         };
         let a = map("1a (A - x)", "A");
         let b = map("1b (B - y)", "B");

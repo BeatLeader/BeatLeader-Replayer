@@ -2,7 +2,7 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use bsr_format::timing::{BpmRegion, BpmTimeline};
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
 use serde_json::Value;
 
 use super::player_state::{self, ChromaCapability, EnvPart, ReplayStatus};
@@ -90,14 +90,17 @@ impl App {
         let profile_colors = self.applier.profile.clone();
         let profile_applies = self.applier.profile_applies(&self.settings);
         // Not logged in: never the viewer's own replay.
-        let profile_note =
-            bsr_shell::settings_apply::profile_note(&self.settings, self.applier.game_view, false);
+        let profile_note = bsr_shell_play::settings_apply::profile_note(
+            &self.settings,
+            self.applier.game_view,
+            false,
+        );
         let diag = self.diag_line();
         let (vsync, present) = (self.vsync(), self.present_text.clone());
         self.assoc_tick();
         let assoc = self.assoc_view();
         let notes = self.notes_choice();
-        let hidden = bsr_shell::query::hidden_names(&|k| self.settings.get(k).cloned());
+        let hidden = bsr_shell_core::query::hidden_names(&|k| self.settings.get(k).cloned());
         let stream = self.opts.view.stream;
         let switching = self.pending.is_some();
         let reesabers = self.reesabers_view();
@@ -309,10 +312,10 @@ impl App {
                 let pp = score.and_then(|s| s["pp"].as_f64()).filter(|p| *p > 0.0);
                 format!(
                     "{}%{}",
-                    bsr_shell::json::js_to_fixed(accuracy * 100.0, 2),
+                    bsr_shell_core::json::js_to_fixed(accuracy * 100.0, 2),
                     pp.map_or(String::new(), |p| format!(
                         " · {}pp",
-                        bsr_shell::json::js_to_fixed(p, 2)
+                        bsr_shell_core::json::js_to_fixed(p, 2)
                     ))
                 )
             }
@@ -373,7 +376,7 @@ impl App {
             if self.audio.decoding() && self.audio.decoded_seconds() < duration - 1.0 {
                 lines.push(format!(
                     "song {} s decoded",
-                    bsr_shell::json::js_to_fixed(self.audio.decoded_seconds(), 0)
+                    bsr_shell_core::json::js_to_fixed(self.audio.decoded_seconds(), 0)
                 ));
             }
         } else {

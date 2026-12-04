@@ -17,7 +17,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::sync::{Arc, Mutex};
 use std::time::Instant;
 
-use bsr_shell::songclock::{SongClock, MAX_CLOCK_LEAD};
+use bsr_shell_play::songclock::{SongClock, MAX_CLOCK_LEAD};
 
 use self::decode::{decode_song, Decoded};
 use self::mixer::{Mixer, MixerCommand, Record};
@@ -302,7 +302,7 @@ impl Audio {
     /// hitsounds.js setVolume.
     pub(crate) fn set_hit_volume(&self, volume: f64) {
         self.send(MixerCommand::HitGain(
-            (volume * bsr_shell::hitplan::GAIN) as f32,
+            (volume * bsr_shell_play::hitplan::GAIN) as f32,
         ));
     }
 

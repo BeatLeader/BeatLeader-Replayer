@@ -1,7 +1,7 @@
 //! The video config and the video's source.
 
-use bsr_shell::cinema::{self as c, Source, Sync};
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
+use bsr_shell_play::cinema::{self as c, Source, Sync};
 use serde::Deserialize;
 use serde_json::json;
 

@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use bsr_shell::hitplan::{
+use bsr_shell_play::hitplan::{
     self, Choice, ClipSet, PlannedSound, BAD_GAIN, GAME_GAIN, RESULT_BAD, RESULT_GOOD, RESULT_MISS,
     SWAP_LATENCY,
 };

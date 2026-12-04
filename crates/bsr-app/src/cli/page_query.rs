@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use bsr_shell::camera::CameraParams;
-use bsr_shell::query::{self, Params};
+use bsr_shell_core::query::{self, Params};
+use bsr_shell_play::camera::CameraParams;
 
 use super::switches::parse_timed_entries;
 use super::Launch;
@@ -104,7 +104,7 @@ fn take_bare_request(launch: &mut Launch, text: &mut Option<String>) {
     let Some(bare) = text.clone() else {
         return;
     };
-    if bsr_shell::deeplink::is_link(&bare) {
+    if crate::integration::deeplink::is_link(&bare) {
         launch.requests.push(Request::Url(bare));
         *text = None;
     } else if let Some(path) = crate::integration::requests::local_path(&bare) {
@@ -128,7 +128,7 @@ fn link_parameters(launch: &mut Launch) -> Params {
         return Params::default();
     };
     let packs = crate::data::Data::new(None);
-    match bsr_shell::deeplink::parse(link, &|p| packs.has_pack(p)) {
+    match crate::integration::deeplink::parse(link, &|p| packs.has_pack(p)) {
         Ok(parsed) => {
             println!(
                 "{}",
@@ -177,7 +177,7 @@ fn apply_query(launch: &mut Launch, params: &Params) {
     // Percent, 0..200.
     opts.speed = params
         .get("speed")
-        .map(bsr_shell::json::js_parse_float)
+        .map(bsr_shell_core::json::js_parse_float)
         .filter(|s| (0.0..=200.0).contains(s));
     if params.get("gameSettings") == Some("1") {
         opts.game_settings = true;
@@ -200,10 +200,10 @@ fn apply_query(launch: &mut Launch, params: &Params) {
 
 fn apply_late_query(launch: &mut Launch, params: &Params) {
     let opts = &mut launch.opts;
-    opts.jd = bsr_shell::settings_apply::query_jd(params.get("jd"));
+    opts.jd = bsr_shell_play::settings_apply::query_jd(params.get("jd"));
     opts.playlist = params
         .get("playlist")
-        .and_then(bsr_shell::query::parse_playlist_id);
+        .and_then(bsr_shell_core::query::parse_playlist_id);
     // Only next to a replay.
     opts.env = params
         .get("env")

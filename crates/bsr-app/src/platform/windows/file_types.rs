@@ -1,6 +1,6 @@
 use std::path::Path;
 
-use bsr_shell::deeplink::SCHEME;
+use crate::integration::deeplink::SCHEME;
 use windows::core::HSTRING;
 use windows::Win32::UI::Shell::{
     AssocQueryStringW, SHChangeNotify, ASSOCF_INIT_IGNOREUNKNOWN, ASSOCSTR, ASSOCSTR_EXECUTABLE,

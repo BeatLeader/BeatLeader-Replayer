@@ -1,5 +1,5 @@
-use bsr_shell::json::Json;
-use bsr_shell::settings_apply::{Call, JUMP_DISTANCE};
+use bsr_shell_core::json::Json;
+use bsr_shell_play::settings_apply::{Call, JUMP_DISTANCE};
 use serde_json::json;
 
 use super::App;
@@ -70,7 +70,8 @@ impl App {
         } else {
             Some(distance)
         };
-        self.jump.label = set.map_or_else(|| "-".into(), |v| bsr_shell::json::js_to_fixed(v, 2));
+        self.jump.label =
+            set.map_or_else(|| "-".into(), |v| bsr_shell_core::json::js_to_fixed(v, 2));
         if kind != "distance" {
             self.jump.value = distance;
         }
@@ -78,7 +79,7 @@ impl App {
 
     pub fn jump_distance_input(&mut self, value: f64) {
         self.jump.value = value;
-        self.jump.label = bsr_shell::json::js_to_fixed(value, 2);
+        self.jump.label = bsr_shell_core::json::js_to_fixed(value, 2);
         self.jump.changed = true;
         self.applier.slider_jd = value;
         if !self.settings.is(keys::NOTE_JUMP_TYPE, "distance") {
@@ -126,7 +127,7 @@ impl App {
         if self.jump.changed && self.jump.label != "-" {
             return Some(self.jump.label.clone());
         }
-        self.opts.jd.map(bsr_shell::json::js_number)
+        self.opts.jd.map(bsr_shell_core::json::js_number)
     }
 
     pub(super) fn jump_view(&self) -> Option<JumpDistanceView> {

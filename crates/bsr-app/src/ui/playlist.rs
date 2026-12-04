@@ -91,7 +91,7 @@ impl Ui {
                 if resp.clicked() {
                     actions.push(Action::Set(
                         "playlistCollapsed".into(),
-                        bsr_shell::json::Json::Bool(!collapsed),
+                        bsr_shell_core::json::Json::Bool(!collapsed),
                     ));
                 }
             });
@@ -149,7 +149,7 @@ impl Ui {
                 let _ = ui.interact(sr, Id::unique("playlist-difficulties-tip"), Sense::hover()).on_hover_text("Which difficulties of each map to watch: its hardest, the ones the playlist picked, or every one");
                 widgets::probe(ui, || format!("playlist:difficulties:{}", p.difficulties), sr, None);
                 if let Some(i) = widgets::dropdown(&mut self.hsv.open_select, ui, sr, "playlistDifficulties", &options, MODES.iter().position(|m| m.0 == p.difficulties), true) {
-                    actions.push(Action::Set("playlistDifficulties".into(), bsr_shell::json::Json::str(MODES[i].0)));
+                    actions.push(Action::Set("playlistDifficulties".into(), bsr_shell_core::json::Json::str(MODES[i].0)));
                 }
                 y += 34.0;
             }

@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use bsr_shell::json::js_to_fixed;
+use bsr_shell_core::json::js_to_fixed;
 use egui::Color32;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -67,7 +67,7 @@ fn date_text(unix: i64) -> String {
 fn text(v: &Value) -> String {
     v.as_str()
         .map(str::to_owned)
-        .or_else(|| v.as_f64().map(bsr_shell::json::js_number))
+        .or_else(|| v.as_f64().map(bsr_shell_core::json::js_number))
         .unwrap_or_default()
 }
 
@@ -513,7 +513,7 @@ impl App {
         }
         self.card.stats_for = Some(id.to_owned());
         self.card.stats = None;
-        let api = bsr_shell::sources::api_url("replayx.beatleader.com");
+        let api = bsr_shell_core::sources::api_url("replayx.beatleader.com");
         let request = self.net.get(
             &format!("{api}/leaderboard/{id}?page=1&count=1"),
             Cache::Mutable,

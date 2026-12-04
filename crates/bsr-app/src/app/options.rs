@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use bsr_shell::camera::CameraParams;
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
+use bsr_shell_play::camera::CameraParams;
 
 use crate::audio::OutputKind;
 use crate::load::Source;
@@ -114,5 +114,5 @@ pub struct Options {
     /// The start page's file-association card in an automated run.
     pub assoc_card: bool,
     /// ?zen=1, ?zenWalls=, ?hide=, ?hud=, ?stream=1
-    pub view: bsr_shell::query::View,
+    pub view: bsr_shell_core::query::View,
 }

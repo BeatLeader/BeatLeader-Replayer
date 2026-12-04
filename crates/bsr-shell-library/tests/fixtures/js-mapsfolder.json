@@ -1,0 +1,278 @@
+{
+ "kinds": [
+  [
+   "MyMap",
+   ["Info.dat","song.ogg","ExpertPlusStandard.dat"],
+   "map"
+  ],
+  [
+   "Beat Saber",
+   ["Beat Saber_Data","Beat Saber.exe"],
+   "game"
+  ],
+  [
+   "Beat Saber_Data",
+   ["CustomLevels","Managed"],
+   "data"
+  ],
+  [
+   "data",
+   ["customwiplevels"],
+   "data"
+  ],
+  [
+   "CustomWIPLevels",
+   ["a","b"],
+   "wip"
+  ],
+  [
+   "customwiplevels",
+   [],
+   "wip"
+  ],
+  [
+   "CustomLevels",
+   ["1a2b (Song - Mapper)"],
+   "levels"
+  ],
+  [
+   "x",
+   ["INFO.DAT"],
+   "map"
+  ]
+ ],
+ "infos": [
+  [
+   "{\"_version\":\"2.1.0\",\"_songName\":\"Song\",\"_songSubName\":\"Sub\",\"_songAuthorName\":\"Artist\",\"_levelAuthorName\":\"Mapper\",\"_beatsPerMinute\":128,\"_coverImageFilename\":\"cover.jpg\",\"_songFilename\":\"song.egg\",\"_environmentName\":\"BTSEnvironment\",\"_difficultyBeatmapSets\":[{\"_beatmapCharacteristicName\":\"Standard\",\"_difficultyBeatmaps\":[{\"_difficulty\":\"ExpertPlus\",\"_customData\":{\"_difficultyLabel\":\"Pain\"}},{\"_difficulty\":\"Easy\"},{\"_difficulty\":\"Hard\"}]},{\"_beatmapCharacteristicName\":\"Lawless\",\"_difficultyBeatmaps\":[{\"_difficulty\":\"Expert\"}]}]}",
+   {
+    "song": "Song",
+    "sub": "Sub",
+    "artist": "Artist",
+    "mapper": "Mapper",
+    "bpm": 128,
+    "cover": "cover.jpg",
+    "songFile": "song.egg",
+    "environment": "BTSEnvironment",
+    "sets": [{"characteristic":"Standard","difficulties":[{"difficulty":"ExpertPlus","label":"Pain"},{"difficulty":"Easy","label":null},{"difficulty":"Hard","label":null}]},{"characteristic":"Lawless","difficulties":[{"difficulty":"Expert","label":null}]}]
+   },
+   {
+    "characteristic": "Standard",
+    "list": ["Easy","Hard","ExpertPlus"],
+    "others": 1
+   }
+  ],
+  [
+   "{\"version\":\"4.0.1\",\"song\":{\"title\":\"Title 4\",\"subTitle\":\"\",\"author\":\"Band\"},\"audio\":{\"songFilename\":\"song.ogg\",\"bpm\":174},\"coverImageFilename\":\"c.png\",\"environmentNames\":[\"WeaveEnvironment\",\"BTSEnvironment\"],\"difficultyBeatmaps\":[{\"characteristic\":\"OneSaber\",\"difficulty\":\"Normal\",\"beatmapAuthors\":{\"mappers\":[\"A\",\"B\"]}},{\"characteristic\":\"Standard\",\"difficulty\":\"Expert\",\"beatmapAuthors\":{\"mappers\":[\"B\",\"C\"]},\"customData\":{\"difficultyLabel\":\"X\"}},{\"difficulty\":\"Easy\"}]}",
+   {
+    "song": "Title 4",
+    "sub": "",
+    "artist": "Band",
+    "mapper": "A, B, C",
+    "bpm": 174,
+    "cover": "c.png",
+    "songFile": "song.ogg",
+    "environment": "WeaveEnvironment",
+    "sets": [{"characteristic":"OneSaber","difficulties":[{"difficulty":"Normal","label":null}]},{"characteristic":"Standard","difficulties":[{"difficulty":"Expert","label":"X"},{"difficulty":"Easy","label":null}]}]
+   },
+   {
+    "characteristic": "Standard",
+    "list": ["Easy","Expert"],
+    "others": 1
+   }
+  ],
+  [
+   "﻿{\"_version\":\"2.1.0\",\"_songName\":\"Song\",\"_songSubName\":\"Sub\",\"_songAuthorName\":\"Artist\",\"_levelAuthorName\":\"Mapper\",\"_beatsPerMinute\":128,\"_coverImageFilename\":\"cover.jpg\",\"_songFilename\":\"song.egg\",\"_environmentName\":\"BTSEnvironment\",\"_difficultyBeatmapSets\":[{\"_beatmapCharacteristicName\":\"Standard\",\"_difficultyBeatmaps\":[{\"_difficulty\":\"ExpertPlus\",\"_customData\":{\"_difficultyLabel\":\"Pain\"}},{\"_difficulty\":\"Easy\"},{\"_difficulty\":\"Hard\"}]},{\"_beatmapCharacteristicName\":\"Lawless\",\"_difficultyBeatmaps\":[{\"_difficulty\":\"Expert\"}]}]}",
+   {
+    "song": "Song",
+    "sub": "Sub",
+    "artist": "Artist",
+    "mapper": "Mapper",
+    "bpm": 128,
+    "cover": "cover.jpg",
+    "songFile": "song.egg",
+    "environment": "BTSEnvironment",
+    "sets": [{"characteristic":"Standard","difficulties":[{"difficulty":"ExpertPlus","label":"Pain"},{"difficulty":"Easy","label":null},{"difficulty":"Hard","label":null}]},{"characteristic":"Lawless","difficulties":[{"difficulty":"Expert","label":null}]}]
+   },
+   {
+    "characteristic": "Standard",
+    "list": ["Easy","Hard","ExpertPlus"],
+    "others": 1
+   }
+  ],
+  [
+   "garbage{\"version\":\"4.0.1\",\"song\":{\"title\":\"Title 4\",\"subTitle\":\"\",\"author\":\"Band\"},\"audio\":{\"songFilename\":\"song.ogg\",\"bpm\":174},\"coverImageFilename\":\"c.png\",\"environmentNames\":[\"WeaveEnvironment\",\"BTSEnvironment\"],\"difficultyBeatmaps\":[{\"characteristic\":\"OneSaber\",\"difficulty\":\"Normal\",\"beatmapAuthors\":{\"mappers\":[\"A\",\"B\"]}},{\"characteristic\":\"Standard\",\"difficulty\":\"Expert\",\"beatmapAuthors\":{\"mappers\":[\"B\",\"C\"]},\"customData\":{\"difficultyLabel\":\"X\"}},{\"difficulty\":\"Easy\"}]}",
+   {
+    "song": "Title 4",
+    "sub": "",
+    "artist": "Band",
+    "mapper": "A, B, C",
+    "bpm": 174,
+    "cover": "c.png",
+    "songFile": "song.ogg",
+    "environment": "WeaveEnvironment",
+    "sets": [{"characteristic":"OneSaber","difficulties":[{"difficulty":"Normal","label":null}]},{"characteristic":"Standard","difficulties":[{"difficulty":"Expert","label":"X"},{"difficulty":"Easy","label":null}]}]
+   },
+   {
+    "characteristic": "Standard",
+    "list": ["Easy","Expert"],
+    "others": 1
+   }
+  ],
+  [
+   "\u0000{\"_difficultyBeatmapSets\":[{\"_difficultyBeatmaps\":[{\"_difficulty\":\"Normal\"}]}]}",
+   {
+    "song": "",
+    "sub": "",
+    "artist": "",
+    "mapper": "",
+    "bpm": 0,
+    "cover": "",
+    "songFile": "",
+    "environment": "",
+    "sets": [{"characteristic":"Standard","difficulties":[{"difficulty":"Normal","label":null}]}]
+   },
+   {
+    "characteristic": "Standard",
+    "list": ["Normal"],
+    "others": 0
+   }
+  ],
+  [
+   "{\"difficultyBeatmaps\":[]}",
+   {
+    "song": "",
+    "sub": "",
+    "artist": "",
+    "mapper": "",
+    "bpm": 0,
+    "cover": "",
+    "songFile": "",
+    "environment": "",
+    "sets": []
+   },
+   {
+    "characteristic": "",
+    "list": [],
+    "others": 0
+   }
+  ],
+  [
+   "{\"_difficultyBeatmapSets\":[]}",
+   {
+    "song": "",
+    "sub": "",
+    "artist": "",
+    "mapper": "",
+    "bpm": 0,
+    "cover": "",
+    "songFile": "",
+    "environment": "",
+    "sets": []
+   },
+   {
+    "characteristic": "",
+    "list": [],
+    "others": 0
+   }
+  ],
+  ["{\"broken\": ",null,null],
+  ["[1, 2]",null,null],
+  ["\"text\"",null,null],
+  ["null",null,null],
+  ["{\"something\":1}",null,null]
+ ],
+ "cards": [
+  {
+   "folder": "1a2b (Song - Mapper)",
+   "info": {
+    "song": "Song",
+    "sub": "Sub",
+    "artist": "Artist",
+    "mapper": "Mapper",
+    "bpm": 128,
+    "cover": "cover.jpg",
+    "songFile": "song.egg",
+    "environment": "BTSEnvironment",
+    "sets": [{"characteristic":"Standard","difficulties":[{"difficulty":"ExpertPlus","label":"Pain"},{"difficulty":"Easy","label":null},{"difficulty":"Hard","label":null}]},{"characteristic":"Lawless","difficulties":[{"difficulty":"Expert","label":null}]}]
+   }
+  },
+  {
+   "folder": "WIP thing",
+   "info": {
+    "song": "Title 4",
+    "sub": "",
+    "artist": "Band",
+    "mapper": "A, B, C",
+    "bpm": 174,
+    "cover": "c.png",
+    "songFile": "song.ogg",
+    "environment": "WeaveEnvironment",
+    "sets": [{"characteristic":"OneSaber","difficulties":[{"difficulty":"Normal","label":null}]},{"characteristic":"Standard","difficulties":[{"difficulty":"Expert","label":"X"},{"difficulty":"Easy","label":null}]}]
+   }
+  },
+  {
+   "folder": "empty",
+   "info": null
+  }
+ ],
+ "filters": [
+  [
+   "",
+   [true,true,true]
+  ],
+  [
+   "  ",
+   [true,true,true]
+  ],
+  [
+   "song",
+   [true,false,false]
+  ],
+  [
+   "SONG mapper",
+   [true,false,false]
+  ],
+  [
+   "band c",
+   [false,true,false]
+  ],
+  [
+   "title 4",
+   [false,true,false]
+  ],
+  [
+   "wip",
+   [false,true,false]
+  ],
+  [
+   "pain",
+   [false,false,false]
+  ],
+  [
+   "artist zzz",
+   [false,false,false]
+  ],
+  [
+   "1a2b",
+   [true,false,false]
+  ],
+  [
+   "sub artist",
+   [true,false,false]
+  ]
+ ],
+ "agos": [
+  [1795262400000,1795262400000,"just now"],
+  [1795262399000,1795262400000,"just now"],
+  [1795262340001,1795262400000,"just now"],
+  [1795262340000,1795262400000,"1 min ago"],
+  [1795258800001,1795262400000,"59 min ago"],
+  [1795258800000,1795262400000,"1 h ago"],
+  [1795176000001,1795262400000,"23 h ago"],
+  [1795176000000,1795262400000,"1 d ago"],
+  [1790164800000,1795262400000,"59 d ago"],
+  [1790078400000,1795262400000,"2026-09-22"],
+  [1760702400000,1795262400000,"2025-10-17"],
+  [1795262405000,1795262400000,"just now"]
+ ]
+}

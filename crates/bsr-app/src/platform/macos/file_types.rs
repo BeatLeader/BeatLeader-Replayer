@@ -1,4 +1,4 @@
-use bsr_shell::deeplink::SCHEME;
+use crate::integration::deeplink::SCHEME;
 use objc2::rc::Retained;
 use objc2::runtime::NSObjectProtocol;
 use objc2_app_kit::NSWorkspace;

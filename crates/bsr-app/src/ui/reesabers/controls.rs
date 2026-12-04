@@ -1,4 +1,4 @@
-use bsr_shell::json::js_number;
+use bsr_shell_core::json::js_number;
 use egui::{pos2, vec2, Align2, Id, Rect, Sense};
 
 use crate::ui::icons::{Icon, Icons};

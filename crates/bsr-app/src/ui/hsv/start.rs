@@ -1,4 +1,4 @@
-use bsr_shell::hsvedit as e;
+use bsr_shell_hud::hsvedit as e;
 use egui::{pos2, vec2, Align2, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::controls::{button, field, h4};

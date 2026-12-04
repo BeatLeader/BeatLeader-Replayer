@@ -406,7 +406,11 @@ dependencies = [
  "bsr-engine",
  "bsr-format",
  "bsr-player",
- "bsr-shell",
+ "bsr-shell-core",
+ "bsr-shell-hud",
+ "bsr-shell-library",
+ "bsr-shell-play",
+ "bsr-shell-reesabers",
  "bsr-vivify",
  "clap",
  "cpal",
@@ -443,6 +447,7 @@ dependencies = [
  "serde_json",
  "smithay-clipboard",
  "ureq",
+ "url",
  "wgpu",
  "windows",
  "winit",
@@ -566,12 +571,42 @@ dependencies = [
 ]
 
 [[package]]
-name = "bsr-shell"
+name = "bsr-shell-core"
 version = "0.1.0"
 dependencies = [
- "libm",
  "serde_json",
  "url",
+]
+
+[[package]]
+name = "bsr-shell-hud"
+version = "0.1.0"
+dependencies = [
+ "bsr-shell-core",
+ "bsr-shell-play",
+ "libm",
+]
+
+[[package]]
+name = "bsr-shell-library"
+version = "0.1.0"
+dependencies = [
+ "bsr-shell-core",
+]
+
+[[package]]
+name = "bsr-shell-play"
+version = "0.1.0"
+dependencies = [
+ "bsr-shell-core",
+ "serde_json",
+]
+
+[[package]]
+name = "bsr-shell-reesabers"
+version = "0.1.0"
+dependencies = [
+ "bsr-shell-core",
 ]
 
 [[package]]

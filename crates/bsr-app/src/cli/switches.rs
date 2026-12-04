@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
 use clap::Parser;
 
 use crate::audio::OutputKind;
@@ -275,7 +275,7 @@ fn parse_setting(value: &str) -> Result<(String, Json), &'static str> {
     let (key, json) = value.split_once('=').ok_or("--set key=<json>")?;
     Ok((
         key.to_owned(),
-        bsr_shell::json::parse(json).unwrap_or_else(|_| Json::str(json)),
+        bsr_shell_core::json::parse(json).unwrap_or_else(|_| Json::str(json)),
     ))
 }
 

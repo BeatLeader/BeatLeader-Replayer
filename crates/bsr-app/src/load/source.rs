@@ -3,7 +3,7 @@
 
 use std::path::{Path, PathBuf};
 
-use bsr_shell::query::{self, MapQuery, MapSource, Params, ReplayQuery};
+use bsr_shell_core::query::{self, MapQuery, MapSource, Params, ReplayQuery};
 
 use super::is_url;
 

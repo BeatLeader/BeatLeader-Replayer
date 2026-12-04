@@ -238,7 +238,7 @@ impl Launch {
     fn add_opened(&mut self, opened: Vec<String>) {
         let mut files = Vec::new();
         for argument in opened {
-            if bsr_shell::deeplink::is_link(&argument) {
+            if crate::integration::deeplink::is_link(&argument) {
                 self.requests.push(Request::Url(argument));
             } else if let Some(path) = crate::integration::requests::local_path(&argument) {
                 files.push(path);

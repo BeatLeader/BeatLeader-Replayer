@@ -1,6 +1,6 @@
-use bsr_shell::hsv;
-use bsr_shell::hsvedit as e;
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
+use bsr_shell_hud::hsv;
+use bsr_shell_hud::hsvedit as e;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::config_json::{child_mut, css, remove, set, text_of};
@@ -26,7 +26,7 @@ impl HsvUi {
         let id = Id::unique(("hsv-adv-num", key));
         let focused = ui.memory(|m| m.has_focus(id));
         let shown = if value.is_finite() {
-            bsr_shell::json::js_number(value)
+            bsr_shell_core::json::js_number(value)
         } else {
             String::new()
         };
@@ -326,7 +326,7 @@ impl HsvUi {
                             0.0,
                             !ro,
                         ) {
-                            e::adv_color_alpha(&mut it, &bsr_shell::json::js_number(n));
+                            e::adv_color_alpha(&mut it, &bsr_shell_core::json::js_number(n));
                         }
                     }
                     if kind == AdvKind::Judgment {
@@ -545,7 +545,7 @@ impl HsvUi {
                     !ro,
                 ) {
                     if let Some(link) = child_mut(json, "chainLinkDisplay") {
-                        e::adv_color_alpha(link, &bsr_shell::json::js_number(n));
+                        e::adv_color_alpha(link, &bsr_shell_core::json::js_number(n));
                     }
                 }
                 *y += 34.0;
@@ -713,7 +713,7 @@ impl HsvUi {
                         error: true,
                     });
                 } else if let Some(wk) = &mut self.work {
-                    let parsed = bsr_shell::json::parse(&text)
+                    let parsed = bsr_shell_core::json::parse(&text)
                         .ok()
                         .or_else(|| r.config.as_ref().map(hsv::write_config));
                     if let Some(p) = parsed {

@@ -1,4 +1,4 @@
-//! Playlists (the pure part in bsr_shell::playlist): BeatLeader's public ones, .bplist / .bsorlist files (a map
+//! Playlists (the pure part in bsr_shell_library::playlist): BeatLeader's public ones, .bplist / .bsorlist files (a map
 //! playlist plays each map's picked BeatLeader score), and the app's own .bplist files (own_playlists).
 
 use std::collections::HashMap;
@@ -6,8 +6,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
-use bsr_shell::json::Json;
-use bsr_shell::playlist::{self as pl, Bplist, MapItem};
+use bsr_shell_core::json::Json;
+use bsr_shell_library::playlist::{self as pl, Bplist, MapItem};
 use serde_json::json;
 
 use super::playlist_entries::PlaylistRequest;
@@ -143,7 +143,7 @@ pub(super) struct PlaylistState {
 
 /// BeatLeader playlists by numeric id or guid.
 pub(super) fn playlist_url(id: &str) -> String {
-    let api = bsr_shell::sources::api_url("replayx.beatleader.com");
+    let api = bsr_shell_core::sources::api_url("replayx.beatleader.com");
     let guid = !id.bytes().all(|c| c.is_ascii_digit());
     if guid {
         format!("{api}/v2/playlist/guid/{id}")
@@ -475,7 +475,7 @@ impl App {
         } else {
             Source::Score(what)
         };
-        self.open_query(source, &bsr_shell::query::Params::default());
+        self.open_query(source, &bsr_shell_core::query::Params::default());
     }
 
     /// A load the playlist did not open leaves the panel.

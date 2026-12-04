@@ -9,7 +9,11 @@ license.workspace = true
 bsr-engine = { path = "../bsr-engine", features = ["vivify"] }
 bsr-format = { path = "../bsr-format" }
 bsr-player = { path = "../bsr-player" }
-bsr-shell = { path = "../bsr-shell" }
+bsr-shell-core = { path = "../bsr-shell-core" }
+bsr-shell-play = { path = "../bsr-shell-play" }
+bsr-shell-hud = { path = "../bsr-shell-hud" }
+bsr-shell-library = { path = "../bsr-shell-library" }
+bsr-shell-reesabers = { path = "../bsr-shell-reesabers" }
 bsr-vivify = { path = "../bsr-vivify" }
 flate2 = "1.1"
 # JPEG covers, GIF animated avatars (gif + weezl: MIT OR Apache-2.0), WebP environment screenshots (image-webp: MIT OR Apache-2.0)
@@ -17,6 +21,8 @@ image = { workspace = true, features = ["jpeg", "gif", "webp"] }
 lewton = "0.10"
 pollster.workspace = true
 serde_json = "1.0.154"
+# the app's links: WHATWG URLs
+url = "2"
 # typed JSON replies (MIT OR Apache-2.0)
 serde = { version = "1.0.229", features = ["derive"] }
 # hit sound files in settings, URI component and query encodings, random picks (all MIT OR Apache-2.0)

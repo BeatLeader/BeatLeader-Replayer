@@ -1,0 +1,9 @@
+[package]
+name = "bsr-shell-library"
+description = "The page's maps and lists (ports of web/*.js): playlists, My maps, CustomLevels lookups, SongCore hashes"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+bsr-shell-core = { path = "../bsr-shell-core" }

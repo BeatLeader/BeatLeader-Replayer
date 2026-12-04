@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use std::time::{Duration, Instant};
 
-use bsr_shell::reesabers as rs;
+use bsr_shell_reesabers::reesabers as rs;
 use egui::{pos2, vec2, Color32, Id, Rect, Sense};
 
 use crate::app::reesabers::{ReeAction, ReeView};

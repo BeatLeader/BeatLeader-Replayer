@@ -3,7 +3,7 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
-use bsr_shell::sources;
+use bsr_shell_core::sources;
 use serde::Deserialize;
 use serde_json::json;
 

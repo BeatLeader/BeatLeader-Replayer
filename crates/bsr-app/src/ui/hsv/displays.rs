@@ -1,6 +1,6 @@
-use bsr_shell::hsv;
-use bsr_shell::hsvedit::{self as e, Ctx};
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
+use bsr_shell_hud::hsv;
+use bsr_shell_hud::hsvedit::{self as e, Ctx};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Stroke, StrokeKind};
 
 use super::config_json::{list_mut, opaque, remove, rgb_bytes, set, text_of, write_color};
@@ -239,7 +239,7 @@ impl HsvUi {
                     r,
                     text,
                     color,
-                    &bsr_shell::hit_scores::hsv_text(),
+                    &bsr_shell_hud::hit_scores::hsv_text(),
                     140.0,
                     6.0,
                     Some(BG),
@@ -494,7 +494,7 @@ impl HsvUi {
                 ui.painter().text(
                     pos2(r.right() - 10.0, r.center().y),
                     Align2::RIGHT_CENTER,
-                    bsr_shell::json::js_to_fixed(v[a], 2),
+                    bsr_shell_core::json::js_to_fixed(v[a], 2),
                     font(12.0, Weight::Regular),
                     style::DIM,
                 );

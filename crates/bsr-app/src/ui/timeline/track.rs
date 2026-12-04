@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use bsr_shell::settings::Settings;
+use bsr_shell_core::settings::Settings;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::Bookmark;

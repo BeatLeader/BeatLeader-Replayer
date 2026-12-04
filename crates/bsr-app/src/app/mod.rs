@@ -5,10 +5,10 @@ use std::sync::{Arc, OnceLock};
 use std::time::Instant;
 
 use bsr_player::Player;
-use bsr_shell::camera::Cameras;
-use bsr_shell::json::Json;
-use bsr_shell::settings::Settings;
-use bsr_shell::settings_apply::Applier;
+use bsr_shell_core::json::Json;
+use bsr_shell_core::settings::Settings;
+use bsr_shell_play::camera::Cameras;
+use bsr_shell_play::settings_apply::Applier;
 use serde_json::{json, Value};
 
 use crate::audio::hit_sounds::HitSounds;
@@ -225,7 +225,7 @@ pub struct App {
     spectrogram: Option<Spectrogram>,
     pub store: crate::store::Store,
     pub precision: [[u32; 2]; 2],
-    wheel_steps: bsr_shell::mapview::WheelSteps,
+    wheel_steps: bsr_shell_play::mapview::WheelSteps,
     leaderboard_page: u32,
     leaderboards: Leaderboards,
     local_hash: Option<LocalHash>,

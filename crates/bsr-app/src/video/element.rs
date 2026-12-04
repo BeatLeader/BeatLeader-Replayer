@@ -77,8 +77,12 @@ impl VideoElement {
             .then(|| f64::from(self.width) / f64::from(self.height))
     }
 
-    pub(crate) fn element(&self, youtube: bool, preload_auto: bool) -> bsr_shell::cinema::Element {
-        bsr_shell::cinema::Element {
+    pub(crate) fn element(
+        &self,
+        youtube: bool,
+        preload_auto: bool,
+    ) -> bsr_shell_play::cinema::Element {
+        bsr_shell_play::cinema::Element {
             youtube,
             ready: self.ready,
             playing: !self.paused,

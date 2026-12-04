@@ -1,6 +1,6 @@
 use std::time::{Duration, Instant};
 
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
 
 use super::{apply_no_indirect_draws, limits, report};
 use crate::app::App;

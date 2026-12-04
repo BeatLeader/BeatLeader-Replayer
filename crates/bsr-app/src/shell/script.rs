@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::str::FromStr;
 
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
 use winit::event::TouchPhase;
 use winit::keyboard::KeyCode;
 
@@ -213,7 +213,7 @@ impl UiAction {
             "set" => UiAction::Set(arg.split_once('=').map(|(key, value)| {
                 (
                     key.to_owned(),
-                    bsr_shell::json::parse(value).unwrap_or_else(|_| Json::str(value)),
+                    bsr_shell_core::json::parse(value).unwrap_or_else(|_| Json::str(value)),
                 )
             })),
             "uishot" => UiAction::UiShot(home_path(arg)),

@@ -1,6 +1,6 @@
 //! The Map view tab's Notes choice and Zen Mode's walls.
 
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
 use serde_json::json;
 
 use super::App;
@@ -10,7 +10,9 @@ use crate::ui::NotesChoice;
 
 impl App {
     pub(super) fn zen_walls_code(&self) -> u32 {
-        bsr_shell::query::zen_walls_code(self.settings.get(keys::ZEN_WALLS).and_then(Json::as_str))
+        bsr_shell_core::query::zen_walls_code(
+            self.settings.get(keys::ZEN_WALLS).and_then(Json::as_str),
+        )
     }
 
     pub(super) fn notes_choice(&self) -> NotesChoice {

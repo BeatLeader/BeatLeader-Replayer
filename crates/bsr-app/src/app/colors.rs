@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use std::sync::OnceLock;
 
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -45,11 +45,11 @@ impl App {
         self.applier.profile[index] = value.clone();
         let colors = self.applier.colors(&self.settings);
         self.dispatch(vec![colors]);
-        self.event("profileColor", json!({"key": bsr_shell::settings_apply::PROFILE_KEYS[index], "value": value, "applies": self.applier.profile_applies(&self.settings)}));
+        self.event("profileColor", json!({"key": bsr_shell_play::settings_apply::PROFILE_KEYS[index], "value": value, "applies": self.applier.profile_applies(&self.settings)}));
     }
 
     pub(super) fn reset_colors(&mut self) {
-        for (key, value) in bsr_shell::settings_apply::colors_reset_values() {
+        for (key, value) in bsr_shell_play::settings_apply::colors_reset_values() {
             self.settings.write(key, Json::str(value));
         }
         self.applier.profile = Default::default();

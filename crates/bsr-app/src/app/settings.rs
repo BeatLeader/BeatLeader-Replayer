@@ -1,5 +1,5 @@
-use bsr_shell::json::Json;
-use bsr_shell::settings_apply::{brighten, Call, SCHEME_KEYS};
+use bsr_shell_core::json::Json;
+use bsr_shell_play::settings_apply::{brighten, Call, SCHEME_KEYS};
 
 use super::colors::color_schemes;
 use super::App;
@@ -125,7 +125,7 @@ impl App {
     fn call(&mut self, call: Call) {
         let p = &mut self.player;
         let f = |x: f64| x as f32;
-        let u = bsr_shell::json::to_uint32;
+        let u = bsr_shell_core::json::to_uint32;
         match call {
             Call::SetFpv {
                 z_offset,
@@ -234,7 +234,7 @@ impl App {
                 pan_y,
             } => p.set_side_view(u(index), enabled, f(frustum), f(far), f(pan_x), f(pan_y)),
             Call::SetSideViewFullscreen(i) => {
-                p.set_side_view_fullscreen(bsr_shell::json::to_int32(i))
+                p.set_side_view_fullscreen(bsr_shell_core::json::to_int32(i))
             }
             Call::SetChroma {
                 events_disabled,

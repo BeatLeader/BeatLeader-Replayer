@@ -1,4 +1,4 @@
-use bsr_shell::settings::Settings;
+use bsr_shell_core::settings::Settings;
 
 pub fn format_seconds(time: f64) -> String {
     let time = if time.is_finite() && time >= 0.0 {

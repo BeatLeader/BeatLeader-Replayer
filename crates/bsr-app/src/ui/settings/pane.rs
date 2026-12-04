@@ -1,4 +1,4 @@
-use bsr_shell::settings::Settings;
+use bsr_shell_core::settings::Settings;
 use egui::vec2;
 
 use super::panes::{self, Item};

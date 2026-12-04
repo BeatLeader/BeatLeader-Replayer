@@ -2,9 +2,9 @@
 
 use std::sync::Arc;
 
-use bsr_shell::json::{js_number, Json};
-use bsr_shell::query::Params;
-use bsr_shell::reesabers::{self as rs, PlayerSetup, Setup};
+use bsr_shell_core::json::{js_number, Json};
+use bsr_shell_core::query::Params;
+use bsr_shell_reesabers::reesabers::{self as rs, PlayerSetup, Setup};
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -61,7 +61,7 @@ struct Owner {
 }
 
 fn to_json(v: &Value) -> Json {
-    bsr_shell::json::parse(&v.to_string()).unwrap_or(Json::Null)
+    bsr_shell_core::json::parse(&v.to_string()).unwrap_or(Json::Null)
 }
 
 /// A failure's HTTP status, else its message.

@@ -1,4 +1,4 @@
-use bsr_shell::query;
+use bsr_shell_core::query;
 use egui::Color32;
 
 const DIFFICULTY_COLORS: [(&str, Color32); 5] = [

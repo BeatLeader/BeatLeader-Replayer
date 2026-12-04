@@ -3,7 +3,7 @@
 
 use std::path::PathBuf;
 
-use bsr_shell::json::{self, Json};
+use bsr_shell_core::json::{self, Json};
 
 pub struct Store {
     path: Option<PathBuf>,

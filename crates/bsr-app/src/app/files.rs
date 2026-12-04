@@ -107,7 +107,7 @@ impl App {
                 return false;
             }
         };
-        self.open_query(source, &bsr_shell::query::Params::default());
+        self.open_query(source, &bsr_shell_core::query::Params::default());
         true
     }
 }

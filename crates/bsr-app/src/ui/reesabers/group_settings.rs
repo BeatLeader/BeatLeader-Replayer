@@ -1,5 +1,5 @@
-use bsr_shell::json::{js_number, Json};
-use bsr_shell::reesabers::{self as rs, Group, Input};
+use bsr_shell_core::json::{js_number, Json};
+use bsr_shell_reesabers::reesabers::{self as rs, Group, Input};
 use egui::{pos2, vec2, Align2, Id, Rect, Sense};
 
 use super::controls::{button, toggle, two_places};
@@ -405,7 +405,7 @@ impl ReeUi {
         self.typed_numbers.insert(id.to_owned(), text.clone());
         if resp.lost_focus() {
             self.typed_numbers.remove(id);
-            let n = bsr_shell::hsvedit::to_number(Some(&Json::Str(text)));
+            let n = bsr_shell_hud::hsvedit::to_number(Some(&Json::Str(text)));
             if n.is_finite() {
                 let nv = (n / k).clamp(lo, hi);
                 if nv != value {

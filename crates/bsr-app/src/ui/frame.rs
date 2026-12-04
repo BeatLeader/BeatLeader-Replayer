@@ -1,8 +1,8 @@
 use std::sync::atomic::Ordering::Relaxed;
 use std::time::Instant;
 
-use bsr_shell::json::Json;
-use bsr_shell::settings::Settings;
+use bsr_shell_core::json::Json;
+use bsr_shell_core::settings::Settings;
 use egui::{Id, Rect};
 
 use crate::ui::widgets::{self, Motion};

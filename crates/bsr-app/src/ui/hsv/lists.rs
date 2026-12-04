@@ -1,6 +1,6 @@
-use bsr_shell::hsv;
-use bsr_shell::hsvedit::{self as e, Ctx, ListSpec};
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
+use bsr_shell_hud::hsv;
+use bsr_shell_hud::hsvedit::{self as e, Ctx, ListSpec};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::config_json::{
@@ -418,7 +418,7 @@ impl HsvUi {
                     vals.iter()
                         .filter(|x| {
                             if l.step >= 1.0 {
-                                bsr_shell::mapview::js_round(**x) == val
+                                bsr_shell_core::json::js_round(**x) == val
                             } else {
                                 **x >= val && **x < val + l.step
                             }
@@ -852,9 +852,9 @@ impl HsvUi {
             self.typed_numbers
                 .get(key)
                 .cloned()
-                .unwrap_or_else(|| bsr_shell::json::js_number(value))
+                .unwrap_or_else(|| bsr_shell_core::json::js_number(value))
         } else {
-            bsr_shell::json::js_number(value)
+            bsr_shell_core::json::js_number(value)
         };
         let resp = field(ui, r, &mut text, id, enabled);
         self.typed_numbers.insert(key.to_owned(), text.clone());

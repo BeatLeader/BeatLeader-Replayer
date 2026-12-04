@@ -1,7 +1,7 @@
 //! The per-frame step: the video's newest frame into the engine, the sync rules, the screen.
 
-use bsr_shell::cinema::{self as c, Act, FrameIn, FrameOut, ScreenOptions};
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
+use bsr_shell_play::cinema::{self as c, Act, FrameIn, FrameOut, ScreenOptions};
 use serde_json::json;
 
 use super::config::ConfigSearch;

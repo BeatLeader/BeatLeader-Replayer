@@ -10,9 +10,9 @@ mod visual;
 
 use std::collections::HashMap;
 
-use bsr_shell::hsvedit as e;
-use bsr_shell::json::Json;
-use bsr_shell::settings::Settings;
+use bsr_shell_core::json::Json;
+use bsr_shell_core::settings::Settings;
+use bsr_shell_hud::hsvedit as e;
 
 use crate::ui::hsvpreview::Preview;
 

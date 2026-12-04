@@ -5,7 +5,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
 
-use bsr_shell::mapsfolder::{self, FolderKind, MapInfo};
+use bsr_shell_library::mapsfolder::{self, FolderKind, MapInfo};
 
 #[derive(Clone, Debug)]
 pub struct MapCard {

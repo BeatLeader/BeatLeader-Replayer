@@ -1,4 +1,4 @@
-//! Cinema / BeatSaberTheater videos (the pure parts in bsr_shell::cinema).
+//! Cinema / BeatSaberTheater videos (the pure parts in bsr_shell_play::cinema).
 //!   - The config: the map's own files, else BeatLeader's map folder mirror (when a difficulty suggests or requires
 //!     Cinema), else the BeatSaver zip's entry.
 //!   - The video: the viewer's copy beside a local map, else YouTube through BeatLeader's proxy, else a direct file;
@@ -10,8 +10,8 @@ mod config;
 mod still;
 mod tick;
 
-use bsr_shell::cinema::{self as c, ScreenOptions, Sync};
-use bsr_shell::json::{self as sj, Json};
+use bsr_shell_core::json::{self as sj, Json};
+use bsr_shell_play::cinema::{self as c, ScreenOptions, Sync};
 use serde_json::json;
 
 use super::App;

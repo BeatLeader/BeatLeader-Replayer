@@ -171,7 +171,9 @@ impl App {
         let slow = s
             .get(keys::SPEED_SLOW)
             .filter(|v| v.truthy())
-            .map_or(0.2, |v| bsr_shell::json::js_parse_float(&v.to_js_string()))
+            .map_or(0.2, |v| {
+                bsr_shell_core::json::js_parse_float(&v.to_js_string())
+            })
             .max(0.01);
         let Some(into) = self.in_miss_window(t) else {
             return self.speed.base;

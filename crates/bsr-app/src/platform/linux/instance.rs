@@ -39,7 +39,7 @@ impl Application {
         let pid = sender_pid(c, &h).await;
         let mut files = Vec::new();
         for u in uris {
-            if bsr_shell::deeplink::is_link(&u) {
+            if crate::integration::deeplink::is_link(&u) {
                 (self.deliver)(Incoming {
                     request: Request::Url(u),
                     from_pid: pid,

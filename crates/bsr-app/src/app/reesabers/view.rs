@@ -2,8 +2,8 @@
 
 use std::sync::Arc;
 
-use bsr_shell::json::{js_number, Json};
-use bsr_shell::reesabers::{self as rs, Link, Origin, PlayerSetup, Setup, Source};
+use bsr_shell_core::json::{js_number, Json};
+use bsr_shell_reesabers::reesabers::{self as rs, Link, Origin, PlayerSetup, Setup, Source};
 
 use super::{Effective, PlayerState};
 use crate::app::App;

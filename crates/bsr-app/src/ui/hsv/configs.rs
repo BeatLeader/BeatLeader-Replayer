@@ -1,7 +1,7 @@
-use bsr_shell::hsv;
-use bsr_shell::hsvedit as e;
-use bsr_shell::json::Json;
-use bsr_shell::settings::Settings;
+use bsr_shell_core::json::Json;
+use bsr_shell_core::settings::Settings;
+use bsr_shell_hud::hsv;
+use bsr_shell_hud::hsvedit as e;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::controls::{button, field};

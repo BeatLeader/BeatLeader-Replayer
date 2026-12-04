@@ -1,0 +1,84 @@
+{
+ "net": [
+  {
+   "host": "replayx.beatleader.com",
+   "api": "https://api.beatleader.com",
+   "cdn": [
+    "https://cdn.replays.beatleader.com/1-2-ExpertPlus-Standard-ABC.bsor",
+    "https://cdn.assets.beatleader.com/a.png",
+    "https://beatsaver.com/x"
+   ],
+   "links": [
+    "https://discord.beatleader.pro/1/2/replay.bsor?ex=1",
+    "https://api.beatleader.com/replay/1",
+    "https://api.beatleader.com/replay/2",
+    "https://api.beatleader.com/replay/3",
+    "https://example.com/a.bsor"
+   ]
+  },
+  {
+   "host": "replay.beatleader.xyz",
+   "api": "https://api.beatleader.xyz",
+   "cdn": [
+    "https://cdn.replays.beatleader.xyz/1-2-ExpertPlus-Standard-ABC.bsor",
+    "https://cdn.assets.beatleader.xyz/a.png",
+    "https://beatsaver.com/x"
+   ],
+   "links": [
+    "https://discord.beatleader.pro/1/2/replay.bsor?ex=1",
+    "https://api.beatleader.xyz/replay/1",
+    "https://api.beatleader.xyz/replay/2",
+    "https://api.beatleader.xyz/replay/3",
+    "https://example.com/a.bsor"
+   ]
+  },
+  {
+   "host": "replay.beatleader.net",
+   "api": "https://api.beatleader.net",
+   "cdn": [
+    "https://cdn.replays.beatleader.net/1-2-ExpertPlus-Standard-ABC.bsor",
+    "https://cdn.assets.beatleader.net/a.png",
+    "https://beatsaver.com/x"
+   ],
+   "links": [
+    "https://discord.beatleader.pro/1/2/replay.bsor?ex=1",
+    "https://api.beatleader.net/replay/1",
+    "https://api.beatleader.net/replay/2",
+    "https://api.beatleader.net/replay/3",
+    "https://example.com/a.bsor"
+   ]
+  },
+  {
+   "host": "localhost:3020",
+   "api": "https://api.beatleader.com",
+   "cdn": [
+    "https://cdn.replays.beatleader.xyz/1-2-ExpertPlus-Standard-ABC.bsor",
+    "https://cdn.assets.beatleader.xyz/a.png",
+    "https://beatsaver.com/x"
+   ],
+   "links": [
+    "https://discord.beatleader.pro/1/2/replay.bsor?ex=1",
+    "https://api.beatleader.com/replay/1",
+    "https://api.beatleader.com/replay/2",
+    "https://api.beatleader.com/replay/3",
+    "https://example.com/a.bsor"
+   ]
+  },
+  {
+   "host": "example.com",
+   "api": "https://api.beatleader.com",
+   "cdn": [
+    "https://cdn.replays.beatleader.xyz/1-2-ExpertPlus-Standard-ABC.bsor",
+    "https://cdn.assets.beatleader.xyz/a.png",
+    "https://beatsaver.com/x"
+   ],
+   "links": [
+    "https://discord.beatleader.pro/1/2/replay.bsor?ex=1",
+    "https://api.beatleader.com/replay/1",
+    "https://api.beatleader.com/replay/2",
+    "https://api.beatleader.com/replay/3",
+    "https://example.com/a.bsor"
+   ]
+  }
+ ]
+}

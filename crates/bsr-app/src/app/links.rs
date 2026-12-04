@@ -1,8 +1,8 @@
-//! beatleader-replays:// links in the running app, checked by bsr_shell::deeplink and opened as the same query would
+//! beatleader-replays:// links in the running app, checked by crate::integration::deeplink and opened as the same query would
 //! open at start; "Copy app link".
 
-use bsr_shell::camera::{CameraParams, Cameras};
-use bsr_shell::deeplink;
+use crate::integration::deeplink;
+use bsr_shell_play::camera::{CameraParams, Cameras};
 use serde_json::json;
 
 use super::App;
@@ -49,7 +49,7 @@ impl App {
                     .any(|k| params.get(k).is_some())
             })
             .map(str::to_owned);
-        self.opts.jd = bsr_shell::settings_apply::query_jd(params.get("jd"));
+        self.opts.jd = bsr_shell_play::settings_apply::query_jd(params.get("jd"));
         self.applier.query_jd = self.opts.jd;
         self.opts.whole = params.get("whole") == Some("1");
         self.opts.no_mirror = params.get("mirror") == Some("0");
@@ -61,7 +61,7 @@ impl App {
         }
         let speed = params
             .get("speed")
-            .map(bsr_shell::json::js_parse_float)
+            .map(bsr_shell_core::json::js_parse_float)
             .filter(|s| (0.0..=200.0).contains(s));
         self.speed.from_url = speed.is_some();
         if let Some(speed) = speed {
@@ -78,9 +78,9 @@ impl App {
             }
         }
         // The link's view as page values, never saved.
-        let view = bsr_shell::query::view_of(params);
-        for (key, value) in bsr_shell::query::view_page(&view) {
-            bsr_shell::json::obj_set(&mut self.settings.page, &key, value);
+        let view = bsr_shell_core::query::view_of(params);
+        for (key, value) in bsr_shell_core::query::view_page(&view) {
+            bsr_shell_core::json::obj_set(&mut self.settings.page, &key, value);
         }
         self.zen = view.zen;
         self.opts.view = view;
@@ -94,7 +94,7 @@ impl App {
         self.open_query(source.clone(), params);
         if let Some(playlist) = params
             .get("playlist")
-            .and_then(bsr_shell::query::parse_playlist_id)
+            .and_then(bsr_shell_core::query::parse_playlist_id)
             .filter(|_| !matches!(source, Source::Playlist(_)))
         {
             if let Source::Score(id) = &source {

@@ -1,6 +1,6 @@
 #[test]
 fn reads_the_page_panes() {
-    let defaults = bsr_shell::settings::defaults(true);
+    let defaults = bsr_shell_core::settings::defaults(true);
     let is_setting = |k: &str| defaults.iter().any(|(d, _)| d == k);
     let panes = super::parse(super::INDEX_HTML, &is_setting);
     let ids: Vec<&str> = panes.iter().map(|p| p.tab.id()).collect();
@@ -96,7 +96,7 @@ fn reads_the_page_panes() {
     );
     for c in cells {
         assert!(
-            bsr_shell::settings_apply::PROFILE_KEYS.contains(&c.key),
+            bsr_shell_play::settings_apply::PROFILE_KEYS.contains(&c.key),
             "{}",
             c.key
         );
@@ -125,7 +125,7 @@ fn hint_parts_end_with_their_tags() {
 #[test]
 fn shows_the_trail_rows_by_type() {
     use super::{Control, Item};
-    let defaults = bsr_shell::settings::defaults(true);
+    let defaults = bsr_shell_core::settings::defaults(true);
     let is_setting = |k: &str| defaults.iter().any(|(d, _)| d == k);
     let panes = super::parse(super::INDEX_HTML, &is_setting);
     let sabers = &panes
@@ -248,7 +248,7 @@ fn zen_rows_and_objects() {
             && !Only::Preview.shows(false, false)
             && Only::Replay.shows(false, false)
     );
-    let defaults = bsr_shell::settings::panel_defaults(true);
+    let defaults = bsr_shell_core::settings::panel_defaults(true);
     let is_setting = |k: &str| defaults.iter().any(|(d, _)| d == k);
     let panes = super::parse(super::INDEX_HTML, &is_setting);
     let player = &panes
@@ -271,7 +271,7 @@ fn zen_rows_and_objects() {
             _ => None,
         })
         .collect();
-    assert_eq!(keys, bsr_shell::query::OBJECT_KINDS.map(|k| k.1));
+    assert_eq!(keys, bsr_shell_core::query::OBJECT_KINDS.map(|k| k.1));
 }
 
 #[test]

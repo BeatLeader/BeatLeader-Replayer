@@ -465,7 +465,7 @@ impl Ui {
                         }
                     }
                     let (f1, f2) = (font(13.0, Weight::Semibold), font(12.0, Weight::Regular));
-                    let age = bsr_shell::mapsfolder::ago(c.modified, now);
+                    let age = bsr_shell_library::mapsfolder::ago(c.modified, now);
                     let aw = widgets::text_width(ui, &age, &f2);
                     ui.painter().text(pos2(r.right() - 10.0, r.top() + 14.0), Align2::RIGHT_CENTER, &age, f2.clone(), style::FAINT);
                     let tx = cover.right() + 10.0;
@@ -474,7 +474,7 @@ impl Ui {
                         Some(info) => {
                             let song = if info.sub.is_empty() { info.song.clone() } else { format!("{} {}", info.song, info.sub) };
                             let by = [info.artist.as_str(), info.mapper.as_str()].iter().filter(|s| !s.is_empty()).copied().collect::<Vec<_>>().join(" · ");
-                            (song, by, Some(bsr_shell::mapsfolder::badges(info)))
+                            (song, by, Some(bsr_shell_library::mapsfolder::badges(info)))
                         }
                         None => (c.folder.clone(), "The Info.dat does not read".to_owned(), None),
                     };

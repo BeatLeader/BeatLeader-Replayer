@@ -1,6 +1,6 @@
 use std::path::PathBuf;
 
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
 use serde_json::json;
 
 use super::{App, VIVIFY_VIDEO_SETTLE_FRAMES};
@@ -61,7 +61,7 @@ impl App {
             if key == keys::SHOW_HUD && self.opts.shot_hud {
                 continue;
             }
-            bsr_shell::json::obj_set(&mut self.settings.page, key, value);
+            bsr_shell_core::json::obj_set(&mut self.settings.page, key, value);
         }
         let changed = self.settings.relayer();
         self.apply_changed(changed);

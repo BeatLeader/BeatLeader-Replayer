@@ -1,4 +1,4 @@
-use bsr_shell::query::{DifficultySet, Pick};
+use bsr_shell_core::query::{DifficultySet, Pick};
 
 use crate::ui::{cards, extras, links, mapview, timeline, AddTarget, MapSettingsView, NotesChoice};
 

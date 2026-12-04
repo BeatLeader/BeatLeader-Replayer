@@ -1,5 +1,5 @@
-// The fixtures of crates/bsr-shell's tests (the JS stays the reference): what the page's own modules compute, written
-// to crates/bsr-shell/tests/fixtures/js*.json for the Rust ports to match.
+// The fixtures of the bsr-shell-* crates' tests and bsr-app's deeplink tests (the JS stays the reference): what the
+// page's own modules compute, written to crates/<crate>/tests/fixtures/js*.json for the Rust ports to match.
 //   node tools/shell-fixtures.mjs            (writes the fixtures)
 //   node tools/shell-fixtures.mjs --check    (exit 1 when a fixture differs from what the JS computes now)
 // Module-private code is taken from the files' source text and evaluated as it is.
@@ -9,16 +9,19 @@ import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.join(HERE, '..');
-const OUT = path.join(ROOT, 'crates', 'bsr-shell', 'tests', 'fixtures', 'js.json');
-const OUT_SHELL = path.join(ROOT, 'crates', 'bsr-shell', 'tests', 'fixtures', 'js-shell.json');
-const OUT_HUD = path.join(ROOT, 'crates', 'bsr-shell', 'tests', 'fixtures', 'js-hud.json');
-const OUT_MAPVIEW = path.join(ROOT, 'crates', 'bsr-shell', 'tests', 'fixtures', 'js-mapview.json');
-const OUT_MAPSETTINGS = path.join(ROOT, 'crates', 'bsr-shell', 'tests', 'fixtures', 'js-mapsettings.json');
-const OUT_HSV = path.join(ROOT, 'crates', 'bsr-shell', 'tests', 'fixtures', 'js-hsv.json');
-const OUT_PLAYLIST = path.join(ROOT, 'crates', 'bsr-shell', 'tests', 'fixtures', 'js-playlist.json');
-const OUT_CINEMA = path.join(ROOT, 'crates', 'bsr-shell', 'tests', 'fixtures', 'js-cinema.json');
-const OUT_DEEPLINK = path.join(ROOT, 'crates', 'bsr-shell', 'tests', 'fixtures', 'js-deeplink.json');
-const OUT_REESABERS = path.join(ROOT, 'crates', 'bsr-shell', 'tests', 'fixtures', 'js-reesabers.json');
+const fixtures = crate => path.join(ROOT, 'crates', crate, 'tests', 'fixtures');
+const OUT_NET = path.join(fixtures('bsr-shell-core'), 'js-net.json');
+const OUT_HITSOUNDS = path.join(fixtures('bsr-shell-play'), 'js-hitsounds.json');
+const OUT_SHELL = path.join(fixtures('bsr-shell-play'), 'js-shell.json');
+const OUT_MAPVIEW = path.join(fixtures('bsr-shell-play'), 'js-mapview.json');
+const OUT_MAPSETTINGS = path.join(fixtures('bsr-shell-play'), 'js-mapsettings.json');
+const OUT_CINEMA = path.join(fixtures('bsr-shell-play'), 'js-cinema.json');
+const OUT_HUD = path.join(fixtures('bsr-shell-hud'), 'js-hud.json');
+const OUT_HSV = path.join(fixtures('bsr-shell-hud'), 'js-hsv.json');
+const OUT_PLAYLIST = path.join(fixtures('bsr-shell-library'), 'js-playlist.json');
+const OUT_MAPSFOLDER = path.join(fixtures('bsr-shell-library'), 'js-mapsfolder.json');
+const OUT_REESABERS = path.join(fixtures('bsr-shell-reesabers'), 'js-reesabers.json');
+const OUT_DEEPLINK = path.join(fixtures('bsr-app'), 'js-deeplink.json');
 
 // net.js, with a stand-in `location` per site host
 globalThis.location = {hostname: 'replayx.beatleader.com', host: 'replayx.beatleader.com', href: 'https://replayx.beatleader.com/', origin: 'https://replayx.beatleader.com'};
@@ -70,11 +73,10 @@ for (const n of [1, 2, 4, 10]) {
 	picks.push({n, sequence: seq});
 }
 const curves = [0.05, 0.7, 1.5].map(d => ({duration: d, values: Array.from(missCurve(d))}));
-const fixture = {net: netCases, draws, picks, curves};
 
 const {shell, counts} = await shellFixtures();
 const {hud, hudCounts} = await hudFixtures();
-const {mapview, mapviewCounts} = await mapViewFixtures();
+const {mapview, mapviewCounts, mapsfolder, mapsfolderCounts} = await mapViewFixtures();
 const {mapsettings, mapsettingsCounts} = await mapSettingsFixtures();
 const {hsvEdit, hsvEditCounts} = await hsvEditFixtures();
 const {playlist, playlistCounts} = await playlistFixtures();
@@ -82,10 +84,12 @@ const {cinema, cinemaCounts} = await cinemaFixtures();
 const {deeplink, deeplinkCounts} = await deeplinkFixtures();
 const {reesabers, reesabersCounts} = await reesabersFixtures();
 const outputs = [
-	[OUT, JSON.stringify(fixture, null, 1) + '\n', `${netCases.length} hosts, ${draws.length} draws, ${picks.length} pickers, ${curves.length} curves`],
+	[OUT_NET, JSON.stringify({net: netCases}, null, 1) + '\n', `${netCases.length} hosts`],
+	[OUT_HITSOUNDS, JSON.stringify({draws, picks, curves}, null, 1) + '\n', `${draws.length} draws, ${picks.length} pickers, ${curves.length} curves`],
 	[OUT_SHELL, compact(shell) + '\n', counts],
 	[OUT_HUD, compact(hud) + '\n', hudCounts],
 	[OUT_MAPVIEW, compact(mapview) + '\n', mapviewCounts],
+	[OUT_MAPSFOLDER, compact(mapsfolder) + '\n', mapsfolderCounts],
 	[OUT_MAPSETTINGS, compact(mapsettings) + '\n', mapsettingsCounts],
 	[OUT_HSV, compact(hsvEdit) + '\n', hsvEditCounts],
 	[OUT_PLAYLIST, compact(playlist) + '\n', playlistCounts],
@@ -1153,8 +1157,12 @@ async function mapViewFixtures() {
 	const filters = queries.map(q => [q, cards.map(c => F.matchesFilter(c, q))]);
 	const now = Date.UTC(2026, 10, 21, 12, 0, 0);
 	const agos = [0, 1000, 59999, 60000, 3599999, 3600000, 86399999, 86400000, 86400000 * 59, 86400000 * 60, 86400000 * 400, -5000].map(d => [now - d, now, F.ago(now - d, now)]);
-	const out = {clamp, scale, stored, steps, wheel, lookups, labels, colors, kinds, infos, cards, filters, agos};
-	return {mapview: out, mapviewCounts: `${clamp.length} values, ${steps.length} beat steps, ${wheel.length} wheel runs, ${lookups.length} bookmark lookups, ${labels.length} label rows, ${infos.length} Info.dat summaries, ${filters.length} filters`};
+	return {
+		mapview: {clamp, scale, stored, steps, wheel, lookups, labels, colors},
+		mapviewCounts: `${clamp.length} values, ${steps.length} beat steps, ${wheel.length} wheel runs, ${lookups.length} bookmark lookups, ${labels.length} label rows`,
+		mapsfolder: {kinds, infos, cards, filters, agos},
+		mapsfolderCounts: `${infos.length} Info.dat summaries, ${filters.length} filters`,
+	};
 }
 
 // map-settings.js -> js-mapsettings.json: mapRequest on map-settings-tests.mjs's requests and more, each on several

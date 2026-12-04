@@ -92,7 +92,7 @@ struct MapDifficulty {
 
 /// The most viewed replays of the past 14 days' scores (list 0), the most played maps of the past 7 days (list 1).
 fn trending_url(which: usize) -> String {
-    let api = bsr_shell::sources::api_url("replayx.beatleader.com");
+    let api = bsr_shell_core::sources::api_url("replayx.beatleader.com");
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs()) as i64;
@@ -109,15 +109,15 @@ fn compact_count(n: f64) -> String {
     if n >= 1e6 {
         format!(
             "{}M",
-            bsr_shell::json::js_to_fixed(n / 1e6, if n >= 1e7 { 0 } else { 1 })
+            bsr_shell_core::json::js_to_fixed(n / 1e6, if n >= 1e7 { 0 } else { 1 })
         )
     } else if n >= 1e3 {
         format!(
             "{}k",
-            bsr_shell::json::js_to_fixed(n / 1e3, if n >= 1e4 { 0 } else { 1 })
+            bsr_shell_core::json::js_to_fixed(n / 1e3, if n >= 1e4 { 0 } else { 1 })
         )
     } else {
-        bsr_shell::json::js_number(n)
+        bsr_shell_core::json::js_number(n)
     }
 }
 
@@ -137,7 +137,10 @@ fn score_item(score: TrendingScore) -> StartItem {
         mode: leaderboard.difficulty.mode_name,
         player: player.name,
         acc: if accuracy > 0.0 {
-            format!("{}%", bsr_shell::json::js_to_fixed(accuracy * 100.0, 2))
+            format!(
+                "{}%",
+                bsr_shell_core::json::js_to_fixed(accuracy * 100.0, 2)
+            )
         } else {
             String::new()
         },

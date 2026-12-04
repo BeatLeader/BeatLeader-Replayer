@@ -75,7 +75,7 @@ impl Data {
     fn locate(&self, name: &str, local: &Path) -> Location {
         match &self.dir {
             Some(dir) => Location::File(dir.join(local)),
-            None => Location::Url(bsr_shell::sources::data_url(name)),
+            None => Location::Url(bsr_shell_core::sources::data_url(name)),
         }
     }
 

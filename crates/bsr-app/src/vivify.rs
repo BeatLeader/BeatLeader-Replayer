@@ -8,7 +8,7 @@ use std::sync::mpsc::{channel, Receiver, Sender};
 use std::time::Instant;
 
 use bsr_player::Player;
-use bsr_shell::sources;
+use bsr_shell_core::sources;
 use serde::Deserialize;
 use serde_json::Value;
 

@@ -1,6 +1,6 @@
-use bsr_shell::hsv;
-use bsr_shell::hsvedit::{self as e, Ctx, Item, StyleValue};
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
+use bsr_shell_hud::hsv;
+use bsr_shell_hud::hsvedit::{self as e, Ctx, Item, StyleValue};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::config_json::{child_mut, opaque, remove, rgb_bytes, set, text_of, write_color};

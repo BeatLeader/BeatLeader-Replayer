@@ -1,4 +1,4 @@
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
 use serde_json::json;
 
 use super::startup::fetch_data;

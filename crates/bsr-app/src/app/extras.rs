@@ -1,6 +1,6 @@
 //! Home, the page link, the keys' toggles and steps.
 
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
 use serde_json::json;
 
 use super::random_replay::Random;
@@ -171,8 +171,8 @@ impl App {
 
     /// The master by 0.05 (fine: 0.025).
     pub fn volume_step(&mut self, up: bool, fine: bool) {
-        let master = bsr_shell::settings_apply::volume_levels(&self.settings).master;
-        let volume = bsr_shell::settings_apply::step_volume(master, up, fine);
+        let master = bsr_shell_play::settings_apply::volume_levels(&self.settings).master;
+        let volume = bsr_shell_play::settings_apply::step_volume(master, up, fine);
         self.apply(Action::Volume(VolumeKey::Master, volume));
         self.notify(
             &format!("Volume: {}%", (volume * 100.0).round()),
@@ -185,7 +185,7 @@ impl App {
         match self.muted_volume.take() {
             None => {
                 self.muted_volume =
-                    Some(bsr_shell::settings_apply::volume_levels(&self.settings).master);
+                    Some(bsr_shell_play::settings_apply::volume_levels(&self.settings).master);
                 self.apply(Action::Volume(VolumeKey::Master, 0.0));
                 self.notify("Muted", Some(Icon::VolumeMute));
             }

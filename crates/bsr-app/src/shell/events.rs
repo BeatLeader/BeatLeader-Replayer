@@ -252,7 +252,7 @@ impl Shell {
             ),
             MouseScrollDelta::PixelDelta(p) => (-p.x / self.scale, -p.y / self.scale),
         };
-        let wheel = bsr_shell::mapview::Wheel {
+        let wheel = bsr_shell_play::mapview::Wheel {
             delta_y,
             delta_x,
             shift,

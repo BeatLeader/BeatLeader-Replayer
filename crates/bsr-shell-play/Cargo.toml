@@ -1,0 +1,12 @@
+[package]
+name = "bsr-shell-play"
+description = "The page's playback logic (ports of web/*.js): settings changes, the camera, a map's settings, the map view, the song clock, hit sounds, Cinema"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+bsr-shell-core = { path = "../bsr-shell-core" }
+
+[dev-dependencies]
+serde_json = "1.0.154"

@@ -1,6 +1,6 @@
 use std::str::FromStr;
 
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VolumeKey {

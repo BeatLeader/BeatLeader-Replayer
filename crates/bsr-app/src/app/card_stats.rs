@@ -1,6 +1,6 @@
 //! The map card's statistics lines, as the website's leaderboard page lists them.
 
-use bsr_shell::json::js_to_fixed;
+use bsr_shell_core::json::js_to_fixed;
 use serde_json::Value;
 
 use super::cards::{number, BoardStats};

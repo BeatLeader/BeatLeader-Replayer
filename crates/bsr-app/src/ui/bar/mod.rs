@@ -2,7 +2,7 @@ mod chips;
 mod picker;
 mod popover;
 
-use bsr_shell::settings::Settings;
+use bsr_shell_core::settings::Settings;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke};
 
 pub use popover::Popover;
@@ -288,7 +288,7 @@ impl Ui {
     }
 
     fn volume_button(&mut self, ui: &egui::Ui, row: &BarRow, rx: &mut f32, s: &Settings) -> Rect {
-        let master = bsr_shell::settings_apply::volume_levels(s).master;
+        let master = bsr_shell_play::settings_apply::volume_levels(s).master;
         let (rect, clicked) = self.right_button(
             ui,
             row,
@@ -324,7 +324,7 @@ impl Ui {
         );
         let slowed = view
             .slowed
-            .map(|s| format!(" → {}x", bsr_shell::json::js_number(s)));
+            .map(|s| format!(" → {}x", bsr_shell_core::json::js_number(s)));
         let slowed_font = font(11.0, Weight::Regular);
         let slowed_w = slowed
             .as_ref()
@@ -392,7 +392,7 @@ impl Ui {
     }
 
     fn hidden_objects_pill(&mut self, ui: &egui::Ui, row: &BarRow, rx: &mut f32, view: &View) {
-        let list = if view.hidden.len() == bsr_shell::query::OBJECT_KINDS.len() {
+        let list = if view.hidden.len() == bsr_shell_core::query::OBJECT_KINDS.len() {
             "All objects".to_owned()
         } else {
             view.hidden

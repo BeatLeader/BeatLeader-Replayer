@@ -1,6 +1,6 @@
-use bsr_shell::json::Json;
-use bsr_shell::settings::Settings;
-use bsr_shell::settings_apply::{
+use bsr_shell_core::json::Json;
+use bsr_shell_core::settings::Settings;
+use bsr_shell_play::settings_apply::{
     gradient_css_stops, parse_stops, preset_of, GRADIENT_PRESETS, MAX_STOPS, MIN_GRADIENT_STOPS,
 };
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
@@ -153,7 +153,7 @@ impl Ui {
                     .interact(sw, Id::unique("hl-swatch").with(key), Sense::CLICK)
                     .on_hover_text(format!(
                         "{} (click to edit)",
-                        bsr_shell::settings_apply::gradient_name(s.get(&gradient_key))
+                        bsr_shell_play::settings_apply::gradient_name(s.get(&gradient_key))
                     ));
                 paint_gradient(ui, sw, &stops);
                 ui.painter().rect_stroke(

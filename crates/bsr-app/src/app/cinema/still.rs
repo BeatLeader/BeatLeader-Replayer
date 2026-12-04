@@ -3,7 +3,7 @@
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::Arc;
 
-use bsr_shell::cinema::Still;
+use bsr_shell_play::cinema::Still;
 use serde_json::json;
 
 use crate::app::App;

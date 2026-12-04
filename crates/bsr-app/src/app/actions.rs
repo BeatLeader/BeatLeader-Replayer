@@ -1,5 +1,5 @@
-use bsr_shell::json::Json;
-use bsr_shell::query::Params;
+use bsr_shell_core::json::Json;
+use bsr_shell_core::query::Params;
 use serde_json::json;
 
 use super::{App, CACHE_CAP_KEY, UI_ZOOM_KEY, VSYNC_KEY};
@@ -76,7 +76,7 @@ impl App {
             A::HsvImportShared => self.hsv_import_shared(),
             A::HsvExport => self.hsv_export(),
             A::HsvStats => self.hsv_stats_step(),
-            A::PlaylistOpen(text) => match bsr_shell::query::parse_playlist_id(&text) {
+            A::PlaylistOpen(text) => match bsr_shell_core::query::parse_playlist_id(&text) {
                 Some(id) => self.playlist_open(&id),
                 None => self.notify("Not a BeatLeader playlist id or link", Some(Icon::ListUl)),
             },
@@ -128,10 +128,10 @@ impl App {
 
     /// Stored clamped, as a string.
     fn set_volume(&mut self, key: VolumeKey, value: f64) {
-        let clamped = bsr_shell::settings_apply::clamp01(value);
+        let clamped = bsr_shell_play::settings_apply::clamp01(value);
         self.set(
             key.setting(),
-            Json::str(&bsr_shell::json::js_number(clamped)),
+            Json::str(&bsr_shell_core::json::js_number(clamped)),
         );
     }
 

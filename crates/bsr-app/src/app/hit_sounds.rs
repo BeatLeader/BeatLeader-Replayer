@@ -4,8 +4,8 @@ use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig, STAN
 use base64::engine::DecodePaddingMode;
 use base64::{alphabet, Engine};
 use bsr_player::Player;
-use bsr_shell::hitplan::Choice;
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
+use bsr_shell_play::hitplan::Choice;
 use serde_json::json;
 
 use super::startup::fetch_data;

@@ -41,7 +41,8 @@ Tests: `cargo test --release --workspace`, and `node tools/<name>-tests.mjs` for
 | `crates/bsr-vivify`                       | Vivify bundles: reading them and converting their shaders                |
 | `crates/bsr-player`                       | The player the page and the app share                                    |
 | `crates/bsr-web`, `crates/bsr-vivify-web` | The page's wasm modules                                                  |
-| `crates/bsr-app`, `crates/bsr-shell`      | The native app                                                           |
+| `crates/bsr-app`                          | The native app                                                           |
+| `crates/bsr-shell-*`                      | The page's logic in Rust (core, play, hud, library, reesabers)           |
 | `crates/bsr-format`, `crates/bsr-pack`    | File formats: replays, maps, environment packs                           |
 | `crates/bsr-classic`                      | The classic stage's pack                                                 |
 | `crates/bsr-shot`, `crates/bsr-native`    | Headless rendering for comparisons with the game                         |

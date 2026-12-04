@@ -1,4 +1,4 @@
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
 use egui::{pos2, vec2, Id, Rect, Sense};
 
 use super::rows::{control_rect, PaneCtx};

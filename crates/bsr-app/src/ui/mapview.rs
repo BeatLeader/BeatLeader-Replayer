@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use bsr_shell::mapview;
+use bsr_shell_play::mapview;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::icons::Icon;
@@ -535,13 +535,13 @@ impl Ui {
                             ui.painter().circle_filled(av.center(), 13.0, rgba(255, 255, 255, 0.06));
                         }
                     }
-                    let pp_text = if s.pp > 0.0 { format!("{}pp", bsr_shell::json::js_to_fixed(s.pp, 2)) } else { String::new() };
+                    let pp_text = if s.pp > 0.0 { format!("{}pp", bsr_shell_core::json::js_to_fixed(s.pp, 2)) } else { String::new() };
                     let ppf = font(12.0, Weight::Regular);
                     let pp_w = text_width(ui, &pp_text, &ppf).max(64.0);
                     let pp_right = r.right() - 8.0;
                     ui.painter().text(pos2(pp_right, line1), Align2::RIGHT_CENTER, &pp_text, ppf, Color32::from_rgb(0xa8, 0xb1, 0xff));
                     let accf = font(13.0, Weight::Semibold);
-                    let acc = format!("{}%", bsr_shell::json::js_to_fixed(s.accuracy * 100.0, 2));
+                    let acc = format!("{}%", bsr_shell_core::json::js_to_fixed(s.accuracy * 100.0, 2));
                     let fc_w = if s.fc { text_width(ui, " FC", &font(10.0, Weight::Bold)) } else { 0.0 };
                     let acc_right = pp_right - pp_w - 8.0;
                     if s.fc {

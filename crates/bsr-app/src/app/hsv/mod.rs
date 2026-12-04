@@ -1,4 +1,4 @@
-//! The Hit scores tab's configs (the pure parts in bsr_shell::hsvedit): the viewer's own configs in the
+//! The Hit scores tab's configs (the pure parts in bsr_shell_hud::hsvedit): the viewer's own configs in the
 //! hitScoreConfigs setting ({id, name, config, updated, from}), selected as "local:<id>"; imports, exports, deletes
 //! with Undo, and the replay's cuts for the editor's histograms.
 
@@ -7,8 +7,8 @@ mod stats;
 
 use std::sync::Arc;
 
-use bsr_shell::hsvedit;
-use bsr_shell::json::{obj_set, Json};
+use bsr_shell_core::json::{obj_set, Json};
+use bsr_shell_hud::hsvedit;
 use serde_json::json;
 
 use super::App;
@@ -314,7 +314,7 @@ impl App {
         let name = text_of(&entry, "name");
         let usable = entry
             .get("config")
-            .map(bsr_shell::hsv::load_config)
+            .map(bsr_shell_hud::hsv::load_config)
             .is_some_and(|r| r.usable);
         let has_config = entry.get("config").is_some_and(Json::truthy);
         format!(

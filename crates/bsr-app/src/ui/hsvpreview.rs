@@ -2,8 +2,8 @@
 //! drawn from the game's Teko-Medium SDF atlas. The SDF becomes coverage as the page makes it (TMP's edge at
 //! 0.5 - weight, saturate((a - edge) * 3 + 0.5)), one texture per weight with HSV's %d arrows in a band above the atlas.
 
-use bsr_shell::hit_scores::{self, ARROW_BAND};
-use bsr_shell::tmp_text::{text_quads, TextOpts, TmpFont};
+use bsr_shell_hud::hit_scores::{self, ARROW_BAND};
+use bsr_shell_hud::tmp_text::{text_quads, TextOpts, TmpFont};
 use egui::epaint::{Mesh, Vertex, WHITE_UV};
 use egui::{pos2, Color32, Painter, Pos2, Rect, TextureHandle, TextureOptions};
 

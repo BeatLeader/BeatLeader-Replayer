@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use bsr_shell::songclock::Voice;
+use bsr_shell_play::songclock::Voice;
 
 use super::{Mixer, CHUNK};
 use crate::audio::dsp::{Kernel, Source, Wsola};

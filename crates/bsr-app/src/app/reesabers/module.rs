@@ -3,8 +3,8 @@
 use std::sync::{Arc, Mutex};
 
 use bsr_engine::ext::{ExtBridge, LibraryBridge};
-use bsr_shell::json::{js_number, to_uint32, Json};
-use bsr_shell::reesabers::{self as rs, Applied, Link, Op, Outcome, Planned, Setup};
+use bsr_shell_core::json::{js_number, to_uint32, Json};
+use bsr_shell_reesabers::reesabers::{self as rs, Applied, Link, Op, Outcome, Planned, Setup};
 use serde_json::{json, Value};
 
 use super::view::text_of;
@@ -76,7 +76,7 @@ fn error_lines(answer: &[u8]) -> Vec<String> {
 
 /// A module whose status is unreadable or failed starts over.
 fn status_failed(status: &str) -> bool {
-    match bsr_shell::json::parse(status) {
+    match bsr_shell_core::json::parse(status) {
         Ok(s) => !s.truthy() || s.get("failed").is_some_and(Json::truthy),
         Err(_) => true,
     }

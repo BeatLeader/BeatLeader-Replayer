@@ -4,8 +4,8 @@
 use std::collections::HashMap;
 use std::sync::Mutex;
 
-use bsr_shell::json::Json;
-use bsr_shell::playlist as pl;
+use bsr_shell_core::json::Json;
+use bsr_shell_library::playlist as pl;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
@@ -427,7 +427,7 @@ impl App {
             .and_then(|d| d["scores"].as_array())
             .map(|list| {
                 list.iter()
-                    .map(|v| bsr_shell::json::parse(&v.to_string()).unwrap_or(Json::Null))
+                    .map(|v| bsr_shell_core::json::parse(&v.to_string()).unwrap_or(Json::Null))
                     .collect()
             })
             .unwrap_or_default();
@@ -492,7 +492,7 @@ impl App {
             self.playlist_boards_in(item, boards);
             return;
         }
-        let api = bsr_shell::sources::api_url("replayx.beatleader.com");
+        let api = bsr_shell_core::sources::api_url("replayx.beatleader.com");
         let request = self.net.get(
             &format!("{api}/leaderboards/hash/{hash}"),
             Cache::Mutable,
@@ -545,7 +545,7 @@ impl App {
             self.playlist_continue();
             return;
         }
-        let api = bsr_shell::sources::api_url("replayx.beatleader.com");
+        let api = bsr_shell_core::sources::api_url("replayx.beatleader.com");
         for board in ask {
             let request = self.net.get(
                 &format!("{api}/leaderboard/{}?page=1&count={BOARD_SCORES}", board.id),

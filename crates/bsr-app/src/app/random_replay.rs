@@ -17,7 +17,7 @@ const RETRY_AFTER_SECONDS: u64 = 10;
 fn random_url() -> String {
     format!(
         "{}/score/random?scoreSource=general",
-        bsr_shell::sources::api_url("replayx.beatleader.com")
+        bsr_shell_core::sources::api_url("replayx.beatleader.com")
     )
 }
 
@@ -129,7 +129,7 @@ impl App {
             return;
         }
         self.event("randomReplay", json!({"score": id}));
-        self.open_query(Source::Score(id), &bsr_shell::query::Params::default());
+        self.open_query(Source::Score(id), &bsr_shell_core::query::Params::default());
     }
 
     pub(super) fn random_reply(&mut self, reply: &Reply) -> bool {

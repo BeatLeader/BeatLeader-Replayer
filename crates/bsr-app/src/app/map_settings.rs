@@ -3,8 +3,8 @@
 
 use std::sync::Arc;
 
-use bsr_shell::json::{self, Json};
-use bsr_shell::mapsettings::{map_request, skipped_lines, MapRequest};
+use bsr_shell_core::json::{self, Json};
+use bsr_shell_play::mapsettings::{map_request, skipped_lines, MapRequest};
 
 use super::App;
 use crate::app::setting_keys as keys;
@@ -53,7 +53,7 @@ impl App {
         self.map_settings_load();
         if stage == ReadStage::Vivify {
             let controlled = json::parse(&self.player.vivify_controlled()).unwrap_or(Json::Null);
-            self.map_settings.marks = bsr_shell::mapsettings::vivify_marks(&controlled);
+            self.map_settings.marks = bsr_shell_play::mapsettings::vivify_marks(&controlled);
         }
     }
 

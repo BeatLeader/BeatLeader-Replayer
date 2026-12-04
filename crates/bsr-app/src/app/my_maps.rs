@@ -6,7 +6,7 @@ use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::Arc;
 
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
 use serde_json::json;
 
 use super::App;
@@ -119,7 +119,7 @@ impl App {
         match listing::classify(dir) {
             Pick::Map(map) => self.open_query(
                 Source::preview(PreviewMap::Folder(map)),
-                &bsr_shell::query::Params::default(),
+                &bsr_shell_core::query::Params::default(),
             ),
             Pick::Levels(levels, wip) => {
                 let wip_only = levels.is_none() && wip.is_some();
@@ -252,7 +252,7 @@ impl App {
         self.event("myMapOpen", json!({"dir": dir.display().to_string()}));
         self.open_query(
             Source::preview(PreviewMap::Folder(dir)),
-            &bsr_shell::query::Params::default(),
+            &bsr_shell_core::query::Params::default(),
         );
         true
     }

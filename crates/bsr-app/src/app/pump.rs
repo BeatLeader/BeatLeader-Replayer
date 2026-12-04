@@ -250,7 +250,7 @@ impl App {
             load.player_seen = true;
             let url = format!(
                 "{}/player/{id}",
-                bsr_shell::sources::api_url("replayx.beatleader.com")
+                bsr_shell_core::sources::api_url("replayx.beatleader.com")
             );
             load.player_request = Some(self.net.get(&url, Cache::Mutable, false));
         }

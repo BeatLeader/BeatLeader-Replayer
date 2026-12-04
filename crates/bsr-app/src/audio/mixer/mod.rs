@@ -9,7 +9,7 @@ mod song_voice;
 use std::sync::mpsc::Receiver;
 use std::sync::{Arc, Mutex};
 
-use bsr_shell::songclock::{Command, Voice};
+use bsr_shell_play::songclock::{Command, Voice};
 
 use self::hit_voice::HitVoice;
 pub(super) use self::hit_voice::{Clip, GainCurve, GainEvent, Hit};

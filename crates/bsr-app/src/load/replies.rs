@@ -2,8 +2,8 @@
 //! folder, the replay and the map zip.
 
 use bsr_player::Player;
-use bsr_shell::query::{self, DifficultySet};
-use bsr_shell::sources;
+use bsr_shell_core::query::{self, DifficultySet};
+use bsr_shell_core::sources;
 use serde::Deserialize;
 use serde_json::Value;
 

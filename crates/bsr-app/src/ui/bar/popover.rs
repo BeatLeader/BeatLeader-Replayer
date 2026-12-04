@@ -1,5 +1,5 @@
-use bsr_shell::json::Json;
-use bsr_shell::settings::Settings;
+use bsr_shell_core::json::Json;
+use bsr_shell_core::settings::Settings;
 use egui::{pos2, vec2, Align2, Id, Rect, Sense};
 
 use crate::ui::format::finite;
@@ -172,7 +172,7 @@ impl Ui {
                             actions.push(Action::Set("volumeMixed".into(), Json::Bool(i == 1)));
                         }
                         let mut y = inner.top() + 34.0;
-                        let v = bsr_shell::settings_apply::volume_levels(s);
+                        let v = bsr_shell_play::settings_apply::volume_levels(s);
                         let mut volume_row = |ui: &mut egui::Ui,
                                               id: &str,
                                               label: &str,
@@ -233,8 +233,8 @@ impl Ui {
                             ) {
                                 actions.push(Action::Volume(VolumeKey::Music, x));
                             }
-                            let held =
-                                s.holder("hitSoundMix") == Some(bsr_shell::settings::Holder::Map);
+                            let held = s.holder("hitSoundMix")
+                                == Some(bsr_shell_core::settings::Holder::Map);
                             if let Some(x) = volume_row(
                                 ui,
                                 "hits",

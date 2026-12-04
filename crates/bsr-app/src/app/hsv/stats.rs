@@ -77,8 +77,8 @@ impl App {
                 .into_iter()
                 .map(f64::from)
                 .collect();
-            for k in 0..records.len() / bsr_shell::hit_scores::REC {
-                let record = bsr_shell::hit_scores::decode(&records, k);
+            for k in 0..records.len() / bsr_shell_hud::hit_scores::REC {
+                let record = bsr_shell_hud::hit_scores::decode(&records, k);
                 if !seen.insert(record.event.to_bits()) {
                     continue;
                 }

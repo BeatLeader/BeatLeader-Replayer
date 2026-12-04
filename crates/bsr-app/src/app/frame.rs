@@ -317,7 +317,7 @@ impl App {
         let (finished, waiting) = self.load.as_ref().map_or((false, false), |l| {
             (l.finished, l.ready && !l.started && !l.gesture)
         });
-        let hud = bsr_shell::hud::HudUi {
+        let hud = bsr_shell_hud::hud::HudUi {
             session,
             preview,
             paused: session && !held && !playing && !finished && !waiting,

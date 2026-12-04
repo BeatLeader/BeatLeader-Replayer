@@ -1,4 +1,4 @@
-use bsr_shell::json::Json;
+use bsr_shell_core::json::Json;
 use egui::{pos2, vec2, Id, Rect, Sense};
 
 use super::banner;
@@ -177,7 +177,7 @@ impl Ui {
         if let Some(i) = clicked {
             actions.push(Action::Set("volumeMixed".into(), Json::Bool(i == 1)));
         }
-        let levels = bsr_shell::settings_apply::volume_levels(s);
+        let levels = bsr_shell_play::settings_apply::volume_levels(s);
         for (volume, label, value) in [
             (VolumeKey::Master, "Master", levels.master),
             (VolumeKey::Music, "Music", levels.music),
