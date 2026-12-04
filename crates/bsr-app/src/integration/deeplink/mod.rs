@@ -174,7 +174,7 @@ pub fn check_url(v: &str, hosts: &[&str], ends: &[&str]) -> Result<String, Strin
 }
 
 fn number(v: &str) -> Result<f64, String> {
-    let n = bsr_shell_core::json::js_parse_float(v);
+    let n = bsr_shell_core::number::js_parse_float(v);
     n.is_finite()
         .then_some(n)
         .ok_or_else(|| "not a number".into())
@@ -294,9 +294,8 @@ fn check(
         ),
         "zenWalls" => (
             Kind::Viewer,
-            bsr_shell_core::query::ZEN_WALLS
-                .iter()
-                .any(|(n, _)| v.eq_ignore_ascii_case(n))
+            bsr_shell_core::query::ZenWalls::from_name(&v.to_ascii_lowercase())
+                .is_some()
                 .then(|| v.to_owned())
                 .ok_or_else(|| "not none, decor or all".into()),
         ),
@@ -324,13 +323,12 @@ fn check(
         // ReeSabers: preset ids, or a whole setup (reesabers-setup.js parseReesaberParam / parseReesetupParam).
         "reesaber" => (
             Kind::Viewer,
-            (v.len() <= 256
-                && !bsr_shell_reesabers::reesabers::parse_reesaber_param(Some(v)).is_empty())
-            .then(|| v.to_owned())
-            .ok_or_else(|| "not presets (<id>[.<fileId>], comma-separated)".into()),
+            (v.len() <= 256 && !bsr_shell_reesabers::parse_reesaber_param(Some(v)).is_empty())
+                .then(|| v.to_owned())
+                .ok_or_else(|| "not presets (<id>[.<fileId>], comma-separated)".into()),
         ),
         "reesetup" => {
-            use bsr_shell_reesabers::reesabers::{parse_reesetup_param, Reesetup, UNREADABLE_LINK};
+            use bsr_shell_reesabers::{parse_reesetup_param, Reesetup, UNREADABLE_LINK};
             let ok = matches!(
                 parse_reesetup_param(Some(v)),
                 Some(Reesetup::Source(_) | Reesetup::Setup(_))
@@ -453,7 +451,7 @@ mod fixtures;
 #[cfg(test)]
 mod tests {
     use super::*;
-    use bsr_shell_core::query::{Load, MapSource};
+    use bsr_shell_core::query::{Load, MapSource, ObjectKind, ZenWalls};
 
     fn packs(p: &str) -> bool {
         ["weave", "bts", "billie"].contains(&p)
@@ -565,8 +563,8 @@ mod tests {
             (v.zen, v.zen_walls, v.hide.clone(), v.hud, v.stream),
             (
                 true,
-                Some("decor"),
-                vec!["notes", "walls"],
+                Some(ZenWalls::Decor),
+                vec![ObjectKind::Notes, ObjectKind::Walls],
                 Some(false),
                 true
             )
@@ -677,7 +675,7 @@ mod tests {
 
     #[test]
     fn reesabers_setups_kept() {
-        use bsr_shell_reesabers::reesabers::{decode_setup, encode_setup, Setup};
+        use bsr_shell_reesabers::{decode_setup, encode_setup, Setup};
         let doc = bsr_shell_core::json::parse(r#"{"equipped":{"leftSabers":[{"presetId":5,"fileId":7,"colorSettings":{"type":3}}],"bombs":[{"presetId":6,"fileId":8,"tweaks":{"scaleMultiplier":0.5}}]}}"#).unwrap();
         let setup = Setup::normalize(Some(&doc));
         let encoded = encode_setup(&setup);
@@ -724,10 +722,7 @@ mod tests {
         assert_eq!(d.dropped.len(), 2, "{d:?}");
         assert_eq!(
             d.dropped[0].1,
-            format!(
-                "dropped: {}",
-                bsr_shell_reesabers::reesabers::UNREADABLE_LINK
-            )
+            format!("dropped: {}", bsr_shell_reesabers::UNREADABLE_LINK)
         );
         // truncated, another version, preset ids past 2^53
         let v2 = "eyJ2ZXJzaW9uIjoyLCJlcXVpcHBlZCI6eyJsZWZ0U2FiZXJzIjpbeyJwcmVzZXRJZCI6MSwiZmlsZUlkIjoyfV19fQ";

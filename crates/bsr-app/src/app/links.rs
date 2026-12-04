@@ -61,7 +61,7 @@ impl App {
         }
         let speed = params
             .get("speed")
-            .map(bsr_shell_core::json::js_parse_float)
+            .map(bsr_shell_core::number::js_parse_float)
             .filter(|s| (0.0..=200.0).contains(s));
         self.speed.from_url = speed.is_some();
         if let Some(speed) = speed {

@@ -1,4 +1,5 @@
 use bsr_shell_core::json::Json;
+use bsr_shell_play::camera::CameraPreset;
 use egui::{pos2, vec2, Id, Rect, Sense};
 
 use super::banner;
@@ -306,11 +307,12 @@ fn camera_modes(ui: &egui::Ui, y: &mut f32, cx: PaneCtx, actions: &mut Vec<Actio
     }
     let mut x = cx.left + 10.0;
     for (label, which) in [
-        ("< Left", "left"),
-        ("Center", "center"),
-        ("Right >", "right"),
+        ("< Left", CameraPreset::Left),
+        ("Center", CameraPreset::Center),
+        ("Right >", CameraPreset::Right),
     ] {
-        let (bw, clicked) = text_button(ui, x, *y, Id::unique("preset").with(which), label);
+        let (bw, clicked) =
+            text_button(ui, x, *y, Id::unique("preset").with(which.as_str()), label);
         if clicked {
             actions.push(Action::CameraPreset(which));
         }

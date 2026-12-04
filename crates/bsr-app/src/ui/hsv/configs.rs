@@ -189,13 +189,13 @@ fn builtin_rows(
 ) {
     for b in e::BUILTINS {
         let row = ConfigRow {
-            id: b.0,
-            name: b.1,
+            id: b.id(),
+            name: b.name,
             tag: "built-in",
-            note: b.3,
+            note: b.note,
         };
         if config_row(ui, y, x, w, selected, row, 0.0) {
-            actions.push(Action::HsvSelect(b.0.into()));
+            actions.push(Action::HsvSelect(b.id().into()));
         }
     }
 }
@@ -228,7 +228,7 @@ fn local_rows(
         } else if r.state == hsv::ConfigState::ValidationFailed {
             "invalid"
         } else {
-            r.state.name()
+            r.state.as_str()
         };
         let ry = *y;
         let note = hsv::state_description(r.state, r.config.as_ref());

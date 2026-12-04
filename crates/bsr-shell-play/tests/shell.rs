@@ -1,47 +1,65 @@
-//! settings, settings_apply, camera and songclock against web/settings.js, the setting modules, camera.js and song.js
-//! (tests/fixtures/js-shell.json, from tools/shell-fixtures.mjs): JSON texts byte for byte, calls and clock readings bit
-//! for bit; the camera's poses within a few ulps (V8's Math.cos / sin / hypot and the platform's may differ in the last
-//! bit).
+//! Settings, setting calls, camera and song clock against tests/fixtures/js-shell.json; camera poses within ulps.
 
-use bsr_shell_play::camera::{CameraParams, Cameras};
-use bsr_shell_core::json::{self, js_number, Json};
+use bsr_shell_core::json::{self, Json};
+use bsr_shell_core::number::js_number;
 use bsr_shell_core::query::Params;
 use bsr_shell_core::settings::{self, Settings};
-use bsr_shell_play::settings_apply::{fpv_call, is_fpv_key, step_volume, volume_levels, Applier, Call, SIDE_VIEWS};
+use bsr_shell_play::camera::{fpv_call, is_fpv_key, CameraParams, CameraPreset, Cameras};
+use bsr_shell_play::settings_apply::{step_volume, volume_levels, Applier, Call, SIDE_VIEWS};
 use bsr_shell_play::songclock::{Command, SongClock, Voice};
 
 fn fixture() -> Json {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/js-shell.json");
-    let text = std::fs::read_to_string(&path).expect("tests/fixtures/js-shell.json: run node tools/shell-fixtures.mjs");
+    let path =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/js-shell.json");
+    let text = std::fs::read_to_string(&path)
+        .expect("tests/fixtures/js-shell.json: run node tools/shell-fixtures.mjs");
     json::parse(&text).unwrap()
 }
 
 fn arr(v: &Json) -> &[Json] {
-    v.as_array().unwrap_or_else(|| panic!("not an array: {}", v.stringify()))
+    v.as_array()
+        .unwrap_or_else(|| panic!("not an array: {}", v.stringify()))
 }
 
 fn text(v: &Json) -> &str {
-    v.as_str().unwrap_or_else(|| panic!("not a string: {}", v.stringify()))
+    v.as_str()
+        .unwrap_or_else(|| panic!("not a string: {}", v.stringify()))
 }
 
 fn f(v: &Json) -> f64 {
-    v.as_f64().unwrap_or_else(|| panic!("not a number: {}", v.stringify()))
+    v.as_f64()
+        .unwrap_or_else(|| panic!("not a number: {}", v.stringify()))
 }
 
-fn obj(v: &Json) -> settings::Obj {
+fn obj(v: &Json) -> json::Object {
     v.as_object().unwrap().to_vec()
 }
 
 fn player_calls(calls: Vec<Call>) -> Json {
-    Json::Arr(calls.into_iter().filter(Call::is_player).map(|c| c.to_json()).collect())
+    Json::Arr(
+        calls
+            .into_iter()
+            .filter(Call::is_player)
+            .map(|c| c.to_json())
+            .collect(),
+    )
 }
 
 #[test]
 fn defaults_and_game_settings() {
     let fx = fixture();
-    assert_eq!(Json::Obj(settings::defaults(true)), fx.get("defaults").unwrap().get("wide").unwrap().clone());
-    assert_eq!(Json::Obj(settings::defaults(false)), fx.get("defaults").unwrap().get("narrow").unwrap().clone());
-    assert_eq!(Json::Obj(settings::game_settings()), fx.get("game").unwrap().clone());
+    assert_eq!(
+        Json::Obj(settings::defaults(true)),
+        fx.get("defaults").unwrap().get("wide").unwrap().clone()
+    );
+    assert_eq!(
+        Json::Obj(settings::defaults(false)),
+        fx.get("defaults").unwrap().get("narrow").unwrap().clone()
+    );
+    assert_eq!(
+        Json::Obj(settings::game_settings()),
+        fx.get("game").unwrap().clone()
+    );
 }
 
 #[test]
@@ -50,8 +68,16 @@ fn stored_configs() {
     for case in arr(fx.get("stored").unwrap()) {
         let stored = case.get("stored").unwrap().as_str();
         let s = Settings::new(stored, Vec::new(), true);
-        assert_eq!(s.stored_text(), text(case.get("user").unwrap()), "stored {stored:?}: user");
-        assert_eq!(Json::Obj(s.effective().to_vec()).stringify(), text(case.get("effective").unwrap()), "stored {stored:?}: effective");
+        assert_eq!(
+            s.stored_text(),
+            text(case.get("user").unwrap()),
+            "stored {stored:?}: user"
+        );
+        assert_eq!(
+            Json::Obj(s.effective().to_vec()).stringify(),
+            text(case.get("effective").unwrap()),
+            "stored {stored:?}: effective"
+        );
     }
 }
 
@@ -60,21 +86,35 @@ fn layers() {
     let fx = fixture();
     for (name, page) in [("user", Vec::new()), ("game", settings::game_settings())] {
         let mut s = Settings::new(None, page, true);
-        for (k, step) in arr(fx.get("layers").unwrap().get(name).unwrap()).iter().enumerate() {
+        for (k, step) in arr(fx.get("layers").unwrap().get(name).unwrap())
+            .iter()
+            .enumerate()
+        {
             let op = text(step.get("op").unwrap());
             let changed: Option<Vec<String>> = match op {
                 "map" => {
                     let r = step.get("request").unwrap();
-                    let request = (!matches!(r, Json::Null)).then(|| (obj(r.get("values").unwrap()), obj(r.get("sources").unwrap())));
+                    let request = (!matches!(r, Json::Null)).then(|| {
+                        (
+                            obj(r.get("values").unwrap()),
+                            obj(r.get("sources").unwrap()),
+                        )
+                    });
                     Some(s.set_map(request, step.get("applied").unwrap().truthy()))
                 }
                 "apply" => Some(s.apply_map(step.get("on").unwrap().truthy())),
                 "set" => {
-                    s.set(text(step.get("key").unwrap()), step.get("value").unwrap().clone());
+                    s.set(
+                        text(step.get("key").unwrap()),
+                        step.get("value").unwrap().clone(),
+                    );
                     None
                 }
                 "write" => {
-                    s.write(text(step.get("key").unwrap()), step.get("value").unwrap().clone());
+                    s.write(
+                        text(step.get("key").unwrap()),
+                        step.get("value").unwrap().clone(),
+                    );
                     s.sync();
                     None
                 }
@@ -82,13 +122,30 @@ fn layers() {
             };
             let want_changed = match step.get("changed").unwrap() {
                 Json::Null => None,
-                v => Some(arr(v).iter().map(|x| text(x).to_owned()).collect::<Vec<_>>()),
+                v => Some(
+                    arr(v)
+                        .iter()
+                        .map(|x| text(x).to_owned())
+                        .collect::<Vec<_>>(),
+                ),
             };
             let at = format!("{name} step {k} ({op})");
             assert_eq!(changed, want_changed, "{at}: changed");
-            assert_eq!(s.stored_text(), text(step.get("user").unwrap()), "{at}: user");
-            assert_eq!(Json::Obj(s.effective().to_vec()).stringify(), text(step.get("effective").unwrap()), "{at}: effective");
-            assert_eq!(Json::Obj(s.page.clone()).stringify(), text(step.get("page").unwrap()), "{at}: page");
+            assert_eq!(
+                s.stored_text(),
+                text(step.get("user").unwrap()),
+                "{at}: user"
+            );
+            assert_eq!(
+                Json::Obj(s.effective().to_vec()).stringify(),
+                text(step.get("effective").unwrap()),
+                "{at}: effective"
+            );
+            assert_eq!(
+                Json::Obj(s.page.clone()).stringify(),
+                text(step.get("page").unwrap()),
+                "{at}: page"
+            );
             let holders: Vec<Json> = ["showHud", "noteJumpType", "headsetOpacity", "volume"]
                 .iter()
                 .map(|k| match s.holder(k) {
@@ -97,7 +154,11 @@ fn layers() {
                     None => Json::Null,
                 })
                 .collect();
-            assert_eq!(Json::Arr(holders), step.get("holders").unwrap().clone(), "{at}: holders");
+            assert_eq!(
+                Json::Arr(holders),
+                step.get("holders").unwrap().clone(),
+                "{at}: holders"
+            );
         }
     }
 }
@@ -114,12 +175,20 @@ fn imports_and_num() {
         };
         assert_eq!(Json::Arr(alerts), case.get("alerts").unwrap().clone());
         assert_eq!(s.stored_text(), text(case.get("user").unwrap()));
-        assert_eq!(Json::Obj(s.effective().to_vec()).stringify(), text(case.get("effective").unwrap()));
+        assert_eq!(
+            Json::Obj(s.effective().to_vec()).stringify(),
+            text(case.get("effective").unwrap())
+        );
     }
     for case in arr(fx.get("nums").unwrap()) {
         let mut s = Settings::new(None, Vec::new(), true);
         s.write("volume", case.get("value").unwrap().clone());
-        assert_eq!(js_number(s.num("volume")), text(case.get("num").unwrap()), "num of {}", case.get("value").unwrap().stringify());
+        assert_eq!(
+            js_number(s.num("volume")),
+            text(case.get("num").unwrap()),
+            "num of {}",
+            case.get("value").unwrap().stringify()
+        );
     }
 }
 
@@ -134,9 +203,20 @@ fn volume_levels_and_steps() {
         }
         let l = volume_levels(&s);
         let want = case.get("levels").unwrap();
-        let got = [("master", l.master), ("music", l.music), ("hits", l.hits), ("song", l.song), ("hit", l.hit)];
+        let got = [
+            ("master", l.master),
+            ("music", l.music),
+            ("hits", l.hits),
+            ("song", l.song),
+            ("hit", l.hit),
+        ];
         for (name, v) in got {
-            assert_eq!(v, f(want.get(name).unwrap()), "{name} of {}", case.get("values").unwrap().stringify());
+            assert_eq!(
+                v,
+                f(want.get(name).unwrap()),
+                "{name} of {}",
+                case.get("values").unwrap().stringify()
+            );
         }
     }
     let steps = arr(volume.get("steps").unwrap());
@@ -144,8 +224,16 @@ fn volume_levels_and_steps() {
     for case in steps {
         // JSON.stringify wrote NaN as null.
         let v = case.get("value").unwrap().as_f64().unwrap_or(f64::NAN);
-        let (up, fine) = (case.get("up").unwrap().truthy(), case.get("fine").unwrap().truthy());
-        assert_eq!(step_volume(v, up, fine), f(case.get("step").unwrap()), "{}", case.stringify());
+        let (up, fine) = (
+            case.get("up").unwrap().truthy(),
+            case.get("fine").unwrap().truthy(),
+        );
+        assert_eq!(
+            step_volume(v, up, fine),
+            f(case.get("step").unwrap()),
+            "{}",
+            case.stringify()
+        );
     }
 }
 
@@ -155,17 +243,27 @@ fn setting_modules_calls() {
     let mut steps_run = 0;
     for run in arr(fx.get("apply").unwrap()) {
         let game = text(run.get("page").unwrap()) == "game";
-        // A URL's view as the page layer.
         let page = match run.get("query") {
-            Some(q) => bsr_shell_core::query::view_page(&bsr_shell_core::query::view_of(&Params::parse(text(q)))),
+            Some(q) => bsr_shell_core::query::view_page(&bsr_shell_core::query::view_of(
+                &Params::parse(text(q)),
+            )),
             None if game => settings::game_settings(),
             None => Vec::new(),
         };
         let mut s = Settings::new(None, page, true);
         let (_cameras, init) = Cameras::new(&mut s, &CameraParams::default());
-        assert_eq!(player_calls(init), run.get("cameraInit").unwrap().clone(), "camera init");
+        assert_eq!(
+            player_calls(init),
+            run.get("cameraInit").unwrap().clone(),
+            "camera init"
+        );
         let mut a = Applier::new(game);
-        assert_eq!(player_calls(a.init(&s)), run.get("init").unwrap().clone(), "init ({})", text(run.get("page").unwrap()));
+        assert_eq!(
+            player_calls(a.init(&s)),
+            run.get("init").unwrap().clone(),
+            "init ({})",
+            text(run.get("page").unwrap())
+        );
         for (k, step) in arr(run.get("steps").unwrap()).iter().enumerate() {
             let op = text(step.get("op").unwrap());
             let calls = match op {
@@ -200,7 +298,14 @@ fn setting_modules_calls() {
             };
             let got = player_calls(calls);
             let want = step.get("calls").unwrap();
-            assert_eq!(got, *want, "step {k}: {}\n got  {}\n want {}", step.stringify(), got.stringify(), want.stringify());
+            assert_eq!(
+                got,
+                *want,
+                "step {k}: {}\n got  {}\n want {}",
+                step.stringify(),
+                got.stringify(),
+                want.stringify()
+            );
             steps_run += 1;
         }
     }
@@ -211,11 +316,12 @@ fn close(a: f64, b: f64) -> bool {
     a == b || (a - b).abs() <= 1e-12 * a.abs().max(b.abs()).max(1.0)
 }
 
-/// Calls compared with the numbers within a few ulps.
 fn calls_close(got: &Json, want: &Json) -> bool {
     match (got, want) {
         (Json::Num(a), Json::Num(b)) => close(*a, *b),
-        (Json::Arr(a), Json::Arr(b)) => a.len() == b.len() && a.iter().zip(b).all(|(x, y)| calls_close(x, y)),
+        (Json::Arr(a), Json::Arr(b)) => {
+            a.len() == b.len() && a.iter().zip(b).all(|(x, y)| calls_close(x, y))
+        }
         _ => got == want,
     }
 }
@@ -230,15 +336,33 @@ fn camera_events() {
         let params = CameraParams::from_query(&Params::parse(search));
         let (mut c, calls) = Cameras::new(&mut s, &params);
         let state = |c: &Cameras| -> Vec<Json> {
-            let mut v: Vec<Json> = c.position.iter().chain([c.pitch, c.yaw].iter()).chain(c.velocity.iter()).chain([c.zoom].iter()).map(|x| Json::Num(*x)).collect();
+            let mut v: Vec<Json> = c
+                .position
+                .iter()
+                .chain([c.pitch, c.yaw].iter())
+                .chain(c.velocity.iter())
+                .chain([c.zoom].iter())
+                .map(|x| Json::Num(*x))
+                .collect();
             v.push(Json::Bool(c.pov));
             v.push(Json::Bool(c.preview_pov));
             v
         };
         let init = run.get("init").unwrap();
-        assert_eq!(player_calls(calls), *init.get("calls").unwrap(), "{search}: init");
-        assert!(calls_close(&Json::Arr(state(&c)), init.get("state").unwrap()), "{search}: init state");
-        assert_eq!(s.get("fpvCameraIsOn"), init.get("fpvCameraIsOn"), "{search}: fpvCameraIsOn");
+        assert_eq!(
+            player_calls(calls),
+            *init.get("calls").unwrap(),
+            "{search}: init"
+        );
+        assert!(
+            calls_close(&Json::Arr(state(&c)), init.get("state").unwrap()),
+            "{search}: init state"
+        );
+        assert_eq!(
+            s.get("fpvCameraIsOn"),
+            init.get("fpvCameraIsOn"),
+            "{search}: fpvCameraIsOn"
+        );
         for (k, step) in arr(run.get("steps").unwrap()).iter().enumerate() {
             let op = text(step.get("op").unwrap());
             let num = |key: &str| step.get(key).map_or(0.0, f);
@@ -250,7 +374,14 @@ fn camera_events() {
                     let code = text(step.get("code").unwrap());
                     if flag("down") {
                         let focus_free = step.get("focus") != Some(&Json::Bool(false));
-                        let (calls, notice) = c.key_down(&mut s, code, num("keyCode") as u32, flag("shift"), flag("meta"), focus_free);
+                        let (calls, notice) = c.key_down(
+                            &mut s,
+                            code,
+                            num("keyCode") as u32,
+                            flag("shift"),
+                            flag("meta"),
+                            focus_free,
+                        );
                         notices.extend(notice);
                         calls
                     } else {
@@ -271,7 +402,10 @@ fn camera_events() {
                     Vec::new()
                 }
                 "touch" => {
-                    let points: Vec<(f64, f64)> = arr(step.get("points").unwrap()).iter().map(|p| (f(&arr(p)[0]), f(&arr(p)[1]))).collect();
+                    let points: Vec<(f64, f64)> = arr(step.get("points").unwrap())
+                        .iter()
+                        .map(|p| (f(&arr(p)[0]), f(&arr(p)[1])))
+                        .collect();
                     match text(step.get("type").unwrap()) {
                         "start" => c.touch_start(&points),
                         "move" => c.touch_move(&points, (1280.0, 720.0)),
@@ -280,7 +414,12 @@ fn camera_events() {
                     Vec::new()
                 }
                 "update" => c.update(num("dt")),
-                "preset" => c.preset(&mut s, text(step.get("which").unwrap())),
+                "preset" => {
+                    let which = text(step.get("which").unwrap());
+                    let preset =
+                        CameraPreset::from_name(which).unwrap_or_else(|| panic!("preset {which}"));
+                    c.preset(&mut s, preset)
+                }
                 "save" => {
                     c.save(&mut s);
                     Vec::new()
@@ -301,7 +440,6 @@ fn camera_events() {
                 "snap" => c.snap(),
                 _ => unreachable!("{op}"),
             };
-            // The settings the cameras wrote reach only the cameras' own listener in this run.
             for key in c.take_changed() {
                 if is_fpv_key(key) {
                     calls.push(fpv_call(&s));
@@ -309,14 +447,36 @@ fn camera_events() {
             }
             let at = format!("{search} step {k}: {}", step.stringify());
             let got = player_calls(calls);
-            assert!(calls_close(&got, step.get("calls").unwrap()), "{at}\n got {}", got.stringify());
-            assert!(calls_close(&Json::Arr(state(&c)), step.get("state").unwrap()), "{at}\n state {}", Json::Arr(state(&c)).stringify());
-            let want_notices: Vec<Json> = notices.iter().map(|(t, i)| Json::Arr(vec![Json::str(t), Json::str(i)])).collect();
-            assert_eq!(Json::Arr(want_notices), *step.get("notices").unwrap(), "{at}: notices");
+            assert!(
+                calls_close(&got, step.get("calls").unwrap()),
+                "{at}\n got {}",
+                got.stringify()
+            );
+            assert!(
+                calls_close(&Json::Arr(state(&c)), step.get("state").unwrap()),
+                "{at}\n state {}",
+                Json::Arr(state(&c)).stringify()
+            );
+            let want_notices: Vec<Json> = notices
+                .iter()
+                .map(|(t, i)| Json::Arr(vec![Json::str(t), Json::str(i)]))
+                .collect();
+            assert_eq!(
+                Json::Arr(want_notices),
+                *step.get("notices").unwrap(),
+                "{at}: notices"
+            );
             assert_eq!(query, *step.get("query").unwrap(), "{at}: query");
             let camera = json::parse(text(step.get("camera").unwrap())).unwrap();
-            assert!(calls_close(&s.get("camera").cloned().unwrap_or(Json::Null), &camera), "{at}: camera");
-            assert_eq!(s.get("fpvCameraIsOn"), step.get("fpvCameraIsOn"), "{at}: fpvCameraIsOn");
+            assert!(
+                calls_close(&s.get("camera").cloned().unwrap_or(Json::Null), &camera),
+                "{at}: camera"
+            );
+            assert_eq!(
+                s.get("fpvCameraIsOn"),
+                step.get("fpvCameraIsOn"),
+                "{at}: fpvCameraIsOn"
+            );
         }
     }
 }
@@ -350,18 +510,46 @@ fn song_clock() {
                 "resume" => c.resume(ctx, now),
                 "seek" => c.seek(num("t"), ctx, now),
                 "speed" => c.set_speed(num("rate"), ctx, now),
-                "pitch" => c.set_pitch_compensation(step.get("enabled").unwrap().truthy(), num("threshold"), ctx, now),
+                "pitch" => c.set_pitch_compensation(
+                    step.get("enabled").unwrap().truthy(),
+                    num("threshold"),
+                    ctx,
+                    now,
+                ),
                 "stall" => c.set_stall(Some(num("at")), None),
                 "unstall" => c.set_stall(None, Some((num("position"), num("time")))),
                 "at" => value = c.context_time_at(num("t")).map_or(Json::Null, Json::Num),
-                "state" => value = Json::Arr(vec![Json::Bool(c.playing), c.pending_seek().map_or(Json::Null, Json::Num), Json::Bool(c.picks_media()), Json::Bool(c.wants_buffer_source()), Json::Bool(c.is_media_source())]),
+                "state" => {
+                    value = Json::Arr(vec![
+                        Json::Bool(c.playing),
+                        c.pending_seek().map_or(Json::Null, Json::Num),
+                        Json::Bool(c.picks_media()),
+                        Json::Bool(c.wants_buffer_source()),
+                        Json::Bool(c.is_media_source()),
+                    ])
+                }
                 _ => unreachable!("{op}"),
             }
             let events: Vec<Json> = c
                 .take_commands()
                 .into_iter()
                 .filter_map(|e| match e {
-                    Command::Start { voice, when, offset, rate } => Some(Json::Arr(vec![Json::str("start"), Json::str(if voice == Voice::Resampled { "copy" } else { "media" }), Json::Num(when), Json::Num(offset), Json::Num(rate)])),
+                    Command::Start {
+                        voice,
+                        when,
+                        offset,
+                        rate,
+                    } => Some(Json::Arr(vec![
+                        Json::str("start"),
+                        Json::str(if voice == Voice::Resampled {
+                            "copy"
+                        } else {
+                            "media"
+                        }),
+                        Json::Num(when),
+                        Json::Num(offset),
+                        Json::Num(rate),
+                    ])),
                     Command::Suspend => Some(Json::Arr(vec![Json::str("suspend")])),
                     Command::Resume => Some(Json::Arr(vec![Json::str("resume")])),
                     Command::Stop | Command::Rate(_) => None,
@@ -369,7 +557,11 @@ fn song_clock() {
                 .collect();
             let at = format!("clock run {r} step {k}: {}", step.stringify());
             assert_eq!(value, *step.get("value").unwrap(), "{at}");
-            assert_eq!(Json::Arr(events), *step.get("events").unwrap(), "{at}: events");
+            assert_eq!(
+                Json::Arr(events),
+                *step.get("events").unwrap(),
+                "{at}: events"
+            );
         }
     }
 }

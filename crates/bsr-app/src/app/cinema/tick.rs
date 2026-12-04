@@ -283,7 +283,7 @@ impl App {
             config,
             &self.cinema.place_scene,
             aspect,
-            c::cc_of(config).as_ref(),
+            c::color_correction(config).as_ref(),
             options,
         );
         if let Err(e) = self.player.set_cinema_screen(&screen.stringify()) {

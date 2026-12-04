@@ -177,7 +177,7 @@ fn apply_query(launch: &mut Launch, params: &Params) {
     // Percent, 0..200.
     opts.speed = params
         .get("speed")
-        .map(bsr_shell_core::json::js_parse_float)
+        .map(bsr_shell_core::number::js_parse_float)
         .filter(|s| (0.0..=200.0).contains(s));
     if params.get("gameSettings") == Some("1") {
         opts.game_settings = true;

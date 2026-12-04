@@ -8,6 +8,8 @@ license.workspace = true
 [dependencies]
 # WHATWG URLs, as the page's URL / URLSearchParams
 url = "2"
+# encodeURIComponent (MIT OR Apache-2.0)
+percent-encoding = "2.3"
 
 [dev-dependencies]
 serde_json = "1.0.154"

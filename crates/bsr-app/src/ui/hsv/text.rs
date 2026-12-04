@@ -1,6 +1,6 @@
 use bsr_shell_core::json::Json;
-use bsr_shell_hud::hsv;
-use bsr_shell_hud::hsvedit::{self as e, Ctx, Item, StyleValue};
+use bsr_shell_hud::hsv::{self, Gameplay};
+use bsr_shell_hud::hsvedit::{self as e, Item, Style, StyleValue, TokenSet};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::config_json::{child_mut, opaque, remove, rgb_bytes, set, text_of, write_color};
@@ -25,12 +25,12 @@ impl HsvUi {
         w: f32,
         key: &str,
         text: &str,
-        ctx: Ctx,
+        ctx: TokenSet,
         caption: &str,
         ro: bool,
         preview: &dyn Fn(&Preview, &egui::Painter, Rect, &str),
     ) -> Option<String> {
-        let allowed = ctx.tokens();
+        let allowed = ctx.letters();
         let mut items = e::parse(text, ctx);
         let mut sel = self
             .chip_selections
@@ -45,8 +45,8 @@ impl HsvUi {
         let mut cy = *y + 6.0;
         let mut rects = Vec::new();
         for it in &items {
-            let known = !matches!(it, Item::Tok(v) if !allowed.contains(&v.as_str()));
-            let label = if known || !matches!(it, Item::Tok(_)) {
+            let known = !matches!(it, Item::Token(v) if !allowed.contains(&v.as_str()));
+            let label = if known || !matches!(it, Item::Token(_)) {
                 let l = e::label(it);
                 if l.is_empty() {
                     "␣".to_owned()
@@ -141,8 +141,8 @@ impl HsvUi {
                     .cloned(),
             );
             let (bg, fg) = match it {
-                Item::Tok(_) if *known => (rgba(142, 84, 233, 0.35), Color32::WHITE),
-                Item::Tok(_) => (rgba(255, 255, 255, 0.06), style::FAINT),
+                Item::Token(_) if *known => (rgba(142, 84, 233, 0.35), Color32::WHITE),
+                Item::Token(_) => (rgba(255, 255, 255, 0.06), style::FAINT),
                 Item::Tag(_) => (rgba(64, 160, 200, 0.28), style::TEXT),
                 Item::Text(_) => (rgba(255, 255, 255, 0.1), style::TEXT),
             };
@@ -364,8 +364,8 @@ impl HsvUi {
                     continue;
                 }
                 adds.push((
-                    e::token(t).map_or(String::new(), |x| x.1.to_owned()),
-                    Item::Tok((*t).to_owned()),
+                    e::token(t).map_or(String::new(), |x| x.label.to_owned()),
+                    Item::Token((*t).to_owned()),
                     t,
                 ));
             }
@@ -380,7 +380,7 @@ impl HsvUi {
                 }
                 let r = Rect::from_min_size(pos2(ax, *y), vec2(bw, 22.0));
                 let resp = ui.interact(r, Id::unique(("hsv-add", key, id)), Sense::CLICK);
-                let tok = matches!(item, Item::Tok(_));
+                let tok = matches!(item, Item::Token(_));
                 ui.painter().rect_filled(
                     r,
                     6.0,
@@ -438,7 +438,7 @@ impl HsvUi {
             );
             let range_of =
                 |sel: Option<[usize; 2]>, n: usize| sel.unwrap_or([0, n.saturating_sub(1)]);
-            let mut style: Option<(&str, StyleValue)> = None;
+            let mut style: Option<(Style, StyleValue)> = None;
             let size_tag = sel.and_then(|s| {
                 if s[0] != s[1] {
                     return None;
@@ -451,7 +451,7 @@ impl HsvUi {
                     return None;
                 }
                 if t.close {
-                    usize::try_from(e::partner(&items, s[0])).ok()
+                    e::partner(&items, s[0])
                 } else {
                     Some(s[0])
                 }
@@ -495,7 +495,7 @@ impl HsvUi {
                         }
                         (_, v) => {
                             style = Some((
-                                "size",
+                                Style::Size,
                                 v.map_or(StyleValue::None, |v| StyleValue::Num(f64::from(v))),
                             ))
                         }
@@ -505,16 +505,20 @@ impl HsvUi {
             let at = flow.place(124.0);
             let mut sx = at.x;
             for (name, label, title) in [
-                ("b", "B", "Bold"),
-                ("i", "I", "Italic"),
-                ("u", "U", "Underline"),
-                ("s", "S", "Strikethrough"),
+                (Style::Bold, "B", "Bold"),
+                (Style::Italic, "I", "Italic"),
+                (Style::Underline, "U", "Underline"),
+                (Style::Strikethrough, "S", "Strikethrough"),
             ] {
                 let r = Rect::from_min_size(pos2(sx, at.y), vec2(28.0, 26.0));
                 let rg = range_of(sel, items.len());
                 let wrapped = !items.is_empty() && e::wrapped_by(&items, rg[0], rg[1], name);
                 let resp = ui
-                    .interact(r, Id::unique(("hsv-style", key, name)), Sense::CLICK)
+                    .interact(
+                        r,
+                        Id::unique(("hsv-style", key, name.tag_name())),
+                        Sense::CLICK,
+                    )
                     .on_hover_text(title);
                 ui.painter().rect_filled(
                     r,
@@ -527,7 +531,7 @@ impl HsvUi {
                         rgba(255, 255, 255, 0.07)
                     },
                 );
-                let wgt = if name == "b" {
+                let wgt = if name == Style::Bold {
                     Weight::Bold
                 } else {
                     Weight::Regular
@@ -539,7 +543,12 @@ impl HsvUi {
                     font(13.0, wgt),
                     style::TEXT,
                 );
-                widgets::probe(ui, || format!("hsv:style:{name}"), r, Some(wrapped));
+                widgets::probe(
+                    ui,
+                    || format!("hsv:style:{}", name.tag_name()),
+                    r,
+                    Some(wrapped),
+                );
                 if resp.clicked() {
                     style = Some((
                         name,
@@ -559,7 +568,7 @@ impl HsvUi {
             widgets::probe(ui, || "hsv:style:color".into(), cr, None);
             if picked {
                 style = Some((
-                    "color",
+                    Style::Color,
                     StyleValue::Str(format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2])),
                 ));
             }
@@ -574,7 +583,7 @@ impl HsvUi {
                 false,
                 12.0,
             )) {
-                style = Some(("color", StyleValue::None));
+                style = Some((Style::Color, StyleValue::None));
             }
             *y = flow.y + 32.0;
             if let (Some((name, value)), false) = (style, items.is_empty()) {
@@ -717,8 +726,10 @@ impl HsvUi {
             set(&mut dd, "text", Json::str(text));
             set(&mut j, "chainLinkDisplay", dd);
             if let Some(c) = hsv::load_config(&j).config {
-                let (t, color) =
-                    hsv::judge(&c, &e::sample_details(0.0, 0.0, 0.0, "chainLink", 0.12));
+                let (t, color) = hsv::judge(
+                    &c,
+                    &e::sample_details(0.0, 0.0, 0.0, Gameplay::ChainLink, 0.12),
+                );
                 p.draw_text(
                     painter,
                     r,
@@ -731,7 +742,7 @@ impl HsvUi {
                 );
             }
         };
-        let ctx = e::ctx_for(&json);
+        let ctx = e::token_set_for(&json);
         if let Some(t) = self.text_builder(
             ui,
             icons,

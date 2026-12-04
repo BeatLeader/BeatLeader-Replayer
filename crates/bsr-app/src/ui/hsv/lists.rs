@@ -1,6 +1,6 @@
 use bsr_shell_core::json::Json;
-use bsr_shell_hud::hsv;
-use bsr_shell_hud::hsvedit::{self as e, Ctx, ListSpec};
+use bsr_shell_hud::hsv::{self, Gameplay};
+use bsr_shell_hud::hsvedit::{self as e, ListSpec, TokenSet};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::config_json::{
@@ -56,7 +56,7 @@ impl HsvUi {
             .and_then(Json::as_array)
             .map(<[Json]>::to_vec)
         else {
-            let label = l.token.and_then(e::token).map_or("", |t| t.1);
+            let label = l.token.and_then(e::token).map_or("", |t| t.label);
             *y += hint(
                 ui,
                 pos2(x, *y),
@@ -82,7 +82,7 @@ impl HsvUi {
                 .1
             {
                 if let Some(wk) = &mut self.work {
-                    set(&mut wk.json, key, Json::Arr(vec![e::new_region(l)]));
+                    set(&mut wk.json, key, Json::Arr(vec![l.new_region()]));
                     *changed = true;
                 }
             }
@@ -128,7 +128,7 @@ impl HsvUi {
         let cell_at = |px: f32, round: bool| {
             let f = (((px - bar.left()) / bar.width().max(1.0)).clamp(0.0, 1.0)) as f64 * v.cells;
             let k = if round { f.round() } else { f.floor() }.min(v.cells - 1.0);
-            e::cell_value(&v, k)
+            v.cell_value(k)
         };
         let color_of = |val: f64| e::color_at(&list, val);
         if let Some(vals) = &values {
@@ -148,7 +148,7 @@ impl HsvUi {
                 }
                 let bh = ((*c as f32 / top).sqrt() * (hist.height() - 2.0)).max(2.0);
                 let col = if l.colored {
-                    css(&color_of(e::cell_value(&v, k as f64)))
+                    css(&color_of(v.cell_value(k as f64)))
                 } else {
                     rgba(255, 255, 255, 0.75)
                 };
@@ -236,7 +236,7 @@ impl HsvUi {
             let from = if r.from < v.min {
                 "◂".to_owned()
             } else {
-                e::fmt(r.from, l)
+                l.format_value(r.from)
             };
             let dark = l.colored && {
                 let c = color_of(r.from);
@@ -276,12 +276,12 @@ impl HsvUi {
                 if l.step >= 1.0 {
                     format!(
                         " to {}",
-                        e::fmt(e::to_number(list[r.index - 1].get("threshold")) - 1.0, l)
+                        l.format_value(e::to_number(list[r.index - 1].get("threshold")) - 1.0)
                     )
                 } else {
                     format!(
                         " to below {}",
-                        e::fmt(e::to_number(list[r.index - 1].get("threshold")), l)
+                        l.format_value(e::to_number(list[r.index - 1].get("threshold")))
                     )
                 }
             } else {
@@ -289,7 +289,7 @@ impl HsvUi {
             };
             let resp = resp.on_hover_text(format!(
                 "{} and up{upper}{}",
-                e::fmt(r.from, l),
+                l.format_value(r.from),
                 n.map_or(String::new(), |n| format!(
                     ": {n} cut{}",
                     if n == 1 { "" } else { "s" }
@@ -387,7 +387,7 @@ impl HsvUi {
                         let next = e::move_threshold(&list, r.index, cell_at(p.x, true), l.step);
                         let t = e::to_number(next[r.index].get("threshold"));
                         self.boundary_drag = Some((key, r.index, t));
-                        let tip = e::fmt(t, l);
+                        let tip = l.format_value(t);
                         ui.painter().text(
                             pos2(pct(t), bar.top() - 2.0),
                             Align2::CENTER_BOTTOM,
@@ -418,7 +418,7 @@ impl HsvUi {
                     vals.iter()
                         .filter(|x| {
                             if l.step >= 1.0 {
-                                bsr_shell_core::json::js_round(**x) == val
+                                bsr_shell_core::number::js_round(**x) == val
                             } else {
                                 **x >= val && **x < val + l.step
                             }
@@ -427,12 +427,12 @@ impl HsvUi {
                 });
                 let tip = format!(
                     "{}{}{}",
-                    e::fmt(val, l),
+                    l.format_value(val),
                     n.map_or(String::new(), |n| format!(
                         " · {n} cut{}",
                         if n == 1 { "" } else { "s" }
                     )),
-                    if i < 0 { " · no region" } else { "" }
+                    if i.is_none() { " · no region" } else { "" }
                 );
                 let f = font(11.0, Weight::Semibold);
                 let tw = text_width(ui, &tip, &f) + 10.0;
@@ -464,7 +464,7 @@ impl HsvUi {
                 } else {
                     Align2::CENTER_TOP
                 },
-                e::fmt(t, l),
+                l.format_value(t),
                 font(10.0, Weight::Regular),
                 style::FAINT,
             );
@@ -473,7 +473,7 @@ impl HsvUi {
         ui.painter().text(
             pos2(bar.right(), sy),
             Align2::RIGHT_TOP,
-            e::fmt(v.max, l),
+            l.format_value(v.max),
             font(10.0, Weight::Regular),
             style::FAINT,
         );
@@ -485,7 +485,7 @@ impl HsvUi {
             *y += hint(ui, pos2(x, *y), w, &note, style::FAINT) + 4.0;
         }
         if let Some(vals) = &values {
-            let what = if l.gameplay == Some("chainHead") {
+            let what = if l.gameplay == Gameplay::ChainHead {
                 "chain head cuts"
             } else {
                 "cuts"
@@ -498,7 +498,7 @@ impl HsvUi {
             let t = if vals.is_empty() {
                 format!("This replay has no {what} to show.")
             } else {
-                format!("Above the bar: this replay’s {} {what}; each region shows how many fall in it{}.", vals.len(), if below > 0 { format!(" ({below} below {}, off the zoomed bar)", e::fmt(v.min, l)) } else { String::new() })
+                format!("Above the bar: this replay’s {} {what}; each region shows how many fall in it{}.", vals.len(), if below > 0 { format!(" ({below} below {}, off the zoomed bar)", l.format_value(v.min)) } else { String::new() })
             };
             *y += hint(ui, pos2(x, *y), w, &t, style::FAINT) + 4.0;
         } else if pending {
@@ -526,7 +526,7 @@ impl HsvUi {
         {
             if let Some(wk) = &mut self.work {
                 if let Some(a) = list_mut(&mut wk.json, key) {
-                    a.push(e::new_region(l));
+                    a.push(l.new_region());
                 }
                 *changed = true;
             }
@@ -598,7 +598,11 @@ impl HsvUi {
             return;
         };
         let item = list[i].clone();
-        let (mid, can_split, upper) = e::region_numbers(l, &list, i);
+        let e::RegionNumbers {
+            middle: mid,
+            can_split,
+            upper,
+        } = l.region_numbers(&list, i);
         let top = *y;
         *y += 6.0;
         let f = font(13.0, Weight::Regular);
@@ -752,25 +756,25 @@ impl HsvUi {
             }
             *y += 34.0;
         }
-        let ctx_name = if l.td {
-            Ctx::Td
+        let ctx_name = if l.time_dependence {
+            TokenSet::TimeDependence
         } else if l.colored {
-            e::ctx_for(&json)
+            e::token_set_for(&json)
         } else {
-            Ctx::Plain
+            TokenSet::Plain
         };
-        if l.colored && ctx_name == Ctx::Plain {
+        if l.colored && ctx_name == TokenSet::Plain {
             *y += hint(ui, pos2(x + 10.0, *y), w - 20.0, "In this display mode the text shows as written: the score’s parts are filled in only with “Your format”.", style::FAINT) + 4.0;
         }
         let at = l.min.max(l.max.min(e::to_number(item.get("threshold"))));
         let caption = if l.colored {
-            format!("Its text, at {}", e::fmt(at, l))
+            format!("Its text, at {}", l.format_value(at))
         } else {
             "Its text".to_owned()
         };
         let bkey = format!("{key}:{i}");
         let json2 = json.clone();
-        let gameplay: &'static str = l.gameplay.unwrap_or("normal");
+        let gameplay = l.gameplay;
         let preview = move |p: &Preview, painter: &egui::Painter, r: Rect, text: &str| {
             if l.colored {
                 let mut j = json2.clone();
@@ -791,8 +795,8 @@ impl HsvUi {
                     );
                 }
             } else {
-                let t = if l.td {
-                    e::td_preview(text, &json2)
+                let t = if l.time_dependence {
+                    e::time_dependence_preview(text, &json2)
                 } else {
                     text.to_owned()
                 };
@@ -852,9 +856,9 @@ impl HsvUi {
             self.typed_numbers
                 .get(key)
                 .cloned()
-                .unwrap_or_else(|| bsr_shell_core::json::js_number(value))
+                .unwrap_or_else(|| bsr_shell_core::number::js_number(value))
         } else {
-            bsr_shell_core::json::js_number(value)
+            bsr_shell_core::number::js_number(value)
         };
         let resp = field(ui, r, &mut text, id, enabled);
         self.typed_numbers.insert(key.to_owned(), text.clone());

@@ -117,10 +117,13 @@ fn views_as_the_page() {
         let opt = |s: Option<&str>| s.map_or(Json::Null, Json::str);
         let got = Json::Obj(vec![
             ("zen".into(), Json::Bool(v.zen)),
-            ("zenWalls".into(), opt(v.zen_walls)),
+            (
+                "zenWalls".into(),
+                opt(v.zen_walls.map(|walls| walls.as_str())),
+            ),
             (
                 "hide".into(),
-                Json::Arr(v.hide.iter().map(|n| Json::str(n)).collect()),
+                Json::Arr(v.hide.iter().map(|kind| Json::str(kind.name())).collect()),
             ),
             ("hud".into(), v.hud.map_or(Json::Null, Json::Bool)),
             ("stream".into(), Json::Bool(v.stream)),

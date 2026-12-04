@@ -1,6 +1,7 @@
 use std::str::FromStr;
 
 use bsr_shell_core::json::Json;
+use bsr_shell_play::camera::CameraPreset;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum VolumeKey {
@@ -88,7 +89,7 @@ pub enum Action {
         difficulty: String,
     },
     Pov(bool),
-    CameraPreset(&'static str),
+    CameraPreset(CameraPreset),
     CameraSave,
     CameraRestore,
     Fullscreen,

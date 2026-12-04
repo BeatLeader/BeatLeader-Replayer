@@ -1,6 +1,6 @@
 use bsr_shell_core::json::Json;
-use bsr_shell_hud::hsv;
-use bsr_shell_hud::hsvedit as e;
+use bsr_shell_hud::hsv::{self, Gameplay};
+use bsr_shell_hud::hsvedit::{self as e, advanced};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::config_json::{child_mut, css, remove, set, text_of};
@@ -26,7 +26,7 @@ impl HsvUi {
         let id = Id::unique(("hsv-adv-num", key));
         let focused = ui.memory(|m| m.has_focus(id));
         let shown = if value.is_finite() {
-            bsr_shell_core::json::js_number(value)
+            bsr_shell_core::number::js_number(value)
         } else {
             String::new()
         };
@@ -43,7 +43,7 @@ impl HsvUi {
         self.typed_numbers.insert(key.to_owned(), text.clone());
         if resp.lost_focus() {
             self.typed_numbers.remove(key);
-            let v = e::adv_number(&text, int, def);
+            let v = advanced::number(&text, int, def);
             if v.to_bits() != value.to_bits() {
                 return Some(v);
             }
@@ -60,7 +60,7 @@ impl HsvUi {
         w: f32,
         changed: &mut bool,
     ) {
-        use e::AdvKind;
+        use advanced::{FormList, RowKind};
         let Some(wk) = &self.work else { return };
         let ro = wk.read_only;
         let mut json = wk.json.clone();
@@ -89,17 +89,24 @@ impl HsvUi {
             r
         };
         let r = row(ui, y, "Display mode", "Format: the judgment text with its tokens (%b %c %a %t %B %C %A %T %d %s %p %% %n); TextOnly: the text as is; Numeric: the score; ScoreOnTop / None: the score above / below the text; Directions: the text and the off-center arrow");
-        let modes: Vec<String> = e::DISPLAY_MODES.iter().map(|m| (*m).to_owned()).collect();
+        let modes: Vec<String> = advanced::DISPLAY_MODES
+            .iter()
+            .map(|m| (*m).to_owned())
+            .collect();
         if let Some(i) = dropdown(
             &mut self.open_select,
             ui,
             Rect::from_min_size(pos2(cx, r.center().y - 13.0), vec2(150.0, 26.0)),
             "adv-displayMode",
             &modes,
-            e::adv_display_mode(&json),
+            advanced::display_mode(&json),
             !ro,
         ) {
-            set(&mut json, "displayMode", Json::str(e::DISPLAY_MODES[i]));
+            set(
+                &mut json,
+                "displayMode",
+                Json::str(advanced::DISPLAY_MODES[i]),
+            );
         }
         for (key, label, def, tip) in [
             (
@@ -138,13 +145,13 @@ impl HsvUi {
             ),
         ] {
             let r = row(ui, y, label, tip);
-            let v = e::adv_vector(&json, key);
+            let v = advanced::vector(&json, key);
             let sr = Rect::from_min_size(pos2(cx, r.center().y - 11.0), vec2(38.0, 22.0));
             let sw = switch(ui, sr, Id::unique(("hsv-adv-vec", key)), v.is_some());
             widgets::probe(ui, || format!("hsv:adv:{key}"), sr, Some(v.is_some()));
             let keys = crate::ui::focus::item(ui, sw.id, sr.expand(1.0), 12.0, sw.clicked());
             if !ro && (sw.clicked() || keys.space()) {
-                e::adv_vector_toggle(&mut json, key, v.is_none());
+                advanced::vector_toggle(&mut json, key, v.is_none());
             }
             if let Some(v) = v {
                 for (i, axis) in ["x", "y", "z"].iter().enumerate() {
@@ -155,7 +162,7 @@ impl HsvUi {
                     if let Some(n) =
                         self.adv_num(ui, nr, &format!("{key}.{axis}"), v[i], false, 0.0, !ro)
                     {
-                        e::adv_vector_set(&mut json, key, i, if n.is_nan() { 0.0 } else { n });
+                        advanced::vector_set(&mut json, key, i, if n.is_nan() { 0.0 } else { n });
                     }
                 }
             }
@@ -188,7 +195,13 @@ impl HsvUi {
                 set(&mut json, key, Json::Num(n));
             }
         }
-        for (key, label, kind, nullable) in e::ADV_LISTS {
+        for FormList {
+            key,
+            label,
+            kind,
+            nullable,
+        } in advanced::LISTS
+        {
             if key == "beforeCutAngleJudgments" {
                 self.adv_chain_link(ui, y, x, w, &mut json, ro);
             }
@@ -232,7 +245,7 @@ impl HsvUi {
                 widgets::probe(ui, || format!("hsv:adv:enable:{key}"), sr, Some(on));
                 let keys = crate::ui::focus::item(ui, sw.id, sr.expand(1.0), 12.0, sw.clicked());
                 if !ro && (sw.clicked() || keys.space()) {
-                    e::adv_list_enable(&mut json, key, !on);
+                    advanced::list_enable(&mut json, key, !on);
                 }
             }
             *y += 28.0;
@@ -246,7 +259,7 @@ impl HsvUi {
                     let mut it = item.clone();
                     let mut flow = Flow::new(x + 10.0, x + w - 10.0, *y, 6.0, 32.0);
                     let id = format!("{key}.{i}");
-                    if matches!(kind, AdvKind::Judgment | AdvKind::Segment { .. }) {
+                    if matches!(kind, RowKind::Judgment | RowKind::Segment { .. }) {
                         let at = flow.place(36.0 + 64.0);
                         ui.painter().text(
                             pos2(at.x, at.y + 13.0),
@@ -256,7 +269,7 @@ impl HsvUi {
                             style::DIM,
                         );
                         let cur = it.get("threshold").map_or(0.0, |v| e::to_number(Some(v)));
-                        let float = matches!(kind, AdvKind::Segment { float: true });
+                        let float = matches!(kind, RowKind::Segment { fractional: true });
                         if let Some(n) = self.adv_num(
                             ui,
                             Rect::from_min_size(pos2(at.x + 36.0, at.y), vec2(64.0, 26.0)),
@@ -284,7 +297,7 @@ impl HsvUi {
                         set(&mut it, "text", Json::Str(text));
                     }
                     widgets::probe(ui, || format!("hsv:text:{id}"), tr, None);
-                    if matches!(kind, AdvKind::Judgment | AdvKind::Display { .. }) {
+                    if matches!(kind, RowKind::Judgment | RowKind::Display { .. }) {
                         let at = flow.place(44.0 + 6.0 + 52.0);
                         let c = it
                             .get("color")
@@ -311,7 +324,7 @@ impl HsvUi {
                             widgets::colour_input(ui, cr, &mut rgb)
                         };
                         if picked {
-                            e::adv_color_rgb(
+                            advanced::color_rgb(
                                 &mut it,
                                 &format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2]),
                             );
@@ -326,10 +339,10 @@ impl HsvUi {
                             0.0,
                             !ro,
                         ) {
-                            e::adv_color_alpha(&mut it, &bsr_shell_core::json::js_number(n));
+                            advanced::color_alpha(&mut it, &bsr_shell_core::number::js_number(n));
                         }
                     }
-                    if kind == AdvKind::Judgment {
+                    if kind == RowKind::Judgment {
                         let at = flow.place(38.0 + 6.0 + 30.0);
                         let on = it.get("fade").is_some_and(Json::truthy);
                         let sr = Rect::from_min_size(pos2(at.x, at.y + 2.0), vec2(38.0, 22.0));
@@ -348,7 +361,7 @@ impl HsvUi {
                             set(&mut it, "fade", Json::Bool(!on));
                         }
                     }
-                    if kind == (AdvKind::Display { bad: true }) {
+                    if kind == (RowKind::Display { bad_cut: true }) {
                         let at = flow.place(150.0);
                         let names: Vec<String> = BAD_TYPES.iter().map(|t| t.1.to_owned()).collect();
                         let cur = it
@@ -425,8 +438,8 @@ impl HsvUi {
                         }
                     }
                     match act {
-                        Some(0) => e::adv_list_up(&mut json, key, i),
-                        Some(_) => e::adv_list_remove(&mut json, key, i),
+                        Some(0) => advanced::list_up(&mut json, key, i),
+                        Some(_) => advanced::list_remove(&mut json, key, i),
                         None => {}
                     }
                     *y = flow.y + 32.0;
@@ -443,7 +456,7 @@ impl HsvUi {
                         true,
                     );
                     if add {
-                        e::adv_list_add(&mut json, key, kind);
+                        advanced::list_add(&mut json, key, kind);
                     }
                     *y += 36.0;
                 }
@@ -504,7 +517,7 @@ impl HsvUi {
             if on {
                 remove(json, "chainLinkDisplay");
             } else {
-                set(json, "chainLinkDisplay", e::adv_chain_link_new());
+                set(json, "chainLinkDisplay", advanced::new_chain_link());
             }
         }
         *y += 28.0;
@@ -529,7 +542,7 @@ impl HsvUi {
                 let mut rgb = [byte(0), byte(2), byte(4)];
                 let cr = Rect::from_min_size(pos2(tr.right() + 6.0, *y), vec2(44.0, 26.0));
                 if !ro && widgets::colour_input(ui, cr, &mut rgb) {
-                    e::adv_color_rgb(
+                    advanced::color_rgb(
                         link,
                         &format!("#{:02x}{:02x}{:02x}", rgb[0], rgb[1], rgb[2]),
                     );
@@ -545,7 +558,7 @@ impl HsvUi {
                     !ro,
                 ) {
                     if let Some(link) = child_mut(json, "chainLinkDisplay") {
-                        e::adv_color_alpha(link, &bsr_shell_core::json::js_number(n));
+                        advanced::color_alpha(link, &bsr_shell_core::number::js_number(n));
                     }
                 }
                 *y += 34.0;
@@ -622,16 +635,16 @@ impl HsvUi {
         if let Some(cfg) = &r.config {
             *y += h4(ui, pos2(x, *y), "Preview");
             for (g, b, c2, a, max, label) in [
-                ("normal", 70.0, 15.0, 30.0, 115.0, "115"),
-                ("normal", 70.0, 12.0, 28.0, 115.0, "110"),
-                ("normal", 64.0, 10.0, 30.0, 115.0, "104"),
-                ("normal", 50.0, 8.0, 20.0, 115.0, "78"),
-                ("chainHead", 70.0, 15.0, 0.0, 85.0, "chain head 85"),
-                ("chainLink", 0.0, 0.0, 0.0, 20.0, "chain link"),
+                (Gameplay::Normal, 70.0, 15.0, 30.0, 115.0, "115"),
+                (Gameplay::Normal, 70.0, 12.0, 28.0, 115.0, "110"),
+                (Gameplay::Normal, 64.0, 10.0, 30.0, 115.0, "104"),
+                (Gameplay::Normal, 50.0, 8.0, 20.0, 115.0, "78"),
+                (Gameplay::ChainHead, 70.0, 15.0, 0.0, 85.0, "chain head 85"),
+                (Gameplay::ChainLink, 0.0, 0.0, 0.0, 20.0, "chain link"),
             ] {
-                let total = b + c2 + a + if g == "chainLink" { 20.0 } else { 0.0 };
+                let total = b + c2 + a + if g == Gameplay::ChainLink { 20.0 } else { 0.0 };
                 let d = hsv::Details {
-                    gameplay: g,
+                    gameplay: Some(g),
                     before: b,
                     center: c2,
                     after: a,

@@ -1,7 +1,8 @@
 use std::time::Instant;
 
-use bsr_shell_core::json::{js_number, Json};
-use bsr_shell_reesabers::reesabers as rs;
+use bsr_shell_core::json::Json;
+use bsr_shell_core::number::js_number;
+use bsr_shell_reesabers as rs;
 use egui::{pos2, vec2, Align2, Id, Rect, Stroke, StrokeKind};
 
 use super::controls::{icon_button, icon_button_turned, link};

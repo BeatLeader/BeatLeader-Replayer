@@ -1,6 +1,6 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_core::settings::{Holder, Settings};
-use bsr_shell_play::mapsettings::norm;
+use bsr_shell_play::mapsettings::comparable_text;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::panes::{Control, Item};
@@ -70,8 +70,9 @@ fn shown(key: &str, value: Option<&Json>) -> String {
     if VOLUME_LABELS.iter().any(|v| v.0 == key) {
         return format!(
             "{}%",
-            (bsr_shell_play::settings_apply::clamp01(bsr_shell_core::json::js_parse_float(&text))
-                * 100.0)
+            (bsr_shell_play::settings_apply::clamp01(bsr_shell_core::number::js_parse_float(
+                &text
+            )) * 100.0)
                 .round()
         );
     }
@@ -165,7 +166,7 @@ impl Ui {
         let differ = v
             .keys
             .iter()
-            .filter(|k| norm(Some(&k.1)) != norm(k.2.as_ref()))
+            .filter(|k| comparable_text(Some(&k.1)) != comparable_text(k.2.as_ref()))
             .count();
         let title = if v.has_map {
             if applied {
@@ -231,7 +232,7 @@ impl Ui {
         let head_h = galley.size().y.max(30.0);
         let mut items: Vec<(String, String, String, bool)> = Vec::new();
         for (k, map_v, mine, src) in &v.keys {
-            let same = norm(Some(map_v)) == norm(mine.as_ref());
+            let same = comparable_text(Some(map_v)) == comparable_text(mine.as_ref());
             let label = label_of(k).to_owned();
             let value = if same {
                 shown(k, mine.as_ref())

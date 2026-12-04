@@ -11,7 +11,7 @@ mod still;
 mod tick;
 
 use bsr_shell_core::json::{self as sj, Json};
-use bsr_shell_play::cinema::{self as c, ScreenOptions, Sync};
+use bsr_shell_play::cinema::{self as c, ScreenOptions, VideoSync};
 use serde_json::json;
 
 use super::App;
@@ -60,7 +60,7 @@ pub(super) struct CinemaState {
     first_frame_ms: Option<f64>,
     video: Option<VideoElement>,
     youtube: Option<String>,
-    sync: Option<Sync>,
+    sync: Option<VideoSync>,
     scene: String,
     place_scene: String,
     moved_env: bool,
@@ -133,7 +133,7 @@ impl App {
             format!(
                 "{}{} ms",
                 if ms > 0.0 { "+" } else { "" },
-                sj::js_number(ms.round())
+                bsr_shell_core::number::js_number(ms.round())
             )
         };
         let map_offset = self.cinema.config.as_ref().map(|config| {
@@ -304,7 +304,7 @@ impl App {
 
     fn cinema_play(&mut self, input: Input) {
         self.cinema.video = Some(VideoElement::open(input));
-        self.cinema.sync = Some(Sync::new(self.ms()));
+        self.cinema.sync = Some(VideoSync::new(self.ms()));
         self.cinema.framed = false;
         self.player.set_cinema_video_ready(false);
     }

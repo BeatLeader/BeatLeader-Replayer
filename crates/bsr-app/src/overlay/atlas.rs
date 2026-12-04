@@ -1,5 +1,5 @@
+use bsr_shell_hud::atlas::Atlas;
 use bsr_shell_hud::hit_scores::HitScores;
-use bsr_shell_hud::hud::Atlas;
 use bsr_shell_hud::tmp_text::TmpFont;
 
 use super::assets::{HUD_FONT_PNG, SPRITES, TMP_FONT_JSON, TMP_FONT_PNG};
@@ -52,7 +52,7 @@ pub(super) fn build() -> Result<(Atlas, HitScores), String> {
         .map(|png| canvas_image(png))
         .collect::<Result<_, _>>()?;
     let font = TmpFont::from_json(TMP_FONT_JSON)?;
-    let (hits, (arrows_x, arrows_y, arrows_width, arrows_height, arrows)) = HitScores::new(
+    let (hits, arrows) = HitScores::new(
         font,
         [
             (sprites[0].width, sprites[0].height),
@@ -60,7 +60,13 @@ pub(super) fn build() -> Result<(Atlas, HitScores), String> {
             (sprites[2].width, sprites[2].height),
         ],
     );
-    atlas.put(arrows_x, arrows_y, arrows_width, arrows_height, &arrows);
+    atlas.put(
+        arrows.x,
+        arrows.y,
+        arrows.width,
+        arrows.height,
+        &arrows.rgba,
+    );
     for (k, sprite) in sprites.iter().enumerate() {
         let place = hits.sprites[k];
         atlas.put(

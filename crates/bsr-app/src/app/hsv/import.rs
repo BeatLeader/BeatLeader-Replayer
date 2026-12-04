@@ -76,13 +76,13 @@ impl App {
     /// editor.
     pub(in crate::app) fn hsv_import_text(&mut self, text: &str, name: &str) -> bool {
         match hsvedit::import_text(text, name) {
-            Ok((config, message, warn)) => {
+            Ok(imported) => {
                 self.hsv_add(
                     if name.is_empty() { IMPORTED_NAME } else { name },
-                    config,
+                    imported.config,
                     None,
                 );
-                self.hsv_message(&message, warn);
+                self.hsv_message(&imported.message, imported.warns);
                 self.hsv.imported = true;
                 true
             }
@@ -204,8 +204,8 @@ impl App {
         } else {
             hsvedit::BUILTINS
                 .iter()
-                .find(|b| b.0 == selected)
-                .and_then(|b| hsvedit::builtin_json(b.0).map(|j| (b.1.to_owned(), j)))
+                .find(|b| b.id() == selected)
+                .and_then(|b| hsvedit::builtin_json(b.id()).map(|j| (b.name.to_owned(), j)))
         };
         let Some((name, config)) = entry.filter(|e| e.1.truthy()) else {
             self.hsv_message(

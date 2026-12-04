@@ -3,6 +3,7 @@
 use std::collections::HashSet;
 use std::sync::Arc;
 
+use bsr_shell_hud::hit_scores::{self, HitKind};
 use serde_json::json;
 
 use super::{Cut, HsvStats};
@@ -77,27 +78,27 @@ impl App {
                 .into_iter()
                 .map(f64::from)
                 .collect();
-            for k in 0..records.len() / bsr_shell_hud::hit_scores::REC {
-                let record = bsr_shell_hud::hit_scores::decode(&records, k);
+            for k in 0..records.len() / hit_scores::RECORD_LEN {
+                let record = hit_scores::decode(&records, k);
                 if !seen.insert(record.event.to_bits()) {
                     continue;
                 }
                 match record.kind {
-                    "good" => stats.cuts.push(Cut {
+                    Some(HitKind::Good) => stats.cuts.push(Cut {
                         gameplay: record.gameplay,
                         total: record.before
                             + record.center
                             + record.after_final
-                            + record.definition[5],
+                            + record.definition.fixed,
                         before: record.before,
                         center: record.center,
                         after: record.after_final,
                         td: record.cut_normal[2].abs(),
                     }),
-                    "miss" => stats.misses += 1,
-                    "bad" => stats.bad += 1,
-                    "bomb" => stats.bombs += 1,
-                    _ => {}
+                    Some(HitKind::Miss) => stats.misses += 1,
+                    Some(HitKind::Bad) => stats.bad += 1,
+                    Some(HitKind::Bomb) => stats.bombs += 1,
+                    None => {}
                 }
             }
             *t += WINDOW_SECONDS;

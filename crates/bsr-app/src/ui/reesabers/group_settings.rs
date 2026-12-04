@@ -1,5 +1,6 @@
-use bsr_shell_core::json::{js_number, Json};
-use bsr_shell_reesabers::reesabers::{self as rs, Group, Input};
+use bsr_shell_core::json::Json;
+use bsr_shell_core::number::js_number;
+use bsr_shell_reesabers::{self as rs, Group, Input};
 use egui::{pos2, vec2, Align2, Id, Rect, Sense};
 
 use super::controls::{button, toggle, two_places};
@@ -123,7 +124,7 @@ impl ReeUi {
         let files: Vec<&crate::app::reesabers::FileView> = v
             .record(g.preset_id)
             .map(|p| {
-                let cat = rs::list_of(key).map(rs::List::category);
+                let cat = rs::list_of(key).map(rs::SetupList::category);
                 p.files
                     .iter()
                     .filter(|f| {

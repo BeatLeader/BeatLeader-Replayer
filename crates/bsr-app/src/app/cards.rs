@@ -2,7 +2,7 @@
 
 use std::collections::HashMap;
 
-use bsr_shell_core::json::js_to_fixed;
+use bsr_shell_core::number::js_to_fixed;
 use egui::Color32;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
@@ -67,7 +67,7 @@ fn date_text(unix: i64) -> String {
 fn text(v: &Value) -> String {
     v.as_str()
         .map(str::to_owned)
-        .or_else(|| v.as_f64().map(bsr_shell_core::json::js_number))
+        .or_else(|| v.as_f64().map(bsr_shell_core::number::js_number))
         .unwrap_or_default()
 }
 

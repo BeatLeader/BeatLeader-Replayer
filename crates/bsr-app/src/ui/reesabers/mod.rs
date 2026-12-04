@@ -8,7 +8,7 @@ use std::collections::HashMap;
 use std::str::FromStr;
 use std::time::{Duration, Instant};
 
-use bsr_shell_reesabers::reesabers as rs;
+use bsr_shell_reesabers as rs;
 use egui::{pos2, vec2, Color32, Id, Rect, Sense};
 
 use crate::app::reesabers::{ReeAction, ReeView};
@@ -224,7 +224,7 @@ impl ReeUi {
             .inner;
         widgets::probe(
             ui,
-            || format!("ree:show:{}", v.source.key()),
+            || format!("ree:show:{}", v.source.as_str()),
             sr,
             Some(!locked),
         );

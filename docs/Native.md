@@ -2260,7 +2260,7 @@ Linux by compile checks; one iPhone 16 (26.0) simulator run.
     (settings_apply: a key change only, as main.js's listener); zen_walls_changed stages the session again when the walls
     differ from Player::preview_zen, or when a staged Zen preview is under way.
   - Replays have no Zen Mode: the Notes row is the preview's only; the choice stays for the next preview.
-- **The object switches** (Player tab, "Objects"; query.rs OBJECT_KINDS, settings_apply.rs):
+- **The object switches** (Player tab, "Objects"; bsr-shell-core query::ObjectKind, bsr-shell-play settings_apply):
   - The 8 rows are index.html's. Their keys (showNotes .. showHeadset) are page values from query::view_page at the
     start (shown unless ?hide= names them), so a change lands in the page layer and settings.json never holds them.
   - settings::panel_defaults (panel.js Resets: the defaults and the 8 switches shown) is what the panes read as settings
@@ -2271,8 +2271,9 @@ Linux by compile checks; one iPhone 16 (26.0) simulator run.
     "Zen Mode" / "Notes, walls hidden" / "All objects hidden" (both joined by " · "), its title as the page's; at most
     640 px wide the icon alone (40 px). A click opens the panel on the Map view tab (Zen Mode alone) or the Player tab
     scrolled to Objects (Ui.scroll_section), and keeps the panels open (its click stops there on the page).
-- **The link's view** (bsr-shell query.rs, deeplink.rs; Zen 1's query.js viewOf / viewPage / hiddenMask / hiddenNames):
-  - query::View, view_of, view_page, hidden_mask, hidden_names, zen_walls_code; DROPPED_PARAMS + stream (a pasted link
+- **The link's view** (bsr-shell-core query/view.rs, bsr-app integration/deeplink; Zen 1's query.js viewOf / viewPage /
+  hiddenMask / hiddenNames):
+  - query::View, view_of, view_page, hidden_mask, hidden_names, ZenWalls; DROPPED_PARAMS + stream (a pasted link
     opens with the controls).
   - The app's links take zen (1 / true / yes / on), zenWalls (none / decor / all), hide (comma-separated letters: view_of
     leaves unknown names out), hud (0 / 1 / true / false), stream (1 / true) as viewer values (dropped, named, when off

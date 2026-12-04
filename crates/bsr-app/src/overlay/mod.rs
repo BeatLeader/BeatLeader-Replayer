@@ -7,9 +7,10 @@ mod atlas;
 use bsr_player::Player;
 use bsr_shell_core::json::Json;
 use bsr_shell_core::settings::Settings;
+use bsr_shell_hud::atlas::Atlas;
 use bsr_shell_hud::hit_scores::{self, FrameInputs, HitScores};
 use bsr_shell_hud::hsv::Config;
-use bsr_shell_hud::hud::{Atlas, Hud, HudSettings, HudUi};
+use bsr_shell_hud::hud::{Hud, HudSettings, HudUi};
 
 pub(crate) use self::assets::{HUD_FONT_JSON, HUD_FONT_PNG, SPRITES, TMP_FONT_JSON, TMP_FONT_PNG};
 
@@ -52,7 +53,7 @@ impl Overlay {
     pub(crate) fn upload(&mut self, player: &mut Player) {
         if self.atlas.dirty {
             self.atlas.dirty = false;
-            let size = bsr_shell_hud::hud::ATLAS_W as u32;
+            let size = bsr_shell_hud::atlas::ATLAS_WIDTH as u32;
             player.set_hud_atlas(size, size, self.atlas.rgba.clone());
         }
     }

@@ -1,0 +1,317 @@
+use std::fmt;
+
+use crate::json::{obj_set, Json, Object};
+
+macro_rules! object {
+    ($($key:literal: $value:expr),* $(,)?) => {
+        vec![$(($key.to_owned(), Json::from($value))),*]
+    };
+}
+
+pub const DEFAULT_COLORS: [(&str, &str); 8] = [
+    ("blueBrightEventColor", "#87c2ff"),
+    ("redBrightEventColor", "#ff70b5"),
+    ("blueBGColor", "#2851b8"),
+    ("blueBrightBGColor", "#58bbed"),
+    ("redBGColor", "#ff1f81"),
+    ("redBrightBGColor", "#ff6bb0"),
+    ("bombColor", "#000000"),
+    ("backgroundColor", "#000000"),
+];
+
+/// TheFirstEnvironmentInfo's DefaultColorScheme (gamma).
+pub const DEFAULT_SCHEME: [(&str, &str); 7] = [
+    ("saberAColor", "#c81414"),
+    ("saberBColor", "#288ed2"),
+    ("wallColor", "#ff3030"),
+    ("redEventColor", "#d91616"),
+    ("blueEventColor", "#30acff"),
+    ("environment0BoostColor", "#d91616"),
+    ("environment1BoostColor", "#30acff"),
+];
+
+pub const RAINBOW: &str = "#ff0000,#ffff00,#00ff00,#00ffff,#0000ff,#ff00ff";
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HighlightEffect {
+    Outline,
+    Decal,
+    Tint,
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum HighlightCategory {
+    Miss,
+    BadCut,
+    Perfect,
+}
+
+pub const HIGHLIGHT_EFFECTS: [HighlightEffect; 3] = [
+    HighlightEffect::Outline,
+    HighlightEffect::Decal,
+    HighlightEffect::Tint,
+];
+pub const HIGHLIGHT_CATEGORIES: [HighlightCategory; 3] = [
+    HighlightCategory::Miss,
+    HighlightCategory::BadCut,
+    HighlightCategory::Perfect,
+];
+
+impl HighlightEffect {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            HighlightEffect::Outline => "Outline",
+            HighlightEffect::Decal => "Decal",
+            HighlightEffect::Tint => "Tint",
+        }
+    }
+}
+
+impl HighlightCategory {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            HighlightCategory::Miss => "Miss",
+            HighlightCategory::BadCut => "BadCut",
+            HighlightCategory::Perfect => "115",
+        }
+    }
+}
+
+impl fmt::Display for HighlightEffect {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+impl fmt::Display for HighlightCategory {
+    fn fmt(&self, f: &mut fmt::Formatter) -> fmt::Result {
+        f.write_str(self.as_str())
+    }
+}
+
+pub fn highlight_defaults() -> Object {
+    let mut out = Object::new();
+    for effect in HIGHLIGHT_EFFECTS {
+        for category in HIGHLIGHT_CATEGORIES {
+            let mode = match (effect, category) {
+                (HighlightEffect::Outline, HighlightCategory::Perfect) => "gradient",
+                (HighlightEffect::Outline, _) => "color",
+                _ => "off",
+            };
+            let color = match (effect, category) {
+                (HighlightEffect::Decal, HighlightCategory::Miss) => "#808080",
+                (_, HighlightCategory::BadCut) => "#ffff00",
+                _ => "#ffffff",
+            };
+            out.extend([
+                (format!("hl{effect}{category}"), Json::str(mode)),
+                (format!("hl{effect}{category}Color"), Json::str(color)),
+                (format!("hl{effect}{category}Gradient"), Json::str(RAINBOW)),
+            ]);
+        }
+    }
+    out
+}
+
+pub fn game_settings() -> Object {
+    object! {
+        "headsetOpacity": 0.0,
+        "reducedDebris": false,
+        "showTreecks": false,
+        "showEyeTracking": false,
+        "noteJumpType": "replay",
+        "hideNoteSpawnEffect": false,
+        "arcVisibility": "standard",
+        "saberTrailIntensity": 0.5,
+        "environmentEffects": "all",
+        "mirrorQuality": "high",
+        "smokeGraphics": true,
+        "screenDisplacementEffects": true,
+        "maxShockwaveParticles": "1",
+        "mainEffect": true,
+        "antiAliasing": "4",
+        "envParts": Json::Obj(Object::new()),
+        "gameTrailLength": 24.0,
+        "trailWidth": 100.0,
+        "tipTrail": false,
+        "orthographicBackEnabled": false,
+        "orthographicRightEnabled": false,
+        "orthographicTopEnabled": false,
+        "environment": "map",
+        "cinemaVideos": false,
+        "cinemaQuality": "720",
+        "cinemaOverrideEnvironment": true,
+        "cinemaEnvironmentOverrides": true,
+        "cinemaCurvedScreen": true,
+        "cinemaTransparency": true,
+        "cinemaCornerRoundness": 0.0,
+        "cinemaOffsets": Json::Obj(Object::new()),
+        "chromaEventsDisabled": false,
+        "chromaEnvironmentDisabled": false,
+        "chromaNoteColorsDisabled": false,
+        "zenWalls": "none",
+        "colorOverride": false,
+        "applyPlayerSettings": false,
+        "hitScores": false,
+        "interpolateFrames": true,
+        "noteScale": 100.0,
+        "highlightErrors": false,
+        "highlight115s": false,
+    }
+}
+
+/// In the page's order: a saved file is its JSON text. `wide`: wider than 600 CSS px.
+pub fn defaults(wide: bool) -> Object {
+    let mut defaults = object! {
+        "noteJumpType": "replay",
+        "noteJumpStartBeatOffset": "0",
+        "noteJumpFixedDuration": 0.5,
+        "hideNoteSpawnEffect": false,
+        "arcVisibility": "standard",
+        "saberTrailIntensity": 0.5,
+        "environmentEffects": "all",
+        "mirrorQuality": "high",
+        "smokeGraphics": true,
+        "screenDisplacementEffects": true,
+        "maxShockwaveParticles": "1",
+        "mainEffect": true,
+        "antiAliasing": "4",
+        "firefoxCanvas": "auto",
+        "environment": "map",
+        "cinemaVideos": true,
+        "cinemaQuality": "720",
+        "cinemaOverrideEnvironment": true,
+        "cinemaEnvironmentOverrides": true,
+        "cinemaCurvedScreen": true,
+        "cinemaTransparency": true,
+        "cinemaCornerRoundness": 0.0,
+        "cinemaOffsets": Json::Obj(Object::new()),
+        "chromaEventsDisabled": false,
+        "chromaEnvironmentDisabled": false,
+        "chromaNoteColorsDisabled": false,
+        "zenWalls": "none",
+        "colorOverride": false,
+        "colorOverrideType": "all",
+        "colorPreset": "thefirst",
+        "settingsTab": "player",
+        "applyPlayerSettings": true,
+        "hitScores": true,
+        "hitScoreConfig": "master",
+        "hitScoreConfigs": Json::Arr(Vec::new()),
+        "hitScoreItalics": true,
+        "headsetOpacity": 100.0,
+        "reducedDebris": true,
+        "showHitboxes": false,
+        "interpolateFrames": true,
+        "mapSettingsOverrides": "apply",
+        "pixelRatio": 1.0,
+        "saberWidth": 100.0,
+        "showHud": true,
+        "showFps": false,
+        "showNoteModifierVisuals": true,
+        "savedCameraDefault": false,
+        "highlightErrors": false,
+        "highlight115s": false,
+        "noteScale": 100.0,
+    };
+    defaults.extend(highlight_defaults());
+    defaults.extend(object! {
+        "hlOutlineWidth": 3.0,
+        "hlOutlineGlow": false,
+        "hlGradientSpeed": 0.5,
+        "realHitsounds": false,
+        "disableJumps": false,
+        "beatTime": "mapView",
+        "barCenterTime": false,
+    });
+    for (key, color) in DEFAULT_COLORS.iter().chain(&DEFAULT_SCHEME) {
+        obj_set(&mut defaults, key, Json::str(color));
+    }
+    defaults.extend(object! {
+        "cameraZPosition": 1.0,
+        "fov": 60.0,
+        "forceForwardLookDirection": false,
+        "cameraXRotation": 0.0,
+        "cameraPositionSmoothing": 10.0,
+        "cameraRotationSmoothing": 4.0,
+        "cameraUprightTilt": 0.0,
+        "orthographicBackEnabled": wide,
+        "orthographicBackFrustum": 1.4,
+        "orthographicBackFar": 25.0,
+        "orthographicRightEnabled": false,
+        "orthographicRightFrustum": 2.0,
+        "orthographicRightFar": 10.0,
+        "orthographicTopEnabled": false,
+        "orthographicTopFrustum": 2.4,
+        "orthographicTopFar": 10.0,
+        "orthographicBackPanX": 0.0,
+        "orthographicBackPanY": 0.0,
+        "orthographicRightPanX": 0.0,
+        "orthographicRightPanY": 0.0,
+        "orthographicTopPanX": 0.0,
+        "orthographicTopPanY": 0.0,
+        "fpvCameraIsOn": false,
+        "saveFpvToggle": true,
+        "envParts": Json::Obj(Object::new()),
+        "volume": 0.3,
+        "musicMix": 1.0,
+        "hitSoundMix": 0.5,
+        "volumeMixed": false,
+        "soundDelay": 0.0,
+        "uiAnimations": "system",
+        "pauseMarkers": true,
+        "missMarkers": true,
+        "badCutMarkers": true,
+        "bombMarkers": true,
+        "wallMarkers": true,
+        "failMarkers": true,
+        "maxStreakMarkers": true,
+        "hitSoundChoice": "click",
+        "badCutSound": "none",
+        "hitsoundName": "",
+        "hitSound": "",
+        "trailType": "bright",
+        "trailLength": 20.0,
+        "gameTrailLength": 24.0,
+        "trailWidth": 100.0,
+        "tipTrail": false,
+        "goodTdColor": "#00FF00",
+        "badTdColor": "#FF0000",
+        "pauseOnUnfocus": false,
+        "autoplayOnLoad": false,
+        "loopReplays": false,
+        "pitchCompensation": true,
+        "pitchCompensationTreshold": 0.1,
+        "downloadFilesFirst": false,
+        "customLevelsFolderName": "",
+        "customLevelsFolderPath": "",
+        "autoplayRandomScore": true,
+        "randomScoreSource": "all",
+        "playlistAutoplay": true,
+        "playlistCollapsed": false,
+        "playlistPick": "nomods",
+        "playlistDifficulties": "top",
+        "showSaberAxes": false,
+        "saberOffset": 0.0,
+        "movementSmoothing": 0.0,
+        "autoSkipIntro": false,
+        "autoSkipOutro": false,
+        "skipSeconds": 5.0,
+        "skipSecondsShift": 0.5,
+        "wheelSeek": true,
+        "mapBookmarks": true,
+        "mapHotReload": true,
+        "showHeartrate": true,
+        "showTreecks": true,
+        "showEyeTracking": true,
+        "eyeTrackingSmoothing": 40.0,
+        "autoSpeedControls": false,
+        "speedSlow": 0.2,
+        "offsetSlowBeginning": -0.4,
+        "offsetSlowEnding": 0.0,
+        "slowOnMiss": true,
+        "slowOnBadCut": true,
+        "slowOnBomb": true,
+    });
+    defaults
+}

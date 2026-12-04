@@ -8,8 +8,8 @@ use crate::ui::style::{self, font, rgba, Weight};
 use crate::ui::widgets;
 use crate::ui::Action;
 
-fn defaults_obj() -> &'static bsr_shell_core::settings::Obj {
-    static D: std::sync::OnceLock<bsr_shell_core::settings::Obj> = std::sync::OnceLock::new();
+fn defaults_obj() -> &'static bsr_shell_core::json::Object {
+    static D: std::sync::OnceLock<bsr_shell_core::json::Object> = std::sync::OnceLock::new();
     D.get_or_init(|| bsr_shell_core::settings::panel_defaults(true))
 }
 
@@ -23,7 +23,7 @@ fn reset_norm(v: Option<&Json>) -> String {
             if hex {
                 s.to_lowercase()
             } else if let Some(n) = s.trim().parse::<f64>().ok().filter(|n| n.is_finite()) {
-                bsr_shell_core::json::js_number(n)
+                bsr_shell_core::number::js_number(n)
             } else {
                 s.clone()
             }
@@ -55,7 +55,7 @@ pub(super) fn reset_value(key: &str) -> Json {
         .flat_map(|p| p.items.iter())
         .any(|i| matches!(i, Item::Row { controls, .. } if controls.iter().any(|c| matches!(c, Control::Range { key: k, .. } if *k == key))));
     match (&d, range) {
-        (Json::Num(n), true) => Json::Str(bsr_shell_core::json::js_number(*n)),
+        (Json::Num(n), true) => Json::Str(bsr_shell_core::number::js_number(*n)),
         _ => d,
     }
 }

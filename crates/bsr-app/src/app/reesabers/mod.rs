@@ -1,4 +1,4 @@
-//! ReeSabers (the model in bsr_shell_reesabers::reesabers): which setup shows (the link's, the replay player's, the viewer's own
+//! ReeSabers (the model in bsr_shell_reesabers): which setup shows (the link's, the replay player's, the viewer's own
 //! in the settings, none), the presets portal's records and preset files, the extension module's calls (`plan`), the
 //! portal browser. The module is the library bundled beside the program; a build without it says so in the Sabers
 //! tab.
@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use bsr_engine::ext::LibraryBridge;
 use bsr_shell_core::json::Json;
-use bsr_shell_reesabers::reesabers::{
+use bsr_shell_reesabers::{
     self as rs, Applied, Link, Origin, Outcome, PlayerSetup, Setup, Shown, Source,
 };
 use serde_json::json;

@@ -131,7 +131,7 @@ impl App {
         let clamped = bsr_shell_play::settings_apply::clamp01(value);
         self.set(
             key.setting(),
-            Json::str(&bsr_shell_core::json::js_number(clamped)),
+            Json::str(&bsr_shell_core::number::js_number(clamped)),
         );
     }
 

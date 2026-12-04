@@ -1,0 +1,178 @@
+mod call;
+mod colors;
+mod gameplay;
+mod hsl;
+mod note_style;
+mod viewer;
+mod volume;
+
+pub use call::Call;
+pub use colors::{
+    colors_changed, colors_reset_values, has_profile_role, profile_note, profile_unset_shows,
+    PROFILE_KEYS, SCHEME_KEYS,
+};
+pub use gameplay::{query_jd, JumpKind};
+pub use hsl::{brighten, hex_to_hsl};
+pub use note_style::{
+    gradient_css_stops, gradient_name, parse_stops, preset_of, GRADIENT_PRESETS,
+    MAX_GRADIENT_STOPS, MIN_GRADIENT_STOPS,
+};
+pub use viewer::SIDE_VIEWS;
+pub use volume::{clamp01, step_volume, volume_levels, VolumeLevels};
+
+use bsr_shell_core::query::{hidden_mask, ObjectKind};
+use bsr_shell_core::settings::Settings;
+
+use crate::camera::{fpv_call, is_fpv_key};
+
+const PITCH_COMPENSATION_PREFIX: &str = "pitchCompensation";
+const HIT_SOUND_LEVEL_KEYS: [&str; 2] = ["volume", "hitSoundMix"];
+const HIT_SOUND_KEYS: [&str; 3] = ["hitSoundChoice", "hitSound", "badCutSound"];
+const HIT_SCORE_KEYS: [&str; 5] = [
+    "hitScoreConfig",
+    "hitScoreConfigs",
+    "applyPlayerSettings",
+    "hitScores",
+    "hitScoreItalics",
+];
+const SONG_LEVEL_KEYS: [&str; 2] = ["volume", "musicMix"];
+
+#[derive(Clone, Debug, Default)]
+pub struct Applier {
+    pub game_view: bool,
+    preview: Option<bool>,
+    pub session: bool,
+    pub slider_jd: f64,
+    pub query_jd: Option<f64>,
+    headset_requested: bool,
+    pub fullscreen: Option<usize>,
+    pub profile: [Option<String>; 9],
+    hidden_objects: u32,
+}
+
+impl Applier {
+    pub fn new(game_view: bool) -> Applier {
+        Applier {
+            game_view,
+            ..Applier::default()
+        }
+    }
+
+    pub fn init(&mut self, settings: &Settings) -> Vec<Call> {
+        let mut calls = vec![self.view(settings), self.colors(settings)];
+        calls.extend(self.switches(settings));
+        calls.push(viewer::game_options(settings));
+        calls.push(viewer::anti_aliasing(settings));
+        calls.push(viewer::effects_filter(settings));
+        calls.push(viewer::env_parts(settings));
+        calls.extend(self.side_views(settings));
+        calls.push(viewer::chroma(settings));
+        calls.extend(self.objects(settings));
+        calls.push(note_style::note_style(settings));
+        calls
+    }
+
+    fn objects(&mut self, settings: &Settings) -> Option<Call> {
+        let mask = hidden_mask(&|key| settings.get(key).cloned());
+        if mask == self.hidden_objects {
+            return None;
+        }
+        self.hidden_objects = mask;
+        Some(Call::SetHiddenObjects(mask as f64))
+    }
+
+    /// `key` None: every key. A jump setting's call comes last (the page's 120 ms timer).
+    pub fn changed(&mut self, settings: &Settings, key: Option<&str>) -> Vec<Call> {
+        let changed = Changed(key);
+        let mut calls = Vec::new();
+        if changed.matches(is_fpv_key) {
+            calls.push(fpv_call(settings));
+        }
+        if changed.matches(|key| key.starts_with(PITCH_COMPENSATION_PREFIX)) {
+            calls.push(Call::PitchCompensation {
+                enabled: settings.truthy("pitchCompensation"),
+                threshold: settings.num("pitchCompensationTreshold"),
+            });
+        }
+        if changed.is_any_of(&["environment"]) {
+            calls.push(Call::Environment);
+        }
+        if changed.is_any_of(&gameplay::VIEW_KEYS) {
+            calls.push(self.view(settings));
+        }
+        let jump = key
+            .filter(|key| gameplay::JUMP_KEYS.contains(key) && self.session)
+            .map(|_| self.jump_call(settings));
+        if changed.matches(colors::is_color_key) {
+            calls.push(self.colors(settings));
+        }
+        if changed.is_any_of(&viewer::SWITCH_KEYS) {
+            calls.extend(self.switches(settings));
+        }
+        if changed.is_any_of(&viewer::GAME_KEYS) {
+            calls.push(viewer::game_options(settings));
+        }
+        if changed.is_any_of(&["antiAliasing"]) {
+            calls.push(viewer::anti_aliasing(settings));
+        }
+        if changed.is_any_of(&["environmentEffects"]) {
+            calls.push(viewer::effects_filter(settings));
+        }
+        if changed.is_any_of(&["envParts"]) {
+            calls.push(viewer::env_parts(settings));
+        }
+        if changed.matches(|key| key.starts_with(viewer::SIDE_VIEW_PREFIX)) {
+            calls.extend(self.side_views(settings));
+        }
+        if changed.is_any_of(&viewer::CHROMA_KEYS) {
+            calls.push(viewer::chroma(settings));
+        }
+        if changed.matches(|key| ObjectKind::ALL.iter().any(|kind| kind.setting_key() == key)) {
+            calls.extend(self.objects(settings));
+        }
+        if changed.matches(note_style::is_note_key) {
+            calls.push(note_style::note_style(settings));
+        }
+        if key == Some("mapSettingsOverrides") {
+            calls.push(Call::ApplyMap(
+                !self.game_view && !settings.is("mapSettingsOverrides", "ignore"),
+            ));
+        }
+        if changed.is_any_of(&HIT_SOUND_LEVEL_KEYS) {
+            calls.push(Call::HitSoundVolume(volume_levels(settings).hit));
+        }
+        if changed.is_any_of(&["realHitsounds"]) {
+            calls.push(Call::HitSoundTimes);
+        }
+        if changed.is_any_of(&HIT_SOUND_KEYS) {
+            calls.push(Call::HitSoundBuffer);
+        }
+        if changed.is_any_of(&["mapHotReload"]) {
+            calls.push(Call::MapHotReload);
+        }
+        if changed.is_any_of(&HIT_SCORE_KEYS) {
+            calls.push(Call::HitScoreLook);
+        }
+        if changed.is_any_of(&SONG_LEVEL_KEYS) {
+            calls.push(Call::SongVolume(volume_levels(settings).song));
+        }
+        if key == Some("zenWalls") {
+            calls.push(Call::ZenWalls);
+        }
+        calls.extend(jump);
+        calls
+    }
+}
+
+#[derive(Clone, Copy)]
+struct Changed<'a>(Option<&'a str>);
+
+impl Changed<'_> {
+    fn is_any_of(self, keys: &[&str]) -> bool {
+        self.0.is_none_or(|key| keys.contains(&key))
+    }
+
+    fn matches(self, listens: impl Fn(&str) -> bool) -> bool {
+        self.0.is_none_or(listens)
+    }
+}

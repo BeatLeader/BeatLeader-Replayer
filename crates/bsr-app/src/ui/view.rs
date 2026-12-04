@@ -103,7 +103,7 @@ pub struct View {
     pub gesture_text: bool,
     pub camera: Vec<f32>,
     pub notes: NotesChoice,
-    /// query.rs OBJECT_KINDS' names.
+    /// ObjectKind names.
     pub hidden: Vec<&'static str>,
     pub zen_pill: bool,
     pub stream: bool,

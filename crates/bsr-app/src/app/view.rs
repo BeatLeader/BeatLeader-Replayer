@@ -312,10 +312,10 @@ impl App {
                 let pp = score.and_then(|s| s["pp"].as_f64()).filter(|p| *p > 0.0);
                 format!(
                     "{}%{}",
-                    bsr_shell_core::json::js_to_fixed(accuracy * 100.0, 2),
+                    bsr_shell_core::number::js_to_fixed(accuracy * 100.0, 2),
                     pp.map_or(String::new(), |p| format!(
                         " · {}pp",
-                        bsr_shell_core::json::js_to_fixed(p, 2)
+                        bsr_shell_core::number::js_to_fixed(p, 2)
                     ))
                 )
             }
@@ -376,7 +376,7 @@ impl App {
             if self.audio.decoding() && self.audio.decoded_seconds() < duration - 1.0 {
                 lines.push(format!(
                     "song {} s decoded",
-                    bsr_shell_core::json::js_to_fixed(self.audio.decoded_seconds(), 0)
+                    bsr_shell_core::number::js_to_fixed(self.audio.decoded_seconds(), 0)
                 ));
             }
         } else {

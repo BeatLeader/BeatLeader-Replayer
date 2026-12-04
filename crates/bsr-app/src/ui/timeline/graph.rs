@@ -383,7 +383,7 @@ impl Ui {
                     } else {
                         &b.name
                     },
-                    bsr_shell_core::json::js_number((b.beat * 1000.0).round() / 1000.0),
+                    bsr_shell_core::number::js_number((b.beat * 1000.0).round() / 1000.0),
                     format_seconds_precise(b.time)
                 ));
             if r.clicked() {
@@ -468,7 +468,7 @@ impl Ui {
         )];
         if spectrum {
             head.push((
-                format!("  beat {}", bsr_shell_core::json::js_to_fixed(beat(t), 2)),
+                format!("  beat {}", bsr_shell_core::number::js_to_fixed(beat(t), 2)),
                 style::DIM,
                 false,
             ));
@@ -480,14 +480,14 @@ impl Ui {
                     head.push((
                         format!(
                             "  beat {}",
-                            bsr_shell_core::json::js_to_fixed(beat(n[0]), 3)
+                            bsr_shell_core::number::js_to_fixed(beat(n[0]), 3)
                         ),
                         style::DIM,
                         false,
                     ));
                 }
                 head.push((
-                    format!("  {}%", bsr_shell_core::json::js_to_fixed(n[1], 2)),
+                    format!("  {}%", bsr_shell_core::number::js_to_fixed(n[1], 2)),
                     Color32::WHITE,
                     false,
                 ));

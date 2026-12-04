@@ -1,5 +1,5 @@
-use bsr_shell_core::json::js_number;
-use bsr_shell_reesabers::reesabers::{self as rs, Group, Setup, Source};
+use bsr_shell_core::number::js_number;
+use bsr_shell_reesabers::{self as rs, Group, Setup, Source};
 use egui::{pos2, vec2, Align2, Id, Rect, Sense};
 
 use super::controls::{button, icon_button, link};

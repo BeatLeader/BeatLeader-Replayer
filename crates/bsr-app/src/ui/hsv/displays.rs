@@ -1,6 +1,6 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_hud::hsv;
-use bsr_shell_hud::hsvedit::{self as e, Ctx};
+use bsr_shell_hud::hsvedit::{self as e, TokenSet};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Stroke, StrokeKind};
 
 use super::config_json::{list_mut, opaque, remove, rgb_bytes, set, text_of, write_color};
@@ -91,7 +91,7 @@ impl HsvUi {
             }
             let ex = format!(
                 "A time dependency of 0.123 shows as {}",
-                e::td_number(&wk.json, 0.123)
+                e::time_dependence_text(&wk.json, 0.123)
             );
             *y += hint(ui, pos2(x, *y), w, &ex, style::FAINT) + 10.0;
         }
@@ -253,7 +253,7 @@ impl HsvUi {
                 w - 20.0,
                 &format!("{key}:{i}"),
                 &text_of(d),
-                Ctx::Plain,
+                TokenSet::Plain,
                 "Its text",
                 ro,
                 &preview,
@@ -494,7 +494,7 @@ impl HsvUi {
                 ui.painter().text(
                     pos2(r.right() - 10.0, r.center().y),
                     Align2::RIGHT_CENTER,
-                    bsr_shell_core::json::js_to_fixed(v[a], 2),
+                    bsr_shell_core::number::js_to_fixed(v[a], 2),
                     font(12.0, Weight::Regular),
                     style::DIM,
                 );

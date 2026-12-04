@@ -1,7 +1,7 @@
 //! The video config and the video's source.
 
 use bsr_shell_core::json::Json;
-use bsr_shell_play::cinema::{self as c, Source, Sync};
+use bsr_shell_play::cinema::{self as c, Source, VideoSync};
 use serde::Deserialize;
 use serde_json::json;
 
@@ -182,7 +182,7 @@ impl App {
         // No video decoder on this platform (Linux): nothing is downloaded; the frame rules run broken, the still shows.
         if let Some(why) = crate::video::NO_DECODER {
             self.cinema.no_decoder = true;
-            self.cinema.sync = Some(Sync::new(self.ms()));
+            self.cinema.sync = Some(VideoSync::new(self.ms()));
             let name = self.cinema_video_name();
             eprintln!("Cinema: the {name} cannot play here: {why}");
             self.event(
@@ -221,7 +221,7 @@ impl App {
             .unwrap_or(Json::Null);
         let debug = c::DebugParams {
             video: self.opts.cinema_video.clone(),
-            yt: self.opts.cinema_yt.clone(),
+            youtube_id: self.opts.cinema_yt.clone(),
             proxy: self.opts.cinema_proxy.clone(),
         };
         for source in c::sources_with(config, local.is_some(), &quality, &debug) {

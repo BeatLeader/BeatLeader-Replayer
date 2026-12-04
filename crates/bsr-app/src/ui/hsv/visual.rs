@@ -1,6 +1,7 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_core::settings::Settings;
-use bsr_shell_hud::hsv;
+use bsr_shell_hud::hit_scores::HitKind;
+use bsr_shell_hud::hsv::{self, Gameplay};
 use bsr_shell_hud::hsvedit as e;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
@@ -199,7 +200,7 @@ impl HsvUi {
         let cells: Vec<(String, &str)> = e::SAMPLE_CUTS
             .iter()
             .enumerate()
-            .map(|(i, s)| (i.to_string(), s.0))
+            .map(|(i, sample)| (i.to_string(), sample.label))
             .chain([
                 ("head".to_owned(), "chain head"),
                 ("link".to_owned(), "chain link"),
@@ -233,7 +234,12 @@ impl HsvUi {
                         Some(BG),
                     ),
                     Some(c) if key == "bad" || key == "miss" => {
-                        match hsv::pick_display(c, key, true, 0.0, 0.0) {
+                        let kind = if key == "bad" {
+                            HitKind::Bad
+                        } else {
+                            HitKind::Miss
+                        };
+                        match hsv::pick_display(c, kind, true, 0.0, 0.0) {
                             Some(d) => p.draw_text(
                                 painter,
                                 r,
@@ -249,16 +255,16 @@ impl HsvUi {
                     }
                     Some(c) => {
                         let d = match key.as_str() {
-                            "head" => e::sample_details(70.0, 15.0, 0.0, "chainHead", 0.12),
-                            "link" => e::sample_details(0.0, 0.0, 0.0, "chainLink", 0.12),
+                            "head" => e::sample_details(70.0, 15.0, 0.0, Gameplay::ChainHead, 0.12),
+                            "link" => e::sample_details(0.0, 0.0, 0.0, Gameplay::ChainLink, 0.12),
                             k => {
                                 let s = e::SAMPLE_CUTS[k.parse::<usize>().unwrap_or(0)];
                                 e::sample_details(
-                                    s.1,
-                                    s.2,
-                                    s.3,
-                                    "normal",
-                                    0.06 + (115.0 - s.1 - s.2 - s.3) * 0.008,
+                                    s.before,
+                                    s.center,
+                                    s.after,
+                                    Gameplay::Normal,
+                                    0.06 + (115.0 - s.before - s.center - s.after) * 0.008,
                                 )
                             }
                         };
@@ -480,25 +486,27 @@ impl HsvUi {
         let ctx = ui.ctx().clone();
         let cards: Vec<(String, &str, &str, bool)> = e::MODES
             .iter()
-            .map(|(name, plain, desc)| {
+            .map(|mode| {
                 (
-                    format!("mode:{name}"),
-                    *plain,
-                    *desc,
-                    cur == name.to_lowercase(),
+                    format!("mode:{}", mode.name),
+                    mode.label,
+                    mode.description,
+                    cur == mode.name.to_lowercase(),
                 )
             })
             .collect();
         let (clicked, rects) = self.mode_grid(ui, x, y, w, &cards, true, !ro);
-        let pick = clicked.map(|k| e::MODES[k].0);
-        for ((name, _, _), pr) in e::MODES.iter().zip(rects) {
+        let pick = clicked.map(|k| e::MODES[k].name);
+        for (mode, pr) in e::MODES.iter().zip(rects) {
             if let Some(p) = self.preview(&ctx) {
                 let mut j = json.clone();
-                set(&mut j, "displayMode", Json::str(name));
+                set(&mut j, "displayMode", Json::str(mode.name));
                 if let Some(c) = hsv::load_config(&j).config {
                     let s = e::SAMPLE_CUTS[2];
-                    let (text, color) =
-                        hsv::judge(&c, &e::sample_details(s.1, s.2, s.3, "normal", 0.12));
+                    let (text, color) = hsv::judge(
+                        &c,
+                        &e::sample_details(s.before, s.center, s.after, Gameplay::Normal, 0.12),
+                    );
                     p.draw_text(
                         ui.painter(),
                         pr,

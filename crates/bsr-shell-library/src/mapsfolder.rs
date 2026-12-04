@@ -1,20 +1,21 @@
-//! web/maps-folder.js's pure parts ("My maps"): what a picked folder is, an Info.dat's card fields (v2 / v4), the
-//! difficulty badges, the filter and the "3 min ago".
-
 use bsr_shell_core::json::{self, Json};
 
-/// By the folder's name and its entries' names.
+use crate::js::{is_truthy, text_or_empty, truthy_text};
+
+const DEFAULT_CHARACTERISTIC: &str = "Standard";
+const DIFFICULTY_ORDER: [&str; 5] = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"];
+const MINUTE: f64 = 60.0;
+const HOUR: f64 = 3600.0;
+const DAY: f64 = 86400.0;
+const MS_PER_DAY: f64 = 86_400_000.0;
+const AGO_DAYS: f64 = 60.0;
+
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum FolderKind {
-    /// An Info.dat in it: one map.
     Map,
-    /// Beat Saber_Data in it: the game's folder.
     Game,
-    /// CustomLevels / CustomWIPLevels in it: Beat Saber_Data.
     Data,
-    /// CustomWIPLevels itself.
     Wip,
-    /// A folder of maps.
     Levels,
 }
 
@@ -31,7 +32,7 @@ impl FolderKind {
 }
 
 pub fn classify_folder(name: &str, children: &[&str]) -> FolderKind {
-    let has = |n: &str| children.iter().any(|c| c.to_lowercase() == n);
+    let has = |entry: &str| children.iter().any(|child| child.to_lowercase() == entry);
     if has("info.dat") {
         FolderKind::Map
     } else if has("beat saber_data") {
@@ -47,7 +48,6 @@ pub fn classify_folder(name: &str, children: &[&str]) -> FolderKind {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct InfoDifficulty {
-    /// None: JS undefined.
     pub difficulty: Option<String>,
     pub label: Option<String>,
 }
@@ -58,7 +58,6 @@ pub struct InfoSet {
     pub difficulties: Vec<InfoDifficulty>,
 }
 
-/// An Info.dat's card fields.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapInfo {
     pub song: String,
@@ -72,95 +71,131 @@ pub struct MapInfo {
     pub sets: Vec<InfoSet>,
 }
 
-/// Trimmed, NULs out, from the first `{` on.
-fn json_clean(text: &str) -> Option<Json> {
-    let t: String = text.trim().chars().filter(|&c| c != '\0').collect();
-    let t = if t.starts_with('{') { t.as_str() } else { &t[t.find('{')?..] };
-    json::parse(t).ok()
+fn parse_lenient(text: &str) -> Option<Json> {
+    let cleaned: String = text.trim().chars().filter(|&c| c != '\0').collect();
+    let start = if cleaned.starts_with('{') {
+        0
+    } else {
+        cleaned.find('{')?
+    };
+    json::parse(&cleaned[start..]).ok()
 }
 
-fn truthy(v: Option<&Json>) -> bool {
-    v.is_some_and(Json::truthy)
-}
-
-/// `v || ''`.
-fn text(v: Option<&Json>) -> String {
-    if truthy(v) { v.map(Json::to_js_string).unwrap_or_default() } else { String::new() }
-}
-
-fn num(v: Option<&Json>) -> f64 {
-    if truthy(v) { v.and_then(Json::as_f64).unwrap_or(0.0) } else { 0.0 }
-}
-
-fn label(custom: Option<&Json>, key: &str) -> Option<String> {
-    let l = custom.filter(|c| truthy(Some(c))).and_then(|c| c.get(key));
-    truthy(l).then(|| text(l))
-}
-
-/// v2 / v4; None when it is no map info.
-pub fn parse_info(text_in: &str) -> Option<MapInfo> {
-    let j = json_clean(text_in)?;
-    if !matches!(j, Json::Obj(_) | Json::Arr(_)) {
-        return None;
+/// JS `value || 0` on a number.
+fn number_or_zero(value: Option<&Json>) -> f64 {
+    if is_truthy(value) {
+        value.and_then(Json::as_f64).unwrap_or(0.0)
+    } else {
+        0.0
     }
-    if let Some(list) = j.get("difficultyBeatmaps").and_then(Json::as_array) {
-        let song = j.get("song");
-        let field = |k: &str| text(song.and_then(|s| s.get(k)));
-        let mut sets: Vec<InfoSet> = Vec::new();
-        let mut mappers: Vec<String> = Vec::new();
-        for d in list {
-            let c = if truthy(d.get("characteristic")) { text(d.get("characteristic")) } else { "Standard".to_owned() };
-            let entry = InfoDifficulty { difficulty: d.get("difficulty").map(Json::to_js_string), label: label(d.get("customData"), "difficultyLabel") };
-            match sets.iter_mut().find(|s| s.characteristic == c) {
-                Some(s) => s.difficulties.push(entry),
-                None => sets.push(InfoSet { characteristic: c, difficulties: vec![entry] }),
-            }
-            for m in d.get("beatmapAuthors").and_then(|a| a.get("mappers")).and_then(Json::as_array).unwrap_or(&[]) {
-                let m = m.to_js_string();
-                if !mappers.contains(&m) {
-                    mappers.push(m);
-                }
+}
+
+fn characteristic_or_standard(value: Option<&Json>) -> String {
+    truthy_text(value).unwrap_or_else(|| DEFAULT_CHARACTERISTIC.to_owned())
+}
+
+fn difficulty_label(custom_data: Option<&Json>, key: &str) -> Option<String> {
+    truthy_text(
+        custom_data
+            .filter(|data| data.truthy())
+            .and_then(|data| data.get(key)),
+    )
+}
+
+fn parse_info_v4(info: &Json, beatmaps: &[Json]) -> MapInfo {
+    let song = info.get("song");
+    let song_field = |key: &str| text_or_empty(song.and_then(|song| song.get(key)));
+    let mut sets: Vec<InfoSet> = Vec::new();
+    let mut mappers: Vec<String> = Vec::new();
+    for beatmap in beatmaps {
+        let characteristic = characteristic_or_standard(beatmap.get("characteristic"));
+        let difficulty = InfoDifficulty {
+            difficulty: beatmap.get("difficulty").map(Json::to_js_string),
+            label: difficulty_label(beatmap.get("customData"), "difficultyLabel"),
+        };
+        match sets
+            .iter_mut()
+            .find(|set| set.characteristic == characteristic)
+        {
+            Some(set) => set.difficulties.push(difficulty),
+            None => sets.push(InfoSet {
+                characteristic,
+                difficulties: vec![difficulty],
+            }),
+        }
+        let beatmap_mappers = beatmap
+            .get("beatmapAuthors")
+            .and_then(|authors| authors.get("mappers"))
+            .and_then(Json::as_array)
+            .unwrap_or(&[]);
+        for mapper in beatmap_mappers.iter().map(Json::to_js_string) {
+            if !mappers.contains(&mapper) {
+                mappers.push(mapper);
             }
         }
-        let audio = j.get("audio");
-        return Some(MapInfo {
-            song: field("title"),
-            sub: field("subTitle"),
-            artist: field("author"),
-            mapper: mappers.join(", "),
-            bpm: num(audio.and_then(|a| a.get("bpm"))),
-            cover: text(j.get("coverImageFilename")),
-            song_file: text(audio.and_then(|a| a.get("songFilename"))),
-            environment: text(j.get("environmentNames").and_then(Json::as_array).and_then(|e| e.first())),
-            sets,
-        });
     }
-    if let Some(list) = j.get("_difficultyBeatmapSets").and_then(Json::as_array) {
-        let sets = list
-            .iter()
-            .map(|s| InfoSet {
-                characteristic: if truthy(s.get("_beatmapCharacteristicName")) { text(s.get("_beatmapCharacteristicName")) } else { "Standard".to_owned() },
-                difficulties: s.get("_difficultyBeatmaps").and_then(Json::as_array).unwrap_or(&[]).iter().map(|d| InfoDifficulty { difficulty: d.get("_difficulty").map(Json::to_js_string), label: label(d.get("_customData"), "_difficultyLabel") }).collect(),
-            })
-            .collect();
-        return Some(MapInfo {
-            song: text(j.get("_songName")),
-            sub: text(j.get("_songSubName")),
-            artist: text(j.get("_songAuthorName")),
-            mapper: text(j.get("_levelAuthorName")),
-            bpm: num(j.get("_beatsPerMinute")),
-            cover: text(j.get("_coverImageFilename")),
-            song_file: text(j.get("_songFilename")),
-            environment: text(j.get("_environmentName")),
-            sets,
-        });
+    let audio = info.get("audio");
+    MapInfo {
+        song: song_field("title"),
+        sub: song_field("subTitle"),
+        artist: song_field("author"),
+        mapper: mappers.join(", "),
+        bpm: number_or_zero(audio.and_then(|audio| audio.get("bpm"))),
+        cover: text_or_empty(info.get("coverImageFilename")),
+        song_file: text_or_empty(audio.and_then(|audio| audio.get("songFilename"))),
+        environment: text_or_empty(
+            info.get("environmentNames")
+                .and_then(Json::as_array)
+                .and_then(|names| names.first()),
+        ),
+        sets,
     }
-    None
 }
 
-const DIFF_ORDER: [&str; 5] = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"];
+fn parse_info_v2(info: &Json, beatmap_sets: &[Json]) -> MapInfo {
+    let sets = beatmap_sets
+        .iter()
+        .map(|set| InfoSet {
+            characteristic: characteristic_or_standard(set.get("_beatmapCharacteristicName")),
+            difficulties: set
+                .get("_difficultyBeatmaps")
+                .and_then(Json::as_array)
+                .unwrap_or(&[])
+                .iter()
+                .map(|beatmap| InfoDifficulty {
+                    difficulty: beatmap.get("_difficulty").map(Json::to_js_string),
+                    label: difficulty_label(beatmap.get("_customData"), "_difficultyLabel"),
+                })
+                .collect(),
+        })
+        .collect();
+    MapInfo {
+        song: text_or_empty(info.get("_songName")),
+        sub: text_or_empty(info.get("_songSubName")),
+        artist: text_or_empty(info.get("_songAuthorName")),
+        mapper: text_or_empty(info.get("_levelAuthorName")),
+        bpm: number_or_zero(info.get("_beatsPerMinute")),
+        cover: text_or_empty(info.get("_coverImageFilename")),
+        song_file: text_or_empty(info.get("_songFilename")),
+        environment: text_or_empty(info.get("_environmentName")),
+        sets,
+    }
+}
 
-/// The Standard set's (else the first set's) difficulties in the game's order, and how many other sets.
+pub fn parse_info(text: &str) -> Option<MapInfo> {
+    let info = parse_lenient(text)?;
+    if !matches!(info, Json::Obj(_) | Json::Arr(_)) {
+        return None;
+    }
+    if let Some(beatmaps) = info.get("difficultyBeatmaps").and_then(Json::as_array) {
+        return Some(parse_info_v4(&info, beatmaps));
+    }
+    let beatmap_sets = info
+        .get("_difficultyBeatmapSets")
+        .and_then(Json::as_array)?;
+    Some(parse_info_v2(&info, beatmap_sets))
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Badges {
     pub characteristic: String,
@@ -169,47 +204,67 @@ pub struct Badges {
 }
 
 pub fn badges(info: &MapInfo) -> Badges {
-    let set = info.sets.iter().find(|s| s.characteristic == "Standard").or(info.sets.first());
-    let mut list: Vec<String> = set.map(|s| s.difficulties.iter().filter_map(|d| d.difficulty.clone()).collect()).unwrap_or_default();
+    let set = info
+        .sets
+        .iter()
+        .find(|set| set.characteristic == DEFAULT_CHARACTERISTIC)
+        .or(info.sets.first());
+    let mut list: Vec<String> = set
+        .map(|set| {
+            set.difficulties
+                .iter()
+                .filter_map(|difficulty| difficulty.difficulty.clone())
+                .collect()
+        })
+        .unwrap_or_default();
     // Stable; an unknown name first, as indexOf's -1.
-    list.sort_by_key(|d| DIFF_ORDER.iter().position(|o| o == d).map_or(-1, |p| p as i64));
-    Badges { characteristic: set.map(|s| s.characteristic.clone()).unwrap_or_default(), list, others: info.sets.len().saturating_sub(1) }
+    list.sort_by_key(|name| {
+        DIFFICULTY_ORDER
+            .iter()
+            .position(|ordered| ordered == name)
+            .map_or(-1, |position| position as i64)
+    });
+    Badges {
+        characteristic: set
+            .map(|set| set.characteristic.clone())
+            .unwrap_or_default(),
+        list,
+        others: info.sets.len().saturating_sub(1),
+    }
 }
 
-/// Every word of the query in the folder name, song, sub name, artist or mapper (case-insensitive).
 pub fn matches_filter(folder: &str, info: Option<&MapInfo>, query: &str) -> bool {
-    let q = query.to_lowercase();
-    let words: Vec<&str> = q.split_whitespace().collect();
+    let query = query.to_lowercase();
+    let words: Vec<&str> = query.split_whitespace().collect();
     if words.is_empty() {
         return true;
     }
-    let hay = match info {
-        Some(i) => [folder, &i.song, &i.sub, &i.artist, &i.mapper].join(" "),
+    let haystack = match info {
+        Some(info) => [folder, &info.song, &info.sub, &info.artist, &info.mapper].join(" "),
         None => [folder, "", "", "", ""].join(" "),
     }
     .to_lowercase();
-    words.iter().all(|w| hay.contains(w))
+    words.iter().all(|word| haystack.contains(word))
 }
 
-/// "3 min ago" (`ms`, `now`: ms since 1970); a UTC date past 60 days.
 pub fn ago(ms: f64, now: f64) -> String {
-    let s = ((now - ms) / 1000.0).max(0.0);
-    if s < 60.0 {
+    let seconds = ((now - ms) / 1000.0).max(0.0);
+    if seconds < MINUTE {
         "just now".into()
-    } else if s < 3600.0 {
-        format!("{} min ago", (s / 60.0).floor())
-    } else if s < 86400.0 {
-        format!("{} h ago", (s / 3600.0).floor())
-    } else if s < 86400.0 * 60.0 {
-        format!("{} d ago", (s / 86400.0).floor())
+    } else if seconds < HOUR {
+        format!("{} min ago", (seconds / MINUTE).floor())
+    } else if seconds < DAY {
+        format!("{} h ago", (seconds / HOUR).floor())
+    } else if seconds < DAY * AGO_DAYS {
+        format!("{} d ago", (seconds / DAY).floor())
     } else {
         iso_date(ms)
     }
 }
 
 /// new Date(ms).toISOString().slice(0, 10), years 0..9999.
-pub fn iso_date(ms: f64) -> String {
-    let days = (ms / 86_400_000.0).floor() as i64;
+fn iso_date(ms: f64) -> String {
+    let days = (ms / MS_PER_DAY).floor() as i64;
     // H. Hinnant's civil_from_days.
     let z = days + 719_468;
     let era = z.div_euclid(146_097);

@@ -1,0 +1,212 @@
+use bsr_shell_core::json::Json;
+use bsr_shell_core::number::js_parse_int;
+use bsr_shell_core::settings::Settings;
+
+use super::{Applier, Call};
+use crate::js::{if_nan, js_or, lookup, lookup_setting, not_false, text_or_empty};
+
+pub(super) const SWITCH_KEYS: [&str; 14] = [
+    "reducedDebris",
+    "saberWidth",
+    "trailType",
+    "trailLength",
+    "gameTrailLength",
+    "trailWidth",
+    "tipTrail",
+    "goodTdColor",
+    "badTdColor",
+    "showHitboxes",
+    "showSaberAxes",
+    "headsetOpacity",
+    "showEyeTracking",
+    "eyeTrackingSmoothing",
+];
+pub(super) const GAME_KEYS: [&str; 8] = [
+    "hideNoteSpawnEffect",
+    "arcVisibility",
+    "saberTrailIntensity",
+    "smokeGraphics",
+    "screenDisplacementEffects",
+    "maxShockwaveParticles",
+    "mirrorQuality",
+    "mainEffect",
+];
+pub(super) const CHROMA_KEYS: [&str; 3] = [
+    "chromaEventsDisabled",
+    "chromaEnvironmentDisabled",
+    "chromaNoteColorsDisabled",
+];
+pub(super) const SIDE_VIEW_PREFIX: &str = "orthographic";
+pub const SIDE_VIEWS: [&str; 3] = ["Back", "Right", "Top"];
+
+const TRAIL_STYLES: [(&str, f64); 3] = [("dim", 1.0), ("timeDependence", 2.0), ("slim", 3.0)];
+const ARC_INTENSITIES: [(&str, f64); 4] = [
+    ("none", 0.0),
+    ("low", 0.5),
+    ("standard", 1.0),
+    ("high", 1.5),
+];
+const MIRROR_QUALITIES: [(&str, f64); 3] = [("off", 0.0), ("medium", 1.0), ("high", 2.0)];
+const EFFECTS_FILTERS: [(&str, f64); 3] = [("all", 0.0), ("strobeFilter", 1.0), ("none", 2.0)];
+
+const DEFAULT_TRAIL_LENGTH: f64 = 20.0;
+const DEFAULT_GAME_TRAIL_LENGTH: f64 = 24.0;
+const DEFAULT_ANTI_ALIASING: f64 = 4.0;
+const NO_FULLSCREEN_VIEW: f64 = -1.0;
+
+fn rgb_loose(value: Option<&Json>) -> [f64; 3] {
+    let text = text_or_empty(value).replacen('#', "", 1);
+    let chars: Vec<char> = text.chars().collect();
+    [0, 2, 4].map(|i| {
+        let pair: String = chars.iter().skip(i).take(2).collect();
+        js_or(js_parse_int(&pair, 16) / 255.0, 0.0)
+    })
+}
+
+fn side_view_key(view: &str, field: &str) -> String {
+    format!("{SIDE_VIEW_PREFIX}{view}{field}")
+}
+
+impl Applier {
+    pub(super) fn switches(&mut self, settings: &Settings) -> Vec<Call> {
+        let trail = settings.get("trailType");
+        let game_trail = trail.and_then(Json::as_str) == Some("bright");
+        let saber_width = settings.num("saberWidth");
+        let mut calls = vec![Call::SetSwitches {
+            debris: !settings.truthy("reducedDebris"),
+            saber_width: if saber_width.is_nan() {
+                1.0
+            } else {
+                saber_width / 100.0
+            },
+            game_trail,
+        }];
+        let style = lookup(trail, &TRAIL_STYLES);
+        let length = settings.num("trailLength");
+        let game_length = settings.num("gameTrailLength");
+        let trail_width = settings.num("trailWidth");
+        let cover = if trail_width.is_nan() {
+            1.0
+        } else {
+            trail_width.min(100.0).max(1.0) / 100.0
+        };
+        let tip = settings.truthy("tipTrail");
+        calls.push(Call::SetGameTrail {
+            length: if_nan(game_length, DEFAULT_GAME_TRAIL_LENGTH),
+            cover,
+        });
+        calls.push(match style {
+            Some(kind) => Call::SetTrailStyle {
+                kind,
+                length: if_nan(length, DEFAULT_TRAIL_LENGTH),
+                good: rgb_loose(settings.get("goodTdColor")),
+                bad: rgb_loose(settings.get("badTdColor")),
+                cover,
+                tip,
+            },
+            None => Call::SetTrailStyle {
+                kind: 0.0,
+                length: if game_trail {
+                    if_nan(game_length, DEFAULT_GAME_TRAIL_LENGTH)
+                } else {
+                    if_nan(length, DEFAULT_TRAIL_LENGTH)
+                },
+                good: [0.0; 3],
+                bad: [0.0; 3],
+                cover,
+                tip,
+            },
+        });
+        let headset = js_or(settings.num("headsetOpacity"), 0.0) / 100.0;
+        if headset > 0.0 && !self.headset_requested {
+            self.headset_requested = true;
+            calls.push(Call::LoadHeadsetModel);
+        }
+        calls.push(Call::SetDebugViews {
+            hitboxes: settings.truthy("showHitboxes"),
+            axes: settings.truthy("showSaberAxes"),
+            headset,
+            gaze: settings.truthy("showEyeTracking"),
+            gaze_smoothing_ms: js_or(settings.num("eyeTrackingSmoothing"), 0.0),
+        });
+        calls
+    }
+
+    pub(super) fn side_views(&mut self, settings: &Settings) -> Vec<Call> {
+        let mut calls: Vec<Call> = SIDE_VIEWS
+            .iter()
+            .enumerate()
+            .map(|(index, view)| Call::SetSideView {
+                index: index as f64,
+                enabled: settings.truthy(&side_view_key(view, "Enabled")),
+                frustum: settings.num(&side_view_key(view, "Frustum")),
+                far: settings.num(&side_view_key(view, "Far")),
+                pan_x: js_or(settings.num(&side_view_key(view, "PanX")), 0.0),
+                pan_y: js_or(settings.num(&side_view_key(view, "PanY")), 0.0),
+            })
+            .collect();
+        calls.push(self.fullscreen_call(settings));
+        calls
+    }
+
+    pub fn toggle_fullscreen(&mut self, settings: &Settings, view: Option<usize>) -> Call {
+        self.fullscreen = if self.fullscreen == view { None } else { view };
+        self.fullscreen_call(settings)
+    }
+
+    fn fullscreen_call(&mut self, settings: &Settings) -> Call {
+        if let Some(index) = self.fullscreen {
+            if !settings.truthy(&side_view_key(SIDE_VIEWS[index], "Enabled")) {
+                self.fullscreen = None;
+            }
+        }
+        Call::SetSideViewFullscreen(
+            self.fullscreen
+                .map_or(NO_FULLSCREEN_VIEW, |index| index as f64),
+        )
+    }
+}
+
+pub(super) fn game_options(settings: &Settings) -> Call {
+    Call::SetGameOptions {
+        hide_spawn_effect: settings.truthy("hideNoteSpawnEffect"),
+        arc_intensity: lookup_setting(settings, "arcVisibility", &ARC_INTENSITIES).unwrap_or(1.0),
+        trail_intensity: if_nan(settings.num("saberTrailIntensity"), 0.5),
+        smoke: not_false(settings, "smokeGraphics"),
+        screen_displacement: not_false(settings, "screenDisplacementEffects"),
+        shockwaves: settings.num("maxShockwaveParticles") > 0.0,
+        mirror: lookup_setting(settings, "mirrorQuality", &MIRROR_QUALITIES).unwrap_or(2.0),
+        bloom: not_false(settings, "mainEffect"),
+    }
+}
+
+pub(super) fn anti_aliasing(settings: &Settings) -> Call {
+    let level = settings
+        .get("antiAliasing")
+        .map_or(f64::NAN, |value| js_parse_int(&value.to_js_string(), 10));
+    Call::SetAntiAliasing(if_nan(level, DEFAULT_ANTI_ALIASING))
+}
+
+pub(super) fn effects_filter(settings: &Settings) -> Call {
+    Call::SetEffectsFilter(
+        lookup_setting(settings, "environmentEffects", &EFFECTS_FILTERS).unwrap_or(0.0),
+    )
+}
+
+pub(super) fn env_parts(settings: &Settings) -> Call {
+    let parts = match settings.get("envParts") {
+        Some(parts @ Json::Obj(_)) => parts.stringify(),
+        _ => "{}".into(),
+    };
+    Call::SetEnvParts(parts)
+}
+
+pub(super) fn chroma(settings: &Settings) -> Call {
+    let [events_disabled, environment_disabled, note_colors_disabled] =
+        CHROMA_KEYS.map(|key| settings.truthy(key));
+    Call::SetChroma {
+        events_disabled,
+        environment_disabled,
+        note_colors_disabled,
+    }
+}

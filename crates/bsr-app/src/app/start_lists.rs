@@ -109,15 +109,15 @@ fn compact_count(n: f64) -> String {
     if n >= 1e6 {
         format!(
             "{}M",
-            bsr_shell_core::json::js_to_fixed(n / 1e6, if n >= 1e7 { 0 } else { 1 })
+            bsr_shell_core::number::js_to_fixed(n / 1e6, if n >= 1e7 { 0 } else { 1 })
         )
     } else if n >= 1e3 {
         format!(
             "{}k",
-            bsr_shell_core::json::js_to_fixed(n / 1e3, if n >= 1e4 { 0 } else { 1 })
+            bsr_shell_core::number::js_to_fixed(n / 1e3, if n >= 1e4 { 0 } else { 1 })
         )
     } else {
-        bsr_shell_core::json::js_number(n)
+        bsr_shell_core::number::js_number(n)
     }
 }
 
@@ -139,7 +139,7 @@ fn score_item(score: TrendingScore) -> StartItem {
         acc: if accuracy > 0.0 {
             format!(
                 "{}%",
-                bsr_shell_core::json::js_to_fixed(accuracy * 100.0, 2)
+                bsr_shell_core::number::js_to_fixed(accuracy * 100.0, 2)
             )
         } else {
             String::new()

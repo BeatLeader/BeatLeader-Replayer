@@ -2,7 +2,7 @@
 
 use bsr_shell_core::json::Json;
 use bsr_shell_core::query::Params;
-use bsr_shell_reesabers::reesabers::{self as rs, Link, PlayerSetup, Setup, Source};
+use bsr_shell_reesabers::{self as rs, Link, PlayerSetup, Setup, Source};
 use serde_json::json;
 
 use super::view::{files_of, text_of, ReeAction};
@@ -18,7 +18,7 @@ impl App {
     }
 
     fn reesabers_show_mine(&mut self) {
-        self.set(keys::REESABERS_SOURCE, Json::str(Source::Mine.key()));
+        self.set(keys::REESABERS_SOURCE, Json::str(Source::Mine.as_str()));
     }
 
     fn reesabers_say(&mut self, text: &str, error: bool) {
@@ -28,7 +28,9 @@ impl App {
 
     pub(in crate::app) fn reesabers_action(&mut self, action: ReeAction) {
         match action {
-            ReeAction::Source(source) => self.set(keys::REESABERS_SOURCE, Json::str(source.key())),
+            ReeAction::Source(source) => {
+                self.set(keys::REESABERS_SOURCE, Json::str(source.as_str()))
+            }
             ReeAction::KeepLink => {
                 if let Some(Link::Setup { setup, .. }) = self.reesabers.link.clone() {
                     self.reesabers_keep(&setup);

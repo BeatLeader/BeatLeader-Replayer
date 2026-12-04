@@ -1,9 +1,7 @@
-//! The page's maps and lists: playlists, My maps, maps looked up in CustomLevels and their SongCore hashes.
-//!
-//! Ports of web/*.js; the JS stays the reference: the tests compare with fixtures computed from it
-//! (tools/shell-fixtures.mjs -> tests/fixtures/).
+//! Playlists, My maps, CustomLevels lookup and SongCore hashes; the page's JS is the tests' reference.
 
 pub mod customlevels;
+mod js;
 pub mod mapsfolder;
 pub mod playlist;
 pub mod songcore;

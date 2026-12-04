@@ -1,8 +1,7 @@
 use std::sync::Arc;
 
 use bsr_shell_play::hitplan::{
-    self, Choice, ClipSet, PlannedSound, BAD_GAIN, GAME_GAIN, RESULT_BAD, RESULT_GOOD, RESULT_MISS,
-    SWAP_LATENCY,
+    self, Choice, ClipSet, CutResult, PlannedSound, BAD_GAIN, GAME_GAIN, SWAP_LATENCY,
 };
 
 use super::{HitSounds, Inputs, Pending};
@@ -138,7 +137,7 @@ impl HitSounds {
             ..
         } = *start;
         let game_clips = self.choice == Choice::Game;
-        let base = sound.mult as f64 * self.choice.level();
+        let base = sound.multiplier as f64 * self.choice.level();
         let mut gains = vec![GainEvent {
             at: f64::NEG_INFINITY,
             value: base as f32,
@@ -172,7 +171,7 @@ impl HitSounds {
                     });
                 }
             }
-            if (sound.result == RESULT_GOOD || sound.result == RESULT_BAD)
+            if (sound.result == CutResult::Good || sound.result == CutResult::Bad)
                 && sound.delivered.is_finite()
             {
                 if let Some(at) = audio.clock.context_time_at(sound.delivered as f64) {
@@ -182,7 +181,7 @@ impl HitSounds {
                     });
                 }
             }
-        } else if sound.result == RESULT_MISS {
+        } else if sound.result == CutResult::Miss {
             let length = (clip.duration() - self.choice.hit_point()) / sound.pitch;
             if length > MIN_MISS_FADE {
                 let values = hitplan::miss_curve(length)
@@ -196,14 +195,14 @@ impl HitSounds {
                 });
             }
         }
-        if sound.result == RESULT_BAD && sound.delivered.is_finite() {
+        if sound.result == CutResult::Bad && sound.delivered.is_finite() {
             if let Some(at) = audio.clock.context_time_at(sound.delivered as f64) {
                 if inputs.bad_game {
                     // the hit stops and a BadCut clip starts at the sound's pitch
                     let swap = (at + SWAP_LATENCY).max(context_now);
                     stop_at = Some(swap.max(when));
                     let bad_clip = sound
-                        .bad
+                        .bad_clip
                         .zip(self.game.as_ref())
                         .and_then(|(bad, game)| game.bad.get(bad).cloned());
                     if let Some(bad_clip) = bad_clip {

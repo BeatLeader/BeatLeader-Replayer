@@ -1,0 +1,145 @@
+use super::{normalize_difficulty, Params};
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum Load {
+    Score {
+        score_id: String,
+        playlist: Option<String>,
+    },
+    Link {
+        link: String,
+        playlist: Option<String>,
+    },
+    Files {
+        map: String,
+        bsor: String,
+    },
+    PlayerScore {
+        id: Option<String>,
+        hash: Option<String>,
+        player_id: String,
+        difficulty: String,
+        mode: String,
+        context: String,
+    },
+    Preview {
+        source: MapSource,
+        difficulty: Option<String>,
+        mode: Option<String>,
+    },
+    Playlist {
+        playlist: String,
+    },
+    MapScore {
+        score_id: String,
+        source: MapSource,
+        difficulty: Option<String>,
+        mode: Option<String>,
+    },
+}
+
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub enum MapSource {
+    Key(String),
+    Hash(String),
+    Zip(String),
+}
+
+pub fn load_of(params: &Params) -> Option<Load> {
+    let get = |key: &str| params.trimmed(key);
+    let (id, hash) = (get("id"), get("hash"));
+    let map = hash
+        .as_ref()
+        .map(|hash| MapSource::Hash(hash.to_lowercase()))
+        .or_else(|| id.as_ref().map(|key| MapSource::Key(key.to_lowercase())));
+    let map_view = map.filter(|_| get("playerID").is_none() && get("playlist").is_none());
+    if let (Some(score_id), Some(source)) = (get("scoreId"), map_view) {
+        return Some(Load::MapScore {
+            score_id,
+            source,
+            difficulty: get("difficulty"),
+            mode: get("mode"),
+        });
+    }
+    if let Some(score_id) = get("scoreId") {
+        return Some(Load::Score {
+            score_id,
+            playlist: get("playlist"),
+        });
+    }
+    if let Some(link) = get("link") {
+        return Some(Load::Link {
+            link,
+            playlist: get("playlist"),
+        });
+    }
+    if let (Some(map), Some(bsor)) = (get("map"), get("bsor")) {
+        return Some(Load::Files { map, bsor });
+    }
+    if let Some(player_id) = get("playerID").filter(|_| id.is_some() || hash.is_some()) {
+        let difficulty = get("difficulty")
+            .and_then(|d| normalize_difficulty(&d))
+            .unwrap_or("ExpertPlus")
+            .to_owned();
+        return Some(Load::PlayerScore {
+            id,
+            hash,
+            player_id,
+            difficulty,
+            mode: get("mode").unwrap_or_else(|| "Standard".into()),
+            context: get("context").unwrap_or_else(|| "general".into()),
+        });
+    }
+    if id.is_some() || hash.is_some() || get("mapLink").is_some() {
+        let source = match (hash, id) {
+            (Some(hash), _) => MapSource::Hash(hash.to_lowercase()),
+            (None, Some(key)) => MapSource::Key(key.to_lowercase()),
+            (None, None) => MapSource::Zip(get("mapLink").unwrap()),
+        };
+        return Some(Load::Preview {
+            source,
+            difficulty: get("difficulty"),
+            mode: get("mode"),
+        });
+    }
+    get("playlist").map(|playlist| Load::Playlist { playlist })
+}
+
+fn preview_params(
+    source: &MapSource,
+    difficulty: Option<&str>,
+    mode: Option<&str>,
+    with_zip: bool,
+) -> Params {
+    let mut params = Params::default();
+    match source {
+        MapSource::Key(key) => params.set("id", key),
+        MapSource::Hash(hash) => params.set("hash", hash),
+        MapSource::Zip(zip) if with_zip => params.set("mapLink", zip),
+        MapSource::Zip(_) => {}
+    }
+    if let Some(difficulty) = difficulty.filter(|d| !d.is_empty()) {
+        params.set("difficulty", difficulty);
+    }
+    if let Some(mode) = mode.filter(|m| !m.is_empty()) {
+        params.set("mode", mode);
+    }
+    params
+}
+
+pub fn preview_query(source: &MapSource, difficulty: Option<&str>, mode: Option<&str>) -> String {
+    preview_params(source, difficulty, mode, true).to_query()
+}
+
+/// A zip map has no leaderboard: the score query leaves the map out.
+pub fn map_score_query(
+    source: &MapSource,
+    difficulty: Option<&str>,
+    mode: Option<&str>,
+    score_id: &str,
+) -> String {
+    let preview = preview_params(source, difficulty, mode, false);
+    let mut score = Params::default();
+    score.set("scoreId", score_id);
+    format!("{}&{}", preview.to_query(), score.to_query())
+}

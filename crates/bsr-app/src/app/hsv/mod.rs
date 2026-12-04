@@ -8,7 +8,8 @@ mod stats;
 use std::sync::Arc;
 
 use bsr_shell_core::json::{obj_set, Json};
-use bsr_shell_hud::hsvedit;
+use bsr_shell_hud::hsv::Gameplay;
+use bsr_shell_hud::hsvedit::{self, CutValue};
 use serde_json::json;
 
 use super::App;
@@ -23,7 +24,7 @@ const MAX_NAME_CHARS: usize = 64;
 /// One good cut.
 #[derive(Clone, Debug)]
 pub struct Cut {
-    pub gameplay: &'static str,
+    pub gameplay: Option<Gameplay>,
     pub total: f64,
     pub before: f64,
     pub center: f64,
@@ -41,16 +42,16 @@ pub struct HsvStats {
 
 impl HsvStats {
     /// A histogram's values: `value` of the cuts whose gameplay is in `cuts`.
-    pub fn values(&self, cuts: &[&str], value: &str) -> Vec<f64> {
+    pub fn values(&self, cuts: &[Gameplay], value: CutValue) -> Vec<f64> {
         self.cuts
             .iter()
-            .filter(|c| cuts.contains(&c.gameplay))
+            .filter(|c| c.gameplay.is_some_and(|gameplay| cuts.contains(&gameplay)))
             .map(|c| match value {
-                "before" => c.before,
-                "center" => c.center,
-                "after" => c.after,
-                "td" => c.td,
-                _ => c.total,
+                CutValue::Before => c.before,
+                CutValue::Center => c.center,
+                CutValue::After => c.after,
+                CutValue::TimeDependence => c.td,
+                CutValue::Total => c.total,
             })
             .collect()
     }
@@ -305,8 +306,8 @@ impl App {
             );
         }
         let selected = self.hsv_selected();
-        if let Some(builtin) = hsvedit::BUILTINS.iter().find(|b| b.0 == selected) {
-            return format!("Playing: {}", builtin.1);
+        if let Some(builtin) = hsvedit::BUILTINS.iter().find(|b| b.id() == selected) {
+            return format!("Playing: {}", builtin.name);
         }
         let Some(entry) = self.hsv_local_entry(&selected) else {
             return "Playing: Classic".into();

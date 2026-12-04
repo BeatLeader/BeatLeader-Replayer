@@ -324,7 +324,7 @@ impl Ui {
         );
         let slowed = view
             .slowed
-            .map(|s| format!(" → {}x", bsr_shell_core::json::js_number(s)));
+            .map(|s| format!(" → {}x", bsr_shell_core::number::js_number(s)));
         let slowed_font = font(11.0, Weight::Regular);
         let slowed_w = slowed
             .as_ref()
@@ -392,7 +392,7 @@ impl Ui {
     }
 
     fn hidden_objects_pill(&mut self, ui: &egui::Ui, row: &BarRow, rx: &mut f32, view: &View) {
-        let list = if view.hidden.len() == bsr_shell_core::query::OBJECT_KINDS.len() {
+        let list = if view.hidden.len() == bsr_shell_core::query::ObjectKind::ALL.len() {
             "All objects".to_owned()
         } else {
             view.hidden

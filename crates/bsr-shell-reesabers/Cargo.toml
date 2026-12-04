@@ -7,3 +7,5 @@ license.workspace = true
 
 [dependencies]
 bsr-shell-core = { path = "../bsr-shell-core" }
+# ?reesetup= links: base64url, and atob's forgiving decode (MIT OR Apache-2.0)
+base64 = "0.23"

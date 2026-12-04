@@ -271,7 +271,10 @@ fn zen_rows_and_objects() {
             _ => None,
         })
         .collect();
-    assert_eq!(keys, bsr_shell_core::query::OBJECT_KINDS.map(|k| k.1));
+    assert_eq!(
+        keys,
+        bsr_shell_core::query::ObjectKind::ALL.map(|kind| kind.setting_key())
+    );
 }
 
 #[test]

@@ -10,9 +10,10 @@ use crate::ui::NotesChoice;
 
 impl App {
     pub(super) fn zen_walls_code(&self) -> u32 {
-        bsr_shell_core::query::zen_walls_code(
+        bsr_shell_core::query::ZenWalls::of_setting(
             self.settings.get(keys::ZEN_WALLS).and_then(Json::as_str),
         )
+        .code()
     }
 
     pub(super) fn notes_choice(&self) -> NotesChoice {

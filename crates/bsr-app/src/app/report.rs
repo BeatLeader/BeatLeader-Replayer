@@ -54,7 +54,7 @@ impl App {
                 } else {
                     format!(" · {title}")
                 },
-                bsr_shell_core::json::js_to_fixed(cpu, 3)
+                bsr_shell_core::number::js_to_fixed(cpu, 3)
             ));
         }
         self.diag_text.clone()

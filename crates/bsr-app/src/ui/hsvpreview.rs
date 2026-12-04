@@ -3,7 +3,7 @@
 //! 0.5 - weight, saturate((a - edge) * 3 + 0.5)), one texture per weight with HSV's %d arrows in a band above the atlas.
 
 use bsr_shell_hud::hit_scores::{self, ARROW_BAND};
-use bsr_shell_hud::tmp_text::{text_quads, TextOpts, TmpFont};
+use bsr_shell_hud::tmp_text::{text_quads, TextOptions, TmpFont};
 use egui::epaint::{Mesh, Vertex, WHITE_UV};
 use egui::{pos2, Color32, Painter, Pos2, Rect, TextureHandle, TextureOptions};
 
@@ -22,7 +22,7 @@ pub struct Preview {
     sprites: [(TextureHandle, [f32; 2]); 2],
 }
 
-pub fn score_opts(italics: bool) -> TextOpts {
+pub fn score_opts(italics: bool) -> TextOptions {
     let mut o = hit_scores::score_text();
     o.rich_text = true;
     o.style = if italics { 2 } else { 0 };
@@ -104,7 +104,7 @@ impl Preview {
         rect: Rect,
         text: &str,
         rgb: [f64; 4],
-        opts: &TextOpts,
+        opts: &TextOptions,
         max_scale: f32,
         pad: f32,
         background: Option<Color32>,
@@ -124,7 +124,7 @@ impl Preview {
             f64::NEG_INFINITY,
         );
         for q in &quads {
-            for p in &q.pts {
+            for p in &q.corners {
                 x0 = x0.min(p[0]);
                 x1 = x1.max(p[0]);
                 y0 = y0.min(p[1]);
@@ -159,7 +159,7 @@ impl Preview {
                 c[2].clamp(0.0, 255.0) as u8,
                 (a * 255.0).round() as u8,
             );
-            let (tl, bl, tr) = (at(q.pts[0]), at(q.pts[1]), at(q.pts[2]));
+            let (tl, bl, tr) = (at(q.corners[0]), at(q.corners[1]), at(q.corners[2]));
             let br = pos2(tr.x + bl.x - tl.x, tr.y + bl.y - tl.y);
             let (k, uv) = if q.solid {
                 (2, [WHITE_UV; 4])

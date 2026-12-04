@@ -3,8 +3,9 @@
 use std::sync::{Arc, Mutex};
 
 use bsr_engine::ext::{ExtBridge, LibraryBridge};
-use bsr_shell_core::json::{js_number, to_uint32, Json};
-use bsr_shell_reesabers::reesabers::{self as rs, Applied, Link, Op, Outcome, Planned, Setup};
+use bsr_shell_core::json::Json;
+use bsr_shell_core::number::{js_number, to_uint32};
+use bsr_shell_reesabers::{self as rs, Applied, Link, Op, Outcome, Planned, Setup};
 use serde_json::{json, Value};
 
 use super::view::text_of;

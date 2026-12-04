@@ -115,11 +115,11 @@ struct ConfigEntry {
 }
 
 fn entry(s: &Settings, id: &str) -> Option<ConfigEntry> {
-    if let Some(b) = e::BUILTINS.iter().find(|b| b.0 == id) {
+    if let Some(b) = e::BUILTINS.iter().find(|b| b.id() == id) {
         return Some(ConfigEntry {
             id: id.to_owned(),
-            name: b.1.to_owned(),
-            kind: b.2,
+            name: b.name.to_owned(),
+            kind: b.kind(),
             json: e::builtin_json(id),
             editable: false,
         });

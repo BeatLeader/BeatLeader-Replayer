@@ -1,7 +1,8 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_core::settings::Settings;
 use bsr_shell_play::settings_apply::{
-    gradient_css_stops, parse_stops, preset_of, GRADIENT_PRESETS, MAX_STOPS, MIN_GRADIENT_STOPS,
+    gradient_css_stops, parse_stops, preset_of, GRADIENT_PRESETS, MAX_GRADIENT_STOPS,
+    MIN_GRADIENT_STOPS,
 };
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
@@ -218,7 +219,7 @@ impl Ui {
         let mut bx = ed.right() - 10.0 - 3.0 * 30.0 - 8.0;
         for (step, enabled) in [
             (StopStep::Remove, stops.len() > MIN_GRADIENT_STOPS),
-            (StopStep::Add, stops.len() < MAX_STOPS),
+            (StopStep::Add, stops.len() < MAX_GRADIENT_STOPS),
             (StopStep::Done, true),
         ] {
             let (sym, what) = (step.symbol(), step.name());

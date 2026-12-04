@@ -2,9 +2,10 @@
 
 use std::sync::Arc;
 
-use bsr_shell_core::json::{js_number, Json};
+use bsr_shell_core::json::Json;
+use bsr_shell_core::number::js_number;
 use bsr_shell_core::query::Params;
-use bsr_shell_reesabers::reesabers::{self as rs, PlayerSetup, Setup};
+use bsr_shell_reesabers::{self as rs, PlayerSetup, Setup};
 use serde::Deserialize;
 use serde_json::{json, Value};
 

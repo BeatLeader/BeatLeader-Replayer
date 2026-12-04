@@ -1,10 +1,7 @@
-//! The page's shell logic every part shares: JSON and numbers as the page's JavaScript holds them, the URL's
-//! query, the settings and the hosts the page fetches from.
-//!
-//! Ports of web/*.js; the JS stays the reference: the tests compare with fixtures computed from it
-//! (tools/shell-fixtures.mjs -> tests/fixtures/).
+//! The page's shared shell logic (JSON, numbers, query, settings, hosts); its JS is the tests' reference.
 
 pub mod json;
+pub mod number;
 pub mod query;
 pub mod settings;
 pub mod sources;
