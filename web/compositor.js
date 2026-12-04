@@ -304,6 +304,7 @@ class Entry {
 	newLoad(run, options = {}) {
 		this.loader?.abort();
 		if (owner === this) {
+			if (this.live) following = true;
 			audioSerial++;
 			audioKey = null;
 			started = false;
@@ -518,6 +519,7 @@ class Entry {
 				this.feed.push(bytes.bytes, bytes.from);
 				this.live.first = this.feed.firstTime;
 				this.live.edge = this.feed.lastTime;
+				this.live.status = this.ready ? 'watching' : 'buffering';
 				if (socket.mirror.rec?.finished) {
 					this.feed.finish();
 					this.live.ended = true;
@@ -564,6 +566,7 @@ function syncAudio() {
 	if (owner !== selected) {
 		pendingTime = clock();
 		owner = selected;
+		if (owner?.live) following = true;
 		audioKey = null;
 		audioSerial++;
 		started = false;
@@ -711,6 +714,9 @@ function stop() {
 	hitSounds.refreshTimes(true);
 	config.players = [];
 	config.views = null;
+	config.focus = null;
+	delete config.audio;
+	following = true;
 	gpu.retain(new Uint32Array());
 	labels.replaceChildren();
 }
@@ -733,8 +739,19 @@ function updateLabels() {
 function liveClock() {
 	held = false;
 	if (!owner?.live || !started || !liveAnchored) return;
-	const active = [...players.values()].filter((p) => p.ready && p.live && !p.live.ended && mapHash(p) === mapHash(owner));
-	if (!active.length) return;
+	const active = [...players.values()].filter(
+		(p) =>
+			p.ready &&
+			p.live &&
+			!p.live.ended &&
+			!['connecting', 'reconnecting', 'waiting'].includes(p.live.status) &&
+			mapHash(p) === mapHash(owner)
+	);
+	if (!active.length) {
+		held = true;
+		if (song.playing) song.pause();
+		return;
+	}
 	const edge = Math.min(...active.map((p) => (p.live.edge ?? 0) - p.offset));
 	const delay = Math.max(...active.map((p) => p.live.delay));
 	let t = clock();

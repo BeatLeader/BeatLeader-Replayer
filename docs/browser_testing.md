@@ -86,3 +86,5 @@ PUPPETEER_MODULE=/path/to/puppeteer-core CHROME_PATH=/path/to/chrome node tools/
 ```
 
 The embed suite uses different parent/viewer origins and an opaque-origin sibling, then tests existing ChroViewer config/transport packets and root configuration-file startup. The live suite needs `ws` (included by puppeteer-core); it delivers unchanged captured production TA packets over a real local WebSocket and loads their actual map/audio. It checks advancing motion, two cameras using one socket/audio owner, starvation holding the song clock and source cleanup. Controlled delivery timing makes this reproducible even when the real production player is offline. `/examples/compositor-live.json` connects to the actual production TA server instead.
+
+`tools/compositor-source-browser-tests.mjs` also runs against the same viewer URL. It checks real missing-file HTTP failures and retry isolation, recovery to the captured TARF, a player joining the running common clock without restarting audio, and a real map lightshow preview with strict non-interactable walls.
