@@ -50,6 +50,7 @@ import {SongSpectrum} from './spectrum.js';
 import {MapsFolder, LocalWatch, watchNames} from './maps-folder.js';
 import {EmbedControl, fetchConfig} from './embed.js';
 import {Showcase} from './showcase.js';
+import {topScoreId} from './top-replay.js';
 import {MapLeaderboard} from './leaderboard.js';
 import {collectDirectoryFiles, readMapFile} from './customlevels.js';
 import {stagedPlayer, commitWait} from './stage.js';
@@ -316,6 +317,9 @@ let embeddedSource = null;
 let embeddedTransport = {};
 let embeddedCamera = null;
 let showcase;
+// {replay, replayAvailable} for an embedded preview source; replayAvailable is null until the lookup answers
+let embeddedPreview = null;
+let previewLookups = 0;
 
 function embedState() {
 	return {
@@ -325,6 +329,7 @@ function embedState() {
 		audioBlocked: !!(song && song.context.state !== 'running'), error: bsr.error || liveView?.error || null,
 		live: liveView ? {playerId: liveView.playerId, status: liveView.status || null} : null,
 		showcase: showcase ? showcase.state() : null,
+		preview: embeddedPreview,
 		sabers: bsr.customSabers?.snapshot() || null,
 	};
 }
@@ -367,8 +372,28 @@ function embedTransport(value) {
 	}
 }
 
+// A preview source, or with `replay: 'beatleader'` its map's #1 BeatLeader replay (the preview when there is none).
+async function openPreviewSource(source, startTime = 0) {
+	const lookup = ++previewLookups;
+	embeddedPreview = {replay: source.replay || null, replayAvailable: source.replay ? null : false};
+	if (source.replay === 'beatleader') {
+		const scoreId = await topScoreId(source.source, source.difficulty, source.mode).catch(() => null);
+		if (lookup !== previewLookups) return null;
+		embeddedPreview.replayAvailable = !!scoreId;
+		if (scoreId) {
+			currentSource = {scoreId};
+			return newLoad(loader => loader.loadScore(scoreId, {countWatch: false}), {startTime});
+		}
+	}
+	return openPreview(source.source, {mode: source.mode, difficulty: source.difficulty, startTime, updateUrl: false});
+}
+
 function embedLoad(source, startTime = 0) {
 	embeddedSource = source;
+	if (source?.kind !== 'preview') {
+		previewLookups++;
+		embeddedPreview = null;
+	}
 	if (source === null) { leaveLive(); showStartPage(); canvas.style.visibility = 'hidden'; return; }
 	currentSource = source.kind === 'score' ? {scoreId: source.scoreId} : source.kind === 'link' ? {link: source.link} : null;
 	switch (source.kind) {
@@ -377,7 +402,7 @@ function embedLoad(source, startTime = 0) {
 		case 'score': newLoad(loader => loader.loadScore(source.scoreId, {countWatch: false}), {startTime}); break;
 		case 'files': newLoad(loader => loader.loadUrls(source.map, source.bsor), {startTime}); break;
 		case 'playlist': openPlaylist(source.playlist); break;
-		case 'preview': openPreview(source.source, {mode: source.mode, difficulty: source.difficulty, startTime, updateUrl: false}); break;
+		case 'preview': return openPreviewSource(source, startTime).then(embedCamera);
 		case 'live': return startLive(source.playerId);
 		case 'taLive': return startLive(source.playerId, {socket: source.socket, delay: source.delay});
 	}
@@ -2164,14 +2189,15 @@ async function main() {
 	scenes = await sceneIndex;
 
 	showcase = new Showcase({
-		open: (map, lightshow) => {
+		open: async (map, lightshow) => {
 			embeddedSource = {kind: 'preview', source: map.source, mode: map.mode, difficulty: map.difficulty};
 			previewZen = lightshow;
 			if (lightshow && !('zenWalls' in settings.page)) settings.setPage({zenWalls: 'nonInteractable'});
-			const l = openPreview(map.source, {mode: map.mode, difficulty: map.difficulty, startTime: map.start || 0, updateUrl: false});
+			const l = await openPreviewSource({...embeddedSource, replay: lightshow ? undefined : map.replay}, map.start || 0);
+			if (!l) return null;
 			l.gesture = embeddedTransport.playing !== false;
 			embedCamera();
-			return l;
+			return {load: l, replayAvailable: map.replay ? embeddedPreview.replayAvailable : undefined};
 		},
 		pause: () => song.pause(), time: currentTime, duration,
 		changed: current => embedControl && embedControl.emit({type: 'replayx:showcase-map', ...current}),

@@ -23,8 +23,14 @@ export class Showcase {
 		}
 		this.index = next;
 		const map = config.maps[next];
-		this.load = this.actions.open(map, config.mode === 'lightshow');
+		this.load = null;
 		this.actions.changed({index: next, map, count: config.maps.length});
+		// an entry with `replay` first looks up its replay, then announces whether it found one
+		Promise.resolve(this.actions.open(map, config.mode === 'lightshow')).then(opened => {
+			if (this.config !== config || this.index !== next || !opened) return;
+			this.load = opened.load;
+			if (opened.replayAvailable !== undefined) this.actions.changed({index: next, map, count: config.maps.length, replayAvailable: opened.replayAvailable});
+		});
 	}
 
 	tick() {

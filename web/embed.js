@@ -78,6 +78,7 @@ export function validateSource(value, base) {
 		case 'preview': {
 			if (!object(out.source)) throw new Error('preview.source must be an object');
 			if (Object.keys(out.source).length !== 1 || !['key', 'hash', 'zip', 'leaderboard'].some(k => own(out.source, k))) throw new Error('preview.source needs exactly one key, hash, zip or leaderboard');
+			if (own(out, 'replay') && out.replay !== 'beatleader') throw new Error('preview.replay must be beatleader');
 			out.source = {...out.source};
 			for (const [key, value] of Object.entries(out.source)) if (typeof value !== 'string' || !value.trim()) throw new Error(`preview.source.${key} must be a nonempty string`);
 			if (out.source.zip) out.source.zip = urlAt(out.source.zip, base);
@@ -117,7 +118,7 @@ export function validateConfig(value, base) {
 			if (s.mode !== undefined && !['preview', 'lightshow'].includes(s.mode)) throw new Error('showcase.mode must be preview or lightshow');
 			out.showcase = {...s, maps: s.maps.map(m => {
 				if (!object(m)) throw new Error('showcase map must be an object');
-				const source = validateSource({kind: 'preview', source: m.source, mode: m.mode, difficulty: m.difficulty}, base);
+				const source = validateSource({kind: 'preview', source: m.source, mode: m.mode, difficulty: m.difficulty, ...(own(m, 'replay') ? {replay: m.replay} : {})}, base);
 				for (const [key, min] of [['start', 0], ['duration', 0.1]]) if (m[key] !== undefined && !(Number.isFinite(m[key]) && m[key] >= min)) throw new Error(`showcase map ${key} is invalid`);
 				return {...m, source: source.source};
 			})};
@@ -172,7 +173,7 @@ export class EmbedControl {
 	}
 
 	ready() {
-		this.emit({type: 'replayx:ready', commands: [...commands], settings: defaults()});
+		this.emit({type: 'replayx:ready', commands: [...commands], settings: defaults(), features: this.actions.features || []});
 	}
 
 	async configUrl(path, base = this.host.location.href) {

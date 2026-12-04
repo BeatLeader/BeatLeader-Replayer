@@ -28,4 +28,8 @@ try {
 	const config = await fetchConfig('/redirect', base);
 	assert.equal(config.source.path, `${base}/folder/recording.tarf`);
 } finally { await new Promise(resolve => server.close(resolve)); }
-console.log('embed-tests: shipped configs, page settings, validation and real HTTP redirect passed');
+const pool = validateConfig({showcase: {maps: [{source: {key: '3f2a1'}, replay: 'beatleader', start: 5}]}});
+assert.equal(pool.showcase.maps[0].replay, 'beatleader');
+assert.throws(() => validateConfig({showcase: {maps: [{source: {key: '3f2a1'}, replay: 'scoresaber'}]}}), /replay must be beatleader/);
+assert.equal(defaults().hidePlatform, false);
+console.log('embed-tests: shipped configs, page settings, validation, replays in previews and real HTTP redirect passed');
