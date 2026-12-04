@@ -16,6 +16,8 @@ The importer uses Vivify's Unity bundle reader and DXBC/GLES-to-WGSL converter. 
 
 Scripts, MonoBehaviour methods and UnityEvents never run. Video players, force fields and colliders are disabled. Serialized cameras, reflection probes and visual animations use the existing runtime, including cameras that generate trail textures outside the hands. Effects driven by scripts can look different or be absent.
 
+Uploaded prefabs currently use the main camera/compositor rendering paths; floor-mirror and orthographic prefab rendering retain the existing Vivify limitations. Music-reactive AudioLink inputs are not independently fed to uploaded saber shaders.
+
 Some Unity shaders cannot translate or exceed a browser GPU's limits. Those passes are reported and skipped. If either hand has no drawable model, loading fails and keeps the previous selection. WebGPU browsers are the main target. The converter and player APIs can also be used natively, but there is no native saber file picker.
 
 ## Configuration and compositor
