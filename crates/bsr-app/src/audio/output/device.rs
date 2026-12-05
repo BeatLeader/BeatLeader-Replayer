@@ -8,9 +8,8 @@ use super::Output;
 use crate::audio::mixer::Mixer;
 use crate::audio::wav::WavWriter;
 
-/// The device's own buffer, but PulseAudio's default is the server's (about 2 s of mix ahead of the speakers, so a pause
-/// or seek would be heard 2 s late): 20 ms periods there, which cpal double-buffers to a 40 ms latency target.
 fn buffer_size(host: &cpal::Host, rate: u32) -> cpal::BufferSize {
+    // PulseAudio's default buffer keeps ~2 s of mix ahead of the speakers: 20 ms periods instead
     #[cfg(target_os = "linux")]
     if host.id() == cpal::HostId::PulseAudio {
         return cpal::BufferSize::Fixed((rate / 50).max(1));
@@ -32,8 +31,7 @@ pub(in crate::audio) fn open_device(
     let supported = device.default_output_config().map_err(|e| e.to_string())?;
     let rate = supported.sample_rate();
     let channels = supported.channels();
-    // The mixer renders f32. WASAPI shared mode mixes in f32; a PulseAudio sink reports its hardware format (s32le,
-    // s16le) but converts any stream, so f32 at the device's own rate and channels is asked for wherever it is offered.
+    // a PulseAudio sink reports its hardware format (s32le) but converts an f32 stream
     if supported.sample_format() != cpal::SampleFormat::F32 {
         let offers_f32 = device
             .supported_output_configs()
@@ -55,8 +53,6 @@ pub(in crate::audio) fn open_device(
         sample_rate: rate,
         buffer_size: buffer_size(&host, rate),
     };
-    let rate = rate as u32;
-    let channels = channels as u16;
     let mut mixer = make_mixer(rate as f64);
     let recording = Arc::new(Mutex::new(match recording_path {
         Some(path) => Some(WavWriter::create(path, rate).map_err(|e| e.to_string())?),

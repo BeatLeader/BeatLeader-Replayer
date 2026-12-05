@@ -244,9 +244,9 @@ bsr-format  bsr-game  bsr-pack  bsr-engine (+ its `vivify` converter feature nat
 
 - **Output**: cpal 0.18: WASAPI shared mode on Windows, CoreAudio on Apple, PulseAudio on Linux (ALSA without a
   server). The default device, f32 samples (asked for when the device's default is another format but f32 is offered),
-  the device's own rate and channels (usually 48 kHz). With `--audio null`, a timer-paced thread stands in for the device (no device is
-  opened) and the mix goes to a WAV (`--mix-out`). Every automated run and every proof uses it, so nothing reaches the
-  speakers.
+  the device's own rate and channels (usually 48 kHz). With `--audio null`, a timer-paced thread stands in for the
+  device (no device is opened) and the mix goes to a WAV (`--mix-out`). Every automated run and every proof uses it, so
+  nothing reaches the speakers.
 - **Decoding**: lewton (already in the lock, via bsr-shot) for Ogg Vorbis: every .egg / .ogg song, including the map
   mirror's `song` file. The AAC copy (song-aac) exists for Safari, so the app never asks for it. The decode runs on its
   own thread, start to end, and publishes prefixes. A start or seek past the decoded part waits for it, as the page
