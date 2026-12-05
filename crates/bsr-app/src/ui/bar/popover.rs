@@ -14,6 +14,22 @@ pub enum Popover {
 }
 
 const SPEED_PRESETS: [f64; 6] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+const POPUP_GAP: f32 = 10.0;
+const BAR_BORDER: f32 = 1.0;
+
+/// The bottom of a popup that stays above where the bar shows.
+pub(in crate::ui) fn popup_bottom(screen: Rect) -> f32 {
+    screen.bottom() - style::BAR_H - BAR_BORDER - POPUP_GAP
+}
+
+/// The bottom of a popup held by `host`, a bar item centred in the bar's row: it goes with the bar.
+pub(in crate::ui) fn popup_host_bottom(host: Rect) -> f32 {
+    host.center().y
+        - style::TIMELINE_H
+        - (style::BAR_ROW - super::ROW_LIFT) / 2.0
+        - BAR_BORDER
+        - POPUP_GAP
+}
 
 impl Ui {
     pub(in crate::ui) fn popover_ui(
@@ -64,7 +80,7 @@ impl Ui {
             Popover::Volume => 12.0 + 26.0 + 8.0 + if mixed { 4.0 * 36.0 } else { 36.0 } + 12.0,
         };
         let rect = Rect::from_min_size(
-            pos2(anchor.right() + 6.0 - w, anchor.top() - 14.0 - h),
+            pos2(anchor.right() + 6.0 - w, popup_host_bottom(anchor) - h),
             vec2(w, h),
         );
         self.places.panels.push(rect.union(anchor));
@@ -270,5 +286,28 @@ impl Ui {
                     }
                 }
             });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use egui::{pos2, vec2, Rect};
+
+    use super::{popup_bottom, popup_host_bottom};
+    use crate::ui::style;
+
+    #[test]
+    fn popups_sit_ten_px_above_the_bar_border() {
+        let screen = Rect::from_min_size(pos2(0.0, 0.0), vec2(1280.0, 720.0));
+        let bar_top = 720.0 - style::BAR_H;
+        assert_eq!(popup_bottom(screen), bar_top - 1.0 - 10.0);
+        // a bar shown, then one going down
+        for (lowered, size) in [(0.0, 40.0), (0.0, 44.0), (30.0, 34.0)] {
+            let top = bar_top + lowered;
+            let bar = Rect::from_min_size(pos2(0.0, top), vec2(1280.0, style::BAR_H));
+            let row = super::super::BarRow::new(screen, bar);
+            let host = Rect::from_center_size(pos2(600.0, row.cy), vec2(size, size));
+            assert_eq!(popup_host_bottom(host), top - 1.0 - 10.0);
+        }
     }
 }

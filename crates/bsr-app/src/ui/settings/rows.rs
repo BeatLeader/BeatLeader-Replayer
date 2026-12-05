@@ -5,6 +5,7 @@ use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke};
 use super::banner;
 use super::panes::{Control, Item};
 use super::reset::row_reset;
+use super::select::{option_text, ENVIRONMENT_KEY};
 use super::Tab;
 use crate::ui::focus;
 use crate::ui::style::{self, font, Weight};
@@ -257,9 +258,18 @@ impl Ui {
             Control::Select {
                 key: "colorPreset", ..
             } => self.color_preset(ui, y, left, width, s, label, tip, actions),
-            Control::Select { key, options } => {
-                self.select(ui, y, left, width, s, key, label, tip, options, actions)
-            }
+            Control::Select { key, options } => match &cx.view.environment {
+                Some(named) if *key == ENVIRONMENT_KEY => {
+                    let environment = Some(named.option.as_str());
+                    let options: Vec<(&str, &str)> = options
+                        .iter()
+                        .map(|o| (o.0, option_text(key, o, environment)))
+                        .collect();
+                    let tip = named.title.as_str();
+                    self.select(ui, y, left, width, s, key, label, tip, &options, actions)
+                }
+                _ => self.select(ui, y, left, width, s, key, label, tip, options, actions),
+            },
             Control::JumpDistance => self.jump_distance_row(ui, y, cx, label, tip, actions),
             Control::Color(key) => self.colour_row(ui, y, cx, key, label, tip, actions),
             Control::HighlightPaint { key, options } => {

@@ -44,6 +44,7 @@ fn js_load(l: &Option<Load>) -> Json {
     };
     match l {
         None => Json::Null,
+        Some(Load::Live { player_id }) => o("live", vec![("playerId", Json::str(player_id))]),
         Some(Load::Score { score_id, playlist }) => o(
             "score",
             vec![("scoreId", Json::str(score_id)), ("playlist", s(playlist))],

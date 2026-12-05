@@ -4,6 +4,7 @@ mod configs;
 mod controls;
 mod displays;
 mod lists;
+mod server;
 mod start;
 mod text;
 mod visual;
@@ -14,6 +15,7 @@ use bsr_shell_core::json::Json;
 use bsr_shell_core::settings::Settings;
 use bsr_shell_hud::hsvedit as e;
 
+use crate::app::hsv::{ServerView, SERVER_PREFIX};
 use crate::ui::hsvpreview::Preview;
 
 const BAD_TYPES: [(&str, &str); 4] = [
@@ -104,6 +106,10 @@ pub(super) struct HsvUi {
     raw_open: bool,
     rules_open: bool,
     pub(super) open_select: Option<String>,
+    /// A BeatLeader config being renamed: (id, the name typed).
+    server_rename: Option<(String, String)>,
+    /// A BeatLeader config to delete once confirmed (id, asked from the configs list).
+    server_delete: Option<(String, bool)>,
 }
 
 struct ConfigEntry {
@@ -112,9 +118,10 @@ struct ConfigEntry {
     kind: &'static str,
     json: Option<Json>,
     editable: bool,
+    server: bool,
 }
 
-fn entry(s: &Settings, id: &str) -> Option<ConfigEntry> {
+fn entry(s: &Settings, server: &ServerView, id: &str) -> Option<ConfigEntry> {
     if let Some(b) = e::BUILTINS.iter().find(|b| b.id() == id) {
         return Some(ConfigEntry {
             id: id.to_owned(),
@@ -122,6 +129,18 @@ fn entry(s: &Settings, id: &str) -> Option<ConfigEntry> {
             kind: b.kind(),
             json: e::builtin_json(id),
             editable: false,
+            server: false,
+        });
+    }
+    if let Some(sid) = id.strip_prefix(SERVER_PREFIX) {
+        let info = server.info(sid)?;
+        return Some(ConfigEntry {
+            id: id.to_owned(),
+            name: info.name.clone(),
+            kind: "hsv",
+            json: server.configs.get(sid).cloned(),
+            editable: true,
+            server: true,
         });
     }
     let l = id.strip_prefix("local:")?;
@@ -137,6 +156,7 @@ fn entry(s: &Settings, id: &str) -> Option<ConfigEntry> {
         kind: "hsv",
         json: item.get("config").cloned(),
         editable: true,
+        server: false,
     })
 }
 

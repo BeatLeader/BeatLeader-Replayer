@@ -28,6 +28,8 @@ pub(crate) struct Overlay {
     /// The replay player's config (Apply player's settings) and the shared ?hsvConfig=.
     pub(crate) player_config: RemoteConfig,
     pub(crate) url_config: RemoteConfig,
+    /// The logged-in viewer's BeatLeader configs' JSON by id, once fetched.
+    pub(crate) server_configs: std::collections::HashMap<String, Json>,
     started: std::time::Instant,
 }
 
@@ -42,6 +44,7 @@ impl Overlay {
             shown: false,
             player_config: None,
             url_config: None,
+            server_configs: Default::default(),
             started: std::time::Instant::now(),
         })
     }
@@ -70,13 +73,26 @@ impl Overlay {
             .get("hitScoreConfig")
             .filter(|v| v.truthy())
             .map_or_else(|| "master".to_owned(), Json::to_js_string);
-        let local: Vec<Json> = settings
-            .get("hitScoreConfigs")
-            .and_then(Json::as_array)
-            .map(<[Json]>::to_vec)
-            .unwrap_or_default();
-        self.hits
-            .set_look(hit_scores::resolve(&selected, &local, over.as_ref()));
+        let look = match selected.strip_prefix("server:") {
+            // A BeatLeader config plays as a local one would (none yet: the Classic look).
+            Some(id) => {
+                let config = self.server_configs.get(id).cloned().unwrap_or(Json::Null);
+                let entry = Json::Obj(vec![
+                    ("id".into(), Json::str("server")),
+                    ("config".into(), config),
+                ]);
+                hit_scores::resolve("local:server", &[entry], over.as_ref())
+            }
+            None => {
+                let local: Vec<Json> = settings
+                    .get("hitScoreConfigs")
+                    .and_then(Json::as_array)
+                    .map(<[Json]>::to_vec)
+                    .unwrap_or_default();
+                hit_scores::resolve(&selected, &local, over.as_ref())
+            }
+        };
+        self.hits.set_look(look);
     }
 
     /// Before the player's frame; `session`: a replay plays (not a preview).

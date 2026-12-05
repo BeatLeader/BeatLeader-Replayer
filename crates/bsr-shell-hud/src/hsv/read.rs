@@ -1,15 +1,13 @@
 //! HSV's Newtonsoft.Json reading: case-insensitive names, enums by name or number, nulls ignored.
 
 use bsr_shell_core::json::Json;
-use bsr_shell_core::number::{js_number, js_parse_int};
+use bsr_shell_core::number::{
+    is_js_whitespace, js_number, js_parse_int, js_string_to_number, js_trim,
+};
 
 use super::{BadCutType, Config, Display, DisplayMode, Judgment, Segment};
 
 type ReadResult<T> = Result<T, String>;
-
-fn is_js_space(c: char) -> bool {
-    c.is_whitespace() || c == '\u{feff}'
-}
 
 /// Newtonsoft takes comments and trailing commas; JSON.parse takes neither.
 pub(super) fn lenient_json(text: &str) -> String {
@@ -81,7 +79,7 @@ fn trailing_comma(next: &[char]) -> bool {
         }
     }
     cleaned
-        .trim_start_matches(is_js_space)
+        .trim_start_matches(is_js_whitespace)
         .starts_with([']', '}'])
 }
 
@@ -105,7 +103,7 @@ fn present<'a>(object: &'a Json, name: &str) -> Option<&'a Json> {
 fn read_int(value: &Json, what: &str, unsigned: bool) -> ReadResult<f64> {
     let n = match value {
         Json::Str(text) => {
-            let trimmed = text.trim_matches(is_js_space);
+            let trimmed = js_trim(text);
             let digits = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
             if digits.is_empty() || !digits.bytes().all(|c| c.is_ascii_digit()) {
                 return Err(format!("{what}: \"{text}\" is not an integer"));
@@ -127,43 +125,9 @@ fn read_int(value: &Json, what: &str, unsigned: bool) -> ReadResult<f64> {
     Ok(n)
 }
 
-/// JS Number(string).
-fn js_number_of(text: &str) -> f64 {
-    let trimmed = text.trim_matches(is_js_space);
-    if trimmed.is_empty() {
-        return 0.0;
-    }
-    match trimmed {
-        "Infinity" | "+Infinity" => return f64::INFINITY,
-        "-Infinity" => return f64::NEG_INFINITY,
-        _ => {}
-    }
-    let lower = trimmed.to_ascii_lowercase();
-    for (prefix, radix) in [("0x", 16), ("0o", 8), ("0b", 2)] {
-        if let Some(digits) = lower.strip_prefix(prefix) {
-            return if !digits.is_empty() && digits.chars().all(|c| c.is_digit(radix)) {
-                u128::from_str_radix(digits, radix).map_or(f64::NAN, |value| value as f64)
-            } else {
-                f64::NAN
-            };
-        }
-    }
-    let decimal = trimmed
-        .bytes()
-        .all(|c| c.is_ascii_digit() || matches!(c, b'.' | b'e' | b'E' | b'+' | b'-'));
-    if decimal && !trimmed.contains("inf") {
-        trimmed.parse::<f64>().unwrap_or(f64::NAN)
-    } else {
-        f64::NAN
-    }
-}
-
 fn read_float(value: &Json, what: &str) -> ReadResult<f64> {
     let (n, blank) = match value {
-        Json::Str(text) => (
-            js_number_of(text),
-            text.trim_matches(is_js_space).is_empty(),
-        ),
+        Json::Str(text) => (js_string_to_number(text), js_trim(text).is_empty()),
         Json::Num(n) => (*n, false),
         _ => return Err(format!("{what}: not a number")),
     };
@@ -176,10 +140,8 @@ fn read_float(value: &Json, what: &str) -> ReadResult<f64> {
 fn read_bool(value: &Json, what: &str) -> ReadResult<bool> {
     match value {
         Json::Bool(b) => Ok(*b),
-        Json::Str(text) if text.trim_matches(is_js_space).eq_ignore_ascii_case("true") => Ok(true),
-        Json::Str(text) if text.trim_matches(is_js_space).eq_ignore_ascii_case("false") => {
-            Ok(false)
-        }
+        Json::Str(text) if js_trim(text).eq_ignore_ascii_case("true") => Ok(true),
+        Json::Str(text) if js_trim(text).eq_ignore_ascii_case("false") => Ok(false),
         Json::Num(n) if n.fract() == 0.0 && n.is_finite() => Ok(*n != 0.0),
         _ => Err(format!("{what}: not a boolean")),
     }
@@ -200,7 +162,7 @@ fn read_enum(value: &Json, names: &[&str], what: &str) -> ReadResult<usize> {
         }
     }
     if let Json::Str(text) = value {
-        let trimmed = text.trim_matches(is_js_space);
+        let trimmed = js_trim(text);
         if let Some(index) = names
             .iter()
             .position(|name| name.to_lowercase() == trimmed.to_lowercase())
@@ -242,9 +204,7 @@ fn net_number_text(n: f64) -> String {
 fn color_regex(text: &str) -> Option<[f64; 4]> {
     let bytes = text.as_bytes();
     let skip_space = |i: &mut usize| {
-        while *i < bytes.len() && matches!(bytes[*i], b' ' | b'\t' | b'\n' | b'\r' | 0x0b | 0x0c) {
-            *i += 1;
-        }
+        *i = text.len() - text[*i..].trim_start_matches(is_js_whitespace).len();
     };
     let number = |i: &mut usize| -> Option<f64> {
         let start = *i;

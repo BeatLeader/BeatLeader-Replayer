@@ -5,6 +5,8 @@ use crate::ui::style::{self, font, Weight};
 use crate::ui::widgets::{ellipsize, glass, text_width};
 use crate::ui::{Action, Ui, View};
 
+const SET_ICON: f32 = 14.0;
+
 impl Ui {
     pub(in crate::ui) fn picker(
         &mut self,
@@ -62,13 +64,12 @@ impl Ui {
             h += line_h;
         }
         h += 12.0;
-        let bar_top = screen.bottom() - style::BAR_H;
         let rect = Rect::from_min_size(
             pos2(
                 (screen.left() + style::GUTTER + 100.0)
                     .min(screen.right() - w - 8.0)
                     .max(8.0),
-                bar_top - 8.0 - h,
+                super::popover::popup_bottom(screen) - h,
             ),
             vec2(w, h),
         );
@@ -79,28 +80,27 @@ impl Ui {
             .show(ui.ctx(), |ui| {
                 let (rect, _) = ui.allocate_exact_size(rect.size(), Sense::CLICK);
                 glass(ui, rect, style::RADIUS_S, style::PANEL);
-                let title = ui.painter().text(
+                ui.painter().text(
                     rect.min + vec2(12.0, 10.0),
                     Align2::LEFT_TOP,
                     "Difficulty",
                     tf.clone(),
                     style::TEXT,
                 );
-                if let Some(p) = view.pick.as_ref().filter(|p| !p.requested) {
-                    ui.painter().text(
-                        pos2(title.right() + 4.0, title.bottom()),
-                        Align2::LEFT_BOTTOM,
-                        format!("(the hardest of {})", p.characteristic),
-                        font(11.0, Weight::Regular),
-                        style::DIM,
-                    );
-                }
                 for (ci, (ch, _)) in rows.iter().enumerate() {
-                    ui.painter().text(
-                        rect.min + vec2(12.0, headers[ci]),
+                    let name = ui.painter().text(
+                        rect.min + vec2(12.0 + SET_ICON + 5.0, headers[ci]),
                         Align2::LEFT_TOP,
                         ch.to_uppercase(),
                         font(11.0, Weight::Regular),
+                        style::DIM,
+                    );
+                    self.icons.paint_characteristic(
+                        ui,
+                        Some(ch),
+                        pos2(rect.left() + 12.0 + SET_ICON / 2.0, name.center().y),
+                        SET_ICON,
+                        SET_ICON,
                         style::DIM,
                     );
                     for &(_, di, x, yy, bw, bh) in placed.iter().filter(|p| p.0 == ci) {

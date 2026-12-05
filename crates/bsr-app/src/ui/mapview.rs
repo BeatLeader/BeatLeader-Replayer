@@ -67,6 +67,7 @@ pub struct MapViewUi {
     pub leaderboard_button: bool,
 }
 
+pub(super) const LB_BUTTON: f32 = 40.0;
 const LB_W: f32 = 420.0;
 const ROW_GAP: f32 = 2.0;
 const PREFETCH_MS: u128 = 150;
@@ -93,18 +94,19 @@ impl Ui {
         )
     }
 
-    pub(super) fn map_view_tools_width(&self, ui: &egui::Ui) -> f32 {
-        self.precision_metrics(ui).3 + 6.0 + 40.0 + 6.0
+    pub(super) fn precision_width(&self, ui: &egui::Ui) -> f32 {
+        self.precision_metrics(ui).3
     }
 
-    pub(super) fn map_view_tools(
+    /// The seek steps' group from `x`; its right edge.
+    pub(super) fn precision_group(
         &mut self,
         ui: &mut egui::Ui,
         x: f32,
         cy: f32,
         mv: &MapViewUi,
         actions: &mut Vec<Action>,
-    ) {
+    ) -> f32 {
         let (value_w, slash_w, ctrl_w, w) = self.precision_metrics(ui);
         let group = Rect::from_min_size(pos2(x, cy - 22.0), vec2(w, 44.0));
         ui.painter()
@@ -329,7 +331,11 @@ impl Ui {
         if changed && values != mv.precision {
             actions.push(Action::Precision(values));
         }
-        let lb = Rect::from_min_size(pos2(group.right() + 6.0, cy - 20.0), vec2(40.0, 40.0));
+        group.right()
+    }
+
+    pub(super) fn leaderboard_button(&mut self, ui: &egui::Ui, x: f32, cy: f32, mv: &MapViewUi) {
+        let lb = Rect::from_min_size(pos2(x, cy - 20.0), vec2(LB_BUTTON, LB_BUTTON));
         if !mv.leaderboard_button {
             self.leaderboard_open = false;
         } else if bar_button(
@@ -451,10 +457,12 @@ impl Ui {
             .left()
             .min(screen.right() - style::GUTTER - w)
             .max(screen.left() + style::GUTTER);
-        let rect = Rect::from_min_size(
-            pos2(left, self.leaderboard_anchor.top() - 14.0 - h),
-            vec2(w, h),
-        );
+        let bottom = if screen.width() <= 520.0 {
+            super::bar::popup_bottom(screen)
+        } else {
+            super::bar::popup_host_bottom(self.leaderboard_anchor)
+        };
+        let rect = Rect::from_min_size(pos2(left, bottom - h), vec2(w, h));
         let mut close = false;
         self.places
             .leaderboard

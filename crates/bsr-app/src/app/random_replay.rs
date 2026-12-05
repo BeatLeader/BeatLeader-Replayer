@@ -1,6 +1,7 @@
 use std::sync::Arc;
 use std::time::Instant;
 
+use bsr_shell_core::json::Json;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
@@ -12,11 +13,20 @@ use crate::ui::RandomAction;
 
 const COUNTDOWN_SECONDS: f64 = 10.0;
 const RETRY_AFTER_SECONDS: u64 = 10;
+const EVERYONE: &str = "general";
 
-/// Logged out, every score source is "general".
-fn random_url() -> String {
+/// The randomScoreSource setting's API names.
+fn api_source(setting: &str) -> &'static str {
+    match setting {
+        "friends" => "friends",
+        "me" => "self",
+        _ => EVERYONE,
+    }
+}
+
+fn random_url(source: &str) -> String {
     format!(
-        "{}/score/random?scoreSource=general",
+        "{}/score/random?scoreSource={source}",
         bsr_shell_core::sources::api_url("replayx.beatleader.com")
     )
 }
@@ -61,7 +71,8 @@ impl RandomScore {
 #[derive(Default)]
 pub(super) struct Random {
     score: Option<RandomScore>,
-    request: Option<u64>,
+    /// The request and the source it asked; a failing source falls back to everyone.
+    request: Option<(u64, &'static str)>,
     cover_request: Option<u64>,
     cover: Option<Arc<Vec<u8>>>,
     countdown_since: Option<Instant>,
@@ -87,7 +98,10 @@ impl App {
         let t = self.ui_time;
         let duration = self.duration();
         let replay = self.load.as_ref().is_some_and(|l| {
-            l.loader.session.is_some() && !l.loader.is_preview() && l.map_view.is_none()
+            l.loader.session.is_some()
+                && !l.loader.is_preview()
+                && l.map_view.is_none()
+                && l.live.is_none()
         });
         let at_end = replay && duration > 0.0 && (t - duration).abs() < 0.1;
         // A playlist plays its own next replay.
@@ -108,20 +122,35 @@ impl App {
                     .failed_at
                     .is_some_and(|f| f.elapsed().as_secs() < RETRY_AFTER_SECONDS);
                 if self.random.request.is_none() && !waiting {
-                    self.random.request = Some(self.net.get(&random_url(), Cache::None, false));
+                    self.request_random();
                 }
             }
             Some(score) => {
                 let since = *self.random.countdown_since.get_or_insert_with(Instant::now);
                 if since.elapsed().as_secs_f64() >= COUNTDOWN_SECONDS {
                     let id = score.id_text().unwrap_or_default();
-                    self.play_random(id);
+                    self.play_random(id, false);
                 }
             }
         }
     }
 
-    fn play_random(&mut self, id: String) {
+    fn request_random(&mut self) {
+        let setting = self
+            .settings
+            .get(keys::RANDOM_SCORE_SOURCE)
+            .and_then(Json::as_str)
+            .unwrap_or("all");
+        self.request_random_from(api_source(setting));
+    }
+
+    fn request_random_from(&mut self, source: &'static str) {
+        let id = self.net.get(&random_url(source), Cache::None, false);
+        self.random.request = Some((id, source));
+    }
+
+    /// `picked`: the viewer chose it (the watch counts), not a countdown or the start page's Random replay.
+    fn play_random(&mut self, id: String, picked: bool) {
         self.random.score = None;
         self.random.countdown_since = None;
         self.random.cover = None;
@@ -129,11 +158,19 @@ impl App {
             return;
         }
         self.event("randomReplay", json!({"score": id}));
+        self.auto_load = !picked;
         self.open_query(Source::Score(id), &bsr_shell_core::query::Params::default());
     }
 
+    /// Logged out, only everyone's replays: the source goes back to All.
+    pub(super) fn random_source_for_login(&mut self) {
+        if self.account_player().is_none() && !self.settings.is(keys::RANDOM_SCORE_SOURCE, "all") {
+            self.set(keys::RANDOM_SCORE_SOURCE, Json::str("all"));
+        }
+    }
+
     pub(super) fn random_reply(&mut self, reply: &Reply) -> bool {
-        if self.random.request == Some(reply.id) {
+        if let Some((_, source)) = self.random.request.filter(|(id, _)| *id == reply.id) {
             self.random.request = None;
             let score = reply
                 .result
@@ -141,10 +178,14 @@ impl App {
                 .ok()
                 .and_then(|bytes| json::parse::<RandomScore>(bytes))
                 .filter(RandomScore::has_id);
+            if score.is_none() && source != EVERYONE {
+                self.request_random_from(EVERYONE);
+                return true;
+            }
             match score {
                 Some(score) => {
                     if std::mem::take(&mut self.random.play_at_once) {
-                        self.play_random(score.id_text().unwrap_or_default());
+                        self.play_random(score.id_text().unwrap_or_default(), false);
                         return true;
                     }
                     if image_host_allowed(&score.song.cover) {
@@ -184,11 +225,12 @@ impl App {
     pub fn random_action(&mut self, action: RandomAction) {
         match action {
             RandomAction::Start => {
-                if self.random.score.is_some() {
-                    self.random_action(RandomAction::Play);
+                let id = self.random.score.as_ref().and_then(RandomScore::id_text);
+                if let Some(id) = id {
+                    self.play_random(id, false);
                 } else if self.random.request.is_none() {
                     self.random.play_at_once = true;
-                    self.random.request = Some(self.net.get(&random_url(), Cache::None, false));
+                    self.request_random();
                 } else {
                     self.random.play_at_once = true;
                 }
@@ -205,9 +247,29 @@ impl App {
             RandomAction::Play => {
                 let id = self.random.score.as_ref().and_then(RandomScore::id_text);
                 if let Some(id) = id {
-                    self.play_random(id);
+                    self.play_random(id, true);
                 }
             }
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn sources_as_the_page_names_them() {
+        for (setting, api) in [
+            ("all", "general"),
+            ("friends", "friends"),
+            ("me", "self"),
+            ("", "general"),
+            ("x", "general"),
+        ] {
+            assert_eq!(super::api_source(setting), api, "{setting:?}");
+        }
+        assert_eq!(
+            super::random_url("self"),
+            "https://api.beatleader.com/score/random?scoreSource=self"
+        );
     }
 }

@@ -1,5 +1,5 @@
 use bsr_shell_core::json::{self, Json};
-use bsr_shell_core::number::js_round;
+use bsr_shell_core::number::{js_round, js_string_to_number, js_trim};
 
 pub const PRECISION_MIN: u32 = 1;
 pub const PRECISION_MAX: u32 = 64;
@@ -27,15 +27,10 @@ pub fn clamp_value(value: f64) -> Option<u32> {
 }
 
 pub fn clamp_text(text: &str) -> Option<u32> {
-    let text = text.trim();
-    if text.is_empty() {
+    if js_trim(text).is_empty() {
         return None;
     }
-    // The page's field takes digits and '.' only; anything else is NaN.
-    if !text.bytes().all(|c| c.is_ascii_digit() || c == b'.') {
-        return None;
-    }
-    clamp_value(text.parse().ok()?)
+    clamp_value(js_string_to_number(text))
 }
 
 pub fn scale_value(value: u32, up: bool) -> u32 {
@@ -273,6 +268,142 @@ pub fn place_labels(
         last_in_row[row] = Some(i);
     }
     placed
+}
+
+/// The bar's widths (px) that decide whether its middle (the time and the map view's steps) goes in the row's centre.
+#[derive(Clone, Copy, Debug)]
+pub struct BarWidths {
+    pub row: f64,
+    pub mid: f64,
+    pub right: f64,
+    /// The left group's least width.
+    pub left: f64,
+    pub gap: f64,
+}
+
+pub const BAR_GAP: f64 = 8.0;
+
+pub fn center_layout(on: bool, widths: BarWidths) -> bool {
+    if !on || widths.row.is_nan() || widths.row <= 0.0 {
+        return false;
+    }
+    let half = (widths.row - widths.mid) / 2.0 - widths.gap;
+    half >= widths.right && half >= widths.left
+}
+
+/// The setting environmentEffects.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum EnvironmentEffects {
+    All,
+    StrobeFilter,
+    Off,
+}
+
+impl EnvironmentEffects {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            EnvironmentEffects::All => "all",
+            EnvironmentEffects::StrobeFilter => "strobeFilter",
+            EnvironmentEffects::Off => "none",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            EnvironmentEffects::All => "All effects",
+            EnvironmentEffects::StrobeFilter => "Strobe filter",
+            EnvironmentEffects::Off => "No effects",
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct UnknownEnvironmentEffects;
+
+impl std::str::FromStr for EnvironmentEffects {
+    type Err = UnknownEnvironmentEffects;
+
+    fn from_str(value: &str) -> Result<EnvironmentEffects, UnknownEnvironmentEffects> {
+        [
+            EnvironmentEffects::All,
+            EnvironmentEffects::StrobeFilter,
+            EnvironmentEffects::Off,
+        ]
+        .into_iter()
+        .find(|effects| effects.as_str() == value)
+        .ok_or(UnknownEnvironmentEffects)
+    }
+}
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct EffectsToggle {
+    pub on: bool,
+    pub label: &'static str,
+    /// None: a map's settings request holds the value; the button opens the settings instead.
+    pub next: Option<EnvironmentEffects>,
+}
+
+impl EffectsToggle {
+    pub fn title(&self) -> String {
+        match self.next {
+            None => format!(
+                "Environment effects: {}, set by this map (Settings: Revert)",
+                self.label
+            ),
+            Some(next) => format!(
+                "Environment effects: {} (click: {})",
+                self.label,
+                next.label()
+            ),
+        }
+    }
+}
+
+/// A value that is not one of the three counts as All effects.
+pub fn effects_toggle(
+    value: Option<EnvironmentEffects>,
+    last_on: EnvironmentEffects,
+    held: bool,
+) -> EffectsToggle {
+    let value = value.unwrap_or(EnvironmentEffects::All);
+    let on = value != EnvironmentEffects::Off;
+    let next = if held {
+        None
+    } else if on {
+        Some(EnvironmentEffects::Off)
+    } else if last_on == EnvironmentEffects::StrobeFilter {
+        Some(EnvironmentEffects::StrobeFilter)
+    } else {
+        Some(EnvironmentEffects::All)
+    };
+    EffectsToggle {
+        on,
+        label: value.label(),
+        next,
+    }
+}
+
+/// The toggle with the last value that had effects on, which a click from No effects goes back to.
+#[derive(Clone, Copy, Debug)]
+pub struct EffectsButton {
+    last_on: EnvironmentEffects,
+}
+
+impl Default for EffectsButton {
+    fn default() -> EffectsButton {
+        EffectsButton {
+            last_on: EnvironmentEffects::All,
+        }
+    }
+}
+
+impl EffectsButton {
+    pub fn state(&mut self, value: Option<EnvironmentEffects>, held: bool) -> EffectsToggle {
+        if let Some(on @ (EnvironmentEffects::All | EnvironmentEffects::StrobeFilter)) = value {
+            self.last_on = on;
+        }
+        effects_toggle(value, self.last_on, held)
+    }
 }
 
 pub fn bookmark_color(color: Option<[f64; 4]>) -> ([u8; 3], bool) {

@@ -172,14 +172,26 @@ pub enum Action {
         dir: std::path::PathBuf,
     },
     PlaylistRemove(usize),
+    PlaylistEdit(crate::app::playlist_edit::PlaylistEdit),
+    Picker(crate::app::playlist_picker::PickerAction),
     /// The disk cache's cap (MB).
     CacheCap(u64),
     /// A profile colour of the replay's player for this replay (PROFILE_KEYS index; None: cleared).
     ProfileColor(usize, Option<String>),
     ResetColors,
+    Account(crate::app::account::AccountAction),
+    HsvServer(crate::app::hsv::ServerAction),
     ReloadNoVivify,
     MapsRefresh,
     Ree(crate::app::reesabers::ReeAction),
+    /// The live pill: back to the stream's edge.
+    LiveGo,
+    /// The live chat shown or hidden.
+    LiveChat,
+    /// A link in a chat message (http / https).
+    OpenChatLink(String),
+    /// The live chat panel's asks.
+    Live(crate::app::live::LiveAction),
 }
 
 #[derive(Clone, Debug, Default, PartialEq)]

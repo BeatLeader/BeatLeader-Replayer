@@ -1,6 +1,7 @@
 mod clipboard;
 mod console;
 mod cpu;
+mod credentials;
 mod dialogs;
 pub(crate) mod file_types;
 mod fonts;
@@ -26,6 +27,7 @@ use super::{Traits, UserDirs};
 pub(crate) use self::clipboard::{clipboard_text, set_clipboard_text};
 pub(crate) use self::console::attach_parent_console;
 pub(crate) use self::cpu::{process_cpu_seconds, thread_cpu};
+pub(crate) use self::credentials::{delete_login_secret, load_login_secret, save_login_secret};
 pub(crate) use self::dialogs::{file_dialog, pick_folder};
 pub(crate) use self::fonts::{fallback_fonts, system_fonts};
 pub(crate) use self::game_install::find_game_install;
@@ -40,7 +42,7 @@ pub(crate) use super::fallbacks::{
     request_orientation, surface_size, take_audio_pause_request, take_opened_files,
     take_opened_urls, type_text, window_created, SystemGpu, OPENED_LINKS_VIA,
 };
-pub(crate) use super::native_tls::tls_config;
+pub(crate) use super::native_tls::{tls_config, tls_stream};
 
 pub(crate) const TRAITS: Traits = Traits {
     shift_insert_pastes: true,

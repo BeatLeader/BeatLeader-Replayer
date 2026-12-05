@@ -19,10 +19,20 @@ impl App {
     /// Home: back to the empty start page in place. The per-load parts start over; Cinema and Vivify's videos close at
     /// their next tick through the new serial.
     pub fn go_home(&mut self) {
-        if self.load.is_none() {
+        if self.load.is_none() && self.live.is_none() {
             return;
         }
         self.event("home", json!({"serial": self.serial}));
+        self.leave_live();
+        self.clear_load();
+        if self.playlist.active {
+            self.playlist.active = false;
+            self.event("playlist", json!({"closed": "home"}));
+        }
+    }
+
+    /// No load: the per-load parts start over.
+    pub(super) fn clear_load(&mut self) {
         self.drop_pending();
         self.load = None;
         self.serial += 1;
@@ -40,14 +50,17 @@ impl App {
         self.dispatch(calls);
         let calls = self.cameras.set_preview(&mut self.settings, false);
         self.dispatch(calls);
-        if self.playlist.active {
-            self.playlist.active = false;
-            self.event("playlist", json!({"closed": "home"}));
-        }
     }
 
-    /// The page's URL of what plays; None for a local file or folder.
+    /// The page's URL of what plays; None for a local file or folder. The live view's: the channel (no time: it plays
+    /// live).
     pub fn copy_url(&mut self, with_time: bool, with_camera: bool) -> Option<String> {
+        if let Some(live) = &self.live {
+            return Some(format!(
+                "{PAGE_URL}?live={}",
+                bsr_shell_core::sources::encode_component(&live.player_id)
+            ));
+        }
         let mut params = self.link_params()?;
         // The JD slider's value once moved, else the URL's.
         if let Some(jump_distance) = self.jump_distance_url_param() {

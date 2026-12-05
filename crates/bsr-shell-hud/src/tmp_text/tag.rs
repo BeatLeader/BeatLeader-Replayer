@@ -1,5 +1,7 @@
 use std::str::FromStr;
 
+use bsr_shell_core::number::is_js_whitespace;
+
 const SPACE: u16 = b' ' as u16;
 const EQUALS: u16 = b'=' as u16;
 const QUOTE: u16 = b'"' as u16;
@@ -91,8 +93,7 @@ pub(super) fn lowercase(units: &[u16]) -> String {
 
 /// String.prototype.trim of UTF-16 units.
 pub(super) fn trim_utf16(units: &[u16]) -> &[u16] {
-    let is_space =
-        |c: u16| char::from_u32(u32::from(c)).is_some_and(char::is_whitespace) || c == 0xfeff;
+    let is_space = |c: u16| char::from_u32(u32::from(c)).is_some_and(is_js_whitespace);
     let start = units
         .iter()
         .position(|&c| !is_space(c))
@@ -346,5 +347,26 @@ impl FromStr for TagName {
 impl Tag {
     pub(super) fn name(&self) -> Option<TagName> {
         self.attributes[0].name.parse().ok()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::trim_utf16;
+
+    #[test]
+    fn trims_as_string_trim() {
+        // String.prototype.trim in node; a lone surrogate stays.
+        for (text, want) in [
+            ("\u{85} 1 \u{85}", "\u{85} 1 \u{85}"),
+            ("\u{feff}1\u{feff}", "1"),
+            ("\u{180e}1", "\u{180e}1"),
+            ("\u{2028}\u{2029}1\u{3000}", "1"),
+        ] {
+            let units: Vec<u16> = text.encode_utf16().collect();
+            let want: Vec<u16> = want.encode_utf16().collect();
+            assert_eq!(trim_utf16(&units), want, "{text:?}");
+        }
+        assert_eq!(trim_utf16(&[0xd83d, 0x31, 0x20]), [0xd83d, 0x31]);
     }
 }

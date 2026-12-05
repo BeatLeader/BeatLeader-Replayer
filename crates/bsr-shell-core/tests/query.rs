@@ -564,6 +564,111 @@ fn view_switches() {
 }
 
 #[test]
+fn overlay_switches_dropped() {
+    assert_eq!(
+        page_query(parse_replay_query(
+            "https://replayx.beatleader.com/?scoreId=1&overlayMode=a&overlay=1&overlayHost=b&time=5"
+        )),
+        "scoreId=1&time=5"
+    );
+}
+
+#[test]
+fn live_loads() {
+    let load = |query: &str| load_of(&Params::parse(query));
+    let live = |id: &str| {
+        Some(Load::Live {
+            player_id: id.into(),
+        })
+    };
+    let channel = "a".repeat(32);
+    assert_eq!(load("live=abc_D-9&scoreId=5"), live("abc_D-9"));
+    assert_eq!(load("live=%20abc%20"), live("abc"));
+    assert_eq!(load(&format!("live={channel}")), live(&channel));
+    assert_eq!(
+        load(&format!("live={channel}a&scoreId=5")),
+        Some(Load::Score {
+            score_id: "5".into(),
+            playlist: None
+        })
+    );
+    assert_eq!(
+        load("live=a.b&id=3f2a1"),
+        Some(Load::Preview {
+            source: MapSource::Key("3f2a1".into()),
+            difficulty: None,
+            mode: None
+        })
+    );
+    assert_eq!(load("live=%C3%A9"), None);
+    assert_eq!(load("live="), None);
+    match parse_replay_query("https://replayx.beatleader.com/?live=abc&stream=1&overlayMode=x") {
+        Ok(ReplayQuery::Page { query, load }) => {
+            assert_eq!(query, "live=abc");
+            assert_eq!(
+                load,
+                Load::Live {
+                    player_id: "abc".into()
+                }
+            );
+        }
+        other => panic!("{other:?}"),
+    }
+    assert_eq!(
+        parse_map_query("https://replayx.beatleader.com/?live=abc"),
+        Err("That is a replay link: open it in the Replays tab.")
+    );
+}
+
+#[test]
+fn javascript_whitespace() {
+    assert_eq!(
+        parse_replay_query("\u{feff}7794006\u{feff}"),
+        score("7794006")
+    );
+    assert_eq!(
+        parse_replay_query("\u{85}7794006"),
+        Err("Not a score id or a link.")
+    );
+    let score_load = |id: &str| {
+        Some(Load::Score {
+            score_id: id.into(),
+            playlist: None,
+        })
+    };
+    assert_eq!(
+        load_of(&Params::parse("scoreId=%C2%85")),
+        score_load("\u{85}")
+    );
+    assert_eq!(
+        load_of(&Params::parse("scoreId=%E3%80%805")),
+        score_load("5")
+    );
+    assert_eq!(
+        view_of(&Params::parse("hide=%C2%85notes,%E2%80%A8walls")).hide,
+        vec![ObjectKind::Walls]
+    );
+    let zen_walls = |query: &str| view_of(&Params::parse(query)).zen_walls;
+    assert_eq!(zen_walls("zenWalls=%EF%BB%BFall"), Some(ZenWalls::All));
+    assert_eq!(zen_walls("zenWalls=%C2%85all"), None);
+    for name in ["constructor", "toString", "__proto__"] {
+        assert_eq!(zen_walls(&format!("zenWalls={name}")), None, "{name}");
+    }
+    assert_eq!(normalize_difficulty("\u{feff}hard"), Some("Hard"));
+    assert_eq!(normalize_difficulty("\u{85}hard"), None);
+    assert_eq!(
+        parse_map_query("!bsr\u{3000}3f2a1"),
+        Ok(MapQuery::Key {
+            key: "3f2a1".into()
+        })
+    );
+    assert_eq!(
+        parse_map_query("!bsr\u{85}3f2a1"),
+        Err("Not a bsr code, a map hash or a link.")
+    );
+}
+
+#[test]
 fn playlists() {
     assert_eq!(parse_playlist_id("96124"), Some("96124".into()));
     assert_eq!(

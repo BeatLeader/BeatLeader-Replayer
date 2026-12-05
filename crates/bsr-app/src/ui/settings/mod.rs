@@ -1,3 +1,4 @@
+mod account;
 pub(super) mod banner;
 mod colors;
 mod env_parts;
@@ -45,7 +46,7 @@ fn panel_rect(screen: Rect, phone: bool) -> Rect {
     Rect::from_min_size(
         pos2(
             screen.right() - style::GUTTER - w,
-            screen.bottom() - style::BAR_H - 12.0 - h,
+            crate::ui::bar::popup_bottom(screen) - h,
         ),
         vec2(w, h),
     )

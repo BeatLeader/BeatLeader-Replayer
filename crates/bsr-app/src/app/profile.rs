@@ -22,6 +22,7 @@ impl App {
                 .applier
                 .replay_player(&self.settings, profile_settings.as_ref());
             self.dispatch(calls);
+            self.profile_saves.player_id = player.and_then(|p| crate::net::json::id_of(&p["id"]));
         }
         let config_id = profile_settings
             .as_ref()

@@ -8,6 +8,7 @@ use std::time::Instant;
 use super::eviction::evict;
 use super::shared::Shared;
 use super::{Cache, Failure, Job, Target, MAX_BODY, MUTABLE_TTL};
+use crate::account::{self, HttpRequest, HttpResponse, Method};
 
 /// An eviction pass after this many bytes written.
 const EVICT_AFTER_BYTES: u64 = 64 << 20;
@@ -31,7 +32,11 @@ pub(super) fn write_atomic(path: &Path, tmp_extension: &str, bytes: &[u8]) -> bo
     written
 }
 
-fn read_paced(shared: &Shared, reader: &mut impl Read, limit: usize) -> std::io::Result<Vec<u8>> {
+pub(super) fn read_paced(
+    shared: &Shared,
+    reader: &mut impl Read,
+    limit: usize,
+) -> std::io::Result<Vec<u8>> {
     let mut all = Vec::new();
     let mut buf = vec![0u8; 64 << 10];
     loop {
@@ -101,8 +106,25 @@ fn inflate(bytes: Vec<u8>) -> Result<Vec<u8>, Failure> {
         .map_err(|e| Failure {
             status: None,
             message: format!("gzip: {e}"),
+            body: Vec::new(),
         })?;
     Ok(out)
+}
+
+fn answer_of(url: &str, sent: Result<HttpResponse, String>) -> Result<(u16, Vec<u8>), Failure> {
+    let response = sent.map_err(|message| Failure {
+        status: None,
+        message,
+        body: Vec::new(),
+    })?;
+    if !response.is_success() {
+        return Err(Failure {
+            status: Some(response.status),
+            message: url.to_owned(),
+            body: response.body,
+        });
+    }
+    Ok((response.status, response.body))
 }
 
 /// The body and its 2xx status.
@@ -111,17 +133,24 @@ fn fetch(shared: &Shared, url: &str) -> Result<(u16, Vec<u8>), Failure> {
         return Err(Failure {
             status: None,
             message: why.into(),
+            body: Vec::new(),
         });
+    }
+    if account::takes_bearer(Method::Get, url) {
+        let request = HttpRequest::new(Method::Get, url, None);
+        return answer_of(url, account::send(shared, &request));
     }
     let mut response = shared.agent.get(url).call().map_err(|e| Failure {
         status: None,
         message: e.to_string(),
+        body: Vec::new(),
     })?;
     let status = response.status().as_u16();
     if !(200..300).contains(&status) {
         return Err(Failure {
             status: Some(status),
             message: url.to_owned(),
+            body: Vec::new(),
         });
     }
     let body = if shared.throttled() {
@@ -141,8 +170,25 @@ fn fetch(shared: &Shared, url: &str) -> Result<(u16, Vec<u8>), Failure> {
     .map_err(|e| Failure {
         status: Some(status),
         message: e.to_string(),
+        body: Vec::new(),
     })?;
     Ok((status, body))
+}
+
+fn api_call(shared: &Shared, request: &HttpRequest) -> Outcome {
+    let result = match shared.test_failure(&request.url) {
+        Some(why) => Err(Failure {
+            status: None,
+            message: why.into(),
+            body: Vec::new(),
+        }),
+        None => answer_of(&request.url, account::send(shared, request)),
+    };
+    let status = match &result {
+        Ok((status, _)) => Some(*status),
+        Err(failure) => failure.status,
+    };
+    (result.map(|(_, body)| body), "net", status)
 }
 
 /// The body, where it came from and the HTTP status of a request that went out.
@@ -154,10 +200,14 @@ pub(super) fn run(shared: &Shared, job: &Job) -> Outcome {
             let bytes = std::fs::read(path).map_err(|e| Failure {
                 status: None,
                 message: format!("{}: {e}", path.display()),
+                body: Vec::new(),
             });
             (bytes, "file", None)
         }
-        Target::Url(url) => get_url(shared, job, url),
+        Target::Url(url) => match &job.call {
+            Some(request) => api_call(shared, request),
+            None => get_url(shared, job, url),
+        },
     };
     (
         if job.gunzip {

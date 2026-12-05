@@ -37,6 +37,7 @@ pub(crate) const OFFSET_SLOW_ENDING: &str = "offsetSlowEnding";
 pub(crate) const PLAYLIST_AUTOPLAY: &str = "playlistAutoplay";
 pub(crate) const PLAYLIST_DIFFICULTIES: &str = "playlistDifficulties";
 pub(crate) const PLAYLIST_PICK: &str = "playlistPick";
+pub(crate) const RANDOM_SCORE_SOURCE: &str = "randomScoreSource";
 pub(crate) const REAL_HITSOUNDS: &str = "realHitsounds";
 pub(crate) const REDUCED_DEBRIS: &str = "reducedDebris";
 pub(crate) const RED_BG_COLOR: &str = "redBGColor";

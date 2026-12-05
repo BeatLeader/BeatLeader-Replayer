@@ -106,14 +106,14 @@ impl LocalConfigAction {
     }
 }
 
-struct ConfigRow<'a> {
-    id: &'a str,
-    name: &'a str,
-    tag: &'a str,
-    note: &'a str,
+pub(super) struct ConfigRow<'a> {
+    pub(super) id: &'a str,
+    pub(super) name: &'a str,
+    pub(super) tag: &'a str,
+    pub(super) note: &'a str,
 }
 
-fn config_row(
+pub(super) fn config_row(
     ui: &egui::Ui,
     y: &mut f32,
     x: f32,
@@ -371,6 +371,8 @@ impl HsvUi {
         let sel = Self::selected(s);
         builtin_rows(ui, y, x, w, &sel, actions);
         local_rows(ui, icons, y, x, w, &sel, s, actions);
+        let server = view.hsv.server.clone();
+        self.server_rows(ui, icons, y, x, w, &sel, &server, actions);
         if let Some(name) = &view.hsv.shared {
             shared_import(ui, icons, y, x, name, actions);
         }
@@ -387,17 +389,12 @@ impl HsvUi {
         *y += 10.0;
         section(ui, pos2(x, *y), "BeatLeader");
         *y += 22.0;
-        *y += hint(
-            ui,
-            pos2(x, *y),
-            w,
-            "Log in on BeatLeader to keep your configs in your profile (not in the app yet).",
-            style::FAINT,
-        ) + 8.0;
+        let current = entry(s, &server, &sel).or_else(|| entry(s, &server, "master"));
+        let selected_name = current.as_ref().map_or("", |c| c.name.as_str());
+        self.server_box(ui, icons, y, x, w, &server, (&sel, selected_name), actions);
         *y += 10.0;
         section(ui, pos2(x, *y), "Editor");
         *y += 22.0;
-        let current = entry(s, &sel).or_else(|| entry(s, "master"));
         if self.creating {
             self.start_dialog(ui, icons, y, x, w, current.as_ref(), actions);
         }
@@ -547,6 +544,7 @@ impl HsvUi {
             kind,
             json,
             editable,
+            server,
         } = current;
         let Some(json) = json.filter(Json::truthy) else {
             *y += hint(
@@ -592,7 +590,7 @@ impl HsvUi {
             *y += 38.0;
         }
         self.reload_work_if_changed(&id, json, editable, actions);
-        if editable {
+        if editable && !server {
             self.name_row(ui, y, x, w, &id, &name, actions);
         }
         let mut changed = false;

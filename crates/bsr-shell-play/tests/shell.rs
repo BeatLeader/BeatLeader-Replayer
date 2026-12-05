@@ -565,3 +565,32 @@ fn song_clock() {
         }
     }
 }
+
+#[test]
+fn camera_pose_query_and_pitch_clamp_as_javascript() {
+    use std::f64::consts::FRAC_PI_2;
+    let mut s = Settings::new(None, Vec::new(), true);
+    let params = CameraParams::from_query(&Params::parse("cpx=-0&cpy=abc&cpz=-0.0&crx=-2"));
+    let (mut c, _) = Cameras::new(&mut s, &params);
+    let is_positive_zero = |x: f64| x.to_bits() == 0;
+    assert!(
+        c.position.into_iter().all(is_positive_zero),
+        "{:?}",
+        c.position
+    );
+    assert_eq!(c.pitch, -2.0);
+    assert!(is_positive_zero(c.yaw));
+    for (dy, expected) in [(1000.0, -FRAC_PI_2), (-1000.0, FRAC_PI_2)] {
+        c.pitch = 0.0;
+        c.mouse_down(0, 0.0, 0.0);
+        c.mouse_move(0.0, dy);
+        assert_eq!(c.pitch, expected, "{dy}");
+    }
+    c.mouse_down(0, 0.0, 0.0);
+    c.mouse_move(0.0, f64::NAN);
+    assert!(c.pitch.is_nan());
+    c.pitch = 0.0;
+    c.touch_start(&[(0.0, 0.0)]);
+    c.touch_move(&[(0.0, f64::NAN)], (100.0, 100.0));
+    assert!(c.pitch.is_nan());
+}

@@ -46,7 +46,7 @@ export function viewOf(params) {
 	const hide = OBJECT_KINDS.map(k => k[0]).filter(n => all || names.includes(n));
 	const hud = get('hud');
 	const zenWalls = (get('zenWalls') || '').trim().toLowerCase();
-	return {zen: truthy(get('zen')), zenWalls: zenWalls in ZEN_WALLS ? zenWalls : null, hide, hud: hud === null || hud.trim() === '' ? null : truthy(hud), stream: truthy(get('stream'))};
+	return {zen: truthy(get('zen')), zenWalls: Object.hasOwn(ZEN_WALLS, zenWalls) ? zenWalls : null, hide, hud: hud === null || hud.trim() === '' ? null : truthy(hud), stream: truthy(get('stream'))};
 }
 
 // The settings' page layer (values for the page's life, never saved) for a view.

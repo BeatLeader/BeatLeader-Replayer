@@ -251,7 +251,8 @@ impl App {
     /// Once per frame. The start page shows a random picture each time it shows.
     pub(super) fn env_shots_tick(&mut self) {
         let now = self.ms();
-        let start = self.load.is_none() && self.env_shots.metrics.is_some();
+        // a live view before its first load shows its card, not the start page
+        let start = self.load.is_none() && self.live.is_none() && self.env_shots.metrics.is_some();
         if start && !self.env_shots.start_shown {
             self.env_pick(true, 0, None);
         }

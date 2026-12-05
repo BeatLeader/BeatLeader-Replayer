@@ -162,9 +162,14 @@ impl Parser<'_> {
         let Some(digits) = self.bytes.get(self.pos..self.pos + 4) else {
             return self.error("bad escape");
         };
-        let digits = std::str::from_utf8(digits).map_err(|e| e.to_string())?;
-        let value =
-            u32::from_str_radix(digits, 16).map_err(|_| "JSON: bad \\u escape".to_string())?;
+        let value = digits.iter().try_fold(0, |value, &digit| {
+            char::from(digit)
+                .to_digit(16)
+                .map(|digit| value * 16 + digit)
+        });
+        let Some(value) = value else {
+            return Err("JSON: bad \\u escape".to_string());
+        };
         self.pos += 4;
         Ok(value)
     }

@@ -10,7 +10,9 @@ use serde_json::Value;
 use super::card_stats::map_stats;
 use super::App;
 use crate::net::{json, Cache, Reply};
-use crate::ui::cards::{Badge, BadgeKind, Card, Cards, Link, MapType, Seg, Stat, StatClass};
+use crate::ui::cards::{
+    Badge, BadgeKind, Card, Cards, Link, LinkIcon, MapType, Seg, Stat, StatClass,
+};
 use crate::ui::Icon;
 
 const SITE: &str = "https://beatleader.com";
@@ -200,12 +202,8 @@ fn song_card(facts: SongFacts) -> Option<Card> {
         .collect::<Vec<_>>()
         .join(" · ");
     let score_difficulty = score.map_or(Value::Null, |s| s["difficulty"].clone());
-    let song_link = board_id
-        .map(|id| (format!("{SITE}/leaderboard/global/{id}"), true))
-        .or_else(|| {
-            key.as_ref()
-                .map(|k| (format!("https://beatsaver.com/maps/{k}"), false))
-        });
+    let leaderboard_url = board_id.map(|id| format!("{SITE}/leaderboard/global/{id}"));
+    let beatsaver_url = key.map(|k| format!("https://beatsaver.com/maps/{k}"));
     let mut badges = Vec::new();
     let known = difficulty_badge(difficulty);
     if known.is_some() || !difficulty.is_empty() {
@@ -257,26 +255,20 @@ fn song_card(facts: SongFacts) -> Option<Card> {
             icon: t.5,
         })
         .collect();
-    let mut links = Vec::new();
-    if let Some((url, beatleader)) = &song_link {
-        links.push(Link {
-            icon: Icon::Trophy,
-            label: if *beatleader {
-                "Leaderboard"
-            } else {
-                "BeatSaver"
-            }
-            .into(),
-            url: url.clone(),
-        });
-        if let (true, Some(key)) = (*beatleader, &key) {
-            links.push(Link {
-                icon: Icon::UpRight,
-                label: "BeatSaver".into(),
-                url: format!("https://beatsaver.com/maps/{key}"),
-            });
-        }
-    }
+    let title_url = leaderboard_url.clone().or_else(|| beatsaver_url.clone());
+    let links = [
+        (LinkIcon::BeatLeader, "Leaderboard", leaderboard_url),
+        (LinkIcon::BeatSaver, "BeatSaver", beatsaver_url),
+    ]
+    .into_iter()
+    .filter_map(|(icon, label, url)| {
+        url.map(|url| Link {
+            icon,
+            label: label.into(),
+            url,
+        })
+    })
+    .collect();
     let mut lines = Vec::new();
     if let Some(mapper) = &mapper {
         lines.push(vec![
@@ -287,7 +279,7 @@ fn song_card(facts: SongFacts) -> Option<Card> {
     Some(Card {
         round: false,
         title: name,
-        title_url: song_link.as_ref().map(|l| l.0.clone()),
+        title_url,
         sub: vec![Seg::Text(sub)],
         types,
         badges,
@@ -391,7 +383,7 @@ fn player_card(
     let links = link
         .iter()
         .map(|url| Link {
-            icon: Icon::User,
+            icon: LinkIcon::Icon(Icon::User),
             label: "Profile".into(),
             url: url.clone(),
         })
@@ -576,15 +568,22 @@ impl App {
                 && !replay_hash.is_empty()
                 && !z.to_lowercase().contains(&replay_hash)
         });
-        let board_id = score
+        let score_board = score
             .as_ref()
             .map(|s| text(&s["leaderboardId"]))
             .filter(|s| !s.is_empty());
+        // A preview's card shows the map's own BPM: no statistics request.
         if want_song {
-            if let Some(id) = &board_id {
+            if let Some(id) = &score_board {
                 self.card_leaderboard(id);
             }
         }
+        let board_id = match (&score_board, &hash) {
+            (None, Some(hash)) if preview && !difficulty.is_empty() && !mode.is_empty() => {
+                self.board_id(hash, &difficulty, &mode)
+            }
+            _ => score_board,
+        };
         let beatsaver = hash.as_ref().and_then(|h| self.beatsaver_entry(h));
         let song = song_card(SongFacts {
             score: score.as_ref(),

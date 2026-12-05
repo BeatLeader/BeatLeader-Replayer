@@ -1,4 +1,5 @@
 use bsr_shell_core::json::{obj_get, obj_remove, obj_set, Json};
+use bsr_shell_core::number::js_trim;
 
 use super::colors::from_hex;
 use super::js::{list_mut, to_number, white};
@@ -137,7 +138,7 @@ pub fn new_chain_link() -> Json {
 }
 
 pub fn number(text: &str, integer: bool, default: f64) -> f64 {
-    let n = if text.trim().is_empty() {
+    let n = if js_trim(text).is_empty() {
         default
     } else {
         to_number(Some(&Json::str(text)))

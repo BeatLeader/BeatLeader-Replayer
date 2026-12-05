@@ -159,6 +159,7 @@ impl App {
             loaded_env: None,
             env_parts: (None, Vec::new()),
             env_loading: None,
+            environment_label: None,
             opts,
             last_frame: None,
             saved_at: 0.0,
@@ -233,12 +234,17 @@ impl App {
             jump: Default::default(),
             hsv: Default::default(),
             playlist: Default::default(),
+            picker: Default::default(),
             cinema: Default::default(),
             vivify_videos: Default::default(),
             own_playlists: None,
             env_shots: Default::default(),
             assoc: Default::default(),
             reesabers: Default::default(),
+            account: Default::default(),
+            auto_load: false,
+            profile_saves: Default::default(),
+            live: None,
         };
         app.restore_state();
         app.apply_launch_options();
@@ -251,6 +257,7 @@ impl App {
         self.env_shots.first = self.opts.env_shot_first;
         self.zen = self.opts.view.zen;
         self.store = Store::open(self.settings_path.as_ref(), self.opts.no_save);
+        self.account_start();
         self.assoc_start();
         self.precision = bsr_shell_play::mapview::parse_precision(
             self.store

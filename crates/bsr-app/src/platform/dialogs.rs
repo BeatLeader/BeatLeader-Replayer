@@ -14,6 +14,8 @@ pub(crate) enum FileDialog {
     /// A map's folder is chosen by its Info.dat.
     StartReplays,
     StartMaps,
+    /// A live chat emote's image.
+    EmoteImage,
 }
 
 /// --dialog-proof: no dialog is shown; each one is configured as for real, logged as a "dialogProof" event and
@@ -84,6 +86,7 @@ pub(super) fn panel_spec(kind: FileDialog, name: &str) -> PanelSpec {
         FileDialog::StartMaps => open("Open a map", "Map zips (.zip), or a map's folder", &["zip", "dat"], true, true),
         FileDialog::OpenReplays => open("Open replay files (a .bsor and its map's .zip)", "Replays and maps (.bsor, .bsortemp, .zip)", &["bsor", "bsortemp", "zip"], false, true),
         FileDialog::ImportSettings => open("Import settings", "Settings (.json)", &["json"], false, false),
+        FileDialog::EmoteImage => open("Choose an emote image", "Images (.png, .gif, .webp)", &["png", "gif", "webp"], false, false),
     }
 }
 
@@ -104,6 +107,7 @@ mod tests {
             F::HitSound,
             F::StartReplays,
             F::StartMaps,
+            F::EmoteImage,
         ];
         for k in all {
             let s = panel_spec(k, "");

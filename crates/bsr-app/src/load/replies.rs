@@ -11,7 +11,8 @@ use super::downloads::SongDownload;
 use super::map::{file_entry, MapInfo};
 use super::replay_stream::{Layout, ReplayStream};
 use super::{keep_map, Loader, Song, Source, Want, CDN_HOST};
-use crate::net::{json, Cache, Failure, Net, Reply, Target};
+use crate::account::{HttpRequest, Method};
+use crate::net::{json, uri, Cache, Failure, Net, Reply, Target};
 
 #[derive(Default, Deserialize)]
 #[serde(default, rename_all = "camelCase")]
@@ -318,6 +319,11 @@ impl Loader {
                 let r = net.get(&replay, Cache::Immutable, false);
                 self.pending.insert(r, Want::Replay);
             }
+        }
+        let id = self.score.as_ref().and_then(|s| json::id_of(&s["id"]));
+        if let Some(id) = id.filter(|_| self.count_watch) {
+            let url = format!("{}/watched/{}", self.api, uri::encode_component(&id));
+            net.call(HttpRequest::new(Method::Get, url, None));
         }
     }
 

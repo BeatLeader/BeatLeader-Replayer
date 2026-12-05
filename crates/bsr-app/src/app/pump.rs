@@ -21,10 +21,14 @@ impl App {
     /// Once per frame: the network's and the decode's news, the setup slices, the environment steps, Vivify.
     pub(super) fn pump(&mut self) {
         self.env_shots_tick();
+        self.account_tick();
+        self.profile_saves_tick();
+        self.hsv_server_tick();
         for reply in self.net.poll() {
             self.log_request(&reply, None);
             self.route_reply(reply);
         }
+        self.live_pump();
         self.pump_song_events();
         self.pending_tick();
         self.pump_load();
@@ -83,11 +87,15 @@ impl App {
             }
             return;
         }
-        if self.env_reply(&reply)
+        if self.account_reply(&reply)
+            || self.hsv_server_reply(&reply)
+            || self.reesabers_profile_reply(&reply)
+            || self.env_reply(&reply)
             || self.cinema_reply(&reply)
             || self.hsv_reply(&reply)
             || self.hsv_import_reply(&reply)
             || self.playlist_reply(&reply)
+            || self.playlist_picker_reply(&reply)
             || self.start_reply(&reply)
             || self.leaderboard_reply(&reply)
             || self.cover_reply(&reply)
@@ -95,6 +103,7 @@ impl App {
             || self.random_reply(&reply)
             || self.card_reply(&reply)
             || self.reesabers_reply(&reply)
+            || self.live_reply(&reply)
         {
             return;
         }
@@ -136,6 +145,13 @@ impl App {
                         if let Some(load) = &mut self.load {
                             load.song_ready = true;
                             load.loader.mark("songPlayable");
+                            // a committed live switch plays on a silent clock until its song can play
+                            let silent =
+                                self.audio.clock.playing && self.audio.clock.voice().is_none();
+                            if load.live.is_some() && load.started && silent {
+                                let t = self.audio.current_time();
+                                self.audio.start(t);
+                            }
                         }
                     }
                 }
@@ -298,6 +314,9 @@ impl App {
         };
         load.song_handled = true;
         load.loader.song_renew = false;
+        // a committed live switch's clock goes on through the song's load
+        let keep_clock = (load.live.is_some() && load.started && self.opts.held.is_none())
+            .then(|| (self.audio.current_time(), self.audio.clock.playing));
         match song {
             Song::Bytes(bytes) => self.audio.load_song(SongInput::Bytes(bytes)),
             Song::Stream(rx) => self.audio.load_song(SongInput::Stream(rx)),
@@ -305,6 +324,9 @@ impl App {
                 self.audio.no_song();
                 load.song_ready = true;
             }
+        }
+        if let Some((t, true)) = keep_clock {
+            self.audio.start(t);
         }
     }
 

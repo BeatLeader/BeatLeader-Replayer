@@ -1,4 +1,5 @@
 use bsr_shell_core::json::Json;
+use bsr_shell_play::environment::{environment_label, EnvironmentLabel};
 use serde_json::json;
 
 use super::startup::fetch_data;
@@ -7,6 +8,26 @@ use crate::app::setting_keys as keys;
 use crate::net::Reply;
 
 impl App {
+    /// Follows the loaded map's scene (Cinema's override included); between maps it keeps the last one, None before
+    /// the first.
+    pub(super) fn environment_label(&mut self) -> Option<EnvironmentLabel> {
+        let scene = self.load.as_ref().and_then(|l| {
+            let own = l.loader.environment.as_deref()?;
+            Some(self.cinema_moved_scene().unwrap_or(own).to_owned())
+        });
+        if let Some(scene) = scene {
+            if self
+                .environment_label
+                .as_ref()
+                .is_none_or(|(s, _)| *s != scene)
+            {
+                let label = environment_label(Some(&scene));
+                self.environment_label = Some((scene, label));
+            }
+        }
+        self.environment_label.as_ref().map(|(_, l)| l.clone())
+    }
+
     /// None: the map's own.
     pub(super) fn env_override(&self) -> Option<String> {
         self.opts.env.clone().or_else(|| {

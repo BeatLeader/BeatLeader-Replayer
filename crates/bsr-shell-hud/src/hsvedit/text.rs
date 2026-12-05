@@ -1,7 +1,7 @@
 use std::str::FromStr;
 
 use bsr_shell_core::json::Json;
-use bsr_shell_core::number::{js_number, js_parse_int, js_round};
+use bsr_shell_core::number::{is_js_whitespace, js_number, js_parse_int, js_round};
 
 use super::styles::Style;
 
@@ -247,7 +247,7 @@ pub fn tag_info(raw: &str) -> TagInfo {
     let close = body.starts_with('/');
     let body: Vec<char> = body.chars().collect();
     let skip_space = |i: &mut usize| {
-        while *i < body.len() && body[*i].is_whitespace() {
+        while *i < body.len() && is_js_whitespace(body[*i]) {
             *i += 1;
         }
     };
@@ -277,7 +277,7 @@ pub fn tag_info(raw: &str) -> TagInfo {
             i += 1;
         }
         let value_start = i;
-        while i < body.len() && !matches!(body[i], '"' | '>') && !body[i].is_whitespace() {
+        while i < body.len() && !matches!(body[i], '"' | '>') && !is_js_whitespace(body[i]) {
             i += 1;
         }
         value = Some(body[value_start..i].iter().collect());

@@ -4,8 +4,9 @@ use base64::engine::general_purpose::{GeneralPurpose, GeneralPurposeConfig, URL_
 use base64::engine::DecodePaddingMode;
 use base64::{alphabet, Engine};
 use bsr_shell_core::json::{self, Json};
+use bsr_shell_core::number::{js_string_to_number, js_trim};
 
-use crate::convert::{is_id, is_object, js_number_of, js_trim};
+use crate::convert::{is_id, is_object};
 use crate::setup::{setup_from_presets, Group, Setup, VERSION};
 use crate::tables::LISTS;
 
@@ -84,8 +85,8 @@ pub fn parse_reesaber_param(text: Option<&str>) -> Vec<PresetEntry> {
                 .split_once('.')
                 .map_or((entry, None), |(preset, file)| (preset, Some(file)));
             (is_digits(preset) && file.is_none_or(is_digits)).then(|| PresetEntry {
-                preset_id: js_number_of(preset),
-                file_id: file.map(js_number_of),
+                preset_id: js_string_to_number(preset),
+                file_id: file.map(js_string_to_number),
             })
         })
         .filter(|entry| is_id(entry.preset_id) && entry.file_id.is_none_or(is_id))

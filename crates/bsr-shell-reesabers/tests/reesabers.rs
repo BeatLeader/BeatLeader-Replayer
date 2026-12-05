@@ -840,3 +840,17 @@ fn plan_first_saber(setup: &Setup, records: &[(f64, Result<Json, String>)]) -> O
         .outcome
         .and_then(|o| o.first_saber().map(|s| s.preset_id))
 }
+
+#[test]
+fn ids_from_text_as_javascript_number() {
+    for (text, expected) in [
+        ("0o17", Some(15.0)),
+        ("0b101", Some(5.0)),
+        ("\u{feff}12\u{3000}", Some(12.0)),
+        ("\u{85}7", None),
+        ("0x1F", Some(31.0)),
+        ("9007199254740993", None),
+    ] {
+        assert_eq!(id_of(Some(&Json::str(text))), expected, "{text:?}");
+    }
+}

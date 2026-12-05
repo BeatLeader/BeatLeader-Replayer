@@ -1,5 +1,6 @@
 use super::Params;
 use crate::json::{Json, Object};
+use crate::number::js_trim;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ObjectKind {
@@ -110,7 +111,7 @@ pub struct View {
 }
 
 fn is_on(value: &str) -> bool {
-    ["1", "true", "yes", "on"].contains(&value.trim().to_lowercase().as_str())
+    ["1", "true", "yes", "on"].contains(&js_trim(value).to_lowercase().as_str())
 }
 
 pub fn view_of(params: &Params) -> View {
@@ -118,7 +119,7 @@ pub fn view_of(params: &Params) -> View {
         .get("hide")
         .unwrap_or("")
         .split(',')
-        .map(|name| name.trim().to_lowercase())
+        .map(|name| js_trim(name).to_lowercase())
         .filter(|name| !name.is_empty())
         .collect();
     let all = names.iter().any(|name| name == "all");
@@ -128,10 +129,10 @@ pub fn view_of(params: &Params) -> View {
         .collect();
     let hud = params
         .get("hud")
-        .filter(|hud| !hud.trim().is_empty())
+        .filter(|hud| !js_trim(hud).is_empty())
         .map(is_on);
     let zen_walls =
-        ZenWalls::from_name(&params.get("zenWalls").unwrap_or("").trim().to_lowercase());
+        ZenWalls::from_name(&js_trim(params.get("zenWalls").unwrap_or("")).to_lowercase());
     View {
         zen: params.get("zen").is_some_and(is_on),
         zen_walls,

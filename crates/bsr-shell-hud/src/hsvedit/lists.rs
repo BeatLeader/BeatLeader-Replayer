@@ -1,9 +1,9 @@
 use std::cmp::Ordering;
 
 use bsr_shell_core::json::Json;
-use bsr_shell_core::number::{js_number, js_round, js_to_fixed};
+use bsr_shell_core::number::{js_max, js_min, js_number, js_round, js_to_fixed};
 
-use super::js::{fixed_number, js_max, js_min, threshold, white};
+use super::js::{fixed_number, threshold, white};
 use super::regions::regions;
 use crate::hsv::Gameplay;
 

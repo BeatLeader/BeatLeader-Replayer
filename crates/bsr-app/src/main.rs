@@ -19,6 +19,7 @@ macro_rules! eprintln {
     };
 }
 
+mod account;
 mod app;
 mod applog;
 mod audio;
@@ -29,6 +30,7 @@ mod gpu;
 mod integration;
 #[cfg(feature = "libm-math")]
 mod libm_math;
+mod live;
 mod load;
 mod local_maps;
 mod net;

@@ -91,6 +91,10 @@ impl Ui {
         if self.wants_keyboard() {
             return true;
         }
+        // the hotkeys stay off while "Add to playlist" is open; Escape closes it
+        if !self.hidden && self.playlist_picker.is_some() {
+            return code != KeyCode::Escape;
+        }
         !self.hidden
             && self.settings_open
             && focus::owns_keys()
@@ -110,6 +114,9 @@ impl Ui {
             return true;
         }
         if self.context_menu.take().is_some() {
+            return true;
+        }
+        if self.playlist_picker.take().is_some() {
             return true;
         }
         if self.card_pinned.take().is_some() {

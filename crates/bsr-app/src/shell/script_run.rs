@@ -57,6 +57,20 @@ impl Shell {
                     self.insert_follow_ups(follow_ups);
                     continue;
                 }
+                UiAction::Wheel(wheel) => {
+                    Shell::log_step(wall, &step.text);
+                    if let Some([x, y, lines]) = wheel {
+                        self.inject_wheel(el, x, y, lines);
+                    }
+                    continue;
+                }
+                UiAction::MoveCursor(at) => {
+                    Shell::log_step(wall, &step.text);
+                    if let Some([x, y]) = at {
+                        self.move_cursor(el, f64::from(x), f64::from(y));
+                    }
+                    continue;
+                }
                 _ => {}
             }
             let (Some(app), Some(ui)) = (&mut self.app, &mut self.ui) else {
@@ -105,13 +119,6 @@ impl Shell {
                 }
                 UiAction::Popover(popover) => ui.popover = popover,
                 UiAction::PickerOpen(open) => ui.picker_open = open,
-                UiAction::MoveCursor(at) => {
-                    if let (Some([x, y]), Some(window)) = (at, &self.window) {
-                        let _ = window.set_cursor_position(winit::dpi::LogicalPosition::new(
-                            x as f64, y as f64,
-                        ));
-                    }
-                }
                 UiAction::TogglePlay => app.toggle_play(),
                 UiAction::Seek(time) => app.seek(time),
                 UiAction::PassThrough(on) => {
@@ -178,11 +185,20 @@ impl Shell {
                     app.apply(ui::Action::MapsWip(on));
                 }
                 UiAction::MapsFilter(filter) => ui.maps_filter = filter,
+                UiAction::PlaylistPicker => ui.open_add_to_playlist(app.add_target_current()),
+                UiAction::PlaylistStep(direction) => {
+                    app.apply(ui::Action::PlaylistStep(direction));
+                }
+                UiAction::PlaylistInfo => ui.open_playlist_info(),
                 UiAction::MyMap(n) => {
                     if app.open_my_map(n) {
                         ui.open_box = false;
                     }
                 }
+                UiAction::Live(live) => match live {
+                    Some(live) => ui.live_script(live),
+                    None => eprintln!("ui-script: unknown live step {}", step.text),
+                },
                 UiAction::X11Keys(spec) => {
                     if let Some(window) = &self.window {
                         let sent = platform::inject_x11_keys(window, &spec);
@@ -205,7 +221,10 @@ impl Shell {
                 }
                 UiAction::Exit => quit!(self, el),
                 UiAction::Unknown => eprintln!("ui-script: unknown action {}", step.text),
-                UiAction::Key(_) | UiAction::Device(_) => {}
+                UiAction::Key(_)
+                | UiAction::Wheel(_)
+                | UiAction::MoveCursor(_)
+                | UiAction::Device(_) => {}
             }
         }
     }
@@ -285,6 +304,44 @@ impl Shell {
             DeviceAction::OpenOwnLink(link) => platform::open_own_link(&link),
         }
         later
+    }
+
+    /// `x`, `y` in points: the pointer goes there first.
+    fn move_cursor(&mut self, el: &ActiveEventLoop, x: f64, y: f64) {
+        if let Some(window) = &self.window {
+            let _ = window.set_cursor_position(winit::dpi::LogicalPosition::new(x, y));
+        }
+        self.inject_window_event(
+            el,
+            WindowEvent::CursorMoved {
+                device_id: winit::event::DeviceId::dummy(),
+                position: winit::dpi::PhysicalPosition::new(x * self.scale, y * self.scale),
+            },
+        );
+    }
+
+    fn inject_wheel(&mut self, el: &ActiveEventLoop, x: f64, y: f64, lines: f64) {
+        self.move_cursor(el, x, y);
+        self.inject_window_event(
+            el,
+            WindowEvent::MouseWheel {
+                device_id: winit::event::DeviceId::dummy(),
+                delta: winit::event::MouseScrollDelta::LineDelta(0.0, lines as f32),
+                phase: TouchPhase::Moved,
+            },
+        );
+    }
+
+    fn inject_window_event(&mut self, el: &ActiveEventLoop, event: WindowEvent) {
+        let Some(window) = self.window.clone() else {
+            return;
+        };
+        <Self as winit::application::ApplicationHandler>::window_event(
+            self,
+            el,
+            window.id(),
+            event,
+        );
     }
 
     /// `x`, `y` in points.

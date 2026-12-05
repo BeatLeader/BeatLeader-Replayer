@@ -4,6 +4,7 @@ use bsr_shell_play::mapsettings::comparable_text;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::panes::{Control, Item};
+use super::select::option_text;
 use super::Tab;
 use crate::ui::icons::Icon;
 use crate::ui::style::{self, font, rgba, Weight};
@@ -23,6 +24,8 @@ pub struct MapSettingsView {
     pub skipped: Vec<(String, String, &'static str)>,
     /// Vivify's marks: (key, text, locked); key "notes": every Notes row.
     pub marks: Vec<(String, &'static str, bool)>,
+    /// The Environment row's "map" option as named for the loaded map.
+    pub environment_option: Option<String>,
 }
 
 fn control_of(key: &str) -> Option<(&'static str, &'static Control)> {
@@ -65,7 +68,7 @@ fn label_of(key: &str) -> &str {
         .unwrap_or(key)
 }
 
-fn shown(key: &str, value: Option<&Json>) -> String {
+fn shown(key: &str, value: Option<&Json>, environment: Option<&str>) -> String {
     let text = value.map_or_else(|| "undefined".to_owned(), Json::to_js_string);
     if VOLUME_LABELS.iter().any(|v| v.0 == key) {
         return format!(
@@ -86,7 +89,7 @@ fn shown(key: &str, value: Option<&Json>) -> String {
         Some(Control::Select { options, .. }) => options
             .iter()
             .find(|o| o.0 == text)
-            .map_or(text, |o| o.1.to_owned()),
+            .map_or(text, |o| option_text(key, o, environment).to_owned()),
         _ => text,
     }
 }
@@ -104,7 +107,7 @@ pub(super) fn row_tag(
             .iter()
             .find(|k| k.0 == key)
             .map_or("", |k| k.3.as_str());
-        let yours = shown(key, s.user_value(key));
+        let yours = shown(key, s.user_value(key), v.environment_option.as_deref());
         return Some(("MAP", format!("Set by this map's settings request ({src}). Yours: {yours}; back with Revert above, or with Map settings overrides: Ignore (Player tab)."), true, false));
     }
     let m = v
@@ -234,10 +237,15 @@ impl Ui {
         for (k, map_v, mine, src) in &v.keys {
             let same = comparable_text(Some(map_v)) == comparable_text(mine.as_ref());
             let label = label_of(k).to_owned();
+            let environment = v.environment_option.as_deref();
             let value = if same {
-                shown(k, mine.as_ref())
+                shown(k, mine.as_ref(), environment)
             } else {
-                format!("{} → {}", shown(k, mine.as_ref()), shown(k, Some(map_v)))
+                format!(
+                    "{} → {}",
+                    shown(k, mine.as_ref(), environment),
+                    shown(k, Some(map_v), environment)
+                )
             };
             items.push((label, value, src.clone(), same));
         }

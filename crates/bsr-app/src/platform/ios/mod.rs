@@ -11,7 +11,7 @@ use std::path::PathBuf;
 
 use objc2_foundation::NSURL;
 
-use super::{Traits, UserDirs};
+use super::{LoginRedirect, Traits, UserDirs};
 
 pub(crate) use self::audio_session::{prepare_audio_output, take_audio_pause_request};
 pub(crate) use self::fonts::{fallback_fonts, system_fonts};
@@ -25,8 +25,9 @@ pub(crate) use self::window::{
     window_attributes, window_created,
 };
 pub(crate) use super::apple::{
-    bring_to_front, claim_instance, process_cpu_seconds, take_opened_files, take_opened_urls,
-    thread_cpu, MediaControls, VideoDecoder, GPU_BACKENDS, NO_VIDEO_DECODER,
+    bring_to_front, claim_instance, delete_login_secret, load_login_secret, process_cpu_seconds,
+    save_login_secret, take_opened_files, take_opened_urls, thread_cpu, MediaControls,
+    VideoDecoder, GPU_BACKENDS, NO_VIDEO_DECODER,
 };
 #[cfg(test)]
 pub(crate) use super::fallbacks::make_directory_junction;
@@ -34,7 +35,7 @@ pub(crate) use super::fallbacks::{
     attach_parent_console, event_loop, event_loop_ended, find_game_install, inject_x11_keys,
     is_reparse_point, link_after_url_switch, reduced_motion, relaunch, SystemGpu,
 };
-pub(crate) use super::native_tls::tls_config;
+pub(crate) use super::native_tls::{tls_config, tls_stream};
 
 pub(crate) const TRAITS: Traits = Traits {
     touch_screen: true,
@@ -46,6 +47,7 @@ pub(crate) const TRAITS: Traits = Traits {
     system_keeps_one_instance: true,
     media_controls_take_media_keys: true,
     reads_launch_environment: true,
+    login_redirect: LoginRedirect::AppLink,
     ..Traits::DESKTOP
 };
 

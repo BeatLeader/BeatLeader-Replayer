@@ -34,6 +34,11 @@ impl App {
             self.log_main_gap();
         }
         let mut t = self.current_time();
+        // the live clock and the live events into the session before this frame draws them
+        if self.live.is_some() {
+            self.live_frame(t);
+            t = self.current_time();
+        }
         // The bench sweep waits for a ReeSabers setup.
         let started = self.load.as_ref().is_some_and(|l| l.started) && self.reesabers_settled();
         if started && !self.bench_done {
@@ -266,12 +271,12 @@ impl App {
     }
 
     fn render_scene(&mut self, scene_t: f64) -> bool {
-        // A map-view switch holds the last frame until its session is in.
+        // A map-view switch (or a live phase after another) holds the last frame until its session is in.
         let hold = self.hidden
             || self
                 .load
                 .as_ref()
-                .is_some_and(|l| l.swap && l.loader.session.is_none());
+                .is_some_and(|l| (l.swap || l.keep_canvas) && l.loader.session.is_none());
         if hold {
             return false;
         }
@@ -314,14 +319,28 @@ impl App {
         }
         let playing = self.playing();
         let held = self.opts.held.is_some();
-        let (finished, waiting) = self.load.as_ref().map_or((false, false), |l| {
-            (l.finished, l.ready && !l.started && !l.gesture)
-        });
+        let (finished, waiting, live, menu) =
+            self.load
+                .as_ref()
+                .map_or((false, false, false, false), |l| {
+                    let menu = l
+                        .live
+                        .as_ref()
+                        .is_some_and(|x| x.kind == super::live::LiveKind::Menu);
+                    (
+                        l.finished,
+                        l.ready && !l.started && !l.gesture,
+                        l.live.is_some(),
+                        menu,
+                    )
+                });
+        // the live clock holding the song is not PAUSED; a live map's end has no restart panel
+        let live_hold = live && self.live_hold_text().is_some();
         let hud = bsr_shell_hud::hud::HudUi {
             session,
-            preview,
-            paused: session && !held && !playing && !finished && !waiting,
-            finished,
+            preview: preview || menu,
+            paused: session && !held && !playing && !finished && !waiting && !live_hold,
+            finished: finished && !live,
             fps: self.fps_text.0,
             replay_fps: self.fps_text.1,
         };

@@ -116,7 +116,7 @@ impl Shared {
     }
 }
 
-fn agent() -> ureq::Agent {
+pub(super) fn agent() -> ureq::Agent {
     let config = ureq::Agent::config_builder()
         .tls_config(crate::platform::tls_config())
         .user_agent(format!(

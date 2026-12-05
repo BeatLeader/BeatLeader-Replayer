@@ -1,4 +1,5 @@
 mod cpu;
+mod keychain;
 mod now_playing;
 mod opened;
 mod video;
@@ -8,6 +9,7 @@ use winit::window::Window;
 use super::{Claim, Incoming};
 
 pub(crate) use self::cpu::{process_cpu_seconds, thread_cpu};
+pub(crate) use self::keychain::{delete_login_secret, load_login_secret, save_login_secret};
 pub(crate) use self::now_playing::MediaControls;
 pub(in crate::platform) use self::opened::{push_files, push_link};
 pub(crate) use self::opened::{take_opened_files, take_opened_urls};

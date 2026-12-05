@@ -1,4 +1,5 @@
 use bsr_shell_core::json::Json;
+use bsr_shell_core::number::js_trim;
 use bsr_shell_core::sources::encode_component;
 use url::Url;
 
@@ -61,6 +62,7 @@ pub fn youtube_id(url: &str) -> Option<String> {
         .and_then(|rest| non_empty(rest.split('/').next().unwrap_or("")))
 }
 
+/// /^https?:\/\/[^?#]+\.(mp4|webm|m4v|mov|ogv)([?#].*)?$/i
 pub fn is_media_url(url: &str) -> bool {
     let lower = url.to_ascii_lowercase();
     let Some(rest) = lower
@@ -69,11 +71,13 @@ pub fn is_media_url(url: &str) -> bool {
     else {
         return false;
     };
-    let path = &rest[..rest.find(['?', '#']).unwrap_or(rest.len())];
-    // As the page's [^?#]+\.ext: something before the dot.
-    MEDIA_EXTENSIONS.iter().any(|extension| {
-        path.len() > extension.len() + 1 && path.ends_with(&format!(".{extension}"))
-    })
+    let (path, after_path) = rest.split_at(rest.find(['?', '#']).unwrap_or(rest.len()));
+    // `.` matches no line terminator; `[^?#]` does.
+    let ends_on_one_line = !after_path.contains(['\n', '\r', '\u{2028}', '\u{2029}']);
+    ends_on_one_line
+        && MEDIA_EXTENSIONS.iter().any(|extension| {
+            path.len() > extension.len() + 1 && path.ends_with(&format!(".{extension}"))
+        })
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -135,7 +139,7 @@ pub fn sources_with(
     let id = config
         .get("videoID")
         .and_then(Json::as_str)
-        .map(str::trim)
+        .map(js_trim)
         .filter(|id| !id.is_empty())
         .map(str::to_owned)
         .or_else(|| video_url.and_then(youtube_id));
@@ -187,6 +191,18 @@ mod tests {
         assert_eq!(youtube_id("youtube.com/watch?v=x"), None);
         assert!(is_media_url("https://example.com/a/b.MP4?x=1"));
         assert!(!is_media_url("https://example.com/a.mp4x"));
+        for (url, media) in [
+            ("https://x.com/a.mp4?a\nb", false),
+            ("https://x.com/a.mp4#t\u{2028}", false),
+            ("https://x.com/a\n.mp4", true),
+            ("https://x.com/a\u{2029}b.webm?x", true),
+            ("https://x.com/a.mp4\n", false),
+            ("https://x.com/a.mov?ok", true),
+            ("HTTPS://X.COM/A.OGV#\r", false),
+            ("https://x.com/a.m4v?\u{85}", true),
+        ] {
+            assert_eq!(is_media_url(url), media, "{url:?}");
+        }
         assert_eq!(encode_component("a b/é"), "a%20b%2F%C3%A9");
         assert_eq!(file_safe("A: b.c?"), "A_ b_c_");
     }

@@ -104,7 +104,9 @@ pub enum ReeAction {
     },
     Browse(Browse),
     CopyLink,
-    SaveOnWeb,
+    SaveProfile,
+    LoadProfile,
+    RemoveProfile,
 }
 
 /// A preset file as the UI lists it.
@@ -164,6 +166,7 @@ pub struct ReeView {
     pub browse_error: String,
     pub browse_loading: bool,
     pub message: Option<(String, bool)>,
+    pub profile: super::ProfileView,
 }
 
 impl ReeView {
@@ -421,6 +424,7 @@ impl App {
         let available = self.reesabers.module.is_some();
         let (source, effective) = self.reesabers_effective();
         let mine = self.reesabers_mine();
+        let profile = self.reesabers_profile_view();
         let r = &self.reesabers;
         let drawn = r
             .drawn
@@ -496,6 +500,7 @@ impl App {
             browse_error: r.browse_error.clone(),
             browse_loading: r.browse_request.is_some(),
             message: r.message.clone(),
+            profile,
         });
         self.reesabers.view = Some((self.reesabers.serial, view.clone()));
         Some(view)

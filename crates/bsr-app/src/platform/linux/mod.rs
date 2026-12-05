@@ -7,6 +7,7 @@ mod game_install;
 mod instance;
 mod mpris;
 mod portal;
+mod secret_service;
 mod shell;
 mod tls;
 mod video;
@@ -26,8 +27,9 @@ pub(crate) use self::game_install::find_game_install;
 pub(crate) use self::instance::claim_instance;
 pub(crate) use self::mpris::MediaControls;
 pub(crate) use self::portal::{file_dialog, pick_folder};
+pub(crate) use self::secret_service::{delete_login_secret, load_login_secret, save_login_secret};
 pub(crate) use self::shell::open_url;
-pub(crate) use self::tls::tls_config;
+pub(crate) use self::tls::{tls_config, tls_stream};
 pub(crate) use self::video::{VideoDecoder, NO_VIDEO_DECODER};
 #[cfg(test)]
 pub(crate) use super::fallbacks::make_directory_junction;

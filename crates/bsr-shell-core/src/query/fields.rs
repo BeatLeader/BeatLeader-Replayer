@@ -1,9 +1,12 @@
 use url::Url;
 
 use super::{load_of, Load, Params};
+use crate::number::{is_js_whitespace, js_trim};
 
-const DROPPED_PARAMS: [&str; 11] = [
+const DROPPED_PARAMS: [&str; 13] = [
     "overlay",
+    "overlayMode",
+    "overlayHost",
     "bench",
     "benchEnd",
     "diag",
@@ -54,7 +57,7 @@ fn dashes_at_group_ends(text: &str) -> bool {
 }
 
 fn parse_url(text: &str) -> Option<Url> {
-    let text = text.trim();
+    let text = js_trim(text);
     if text.is_empty() {
         return None;
     }
@@ -102,7 +105,7 @@ fn host_is(url: &Url, domains: &[&str]) -> bool {
 }
 
 pub fn parse_playlist_id(text: &str) -> Option<String> {
-    let text = text.trim();
+    let text = js_trim(text);
     if text.is_empty() {
         return None;
     }
@@ -188,7 +191,7 @@ fn beatleader_replay_link(url: &Url) -> Option<ReplayQuery> {
 }
 
 pub fn parse_replay_query(text: &str) -> Result<ReplayQuery, &'static str> {
-    let text = text.trim();
+    let text = js_trim(text);
     if text.is_empty() {
         return Err("Paste a score id or a link.");
     }
@@ -258,7 +261,7 @@ pub enum MapQuery {
 fn typed_map(lower: &str) -> Option<MapQuery> {
     let bsr = lower.strip_prefix('!').unwrap_or(lower);
     if let Some(rest) = bsr.strip_prefix("bsr") {
-        let key = rest.trim_start();
+        let key = rest.trim_start_matches(is_js_whitespace);
         if key.len() < rest.len() && (1..=8).contains(&key.len()) && is_hex(key) {
             return Some(MapQuery::Key {
                 key: key.to_owned(),
@@ -310,7 +313,7 @@ fn leaderboard_id(path: &str) -> Option<&str> {
 }
 
 pub fn parse_map_query(text: &str) -> Result<MapQuery, &'static str> {
-    let text = text.trim();
+    let text = js_trim(text);
     if text.is_empty() {
         return Err("Paste a bsr code, a map page or a zip link.");
     }

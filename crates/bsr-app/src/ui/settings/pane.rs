@@ -35,8 +35,11 @@ impl Ui {
         let mut y = ui.cursor().top() + 4.0;
         self.pane_ms = view.map_settings.clone();
         self.pane_tab = self.tab;
+        self.pane_logged_in = view.account.player.is_some();
         if self.tab == Tab::Files {
             self.files_tab(ui, &mut y, cx, actions);
+        } else if self.tab == Tab::Account {
+            self.account_tab(ui, &mut y, cx, actions);
         } else {
             let Some(items) = tab_items(self.tab) else {
                 return;

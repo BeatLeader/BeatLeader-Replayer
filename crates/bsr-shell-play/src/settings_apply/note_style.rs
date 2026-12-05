@@ -1,5 +1,5 @@
 use bsr_shell_core::json::Json;
-use bsr_shell_core::number::{js_parse_int, js_to_fixed};
+use bsr_shell_core::number::{js_parse_int, js_to_fixed, js_trim};
 use bsr_shell_core::settings::{
     highlight_defaults, Settings, HIGHLIGHT_CATEGORIES, HIGHLIGHT_EFFECTS, RAINBOW,
 };
@@ -49,7 +49,7 @@ impl Paint {
 pub fn parse_stops(text: Option<&Json>) -> Vec<String> {
     let stops: Vec<String> = text_or_empty(text)
         .split(',')
-        .map(|stop| stop.trim().to_lowercase())
+        .map(|stop| js_trim(stop).to_lowercase())
         .filter(|stop| is_hex_color(stop))
         .take(MAX_GRADIENT_STOPS)
         .collect();

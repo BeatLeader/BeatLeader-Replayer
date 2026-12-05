@@ -1,4 +1,5 @@
 use bsr_shell_core::json::Json;
+use bsr_shell_core::number::js_trim;
 use bsr_shell_core::settings::{Settings, DEFAULT_COLORS, DEFAULT_SCHEME};
 
 use super::{Applier, Call};
@@ -94,13 +95,13 @@ const PROFILE_ROLES: [&str; 8] = [
 ];
 
 fn profile_color(value: &Json) -> Option<String> {
-    let hex = value.as_str()?.trim().strip_prefix('#')?;
+    let hex = js_trim(value.as_str()?).strip_prefix('#')?;
     let valid = (hex.len() == 6 || hex.len() == 8) && hex.bytes().all(|c| c.is_ascii_hexdigit());
     valid.then(|| format!("#{}", hex[..6].to_ascii_lowercase()))
 }
 
 pub fn has_profile_role(role: &str) -> bool {
-    let roles: Vec<String> = role.split(',').map(|r| r.trim().to_lowercase()).collect();
+    let roles: Vec<String> = role.split(',').map(|r| js_trim(r).to_lowercase()).collect();
     PROFILE_ROLES
         .iter()
         .any(|allowed| roles.iter().any(|r| r == allowed))

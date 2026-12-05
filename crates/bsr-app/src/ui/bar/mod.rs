@@ -1,22 +1,27 @@
 mod chips;
+mod effects;
+mod middle;
 mod picker;
 mod popover;
+mod time;
 
 use bsr_shell_core::settings::Settings;
+use bsr_shell_play::settings_apply::{step_volume, volume_levels};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke};
 
 pub use popover::Popover;
+pub(in crate::ui) use popover::{popup_bottom, popup_host_bottom};
 
-use crate::ui::format::{beats_shown, format_beat, format_seconds};
 use crate::ui::icons::Icon;
 use crate::ui::style::{self, font, rgba, Weight};
 use crate::ui::widgets::{self, bar_button, ellipsize, play_button, round_to_step, text_width};
-use crate::ui::{glass, settings::Tab, Action, Ui, View};
+use crate::ui::{glass, settings::Tab, Action, Ui, View, VolumeKey};
+use middle::RowEdges;
 
 const SPEED_WHEEL_STEP: f64 = 0.05;
 const AMBER: Color32 = Color32::from_rgb(0xff, 0xcf, 0x66);
 const ROW_LIFT: f32 = 7.0;
-const CHIPS_MIN_ROOM_FOR_BACK: f32 = 200.0;
+const PLAYER_CHIP_NARROW: f32 = 42.0;
 
 struct BarRow {
     cy: f32,
@@ -72,6 +77,19 @@ fn wheel_delta(ui: &egui::Ui) -> f32 {
     })
 }
 
+/// The frame's wheel events, egui's sign: y > 0 is the wheel up.
+fn wheel_events(ui: &egui::Ui) -> Vec<egui::Vec2> {
+    ui.ctx().input(|i| {
+        i.events
+            .iter()
+            .filter_map(|e| match e {
+                egui::Event::MouseWheel { delta, .. } if *delta != egui::Vec2::ZERO => Some(*delta),
+                _ => None,
+            })
+            .collect()
+    })
+}
+
 fn volume_icon(master: f64) -> Icon {
     if master <= 0.001 {
         Icon::VolumeMute
@@ -110,6 +128,8 @@ impl Ui {
                 let (bar, _) =
                     ui.allocate_exact_size(vec2(screen.width(), style::BAR_H), Sense::hover());
                 paint_backdrop(ui, screen, bar);
+                // the live menu has no song: no timeline, time, speed or chips
+                let live_menu = view.live.as_ref().is_some_and(|l| l.menu);
                 let track = Rect::from_min_max(
                     pos2(bar.left() + style::GUTTER + 2.0, bar.top()),
                     pos2(
@@ -117,23 +137,47 @@ impl Ui {
                         bar.top() + style::TIMELINE_H,
                     ),
                 );
-                self.seek_track(ui, track, bar, view, s, actions);
+                if !live_menu {
+                    self.seek_track(ui, track, bar, view, s, actions);
+                    if let Some(live) = &view.live {
+                        crate::ui::live::live_marks(ui, track, live);
+                    }
+                }
                 let row = BarRow::new(screen, bar);
-                let x = self.transport(ui, &row, bar.left() + style::GUTTER, view, actions);
-                let x = time_text(ui, &row, x, view, s);
-                let mut rx = bar.right() - style::GUTTER;
+                let (row_left, row_right) =
+                    (bar.left() + style::GUTTER, bar.right() - style::GUTTER);
+                let mut rx = row_right;
                 self.window_buttons(ui, &row, &mut rx, view, actions);
+                self.effects_button(ui, &row, &mut rx, s, actions);
                 if row.narrow640 {
                     self.popover = None;
                 } else {
-                    let volume = self.volume_button(ui, &row, &mut rx, s);
-                    let speed = self.speed_pill(ui, &row, &mut rx, view, actions);
+                    let volume = self.volume_button(ui, &row, &mut rx, s, actions);
+                    let speed = if live_menu {
+                        Rect::NOTHING
+                    } else {
+                        self.speed_pill(ui, &row, &mut rx, view, actions)
+                    };
                     anchors = [speed, volume];
                 }
                 if view.zen_pill || !view.hidden.is_empty() {
                     self.hidden_objects_pill(ui, &row, &mut rx, view);
                 }
-                self.chips_and_tools(ui, &row, x, rx, view, actions);
+                if let Some(live) = view.live.as_ref().filter(|l| l.chat.is_some()) {
+                    let size = row.button;
+                    let r =
+                        Rect::from_min_size(pos2(rx - size, row.cy - size / 2.0), vec2(size, size));
+                    rx -= size + 4.0;
+                    self.live_chat_button(ui, r, live, actions);
+                }
+                let time = self.transport(ui, &row, row_left, view, actions);
+                let edges = RowEdges {
+                    left: row_left,
+                    time,
+                    rx,
+                    right: row_right,
+                };
+                self.middle_and_chips(ui, &row, edges, view, s, actions);
             });
         anchors
     }
@@ -287,8 +331,15 @@ impl Ui {
         }
     }
 
-    fn volume_button(&mut self, ui: &egui::Ui, row: &BarRow, rx: &mut f32, s: &Settings) -> Rect {
-        let master = bsr_shell_play::settings_apply::volume_levels(s).master;
+    fn volume_button(
+        &mut self,
+        ui: &egui::Ui,
+        row: &BarRow,
+        rx: &mut f32,
+        s: &Settings,
+        actions: &mut Vec<Action>,
+    ) -> Rect {
+        let master = volume_levels(s).master;
         let (rect, clicked) = self.right_button(
             ui,
             row,
@@ -304,6 +355,16 @@ impl Ui {
             } else {
                 Some(Popover::Volume)
             };
+        }
+        if ui.rect_contains_pointer(rect) {
+            let wheel = wheel_events(ui);
+            if !wheel.is_empty() {
+                // The page's quirk, kept: a horizontal-only wheel steps down.
+                let stepped = wheel
+                    .iter()
+                    .fold(master, |v, delta| step_volume(v, delta.y > 0.0, false));
+                actions.push(Action::Volume(VolumeKey::Master, stepped));
+            }
         }
         rect
     }
@@ -491,84 +552,4 @@ impl Ui {
         // Its click doesn't close the panel it opens.
         self.places.panels.push(r);
     }
-
-    fn chips_and_tools(
-        &mut self,
-        ui: &mut egui::Ui,
-        row: &BarRow,
-        mut x: f32,
-        rx: f32,
-        view: &View,
-        actions: &mut Vec<Action>,
-    ) {
-        let cy = row.cy;
-        let tools = view
-            .map_view
-            .as_ref()
-            .map_or(0.0, |_| self.map_view_tools_width(ui));
-        if view.map_view.as_ref().is_some_and(|m| m.replay)
-            && rx - 8.0 - x - tools > CHIPS_MIN_ROOM_FOR_BACK
-        {
-            x = self.back_chip(ui, x, cy, actions);
-        }
-        let room = rx - 8.0 - x - tools;
-        let end = self.chips(ui, pos2(x, cy), room, view);
-        if let Some(map_view) = &view.map_view {
-            if end + tools <= rx - 8.0 + 1.0 {
-                self.map_view_tools(ui, end, cy, map_view, actions);
-            }
-        }
-    }
-}
-
-fn time_text(ui: &egui::Ui, row: &BarRow, x: f32, view: &View, s: &Settings) -> f32 {
-    let cy = row.cy;
-    let f = font(if row.narrow520 { 12.0 } else { 13.0 }, Weight::Regular);
-    let progress = format_seconds(view.time);
-    let total = if view.duration > 0.0 {
-        format_seconds(view.duration)
-    } else {
-        "-:--".into()
-    };
-    let time = ui.painter().text(
-        pos2(x, cy),
-        Align2::LEFT_CENTER,
-        &progress,
-        f.clone(),
-        style::TEXT,
-    );
-    let mut end = if row.narrow400 {
-        time
-    } else {
-        ui.painter().text(
-            pos2(time.right(), cy),
-            Align2::LEFT_CENTER,
-            format!(" / {total}"),
-            f.clone(),
-            style::DIM,
-        )
-    };
-    if let (true, Some(timing)) = (
-        beats_shown(s, view.map_view.is_some()) && view.loaded,
-        view.timing.as_ref(),
-    ) {
-        let beat = timing.time_to_beat(view.time as f32) as f64;
-        if beat.is_finite() {
-            let dot = ui.painter().text(
-                pos2(end.right(), cy),
-                Align2::LEFT_CENTER,
-                " · ",
-                f.clone(),
-                style::DIM,
-            );
-            end = ui.painter().text(
-                pos2(dot.right(), cy),
-                Align2::LEFT_CENTER,
-                format_beat(beat),
-                font(13.0, Weight::Bold),
-                style::TEXT,
-            );
-        }
-    }
-    end.right() + 6.0 + 4.0
 }

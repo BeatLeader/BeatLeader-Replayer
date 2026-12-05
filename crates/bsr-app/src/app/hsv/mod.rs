@@ -3,7 +3,10 @@
 //! with Undo, and the replay's cuts for the editor's histograms.
 
 mod import;
+mod server;
 mod stats;
+
+pub(crate) use server::{ServerAction, ServerConfig, ServerView, SERVER_PREFIX};
 
 use std::sync::Arc;
 
@@ -78,6 +81,7 @@ pub struct HsvView {
     /// The shared ?hsvConfig='s name, once loaded.
     pub shared: Option<String>,
     pub stats: StatsView,
+    pub server: Arc<ServerView>,
 }
 
 /// A deleted config while its message shows.
@@ -110,6 +114,7 @@ pub(super) struct HsvState {
     gather: Gather,
     /// (name, JSON) waiting for the save dialog.
     export: Option<(String, Json)>,
+    server: server::ServerState,
 }
 
 /// Whether a local config list entry is `id` ("local:<id>").
@@ -227,6 +232,9 @@ impl App {
 
     /// The editor's change of a local config.
     pub(super) fn hsv_edit(&mut self, id: &str, config: Json) {
+        if id.starts_with(SERVER_PREFIX) {
+            return self.hsv_server_edit(id, config);
+        }
         let mut list = self.hsv_local();
         let Some(item) = list.iter_mut().find(|x| is_local(x, id)) else {
             return;
@@ -309,15 +317,20 @@ impl App {
         if let Some(builtin) = hsvedit::BUILTINS.iter().find(|b| b.id() == selected) {
             return format!("Playing: {}", builtin.name);
         }
-        let Some(entry) = self.hsv_local_entry(&selected) else {
+        let entry = match self.hsv_server_entry(&selected) {
+            Some(server) => Some(server),
+            None => self
+                .hsv_local_entry(&selected)
+                .map(|e| (text_of(&e, "name"), e.get("config").cloned())),
+        };
+        let Some((name, config)) = entry else {
             return "Playing: Classic".into();
         };
-        let name = text_of(&entry, "name");
-        let usable = entry
-            .get("config")
+        let usable = config
+            .as_ref()
             .map(bsr_shell_hud::hsv::load_config)
             .is_some_and(|r| r.usable);
-        let has_config = entry.get("config").is_some_and(Json::truthy);
+        let has_config = config.as_ref().is_some_and(Json::truthy);
         format!(
             "Playing: {name}{}",
             if usable {
@@ -345,6 +358,7 @@ impl App {
             active: self.hsv_active(),
             shared: self.hsv.shared.as_ref().map(|s| s.name.clone()),
             stats,
+            server: self.hsv_server_view(),
         }
     }
 

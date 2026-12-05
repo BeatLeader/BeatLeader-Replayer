@@ -1,30 +1,15 @@
-use bsr_shell_core::number::js_round;
+use bsr_shell_core::number::{js_max, js_min, js_parse_int, js_round};
 
-/// JS `parseInt(hex.slice(at, at + 2), 16) / 255`.
+/// JS `parseInt(hex.slice(at, at + 2), 16) / 255`: UTF-16 units; a halved surrogate pair stops parseInt as U+FFFD
+/// does.
 fn hex_pair(hex: &str, at: usize) -> f64 {
-    let pair: String = hex.chars().skip(at).take(2).collect();
-    let text = pair.trim_start();
-    let (negative, text) = match text.strip_prefix('-') {
-        Some(rest) => (true, rest),
-        None => (false, text.strip_prefix('+').unwrap_or(text)),
-    };
-    let digits: String = text.chars().take_while(char::is_ascii_hexdigit).collect();
-    let value = if digits.is_empty() {
-        f64::NAN
-    } else {
-        i64::from_str_radix(&digits, 16).map_or(f64::NAN, |value| value as f64)
-    };
-    (if negative { -value } else { value }) / 255.0
+    let units: Vec<u16> = hex.encode_utf16().skip(at).take(2).collect();
+    js_parse_int(&String::from_utf16_lossy(&units), 16) / 255.0
 }
 
 pub fn hex_to_hsl(hex: &str) -> [f64; 3] {
     let (r, g, b) = (hex_pair(hex, 1), hex_pair(hex, 3), hex_pair(hex, 5));
-    // Math.max / Math.min: NaN if any is NaN.
-    let (max, min) = if r.is_nan() || g.is_nan() || b.is_nan() {
-        (f64::NAN, f64::NAN)
-    } else {
-        (r.max(g).max(b), r.min(g).min(b))
-    };
+    let (max, min) = (js_max(js_max(r, g), b), js_min(js_min(r, g), b));
     let lightness = (max + min) / 2.0;
     if max == min {
         return [0.0, 0.0, lightness];
@@ -98,16 +83,30 @@ fn hsl_to_hex(hue: f64, saturation: f64, lightness: f64) -> String {
 
 pub fn brighten(hex: &str) -> String {
     let [hue, saturation, lightness] = hex_to_hsl(hex);
-    // Math.max(0, h - 0.2) / Math.min(1, s + 0.1): NaN stays NaN.
-    let hue = if (hue - 0.2).is_nan() {
-        f64::NAN
-    } else {
-        (hue - 0.2).max(0.0)
-    };
-    let saturation = if (saturation + 0.1).is_nan() {
-        f64::NAN
-    } else {
-        (saturation + 0.1).min(1.0)
-    };
-    hsl_to_hex(hue, saturation, lightness)
+    hsl_to_hex(
+        js_max(0.0, hue - 0.2),
+        js_min(1.0, saturation + 0.1),
+        lightness,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn hex_pairs_as_parse_int() {
+        for hex in ["#0x1020", "#\u{85}f0000"] {
+            assert!(
+                hex_to_hsl(hex).iter().all(|value| value.is_nan()),
+                "{hex:?}"
+            );
+            assert_eq!(brighten(hex), "#NaNNaNNaN", "{hex:?}");
+        }
+        assert_eq!(
+            hex_to_hsl("#\u{feff}10000"),
+            [0.0, 1.0, 0.00196078431372549]
+        );
+        assert_eq!(brighten("#\u{feff}10000"), "#010000");
+    }
 }

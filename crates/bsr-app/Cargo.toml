@@ -43,29 +43,40 @@ egui-wgpu = { version = "0.37", default-features = false }
 libm = "0.2"
 # the command line's switches (MIT OR Apache-2.0): derive only, no help or usage text
 clap = { version = "4.5", default-features = false, features = ["std", "derive"] }
+# BeatLeader's login: PKCE's S256 challenge (sha2), the verifier and state from the OS's random source (getrandom), the
+# loopback redirect's request line (httparse); all MIT OR Apache-2.0
+sha2 = "0.10"
+getrandom = "0.3"
+httparse = "1.10"
+# live streams: the WebSocket protocol over the platform's TLS stream (MIT OR Apache-2.0)
+tungstenite = { version = "0.30", default-features = false, features = ["handshake"] }
+bsr-shell-live = { path = "../bsr-shell-live" }
 
 [features]
 libm-math = []
 
-# build.rs rasterizes the map-type / statistics SVG icons: resvg / usvg (Apache-2.0 OR MIT) on tiny-skia (BSD-3-Clause),
-# no text or raster images; and builds the classic stage's pack
+# build.rs rasterizes the map-type / statistics / characteristic SVG icons and the BeatLeader logo: resvg / usvg
+# (Apache-2.0 OR MIT) on tiny-skia (BSD-3-Clause), no text; raster images (the logo's embedded PNG: gif, image-webp,
+# zune-jpeg, all already in the lock file); and builds the classic stage's pack
 [build-dependencies]
-resvg = { version = "0.50", default-features = false }
+resvg = { version = "0.50", default-features = false, features = ["raster-images"] }
 bsr-classic = { path = "../bsr-classic" }
 
 # folder dialog; Cinema video: Media Foundation source reader, D3D11 hardware decoding; media controls:
 # SystemMediaTransportControls (cover as a stream, window interop: Win32_System_WinRT); the registry (file types), the
 # single-instance pipe and mutex (Pipes, Security, IO, Threading), the parent's console, the clipboard, CPU times
-# (ToolHelp, Threading), the command line, the animation setting
+# (ToolHelp, Threading), the command line, the animation setting, the login in Credential Manager (Security_Credentials)
 [target.'cfg(windows)'.dependencies]
-windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_Media_MediaFoundation", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Foundation", "Media", "Storage_Streams", "Win32_System_WinRT", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Environment", "Win32_System_IO", "Win32_System_Memory", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
+windows = { version = "0.62", features = ["Win32_Foundation", "Win32_System_Com", "Win32_UI_Shell", "Win32_UI_Shell_Common", "Win32_Media_MediaFoundation", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Graphics_Direct3D", "Win32_Graphics_Direct3D11", "Win32_Graphics_Dxgi", "Foundation", "Media", "Storage_Streams", "Win32_System_WinRT", "Win32_Security", "Win32_Security_Authorization", "Win32_Security_Credentials", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_DataExchange", "Win32_System_Diagnostics_ToolHelp", "Win32_System_Environment", "Win32_System_IO", "Win32_System_Memory", "Win32_System_Pipes", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_WindowsAndMessaging"] }
 
-# HTTP over the OS's TLS: SChannel on Windows, Security.framework on Apple
+# HTTP and the live socket over the OS's TLS: SChannel on Windows, Security.framework on Apple
 [target.'cfg(not(target_os = "linux"))'.dependencies]
 ureq = { version = "3", default-features = false, features = ["native-tls"] }
+native-tls = "0.2"
 
-# Linux: rustls + ring with the system's certificates (no OpenSSL to match across distributions); XDG portal file chooser
-# and MPRIS over D-Bus (zbus, pure Rust: no libdbus); arboard: the X11 clipboard (also through XWayland)
+# Linux: rustls + ring with the system's certificates (no OpenSSL to match across distributions); XDG portal file chooser,
+# MPRIS and the login in the Secret Service over D-Bus (zbus, pure Rust: no libdbus); arboard: the X11 clipboard (also
+# through XWayland)
 [target.'cfg(target_os = "linux")'.dependencies]
 ureq = { version = "3", default-features = false, features = ["rustls-no-provider"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
@@ -80,6 +91,8 @@ x11-dl = "2.21"
 
 [target.'cfg(target_vendor = "apple")'.dependencies]
 wgpu = { version = "30", default-features = false, features = ["metal"] }
+# the login in the Keychain (MIT OR Apache-2.0; native-tls' own)
+security-framework = { version = "3", default-features = false }
 # Mach: the task's threads and their CPU times, task_info's phys_footprint (MIT OR Apache-2.0 OR BSD-2-Clause)
 mach2 = "0.6"
 # Cinema / Vivify video: VideoToolbox decompression (macOS and iOS); objc2 bindings: Zlib OR Apache-2.0 OR MIT

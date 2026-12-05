@@ -1,3 +1,4 @@
+mod characteristics;
 mod raster;
 mod svg;
 
@@ -146,6 +147,7 @@ impl ToIcon for &str {
 pub struct Icons {
     shapes: HashMap<Icon, Vec<Element>>,
     masks: HashMap<(Icon, u32), egui::TextureHandle>,
+    characteristics: HashMap<(&'static str, u32), egui::TextureHandle>,
 }
 
 impl Icons {
@@ -157,6 +159,7 @@ impl Icons {
                 .filter_map(|icon| Some((*icon, by_name.remove(icon.name())?)))
                 .collect(),
             masks: HashMap::new(),
+            characteristics: HashMap::new(),
         }
     }
 

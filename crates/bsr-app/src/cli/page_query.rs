@@ -50,7 +50,7 @@ pub(super) fn apply(launch: &mut Launch, input: PageInput) -> Result<(), String>
         params.set(&key, &value);
     }
     if source.is_none() {
-        source = query::load_of(&params).and_then(Source::from_query);
+        source = query::load_of(&params).map(Source::from_query);
     }
     if let Some(Source::Preview {
         mode,
@@ -219,6 +219,11 @@ fn apply_late_query(launch: &mut Launch, params: &Params) {
     opts.reesaber = params.get("reesaber").map(str::to_owned);
     opts.camera = CameraParams::from_query(params);
     opts.view = query::view_of(params);
+    opts.live_socket = params.get("liveSocket").map(str::to_owned);
+    opts.live_as = params.get("as").map(str::to_owned);
+    opts.live_delay = params
+        .get("liveDelay")
+        .map(bsr_shell_core::number::js_parse_float);
 }
 
 /// An id, a ?hsvConfig= link or a /hsvconfig/<id> URL.

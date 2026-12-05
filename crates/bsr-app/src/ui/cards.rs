@@ -27,10 +27,12 @@ pub struct MapType {
 
 macro_rules! svg_table {
     () => {
-        include!(concat!(env!("OUT_DIR"), "/maptypes.rs"))
+        include!(concat!(env!("OUT_DIR"), "/svg_icons.rs"))
     };
 }
 const SVG_ICONS: &[(&str, u32, u32, &[u8])] = &svg_table!();
+const BEATSAVER_LOGO: &[u8] = include_bytes!("../../../../web/assets/logos/beatsaver.png");
+const LOGO_PX: u32 = 48;
 
 pub fn svg_texture(ctx: &egui::Context, name: &str, mask: bool) -> Option<egui::TextureHandle> {
     let id = Id::unique(("svg-icon", name, mask));
@@ -57,6 +59,44 @@ pub fn svg_texture(ctx: &egui::Context, name: &str, mask: bool) -> Option<egui::
     );
     ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
     Some(tex)
+}
+
+fn beatsaver_texture(ctx: &egui::Context) -> Option<egui::TextureHandle> {
+    let id = Id::unique("beatsaver-logo");
+    if let Some(t) = ctx.data(|d| d.get_temp::<egui::TextureHandle>(id)) {
+        return Some(t);
+    }
+    let logo = image::load_from_memory(BEATSAVER_LOGO)
+        .ok()?
+        .resize(LOGO_PX, LOGO_PX, image::imageops::FilterType::Lanczos3)
+        .to_rgba8();
+    let tex = ctx.load_texture(
+        "beatsaver-logo",
+        egui::ColorImage::from_rgba_unmultiplied(
+            [logo.width() as usize, logo.height() as usize],
+            logo.as_raw(),
+        ),
+        egui::TextureOptions::LINEAR,
+    );
+    ctx.data_mut(|d| d.insert_temp(id, tex.clone()));
+    Some(tex)
+}
+
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum LinkIcon {
+    Icon(Icon),
+    BeatLeader,
+    BeatSaver,
+}
+
+impl LinkIcon {
+    /// The page's 16 px logos (`contain`) and 1em icons.
+    fn width(self) -> f32 {
+        match self {
+            LinkIcon::Icon(_) => 12.0,
+            LinkIcon::BeatLeader | LinkIcon::BeatSaver => 16.0,
+        }
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -112,7 +152,7 @@ pub struct Stat {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct Link {
-    pub icon: Icon,
+    pub icon: LinkIcon,
     pub label: String,
     pub url: String,
 }
@@ -237,11 +277,12 @@ impl Ui {
                 .min(screen.right() - style::GUTTER - w)
                 .max(screen.left() + style::GUTTER)
         };
-        let top = if sheet {
-            screen.bottom() - style::BAR_H - 10.0 - h - 2.0 * PAD + 10.0 * (1.0 - t)
+        let bottom = if sheet {
+            super::bar::popup_bottom(screen)
         } else {
-            chip.top() - 14.0 - h - 2.0 * PAD + 10.0 * (1.0 - t)
+            super::bar::popup_host_bottom(chip)
         };
+        let top = bottom - h - 2.0 * PAD + 10.0 * (1.0 - t);
         let rect = Rect::from_min_size(pos2(left, top), vec2(w, h + 2.0 * PAD));
         self.card_rects[which] = rect;
         self.places.panels.push(rect);
@@ -582,7 +623,8 @@ impl Ui {
             let lf = font(12.0, Weight::Regular);
             let mut x = o.x;
             for (i, l) in card.links.iter().enumerate() {
-                let lw = 10.0 + 12.0 + 5.0 + text_width(ui, &l.label, &lf) + 10.0;
+                let icon_w = l.icon.width();
+                let lw = 10.0 + icon_w + 5.0 + text_width(ui, &l.label, &lf) + 10.0;
                 if draw {
                     let r = Rect::from_min_size(pos2(x, y), vec2(lw, 26.0));
                     let resp = ui
@@ -601,17 +643,28 @@ impl Ui {
                             rgba(255, 255, 255, 0.08)
                         },
                     );
-                    self.icons.paint(
-                        ui,
-                        l.icon,
-                        Rect::from_min_size(
-                            pos2(r.left() + 10.0, r.center().y - 6.0),
-                            vec2(12.0, 12.0),
-                        ),
-                        style::TEXT,
+                    let icon_r = Rect::from_min_size(
+                        pos2(r.left() + 10.0, r.center().y - icon_w / 2.0),
+                        vec2(icon_w, icon_w),
                     );
+                    let logo = match l.icon {
+                        LinkIcon::Icon(icon) => {
+                            self.icons.paint(ui, icon, icon_r, style::TEXT);
+                            None
+                        }
+                        LinkIcon::BeatLeader => svg_texture(ui.ctx(), "beatleader", false),
+                        LinkIcon::BeatSaver => beatsaver_texture(ui.ctx()),
+                    };
+                    if let Some(t) = logo {
+                        p.image(
+                            t.id(),
+                            icon_r,
+                            Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                            Color32::WHITE,
+                        );
+                    }
                     p.text(
-                        pos2(r.left() + 10.0 + 12.0 + 5.0, r.center().y),
+                        pos2(r.left() + 10.0 + icon_w + 5.0, r.center().y),
                         Align2::LEFT_CENTER,
                         &l.label,
                         lf.clone(),

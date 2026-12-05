@@ -11,18 +11,10 @@ pub(in crate::ui) use colour_cells::{profile_cells, scheme_cells, ColourCell};
 
 const INDEX_HTML: &str = include_str!("../../../../../../web/index.html");
 
-const NATIVE_LATER: [(&str, &str); 4] = [
+const NATIVE_LATER: [(&str, &str); 2] = [
     (
         "firefoxCanvas",
         "the page's Firefox canvas choice (not native)",
-    ),
-    (
-        "barCenterTime",
-        "the bar's time in its centre (the page's ui.js placeTime)",
-    ),
-    (
-        "randomScoreSource",
-        "the random replay's friends / own sources (the login)",
     ),
     (
         "showHeartrate",
@@ -289,6 +281,13 @@ fn parse(html: &'static str, is_setting: &dyn Fn(&str) -> bool) -> Vec<Pane> {
         }
         at = end;
     }
+    // The app's own: the page has the website's login.
+    out.push(Pane {
+        tab: Tab::Account,
+        label: "Account",
+        icon: Some(Icon::User),
+        items: Vec::new(),
+    });
     for pane in out.iter_mut() {
         let Some((body_start, body_end)) = pane_body(html, pane.tab.id()) else {
             continue;

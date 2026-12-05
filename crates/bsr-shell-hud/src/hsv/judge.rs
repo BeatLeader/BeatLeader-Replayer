@@ -1,4 +1,4 @@
-use bsr_shell_core::number::js_number;
+use bsr_shell_core::number::{js_min, js_number};
 
 use super::{BadCutType, Config, Display, DisplayMode, Gameplay, Judgment, Segment, WHITE};
 use crate::hit_scores::HitKind;
@@ -365,11 +365,11 @@ pub fn pick_display(
         config.randomize_bad_cut_displays
     };
     let count = list.len() as f64;
-    let i = if randomize {
-        (count - 1.0).min((random * count).floor())
+    let index = if randomize {
+        js_min(count - 1.0, (random * count).floor())
     } else {
         ordinal % count
     };
-    // A negative ordinal: list[i] is undefined in JS, no display.
-    (i >= 0.0).then(|| list[i as usize])
+    // JS list[index] is undefined unless the index is a whole number in range.
+    (index >= 0.0 && index.fract() == 0.0).then(|| list[index as usize])
 }

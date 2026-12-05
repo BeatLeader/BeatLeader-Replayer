@@ -3,11 +3,11 @@
 use std::f64::consts::PI;
 
 use bsr_shell_core::json::Json;
-use bsr_shell_core::number::{js_parse_float, js_to_fixed};
+use bsr_shell_core::number::{js_max, js_min, js_parse_float, js_to_fixed};
 use bsr_shell_core::query::Params;
 use bsr_shell_core::settings::Settings;
 
-use crate::js::{if_nan, js_or};
+use crate::js::js_or;
 use crate::settings_apply::Call;
 
 const PI_2: f64 = PI / 2.0;
@@ -230,7 +230,7 @@ impl Cameras {
             let [x, y, z, pitch, yaw] = params
                 .pose
                 .clone()
-                .map(|value| if_nan(value.map_or(f64::NAN, |value| js_parse_float(&value)), 0.0));
+                .map(|value| js_or(value.map_or(f64::NAN, |value| js_parse_float(&value)), 0.0));
             cameras.position = [x, y, z];
             cameras.pitch = pitch;
             cameras.yaw = yaw;
@@ -413,7 +413,7 @@ impl Cameras {
         let (dx, dy) = (x - from_x, y - from_y);
         self.drag = Some((x, y));
         self.yaw -= dx * DRAG_RADIANS_PER_PX;
-        self.pitch = (self.pitch - dy * DRAG_RADIANS_PER_PX).min(PI_2).max(-PI_2);
+        self.pitch = js_max(-PI_2, js_min(PI_2, self.pitch - dy * DRAG_RADIANS_PER_PX));
     }
 
     pub fn mouse_up(&mut self) {
@@ -441,7 +441,7 @@ impl Cameras {
                 *last_x = x;
                 *last_y = y;
                 self.yaw += dx * TOUCH_TURN_RATE;
-                self.pitch = (self.pitch + dy * TOUCH_TURN_RATE).min(PI_2).max(-PI_2);
+                self.pitch = js_max(-PI_2, js_min(PI_2, self.pitch + dy * TOUCH_TURN_RATE));
             }
             _ => {}
         }

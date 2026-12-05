@@ -46,18 +46,30 @@ mod video_frames;
 pub(crate) use backend::make_directory_junction;
 pub(crate) use backend::{
     add_loop_event_fields, attach_parent_console, available_memory_mb, bring_to_front,
-    claim_instance, clipboard_text, corner_safe_insets, dismiss_picker, event_loop,
-    event_loop_ended, fallback_fonts, file_dialog, file_types, find_game_install, inject_x11_keys,
-    install_launch_handlers, is_reparse_point, keyboard_height, link_after_url_switch,
-    memory_footprint_mb, open_own_link, open_url, pick_folder, post_memory_warning,
-    prepare_audio_output, process_cpu_seconds, reduced_motion, relaunch, request_orientation,
-    set_clipboard_text, surface_size, system_fonts, take_audio_pause_request, take_opened_files,
-    take_opened_urls, thread_cpu, tls_config, type_text, user_dirs, window_attributes,
-    window_created, MediaControls, SystemGpu, VideoDecoder, GPU_BACKENDS, NO_VIDEO_DECODER,
-    OPENED_LINKS_VIA, REESABERS_MODULE_FILE, TRAITS, USER_AGENT_OS,
+    claim_instance, clipboard_text, corner_safe_insets, delete_login_secret, dismiss_picker,
+    event_loop, event_loop_ended, fallback_fonts, file_dialog, file_types, find_game_install,
+    inject_x11_keys, install_launch_handlers, is_reparse_point, keyboard_height,
+    link_after_url_switch, load_login_secret, memory_footprint_mb, open_own_link, open_url,
+    pick_folder, post_memory_warning, prepare_audio_output, process_cpu_seconds, reduced_motion,
+    relaunch, request_orientation, save_login_secret, set_clipboard_text, surface_size,
+    system_fonts, take_audio_pause_request, take_opened_files, take_opened_urls, thread_cpu,
+    tls_config, tls_stream, type_text, user_dirs, window_attributes, window_created, MediaControls,
+    SystemGpu, VideoDecoder, GPU_BACKENDS, NO_VIDEO_DECODER, OPENED_LINKS_VIA,
+    REESABERS_MODULE_FILE, TRAITS, USER_AGENT_OS,
 };
 pub(crate) use dialogs::{FileDialog, DIALOG_PROOF};
 pub(crate) use threads::ThreadGroup;
+
+/// A connection with the platform's TLS over it (the live socket's), and its TCP connection under it.
+pub(crate) trait TlsStream: std::io::Read + std::io::Write + Send {
+    fn tcp(&self) -> &std::net::TcpStream;
+}
+
+impl TlsStream for std::net::TcpStream {
+    fn tcp(&self) -> &std::net::TcpStream {
+        self
+    }
+}
 
 /// Where the app keeps settings.json and state.json, its disk cache, and bsr-app.log and crash.log.
 pub(crate) struct UserDirs {
@@ -89,6 +101,17 @@ pub(crate) struct Traits {
     pub(crate) media_controls_take_media_keys: bool,
     /// A launch by the system carries no arguments: test options come from the environment.
     pub(crate) reads_launch_environment: bool,
+    pub(crate) login_redirect: LoginRedirect,
+}
+
+/// Where BeatLeader's login sends the browser back (RFC 8252).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[cfg_attr(not(target_os = "ios"), allow(dead_code))]
+pub(crate) enum LoginRedirect {
+    /// http://127.0.0.1:<port>/oauth: the desktop's, needing no registered scheme.
+    Loopback,
+    /// beatleader-replays://oauth: iOS suspends the app while Safari has the page, so nothing could listen.
+    AppLink,
 }
 
 impl Traits {
@@ -106,6 +129,7 @@ impl Traits {
         system_keeps_one_instance: false,
         media_controls_take_media_keys: false,
         reads_launch_environment: false,
+        login_redirect: LoginRedirect::Loopback,
     };
 }
 

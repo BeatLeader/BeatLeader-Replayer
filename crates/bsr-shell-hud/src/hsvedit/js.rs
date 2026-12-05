@@ -1,5 +1,5 @@
 use bsr_shell_core::json::{obj_set, Json};
-use bsr_shell_core::number::{js_parse_int, js_to_fixed};
+use bsr_shell_core::number::{js_string_to_number, js_to_fixed};
 
 /// JS Number(value); None is undefined.
 pub fn to_number(value: Option<&Json>) -> f64 {
@@ -8,55 +8,12 @@ pub fn to_number(value: Option<&Json>) -> f64 {
         Some(Json::Null) => 0.0,
         Some(Json::Bool(b)) => f64::from(u8::from(*b)),
         Some(Json::Num(n)) => *n,
-        Some(Json::Str(text)) => {
-            let trimmed = text.trim();
-            if trimmed.is_empty() {
-                0.0
-            } else if let Some(hex) = trimmed
-                .strip_prefix("0x")
-                .or_else(|| trimmed.strip_prefix("0X"))
-            {
-                if !hex.is_empty() && hex.bytes().all(|c| c.is_ascii_hexdigit()) {
-                    js_parse_int(hex, 16)
-                } else {
-                    f64::NAN
-                }
-            } else if trimmed == "Infinity" || trimmed == "+Infinity" {
-                f64::INFINITY
-            } else if trimmed == "-Infinity" {
-                f64::NEG_INFINITY
-            } else if trimmed
-                .bytes()
-                .all(|c| c.is_ascii_digit() || matches!(c, b'.' | b'e' | b'E' | b'+' | b'-'))
-            {
-                trimmed.parse().unwrap_or(f64::NAN)
-            } else {
-                f64::NAN
-            }
-        }
+        Some(Json::Str(text)) => js_string_to_number(text),
         Some(Json::Arr(items)) if items.is_empty() => 0.0,
         Some(Json::Arr(items)) if items.len() == 1 => {
             to_number(Some(&Json::Str(items[0].to_js_string())))
         }
         Some(_) => f64::NAN,
-    }
-}
-
-/// JS Math.min: NaN wins.
-pub(super) fn js_min(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.min(b)
-    }
-}
-
-/// JS Math.max: NaN wins.
-pub(super) fn js_max(a: f64, b: f64) -> f64 {
-    if a.is_nan() || b.is_nan() {
-        f64::NAN
-    } else {
-        a.max(b)
     }
 }
 

@@ -115,4 +115,8 @@ pub struct Options {
     pub assoc_card: bool,
     /// ?zen=1, ?zenWalls=, ?hide=, ?hud=, ?stream=1
     pub view: bsr_shell_core::query::View,
+    /// ?liveSocket= (a localhost mock only), ?as= (its login), ?liveDelay= (s behind the newest frame).
+    pub live_socket: Option<String>,
+    pub live_as: Option<String>,
+    pub live_delay: Option<f64>,
 }

@@ -2,6 +2,10 @@ use super::{normalize_difficulty, Params};
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Load {
+    /// A player's live stream.
+    Live {
+        player_id: String,
+    },
     Score {
         score_id: String,
         playlist: Option<String>,
@@ -45,8 +49,19 @@ pub enum MapSource {
     Zip(String),
 }
 
+/// /^[A-Za-z0-9_-]{1,32}$/
+fn is_live_channel(text: &str) -> bool {
+    (1..=32).contains(&text.len())
+        && text
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
+}
+
 pub fn load_of(params: &Params) -> Option<Load> {
     let get = |key: &str| params.trimmed(key);
+    if let Some(player_id) = get("live").filter(|live| is_live_channel(live)) {
+        return Some(Load::Live { player_id });
+    }
     let (id, hash) = (get("id"), get("hash"));
     let map = hash
         .as_ref()

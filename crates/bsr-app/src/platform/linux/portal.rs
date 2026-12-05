@@ -105,6 +105,7 @@ fn portal_spec(dialog: PortalDialog, name: &str) -> PortalSpec {
         FileDialog::StartMaps => open("Open a map", vec![("Map zips (*.zip)", vec!["*.zip"]), info], true),
         FileDialog::OpenReplays => open("Open replay files (a .bsor and its map's .zip)", vec![("Replays and maps (*.bsor, *.bsortemp, *.zip)", vec!["*.bsor", "*.bsortemp", "*.zip"])], true),
         FileDialog::ImportSettings => open("Import settings", vec![("Settings (*.json)", vec!["*.json"])], false),
+        FileDialog::EmoteImage => open("Choose an emote image", vec![("Images (*.png, *.gif, *.webp)", vec!["*.png", "*.gif", "*.webp"])], false),
     }
 }
 
