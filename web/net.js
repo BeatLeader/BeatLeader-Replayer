@@ -1,7 +1,9 @@
 // Network helpers. On a localhost page BeatLeader / BeatSaver requests go through the dev server's read-only proxy
 // (/proxy/<host>/<path>): the BeatLeader API sends no CORS headers to other origins.
 
-const LOCAL = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+import {SERVER_PROXY} from './runtime.js';
+
+const LOCAL = SERVER_PROXY || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const PROXIED_HOSTS = /(^|\.)(beatleader\.(com|xyz|net|pro)|beatsaver\.com|totalbs\.dev)$/;
 
 export function getApiUrl() {

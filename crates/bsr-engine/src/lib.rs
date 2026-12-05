@@ -5,6 +5,8 @@
 
 pub mod async_pipelines;
 pub mod camera;
+pub mod compositor;
+pub mod shared_assets;
 pub mod chroma;
 pub mod cinema;
 pub mod collision;

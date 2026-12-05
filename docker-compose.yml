@@ -1,0 +1,13 @@
+services:
+  replayx:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        ASSET_VERSION: ${REPLAYX_ASSET_VERSION:-}
+        CARGO_BUILD_JOBS: ${REPLAYX_BUILD_JOBS:-1}
+    image: replayx:local
+    init: true
+    restart: unless-stopped
+    ports:
+      - "${REPLAYX_BIND_ADDRESS:-127.0.0.1}:${REPLAYX_PORT:-8080}:8080"

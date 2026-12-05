@@ -1164,8 +1164,8 @@ impl EnvScene {
         while indices.len() % 4 != 0 {
             indices.push(0);
         }
-        let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("env vertices"), contents: &vertices, usage: wgpu::BufferUsages::VERTEX });
-        let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("env indices"), contents: &indices, usage: wgpu::BufferUsages::INDEX });
+        let vertex_buffer = crate::shared_assets::buffer(device, "env vertices", &vertices, wgpu::BufferUsages::VERTEX);
+        let index_buffer = crate::shared_assets::buffer(device, "env indices", &indices, wgpu::BufferUsages::INDEX);
         let mut stats = EnvStats { nodes: pack.nodes.len(), ..Default::default() };
 
         // textures: the game's stored levels (or the fallback decode), written by `upload_texels` as they arrive
@@ -1180,7 +1180,7 @@ impl EnvScene {
                 stats.fallback_textures += 1;
             }
             stats.texture_bytes += t.levels.iter().map(|l| l.size as usize).sum::<usize>();
-            let tex = device.create_texture(&wgpu::TextureDescriptor {
+            let make = || device.create_texture(&wgpu::TextureDescriptor {
                 label: Some(&t.file),
                 size: wgpu::Extent3d { width: l0.width, height: l0.height, depth_or_array_layers: t.faces.max(1) },
                 mip_level_count: t.levels.len() as u32,
@@ -1190,6 +1190,10 @@ impl EnvScene {
                 usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
                 view_formats: &[],
             });
+            let tex = match crate::shared_assets::revision(device) {
+                Some(revision) => crate::shared_assets::texture(device, revision, &t.file, t.levels.iter().map(|l| l.size as usize).sum(), make),
+                None => make(),
+            };
             views.push(tex.create_view(&wgpu::TextureViewDescriptor {
                 dimension: Some(if t.faces == 6 { wgpu::TextureViewDimension::Cube } else { wgpu::TextureViewDimension::D2 }),
                 ..Default::default()
@@ -1468,6 +1472,7 @@ impl EnvScene {
                 if level.offset < base || level.offset + level.size > base + texels.len() as u64 {
                     return Some(level.offset);
                 }
+                if !crate::shared_assets::upload(device, tex, upload.level as u32) { upload.level += 1; continue; }
                 let start = (level.offset - base) as usize;
                 let bytes = &texels[start..start + level.size as usize];
                 let decoded;

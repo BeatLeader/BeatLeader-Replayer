@@ -49,7 +49,7 @@ export function configIdOf(text) {
 }
 
 export class HitScoresUi {
-	constructor(hitScores, settings, {gameView = false, notify = () => {}} = {}) {
+	constructor(hitScores, settings, {gameView = false, notify = () => {}, headless = false} = {}) {
 		this.hitScores = hitScores;
 		this.settings = settings;
 		this.gameView = gameView;
@@ -67,6 +67,11 @@ export class HitScoresUi {
 		const s = settings.settings;
 		if (!Array.isArray(s.hitScoreConfigs)) s.hitScoreConfigs = [];
 		this.creating = false;
+		if (headless) {
+			settings.onChange(() => this.resolve());
+			this.resolve();
+			return;
+		}
 		$('hsvNew').addEventListener('click', () => {
 			this.creating = true;
 			this.renderEditor();
@@ -145,6 +150,12 @@ export class HitScoresUi {
 		return null;
 	}
 
+	recordedProfile(profile = null) {
+		const result = profile && hsv.loadConfig(profile.json);
+		this.recordedConfig = result && result.usable ? result.config : null;
+		this.resolve();
+	}
+
 	resolve() {
 		let entry = null;
 		let label = '';
@@ -154,6 +165,9 @@ export class HitScoresUi {
 		} else if (!this.gameView && this.settings.get('applyPlayerSettings') && this.playerConfig) {
 			entry = {kind: 'hsv', config: this.playerConfig.config};
 			label = `The replay player's config "${this.playerConfig.name}" (Apply player's settings)`;
+		} else if (!this.gameView && this.settings.get('applyPlayerSettings') && this.recordedConfig) {
+			entry = {kind: 'hsv', config: this.recordedConfig};
+			label = "The replay's recorded HitScoreVisualizer profile";
 		} else {
 			const id = this.selectedId();
 			const e = this.entryOf(id) || this.entryOf('master');

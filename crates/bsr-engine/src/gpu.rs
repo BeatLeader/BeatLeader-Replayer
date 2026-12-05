@@ -4,6 +4,7 @@
 /// systems and Vivify's tessellated draws are left out.
 pub static INDIRECT_DRAWS: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(true);
 
+#[derive(Clone)]
 pub struct Gpu {
     pub instance: wgpu::Instance,
     pub adapter: wgpu::Adapter,

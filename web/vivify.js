@@ -39,7 +39,8 @@ function convertInWorker(windows, request, android) {
 }
 
 export class Vivify {
-	constructor(player, {mark}) {
+	constructor(player, {mark, scheduleFrame = requestAnimationFrame}) {
+		this.scheduleFrame = scheduleFrame;
 		this.player = player;
 		this.mark = mark;
 		// the last load's diagnostics
@@ -379,9 +380,9 @@ fn lin(c: vec3f) -> vec3f { return select(pow((c + 0.055) / 1.055, vec3f(2.4)), 
 				}
 			}
 			for (const [key, c] of clips) if (c && !shown.has(key) && !c.el.paused) c.el.pause();
-			requestAnimationFrame(tick);
+			this.scheduleFrame(tick);
 		};
-		requestAnimationFrame(tick);
+		this.scheduleFrame(tick);
 	}
 
 	// A bundle's bytes (null: nowhere; `where[name]` records the source): the map's own files, BeatLeader's map mirror

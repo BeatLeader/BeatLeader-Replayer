@@ -19,22 +19,26 @@
 use bsr_format::beatmap::{BasicEvent, Beatmap};
 use bsr_format::BpmTimeline;
 
-/// EnvironmentEffectsFilterPreset.
+/// EnvironmentEffectsFilterPreset (plus `Off` for all lights dark).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum EffectsFilter {
     #[default]
     AllEffects,
     StrobeFilter,
+    /// Beat Saber's static lights (default lightshow or Event0/Event4).
     NoEffects,
+    /// All mapped environment lights off.
+    Off,
 }
 
 /// The map the light show runs on under `preset` in `environment`: None for All effects (the map itself), the strobe
-/// filter's transform, or the No effects load ([`crate::no_effects`]).
+/// filter's transform, the No effects load ([`crate::no_effects::filtered`]), or all light events stripped.
 pub fn light_map(map: &bsr_format::LoadedMap, environment: &str, preset: EffectsFilter) -> Option<bsr_format::LoadedMap> {
     match preset {
         EffectsFilter::AllEffects => None,
         EffectsFilter::StrobeFilter => Some(filtered(map, environment).0),
         EffectsFilter::NoEffects => Some(crate::no_effects::filtered(map, environment).0),
+        EffectsFilter::Off => Some(crate::no_effects::lights_off(map)),
     }
 }
 

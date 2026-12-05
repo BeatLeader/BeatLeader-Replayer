@@ -32,6 +32,8 @@ pub mod reader;
 #[cfg(feature = "convert")]
 pub mod scene;
 #[cfg(feature = "convert")]
+pub mod saber;
+#[cfg(feature = "convert")]
 pub mod serialized;
 #[cfg(feature = "convert")]
 pub mod shader;

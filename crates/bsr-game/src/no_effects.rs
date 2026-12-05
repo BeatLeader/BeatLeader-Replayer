@@ -57,8 +57,8 @@ pub enum Source {
     DefaultEvents,
 }
 
-/// A copy of `map` as the game loads it under No effects in the level's `environment`.
-pub fn filtered(map: &LoadedMap, environment: &str) -> (LoadedMap, Source) {
+/// A copy of `map` with all mapped lighting events stripped and no default lightshow inserted (`lights=none`).
+pub fn lights_off(map: &LoadedMap) -> LoadedMap {
     let mut out = map.clone();
     let b = &mut out.beatmap;
     b.basic_events.clear();
@@ -70,6 +70,13 @@ pub fn filtered(map: &LoadedMap, environment: &str) -> (LoadedMap, Source) {
     b.special_event_keywords.clear();
     b.use_normal_events_as_compatible_events = false;
     b.lightshow_custom_data = Default::default();
+    out
+}
+
+/// A copy of `map` as the game loads it under No effects in the level's `environment`.
+pub fn filtered(map: &LoadedMap, environment: &str) -> (LoadedMap, Source) {
+    let mut out = lights_off(map);
+    let b = &mut out.beatmap;
     let source = match default_lightshow(environment).map(|ls| b.load_lightshow(ls)) {
         Some(Ok(())) => Source::DefaultLightshow,
         // the TextAssets are the game's; a parse failure is a bug here (the test below loads every one)

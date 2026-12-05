@@ -1,8 +1,8 @@
 // The saber trails: SaberTrailRenderer's mesh (rebuilt every frame) with the SlashTrail material (Custom/CustomParticles,
 // MAIN_TEXTURE TEXTURE_COLOR VERTEX_COLOR, no fog, no white boost; Blend One One, alpha Zero One). The vertex color is
 // the C# color as written: SaberModelController.Init linearizes it.
-// trail_vertices holds both trails' 45 rows × 3 vertices (a = position xyz + uv y, color); non-indexed, instance = the
-// trail, the indices built from the vertex index.
+// trail_vertices holds a 70-row slot per trail (rows × 3 vertices: a = position xyz + uv y, color); non-indexed,
+// instance = the slot, the indices built from the vertex index.
 
 struct TrailVertex {
     a: vec4<f32>,
@@ -13,7 +13,7 @@ struct TrailVertex {
 @group(1) @binding(22) var full_trail_samp: sampler;
 
 const ROW_VERTICES: u32 = 3u;
-const TRAIL_VERTICES: u32 = 135u;
+const TRAIL_VERTICES: u32 = 210u;
 // SaberTrailRenderer.UpdateIndices' 12 indices per segment, as offsets from the row's first vertex
 const SEGMENT: array<u32, 12> = array<u32, 12>(3u, 4u, 0u, 4u, 1u, 0u, 4u, 5u, 1u, 5u, 2u, 1u);
 

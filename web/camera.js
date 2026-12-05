@@ -111,6 +111,8 @@ export class Cameras {
 
 		settings.onChange((s, key) => {
 			if (key === null || /^(camera|fov$|force)/.test(key)) this.applyFpv();
+			if (key === 'fpvCameraIsOn') this.setPov(!!s.fpvCameraIsOn, true);
+			if (key === 'camera' && s.camera) this.restoreFromSettings();
 		});
 
 		let pov = false;

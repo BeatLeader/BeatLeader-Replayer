@@ -22,7 +22,7 @@ export const OBJECT_KINDS = [
 ];
 // The walls a Zen preview keeps (Player.start_preview_zen's codes): none (the game's Zen), the decorative ones, all
 // (Chroma's Force Zen Mode Walls).
-export const ZEN_WALLS = {none: 0, decor: 1, all: 2};
+export const ZEN_WALLS = {none: 0, decor: 1, all: 2, nonInteractable: 3};
 
 const truthy = v => v !== null && ['1', 'true', 'yes', 'on'].includes(v.trim().toLowerCase());
 
@@ -45,7 +45,8 @@ export function viewOf(params) {
 	const all = names.includes('all');
 	const hide = OBJECT_KINDS.map(k => k[0]).filter(n => all || names.includes(n));
 	const hud = get('hud');
-	const zenWalls = (get('zenWalls') || '').trim().toLowerCase();
+	const rawWalls = (get('zenWalls') || '').trim().toLowerCase();
+	const zenWalls = rawWalls === 'noninteractable' ? 'nonInteractable' : rawWalls;
 	return {zen: truthy(get('zen')), zenWalls: Object.hasOwn(ZEN_WALLS, zenWalls) ? zenWalls : null, hide, hud: hud === null || hud.trim() === '' ? null : truthy(hud), stream: truthy(get('stream'))};
 }
 
@@ -61,7 +62,8 @@ export function viewPage(view) {
 
 // a switch set to false hides its kind
 export function hiddenMask(get) {
-	return OBJECT_KINDS.reduce((m, [, key, bit]) => (get(key) === false ? m | bit : m), 0);
+	const mask = OBJECT_KINDS.reduce((m, [, key, bit]) => (get(key) === false ? m | bit : m), 0);
+	return get('lightshowMode') === 'full-lightshow' ? mask | 1 | 2 | 4 | 8 | 32 | 64 | 256 : mask;
 }
 
 export function hiddenNames(get) {
@@ -114,9 +116,14 @@ export function parsePlaylistId(text) {
 // player's live stream (channel ids: letters, digits, _ and -, up to 32).
 export function loadOf(params) {
 	const get = k => {
-		const v = params.get(k);
+		const alias = {mode: 'characteristic', scoreId: 'scoreIdBL', link: 'replayUrl'}[k];
+		const v = params.get(k) || (alias && params.get(alias)) || null;
 		return v === null || v.trim() === '' ? null : v.trim();
 	};
+	if (get('tarfPath') || get('tarfpath')) return {kind: 'tarf', path: get('tarfPath') || get('tarfpath'), map: get('map')};
+	const liveSource = get('liveSource') || get('livesource');
+	const taPlayer = get('taLive') || (['ta', 'cocu'].includes(liveSource) && (get('playerId') || get('playerid') || get('live')));
+	if (taPlayer) return {kind: 'taLive', playerId: taPlayer, socket: get('taSocket') || (liveSource === 'cocu' ? 'wss://ws.compcube.net' : null)};
 	const live = get('live');
 	if (live && /^[A-Za-z0-9_-]{1,32}$/.test(live)) return {kind: 'live', playerId: live};
 	const id = get('id');
@@ -132,6 +139,11 @@ export function loadOf(params) {
 	}
 	if (id || hash || get('mapLink')) {
 		const source = hash ? {hash: hash.toLowerCase()} : id ? {key: id.toLowerCase()} : {zip: get('mapLink')};
+		return {kind: 'preview', source, difficulty: get('difficulty'), mode: get('mode')};
+	}
+	if (get('map')) {
+		const map = get('map');
+		const source = /^[0-9a-f]{40}$/i.test(map) ? {hash: map.toLowerCase()} : /^[0-9a-f]{1,8}$/i.test(map) ? {key: map.toLowerCase()} : {zip: map};
 		return {kind: 'preview', source, difficulty: get('difficulty'), mode: get('mode')};
 	}
 	if (get('playlist')) return {kind: 'playlist', playlist: get('playlist')};
@@ -155,7 +167,7 @@ export function parseReplayQuery(text) {
 			if (id) return {kind: 'playlist', id};
 		}
 	}
-	if (/\.bsor(temp)?$/i.test(path) || /^cdn\.replays\.beatleader\./i.test(url.hostname)) return {kind: 'link', link: url.href};
+	if (/\.(bsor(temp)?|tarf)$/i.test(path) || /^cdn\.replays\.beatleader\./i.test(url.hostname)) return {kind: 'link', link: url.href};
 	// a link to a replay player (this one, the old one, a local copy)
 	const load = loadOf(url.searchParams);
 	if (load && load.kind !== 'preview') {
@@ -197,6 +209,27 @@ export function parseMapQuery(text) {
 	}
 	if (load) return {error: 'That is a replay link: open it in the Replays tab.'};
 	return {error: 'This link names no map.'};
+}
+
+// Small broadcast settings stay convenient in links. Full settings objects belong in postMessage or a config file.
+export function integrationPage(params) {
+	const page = {};
+	const number = (names, min, max, key) => {
+		for (const name of names) {
+			const raw = params.get(name);
+			const n = Number(raw);
+			if (raw !== null && raw.trim() && Number.isFinite(n) && n >= min && n <= max) { page[key] = n; return; }
+		}
+	};
+	number(['fpsLimit', 'maxFps'], 0, 240, 'fpsLimit');
+	number(['pixelRatio', 'renderScale'], 0.1, 4, 'pixelRatio');
+	if (truthy(params.get('disableGameUI'))) page.showHud = false;
+	const lights = params.get('lights');
+	if (lights === 'full' || lights === 'full-lightshow') page.environmentEffects = 'all';
+	if (lights === 'static') page.environmentEffects = 'none';
+	if (lights === 'none') page.environmentEffects = 'off';
+	if (params.get('lightshow') === 'full-lightshow' || lights === 'full-lightshow') page.lightshowMode = 'full-lightshow';
+	return page;
 }
 
 // the old JS player's names

@@ -238,10 +238,71 @@ impl bsr_engine::ext::AnswerBytes for JsAnswer {
 #[wasm_bindgen]
 pub struct Player {
     core: bsr_player::Player,
-    surface: wgpu::Surface<'static>,
+    surface: Option<wgpu::Surface<'static>>,
     config: wgpu::SurfaceConfiguration,
     /// The GPUDevice [`bsr_present_pump`] submits on: Firefox on Windows only.
     pump: Option<JsValue>,
+}
+
+// Surface/device setup shared by the standalone player and the compositor. A compositor host needs no unused
+// player/renderer of its own: only its visible replay children allocate rendering state.
+struct CanvasHost {
+    gpu: Gpu,
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    pump: Option<JsValue>,
+}
+
+async fn create_canvas(canvas: HtmlCanvasElement, default_limits: bool, fast_canvas: bool) -> Result<CanvasHost, JsValue> {
+    install_panic_hook();
+    let width = canvas.width().max(1);
+    let height = canvas.height().max(1);
+    let instance = gpu::instance();
+    let surface = instance
+        .create_surface(wgpu::SurfaceTarget::Canvas(canvas))
+        .map_err(|e| JsValue::from_str(&gpu::GpuError::Surface(e.to_string()).to_string()))?;
+    let limits = if default_limits { gpu::LimitsChoice::SpecDefault } else { gpu::LimitsChoice::Adapter };
+    let gpu = Gpu::with_limits(instance, Some(&surface), limits).await.map_err(|e| JsValue::from_str(&e.to_string()))?;
+    // uncaptured errors (e.g. out of memory at a large canvas) and the device loss reach the page through
+    // [`Player::gpu_status`] and the console
+    if let Some(raw) = gpu.device.as_webgpu() {
+        let on_error = Closure::<dyn FnMut(String)>::new(|msg: String| {
+            web_sys::console::error_1(&JsValue::from_str(&format!("WebGPU error: {msg}")));
+            if let Ok(mut s) = bsr_player::GPU_STATUS.lock() {
+                if s.is_empty() {
+                    *s = format!("error: {}", msg.chars().take(300).collect::<String>());
+                }
+            }
+        });
+        bsr_device_errors(raw.as_ref(), on_error.as_ref().unchecked_ref());
+        on_error.forget();
+    }
+    gpu.device.set_device_lost_callback(|reason, msg| {
+        web_sys::console::error_1(&JsValue::from_str(&format!("WebGPU device lost: {reason:?} {msg}")));
+        if let Ok(mut s) = bsr_player::GPU_STATUS.lock() {
+            *s = format!("lost: {reason:?} {msg}");
+        }
+    });
+    let caps = surface.get_capabilities(&gpu.adapter);
+    // 8-bit, written sRGB-encoded like the game's LDR target
+    let firefox_rgba = !fast_canvas && firefox_windows() && caps.formats.contains(&wgpu::TextureFormat::Rgba8Unorm);
+    let format = if firefox_rgba { wgpu::TextureFormat::Rgba8Unorm } else { caps.formats[0] };
+    let pump = if firefox_rgba { gpu.device.as_webgpu().map(|d| JsValue::from(d.clone())) } else { None };
+    let view_format = format.add_srgb_suffix();
+    let config = wgpu::SurfaceConfiguration {
+        usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+        format,
+        width,
+        height,
+        present_mode: wgpu::PresentMode::Fifo,
+        desired_maximum_frame_latency: 2,
+        // the frame's alpha is the game's bloom mask, not coverage: the canvas is opaque
+        alpha_mode: if caps.alpha_modes.contains(&wgpu::CompositeAlphaMode::Opaque) { wgpu::CompositeAlphaMode::Opaque } else { caps.alpha_modes[0] },
+        view_formats: vec![view_format],
+        color_space: wgpu::SurfaceColorSpace::Auto,
+    };
+    surface.configure(&gpu.device, &config);
+    Ok(CanvasHost { gpu, surface, config, pump })
 }
 
 #[wasm_bindgen]
@@ -250,56 +311,10 @@ impl Player {
     /// default limits instead of the adapter's (a test switch). The canvas takes the browser's preferred format, except in
     /// Firefox on Windows: rgba8unorm with the present pump unless `fast_canvas` ([`firefox_windows`]).
     pub async fn create(canvas: HtmlCanvasElement, default_limits: bool, fast_canvas: bool) -> Result<Player, JsValue> {
-        install_panic_hook();
-        let width = canvas.width().max(1);
-        let height = canvas.height().max(1);
-        let instance = gpu::instance();
-        let surface = instance
-            .create_surface(wgpu::SurfaceTarget::Canvas(canvas))
-            .map_err(|e| JsValue::from_str(&gpu::GpuError::Surface(e.to_string()).to_string()))?;
-        let limits = if default_limits { gpu::LimitsChoice::SpecDefault } else { gpu::LimitsChoice::Adapter };
-        let gpu = Gpu::with_limits(instance, Some(&surface), limits).await.map_err(|e| JsValue::from_str(&e.to_string()))?;
-        // uncaptured errors (e.g. out of memory at a large canvas) and the device loss reach the page through
-        // [`Player::gpu_status`] and the console
-        if let Some(raw) = gpu.device.as_webgpu() {
-            let on_error = Closure::<dyn FnMut(String)>::new(|msg: String| {
-                web_sys::console::error_1(&JsValue::from_str(&format!("WebGPU error: {msg}")));
-                if let Ok(mut s) = bsr_player::GPU_STATUS.lock() {
-                    if s.is_empty() {
-                        *s = format!("error: {}", msg.chars().take(300).collect::<String>());
-                    }
-                }
-            });
-            bsr_device_errors(raw.as_ref(), on_error.as_ref().unchecked_ref());
-            on_error.forget();
-        }
-        gpu.device.set_device_lost_callback(|reason, msg| {
-            web_sys::console::error_1(&JsValue::from_str(&format!("WebGPU device lost: {reason:?} {msg}")));
-            if let Ok(mut s) = bsr_player::GPU_STATUS.lock() {
-                *s = format!("lost: {reason:?} {msg}");
-            }
-        });
-        let caps = surface.get_capabilities(&gpu.adapter);
-        // 8-bit, written sRGB-encoded like the game's LDR target
-        let firefox_rgba = !fast_canvas && firefox_windows() && caps.formats.contains(&wgpu::TextureFormat::Rgba8Unorm);
-        let format = if firefox_rgba { wgpu::TextureFormat::Rgba8Unorm } else { caps.formats[0] };
-        let pump = if firefox_rgba { gpu.device.as_webgpu().map(|d| JsValue::from(d.clone())) } else { None };
-        let view_format = format.add_srgb_suffix();
-        let config = wgpu::SurfaceConfiguration {
-            usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
-            format,
-            width,
-            height,
-            present_mode: wgpu::PresentMode::Fifo,
-            desired_maximum_frame_latency: 2,
-            // the frame's alpha is the game's bloom mask, not coverage: the canvas is opaque
-            alpha_mode: if caps.alpha_modes.contains(&wgpu::CompositeAlphaMode::Opaque) { wgpu::CompositeAlphaMode::Opaque } else { caps.alpha_modes[0] },
-            view_formats: vec![view_format],
-            color_space: wgpu::SurfaceColorSpace::Auto,
-        };
-        surface.configure(&gpu.device, &config);
+        let CanvasHost { gpu, surface, config, pump } = create_canvas(canvas, default_limits, fast_canvas).await?;
+        let view_format = config.format.add_srgb_suffix();
         let core = bsr_player::Player::new(gpu, view_format, bsr_player::Hooks { now_ms, random, warn });
-        Ok(Player { core, surface, config, pump })
+        Ok(Player { core, surface: Some(surface), config, pump })
     }
 
     /// Comparison modes (?bench, ?t=, ?gameSettings=1): true fixes the randoms the game draws per run and per frame (the
@@ -644,7 +659,7 @@ impl Player {
         }
         self.config.width = width;
         self.config.height = height;
-        self.surface.configure(&self.core.gpu().device, &self.config);
+        if let Some(surface) = &self.surface { surface.configure(&self.core.gpu().device, &self.config); }
     }
 
     /// The device's largest 2D texture size (the canvas's limit).
@@ -664,10 +679,11 @@ impl Player {
             // an environment loading or a Vivify pipeline hold: the canvas keeps its last frame
             return Ok(());
         }
-        let frame = match self.surface.get_current_texture() {
+        let surface = self.surface.as_ref().ok_or_else(|| JsValue::from_str("compositor players are rendered by their host"))?;
+        let frame = match surface.get_current_texture() {
             wgpu::CurrentSurfaceTexture::Success(f) | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
-                self.surface.configure(&self.core.gpu().device, &self.config);
+                surface.configure(&self.core.gpu().device, &self.config);
                 return Ok(());
             }
             wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => return Ok(()),
@@ -1121,6 +1137,12 @@ impl Player {
         self.core.map_zip_end().map_err(js)
     }
 
+    pub fn saber_begin(&mut self, bytes: Vec<u8>) -> Result<(), JsValue> { self.core.saber_begin(bytes).map_err(js) }
+    pub fn saber_step(&mut self, ms: f64) -> Result<u32, JsValue> { self.core.saber_step(ms).map_err(js) }
+    pub fn saber_cancel(&mut self) { self.core.saber_cancel(); }
+    pub fn saber_clear(&mut self) { self.core.saber_clear() }
+    pub fn saber_report(&self) -> String { self.core.saber_report() }
+
     /// What the session's Vivify needs (JSON; null when the played difficulty does not require Vivify): the converter's
     /// request {prefabs, materials, windows_crc, android_crc} (the lazy module's input with the bundles) and whether the
     /// map's files hold the bundles (`bundles`: {windows, android}).
@@ -1292,3 +1314,6 @@ pub fn msdf_alpha(rgba: &mut [u8]) {
 pub fn map_environment(info: &[u8], mode: &str, difficulty: &str) -> Option<String> {
     bsr_player::map_environment(info, mode, difficulty)
 }
+
+
+mod compositor;

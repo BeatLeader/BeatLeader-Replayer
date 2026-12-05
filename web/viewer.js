@@ -14,7 +14,7 @@ const ARC_INTENSITY = {none: 0, low: 0.5, standard: 1, high: 1.5};
 // QualitySettings.MirrorQuality as offered (the game's Low is not)
 const MIRROR = {off: 0, medium: 1, high: 2};
 // EnvironmentEffectsFilterPreset: All effects, Strobe filter, No effects
-const EFFECTS = {all: 0, strobeFilter: 1, none: 2};
+const EFFECTS = {all: 0, strobeFilter: 1, none: 2, off: 3};
 // Player.set_chroma's order
 const CHROMA_KEYS = ['chromaEventsDisabled', 'chromaEnvironmentDisabled', 'chromaNoteColorsDisabled'];
 
@@ -38,10 +38,10 @@ export class ViewerSwitches {
 			if (key === null || GAME_KEYS.includes(key)) this.applyGame();
 			if (key === null || key === 'antiAliasing') this.applyAntiAliasing();
 			if (key === null || key === 'environmentEffects') this.applyEffects();
-			if (key === null || key === 'envParts') this.applyParts();
+			if (key === null || key === 'envParts' || key === 'hidePlatform') this.applyParts();
 			if (key === null || (key && key.startsWith('orthographic'))) this.applySideViews();
 			if (key === null || CHROMA_KEYS.includes(key)) this.applyChroma();
-			if (key === null || OBJECT_KINDS.some(k => k[1] === key)) this.applyObjects();
+			if (key === null || key === 'lightshowMode' || OBJECT_KINDS.some(k => k[1] === key)) this.applyObjects();
 		});
 		this.apply();
 		this.applyGame();
@@ -205,7 +205,8 @@ export class ViewerSwitches {
 			return on;
 		};
 		const any = [show('EyeTracking', this.player.has_eye_tracking()), show('reesabers:tricks-replay', this.player.has_tricks())].some(Boolean);
-		document.getElementById('replayExtras').style.display = any ? '' : 'none';
+		const extras = document.getElementById('replayExtras');
+		if (extras) extras.style.display = any ? '' : 'none';
 		// the Chroma tab: the difficulty requires or suggests Chroma or names its legacy lighting (the tab stays while
 		// Disable Chroma events turns it off, to turn it on again)
 		const c = JSON.parse(this.player.map_chroma_capability() || 'null');
@@ -225,6 +226,8 @@ const PART_GROUPS = [
 	['objects', 'Objects', 'The environment’s buildings, floor and platform. Lights mounted on a hidden object keep shining.'],
 	['atmosphere', 'Atmosphere', 'Smoke, dust, the sky’s glow and the light on surfaces.'],
 ];
+
+const PLATFORM_PART = 'obj:platform';
 
 export class EnvParts {
 	constructor(player, settings) {
@@ -252,12 +255,16 @@ export class EnvParts {
 	}
 
 	apply() {
-		const map = this.settings.get('envParts');
-		this.player.set_env_parts(JSON.stringify(map && typeof map === 'object' ? map : {}));
+		const stored = this.settings.get('envParts');
+		const map = {...(stored && typeof stored === 'object' ? stored : {})};
+		if (this.settings.get('hidePlatform') && this.pack) map[this.pack] = [...new Set([...(map[this.pack] || []), PLATFORM_PART])];
+		this.player.set_env_parts(JSON.stringify(map));
 	}
 
 	environment(pack) {
 		this.pack = pack || null;
+		// hidePlatform names the part by pack, known only now
+		if (this.settings.get('hidePlatform')) this.apply();
 		this.refresh();
 	}
 

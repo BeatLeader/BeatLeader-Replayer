@@ -318,12 +318,17 @@ pub struct ObstacleDef {
 /// The 4-lane grid's half width in metres (lane centres at (i - 1.5) · 0.6).
 pub const GRID_HALF_WIDTH: f32 = 1.2;
 
+/// Noodle zeroes an `uninteractable` wall's bounds before storing them, so an `interactable` animation only restores zero.
+pub fn wall_is_uninteractable(fake: bool, noodle: Option<&crate::noodle::NoodleObject>) -> bool {
+    fake || noodle.is_some_and(|n| n.uninteractable)
+}
+
 /// A decorative wall: one that cannot touch a player standing in the grid. The game tests the head against every wall's
 /// bounds; Noodle skips fake walls and zeroes the bounds of `uninteractable` ones. Otherwise the wall's horizontal
 /// extent at its spawn placement (lane space, Noodle x scale about the centre) must lie outside [-1.2, 1.2]; a later
 /// animation into the grid does not change the class.
 pub fn decorative_wall(fake: bool, noodle: Option<&crate::noodle::NoodleObject>, centre_x: f32, width: f32) -> bool {
-    if fake || noodle.is_some_and(|n| n.uninteractable) {
+    if wall_is_uninteractable(fake, noodle) {
         return true;
     }
     let half = width.abs() * 0.5 * noodle.map_or(1.0, |n| n.scale.x.abs());
@@ -1494,9 +1499,13 @@ impl Level {
                 // InternalNoteOffset: the wall's lane x / y
                 n.note_offset = Vec3::new(move_offset.x, move_offset.y, 0.0);
             }
-            // a Zen preview keeping the decorative walls only
-            if options.zen.is_some_and(|z| z.walls == crate::preview::ZenWalls::Decorative) && !decorative_wall(o.fake, noodle.as_ref().filter(|_| mods.noodle), move_offset.x, w) {
-                continue;
+            if let Some(z) = options.zen {
+                let noodle_ref = noodle.as_ref().filter(|_| mods.noodle);
+                match z.walls {
+                    crate::preview::ZenWalls::Decorative if !decorative_wall(o.fake, noodle_ref, move_offset.x, w) => continue,
+                    crate::preview::ZenWalls::NonInteractable if !wall_is_uninteractable(o.fake, noodle_ref) => continue,
+                    _ => {}
+                }
             }
             let mut init_length = obstacle_length(&init_mv, duration);
             if let Some(len) = noodle.as_ref().filter(|_| mods.noodle).and_then(|n| n.size[2]) {
@@ -1939,9 +1948,16 @@ impl Level {
         self.finish_replay_results();
     }
 
-    /// [`decorative_wall`] (Noodle's data only on a Noodle map).
+    fn wall_noodle<'a>(&self, o: &'a ObstacleDef) -> Option<&'a crate::noodle::NoodleObject> {
+        o.overrides.noodle.as_deref().filter(|_| self.mods.noodle)
+    }
+
     pub fn wall_is_decorative(&self, i: usize) -> bool {
-        self.obstacles.get(i).is_some_and(|o| decorative_wall(o.fake, o.overrides.noodle.as_deref().filter(|_| self.mods.noodle), o.move_offset.x, o.obstacle_width))
+        self.obstacles.get(i).is_some_and(|o| decorative_wall(o.fake, self.wall_noodle(o), o.move_offset.x, o.obstacle_width))
+    }
+
+    pub fn wall_is_non_interactable(&self, i: usize) -> bool {
+        self.obstacles.get(i).is_some_and(|o| wall_is_uninteractable(o.fake, self.wall_noodle(o)))
     }
 
     pub fn event_note(&self, event: usize) -> Option<u32> {

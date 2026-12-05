@@ -154,6 +154,11 @@ html.overlay.collapsed .orthoFullscreen.available { display: none; }
 	.hiddenObjectsText { display: none; }
 	.barButton.hiddenObjects { min-width: 40px; padding: 0; }
 }
+/* The embedded viewer can hide page controls independently of autoplay and looping. */
+html.embed-hide-ui #startPage, html.embed-hide-ui #controls, html.embed-hide-ui #corner, html.embed-hide-ui #homeButton,
+html.embed-hide-ui #settingsContainer, html.embed-hide-ui #previewPicker, html.embed-hide-ui #skipIntro,
+html.embed-hide-ui #randomReplay, html.embed-hide-ui #ctxMenu, html.embed-hide-ui .hotkey-notification { display: none !important; }
+
 /* ?stream=1 (a stream's browser source): the scene alone, no cursor */
 html.stream #controls, html.stream #homeButton, html.stream #loading, html.stream #skipIntro, html.stream #randomReplay, html.stream #previewPicker, html.stream .hotkey-notification, html.stream #ctxMenu, html.stream .orthoFullscreen { display: none !important; }
 html.stream, html.stream * { cursor: none !important; }

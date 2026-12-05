@@ -101,6 +101,8 @@ export function defaults() {
 		hideNoteSpawnEffect: false,
 		arcVisibility: 'standard',
 		saberTrailIntensity: 0.5,
+		customSaberEnabled: false,
+		customSaberUrl: '',
 		// one preset for every difficulty (the game keeps one below Expert+ and one for Expert+)
 		environmentEffects: 'all',
 		// the game's Graphics settings
@@ -115,6 +117,8 @@ export function defaults() {
 		firefoxCanvas: 'auto',
 		// 'map' or 'classic' (the JS player's own stage)
 		environment: 'map',
+		// hides the environment's Platform part (envParts' 'obj:platform') in every environment
+		hidePlatform: false,
 		// Cinema / BeatSaberTheater: the mod's PluginConfig defaults; cinemaEnvironmentOverrides is the inverse of
 		// ForceDisableEnvironmentOverrides; cinemaOffsets: ms per map hash
 		cinemaVideos: true,
@@ -131,6 +135,7 @@ export function defaults() {
 		chromaNoteColorsDisabled: false,
 		// the walls the map preview's Zen Mode keeps: 'none' (the game's), 'decor', 'all' (Chroma's Force Zen Mode Walls)
 		zenWalls: 'none',
+		lightshowMode: 'full',
 		colorOverride: false,
 		colorOverrideType: 'all',
 		colorPreset: 'thefirst',
@@ -152,6 +157,8 @@ export function defaults() {
 		// a map's settings request: 'apply' (the game's prompt accepted) or 'ignore'
 		mapSettingsOverrides: 'apply',
 		pixelRatio: 1,
+		// 0 follows the display; browser-source captures can cap rendering while audio keeps its own clock.
+		fpsLimit: 0,
 		saberWidth: 100,
 		showHud: true,
 		showFps: false,
@@ -183,7 +190,7 @@ export function defaults() {
 		cameraRotationSmoothing: 4,
 		// with Force look upright: a tilt after the levelling, in place of cameraXRotation
 		cameraUprightTilt: 0,
-		orthographicBackEnabled: document.body.clientWidth > 600,
+		orthographicBackEnabled: typeof document !== 'undefined' && (document.body?.clientWidth || 0) > 600,
 		orthographicBackFrustum: 1.4,
 		orthographicBackFar: 25,
 		orthographicRightEnabled: false,
@@ -355,6 +362,7 @@ export class Settings {
 			}
 		} catch (e) {}
 		this.page = Object.assign({}, page);
+		this.configuredKeys = new Set();
 		// {values: {key: value}, sources: {key: text}, applied}, or null
 		this.map = null;
 		this.settings = {};
@@ -513,13 +521,20 @@ export class Settings {
 		});
 	}
 
-	// An iframe's `loop` / `autoplay` params override.
+	// Embedded settings are a page layer. They notify the same consumers as UI changes without saving preferences.
+	setPage(values) {
+		for (const key of Object.keys(values)) this.configuredKeys.add(key);
+		Object.assign(this.page, values);
+		return this.relayer();
+	}
+
+	// An iframe's `loop` / `autoplay` params override unless the page configuration explicitly supplied one.
 	shouldLoopReplays() {
-		return this.iframeParam('loop', this.settings.loopReplays);
+		return this.configuredKeys.has('loopReplays') ? this.settings.loopReplays : this.iframeParam('loop', this.settings.loopReplays);
 	}
 
 	shouldAutoplayOnLoad() {
-		return this.iframeParam('autoplay', this.settings.autoplayOnLoad);
+		return this.configuredKeys.has('autoplayOnLoad') ? this.settings.autoplayOnLoad : this.iframeParam('autoplay', this.settings.autoplayOnLoad);
 	}
 
 	iframeParam(name, fallback) {

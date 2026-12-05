@@ -58,17 +58,28 @@ pub fn trail_indices_for(granularity: usize) -> Vec<u32> {
     out
 }
 
-/// Another SaberTrail following the saber (Vivify's FollowedSaberTrail): its TrailProperties (defaults 0.4 / 50 / 60),
-/// the class default _whiteSectionMaxDuration 0.1, and its blade: the followed blade's bottom plus the top / bottom
-/// offsets along the blade (every offset in the corpus is along local z).
+/// Another SaberTrail following the saber: Vivify's FollowedSaberTrail (TrailProperties defaults 0.4 / 50 / 60, the
+/// class default _whiteSectionMaxDuration 0.1, offsets along the blade) or a custom saber's. `bottom` and `top` are
+/// points in the saber's space.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TrailParams {
     pub duration: f32,
     pub sampling_frequency: f32,
     pub granularity: usize,
     pub white_section: f32,
-    pub bottom_z: f32,
-    pub top_z: f32,
+    pub bottom: Vec3,
+    pub top: Vec3,
+}
+
+/// SaberFactory's SFTrail: a snapshot per frame, `length` of them, `granularity` rows at uv y i / granularity, colors
+/// below `white_step` of it lerped from white. `bottom` and `top` (PointStart, PointEnd) are in the saber's space.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FrameTrailParams {
+    pub length: usize,
+    pub granularity: usize,
+    pub white_step: f32,
+    pub bottom: Vec3,
+    pub top: Vec3,
 }
 
 /// TrailElement.
@@ -167,9 +178,9 @@ impl Collection {
 /// Both sabers' trails at any song time.
 #[derive(Clone, Debug, Default)]
 pub struct SaberTrails {
-    /// The recorded frames' song times and each frame's world blade (bottom, top) per saber.
+    /// The recorded frames' song times and per saber the world points of its local origin, +z and +x.
     times: Vec<f32>,
-    blades: Vec<[[Vec3; 2]; 2]>,
+    frames: Vec<[[Vec3; 3]; 2]>,
     time_scale: f32,
     /// Noodle's player track: the frames' blades need the track's matrix at their time.
     heck: Option<std::sync::Arc<crate::heck::Heck>>,
@@ -191,14 +202,25 @@ struct Shape {
     cover: f32,
 }
 
-/// The blade (bottom, top) of a saber pose: local z 0 and 1.
-fn blade(p: Pose, player: Option<Mat4>) -> [Vec3; 2] {
-    let bottom = p.position;
-    let top = p.position + p.rotation * Vec3::Z;
+/// The world points of a saber pose's local origin, +z and +x: the blade is the first two.
+fn axes(p: Pose, player: Option<Mat4>) -> [Vec3; 3] {
+    let points = [p.position, p.position + p.rotation * Vec3::Z, p.position + p.rotation * Vec3::X];
     match player {
-        Some(m) => [m.transform_point3(bottom), m.transform_point3(top)],
-        None => [bottom, top],
+        Some(m) => points.map(|v| m.transform_point3(v)),
+        None => points,
     }
+}
+
+fn blade(f: &[Vec3; 3]) -> [Vec3; 2] {
+    [f[0], f[1]]
+}
+
+/// A point of the saber's space at the frame `f` ([`axes`]).
+fn saber_point(f: &[Vec3; 3], local: Vec3) -> Vec3 {
+    let z = f[1] - f[0];
+    let x = f[2] - f[0];
+    let y = z.cross(x).normalize_or_zero() * x.length();
+    f[0] + x * local.x + y * local.y + z * local.z
 }
 
 impl SaberTrails {
@@ -224,7 +246,7 @@ impl SaberTrails {
             self.smoothing = kernel.window;
             self.drawn = drawn;
             self.times.clear();
-            self.blades.clear();
+            self.frames.clear();
         }
         let no_providers = crate::heck::ProviderFrame::default();
         for k in self.times.len()..track.times.len() {
@@ -234,7 +256,7 @@ impl SaberTrails {
             let l = view.saber_pose(track, t, Tracked::Left).unwrap_or_default();
             let r = view.saber_pose(track, t, Tracked::Right).unwrap_or_default();
             self.times.push(t);
-            self.blades.push([blade(l, player), blade(r, player)]);
+            self.frames.push([axes(l, player), axes(r, player)]);
         }
     }
 
@@ -257,14 +279,14 @@ impl SaberTrails {
         let cover = if cover.is_finite() { cover.clamp(0.01, 1.0) } else { 1.0 };
         let capacity = if duration == TRAIL_DURATION { CAPACITY } else { ((SAMPLING_FREQUENCY * duration).ceil() as usize + 3).min(MAX_CAPACITY) };
         let shape = Shape { duration, capacity, sampling_frequency: SAMPLING_FREQUENCY, granularity: GRANULARITY, white_section: WHITE_SECTION_MAX_DURATION, cover };
-        self.build(hand, now, blade(pose, player), color, &shape, |b| b, out);
+        self.build(hand, now, blade(&axes(pose, player)), color, &shape, blade, out);
         true
     }
 
-    /// The trail of saber `hand` at song time `now` with the blade `modify` maps; `head` = the blade of `now` (as
-    /// mapped). SaberTrail.LateUpdate's snapshots, then SaberTrailRenderer.UpdateVertices.
+    /// The trail of saber `hand` at song time `now` with the blade `modify` maps from a frame's [`axes`]; `head` = the
+    /// blade of `now` (as mapped). SaberTrail.LateUpdate's snapshots, then SaberTrailRenderer.UpdateVertices.
     #[allow(clippy::too_many_arguments)]
-    fn build(&self, hand: usize, now: f32, head: [Vec3; 2], color: Vec4, s: &Shape, modify: impl Fn([Vec3; 2]) -> [Vec3; 2], out: &mut Vec<TrailVertex>) {
+    fn build(&self, hand: usize, now: f32, head: [Vec3; 2], color: Vec4, s: &Shape, modify: impl Fn(&[Vec3; 3]) -> [Vec3; 2], out: &mut Vec<TrailVertex>) {
         let cap = s.capacity;
         let ts = self.time_scale;
         let step = ts / s.sampling_frequency;
@@ -274,7 +296,7 @@ impl SaberTrails {
             if k == end {
                 (now, head)
             } else {
-                (self.times[k], modify(self.blades[k][hand]))
+                (self.times[k], modify(&self.frames[k][hand]))
             }
         };
         let mut c = Collection { e: [Element::default(); MAX_CAPACITY], cap, total: 0.0 };
@@ -283,7 +305,7 @@ impl SaberTrails {
         let mut j = (now / step).floor();
         let mut k = end;
         let mut filled = 1;
-        let init = modify(self.blades[0][hand]);
+        let init = modify(&self.frames[0][hand]);
         while filled < cap {
             let g = j * step;
             if g < self.times[0] {
@@ -293,7 +315,7 @@ impl SaberTrails {
                 k -= 1;
             }
             let (s1, b1) = frame_at(k);
-            let (s0, b0) = if k > 0 { (self.times[k - 1], modify(self.blades[k - 1][hand])) } else { (s1, b1) };
+            let (s0, b0) = if k > 0 { (self.times[k - 1], modify(&self.frames[k - 1][hand])) } else { (s1, b1) };
             let t = if s1 > s0 { ((s1 - g) / ts) / ((s1 - s0) / ts) } else { 0.0 };
             c.e[filled] = Element::new(b1[0] + (b0[0] - b1[0]) * t, b1[1] + (b0[1] - b1[1]) * t, g / ts);
             filled += 1;
@@ -341,8 +363,8 @@ impl SaberTrails {
         }
     }
 
-    /// Another trail following saber `hand` ([`TrailParams`]: Vivify's FollowedSaberTrail) at song time `now`, built as
-    /// the saber's own. False before the trail has data, and for a trail without a duration (nothing is drawn).
+    /// Another trail following saber `hand` ([`TrailParams`]) at song time `now`, built as the saber's own. False before
+    /// the trail has data, and for a trail without a duration (nothing is drawn).
     #[allow(clippy::too_many_arguments)]
     pub fn frame_params(&self, hand: usize, now: f32, pose: Pose, player: Option<Mat4>, color: Vec4, p: &TrailParams, out: &mut Vec<TrailVertex>) -> bool {
         out.clear();
@@ -353,12 +375,61 @@ impl SaberTrails {
         let capacity = (((p.sampling_frequency * duration).ceil() as usize) + 3).min(MAX_CAPACITY);
         // SaberTrail.Init: _whiteSectionMaxDuration = min(it, _trailDuration)
         let shape = Shape { duration, capacity, sampling_frequency: p.sampling_frequency, granularity: p.granularity, white_section: p.white_section.min(duration), cover: 1.0 };
-        // the followed blade's bottom + the offsets along it (SimpleOffsetMovementData.Modify)
-        let modify = |b: [Vec3; 2]| -> [Vec3; 2] {
-            let d = b[1] - b[0];
-            [b[0] + d * p.bottom_z, b[0] + d * p.top_z]
-        };
-        self.build(hand, now, modify(blade(pose, player)), color, &shape, modify, out);
+        let modify = |f: &[Vec3; 3]| [saber_point(f, p.bottom), saber_point(f, p.top)];
+        self.build(hand, now, modify(&axes(pose, player)), color, &shape, modify, out);
+        true
+    }
+
+    /// SaberFactory's SFTrail of saber `hand` at song time `now`, the recorded frames as the game's frames (the trail
+    /// starts at the first). `color` is the vertex color. False before the trail has data, and for fewer than two
+    /// snapshots (SFTrail then throws before writing its mesh).
+    #[allow(clippy::too_many_arguments)]
+    pub fn frame_counted(&self, hand: usize, now: f32, pose: Pose, player: Option<Mat4>, color: Vec4, p: &FrameTrailParams, out: &mut Vec<TrailVertex>) -> bool {
+        out.clear();
+        if self.times.is_empty() || p.length < 2 || p.granularity == 0 {
+            return false;
+        }
+        let points = |f: &[Vec3; 3]| [saber_point(f, p.bottom), saber_point(f, p.top)];
+        let element = |b: [Vec3; 2]| ((b[0] + b[1]) * 0.5, b[1] - b[0]);
+        let head = points(&axes(pose, player));
+        let init = points(&self.frames[0][hand]);
+        // the snapshot list, newest first: the head twice (UpdateHeadElem, RecordCurElem), the earlier frames, the
+        // data at Init; the frame `now` shows is the head's
+        let current = self.times.partition_point(|&t| t <= now).saturating_sub(1);
+        let count = (current + 3).min(p.length);
+        let mut cps: Vec<(Vec3, Vec3)> = Vec::with_capacity(p.length);
+        cps.extend([element(head), element(head)]);
+        cps.extend((0..current).rev().take(count - 2).map(|k| element(points(&self.frames[k][hand]))));
+        if cps.len() < count {
+            cps.push(element(init));
+        }
+        // control points not written since Init keep the head there, with the normal PointStart - PointEnd
+        cps.resize(p.length, ((init[0] + init[1]) * 0.5, init[0] - init[1]));
+        // Spline.RefreshSpline: every control point but the last is a segment, Dist runs along them
+        let segments = cps.len() - 1;
+        let mut dist = vec![0.0f32; segments];
+        for i in 1..segments {
+            dist[i] = dist[i - 1] + (cps[i].0 - cps[i - 1].0).length();
+        }
+        let total = dist[segments - 1];
+        let last = cps.len() - 1;
+        let around = |i: usize| [cps[i.saturating_sub(1)], cps[i], cps[(i + 1).min(last)], cps[(i + 2).min(last)]];
+        // SFTrail.TrailWidth: |PointStart - PointEnd| now
+        let half = (head[0] - head[1]).length() * 0.5;
+        for i in 0..p.granularity {
+            let u = i as f32 / p.granularity as f32;
+            // Spline.LenToSegment
+            let len = u * total;
+            let index = dist.iter().position(|&d| d >= len).unwrap_or(segments - 1);
+            let (segment, f) = if index == 0 { (0, 0.0) } else { (index - 1, ((len - dist[index - 1]) / (dist[index] - dist[index - 1])).clamp(0.0, 1.0)) };
+            let [a, b, c, d] = around(segment);
+            let position = spline(a.0, b.0, c.0, d.0, f);
+            let up = crate::umath::normalized(spline(a.1, b.1, c.1, d.1, f));
+            let col = if u < p.white_step { Vec4::ONE + (color - Vec4::ONE) * (u / p.white_step) } else { color };
+            out.push(TrailVertex { position: position + up * half, uv: Vec2::new(0.0, u), color: col });
+            out.push(TrailVertex { position, uv: Vec2::new(0.5, u), color: col });
+            out.push(TrailVertex { position: position - up * half, uv: Vec2::new(1.0, u), color: col });
+        }
         true
     }
 }
@@ -377,8 +448,8 @@ mod tests {
     /// A blade moving along +x at 1 m/s (bottom at y 1, the tip 1 m ahead in z), 90 frames a second for 2 s.
     fn sweep() -> SaberTrails {
         let times: Vec<f32> = (0..180).map(|k| k as f32 / 90.0).collect();
-        let blades = times.iter().map(|&t| [[Vec3::new(t, 1.0, 0.0), Vec3::new(t, 1.0, 1.0)]; 2]).collect();
-        SaberTrails { times, blades, time_scale: 1.0, ..Default::default() }
+        let frames = times.iter().map(|&t| [[Vec3::new(t, 1.0, 0.0), Vec3::new(t, 1.0, 1.0), Vec3::new(t + 1.0, 1.0, 0.0)]; 2]).collect();
+        SaberTrails { times, frames, time_scale: 1.0, ..Default::default() }
     }
 
     #[test]
@@ -416,12 +487,12 @@ mod tests {
         let pose = crate::replay::Pose { position: Vec3::new(now, 1.0, 0.0), rotation: glam::Quat::IDENTITY };
         let (mut a, mut b) = (Vec::new(), Vec::new());
         // the saber's own trail's parameters (120 Hz, 45 rows, 0.03 s white, the whole blade) give its rows exactly
-        let own = TrailParams { duration: TRAIL_DURATION, sampling_frequency: SAMPLING_FREQUENCY, granularity: GRANULARITY, white_section: WHITE_SECTION_MAX_DURATION, bottom_z: 0.0, top_z: 1.0 };
+        let own = TrailParams { duration: TRAIL_DURATION, sampling_frequency: SAMPLING_FREQUENCY, granularity: GRANULARITY, white_section: WHITE_SECTION_MAX_DURATION, bottom: Vec3::ZERO, top: Vec3::Z };
         assert!(t.frame(0, now, pose, None, Vec4::ONE, &mut a));
         assert!(t.frame_params(0, now, pose, None, Vec4::ONE, &own, &mut b));
         assert_eq!(a, b);
         // Vivify's defaults: 60 rows over 50 Hz snapshots; offsets along the blade (0.1 .. 1.1)
-        let p = TrailParams { duration: 0.2, sampling_frequency: 100.0, granularity: 60, white_section: 0.1, bottom_z: 0.1, top_z: 1.1 };
+        let p = TrailParams { duration: 0.2, sampling_frequency: 100.0, granularity: 60, white_section: 0.1, bottom: Vec3::new(0.0, 0.0, 0.1), top: Vec3::new(0.0, 0.0, 1.1) };
         assert!(t.frame_params(0, now, pose, None, Vec4::ONE, &p, &mut b));
         assert_eq!(b.len(), 180);
         // the head row spans z 0.1 .. 1.1 (tip side first)
@@ -429,6 +500,42 @@ mod tests {
         assert_eq!(trail_indices_for(60).len(), 59 * 12);
         // no duration: nothing drawn
         assert!(!t.frame_params(0, now, pose, None, Vec4::ONE, &TrailParams { duration: 0.0, ..p }, &mut b));
+        // points off the blade follow the saber's rotation: local +y is world +y here
+        let side = TrailParams { bottom: Vec3::new(0.0, 0.2, 0.5), top: Vec3::new(0.0, 0.2, 1.0), ..p };
+        assert!(t.frame_params(0, now, pose, None, Vec4::ONE, &side, &mut b));
+        assert!((b[0].position - Vec3::new(now, 1.2, 1.0)).length() < 1e-5 && (b[2].position - Vec3::new(now, 1.2, 0.5)).length() < 1e-5, "{:?} {:?}", b[0].position, b[2].position);
+    }
+
+    #[test]
+    fn counted_trail_spans_its_frames() {
+        let t = sweep();
+        // the frame at 1.5 s is frame 135; 16 snapshots: the head twice, then frames 134 .. 121
+        let now = 135.0 / 90.0;
+        let pose = crate::replay::Pose { position: Vec3::new(now, 1.0, 0.0), rotation: glam::Quat::IDENTITY };
+        let p = FrameTrailParams { length: 16, granularity: 70, white_step: 0.0, bottom: Vec3::ZERO, top: Vec3::Z };
+        let mut v = Vec::new();
+        assert!(t.frame_counted(0, now, pose, None, Vec4::new(0.5, 0.25, 1.0, 1.0), &p, &mut v));
+        assert_eq!(v.len(), 210);
+        // the head row: PointEnd side (uv x 0) at the tip, the center, PointStart side (uv x 1) at the base
+        assert!((v[0].position - Vec3::new(now, 1.0, 1.0)).length() < 1e-5 && (v[2].position - Vec3::new(now, 1.0, 0.0)).length() < 1e-5);
+        assert_eq!((v[0].uv, v[3].uv.y), (Vec2::new(0.0, 0.0), 1.0 / 70.0));
+        // the last control point (frame 121) only shapes the spline: the segments end at frame 122, 13 frames behind
+        // the head, and the rows a row short of that
+        let tail = v[v.len() - 2].position.x;
+        let span = 13.0 / 90.0;
+        assert!((now - tail - span * 69.0 / 70.0).abs() < 2e-3, "{}", now - tail);
+        assert!(v.iter().all(|x| x.color == Vec4::new(0.5, 0.25, 1.0, 1.0)));
+        // the white step lerps the head rows from white
+        let white = FrameTrailParams { white_step: 0.02, ..p };
+        assert!(t.frame_counted(0, now, pose, None, Vec4::new(0.5, 0.25, 1.0, 1.0), &white, &mut v));
+        assert_eq!(v[0].color, Vec4::ONE);
+        assert!(v[3].color.x > 0.5 && v[3].color.x < 1.0 && v[6].color == Vec4::new(0.5, 0.25, 1.0, 1.0));
+        // shortly after the first frame the snapshots behind it are the data at Init
+        let early = crate::replay::Pose { position: Vec3::new(2.0 / 90.0, 1.0, 0.0), rotation: glam::Quat::IDENTITY };
+        assert!(t.frame_counted(0, 2.0 / 90.0, early, None, Vec4::ONE, &p, &mut v));
+        assert!(v.iter().all(|x| x.position.x >= -1e-6 && x.position.x <= 2.0 / 90.0 + 1e-6));
+        // a single snapshot: nothing
+        assert!(!t.frame_counted(0, now, pose, None, Vec4::ONE, &FrameTrailParams { length: 1, ..p }, &mut v));
     }
 
     #[test]

@@ -48,3 +48,9 @@ impl Converter {
         Ok(c.finish(android.as_deref(), &now))
     }
 }
+
+
+#[wasm_bindgen]
+pub fn convert_saber(bytes: &[u8]) -> Result<Vec<u8>, JsValue> {
+    bsr_vivify::saber::convert(bytes, &|| performance_now()).map_err(|e| JsValue::from_str(&e))
+}

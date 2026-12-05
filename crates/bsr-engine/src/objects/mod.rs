@@ -15,7 +15,8 @@ use bsr_game::beat_lines::{BeatLineParams, BeatLineState, BeatLines};
 use bsr_game::debris::{DebrisState, NoteDebrisSpawner};
 use bsr_game::floor_tiles::{FloorTileParams, FloorTiles, TileState};
 use bsr_game::lights::scheme::gamma_to_linear;
-use bsr_game::saber_trail::{SaberTrails, TrailVertex};
+use bsr_game::saber_trail::{FrameTrailParams, SaberTrails, TrailParams, TrailVertex};
+use bsr_vivify::pack::{SaberTrailKind, TrailColor};
 use bsr_game::{ArcMesh, ArcPath, FrameState, GameplayType};
 use bytemuck::{Pod, Zeroable};
 use colors::ObjectColors;
@@ -485,7 +486,9 @@ pub mod hidden {
     pub const HEADSET: u32 = 64;
     /// bsr_game::level::decorative_wall: fake, Noodle-uninteractable, wholly outside the grid.
     pub const DECOR_WALLS: u32 = 128;
-    pub const ALL: u32 = 255;
+    /// Every wall that can interact with the player, including walls outside the four lanes.
+    pub const INTERACTABLE_WALLS: u32 = 256;
+    pub const ALL: u32 = 511;
 
     use bsr_game::timerow::GameplayType;
 
@@ -616,6 +619,9 @@ pub struct ObjectRenderer {
     /// `vivify_objects` for the Vivify renderer.
     pub vivify: Option<std::sync::Arc<crate::vivify::ObjectSkins>>,
     pub vivify_objects: Vec<crate::vivify::SkinnedObject>,
+    pub custom_sabers: Option<std::sync::Arc<crate::vivify::ObjectSkins>>,
+    pub custom_saber_objects: Vec<crate::vivify::SkinnedObject>,
+    pub custom_saber_trails: Vec<crate::vivify::SkinnedTrail>,
     /// The parts an extension module draws instead: sabers and trails per hand, note parts per color, bombs, the
     /// headset.
     pub ext_hide: bsr_ext::HideVanilla,
@@ -676,8 +682,25 @@ pub struct ObjectRenderer {
 /// FullTrail (SlashTrail _MainTex): 128² RGB24 sRGB, one level, texels in Unity's storage order.
 const FULL_TRAIL: &[u8] = include_bytes!("full_trail.rgb");
 const FULL_TRAIL_SIZE: u32 = 128;
-/// Both trails' vertices, two vec4s each.
-const TRAIL_BUFFER_VERTICES: usize = 2 * bsr_game::saber_trail::VERTICES;
+/// The vertices of a trail drawn with the game's program (trail.wgsl TRAIL_VERTICES): the rows of the longest,
+/// SaberFactory's fallback trail, × 3.
+const TRAIL_VERTICES: usize = 70 * 3;
+/// The trails a frame draws with the game's program at most.
+const TRAIL_SLOTS: usize = 8;
+/// The game-program trails' vertices, two vec4s each.
+const TRAIL_BUFFER_VERTICES: usize = TRAIL_SLOTS * TRAIL_VERTICES;
+
+/// Appends a trail's rows to the game-program trails' staging (padded to its slot); false when the slots are full.
+fn stage_trail(staging: &mut Vec<[f32; 8]>, rows: &[TrailVertex]) -> bool {
+    if staging.len() + TRAIL_VERTICES > TRAIL_BUFFER_VERTICES {
+        return false;
+    }
+    for k in 0..TRAIL_VERTICES {
+        let v = rows.get(k).copied().unwrap_or_default();
+        staging.push([v.position.x, v.position.y, v.position.z, v.uv.y, v.color.x, v.color.y, v.color.z, v.color.w]);
+    }
+    true
+}
 
 fn texture_entry(binding: u32, dim: wgpu::TextureViewDimension) -> wgpu::BindGroupLayoutEntry {
     wgpu::BindGroupLayoutEntry {
@@ -1131,6 +1154,9 @@ impl ObjectRenderer {
             fixed_random: None,
             vivify: None,
             vivify_objects: Vec::new(),
+            custom_sabers: None,
+            custom_saber_objects: Vec::new(),
+            custom_saber_trails: Vec::new(),
             ext_hide: Default::default(),
             ext_on: false,
             ext_frame: None,
@@ -1162,7 +1188,7 @@ impl ObjectRenderer {
             cut_infos: Vec::new(),
             debris_states: Vec::new(),
             trails: None,
-            trail_rows: Vec::with_capacity(bsr_game::saber_trail::VERTICES),
+            trail_rows: Vec::with_capacity(TRAIL_VERTICES),
             trail_staging: Vec::with_capacity(TRAIL_BUFFER_VERTICES),
             trail_buffer: Self::buffer(device, "saber trails", TRAIL_BUFFER_VERTICES * 32),
             _trail_texture: trail_texture,
@@ -1177,6 +1203,7 @@ impl ObjectRenderer {
 
     /// Loads the objects asset file (`objects.bsobj`, already inflated).
     pub fn load_assets(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, bytes: &[u8]) -> Result<AssetStats, String> {
+        let revision = crate::shared_assets::content_revision(device, bytes);
         let (assets, blob) = ObjectAssets::read(bytes).map_err(|e| e.to_string())?;
         let mut stats = AssetStats { meshes: assets.meshes.len(), textures: assets.textures.len(), ..Default::default() };
         let vr = assets.vertex_range;
@@ -1186,8 +1213,8 @@ impl ObjectRenderer {
         let mut indices = blob[ir.0 as usize..(ir.0 + ir.1) as usize].to_vec();
         indices.resize(indices.len().div_ceil(4) * 4, 0);
         stats.vertex_bytes = vertices.len();
-        let vertex_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("object vertices"), contents: vertices, usage: wgpu::BufferUsages::VERTEX });
-        let index_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some("object indices"), contents: &indices, usage: wgpu::BufferUsages::INDEX });
+        let vertex_buffer = crate::shared_assets::buffer(device, "object vertices", vertices, wgpu::BufferUsages::VERTEX);
+        let index_buffer = crate::shared_assets::buffer(device, "object indices", &indices, wgpu::BufferUsages::INDEX);
         let mut meshes = HashMap::new();
         for (id, name) in MESH_NAMES {
             let m = assets.mesh(name).ok_or_else(|| format!("objects asset: no mesh {name}"))?;
@@ -1205,26 +1232,29 @@ impl ObjectRenderer {
                 Dimension::Cube => (wgpu::TextureDimension::D2, 6),
                 Dimension::D2 => (wgpu::TextureDimension::D2, 1),
             };
-            let tex = device.create_texture(&wgpu::TextureDescriptor {
-                label: Some(name),
-                size: wgpu::Extent3d { width: l0.width, height: l0.height, depth_or_array_layers: layers },
-                mip_level_count: t.levels.len() as u32,
-                sample_count: 1,
-                dimension,
-                format,
-                usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
-                view_formats: &[],
+            let tex = crate::shared_assets::texture(device, revision, name, t.levels.iter().map(|l| l.size as usize).sum(), || {
+                let tex = device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some(name),
+                    size: wgpu::Extent3d { width: l0.width, height: l0.height, depth_or_array_layers: layers },
+                    mip_level_count: t.levels.len() as u32,
+                    sample_count: 1,
+                    dimension,
+                    format,
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+                    view_formats: &[],
+                });
+                for (mip, l) in t.levels.iter().enumerate() {
+                    let data = &blob[l.offset as usize..(l.offset + l.size) as usize];
+                    stats.texture_bytes += data.len();
+                    queue.write_texture(
+                        wgpu::TexelCopyTextureInfo { texture: &tex, mip_level: mip as u32, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
+                        data,
+                        wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(l.width * t.bytes_per_texel()), rows_per_image: Some(l.height) },
+                        wgpu::Extent3d { width: l.width, height: l.height, depth_or_array_layers: l.layers },
+                    );
+                }
+                tex
             });
-            for (mip, l) in t.levels.iter().enumerate() {
-                let data = &blob[l.offset as usize..(l.offset + l.size) as usize];
-                stats.texture_bytes += data.len();
-                queue.write_texture(
-                    wgpu::TexelCopyTextureInfo { texture: &tex, mip_level: mip as u32, origin: wgpu::Origin3d::ZERO, aspect: wgpu::TextureAspect::All },
-                    data,
-                    wgpu::TexelCopyBufferLayout { offset: 0, bytes_per_row: Some(l.width * t.bytes_per_texel()), rows_per_image: Some(l.height) },
-                    wgpu::Extent3d { width: l.width, height: l.height, depth_or_array_layers: l.layers },
-                );
-            }
             let view_dim = match t.dimension {
                 Dimension::D3 => wgpu::TextureViewDimension::D3,
                 Dimension::Cube => wgpu::TextureViewDimension::Cube,
@@ -1694,6 +1724,8 @@ impl ObjectRenderer {
         self.side_draws.clear();
         self.instances.clear();
         self.vivify_objects.clear();
+        self.custom_saber_objects.clear();
+        self.custom_saber_trails.clear();
         self.vivify_trails.clear();
         self.wall_spawn.clear();
         self.wall_range = 0..0;
@@ -1994,8 +2026,15 @@ impl ObjectRenderer {
             )
         };
         let scheme_wall = wall_colors(colors.obstacle);
-        let wall_bits = hidden_kinds & (hidden::WALLS | hidden::DECOR_WALLS);
-        let wall_hidden = |o: &bsr_game::ObstacleState| wall_bits != 0 && hidden_kinds & (if level.wall_is_decorative(o.obstacle as usize) { hidden::DECOR_WALLS } else { hidden::WALLS }) != 0;
+        let wall_bits = hidden_kinds & (hidden::WALLS | hidden::DECOR_WALLS | hidden::INTERACTABLE_WALLS);
+        let wall_hidden = |o: &bsr_game::ObstacleState| {
+            if wall_bits == 0 {
+                return false;
+            }
+            let i = o.obstacle as usize;
+            (wall_bits & hidden::INTERACTABLE_WALLS != 0 && !level.wall_is_non_interactable(i))
+                || wall_bits & (if level.wall_is_decorative(i) { hidden::DECOR_WALLS } else { hidden::WALLS }) != 0
+        };
         for o in frame.obstacles.iter().filter(|o| !wall_hidden(o)) {
             if self.only_walls.is_some_and(|(a, b)| o.obstacle < a || o.obstacle > b) {
                 continue;
@@ -2123,12 +2162,23 @@ impl ObjectRenderer {
             });
         }
         for (hand, (pose, color)) in hands.into_iter().enumerate() {
-            if hidden_kinds & hidden::SABERS != 0 || self.ext_hide.sabers[hand] {
+            if hidden_kinds & hidden::SABERS != 0 || (self.custom_sabers.as_ref().is_none_or(|s| !s.owns_saber(hand, frame.song_time)) && self.ext_hide.sabers[hand]) {
                 continue;
             }
             let saber = player * Mat4::from_rotation_translation(pose.rotation, pose.position);
+            let map_owned = self.vivify.as_ref().is_some_and(|s| s.owns_saber(hand, frame.song_time));
             if let Some(skins) = &self.vivify {
-                if skins.saber(hand, saber, linear(color), frame.song_time, &mut self.vivify_objects) {
+                if skins.saber(hand, saber, linear(color), frame.song_time, &mut self.vivify_objects) { continue; }
+            }
+            if let Some(skins) = self.custom_sabers.as_ref().filter(|_| !map_owned) {
+                let c = linear(color);
+                let first = self.custom_saber_objects.len();
+                let w = self.viewer.saber_width;
+                if skins.saber(hand, saber * Mat4::from_scale(Vec3::new(w, w, 1.0)), c, frame.song_time, &mut self.custom_saber_objects) {
+                    let other = linear(hands[1 - hand].1);
+                    for object in &mut self.custom_saber_objects[first..] {
+                        object.mpb.push(("_OtherColor", other));
+                    }
                     continue;
                 }
             }
@@ -2165,7 +2215,7 @@ impl ObjectRenderer {
         if !hd {
             let start = self.instances.len() as u32;
             for (hand, (pose, color)) in hands.into_iter().enumerate() {
-                if hidden_kinds & hidden::SABERS != 0 || self.ext_hide.sabers[hand] || self.vivify.as_ref().is_some_and(|s| s.hides_saber(hand, frame.song_time)) {
+                if hidden_kinds & hidden::SABERS != 0 || (self.custom_sabers.as_ref().is_none_or(|s| !s.owns_saber(hand, frame.song_time)) && self.ext_hide.sabers[hand]) || self.vivify.as_ref().filter(|s| s.owns_saber(hand, frame.song_time)).or(self.custom_sabers.as_ref()).is_some_and(|s| s.hides_saber(hand, frame.song_time)) {
                     continue;
                 }
                 let w = self.viewer.saber_width;
@@ -2186,43 +2236,110 @@ impl ObjectRenderer {
         // Saber trails: SaberModelController.Init's (color · trailTintColor white).linear. SiraUtil's SetColor writes a
         // Chroma recolor as the gamma color with the old alpha; the intended linear color is kept here.
         let mut trail_bytes = 0;
-        // a Vivify map that sets the saber trails wins over the viewer's trail styles (hidden trails stay hidden)
-        let vivify_trails = self.vivify.as_ref().is_some_and(|s| s.sets_trails());
+        let custom_trails = self.custom_sabers.as_ref().and_then(|s| s.custom_trails.as_ref());
+        // a Vivify map that sets the saber trails, or a custom saber, wins over the viewer's trail styles (hidden trails
+        // stay hidden)
+        let vivify_trails = self.vivify.as_ref().is_some_and(|s| s.sets_trails()) || custom_trails.is_some();
         let (trail_duration, trail_cover) = if vivify_trails { (bsr_game::saber_trail::TRAIL_DURATION, 1.0) } else { (self.viewer.trail_duration, self.viewer.trail_cover) };
         if let Some(t) = self.trails.as_ref().filter(|_| (self.show_trails || (vivify_trails && self.trail_styled)) && hidden_kinds & hidden::SABERS == 0) {
             self.trail_staging.clear();
-            let mut any = false;
+            let (now, player) = (frame.song_time, frame.player);
+            let game_kind = if self.post_process_enabled { Kind::SaberTrail } else { Kind::SaberTrailLW };
+            // the trails drawn with the game's program, in staging order: (kind, rows)
+            let mut game_trails: Vec<(Kind, usize)> = Vec::new();
             for (hand, (pose, color)) in hands.into_iter().enumerate() {
                 let mut c = linear(color);
                 // the viewer's trail intensity (exact at the default 1)
                 c[3] *= self.viewer.trail_alpha;
-                // Vivify's FollowedSaberTrails; the saber's own trail is off when the trail list has no null pool
                 let mut own = true;
-                if let Some(skins) = &self.vivify {
-                    let (custom, hide) = skins.trails(hand, frame.song_time);
+                if let Some(skins) = self.vivify.as_ref().filter(|s| s.owns_trail(hand, now)) {
+                    // Vivify's FollowedSaberTrails; the saber's own trail is off when the trail list has no null pool
+                    let (list, hide) = skins.trails(hand, now);
                     own = !hide;
-                    for (material, params) in custom {
+                    for (material, params) in list {
                         let mut rows = Vec::new();
-                        if t.frame_params(hand, frame.song_time, pose, frame.player, Vec4::from_array(c), &params, &mut rows) {
-                            self.vivify_trails.push(crate::vivify::SkinnedTrail { hand, material, granularity: params.granularity, rows, color: c });
+                        if t.frame_params(hand, now, pose, player, Vec4::from_array(c), &params, &mut rows) {
+                            self.vivify_trails.push(crate::vivify::SkinnedTrail { hand, slot: 0, material, granularity: params.granularity, rows, mpb: vec![("_Color", c)] });
+                        }
+                    }
+                } else if let Some(list) = custom_trails {
+                    own = false;
+                    let w = self.viewer.saber_width;
+                    let scale = Vec3::new(w, w, 1.0);
+                    for (slot, trail) in list[hand].iter().enumerate() {
+                        let (bottom, top) = (trail.bottom * scale, trail.top * scale);
+                        let mut rows = Vec::new();
+                        let mut mpb = Vec::new();
+                        let drawn = match &trail.kind {
+                            // SFTrail: the saber color as set (gamma) is the vertex color; the material's _Color stays
+                            SaberTrailKind::Frames { length, granularity, white_step } => {
+                                let raw = Vec4::new(color[0], color[1], color[2], color[3] * self.viewer.trail_alpha);
+                                let p = FrameTrailParams { length: *length as usize, granularity: *granularity as usize, white_step: *white_step, bottom, top };
+                                t.frame_counted(hand, now, pose, player, raw, &p, &mut rows)
+                            }
+                            // CustomSaberTrail: the trail color (gamma) is the vertex color and the material's color;
+                            // ColorVisuals adds _OtherColor from the swapped saber colors
+                            SaberTrailKind::Timed { duration, white_section, color: source, multiplier } => {
+                                let pick = |swap: usize| {
+                                    let base = match source {
+                                        TrailColor::Saber(s) => hands[(s ^ swap) & 1].1,
+                                        TrailColor::Fixed(f) => *f,
+                                    };
+                                    Vec4::from_array(base) * Vec4::from_array(*multiplier)
+                                };
+                                let own_color = pick(0);
+                                mpb.push(("_Color", linear(own_color.to_array())));
+                                if trail.other_color {
+                                    mpb.push(("_OtherColor", linear(pick(1).to_array())));
+                                }
+                                let p = TrailParams {
+                                    duration: *duration,
+                                    sampling_frequency: bsr_game::saber_trail::SAMPLING_FREQUENCY,
+                                    granularity: bsr_game::saber_trail::GRANULARITY,
+                                    white_section: *white_section,
+                                    bottom,
+                                    top,
+                                };
+                                let drawn = t.frame_params(hand, now, pose, player, own_color * Vec4::new(1.0, 1.0, 1.0, self.viewer.trail_alpha), &p, &mut rows);
+                                // CustomModels crops the trail's uv y at 0.98
+                                for r in &mut rows {
+                                    r.uv.y = r.uv.y.min(0.98);
+                                }
+                                drawn
+                            }
+                        };
+                        if !drawn {
+                            continue;
+                        }
+                        match trail.material {
+                            Some(material) => {
+                                let granularity = crate::vivify::custom_trail_rows(&trail.kind);
+                                self.custom_saber_trails.push(crate::vivify::SkinnedTrail { hand, slot, material, granularity, rows, mpb });
+                            }
+                            None => {
+                                // the game's trail material; CustomModels skips the trail's ConditionalMaterialSwitcher:
+                                // the PC material
+                                let kind = if matches!(trail.kind, SaberTrailKind::Timed { .. }) { Kind::SaberTrail } else { game_kind };
+                                if stage_trail(&mut self.trail_staging, &rows) {
+                                    game_trails.push((kind, rows.len() / 3));
+                                }
+                            }
                         }
                     }
                 }
                 // the viewer's trail length and width (the game's by default)
-                let ok = own && !self.ext_hide.trails[hand] && t.frame_styled(hand, frame.song_time, pose, frame.player, Vec4::from_array(c), trail_duration, trail_cover, &mut self.trail_rows);
-                any |= ok;
-                for k in 0..bsr_game::saber_trail::VERTICES {
-                    let v = self.trail_rows.get(k).filter(|_| ok).copied().unwrap_or_default();
-                    self.trail_staging.push([v.position.x, v.position.y, v.position.z, v.uv.y, v.color.x, v.color.y, v.color.z, v.color.w]);
+                if own && !self.ext_hide.trails[hand] && t.frame_styled(hand, now, pose, player, Vec4::from_array(c), trail_duration, trail_cover, &mut self.trail_rows) && stage_trail(&mut self.trail_staging, &self.trail_rows) {
+                    game_trails.push((game_kind, self.trail_rows.len() / 3));
                 }
             }
-            if any {
+            if !game_trails.is_empty() {
                 let bytes: &[u8] = bytemuck::cast_slice(&self.trail_staging);
                 queue.write_buffer(&self.trail_buffer, 0, bytes);
                 trail_bytes = bytes.len();
-                let segments = bsr_game::saber_trail::GRANULARITY as u32 - 1;
-                let kind = if self.post_process_enabled { Kind::SaberTrail } else { Kind::SaberTrailLW };
-                self.draws.push(DrawCmd { kind, mesh: None, vertices: segments * 12, instances: 0..2 });
+                for (k, (kind, rows)) in game_trails.into_iter().enumerate() {
+                    let segments = rows.min(TRAIL_VERTICES / 3).saturating_sub(1) as u32;
+                    self.draws.push(DrawCmd { kind, mesh: None, vertices: segments * 12, instances: k as u32..k as u32 + 1 });
+                }
             }
         }
 

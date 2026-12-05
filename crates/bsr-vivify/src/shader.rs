@@ -82,14 +82,26 @@ pub fn platform_blobs(shader: &Value) -> Result<Vec<PlatformBlob>, Error> {
         let mut entries = Vec::new();
         if let Some(seg0) = segments.first() {
             let mut r = Reader::new(seg0, false);
-            let count = r.i32()?;
-            for _ in 0..count {
-                let off = r.i32()? as usize;
-                let len = r.i32()? as usize;
-                // 2019.3+: a segment index per entry
-                let seg = r.i32()? as usize;
-                entries.push((off, len, seg));
-            }
+            let count = r.u32()? as usize;
+            // Before 2019.3 each entry has just offset + length; later writers add a segment index. Validate both
+            // layouts against the decoded segments, so older Unity bundles use the ordinary shader translator too.
+            let table = |stride: usize| -> Option<Vec<(usize, usize, usize)>> {
+                let end = count.checked_mul(stride)?.checked_add(4)?;
+                if end > seg0.len() { return None; }
+                let mut r = Reader::new(seg0, false);
+                r.skip(4).ok()?;
+                let mut entries = Vec::with_capacity(count);
+                for _ in 0..count {
+                    let off = r.u32().ok()? as usize;
+                    let len = r.u32().ok()? as usize;
+                    let seg = if stride == 12 { r.u32().ok()? as usize } else { 0 };
+                    if seg == 0 && off < end { return None; }
+                    segments.get(seg)?.get(off..off.checked_add(len)?)?;
+                    entries.push((off, len, seg));
+                }
+                Some(entries)
+            };
+            entries = table(12).or_else(|| table(8)).ok_or_else(|| Error::Format("invalid shader subprogram table".into()))?;
         }
         out.push(PlatformBlob { platform, entries, segments });
     }

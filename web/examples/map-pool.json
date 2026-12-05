@@ -1,0 +1,25 @@
+{
+  "version": 1,
+  "settings": {
+    "fpsLimit": 60,
+    "pixelRatio": 0.75,
+    "mirrorQuality": "off",
+    "pauseOnUnfocus": false,
+    "autoplayRandomScore": false
+  },
+  "view": {"hideUI": true, "camera": {"mode": "free"}},
+  "showcase": {
+    "mode": "lightshow",
+    "loop": true,
+    "maps": [
+      {
+        "source": {"hash": "547697D4B7139C67E9823B7AF6C7F9BC8C31B0EC"},
+        "difficulty": "ExpertPlus",
+        "mode": "Standard",
+        "start": 10,
+        "duration": 15
+      }
+    ]
+  },
+  "transport": {"playing": true, "volume": 0.5}
+}

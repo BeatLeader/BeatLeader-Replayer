@@ -440,6 +440,7 @@ pub struct Player {
     /// slices.
     vivify: Option<(bsr_game::vivify::VivifyShow, bsr_engine::vivify::Request)>,
     vivify_load: Option<Box<bsr_engine::vivify::VivifyLoad>>,
+    saber_load: Option<Box<bsr_engine::vivify::VivifyLoad>>,
     /// The song time of the last frame: the time the Vivify load's first frame shows (its pipelines gate it).
     vivify_time: f32,
     chroma: bsr_game::ChromaSettings,
@@ -620,8 +621,13 @@ impl Player {
     /// The player on `gpu`, drawing frames of `format` (an sRGB one: the frame is the game's 8-bit sRGB LDR target).
     /// The first player's `hooks` are kept.
     pub fn new(gpu: Gpu, format: wgpu::TextureFormat, hooks: Hooks) -> Player {
+        Self::new_with_samples(gpu, format, hooks, 4)
+    }
+
+    /// A player on a shared device, with the initial antialiasing chosen by its host.
+    pub fn new_with_samples(gpu: Gpu, format: wgpu::TextureFormat, hooks: Hooks, samples: u32) -> Player {
         set_hooks(hooks);
-        let renderer = Box::new(Renderer::new(&gpu.device, &gpu.queue, format));
+        let renderer = Box::new(Renderer::new_with_samples(&gpu.device, &gpu.queue, format, samples));
         Player {
             gpu,
             renderer,
@@ -662,6 +668,7 @@ impl Player {
             capture_freeze: None,
             vivify: None,
             vivify_load: None,
+            saber_load: None,
             vivify_time: 0.0,
             chroma: bsr_game::ChromaSettings::default(),
             preview: None,
@@ -1074,6 +1081,7 @@ impl Player {
         let preset = match preset {
             1 => EffectsFilter::StrobeFilter,
             2 => EffectsFilter::NoEffects,
+            3 => EffectsFilter::Off,
             _ => EffectsFilter::AllEffects,
         };
         if preset == self.effects_filter {
@@ -1677,6 +1685,10 @@ impl Player {
                 }
             }
         }
+        if let Some(v) = &mut self.renderer.custom_sabers {
+            if let Some(s) = &self.session { v.set_tracks(s.game.level(), s.game.track_frame(), time as f32); }
+            if v.hold(&self.gpu.device, time as f32) { return Ok(false); }
+        }
         // after a seek, pipelines the new time needs still compiling: the canvas keeps its last frame until they are made
         if self.renderer.vivify.as_mut().is_some_and(|v| v.hold(&self.gpu.device, time as f32)) {
             return Ok(false);
@@ -2076,6 +2088,18 @@ impl Player {
         c.fov_y = fov.clamp(10.0, 150.0);
     }
 
+    /// The recorded head camera, including the player track, without POV smoothing or offsets.
+    pub fn recorded_camera(&self) -> Option<bsr_engine::Camera> {
+        let s = self.session.as_ref()?;
+        let mut camera = self.renderer.camera;
+        let head = s.frame.head;
+        (camera.position, camera.rotation) = match s.frame.player {
+            Some(p) => (p.transform_point3(head.position), bsr_game::noodle::matrix_rotation(&p) * head.rotation),
+            None => (head.position, head.rotation),
+        };
+        Some(camera)
+    }
+
     /// The camera now: [x, y, z, yaw, pitch, fov] (yaw / pitch of its forward axis, degrees).
     pub fn camera_pose(&self) -> Vec<f32> {
         let c = &self.renderer.camera;
@@ -2374,7 +2398,7 @@ impl Player {
     }
 
     /// Begins a map preview session in the game's Zen Mode: no note, bomb, chain or arc; `walls`: 0 none (the game's
-    /// Zen), 1 the decorative ones only, 2 all (Chroma's Force Zen Mode Walls). The stand-in player's frames are
+    /// Zen), 1 the decorative ones only, 2 all (Chroma's Force Zen Mode Walls), 3 strictly non-interactable walls. The stand-in player's frames are
     /// [`Player::start_preview`]'s. A change of the mode or the walls is a new session ([`Player::swap_replay`]).
     pub fn start_preview_zen(&mut self, walls: u32) -> Result<bool, Error> {
         self.start_preview_with(false, Some(bsr_game::preview::ZenMode { walls: bsr_game::preview::ZenWalls::from_code(walls) }))
@@ -2437,7 +2461,7 @@ impl Player {
     }
 
     /// The viewer's object switches (draw-only: 1 notes, 2 bombs, 4 chains, 8 arcs, 16 walls in the grid, 32 sabers and
-    /// their trails, 64 the headset, 128 the decorative walls): the kinds left out of every view from the next frame,
+    /// their trails, 64 the headset, 128 the decorative walls, 256 every potentially interactable wall): the kinds left out of every view from the next frame,
     /// with their own visuals. The session plays on underneath (cuts, sounds, scores, the environment's reactions).
     /// 0 = everything drawn; kept across sessions.
     pub fn set_hidden_objects(&mut self, hidden: u32) {
@@ -2808,6 +2832,42 @@ impl Player {
         inc.map.set_complete();
         inc.track_song();
         Ok(())
+    }
+
+    /// Locally converted custom saber visuals; the map's own Vivify renderer stays independent.
+    pub fn saber_begin(&mut self, bytes: Vec<u8>) -> Result<(), Error> {
+        use bsr_game::vivify::{AssignEvent, PrefabSlot, VivifyShow};
+        let pack = bsr_engine::vivify::Pack::from_vec(bytes).map_err(|e| Error::new(&e))?;
+        let info = pack.tables.saber.as_ref().ok_or_else(|| Error::new("pack is not a custom saber"))?;
+        let mut show = VivifyShow::default();
+        for asset in &info.auxiliary {
+            show.prefabs.push(bsr_game::vivify::PrefabEvent { time: 0.0, asset: asset.clone(), id: None, tracks: Vec::new(), transform: Default::default(), destroyed: None });
+        }
+        // the trails are the renderer's custom trails; a hand without a model keeps the game's saber
+        for (hand, slot) in [PrefabSlot::SaberA, PrefabSlot::SaberB].into_iter().enumerate() {
+            if let Some(side) = &info.sides[hand] {
+                show.assigns.push(AssignEvent { time: 0.0, ord: hand as u32, slot, tracks: Vec::new(), asset: Some(side.clone()), single: true, trail: None });
+            }
+        }
+        self.saber_load = Some(Box::new(bsr_engine::vivify::VivifyLoad::new(&self.gpu.device, &self.gpu.queue, show, pack, &self.renderer)));
+        Ok(())
+    }
+
+    pub fn saber_step(&mut self, ms: f64) -> Result<u32, Error> {
+        let load = self.saber_load.as_mut().ok_or_else(|| Error::new("no custom saber loading"))?;
+        load.set_time(self.vivify_time);
+        let clock = Clock::new();
+        if !load.step(&self.gpu.device, &self.gpu.queue, self.renderer.async_pipelines(), &|| clock.elapsed(), ms) { return Ok(if load.waiting() { 1 } else { 0 }); }
+        let renderer = self.saber_load.take().unwrap().finish();
+        if !renderer.has_saber_draws() { return Err(Error::new(&format!("the saber has no drawable model on this device: {}", renderer.report))); }
+        self.renderer.set_custom_sabers(Some(renderer));
+        Ok(2)
+    }
+
+    pub fn saber_cancel(&mut self) { self.saber_load = None; }
+    pub fn saber_clear(&mut self) { self.saber_load = None; self.renderer.set_custom_sabers(None); }
+    pub fn saber_report(&self) -> String {
+        self.renderer.custom_sabers.as_ref().map_or_else(|| "null".into(), |v| v.saber_report().to_string())
     }
 
     /// What the session's Vivify needs (JSON; null when the played difficulty does not require Vivify): the converter's

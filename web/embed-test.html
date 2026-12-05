@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<title>ReplayX browser messages</title>
+	<style>
+		body { margin: 0; background: #111; color: #eee; font: 14px system-ui; }
+		#viewer { width: 100%; height: 65vh; border: 0; }
+		textarea { width: 75%; height: 20vh; margin: 12px; background: #222; color: #eee; }
+		pre { white-space: pre-wrap; margin: 12px; }
+		#sender { display: none; }
+	</style>
+</head>
+<body>
+	<iframe id="viewer" title="ReplayX" allow="autoplay; fullscreen"></iframe>
+	<textarea id="command" aria-label="Message JSON">{"type":"replayx:ping","version":1,"requestId":"ping"}</textarea>
+	<button id="send">Send message</button>
+	<pre id="result">Waiting for ReplayX…</pre>
+	<!-- An opaque-origin sibling checks that only the parent can command the viewer. -->
+	<iframe id="sender" title="Sibling sender" sandbox="allow-scripts" srcdoc="&lt;script&gt;onmessage = e =&gt; { if (e.data.type === 'test:send') parent.frames[0].postMessage(e.data.message, '*'); else parent.postMessage({type: 'test:relay', message: e.data}, '*'); };&lt;/script&gt;"></iframe>
+	<script>
+		const viewer = document.getElementById('viewer');
+		const messages = [];
+		window.embedTest = {
+			messages, viewer,
+			send: message => viewer.contentWindow.postMessage(message, '*'),
+			fromSibling: message => document.getElementById('sender').contentWindow.postMessage({type: 'test:send', message}, '*'),
+		};
+		addEventListener('message', event => {
+			messages.push(event.data);
+			if (messages.length > 200) messages.shift();
+			if (event.data.type !== 'replayx:state') document.getElementById('result').textContent = JSON.stringify(event.data, null, 2);
+		});
+		document.getElementById('send').onclick = () => {
+			try { window.embedTest.send(JSON.parse(document.getElementById('command').value)); }
+			catch (error) { document.getElementById('result').textContent = error.message; }
+		};
+		viewer.src = new URLSearchParams(location.search).get('viewer') || 'http://127.0.0.1:3020/';
+	</script>
+</body>
+</html>

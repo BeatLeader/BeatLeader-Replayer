@@ -89,6 +89,11 @@ impl Bundle {
     /// The bundle decoded up to the end of the last node `keep` accepts (the blocks are one sequential stream); a node
     /// past the decoded prefix reads empty.
     pub fn parse_nodes(bytes: &[u8], keep: &dyn Fn(&Node) -> bool) -> Result<Bundle, Error> {
+        Self::parse_nodes_limited(bytes, keep, usize::MAX)
+    }
+
+    /// A bounded decode for locally supplied visual bundles. Existing map readers retain their normal limits.
+    pub fn parse_nodes_limited(bytes: &[u8], keep: &dyn Fn(&Node) -> bool, limit: usize) -> Result<Bundle, Error> {
         let mut r = Reader::new(bytes, true);
         let signature = r.cstr()?;
         if signature != "UnityFS" {
@@ -101,6 +106,7 @@ impl Bundle {
         let compressed_info = r.u32()? as usize;
         let uncompressed_info = r.u32()? as usize;
         let flags = r.u32()?;
+        if uncompressed_info > limit { return Err(Error::Format("bundle directory exceeds decode limit".into())); }
         let header = BundleHeader { signature, format_version, unity_version, unity_revision, size, flags };
 
         if format_version >= 7 {
@@ -124,12 +130,14 @@ impl Bundle {
         let mut ir = Reader::new(&info, true);
         ir.skip(16)?; // uncompressed data hash
         let block_count = ir.i32()?;
-        let mut blocks = Vec::with_capacity(block_count.max(0) as usize);
+        if block_count < 0 || block_count as usize > info.len() / 10 { return Err(Error::Format("invalid bundle block count".into())); }
+        let mut blocks = Vec::with_capacity(block_count as usize);
         for _ in 0..block_count {
             blocks.push(BlockInfo { uncompressed: ir.u32()?, compressed: ir.u32()?, flags: ir.u16()? });
         }
         let node_count = ir.i32()?;
-        let mut nodes = Vec::with_capacity(node_count.max(0) as usize);
+        if node_count < 0 || node_count as usize > info.len() / 21 { return Err(Error::Format("invalid bundle node count".into())); }
+        let mut nodes = Vec::with_capacity(node_count as usize);
         for _ in 0..node_count {
             nodes.push(Node { offset: ir.i64()?, size: ir.i64()?, flags: ir.u32()?, path: ir.cstr()? });
         }
@@ -137,7 +145,8 @@ impl Bundle {
             r.align(16);
         }
 
-        let total: usize = blocks.iter().map(|b| b.uncompressed as usize).sum();
+        let total = blocks.iter().try_fold(0usize, |n, b| n.checked_add(b.uncompressed as usize)).ok_or_else(|| Error::Format("bundle size overflow".into()))?;
+        if total > limit { return Err(Error::Format("bundle exceeds decode limit".into())); }
         let prefix = nodes.iter().filter(|n| keep(n)).map(|n| (n.offset.max(0) + n.size.max(0)) as usize).max().unwrap_or(0).min(total);
         let mut data = Vec::with_capacity(prefix);
         let blocks_at = r.pos;

@@ -107,10 +107,17 @@ const same = (a, b) => String(a || '').toLowerCase() === String(b || '').toLower
 
 export class Colors {
 	// gameView: the profile colors are not applied
-	constructor(player, settings, {gameView = false} = {}) {
+	constructor(player, settings, {gameView = false, headless = false} = {}) {
 		this.player = player;
 		this.settings = settings;
 		this.gameView = gameView;
+		this.headless = headless;
+		if (headless) {
+			this.profile = Object.fromEntries(PROFILE_KEYS.map(k => [k, null]));
+			settings.onChange(() => this.apply());
+			this.apply();
+			return;
+		}
 		this.reset = $('resetColors');
 		this.presets = null;
 		this.preset = $('colorPreset');
@@ -184,6 +191,17 @@ export class Colors {
 
 	applies() {
 		return !this.gameView && !!this.settings.get('applyPlayerSettings');
+	}
+
+	// Recorded colors are the base scheme; explicit viewer overrides and BeatLeader profile settings still win.
+	recordedColors(colors = null) {
+		const keys = {saberA: 'saberA', saberB: 'saberB', obstacle: 'walls', environment0: 'light0', environment1: 'light1', environmentWhite: 'lightW', environment0Boost: 'light0Boost', environment1Boost: 'light1Boost', environmentWhiteBoost: 'lightWBoost'};
+		this.recorded = {};
+		for (const [source, target] of Object.entries(keys)) {
+			const c = colors && colors[source];
+			if (c) this.recorded[target] = '#' + [c.r, c.g, c.b].map(n => Math.round(Math.max(0, Math.min(1, n)) * 255).toString(16).padStart(2, '0')).join('');
+		}
+		this.apply();
 	}
 
 	// The replay's player with its profileSettings, or null when the replay unloads.
@@ -316,6 +334,7 @@ export class Colors {
 			lightWBoost: null,
 			bombs: pick(s.bombColor, DEFAULT_COLORS.bombColor),
 		};
+		for (const [key, color] of Object.entries(this.recorded || {})) if (!override[key]) override[key] = color;
 		if (this.applies()) {
 			const p = this.profile;
 			const set = (key, value) => value && (override[key] = value);
@@ -343,6 +362,7 @@ export class Colors {
 		} catch (e) {
 			console.warn('colors', e);
 		}
+		if (this.headless) return;
 		// the overlay mode keeps the page transparent over the website
 		if (!document.documentElement.classList.contains('overlay')) document.body.style.backgroundColor = s.backgroundColor || '#000000';
 		const details = $('colorOverrideDetails');

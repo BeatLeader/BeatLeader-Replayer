@@ -273,14 +273,15 @@ class Button extends Item {
 }
 
 export class Hud {
-	constructor(player, settings) {
+	constructor(player, settings, {headless = false} = {}) {
+		this.headless = headless;
 		this.player = player;
 		this.settings = settings;
-		this.layer = document.getElementById('hudLayer');
+		this.layer = headless ? document.createElement('div') : document.getElementById('hudLayer');
 		// kept by a ResizeObserver so place() reads no layout per frame
 		const stage = document.getElementById('stage');
 		this.stageSize = [window.innerWidth, window.innerHeight];
-		if (window.ResizeObserver) new ResizeObserver(() => (this.stageSize = [stage.clientWidth || 1, stage.clientHeight || 1])).observe(stage);
+		if (!headless && window.ResizeObserver) new ResizeObserver(() => (this.stageSize = [stage.clientWidth || 1, stage.clientHeight || 1])).observe(stage);
 		this.items = [];
 		this.ready = false;
 		this.key = '';
@@ -340,7 +341,7 @@ export class Hud {
 		const now = performance.now();
 		const s = this.settings.settings;
 		const hud = ui.session && !ui.preview ? this.player.score_hud() : null;
-		const showHud = !!hud && hud.length > 0 && s.showHud;
+		const showHud = !!hud && hud.length > 0 && s.showHud && s.lightshowMode !== 'full-lightshow';
 		if (showHud) {
 			const misses = hud[6];
 			this.score.setText(String(Math.round(hud[0])).replace(/(\d)(?=(\d{3})+$)/g, '$1 '));
@@ -361,13 +362,14 @@ export class Hud {
 		this.ring.tick(now);
 		this.fps.show(!!ui.session && s.showFps);
 		if (s.showFps && ui.fps) this.fps.setText(ui.preview ? `FPS\nyour: ${ui.fps}` : `FPS\nyour: ${ui.fps}\nreplay: ${ui.replayFps}`);
-		const titleText = ui.finished ? 'THE END' : ui.paused ? 'PAUSED' : '';
+		const statusVisible = s.lightshowMode !== 'full-lightshow';
+		const titleText = statusVisible ? ui.finished ? 'THE END' : ui.paused ? 'PAUSED' : '' : '';
 		if (titleText) this.title.setText(titleText);
 		this.title.show(!!titleText && !!ui.session);
-		this.restartButton.show(!!ui.finished);
-		this.loadingText.show(!!ui.loadingText);
+		this.restartButton.show(statusVisible && !!ui.finished);
+		this.loadingText.show(statusVisible && !!ui.loadingText);
 		if (ui.loadingText) this.loadingText.setText(ui.loadingText);
-		this.gestureText.show(!!ui.gesture);
+		this.gestureText.show(statusVisible && !!ui.gesture);
 		// the score texts fade in once the song has loaded
 		if (ui.session && this.sessionSince === null) this.sessionSince = now;
 		if (!ui.session) this.sessionSince = null;
@@ -411,6 +413,7 @@ export class Hud {
 	// Places the visible DOM items: a canvas re-renders when its content or on-screen scale changed; transforms are
 	// written only when the camera, the viewport or an item changed.
 	place() {
+		if (this.headless) return;
 		const cam = this.player.camera_state();
 		const [W, H] = this.stageSize;
 		const dpr = window.devicePixelRatio || 1;
