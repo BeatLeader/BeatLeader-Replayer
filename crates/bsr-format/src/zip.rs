@@ -48,6 +48,7 @@ pub enum ZipError {
     Truncated(String),
     Inflate(String),
     UnexpectedEnd,
+    TooLarge(String),
 }
 
 impl fmt::Display for ZipError {
@@ -56,6 +57,7 @@ impl fmt::Display for ZipError {
             ZipError::NotAZip => write!(f, "not a zip archive (no end of central directory)"),
             ZipError::Truncated(what) => write!(f, "zip truncated: {what}"),
             ZipError::Inflate(name) => write!(f, "corrupt deflate data in {name}"),
+            ZipError::TooLarge(name) => write!(f, "{name} is too large"),
             ZipError::UnexpectedEnd => write!(f, "zip ended inside an entry"),
         }
     }
@@ -258,6 +260,21 @@ fn read_central_directory(buf: &[u8]) -> Result<CentralDirectory, ZipError> {
 
 /// `buf` starts at archive offset `base`. None for an unsupported method.
 fn extract_central(buf: &[u8], base: u64, prefix: i64, e: &CentralEntry) -> Result<Option<ZipEntry>, ZipError> {
+    extract_limited(buf, base, prefix, e, usize::MAX)
+}
+
+/// The entry named exactly `name`, inflated to at most `limit` bytes. None when it is absent, encrypted or uses an
+/// unsupported method.
+pub fn read_zip_entry(buf: &[u8], name: &str, limit: usize) -> Result<Option<ZipEntry>, ZipError> {
+    let cd = read_central_directory(buf)?;
+    let Some(e) = cd.entries.iter().find(|e| e.name == name && e.flags & FLAG_ENCRYPTED == 0) else { return Ok(None) };
+    if e.uncompressed_size > limit as u64 {
+        return Err(ZipError::TooLarge(e.name.clone()));
+    }
+    extract_limited(buf, 0, cd.prefix, e, limit)
+}
+
+fn extract_limited(buf: &[u8], base: u64, prefix: i64, e: &CentralEntry, limit: usize) -> Result<Option<ZipEntry>, ZipError> {
     let local = e.local_offset as i64 + prefix - base as i64;
     if local < 0 || local as usize + 30 > buf.len() || u32_at(buf, local as usize) != LOCAL_HEADER_SIG {
         return Err(ZipError::Truncated(format!("local header of {}", e.name)));
@@ -271,14 +288,17 @@ fn extract_central(buf: &[u8], base: u64, prefix: i64, e: &CentralEntry) -> Resu
     let compressed = &buf[data_at..data_end as usize];
     let data = match e.method {
         METHOD_STORED => compressed.to_vec(),
-        METHOD_DEFLATE => inflate_whole(compressed, e.uncompressed_size as usize).ok_or_else(|| ZipError::Inflate(e.name.clone()))?,
+        METHOD_DEFLATE => inflate_whole(compressed, e.uncompressed_size as usize, limit).ok_or_else(|| ZipError::Inflate(e.name.clone()))?,
         _ => return Ok(None),
     };
+    if data.len() > limit {
+        return Err(ZipError::TooLarge(e.name.clone()));
+    }
     let crc_ok = crc32_update(0, &data) == e.crc;
     Ok(Some(ZipEntry { name: e.name.clone(), data, crc_ok }))
 }
 
-fn inflate_whole(compressed: &[u8], size: usize) -> Option<Vec<u8>> {
+fn inflate_whole(compressed: &[u8], size: usize, limit: usize) -> Option<Vec<u8>> {
     // one call when the directory's size is right
     let mut state = InflateState::new_boxed(DataFormat::Raw);
     let mut out = vec![0u8; size];
@@ -286,7 +306,7 @@ fn inflate_whole(compressed: &[u8], size: usize) -> Option<Vec<u8>> {
     if r.status == Ok(MZStatus::StreamEnd) && r.bytes_written == size {
         return Some(out);
     }
-    miniz_oxide::inflate::decompress_to_vec(compressed).ok()
+    miniz_oxide::inflate::decompress_to_vec_with_limit(compressed, limit).ok()
 }
 
 /// Skips encrypted entries and unsupported methods.
@@ -784,6 +804,19 @@ mod tests {
             }
             assert_eq!(s.finish().unwrap(), whole, "chunk {chunk}");
         }
+    }
+
+    #[test]
+    fn entry_by_name_with_limit() {
+        let zip = sample_zip();
+        let text = b"deflated text deflated text deflated text".repeat(20);
+        let b = read_zip_entry(&zip, "dir/b.txt", text.len()).unwrap().unwrap();
+        assert_eq!(b.data, text);
+        assert!(b.crc_ok);
+        assert_eq!(read_zip_entry(&zip, "a.txt", 64).unwrap().unwrap().data, b"hello stored");
+        assert!(read_zip_entry(&zip, "b.txt", 1 << 20).unwrap().is_none());
+        assert!(matches!(read_zip_entry(&zip, "dir/b.txt", text.len() - 1), Err(ZipError::TooLarge(_))));
+        assert!(matches!(read_zip_entry(&zip, "a.txt", 4), Err(ZipError::TooLarge(_))));
     }
 
     #[test]

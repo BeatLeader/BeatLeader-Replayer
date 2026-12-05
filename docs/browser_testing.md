@@ -89,4 +89,4 @@ The embed suite uses different parent/viewer origins and checks that an opaque-o
 
 `tools/compositor-source-browser-tests.mjs` also runs against the same viewer URL. It checks real missing-file HTTP failures and retry isolation, recovery to the captured TARF, a player joining the running common clock without restarting audio, and a real map lightshow preview with strict non-interactable walls.
 
-The [saber suite](custom_sabers.md#testing-original-bundles) needs the sibling ChroViewer source bundles, or a supplied directory of `.saber` files. It checks rendering, live settings, per-player choices, URL sharing, failed replacements and persistence.
+The [saber suite](custom_sabers.md#testing-original-files) needs the sibling ChroViewer source bundles, or a supplied directory of `.saber`, `.whacker` or `.qsaber` files. It checks rendering, live settings, per-player choices, URL sharing, failed replacements and persistence.

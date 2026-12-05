@@ -1325,20 +1325,44 @@ pub struct ObjectSkins {
     trail_materials: HashMap<String, usize>,
     /// CreateCamera cameras with a colour or depth texture, in event order; bit k of [`Self::layer_cameras`] is camera k
     pub cameras: Vec<bsr_game::vivify::CameraEvent>,
+    /// A custom saber's trails per hand: they replace the game's trail on both hands, none drawing none.
+    pub custom_trails: Option<[Vec<CustomTrail>; 2]>,
 }
 
 pub const MAX_LAYER_CAMERAS: usize = 4;
 
-/// A saber trail drawn with a map's material (Vivify's FollowedSaberTrail).
+/// A custom saber's trail ([`bsr_vivify::pack::SaberTrail`]) with its material's index; None: the game's trail
+/// material.
+#[derive(Clone, Debug)]
+pub struct CustomTrail {
+    pub material: Option<usize>,
+    pub bottom: Vec3,
+    pub top: Vec3,
+    pub kind: bsr_vivify::pack::SaberTrailKind,
+    /// CustomModels sets the material's _OtherColor too
+    pub other_color: bool,
+}
+
+/// The rows a custom saber trail's mesh holds.
+pub fn custom_trail_rows(kind: &bsr_vivify::pack::SaberTrailKind) -> usize {
+    match kind {
+        bsr_vivify::pack::SaberTrailKind::Frames { granularity, .. } => *granularity as usize,
+        bsr_vivify::pack::SaberTrailKind::Timed { .. } => bsr_game::saber_trail::GRANULARITY,
+    }
+}
+
+/// A saber trail drawn with a pack's material: Vivify's FollowedSaberTrail or a custom saber's.
 #[derive(Clone, Debug)]
 pub struct SkinnedTrail {
     pub hand: usize,
+    /// the trail's position in its hand's list: trails sharing a material keep their own meshes
+    pub slot: usize,
     /// index into the pack's materials
     pub material: usize,
     pub granularity: usize,
     pub rows: Vec<bsr_game::saber_trail::TrailVertex>,
-    /// the trail's MaterialPropertyBlock _Color (linear)
-    pub color: [f32; 4],
+    /// the trail's MaterialPropertyBlock (linear values)
+    pub mpb: Vec<(&'static str, [f32; 4])>,
 }
 
 /// Why a prefab cannot draw: none of its renderers' materials has a converted pass. None when anything of it draws,
@@ -1407,7 +1431,29 @@ impl ObjectSkins {
         }
         let ids: Vec<&str> = cameras.iter().map(|c| c.id.as_str()).collect();
         let show = VivifyShow { assigns: show.assigns.clone(), camera_props: show.camera_props.iter().filter(|e| e.id == "_Main" || ids.contains(&e.id.as_str())).cloned().collect(), ..Default::default() };
-        Some(ObjectSkins { show, prefabs, index, keyed, trail_materials, cameras })
+        let custom_trails = pack.tables.saber.as_ref().map(|info| {
+            info.trails.clone().map(|trails| {
+                trails
+                    .into_iter()
+                    .filter_map(|t| {
+                        let material = match &t.material {
+                            Some(asset) => match pack.tables.material_names.get(asset) {
+                                Some(&m) if !pack.tables.materials[m].passes.is_empty() => Some(m),
+                                found => {
+                                    let why = found.and_then(|&m| pack.tables.materials[m].problem.clone()).unwrap_or_else(|| "no forward pass".into());
+                                    log.push(format!("saber trail {asset}: nothing of it can draw ({why})"));
+                                    return None;
+                                }
+                            },
+                            None => None,
+                        };
+                        let other_color = material.is_some_and(|m| info.color_bindings.iter().any(|(b, p)| *b == m && p == "_OtherColor"));
+                        Some(CustomTrail { material, bottom: Vec3::from(t.bottom), top: Vec3::from(t.top), kind: t.kind, other_color })
+                    })
+                    .collect()
+            })
+        });
+        Some(ObjectSkins { show, prefabs, index, keyed, trail_materials, cameras, custom_trails })
     }
 
     /// The cameras live at `t` (bits of [`Self::cameras`]) whose whitelist culling draws an object on `tracks`. A camera
@@ -1511,8 +1557,8 @@ impl ObjectSkins {
                     sampling_frequency: p.sampling_frequency as f32,
                     granularity: p.granularity.max(0) as usize,
                     white_section: 0.1,
-                    bottom_z: p.bottom[2],
-                    top_z: p.top[2],
+                    bottom: Vec3::new(0.0, 0.0, p.bottom[2]),
+                    top: Vec3::new(0.0, 0.0, p.top[2]),
                 };
                 (self.trail_materials[asset], params)
             })
@@ -1775,7 +1821,8 @@ pub struct VivifyRenderer {
     skinned: Vec<SkinnedSlot>,
     skinner: Option<crate::vivify_skin::SkinExpander>,
     /// (saber, material, rows) -> (instance, mesh): one node at the origin (the trail mesh is world space)
-    trail_slots: HashMap<(usize, usize, usize), (usize, usize)>,
+    /// (hand, slot, material, granularity) -> (instance, mesh)
+    trail_slots: HashMap<(usize, usize, usize, usize), (usize, usize)>,
     /// a program samples `_CameraDepthTexture` (the ShadowCaster draws exist then)
     depth_used: bool,
     /// a draw or Blit sampling it shows this frame
@@ -4038,7 +4085,7 @@ impl VivifyRenderer {
                     from[ii] = t.is_finite().then_some(t);
                 }
             }
-            for (&(hand, material, _), &(ii, _)) in &self.trail_slots {
+            for (&(hand, _, material, _), &(ii, _)) in &self.trail_slots {
                 let slot = if hand == 0 { PrefabSlot::TrailA } else { PrefabSlot::TrailB };
                 let t = skins.show.assigns.iter().filter(|a| a.slot == slot && a.asset.as_ref().and_then(|x| skins.trail_materials.get(x)) == Some(&material)).map(|a| a.time).fold(f32::INFINITY, f32::min);
                 from[ii] = t.is_finite().then_some(t);
@@ -4421,7 +4468,7 @@ impl VivifyRenderer {
 
     pub fn has_saber_draws(&self) -> bool {
         let (Some(skins), Some(info)) = (&self.skins, &self.pack.tables.saber) else { return false };
-        info.sides.iter().all(|asset| skins.prefabs.iter().position(|p| p == asset).is_some_and(|k| {
+        info.sides.iter().flatten().all(|asset| skins.prefabs.iter().position(|p| p == asset).is_some_and(|k| {
             self.pools.get(k).is_some_and(|pool| self.draws.iter().any(|d| pool.contains(&d.instance) && self.pipelines.contains_key(&d.pipe_key(self.samples))))
         }))
     }
@@ -6209,7 +6256,7 @@ impl VivifyRenderer {
             let d3d = self.pack.tables.programs[d.program].reflection.d3d;
             overrides.clear();
             overrides.extend(inst.overrides[d.node].iter());
-            overrides.extend(inst.mpb.iter().filter(|value| self.accept_saber_override(d.material, &value.0)));
+            overrides.extend(inst.mpb.iter().filter(|value| self.accept_saber_override(d, &value.0)));
             let mut object_inv = None;
             let Some((regions, _)) = self.probe_groups.get(&(di, ADD_FACE + k)) else { continue };
             let spec = self.spec_boxes(di);
@@ -6244,7 +6291,7 @@ impl VivifyRenderer {
                 let d3d = self.pack.tables.programs[d.program].reflection.d3d;
                 overrides.clear();
                 overrides.extend(inst.overrides[d.node].iter());
-                overrides.extend(inst.mpb.iter().filter(|value| self.accept_saber_override(d.material, &value.0)));
+                overrides.extend(inst.mpb.iter().filter(|value| self.accept_saber_override(d, &value.0)));
                 let mut object_inv = None;
                 let Some((regions, _)) = self.probe_groups.get(&(di, face as u8)) else { continue };
                 let spec = self.spec_boxes(di);
@@ -6410,7 +6457,7 @@ impl VivifyRenderer {
             let ii = self.build_instance_of(device, asset, 0.0, None);
             self.pools[k].push(ii);
         }
-        let mut trails: Vec<(usize, usize, usize)> = Vec::new();
+        let mut trails: Vec<(usize, usize, usize, usize)> = Vec::new();
         for a in &skins.show.assigns {
             let hand = match a.slot {
                 PrefabSlot::TrailA => 0,
@@ -6419,19 +6466,26 @@ impl VivifyRenderer {
             };
             let (Some(asset), Some(p)) = (&a.asset, &a.trail) else { continue };
             if let Some(&m) = skins.trail_materials.get(asset) {
-                trails.push((hand, m, p.granularity.max(0) as usize));
+                trails.push((hand, 0, m, p.granularity.max(0) as usize));
+            }
+        }
+        for (hand, list) in skins.custom_trails.iter().flat_map(|c| c.iter().enumerate()) {
+            for (slot, t) in list.iter().enumerate() {
+                if let Some(m) = t.material {
+                    trails.push((hand, slot, m, custom_trail_rows(&t.kind)));
+                }
             }
         }
         trails.sort();
         trails.dedup();
-        for (hand, material, granularity) in trails {
-            self.trail_slot(device, hand, material, granularity);
+        for (hand, slot, material, granularity) in trails {
+            self.trail_slot(device, hand, slot, material, granularity);
         }
     }
 
-    /// The draws of saber `hand`'s trail with `material` and `granularity` rows (made once): (instance, mesh).
-    fn trail_slot(&mut self, device: &wgpu::Device, hand: usize, material: usize, granularity: usize) -> (usize, usize) {
-        if let Some(&s) = self.trail_slots.get(&(hand, material, granularity)) {
+    /// The draws of saber `hand`'s trail `slot` with `material` and `granularity` rows (made once): (instance, mesh).
+    fn trail_slot(&mut self, device: &wgpu::Device, hand: usize, slot: usize, material: usize, granularity: usize) -> (usize, usize) {
+        if let Some(&s) = self.trail_slots.get(&(hand, slot, material, granularity)) {
             return s;
         }
         let rows = granularity.max(2);
@@ -6474,14 +6528,14 @@ impl VivifyRenderer {
             self.draws.push(Draw { instance, node: 0, renderer: usize::MAX, mesh, submesh: 0, slot: 0, material, program: pass.program, state: pass.state.clone(), state_key: sk, queue, blocks, group, particle: None, pipe: None, pass: pi, screen, skin: None, caster: false, variant: None, probe: None, mirror: false });
         }
         self.order.extend(first..self.draws.len());
-        self.trail_slots.insert((hand, material, granularity), (instance, mesh));
+        self.trail_slots.insert((hand, slot, material, granularity), (instance, mesh));
         (instance, mesh)
     }
 
-    /// The frame's saber trails: each one's rows into its mesh, its instance active with the _Color MaterialPropertyBlock.
+    /// The frame's saber trails: each one's rows into its mesh, its instance active with its MaterialPropertyBlock.
     fn assign_trails(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, trails: &[SkinnedTrail], active: &mut Vec<bool>) {
         for tr in trails {
-            let (ii, mesh) = self.trail_slot(device, tr.hand, tr.material, tr.granularity);
+            let (ii, mesh) = self.trail_slot(device, tr.hand, tr.slot, tr.material, tr.granularity);
             active.resize(self.instances.len(), false);
             let mut v = vec![0f32; tr.rows.len() * 46];
             for (k, r) in tr.rows.iter().enumerate() {
@@ -6499,7 +6553,7 @@ impl VivifyRenderer {
             queue.write_buffer(&self.meshes[mesh].vb, 0, bytemuck::cast_slice(&v[..n * 46]));
             let inst = &mut self.instances[ii];
             inst.mpb.clear();
-            inst.mpb.push(("_Color".to_string(), tr.color, 0xf, false));
+            inst.mpb.extend(tr.mpb.iter().map(|&(name, value)| (name.to_string(), value, 0xf, false)));
             active[ii] = true;
         }
     }
@@ -6528,8 +6582,9 @@ impl VivifyRenderer {
         self.blit_of_material = done;
     }
 
-    fn accept_saber_override(&self, material: usize, name: &str) -> bool {
-        self.pack.tables.saber.as_ref().is_none_or(|s| s.color_bindings.iter().any(|(m, p)| *m == material && p == name))
+    /// A custom saber's object colors reach the materials its mod colors; its trails' blocks are set per mod already.
+    fn accept_saber_override(&self, d: &Draw, name: &str) -> bool {
+        self.pack.tables.saber.as_ref().is_none_or(|s| s.color_bindings.iter().any(|(m, p)| *m == d.material && p == name) || self.trail_slots.values().any(|&(i, _)| i == d.instance))
     }
 
     fn pipeline_label(&mut self, key: &PipeKey) -> String {
@@ -8143,7 +8198,7 @@ impl VivifyRenderer {
             // the Animator's values above the object's MaterialPropertyBlock (the first match wins)
             overrides.clear();
             overrides.extend(inst.overrides[d.node].iter());
-            overrides.extend(inst.mpb.iter().filter(|value| self.accept_saber_override(d.material, &value.0)));
+            overrides.extend(inst.mpb.iter().filter(|value| self.accept_saber_override(d, &value.0)));
             let mut object_inv = None;
             let spec = self.spec_boxes(di);
             for b in &d.blocks {

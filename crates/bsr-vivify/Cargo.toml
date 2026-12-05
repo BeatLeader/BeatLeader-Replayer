@@ -10,12 +10,13 @@ license.workspace = true
 default = ["convert"]
 # The converter (bundles -> pack). Without it only the pack format and the clip evaluation, for the viewer's main
 # wasm module (the converter is the lazily loaded bsr-vivify-web module).
-convert = ["dep:lz4_flex", "dep:naga"]
+convert = ["dep:lz4_flex", "dep:naga", "dep:bsr-format"]
 
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0"
 glam.workspace = true
+bsr-format = { path = "../bsr-format", optional = true }
 lz4_flex = { version = "0.11", default-features = false, features = ["std", "safe-decode"], optional = true }
 # wgsl-in: naga 30.0.1's glsl-in alone does not compile (front/interpolator is gated on spv-in | wgsl-in)
 naga = { version = "30.0.1", features = ["glsl-in", "wgsl-in", "wgsl-out"], optional = true }

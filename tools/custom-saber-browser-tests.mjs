@@ -10,8 +10,8 @@ const base = process.argv[2] || 'http://127.0.0.1:3020/';
 const corpus = path.resolve(process.argv[3] || '../chroviewer/public/sabers/source');
 const output = process.env.SABER_TEST_OUTPUT || '/tmp/replayx-saber-browser';
 await mkdir(output, {recursive: true});
-const files = (await readdir(corpus)).filter((name) => name.endsWith('.saber') || name === 'CubeCommunityV1').sort();
-assert(files.length, 'supply a directory containing real .saber bundles');
+const files = (await readdir(corpus)).filter((name) => /\.(saber|whacker|qsaber)$/.test(name) || name === 'CubeCommunityV1').sort();
+assert(files.length, 'supply a directory containing real .saber, .whacker or .qsaber files');
 const browser = await puppeteer.launch({
 	executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
 	headless: true,

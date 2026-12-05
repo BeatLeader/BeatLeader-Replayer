@@ -1,4 +1,4 @@
-// A local selection is shared by the main view and compositor players. The uploaded bundle lives in IndexedDB, never in
+// A local selection is shared by the main view and compositor players. The uploaded file lives in IndexedDB, never in
 // the JSON settings, and is converted again on each load. GPU installation is sliced and keeps the previous model until
 // the replacement works.
 const MAX_BYTES = 64 * 1024 * 1024;
@@ -31,7 +31,7 @@ async function database(write) {
 
 function convert(bytes, signal) {
 	if (signal?.aborted) return Promise.reject(new Error('Saber conversion cancelled.'));
-	if (!bytes.byteLength || bytes.byteLength > MAX_BYTES) return Promise.reject(new Error('Choose a nonempty saber bundle up to 64 MiB.'));
+	if (!bytes.byteLength || bytes.byteLength > MAX_BYTES) return Promise.reject(new Error('Choose a nonempty saber file up to 64 MiB.'));
 	return new Promise((resolve, reject) => {
 		const worker = new Worker(new URL('./saber-worker.js', import.meta.url), {type: 'module'});
 		const finish = (error, pack) => {
@@ -70,7 +70,7 @@ async function fromUrl(source) {
 			(async () => {
 				const response = await fetch(url, {signal: AbortSignal.timeout(60000)});
 				if (!response.ok) throw new Error(`Saber download: HTTP ${response.status}`);
-				if (Number(response.headers.get('content-length')) > MAX_BYTES) throw new Error('Saber bundle exceeds 64 MiB.');
+				if (Number(response.headers.get('content-length')) > MAX_BYTES) throw new Error('Saber file exceeds 64 MiB.');
 				const bytes = await response.arrayBuffer();
 				return {name: decodeURIComponent(url.pathname.split('/').pop()) || 'Custom saber', pack: await convert(bytes)};
 			})().catch((error) => {
@@ -174,7 +174,7 @@ export class CustomSabers {
 		this.error = '';
 		this.render(`Converting ${file.name}…`);
 		try {
-			if (file.size > MAX_BYTES) throw new Error('Saber bundle exceeds 64 MiB.');
+			if (file.size > MAX_BYTES) throw new Error('Saber file exceeds 64 MiB.');
 			const bytes = await file.arrayBuffer();
 			const record = {name: file.name, pack: await convert(bytes.slice(0), controller.signal)};
 			if (!(await this.install(record, token))) return;
@@ -218,7 +218,7 @@ export class CustomSabers {
 		try {
 			const source = this.settings.get('customSaberUrl');
 			const record = source ? await fromUrl(source) : await saved();
-			if (!record) throw new Error('Upload a .saber file to choose your custom sabers.');
+			if (!record) throw new Error('Upload a .saber, .whacker or .qsaber file to choose your custom sabers.');
 			if (this.gone || token !== this.serial) return;
 			if (this.active === record) {
 				this.state = 'active';

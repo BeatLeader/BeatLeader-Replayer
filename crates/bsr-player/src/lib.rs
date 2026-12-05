@@ -2834,20 +2834,19 @@ impl Player {
         Ok(())
     }
 
-    /// Locally converted .saber visuals; the map's own Vivify renderer stays independent.
+    /// Locally converted custom saber visuals; the map's own Vivify renderer stays independent.
     pub fn saber_begin(&mut self, bytes: Vec<u8>) -> Result<(), Error> {
-        use bsr_game::vivify::{AssignEvent, PrefabSlot, TrailProps, VivifyShow};
+        use bsr_game::vivify::{AssignEvent, PrefabSlot, VivifyShow};
         let pack = bsr_engine::vivify::Pack::from_vec(bytes).map_err(|e| Error::new(&e))?;
         let info = pack.tables.saber.as_ref().ok_or_else(|| Error::new("pack is not a custom saber"))?;
         let mut show = VivifyShow::default();
         for asset in &info.auxiliary {
             show.prefabs.push(bsr_game::vivify::PrefabEvent { time: 0.0, asset: asset.clone(), id: None, tracks: Vec::new(), transform: Default::default(), destroyed: None });
         }
+        // the trails are the renderer's custom trails; a hand without a model keeps the game's saber
         for (hand, slot) in [PrefabSlot::SaberA, PrefabSlot::SaberB].into_iter().enumerate() {
-            show.assigns.push(AssignEvent { time: 0.0, ord: hand as u32, slot, tracks: Vec::new(), asset: Some(info.sides[hand].clone()), single: true, trail: None });
-            if let Some(trail) = &info.trails[hand] {
-                show.assigns.push(AssignEvent { time: 0.0, ord: (hand + 2) as u32, slot: if hand == 0 { PrefabSlot::TrailA } else { PrefabSlot::TrailB }, tracks: Vec::new(), asset: Some(trail.material.clone()), single: true,
-                    trail: Some(TrailProps { top: trail.top, bottom: trail.bottom, duration: trail.duration, sampling_frequency: 60, granularity: 60 }) });
+            if let Some(side) = &info.sides[hand] {
+                show.assigns.push(AssignEvent { time: 0.0, ord: hand as u32, slot, tracks: Vec::new(), asset: Some(side.clone()), single: true, trail: None });
             }
         }
         self.saber_load = Some(Box::new(bsr_engine::vivify::VivifyLoad::new(&self.gpu.device, &self.gpu.queue, show, pack, &self.renderer)));

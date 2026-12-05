@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 pub const MAGIC: &[u8; 8] = b"BSRVIVPK";
 /// Bumped with every layout change: a reader refuses other versions rather than misread them.
-pub const VERSION: u32 = 18;
+pub const VERSION: u32 = 19;
 
 /// Bytes per vertex: position, normal, tangent, color, uv0..uv7 (f32 each).
 pub const VERTEX_STRIDE: u64 = 184;
@@ -25,26 +25,47 @@ pub struct Blob {
 // ---------------------------------------------------------------------------------------------------------------
 // What the page asks the converter for
 
-/// Passive CustomSabers metadata. Unity scripts, event handlers and assemblies are never executed.
+/// Passive custom saber metadata: SaberFactory's .saber bundles, CustomModels' .whacker zips and legacy .qsaber bundles.
+/// Unity scripts, event handlers and assemblies are never executed.
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct SaberInfo {
     pub name: String,
     pub author: String,
-    pub sides: [String; 2],
+    /// The hands' prefabs; None keeps the game's saber for that hand (CustomModels without that child).
+    pub sides: [Option<String>; 2],
     #[serde(default)]
     pub auxiliary: Vec<String>,
-    /// Material indices and shader properties that opt into live saber colors.
+    /// (material, property) pairs the saber colors set: `_Color` the hand's color, `_OtherColor` the other hand's.
     pub color_bindings: Vec<(usize, String)>,
-    pub trails: [Option<SaberTrail>; 2],
+    pub trails: [Vec<SaberTrail>; 2],
     pub scripts_ignored: usize,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct SaberTrail {
-    pub material: String,
+    /// The trail material's name in [`PackTables::material_names`]; None: the game's trail material.
+    pub material: Option<String>,
+    /// The trail's start and end points in the hand's space.
     pub bottom: [f32; 3],
     pub top: [f32; 3],
-    pub duration: f32,
+    pub kind: SaberTrailKind,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub enum SaberTrailKind {
+    /// SaberFactory's SFTrail: one snapshot per frame for `length` frames, `granularity` rows at uv y i / granularity,
+    /// rows below `white_step` lerped from white, the raw saber color as vertex color, the material's own `_Color`.
+    Frames { length: u32, granularity: u32, white_step: f32 },
+    /// CustomModels' CustomSaberTrail, the game's SaberTrail: `duration` seconds, the raw trail color as vertex color
+    /// and as the material's `_Color`, uv y cropped at 0.98.
+    Timed { duration: f32, white_section: f32, color: TrailColor, multiplier: [f32; 4] },
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+pub enum TrailColor {
+    /// Saber A's (0) or saber B's (1) color, whichever hand the trail is on.
+    Saber(usize),
+    Fixed([f32; 4]),
 }
 
 /// The converter's input besides the bundles: the container names (lower-case) the played difficulty's events use and
@@ -1306,7 +1327,7 @@ mod tests {
 
     /// A Renderer.enabled curve survives the pack, and a pack of the previous version is refused.
     #[test]
-    fn renderer_enabled_round_trip_and_version_17_refused() {
+    fn renderer_enabled_round_trip_and_version_18_refused() {
         let mut w = PackWriter::default();
         let keys = w.floats(&[0.0, 0.0, 0.0, 0.0, 1.0, 150.0, 0.0, 0.0, 0.0, 0.0]);
         let tables = PackTables {
@@ -1321,10 +1342,10 @@ mod tests {
         assert_eq!(c.target, AnimTarget::RendererEnabled);
         let k = p.floats(c.keys);
         assert_eq!((eval_curve(&k, 10.0), eval_curve(&k, 151.0)), (1.0, 0.0));
-        assert_eq!(VERSION, 18);
+        assert_eq!(VERSION, 19);
         let mut old = bytes;
-        old[8..12].copy_from_slice(&17u32.to_le_bytes());
-        assert_eq!(Pack::from_vec(old).err().unwrap(), "Vivify pack version 17, the viewer reads 18");
+        old[8..12].copy_from_slice(&18u32.to_le_bytes());
+        assert_eq!(Pack::from_vec(old).err().unwrap(), "Vivify pack version 18, the viewer reads 19");
     }
 
     #[test]
