@@ -340,7 +340,8 @@ pub struct Renderer {
     pub overlay: crate::overlay::Overlay,
     /// A Vivify map's prefabs (in the main pass's queues) and Blits (after the MainEffect).
     pub vivify: Option<crate::vivify::VivifyRenderer>,
-    pub custom_sabers: Option<crate::vivify::VivifyRenderer>,
+    /// The viewer's custom models per [`crate::vivify::CustomKind`], drawn like a Vivify map's prefabs.
+    pub custom: [Option<crate::vivify::VivifyRenderer>; 3],
     /// An extension module's draws (crates/bsr-ext), and the input of its next frame.
     pub ext: Option<crate::ext::ExtRenderer>,
     /// The replay's game state at the frame, for the extension module's drivers.
@@ -623,7 +624,7 @@ impl Renderer {
             objects,
             overlay: crate::overlay::Overlay::default(),
             vivify: None,
-            custom_sabers: None,
+            custom: [None, None, None],
             ext: None,
             ext_game: Default::default(),
             ext_eye: bsr_ext::Eye::Hmd,
@@ -1676,9 +1677,9 @@ impl Renderer {
         }
     }
 
-    pub fn set_custom_sabers(&mut self, sabers: Option<crate::vivify::VivifyRenderer>) {
-        self.objects.custom_sabers = sabers.as_ref().and_then(|v| v.skins.clone());
-        self.custom_sabers = sabers;
+    pub fn set_custom(&mut self, kind: crate::vivify::CustomKind, model: Option<crate::vivify::VivifyRenderer>) {
+        self.objects.custom[kind as usize] = model.as_ref().and_then(|v| v.skins.clone());
+        self.custom[kind as usize] = model;
     }
 
     pub fn set_vivify(&mut self, vivify: Option<crate::vivify::VivifyRenderer>) {
@@ -2064,9 +2065,11 @@ impl Renderer {
                 self.soft_on = true;
             }
         }
-        if let Some(v) = &mut self.custom_sabers {
+        for (k, slot) in self.custom.iter_mut().enumerate() {
+            let Some(v) = slot else { continue };
             v.env_depth = soft_on;
-            v.prepare_samples(device, queue, time, time + self.shader_clock_offset, view, eye, self.camera.fov_y, self.camera.near, self.camera.far, width, height, self.samples, &self.objects.custom_saber_objects, &self.objects.custom_saber_trails, None);
+            let trails: &[crate::vivify::SkinnedTrail] = if k == crate::vivify::CustomKind::Saber as usize { &self.objects.custom_saber_trails } else { &[] };
+            v.prepare_samples(device, queue, time, time + self.shader_clock_offset, view, eye, self.camera.fov_y, self.camera.near, self.camera.far, width, height, self.samples, &self.objects.custom_objects[k], trails, None);
             if v.depth_now() && self.bundles.is_some() { soft_on = true; self.soft_on = true; }
         }
         // Cinema's screens and bodies for this camera and the reflection, and a lone screen's glow in the pre-pass
@@ -2090,7 +2093,7 @@ impl Renderer {
             x.encode_work(&mut encoder);
         }
         // the Vivify geometry programs' compute pre-pass, first in the frame
-        for v in self.vivify.iter().chain(self.custom_sabers.iter()) {
+        for v in self.vivify.iter().chain(self.custom.iter().flatten()) {
             v.encode_geometry(&mut encoder);
         }
         let t = self.targets.as_ref().unwrap();
@@ -2202,12 +2205,12 @@ impl Renderer {
             // the beatmap objects' and the Vivify map's ShadowCaster depth
             pass.set_bind_group(0, &self.frame_groups[G_SOFT][V_OBJECTS], &[]);
             self.objects.encode_soft_depth(&mut pass);
-            for v in self.vivify.iter().chain(self.custom_sabers.iter()) {
+            for v in self.vivify.iter().chain(self.custom.iter().flatten()) {
                 v.encode_depth(&mut pass);
             }
         }
         // the depth into the Vivify programs' `_CameraDepthTexture`, and the main light's screen-space shadows from it
-        for v in self.vivify.iter().chain(self.custom_sabers.iter()).filter(|v| soft_on && v.depth_now()) {
+        for v in self.vivify.iter().chain(self.custom.iter().flatten()).filter(|v| soft_on && v.depth_now()) {
             if v.depth_now() {
                 v.copy_depth(device, &mut encoder, &t.soft_depth);
                 v.encode_shadow_collect(device, &mut encoder);
@@ -2216,13 +2219,13 @@ impl Renderer {
         // 3. the main pass, in render passes around the grabs: queues < 3003, the resolved frame copied into the grab
         // texture, then queues >= 3003 over the kept color and depth; a Vivify GrabPass splits a part the same way
         let grab_at = MAIN_SEGMENTS.iter().position(|s| s.0 == GRAB_QUEUE).unwrap();
-        let channels = [&self.vivify, &self.custom_sabers];
+        let channels = [&self.vivify, &self.custom[0], &self.custom[1], &self.custom[2]];
         let mut vgrabs: Vec<_> = channels.iter().enumerate().flat_map(|(channel, v)| v.iter().flat_map(move |v| v.grab_points().into_iter().map(move |(q, pos, slot)| (q, pos, slot, channel)))).collect();
         vgrabs.sort_by_key(|g| (g.0, g.3, g.1));
         let segment_of = |q: i32| MAIN_SEGMENTS.iter().position(|s| s.0 <= q && q < s.1).unwrap_or(0);
         // the next part starts at segment `k` (its environment and objects already drawn when `env_done`), the Vivify
         // draw order at `vfrom`, the Vivify grabs at `gi`
-        let (mut k, mut env_done, mut vfrom, mut gi) = (0usize, false, [0usize; 2], 0usize);
+        let (mut k, mut env_done, mut vfrom, mut gi) = (0usize, false, [0usize; 4], 0usize);
         // the frame's own grab only when something reads it this frame: else the main pass runs as one part (a tile GPU
         // keeps the multisampled targets on chip)
         let own_grab = self.objects.reads_grab();
@@ -2389,10 +2392,10 @@ impl Renderer {
                 Some(v) => v.prepare_side(device, queue, &mut encoder, cam.view, half, cam.near, cam.far, cam.position, [w, h]),
                 None => Vec::new(),
             };
-            let saber_order = match self.custom_sabers.as_mut() {
+            let custom_order: Vec<Vec<usize>> = self.custom.iter_mut().map(|c| match c {
                 Some(v) => v.prepare_side(device, queue, &mut encoder, cam.view, half, cam.near, cam.far, cam.position, [w, h]),
                 None => Vec::new(),
-            };
+            }).collect();
             {
                 let (msaa, color, depth) = self.side_views.targets(device, index, [w, h], self.samples, SCENE_FORMAT, self.depth_format, self.format);
                 let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
@@ -2417,8 +2420,10 @@ impl Renderer {
                     if let Some(v) = &self.vivify {
                         v.encode_side_queues(&mut pass, lo..hi, &vivify_order);
                     }
-                    if let Some(v) = &self.custom_sabers {
-                        v.encode_side_queues(&mut pass, lo..hi, &saber_order);
+                    for (v, order) in self.custom.iter().zip(&custom_order) {
+                        if let Some(v) = v {
+                            v.encode_side_queues(&mut pass, lo..hi, order);
+                        }
                     }
                 }
                 // the overlay's world-space trails as in the main view

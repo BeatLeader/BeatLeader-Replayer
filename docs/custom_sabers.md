@@ -1,18 +1,28 @@
-# Custom sabers
+# Custom models: sabers, notes and walls
 
-Choose **Settings → Sabers → Upload saber** and pick a SaberFactory `.saber`, a CustomModels `.whacker` or a legacy Quest `.qsaber`. The hands switch when the converted saber is ready. The enable switch returns to the saved selection or the default sabers. The original file stays in this browser across replay changes and reloads and is converted again on each load, so converter updates apply to it. If storage is unavailable, it works until the page closes.
+Each kind has its own upload under **Settings**:
 
-Conversion runs locally in a worker; the file is never uploaded. The replay and audio keep running while a replacement loads. If it fails, the previous selection stays visible and the UI shows the error. Files are limited to 64 MiB. A bundle, or the bundle inside a `.whacker`, is limited to 256 MiB after decompression.
+- **Sabers → Custom model → Upload saber**: a SaberFactory `.saber`, a CustomModels `.whacker` or a legacy Quest `.qsaber`.
+- **Notes → Custom model → Upload note**: a CustomModels `.cyoob` or a legacy Quest `.qbloq`.
+- **Walls → Upload wall**: a CustomModels `.box` or a legacy Quest `.qwall`.
+
+The objects switch when the converted model is ready. Each kind's enable switch returns to its saved selection or the defaults. The original file stays in this browser across replay changes and reloads and is converted again on each load, so converter updates apply to it. If storage is unavailable, it works until the page closes.
+
+Conversion runs locally in a worker; the file is never uploaded. The replay and audio keep running while a replacement loads. If it fails, the previous selection stays visible and the UI shows the error. Files are limited to 64 MiB. A bundle, or the bundle inside a CustomModels zip, is limited to 256 MiB after decompression.
 
 ## What takes priority
 
-Vivify assignments take priority for each hand at the current song time. This includes additive models and hidden models. The uploaded model returns when the map returns to the default saber. Trails follow the same rule separately. Saber models do not affect scoring, collisions or recorded poses.
+Vivify assignments take priority for each hand, note and debris piece at the current song time. This includes additive models and hidden models. The uploaded model returns when the map returns to the default object. Trails follow the same rule separately. Models do not affect scoring, collisions or recorded poses.
 
-Uploaded sabers replace ReeSabers hand models while one is drawn; if loading fails, the ReeSabers hand models stay. Other ReeSabers objects keep their settings. Disabling uploads restores the selected hand setup. Width, offset, smoothing and visibility still apply. Materials that opt into custom colors follow the current saber colors; neutral hilt and detail materials keep their authored colors.
+Uploaded sabers replace ReeSabers hand models while one is drawn, and uploaded notes replace ReeSabers notes; a note model with its own bomb replaces ReeSabers bombs too. If loading fails, the ReeSabers models stay. Other ReeSabers objects keep their settings. Disabling uploads restores the selected setup. Saber width, offset, smoothing, note size and visibility still apply.
+
+Like CustomModels, custom notes are not used in replays with Ghost Notes or Disappearing Arrows.
 
 ## Formats
 
-The importer uses Vivify's Unity bundle reader and DXBC/GLES-to-WGSL converter. The file contents decide the format; the extensions are only a picker filter. Shaders are never chosen by saber name.
+The importer uses Vivify's Unity bundle reader and DXBC/GLES-to-WGSL converter. Quest bundles' ETC, EAC, ASTC and Crunch textures are decoded during conversion. The file contents decide the format; the extensions are only a picker filter. Shaders are never chosen by model name.
+
+### Sabers
 
 - **SaberFactory `.saber`** (PC). The `_CustomSaber` prefab must have a `LeftSaber`. A missing `RightSaber` mirrors the left one. Each hand draws at the saber's origin with its own scale. The name and author come from `SaberDescriptor`. If the prefab has an active camera that renders to a texture, SaberFactory's second instance is also drawn: the whole prefab with the hands switched off. This lets cameras outside the hands feed trail textures.
 - **CustomModels `.whacker`** (Quest). This is a zip whose `package.json` names the Android bundle and holds the descriptor. The `_Whacker` prefab supplies `LeftSaber` and `RightSaber` at unit scale; legacy files use `_CustomSaber`. A missing hand keeps the game's saber, without a trail.
@@ -33,13 +43,36 @@ Trails replace the game's trail on both hands. A hand without trails draws none.
 
 The mods' own user settings (trail length, width and white step, saber size) stay at their defaults.
 
+### Notes
+
+A `.cyoob` is a CustomModels zip; a `.qbloq` is a Qosmetics Android bundle with `descriptor` and `config` text assets. The `_Cyoob` prefab (legacy `_CustomBloq`) holds the groups CustomModels instantiates, each at the object's origin at 0.4 scale:
+
+- `Notes` under the note cube: `LeftArrow`, `RightArrow`, `LeftDot` and `RightDot`, one shown by the note's color and direction.
+- `Chains` under chain heads and links: `LeftHead`, `RightHead`, `LeftLink` and `RightLink`. Without `hasSlider` they are made from the notes, as the mod does: heads 0.125 up at 0.75 height, links at 0.2 height.
+- `Bomb` under the bomb's mesh, uncolored.
+- `Debris`, `ChainHeadDebris` and `ChainLinkDebris` under each cut half: `LeftDebris` or `RightDebris` by the note's color. Materials with `_SlicePos`, `_CutPlane` and `_TransformOffset` get the cut point (pulled in past 4 cm), each half's cut normal and their renderer's offset, as CustomModels sets them.
+
+A missing group keeps the game's object. The game's cube mesh is removed under a custom note; its arrow, dot and their glows stay only with `showArrows`. Colored materials use the color scheme's saber colors with `_OtherColor` the other side's, so Chroma note colors do not reach them. The viewer's note outlines and tints need the game's cube, so custom notes show neither.
+
+### Walls
+
+A `.box` is a CustomModels zip; a `.qwall` is a Qosmetics Android bundle. The `_Box` prefab (legacy `_CustomWall`) gives the `Core` and `Frame` children whose mesh or materials replace the game's:
+
+- `replaceCoreMaterial` / `replaceFrameMaterial` draw the child's materials on the game's core box or frame mesh, at the game's part transforms. They read the game's per-wall values: the core's `_Color`, `_TintColor`, `_AddColor`, `_UVScale` and `_UVManualOffset`, the frame's `_Color` and `_SizeParams`, and both parts' `_Cutout` and `_CutoutTexOffset`.
+- `replaceCoreMesh` / `replaceFrameMesh` with the material use the child's mesh too. A replacement without a mesh hides the part.
+- `disableCore` and `disableFrame` hide those parts. `disableFakeGlow` hides the fake glow drawn without the main effect; with `disableFrame` the fake glow stays, as in the mod.
+
+The game's depth-only core box (`DepthWrite`) is off for every custom wall, as in the mod. Colored materials get the scheme's wall color and a black `_OtherColor`; the game's per-wall `_Color` above wins on the parts' renderers, Chroma included.
+
 ## Limitations
 
 Scripts, MonoBehaviour methods and UnityEvents never run. Video players, force fields and colliders are disabled. Serialized cameras, reflection probes and visual animations use the existing runtime, including cameras that generate trail textures outside the hands. Effects driven by scripts can look different or be absent.
 
-Uploaded prefabs draw in the main view, the side views and the compositor; like map Vivify prefabs, they are not drawn in the floor mirror. Music-reactive AudioLink inputs are not independently fed to uploaded saber shaders.
+Uploaded prefabs draw in the main view, the side views and the compositor; like map Vivify prefabs, they are not drawn in the floor mirror. CustomModels' mirror copies of notes and walls are not used. Music-reactive AudioLink inputs are not independently fed to uploaded shaders.
 
-Some Unity shaders cannot translate or exceed a browser GPU's limits. Those passes are reported and skipped. If a hand the saber replaces has no drawable model, loading fails and keeps the previous selection. WebGPU browsers are the main target. The converter and player APIs can also be used natively, but there is no native saber file picker.
+Materials named `_replace`, which CustomModels swaps for the game's material of that name, draw with their own bundle material. A wall part whose mesh is replaced without its material keeps the game's part.
+
+Some Unity shaders cannot translate or exceed a browser GPU's limits. Those passes are reported and skipped; an object whose model has nothing drawable keeps the game's look. If nothing of a model draws (for sabers: a replaced hand), loading fails and keeps the previous selection. WebGPU browsers are the main target. The converter and player APIs can also be used natively, but there is no native file picker.
 
 ## Configuration and compositor
 
@@ -49,33 +82,39 @@ These are ordinary ReplayX settings, so they also work in JSON configuration fil
 viewer.contentWindow.postMessage({
   type: 'replayx:settings',
   version: 1,
-  requestId: 'sabers',
+  requestId: 'models',
   settings: {
     customSaberEnabled: true,
-    customSaberUrl: 'https://assets.example.com/tournament.saber'
+    customSaberUrl: 'https://assets.example.com/tournament.saber',
+    customNoteEnabled: true,
+    customNoteUrl: 'https://assets.example.com/tournament.cyoob',
+    customWallEnabled: true,
+    customWallUrl: 'https://assets.example.com/tournament.box'
   }
 }, '*');
 ```
 
-`customSaberEnabled` defaults to `false`. `customSaberUrl` defaults to `""`, which uses this origin's locally uploaded selection. A nonempty URL loads that bundle instead. Relative URLs resolve against the viewer page, and remote hosts must permit browser CORS. HTTP, HTTPS and blob URLs are accepted. To return to the uploaded file, clear `customSaberUrl`. To use defaults, set `customSaberEnabled: false`.
+Each `custom<Kind>Enabled` defaults to `false`. Each `custom<Kind>Url` defaults to `""`, which uses this origin's locally uploaded selection of that kind. A nonempty URL loads that file instead. Relative URLs resolve against the viewer page, and remote hosts must permit browser CORS. HTTP, HTTPS and blob URLs are accepted. To return to the uploaded file, clear the URL. To use defaults, set the enable key to `false`.
 
-Set a saber URL in global settings for a shared default, or in a player's settings for an individual choice. The same resolved URL is fetched and converted once per page. All cameras for that player use the selected model. Local uploads are scoped to browser origin and storage policy; hosted files work across separate viewer pages when CORS permits.
+Set a URL in global settings for a shared default, or in a player's settings for an individual choice. The same resolved URL is fetched and converted once per page. All cameras for that player use the selected model. Local uploads are scoped to browser origin and storage policy; hosted files work across separate viewer pages when CORS permits.
 
-A settings reply confirms acceptance, not completion of the saber load. Read `state.sabers` in the single viewer or `state.players[].sabers` in the compositor for `{status, name, author, url, error}`. Status is `default`, `converting`, `loading`, `active` or `error`; a failed replacement can keep status `active` with an error because the previous model is still in use. For GPU details, call `player.saber_report()` in the developer console.
+A settings reply confirms acceptance, not completion of the load. Read `state.sabers`, `state.notes` and `state.walls` in the single viewer or `state.players[].sabers` / `.notes` / `.walls` in the compositor for `{status, name, author, url, error}`. Status is `default`, `converting`, `loading`, `active` or `error`; a failed replacement can keep status `active` with an error because the previous model is still in use. For GPU details, call `player.custom_report('saber')` (or `'note'`, `'wall'`) in the developer console.
 
 For a compositor player, send the same `replayx:settings` packet with `playerId: 'red'`. It merges those keys into that player's settings without changing membership, reloading the replay or restarting audio. Omit `playerId` for a shared default. The parent overlay can expose its own file picker later and supply a hosted or same-origin blob URL.
 
 ## Testing original files
 
-The native example converts the original files and validates every resulting pack section:
+The native example converts the original files of one kind and validates every resulting pack section; `--materials` lists each material's shader, queue, passes and values:
 
 ```sh
-cargo run --release -p bsr-vivify --example saber -- /tmp/saber-packs \
+cargo run --release -p bsr-vivify --features convert --example custom -- saber /tmp/saber-packs \
   ../chroviewer/public/sabers/source/*.saber \
   ../chroviewer/public/sabers/source/CubeCommunityV1
+cargo run --release -p bsr-vivify --features convert --example custom -- note /tmp/note-packs path/to/*.cyoob
+cargo run --release -p bsr-vivify --features convert --example custom -- wall /tmp/wall-packs path/to/*.box
 ```
 
-The browser test uploads the original files, loads the captured TA replay and its map, and checks draws and changed pixels. It also checks failed replacements, default switching, saved selections, live settings, separate player sabers and map-defined Vivify assignments.
+The browser test uploads the original saber files, loads the captured TA replay and its map, and checks draws and changed pixels. It also checks failed replacements, default switching, saved selections, live settings, separate player sabers and map-defined Vivify assignments.
 
 ```sh
 python3 tools/serve.py --port 3020
@@ -87,6 +126,6 @@ node tools/custom-saber-browser-tests.mjs http://127.0.0.1:3020/ \
 
 Screenshots and JSON reports go to `/tmp/replayx-saber-browser` (override with `SABER_TEST_OUTPUT`). The original bundles are not copied into this repository.
 
-The tested files are `BeatKhana.saber`, `CG5 Saber-Trail.saber`, `CubeCommunityNew.saber`, `CubeCommunityV1`, `EUC.saber`, `SC Saber CC.saber`, `SC Saber.saber` and `SpiderSliderSticks.saber`. All eight produce visible WebGPU draws with no failed shader conversions. `CubeCommunityV1` is an older extensionless bundle; its render texture uses an RGBA8 fallback. Sweet Memories (`512ea`) is used to check that map-defined sabers and trails keep priority.
+The tested saber files are `BeatKhana.saber`, `CG5 Saber-Trail.saber`, `CubeCommunityNew.saber`, `CubeCommunityV1`, `EUC.saber`, `SC Saber CC.saber`, `SC Saber.saber` and `SpiderSliderSticks.saber`. All eight produce visible WebGPU draws with no failed shader conversions. `CubeCommunityV1` is an older extensionless bundle; its render texture uses an RGBA8 fallback. Sweet Memories (`512ea`) is used to check that map-defined sabers and trails keep priority.
 
-The `.whacker` and `.qsaber` support follows CustomModels' source. No original Quest file has been tested yet. Only a synthetic legacy `.whacker` wrapping a PC bundle has been tested.
+The Quest formats follow CustomModels' source. Two `.whacker`, two `.cyoob` and two `.box` files from the community convert and draw in Chrome's WebGPU with no failed shader translations. One `.cyoob`'s debris uses a Poiyomi shader with 21 samplers, more than WebGPU's 16, so that mesh is skipped while the debris' particles still draw. No `.qsaber`, `.qbloq` or `.qwall` file has been tested.

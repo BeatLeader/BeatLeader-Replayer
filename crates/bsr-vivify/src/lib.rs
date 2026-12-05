@@ -20,6 +20,8 @@ pub mod convert;
 #[cfg(feature = "convert")]
 pub mod crunch;
 #[cfg(feature = "convert")]
+pub mod custom;
+#[cfg(feature = "convert")]
 pub mod dxbc;
 #[cfg(feature = "convert")]
 pub mod glsl;
@@ -31,8 +33,6 @@ pub mod psys;
 pub mod reader;
 #[cfg(feature = "convert")]
 pub mod scene;
-#[cfg(feature = "convert")]
-pub mod saber;
 #[cfg(feature = "convert")]
 pub mod serialized;
 #[cfg(feature = "convert")]

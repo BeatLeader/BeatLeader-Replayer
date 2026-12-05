@@ -18,6 +18,7 @@ use bsr_game::lights::scheme::gamma_to_linear;
 use bsr_game::saber_trail::{FrameTrailParams, SaberTrails, TrailParams, TrailVertex};
 use bsr_vivify::pack::{SaberTrailKind, TrailColor};
 use bsr_game::{ArcMesh, ArcPath, FrameState, GameplayType};
+use crate::vivify::CustomKind;
 use bytemuck::{Pod, Zeroable};
 use colors::ObjectColors;
 use glam::{Mat4, Quat, Vec3, Vec4};
@@ -469,6 +470,31 @@ struct Gpu {
     _textures: Vec<wgpu::Texture>,
     views: Vec<wgpu::TextureView>,
     samplers: Vec<wgpu::Sampler>,
+    /// [`ObjectRenderer::game_meshes`]
+    game_meshes: Vec<(&'static str, Vec<u8>, Vec<u8>)>,
+}
+
+/// The game meshes a custom model's part can keep ([`bsr_vivify::pack::MeshRef::Game`]).
+const GAME_MESHES: [&str; 2] = ["wall_core", "wall_frame"];
+
+/// A mesh in the Vivify vertex layout (46 floats: position, normal, tangent, white color, uv0, uv1-7 (0, 0, 0, 1)) with
+/// u32 indices.
+fn vivify_mesh(vertices: &[u8], indices: &[u8], m: &asset::MeshRecord) -> (Vec<u8>, Vec<u8>) {
+    let mut out: Vec<f32> = Vec::with_capacity(m.vertex_count as usize * 46);
+    for k in 0..m.vertex_count as usize {
+        let at = (m.base_vertex as usize + k) * asset::VERTEX_STRIDE;
+        let v: asset::Vertex = bytemuck::pod_read_unaligned(&vertices[at..at + asset::VERTEX_STRIDE]);
+        out.extend_from_slice(&v.position);
+        out.extend_from_slice(&v.normal);
+        out.extend_from_slice(&v.tangent);
+        out.extend_from_slice(&[1.0; 4]);
+        out.extend_from_slice(&[v.uv[0], v.uv[1], 0.0, 1.0]);
+        for _ in 1..8 {
+            out.extend_from_slice(&[0.0, 0.0, 0.0, 1.0]);
+        }
+    }
+    let idx: Vec<u32> = (0..m.index_count as usize).map(|k| (m.first_index as usize + k) * 2).map(|at| u16::from_le_bytes([indices[at], indices[at + 1]]) as u32).collect();
+    (bytemuck::cast_slice(&out).to_vec(), bytemuck::cast_slice(&idx).to_vec())
 }
 
 /// The viewer's object switches ([`ObjectRenderer::hidden_objects`]): draw-only, the replay plays on underneath. A
@@ -619,8 +645,10 @@ pub struct ObjectRenderer {
     /// `vivify_objects` for the Vivify renderer.
     pub vivify: Option<std::sync::Arc<crate::vivify::ObjectSkins>>,
     pub vivify_objects: Vec<crate::vivify::SkinnedObject>,
-    pub custom_sabers: Option<std::sync::Arc<crate::vivify::ObjectSkins>>,
-    pub custom_saber_objects: Vec<crate::vivify::SkinnedObject>,
+    /// The viewer's custom models per [`crate::vivify::CustomKind`]: their skins and this frame's objects for their
+    /// renderers. A map's Vivify wins over them.
+    pub custom: [Option<std::sync::Arc<crate::vivify::ObjectSkins>>; 3],
+    pub custom_objects: [Vec<crate::vivify::SkinnedObject>; 3],
     pub custom_saber_trails: Vec<crate::vivify::SkinnedTrail>,
     /// The parts an extension module draws instead: sabers and trails per hand, note parts per color, bombs, the
     /// headset.
@@ -1154,8 +1182,8 @@ impl ObjectRenderer {
             fixed_random: None,
             vivify: None,
             vivify_objects: Vec::new(),
-            custom_sabers: None,
-            custom_saber_objects: Vec::new(),
+            custom: [None, None, None],
+            custom_objects: Default::default(),
             custom_saber_trails: Vec::new(),
             ext_hide: Default::default(),
             ext_on: false,
@@ -1220,6 +1248,12 @@ impl ObjectRenderer {
             let m = assets.mesh(name).ok_or_else(|| format!("objects asset: no mesh {name}"))?;
             meshes.insert(id, MeshRange { base_vertex: m.base_vertex as i32, first_index: m.first_index, index_count: m.index_count });
         }
+        let mut game_meshes = Vec::new();
+        for name in GAME_MESHES {
+            let m = assets.mesh(name).ok_or_else(|| format!("objects asset: no mesh {name}"))?;
+            let (v, i) = vivify_mesh(vertices, &indices, m);
+            game_meshes.push((name, v, i));
+        }
         let mut textures = Vec::new();
         let mut views = Vec::new();
         let mut samplers = Vec::new();
@@ -1264,9 +1298,14 @@ impl ObjectRenderer {
             samplers.push(sampler_for(device, t));
             textures.push(tex);
         }
-        self.gpu = Some(Gpu { vertex_buffer, index_buffer, meshes, _textures: textures, views, samplers });
+        self.gpu = Some(Gpu { vertex_buffer, index_buffer, meshes, _textures: textures, views, samplers, game_meshes });
         self.rebuild_group(device);
         Ok(stats)
+    }
+
+    /// The game meshes a custom model's part can keep, in the Vivify layout: (name, vertex bytes, u32 index bytes).
+    pub fn game_meshes(&self) -> &[(&'static str, Vec<u8>, Vec<u8>)] {
+        self.gpu.as_ref().map_or(&[], |g| &g.game_meshes)
     }
 
     fn rebuild_group(&mut self, device: &wgpu::Device) {
@@ -1724,7 +1763,7 @@ impl ObjectRenderer {
         self.side_draws.clear();
         self.instances.clear();
         self.vivify_objects.clear();
-        self.custom_saber_objects.clear();
+        self.custom_objects.iter_mut().for_each(Vec::clear);
         self.custom_saber_trails.clear();
         self.vivify_trails.clear();
         self.wall_spawn.clear();
@@ -1762,6 +1801,10 @@ impl ObjectRenderer {
         // the highlight paints' instance slots per category and effect, made on first use (0: not yet)
         let mut paint_slots = [[0u32; 3]; 3];
         let hidden_kinds = self.hidden_objects;
+        // CustomModels leaves GN and DA notes to the game (integrity); its colors are the scheme's sabers', not Chroma's
+        let custom_notes = self.custom[CustomKind::Note as usize].as_ref().filter(|_| !level.modifiers.ghost_notes && !level.modifiers.disappearing_arrows);
+        let show_arrows = custom_notes.and_then(|s| s.custom_notes.as_ref()).is_none_or(|c| c.show_arrows);
+        let sides = [linear(colors.saber_a), linear(colors.saber_b)];
         for n in frame.notes.iter().rev() {
             if !n.visible || hidden_kinds & hidden::note_bit(n.gameplay) != 0 {
                 continue;
@@ -1805,6 +1848,7 @@ impl ObjectRenderer {
             // whitelist culling still draws it
             let mut main_shown = true;
             let mut layers = 0u32;
+            let map_skins = self.vivify_objects.len();
             if let Some(skins) = &self.vivify {
                 layers = skins.note_layers(level, n, frame.song_time);
                 if skins.note(level, n, color, cube_offset, frame.song_time, &mut self.vivify_objects) {
@@ -1812,6 +1856,14 @@ impl ObjectRenderer {
                         continue;
                     }
                     main_shown = false;
+                }
+            }
+            if let Some(skins) = custom_notes.filter(|_| main_shown && !ext_cube && self.vivify_objects.len() == map_skins) {
+                if skins.custom_note(level, n, model, sides, &mut self.custom_objects[CustomKind::Note as usize]) {
+                    flags &= !FLAG_CUBE;
+                    if !show_arrows {
+                        flags &= !FLAG_DECALS;
+                    }
                 }
             }
             // the viewer's highlight: p[4] = the paint slots of its outline, arrow / dot and tint (0: none) and the
@@ -1916,6 +1968,7 @@ impl ObjectRenderer {
             for s in self.debris_states.iter().filter(|s| s.gameplay == gameplay && hidden_kinds & hidden::note_bit(s.gameplay) == 0) {
                 let c = s.chroma_color.map_or_else(|| colors.for_type(s.color as i32), |c| c.to_array());
                 let o = s.cutout_offset;
+                let map_skins = self.vivify_objects.len();
                 if let Some(skins) = &self.vivify {
                     if skins.debris(level, s, linear(c), frame.song_time, &mut self.vivify_objects) {
                         continue;
@@ -1923,6 +1976,11 @@ impl ObjectRenderer {
                 }
                 // the halves start as the scaled note (the mesh's -centroid offset is unscaled)
                 let world = scale.map_or(s.world, |k| s.world * k);
+                if let Some(skins) = custom_notes.filter(|_| self.vivify_objects.len() == map_skins) {
+                    if skins.custom_debris(level, s, world, sides, frame.song_time, &mut self.custom_objects[CustomKind::Note as usize]) {
+                        continue;
+                    }
+                }
                 self.instances.push(Instance {
                     model: world.to_cols_array_2d(),
                     p: [linear(c), [o.x, o.y, o.z, s.cutout], s.cut_plane.to_array(), [1.0, FLAG_CUBE as f32, 0.0, 0.0], [0.0; 4], [0.0; 4], [0.0; 4], [0.0; 4], [0.0; 4]],
@@ -2026,6 +2084,7 @@ impl ObjectRenderer {
             )
         };
         let scheme_wall = wall_colors(colors.obstacle);
+        let custom_walls = self.custom[CustomKind::Wall as usize].as_ref().filter(|s| s.custom_walls.is_some());
         let wall_bits = hidden_kinds & (hidden::WALLS | hidden::DECOR_WALLS | hidden::INTERACTABLE_WALLS);
         let wall_hidden = |o: &bsr_game::ObstacleState| {
             if wall_bits == 0 {
@@ -2044,6 +2103,24 @@ impl ObjectRenderer {
             let core_dims = [o.render_width, o.height, o.length];
             let (frame_color, tint, add) = o.chroma_color.map_or(scheme_wall, |c| wall_colors(c.to_array()));
             let core_offset = cutout_offset(o.obstacle.wrapping_mul(4).wrapping_add(1) ^ 0x4000_0000, self.fixed_random);
+            let frame_offset = cutout_offset(o.obstacle.wrapping_mul(4) ^ 0x4000_0000, self.fixed_random);
+            if let Some(skins) = custom_walls {
+                let spawn = level.obstacles.get(o.obstacle as usize).map_or(frame.song_time, |d| d.spawn_time);
+                let w = crate::vivify::WallValues {
+                    world: o.world,
+                    frame_dims,
+                    core_dims,
+                    color: frame_color,
+                    tint,
+                    add,
+                    cutout: 1.0 - o.dissolve,
+                    frame_offset,
+                    core_offset,
+                    uv_offset: spawn,
+                    frame_active: self.post_process_enabled && drawable,
+                };
+                skins.custom_wall(level, &w, linear(colors.obstacle), spawn, &mut self.custom_objects[CustomKind::Wall as usize]);
+            }
             self.instances.push(Instance {
                 model: o.world.to_cols_array_2d(),
                 p: [
@@ -2053,7 +2130,7 @@ impl ObjectRenderer {
                     [core_dims[0], core_dims[1], core_dims[2], if drawable { 1.0 } else { 0.0 }],
                     tint,
                     add,
-                    cutout_offset(o.obstacle.wrapping_mul(4) ^ 0x4000_0000, self.fixed_random),
+                    frame_offset,
                     core_offset,
                     [frame_dims[0] + FAKE_GLOW_OFFSET, frame_dims[1] + FAKE_GLOW_OFFSET, frame_dims[2] + FAKE_GLOW_OFFSET, FAKE_GLOW_EDGE],
                     // the HD core's _CutoutTexOffset and _Cutout: its own until batch_wall_cores groups it
@@ -2065,14 +2142,21 @@ impl ObjectRenderer {
         let walls = start..self.instances.len() as u32;
         self.wall_range = walls.clone();
         stats.obstacles = walls.len();
+        // a custom wall's InitWall: the DepthWrite renderer off, the parts it replaces or disables without their mesh
+        let custom = custom_walls.and_then(|s| s.custom_walls.as_ref());
+        let (frame_shown, core_shown, glow_shown) = custom.map_or((true, true, true), |c| (c.frame.is_none() && !c.disable_frame, c.core.is_none() && !c.disable_core, !c.disable_fake_glow));
         // ConditionalActivations on PostProcessEnabled: the frame only with it, the fake glow only without
-        if self.post_process_enabled {
+        if self.post_process_enabled && frame_shown {
             push(&mut self.draws, Kind::WallFrame, MeshId::WallFrame, walls.clone());
         }
         // the DepthWrite box under the core: the soft-depth pass's wall caster
-        push(&mut self.draws, Kind::WallDepth, MeshId::WallCore, walls.clone());
-        push(&mut self.draws, if self.screen_displacement { Kind::WallCoreGrab } else { Kind::WallCoreLW }, MeshId::WallCore, walls.clone());
-        if !self.post_process_enabled {
+        if custom.is_none() {
+            push(&mut self.draws, Kind::WallDepth, MeshId::WallCore, walls.clone());
+        }
+        if core_shown {
+            push(&mut self.draws, if self.screen_displacement { Kind::WallCoreGrab } else { Kind::WallCoreLW }, MeshId::WallCore, walls.clone());
+        }
+        if !self.post_process_enabled && glow_shown {
             push(&mut self.draws, Kind::WallFakeGlow, MeshId::WallFakeGlow, walls);
         }
 
@@ -2162,23 +2246,19 @@ impl ObjectRenderer {
             });
         }
         for (hand, (pose, color)) in hands.into_iter().enumerate() {
-            if hidden_kinds & hidden::SABERS != 0 || (self.custom_sabers.as_ref().is_none_or(|s| !s.owns_saber(hand, frame.song_time)) && self.ext_hide.sabers[hand]) {
+            let custom_sabers = self.custom[CustomKind::Saber as usize].as_ref();
+            if hidden_kinds & hidden::SABERS != 0 || (custom_sabers.is_none_or(|s| !s.owns_saber(hand, frame.song_time)) && self.ext_hide.sabers[hand]) {
                 continue;
             }
             let saber = player * Mat4::from_rotation_translation(pose.rotation, pose.position);
             let map_owned = self.vivify.as_ref().is_some_and(|s| s.owns_saber(hand, frame.song_time));
+            let other = linear(hands[1 - hand].1);
             if let Some(skins) = &self.vivify {
-                if skins.saber(hand, saber, linear(color), frame.song_time, &mut self.vivify_objects) { continue; }
+                if skins.saber(hand, saber, linear(color), other, frame.song_time, &mut self.vivify_objects) { continue; }
             }
-            if let Some(skins) = self.custom_sabers.as_ref().filter(|_| !map_owned) {
-                let c = linear(color);
-                let first = self.custom_saber_objects.len();
+            if let Some(skins) = custom_sabers.filter(|_| !map_owned) {
                 let w = self.viewer.saber_width;
-                if skins.saber(hand, saber * Mat4::from_scale(Vec3::new(w, w, 1.0)), c, frame.song_time, &mut self.custom_saber_objects) {
-                    let other = linear(hands[1 - hand].1);
-                    for object in &mut self.custom_saber_objects[first..] {
-                        object.mpb.push(("_OtherColor", other));
-                    }
+                if skins.saber(hand, saber * Mat4::from_scale(Vec3::new(w, w, 1.0)), linear(color), other, frame.song_time, &mut self.custom_objects[CustomKind::Saber as usize]) {
                     continue;
                 }
             }
@@ -2215,7 +2295,8 @@ impl ObjectRenderer {
         if !hd {
             let start = self.instances.len() as u32;
             for (hand, (pose, color)) in hands.into_iter().enumerate() {
-                if hidden_kinds & hidden::SABERS != 0 || (self.custom_sabers.as_ref().is_none_or(|s| !s.owns_saber(hand, frame.song_time)) && self.ext_hide.sabers[hand]) || self.vivify.as_ref().filter(|s| s.owns_saber(hand, frame.song_time)).or(self.custom_sabers.as_ref()).is_some_and(|s| s.hides_saber(hand, frame.song_time)) {
+                let custom_sabers = self.custom[CustomKind::Saber as usize].as_ref();
+                if hidden_kinds & hidden::SABERS != 0 || (custom_sabers.is_none_or(|s| !s.owns_saber(hand, frame.song_time)) && self.ext_hide.sabers[hand]) || self.vivify.as_ref().filter(|s| s.owns_saber(hand, frame.song_time)).or(custom_sabers).is_some_and(|s| s.hides_saber(hand, frame.song_time)) {
                     continue;
                 }
                 let w = self.viewer.saber_width;
@@ -2236,7 +2317,7 @@ impl ObjectRenderer {
         // Saber trails: SaberModelController.Init's (color · trailTintColor white).linear. SiraUtil's SetColor writes a
         // Chroma recolor as the gamma color with the old alpha; the intended linear color is kept here.
         let mut trail_bytes = 0;
-        let custom_trails = self.custom_sabers.as_ref().and_then(|s| s.custom_trails.as_ref());
+        let custom_trails = self.custom[CustomKind::Saber as usize].as_ref().and_then(|s| s.custom_trails.as_ref());
         // a Vivify map that sets the saber trails, or a custom saber, wins over the viewer's trail styles (hidden trails
         // stay hidden)
         let vivify_trails = self.vivify.as_ref().is_some_and(|s| s.sets_trails()) || custom_trails.is_some();

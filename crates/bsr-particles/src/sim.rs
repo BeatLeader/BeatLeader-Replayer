@@ -1689,23 +1689,37 @@ impl Sim {
     /// duration only. k = base + the rate index, bursts above BURST_K. `burst_cap`: at most this many particles of one
     /// burst instant (the cap-resolved schedule passes maxParticles: the cap rejects the rest anyway).
     fn births(&self, seg: Seg, from: f64, to: f64, burst_cap: u64, mut cb: impl FnMut(u64, f64)) {
-        let s0 = seg.0;
-        let s1 = if self.looping { seg.1 } else { seg.1.min(s0 + self.duration) };
-        let a = from.max(s0);
-        let b = to.min(s1 - 1e-9);
-        if a > b {
-            return;
-        }
-        let r = self.rate_const;
-        if r > 0.0 {
-            let k0 = ((a - s0) * r - 1.0 - 1e-7).ceil().max(0.0) as i64;
-            let k1 = ((b - s0) * r - 1.0 + 1e-7).floor() as i64;
-            let mut k = k0;
-            while k <= k1 {
-                cb(seg.2 + k as u64, s0 + (k + 1) as f64 / r);
-                k += 1;
+        if let Some((k0, k1)) = self.rate_grid(seg, from, to) {
+            for k in k0..=k1 {
+                cb(seg.2 + k as u64, seg.0 + (k + 1) as f64 / self.rate_const);
             }
         }
+        self.burst_births(seg, from, to, burst_cap, cb);
+    }
+
+    /// [`Sim::births`]' window of one segment: [a, b], None when empty.
+    fn birth_window(&self, seg: Seg, from: f64, to: f64) -> Option<(f64, f64)> {
+        let s1 = if self.looping { seg.1 } else { seg.1.min(seg.0 + self.duration) };
+        let (a, b) = (from.max(seg.0), to.min(s1 - 1e-9));
+        (a <= b).then_some((a, b))
+    }
+
+    /// The rate grid's indices k0..=k1 (before the segment base) inside [from, to].
+    fn rate_grid(&self, seg: Seg, from: f64, to: f64) -> Option<(i64, i64)> {
+        let (a, b) = self.birth_window(seg, from, to)?;
+        let r = self.rate_const;
+        if r <= 0.0 {
+            return None;
+        }
+        let k0 = ((a - seg.0) * r - 1.0 - 1e-7).ceil().max(0.0) as i64;
+        let k1 = ((b - seg.0) * r - 1.0 + 1e-7).floor() as i64;
+        (k0 <= k1).then_some((k0, k1))
+    }
+
+    /// [`Sim::births`]' burst emissions.
+    fn burst_births(&self, seg: Seg, from: f64, to: f64, burst_cap: u64, mut cb: impl FnMut(u64, f64)) {
+        let s0 = seg.0;
+        let Some((a, b)) = self.birth_window(seg, from, to) else { return };
         if !self.bursts.is_empty() {
             let d = self.duration;
             let l0 = (((a - s0) / d).floor() - 1.0).max(0.0) as i64;
@@ -1750,6 +1764,11 @@ impl Sim {
         };
         let per_loop: u64 = self.bursts.iter().map(|e| e.n.min(burst_cap)).sum();
         self.rate_const * (b - a) + 1.0 + loops * per_loop as f64
+    }
+
+    /// [`Sim::births_bound`] of the bursts alone.
+    fn burst_bound(&self, seg: Seg, from: f64, to: f64, burst_cap: u64) -> f64 {
+        self.births_bound(seg, from, to, burst_cap) - self.births_bound(seg, from, to, 0)
     }
 
     /// Marks the system over a viewer limit (once): it draws nothing from then on.
@@ -1899,25 +1918,53 @@ impl Sim {
                 Some(p) => self.start_delay + p.k_end as f64 / self.rate_const,
                 None => seg.0,
             };
-            let n = self.births_bound(seg, from, until, cap);
+            let n = self.burst_bound(seg, from, until, cap);
             if n > SCHEDULE_LIMIT {
                 self.exceed("emission schedule", n, SCHEDULE_LIMIT);
                 self.schedule = Some(Schedule { birth: Vec::new(), life: Vec::new(), k: Vec::new() });
                 self.schedule_until = f64::INFINITY;
                 return;
             }
-            self.births(seg, from, until, cap, |k, t| {
+            self.burst_births(seg, from, until, cap, |k, t| {
                 if plan.as_ref().is_none_or(|p| k >= p.k_end) {
                     inst.push((t, k));
                 }
             });
             inst.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
-            for (t, k) in inst {
+            // the rate grid merged in by (time, k), walked lazily: while the cap is full every emission before the
+            // earliest death is rejected (rejections draw nothing), so the walk jumps there
+            let r = self.rate_const;
+            let (mut rk, rk1) = self.rate_grid(seg, from, until).unwrap_or((0, -1));
+            let mut bi = 0;
+            loop {
+                let rate = (rk <= rk1).then(|| (seg.0 + (rk + 1) as f64 / r, seg.2 + rk as u64));
+                let (t, k, from_rate) = match (rate, inst.get(bi)) {
+                    (Some(a), Some(&b)) if a.0.total_cmp(&b.0).then(a.1.cmp(&b.1)).is_le() => (a.0, a.1, true),
+                    (_, Some(&b)) => (b.0, b.1, false),
+                    (Some(a), None) => (a.0, a.1, true),
+                    (None, None) => break,
+                };
+                if from_rate {
+                    rk += 1;
+                } else {
+                    bi += 1;
+                }
+                if from_rate && plan.as_ref().is_some_and(|p| k < p.k_end) {
+                    continue;
+                }
                 // a particle dying at this instant frees its slot first
                 while heap.peek().is_some_and(|d| d.0 .0 <= t + 1e-9) {
                     heap.pop();
                 }
                 if heap.len() >= self.max_particles {
+                    let Some(d) = heap.peek().map(|d| d.0 .0) else { break };
+                    if d > until {
+                        break;
+                    }
+                    rk = rk.max(((d - 1e-9 - seg.0) * r - 2.0).floor() as i64);
+                    while inst.get(bi).is_some_and(|b| b.0 + 1e-9 < d) {
+                        bi += 1;
+                    }
                     continue;
                 }
                 let lf = self.life_of(k, t, Some(birth.len()));
@@ -1925,6 +1972,12 @@ impl Sim {
                 birth.push(t);
                 life.push(lf as f32);
                 ks.push(k);
+                if birth.len() as f64 > SCHEDULE_LIMIT {
+                    self.exceed("emission schedule", birth.len() as f64, SCHEDULE_LIMIT);
+                    self.schedule = Some(Schedule { birth: Vec::new(), life: Vec::new(), k: Vec::new() });
+                    self.schedule_until = f64::INFINITY;
+                    return;
+                }
             }
         }
         self.schedule = Some(Schedule { birth, life, k: ks });
@@ -3026,8 +3079,8 @@ mod tests {
     /// Past the viewer's limits a system draws nothing and says why (no allocation of the whole history).
     #[test]
     fn over_the_viewer_limits() {
-        // a cap-bound schedule of 10^7 emissions per second
-        let mut s = Sim::new(&tag(0.0, 1.0e7, 1.0e6, 1000.0, 5.0), 1, Rc::new(GameStreams::default()));
+        // a cap-bound schedule whose 10^6 slots refill every second
+        let mut s = Sim::new(&tag(0.0, 1.0e7, 1.0e6, 1.0, 5.0), 1, Rc::new(GameStreams::default()));
         let mut out = Vec::new();
         s.alive(20.0, &mut out);
         assert!(out.is_empty());
@@ -3038,6 +3091,45 @@ mod tests {
         s.alive(20.0, &mut out);
         assert!(out.is_empty());
         assert!(s.over_limit.as_ref().is_some_and(|w| w.contains("live window")), "{:?}", s.over_limit);
+    }
+
+    /// The cap-resolved schedule jumps over the emissions a full cap rejects: the births of offering every one.
+    #[test]
+    fn schedule_skips_a_full_cap() {
+        // one particle that never dies, emitted at 10^4 per second (a CustomModels note's block)
+        let mut s = Sim::new(&tag(0.0, 1.0e4, 1.0, 1.0e10, 5.0), 1, Rc::new(GameStreams::default()));
+        let mut out = Vec::new();
+        s.alive(30.0, &mut out);
+        assert!(s.over_limit.is_none(), "{:?}", s.over_limit);
+        assert_eq!(out.len(), 1);
+        assert_eq!(out[0].k, 0);
+        assert!((out[0].birth - 1.0e-4).abs() < 1e-12);
+        for (burst, rate, max, life) in [(3.0, 40.0, 4.0, 0.37), (0.0, 25.0, 2.0, 0.5), (5.0, 7.0, 6.0, 1.3)] {
+            let mut s = Sim::new(&tag(burst, rate, max, life, 2.0), 1, Rc::new(GameStreams::default()));
+            assert!(s.cap_binds);
+            s.ensure_schedule(30.0);
+            let mut offered = Vec::new();
+            for seg in s.segments() {
+                s.births(seg, seg.0, s.schedule_until, s.max_particles as u64, |k, t| offered.push((t, k)));
+            }
+            offered.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
+            let mut deaths: Vec<f64> = Vec::new();
+            let mut want = Vec::new();
+            for (t, k) in offered {
+                deaths.retain(|&d| d > t + 1e-9);
+                if deaths.len() >= s.max_particles {
+                    continue;
+                }
+                deaths.push(t + s.life_of(k, t, Some(want.len())));
+                want.push((t, k));
+            }
+            let got = s.schedule.as_ref().unwrap();
+            assert_eq!(got.k.len(), want.len());
+            for (i, (t, k)) in want.iter().enumerate() {
+                assert_eq!(got.k[i], *k);
+                assert!((got.birth[i] - t).abs() < 1e-12);
+            }
+        }
     }
 
     /// A Death sub-emitter (opt-in): each parent's death emits the child's bursts once, born at the death; the dead keep

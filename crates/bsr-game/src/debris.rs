@@ -101,6 +101,9 @@ pub struct DebrisState {
     pub cut_plane: Vec4,
     pub cutout: f32,
     pub cutout_offset: Vec3,
+    /// SpawnDebris' world cut point and this half's world normal (debris0 -cutNormal, debris1 +cutNormal).
+    pub cut_point: Vec3,
+    pub cut_normal: Vec3,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -114,6 +117,7 @@ struct Half {
     velocity: Vec3,
     angular_deg: Vec3,
     cutout_offset: Vec3,
+    cut_normal: Vec3,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -286,6 +290,7 @@ fn init_half(c: &CutRecord, normal: Vec3, velocity: Vec3, angular: Vec3, cutout_
         velocity,
         angular_deg: angular * RAD_TO_DEG,
         cutout_offset,
+        cut_normal: normal,
     }
 }
 
@@ -572,6 +577,8 @@ impl NoteDebrisSpawner {
                         cut_plane: h.cut_plane,
                         cutout,
                         cutout_offset: h.cutout_offset,
+                        cut_point: c.cut_point,
+                        cut_normal: h.cut_normal,
                     });
                 }
             }

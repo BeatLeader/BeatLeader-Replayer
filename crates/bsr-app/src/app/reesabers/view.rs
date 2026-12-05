@@ -279,20 +279,19 @@ fn drawn_text(slots: &[rs::SlotInfo]) -> String {
 
 /// The categories' notes for what the setup has but nothing draws.
 fn not_drawn_note(effective: &Effective) -> String {
-    let missing = if let Effective::Setup(s, _) = effective {
-        s.not_drawn()
-    } else {
-        Vec::new()
+    let Effective::Setup(s, _) = effective else {
+        return String::new();
     };
+    let missing: Vec<&rs::Category> = rs::CATEGORIES
+        .iter()
+        .filter(|c| c.shown && !c.drawn && c.lists.iter().any(|k| !s.list(k).is_empty()))
+        .collect();
     if missing.is_empty() {
         return String::new();
     }
-    let notes: Vec<&str> = rs::CATEGORIES
-        .iter()
-        .filter(|c| !c.drawn && missing.contains(&c.name.to_lowercase()))
-        .filter_map(|c| c.note)
-        .collect();
-    format!("Not drawn: {}. {}", missing.join(", "), notes.join(" "))
+    let names: Vec<String> = missing.iter().map(|c| c.name.to_lowercase()).collect();
+    let notes: Vec<&str> = missing.iter().filter_map(|c| c.note).collect();
+    format!("Not drawn: {}. {}", names.join(", "), notes.join(" "))
 }
 
 impl App {
@@ -350,6 +349,7 @@ impl App {
         };
         let parts: Vec<String> = rs::CATEGORIES
             .iter()
+            .filter(|c| c.shown)
             .filter_map(|c| {
                 let mut names: Vec<String> = Vec::new();
                 for k in c.lists {
@@ -401,7 +401,7 @@ impl App {
                 false,
             ),
             PlayerSetup::Setup(s) => {
-                let n = s.group_count();
+                let n = s.shown_group_count();
                 (
                     format!(
                         "{name}'s setup: {n} group{} ({}).",

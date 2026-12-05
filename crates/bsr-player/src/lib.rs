@@ -440,7 +440,8 @@ pub struct Player {
     /// slices.
     vivify: Option<(bsr_game::vivify::VivifyShow, bsr_engine::vivify::Request)>,
     vivify_load: Option<Box<bsr_engine::vivify::VivifyLoad>>,
-    saber_load: Option<Box<bsr_engine::vivify::VivifyLoad>>,
+    /// The custom models loading per [`bsr_engine::vivify::CustomKind`].
+    custom_load: [Option<Box<bsr_engine::vivify::VivifyLoad>>; 3],
     /// The song time of the last frame: the time the Vivify load's first frame shows (its pipelines gate it).
     vivify_time: f32,
     chroma: bsr_game::ChromaSettings,
@@ -549,6 +550,10 @@ impl Clock {
 
 fn to_err(e: impl std::fmt::Display) -> Error {
     Error::new(e.to_string())
+}
+
+fn custom_kind(kind: &str) -> Result<bsr_engine::vivify::CustomKind, Error> {
+    bsr_engine::vivify::CustomKind::parse(kind).ok_or_else(|| Error::new(&format!("unknown custom model kind {kind:?}")))
 }
 
 /// A live `info` (or `end`) section's ReplayInfo, read as a BSOR file's head (the decoder's own string rules); an error
@@ -668,7 +673,7 @@ impl Player {
             capture_freeze: None,
             vivify: None,
             vivify_load: None,
-            saber_load: None,
+            custom_load: [None, None, None],
             vivify_time: 0.0,
             chroma: bsr_game::ChromaSettings::default(),
             preview: None,
@@ -1685,7 +1690,7 @@ impl Player {
                 }
             }
         }
-        if let Some(v) = &mut self.renderer.custom_sabers {
+        for v in self.renderer.custom.iter_mut().flatten() {
             if let Some(s) = &self.session { v.set_tracks(s.game.level(), s.game.track_frame(), time as f32); }
             if v.hold(&self.gpu.device, time as f32) { return Ok(false); }
         }
@@ -2834,40 +2839,72 @@ impl Player {
         Ok(())
     }
 
-    /// Locally converted custom saber visuals; the map's own Vivify renderer stays independent.
-    pub fn saber_begin(&mut self, bytes: Vec<u8>) -> Result<(), Error> {
+    /// A locally converted custom model of `kind` ("saber", "note" or "wall"); the map's own Vivify renderer stays
+    /// independent.
+    pub fn custom_begin(&mut self, kind: &str, bytes: Vec<u8>) -> Result<(), Error> {
+        use bsr_engine::vivify::CustomKind;
         use bsr_game::vivify::{AssignEvent, PrefabSlot, VivifyShow};
+        let kind = custom_kind(kind)?;
         let pack = bsr_engine::vivify::Pack::from_vec(bytes).map_err(|e| Error::new(&e))?;
-        let info = pack.tables.saber.as_ref().ok_or_else(|| Error::new("pack is not a custom saber"))?;
-        let mut show = VivifyShow::default();
-        for asset in &info.auxiliary {
-            show.prefabs.push(bsr_game::vivify::PrefabEvent { time: 0.0, asset: asset.clone(), id: None, tracks: Vec::new(), transform: Default::default(), destroyed: None });
+        let t = &pack.tables;
+        let held = match kind {
+            CustomKind::Saber => t.saber.is_some(),
+            CustomKind::Note => t.note.is_some(),
+            CustomKind::Wall => t.wall.is_some(),
+        };
+        if !held {
+            return Err(Error::new(&format!("pack is not a custom {}", kind.noun())));
         }
-        // the trails are the renderer's custom trails; a hand without a model keeps the game's saber
-        for (hand, slot) in [PrefabSlot::SaberA, PrefabSlot::SaberB].into_iter().enumerate() {
-            if let Some(side) = &info.sides[hand] {
-                show.assigns.push(AssignEvent { time: 0.0, ord: hand as u32, slot, tracks: Vec::new(), asset: Some(side.clone()), single: true, trail: None });
+        let mut show = VivifyShow::default();
+        if let Some(info) = &t.saber {
+            for asset in &info.auxiliary {
+                show.prefabs.push(bsr_game::vivify::PrefabEvent { time: 0.0, asset: asset.clone(), id: None, tracks: Vec::new(), transform: Default::default(), destroyed: None });
+            }
+            // the trails are the renderer's custom trails; a hand without a model keeps the game's saber
+            for (hand, slot) in [PrefabSlot::SaberA, PrefabSlot::SaberB].into_iter().enumerate() {
+                if let Some(side) = &info.sides[hand] {
+                    show.assigns.push(AssignEvent { time: 0.0, ord: hand as u32, slot, tracks: Vec::new(), asset: Some(side.clone()), single: true, trail: None });
+                }
             }
         }
-        self.saber_load = Some(Box::new(bsr_engine::vivify::VivifyLoad::new(&self.gpu.device, &self.gpu.queue, show, pack, &self.renderer)));
+        self.custom_load[kind as usize] = Some(Box::new(bsr_engine::vivify::VivifyLoad::new(&self.gpu.device, &self.gpu.queue, show, pack, &self.renderer)));
         Ok(())
     }
 
-    pub fn saber_step(&mut self, ms: f64) -> Result<u32, Error> {
-        let load = self.saber_load.as_mut().ok_or_else(|| Error::new("no custom saber loading"))?;
+    /// Advances the custom model's load like [`Player::vivify_step`]: 2 once it draws.
+    pub fn custom_step(&mut self, kind: &str, ms: f64) -> Result<u32, Error> {
+        let kind = custom_kind(kind)?;
+        let load = self.custom_load[kind as usize].as_mut().ok_or_else(|| Error::new(&format!("no custom {} loading", kind.noun())))?;
         load.set_time(self.vivify_time);
         let clock = Clock::new();
-        if !load.step(&self.gpu.device, &self.gpu.queue, self.renderer.async_pipelines(), &|| clock.elapsed(), ms) { return Ok(if load.waiting() { 1 } else { 0 }); }
-        let renderer = self.saber_load.take().unwrap().finish();
-        if !renderer.has_saber_draws() { return Err(Error::new(&format!("the saber has no drawable model on this device: {}", renderer.report))); }
-        self.renderer.set_custom_sabers(Some(renderer));
+        if !load.step(&self.gpu.device, &self.gpu.queue, self.renderer.async_pipelines(), &|| clock.elapsed(), ms) {
+            return Ok(if load.waiting() { 1 } else { 0 });
+        }
+        let mut renderer = self.custom_load[kind as usize].take().unwrap().finish();
+        renderer.keep_game_parts_without_draws();
+        if !renderer.has_model_draws() {
+            return Err(Error::new(&format!("the {} has no drawable model on this device: {}", kind.noun(), renderer.report)));
+        }
+        self.renderer.set_custom(kind, Some(renderer));
         Ok(2)
     }
 
-    pub fn saber_cancel(&mut self) { self.saber_load = None; }
-    pub fn saber_clear(&mut self) { self.saber_load = None; self.renderer.set_custom_sabers(None); }
-    pub fn saber_report(&self) -> String {
-        self.renderer.custom_sabers.as_ref().map_or_else(|| "null".into(), |v| v.saber_report().to_string())
+    pub fn custom_cancel(&mut self, kind: &str) -> Result<(), Error> {
+        self.custom_load[custom_kind(kind)? as usize] = None;
+        Ok(())
+    }
+
+    pub fn custom_clear(&mut self, kind: &str) -> Result<(), Error> {
+        let kind = custom_kind(kind)?;
+        self.custom_load[kind as usize] = None;
+        self.renderer.set_custom(kind, None);
+        Ok(())
+    }
+
+    /// The custom model's report (JSON; null with none): `model` its kind's table, the conversion's and load's notes.
+    pub fn custom_report(&self, kind: &str) -> Result<String, Error> {
+        let kind = custom_kind(kind)?;
+        Ok(self.renderer.custom[kind as usize].as_ref().map_or_else(|| "null".into(), |v| v.model_report().to_string()))
     }
 
     /// What the session's Vivify needs (JSON; null when the played difficulty does not require Vivify): the converter's

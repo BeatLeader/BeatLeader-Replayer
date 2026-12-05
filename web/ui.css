@@ -399,6 +399,11 @@ html.overlay .overlayOnly { display: inline-flex !important; }
 .segmented.cinemaOffset { flex-wrap: wrap; gap: 2px; margin-top: 0; }
 .segmented.cinemaOffset button { padding: 5px 9px; font-size: 12px; font-variant-numeric: tabular-nums; }
 .segmented.cinemaOffset button:hover { background: rgba(255, 255, 255, 0.1); color: var(--text); }
+/* a tab's inner tabs (panel.js SubTabs) */
+.subTabs { flex-wrap: wrap; margin: 4px 10px 8px; }
+.subTabs button:hover:not([aria-selected=true]) { background: rgba(255, 255, 255, 0.08); color: var(--text); }
+.subTabs button[aria-selected=true] { background: var(--accent); color: var(--on-accent); }
+.subTabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .cinemaOffsetRow #cinemaOffsetValue { min-width: 120px; }
 .row[hidden], .hint[hidden], .modEnvLinks[hidden] { display: none; }
 /* a switch row toggles from anywhere on it */
@@ -1538,10 +1543,6 @@ html.liveMenu .lcMarks { display: none; }
 .rsRoot .segmented { align-self: flex-start; }
 .rsSegmented button:disabled { cursor: default; opacity: 0.55; }
 .rsViews { margin-top: 8px; }
-.subTabs { margin: 4px 10px 8px; }
-.subTabs button:hover:not([aria-selected=true]) { background: rgba(255, 255, 255, 0.08); color: var(--text); }
-.subTabs button[aria-selected=true] { background: var(--accent); color: var(--on-accent); }
-.subTabs button:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 .rsCategory { margin-top: 6px; padding-top: 4px; border-top: 1px solid var(--glass-border); }
 .rsCatHead { display: flex; align-items: center; gap: 8px; padding: 2px 10px; color: var(--text); font-size: 12.5px; font-weight: 600; }
 .rsUndrawn .rsCatName { color: var(--dim); }

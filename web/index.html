@@ -109,7 +109,7 @@
 	<link rel="modulepreload" href="./env-shots.js" />
 	<link rel="modulepreload" href="./embed.js" />
 	<link rel="modulepreload" href="./compositor-protocol.js" />
-	<link rel="modulepreload" href="./custom-sabers.js" />
+	<link rel="modulepreload" href="./custom-models.js" />
 	<link rel="modulepreload" href="./showcase.js" />
 	<link rel="modulepreload" href="./top-replay.js" />
 	<link rel="stylesheet" href="./ui.css" />
@@ -224,6 +224,7 @@
 				<button class="settings-tab-button tab-button" data-tab="mapview" hidden><i class="fas fa-map"></i><span>Map view</span></button>
 				<button class="settings-tab-button tab-button active" data-tab="player"><i class="fas fa-gamepad"></i><span>Player</span></button>
 				<button class="settings-tab-button tab-button" data-tab="notes"><i class="fas fa-cube"></i><span>Notes</span></button>
+				<button class="settings-tab-button tab-button" data-tab="walls"><i class="fas fa-border-all"></i><span>Walls</span></button>
 				<button class="settings-tab-button tab-button" data-tab="sabers"><i class="fas fa-wand-sparkles"></i><span>Sabers</span></button>
 				<button class="settings-tab-button tab-button" data-tab="graphics"><i class="fas fa-display"></i><span>Graphics</span></button>
 				<button class="settings-tab-button tab-button" data-tab="environment"><i class="fas fa-mountain-city"></i><span>Environment</span></button>
@@ -321,52 +322,89 @@
 					</div>
 				</section>
 				<section class="settings-tab-pane tab-pane" data-tab="notes">
-					<h3>Size</h3>
-					<div class="row range" title="Note and bomb size; looks only, 100% is the game's."><span class="rowLabel">Note size</span><input id="noteScale" class="settingRange" type="range" min="50" max="150" step="5" value="100" /><output id="noteScaleLabel" class="rowValue">100</output></div>
-					<h3>Highlights</h3>
-					<div class="row" title="Mark misses, bad cuts and bomb hits; hit walls turn yellow."><span class="rowLabel">Highlight errors</span><label class="switch"><input type="checkbox" id="highlightErrors" /><span class="slider"></span></label></div>
-					<div class="row" title="Mark the notes cut for a full 115."><span class="rowLabel">Highlight 115s</span><label class="switch"><input type="checkbox" id="highlight115s" /><span class="slider"></span></label></div>
-					<div class="row range" title="How fast the gradients move (cycles per second; 0: still)."><span class="rowLabel">Gradient motion</span><input id="hlGradientSpeed" class="settingRange" type="range" min="0" max="2" step="0.1" value="0.5" /><output id="hlGradientSpeedLabel" class="rowValue">0.5</output></div>
-					<h3>Outline</h3>
-					<div class="row hlRow" data-cat="miss" title="An outline on missed notes."><span class="rowLabel">Misses</span><span class="hlPaint"><select id="hlOutlineMiss" class="settingSelect hlMode" aria-label="Misses' outline"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlOutlineMissColor" class="hlColor" aria-label="Misses' outline color" /><button type="button" class="hlSwatch" aria-label="Edit the misses' outline gradient"></button><input type="hidden" id="hlOutlineMissGradient" /></span></div>
-					<div class="row hlRow" data-cat="badCut" title="An outline on bad cuts and hit bombs."><span class="rowLabel">Bad cuts</span><span class="hlPaint"><select id="hlOutlineBadCut" class="settingSelect hlMode" aria-label="Bad cuts' outline"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlOutlineBadCutColor" class="hlColor" aria-label="Bad cuts' outline color" /><button type="button" class="hlSwatch" aria-label="Edit the bad cuts' outline gradient"></button><input type="hidden" id="hlOutlineBadCutGradient" /></span></div>
-					<div class="row hlRow" data-cat="perfect" title="An outline on 115 cuts."><span class="rowLabel">115s</span><span class="hlPaint"><select id="hlOutline115" class="settingSelect hlMode" aria-label="115s' outline"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlOutline115Color" class="hlColor" aria-label="115s' outline color" /><button type="button" class="hlSwatch" aria-label="Edit the 115s' outline gradient"></button><input type="hidden" id="hlOutline115Gradient" /></span></div>
-					<div class="row range" title="Outline thickness; each step adds 6 mm around the note."><span class="rowLabel">Outline width</span><input id="hlOutlineWidth" class="settingRange" type="range" min="1" max="8" step="0.5" value="3" /><output id="hlOutlineWidthLabel" class="rowValue">3</output></div>
-					<div class="row" title="Let the outline glow with the bloom; off draws it flat."><span class="rowLabel">Outline glow</span><label class="switch"><input type="checkbox" id="hlOutlineGlow" /><span class="slider"></span></label></div>
-					<h3>Arrow / dot</h3>
-					<div class="row hlRow" data-cat="miss" title="Recolor the arrow or dot of missed notes."><span class="rowLabel">Misses</span><span class="hlPaint"><select id="hlDecalMiss" class="settingSelect hlMode" aria-label="Misses' arrow / dot"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlDecalMissColor" class="hlColor" aria-label="Misses' arrow / dot color" /><button type="button" class="hlSwatch" aria-label="Edit the misses' arrow / dot gradient"></button><input type="hidden" id="hlDecalMissGradient" /></span></div>
-					<div class="row hlRow" data-cat="badCut" title="Recolor the arrow or dot of bad cuts."><span class="rowLabel">Bad cuts</span><span class="hlPaint"><select id="hlDecalBadCut" class="settingSelect hlMode" aria-label="Bad cuts' arrow / dot"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlDecalBadCutColor" class="hlColor" aria-label="Bad cuts' arrow / dot color" /><button type="button" class="hlSwatch" aria-label="Edit the bad cuts' arrow / dot gradient"></button><input type="hidden" id="hlDecalBadCutGradient" /></span></div>
-					<div class="row hlRow" data-cat="perfect" title="Recolor the arrow or dot of 115 cuts."><span class="rowLabel">115s</span><span class="hlPaint"><select id="hlDecal115" class="settingSelect hlMode" aria-label="115s' arrow / dot"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlDecal115Color" class="hlColor" aria-label="115s' arrow / dot color" /><button type="button" class="hlSwatch" aria-label="Edit the 115s' arrow / dot gradient"></button><input type="hidden" id="hlDecal115Gradient" /></span></div>
-					<h3>Tint</h3>
-					<p class="hint">Added to the note's own color, strongest at its edges.</p>
-					<div class="row hlRow" data-cat="miss" title="Tint missed notes."><span class="rowLabel">Misses</span><span class="hlPaint"><select id="hlTintMiss" class="settingSelect hlMode" aria-label="Misses' tint"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlTintMissColor" class="hlColor" aria-label="Misses' tint color" /><button type="button" class="hlSwatch" aria-label="Edit the misses' tint gradient"></button><input type="hidden" id="hlTintMissGradient" /></span></div>
-					<div class="row hlRow" data-cat="badCut" title="Tint bad cuts and hit bombs."><span class="rowLabel">Bad cuts</span><span class="hlPaint"><select id="hlTintBadCut" class="settingSelect hlMode" aria-label="Bad cuts' tint"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlTintBadCutColor" class="hlColor" aria-label="Bad cuts' tint color" /><button type="button" class="hlSwatch" aria-label="Edit the bad cuts' tint gradient"></button><input type="hidden" id="hlTintBadCutGradient" /></span></div>
-					<div class="row hlRow" data-cat="perfect" title="Tint 115 cuts."><span class="rowLabel">115s</span><span class="hlPaint"><select id="hlTint115" class="settingSelect hlMode" aria-label="115s' tint"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlTint115Color" class="hlColor" aria-label="115s' tint color" /><button type="button" class="hlSwatch" aria-label="Edit the 115s' tint gradient"></button><input type="hidden" id="hlTint115Gradient" /></span></div>
+					<div class="segmented subTabs" role="tablist" aria-label="Notes">
+						<button type="button" role="tab" data-sub="settings" aria-selected="true">Note settings</button>
+						<button type="button" role="tab" data-sub="reesabers" aria-selected="false">ReeSabers</button>
+						<button type="button" role="tab" data-sub="custom" aria-selected="false">Custom model</button>
+					</div>
+					<div class="subTabPane" data-sub="settings">
+						<h3>Size</h3>
+						<div class="row range" title="Note and bomb size; looks only, 100% is the game's."><span class="rowLabel">Note size</span><input id="noteScale" class="settingRange" type="range" min="50" max="150" step="5" value="100" /><output id="noteScaleLabel" class="rowValue">100</output></div>
+						<h3>Highlights</h3>
+						<div class="row" title="Mark misses, bad cuts and bomb hits; hit walls turn yellow."><span class="rowLabel">Highlight errors</span><label class="switch"><input type="checkbox" id="highlightErrors" /><span class="slider"></span></label></div>
+						<div class="row" title="Mark the notes cut for a full 115."><span class="rowLabel">Highlight 115s</span><label class="switch"><input type="checkbox" id="highlight115s" /><span class="slider"></span></label></div>
+						<div class="row range" title="How fast the gradients move (cycles per second; 0: still)."><span class="rowLabel">Gradient motion</span><input id="hlGradientSpeed" class="settingRange" type="range" min="0" max="2" step="0.1" value="0.5" /><output id="hlGradientSpeedLabel" class="rowValue">0.5</output></div>
+						<h3>Outline</h3>
+						<div class="row hlRow" data-cat="miss" title="An outline on missed notes."><span class="rowLabel">Misses</span><span class="hlPaint"><select id="hlOutlineMiss" class="settingSelect hlMode" aria-label="Misses' outline"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlOutlineMissColor" class="hlColor" aria-label="Misses' outline color" /><button type="button" class="hlSwatch" aria-label="Edit the misses' outline gradient"></button><input type="hidden" id="hlOutlineMissGradient" /></span></div>
+						<div class="row hlRow" data-cat="badCut" title="An outline on bad cuts and hit bombs."><span class="rowLabel">Bad cuts</span><span class="hlPaint"><select id="hlOutlineBadCut" class="settingSelect hlMode" aria-label="Bad cuts' outline"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlOutlineBadCutColor" class="hlColor" aria-label="Bad cuts' outline color" /><button type="button" class="hlSwatch" aria-label="Edit the bad cuts' outline gradient"></button><input type="hidden" id="hlOutlineBadCutGradient" /></span></div>
+						<div class="row hlRow" data-cat="perfect" title="An outline on 115 cuts."><span class="rowLabel">115s</span><span class="hlPaint"><select id="hlOutline115" class="settingSelect hlMode" aria-label="115s' outline"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlOutline115Color" class="hlColor" aria-label="115s' outline color" /><button type="button" class="hlSwatch" aria-label="Edit the 115s' outline gradient"></button><input type="hidden" id="hlOutline115Gradient" /></span></div>
+						<div class="row range" title="Outline thickness; each step adds 6 mm around the note."><span class="rowLabel">Outline width</span><input id="hlOutlineWidth" class="settingRange" type="range" min="1" max="8" step="0.5" value="3" /><output id="hlOutlineWidthLabel" class="rowValue">3</output></div>
+						<div class="row" title="Let the outline glow with the bloom; off draws it flat."><span class="rowLabel">Outline glow</span><label class="switch"><input type="checkbox" id="hlOutlineGlow" /><span class="slider"></span></label></div>
+						<h3>Arrow / dot</h3>
+						<div class="row hlRow" data-cat="miss" title="Recolor the arrow or dot of missed notes."><span class="rowLabel">Misses</span><span class="hlPaint"><select id="hlDecalMiss" class="settingSelect hlMode" aria-label="Misses' arrow / dot"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlDecalMissColor" class="hlColor" aria-label="Misses' arrow / dot color" /><button type="button" class="hlSwatch" aria-label="Edit the misses' arrow / dot gradient"></button><input type="hidden" id="hlDecalMissGradient" /></span></div>
+						<div class="row hlRow" data-cat="badCut" title="Recolor the arrow or dot of bad cuts."><span class="rowLabel">Bad cuts</span><span class="hlPaint"><select id="hlDecalBadCut" class="settingSelect hlMode" aria-label="Bad cuts' arrow / dot"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlDecalBadCutColor" class="hlColor" aria-label="Bad cuts' arrow / dot color" /><button type="button" class="hlSwatch" aria-label="Edit the bad cuts' arrow / dot gradient"></button><input type="hidden" id="hlDecalBadCutGradient" /></span></div>
+						<div class="row hlRow" data-cat="perfect" title="Recolor the arrow or dot of 115 cuts."><span class="rowLabel">115s</span><span class="hlPaint"><select id="hlDecal115" class="settingSelect hlMode" aria-label="115s' arrow / dot"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlDecal115Color" class="hlColor" aria-label="115s' arrow / dot color" /><button type="button" class="hlSwatch" aria-label="Edit the 115s' arrow / dot gradient"></button><input type="hidden" id="hlDecal115Gradient" /></span></div>
+						<h3>Tint</h3>
+						<p class="hint">Added to the note's own color, strongest at its edges.</p>
+						<div class="row hlRow" data-cat="miss" title="Tint missed notes."><span class="rowLabel">Misses</span><span class="hlPaint"><select id="hlTintMiss" class="settingSelect hlMode" aria-label="Misses' tint"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlTintMissColor" class="hlColor" aria-label="Misses' tint color" /><button type="button" class="hlSwatch" aria-label="Edit the misses' tint gradient"></button><input type="hidden" id="hlTintMissGradient" /></span></div>
+						<div class="row hlRow" data-cat="badCut" title="Tint bad cuts and hit bombs."><span class="rowLabel">Bad cuts</span><span class="hlPaint"><select id="hlTintBadCut" class="settingSelect hlMode" aria-label="Bad cuts' tint"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlTintBadCutColor" class="hlColor" aria-label="Bad cuts' tint color" /><button type="button" class="hlSwatch" aria-label="Edit the bad cuts' tint gradient"></button><input type="hidden" id="hlTintBadCutGradient" /></span></div>
+						<div class="row hlRow" data-cat="perfect" title="Tint 115 cuts."><span class="rowLabel">115s</span><span class="hlPaint"><select id="hlTint115" class="settingSelect hlMode" aria-label="115s' tint"><option value="off">Off</option><option value="color">Color</option><option value="gradient">Gradient</option></select><input type="color" id="hlTint115Color" class="hlColor" aria-label="115s' tint color" /><button type="button" class="hlSwatch" aria-label="Edit the 115s' tint gradient"></button><input type="hidden" id="hlTint115Gradient" /></span></div>
+					</div>
+					<div class="subTabPane" data-sub="reesabers" hidden></div>
+					<div class="subTabPane" data-sub="custom" hidden>
+						<div id="customModel-note" class="customModel">
+							<h3>Custom notes</h3>
+							<div class="row"><span class="rowLabel">Custom note file</span><button type="button" class="settingButton">Upload note</button><input type="file" accept=".cyoob,.qbloq,application/octet-stream,application/zip" hidden /></div>
+							<div class="row"><span class="rowLabel">Use uploaded notes</span><label class="switch"><input type="checkbox" aria-label="Use uploaded notes" /><span class="slider"></span></label></div>
+							<p id="customModel-note-status" class="hint" role="status" aria-live="polite">Using the default notes.</p>
+							<p class="hint">CustomModels .cyoob or legacy Quest .qbloq files. A note file with its own bomb replaces the bombs too.</p>
+						</div>
+					</div>
+				</section>
+				<section class="settings-tab-pane tab-pane" data-tab="walls">
+					<div id="customModel-wall" class="customModel">
+						<h3>Custom walls</h3>
+						<div class="row"><span class="rowLabel">Custom wall file</span><button type="button" class="settingButton">Upload wall</button><input type="file" accept=".box,.qwall,application/octet-stream,application/zip" hidden /></div>
+						<div class="row"><span class="rowLabel">Use uploaded walls</span><label class="switch"><input type="checkbox" aria-label="Use uploaded walls" /><span class="slider"></span></label></div>
+						<p id="customModel-wall-status" class="hint" role="status" aria-live="polite">Using the default walls.</p>
+						<p class="hint">CustomModels .box or legacy Quest .qwall files.</p>
+					</div>
 				</section>
 				<section class="settings-tab-pane tab-pane" data-tab="sabers">
-					<h3>Trails</h3>
-					<div class="row" title="How the saber trails look.">
-						<span class="rowLabel">Trail type</span>
-						<select class="settingSelect" id="trailType"><option value="bright" selected>Bright (the game's)</option><option value="dim">Dim</option><option value="timeDependence">Time dependence</option><option value="slim">Slim</option><option value="none">None</option></select>
+					<div class="segmented subTabs" role="tablist" aria-label="Sabers">
+						<button type="button" role="tab" data-sub="settings" aria-selected="true">Saber settings</button>
+						<button type="button" role="tab" data-sub="reesabers" aria-selected="false">ReeSabers</button>
+						<button type="button" role="tab" data-sub="custom" aria-selected="false">Custom model</button>
 					</div>
-					<div class="row range trailGame" title="Trail brightness (the game's default is 0.5)."><span class="rowLabel">Trail intensity</span><input id="saberTrailIntensity" class="settingRange" type="range" min="0" max="1" step="0.05" value="1" /><output id="saberTrailIntensityLabel" class="rowValue">1</output></div>
-					<div class="row range trailGame" title="Trail length in frames at 60 FPS; the game's is 24."><span class="rowLabel">Trail length</span><input id="gameTrailLength" class="settingRange" type="range" min="1" max="100" step="1" value="24" /><output id="gameTrailLengthLabel" class="rowValue">24</output></div>
-					<div class="row range trailStyled" title="Trail length in frames at 60 FPS."><span class="rowLabel">Trail length</span><input id="trailLength" class="settingRange" type="range" min="0" max="100" step="1" value="20" /><output id="trailLengthLabel" class="rowValue">20</output></div>
-					<div class="row range trailAny" title="How much of the blade the trail covers, from the tip."><span class="rowLabel">Trail width</span><input id="trailWidth" class="settingRange" type="range" min="5" max="100" step="1" value="100" /><output id="trailWidthLabel" class="rowValue">100</output></div>
-					<div class="row" title="A thin line following the saber tip, with any trail type."><span class="rowLabel">Tip trail</span><label class="switch"><input type="checkbox" id="tipTrail" /><span class="slider"></span></label></div>
-					<div class="row color" title="The time dependence trail's color for good values."><span class="rowLabel">Good TD color</span><input type="color" id="goodTdColor" value="#00FF00" /></div>
-					<div class="row color" title="The time dependence trail's color for bad values."><span class="rowLabel">Bad TD color</span><input type="color" id="badTdColor" value="#FF0000" /></div>
-					<h3>Sabers</h3>
-					<div id="customSabers">
-						<h3>Custom sabers</h3>
-						<div class="row" title="SaberFactory .saber, CustomModels .whacker or legacy Quest .qsaber files."><span class="rowLabel">Custom saber file</span><button type="button" class="settingButton">Upload saber</button><input type="file" accept=".saber,.whacker,.qsaber,application/octet-stream,application/zip" hidden /></div>
-						<div class="row"><span class="rowLabel">Use uploaded sabers</span><label class="switch"><input type="checkbox" aria-label="Use uploaded sabers" /><span class="slider"></span></label></div>
-						<p class="hint" role="status" aria-live="polite">Using the default sabers.</p>
+					<div class="subTabPane" data-sub="settings">
+						<h3>Trails</h3>
+						<div class="row" title="How the saber trails look.">
+							<span class="rowLabel">Trail type</span>
+							<select class="settingSelect" id="trailType"><option value="bright" selected>Bright (the game's)</option><option value="dim">Dim</option><option value="timeDependence">Time dependence</option><option value="slim">Slim</option><option value="none">None</option></select>
+						</div>
+						<div class="row range trailGame" title="Trail brightness (the game's default is 0.5)."><span class="rowLabel">Trail intensity</span><input id="saberTrailIntensity" class="settingRange" type="range" min="0" max="1" step="0.05" value="1" /><output id="saberTrailIntensityLabel" class="rowValue">1</output></div>
+						<div class="row range trailGame" title="Trail length in frames at 60 FPS; the game's is 24."><span class="rowLabel">Trail length</span><input id="gameTrailLength" class="settingRange" type="range" min="1" max="100" step="1" value="24" /><output id="gameTrailLengthLabel" class="rowValue">24</output></div>
+						<div class="row range trailStyled" title="Trail length in frames at 60 FPS."><span class="rowLabel">Trail length</span><input id="trailLength" class="settingRange" type="range" min="0" max="100" step="1" value="20" /><output id="trailLengthLabel" class="rowValue">20</output></div>
+						<div class="row range trailAny" title="How much of the blade the trail covers, from the tip."><span class="rowLabel">Trail width</span><input id="trailWidth" class="settingRange" type="range" min="5" max="100" step="1" value="100" /><output id="trailWidthLabel" class="rowValue">100</output></div>
+						<div class="row" title="A thin line following the saber tip, with any trail type."><span class="rowLabel">Tip trail</span><label class="switch"><input type="checkbox" id="tipTrail" /><span class="slider"></span></label></div>
+						<div class="row color" title="The time dependence trail's color for good values."><span class="rowLabel">Good TD color</span><input type="color" id="goodTdColor" value="#00FF00" /></div>
+						<div class="row color" title="The time dependence trail's color for bad values."><span class="rowLabel">Bad TD color</span><input type="color" id="badTdColor" value="#FF0000" /></div>
+						<h3>Sabers</h3>
+						<div class="row range" title="How thick the sabers are, 100% being normal."><span class="rowLabel">Saber width</span><input id="saberWidth" class="settingRange" type="range" min="0" max="200" step="1" value="100" /><output id="saberWidthLabel" class="rowValue">100</output></div>
+						<div class="row range" title="Moves the sabers along their blades (looks only)."><span class="rowLabel">Saber z offset</span><input id="saberOffset" class="settingRange" type="range" min="-0.5" max="0.5" step="0.05" value="0" /><output id="saberOffsetLabel" class="rowValue">0</output></div>
+						<div class="row range" title="Smooths head and saber motion over this time (looks only)."><span class="rowLabel">Movement smoothing</span><input id="movementSmoothing" class="settingRange" type="range" min="0" max="200" step="5" value="0" /><output id="movementSmoothingLabel" class="rowValue">0</output></div>
+						<div class="row" title="Show saber axes."><span class="rowLabel">Saber axes</span><label class="switch"><input type="checkbox" id="showSaberAxes" /><span class="slider"></span></label></div>
 					</div>
-					<div class="row range" title="How thick the sabers are, 100% being normal."><span class="rowLabel">Saber width</span><input id="saberWidth" class="settingRange" type="range" min="0" max="200" step="1" value="100" /><output id="saberWidthLabel" class="rowValue">100</output></div>
-					<div class="row range" title="Moves the sabers along their blades (looks only)."><span class="rowLabel">Saber z offset</span><input id="saberOffset" class="settingRange" type="range" min="-0.5" max="0.5" step="0.05" value="0" /><output id="saberOffsetLabel" class="rowValue">0</output></div>
-					<div class="row range" title="Smooths head and saber motion over this time (looks only)."><span class="rowLabel">Movement smoothing</span><input id="movementSmoothing" class="settingRange" type="range" min="0" max="200" step="5" value="0" /><output id="movementSmoothingLabel" class="rowValue">0</output></div>
-					<div class="row" title="Show saber axes."><span class="rowLabel">Saber axes</span><label class="switch"><input type="checkbox" id="showSaberAxes" /><span class="slider"></span></label></div>
+					<div class="subTabPane" data-sub="reesabers" hidden></div>
+					<div class="subTabPane" data-sub="custom" hidden>
+						<div id="customModel-saber" class="customModel">
+							<h3>Custom sabers</h3>
+							<div class="row"><span class="rowLabel">Custom saber file</span><button type="button" class="settingButton">Upload saber</button><input type="file" accept=".saber,.whacker,.qsaber,application/octet-stream,application/zip" hidden /></div>
+							<div class="row"><span class="rowLabel">Use uploaded sabers</span><label class="switch"><input type="checkbox" aria-label="Use uploaded sabers" /><span class="slider"></span></label></div>
+							<p id="customModel-saber-status" class="hint" role="status" aria-live="polite">Using the default sabers.</p>
+							<p class="hint">SaberFactory .saber, CustomModels .whacker or legacy Quest .qsaber files.</p>
+						</div>
+					</div>
 				</section>
 				<section class="settings-tab-pane tab-pane" data-tab="graphics">
 					<h3>Quality</h3>

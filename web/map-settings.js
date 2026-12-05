@@ -210,7 +210,7 @@ const VIVIFY_TEXT = {
 };
 const TRAIL_KEYS = ['trailType', 'trailLength', 'gameTrailLength', 'trailWidth', 'tipTrail', 'goodTdColor', 'badTdColor'];
 
-// Player.vivify_controlled's settings -> {key: {text, lock}}; `notes` stands for every row of the Notes tab.
+// Player.vivify_controlled's settings -> {key: {text, lock}}; `notes` stands for every row of the Notes tab's settings.
 export function vivifyMarks(v) {
 	const marks = {};
 	if (!v) return marks;
@@ -390,7 +390,7 @@ export class MapSettings {
 				for (const el of controlsOf(k)) mark(el.closest('.row'), 'map', `Set by this map's settings request (${map.sources[k]}). Yours: ${yours}; back with Revert above, or with Map settings overrides: Ignore (Player tab).`, true);
 			}
 		for (const [k, m] of Object.entries(this.marks)) {
-			if (k === 'notes') document.querySelectorAll('.settings-tab-pane[data-tab="notes"] .row').forEach(row => mark(row, 'Vivify', m.text, true));
+			if (k === 'notes') document.querySelectorAll('.settings-tab-pane[data-tab="notes"] .subTabPane[data-sub="settings"] .row').forEach(row => mark(row, 'Vivify', m.text, true));
 			else {
 				const el = $(k);
 				mark(el && el.closest('.row'), 'Vivify', m.text, m.lock);

@@ -1,12 +1,14 @@
-// The ReeSabers part of the Sabers tab: which setup shows (the replay player's, the viewer's own, none, or the link's),
-// the viewer's own setup with its stacked groups and their settings (kept in the settings as `reesabersSetup`), the
-// presets portal browser, and saving the setup to the BeatLeader profile. ReeSabersAdapter is what reaches the module.
+// The ReeSabers sub-tabs of the Sabers and Notes tabs (SCOPES: each tab's categories), one state behind both: which
+// setup shows (the replay player's, the viewer's own, none, or the link's), the viewer's own setup with its stacked
+// groups and their settings (kept in the settings as `reesabersSetup`), the presets portal browser, and saving the setup
+// to the BeatLeader profile. ReeSabersAdapter is what reaches the module.
 //   ?reesaber=<id>[.<fileId>][,...]   these presets' files in their lists (as before: the saber file on both sabers)
 //   ?reesetup=player|mine|none        the source for this page, or ?reesetup=<encoded setup> a whole setup
 import {currentUser, fetchWithLogin, getApiUrl, net} from './net.js';
 import {hasProfileRole} from './colors.js';
 import {iconNode} from './icons.js';
 import {fillRange} from './ui.js';
+import {subTabs} from './panel.js';
 import * as rs from './reesabers-setup.js';
 import {ReeSabersAdapter} from './reesabers-adapter.js';
 
@@ -14,6 +16,10 @@ const SOURCES = [
 	['player', "Player's"],
 	['mine', 'Mine'],
 	['none', 'None'],
+];
+const SCOPES = [
+	{tab: 'sabers', categories: ['sabers', 'platform', 'headset'], one: 'saber', many: 'sabers'},
+	{tab: 'notes', categories: ['notes', 'bombs'], one: 'note', many: 'notes'},
 ];
 const SORTS = [
 	['new', 'Newest'],
@@ -29,6 +35,7 @@ const APPLY_DELAY = 120;
 const SEARCH_DELAY = 350;
 // CameraUtils VisibilityLayer (the layers a visibility override can name)
 const LAYERS = ['Default', 'TransparentFX', 'Ignore raycast', 'Third person', 'Water', 'UI', 'First person', 'HMD only', 'Note', 'Note debris', 'Avatar', 'Obstacle', 'Saber', 'Neon light', 'Environment', 'Grab pass texture', 'Cut effect particles', 'Screen displacement', 'Desktop only', 'Non-reflected particles', 'Environment physics', 'Always visible', 'Event', 'Desktop only and reflected', 'HMD only and reflected', 'Fix MR alpha', 'Always visible and reflected', "Don't show in external MR camera", 'Players place', 'Skybox', 'MR foreground clip plane', 'Reserved'];
+const SHOWN = rs.CATEGORIES.filter(c => c.shown !== false);
 
 const el = (tag, attrs = {}, ...children) => {
 	const e = document.createElement(tag);
@@ -43,15 +50,17 @@ const el = (tag, attrs = {}, ...children) => {
 };
 const iconButton = (name, title, onclick, extra = {}) => el('button', {type: 'button', class: 'iconButton rsIconButton', title, 'aria-label': title, onclick, ...extra}, iconNode(name));
 const fmt = v => (Math.round(v * 100) / 100).toString();
+const shownGroups = setup => SHOWN.reduce((n, c) => n + c.lists.reduce((m, k) => m + setup.equipped[k].length, 0), 0);
 
 export class ReeSabersUi {
-	// onApplied(result): the drawn preset ({module, preset, author, file, presetId, fileId}) or null
-	constructor(player, settings, {gameView = false, params = new URLSearchParams(location.search), onApplied = () => {}, customSabersActive = () => false} = {}) {
+	// onApplied(result): the drawn preset ({module, preset, author, file, presetId, fileId}) or null; uploads(): the ids
+	// of the categories uploaded custom models draw instead (their lists are left out)
+	constructor(player, settings, {gameView = false, params = new URLSearchParams(location.search), onApplied = () => {}, uploads = () => []} = {}) {
 		this.player = player;
 		this.settings = settings;
 		this.gameView = gameView;
 		this.onApplied = onApplied;
-		this.customSabersActive = customSabersActive;
+		this.uploads = uploads;
 		this.adapter = new ReeSabersAdapter(player, {onFailure: e => this.moduleFailed(e)});
 		// the module's trap, until an apply starts it over
 		this.failure = '';
@@ -67,10 +76,7 @@ export class ReeSabersUi {
 		this.applyError = '';
 		this.applyTimer = 0;
 		this.quiet = false;
-		this.view = 'setup';
 		this.openGroup = null;
-		this.target = null;
-		this.browse = {search: '', sort: 'new', order: 'desc', parts: 0, tags: 0, page: 1, total: 0, cards: null, error: '', loading: false};
 		this.message = {text: '', error: false};
 		this.url = this.readUrl(params);
 		this.mount();
@@ -87,6 +93,7 @@ export class ReeSabersUi {
 			this.render();
 		});
 		this.render();
+		this.autoSub();
 		this.scheduleApply();
 	}
 
@@ -229,21 +236,21 @@ export class ReeSabersUi {
 		if (e && e.wait) return this.renderStatus();
 		try {
 			let setup = e && e.setup;
-			if (setup && this.customSabersActive()) {
+			const uploads = this.uploads();
+			if (setup && uploads.length) {
 				setup = rs.normalizeSetup(setup);
-				setup.equipped.leftSabers = [];
-				setup.equipped.rightSabers = [];
+				for (const id of uploads) for (const k of rs.categoryOf(id).lists) setup.equipped[k] = [];
 			}
 			const result = await this.adapter.apply(setup, this.presets);
 			this.failure = '';
 			this.drawn = result;
 			if (!(this.url && this.url.setup && rs.isEmpty(this.url.setup))) this.applyError = result && result.errors.length ? result.errors.join('; ') : '';
 			this.onApplied(result);
-			this.autoSub();
 		} catch (err) {
 			this.applyError = String(err && err.message ? err.message : err);
 			console.warn('reesabers', err);
 		}
+		this.autoSub();
 		this.renderStatus();
 	}
 
@@ -321,77 +328,56 @@ export class ReeSabersUi {
 
 	// ---- the page
 
-	// The Sabers tab's two inner tabs: its own rows and this section.
+	// A root in each scope's tab's ReeSabers sub-tab, with the scope's own view and presets browser.
 	mount() {
-		const pane = document.querySelector('.settings-tab-pane[data-tab="sabers"]');
-		this.root = el('div', {class: 'rsRoot'});
-		if (!pane) return;
-		this.pane = pane;
-		const custom = pane.querySelector('#customSabers');
-		custom?.remove();
-		this.subPanes = {settings: el('div', {class: 'subTabPane'}, ...pane.childNodes), reesabers: el('div', {class: 'subTabPane'}, this.root)};
-		this.subButtons = {};
-		const tabs = el(
-			'div',
-			{class: 'segmented subTabs', role: 'tablist', 'aria-label': 'Sabers'},
-			...[
-				['settings', 'Saber settings'],
-				['reesabers', 'ReeSabers'],
-			].map(([k, name]) => (this.subButtons[k] = el('button', {type: 'button', role: 'tab', onclick: () => this.showSub(k, true)}, name)))
-		);
-		tabs.addEventListener('keydown', e => {
-			if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
-			e.preventDefault();
-			this.showSub(this.sub === 'settings' ? 'reesabers' : 'settings', true);
-			this.subButtons[this.sub].focus();
-		});
-		if (custom) pane.append(custom);
-		pane.append(tabs, this.subPanes.settings, this.subPanes.reesabers);
-		this.subPicked = false;
-		this.showSub(this.url ? 'reesabers' : 'settings');
-	}
-
-	// A pick stays for the page's life; until then a link or a drawn player's setup opens ReeSabers.
-	showSub(name, picked = false) {
-		if (!this.subPanes) return;
-		if (picked) this.subPicked = true;
-		const changed = this.sub !== undefined && this.sub !== name;
-		this.sub = name;
-		for (const [k, p] of Object.entries(this.subPanes)) {
-			p.hidden = k !== name;
-			this.subButtons[k].setAttribute('aria-selected', k === name ? 'true' : 'false');
+		this.scopes = [];
+		for (const s of SCOPES) {
+			const pane = document.querySelector(`.settings-tab-pane[data-tab="${s.tab}"]`);
+			const host = pane && pane.querySelector('.subTabPane[data-sub="reesabers"]');
+			if (!host) continue;
+			const categories = SHOWN.filter(c => s.categories.includes(c.id));
+			const parts = categories.reduce((m, c) => m | c.part, 0);
+			const root = el('div', {class: 'rsRoot'});
+			host.append(root);
+			this.scopes.push({...s, root, tabs: subTabs(pane), categories, lists: categories.flatMap(c => c.lists), parts, view: 'setup', target: null, browse: {search: '', sort: 'new', order: 'desc', parts, tags: 0, page: 1, total: 0, cards: null, error: '', loading: false}});
 		}
-		const box = this.pane.closest('.tab-content');
-		if (changed && box && this.pane.classList.contains('active')) box.scrollTop = 0;
 	}
 
-	// Not while the pane shows: its content would change under the viewer.
+	// A link, or the player's setup drawing in a scope, opens that tab's ReeSabers; a link's setup with nothing in any
+	// scope opens the first, where its errors show.
 	autoSub() {
-		if (this.subPicked || this.sub === 'reesabers' || !this.subPanes) return;
+		const u = this.url;
 		const e = this.effective();
-		const drawn = this.drawn && this.drawn.slots && this.drawn.slots.some(s => s.drawn);
-		const shown = this.pane.classList.contains('active') && this.pane.closest('.settingsActive');
-		if (e && e.from === 'player' && drawn && !shown) this.showSub('reesabers');
+		const slots = (e && e.from === 'player' && this.drawn && this.drawn.slots) || [];
+		const named = u && u.setup ? this.scopes.filter(s => s.lists.some(k => u.setup.equipped[k].length)) : [];
+		for (const scope of this.scopes) {
+			const linked = u && (u.source || (u.setup && (named.length ? named.includes(scope) : scope === this.scopes[0])));
+			if (scope.tabs && (linked || slots.some(s => s.drawn && scope.lists.includes(s.list)))) scope.tabs.auto('reesabers');
+		}
 	}
 
 	renderStatus() {
-		if (!this.statusEl) return;
 		const e = this.effective();
 		const from = e && e.from === 'player' ? "the player's setup" : e && e.from === 'link' ? 'the link' : 'your setup';
-		const drawn = this.drawn && this.drawn.slots ? this.drawnText(this.drawn.slots) : '';
-		let text;
-		if (this.customSabersActive()) text = `Uploaded sabers are enabled above.${drawn ? ` Drawing ${drawn}, from ${from}.` : ''}`;
-		else if (this.url && this.url.pending) text = `Loading ${this.url.text}...`;
-		else if (e && e.wait) text = "Looking for the player's setup...";
-		else if (this.failure) text = 'ReeSabers stopped with an error: the base game sabers show. A change to the setup starts it again.';
-		else if (drawn) text = `Drawing ${drawn}, from ${from}.`;
-		else if (!e) text = 'The base game sabers show.';
-		else if (!rs.hasSabers(e.setup)) text = `No saber preset in ${from}: the base game sabers show.`;
-		else text = this.applyError ? 'The base game sabers show.' : 'Loading the sabers...';
-		this.statusEl.textContent = text;
-		this.errorEl.textContent = [this.linkError, this.applyError, this.failure].filter(Boolean).join(' ');
-		const missing = e && e.setup ? rs.notDrawn(e.setup) : [];
-		this.noteEl.textContent = missing.length ? `Not drawn: ${missing.join(', ')}. ${rs.CATEGORIES.filter(c => !c.drawn && missing.includes(c.name.toLowerCase())).map(c => c.note).join(' ')}` : '';
+		const uploads = this.uploads();
+		for (const scope of this.scopes) {
+			if (!scope.statusEl) continue;
+			const drawn = this.drawn && this.drawn.slots ? this.drawnText(this.drawn.slots.filter(s => scope.lists.includes(s.list))) : '';
+			const uploaded = scope.categories.filter(c => uploads.includes(c.id)).map(c => c.name.toLowerCase());
+			let text;
+			if (uploaded.length) text = `Uploaded ${uploaded.join(' and ')} are enabled in Custom model.${drawn ? ` Drawing ${drawn}, from ${from}.` : ''}`;
+			else if (this.url && this.url.pending) text = `Loading ${this.url.text}...`;
+			else if (e && e.wait) text = "Looking for the player's setup...";
+			else if (this.failure) text = `ReeSabers stopped with an error: the base game ${scope.many} show. A change to the setup starts it again.`;
+			else if (drawn) text = `Drawing ${drawn}, from ${from}.`;
+			else if (!e) text = `The base game ${scope.many} show.`;
+			else if (!scope.lists.some(k => e.setup.equipped[k].length)) text = `No ${scope.one} preset in ${from}: the base game ${scope.many} show.`;
+			else text = this.applyError ? `The base game ${scope.many} show.` : `Loading the ${scope.many}...`;
+			scope.statusEl.textContent = text;
+			scope.errorEl.textContent = [this.linkError, this.applyError, this.failure].filter(Boolean).join(' ');
+			const missing = e && e.setup ? scope.categories.filter(c => !c.drawn && c.lists.some(k => e.setup.equipped[k].length)) : [];
+			scope.noteEl.textContent = missing.length ? `Not drawn: ${missing.map(c => c.name.toLowerCase()).join(', ')}. ${missing.map(c => c.note).join(' ')}` : '';
+		}
 	}
 
 	// "X by A (file) on both sabers", or each hand's stack ("X + Y on the left saber, the base game saber on the right")
@@ -424,14 +410,18 @@ export class ReeSabersUi {
 		return parts.join(', ');
 	}
 
-	render() {
-		if (!this.root) return;
-		const r = this.root;
+	render(scopes = this.scopes) {
+		for (const scope of scopes) this.renderScope(scope);
+		this.renderStatus();
+	}
+
+	renderScope(scope) {
+		const r = scope.root;
 		r.textContent = '';
-		this.statusEl = el('p', {class: 'hint rsStatus', role: 'status'});
-		this.errorEl = el('p', {class: 'hint error'});
-		this.noteEl = el('p', {class: 'hint'});
-		r.append(this.statusEl, this.errorEl, this.noteEl);
+		scope.statusEl = el('p', {class: 'hint rsStatus', role: 'status'});
+		scope.errorEl = el('p', {class: 'hint error'});
+		scope.noteEl = el('p', {class: 'hint'});
+		r.append(scope.statusEl, scope.errorEl, scope.noteEl);
 		const source = this.source();
 		const locked = !!(this.url && (this.url.setup || this.url.pending || this.url.source));
 		r.append(
@@ -450,26 +440,25 @@ export class ReeSabersUi {
 			el('div', {class: 'segmented rsSegmented rsViews', role: 'tablist'}, ...[
 				['setup', 'My setup'],
 				['browse', 'Browse presets'],
-			].map(([k, name]) => el('button', {type: 'button', role: 'tab', class: this.view === k ? 'active' : '', 'aria-selected': this.view === k ? 'true' : 'false', onclick: () => this.show(k)}, name)))
+			].map(([k, name]) => el('button', {type: 'button', role: 'tab', class: scope.view === k ? 'active' : '', 'aria-selected': scope.view === k ? 'true' : 'false', onclick: () => this.show(scope, k)}, name)))
 		);
-		r.append(this.view === 'browse' ? this.renderBrowser() : this.renderSetup());
+		r.append(scope.view === 'browse' ? this.renderBrowser(scope) : this.renderSetup(scope));
 		r.append(this.renderProfile());
-		this.renderStatus();
 	}
 
-	show(view, target = null) {
-		this.view = view;
-		this.target = target;
+	show(scope, view, target = null) {
+		scope.view = view;
+		scope.target = target;
 		if (view === 'browse') {
 			if (target) {
 				const cat = rs.categoryOf(rs.listOf(target).category);
-				this.browse.parts = cat.part;
-				this.browse.page = 1;
-				this.browse.cards = null;
+				scope.browse.parts = cat.part;
+				scope.browse.page = 1;
+				scope.browse.cards = null;
 			}
-			if (!this.browse.cards) this.search();
+			if (!scope.browse.cards) this.search(scope);
 		}
-		this.render();
+		this.render([scope]);
 	}
 
 	keep(setup) {
@@ -484,13 +473,13 @@ export class ReeSabersUi {
 		if (p.loading) return el('p', {class: 'hint'}, `Looking for ${p.name}'s setup...`);
 		const linked = this.url && (this.url.setup || this.url.pending);
 		if (p.none) return el('p', {class: 'hint'}, `${p.name} has no saved setup${this.source() === 'player' && !linked ? ': yours shows instead, if you have one.' : '.'}`);
-		const groups = rs.groupCount(p.setup);
+		const groups = shownGroups(p.setup);
 		return el('p', {class: 'hint'}, `${p.name}'s setup: ${groups} group${groups === 1 ? '' : 's'} (${this.summary(p.setup)}). `, el('button', {type: 'button', class: 'linkButton inlineLink', onclick: () => this.keep(p.setup)}, 'Copy to mine'));
 	}
 
 	summary(setup) {
 		const parts = [];
-		for (const c of rs.CATEGORIES) {
+		for (const c of SHOWN) {
 			const names = c.lists.flatMap(k => setup.equipped[k].map(g => this.presetName(g.presetId)));
 			if (names.length) parts.push(`${c.name}: ${[...new Set(names)].join(', ')}`);
 		}
@@ -505,7 +494,7 @@ export class ReeSabersUi {
 
 	// ---- the setup editor
 
-	renderSetup() {
+	renderSetup(scope) {
 		const mine = this.mine();
 		this.fetchNames(mine);
 		const box = el('div', {class: 'rsSetup'});
@@ -513,10 +502,10 @@ export class ReeSabersUi {
 		if (e && e.from && e.from !== 'mine' && !rs.isEmpty(mine)) {
 			box.append(el('p', {class: 'hint'}, `Your setup shows when ${e.from === 'link' ? "the page's link sets none" : "Show is Mine, or the player has none"}.`, this.url ? null : el('button', {type: 'button', class: 'linkButton inlineLink', onclick: () => this.setSource('mine')}, 'Show mine')));
 		}
-		for (const cat of rs.CATEGORIES) {
+		for (const cat of scope.categories) {
 			const badge = cat.drawn ? null : el('span', {class: 'rsBadge', title: `Kept in the setup and saved with it. ${cat.note}`}, 'not drawn');
 			const head = el('div', {class: 'rsCatHead'}, el('span', {class: 'rsCatName', title: cat.drawn && cat.note ? cat.note : ''}, cat.name), badge);
-			const lists = cat.lists.map(key => this.renderList(mine, key));
+			const lists = cat.lists.map(key => this.renderList(scope, mine, key));
 			box.append(el('div', {class: 'rsCategory' + (cat.drawn ? '' : ' rsUndrawn')}, head, ...lists));
 		}
 		box.append(
@@ -524,17 +513,21 @@ export class ReeSabersUi {
 				'div',
 				{class: 'buttonRow'},
 				el('button', {type: 'button', class: 'settingButton', title: 'Copy a link that shows your setup to anyone opening it.', onclick: () => this.copyLink()}, iconNode('link'), 'Copy link'),
-				el('button', {type: 'button', class: 'settingButton', title: 'Empty every list.', disabled: rs.isEmpty(mine), onclick: () => this.saveMine(rs.emptySetup())}, iconNode('trash-can'), 'Clear')
+				el('button', {type: 'button', class: 'settingButton', title: 'Empty the lists above.', disabled: !scope.lists.some(k => mine.equipped[k].length), onclick: () => {
+					const next = this.mine();
+					for (const k of scope.lists) next.equipped[k] = [];
+					this.saveMine(next);
+				}}, iconNode('trash-can'), 'Clear')
 			)
 		);
 		return box;
 	}
 
-	renderList(setup, key) {
+	renderList(scope, setup, key) {
 		const list = rs.listOf(key);
 		const groups = setup.equipped[key];
 		const full = groups.length >= rs.MAX_GROUPS;
-		const head = el('div', {class: 'rsListHead'}, el('span', {class: 'rsListName'}, list.name), el('button', {type: 'button', class: 'linkButton', disabled: full, title: full ? `At most ${rs.MAX_GROUPS} groups` : 'Add a preset from the portal', onclick: () => this.show('browse', key)}, iconNode('plus'), 'Add'));
+		const head = el('div', {class: 'rsListHead'}, el('span', {class: 'rsListName'}, list.name), el('button', {type: 'button', class: 'linkButton', disabled: full, title: full ? `At most ${rs.MAX_GROUPS} groups` : 'Add a preset from the portal', onclick: () => this.show(scope, 'browse', key)}, iconNode('plus'), 'Add'));
 		const items = groups.map((g, i) => this.renderGroup(setup, key, i));
 		if (!groups.length) items.push(el('p', {class: 'hint rsEmpty'}, 'Empty'));
 		return el('div', {class: 'rsList'}, head, ...items);
@@ -624,7 +617,7 @@ export class ReeSabersUi {
 					next.equipped[key][i] = rs.newGroup(x.presetId, x.fileId);
 					this.saveMine(next);
 				}}, iconNode('rotate-right'), 'Reset settings'),
-				rs.listOf(key).category === 'sabers' || rs.listOf(key).category === 'notes' || rs.listOf(key).category === 'controllers' || rs.listOf(key).category === 'menu'
+				rs.categoryOf(rs.listOf(key).category).lists.length === 2
 					? el('button', {type: 'button', class: 'settingButton', title: 'Put this group on the other hand too.', onclick: () => this.mirrorGroup(key, i)}, iconNode('copy'), 'Copy to the other hand')
 					: null
 			)
@@ -694,75 +687,75 @@ export class ReeSabersUi {
 		);
 	}
 
-	// ---- the portal browser (GET /reepresets)
+	// ---- the portal browser (GET /reepresets), a scope's parts only
 
-	search() {
-		const b = this.browse;
+	search(scope) {
+		const b = scope.browse;
 		b.loading = true;
 		b.error = '';
 		const q = new URLSearchParams({page: String(b.page), count: String(PAGE_SIZE), sort: b.sort, order: b.order});
 		if (b.search.trim()) q.set('search', b.search.trim());
-		if (b.parts) q.set('parts', String(b.parts));
+		q.set('parts', String(b.parts || scope.parts));
 		if (b.tags) q.set('tags', String(b.tags));
-		const seq = (this.searchSeq = (this.searchSeq || 0) + 1);
+		const seq = (scope.searchSeq = (scope.searchSeq || 0) + 1);
 		fetch(net(`${getApiUrl()}/reepresets?${q}`))
 			.then(r => {
 				if (!r.ok) throw new Error(`the portal answered ${r.status}`);
 				return r.json();
 			})
 			.then(body => {
-				if (seq !== this.searchSeq) return;
+				if (seq !== scope.searchSeq) return;
 				b.cards = body.data || [];
 				b.total = (body.metadata && body.metadata.total) || b.cards.length;
 			})
 			.catch(e => {
-				if (seq !== this.searchSeq) return;
+				if (seq !== scope.searchSeq) return;
 				b.cards = [];
 				b.error = `Presets could not load: ${e.message || e}`;
 			})
 			.then(() => {
-				if (seq !== this.searchSeq) return;
+				if (seq !== scope.searchSeq) return;
 				b.loading = false;
-				if (this.view === 'browse') this.render();
+				if (scope.view === 'browse') this.render([scope]);
 			});
 	}
 
-	renderBrowser() {
-		const b = this.browse;
+	renderBrowser(scope) {
+		const b = scope.browse;
 		const box = el('div', {class: 'rsBrowse'});
-		if (this.target) box.append(el('p', {class: 'hint'}, `Adding to: ${rs.listOf(this.target).name}. `, el('button', {type: 'button', class: 'linkButton inlineLink', onclick: () => this.show('browse')}, 'Any list')));
+		if (scope.target) box.append(el('p', {class: 'hint'}, `Adding to: ${rs.listOf(scope.target).name}. `, el('button', {type: 'button', class: 'linkButton inlineLink', onclick: () => this.show(scope, 'browse')}, 'Any list')));
 		const search = el('input', {type: 'search', class: 'rsSearch', placeholder: 'Search presets or authors', value: b.search, 'aria-label': 'Search presets'});
 		search.addEventListener('input', () => {
 			b.search = search.value;
-			clearTimeout(this.searchTimer);
-			this.searchTimer = setTimeout(() => {
+			clearTimeout(scope.searchTimer);
+			scope.searchTimer = setTimeout(() => {
 				b.page = 1;
-				this.search();
+				this.search(scope);
 			}, SEARCH_DELAY);
 		});
 		const sort = el('select', {class: 'settingSelect', 'aria-label': 'Sort'}, ...SORTS.map(([k, n]) => el('option', {value: k, selected: k === b.sort}, n)));
 		sort.addEventListener('change', () => {
 			b.sort = sort.value;
 			b.page = 1;
-			this.search();
+			this.search(scope);
 		});
 		const order = iconButton('arrow-up', b.order === 'desc' ? 'Descending (click for ascending)' : 'Ascending (click for descending)', () => {
 			b.order = b.order === 'desc' ? 'asc' : 'desc';
 			b.page = 1;
-			this.search();
+			this.search(scope);
 		}, {class: 'iconButton rsIconButton' + (b.order === 'desc' ? ' rsDesc' : '')});
 		box.append(el('div', {class: 'rsBar'}, search, sort, order));
 		const chips = (items, mask, set) =>
 			el('div', {class: 'rsChips'}, ...items.map(({bit, name}) => el('button', {type: 'button', class: 'rsChip' + (mask & bit ? ' active' : ''), 'aria-pressed': mask & bit ? 'true' : 'false', onclick: () => {
 				set(mask ^ bit);
 				b.page = 1;
-				this.search();
+				this.search(scope);
 			}}, name)));
-		box.append(chips(rs.PARTS, b.parts, v => (b.parts = v)), chips(rs.TAGS, b.tags, v => (b.tags = v)));
+		box.append(chips(rs.PARTS.filter(p => p.bit & scope.parts), b.parts, v => (b.parts = v)), chips(rs.TAGS, b.tags, v => (b.tags = v)));
 		if (b.error) box.append(el('p', {class: 'hint error'}, b.error));
 		if (b.loading && !b.cards) box.append(el('p', {class: 'hint'}, 'Loading presets...'));
 		const grid = el('div', {class: 'rsGrid' + (b.loading ? ' rsLoading' : '')});
-		for (const card of b.cards || []) grid.append(this.renderCard(card));
+		for (const card of b.cards || []) grid.append(this.renderCard(scope, card));
 		if (b.cards && !b.cards.length && !b.error) box.append(el('p', {class: 'hint'}, 'No preset matches.'));
 		box.append(grid);
 		const pages = Math.max(1, Math.ceil(b.total / PAGE_SIZE));
@@ -770,28 +763,27 @@ export class ReeSabersUi {
 			el(
 				'div',
 				{class: 'rsPager'},
-				iconButton('arrow-left', 'Previous page', () => ((b.page -= 1), this.search()), {disabled: b.page <= 1}),
+				iconButton('arrow-left', 'Previous page', () => ((b.page -= 1), this.search(scope)), {disabled: b.page <= 1}),
 				el('span', {class: 'rowValue'}, `Page ${b.page} of ${pages}`),
-				iconButton('arrow-right', 'Next page', () => ((b.page += 1), this.search()), {disabled: b.page >= pages})
+				iconButton('arrow-right', 'Next page', () => ((b.page += 1), this.search(scope)), {disabled: b.page >= pages})
 			)
 		);
 		return box;
 	}
 
-	renderCard(card) {
+	renderCard(scope, card) {
 		const owner = card.owner ? card.owner.name : '';
-		const parts = rs.PARTS.filter(p => card.parts & p.bit).map(p => p.name);
+		const parts = SHOWN.filter(c => card.parts & c.part).map(c => c.name);
 		const viewer = rs.normalizeRecord({id: card.id, name: card.name, author: owner, files: card.files});
-		const files = viewer ? viewer.files.filter(f => !this.target || rs.filesFor(viewer, this.target).some(x => x.id === f.id)) : [];
+		const files = !viewer ? [] : scope.target ? rs.filesFor(viewer, scope.target) : viewer.files.filter(f => scope.categories.includes(rs.categoryOfRoot(f.rootType)));
 		const fileRows = files.map(f => {
 			const cat = rs.categoryOfRoot(f.rootType);
 			const buttons = [];
-			if (!cat) buttons.push(el('span', {class: 'rsBadge'}, 'unknown kind'));
-			else if (this.target) buttons.push(this.addButton(viewer, card, f, [this.target], 'Add'));
+			if (scope.target) buttons.push(this.addButton(scope, viewer, card, f, [scope.target], 'Add'));
 			else if (cat.lists.length === 2) {
-				buttons.push(this.addButton(viewer, card, f, [cat.lists[0]], 'Left'), this.addButton(viewer, card, f, [cat.lists[1]], 'Right'), this.addButton(viewer, card, f, cat.lists, 'Both'));
-			} else buttons.push(this.addButton(viewer, card, f, cat.lists, 'Add'));
-			return el('div', {class: 'rsFile'}, el('span', {class: 'rsFileName', title: f.name}, f.name), cat ? el('span', {class: 'rsBadge'}, rs.ROOT_NAMES[f.rootType]) : null, el('span', {class: 'rsFileButtons'}, ...buttons));
+				buttons.push(this.addButton(scope, viewer, card, f, [cat.lists[0]], 'Left'), this.addButton(scope, viewer, card, f, [cat.lists[1]], 'Right'), this.addButton(scope, viewer, card, f, cat.lists, 'Both'));
+			} else buttons.push(this.addButton(scope, viewer, card, f, cat.lists, 'Add'));
+			return el('div', {class: 'rsFile'}, el('span', {class: 'rsFileName', title: f.name}, f.name), el('span', {class: 'rsBadge'}, rs.ROOT_NAMES[f.rootType]), el('span', {class: 'rsFileButtons'}, ...buttons));
 		});
 		return el(
 			'div',
@@ -801,7 +793,7 @@ export class ReeSabersUi {
 		);
 	}
 
-	addButton(viewer, card, file, lists, label) {
+	addButton(scope, viewer, card, file, lists, label) {
 		const mine = this.mine();
 		const full = lists.some(k => mine.equipped[k].length >= rs.MAX_GROUPS);
 		return el('button', {type: 'button', class: 'settingButton rsAdd', disabled: full, title: full ? `At most ${rs.MAX_GROUPS} groups per list` : `Add to ${lists.map(k => rs.listOf(k).name).join(' and ')}`, onclick: () => {
@@ -811,7 +803,7 @@ export class ReeSabersUi {
 			this.saveMine(next, false);
 			if (this.source() === 'none' && !(this.url && (this.url.setup || this.url.source))) this.setSource('mine');
 			this.say(`${card.name} (${file.name}) added to ${lists.map(k => rs.listOf(k).name).join(' and ')}.`);
-			if (this.target) this.show('setup');
+			if (scope.target) this.show(scope, 'setup');
 		}}, label);
 	}
 
@@ -831,7 +823,7 @@ export class ReeSabersUi {
 		}
 		const supporter = hasProfileRole(this.user.role);
 		const pr = this.profile;
-		const state = !pr ? 'Your profile could not be read.' : pr.none ? 'Your profile has no setup yet.' : `Your profile has a setup (${rs.groupCount(pr.setup)} groups)${pr.shown ? '' : ', hidden from others by your role'}.`;
+		const state = !pr ? 'Your profile could not be read.' : pr.none ? 'Your profile has no setup yet.' : `Your profile has a setup (${shownGroups(pr.setup)} groups)${pr.shown ? '' : ', hidden from others by your role'}.`;
 		box.append(el('p', {class: 'hint'}, supporter ? `${state} It shows on your replays for everyone who watches with "Player's".` : `${state} Saving one is for supporters on Patreon.`));
 		box.append(
 			el(

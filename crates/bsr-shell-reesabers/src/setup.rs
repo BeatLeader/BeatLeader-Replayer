@@ -313,6 +313,15 @@ impl Setup {
         self.lists.iter().map(Vec::len).sum()
     }
 
+    pub fn shown_group_count(&self) -> usize {
+        CATEGORIES
+            .iter()
+            .filter(|category| category.shown)
+            .flat_map(|category| category.lists)
+            .map(|key| self.list(key).len())
+            .sum()
+    }
+
     pub fn has_sabers(&self) -> bool {
         !self.list("leftSabers").is_empty() || !self.list("rightSabers").is_empty()
     }

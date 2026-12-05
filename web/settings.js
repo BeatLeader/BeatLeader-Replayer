@@ -103,6 +103,10 @@ export function defaults() {
 		saberTrailIntensity: 0.5,
 		customSaberEnabled: false,
 		customSaberUrl: '',
+		customNoteEnabled: false,
+		customNoteUrl: '',
+		customWallEnabled: false,
+		customWallUrl: '',
 		// one preset for every difficulty (the game keeps one below Expert+ and one for Expert+)
 		environmentEffects: 'all',
 		// the game's Graphics settings

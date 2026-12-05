@@ -1,4 +1,4 @@
-import {CustomSabers} from './custom-sabers.js';
+import {customModels} from './custom-models.js';
 // One canvas/device, one music clock and independent player simulations. Camera views refer to players by id.
 import init, {Compositor as GpuCompositor} from './pkg/bsr_web.js';
 import {DATA} from './data.js';
@@ -239,7 +239,9 @@ function state() {
 			mapHash: mapHash(p),
 			environment: p.pack || null,
 			score: scoreOf(p),
-			sabers: p.customSabers.snapshot()
+			sabers: p.customModels.saber.snapshot(),
+			notes: p.customModels.note.snapshot(),
+			walls: p.customModels.wall.snapshot()
 		})),
 		views: visibleViews().map((v) => ({id: v.id, player: v.player, rect: v.rect})),
 		diagnostics: {
@@ -281,7 +283,7 @@ class Entry {
 		this.mapSettings = new MapSettings(this.player, this.settings, {headless: true});
 		this.switches = new ViewerSwitches(this.player, this.settings, {isHead: () => true});
 		this.colors = new Colors(this.player, this.settings, {headless: true});
-		this.customSabers = new CustomSabers(this.player, this.settings, {headless: true});
+		this.customModels = customModels(this.player, this.settings, {headless: true});
 		this.settings.onChange(() => this.apply());
 		this.tasks = new Set();
 		this.update(spec);
@@ -657,7 +659,7 @@ class Entry {
 	}
 	dispose() {
 		this.gone = true;
-		this.customSabers.dispose();
+		for (const model of Object.values(this.customModels)) model.dispose();
 		this.live?.stop();
 		this.videoTick?.();
 		this.videoTick = null;

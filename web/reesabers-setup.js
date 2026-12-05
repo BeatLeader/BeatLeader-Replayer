@@ -9,13 +9,14 @@ export const MAX_GROUPS = 4;
 export const UNREADABLE_LINK = "The link's ReeSabers setup couldn't be read.";
 
 // EquipCategory with the preset file root types each takes (ReeSabersRootType) and the presets list's Parts bit
-// (ReeSabersParts). `note`: why a category isn't drawn, or where a drawn one shows.
+// (ReeSabersParts). `note`: why a category isn't drawn, or where a drawn one shows. `shown: false`: the page leaves the
+// category out (its lists stay in the setup and are saved with it).
 export const CATEGORIES = [
 	{id: 'sabers', name: 'Sabers', roots: [0], part: 1, lists: ['leftSabers', 'rightSabers'], drawn: true},
 	{id: 'notes', name: 'Notes', roots: [7, 8, 9, 10, 11, 13], part: 2, lists: ['leftNotes', 'rightNotes'], drawn: true},
 	{id: 'bombs', name: 'Bombs', roots: [12], part: 4, lists: ['bombs'], drawn: true},
-	{id: 'controllers', name: 'Controllers', roots: [1], part: 8, lists: ['leftControllers', 'rightControllers'], note: "Replays don't record the controllers."},
-	{id: 'menu', name: 'Menu', roots: [4, 5, 6], part: 16, lists: ['leftMenu', 'rightMenu'], note: 'Menu pointers show only in menus and the pause screen.'},
+	{id: 'controllers', name: 'Controllers', roots: [1], part: 8, lists: ['leftControllers', 'rightControllers'], note: "Replays don't record the controllers.", shown: false},
+	{id: 'menu', name: 'Menu', roots: [4, 5, 6], part: 16, lists: ['leftMenu', 'rightMenu'], note: 'Menu pointers show only in menus and the pause screen.', shown: false},
 	{id: 'platform', name: 'Platform', roots: [2], part: 32, lists: ['platform'], drawn: true},
 	{id: 'headset', name: 'Headset', roots: [3], part: 64, lists: ['headset'], drawn: true, note: 'Shows in the free camera and mirrors, never in first person.'},
 ];

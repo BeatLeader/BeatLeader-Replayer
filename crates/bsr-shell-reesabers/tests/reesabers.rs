@@ -124,6 +124,12 @@ fn tables_as_the_page() {
             c.id
         );
         assert_eq!(
+            want.get("shown") != Some(&Json::Bool(false)),
+            c.shown,
+            "{}: shown",
+            c.id
+        );
+        assert_eq!(
             want.get("note").and_then(Json::as_str),
             c.note,
             "{}: note",
@@ -136,8 +142,9 @@ fn tables_as_the_page() {
             .map(|(k, _)| k.as_str())
             .collect();
         assert!(
-            keys.iter()
-                .all(|k| ["id", "name", "roots", "part", "lists", "drawn", "note"].contains(k)),
+            keys.iter().all(
+                |k| ["id", "name", "roots", "part", "lists", "drawn", "shown", "note"].contains(k)
+            ),
             "{}: a new field {keys:?}",
             c.id
         );

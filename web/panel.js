@@ -1,6 +1,6 @@
 // The settings panel's behaviours: whole-row switch toggles, key isolation from the player's shortcuts, the page's own
-// dropdown list for select.settingSelect, select steppers, per-row / per-section resets to defaults, the camera peek
-// and the links between tabs.
+// dropdown list for select.settingSelect, select steppers, per-row / per-section resets to defaults, the camera peek,
+// the links between tabs and the tabs' inner tabs.
 
 import {defaults} from './settings.js';
 import {OBJECT_KINDS} from './query.js';
@@ -688,8 +688,58 @@ function setupLinks(panel) {
 	sync();
 }
 
+// A tab's inner tabs: the buttons of its .subTabs strip, each showing the .subTabPane of its data-sub. A pick stays for
+// the page's life; until then auto() may open one, though not while the tab shows (its content would change under the
+// viewer).
+class SubTabs {
+	constructor(pane, strip) {
+		this.pane = pane;
+		this.buttons = [...strip.querySelectorAll('[role=tab]')];
+		this.panes = [...pane.querySelectorAll(':scope > .subTabPane')];
+		this.picked = false;
+		for (const b of this.buttons) b.addEventListener('click', () => this.show(b.dataset.sub, true));
+		strip.addEventListener('keydown', e => {
+			if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+			e.preventDefault();
+			const at = this.buttons.findIndex(b => b.dataset.sub === this.current);
+			const next = this.buttons[(at + (e.key === 'ArrowRight' ? 1 : this.buttons.length - 1)) % this.buttons.length];
+			this.show(next.dataset.sub, true);
+			next.focus();
+		});
+		this.show(this.buttons[0].dataset.sub);
+	}
+
+	show(name, picked = false) {
+		if (picked) this.picked = true;
+		const changed = this.current !== undefined && this.current !== name;
+		this.current = name;
+		for (const b of this.buttons) b.setAttribute('aria-selected', b.dataset.sub === name ? 'true' : 'false');
+		for (const p of this.panes) p.hidden = p.dataset.sub !== name;
+		const box = this.pane.closest('.tab-content');
+		if (changed && box && this.pane.classList.contains('active')) box.scrollTop = 0;
+	}
+
+	auto(name) {
+		const shown = this.pane.classList.contains('active') && this.pane.closest('.settingsActive');
+		if (!this.picked && this.current !== name && !shown) this.show(name);
+	}
+}
+
+const subTabsOf = new WeakMap();
+
+// The settings tab's SubTabs, null without a strip.
+export function subTabs(pane) {
+	if (!pane) return null;
+	if (!subTabsOf.has(pane)) {
+		const strip = pane.querySelector(':scope > .subTabs');
+		subTabsOf.set(pane, strip ? new SubTabs(pane, strip) : null);
+	}
+	return subTabsOf.get(pane);
+}
+
 export function setupPanel(settings) {
 	const panel = $('settingsContainer');
+	panel.querySelectorAll('.settings-tab-pane').forEach(subTabs);
 	setupRowToggles(panel);
 	setupKeyIsolation();
 	new Dropdown();

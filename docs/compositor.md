@@ -179,4 +179,4 @@ Default compositor quality disables MSAA, reflections and screen displacement, r
 
 See [browser_testing.md](browser_testing.md) for replay, live-stream and compositor tests, including transparency, camera sharing, transport and eight players.
 
-Sabers can be selected globally or per player with `customSaberEnabled` and `customSaberUrl`. Players using the same resolved URL share its download and converted bundle. Their immutable mesh buffers are shared; poses and mutable effects remain separate. Map-defined Vivify models and trails take priority. See [custom_sabers.md](custom_sabers.md).
+Sabers, notes and walls can be selected globally or per player with `customSaberEnabled` / `customSaberUrl`, `customNoteEnabled` / `customNoteUrl` and `customWallEnabled` / `customWallUrl`. Players using the same resolved URL share its download and converted bundle. Their immutable mesh buffers are shared; poses and mutable effects remain separate. Map-defined Vivify models and trails take priority. See [custom_sabers.md](custom_sabers.md).

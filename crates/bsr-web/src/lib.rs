@@ -1137,11 +1137,12 @@ impl Player {
         self.core.map_zip_end().map_err(js)
     }
 
-    pub fn saber_begin(&mut self, bytes: Vec<u8>) -> Result<(), JsValue> { self.core.saber_begin(bytes).map_err(js) }
-    pub fn saber_step(&mut self, ms: f64) -> Result<u32, JsValue> { self.core.saber_step(ms).map_err(js) }
-    pub fn saber_cancel(&mut self) { self.core.saber_cancel(); }
-    pub fn saber_clear(&mut self) { self.core.saber_clear() }
-    pub fn saber_report(&self) -> String { self.core.saber_report() }
+    /// A custom model's pack (`kind`: "saber", "note" or "wall"), installed in slices like the Vivify map's.
+    pub fn custom_begin(&mut self, kind: &str, bytes: Vec<u8>) -> Result<(), JsValue> { self.core.custom_begin(kind, bytes).map_err(js) }
+    pub fn custom_step(&mut self, kind: &str, ms: f64) -> Result<u32, JsValue> { self.core.custom_step(kind, ms).map_err(js) }
+    pub fn custom_cancel(&mut self, kind: &str) -> Result<(), JsValue> { self.core.custom_cancel(kind).map_err(js) }
+    pub fn custom_clear(&mut self, kind: &str) -> Result<(), JsValue> { self.core.custom_clear(kind).map_err(js) }
+    pub fn custom_report(&self, kind: &str) -> Result<String, JsValue> { self.core.custom_report(kind).map_err(js) }
 
     /// What the session's Vivify needs (JSON; null when the played difficulty does not require Vivify): the converter's
     /// request {prefabs, materials, windows_crc, android_crc} (the lazy module's input with the bundles) and whether the

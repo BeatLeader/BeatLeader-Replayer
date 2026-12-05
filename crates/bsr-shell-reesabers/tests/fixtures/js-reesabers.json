@@ -34,7 +34,8 @@
     "roots": [1],
     "part": 8,
     "lists": ["leftControllers","rightControllers"],
-    "note": "Replays don't record the controllers."
+    "note": "Replays don't record the controllers.",
+    "shown": false
    },
    {
     "id": "menu",
@@ -42,7 +43,8 @@
     "roots": [4,5,6],
     "part": 16,
     "lists": ["leftMenu","rightMenu"],
-    "note": "Menu pointers show only in menus and the pause screen."
+    "note": "Menu pointers show only in menus and the pause screen.",
+    "shown": false
    },
    {
     "id": "platform",

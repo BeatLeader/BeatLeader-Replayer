@@ -39,7 +39,7 @@ import {prefetchScore, READY_AHEAD} from './loader.js';
 import {inlineIcons, icon} from './icons.js';
 import {net} from './net.js';
 import {ReeSabersUi} from './reesabers-ui.js';
-import {CustomSabers} from './custom-sabers.js';
+import {customModels} from './custom-models.js';
 import {Cinema} from './cinema.js';
 import {loadOf, previewQuery, mapScoreQuery, sameMapView, viewOf, viewPage, hiddenNames, OBJECT_KINDS, ZEN_WALLS, integrationPage} from './query.js';
 import {StartPage} from './start.js';
@@ -330,7 +330,9 @@ function embedState() {
 		live: liveView ? {playerId: liveView.playerId, status: liveView.status || null} : null,
 		showcase: showcase ? showcase.state() : null,
 		preview: embeddedPreview,
-		sabers: bsr.customSabers?.snapshot() || null,
+		sabers: bsr.customModels?.saber.snapshot() || null,
+		notes: bsr.customModels?.note.snapshot() || null,
+		walls: bsr.customModels?.wall.snapshot() || null,
 	};
 }
 
@@ -1889,10 +1891,15 @@ async function main() {
 	// ?t= (not ?bench): the held frame is a game capture's freeze, its frozen frames before the shot
 	if (held !== null && benchFps === null) player.set_capture_freeze(CAPTURE_FROZEN_FRAMES);
 	bsr.adapter = player.adapter_info();
-	// ReeSabers presets on the sabers: ?reesaber= / ?reesetup=, the replay player's setup or the viewer's own
-	const reesabersUi = new ReeSabersUi(player, settings, {gameView: gameSettings, params, onApplied: r => (bsr.reesabers = r), customSabersActive: () => !!bsr.customSabers?.active});
+	// ReeSabers presets: ?reesaber= / ?reesetup=, the replay player's setup or the viewer's own. Uploaded sabers or notes
+	// draw instead of their presets; a note model with its own bomb, instead of the bombs' too.
+	const uploads = () => {
+		const m = bsr.customModels;
+		return m ? [m.saber.active && 'sabers', m.note.active && 'notes', m.note.model()?.bomb && 'bombs'].filter(Boolean) : [];
+	};
+	const reesabersUi = new ReeSabersUi(player, settings, {gameView: gameSettings, params, onApplied: r => (bsr.reesabers = r), uploads});
 	bsr.reesabersUi = reesabersUi;
-	bsr.customSabers = new CustomSabers(player, settings, {onActiveChange: () => reesabersUi.changed()});
+	bsr.customModels = customModels(player, settings, {onActiveChange: kind => kind !== 'wall' && reesabersUi.changed()});
 	// the map's environment pack goes into the player while the page sets its UI up
 	earlyPack.then(env => {
 		if (!loadedEnv && !envLoading) loadEnvironment(env).catch(e => console.warn('environment', e));

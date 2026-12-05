@@ -225,13 +225,105 @@ pub fn mesh_vertices(m: &MeshData) -> Vec<u8> {
     out
 }
 
+/// Values a mod writes into a material before it draws: floats its shader has (Material.HasFloat) and the render queue.
+pub struct MaterialPatch {
+    pub label: &'static str,
+    pub floats: &'static [(&'static str, f32)],
+    pub queue: i64,
+}
+
+type Decoder = fn(&[u8], usize, usize, &mut [u32]) -> Result<(), &'static str>;
+
+/// Android's ETC / EAC / ASTC formats, which desktop WebGPU lacks: decoded to BGRA8.
+fn mobile_decoder(format: i64) -> Option<Decoder> {
+    use texture2ddecoder as d;
+    Some(match format {
+        34 => d::decode_etc1 as Decoder,
+        45 => d::decode_etc2_rgb,
+        46 => d::decode_etc2_rgba1,
+        47 => d::decode_etc2_rgba8,
+        41 => d::decode_eacr,
+        43 => d::decode_eacrg,
+        48 | 54 => |data, w, h, out| d::decode_astc(data, w, h, 4, 4, out),
+        49 | 55 => |data, w, h, out| d::decode_astc(data, w, h, 5, 5, out),
+        50 | 56 => |data, w, h, out| d::decode_astc(data, w, h, 6, 6, out),
+        51 | 57 => |data, w, h, out| d::decode_astc(data, w, h, 8, 8, out),
+        52 | 58 => |data, w, h, out| d::decode_astc(data, w, h, 10, 10, out),
+        53 | 59 => |data, w, h, out| d::decode_astc(data, w, h, 12, 12, out),
+        _ => return None,
+    })
+}
+
+/// A BGRA8 level at half the size, each texel the mean of up to four.
+fn half_level(px: &[u32], w: u32, h: u32) -> (Vec<u32>, u32, u32) {
+    let (nw, nh) = ((w / 2).max(1), (h / 2).max(1));
+    let mut out = Vec::with_capacity((nw * nh) as usize);
+    for y in 0..nh {
+        for x in 0..nw {
+            let mut sum = [0u32; 4];
+            let mut n = 0;
+            for (dx, dy) in [(0, 0), (1, 0), (0, 1), (1, 1)] {
+                let (sx, sy) = (x * 2 + dx, y * 2 + dy);
+                if sx < w && sy < h {
+                    for (s, c) in sum.iter_mut().zip(px[(sy * w + sx) as usize].to_le_bytes()) {
+                        *s += c as u32;
+                    }
+                    n += 1;
+                }
+            }
+            out.push(u32::from_le_bytes(sum.map(|s| (s / n) as u8)));
+        }
+    }
+    (out, nw, nh)
+}
+
+fn bgra_bytes(px: &[u32]) -> Vec<u8> {
+    px.iter().flat_map(|p| p.to_le_bytes()).collect()
+}
+
 /// A texture's levels as the GPU takes them: Unity's layout kept (face after face, each with its mip chain, row 0 =
-/// the bottom), the pixel formats WebGPU lacks converted to RGBA8, crunched DXT decoded to DXT blocks. An error for
-/// the formats without a path (ETC, ASTC, BC sizes not a multiple of 4).
+/// the bottom), the pixel formats WebGPU lacks converted to RGBA8, crunched DXT decoded to DXT blocks, the mobile
+/// formats decoded to BGRA8. An error for the formats without a path (BC sizes not a multiple of 4, ASTC HDR).
 pub fn texture_levels(t: &TextureData, w: &mut PackWriter) -> Result<TextureT, String> {
     let (width, height) = (t.width.max(1), t.height.max(1));
     let block4 = width % 4 == 0 && height % 4 == 0;
     let texture = |faces, layers, mips, format, srgb, levels| TextureT { name: t.name.clone(), width, height, faces, layers, mips, format, srgb, filter: t.filter, wrap_u: t.wrap_u, wrap_v: t.wrap_v, aniso: t.aniso, levels, render_target: None };
+    let name = crate::assets::texture_format_name(t.format);
+    if let Some(decode) = mobile_decoder(t.format) {
+        let (faces, mips) = (t.faces.max(1), t.mip_count.max(1));
+        let face_bytes: usize = (0..mips).map(|l| t.level_size(l).unwrap_or(0)).sum();
+        let mut levels = Vec::new();
+        for face in 0..faces {
+            let mut off = face as usize * face_bytes;
+            for level in 0..mips {
+                let size = t.level_size(level).ok_or("no level size")?;
+                let (lw, lh) = ((width >> level).max(1), (height >> level).max(1));
+                let data = t.data.get(off..off + size).ok_or("texture data short")?;
+                off += size;
+                let mut px = vec![0u32; (lw * lh) as usize];
+                decode(data, lw as usize, lh as usize, &mut px).map_err(|e| format!("{name}: {e}"))?;
+                levels.push(LevelT { face, level, width: lw, height: lh, bytes_per_row: lw * 4, rows: lh, data: w.blob(&bgra_bytes(&px)) });
+            }
+        }
+        let (faces, layers) = if t.array { (1, faces) } else { (faces, 0) };
+        return Ok(texture(faces, layers, mips, TexFormat::Bgra8, t.srgb, levels));
+    }
+    // ETC_RGB4Crunched / ETC2_RGBA8Crunched: the decoder reads the first level; the smaller ones are box-filtered from it
+    if matches!(t.format, 64 | 65) {
+        if t.faces.max(1) != 1 || t.array {
+            return Err(format!("{name} with {} faces", t.faces));
+        }
+        let mut px = vec![0u32; (width * height) as usize];
+        texture2ddecoder::decode_unity_crunch(&t.data, width as usize, height as usize, &mut px).map_err(|e| format!("{name}: {e}"))?;
+        let mips = t.mip_count.max(1);
+        let (mut lw, mut lh) = (width, height);
+        let mut levels = Vec::new();
+        for level in 0..mips {
+            levels.push(LevelT { face: 0, level, width: lw, height: lh, bytes_per_row: lw * 4, rows: lh, data: w.blob(&bgra_bytes(&px)) });
+            (px, lw, lh) = half_level(&px, lw, lh);
+        }
+        return Ok(texture(1, 0, mips, TexFormat::Bgra8, t.srgb, levels));
+    }
     // DXT1Crunched / DXT5Crunched: the image data is a .crn file
     if matches!(t.format, 28 | 29) {
         if !block4 {
@@ -394,6 +486,8 @@ pub(crate) struct Builder<'a> {
     collider_meshes: HashMap<ObjRef, Option<pack::ColliderMeshT>>,
     texture_index: HashMap<ObjRef, Option<usize>>,
     pub material_index: HashMap<ObjRef, usize>,
+    /// [`Builder::material_patched`]'s, by (material, patch label)
+    patched_index: HashMap<(ObjRef, &'static str), usize>,
     shader_index: HashMap<ObjRef, usize>,
     /// GLSL programs by (shader path id, subprogram)
     program_index: HashMap<(i64, usize), Result<usize, String>>,
@@ -486,6 +580,7 @@ impl<'a> Builder<'a> {
             collider_meshes: HashMap::new(),
             texture_index: HashMap::new(),
             material_index: HashMap::new(),
+            patched_index: HashMap::new(),
             shader_index: HashMap::new(),
             program_index: HashMap::new(),
             dxbc_index: HashMap::new(),
@@ -1015,10 +1110,20 @@ impl<'a> Builder<'a> {
     }
 
     pub fn material(&mut self, r: ObjRef) -> Option<usize> {
-        if let Some(i) = self.material_index.get(&r) {
+        self.material_patched(r, None)
+    }
+
+    /// The material as a mod leaves it before drawing: `patch` (when given) applied before its passes' state and queue
+    /// are resolved, converted once per label.
+    pub fn material_patched(&mut self, r: ObjRef, patch: Option<&MaterialPatch>) -> Option<usize> {
+        let cached = match patch {
+            None => self.material_index.get(&r),
+            Some(p) => self.patched_index.get(&(r, p.label)),
+        };
+        if let Some(i) = cached {
             return Some(*i);
         }
-        let data = match MaterialData::load(self.win, r) {
+        let mut data = match MaterialData::load(self.win, r) {
             Ok(d) => d,
             Err(e) => {
                 self.out.log.push(format!("material {r:?}: {e}"));
@@ -1027,6 +1132,18 @@ impl<'a> Builder<'a> {
         };
         self.out.stats.materials += 1;
         let win_shader = data.shader.and_then(|s| self.windows_shader(s));
+        if let Some(p) = patch {
+            for &(name, value) in p.floats {
+                if !win_shader.as_ref().is_some_and(|s| s.desc.props.iter().any(|q| q.name == name && matches!(q.kind, 2 | 3))) {
+                    continue;
+                }
+                match data.floats.iter_mut().find(|(n, _)| n == name) {
+                    Some(e) => e.1 = value,
+                    None => data.floats.push((name.to_owned(), value)),
+                }
+            }
+            data.render_queue = p.queue;
+        }
         let shader = data.shader.zip(win_shader.as_ref()).map(|(sref, s)| match self.shader_index.get(&sref) {
             Some(i) => *i,
             None => {
@@ -1179,7 +1296,10 @@ impl<'a> Builder<'a> {
         }
         self.out.materials.push(entry);
         let i = self.out.materials.len() - 1;
-        self.material_index.insert(r, i);
+        match patch {
+            None => self.material_index.insert(r, i),
+            Some(p) => self.patched_index.insert((r, p.label), i),
+        };
         Some(i)
     }
 

@@ -14,7 +14,7 @@ fn state_text(setup: Option<&ProfileSetup>) -> String {
         Some(ProfileSetup::None) => "Your profile has no setup yet.".into(),
         Some(ProfileSetup::Setup { setup, shown }) => format!(
             "Your profile has a setup ({} groups){}.",
-            setup.group_count(),
+            setup.shown_group_count(),
             if *shown {
                 ""
             } else {

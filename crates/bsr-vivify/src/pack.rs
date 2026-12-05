@@ -11,7 +11,7 @@ use serde::{Deserialize, Serialize};
 
 pub const MAGIC: &[u8; 8] = b"BSRVIVPK";
 /// Bumped with every layout change: a reader refuses other versions rather than misread them.
-pub const VERSION: u32 = 19;
+pub const VERSION: u32 = 20;
 
 /// Bytes per vertex: position, normal, tangent, color, uv0..uv7 (f32 each).
 pub const VERTEX_STRIDE: u64 = 184;
@@ -38,6 +38,45 @@ pub struct SaberInfo {
     /// (material, property) pairs the saber colors set: `_Color` the hand's color, `_OtherColor` the other hand's.
     pub color_bindings: Vec<(usize, String)>,
     pub trails: [Vec<SaberTrail>; 2],
+    pub scripts_ignored: usize,
+}
+
+/// Passive custom note metadata: CustomModels' .cyoob zips and legacy .qbloq bundles. Each prefab is the child group
+/// CustomModels instantiates under the game's object (at 0.4 scale) with only the named child it shows kept.
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct NoteInfo {
+    pub name: String,
+    pub author: String,
+    /// LeftArrow, RightArrow, LeftDot, RightDot; None keeps the game's note.
+    pub notes: [Option<String>; 4],
+    /// LeftHead, RightHead, LeftLink, RightLink.
+    pub chains: [Option<String>; 4],
+    pub bomb: Option<String>,
+    /// The left and right halves of Debris, ChainHeadDebris and ChainLinkDebris.
+    pub debris: [[Option<String>; 2]; 3],
+    /// The game's arrows and dots stay on the replaced notes.
+    pub show_arrows: bool,
+    /// (material, property) pairs the note colors set: `_Color` the side's color, `_OtherColor` the other side's.
+    pub color_bindings: Vec<(usize, String)>,
+    /// Materials the debris slices: `_SlicePos` and `_CutPlane` per piece, `_TransformOffset` baked per renderer.
+    pub slice_materials: Vec<usize>,
+    pub scripts_ignored: usize,
+}
+
+/// Passive custom wall metadata: CustomModels' .box zips and legacy .qwall bundles. The core and frame are one-node
+/// prefabs drawn where the game's are, with the mesh CustomModels leaves them (the game's unless replaced).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct WallInfo {
+    pub name: String,
+    pub author: String,
+    /// None keeps the game's part (unless disabled).
+    pub core: Option<String>,
+    pub frame: Option<String>,
+    pub disable_core: bool,
+    pub disable_frame: bool,
+    pub disable_fake_glow: bool,
+    /// (material, property) pairs the wall color sets: `_Color` the scheme's wall color, `_OtherColor` black.
+    pub color_bindings: Vec<(usize, String)>,
     pub scripts_ignored: usize,
 }
 
@@ -432,6 +471,8 @@ pub enum MeshRef {
     Bundle(usize),
     /// a Unity built-in mesh's path id (10202 Cube ... 10210 Quad)
     Builtin(i64),
+    /// one of the game's meshes the viewer holds ("wall_core", "wall_frame")
+    Game(String),
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -489,7 +530,7 @@ pub struct AnimatorT {
     pub avatar: Option<usize>,
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct NodeT {
     pub name: String,
     pub parent: Option<usize>,
@@ -1071,6 +1112,10 @@ pub struct PackTables {
     /// A locally converted custom saber. None for ordinary Vivify maps.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub saber: Option<SaberInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub note: Option<NoteInfo>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub wall: Option<WallInfo>,
     pub version: u32,
     /// the Windows bundle's CRC-32 when the whole bundle was decoded
     pub windows_crc: Option<u32>,
@@ -1264,6 +1309,8 @@ impl PackWriter {
             stats: tables.stats.clone(),
             videos: tables.videos.clone(),
             saber: tables.saber.clone(),
+            note: tables.note.clone(),
+            wall: tables.wall.clone(),
             ..Default::default()
         };
         fn ser<T: Serialize>(v: &T) -> Vec<u8> {
@@ -1327,7 +1374,7 @@ mod tests {
 
     /// A Renderer.enabled curve survives the pack, and a pack of the previous version is refused.
     #[test]
-    fn renderer_enabled_round_trip_and_version_18_refused() {
+    fn renderer_enabled_round_trip_and_version_19_refused() {
         let mut w = PackWriter::default();
         let keys = w.floats(&[0.0, 0.0, 0.0, 0.0, 1.0, 150.0, 0.0, 0.0, 0.0, 0.0]);
         let tables = PackTables {
@@ -1342,10 +1389,10 @@ mod tests {
         assert_eq!(c.target, AnimTarget::RendererEnabled);
         let k = p.floats(c.keys);
         assert_eq!((eval_curve(&k, 10.0), eval_curve(&k, 151.0)), (1.0, 0.0));
-        assert_eq!(VERSION, 19);
+        assert_eq!(VERSION, 20);
         let mut old = bytes;
-        old[8..12].copy_from_slice(&18u32.to_le_bytes());
-        assert_eq!(Pack::from_vec(old).err().unwrap(), "Vivify pack version 18, the viewer reads 19");
+        old[8..12].copy_from_slice(&19u32.to_le_bytes());
+        assert_eq!(Pack::from_vec(old).err().unwrap(), "Vivify pack version 19, the viewer reads 20");
     }
 
     #[test]

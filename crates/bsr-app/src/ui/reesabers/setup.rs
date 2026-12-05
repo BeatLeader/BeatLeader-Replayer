@@ -32,7 +32,7 @@ impl ReeUi {
                 *y += 20.0;
             }
         }
-        for cat in rs::CATEGORIES.iter() {
+        for cat in rs::CATEGORIES.iter().filter(|c| c.shown) {
             *y += 6.0;
             let f = font(13.0, Weight::Semibold);
             ui.painter().text(

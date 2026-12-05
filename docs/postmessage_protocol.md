@@ -151,4 +151,4 @@ Host commands are `ping`, `open`, `collapse`, `expand`, `close` and `host`. `ope
 
 The compositor accepts the ChroViewer compositor and multiview packets listed in [compositor.md](compositor.md#chroviewer-packets). Use `replayx:*` for new integrations. Anticheat report files are not supported.
 
-For uploaded sabers, use `customSaberEnabled` and `customSaberUrl`. [Custom sabers](custom_sabers.md) covers storage, conversion and map-assignment priority.
+For uploaded sabers, notes and walls, use `customSaberEnabled` / `customSaberUrl`, `customNoteEnabled` / `customNoteUrl` and `customWallEnabled` / `customWallUrl`. [Custom models](custom_sabers.md) covers storage, conversion and map-assignment priority.

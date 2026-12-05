@@ -1276,6 +1276,8 @@ struct Instance {
     /// MaterialPropertyBlock that object's controller writes on every renderer (below the Animators' values)
     parent: Mat4,
     mpb: Vec<Override>,
+    /// [`SkinnedObject::values`], for the materials [`VivifyRenderer::bound`] lists
+    values: Vec<Override>,
     local: Vec<(Vec3, Quat, Vec3)>,
     active: Vec<bool>,
     world: Vec<Mat4>,
@@ -1308,8 +1310,83 @@ pub struct SkinnedObject {
     pub parent: Mat4,
     /// (name, linear value)
     pub mpb: Vec<(&'static str, [f32; 4])>,
+    /// a custom model's material values (Material.SetColor / SetVector): only the materials its mod sets them on read
+    /// them, below the MaterialPropertyBlock
+    pub values: Vec<(&'static str, [f32; 4])>,
     /// the song time its Animators start from
     pub start: f32,
+}
+
+/// A custom model's kind: the index of its renderer and skins.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum CustomKind {
+    Saber = 0,
+    Note = 1,
+    Wall = 2,
+}
+
+impl CustomKind {
+    pub fn parse(s: &str) -> Option<CustomKind> {
+        match s {
+            "saber" => Some(CustomKind::Saber),
+            "note" => Some(CustomKind::Note),
+            "wall" => Some(CustomKind::Wall),
+            _ => None,
+        }
+    }
+
+    pub fn noun(self) -> &'static str {
+        match self {
+            CustomKind::Saber => "saber",
+            CustomKind::Note => "note",
+            CustomKind::Wall => "wall",
+        }
+    }
+}
+
+/// CustomModels' note prefabs (indices into [`ObjectSkins::prefabs`]); None keeps the game's object.
+#[derive(Clone, Debug, Default)]
+pub struct CustomNotes {
+    /// LeftArrow, RightArrow, LeftDot, RightDot
+    pub notes: [Option<usize>; 4],
+    /// LeftHead, RightHead, LeftLink, RightLink
+    pub chains: [Option<usize>; 4],
+    pub bomb: Option<usize>,
+    /// per note / chain head / chain link debris, per color
+    pub debris: [[Option<usize>; 2]; 3],
+    pub show_arrows: bool,
+}
+
+/// CustomModels' wall: its part prefabs (indices into [`ObjectSkins::prefabs`]) and the game parts it hides.
+#[derive(Clone, Debug, Default)]
+pub struct CustomWalls {
+    pub core: Option<usize>,
+    pub frame: Option<usize>,
+    pub disable_core: bool,
+    pub disable_frame: bool,
+    pub disable_fake_glow: bool,
+}
+
+/// StretchableObstacle's _coreOffset and the frame's _SizeParams.w (edgeSize / 2).
+const WALL_CORE_OFFSET: f32 = 0.01;
+const WALL_FRAME_EDGE: f32 = 0.025;
+
+/// A live wall's StretchableObstacle and CutoutEffect values (colors linear).
+pub struct WallValues {
+    /// the wall transform: the bottom centre of its near face
+    pub world: Mat4,
+    pub frame_dims: [f32; 3],
+    pub core_dims: [f32; 3],
+    pub color: [f32; 4],
+    pub tint: [f32; 4],
+    pub add: [f32; 4],
+    pub cutout: f32,
+    pub frame_offset: [f32; 4],
+    pub core_offset: [f32; 4],
+    /// _UVManualOffset.x: the song time at Init
+    pub uv_offset: f32,
+    /// the frame's ConditionalActivation (PostProcessEnabled)
+    pub frame_active: bool,
 }
 
 /// AssignObjectPrefab resolved against the pack: which prefab pools a note / debris piece / saber has at a time and
@@ -1327,6 +1404,10 @@ pub struct ObjectSkins {
     pub cameras: Vec<bsr_game::vivify::CameraEvent>,
     /// A custom saber's trails per hand: they replace the game's trail on both hands, none drawing none.
     pub custom_trails: Option<[Vec<CustomTrail>; 2]>,
+    pub custom_notes: Option<CustomNotes>,
+    pub custom_walls: Option<CustomWalls>,
+    /// a custom model's pack: the object colors are material values
+    custom: bool,
 }
 
 pub const MAX_LAYER_CAMERAS: usize = 4;
@@ -1365,6 +1446,24 @@ pub struct SkinnedTrail {
     pub mpb: Vec<(&'static str, [f32; 4])>,
 }
 
+/// Per material, the properties a custom model's mod sets on it: ColorVisuals' colors, DebrisVisuals' slice.
+fn bound_values(pack: &Pack) -> Vec<Vec<String>> {
+    let t = &pack.tables;
+    let mut out = vec![Vec::new(); t.materials.len()];
+    let colors = t.saber.iter().flat_map(|s| &s.color_bindings).chain(t.note.iter().flat_map(|n| &n.color_bindings)).chain(t.wall.iter().flat_map(|w| &w.color_bindings));
+    for (m, p) in colors {
+        if let Some(list) = out.get_mut(*m) {
+            list.push(p.clone());
+        }
+    }
+    for &m in t.note.iter().flat_map(|n| &n.slice_materials) {
+        if let Some(list) = out.get_mut(m) {
+            list.extend(["_SlicePos".to_owned(), "_CutPlane".to_owned()]);
+        }
+    }
+    out
+}
+
 /// Why a prefab cannot draw: none of its renderers' materials has a converted pass. None when anything of it draws,
 /// or when it has nothing to draw (an empty prefab hides the object in the game too).
 fn undrawable(pack: &Pack, nodes: &[bsr_vivify::pack::NodeT]) -> Option<String> {
@@ -1389,20 +1488,34 @@ impl ObjectSkins {
         let main_culling = show.camera_props.iter().any(|e| e.id == "_Main" && e.props.culling.is_some());
         // the CreateCamera cameras' culling draws the tracks' notes into their textures
         let cameras: Vec<bsr_game::vivify::CameraEvent> = show.cameras.iter().filter(|c| c.texture.is_some() || c.depth_texture.is_some()).take(MAX_LAYER_CAMERAS).cloned().collect();
-        if show.assigns.is_empty() && !main_culling && cameras.is_empty() {
+        let t = &pack.tables;
+        if show.assigns.is_empty() && !main_culling && cameras.is_empty() && t.note.is_none() && t.wall.is_none() {
             return None;
         }
-        let mut prefabs: Vec<String> = show.assigns.iter().filter(|a| !matches!(a.slot, PrefabSlot::TrailA | PrefabSlot::TrailB)).filter_map(|a| a.asset.clone()).filter(|a| pack.tables.prefabs.contains_key(a)).collect();
+        let mut prefabs: Vec<String> = show.assigns.iter().filter(|a| !matches!(a.slot, PrefabSlot::TrailA | PrefabSlot::TrailB)).filter_map(|a| a.asset.clone()).collect();
+        prefabs.extend(t.note.iter().flat_map(|n| n.notes.iter().chain(&n.chains).chain([&n.bomb]).chain(n.debris.iter().flatten())).flatten().cloned());
+        prefabs.extend(t.wall.iter().flat_map(|w| [&w.core, &w.frame]).flatten().cloned());
+        prefabs.retain(|a| t.prefabs.contains_key(a));
         prefabs.sort();
         prefabs.dedup();
-        prefabs.retain(|p| match undrawable(pack, &pack.tables.prefabs[p]) {
+        prefabs.retain(|p| match undrawable(pack, &t.prefabs[p]) {
             Some(why) => {
-                log.push(format!("AssignObjectPrefab {p}: nothing of it can draw, the standard object stays ({why})"));
+                log.push(format!("{p}: nothing of it can draw, the standard object stays ({why})"));
                 false
             }
             None => true,
         });
-        let index = prefabs.iter().enumerate().map(|(i, p)| (p.clone(), i)).collect();
+        let index: HashMap<String, usize> = prefabs.iter().enumerate().map(|(i, p)| (p.clone(), i)).collect();
+        let at = |a: &Option<String>| a.as_ref().and_then(|a| index.get(a).copied());
+        let custom_notes = t.note.as_ref().map(|n| CustomNotes {
+            notes: n.notes.each_ref().map(at),
+            chains: n.chains.each_ref().map(at),
+            bomb: at(&n.bomb),
+            debris: n.debris.each_ref().map(|d| d.each_ref().map(at)),
+            show_arrows: n.show_arrows,
+        });
+        let custom_walls = t.wall.as_ref().map(|w| CustomWalls { core: at(&w.core), frame: at(&w.frame), disable_core: w.disable_core, disable_frame: w.disable_frame, disable_fake_glow: w.disable_fake_glow });
+        let custom = t.saber.is_some() || t.note.is_some() || t.wall.is_some();
         let mut keyed: HashMap<(PrefabSlot, String), Vec<usize>> = HashMap::new();
         for (i, a) in show.assigns.iter().enumerate() {
             if a.slot.is_list() {
@@ -1453,7 +1566,7 @@ impl ObjectSkins {
                     .collect()
             })
         });
-        Some(ObjectSkins { show, prefabs, index, keyed, trail_materials, cameras, custom_trails })
+        Some(ObjectSkins { show, prefabs, index, keyed, trail_materials, cameras, custom_trails, custom_notes, custom_walls, custom })
     }
 
     /// The cameras live at `t` (bits of [`Self::cameras`]) whose whitelist culling draws an object on `tracks`. A camera
@@ -1636,10 +1749,62 @@ impl ObjectSkins {
                 mpb.push(("_CutoutTexOffset", [cutout[0], cutout[1], cutout[2], 0.0]));
             }
             for prefab in prefabs {
-                out.push(SkinnedObject { prefab, parent: n.world, mpb: mpb.clone(), start });
+                out.push(SkinnedObject { prefab, parent: n.world, mpb: mpb.clone(), values: Vec::new(), start });
             }
         }
         hide
+    }
+
+    /// Whether prefab `k` is a custom note or wall model's part: in use from the start, with no assignment.
+    fn custom_object_prefab(&self, k: usize) -> bool {
+        let notes = self.custom_notes.iter().flat_map(|c| c.notes.iter().chain(&c.chains).chain([&c.bomb]).chain(c.debris.iter().flatten()));
+        let walls = self.custom_walls.iter().flat_map(|c| [&c.core, &c.frame]);
+        notes.chain(walls).any(|&p| p == Some(k))
+    }
+
+    /// CustomModels' InitNote + NoteVisuals for a live note: the child its color and kind show, under the note's cube
+    /// (`parent`), ColorVisuals' SetSidedColor from the scheme's saber colors `sides` (linear). True when the note's
+    /// own cube mesh is gone.
+    pub fn custom_note(&self, level: &bsr_game::Level, n: &bsr_game::NoteState, parent: Mat4, sides: [[f32; 4]; 2], out: &mut Vec<SkinnedObject>) -> bool {
+        use bsr_game::GameplayType as G;
+        let Some(c) = &self.custom_notes else { return false };
+        let side = usize::from(n.color == bsr_format::beatmap::ColorType::B);
+        let (prefab, colored) = match n.gameplay {
+            G::Normal => (c.notes[side + if n.cut_direction == 8 { 2 } else { 0 }], true),
+            G::BurstSliderHead => (c.chains[side], true),
+            G::BurstSliderElement => (c.chains[side + 2], true),
+            G::Bomb => (c.bomb, false),
+        };
+        let Some(prefab) = prefab else { return false };
+        let values = if colored { vec![("_Color", sides[side]), ("_OtherColor", sides[1 - side])] } else { Vec::new() };
+        let start = level.notes.get(n.note as usize).map_or(0.0, |d| d.spawn_time);
+        out.push(SkinnedObject { prefab, parent, mpb: Vec::new(), values, start });
+        true
+    }
+
+    /// CustomModels' debris (DebrisVisuals.ShowDebris): the color's child under the half's mesh (`parent`), its slicable
+    /// materials given the world cut point (pulled in past 0.04 m) and the half's cut normal.
+    pub fn custom_debris(&self, level: &bsr_game::Level, s: &bsr_game::debris::DebrisState, parent: Mat4, sides: [[f32; 4]; 2], t: f32, out: &mut Vec<SkinnedObject>) -> bool {
+        use bsr_game::GameplayType as G;
+        let Some(c) = &self.custom_notes else { return false };
+        let group = match s.gameplay {
+            G::Normal => 0,
+            G::BurstSliderHead => 1,
+            G::BurstSliderElement => 2,
+            G::Bomb => return false,
+        };
+        let side = usize::from(s.color == bsr_format::beatmap::ColorType::B);
+        let Some(prefab) = c.debris[group][side] else { return false };
+        let mut p = s.cut_point;
+        let magnitude = p.length();
+        if magnitude > 0.04 {
+            p = p * 0.2 / magnitude.sqrt();
+        }
+        let n = s.cut_normal;
+        let values = vec![("_Color", sides[side]), ("_OtherColor", sides[1 - side]), ("_SlicePos", [p.x, p.y, p.z, 0.0]), ("_CutPlane", [n.x, n.y, n.z, 0.0])];
+        let start = level.notes.get(s.note as usize).map_or(t, |d| d.cut_at.min(t));
+        out.push(SkinnedObject { prefab, parent, mpb: Vec::new(), values, start });
+        true
     }
 
     /// DebrisPrefabManager.SpawnPrefab for a live debris piece.
@@ -1661,19 +1826,49 @@ impl ObjectSkins {
                 mpb.push(("_CutoutTexOffset", [o.x, o.y, o.z, 0.0]));
             }
             for prefab in prefabs {
-                out.push(SkinnedObject { prefab, parent: s.world, mpb: mpb.clone(), start });
+                out.push(SkinnedObject { prefab, parent: s.world, mpb: mpb.clone(), values: Vec::new(), start });
             }
         }
         hide
     }
 
-    /// SaberPrefabManager for saber `hand` (0: SaberA); `color` the SetSaberManyColor _Color (linear). True when the
-    /// saber model's renderers are off.
-    pub fn saber(&self, hand: usize, saber: Mat4, color: [f32; 4], t: f32, out: &mut Vec<SkinnedObject>) -> bool {
+    /// CustomModels' InitWall parts of a live wall: its Core and Frame on the game's part transforms with their
+    /// MaterialPropertyBlocks, ColorVisuals' scheme color `scheme` (linear) and black _OtherColor as material values.
+    pub fn custom_wall(&self, level: &bsr_game::Level, w: &WallValues, scheme: [f32; 4], start: f32, out: &mut Vec<SkinnedObject>) {
+        let Some(c) = &self.custom_walls else { return };
+        let values = vec![("_Color", scheme), ("_OtherColor", [0.0, 0.0, 0.0, 1.0])];
+        let cutout = |offset: [f32; 4]| {
+            if Self::cutout_unset(level, w.cutout) {
+                Vec::new()
+            } else {
+                vec![("_Cutout", [w.cutout, 0.0, 0.0, 0.0]), ("_CutoutTexOffset", [offset[0], offset[1], offset[2], 0.0])]
+            }
+        };
+        if let Some(prefab) = c.core {
+            let size = Vec3::from(w.core_dims);
+            let scale = size - Vec3::splat(WALL_CORE_OFFSET);
+            let parent = w.world * Mat4::from_scale_rotation_translation(scale, Quat::IDENTITY, Vec3::new(0.0, size.y * 0.5, size.z * 0.5));
+            let mut mpb = vec![("_Color", w.color), ("_AddColor", w.add), ("_UVScale", [scale.x, scale.y, scale.z, 0.0]), ("_UVManualOffset", [w.uv_offset, 0.0, 0.0, 0.0]), ("_TintColor", w.tint)];
+            mpb.extend(cutout(w.core_offset));
+            out.push(SkinnedObject { prefab, parent, mpb, values: values.clone(), start });
+        }
+        if let Some(prefab) = c.frame.filter(|_| w.frame_active) {
+            let half = Vec3::from(w.frame_dims) * 0.5;
+            let parent = w.world * Mat4::from_scale_rotation_translation(half, Quat::IDENTITY, Vec3::new(0.0, half.y, half.z));
+            let mut mpb = vec![("_Color", w.color), ("_SizeParams", [half.x, half.y, half.z, WALL_FRAME_EDGE])];
+            mpb.extend(cutout(w.frame_offset));
+            out.push(SkinnedObject { prefab, parent, mpb, values, start });
+        }
+    }
+
+    /// SaberPrefabManager for saber `hand` (0: SaberA); `color` the SetSaberManyColor _Color (linear), a custom saber's
+    /// ColorVisuals color with `other` its _OtherColor. True when the saber model's renderers are off.
+    pub fn saber(&self, hand: usize, saber: Mat4, color: [f32; 4], other: [f32; 4], t: f32, out: &mut Vec<SkinnedObject>) -> bool {
         let slot = if hand == 0 { PrefabSlot::SaberA } else { PrefabSlot::SaberB };
         let (prefabs, hide, at) = self.resolve(slot, std::iter::once(""), t);
         for prefab in prefabs {
-            out.push(SkinnedObject { prefab, parent: saber, mpb: vec![("_Color", color)], start: at });
+            let (mpb, values) = if self.custom { (Vec::new(), vec![("_Color", color), ("_OtherColor", other)]) } else { (vec![("_Color", color)], Vec::new()) };
+            out.push(SkinnedObject { prefab, parent: saber, mpb, values, start: at });
         }
         hide
     }
@@ -1702,6 +1897,12 @@ pub struct VivifyRenderer {
     material_asset: Vec<Option<String>>,
     meshes: Vec<GpuMesh>,
     builtin: HashMap<i64, usize>,
+    /// a game mesh a custom model draws ([`MeshRef::Game`]) -> index into `meshes`
+    game_meshes: HashMap<String, usize>,
+    /// the game meshes' Vivify vertex and index bytes, uploaded with the pack's meshes
+    game_mesh_data: Vec<(String, Vec<u8>, Vec<u8>)>,
+    /// per material, the properties a custom model's mod sets on it: [`SkinnedObject::values`] reach only these
+    bound: Vec<Vec<String>>,
     textures: Vec<Option<GpuTexture>>,
     defaults: Defaults,
     programs: Vec<Option<GpuProgram>>,
@@ -2878,7 +3079,10 @@ impl VivifyLoad {
     /// Nothing is uploaded yet; `renderer` gives the main pass's targets.
     pub fn new(device: &wgpu::Device, queue: &wgpu::Queue, show: VivifyShow, pack: Pack, renderer: &crate::Renderer) -> VivifyLoad {
         let bc = device.features().contains(wgpu::Features::TEXTURE_COMPRESSION_BC);
-        let r = VivifyRenderer::empty(device, queue, show, pack, crate::renderer::SCENE_FORMAT, renderer.depth_format, renderer.samples(), renderer.format);
+        let mut r = VivifyRenderer::empty(device, queue, show, pack, crate::renderer::SCENE_FORMAT, renderer.depth_format, renderer.samples(), renderer.format);
+        if r.pack.tables.wall.is_some() {
+            r.game_mesh_data = renderer.objects.game_meshes().iter().map(|(name, v, i)| (name.to_string(), v.clone(), i.clone())).collect();
+        }
         VivifyLoad {
             r,
             stage: Stage::Tables,
@@ -3029,6 +3233,11 @@ impl VivifyLoad {
                                 }
                             }
                         }
+                        for (name, v, i) in std::mem::take(&mut self.r.game_mesh_data) {
+                            let count = (i.len() / 4) as u32;
+                            self.r.meshes.push(upload_mesh(device, &v, &i, vec![(0, count, 0)]));
+                            self.r.game_meshes.insert(name, self.r.meshes.len() - 1);
+                        }
                         self.next(Stage::Programs);
                     }
                 }
@@ -3054,6 +3263,7 @@ impl VivifyLoad {
                         self.cursor += 1;
                     } else {
                         self.r.skins = ObjectSkins::new(&self.r.show, &self.r.pack, &mut self.r.log).map(std::sync::Arc::new);
+                        self.r.bound = bound_values(&self.r.pack);
                         self.r.prewarm_pools(device);
                         self.r.build_blits(device);
                         if !self.r.probes.is_empty() {
@@ -3516,6 +3726,9 @@ impl VivifyRenderer {
             material_asset,
             meshes: Vec::new(),
             builtin: HashMap::new(),
+            game_meshes: HashMap::new(),
+            game_mesh_data: Vec::new(),
+            bound: Vec::new(),
             textures: Vec::new(),
             defaults,
             programs: Vec::new(),
@@ -4080,7 +4293,8 @@ impl VivifyRenderer {
         if let Some(skins) = self.skins.clone() {
             for (k, pool) in self.pools.iter().enumerate() {
                 let asset = &skins.prefabs[k];
-                let t = skins.show.assigns.iter().filter(|a| a.asset.as_deref() == Some(asset.as_str()) && !matches!(a.slot, PrefabSlot::TrailA | PrefabSlot::TrailB)).map(|a| a.time).fold(f32::INFINITY, f32::min);
+                let start = if skins.custom_object_prefab(k) { f32::MIN } else { f32::INFINITY };
+                let t = skins.show.assigns.iter().filter(|a| a.asset.as_deref() == Some(asset.as_str()) && !matches!(a.slot, PrefabSlot::TrailA | PrefabSlot::TrailB)).map(|a| a.time).fold(start, f32::min);
                 for &ii in pool {
                     from[ii] = t.is_finite().then_some(t);
                 }
@@ -4461,16 +4675,63 @@ impl VivifyRenderer {
         out
     }
 
-    pub fn saber_report(&self) -> serde_json::Value {
-        serde_json::json!({"saber": self.pack.tables.saber, "stats": self.pack.tables.stats, "warnings": self.pack.tables.log,
-            "runtimeWarnings": self.log, "load": self.load_report, "draws": self.draws.len(), "frame": self.frame_report()})
+    /// A custom model's report: its kind's table (`model`), the conversion's stats and warnings, the load's.
+    pub fn model_report(&self) -> serde_json::Value {
+        let t = &self.pack.tables;
+        let model = match (&t.saber, &t.note, &t.wall) {
+            (Some(s), ..) => serde_json::json!(s),
+            (_, Some(n), _) => serde_json::json!(n),
+            (.., Some(w)) => serde_json::json!(w),
+            _ => serde_json::Value::Null,
+        };
+        serde_json::json!({"model": model, "stats": t.stats, "warnings": t.log, "runtimeWarnings": self.log, "load": self.load_report,
+            "draws": self.draws.len(), "frame": self.frame_report()})
     }
 
-    pub fn has_saber_draws(&self) -> bool {
-        let (Some(skins), Some(info)) = (&self.skins, &self.pack.tables.saber) else { return false };
-        info.sides.iter().flatten().all(|asset| skins.prefabs.iter().position(|p| p == asset).is_some_and(|k| {
-            self.pools.get(k).is_some_and(|pool| self.draws.iter().any(|d| pool.contains(&d.instance) && self.pipelines.contains_key(&d.pipe_key(self.samples))))
-        }))
+    /// Whether a custom model draws on this device: every saber side, any of a note or wall model's prefabs (a wall that
+    /// only hides game parts has none).
+    pub fn has_model_draws(&self) -> bool {
+        let Some(skins) = &self.skins else { return false };
+        let t = &self.pack.tables;
+        let draws = |asset: &String| {
+            skins.prefabs.iter().position(|p| p == asset).is_some_and(|k| {
+                self.pools.get(k).is_some_and(|pool| self.draws.iter().any(|d| pool.contains(&d.instance) && self.pipelines.contains_key(&d.pipe_key(self.samples))))
+            })
+        };
+        if let Some(info) = &t.saber {
+            return info.sides.iter().flatten().all(draws);
+        }
+        let listed: Vec<&String> = t.note.iter().flat_map(|n| n.notes.iter().chain(&n.chains).chain([&n.bomb]).chain(n.debris.iter().flatten())).chain(t.wall.iter().flat_map(|w| [&w.core, &w.frame])).flatten().collect();
+        listed.is_empty() || listed.into_iter().any(draws)
+    }
+
+    /// Custom note and wall parts none of whose draws this device can make (programs past its limits, pipelines it
+    /// rejected) keep the game's object.
+    pub fn keep_game_parts_without_draws(&mut self) {
+        let Some(skins) = &self.skins else { return };
+        let gone: Vec<usize> = (0..skins.prefabs.len())
+            .filter(|&k| skins.custom_object_prefab(k))
+            .filter(|&k| {
+                !self.pools.get(k).is_some_and(|pool| {
+                    self.draws.iter().any(|d| pool.contains(&d.instance) && self.programs.get(d.program).is_some_and(Option::is_some) && !self.failed_pipelines.contains(&d.pipe_key(self.samples)))
+                })
+            })
+            .collect();
+        for &k in &gone {
+            self.log.push(format!("{}: nothing of it can draw on this device, the game's object stays", skins.prefabs[k]));
+        }
+        let Some(skins) = self.skins.as_mut().and_then(std::sync::Arc::get_mut) else { return };
+        let clear = |p: &mut Option<usize>| {
+            if p.is_some_and(|k| gone.contains(&k)) {
+                *p = None;
+            }
+        };
+        if let Some(c) = &mut skins.custom_notes {
+            c.notes.iter_mut().chain(&mut c.chains).chain([&mut c.bomb]).chain(c.debris.iter_mut().flatten()).for_each(clear);
+        }
+        if let Some(c) = &mut skins.custom_walls {
+            [&mut c.core, &mut c.frame].into_iter().for_each(clear);
+        }
     }
 
     /// The last prepared frame (diagnostics).
@@ -5018,7 +5279,7 @@ impl VivifyRenderer {
     /// InstantiatePrefab's TransformData on the root (None: the prefab's own). Returns its index.
     fn build_instance_of(&mut self, device: &wgpu::Device, asset: &str, start: f32, transform: Option<&bsr_game::vivify::TransformData>) -> usize {
         let Some(nodes) = self.pack.tables.prefabs.get(asset).cloned() else {
-            self.instances.push(Instance { nodes: Vec::new(), start, parent: Mat4::IDENTITY, mpb: Vec::new(), local: Vec::new(), active: Vec::new(), world: Vec::new(), overrides: Vec::new(), slots: Vec::new(), animators: Vec::new(), psys: None, machines: Vec::new(), root_now: (Vec3::ZERO, Quat::IDENTITY, Vec3::ONE), moving: Vec::new(), cams: Vec::new(), rend: Vec::new() });
+            self.instances.push(Instance { nodes: Vec::new(), start, parent: Mat4::IDENTITY, mpb: Vec::new(), values: Vec::new(), local: Vec::new(), active: Vec::new(), world: Vec::new(), overrides: Vec::new(), slots: Vec::new(), animators: Vec::new(), psys: None, machines: Vec::new(), root_now: (Vec3::ZERO, Quat::IDENTITY, Vec3::ONE), moving: Vec::new(), cams: Vec::new(), rend: Vec::new() });
             return self.instances.len() - 1;
         };
         let mut local = Vec::with_capacity(nodes.len());
@@ -5073,6 +5334,7 @@ impl VivifyRenderer {
                 let mesh = match (&r.mesh, &r.skinned) {
                     (Some(MeshRef::Bundle(m)), _) => Some(*m),
                     (Some(MeshRef::Builtin(b)), _) => self.builtin.get(b).copied(),
+                    (Some(MeshRef::Game(g)), _) => self.game_meshes.get(g).copied(),
                     // a SkinnedMeshRenderer (a mesh without a skin draws nothing)
                     (None, Some(s)) if self.pack.tables.meshes.get(s.mesh).is_some_and(|m| m.skin.is_some()) => Some(s.mesh),
                     _ => None,
@@ -5210,6 +5472,7 @@ impl VivifyRenderer {
             start,
             parent: Mat4::IDENTITY,
             mpb: Vec::new(),
+            values: Vec::new(),
             local,
             world: vec![Mat4::IDENTITY; count],
             overrides: vec![Vec::new(); count],
@@ -5300,7 +5563,7 @@ impl VivifyRenderer {
             };
             let node = pack::NodeT { name: "skybox".into(), parent: None, active: true, position: [0.0; 3], rotation: [0.0, 0.0, 0.0, 1.0], scale: [1.0; 3], renderers: Vec::new(), animator: None, other: Vec::new(), lights: Vec::new(), particle: None, video: None, layer: 0, camera: None, probe: None, force_field: None, colliders: Vec::new() };
             let ii = self.instances.len();
-            self.instances.push(Instance { nodes: vec![node], start: 0.0, parent: Mat4::IDENTITY, mpb: Vec::new(), local: vec![(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE)], active: vec![true], world: vec![Mat4::IDENTITY], overrides: vec![Vec::new()], slots: vec![Vec::new()], animators: Vec::new(), psys: None, machines: Vec::new(), root_now: (Vec3::ZERO, Quat::IDENTITY, Vec3::ONE), moving: vec![false], cams: Vec::new(), rend: Vec::new() });
+            self.instances.push(Instance { nodes: vec![node], start: 0.0, parent: Mat4::IDENTITY, mpb: Vec::new(), values: Vec::new(), local: vec![(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE)], active: vec![true], world: vec![Mat4::IDENTITY], overrides: vec![Vec::new()], slots: vec![Vec::new()], animators: Vec::new(), psys: None, machines: Vec::new(), root_now: (Vec3::ZERO, Quat::IDENTITY, Vec3::ONE), moving: vec![false], cams: Vec::new(), rend: Vec::new() });
             let (passes, queue) = (self.pack.tables.materials[mat].passes.clone(), self.pack.tables.materials[mat].queue);
             let mut draws = Vec::new();
             for (pi, pass) in passes.into_iter().enumerate() {
@@ -6255,8 +6518,7 @@ impl VivifyRenderer {
             };
             let d3d = self.pack.tables.programs[d.program].reflection.d3d;
             overrides.clear();
-            overrides.extend(inst.overrides[d.node].iter());
-            overrides.extend(inst.mpb.iter().filter(|value| self.accept_saber_override(d, &value.0)));
+            self.object_values(d, &mut overrides);
             let mut object_inv = None;
             let Some((regions, _)) = self.probe_groups.get(&(di, ADD_FACE + k)) else { continue };
             let spec = self.spec_boxes(di);
@@ -6290,8 +6552,7 @@ impl VivifyRenderer {
                 };
                 let d3d = self.pack.tables.programs[d.program].reflection.d3d;
                 overrides.clear();
-                overrides.extend(inst.overrides[d.node].iter());
-                overrides.extend(inst.mpb.iter().filter(|value| self.accept_saber_override(d, &value.0)));
+                self.object_values(d, &mut overrides);
                 let mut object_inv = None;
                 let Some((regions, _)) = self.probe_groups.get(&(di, face as u8)) else { continue };
                 let spec = self.spec_boxes(di);
@@ -6363,6 +6624,7 @@ impl VivifyRenderer {
             }
             let mesh = match p.meshes.first() {
                 Some(MeshRef::Builtin(b)) if builtin_mesh_data(*b).is_none() => None,
+                Some(MeshRef::Game(_)) => None,
                 m => m.cloned(),
             };
             let Some(&system) = scene.systems_of(ni as u32).first() else { continue };
@@ -6439,8 +6701,10 @@ impl VivifyRenderer {
             inst.start = o.start;
             inst.mpb.clear();
             inst.mpb.extend(o.mpb.iter().map(|(n, v)| (n.to_string(), *v, 0xf, false)));
+            inst.values.clear();
+            inst.values.extend(o.values.iter().map(|(n, v)| (n.to_string(), *v, 0xf, false)));
             for (n, v) in &self.mpb_override {
-                if let Some(e) = inst.mpb.iter_mut().find(|e| e.0 == *n) {
+                for e in inst.mpb.iter_mut().chain(inst.values.iter_mut()).filter(|e| e.0 == *n) {
                     e.1 = *v;
                 }
             }
@@ -6506,6 +6770,7 @@ impl VivifyRenderer {
             start: 0.0,
             parent: Mat4::IDENTITY,
             mpb: Vec::new(),
+            values: Vec::new(),
             local: vec![(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE)],
             active: vec![true],
             world: vec![Mat4::IDENTITY],
@@ -6582,9 +6847,15 @@ impl VivifyRenderer {
         self.blit_of_material = done;
     }
 
-    /// A custom saber's object colors reach the materials its mod colors; its trails' blocks are set per mod already.
-    fn accept_saber_override(&self, d: &Draw, name: &str) -> bool {
-        self.pack.tables.saber.as_ref().is_none_or(|s| s.color_bindings.iter().any(|(m, p)| *m == d.material && p == name) || self.trail_slots.values().any(|&(i, _)| i == d.instance))
+    /// A draw's object values, the first match winning: its Animators', the object's MaterialPropertyBlock, then the
+    /// material values its material is bound to.
+    fn object_values<'a>(&'a self, d: &Draw, out: &mut Vec<&'a Override>) {
+        let inst = &self.instances[d.instance];
+        out.extend(inst.overrides[d.node].iter());
+        out.extend(inst.mpb.iter());
+        if let Some(bound) = self.bound.get(d.material).filter(|b| !b.is_empty()) {
+            out.extend(inst.values.iter().filter(|v| bound.contains(&v.0)));
+        }
     }
 
     fn pipeline_label(&mut self, key: &PipeKey) -> String {
@@ -7121,7 +7392,7 @@ impl VivifyRenderer {
             let key = match &s.mesh {
                 Some(MeshRef::Bundle(m)) => *m,
                 Some(MeshRef::Builtin(b)) => usize::MAX - *b as usize,
-                None => continue,
+                Some(MeshRef::Game(_)) | None => continue,
             };
             let pack = &self.pack;
             let mesh = s.mesh.clone();
@@ -7136,7 +7407,7 @@ impl VivifyRenderer {
                 }
                 // checked when the slot was made
                 Some(MeshRef::Builtin(b)) => builtin_mesh_data(b).unwrap_or_default(),
-                None => Default::default(),
+                Some(MeshRef::Game(_)) | None => Default::default(),
             });
             mesh_ranges.insert(key, r);
         }
@@ -7250,7 +7521,7 @@ impl VivifyRenderer {
                     let key = match &s.mesh {
                         Some(MeshRef::Bundle(m)) => Some(*m),
                         Some(MeshRef::Builtin(b)) => Some(usize::MAX - *b as usize),
-                        None => None,
+                        Some(MeshRef::Game(_)) | None => None,
                     };
                     let mesh = key.and_then(|m| mesh_ranges.get(&m).copied());
                     let data_at = sys.stream_data.then(|| sys.stride - bsr_particles::scene::EXTRA_VEC4S);
@@ -8197,8 +8468,7 @@ impl VivifyRenderer {
             let d3d = self.pack.tables.programs[d.program].reflection.d3d;
             // the Animator's values above the object's MaterialPropertyBlock (the first match wins)
             overrides.clear();
-            overrides.extend(inst.overrides[d.node].iter());
-            overrides.extend(inst.mpb.iter().filter(|value| self.accept_saber_override(d, &value.0)));
+            self.object_values(d, &mut overrides);
             let mut object_inv = None;
             let spec = self.spec_boxes(di);
             for b in &d.blocks {

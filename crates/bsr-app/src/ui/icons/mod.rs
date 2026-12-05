@@ -96,6 +96,7 @@ icon_names! {
     Gear => "gear",
     Gamepad => "gamepad",
     Cube => "cube",
+    BorderAll => "border-all",
     Maximize => "maximize",
     Minimize => "minimize",
     Compress => "compress",
