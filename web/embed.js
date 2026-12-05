@@ -1,5 +1,5 @@
-// The public browser control API. It accepts commands from any window and origin. Each sender receives its own
-// acknowledgement; ready/state events are sent to the parent and to windows which have sent a command.
+// The public browser control API for a framed page: commands are accepted from the parent window of any origin, and
+// from the page itself. Other windows (openers, siblings) are ignored: a top-level page has first-party storage.
 import {defaults} from './settings.js';
 import {validateCompositor} from './compositor-protocol.js';
 
@@ -136,18 +136,26 @@ export async function fetchConfig(path, base) {
 	return validateConfig(await response.json(), response.url || url);
 }
 
+let startup = null;
+
+// boot.js and main.js share the page's ?config= request.
+export function startupConfig(path, base) {
+	startup ??= fetchConfig(path, base);
+	return startup;
+}
+
 export class EmbedControl {
 	constructor(actions, host = window) {
 		this.actions = actions;
 		this.host = host;
-		this.clients = new Set();
-		this.queue = Promise.resolve().then(() => actions.initialConfig && actions.configure(actions.initialConfig));
+		this.queue = Promise.resolve()
+			.then(() => actions.initialConfig && actions.configure(actions.initialConfig))
+			.catch(error => this.emit({type: 'replayx:error', error: `configuration: ${error.message || error}`}));
 		this.onMessage = event => {
 			const m = event.data;
 			if (!object(m) || typeof m.type !== 'string' || !m.type.startsWith('replayx:')) return;
 			const command = m.type.slice(8);
-			if (!commands.has(command)) return;
-			if (event.source) this.clients.add(event.source);
+			if (!commands.has(command) || !this.accepts(event)) return;
 			this.queue = this.queue.then(async () => {
 				try {
 					if (m.version !== EMBED_VERSION) throw new Error('unsupported message version');
@@ -162,6 +170,10 @@ export class EmbedControl {
 		this.queue.then(() => this.ready());
 	}
 
+	accepts(event) {
+		return event.source === this.host || (this.host.parent !== this.host && event.source === this.host.parent);
+	}
+
 	reply(target, message) {
 		if (target) {
 			try { target.postMessage({version: EMBED_VERSION, ...message}, '*'); } catch (e) {}
@@ -169,7 +181,7 @@ export class EmbedControl {
 	}
 
 	emit(message) {
-		for (const target of new Set([this.host.parent, ...this.clients])) if (target !== this.host) this.reply(target, message);
+		if (this.host.parent !== this.host) this.reply(this.host.parent, message);
 	}
 
 	ready() {
@@ -209,6 +221,5 @@ export class EmbedControl {
 
 	dispose() {
 		this.host.removeEventListener('message', this.onMessage);
-		this.clients.clear();
 	}
 }

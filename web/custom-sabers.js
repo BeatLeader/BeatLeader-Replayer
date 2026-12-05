@@ -1,6 +1,6 @@
-// A local selection is shared by the main view and compositor players. Binary bundles/packs live in IndexedDB,
-// never in the JSON settings. GPU installation is sliced and keeps the previous model until the replacement works.
-const VERSION = 2;
+// A local selection is shared by the main view and compositor players. The uploaded bundle lives in IndexedDB, never in
+// the JSON settings, and is converted again on each load. GPU installation is sliced and keeps the previous model until
+// the replacement works.
 const MAX_BYTES = 64 * 1024 * 1024;
 let selection;
 const remote = new Map();
@@ -50,17 +50,14 @@ function convert(bytes, signal) {
 	});
 }
 
-async function saved() {
-	if (!selection)
-		selection = database()
-			.then(async (record) => {
-				if (record && record.version !== VERSION) {
-					record.pack = await convert(record.bytes.slice(0));
-					record.version = VERSION;
-				}
-				return record;
-			})
-			.catch(() => null);
+function saved() {
+	if (!selection) {
+		const pending = database()
+			.catch(() => null)
+			.then(async (stored) => stored && {name: stored.name, pack: await convert(stored.bytes.slice(0))});
+		pending.catch(() => selection === pending && (selection = null));
+		selection = pending;
+	}
 	return selection;
 }
 
@@ -85,9 +82,10 @@ async function fromUrl(source) {
 }
 
 export class CustomSabers {
-	constructor(player, settings, {headless = false} = {}) {
+	constructor(player, settings, {headless = false, onActiveChange = () => {}} = {}) {
 		this.player = player;
 		this.settings = settings;
+		this.onActiveChange = onActiveChange;
 		this.serial = 0;
 		this.gone = false;
 		this.active = null;
@@ -117,6 +115,12 @@ export class CustomSabers {
 		return JSON.stringify([!!this.settings.get('customSaberEnabled'), this.settings.get('customSaberUrl')]);
 	}
 
+	activate(record) {
+		if (this.active === record) return;
+		this.active = record;
+		this.onActiveChange();
+	}
+
 	render(text = '') {
 		if (this.check) this.check.checked = !!this.settings.get('customSaberEnabled');
 		if (this.status) {
@@ -141,7 +145,7 @@ export class CustomSabers {
 			if (this.player.saber_step(6) === 2) break;
 			await pause();
 		}
-		this.active = record;
+		this.activate(record);
 		this.report = JSON.parse(this.player.saber_report());
 		this.state = 'active';
 		this.error = '';
@@ -172,7 +176,7 @@ export class CustomSabers {
 		try {
 			if (file.size > MAX_BYTES) throw new Error('Saber bundle exceeds 64 MiB.');
 			const bytes = await file.arrayBuffer();
-			const record = {version: VERSION, name: file.name, bytes, pack: await convert(bytes.slice(0), controller.signal)};
+			const record = {name: file.name, pack: await convert(bytes.slice(0), controller.signal)};
 			if (!(await this.install(record, token))) return;
 			selection = Promise.resolve(record);
 			this.quiet = true;
@@ -184,7 +188,7 @@ export class CustomSabers {
 			}
 			this.render();
 			try {
-				await database(record);
+				await database({name: file.name, bytes});
 			} catch {
 				this.render(`Using ${record.name}. Browser storage is unavailable; upload it again after reloading.`);
 			}
@@ -202,7 +206,7 @@ export class CustomSabers {
 		this.player.saber_cancel();
 		if (!this.settings.get('customSaberEnabled')) {
 			this.player.saber_clear();
-			this.active = null;
+			this.activate(null);
 			this.state = 'default';
 			this.error = '';
 			this.render();

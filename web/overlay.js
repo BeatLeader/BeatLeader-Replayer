@@ -4,8 +4,8 @@
 // The viewer's own mode choices and the mini view's place and size are kept per viewer; an explicit mode (?mode=, open's
 // `mode`) wins, a shown player keeps its mode. Fullscreen from the mini view expands it and collapses it back after.
 //
-// postMessage protocol, version 1: {protocol: 'bsr-overlay', version: 1, type, ...}, accepted from any window
-// with no origin or sender restrictions. Replies go to the parent. Optional fields are ignored by older peers.
+// postMessage protocol, version 1: {protocol: 'bsr-overlay', version: 1, type, ...}, accepted only from the other
+// side's window and an ALLOWED_ORIGIN, sent only to that origin. Optional fields are ignored by older peers.
 //   host -> player
 //     {type: 'open', scoreId | link | playlist (+ scoreId / link: that entry) | live: playerId |
 //         preview: {id | hash, difficulty?, mode?}, time?: ms, mode?: 'expanded' | 'collapsed'}
@@ -35,6 +35,7 @@ import {icon} from './icons.js';
 
 export const PROTOCOL = 'bsr-overlay';
 export const VERSION = 1;
+export const ALLOWED_ORIGIN = /^(https:\/\/([a-z0-9-]+\.)*beatleader\.(com|xyz|net)|https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?)$/;
 const CAPABILITIES = ['open', 'collapse', 'expand', 'close', 'regions', 'navigate', 'remember', 'resize'];
 
 const $ = id => document.getElementById(id);
@@ -50,6 +51,14 @@ const MOVE_PAD = 24;
 const MOVING = '#controls, #settingsContainer, .popover, .card, #ctxMenu, .hotkey-notification, .hotkey-help-overlay, #timelineGraph, #timelineHover';
 // the bar's height before it is laid out (ui.css --bar-h)
 const BAR_H = 70;
+
+function originOf(url) {
+	try {
+		return new URL(url).origin;
+	} catch (e) {
+		return null;
+	}
+}
 
 function readStore(key) {
 	try {
@@ -181,7 +190,10 @@ export class Overlay {
 		this.patchBox.id = 'glassPatches';
 		this.patchBox.setAttribute('aria-hidden', 'true');
 		document.body.appendChild(this.patchBox);
-		this.hostOrigin = '*';
+		// the embedding page's origin when the browser tells it, else the first allowed host message's; after the page
+		// reloaded itself (main.js reloadInOverlay) the referrer is its own URL, so the host's origin comes along as ?overlayHost=
+		const ancestor = location.ancestorOrigins && location.ancestorOrigins.length ? location.ancestorOrigins[0] : new URLSearchParams(location.search).get('overlayHost') || originOf(document.referrer);
+		this.hostOrigin = ancestor && ALLOWED_ORIGIN.test(ancestor) ? ancestor : null;
 		this.mini = loadMini(this.actions.barHeight());
 		window.addEventListener('message', e => this.receive(e));
 		window.addEventListener('resize', () => {
@@ -219,9 +231,12 @@ export class Overlay {
 	}
 
 	receive(e) {
+		if (e.source !== window.parent || !ALLOWED_ORIGIN.test(e.origin)) return;
 		const m = e.data;
 		if (!m || m.protocol !== PROTOCOL || m.version !== VERSION || typeof m.type !== 'string') return;
-		this.hostOrigin = '*';
+		// once fixed, another origin cannot take over
+		if (!this.hostOrigin) this.hostOrigin = e.origin;
+		else if (e.origin !== this.hostOrigin) return;
 		switch (m.type) {
 			case 'ping':
 				this.sendReady();

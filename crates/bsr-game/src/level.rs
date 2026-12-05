@@ -291,9 +291,6 @@ pub struct NoteDef {
 
 #[derive(Clone, Debug)]
 pub struct ObstacleDef {
-    /// Visibility classes computed once from the source object and its tracks, never from an animated frame.
-    pub decorative: bool,
-    pub non_interactable: bool,
     pub beat: f32,
     pub time: f32,
     pub duration: f32,
@@ -321,41 +318,22 @@ pub struct ObstacleDef {
 /// The 4-lane grid's half width in metres (lane centres at (i - 1.5) · 0.6).
 pub const GRID_HALF_WIDTH: f32 = 1.2;
 
-/// Whether a non-fake wall can become interactable during playback: either it lacks `uninteractable: true`,
-/// its own animation drives `interactable`, or one of its tracks animates `interactable`.
-pub fn wall_can_become_interactable(noodle: Option<&crate::noodle::NoodleObject>, heck: Option<&Heck>) -> bool {
-    let Some(n) = noodle else {
-        return true;
-    };
-    if !n.uninteractable {
-        return true;
-    }
-    if n.anim[crate::heck::PathProp::Interactable as usize].is_some() {
-        return true;
-    }
-    if let Some(h) = heck {
-        if n.tracks.iter().any(|&t| h.has_prop_value(t, crate::heck::Prop::Interactable) || h.has_path_value(t, crate::heck::PathProp::Interactable)) {
-            return true;
-        }
-    }
-    false
+/// Noodle zeroes an `uninteractable` wall's bounds before storing them, so an `interactable` animation only restores zero.
+pub fn wall_is_uninteractable(fake: bool, noodle: Option<&crate::noodle::NoodleObject>) -> bool {
+    fake || noodle.is_some_and(|n| n.uninteractable)
 }
 
-/// A decorative wall: one that cannot touch a player standing in the grid. Fake walls and permanently uninteractable
-/// Noodle walls (cannot become interactable through object or track animation) are decorative; otherwise the wall's
-/// horizontal extent at its spawn placement (lane space, Noodle x scale about the centre) must lie outside [-1.2, 1.2].
-pub fn decorative_wall_with_heck(fake: bool, noodle: Option<&crate::noodle::NoodleObject>, heck: Option<&Heck>, centre_x: f32, width: f32) -> bool {
-    if fake || !wall_can_become_interactable(noodle, heck) {
+/// A decorative wall: one that cannot touch a player standing in the grid. The game tests the head against every wall's
+/// bounds; Noodle skips fake walls and zeroes the bounds of `uninteractable` ones. Otherwise the wall's horizontal
+/// extent at its spawn placement (lane space, Noodle x scale about the centre) must lie outside [-1.2, 1.2]; a later
+/// animation into the grid does not change the class.
+pub fn decorative_wall(fake: bool, noodle: Option<&crate::noodle::NoodleObject>, centre_x: f32, width: f32) -> bool {
+    if wall_is_uninteractable(fake, noodle) {
         return true;
     }
     let half = width.abs() * 0.5 * noodle.map_or(1.0, |n| n.scale.x.abs());
     const EPS: f32 = 1e-4;
     centre_x + half <= -GRID_HALF_WIDTH + EPS || centre_x - half >= GRID_HALF_WIDTH - EPS
-}
-
-/// [`decorative_wall_with_heck`] without track lookup (for standalone tests and callers without Heck state).
-pub fn decorative_wall(fake: bool, noodle: Option<&crate::noodle::NoodleObject>, centre_x: f32, width: f32) -> bool {
-    decorative_wall_with_heck(fake, noodle, None, centre_x, width)
 }
 
 /// An arc (SliderData.Type.Normal).
@@ -1521,13 +1499,11 @@ impl Level {
                 // InternalNoteOffset: the wall's lane x / y
                 n.note_offset = Vec3::new(move_offset.x, move_offset.y, 0.0);
             }
-            // a Zen preview keeping decorative or strictly non-interactable walls only
             if let Some(z) = options.zen {
                 let noodle_ref = noodle.as_ref().filter(|_| mods.noodle);
-                let heck_ref = heck.as_deref().filter(|_| mods.noodle);
                 match z.walls {
-                    crate::preview::ZenWalls::Decorative if !decorative_wall_with_heck(o.fake, noodle_ref, heck_ref, move_offset.x, w) => continue,
-                    crate::preview::ZenWalls::NonInteractable if !o.fake && wall_can_become_interactable(noodle_ref, heck_ref) => continue,
+                    crate::preview::ZenWalls::Decorative if !decorative_wall(o.fake, noodle_ref, move_offset.x, w) => continue,
+                    crate::preview::ZenWalls::NonInteractable if !wall_is_uninteractable(o.fake, noodle_ref) => continue,
                     _ => {}
                 }
             }
@@ -1535,11 +1511,7 @@ impl Level {
             if let Some(len) = noodle.as_ref().filter(|_| mods.noodle).and_then(|n| n.size[2]) {
                 init_length = st(d(len) * 0.6f32 as f64);
             }
-            let noodle_ref = noodle.as_ref().filter(|_| mods.noodle);
-            let heck_ref = heck.as_deref().filter(|_| mods.noodle);
             obstacles.push(ObstacleDef {
-                decorative: decorative_wall_with_heck(o.fake, noodle_ref, heck_ref, move_offset.x, w),
-                non_interactable: o.fake || !wall_can_become_interactable(noodle_ref, heck_ref),
                 beat: o.beat,
                 time,
                 duration,
@@ -1976,14 +1948,16 @@ impl Level {
         self.finish_replay_results();
     }
 
-    /// [`decorative_wall_with_heck`] (Noodle's data and tracks only on a Noodle map).
-    pub fn wall_is_decorative(&self, i: usize) -> bool {
-        self.obstacles.get(i).is_some_and(|o| o.decorative)
+    fn wall_noodle<'a>(&self, o: &'a ObstacleDef) -> Option<&'a crate::noodle::NoodleObject> {
+        o.overrides.noodle.as_deref().filter(|_| self.mods.noodle)
     }
 
-    /// Whether wall `i` is strictly non-interactable (fake or permanently uninteractable Noodle wall).
+    pub fn wall_is_decorative(&self, i: usize) -> bool {
+        self.obstacles.get(i).is_some_and(|o| decorative_wall(o.fake, self.wall_noodle(o), o.move_offset.x, o.obstacle_width))
+    }
+
     pub fn wall_is_non_interactable(&self, i: usize) -> bool {
-        self.obstacles.get(i).is_some_and(|o| o.non_interactable)
+        self.obstacles.get(i).is_some_and(|o| wall_is_uninteractable(o.fake, self.wall_noodle(o)))
     }
 
     pub fn event_note(&self, event: usize) -> Option<u32> {

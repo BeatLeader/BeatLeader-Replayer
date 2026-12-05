@@ -2,7 +2,9 @@
 
 Use the [compositor](compositor.md) when you need several replays or several cameras on one replay. Open `/compositor.html` or `/?compositor=1`. Space outside the POV rectangles is transparent.
 
-ReplayX accepts commands from any window or origin and can be embedded on any site. Send JavaScript objects, not JSON strings. Files fetched from another host still need CORS headers.
+ReplayX can be embedded on any site. A framed viewer accepts commands from its parent window, whatever its origin. Messages from other windows (siblings, openers) are ignored, so a top-level viewer accepts only what its own page posts to itself. Send JavaScript objects, not JSON strings. Files fetched from another host still need CORS headers.
+
+In a frame on another site the browser gives the viewer partitioned storage: the visitor's own ReplayX preferences and uploaded sabers stay with replayx.beatleader.com, and anything changed inside the frame is kept for that embedding site only. Give the iframe `allow="autoplay; fullscreen"` for sound without a click and the fullscreen button.
 
 Wait for `replayx:ready`, then send:
 
@@ -20,7 +22,7 @@ viewer.contentWindow.postMessage({
 }, '*');
 ```
 
-Include `version: 1` in every command. An optional `requestId` ties the reply to your request. Commands run in order, and replies go to the sending window.
+Include `version: 1` in every command. An optional `requestId` ties the reply to your request. Commands run in order, and replies go to the parent.
 
 ## Commands
 
@@ -134,7 +136,7 @@ Working development examples are [tarf.json](../web/examples/tarf.json) and [map
 All replies/events include `version: 1`.
 
 * `replayx:ready`: emitted after browser-control startup, and on ping. Includes `commands`, the settings defaults in `settings` and the optional protocol additions in `features` (the compositor's `scoreBase` and `viewLabels`). It means the control API is ready, not that a replay is loaded.
-* `replayx:state`: emitted every 250 ms to the parent and windows that have sent commands. Fields are `status` (`idle`, `loading`, `ready` or `error`, or a live waiting state), `source`, `ready`, `playing`, `time`, `duration`, `rate`, `audioBlocked`, `error`, `live`, `showcase` and `preview`. `live` is null or `{playerId, status}`. `showcase` is null or `{index, count, mode}`; indexes start at zero, and `time`/`duration` are the current map's. `preview` is null or `{replay, replayAvailable}` for a preview source; `replayAvailable` is null while the replay is looked up.
+* `replayx:state`: emitted every 250 ms to the parent. Fields are `status` (`idle`, `loading`, `ready` or `error`, or a live waiting state), `source`, `ready`, `playing`, `time`, `duration`, `rate`, `audioBlocked`, `error`, `live`, `showcase` and `preview`. `live` is null or `{playerId, status}`. `showcase` is null or `{index, count, mode}`; indexes start at zero, and `time`/`duration` are the current map's. `preview` is null or `{replay, replayAvailable}` for a preview source; `replayAvailable` is null while the replay is looked up.
 * `replayx:showcase-map`: emitted when a map is selected, before its download finishes. Includes `index`, `count` and `map`. An entry with `replay` sends it again with `replayAvailable` once the lookup answers.
 * `replayx:error`: an initial configuration-file failure, with `error`.
 * `replayx:result`: the command acknowledgement described above. `get-state` also includes effective `settings`.
@@ -143,7 +145,7 @@ Wait for ready before sending commands. If the iframe loaded before your listene
 
 ## Existing overlay messages
 
-The older BeatLeader overlay API remains available with `?overlay=1` in an iframe. Its envelope is `{protocol: 'bsr-overlay', version: 1, type, ...}`. It also accepts any sender/origin; replies go to the parent.
+The BeatLeader website's overlay API is available with `?overlay=1` in an iframe. Its envelope is `{protocol: 'bsr-overlay', version: 1, type, ...}`. It accepts only BeatLeader origins (and localhost); other sites use the `replayx:*` messages above.
 
 Host commands are `ping`, `open`, `collapse`, `expand`, `close` and `host`. `open` accepts `scoreId`, `link`, `playlist`, `live`, or `preview: {id | hash, difficulty?, mode?}`, plus optional `time` **in milliseconds** and `mode: 'expanded' | 'collapsed'`. Entering/leaving BeatLeader live mode can reload the page. `host.capabilities: ['glass']` enables the shared backdrop effect. Replies are `ready`, `layout`, `score`, `navigate`, `closeRequest` and `closed`. Layout regions contain CSS-pixel `{id, x, y, w, h, r}` boxes, viewport dimensions and optional glass data. The full clipping/glass fields remain documented at the top of [web/overlay.js](../web/overlay.js).
 

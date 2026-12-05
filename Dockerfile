@@ -30,7 +30,9 @@ RUN revision="${ASSET_VERSION:-$(find web -type f -exec sha256sum {} + | sort | 
     && node tools/version_modules.mjs web "$revision"
 
 FROM nginx:stable-alpine AS runtime
-COPY docker/nginx.conf /etc/nginx/conf.d/default.conf
+RUN apk add --no-cache ca-certificates
+ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
+COPY docker/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=assets /src/web /usr/share/nginx/html
 # The recorded embedding example uses this genuine replay; game assets stay on BeatLeader's CDN.
 COPY tools/fixtures/ta-captured.tarf /usr/share/nginx/html/fixtures/ta-captured.tarf

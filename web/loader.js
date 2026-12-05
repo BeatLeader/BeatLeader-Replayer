@@ -561,8 +561,8 @@ export class Loader {
 			this.hooks.status('TARF replay');
 			if (this.resources) await this.loadTarf(null, null, mapUrl, await this.resources.tarf(url));
 			else {
-				const response = await fetchOk(url, {signal: this.signal});
-				await this.loadTarf(new Uint8Array(await response.arrayBuffer()), null, mapUrl);
+				const {downloadTarf} = await import('./tarf.js');
+				await this.loadTarf(await downloadTarf(await fetchOk(url, {signal: this.signal})), null, mapUrl);
 			}
 		} catch (e) {
 			this.fail(`TARF replay: ${e.message || e}`);

@@ -9,6 +9,18 @@ export function bsorPlatform(value) {
 	return /oculus|quest|android/.test(platform) ? 'oculus' : 'steam';
 }
 
+// TA sends modifier names (TA's GameOptions or the game's); BSOR and the page use BeatLeader's codes.
+const MODIFIERS = {
+	NF: ['NoFail', 'NoFailOn0Energy'], IF: ['InstaFail'], BE: ['BatteryEnergy'], NB: ['NoBombs'], NO: ['NoObstacles'], NA: ['NoArrows'],
+	GN: ['GhostNotes'], DA: ['DisappearingArrows'], SC: ['SmallCubes'], PM: ['ProMode'], SA: ['StrictAngles'],
+	SS: ['SlowSong', 'SlowerSong'], FS: ['FastSong', 'FasterSong'], SF: ['SuperFastSong'],
+};
+const modifierCodes = new Map(Object.entries(MODIFIERS).flatMap(([code, names]) => names.map(name => [name.toLowerCase(), code])));
+
+export function bsorModifiers(names = []) {
+	return names.map(name => modifierCodes.get(String(name).replace(/[\s_]/g, '').toLowerCase()) || name).join(',');
+}
+
 export function concat(parts) {
 	const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
 	let at = 0;
@@ -92,7 +104,7 @@ export function eventSections({notes = [], walls = [], heights = [], pauses = []
 		w.float(wall.time);
 	});
 	section(4, heights.length * 8, heights, (w, e) => { w.float(e.height); w.float(e.time); });
-	section(5, pauses.length * 12, pauses, (w, e) => { w.long(e.durationMs / 1000); w.float(e.time); });
+	section(5, pauses.length * 12, pauses, (w, e) => { w.long(Number(e.durationMs) / 1000); w.float(e.time); });
 	return sections;
 }
 

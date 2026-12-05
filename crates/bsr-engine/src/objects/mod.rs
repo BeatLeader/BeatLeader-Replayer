@@ -1185,7 +1185,7 @@ impl ObjectRenderer {
 
     /// Loads the objects asset file (`objects.bsobj`, already inflated).
     pub fn load_assets(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, bytes: &[u8]) -> Result<AssetStats, String> {
-        let revision = crate::shared_assets::hash(bytes);
+        let revision = crate::shared_assets::content_revision(device, bytes);
         let (assets, blob) = ObjectAssets::read(bytes).map_err(|e| e.to_string())?;
         let mut stats = AssetStats { meshes: assets.meshes.len(), textures: assets.textures.len(), ..Default::default() };
         let vr = assets.vertex_range;

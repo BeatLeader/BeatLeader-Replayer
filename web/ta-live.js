@@ -3,7 +3,7 @@
 import {decode} from './protobuf.js';
 import {TA_LIVE} from './ta-schema.js';
 import {encodeInfo, liveStep, backoffMs} from './live-protocol.js';
-import {frameBytes, eventSections, bsorPlatform} from './replay-bytes.js';
+import {frameBytes, eventSections, bsorPlatform, bsorModifiers} from './replay-bytes.js';
 
 export const TA_SOCKET = 'wss://server.tournamentassistant.net:8676';
 const difficulties = {1: 'Easy', 3: 'Normal', 5: 'Hard', 7: 'Expert', 9: 'ExpertPlus'};
@@ -24,27 +24,29 @@ export function taStartInfo(start, playerId) {
 	if (start.protocolVersion > 1) throw new Error(`unsupported TA live version ${start.protocolVersion}`);
 	return {
 		version: m.replayVersion || 'TA live', gameVersion: m.gameVersion || p.gameVersion,
-		timestamp: String(Math.floor((start.serverStartTimeUnixMs || start.clientStartTimeUnixMs) / 1000)),
+		timestamp: String(Math.floor(Number(start.serverStartTimeUnixMs || start.clientStartTimeUnixMs) / 1000)),
 		playerID: p.playerId || playerId, playerName: p.playerId || playerId,
 		platform: bsorPlatform(({1: 'steam', 2: 'oculuspc', 3: 'oculus'}[p.platform]) || m.platform),
 		hash, songName: '', mapper: '', difficulty: b.difficultyName || difficulties[b.difficulty || m.difficulty] || 'ExpertPlus',
 		mode: (b.characteristic || m.characteristic || 'Standard').replace(/^Solo/i, ''), environment: m.environment || '',
-		modifiers: (b.modifiers && b.modifiers.length ? b.modifiers : m.modifiers || []).join(','),
+		modifiers: bsorModifiers(b.modifiers && b.modifiers.length ? b.modifiers : m.modifiers),
 		jumpDistance: m.jumpDistance || 0, leftHanded: !!m.leftHanded, height: m.initialHeight || 1.7,
-		startTime: 0, failTime: 0, speed: m.songSpeed || 1, score: 0,
+		// BSOR's speed is the practice speed; TA streams carry no practice settings, so the modifiers decide.
+		startTime: 0, failTime: 0, speed: 0, score: 0,
 	};
 }
 
 export function taChunkRecords(chunk) {
 	const e = chunk.events || {};
-	const frames = (e.poseFrames || []).map(f => ({time: f.timeSeconds, fps: f.fps, head: f.head, left: f.left, right: f.right}));
+	const frames = (e.poseFrames || []).filter(f => Number.isFinite(f.timeSeconds)).map(f => ({time: f.timeSeconds, fps: f.fps, head: f.head, left: f.left, right: f.right}));
 	const notes = (e.noteEvents || []).filter(n => n.eventType >= 1 && n.eventType <= 4).map(n => ({
 		time: n.timeSeconds, kind: n.eventType,
 		note: {...n.noteId, time: n.noteId && n.noteId.timeSeconds},
 		cut: {...n, saberTypeOk: n.saberType === n.noteId?.colorType, speedOk: true},
 	}));
 	const heights = (e.heightEvents || []).map(h => ({height: h.height, time: h.timeSeconds}));
-	return {frames, bytes: frameBytes(frames), sections: eventSections({notes, heights}).filter(b => new DataView(b.buffer).getUint32(1, true) > 0), pauses: e.pauseEvents || []};
+	const pauses = (e.pauseEvents || []).filter(p => Number.isFinite(p.timeSeconds));
+	return {frames, bytes: frameBytes(frames), sections: eventSections({notes, heights}).filter(b => new DataView(b.buffer).getUint32(1, true) > 0), pauses};
 }
 
 export class TaLiveView {
@@ -145,7 +147,7 @@ export class TaLiveView {
 			this.ended = true;
 			this.info.score = packet.end.score?.score || 0;
 			const completion = packet.end.completion;
-			const failTime = completion === 2 ? (packet.end.cursor?.songTimeMs || 0) / 1000 : 0;
+			const failTime = completion === 2 ? Number(packet.end.cursor?.songTimeMs || 0) / 1000 : 0;
 			l.loader.player.live_end_info(encodeInfo({...this.info, failTime}), ({1: 1, 2: 2, 3: 4, 4: 0})[completion] || 0, failTime);
 			l.loader.liveEnd();
 		}

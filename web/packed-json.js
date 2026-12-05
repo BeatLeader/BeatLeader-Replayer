@@ -6,12 +6,14 @@ const kinds = { number: 0, string: 1, list: 2, object: 3, literal: 4, mixed: 5 }
 const forms = { fraction: 0, float: 1, double: 2 };
 const layouts = { positional: 0, flat: 1 };
 const literals = [null, false, true];
-// A corrupted count shouldn't make the reader allocate billions of values.
-const maxValues = 64 * 1024 * 1024;
+// Every value but an object takes at least a byte. Real 36 MB maps: up to 2.4 million values, no empty objects.
+const maxValues = 1 << 24;
+const valuesPerByte = 4;
 // Varints up to this many bytes fit a double exactly.
 const exactVarintBytes = 7;
-export function unpackJson(data) {
-    const reader = new Reader(data);
+// maxText: the most characters of strings and keys, every reference to a stored string counted.
+export function unpackJson(data, maxText = Infinity) {
+    const reader = new Reader(data, maxText);
     const [root] = reader.root();
     if (root === undefined || !reader.done())
         throw new Error('packed JSON has data after its last value');
@@ -28,10 +30,15 @@ class Reader {
     data;
     offset = 0;
     valueCount = 0;
+    maxValues;
+    textLength = 0;
+    maxText;
     view;
     strings = [];
-    constructor(data) {
+    constructor(data, maxText) {
         this.data = data;
+        this.maxValues = Math.min(maxValues, valuesPerByte * data.byteLength);
+        this.maxText = maxText;
         this.view = new DataView(data.buffer, data.byteOffset, data.byteLength);
     }
     root() {
@@ -100,6 +107,11 @@ class Reader {
             throw new Error('packed JSON string index is out of range');
         return value;
     }
+    text(length) {
+        this.textLength += length;
+        if (this.textLength > this.maxText)
+            throw new Error('packed JSON text is too long');
+    }
     integers(count) {
         const delta = this.byte() === 1;
         let previous = 0;
@@ -107,13 +119,20 @@ class Reader {
     }
     column(count) {
         this.valueCount += count;
-        if (this.valueCount > maxValues)
+        if (this.valueCount > this.maxValues)
             throw new Error('packed JSON has too many values');
         const kind = this.byte();
+        if (kind !== kinds.object && count > this.data.byteLength - this.offset)
+            throw new Error('packed JSON is truncated');
         if (kind === kinds.number)
             return this.numbers(count);
-        if (kind === kinds.string)
-            return Array.from({ length: count }, () => this.string());
+        if (kind === kinds.string) {
+            return Array.from({ length: count }, () => {
+                const value = this.string();
+                this.text(value.length);
+                return value;
+            });
+        }
         if (kind === kinds.list)
             return this.lists(count);
         if (kind === kinds.object)
@@ -204,10 +223,10 @@ class Reader {
             });
         }
         else if (layout === layouts.positional) {
-            const longest = lengths.reduce((most, length) => Math.max(most, length), 0);
-            for (let position = 0; position < longest; position++) {
-                const targets = lists.filter((_, i) => (lengths[i] ?? 0) > position);
-                this.column(targets.length).forEach((item, i) => targets[i]?.push(item));
+            let open = lengths.flatMap((length, i) => (length > 0 ? [i] : []));
+            for (let position = 1; open.length > 0; position++) {
+                this.column(open.length).forEach((item, k) => lists[open[k] ?? 0]?.push(item));
+                open = open.filter((i) => (lengths[i] ?? 0) > position);
             }
         }
         else {
@@ -222,6 +241,7 @@ class Reader {
         let stored = rows;
         if (this.byte() === 1) {
             const groupKey = this.string();
+            this.text(groupKey.length * count);
             const grouped = this.column(count).map((group, i) => {
                 if (typeof group !== 'number')
                     throw new Error('packed JSON group value is not a number');
@@ -239,6 +259,7 @@ class Reader {
                 const bitmap = this.bytes(Math.ceil(count / 8));
                 present = stored.filter((_, i) => (((bitmap[i >> 3] ?? 0) >> (i & 7)) & 1) === 1);
             }
+            this.text(key.length * present.length);
             this.column(present.length).forEach((value, i) => {
                 const row = present[i];
                 if (row !== undefined)

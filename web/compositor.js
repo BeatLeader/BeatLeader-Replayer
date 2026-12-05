@@ -14,7 +14,7 @@ import {HitScoresUi} from './hit-scores-ui.js';
 import {MapSettings} from './map-settings.js';
 import {Hud} from './hud.js';
 import {EmbedControl, fetchConfig} from './embed.js';
-import {placements, legacyCompositor, SCORE_BASE} from './compositor-protocol.js';
+import {placements, legacyCompositor, SCORE_BASE, replaySpeed, liveBounds, autoOwner} from './compositor-protocol.js';
 import {topScoreId} from './top-replay.js';
 import {CompositorAssets} from './compositor-assets.js';
 import {packUrl} from './pack.js';
@@ -31,7 +31,8 @@ const errorBox = document.getElementById('error');
 const params = new URLSearchParams(location.search);
 let cssWidth = Math.max(1, window.innerWidth),
 	cssHeight = Math.max(1, window.innerHeight),
-	maxCanvas = 8192;
+	maxCanvas = 8192,
+	canvasBudget = Infinity;
 const resizeObserver = new ResizeObserver(([entry]) => {
 	cssWidth = Math.max(1, entry.contentRect.width);
 	cssHeight = Math.max(1, entry.contentRect.height);
@@ -141,8 +142,9 @@ function quality() {
 	};
 }
 function chooseOwner() {
-	const first = config.players.map((p) => players.get(p.id)).find((p) => p?.source && !p.error) || null;
-	return config.audio === undefined || config.audio === null ? first : players.get(config.audio) || null;
+	if (config.audio !== undefined && config.audio !== null) return players.get(config.audio) || null;
+	const usable = config.players.map((p) => players.get(p.id)).filter((p) => p?.source && !p.error);
+	return autoOwner(usable, owner, mapHash);
 }
 
 function mapHash(entry) {
@@ -690,7 +692,7 @@ function syncAudio() {
 	audioKey = key;
 	const serial = ++audioSerial;
 	const descriptor = owner.descriptor;
-	if (rateOverride === null) baseRate = Math.max(0.01, Math.min(2, Number(owner.info?.replay?.speed) || 1));
+	if (rateOverride === null) baseRate = Math.max(0.01, Math.min(2, replaySpeed(owner.info?.replay)));
 	loadingAudio = true;
 	started = false;
 	liveAnchored = false;
@@ -866,22 +868,19 @@ function updateLabels() {
 function liveClock() {
 	held = false;
 	if (!owner?.live || !started || !liveAnchored) return;
-	const active = [...players.values()].filter(
-		(p) =>
-			p.ready &&
-			p.live &&
-			!p.live.ended &&
-			!['connecting', 'reconnecting', 'waiting'].includes(p.live.status) &&
-			mapHash(p) === mapHash(owner)
-	);
+	const map = mapHash(owner);
+	const {active, edge, delay, end} = liveBounds([...players.values()].filter((p) => p.ready && p.live && mapHash(p) === map));
+	let t = clock();
 	if (!active.length) {
-		held = true;
-		if (song.playing) song.pause();
+		held = end === null;
+		if (held || !wantedPlaying || t >= end) {
+			if (song.playing) song.pause();
+		} else {
+			if (song.speed !== baseRate) song.setSpeed(baseRate);
+			if (!song.playing) song.resume();
+		}
 		return;
 	}
-	const edge = Math.min(...active.map((p) => (p.live.edge ?? 0) - p.offset));
-	const delay = Math.max(...active.map((p) => p.live.delay));
-	let t = clock();
 	if (following && t > edge + 0.05) {
 		song.seek(Math.max(0, edge - delay) + owner.offset);
 		t = clock();
@@ -910,6 +909,15 @@ function liveClock() {
 		song.setSpeed(following && Math.abs(drift) > 0.2 ? baseRate * (1 + Math.max(-0.05, Math.min(0.05, drift * 0.025))) : baseRate);
 	}
 }
+// An uncaptured error (out of memory at a large canvas) halves the canvas pixel budget; a lost device is fatal.
+function gpuStatus() {
+	const status = gpu.gpu_status();
+	if (!status) return;
+	if (!status.startsWith('error')) throw new Error(`device lost: ${status.slice(6)}`);
+	console.warn(`[gpu] ${status}`);
+	const pixels = canvas.width * canvas.height;
+	if (pixels > 1920 * 1080) canvasBudget = Math.max(1920 * 1080, Math.floor(pixels / 2));
+}
 function frame(now) {
 	if (disposed) return;
 	requestAnimationFrame(frame);
@@ -921,7 +929,8 @@ function frame(now) {
 		const fps = caps.length ? Math.min(...caps) : 0;
 		if (fps && now - lastFrame < 1000 / fps - 0.5) return;
 		lastFrame = now;
-		const ratio = Math.min(devicePixelRatio || 1, 2, maxCanvas / cssWidth, maxCanvas / cssHeight);
+		gpuStatus();
+		const ratio = Math.min(devicePixelRatio || 1, 2, maxCanvas / cssWidth, maxCanvas / cssHeight, Math.sqrt(canvasBudget / (cssWidth * cssHeight)));
 		const width = Math.max(1, Math.round(cssWidth * ratio)),
 			height = Math.max(1, Math.round(cssHeight * ratio));
 		if (canvas.width !== width || canvas.height !== height) {
@@ -1023,8 +1032,6 @@ function frame(now) {
 				label.style.background = (waiting || !entry?.drawn) && view?.background ? view.background : '';
 				label.lastChild.textContent = entry?.error || (waiting ? view.waitingText : entry?.ready ? '' : entry?.status || entry?.live?.status || 'Waiting for replay');
 			}
-			const status = gpu.gpu_status();
-			if (status) throw new Error(status);
 		}
 		if (config.scores.rateHz && now - lastScore >= 1000 / config.scores.rateHz) {
 			lastScore = now;
@@ -1069,8 +1076,14 @@ try {
 	diagnostics.gpu = gpu;
 	diagnostics.song = song;
 	diagnostics.players = players;
-	let initialConfig;
-	if (params.has('config')) initialConfig = await fetchConfig(params.get('config'), location.href);
+	let initialConfig, configError;
+	if (params.has('config')) {
+		try {
+			initialConfig = await fetchConfig(params.get('config'), location.href);
+		} catch (error) {
+			configError = `configuration: ${error.message || error}`;
+		}
+	}
 	control = new EmbedControl({
 		initialConfig,
 		features: ['scoreBase', 'viewLabels'],
@@ -1090,7 +1103,7 @@ try {
 			)
 		)
 			return;
-		if (event.source) control.clients.add(event.source);
+		if (!control.accepts(event)) return;
 		control.queue = control.queue.then(async () => {
 			try {
 				const adapted = legacyCompositor(event.data, location.href);
@@ -1107,6 +1120,11 @@ try {
 	});
 	for (const type of ['beatkhana:replay-compositor-ready', 'beatkhana:multiview-ready']) control.emit({type});
 	requestAnimationFrame(frame);
+	if (configError) {
+		await control.queue;
+		report(configError);
+		control.emit({type: 'replayx:error', error: configError});
+	}
 } catch (error) {
 	report(error);
 }

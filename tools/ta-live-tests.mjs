@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {parseTarf} from '../web/tarf.js';
-import {taChunkRecords, taStartInfo, taSocketUrl} from '../web/ta-live.js';
+import {taChunkRecords, taStartInfo, taSocketUrl, TaLiveView} from '../web/ta-live.js';
 import {decode} from '../web/protobuf.js';
 import {TA_LIVE} from '../web/ta-schema.js';
 import {walkSections, playerCalls, readInfo, encodeInfo} from '../web/live-protocol.js';
@@ -66,3 +66,65 @@ assert.equal(decoded.playerID, livePacket.playerId);
 assert.equal(decoded.playerName, liveInfo.playerName);
 assert.equal(decoded.hash, liveInfo.hash);
 console.log('ta-live-tests: captured PC start packet consumes exactly one BSOR ReplayInfo');
+
+// TA names its modifiers; BSOR uses BeatLeader's codes. BSOR's speed is the practice speed, which TA streams lack.
+assert.equal(liveInfo.modifiers, 'NF');
+assert.equal(liveInfo.speed, 0);
+const named = taStartInfo({protocolVersion: 1, beatmap: {mapHash: header.map.hash, modifiers: ['FastSong', 'GhostNotes', 'DisappearingArrows', 'Unknown']}, replayMetadata: {songSpeed: 1}}, 'p');
+assert.equal(named.modifiers, 'FS,GN,DA,Unknown');
+assert.equal(named.speed, 0);
+assert.equal(taStartInfo({protocolVersion: 1, beatmap: {mapHash: header.map.hash}, replayMetadata: {modifiers: ['SlowerSong', 'SuperFastSong']}}, 'p').modifiers, 'SS,SF');
+
+// Hand-built packets: NaN floats and 64-bit integers beyond 2^53 decode; sequences that share a double stay distinct.
+const u8 = list => Uint8Array.from(list);
+const varint = value => {
+	let v = BigInt.asUintN(64, BigInt(value));
+	const out = [];
+	do {
+		out.push(Number(v & 127n) | (v > 127n ? 128 : 0));
+		v >>= 7n;
+	} while (v);
+	return out;
+};
+const int = (n, value) => [...varint(n * 8), ...varint(value)];
+const len = (n, body) => [...varint(n * 8 + 2), ...varint(body.length), ...body];
+const str = (n, text) => len(n, [...new TextEncoder().encode(text)]);
+const float = (n, value) => [...varint(n * 8 + 5), ...new Uint8Array(Float32Array.of(value).buffer)];
+const double = (n, value) => [...varint(n * 8 + 1), ...new Uint8Array(Float64Array.of(value).buffer)];
+const packet = body => decode(TA_LIVE, 'ReplayStreamPacket', u8([...str(1, 'stream'), ...str(3, 'p1'), ...body]));
+const start = packet(len(10, [...int(1, 1), ...len(3, [...str(1, header.map.hash), ...str(7, 'NoFail'), ...str(7, 'SuperFastSong')]), ...int(10, 2n ** 62n)]));
+assert.equal(start.start.serverStartTimeUnixMs, 2n ** 62n);
+const chunk = sequence => packet(len(11, [...len(1, int(1, sequence)), ...len(2, [
+	...len(1, float(5, NaN)), ...len(1, float(5, 1)), ...len(1, float(5, 2)),
+	...len(10, [...int(1, 1), ...float(2, NaN)]),
+])]));
+const end = packet(len(13, [
+	...len(1, [...int(1, 2n ** 64n - 1n), ...int(2, 90_000), ...int(4, -1)]),
+	...int(2, 2),
+	...len(3, [...int(1, 123), ...double(4, NaN)]),
+	...int(5, 2n ** 63n),
+]));
+assert(Number.isNaN(end.end.score.accuracy));
+assert.equal(end.end.cursor.sequence, 2n ** 64n - 1n);
+assert.equal(end.end.cursor.songTimeMs, 90_000);
+assert.equal(end.end.cursor.clientTimeUnixMs, -1);
+assert.equal(end.end.chunkCount, 2n ** 63n);
+const sequence = 2n ** 60n + 1n;
+assert.equal(Number(sequence), Number(sequence + 1n));
+const calls = {frames: 0, end: null};
+const player = {live_info() {}, live_events() {}, replay_frames: () => (calls.frames++, 2), live_end_info: (info, completion, failTime) => (calls.end = {completion, failTime})};
+const loader = {player, hooks: {}, loadLive() {}, liveInfo() {}, liveReady() {}, liveEnd() {}};
+const load = {loader};
+const view = new TaLiveView({newLoad: open => (open(loader), load), load: () => load, song: {pause() {}}});
+view.playerId = 'p1';
+view.packet(start);
+assert.equal(view.info.modifiers, 'NF,SF');
+view.packet(chunk(sequence));
+view.packet(chunk(sequence + 1n));
+view.packet(chunk(sequence + 1n));
+assert.equal(calls.frames, 2);
+assert.equal(view.first, 1);
+assert.equal(view.pauseEvents.length, 0);
+view.packet(end);
+assert.deepEqual(calls.end, {completion: 2, failTime: 90});
+console.log('ta-live-tests: NaN floats, 64-bit integers, exact sequences and modifier names');

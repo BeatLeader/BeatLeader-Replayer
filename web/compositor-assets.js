@@ -1,6 +1,6 @@
 import {fetchOk} from './net.js';
 import {inflateAll} from './pack.js';
-import {parseTarf} from './tarf.js';
+import {downloadTarf, parseTarf} from './tarf.js';
 
 export class CompositorAssets {
 	constructor(limit = 128 * 1024 * 1024) {
@@ -55,7 +55,7 @@ export class CompositorAssets {
 	tarf(url) {
 		return this.get(
 			`tarf:${url}`,
-			async () => parseTarf(new Uint8Array(await this.bytes(url))),
+			async () => parseTarf(await downloadTarf(await fetchOk(url, {signal: this.controller.signal}))),
 			(replay) => replay.bsor.byteLength + [...(replay.mapFiles || [])].reduce((n, [, b]) => n + b.byteLength, 0)
 		);
 	}

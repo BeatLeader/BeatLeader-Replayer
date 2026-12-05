@@ -105,7 +105,7 @@ fn preview(map: &LoadedMap, mode: &str, zen: Option<ZenMode>) -> (Level, Replay)
 }
 
 #[test]
-fn strict_walls_exclude_tracks_that_can_restore_interaction() {
+fn uninteractable_walls_stay_non_interactable_when_animated() {
     let beatmap = r#"{"version":"3.3.0","colorNotes":[],"bombNotes":[],"basicBeatmapEvents":[],
         "obstacles":[
             {"b":4,"x":0,"y":0,"d":1,"w":1,"h":5,"customData":{"uninteractable":true}},
@@ -118,14 +118,11 @@ fn strict_walls_exclude_tracks_that_can_restore_interaction() {
     let map = load(beatmap, r#""_requirements":["Noodle Extensions"]"#);
     let (all, _) = preview(&map, "Standard", None);
     assert_eq!(all.obstacles.len(), 4);
-    assert!(all.wall_is_non_interactable(0));
-    assert!(!all.wall_is_non_interactable(1));
-    assert!(!all.wall_is_non_interactable(2));
+    assert!((0..3).all(|i| all.wall_is_non_interactable(i) && all.wall_is_decorative(i)));
     assert!(!all.wall_is_non_interactable(3));
     assert!(all.wall_is_decorative(3));
     let (strict, _) = preview(&map, "Standard", Some(ZenMode { walls: ZenWalls::NonInteractable }));
-    assert_eq!(strict.obstacles.len(), 1);
-    assert_eq!(strict.obstacles[0].beat, 4.0);
+    assert_eq!(strict.obstacles.iter().map(|o| o.beat).collect::<Vec<_>>(), [4.0, 5.0, 6.0]);
 }
 
 #[test]

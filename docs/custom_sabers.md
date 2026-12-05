@@ -1,6 +1,6 @@
 # Custom saber bundles
 
-Choose **Settings → Sabers → Upload .saber**. Both hands switch when the bundle is ready. The enable switch returns to the saved selection or the default sabers. The file stays in this browser across replay changes and reloads. If storage is unavailable, it works until the page closes.
+Choose **Settings → Sabers → Upload .saber**. Both hands switch when the bundle is ready. The enable switch returns to the saved selection or the default sabers. The original file stays in this browser across replay changes and reloads and is converted again on each load, so converter updates apply to it. If storage is unavailable, it works until the page closes.
 
 Conversion runs locally in a worker; the file is never uploaded. The replay and audio keep running while a replacement loads. If it fails, the previous selection stays visible and the UI shows the error. Files are limited to 64 MiB compressed and 256 MiB after bundle decompression.
 
@@ -8,7 +8,7 @@ Conversion runs locally in a worker; the file is never uploaded. The replay and 
 
 Vivify assignments take priority for each hand at the current song time. This includes additive models and hidden models. The uploaded model returns when the map returns to the default saber. Trails follow the same rule separately. Saber models do not affect scoring, collisions or recorded poses.
 
-Uploaded sabers replace ReeSabers hand models while enabled. Other ReeSabers objects keep their settings. Disabling uploads restores the selected hand setup. Width, offset, smoothing and visibility still apply. Materials that opt into custom colors follow the current saber colors; neutral hilt and detail materials keep their authored colors.
+Uploaded sabers replace ReeSabers hand models while one is drawn; if loading fails, the ReeSabers hand models stay. Other ReeSabers objects keep their settings. Disabling uploads restores the selected hand setup. Width, offset, smoothing and visibility still apply. Materials that opt into custom colors follow the current saber colors; neutral hilt and detail materials keep their authored colors.
 
 ## Conversion and limitations
 
@@ -16,7 +16,7 @@ The importer uses Vivify's Unity bundle reader and DXBC/GLES-to-WGSL converter. 
 
 Scripts, MonoBehaviour methods and UnityEvents never run. Video players, force fields and colliders are disabled. Serialized cameras, reflection probes and visual animations use the existing runtime, including cameras that generate trail textures outside the hands. Effects driven by scripts can look different or be absent.
 
-Uploaded prefabs currently use the main camera/compositor rendering paths; floor-mirror and orthographic prefab rendering retain the existing Vivify limitations. Music-reactive AudioLink inputs are not independently fed to uploaded saber shaders.
+Uploaded prefabs draw in the main view, the side views and the compositor; like map Vivify prefabs, they are not drawn in the floor mirror. Music-reactive AudioLink inputs are not independently fed to uploaded saber shaders.
 
 Some Unity shaders cannot translate or exceed a browser GPU's limits. Those passes are reported and skipped. If either hand has no drawable model, loading fails and keeps the previous selection. WebGPU browsers are the main target. The converter and player APIs can also be used natively, but there is no native saber file picker.
 

@@ -4414,7 +4414,6 @@ impl VivifyRenderer {
         out
     }
 
-    /// The last prepared frame (diagnostics).
     pub fn saber_report(&self) -> serde_json::Value {
         serde_json::json!({"saber": self.pack.tables.saber, "stats": self.pack.tables.stats, "warnings": self.pack.tables.log,
             "runtimeWarnings": self.log, "load": self.load_report, "draws": self.draws.len(), "frame": self.frame_report()})
@@ -4427,6 +4426,7 @@ impl VivifyRenderer {
         }))
     }
 
+    /// The last prepared frame (diagnostics).
     pub fn frame_report(&self) -> String {
         let mut s = String::new();
         for (ii, inst) in self.instances.iter().enumerate() {
@@ -4911,10 +4911,10 @@ impl VivifyRenderer {
         }
     }
 
-    /// This frame's GrabPasses: (the draw's queue, its position in the draw order, the texture). The renderer ends its
-    /// render pass there, calls [`Self::grab`] and goes on with [`Self::encode_queues_range`] from that position.
     pub fn queue_end(&self, queue: i32) -> usize { self.order.partition_point(|&i| self.draws[i].queue as i32 <= queue) }
 
+    /// This frame's GrabPasses: (the draw's queue, its position in the draw order, the texture). The renderer ends its
+    /// render pass there, calls [`Self::grab`] and goes on with [`Self::encode_queues_range`] from that position.
     pub fn grab_points(&self) -> Vec<(i32, usize, usize)> {
         self.grabs.iter().map(|&(pos, k)| (self.draws[self.order[pos]].queue as i32, pos, k)).collect()
     }

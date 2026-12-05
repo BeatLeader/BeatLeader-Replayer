@@ -16,7 +16,7 @@
 	<textarea id="command" aria-label="Message JSON">{"type":"replayx:ping","version":1,"requestId":"ping"}</textarea>
 	<button id="send">Send message</button>
 	<pre id="result">Waiting for ReplayX…</pre>
-	<!-- An opaque-origin sibling checks that commands also work from a window other than the parent. -->
+	<!-- An opaque-origin sibling checks that only the parent can command the viewer. -->
 	<iframe id="sender" title="Sibling sender" sandbox="allow-scripts" srcdoc="&lt;script&gt;onmessage = e =&gt; { if (e.data.type === 'test:send') parent.frames[0].postMessage(e.data.message, '*'); else parent.postMessage({type: 'test:relay', message: e.data}, '*'); };&lt;/script&gt;"></iframe>
 	<script>
 		const viewer = document.getElementById('viewer');

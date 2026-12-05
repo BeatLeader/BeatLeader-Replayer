@@ -130,6 +130,42 @@ export function placements(views, layout = 'auto', focus = null, players = [], a
 	return fill(visible, [0, 0, 1, 1], layout === 'columns' ? 'row' : layout === 'rows' ? 'column' : layout);
 }
 
+const MODIFIER_SPEEDS = {SS: 0.85, FS: 1.2, SF: 1.5};
+// The single viewer's rule (ui.js setReplaySpeed): the recorded practice speed, else the SS / FS / SF modifier's, else 1.
+export function replaySpeed(info) {
+	if (info?.speed > 0.0001) return info.speed;
+	const modifiers = String(info?.modifiers || '').split(',');
+	let speed = 1;
+	for (const [name, value] of Object.entries(MODIFIER_SPEEDS)) if (modifiers.includes(name)) speed = value;
+	return speed;
+}
+
+const WAITING = ['connecting', 'reconnecting', 'waiting'];
+export function streaming(p) {
+	return !!(p.ready && p.live && !p.live.ended && !WAITING.includes(p.live.status));
+}
+// For the ready players on the owner's live map, in compositor time: the slowest streaming edge holds the clock; an ended
+// stream only bounds the end it plays to.
+export function liveBounds(entries) {
+	const active = entries.filter(streaming);
+	const done = entries.filter((p) => p.live.ended && Number.isFinite(p.live.edge));
+	return {
+		active,
+		edge: active.length ? Math.min(...active.map((p) => (p.live.edge ?? 0) - p.offset)) : null,
+		delay: Math.max(0, ...active.map((p) => p.live.delay)),
+		end: done.length ? Math.max(...done.map((p) => p.live.edge - p.offset)) : null
+	};
+}
+// Without a configured audio owner: the first usable player. All live: the owner is kept while it is loaded and a player
+// streams its map, or while nobody streams; else the first streaming player takes over.
+export function autoOwner(usable, current, mapOf) {
+	if (!usable.every((p) => p.live)) return usable[0];
+	const active = usable.filter(streaming);
+	const kept = usable.includes(current) ? current : null;
+	if (!active.length) return kept || usable[0] || null;
+	return kept?.ready && active.some((p) => mapOf(p) === mapOf(kept)) ? kept : active[0];
+}
+
 // Existing ChroViewer packets remain accepted on the compositor entry point. New clients should use replayx:*.
 export function legacyCompositor(message, base) {
 	if (message.version !== 1) throw new Error('unsupported compositor message version');

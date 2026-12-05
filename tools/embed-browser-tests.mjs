@@ -21,13 +21,15 @@ try {
 	const frame = page.frames().find(f => f.url().startsWith(viewerUrl));
 	assert(frame, 'viewer iframe is present');
 	let serial = 0;
-	async function command(type, fields = {}, sibling = false) {
+	async function command(type, fields = {}) {
 		const requestId = `check-${++serial}`;
-		await page.evaluate(({type, fields, requestId, sibling}) => window.embedTest[sibling ? 'fromSibling' : 'send']({type: `replayx:${type}`, version: 1, requestId, ...fields}), {type, fields, requestId, sibling});
-		await page.waitForFunction(id => window.embedTest.messages.some(m => (m.type === 'test:relay' ? m.message : m).requestId === id), {timeout: 120000}, requestId);
-		return page.evaluate(id => { const m = window.embedTest.messages.find(m => (m.type === 'test:relay' ? m.message : m).requestId === id); return m.type === 'test:relay' ? m.message : m; }, requestId);
+		await page.evaluate(({type, fields, requestId}) => window.embedTest.send({type: `replayx:${type}`, version: 1, requestId, ...fields}), {type, fields, requestId});
+		await page.waitForFunction(id => window.embedTest.messages.some(m => m.requestId === id), {timeout: 120000}, requestId);
+		return page.evaluate(id => window.embedTest.messages.find(m => m.requestId === id), requestId);
 	}
-	assert.equal((await command('ping', {}, true)).ok, true, 'opaque-origin sibling can command the viewer');
+	await page.evaluate(() => window.embedTest.fromSibling({type: 'replayx:ping', version: 1, requestId: 'sibling'}));
+	assert.equal((await command('ping')).ok, true);
+	assert.equal(await page.evaluate(() => window.embedTest.messages.some(m => m.type === 'test:relay' && m.message.requestId === 'sibling')), false, 'a sibling window cannot command the viewer');
 	const source = {kind: 'tarf', path: '/fixtures/ta-captured.tarf'};
 	assert.equal((await command('configure', {config: {
 		source, settings: {fpsLimit: 30, pixelRatio: 0.5, mirrorQuality: 'off', pauseOnUnfocus: false},
@@ -66,5 +68,5 @@ try {
 	assert.equal(await frame.evaluate(() => window.__bsr.replay.notes), 0, 'Zen showcase has no gameplay notes');
 	await command('stop');
 	assert.equal((await command('get-state')).state.status, 'idle');
-	console.log(`embed-browser-tests: TARF playback, ${drawn} FPS, pause, settings, two-map lightshow and opaque sibling commands passed`);
+	console.log(`embed-browser-tests: TARF playback, ${drawn} FPS, pause, settings, two-map lightshow and ignored sibling commands passed`);
 } finally { await browser.close(); }

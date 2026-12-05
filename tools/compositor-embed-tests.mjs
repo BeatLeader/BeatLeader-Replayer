@@ -17,10 +17,12 @@ try {
 	await page.goto(parent.href);
 	await page.waitForFunction(() => embedTest.messages.some((m) => m.type === 'replayx:ready'), {timeout: 120000});
 	await page.evaluate(() => embedTest.fromSibling({type: 'replayx:ping', version: 1, requestId: 'sibling'}));
-	await page.waitForFunction(() => embedTest.messages.some((m) => m.type === 'test:relay' && m.message.requestId === 'sibling'));
+	await page.evaluate(() => embedTest.send({type: 'replayx:ping', version: 1, requestId: 'parent'}));
+	await page.waitForFunction(() => embedTest.messages.some((m) => m.requestId === 'parent'));
 	assert.equal(
-		await page.evaluate(() => embedTest.messages.find((m) => m.type === 'test:relay' && m.message.requestId === 'sibling').message.ok),
-		true
+		await page.evaluate(() => embedTest.messages.some((m) => m.type === 'test:relay' && m.message.requestId === 'sibling')),
+		false,
+		'a sibling window cannot command the compositor'
 	);
 	await page.evaluate(() =>
 		embedTest.send({
@@ -47,7 +49,7 @@ try {
 	await page.waitForFunction(() => location.pathname === '/compositor.html' && window.__bsr?.state?.ready, {timeout: 180000});
 	assert.equal(await page.evaluate(() => __bsr.state.players.length), 2);
 	console.log(
-		'compositor-embed-tests: cross-origin parent, opaque-origin sibling, legacy config/transport/state and root configuration-file routing pass'
+		'compositor-embed-tests: cross-origin parent, ignored sibling, legacy config/transport/state and root configuration-file routing pass'
 	);
 } finally {
 	await browser.close();

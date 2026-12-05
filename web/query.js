@@ -47,7 +47,7 @@ export function viewOf(params) {
 	const hud = get('hud');
 	const rawWalls = (get('zenWalls') || '').trim().toLowerCase();
 	const zenWalls = rawWalls === 'noninteractable' ? 'nonInteractable' : rawWalls;
-	return {zen: truthy(get('zen')), zenWalls: zenWalls in ZEN_WALLS ? zenWalls : null, hide, hud: hud === null || hud.trim() === '' ? null : truthy(hud), stream: truthy(get('stream'))};
+	return {zen: truthy(get('zen')), zenWalls: Object.hasOwn(ZEN_WALLS, zenWalls) ? zenWalls : null, hide, hud: hud === null || hud.trim() === '' ? null : truthy(hud), stream: truthy(get('stream'))};
 }
 
 // The settings' page layer (values for the page's life, never saved) for a view.

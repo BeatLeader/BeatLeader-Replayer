@@ -11,6 +11,10 @@ Open a `.tarf` file from the Replays picker or drop it on the viewer. An optiona
 
 The reader supports TARF major version 1. Records may be stored or raw-deflated; decoded lengths and CRC32 are checked. Motion uses predictive blocks and normalized quaternions. Cuts, misses, bombs, walls, height changes and pauses are supported.
 
+A file may decode to at most 128 MiB, embedded map included. The header may decode to 65 MiB (a 64 MiB embedded map, as large as a map zip may be), every other record to 1 MiB. A file holds at most 131,072 records, 524,288 motion frames (73 minutes at 120 fps) and 131,072 events. The captured recording has records under 16 KB and per second 29 frames, 10 events and 0.3 records.
+
+Modifier names (`NoFail`, `FasterSong`, ...) become BeatLeader's codes (`NF`, `FS`, ...). As in BSOR, the replay speed is the practice speed: a practice block other than the neutral start 0 / speed 1 sets it; otherwise the SS / FS / SF modifier decides.
+
 Embedded maps may be stored, deflated or packed JSON. Complete records from interrupted files can still play. Corrupt complete records report their file offset. Unknown record types are validated, then skipped.
 
 Explicit viewer colors override recorded colors. With **Apply player's settings**, the recorded HitScoreVisualizer profile applies unless a shared URL or BeatLeader profile config takes priority.

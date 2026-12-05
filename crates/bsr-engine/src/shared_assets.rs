@@ -15,7 +15,7 @@ const BUDGET: usize = 192 << 20;
 
 pub struct SharedAssets {
     device: wgpu::Device,
-    buffers: HashMap<(String, u64, usize), (Vec<u8>, wgpu::Buffer)>,
+    buffers: HashMap<(String, u64, usize), wgpu::Buffer>,
     textures: HashMap<(u64, String), wgpu::Texture>,
     pipelines: HashMap<String, wgpu::RenderPipeline>,
     bytes: usize,
@@ -75,20 +75,18 @@ pub fn buffer(device: &wgpu::Device, label: &str, bytes: &[u8], usage: wgpu::Buf
     let key = (format!("{label}:{usage:?}"), hash(bytes), bytes.len());
     if let Some(c) = &cache {
         let mut c = c.borrow_mut();
-        if let Some((original, buffer)) = c.buffers.get(&key) {
-            if original == bytes {
-                let buffer = buffer.clone();
-                c.hits += 1;
-                return buffer;
-            }
+        if let Some(buffer) = c.buffers.get(&key) {
+            let buffer = buffer.clone();
+            c.hits += 1;
+            return buffer;
         }
     }
     let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some(label), contents: bytes, usage });
     if let Some(c) = cache {
         let mut c = c.borrow_mut();
-        c.room(bytes.len() * 2);
+        c.room(bytes.len());
         c.misses += 1;
-        c.buffers.insert(key, (bytes.to_vec(), buffer.clone()));
+        c.buffers.insert(key, buffer.clone());
     }
     buffer
 }
@@ -142,6 +140,11 @@ pub fn with_revision<T>(device: &wgpu::Device, revision: u64, call: impl FnOnce(
 }
 pub fn revision(device: &wgpu::Device) -> Option<u64> {
     find(device).and_then(|c| c.borrow().revision)
+}
+
+/// The content revision of `bytes`, hashed only when the device has a shared cache.
+pub fn content_revision(device: &wgpu::Device, bytes: &[u8]) -> u64 {
+    if find(device).is_some() { hash(bytes) } else { 0 }
 }
 
 /// Returns true only for the first upload of a shared texture level. Unshared devices always upload.

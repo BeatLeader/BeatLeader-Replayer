@@ -46,11 +46,12 @@ const fmt = v => (Math.round(v * 100) / 100).toString();
 
 export class ReeSabersUi {
 	// onApplied(result): the drawn preset ({module, preset, author, file, presetId, fileId}) or null
-	constructor(player, settings, {gameView = false, params = new URLSearchParams(location.search), onApplied = () => {}} = {}) {
+	constructor(player, settings, {gameView = false, params = new URLSearchParams(location.search), onApplied = () => {}, customSabersActive = () => false} = {}) {
 		this.player = player;
 		this.settings = settings;
 		this.gameView = gameView;
 		this.onApplied = onApplied;
+		this.customSabersActive = customSabersActive;
 		this.adapter = new ReeSabersAdapter(player, {onFailure: e => this.moduleFailed(e)});
 		// the module's trap, until an apply starts it over
 		this.failure = '';
@@ -75,7 +76,7 @@ export class ReeSabersUi {
 		this.mount();
 		settings.onChange((st, key) => {
 			if (this.quiet) return;
-			if (key === null || key === 'reesabersSetup' || key === 'reesabersSource' || key === 'customSaberEnabled') {
+			if (key === null || key === 'reesabersSetup' || key === 'reesabersSource') {
 				this.render();
 				this.scheduleApply();
 			}
@@ -213,6 +214,11 @@ export class ReeSabersUi {
 			});
 	}
 
+	changed() {
+		this.render();
+		this.scheduleApply();
+	}
+
 	scheduleApply() {
 		clearTimeout(this.applyTimer);
 		this.applyTimer = setTimeout(() => this.apply(), APPLY_DELAY);
@@ -223,7 +229,7 @@ export class ReeSabersUi {
 		if (e && e.wait) return this.renderStatus();
 		try {
 			let setup = e && e.setup;
-			if (setup && this.settings.get('customSaberEnabled')) {
+			if (setup && this.customSabersActive()) {
 				setup = rs.normalizeSetup(setup);
 				setup.equipped.leftSabers = [];
 				setup.equipped.rightSabers = [];
@@ -374,7 +380,7 @@ export class ReeSabersUi {
 		const from = e && e.from === 'player' ? "the player's setup" : e && e.from === 'link' ? 'the link' : 'your setup';
 		const drawn = this.drawn && this.drawn.slots ? this.drawnText(this.drawn.slots) : '';
 		let text;
-		if (this.settings.get('customSaberEnabled')) text = `Uploaded sabers are enabled above.${drawn ? ` Drawing ${drawn}, from ${from}.` : ''}`;
+		if (this.customSabersActive()) text = `Uploaded sabers are enabled above.${drawn ? ` Drawing ${drawn}, from ${from}.` : ''}`;
 		else if (this.url && this.url.pending) text = `Loading ${this.url.text}...`;
 		else if (e && e.wait) text = "Looking for the player's setup...";
 		else if (this.failure) text = 'ReeSabers stopped with an error: the base game sabers show. A change to the setup starts it again.';

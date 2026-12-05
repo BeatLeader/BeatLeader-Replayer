@@ -1,6 +1,6 @@
 # Compositor
 
-Embed `/compositor.html` or `/?compositor=1`. The page is transparent between POV rectangles, including unused grid cells and hidden views. Each POV renders its own scene background. ReplayX accepts embedding and commands from any origin.
+Embed `/compositor.html` or `/?compositor=1`. The page is transparent between POV rectangles, including unused grid cells and hidden views. Each POV renders its own scene background. ReplayX accepts embedding from any origin and commands only from its parent window.
 
 A player owns a replay and its game state. A view is a camera looking at that player. Several views can share one player, so the replay loads once and advances once per output frame. The compositor uses one WebGPU device, one canvas, one music player and one cut-sound scheduler. It places the camera textures on the GPU.
 
@@ -35,7 +35,7 @@ window.addEventListener('message', event => {
 </script>
 ```
 
-The example filters replies to its own iframe. ReplayX itself accepts commands from any window or origin. Remote assets still need CORS headers. Audio autoplay may need a click; check `audioBlocked` and the viewer's audio-enable button.
+The example filters replies to its own iframe. ReplayX accepts commands (including the ChroViewer packets below) only from the window that embeds it, from any origin. Remote assets still need CORS headers. Audio autoplay may need a click; check `audioBlocked` and the viewer's audio-enable button.
 
 Wait for `replayx:ready`, then send configuration. A `replayx:result` reply confirms acceptance; `state.ready` tells you when loading is done. Invalid settings, rectangles or player references return `ok: false` with an error before the configuration changes.
 
@@ -49,7 +49,7 @@ All fields in `config.compositor` are optional on an update. Omitted fields keep
 | `views` | Complete replacement list, at most sixteen camera views. Omit initially for one view per player. Use an empty list to render no POVs. |
 | `layout` | `auto` (default), `grid`, `row`, `column`, `rows` or `columns`; applies to views without explicit rectangles. |
 | `focus` | View ID to fill the canvas, or `null` to restore the layout. |
-| `audio` | Player ID owning music and cut sounds. Omit to use the first nonfailed player. `null` keeps a synchronized silent clock. |
+| `audio` | Player ID owning music and cut sounds. Omit to use the first nonfailed player; with live players, one that is streaming (see live playback below). `null` keeps a synchronized silent clock. |
 | `settings` | Shared ReplayX settings. Individual player settings override these. |
 | `transport` | Shared playback fields, described below. |
 | `showNames` | Whether to show player names; default `true`. Loading/error text remains inside its POV rectangle. |
@@ -97,7 +97,7 @@ viewer.contentWindow.postMessage({
 }, '*');
 ```
 
-`rate` is 0.01–2; volumes are 0–1. Until explicitly set, playback uses the audio owner’s recorded song speed (including TA/BeatLeader live speed metadata). An explicit rate persists across source changes. Pause, seek and speed affect every POV through the shared song clock. Changing the audio owner replaces the song at the same compositor time, accounting for player offsets. The previous voice is stopped before the new one starts. Cut sounds follow only the audio owner. With `audio:null`, both music and cut sounds are muted.
+`rate` is 0.01–2; volumes are 0–1. Until explicitly set, playback uses the audio owner’s recorded song speed, as the single viewer does: its recorded speed (BeatLeader practice speed, TA/TARF song speed) when nonzero, else its `SS` / `FS` / `SF` modifier's 0.85 / 1.2 / 1.5, else 1. An explicit rate persists across source changes. Pause, seek and speed affect every POV through the shared song clock. Changing the audio owner replaces the song at the same compositor time, accounting for player offsets. The previous voice is stopped before the new one starts. Cut sounds follow only the audio owner. With `audio:null`, both music and cut sounds are muted.
 
 ```js
 // Change layout/audio without fetching or recreating the replays.
@@ -115,7 +115,7 @@ viewer.contentWindow.postMessage({
 
 The compositor accepts `ping`, `configure`, `config-url`, `settings`, `transport`, `get-state`, `go-live` and `stop`. Use `compositor.players` to choose sources; the single-view `load`, `source`, `view` and `showcase` fields are rejected.
 
-For live playback the audio owner's recording supplies the map and clock. Healthy players on that map share the slowest buffered edge, including offsets. Temporary starvation or a recorded TA pause holds the shared clock, preserving alignment and the single audio voice. Refill resumes it. Ordinary drift adjusts playback by at most 5%; it does not repeatedly replace the song. `replayx:go-live` explicitly seeks back to the live delay. A manual transport seek stops automatic following until go-live. A player on another live map waits without drawing until the owner's map matches; it cannot play a second song. A new recording resets that player's live state; the audio owner's new recording loads one new song. Offline players do not prevent active live players from starting.
+For live playback the audio owner's recording supplies the map and clock. Without an explicit `audio`, the owner is the first player streaming; it stays the owner while a player on its map streams (or while nobody streams), so a reconnect or an ended stream does not reload the song, and the first streaming player takes over when nobody streams the owner's map. Healthy players on that map share the slowest buffered edge, including offsets. Temporary starvation or a recorded TA pause holds the shared clock, preserving alignment and the single audio voice. Refill resumes it. A stream whose end has arrived no longer holds the clock: it plays to its last frame and reports `ended`. Once every stream on the map has ended, playback runs to the last one's end and stops there. Ordinary drift adjusts playback by at most 5%; it does not repeatedly replace the song. `replayx:go-live` explicitly seeks back to the live delay. A manual transport seek stops automatic following until go-live. A player on another live map waits without drawing until the owner's map matches; it cannot play a second song. A new recording resets that player's live state; the audio owner's new recording loads one new song. Offline players do not prevent active live players from starting.
 
 ### Updating one player
 
@@ -133,7 +133,7 @@ Two players using the same resolved saber URL share the download and conversion.
 
 ## Configuration file
 
-Use `/?config=https%3A%2F%2Fexample.com%2Fmatch.json` or `/compositor.html?config=./match.json`. The root viewer detects a `compositor` configuration and opens the compositor entry point. The file is the same `config` object used in a message, with optional `version:1`; all source URLs resolve relative to the final configuration-file URL after redirects.
+Use `/?config=https%3A%2F%2Fexample.com%2Fmatch.json` or `/compositor.html?config=./match.json`. The root viewer detects a `compositor` configuration and opens the compositor entry point. The file is the same `config` object used in a message, with optional `version:1`; all source URLs resolve relative to the final configuration-file URL after redirects. A file that fails to load or validate shows its error on the page and sends `replayx:error` `{error}` to the parent after `replayx:ready`; the page still accepts commands.
 
 See [recorded example](../web/examples/compositor-recorded.json), [TA live example](../web/examples/compositor-live.json) and [parent example](../web/examples/compositor.html). The recorded example uses the genuine captured fixture served by `tools/serve.py`. Supply production TARF URLs to use it elsewhere.
 

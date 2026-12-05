@@ -2384,8 +2384,13 @@ impl Renderer {
             self.overlay.prepare_side(queue, index, vp, cam.position, cam.backward(), [w, h]);
             self.cinema.prepare_side(device, queue, vp);
             let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor { label: Some("side view") });
+            let half = [1.0 / cam.proj.x_axis.x, 1.0 / cam.proj.y_axis.y];
             let vivify_order = match self.vivify.as_mut() {
-                Some(v) => v.prepare_side(device, queue, &mut encoder, cam.view, [1.0 / cam.proj.x_axis.x, 1.0 / cam.proj.y_axis.y], cam.near, cam.far, cam.position, [w, h]),
+                Some(v) => v.prepare_side(device, queue, &mut encoder, cam.view, half, cam.near, cam.far, cam.position, [w, h]),
+                None => Vec::new(),
+            };
+            let saber_order = match self.custom_sabers.as_mut() {
+                Some(v) => v.prepare_side(device, queue, &mut encoder, cam.view, half, cam.near, cam.far, cam.position, [w, h]),
                 None => Vec::new(),
             };
             {
@@ -2411,6 +2416,9 @@ impl Renderer {
                     self.objects.encode_queues_no_grab(&mut pass, lo..hi);
                     if let Some(v) = &self.vivify {
                         v.encode_side_queues(&mut pass, lo..hi, &vivify_order);
+                    }
+                    if let Some(v) = &self.custom_sabers {
+                        v.encode_side_queues(&mut pass, lo..hi, &saber_order);
                     }
                 }
                 // the overlay's world-space trails as in the main view

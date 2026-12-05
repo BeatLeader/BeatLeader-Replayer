@@ -48,7 +48,7 @@ import {LoadingBackground} from './env-shots.js';
 import {SeekPrecision, BookmarkStrip, WheelSteps, stepBeat, EffectsToggle} from './map-view.js';
 import {SongSpectrum} from './spectrum.js';
 import {MapsFolder, LocalWatch, watchNames} from './maps-folder.js';
-import {EmbedControl, fetchConfig} from './embed.js';
+import {EmbedControl, startupConfig} from './embed.js';
 import {Showcase} from './showcase.js';
 import {topScoreId} from './top-replay.js';
 import {MapLeaderboard} from './leaderboard.js';
@@ -1846,7 +1846,7 @@ async function main() {
 	let configError = null;
 	if (configPath) {
 		try {
-			initialConfig = await fetchConfig(configPath, location.href);
+			initialConfig = await startupConfig(configPath, location.href);
 			if (initialConfig.settings) settings.setPage(initialConfig.settings);
 		} catch (e) { configError = `configuration: ${e.message || e}`; }
 	}
@@ -1890,9 +1890,9 @@ async function main() {
 	if (held !== null && benchFps === null) player.set_capture_freeze(CAPTURE_FROZEN_FRAMES);
 	bsr.adapter = player.adapter_info();
 	// ReeSabers presets on the sabers: ?reesaber= / ?reesetup=, the replay player's setup or the viewer's own
-	const reesabersUi = new ReeSabersUi(player, settings, {gameView: gameSettings, params, onApplied: r => (bsr.reesabers = r)});
+	const reesabersUi = new ReeSabersUi(player, settings, {gameView: gameSettings, params, onApplied: r => (bsr.reesabers = r), customSabersActive: () => !!bsr.customSabers?.active});
 	bsr.reesabersUi = reesabersUi;
-	bsr.customSabers = new CustomSabers(player, settings);
+	bsr.customSabers = new CustomSabers(player, settings, {onActiveChange: () => reesabersUi.changed()});
 	// the map's environment pack goes into the player while the page sets its UI up
 	earlyPack.then(env => {
 		if (!loadedEnv && !envLoading) loadEnvironment(env).catch(e => console.warn('environment', e));
