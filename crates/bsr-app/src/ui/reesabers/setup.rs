@@ -1,10 +1,10 @@
 use bsr_shell_core::number::js_number;
-use bsr_shell_reesabers::{self as rs, Group, Setup, Source};
+use bsr_shell_reesabers::{self as rs, Group, Source};
 use egui::{pos2, vec2, Align2, Id, Rect, Sense};
 
 use super::controls::{button, icon_button, link};
 use super::ReeUi;
-use crate::app::reesabers::{Browse, ReeAction, ReeView};
+use crate::app::reesabers::{Browse, ReeAction, ReeView, Scope};
 use crate::ui::icons::{Icon, Icons};
 use crate::ui::style::{self, font, rgba, Weight};
 use crate::ui::widgets::{self, hint, text_width};
@@ -21,6 +21,7 @@ impl ReeUi {
         x: f32,
         w: f32,
         v: &ReeView,
+        scope: Scope,
         actions: &mut Vec<Action>,
     ) {
         if let Some((text, show)) = &v.mine_note {
@@ -32,7 +33,7 @@ impl ReeUi {
                 *y += 20.0;
             }
         }
-        for cat in rs::CATEGORIES.iter().filter(|c| c.shown) {
+        for cat in scope.categories() {
             *y += 6.0;
             let f = font(13.0, Weight::Semibold);
             ui.painter().text(
@@ -69,7 +70,7 @@ impl ReeUi {
             }
             *y += 24.0;
             for key in cat.lists {
-                self.list(ui, icons, open, y, x, w, v, key, actions);
+                self.list(ui, icons, open, y, x, w, v, scope, key, actions);
             }
         }
         *y += 6.0;
@@ -86,7 +87,7 @@ impl ReeUi {
         if copy {
             actions.push(Action::Ree(ReeAction::CopyLink));
         }
-        if button(
+        let (clear, cleared) = button(
             ui,
             icons,
             r.right() + 6.0,
@@ -94,12 +95,22 @@ impl ReeUi {
             Some(Icon::TrashCan),
             "Clear",
             "clear",
-            !v.mine.is_empty(),
-        )
-        .1
-        {
+            scope.lists().any(|k| !v.mine.list(k).is_empty()),
+        );
+        let _ = ui
+            .interact(
+                clear,
+                Id::unique(("ree-clear-tip", scope.index())),
+                Sense::hover(),
+            )
+            .on_hover_text("Empty the lists above.");
+        if cleared {
             self.open_group = None;
-            actions.push(Action::Ree(ReeAction::Mine(Setup::default())));
+            let mut next = v.mine.clone();
+            for i in scope.lists().filter_map(rs::list_index) {
+                next.lists[i].clear();
+            }
+            actions.push(Action::Ree(ReeAction::Mine(next)));
         }
         *y += 38.0;
     }
@@ -114,6 +125,7 @@ impl ReeUi {
         x: f32,
         w: f32,
         v: &ReeView,
+        scope: Scope,
         key: &'static str,
         actions: &mut Vec<Action>,
     ) {
@@ -160,13 +172,17 @@ impl ReeUi {
         widgets::probe(ui, || format!("ree:add:{key}"), ar, Some(!full));
         if !full && resp.clicked() {
             let cat = rs::category_of(list.category).unwrap();
-            self.browsing = true;
-            self.add_target_list = Some(key);
-            actions.push(Action::Ree(ReeAction::Browse(Browse {
-                parts: cat.part,
-                page: 1,
-                ..v.browse.clone()
-            })));
+            let s = &mut self.scopes[scope.index()];
+            s.browsing = true;
+            s.add_target_list = Some(key);
+            actions.push(Action::Ree(ReeAction::Browse(
+                scope,
+                Browse {
+                    parts: cat.part,
+                    page: 1,
+                    ..v.scope(scope).browse.clone()
+                },
+            )));
         }
         *y += 22.0;
         if groups.is_empty() {

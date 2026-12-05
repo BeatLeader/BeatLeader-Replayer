@@ -8,7 +8,7 @@ Each kind has its own upload under **Settings**:
 
 The objects switch when the converted model is ready. Each kind's enable switch returns to its saved selection or the defaults. The original file stays in this browser across replay changes and reloads and is converted again on each load, so converter updates apply to it. If storage is unavailable, it works until the page closes.
 
-Conversion runs locally in a worker; the file is never uploaded. The replay and audio keep running while a replacement loads. If it fails, the previous selection stays visible and the UI shows the error. Files are limited to 64 MiB. A bundle, or the bundle inside a CustomModels zip, is limited to 256 MiB after decompression.
+Conversion runs locally in a worker; the file is never sent anywhere. The replay and audio keep running while a replacement loads. If it fails, the previous selection stays visible and the UI shows the error. Files are limited to 64 MiB. A bundle, or the bundle inside a CustomModels zip, is limited to 256 MiB after decompression.
 
 ## What takes priority
 
@@ -72,7 +72,15 @@ Uploaded prefabs draw in the main view, the side views and the compositor; like 
 
 Materials named `_replace`, which CustomModels swaps for the game's material of that name, draw with their own bundle material. A wall part whose mesh is replaced without its material keeps the game's part.
 
-Some Unity shaders cannot translate or exceed a browser GPU's limits. Those passes are reported and skipped; an object whose model has nothing drawable keeps the game's look. If nothing of a model draws (for sabers: a replaced hand), loading fails and keeps the previous selection. WebGPU browsers are the main target. The converter and player APIs can also be used natively, but there is no native file picker.
+Some Unity shaders cannot translate or exceed a browser GPU's limits. Those passes are reported and skipped; an object whose model has nothing drawable keeps the game's look. If nothing of a model draws (for sabers: a replaced hand), loading fails and keeps the previous selection.
+
+## In the native apps
+
+The Windows, macOS, Linux and iOS / iPadOS apps have the same tabs, switches, texts and priority rules. The upload opens the system's file dialog (the document picker on iOS / iPadOS), filtered to the kind's extensions; on Windows and Linux it also offers all files. Conversion runs on its own thread while the replay plays.
+
+The app keeps a copy of the uploaded file beside its settings, as `custom-saber.bin`, `custom-note.bin` and `custom-wall.bin`, and converts it again at each start. With `--no-save`, nothing is kept and the upload lasts until the app closes.
+
+`custom<Kind>Url` accepts absolute HTTP and HTTPS URLs; CORS does not apply. Each URL is downloaded and converted once per run. Like any other setting, `--set customWallUrl=<url>` sets them for one run.
 
 ## Configuration and compositor
 

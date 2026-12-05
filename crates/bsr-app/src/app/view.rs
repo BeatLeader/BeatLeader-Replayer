@@ -105,6 +105,7 @@ impl App {
         let stream = self.opts.view.stream;
         let switching = self.pending.is_some();
         let reesabers = self.reesabers_view();
+        let custom_models = self.custom_models_view().to_vec();
         let env_bg = self.env_shots.view();
         let environment = self.environment_label();
         let common = View {
@@ -132,6 +133,7 @@ impl App {
             hidden,
             stream,
             reesabers,
+            custom_models,
             environment,
             account,
             ..Default::default()
@@ -165,8 +167,16 @@ impl App {
         let Some(load) = &self.load else {
             return common;
         };
-        let gesture_text =
-            has_session && load.ready && !load.started && !load.gesture && self.opts.held.is_none();
+        let status_visible = !crate::overlay::lightshow_only(&self.settings);
+        if !status_visible {
+            loading_text.clear();
+        }
+        let gesture_text = status_visible
+            && has_session
+            && load.ready
+            && !load.started
+            && !load.gesture
+            && self.opts.held.is_none();
         let (eye_tracking, tricks) = if has_session {
             (self.player.has_eye_tracking(), self.player.has_tricks())
         } else {

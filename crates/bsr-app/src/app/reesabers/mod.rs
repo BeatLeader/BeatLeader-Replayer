@@ -1,12 +1,13 @@
 //! ReeSabers (the model in bsr_shell_reesabers): which setup shows (the link's, the replay player's, the viewer's own
 //! in the settings, none), the presets portal's records and preset files, the extension module's calls (`plan`), the
-//! portal browser. The module is the library bundled beside the program; a build without it says so in the Sabers
-//! tab.
+//! portal browsers of the Sabers and Notes tabs. The module is the library bundled beside the program; a build without
+//! it says so in those tabs. Uploaded custom models draw instead of their categories' lists.
 
 mod actions;
 mod module;
 mod portal;
 mod profile;
+mod scope;
 mod view;
 
 use std::path::PathBuf;
@@ -25,6 +26,7 @@ use crate::app::setting_keys as keys;
 use module::{Calls, Job};
 
 pub use profile::{ProfileSetup, ProfileUser, ProfileView};
+pub use scope::Scope;
 pub use view::{Browse, CardView, FileView, PresetSort, ReeAction, ReeView, PAGE_SIZE};
 
 const APPLY_DELAY: Duration = Duration::from_millis(120);
@@ -54,6 +56,16 @@ impl Effective {
             Effective::Setup(s, o) => format!("{o:?}:{}", s.to_json().stringify()),
         }
     }
+}
+
+/// A tab's presets browser: its query and the portal's page.
+#[derive(Default)]
+struct Browser {
+    browse: Browse,
+    cards: Option<Vec<CardView>>,
+    total: u32,
+    error: String,
+    request: Option<u64>,
 }
 
 struct PlayerState {
@@ -102,11 +114,7 @@ pub(super) struct ReeSabersState {
     view_key: String,
     drawn: Option<Outcome>,
     apply_error: String,
-    browse: Browse,
-    cards: Option<Vec<CardView>>,
-    total: u32,
-    browse_error: String,
-    browse_request: Option<u64>,
+    browsers: [Browser; 2],
     message: Option<(String, bool)>,
     serial: u64,
     view: Option<(u64, Arc<ReeView>)>,
@@ -130,6 +138,9 @@ impl App {
             .and_then(|a| a.split("://").nth(1))
             .and_then(|r| r.split('/').next())
             .map(str::to_owned);
+        for scope in Scope::ALL {
+            self.reesabers.browsers[scope.index()].browse.parts = scope.parts();
+        }
         let (setup, saber) = (self.opts.reesetup.clone(), self.opts.reesaber.clone());
         self.reesabers_link(setup.as_deref(), saber.as_deref());
         self.event(
@@ -183,7 +194,7 @@ impl App {
         self.reesabers_resolve_link();
         self.reesabers_want_shown_names();
         let (_, effective) = self.reesabers_effective();
-        let key = effective.key();
+        let key = format!("{}|{}", effective.key(), self.custom_uploads().join(","));
         if key != self.reesabers.input {
             self.reesabers.input = key;
             self.reesabers.apply_at = Some(Instant::now() + APPLY_DELAY);
@@ -267,7 +278,7 @@ impl App {
                 return;
             }
             Effective::Nothing => None,
-            Effective::Setup(s, _) => Some(s),
+            Effective::Setup(s, _) => Some(self.without_uploads(s)),
         };
         // The setup already on its way isn't applied again.
         if self
@@ -286,6 +297,22 @@ impl App {
             pending: None,
             missing: Vec::new(),
         });
+    }
+
+    /// The setup without the lists of the categories uploaded models draw instead.
+    fn without_uploads(&self, mut setup: Setup) -> Setup {
+        for id in self.custom_uploads() {
+            let lists = rs::category_of(id).map_or(&[][..], |c| c.lists);
+            for i in lists.iter().filter_map(|k| rs::list_index(k)) {
+                setup.lists[i].clear();
+            }
+        }
+        setup
+    }
+
+    /// What the tabs show changed outside this module (an uploaded model drew or went).
+    pub(in crate::app) fn reesabers_changed(&mut self) {
+        self.reesabers.serial += 1;
     }
 
     /// Nothing waits: held shots and the bench start once the setup is on, its groups are built and their pipelines are

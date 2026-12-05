@@ -75,6 +75,8 @@ struct Shell {
     destroyed: bool,
     frame_started: Instant,
     frame_due: Option<Instant>,
+    /// fpsLimit's interval and its grid's next point.
+    fps_grid: Option<(Duration, Instant)>,
     pending_files: Vec<PathBuf>,
     pending_at: Instant,
     quit: bool,
@@ -129,6 +131,7 @@ impl Shell {
             destroyed: false,
             frame_started: now,
             frame_due: None,
+            fps_grid: None,
             quit: false,
             redraw_events: 0,
             pumped: 0,

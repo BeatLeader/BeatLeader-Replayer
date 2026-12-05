@@ -305,7 +305,7 @@ impl ReeUi {
         }
         let list = rs::list_of(key).unwrap();
         let cat = list.category();
-        if cat.lists.len() == 2 && ["sabers", "notes", "controllers", "menu"].contains(&cat.id) {
+        if cat.lists.len() == 2 {
             let other = cat.lists.iter().copied().find(|k| *k != key).unwrap();
             let room = v.mine.list(other).len() < rs::MAX_GROUPS;
             let (br, copy) = button(

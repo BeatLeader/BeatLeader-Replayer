@@ -752,6 +752,228 @@
    }
   ],
   [
+   "id=3f2a1&zen=1&zenWalls=nonInteractable",
+   {
+    "kind": "preview",
+    "source": {"key":"3f2a1"},
+    "difficulty": null,
+    "mode": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": "1",
+    "zenWalls": "nonInteractable",
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "hash=abcdef0123456789abcdef0123456789abcdef01&zen=1&zenWalls=NONINTERACTABLE",
+   {
+    "kind": "preview",
+    "source": {"hash":"abcdef0123456789abcdef0123456789abcdef01"},
+    "difficulty": null,
+    "mode": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": "1",
+    "zenWalls": "NONINTERACTABLE",
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "scoreIdBL=4863480",
+   {
+    "kind": "score",
+    "scoreId": "4863480",
+    "playlist": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "replayUrl=https%3A%2F%2Fcdn.replays.beatleader.com%2Fx.bsor",
+   {
+    "kind": "link",
+    "link": "https://cdn.replays.beatleader.com/x.bsor",
+    "playlist": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "map=ABCDEF0123456789ABCDEF0123456789ABCDEF01&difficulty=Hard&characteristic=OneSaber",
+   {
+    "kind": "preview",
+    "source": {"hash":"abcdef0123456789abcdef0123456789abcdef01"},
+    "difficulty": "Hard",
+    "mode": "OneSaber"
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "map=3F2A1",
+   {
+    "kind": "preview",
+    "source": {"key":"3f2a1"},
+    "difficulty": null,
+    "mode": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
+   "map=https%3A%2F%2Fr2cdn.beatsaver.com%2Fabc.zip",
+   {
+    "kind": "preview",
+    "source": {"zip":"https://r2cdn.beatsaver.com/abc.zip"},
+    "difficulty": null,
+    "mode": null
+   },
+   {
+    "time": null,
+    "speed": null,
+    "jd": null,
+    "cpx": null,
+    "cpy": null,
+    "cpz": null,
+    "crx": null,
+    "cry": null,
+    "env": null,
+    "forceFpv": null,
+    "whole": null,
+    "mirror": null,
+    "hsvConfig": null,
+    "playlist": null,
+    "zen": null,
+    "zenWalls": null,
+    "hide": null,
+    "hud": null,
+    "stream": null,
+    "reesaber": null,
+    "reesetup": null
+   }
+  ],
+  [
    "scoreId=4863480&reesaber=5.7,6",
    {
     "kind": "score",
@@ -1419,6 +1641,162 @@
    },
    192,
    ["decor","headset"]
+  ],
+  [
+   "id=3f2a1&zen=1&zenWalls=nonInteractable",
+   {
+    "zen": true,
+    "zenWalls": "nonInteractable",
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true,
+    "zenWalls": "nonInteractable"
+   },
+   0,
+   []
+  ],
+  [
+   "hash=abcdef0123456789abcdef0123456789abcdef01&zen=1&zenWalls=NONINTERACTABLE",
+   {
+    "zen": true,
+    "zenWalls": "nonInteractable",
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true,
+    "zenWalls": "nonInteractable"
+   },
+   0,
+   []
+  ],
+  [
+   "scoreIdBL=4863480",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "replayUrl=https%3A%2F%2Fcdn.replays.beatleader.com%2Fx.bsor",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "map=ABCDEF0123456789ABCDEF0123456789ABCDEF01&difficulty=Hard&characteristic=OneSaber",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "map=3F2A1",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
+  ],
+  [
+   "map=https%3A%2F%2Fr2cdn.beatsaver.com%2Fabc.zip",
+   {
+    "zen": false,
+    "zenWalls": null,
+    "hide": [],
+    "hud": null,
+    "stream": false
+   },
+   {
+    "showNotes": true,
+    "showBombs": true,
+    "showChains": true,
+    "showArcs": true,
+    "showWalls": true,
+    "showDecorWalls": true,
+    "showSabers": true,
+    "showHeadset": true
+   },
+   0,
+   []
   ],
   [
    "scoreId=4863480&reesaber=5.7,6",

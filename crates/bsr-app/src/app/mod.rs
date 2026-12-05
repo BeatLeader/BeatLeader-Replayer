@@ -37,6 +37,7 @@ mod card_stats;
 mod cards;
 mod cinema;
 mod colors;
+pub(crate) mod custom_models;
 pub(crate) mod env_shots;
 mod environment;
 mod extras;
@@ -261,6 +262,7 @@ pub struct App {
     map_settings: map_settings::MapSettingsState,
     jump: jump::JumpState,
     reesabers: reesabers::ReeSabersState,
+    custom: custom_models::CustomModels,
     account: account::AccountState,
     /// The next load opens by itself (a countdown's, a playlist's autoplay): its watch is not counted.
     auto_load: bool,

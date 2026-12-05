@@ -103,6 +103,7 @@ impl App {
             || self.random_reply(&reply)
             || self.card_reply(&reply)
             || self.reesabers_reply(&reply)
+            || self.custom_models_reply(&reply)
             || self.live_reply(&reply)
         {
             return;

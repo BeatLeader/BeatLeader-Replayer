@@ -253,7 +253,7 @@ fn flatten(text: &str, entries: Vec<Entry>, wide: bool) -> Result<Object, String
                 let inner = flatten(text, inner, wide)?;
                 out.push((k, Json::Obj(inner)));
             }
-            Entry::Pair(k, Value::Expr(x)) if x == "document.body.clientWidth > 600" => out.push((k, Json::Bool(wide))),
+            Entry::Pair(k, Value::Expr(x)) if x == "typeof document !== 'undefined' && (document.body?.clientWidth || 0) > 600" => out.push((k, Json::Bool(wide))),
             Entry::Pair(k, Value::Expr(x)) => return Err(format!("settings.js: the value of `{k}` is `{x}`, which tests/drift.rs can't read: teach it")),
             Entry::Spread(name) if name == "HIGHLIGHT_DEFAULTS" => {
                 let effects = strings(&array_after(text, "export const HIGHLIGHT_EFFECTS =")?);

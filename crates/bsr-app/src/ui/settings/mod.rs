@@ -1,6 +1,7 @@
 mod account;
 pub(super) mod banner;
 mod colors;
+mod custom_model;
 mod env_parts;
 mod files;
 mod highlight;
@@ -13,12 +14,15 @@ mod rows;
 mod section;
 mod select;
 mod special;
+mod sub_tabs;
 mod tab;
 mod toast;
 
 use bsr_shell_core::settings::Settings;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense};
 
+pub use sub_tabs::SubTab;
+pub(super) use sub_tabs::SubTabs;
 pub use tab::Tab;
 pub(super) use toast::ResetToast;
 

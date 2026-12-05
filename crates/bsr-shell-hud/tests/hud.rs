@@ -462,11 +462,13 @@ fn hud_updates() {
         let s = step.get("settings").map_or(
             HudSettings {
                 show_hud: true,
-                show_fps: false,
+                ..HudSettings::default()
             },
             |s| HudSettings {
                 show_hud: s.get("showHud").unwrap().truthy(),
                 show_fps: s.get("showFps").unwrap().truthy(),
+                lightshow_only: s.get("lightshowMode").and_then(Json::as_str)
+                    == Some("full-lightshow"),
             },
         );
         hud.button_hover = step.get("hover").is_some_and(Json::truthy);

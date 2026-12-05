@@ -183,6 +183,11 @@ fn number(v: &str) -> Result<f64, String> {
         .ok_or_else(|| "not a number".into())
 }
 
+/// query.js loadOf's lone `map`: a hash (40 hex digits) or a BeatSaver key (1-8).
+fn is_map_id(v: &str) -> bool {
+    matches!(v.len(), 1..=8 | 40) && v.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
 /// The kind and the normalized value, or why not; None: not on the whitelist.
 fn check(
     key: &str,
@@ -197,7 +202,8 @@ fn check(
                 .ok_or_else(|| "not a channel id (1-32 letters, digits, _ or -)".into()),
         ),
         "liveDelay" => (Kind::Viewer, number(v).map(|_| v.to_owned())),
-        "scoreId" => (Kind::Load, digits(v, 20)),
+        // query.js loadOf's other players' names: scoreIdBL, characteristic, replayUrl
+        "scoreId" | "scoreIdBL" => (Kind::Load, digits(v, 20)),
         "playerID" => (Kind::Load, digits(v, 25)),
         "id" => (
             Kind::Load,
@@ -235,11 +241,13 @@ fn check(
                 .map(str::to_owned)
                 .ok_or_else(|| "not a difficulty".into()),
         ),
-        "mode" | "context" => (Kind::Load, letters(v)),
-        "link" | "bsor" => (
+        "mode" | "characteristic" | "context" => (Kind::Load, letters(v)),
+        "link" | "replayUrl" | "bsor" => (
             Kind::Load,
             check_url(v, &REPLAY_HOSTS, &[".bsor", ".bsortemp"]),
         ),
+        // a lone map: its hash or key as well
+        "map" if is_map_id(v) => (Kind::Load, Ok(v.to_owned())),
         "map" | "mapLink" => (Kind::Load, check_url(v, &ZIP_HOSTS, &[".zip"])),
         "hsvConfig" => (Kind::Viewer, digits(v, 12)),
         "time" => (
@@ -303,10 +311,10 @@ fn check(
         ),
         "zenWalls" => (
             Kind::Viewer,
-            bsr_shell_core::query::ZenWalls::from_name(&v.to_ascii_lowercase())
+            bsr_shell_core::query::ZenWalls::from_link(v)
                 .is_some()
                 .then(|| v.to_owned())
-                .ok_or_else(|| "not none, decor or all".into()),
+                .ok_or_else(|| "not none, decor, all or nonInteractable".into()),
         ),
         "hide" => (
             Kind::Viewer,
@@ -451,6 +459,10 @@ pub fn parse(link: &str, known_pack: &dyn Fn(&str) -> bool) -> Result<Link, Stri
             None => dropped.push((k.clone(), "not a link parameter".into())),
         }
     }
+    // with a bsor the map is a file to download (a bare name would be a local path)
+    if params.get("bsor").is_some() && params.get("map").is_some_and(is_map_id) {
+        return Err("map: with bsor, not a zip link".into());
+    }
     Ok(Link { params, dropped })
 }
 
@@ -581,6 +593,71 @@ mod tests {
         let d = ok("beatleader-replays://open?scoreId=1&zen=2&zenWalls=some&hide=notes;rm&hud=maybe&stream=yes");
         let names: Vec<&str> = d.dropped.iter().map(|(k, _)| k.as_str()).collect();
         assert_eq!(names, ["zen", "zenWalls", "hide", "hud", "stream"], "{d:?}");
+        for walls in ["nonInteractable", "noninteractable"] {
+            let w = ok(&format!(
+                "beatleader-replays://open?scoreId=1&zenWalls={walls}"
+            ));
+            assert!(w.dropped.is_empty(), "{w:?}");
+            assert_eq!(
+                bsr_shell_core::query::view_of(&w.params).zen_walls,
+                Some(ZenWalls::NonInteractable)
+            );
+        }
+    }
+
+    #[test]
+    fn other_players_names() {
+        assert_eq!(
+            ok("beatleader-replays://open?scoreIdBL=42").load(),
+            Some(Load::Score {
+                score_id: "42".into(),
+                playlist: None
+            })
+        );
+        assert_eq!(
+            ok("beatleader-replays://open?replayUrl=https://cdn.replays.beatleader.com/x.bsor")
+                .load(),
+            Some(Load::Link {
+                link: "https://cdn.replays.beatleader.com/x.bsor".into(),
+                playlist: None
+            })
+        );
+        let hash = "AB".repeat(20);
+        assert_eq!(
+            ok(&format!(
+                "beatleader-replays://open?map={hash}&characteristic=OneSaber"
+            ))
+            .load(),
+            Some(Load::Preview {
+                source: MapSource::Hash(hash.to_lowercase()),
+                difficulty: None,
+                mode: Some("OneSaber".into())
+            })
+        );
+        assert_eq!(
+            ok("beatleader-replays://open?map=3F2A1").load(),
+            Some(Load::Preview {
+                source: MapSource::Key("3f2a1".into()),
+                difficulty: None,
+                mode: None
+            })
+        );
+        assert_eq!(
+            ok("beatleader-replays://open?map=https://r2cdn.beatsaver.com/abc.zip").load(),
+            Some(Load::Preview {
+                source: MapSource::Zip("https://r2cdn.beatsaver.com/abc.zip".into()),
+                difficulty: None,
+                mode: None
+            })
+        );
+        assert!(refused("beatleader-replays://open?scoreIdBL=x").starts_with("scoreIdBL: "));
+        assert!(refused("beatleader-replays://open?map=123456789").starts_with("map: "));
+        assert_eq!(
+            refused(
+                "beatleader-replays://open?map=3f2a1&bsor=https://cdn.replays.beatleader.com/x.bsor"
+            ),
+            "map: with bsor, not a zip link"
+        );
     }
 
     #[test]

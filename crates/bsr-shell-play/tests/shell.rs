@@ -251,7 +251,7 @@ fn setting_modules_calls() {
             None => Vec::new(),
         };
         let mut s = Settings::new(None, page, true);
-        let (_cameras, init) = Cameras::new(&mut s, &CameraParams::default());
+        let (mut cameras, init) = Cameras::new(&mut s, &CameraParams::default());
         assert_eq!(
             player_calls(init),
             run.get("cameraInit").unwrap().clone(),
@@ -270,7 +270,9 @@ fn setting_modules_calls() {
                 "set" => {
                     let key = text(step.get("key").unwrap());
                     s.set(key, step.get("value").unwrap().clone());
-                    a.changed(&s, Some(key))
+                    let mut calls = a.changed(&s, Some(key));
+                    calls.extend(cameras.setting_changed(&mut s, key));
+                    calls
                 }
                 "sync" => {
                     s.sync();
@@ -294,6 +296,10 @@ fn setting_modules_calls() {
                 }
                 "reset" => a.new_load(&s, step.get("first").unwrap().truthy()),
                 "preview" => a.set_preview(&s, step.get("on").unwrap().truthy()),
+                "environment" => a
+                    .environment(&s, text(step.get("pack").unwrap()))
+                    .into_iter()
+                    .collect(),
                 _ => unreachable!("{op}"),
             };
             let got = player_calls(calls);

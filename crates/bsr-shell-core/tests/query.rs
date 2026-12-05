@@ -544,9 +544,29 @@ fn view_switches() {
         Some("all"),
         Some("Decor"),
         Some("x"),
+        Some("nonInteractable"),
+        Some("noninteractable"),
     ]
     .map(|value| ZenWalls::of_setting(value).code());
-    assert_eq!(codes, [0, 0, 1, 2, 0, 0]);
+    assert_eq!(codes, [0, 0, 1, 2, 0, 0, 3, 0]);
+    let zen_walls = |query: &str| view_of(&Params::parse(query)).zen_walls;
+    for name in ["nonInteractable", "noninteractable", "%20NONINTERACTABLE"] {
+        assert_eq!(
+            zen_walls(&format!("zenWalls={name}")),
+            Some(ZenWalls::NonInteractable),
+            "{name}"
+        );
+    }
+    let mask = |mode: &str| {
+        hidden_mask(&|key: &str| match key {
+            "lightshowMode" => Some(bsr_shell_core::json::Json::str(mode)),
+            _ => Some(bsr_shell_core::json::Json::Bool(true)),
+        })
+    };
+    assert_eq!(mask("full-lightshow"), 367);
+    assert_eq!(mask("full"), 0);
+    assert_eq!(mask("Full-Lightshow"), 0);
+    assert_eq!(INTERACTABLE_WALLS, 256);
     let view = view_of(&Params::parse(
         "?zen=Yes&zenWalls=%20DECOR&hide=walls,%20Notes&hud=0",
     ));
@@ -617,6 +637,58 @@ fn live_loads() {
     assert_eq!(
         parse_map_query("https://replayx.beatleader.com/?live=abc"),
         Err("That is a replay link: open it in the Replays tab.")
+    );
+}
+
+#[test]
+fn other_players_names() {
+    let load = |query: &str| load_of(&Params::parse(query));
+    let preview = |source: MapSource, mode: Option<&str>| {
+        Some(Load::Preview {
+            source,
+            difficulty: None,
+            mode: mode.map(Into::into),
+        })
+    };
+    assert_eq!(
+        load(&format!("map={}", "A".repeat(40))),
+        preview(MapSource::Hash("a".repeat(40)), None)
+    );
+    assert_eq!(
+        load("map=3F2A1&characteristic=OneSaber"),
+        preview(MapSource::Key("3f2a1".into()), Some("OneSaber"))
+    );
+    assert_eq!(
+        load("map=%20123456789"),
+        preview(MapSource::Zip("123456789".into()), None)
+    );
+    assert_eq!(
+        load("map=https://x.test/a.zip&bsor=https://x.test/b.bsor"),
+        Some(Load::Files {
+            map: "https://x.test/a.zip".into(),
+            bsor: "https://x.test/b.bsor".into()
+        })
+    );
+    let score = |id: &str| {
+        Some(Load::Score {
+            score_id: id.into(),
+            playlist: None,
+        })
+    };
+    assert_eq!(load("scoreIdBL=42"), score("42"));
+    assert_eq!(load("scoreId=&scoreIdBL=42"), score("42"));
+    assert_eq!(load("scoreId=5&scoreIdBL=42"), score("5"));
+    assert_eq!(load("scoreId=%20&scoreIdBL=42"), None);
+    assert_eq!(
+        load("replayUrl=https://x.test/r.bsor"),
+        Some(Load::Link {
+            link: "https://x.test/r.bsor".into(),
+            playlist: None
+        })
+    );
+    assert_eq!(
+        load("id=3f2a1&mode=Standard&characteristic=Lawless"),
+        preview(MapSource::Key("3f2a1".into()), Some("Standard"))
     );
 }
 

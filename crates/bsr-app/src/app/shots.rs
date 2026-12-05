@@ -28,6 +28,7 @@ impl App {
             None => {
                 if self.opts.shot_hud && !self.overlay.as_ref().is_some_and(|o| o.settled())
                     || !self.reesabers_settled()
+                    || !self.custom_models_settled()
                 {
                     return;
                 }

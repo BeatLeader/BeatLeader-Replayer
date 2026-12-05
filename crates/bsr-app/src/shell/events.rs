@@ -172,10 +172,15 @@ impl ApplicationHandler for Shell {
         } else if let Some(due) = self.frame_due {
             if Instant::now() >= due {
                 self.frame_due = None;
-                if let Some(window) = &self.window {
+                el.set_control_flow(ControlFlow::Poll);
+                if TRAITS.draws_from_about_to_wait {
+                    if self.window.is_some() && !self.quit {
+                        self.pumped += 1;
+                        self.redraw(el);
+                    }
+                } else if let Some(window) = &self.window {
                     window.request_redraw();
                 }
-                el.set_control_flow(ControlFlow::Poll);
             } else {
                 el.set_control_flow(ControlFlow::WaitUntil(due));
             }

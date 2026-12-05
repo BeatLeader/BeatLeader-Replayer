@@ -22,6 +22,7 @@ impl App {
             self.scene = Scene::new(self.player.gpu(), width, height);
         }
         self.pump();
+        self.custom_models_tick();
         self.reesabers_tick();
         self.check_reload();
         self.run_script();
@@ -39,8 +40,10 @@ impl App {
             self.live_frame(t);
             t = self.current_time();
         }
-        // The bench sweep waits for a ReeSabers setup.
-        let started = self.load.as_ref().is_some_and(|l| l.started) && self.reesabers_settled();
+        // The bench sweep waits for a ReeSabers setup and the custom models.
+        let started = self.load.as_ref().is_some_and(|l| l.started)
+            && self.reesabers_settled()
+            && self.custom_models_settled();
         if started && !self.bench_done {
             if let (Some(fps), Some(held)) = (self.opts.bench, self.opts.held) {
                 t = self.bench_step(fps, held);

@@ -1,4 +1,4 @@
-use bsr_shell_core::json::Json;
+use bsr_shell_core::json::{obj_get, obj_set, Json, Object};
 use bsr_shell_core::number::js_parse_int;
 use bsr_shell_core::settings::Settings;
 
@@ -47,7 +47,13 @@ const ARC_INTENSITIES: [(&str, f64); 4] = [
     ("high", 1.5),
 ];
 const MIRROR_QUALITIES: [(&str, f64); 3] = [("off", 0.0), ("medium", 1.0), ("high", 2.0)];
-const EFFECTS_FILTERS: [(&str, f64); 3] = [("all", 0.0), ("strobeFilter", 1.0), ("none", 2.0)];
+const EFFECTS_FILTERS: [(&str, f64); 4] = [
+    ("all", 0.0),
+    ("strobeFilter", 1.0),
+    ("none", 2.0),
+    ("off", 3.0),
+];
+const PLATFORM_PART: &str = "obj:platform";
 
 const DEFAULT_TRAIL_LENGTH: f64 = 20.0;
 const DEFAULT_GAME_TRAIL_LENGTH: f64 = 24.0;
@@ -193,12 +199,28 @@ pub(super) fn effects_filter(settings: &Settings) -> Call {
     )
 }
 
-pub(super) fn env_parts(settings: &Settings) -> Call {
-    let parts = match settings.get("envParts") {
-        Some(parts @ Json::Obj(_)) => parts.stringify(),
-        _ => "{}".into(),
+/// The stored parts, and with hidePlatform the platform of the loaded environment (`pack`).
+pub(super) fn env_parts(settings: &Settings, pack: Option<&str>) -> Call {
+    let mut map = match settings.get("envParts") {
+        Some(Json::Obj(map)) => map.clone(),
+        _ => Object::new(),
     };
-    Call::SetEnvParts(parts)
+    if let Some(pack) = pack.filter(|_| settings.truthy("hidePlatform")) {
+        // `[...(map[pack] || []), part]`: a string spreads into its characters
+        let stored: Vec<Json> = match obj_get(&map, pack) {
+            Some(Json::Arr(stored)) => stored.clone(),
+            Some(Json::Str(text)) => text.chars().map(|c| Json::Str(c.into())).collect(),
+            _ => Vec::new(),
+        };
+        let mut parts: Vec<Json> = Vec::new();
+        for part in stored.into_iter().chain([Json::str(PLATFORM_PART)]) {
+            if !parts.contains(&part) {
+                parts.push(part);
+            }
+        }
+        obj_set(&mut map, pack, Json::Arr(parts));
+    }
+    Call::SetEnvParts(Json::Obj(map).stringify())
 }
 
 pub(super) fn chroma(settings: &Settings) -> Call {

@@ -241,6 +241,7 @@ impl App {
             env_shots: Default::default(),
             assoc: Default::default(),
             reesabers: Default::default(),
+            custom: Default::default(),
             account: Default::default(),
             auto_load: false,
             profile_saves: Default::default(),

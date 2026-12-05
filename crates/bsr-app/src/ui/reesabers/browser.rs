@@ -7,7 +7,7 @@ use egui::{pos2, vec2, Align2, Id, Rect, Stroke, StrokeKind};
 
 use super::controls::{icon_button, icon_button_turned, link};
 use super::{ReeUi, ERROR, SEARCH_DELAY};
-use crate::app::reesabers::{Browse, CardView, PresetSort, ReeAction, ReeView, PAGE_SIZE};
+use crate::app::reesabers::{Browse, CardView, PresetSort, ReeAction, ReeView, Scope, PAGE_SIZE};
 use crate::ui::icons::{Icon, Icons};
 use crate::ui::style::{self, font, rgba, Weight};
 use crate::ui::widgets::{self, dropdown, hint, pill, text_width};
@@ -24,13 +24,16 @@ impl ReeUi {
         x: f32,
         w: f32,
         v: &ReeView,
+        scope: Scope,
         actions: &mut Vec<Action>,
     ) {
-        let b = &v.browse;
-        if v.cards.is_none() && !v.browse_loading {
-            actions.push(Action::Ree(ReeAction::Browse(b.clone())));
+        let sv = v.scope(scope);
+        let b = &sv.browse;
+        let browse = |next: Browse| Action::Ree(ReeAction::Browse(scope, next));
+        if sv.cards.is_none() && !sv.browse_loading {
+            actions.push(browse(b.clone()));
         }
-        if let Some(t) = self.add_target_list {
+        if let Some(t) = self.scopes[scope.index()].add_target_list {
             let text = format!("Adding to: {}. ", rs::list_of(t).map_or("", |l| l.name));
             ui.painter().text(
                 pos2(x, *y + 8.0),
@@ -41,19 +44,20 @@ impl ReeUi {
             );
             let tw = text_width(ui, &text, &font(11.5, Weight::Regular));
             if link(ui, pos2(x + tw, *y), "Any list", "anyList").1 {
-                self.add_target_list = None;
-                actions.push(Action::Ree(ReeAction::Browse(Browse {
-                    parts: 0,
+                self.scopes[scope.index()].add_target_list = None;
+                actions.push(browse(Browse {
+                    parts: scope.parts(),
                     page: 1,
                     ..b.clone()
-                })));
+                }));
             }
             *y += 22.0;
         }
         let order_w = 28.0;
         let sort_w = 120.0;
         let sr = Rect::from_min_size(pos2(x, *y), vec2(w - sort_w - order_w - 12.0, 28.0));
-        let te = egui::TextEdit::singleline(&mut self.search)
+        let s = &mut self.scopes[scope.index()];
+        let te = egui::TextEdit::singleline(&mut s.search)
             .id(Id::unique("ree-search"))
             .font(font(13.0, Weight::Regular))
             .hint_text("Search presets or authors")
@@ -61,16 +65,16 @@ impl ReeUi {
         let resp = ui.put(sr, te);
         widgets::probe(ui, || "ree:search".into(), sr, None);
         if resp.changed() {
-            self.search_typed_at = Some(Instant::now() + SEARCH_DELAY);
+            s.search_typed_at = Some(Instant::now() + SEARCH_DELAY);
         }
-        if let Some(at) = self.search_typed_at {
+        if let Some(at) = s.search_typed_at {
             if Instant::now() >= at {
-                self.search_typed_at = None;
-                actions.push(Action::Ree(ReeAction::Browse(Browse {
-                    search: self.search.clone(),
+                s.search_typed_at = None;
+                actions.push(browse(Browse {
+                    search: s.search.clone(),
                     page: 1,
                     ..b.clone()
-                })));
+                }));
             } else {
                 ui.ctx().request_repaint_after(at - Instant::now());
             }
@@ -85,11 +89,11 @@ impl ReeUi {
             .unwrap_or(0);
         let dr = Rect::from_min_size(pos2(sr.right() + 6.0, *y + 1.0), vec2(sort_w, 26.0));
         if let Some(k) = dropdown(open, ui, dr, "ree:sort", &names, Some(cur), true) {
-            actions.push(Action::Ree(ReeAction::Browse(Browse {
+            actions.push(browse(Browse {
                 sort: PresetSort::ALL[k],
                 page: 1,
                 ..b.clone()
-            })));
+            }));
         }
         let or = Rect::from_min_size(pos2(dr.right() + 6.0, *y), vec2(order_w, 28.0));
         let tip = if b.desc {
@@ -99,15 +103,20 @@ impl ReeUi {
         };
         let turn = if b.desc { std::f32::consts::PI } else { 0.0 };
         if icon_button_turned(ui, icons, or, Icon::ArrowUp, tip, "order", true, turn) {
-            actions.push(Action::Ree(ReeAction::Browse(Browse {
+            actions.push(browse(Browse {
                 desc: !b.desc,
                 page: 1,
                 ..b.clone()
-            })));
+            }));
         }
         *y += 36.0;
         for (chips, parts) in [
-            (rs::parts().collect::<Vec<_>>(), true),
+            (
+                rs::parts()
+                    .filter(|(bit, _)| bit & scope.parts() != 0)
+                    .collect::<Vec<_>>(),
+                true,
+            ),
             (rs::TAGS.to_vec(), false),
         ] {
             let mask = if parts { b.parts } else { b.tags };
@@ -125,7 +134,7 @@ impl ReeUi {
                 widgets::probe(ui, || format!("ree:chip:{name}"), r, Some(on));
                 if widgets::activated(&resp) {
                     let m = mask ^ bit;
-                    actions.push(Action::Ree(ReeAction::Browse(if parts {
+                    actions.push(browse(if parts {
                         Browse {
                             parts: m,
                             page: 1,
@@ -137,20 +146,20 @@ impl ReeUi {
                             page: 1,
                             ..b.clone()
                         }
-                    })));
+                    }));
                 }
                 cx += cw + 6.0;
             }
             *y += 32.0;
         }
-        if !v.browse_error.is_empty() {
-            *y += hint(ui, pos2(x, *y), w, &v.browse_error, ERROR) + 6.0;
+        if !sv.browse_error.is_empty() {
+            *y += hint(ui, pos2(x, *y), w, &sv.browse_error, ERROR) + 6.0;
         }
-        let Some(cards) = &v.cards else {
+        let Some(cards) = &sv.cards else {
             *y += hint(ui, pos2(x, *y), w, "Loading presets...", style::FAINT) + 6.0;
             return;
         };
-        if cards.is_empty() && v.browse_error.is_empty() {
+        if cards.is_empty() && sv.browse_error.is_empty() {
             *y += hint(ui, pos2(x, *y), w, "No preset matches.", style::FAINT) + 6.0;
         }
         let cols = if ui.ctx().content_rect().width() <= 520.0 {
@@ -159,22 +168,24 @@ impl ReeUi {
             2
         };
         let cw = (w - CARD_GAP * (cols - 1) as f32) / cols as f32;
-        let loading = v.browse_loading;
+        let loading = sv.browse_loading;
         *y += 6.0;
         ui.scope(|ui| {
             if loading {
                 ui.multiply_opacity(0.5);
             }
             for row in cards.chunks(cols) {
-                let laid: Vec<CardLayout> =
-                    row.iter().map(|c| self.card_layout(ui, c, cw)).collect();
+                let laid: Vec<CardLayout> = row
+                    .iter()
+                    .map(|c| self.card_layout(ui, c, cw, scope))
+                    .collect();
                 let h = laid.iter().map(|l| l.height).fold(0.0, f32::max);
                 for (k, (card, l)) in row.iter().zip(laid).enumerate() {
                     let r =
                         Rect::from_min_size(pos2(x + k as f32 * (cw + CARD_GAP), *y), vec2(cw, h));
-                    self.card(ui, icons, r, v, card, l, !loading, actions);
+                    self.card(ui, icons, r, v, scope, card, l, !loading, actions);
                 }
-                if std::mem::take(&mut self.scroll_to_cards) {
+                if std::mem::take(&mut self.scopes[scope.index()].scroll_to_cards) {
                     ui.scroll_to_rect(
                         Rect::from_min_size(pos2(x, *y), vec2(w, h)),
                         Some(egui::Align::TOP),
@@ -183,7 +194,7 @@ impl ReeUi {
                 *y += h + CARD_GAP;
             }
         });
-        let pages = v.total.div_ceil(PAGE_SIZE).max(1);
+        let pages = sv.total.div_ceil(PAGE_SIZE).max(1);
         let label = format!("Page {} of {pages}", b.page);
         let lf = font(12.0, Weight::Regular);
         let lw = text_width(ui, &label, &lf);
@@ -198,10 +209,10 @@ impl ReeUi {
             "prev",
             b.page > 1,
         ) {
-            actions.push(Action::Ree(ReeAction::Browse(Browse {
+            actions.push(browse(Browse {
                 page: b.page - 1,
                 ..b.clone()
-            })));
+            }));
         }
         ui.painter().text(
             pos2(pr.right() + 8.0, pr.center().y),
@@ -220,68 +231,71 @@ impl ReeUi {
             "next",
             b.page < pages,
         ) {
-            actions.push(Action::Ree(ReeAction::Browse(Browse {
+            actions.push(browse(Browse {
                 page: b.page + 1,
                 ..b.clone()
-            })));
+            }));
         }
         *y += 40.0;
     }
 
-    fn card_layout<'c>(&self, ui: &egui::Ui, card: &'c CardView, cw: f32) -> CardLayout<'c> {
+    /// The card's files for the tab: those the target list takes, else those of the tab's categories.
+    fn card_layout<'c>(
+        &self,
+        ui: &egui::Ui,
+        card: &'c CardView,
+        cw: f32,
+        scope: Scope,
+    ) -> CardLayout<'c> {
+        let target = self.scopes[scope.index()].add_target_list;
         let mut rows = Vec::new();
         let mut height = cw * 9.0 / 16.0 + CARD_PAD_TOP + NAME_H + 3.0 + SUB_H + CARD_PAD_BOTTOM;
-        for f in card.files.iter().filter(|f| {
-            self.add_target_list.is_none_or(|t| {
-                card.record.as_ref().is_some_and(|r| {
+        for f in &card.files {
+            let Some((cat, root)) = f
+                .root_type
+                .and_then(|t| rs::category_of_root(Some(&Json::Num(f64::from(t)))).map(|c| (c, t)))
+            else {
+                continue;
+            };
+            let listed = match target {
+                Some(t) => card.record.as_ref().is_some_and(|r| {
                     rs::files_for(r, t)
                         .iter()
                         .any(|x| x.get("id") == Some(&Json::Num(f.id)))
-                })
-            })
-        }) {
-            let cat = f
-                .root_type
-                .and_then(|t| rs::category_of_root(Some(&Json::Num(f64::from(t)))));
-            let mut buttons: Vec<(&'static str, Vec<&'static str>)> = Vec::new();
-            if let Some(c) = cat {
-                if let Some(t) = self.add_target_list {
-                    buttons.push(("Add", vec![t]));
-                } else if c.lists.len() == 2 {
-                    buttons.push(("Left", vec![c.lists[0]]));
-                    buttons.push(("Right", vec![c.lists[1]]));
-                    buttons.push(("Both", c.lists.to_vec()));
-                } else {
-                    buttons.push(("Add", c.lists.to_vec()));
-                }
+                }),
+                None => scope.categories().any(|c| std::ptr::eq(c, cat)),
+            };
+            if !listed {
+                continue;
             }
-            let kind = match (cat, f.root_type) {
-                (Some(_), Some(t)) => rs::ROOT_NAMES.get(t as usize).copied(),
-                _ => None,
-            };
-            let width = cw - 16.0;
-            let badge_w = |t: &str| text_width(ui, t, &font(10.5, Weight::Semibold)) + 14.0;
-            let group_w: f32 = if kind.is_none() {
-                badge_w("unknown kind")
+            let buttons: Vec<(&'static str, Vec<&'static str>)> = if let Some(t) = target {
+                vec![("Add", vec![t])]
+            } else if cat.lists.len() == 2 {
+                vec![
+                    ("Left", vec![cat.lists[0]]),
+                    ("Right", vec![cat.lists[1]]),
+                    ("Both", cat.lists.to_vec()),
+                ]
             } else {
-                buttons
-                    .iter()
-                    .map(|(l, _)| text_width(ui, l, &font(11.5, Weight::Regular)) + 16.0 + 3.0)
-                    .sum::<f32>()
-                    - 3.0
+                vec![("Add", cat.lists.to_vec())]
             };
+            let kind = rs::ROOT_NAMES.get(root as usize).copied().unwrap_or("");
+            let width = cw - 16.0;
+            let group_w: f32 = buttons
+                .iter()
+                .map(|(l, _)| text_width(ui, l, &font(11.5, Weight::Regular)) + 16.0 + 3.0)
+                .sum::<f32>()
+                - 3.0;
             let mut used = text_width(ui, &f.name, &font(11.5, Weight::Regular)).min(width);
             let mut line = 0;
-            let badge_line = kind.map(|k| {
-                let bw = badge_w(k);
-                if used + 4.0 + bw > width {
-                    line += 1;
-                    used = bw;
-                } else {
-                    used += 4.0 + bw;
-                }
-                line
-            });
+            let badge_w = text_width(ui, kind, &font(10.5, Weight::Semibold)) + 14.0;
+            if used + 4.0 + badge_w > width {
+                line += 1;
+                used = badge_w;
+            } else {
+                used += 4.0 + badge_w;
+            }
+            let badge_line = line;
             if used + 4.0 + group_w > width {
                 line += 1;
             }
@@ -306,6 +320,7 @@ impl ReeUi {
         icons: &mut Icons,
         r: Rect,
         v: &ReeView,
+        scope: Scope,
         card: &CardView,
         l: CardLayout<'_>,
         live: bool,
@@ -346,9 +361,10 @@ impl ReeUi {
             style::TEXT,
         );
         cy += NAME_H + 3.0;
-        let parts: Vec<&str> = rs::parts()
-            .filter(|(bit, _)| card.parts & bit != 0)
-            .map(|(_, n)| n)
+        let parts: Vec<&str> = rs::CATEGORIES
+            .iter()
+            .filter(|c| c.shown && card.parts & c.part != 0)
+            .map(|c| c.name)
             .collect();
         let sub = [
             if card.owner.is_empty() {
@@ -399,14 +415,6 @@ impl ReeUi {
             let buttons_y = line_y(row.group_line);
             let group_left = right - row.group_w;
             let mut bx = right;
-            if row.kind.is_none() {
-                bx -= row.group_w;
-                badge(
-                    ui,
-                    pos2(bx, buttons_y + (FILE_LINE - 16.0) / 2.0),
-                    "unknown kind",
-                );
-            }
             for (label, lists) in row.buttons.into_iter().rev() {
                 let bw = text_width(ui, label, &ff) + 16.0;
                 bx -= bw;
@@ -453,9 +461,10 @@ impl ReeUi {
                             file_id: row.file.id,
                             lists: lists.clone(),
                         }));
-                        if self.add_target_list.is_some() {
-                            self.browsing = false;
-                            self.add_target_list = None;
+                        let s = &mut self.scopes[scope.index()];
+                        if s.add_target_list.is_some() {
+                            s.browsing = false;
+                            s.add_target_list = None;
                         }
                     }
                 }
@@ -465,13 +474,16 @@ impl ReeUi {
             } else {
                 right
             };
-            if let (Some(k), Some(bl)) = (row.kind, row.badge_line) {
-                let bw = text_width(ui, k, &kf) + 14.0;
-                let bx = if bl > 0 { x } else { name_right - bw };
-                badge(ui, pos2(bx, line_y(bl) + (FILE_LINE - 16.0) / 2.0), k);
-                if bl == 0 {
-                    name_right = bx - 4.0;
-                }
+            let bl = row.badge_line;
+            let bw = text_width(ui, row.kind, &kf) + 14.0;
+            let bx = if bl > 0 { x } else { name_right - bw };
+            badge(
+                ui,
+                pos2(bx, line_y(bl) + (FILE_LINE - 16.0) / 2.0),
+                row.kind,
+            );
+            if bl == 0 {
+                name_right = bx - 4.0;
             }
             let name = widgets::ellipsize(ui, &row.file.name, &ff, (name_right - x).max(20.0));
             ui.painter().text(
@@ -496,8 +508,8 @@ const FILE_LINE: f32 = 22.0;
 pub(super) struct FileRow<'c> {
     file: &'c crate::app::reesabers::FileView,
     buttons: Vec<(&'static str, Vec<&'static str>)>,
-    kind: Option<&'static str>,
-    badge_line: Option<usize>,
+    kind: &'static str,
+    badge_line: usize,
     group_line: usize,
     group_w: f32,
 }

@@ -130,7 +130,14 @@ pub(super) fn colour_field(ui: &mut egui::Ui, cr: Rect, rgb: &mut [u8; 3], locke
     }
 }
 
-fn row_switch(ui: &egui::Ui, r: Rect, label: Rect, key: &str, on: bool, tip: &str) -> bool {
+pub(super) fn row_switch(
+    ui: &egui::Ui,
+    r: Rect,
+    label: Rect,
+    key: &str,
+    on: bool,
+    tip: &str,
+) -> bool {
     let response = ui
         .interact(r, Id::unique("row").with(key), Sense::CLICK)
         .on_hover_text(tip);

@@ -114,6 +114,7 @@ pub struct Ui {
     zoom_known: Option<f32>,
     hsv: hsv::HsvUi,
     pub reesabers: reesabers::ReeUi,
+    sub_tabs: [settings::SubTabs; 2],
     gradient_open: Option<&'static str>,
     playlist_picker: Option<playlist_picker::PickerTarget>,
     /// The target the app's BeatLeader part was opened for.
@@ -240,6 +241,7 @@ impl Ui {
             zoom_known: None,
             hsv: hsv::HsvUi::default(),
             reesabers: reesabers::ReeUi::default(),
+            sub_tabs: Default::default(),
             gradient_open: None,
             playlist_picker: None,
             playlist_picker_opened: None,

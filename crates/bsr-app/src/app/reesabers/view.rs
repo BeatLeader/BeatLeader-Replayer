@@ -1,4 +1,4 @@
-//! What the Sabers tab shows and asks.
+//! What the Sabers and Notes tabs' ReeSabers sub-tabs show and ask.
 
 use std::sync::Arc;
 
@@ -6,7 +6,7 @@ use bsr_shell_core::json::Json;
 use bsr_shell_core::number::js_number;
 use bsr_shell_reesabers::{self as rs, Link, Origin, PlayerSetup, Setup, Source};
 
-use super::{Effective, PlayerState};
+use super::{Effective, PlayerState, Scope};
 use crate::app::App;
 
 pub const PAGE_SIZE: u32 = 24;
@@ -85,7 +85,7 @@ impl Default for Browse {
     }
 }
 
-/// What the Sabers tab asks of the app.
+/// What the ReeSabers sub-tabs ask of the app.
 #[derive(Clone, Debug)]
 pub enum ReeAction {
     Source(Source),
@@ -102,7 +102,7 @@ pub enum ReeAction {
         file_id: f64,
         lists: Vec<&'static str>,
     },
-    Browse(Browse),
+    Browse(Scope, Browse),
     CopyLink,
     SaveProfile,
     LoadProfile,
@@ -145,26 +145,18 @@ pub struct CardView {
 pub struct ReeView {
     /// The module is bundled.
     pub available: bool,
-    pub status: String,
     pub error: String,
-    pub note: String,
     pub source: Source,
     /// A link sets it (its text); Keep is offered for a link's setup.
     pub link: Option<(String, bool)>,
     pub player_line: String,
     pub player_copy: bool,
-    /// The player's setup draws.
-    pub player_drawn: bool,
     /// "Your setup shows when ..." and whether Show mine is offered.
     pub mine_note: Option<(String, bool)>,
     pub mine: Setup,
     pub records: Vec<RecordView>,
     pub missing: Vec<f64>,
-    pub browse: Browse,
-    pub cards: Option<Vec<CardView>>,
-    pub total: u32,
-    pub browse_error: String,
-    pub browse_loading: bool,
+    pub scopes: [ScopeView; 2],
     pub message: Option<(String, bool)>,
     pub profile: super::ProfileView,
 }
@@ -173,6 +165,24 @@ impl ReeView {
     pub fn record(&self, id: f64) -> Option<&RecordView> {
         self.records.iter().find(|r| r.id == id)
     }
+
+    pub fn scope(&self, scope: Scope) -> &ScopeView {
+        &self.scopes[scope.index()]
+    }
+}
+
+/// A tab's part: its status, its presets browser.
+#[derive(Clone, Debug)]
+pub struct ScopeView {
+    pub status: String,
+    pub note: String,
+    /// A link or the player's drawn setup opens the tab's ReeSabers (until the viewer picks a sub-tab).
+    pub auto_open: bool,
+    pub browse: Browse,
+    pub cards: Option<Vec<CardView>>,
+    pub total: u32,
+    pub browse_error: String,
+    pub browse_loading: bool,
 }
 
 pub(super) fn files_of(record: &Json) -> Vec<FileView> {
@@ -277,14 +287,14 @@ fn drawn_text(slots: &[rs::SlotInfo]) -> String {
     parts.join(", ")
 }
 
-/// The categories' notes for what the setup has but nothing draws.
-fn not_drawn_note(effective: &Effective) -> String {
+/// The tab's categories' notes for what the setup has but nothing draws.
+fn not_drawn_note(scope: Scope, effective: &Effective) -> String {
     let Effective::Setup(s, _) = effective else {
         return String::new();
     };
-    let missing: Vec<&rs::Category> = rs::CATEGORIES
-        .iter()
-        .filter(|c| c.shown && !c.drawn && c.lists.iter().any(|k| !s.list(k).is_empty()))
+    let missing: Vec<&rs::Category> = scope
+        .categories()
+        .filter(|c| !c.drawn && c.lists.iter().any(|k| !s.list(k).is_empty()))
         .collect();
     if missing.is_empty() {
         return String::new();
@@ -319,22 +329,72 @@ impl App {
         }
     }
 
-    fn reesabers_status(&self, effective: &Effective, drawn: &str) -> String {
+    fn reesabers_status(&self, scope: Scope, effective: &Effective, uploads: &[&str]) -> String {
         let r = &self.reesabers;
+        let slots: Vec<rs::SlotInfo> = r
+            .drawn
+            .iter()
+            .flat_map(|o| &o.slots)
+            .filter(|s| scope.has_list(s.list))
+            .cloned()
+            .collect();
+        let drawn = drawn_text(&slots);
         let from = match effective {
             Effective::Setup(_, Origin::Player) => "the player's setup",
             Effective::Setup(_, Origin::Link) => "the link",
             _ => "your setup",
         };
+        let many = scope.many();
+        let uploaded: Vec<String> = scope
+            .categories()
+            .filter(|c| uploads.contains(&c.id))
+            .map(|c| c.name.to_lowercase())
+            .collect();
+        if !uploaded.is_empty() {
+            let drawing = if drawn.is_empty() {
+                String::new()
+            } else {
+                format!(" Drawing {drawn}, from {from}.")
+            };
+            return format!(
+                "Uploaded {} are enabled in Custom model.{drawing}",
+                uploaded.join(" and ")
+            );
+        }
         match (&r.link, effective) {
             (Some(Link::Pending { text, .. }), _) => format!("Loading {text}..."),
             (_, Effective::Wait) => "Looking for the player's setup...".to_owned(),
-            _ if !r.failure.is_empty() => "ReeSabers stopped with an error: the base game sabers show. A change to the setup starts it again.".to_owned(),
+            _ if !r.failure.is_empty() => format!("ReeSabers stopped with an error: the base game {many} show. A change to the setup starts it again."),
             _ if !drawn.is_empty() => format!("Drawing {drawn}, from {from}."),
-            (_, Effective::Nothing) => "The base game sabers show.".to_owned(),
-            (_, Effective::Setup(s, _)) if !s.has_sabers() => format!("No saber preset in {from}: the base game sabers show."),
-            _ => if r.apply_error.is_empty() { "Loading the sabers...".to_owned() } else { "The base game sabers show.".to_owned() },
+            (_, Effective::Nothing) => format!("The base game {many} show."),
+            (_, Effective::Setup(s, _)) if !scope.lists().any(|k| !s.list(k).is_empty()) => format!("No {} preset in {from}: the base game {many} show.", scope.one()),
+            _ if r.apply_error.is_empty() => format!("Loading the {many}..."),
+            _ => format!("The base game {many} show."),
         }
+    }
+
+    /// A link (its source, or its setup with lists in the tab; with none in any, the first tab's) or the player's setup
+    /// drawing in the tab.
+    fn reesabers_auto_open(&self, scope: Scope, effective: &Effective) -> bool {
+        let linked = match &self.reesabers.link {
+            Some(Link::Source { .. }) => true,
+            Some(Link::Setup { setup, .. }) => {
+                let named = |s: Scope| s.lists().any(|k| !setup.list(k).is_empty());
+                if Scope::ALL.into_iter().any(named) {
+                    named(scope)
+                } else {
+                    scope == Scope::ALL[0]
+                }
+            }
+            _ => false,
+        };
+        let drawn = matches!(effective, Effective::Setup(_, Origin::Player))
+            && self
+                .reesabers
+                .drawn
+                .as_ref()
+                .is_some_and(|o| o.slots.iter().any(|s| s.drawn && scope.has_list(s.list)));
+        linked || drawn
     }
 
     /// The setup's presets by category, by name.
@@ -425,13 +485,33 @@ impl App {
         let (source, effective) = self.reesabers_effective();
         let mine = self.reesabers_mine();
         let profile = self.reesabers_profile_view();
+        let uploads = self.custom_uploads();
+        let scopes = Scope::ALL.map(|scope| {
+            let b = &self.reesabers.browsers[scope.index()];
+            let cards = b.cards.as_ref().map(|cards| {
+                cards
+                    .iter()
+                    .map(|c| CardView {
+                        cover: c
+                            .cover
+                            .as_ref()
+                            .map(|(url, _)| (url.clone(), self.reesabers_image(url))),
+                        ..c.clone()
+                    })
+                    .collect()
+            });
+            ScopeView {
+                status: self.reesabers_status(scope, &effective, &uploads),
+                note: not_drawn_note(scope, &effective),
+                auto_open: self.reesabers_auto_open(scope, &effective),
+                browse: b.browse.clone(),
+                cards,
+                total: b.total,
+                browse_error: b.error.clone(),
+                browse_loading: b.request.is_some(),
+            }
+        });
         let r = &self.reesabers;
-        let drawn = r
-            .drawn
-            .as_ref()
-            .map(|o| drawn_text(&o.slots))
-            .unwrap_or_default();
-        let status = self.reesabers_status(&effective, &drawn);
         let error = [
             r.link_error.unwrap_or(""),
             r.apply_error.as_str(),
@@ -462,23 +542,9 @@ impl App {
             .iter()
             .map(|(id, record)| self.reesabers_record_view(*id, record))
             .collect();
-        let cards = r.cards.as_ref().map(|cards| {
-            cards
-                .iter()
-                .map(|c| CardView {
-                    cover: c
-                        .cover
-                        .as_ref()
-                        .map(|(url, _)| (url.clone(), self.reesabers_image(url))),
-                    ..c.clone()
-                })
-                .collect()
-        });
         let view = Arc::new(ReeView {
             available,
-            status,
             error,
-            note: not_drawn_note(&effective),
             source,
             link: r
                 .link
@@ -486,19 +552,11 @@ impl App {
                 .map(|l| (l.text().to_owned(), matches!(l, Link::Setup { .. }))),
             player_line,
             player_copy,
-            player_drawn: matches!(effective, Effective::Setup(_, Origin::Player))
-                && r.drawn
-                    .as_ref()
-                    .is_some_and(|o| o.slots.iter().any(|s| s.drawn)),
             mine_note,
             mine,
             records,
             missing: r.missing.iter().map(|(k, _)| *k).collect(),
-            browse: r.browse.clone(),
-            cards,
-            total: r.total,
-            browse_error: r.browse_error.clone(),
-            browse_loading: r.browse_request.is_some(),
+            scopes,
             message: r.message.clone(),
             profile,
         });

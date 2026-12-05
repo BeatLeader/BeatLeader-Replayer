@@ -596,6 +596,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "bsr-preview"
+version = "0.1.0"
+dependencies = [
+ "bsr-engine",
+ "bsr-ext",
+ "bsr-format",
+ "bsr-pack",
+ "color_quant",
+ "gif",
+ "glam",
+ "image",
+ "pollster",
+ "serde_json",
+ "wgpu",
+]
+
+[[package]]
 name = "bsr-shell-core"
 version = "0.1.0"
 dependencies = [

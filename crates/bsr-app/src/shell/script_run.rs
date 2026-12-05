@@ -141,7 +141,7 @@ impl Shell {
                 UiAction::UiShot(path) => self.ui_shot = Some(path),
                 UiAction::ReeSabers(script) => {
                     if let Some(script) = script {
-                        ui.reesabers.script(script);
+                        ui.ree_script(script);
                     }
                 }
                 UiAction::LeaderboardOpen(open) => ui.leaderboard_open = open,

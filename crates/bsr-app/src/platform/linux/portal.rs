@@ -82,6 +82,7 @@ fn portal_spec(dialog: PortalDialog, name: &str) -> PortalSpec {
         "A map's folder (its Info.dat)",
         vec!["Info.dat", "info.dat"],
     );
+    let all_files = ("All files", vec!["*"]);
     let kind = match dialog {
         PortalDialog::MapsFolder => {
             return PortalSpec {
@@ -106,6 +107,9 @@ fn portal_spec(dialog: PortalDialog, name: &str) -> PortalSpec {
         FileDialog::OpenReplays => open("Open replay files (a .bsor and its map's .zip)", vec![("Replays and maps (*.bsor, *.bsortemp, *.zip)", vec!["*.bsor", "*.bsortemp", "*.zip"])], true),
         FileDialog::ImportSettings => open("Import settings", vec![("Settings (*.json)", vec!["*.json"])], false),
         FileDialog::EmoteImage => open("Choose an emote image", vec![("Images (*.png, *.gif, *.webp)", vec!["*.png", "*.gif", "*.webp"])], false),
+        FileDialog::CustomSaber => open("Upload a saber", vec![("Sabers (*.saber, *.whacker, *.qsaber)", vec!["*.saber", "*.whacker", "*.qsaber"]), all_files], false),
+        FileDialog::CustomNote => open("Upload a note", vec![("Notes (*.cyoob, *.qbloq)", vec!["*.cyoob", "*.qbloq"]), all_files], false),
+        FileDialog::CustomWall => open("Upload a wall", vec![("Walls (*.box, *.qwall)", vec!["*.box", "*.qwall"]), all_files], false),
     }
 }
 
@@ -299,6 +303,9 @@ mod tests {
             F::HitSound,
             F::StartReplays,
             F::StartMaps,
+            F::CustomSaber,
+            F::CustomNote,
+            F::CustomWall,
         ] {
             let s = portal_spec(PortalDialog::File(k), "");
             assert!(

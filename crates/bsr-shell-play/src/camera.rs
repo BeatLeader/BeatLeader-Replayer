@@ -220,6 +220,7 @@ impl Cameras {
         } else if settings.truthy("fpvCameraIsOn") {
             settings.set("fpvCameraIsOn", Json::Bool(false));
             cameras.changed.push("fpvCameraIsOn");
+            calls.extend(cameras.setting_changed(settings, "fpvCameraIsOn"));
         }
         calls.extend(cameras.set_pov(settings, pov, true));
         if params
@@ -254,6 +255,7 @@ impl Cameras {
     }
 
     pub fn set_pov(&mut self, settings: &mut Settings, on: bool, keep_value: bool) -> Vec<Call> {
+        let mut calls = Vec::new();
         if self.preview {
             self.preview_pov = on;
         } else {
@@ -261,9 +263,9 @@ impl Cameras {
             if !keep_value {
                 settings.set("fpvCameraIsOn", Json::Bool(on));
                 self.changed.push("fpvCameraIsOn");
+                calls = self.setting_changed(settings, "fpvCameraIsOn");
             }
         }
-        let mut calls = Vec::new();
         if on && self.preview && !self.raw_head {
             let [x, y, z] = HEAD;
             calls.push(Call::SetFreeCamera {
@@ -329,6 +331,22 @@ impl Cameras {
         self.yaw = field("ry");
     }
 
+    /// The page's settings listener. It also runs for the camera's own writes, in the middle of them: a toggle calls
+    /// set_camera_mode twice.
+    pub fn setting_changed(&mut self, settings: &mut Settings, key: &str) -> Vec<Call> {
+        match key {
+            "fpvCameraIsOn" => {
+                let on = settings.truthy("fpvCameraIsOn");
+                self.set_pov(settings, on, true)
+            }
+            "camera" => {
+                self.restore_from_settings(settings);
+                Vec::new()
+            }
+            _ => Vec::new(),
+        }
+    }
+
     pub fn save(&mut self, settings: &mut Settings) {
         let [x, y, z] = self.position;
         let camera = Json::Obj(vec![
@@ -340,6 +358,7 @@ impl Cameras {
         ]);
         settings.set("camera", camera);
         self.changed.push("camera");
+        self.setting_changed(settings, "camera");
     }
 
     pub fn position_query(&self) -> String {

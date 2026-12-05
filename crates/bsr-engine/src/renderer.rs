@@ -285,6 +285,8 @@ pub struct Renderer {
     /// Drawn over the composited frame; none by default.
     pub side_views: crate::side_views::SideViews,
     pub cinema: crate::cinema::Cinema,
+    /// In place of the main view's BloomSkyboxQuad.
+    backdrop: Option<crate::backdrop::Backdrop>,
     /// _Time.y = song time / time scale + offset.
     pub shader_clock_offset: f32,
     /// One frame group layout per FRAME_VARIANTS set, and each one's environment pipeline layout.
@@ -651,6 +653,7 @@ impl Renderer {
             samples: samples,
             side_views: crate::side_views::SideViews::default(),
             cinema: Default::default(),
+            backdrop: None,
             shader_clock_offset: 0.0,
             frame_layouts,
             material_layout,
@@ -1475,7 +1478,7 @@ impl Renderer {
                 })
                 .collect()
         };
-        let main = segments(&env.main, &self.frame_groups[F_MAIN], Some(&sky.1));
+        let main = segments(&env.main, &self.frame_groups[F_MAIN], self.backdrop.is_none().then_some(&sky.1));
         let mirror = segments(&env.mirror, &self.frame_groups[F_MIRROR], Some(&sky.2));
         // the side views: the main lists through the side frame group, no BloomSkyboxQuad
         let side = self.side_views.any().then(|| segments(&env.main, &self.frame_groups[G_SIDE], None));
@@ -1567,7 +1570,12 @@ impl Renderer {
             _ => (&env.main, &self.frame_groups[G_SIDE], &sky.1),
         };
         let (lo, hi) = MAIN_SEGMENTS[k];
-        if lo == SKY_QUEUE && list < 2 {
+        let sky_quad = match list {
+            0 => self.backdrop.is_none(),
+            1 => true,
+            _ => false,
+        };
+        if lo == SKY_QUEUE && sky_quad {
             pass.set_bind_group(0, &frame[frame_variant(Family::Sky.frame_bindings())], &[]);
             pass.set_bind_group(1, sky_group, &[]);
             pass.set_pipeline(sky_pipeline);
@@ -1674,6 +1682,13 @@ impl Renderer {
         if let Some(x) = &mut self.ext {
             x.send(device, queue, message);
             self.objects.ext_hide = x.hide();
+        }
+    }
+
+    pub fn set_backdrop(&mut self, backdrop: Option<crate::backdrop::Backdrop>) {
+        self.backdrop = backdrop;
+        if let Some(env) = &mut self.env {
+            env.bundles_dirty = true;
         }
     }
 
@@ -2078,6 +2093,9 @@ impl Renderer {
         let body_fog = crate::cinema::BodyFog { texture: &self.fog_main.published, params: frames[F_MAIN].fog, fog_tex: frames[F_MAIN].fog_tex, eye };
         let glow = crate::cinema::GlowView { view_proj: fog_proj * view, eye, forward: self.camera.rotation * Vec3::Z, fov_y: self.camera.fov_y, size: FOG_SIZE, format: self.bloom_format };
         self.cinema.prepare(device, queue, proj * view, mirror_vp, self.samples, self.depth_format, body_fog, (width, height), Some(glow));
+        if let Some(b) = &mut self.backdrop {
+            b.prepare(device, self.samples, self.depth_format);
+        }
         if let Some(t) = self.targets.as_mut() {
             // the MainEffect of the CreateCamera cameras' images, made once
             if t.camera_screen.is_none() && self.vivify.as_ref().is_some_and(|v| !v.layer_cameras().is_empty()) {
@@ -2244,6 +2262,9 @@ impl Renderer {
             {
                 let mut pass = main_pass(&mut encoder, t, first, last, ext_screen.is_some());
                 if first {
+                    if let Some(b) = &self.backdrop {
+                        b.encode(&mut pass);
+                    }
                     self.cinema.encode_body(&mut pass);
                 }
                 loop {

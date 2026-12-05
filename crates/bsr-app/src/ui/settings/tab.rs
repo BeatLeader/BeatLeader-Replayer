@@ -8,6 +8,7 @@ pub enum Tab {
     MapView,
     Player,
     Notes,
+    Walls,
     Sabers,
     Graphics,
     Environment,
@@ -24,10 +25,11 @@ pub enum Tab {
 }
 
 impl Tab {
-    const ALL: [Tab; 16] = [
+    const ALL: [Tab; 17] = [
         Tab::MapView,
         Tab::Player,
         Tab::Notes,
+        Tab::Walls,
         Tab::Sabers,
         Tab::Graphics,
         Tab::Environment,
@@ -48,6 +50,7 @@ impl Tab {
             Tab::MapView => "mapview",
             Tab::Player => "player",
             Tab::Notes => "notes",
+            Tab::Walls => "walls",
             Tab::Sabers => "sabers",
             Tab::Graphics => "graphics",
             Tab::Environment => "environment",
@@ -69,7 +72,7 @@ impl Tab {
     }
 
     fn shown_without_rows(self) -> bool {
-        self.is_hand_built() || matches!(self, Tab::Files | Tab::Account)
+        self.is_hand_built() || matches!(self, Tab::Walls | Tab::Files | Tab::Account)
     }
 
     pub(in crate::ui) fn shown_on_map(self, view: &View) -> bool {

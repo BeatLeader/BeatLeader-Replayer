@@ -202,7 +202,7 @@ async function shellFixtures() {
 	const take = () => calls.splice(0);
 	const plain = a => (a instanceof Float32Array ? Array.from(a) : Array.isArray(a) ? a.slice() : a);
 	// reads are not recorded; no session: an empty jump_info
-	const READS = {jump_info: () => [], map_chroma_capability: () => 'null', has_eye_tracking: () => false, has_tricks: () => false};
+	const READS = {jump_info: () => [], map_chroma_capability: () => 'null', has_eye_tracking: () => false, has_tricks: () => false, env_parts: () => '[]'};
 	const player = new Proxy({}, {get: (t, name) => (typeof name === 'symbol' ? undefined : READS[name] || ((...args) => void calls.push([name, args.map(plain)])))});
 	globalThis.fetch = url => {
 		if (String(url).includes('quest.obj')) calls.push(['fetch', [url]]);
@@ -324,7 +324,7 @@ async function shellFixtures() {
 	// the setting modules, in main.js's order
 	const notices = [];
 	const notify = (text, icon) => notices.push([text, icon]);
-	const ALT = {noteJumpType: 'static', noteJumpStartBeatOffset: '0.5', arcVisibility: 'high', environmentEffects: 'strobeFilter', mirrorQuality: 'medium', maxShockwaveParticles: '0', antiAliasing: '0', environment: 'classic', cinemaQuality: '480', colorOverrideType: 'notes', colorPreset: 'custom', settingsTab: 'colors', hitScoreConfig: 'game', mapSettingsOverrides: 'ignore', uiAnimations: 'never', hitSoundChoice: 'tick', badCutSound: 'game', trailType: 'dim', randomScoreSource: 'friends', playlistPick: 'all'};
+	const ALT = {noteJumpType: 'static', noteJumpStartBeatOffset: '0.5', arcVisibility: 'high', environmentEffects: 'strobeFilter', mirrorQuality: 'medium', maxShockwaveParticles: '0', antiAliasing: '0', environment: 'classic', lightshowMode: 'full-lightshow', cinemaQuality: '480', colorOverrideType: 'notes', colorPreset: 'custom', settingsTab: 'colors', hitScoreConfig: 'game', mapSettingsOverrides: 'ignore', uiAnimations: 'never', hitSoundChoice: 'tick', badCutSound: 'game', trailType: 'dim', randomScoreSource: 'friends', playlistPick: 'all'};
 	const alt = (key, v) => {
 		if (key in ALT) return ALT[key];
 		if (typeof v === 'boolean') return !v;
@@ -418,6 +418,7 @@ async function shellFixtures() {
 				gv.slider.valueAsNumber = step.slider;
 			} else if (step.op === 'reset') gv.reset(step.first);
 			else if (step.op === 'preview') gv.setPreview(step.on);
+			else if (step.op === 'environment') switches.environment(step.pack, null);
 			flush();
 			return {...step, calls: take()};
 		});
@@ -439,9 +440,32 @@ async function shellFixtures() {
 		{op: 'set', key: 'zenWalls', value: 'decor'},
 		{op: 'set', key: 'showHud', value: true},
 		{op: 'set', key: 'showWalls', value: false},
+		// lightshowMode: the gameplay objects and every interactable wall hidden
+		{op: 'set', key: 'lightshowMode', value: 'full-lightshow'},
+		{op: 'set', key: 'showNotes', value: false},
+		{op: 'set', key: 'showDecorWalls', value: false},
+		{op: 'set', key: 'lightshowMode', value: 'Full-Lightshow'},
+		{op: 'set', key: 'showNotes', value: true},
+		{op: 'set', key: 'lightshowMode', value: 'full'},
+		{op: 'set', key: 'showDecorWalls', value: true},
+	];
+	// the loaded environment's pack names hidePlatform's part (viewer.js EnvParts)
+	const envSteps = [
+		{op: 'environment', pack: 'thefirst'},
+		{op: 'set', key: 'hidePlatform', value: true},
+		{op: 'environment', pack: 'nice'},
+		{op: 'set', key: 'envParts', value: {nice: ['lights:a', 'obj:platform'], thefirst: ['b']}},
+		{op: 'set', key: 'envParts', value: {nice: ['c', 'c'], '7': ['d']}},
+		{op: 'set', key: 'envParts', value: {nice: 'x'}},
+		{op: 'environment', pack: '7'},
+		{op: 'environment', pack: ''},
+		{op: 'set', key: 'hidePlatform', value: false},
+		{op: 'environment', pack: 'thefirst'},
+		{op: 'set', key: 'environmentEffects', value: 'off'},
+		{op: 'sync'},
 	];
 	const viewRun = {...applyRun('view', Q.viewPage(Q.viewOf(new URLSearchParams(viewQuery))), objectSteps), query: viewQuery};
-	const apply = [applyRun('user', {}, [...sweep, ...extra, ...objectSteps]), applyRun('game', S.GAME_SETTINGS, extra), viewRun];
+	const apply = [applyRun('user', {}, [...sweep, ...extra, ...objectSteps, ...envSteps]), applyRun('game', S.GAME_SETTINGS, extra), viewRun];
 
 	const view =document.getElementById('view');
 	view.clientWidth = 1280;
@@ -1060,6 +1084,11 @@ async function hudFixtures() {
 		{now: 2200, ui: {session: true, preview: true, fps: 75}, hud: S0, settings: {showHud: true, showFps: true}},
 		{now: 2300, ui: {session: false}},
 		{now: 2400, ui: {session: true}, hud: []},
+		// lightshowMode 'full-lightshow': no scores, title or restart button; the FPS stays
+		{now: 2500, ui: {session: true, fps: 60, replayFps: 90}, hud: S0, settings: {showHud: true, showFps: true, lightshowMode: 'full-lightshow'}},
+		{now: 2600, ui: {session: true, paused: true}, hud: S0, settings: {showHud: true, showFps: false, lightshowMode: 'full-lightshow'}},
+		{now: 2700, ui: {session: true, finished: true}, hud: S0, settings: {showHud: true, showFps: false, lightshowMode: 'full-lightshow'}},
+		{now: 2800, ui: {session: true, finished: true}, hud: S0, settings: {showHud: true, showFps: false, lightshowMode: 'full'}},
 	];
 	const hudOut = hudSteps.map(step => {
 		now = step.now;
@@ -1247,6 +1276,14 @@ async function deeplinkFixtures() {
 		'id=3f2a1&zen=true&zenWalls=decor',
 		'scoreId=1&hide=all&hud=1',
 		`hash=${hash}&zen=on&zenWalls=ALL&hide=decor,headset,unknown`,
+		'id=3f2a1&zen=1&zenWalls=nonInteractable',
+		`hash=${hash}&zen=1&zenWalls=NONINTERACTABLE`,
+		// other players' names and a lone map (its hash, key or zip)
+		'scoreIdBL=4863480',
+		'replayUrl=https%3A%2F%2Fcdn.replays.beatleader.com%2Fx.bsor',
+		`map=${hash.toUpperCase()}&difficulty=Hard&characteristic=OneSaber`,
+		'map=3F2A1',
+		'map=https%3A%2F%2Fr2cdn.beatsaver.com%2Fabc.zip',
 		// ReeSabers: the presets portal's links and the page's "Copy link"
 		'scoreId=4863480&reesaber=5.7,6',
 		'scoreId=4863480&reesaber=5%2C6.8&reesetup=player',

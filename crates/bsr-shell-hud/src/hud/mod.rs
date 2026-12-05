@@ -67,6 +67,8 @@ pub struct HudUi {
 pub struct HudSettings {
     pub show_hud: bool,
     pub show_fps: bool,
+    /// lightshowMode 'full-lightshow': no scores, title or restart button.
+    pub lightshow_only: bool,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -180,7 +182,9 @@ impl Hud {
     ) -> Option<Vec<f32>> {
         let values: Option<Vec<f64>> = (ui.session && !ui.preview)
             .then(|| score_hud.iter().map(|&v| v as f64).collect())
-            .filter(|values: &Vec<f64>| !values.is_empty() && settings.show_hud);
+            .filter(|values: &Vec<f64>| {
+                !values.is_empty() && settings.show_hud && !settings.lightshow_only
+            });
         let show_hud = values.is_some();
         match values {
             Some(values) => self.show_scores(&values, now),
@@ -215,7 +219,10 @@ impl Hud {
             };
             self.fps.set_text(&self.font, &text);
         }
-        let title = if ui.finished {
+        let status_visible = !settings.lightshow_only;
+        let title = if !status_visible {
+            None
+        } else if ui.finished {
             Some("THE END")
         } else if ui.paused {
             Some("PAUSED")
@@ -226,7 +233,7 @@ impl Hud {
             self.title.set_text(&self.font, title);
         }
         self.title.visible = title.is_some() && ui.session;
-        self.button_visible = ui.finished;
+        self.button_visible = status_visible && ui.finished;
         self.session_since = if ui.session {
             self.session_since.or(Some(now))
         } else {

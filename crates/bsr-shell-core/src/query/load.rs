@@ -1,4 +1,6 @@
 use super::{normalize_difficulty, Params};
+use crate::number::js_trim;
+use std::ops::RangeInclusive;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Load {
@@ -57,8 +59,31 @@ fn is_live_channel(text: &str) -> bool {
             .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
+fn is_hex(text: &str, lengths: RangeInclusive<usize>) -> bool {
+    lengths.contains(&text.len()) && text.bytes().all(|b| b.is_ascii_hexdigit())
+}
+
+/// Other players' names for a key.
+fn alias(key: &str) -> Option<&'static str> {
+    match key {
+        "mode" => Some("characteristic"),
+        "scoreId" => Some("scoreIdBL"),
+        "link" => Some("replayUrl"),
+        _ => None,
+    }
+}
+
 pub fn load_of(params: &Params) -> Option<Load> {
-    let get = |key: &str| params.trimmed(key);
+    // query.js: `params.get(k) || params.get(alias)`, so only an empty value (not a blank one) falls back
+    let get = |key: &str| {
+        params
+            .get(key)
+            .filter(|value| !value.is_empty())
+            .or_else(|| alias(key).and_then(|alias| params.get(alias)))
+            .map(js_trim)
+            .filter(|value| !value.is_empty())
+            .map(str::to_owned)
+    };
     if let Some(player_id) = get("live").filter(|live| is_live_channel(live)) {
         return Some(Load::Live { player_id });
     }
@@ -110,6 +135,20 @@ pub fn load_of(params: &Params) -> Option<Load> {
             (Some(hash), _) => MapSource::Hash(hash.to_lowercase()),
             (None, Some(key)) => MapSource::Key(key.to_lowercase()),
             (None, None) => MapSource::Zip(get("mapLink").unwrap()),
+        };
+        return Some(Load::Preview {
+            source,
+            difficulty: get("difficulty"),
+            mode: get("mode"),
+        });
+    }
+    if let Some(map) = get("map") {
+        let source = if is_hex(&map, 40..=40) {
+            MapSource::Hash(map.to_lowercase())
+        } else if is_hex(&map, 1..=8) {
+            MapSource::Key(map.to_lowercase())
+        } else {
+            MapSource::Zip(map)
         };
         return Some(Load::Preview {
             source,

@@ -12,7 +12,7 @@ use windows::Win32::UI::Shell::{
     FOS_ALLOWMULTISELECT, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
 };
 
-use crate::platform::dialogs::{answer_on_thread, FileDialog};
+use crate::platform::dialogs::{answer_on_thread, dialog_proof, FileDialog};
 
 type Paths = windows::core::Result<Vec<PathBuf>>;
 
@@ -41,16 +41,36 @@ fn filter(name: PCWSTR, spec: PCWSTR) -> COMDLG_FILTERSPEC {
     }
 }
 
+/// --dialog-proof's answer, with the configured dialog logged.
+fn proof(title: PCWSTR, filters: &[COMDLG_FILTERSPEC], multiple: bool) -> Option<Vec<PathBuf>> {
+    let answer = dialog_proof()?;
+    // SAFETY: static, NUL-terminated strings
+    let text = |s: PCWSTR| unsafe { s.to_string() }.unwrap_or_default();
+    let types: Vec<[String; 2]> = filters
+        .iter()
+        .map(|f| [text(f.pszName), text(f.pszSpec)])
+        .collect();
+    println!(
+        "{}",
+        serde_json::json!({"event": "dialogProof", "dialog": "IFileDialog", "title": text(title), "types": types, "multiple": multiple, "shown": false, "answer": answer.iter().map(|p| p.display().to_string()).collect::<Vec<_>>()})
+    );
+    Some(answer)
+}
+
 fn save(filter_name: PCWSTR, file: &str, title: PCWSTR) -> Paths {
     // SAFETY: COM objects on the caller's STA thread; the static strings live through the calls
     unsafe {
         let dialog: IFileSaveDialog =
             CoCreateInstance(&FileSaveDialog, None, CLSCTX_INPROC_SERVER)?;
         let dialog: IFileDialog = dialog.cast()?;
-        dialog.SetFileTypes(&[filter(filter_name, w!("*.json"))])?;
+        let filters = [filter(filter_name, w!("*.json"))];
+        dialog.SetFileTypes(&filters)?;
         dialog.SetFileName(&HSTRING::from(file))?;
         dialog.SetDefaultExtension(w!("json"))?;
         dialog.SetTitle(title)?;
+        if let Some(answer) = proof(title, &filters, false) {
+            return Ok(answer);
+        }
         dialog.Show(None)?;
         Ok(path_of(&dialog.GetResult()?).into_iter().collect())
     }
@@ -69,6 +89,9 @@ fn open(multiple: bool, filters: &[COMDLG_FILTERSPEC], title: PCWSTR) -> Paths {
         })?;
         dialog.SetFileTypes(filters)?;
         dialog.SetTitle(title)?;
+        if let Some(answer) = proof(title, filters, multiple) {
+            return Ok(answer);
+        }
         dialog.Show(None)?;
         let items = dialog.GetResults()?;
         let mut paths = Vec::new();
@@ -88,6 +111,7 @@ fn run_file_dialog(kind: FileDialog, name: &str) -> Vec<PathBuf> {
             return Vec::new();
         }
         let map_folder = filter(w!("A map's folder (its Info.dat)"), w!("Info.dat"));
+        let all_files = filter(w!("All files (*.*)"), w!("*.*"));
         let result = match kind {
             FileDialog::ExportSettings => save(w!("Settings (*.json)"), "web-replays-settings.json", w!("Export settings")),
             FileDialog::ExportHsv => save(w!("HitScoreVisualizer config (*.json)"), if name.is_empty() { "HitScoreVisualizerConfig.json" } else { name }, w!("Export the hit score config")),
@@ -96,6 +120,9 @@ fn run_file_dialog(kind: FileDialog, name: &str) -> Vec<PathBuf> {
             FileDialog::HitSound => open(false, &[filter(w!("Sounds (*.mp3, *.wav, *.ogg)"), w!("*.mp3;*.wav;*.ogg"))], w!("Choose a hit sound")),
             FileDialog::ImportSettings => open(false, &[filter(w!("Settings (*.json)"), w!("*.json"))], w!("Import settings")),
             FileDialog::EmoteImage => open(false, &[filter(w!("Images (*.png, *.gif, *.webp)"), w!("*.png;*.gif;*.webp"))], w!("Choose an emote image")),
+            FileDialog::CustomSaber => open(false, &[filter(w!("Sabers (*.saber, *.whacker, *.qsaber)"), w!("*.saber;*.whacker;*.qsaber")), all_files], w!("Upload a saber")),
+            FileDialog::CustomNote => open(false, &[filter(w!("Notes (*.cyoob, *.qbloq)"), w!("*.cyoob;*.qbloq")), all_files], w!("Upload a note")),
+            FileDialog::CustomWall => open(false, &[filter(w!("Walls (*.box, *.qwall)"), w!("*.box;*.qwall")), all_files], w!("Upload a wall")),
             FileDialog::OpenReplays => open(true, &[filter(w!("Replays and maps (*.bsor, *.bsortemp, *.zip)"), w!("*.bsor;*.bsortemp;*.zip"))], w!("Open replay files (a .bsor and its map's .zip)")),
             FileDialog::StartReplays => open(true, &[filter(w!("Replays, map zips, playlists (*.bsor, *.bsortemp, *.zip, *.bplist, *.bsorlist)"), w!("*.bsor;*.bsortemp;*.zip;*.bplist;*.bsorlist")), map_folder], w!("Open a replay, a map or a playlist")),
             FileDialog::StartMaps => open(true, &[filter(w!("Map zips (*.zip)"), w!("*.zip")), map_folder], w!("Open a map")),

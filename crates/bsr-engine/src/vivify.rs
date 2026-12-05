@@ -3073,6 +3073,7 @@ pub struct VivifyLoad {
     first_use_ms: f64,
     async_handle: Option<crate::async_pipelines::AsyncPipelines>,
     prime_all: bool,
+    prime_first: bool,
 }
 
 impl VivifyLoad {
@@ -3102,6 +3103,7 @@ impl VivifyLoad {
             first_use_ms: 0.0,
             async_handle: None,
             prime_all: false,
+            prime_first: false,
         }
     }
 
@@ -3116,6 +3118,12 @@ impl VivifyLoad {
     /// default each pipeline is created at the first frame that shows one of its draws.
     pub fn prime_all(&mut self, on: bool) {
         self.prime_all = on;
+    }
+
+    /// Natively, the pipelines of the first frame made during the load, as the browser's load waits for them (a custom
+    /// model's [`VivifyRenderer::has_model_draws`] reads them).
+    pub fn prime_first_frame(&mut self, on: bool) {
+        self.prime_first = on;
     }
 
     /// Advances the setup for about `budget_ms` (at least one item per call). True once every pipeline exists.
@@ -3383,7 +3391,8 @@ impl VivifyLoad {
                 }
                 Stage::Prime => {
                     // the browser starts the first frame's compiles now (the rest after the load); natively each
-                    // pipeline is made at its first frame, or all now one by one (`prime_all`)
+                    // pipeline is made at its first frame, or now one by one: all (`prime_all`) or the first frame's
+                    // (`prime_first`)
                     match async_pipelines {
                         Some(a) => {
                             // an earlier Vivify renderer's compiles no longer count
@@ -3413,12 +3422,15 @@ impl VivifyLoad {
                             }
                             self.next(Stage::Compile);
                         }
-                        None if !self.prime_all => {
-                            self.r.make_expanders(device);
-                            self.next(Stage::Done);
-                        }
                         None => {
-                            if self.cursor < self.keys.len() {
+                            let primed = if self.prime_all {
+                                self.keys.len()
+                            } else if self.prime_first {
+                                self.gate
+                            } else {
+                                0
+                            };
+                            if self.cursor < primed {
                                 let k = self.keys[self.cursor].clone();
                                 let t = now();
                                 self.r.pipeline_for(device, &k);

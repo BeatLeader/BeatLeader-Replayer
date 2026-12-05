@@ -4,6 +4,7 @@
 //! depth).
 
 pub mod async_pipelines;
+pub mod backdrop;
 pub mod camera;
 pub mod compositor;
 pub mod shared_assets;

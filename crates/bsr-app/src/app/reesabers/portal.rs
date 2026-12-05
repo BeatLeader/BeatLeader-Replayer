@@ -10,7 +10,7 @@ use serde::Deserialize;
 use serde_json::{json, Value};
 
 use super::view::{files_of, text_of, CardView, PAGE_SIZE};
-use super::PlayerState;
+use super::{PlayerState, Scope};
 use crate::app::{image_host_allowed, App};
 use crate::net::uri::encode_component;
 use crate::net::{json, Cache, Reply, Target};
@@ -228,9 +228,12 @@ impl App {
             self.reesabers_player_reply(reply);
             return true;
         }
-        if self.reesabers.browse_request == Some(reply.id) {
-            self.reesabers.browse_request = None;
-            self.reesabers_browse_reply(reply);
+        if let Some(scope) = Scope::ALL
+            .into_iter()
+            .find(|s| self.reesabers.browsers[s.index()].request == Some(reply.id))
+        {
+            self.reesabers.browsers[scope.index()].request = None;
+            self.reesabers_browse_reply(scope, reply);
             return true;
         }
         false
@@ -301,10 +304,11 @@ impl App {
         self.reesabers.serial += 1;
     }
 
-    fn reesabers_browse_reply(&mut self, reply: &Reply) {
+    fn reesabers_browse_reply(&mut self, scope: Scope, reply: &Reply) {
         let Ok(bytes) = &reply.result else {
-            self.reesabers.cards = Some(Vec::new());
-            self.reesabers.browse_error = format!(
+            let browser = &mut self.reesabers.browsers[scope.index()];
+            browser.cards = Some(Vec::new());
+            browser.error = format!(
                 "Presets could not load: the portal answered {}",
                 failure_text(reply)
             );
@@ -331,15 +335,16 @@ impl App {
                 record,
             });
         }
-        self.reesabers.total = body.metadata.total.map_or(cards.len() as u32, |t| t as u32);
-        self.reesabers.cards = Some(cards);
-        self.reesabers.browse_error.clear();
+        let browser = &mut self.reesabers.browsers[scope.index()];
+        browser.total = body.metadata.total.map_or(cards.len() as u32, |t| t as u32);
+        browser.cards = Some(cards);
+        browser.error.clear();
         self.reesabers.serial += 1;
     }
 
-    /// The portal's presets page for the browser's query.
-    pub(super) fn reesabers_search(&mut self) {
-        let browse = self.reesabers.browse.clone();
+    /// The portal's presets page for a tab's browser query (no parts chosen: the tab's).
+    pub(super) fn reesabers_search(&mut self, scope: Scope) {
+        let browse = self.reesabers.browsers[scope.index()].browse.clone();
         let mut params = Params::default();
         params.set("page", &browse.page.to_string());
         params.set("count", &PAGE_SIZE.to_string());
@@ -348,9 +353,12 @@ impl App {
         if !browse.search.trim().is_empty() {
             params.set("search", browse.search.trim());
         }
-        if browse.parts != 0 {
-            params.set("parts", &browse.parts.to_string());
-        }
+        let parts = if browse.parts == 0 {
+            scope.parts()
+        } else {
+            browse.parts
+        };
+        params.set("parts", &parts.to_string());
         if browse.tags != 0 {
             params.set("tags", &browse.tags.to_string());
         }
@@ -359,7 +367,7 @@ impl App {
             Cache::Mutable,
             false,
         );
-        self.reesabers.browse_request = Some(request);
+        self.reesabers.browsers[scope.index()].request = Some(request);
         self.reesabers.serial += 1;
     }
 }

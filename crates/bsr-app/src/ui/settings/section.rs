@@ -7,7 +7,10 @@ use super::banner;
 use super::panes::{Control, HintSeg, Item, Only};
 use super::reset::{control_keys, reset_changed, reset_value};
 use super::rows::{replay_data_missing, PaneCtx};
+use super::sub_tabs::{scope_of, SubTab};
 use super::{tabs, ResetToast, Tab};
+use crate::app::custom_models::ModelKind;
+use crate::app::reesabers::Scope;
 use crate::ui::focus;
 use crate::ui::style::{self, font, rgba, Weight};
 use crate::ui::widgets::{self, text_width};
@@ -54,22 +57,37 @@ impl Ui {
         actions: &mut Vec<Action>,
     ) {
         let mut items = items;
-        if self.tab == Tab::Sabers {
-            if let Some(v) = cx.view.reesabers.clone() {
-                if self.reesabers.inner_tabs(ui, y, cx.left, &v) {
-                    self.reesabers.tab(
-                        ui,
-                        &mut self.icons,
-                        &mut self.hsv.open_select,
-                        y,
-                        cx.left,
-                        cx.width,
-                        &v,
-                        actions,
-                    );
+        if let Some(scope) = scope_of(self.tab) {
+            match self.sub_tab_strip(ui, y, cx, scope) {
+                SubTab::Settings => {}
+                SubTab::ReeSabers => {
+                    if let Some(v) = cx.view.reesabers.clone() {
+                        self.reesabers.tab(
+                            ui,
+                            &mut self.icons,
+                            &mut self.hsv.open_select,
+                            y,
+                            cx.left,
+                            cx.width,
+                            &v,
+                            scope,
+                            actions,
+                        );
+                    }
+                    items = &[];
+                }
+                SubTab::Custom => {
+                    let kind = match scope {
+                        Scope::Sabers => ModelKind::Saber,
+                        Scope::Notes => ModelKind::Note,
+                    };
+                    self.custom_model(ui, y, cx, kind, actions);
                     items = &[];
                 }
             }
+        }
+        if self.tab == Tab::Walls {
+            self.custom_model(ui, y, cx, ModelKind::Wall, actions);
         }
         let mut section_hidden = false;
         for (index, item) in items.iter().enumerate() {

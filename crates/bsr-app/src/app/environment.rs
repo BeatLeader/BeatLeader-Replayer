@@ -62,7 +62,12 @@ impl App {
             .env_push(bytes)
             .and_then(|_| self.player.env_stream_end());
         match pushed {
-            Ok(()) => self.env_loading = Some((pack, EnvStage::Stepping)),
+            Ok(()) => {
+                // the scene is the pack's from here: hidePlatform's part is bound with the light show
+                let calls = self.applier.environment(&self.settings, &pack);
+                self.dispatch(calls.into_iter().collect());
+                self.env_loading = Some((pack, EnvStage::Stepping));
+            }
             Err(e) => {
                 eprintln!("environment {pack}: {}", e.0);
                 self.env_loading = None;

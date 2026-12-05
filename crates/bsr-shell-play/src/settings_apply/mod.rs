@@ -20,13 +20,14 @@ pub use note_style::{
 pub use viewer::SIDE_VIEWS;
 pub use volume::{clamp01, step_volume, volume_levels, VolumeLevels};
 
-use bsr_shell_core::query::{hidden_mask, ObjectKind};
+use bsr_shell_core::json::Json;
+use bsr_shell_core::query::{hidden_mask, LightshowMode, ObjectKind};
 use bsr_shell_core::settings::Settings;
 
 use crate::camera::{fpv_call, is_fpv_key};
 
 const PITCH_COMPENSATION_PREFIX: &str = "pitchCompensation";
-const HIT_SOUND_LEVEL_KEYS: [&str; 2] = ["volume", "hitSoundMix"];
+const HIT_SOUND_LEVEL_KEYS: [&str; 3] = ["volume", "hitSoundMix", LightshowMode::KEY];
 const HIT_SOUND_KEYS: [&str; 3] = ["hitSoundChoice", "hitSound", "badCutSound"];
 const HIT_SCORE_KEYS: [&str; 5] = [
     "hitScoreConfig",
@@ -48,6 +49,7 @@ pub struct Applier {
     pub fullscreen: Option<usize>,
     pub profile: [Option<String>; 9],
     hidden_objects: u32,
+    pack: Option<String>,
 }
 
 impl Applier {
@@ -64,12 +66,20 @@ impl Applier {
         calls.push(viewer::game_options(settings));
         calls.push(viewer::anti_aliasing(settings));
         calls.push(viewer::effects_filter(settings));
-        calls.push(viewer::env_parts(settings));
+        calls.push(viewer::env_parts(settings, self.pack.as_deref()));
         calls.extend(self.side_views(settings));
         calls.push(viewer::chroma(settings));
         calls.extend(self.objects(settings));
         calls.push(note_style::note_style(settings));
         calls
+    }
+
+    /// An environment was loaded (`pack`: its name). hidePlatform's part is named by the pack.
+    pub fn environment(&mut self, settings: &Settings, pack: &str) -> Option<Call> {
+        self.pack = Some(pack.to_owned()).filter(|pack| !pack.is_empty());
+        settings
+            .truthy("hidePlatform")
+            .then(|| viewer::env_parts(settings, self.pack.as_deref()))
     }
 
     fn objects(&mut self, settings: &Settings) -> Option<Call> {
@@ -118,8 +128,8 @@ impl Applier {
         if changed.is_any_of(&["environmentEffects"]) {
             calls.push(viewer::effects_filter(settings));
         }
-        if changed.is_any_of(&["envParts"]) {
-            calls.push(viewer::env_parts(settings));
+        if changed.is_any_of(&["envParts", "hidePlatform"]) {
+            calls.push(viewer::env_parts(settings, self.pack.as_deref()));
         }
         if changed.matches(|key| key.starts_with(viewer::SIDE_VIEW_PREFIX)) {
             calls.extend(self.side_views(settings));
@@ -127,7 +137,10 @@ impl Applier {
         if changed.is_any_of(&viewer::CHROMA_KEYS) {
             calls.push(viewer::chroma(settings));
         }
-        if changed.matches(|key| ObjectKind::ALL.iter().any(|kind| kind.setting_key() == key)) {
+        if changed.matches(|key| {
+            key == LightshowMode::KEY
+                || ObjectKind::ALL.iter().any(|kind| kind.setting_key() == key)
+        }) {
             calls.extend(self.objects(settings));
         }
         if changed.matches(note_style::is_note_key) {
@@ -139,7 +152,7 @@ impl Applier {
             ));
         }
         if changed.is_any_of(&HIT_SOUND_LEVEL_KEYS) {
-            calls.push(Call::HitSoundVolume(volume_levels(settings).hit));
+            calls.push(Call::HitSoundVolume(hit_volume(settings)));
         }
         if changed.is_any_of(&["realHitsounds"]) {
             calls.push(Call::HitSoundTimes);
@@ -161,6 +174,15 @@ impl Applier {
         }
         calls.extend(jump);
         calls
+    }
+}
+
+fn hit_volume(settings: &Settings) -> f64 {
+    let mode = LightshowMode::of_setting(settings.get(LightshowMode::KEY).and_then(Json::as_str));
+    if mode.is_lightshow_only() {
+        0.0
+    } else {
+        volume_levels(settings).hit
     }
 }
 

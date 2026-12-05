@@ -9,6 +9,10 @@ use super::{Shell, NO_IMAGE_PARK, PARK_RETRY};
 use crate::platform::{self, TRAITS};
 use crate::{gpu, ui};
 
+/// main.js: fpsLimit's ceiling, and how early a frame on its grid may be drawn.
+const MAX_FPS_LIMIT: f64 = 240.0;
+const FPS_LIMIT_SLACK: Duration = Duration::from_micros(500);
+
 pub(super) fn save_opaque(gpu: &Gpu, texture: &wgpu::Texture, path: &Path) {
     let rgba = gpu::read_bgra_texture(gpu, texture);
     let opaque: Vec<u8> = rgba
@@ -45,6 +49,7 @@ impl Shell {
             }
         }
         if self.crash_box_gpu.is_some() {
+            self.frame_due = None;
             self.redraw_lost(el);
             return;
         }
@@ -52,8 +57,11 @@ impl Shell {
         if self.minimized || self.parked(false) {
             return;
         }
-        self.frame_started = Instant::now();
-        self.frame_due = None;
+        let now = Instant::now();
+        if !self.fps_limit_due(now) {
+            return;
+        }
+        self.frame_started = now;
         self.loop_counts[0] += 1;
         if !self.crashed {
             self.run_ui_script(el);
@@ -132,6 +140,36 @@ impl Shell {
         }
         self.write_rects();
         self.present(el, fullscreen_toggle);
+    }
+
+    /// fpsLimit as main.js's loop: frames on a grid of 1 / min(240, limit) s that restarts when the limit changes, one
+    /// drawn once its point is less than 0.5 ms away, the grid then on past the missed points; off in bench mode.
+    /// False: too early, nothing drawn.
+    fn fps_limit_due(&mut self, now: Instant) -> bool {
+        let Some(interval) = self.fps_limit() else {
+            self.fps_grid = None;
+            self.frame_due = None;
+            return true;
+        };
+        let mut next = match self.fps_grid {
+            Some((grid, next)) if grid == interval => next,
+            _ => now,
+        };
+        let due = now + FPS_LIMIT_SLACK >= next;
+        if due {
+            let behind = now.saturating_duration_since(next).as_secs_f64();
+            next += interval.mul_f64((behind / interval.as_secs_f64()).floor() + 1.0);
+        }
+        self.fps_grid = Some((interval, next));
+        self.frame_due = Some(next - FPS_LIMIT_SLACK);
+        due
+    }
+
+    fn fps_limit(&self) -> Option<Duration> {
+        let app = self.app.as_ref()?;
+        let limit = app.settings.num("fpsLimit");
+        (limit > 0.0 && app.opts.bench.is_none())
+            .then(|| Duration::from_secs_f64(1.0 / limit.min(MAX_FPS_LIMIT)))
     }
 
     fn lose_device_when_due(&mut self) {
@@ -286,9 +324,9 @@ impl Shell {
                     .and_then(|m| m.refresh_rate_millihertz())
                     .map_or(60.0, |mhz| f64::from(mhz) / 1000.0)
                     .clamp(30.0, 500.0);
-                self.frame_due =
-                    Some(self.frame_started + Duration::from_secs_f64(1.0 / (2.0 * hz)));
-            } else if !TRAITS.draws_from_about_to_wait {
+                let capped = self.frame_started + Duration::from_secs_f64(1.0 / (2.0 * hz));
+                self.frame_due = Some(self.frame_due.map_or(capped, |due| due.max(capped)));
+            } else if self.frame_due.is_none() && !TRAITS.draws_from_about_to_wait {
                 window.request_redraw();
             }
         }

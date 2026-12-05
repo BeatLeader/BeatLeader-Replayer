@@ -6,6 +6,7 @@ mod atlas;
 
 use bsr_player::Player;
 use bsr_shell_core::json::Json;
+use bsr_shell_core::query::LightshowMode;
 use bsr_shell_core::settings::Settings;
 use bsr_shell_hud::atlas::Atlas;
 use bsr_shell_hud::hit_scores::{self, FrameInputs, HitScores};
@@ -16,6 +17,11 @@ pub(crate) use self::assets::{HUD_FONT_JSON, HUD_FONT_PNG, SPRITES, TMP_FONT_JSO
 
 /// Hit scores in view: those up to this many seconds old.
 const HIT_SCORE_SECONDS: f32 = 3.0;
+
+pub(crate) fn lightshow_only(settings: &Settings) -> bool {
+    let mode = settings.get(LightshowMode::KEY).and_then(Json::as_str);
+    LightshowMode::of_setting(mode).is_lightshow_only()
+}
 
 /// (BeatLeader id, the config once fetched).
 pub(crate) type RemoteConfig = Option<(String, Option<Config>)>;
@@ -104,7 +110,7 @@ impl Overlay {
         settings: &Settings,
         context: Option<f64>,
     ) {
-        if !session || !settings.truthy("hitScores") {
+        if !session || lightshow_only(settings) || !settings.truthy("hitScores") {
             if self.shown {
                 player.set_hit_score_quads(&[]);
                 self.shown = false;
@@ -136,6 +142,7 @@ impl Overlay {
         let hud_settings = HudSettings {
             show_hud: settings.truthy("showHud"),
             show_fps: settings.truthy("showFps"),
+            lightshow_only: lightshow_only(settings),
         };
         if let Some(quads) = self.hud.update(ui, hud_settings, &score, &camera, now) {
             player.set_hud(&quads);

@@ -4,6 +4,7 @@ use std::path::{Path, PathBuf};
 
 use serde_json::json;
 
+use super::custom_models::ModelKind;
 use super::App;
 use crate::load::{PreviewMap, Source};
 use crate::platform::FileDialog;
@@ -40,6 +41,9 @@ impl App {
             FileDialog::ImportHsv | FileDialog::ExportHsv => self.hsv_files(kind, &paths),
             FileDialog::OpenPlaylist => self.playlist_open_file(&paths[0], false),
             FileDialog::EmoteImage => self.live_emote_file_chosen(paths.first()),
+            FileDialog::CustomSaber => self.custom_upload(ModelKind::Saber, &paths[0]),
+            FileDialog::CustomNote => self.custom_upload(ModelKind::Note, &paths[0]),
+            FileDialog::CustomWall => self.custom_upload(ModelKind::Wall, &paths[0]),
             FileDialog::HitSound => {}
         }
     }

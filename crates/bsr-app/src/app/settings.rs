@@ -41,7 +41,7 @@ impl App {
         } else {
             self.settings.set(key, value);
         }
-        let calls = self.applier.changed(&self.settings, Some(key));
+        let calls = self.key_calls(key);
         self.dispatch(calls);
         if key == keys::PLAYLIST_DIFFICULTIES || key == keys::PLAYLIST_PICK {
             self.playlist_difficulties_changed();
@@ -105,9 +105,16 @@ impl App {
 
     pub(super) fn apply_changed(&mut self, changed: Vec<String>) {
         for key in changed {
-            let calls = self.applier.changed(&self.settings, Some(key.as_str()));
+            let calls = self.key_calls(&key);
             self.dispatch(calls);
         }
+    }
+
+    /// The page's listeners for a key someone else set: the applier's and the camera's.
+    fn key_calls(&mut self, key: &str) -> Vec<Call> {
+        let mut calls = self.applier.changed(&self.settings, Some(key));
+        calls.extend(self.cameras.setting_changed(&mut self.settings, key));
+        calls
     }
 
     pub fn dispatch(&mut self, calls: Vec<Call>) {
@@ -261,7 +268,7 @@ impl App {
             Call::ApplyMap(on) => {
                 let changed = self.settings.apply_map(on);
                 for key in changed {
-                    let calls = self.applier.changed(&self.settings, Some(&key));
+                    let calls = self.key_calls(&key);
                     for call in calls {
                         self.call(call);
                     }

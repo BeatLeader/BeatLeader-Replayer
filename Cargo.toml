@@ -1,6 +1,6 @@
 [workspace]
 resolver = "2"
-members = ["crates/bsr-engine", "crates/bsr-format", "crates/bsr-game", "crates/bsr-pack", "crates/bsr-web", "crates/bsr-native", "crates/bsr-shot", "crates/bsr-particles", "crates/bsr-classic", "crates/bsr-vivify", "crates/bsr-vivify-web", "crates/bsr-player", "crates/bsr-shell-core", "crates/bsr-shell-play", "crates/bsr-shell-hud", "crates/bsr-shell-library", "crates/bsr-shell-reesabers", "crates/bsr-shell-live", "crates/bsr-app", "crates/bsr-ext"]
+members = ["crates/bsr-engine", "crates/bsr-format", "crates/bsr-game", "crates/bsr-pack", "crates/bsr-web", "crates/bsr-native", "crates/bsr-shot", "crates/bsr-preview","crates/bsr-particles", "crates/bsr-classic", "crates/bsr-vivify", "crates/bsr-vivify-web", "crates/bsr-player", "crates/bsr-shell-core", "crates/bsr-shell-play", "crates/bsr-shell-hud", "crates/bsr-shell-library", "crates/bsr-shell-reesabers", "crates/bsr-shell-live", "crates/bsr-app", "crates/bsr-ext"]
 
 [workspace.package]
 edition = "2021"

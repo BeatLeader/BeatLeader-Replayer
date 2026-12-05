@@ -12,8 +12,9 @@ use std::time::{Duration, Instant};
 use bsr_shell_reesabers as rs;
 use egui::{pos2, vec2, Color32, Id, Rect, Sense};
 
-use crate::app::reesabers::{ReeAction, ReeView};
+use crate::app::reesabers::{ReeAction, ReeView, Scope};
 use crate::ui::icons::Icons;
+use crate::ui::settings::SubTab;
 use crate::ui::style::{self, font, Weight};
 use crate::ui::widgets::{self, hint, section, text_width};
 use crate::ui::Action;
@@ -22,25 +23,29 @@ use controls::link;
 const SEARCH_DELAY: Duration = Duration::from_millis(350);
 const ERROR: Color32 = Color32::from_rgb(0xff, 0x8a, 0x8a);
 
+/// A tab's own: its view (setup or browser) and its browser's search.
 #[derive(Default)]
-pub struct ReeUi {
-    reesabers_shown: bool,
-    inner_tab_picked: bool,
-    inner_tabs_frame: Option<u64>,
+struct ScopeUi {
     browsing: bool,
     add_target_list: Option<&'static str>,
-    open_group: Option<(&'static str, usize)>,
     search: String,
     search_typed_at: Option<Instant>,
-    typed_numbers: HashMap<String, String>,
     scroll_to_cards: bool,
+}
+
+#[derive(Default)]
+pub struct ReeUi {
+    scopes: [ScopeUi; 2],
+    open_group: Option<(&'static str, usize)>,
+    typed_numbers: HashMap<String, String>,
     covers: HashMap<String, Option<egui::TextureHandle>>,
 }
 
-/// The ui-script's `ree:` step: `inner:settings|reesabers`, `browse`, `cards`, `setup` or `group:<list>:<index>`.
+/// The ui-script's `ree:` step: `inner:settings|reesabers|custom` (the shown tab's sub-tab, else the Sabers tab's),
+/// `browse`, `cards`, `setup` or `group:<list>:<index>` (in the shown tab's ReeSabers, else the Sabers tab's).
 #[derive(Clone)]
 pub enum ReeScript {
-    InnerTab { reesabers: bool },
+    InnerTab(SubTab),
     Browse,
     Cards,
     Setup,
@@ -56,9 +61,7 @@ impl FromStr for ReeScript {
     fn from_str(arg: &str) -> Result<ReeScript, UnknownReeScript> {
         let parts = arg.split(':').collect::<Vec<_>>();
         Ok(match parts.as_slice() {
-            ["inner", which] => ReeScript::InnerTab {
-                reesabers: *which == "reesabers",
-            },
+            ["inner", which] => ReeScript::InnerTab(which.parse().map_err(|_| UnknownReeScript)?),
             ["browse"] => ReeScript::Browse,
             ["cards"] => ReeScript::Cards,
             ["setup"] => ReeScript::Setup,
@@ -72,58 +75,22 @@ impl FromStr for ReeScript {
 }
 
 impl ReeUi {
-    pub fn script(&mut self, script: ReeScript) {
+    /// A step for a tab's ReeSabers (`InnerTab` is the settings panel's).
+    pub(in crate::ui) fn script(&mut self, script: ReeScript, scope: Scope) {
+        let s = &mut self.scopes[scope.index()];
         match script {
-            ReeScript::InnerTab { reesabers } => {
-                self.reesabers_shown = reesabers;
-                self.inner_tab_picked = true;
-                return;
-            }
-            ReeScript::Browse => self.browsing = true,
+            ReeScript::InnerTab(_) => {}
+            ReeScript::Browse => s.browsing = true,
             ReeScript::Cards => {
-                self.browsing = true;
-                self.scroll_to_cards = true;
+                s.browsing = true;
+                s.scroll_to_cards = true;
             }
-            ReeScript::Setup => self.browsing = false,
+            ReeScript::Setup => s.browsing = false,
             ReeScript::Group { list, index } => {
-                self.browsing = false;
+                s.browsing = false;
                 self.open_group = rs::list_of(&list).zip(index).map(|(l, i)| (l.key, i));
             }
         }
-        self.reesabers_shown = true;
-    }
-
-    pub(in crate::ui) fn inner_tabs(
-        &mut self,
-        ui: &egui::Ui,
-        y: &mut f32,
-        left: f32,
-        v: &ReeView,
-    ) -> bool {
-        let frame = ui.ctx().cumulative_frame_nr();
-        let showing = self.inner_tabs_frame.is_some_and(|f| f + 1 >= frame);
-        self.inner_tabs_frame = Some(frame);
-        if !self.inner_tab_picked && !showing && (v.link.is_some() || v.player_drawn) {
-            self.reesabers_shown = true;
-        }
-        let (r, c) = widgets::segmented(
-            ui,
-            pos2(left + 10.0, *y),
-            Id::unique("sabers-inner"),
-            &["Saber settings", "ReeSabers"],
-            usize::from(self.reesabers_shown),
-            true,
-            12.0,
-        );
-        if let Some(i) = c {
-            self.inner_tab_picked = true;
-            if self.reesabers_shown != (i == 1) {
-                self.reesabers_shown = i == 1;
-                ui.scroll_to_rect(r, Some(egui::Align::TOP));
-            }
-        }
-        *y = r.bottom() + 2.0;
-        self.reesabers_shown
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -136,9 +103,11 @@ impl ReeUi {
         left: f32,
         width: f32,
         v: &ReeView,
+        scope: Scope,
         actions: &mut Vec<Action>,
     ) {
         let x = left + 10.0;
+        let sv = v.scope(scope);
         let w = width - 20.0;
         *y += 6.0;
         if !v.available {
@@ -158,13 +127,13 @@ impl ReeUi {
             *y += h + 8.0;
             return;
         }
-        let h = hint(ui, pos2(x, *y), w, &v.status, style::DIM);
+        let h = hint(ui, pos2(x, *y), w, &sv.status, style::DIM);
         widgets::probe(
             ui,
             || {
                 format!(
                     "ree:status:{}",
-                    v.status.chars().take(80).collect::<String>()
+                    sv.status.chars().take(80).collect::<String>()
                 )
             },
             Rect::from_min_size(pos2(x, *y), vec2(w, h)),
@@ -181,8 +150,8 @@ impl ReeUi {
             );
             *y += h + 4.0;
         }
-        if !v.note.is_empty() {
-            *y += hint(ui, pos2(x, *y), w, &v.note, style::FAINT) + 4.0;
+        if !sv.note.is_empty() {
+            *y += hint(ui, pos2(x, *y), w, &sv.note, style::FAINT) + 4.0;
         }
         let r = Rect::from_min_size(pos2(left, *y), vec2(width, 36.0));
         widgets::row(ui, r, "Show");
@@ -259,19 +228,20 @@ impl ReeUi {
             pos2(x, *y),
             Id::unique("ree-views"),
             &["My setup", "Browse presets"],
-            usize::from(self.browsing),
+            usize::from(self.scopes[scope.index()].browsing),
             false,
             12.0,
         );
         if let Some(i) = c {
-            self.browsing = i == 1;
-            self.add_target_list = None;
+            let s = &mut self.scopes[scope.index()];
+            s.browsing = i == 1;
+            s.add_target_list = None;
         }
         *y += 38.0;
-        if self.browsing {
-            self.browser(ui, icons, open, y, x, w, v, actions);
+        if self.scopes[scope.index()].browsing {
+            self.browser(ui, icons, open, y, x, w, v, scope, actions);
         } else {
-            self.setup(ui, icons, open, y, x, w, v, actions);
+            self.setup(ui, icons, open, y, x, w, v, scope, actions);
         }
         *y += 10.0;
         section(ui, pos2(x, *y), "BeatLeader profile");

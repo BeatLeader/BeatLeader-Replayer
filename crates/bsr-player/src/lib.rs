@@ -2867,7 +2867,9 @@ impl Player {
                 }
             }
         }
-        self.custom_load[kind as usize] = Some(Box::new(bsr_engine::vivify::VivifyLoad::new(&self.gpu.device, &self.gpu.queue, show, pack, &self.renderer)));
+        let mut load = bsr_engine::vivify::VivifyLoad::new(&self.gpu.device, &self.gpu.queue, show, pack, &self.renderer);
+        load.prime_first_frame(true);
+        self.custom_load[kind as usize] = Some(Box::new(load));
         Ok(())
     }
 

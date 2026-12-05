@@ -2514,3 +2514,77 @@ The checks used the replay 34387949 held at 127 s with `?reesaber=7`.
     archive with the pinned binary and framework, build 5.
 - **The start-failure event**: a module that doesn't load now logs `reesabersNotStarted` with the reason (on the Mac
   it was silent). The test 6 builds predate it.
+
+## 31. Custom models, the inner tabs, the Walls tab (Native 18, 12-05)
+
+The page's custom models (custom_sabers.md) and its settings changes of 12-05, in the app:
+- **Custom models** (app/custom_models.rs): sabers, notes and walls, with the page's keys `custom<Kind>Enabled` and
+  `custom<Kind>Url` (defaults.rs; the drift test compares them with the page's).
+  - **Uploading**:
+    - The upload opens the kind's file dialog (FileDialog::CustomSaber, CustomNote or CustomWall): its extensions,
+      plus All files on Windows and Linux.
+    - `bsr_vivify::custom::convert` runs on a "custom-model" thread, with a 90 s limit.
+    - The player then loads the pack with `custom_begin` / `custom_step` (6 ms a frame, 120 s limit) until the model
+      draws.
+  - **Storage**:
+    - The original file is kept as `custom-<kind>.bin` beside the settings (written to `.part`, then renamed). Its
+      name is in state.json `bsr.custom<Kind>File`.
+    - It is converted again at each start.
+    - With --no-save nothing is kept, and the status says to upload it again after restarting.
+  - **URLs**: HTTP or HTTPS only, fetched without the disk cache. Each URL's pack is kept for the run.
+  - **Status**: the status lines and errors are the page's. A failed replacement keeps the active model, with the
+    error shown.
+  - **Proof support**: the `customModel` event (kind, status, then name or error). Held shots and the bench sweep wait
+    until every kind has settled.
+- **ReeSabers by tab** (app/reesabers/scope.rs):
+  - The Sabers tab holds sabers, platform and headset; the Notes tab holds notes and bombs.
+  - Each tab has its own status, not-drawn note, browser (parts, search, page) and auto-open.
+  - An active upload empties its lists before the setup applies, as the page does: a saber empties sabers; a note
+    empties notes, and bombs too when the note model has a bomb.
+- **The inner tabs** (ui/settings/sub_tabs.rs): Sabers and Notes show "Saber settings" / "Note settings", "ReeSabers"
+  and "Custom model".
+  - A pick stays for the run.
+  - Until then, ReeSabers opens by itself when the page would open it, but never while the tab is on screen.
+- **The Walls tab**: the custom wall only.
+- **Proof helpers**:
+  - the ui-script steps `ree:inner:<settings|reesabers|custom>` and `dialog:CustomSaber|CustomNote|CustomWall`
+    (answered by --dialog-proof);
+  - the probes `subtabs:<id>`, `button:custom:<kind>` and `custom:<kind>:<status>:<text>`.
+  - The Windows dialogs now take --dialog-proof too: each is configured, logged as `dialogProof` (title, file types,
+    answer) and not shown. Before, only Linux and the Apple platforms had it.
+- **Native pipelines of a custom model**: natively a Vivify load made no pipelines (each is made at its first frame),
+  so `has_model_draws` refused every model: "the wall has no drawable model on this device: … 1 draws, 0 pipelines".
+  `VivifyLoad::prime_first_frame` makes the first frame's pipelines during the load, one per step, as the browser's
+  load waits for them. Custom models use it; map Vivify loads don't.
+- **The page's other changes since section 30**:
+  - **Scene** (`lightshowMode`, Environment tab): "Lightshow only" hides notes, bombs, walls, sabers and the
+    interactable walls (mask 367, new bit 256). It also mutes hit sounds and hides the HUD's scores, PAUSED / THE END,
+    the restart button, the loading and gesture texts and the hit scores. The FPS readout stays.
+  - **Frame rate limit** (`fpsLimit`, Graphics tab; shell/frame.rs): main.js's grid of 1 / min(240, limit) s,
+    restarted when the limit changes. A frame is drawn once its point is less than 0.5 ms away, and missed points are
+    skipped. It is off with --bench. The egui UI is capped with the scene; the page's HTML UI is not.
+  - **Walls in Zen mode**: "Non-interactable" (`zenWalls` code 3). Links take it in any case.
+  - **Environment effects** `off` (3).
+  - **Link names**: `scoreIdBL`, `characteristic` and `replayUrl` stand in for `scoreId`, `mode` and `link`. A lone
+    `map` is a hash, a key or a zip link. A hash or key `map` with `bsor` is refused.
+  - **hidePlatform** (no row on the page either; `--set` or a settings file): adds `obj:platform` for the loaded
+    environment.
+  - **The camera's settings listener** (Cameras::setting_changed): `fpvCameraIsOn` or `camera` set from anywhere moves
+    the camera, the camera's own writes included, as on the page.
+  - **Not ported**: query.js `integrationPage`'s link-only settings (fpsLimit/maxFps, pixelRatio/renderScale,
+    disableGameUI, lights, lightshow; such a link is refused, not dropped) and the TA / TARF load forms.
+- **Proofs** (bsrr-win, Venomous Firefly E+ score 35750170, 1600x900, the user's Quest samples; scratch
+  box/cm-app.ps1):
+  - **Uploads** through the dialogs (OrbSorcerer .whacker, Randomized Minecraft Blocks .cyoob, Wobbly Box .box): each
+    is active 1.1 s, 4.4 s and 0.8 s after its dialog. The three files are kept as `custom-<kind>.bin`.
+  - **Switches**: off gives the defaults; back on reconverts the kept file.
+  - **Restart**: all three are active again 0.9-4.1 s after launch.
+  - **The page's frame**: the same models at 1:45 as the page's probe.
+  - **URLs**: Rainbow Acid Box from a local server is active. A missing note file reads "Note download: HTTP 404".
+  - **Texts**: the inner tabs, the Walls tab and the status lines read as the page's.
+  - **The parity items**: "Lightshow only" leaves only the environment. `fpsLimit=30` drew 825 frames against 1651
+    without it, over the same 28 s. `?scoreIdBL=` loads the score.
+  - **A seek artifact (open)**: after a seek from 14 s to 105 s, a Minecraft block stays in the air at the left. A run
+    paused at the same time without the seek doesn't show it. The page's probe loaded at 105 s and didn't seek, and
+    the engine code is shared, so it is likely not native-only (unverified).
+  - **Not built this round**: Linux and the Apple targets; their dialog specs are covered by the tests.

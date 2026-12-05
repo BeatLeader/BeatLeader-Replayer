@@ -66,6 +66,9 @@ impl ObjectKind {
     }
 }
 
+/// Player::set_hidden_objects' bit for every potentially interactable wall.
+pub const INTERACTABLE_WALLS: u32 = 256;
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum ZenWalls {
     /// The game's Zen Mode.
@@ -73,16 +76,23 @@ pub enum ZenWalls {
     NoWalls = 0,
     Decor = 1,
     All = 2,
+    NonInteractable = 3,
 }
 
 impl ZenWalls {
-    const ALL: [ZenWalls; 3] = [ZenWalls::NoWalls, ZenWalls::Decor, ZenWalls::All];
+    const ALL: [ZenWalls; 4] = [
+        ZenWalls::NoWalls,
+        ZenWalls::Decor,
+        ZenWalls::All,
+        ZenWalls::NonInteractable,
+    ];
 
     pub fn as_str(self) -> &'static str {
         match self {
             ZenWalls::NoWalls => "none",
             ZenWalls::Decor => "decor",
             ZenWalls::All => "all",
+            ZenWalls::NonInteractable => "nonInteractable",
         }
     }
 
@@ -92,12 +102,52 @@ impl ZenWalls {
             .find(|walls| walls.as_str() == name)
     }
 
+    /// A link's spelling: any case.
+    pub fn from_link(name: &str) -> Option<ZenWalls> {
+        let name = name.to_lowercase();
+        ZenWalls::ALL
+            .into_iter()
+            .find(|walls| walls.as_str().to_lowercase() == name)
+    }
+
     pub fn of_setting(value: Option<&str>) -> ZenWalls {
         value.and_then(ZenWalls::from_name).unwrap_or_default()
     }
 
     pub fn code(self) -> u32 {
         self as u32
+    }
+}
+
+/// The lightshowMode setting.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum LightshowMode {
+    #[default]
+    Full,
+    /// The environment alone: no gameplay objects, HUD, hit sounds or hit scores.
+    LightshowOnly,
+}
+
+impl LightshowMode {
+    pub const KEY: &'static str = "lightshowMode";
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            LightshowMode::Full => "full",
+            LightshowMode::LightshowOnly => "full-lightshow",
+        }
+    }
+
+    pub fn of_setting(value: Option<&str>) -> LightshowMode {
+        if value == Some(LightshowMode::LightshowOnly.as_str()) {
+            LightshowMode::LightshowOnly
+        } else {
+            LightshowMode::Full
+        }
+    }
+
+    pub fn is_lightshow_only(self) -> bool {
+        self == LightshowMode::LightshowOnly
     }
 }
 
@@ -131,8 +181,7 @@ pub fn view_of(params: &Params) -> View {
         .get("hud")
         .filter(|hud| !js_trim(hud).is_empty())
         .map(is_on);
-    let zen_walls =
-        ZenWalls::from_name(&js_trim(params.get("zenWalls").unwrap_or("")).to_lowercase());
+    let zen_walls = ZenWalls::from_link(js_trim(params.get("zenWalls").unwrap_or("")));
     View {
         zen: params.get("zen").is_some_and(is_on),
         zen_walls,
@@ -182,8 +231,27 @@ fn hidden_kinds(get: &dyn Fn(&str) -> Option<Json>) -> impl Iterator<Item = Obje
         .filter(move |kind| get(kind.setting_key()) == Some(Json::Bool(false)))
 }
 
+const LIGHTSHOW_HIDDEN: [ObjectKind; 6] = [
+    ObjectKind::Notes,
+    ObjectKind::Bombs,
+    ObjectKind::Chains,
+    ObjectKind::Arcs,
+    ObjectKind::Sabers,
+    ObjectKind::Headset,
+];
+
 pub fn hidden_mask(get: &dyn Fn(&str) -> Option<Json>) -> u32 {
-    hidden_kinds(get).fold(0, |mask, kind| mask | kind.hidden_bit())
+    let mask = hidden_kinds(get).fold(0, |mask, kind| mask | kind.hidden_bit());
+    let mode = get(LightshowMode::KEY);
+    if LightshowMode::of_setting(mode.as_ref().and_then(Json::as_str)).is_lightshow_only() {
+        LIGHTSHOW_HIDDEN
+            .iter()
+            .fold(mask | INTERACTABLE_WALLS, |mask, kind| {
+                mask | kind.hidden_bit()
+            })
+    } else {
+        mask
+    }
 }
 
 pub fn hidden_names(get: &dyn Fn(&str) -> Option<Json>) -> Vec<&'static str> {

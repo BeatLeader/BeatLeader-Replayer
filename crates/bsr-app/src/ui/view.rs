@@ -116,6 +116,7 @@ pub struct View {
     /// The Environment row's "map" option and title; None: the page's markup.
     pub environment: Option<bsr_shell_play::environment::EnvironmentLabel>,
     pub reesabers: Option<std::sync::Arc<crate::app::reesabers::ReeView>>,
+    pub custom_models: Vec<crate::app::custom_models::CustomModelView>,
     pub account: crate::app::account::AccountView,
     /// ?live=: the pill, the channel's card, the chat.
     pub live: Option<crate::app::live::LiveUi>,

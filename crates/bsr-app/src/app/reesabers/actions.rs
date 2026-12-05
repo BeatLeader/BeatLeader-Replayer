@@ -1,4 +1,4 @@
-//! The Sabers tab's asks.
+//! The ReeSabers sub-tabs' asks.
 
 use bsr_shell_core::json::Json;
 use bsr_shell_core::query::Params;
@@ -50,9 +50,9 @@ impl App {
                 file_id,
                 lists,
             } => self.reesabers_add(&record, cover, file_id, &lists),
-            ReeAction::Browse(browse) => {
-                self.reesabers.browse = browse;
-                self.reesabers_search();
+            ReeAction::Browse(scope, browse) => {
+                self.reesabers.browsers[scope.index()].browse = browse;
+                self.reesabers_search(scope);
             }
             ReeAction::CopyLink => self.reesabers_copy_link(),
             ReeAction::SaveProfile => self.reesabers_profile_save(),
