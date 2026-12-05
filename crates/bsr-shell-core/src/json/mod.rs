@@ -164,4 +164,13 @@ mod tests {
         );
         assert!(parse("01").is_err() && parse("[1,]").is_err() && parse("{\"a\":1} x").is_err());
     }
+
+    #[test]
+    fn unicode_escapes_take_four_hex_digits() {
+        assert_eq!(parse(r#""A""#), Ok(Json::str("A")));
+        assert_eq!(parse(r#""😀""#), Ok(Json::str("😀")));
+        for text in [r#""\u+041""#, r#""\u-041""#, r#""\u 041""#, r#""\u004G""#] {
+            assert!(parse(text).is_err(), "{text}");
+        }
+    }
 }

@@ -15,11 +15,13 @@ use crate::audio::SongPiece;
 use crate::net::{Cache, Net};
 
 mod downloads;
+mod live;
 mod map;
 mod replay_stream;
 mod replies;
 mod source;
 
+pub use live::LiveMap;
 pub use map::find_file;
 pub use source::{local_source, source_of_text, PreviewMap, Source};
 
@@ -149,6 +151,8 @@ pub struct Loader {
     /// Player::stage_focus. `now`: the song's time (the replay is ready a few seconds past it).
     pub staged: bool,
     pub now: Option<f64>,
+    /// The score's watch counts for the logged-in viewer (GET /watched/<id>).
+    pub count_watch: bool,
 }
 
 /// The previous loader's map state a map-view switch takes over: nothing is fetched again.
@@ -251,6 +255,7 @@ impl Loader {
             zen_hold: false,
             staged: false,
             now: None,
+            count_watch: false,
         }
     }
 
@@ -390,8 +395,9 @@ impl Loader {
         let mut l = Loader::blank(&source);
         player.reset("", "");
         match source {
-            // App::open opens a playlist's panel instead.
+            // App::open opens a playlist's panel or the live view instead.
             Source::Playlist(_) => l.fail("a playlist is not a load"),
+            Source::Live(_) => l.fail("a live stream is not a load"),
             Source::Score(id) | Source::MapScore { score_id: id, .. } => l.request_score(net, &id),
             Source::Link(link) => {
                 let url = if is_url(&link) {

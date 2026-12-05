@@ -6,6 +6,7 @@
 mod actions;
 mod module;
 mod portal;
+mod profile;
 mod view;
 
 use std::path::PathBuf;
@@ -23,6 +24,7 @@ use super::App;
 use crate::app::setting_keys as keys;
 use module::{Calls, Job};
 
+pub use profile::{ProfileSetup, ProfileUser, ProfileView};
 pub use view::{Browse, CardView, FileView, PresetSort, ReeAction, ReeView, PAGE_SIZE};
 
 const APPLY_DELAY: Duration = Duration::from_millis(120);
@@ -108,6 +110,7 @@ pub(super) struct ReeSabersState {
     message: Option<(String, bool)>,
     serial: u64,
     view: Option<(u64, Arc<ReeView>)>,
+    profile: profile::Profile,
 }
 
 impl App {

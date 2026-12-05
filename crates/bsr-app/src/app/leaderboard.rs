@@ -123,6 +123,39 @@ impl BoardScore {
 }
 
 impl App {
+    fn request_board_id(&mut self, hash: &str, difficulty: &str, mode: &str) {
+        let url = format!(
+            "{}/leaderboard/{}/{}/{}",
+            sources::api_url("replayx.beatleader.com"),
+            encode_component(hash),
+            encode_component(difficulty),
+            encode_component(mode)
+        );
+        let key = format!("{hash}|{difficulty}|{mode}");
+        let request = self.net.get(&url, Cache::Mutable, false);
+        self.leaderboards
+            .requests
+            .push((request, Request::Id(key.clone())));
+        let now = self.ms();
+        self.leaderboards.ids.insert(key, (now, BoardId::Loading));
+    }
+
+    /// A difficulty's leaderboard id from the map view's lookups, asked for once when there is none.
+    pub(super) fn board_id(&mut self, hash: &str, difficulty: &str, mode: &str) -> Option<String> {
+        match self
+            .leaderboards
+            .ids
+            .get(&format!("{hash}|{difficulty}|{mode}"))
+        {
+            Some((_, BoardId::Found(id))) => id.clone(),
+            Some(_) => None,
+            None => {
+                self.request_board_id(hash, difficulty, mode);
+                None
+            }
+        }
+    }
+
     /// The shown difficulty's leaderboard id, then `page`, unless in memory (5 minutes).
     pub(super) fn leaderboard_want(&mut self, page: u32) {
         let Some((Some(hash), difficulty, mode)) = self.map_view_target() else {
@@ -141,17 +174,7 @@ impl App {
             .iter()
             .any(|(_, r)| matches!(r, Request::Id(k) if *k == key));
         if !fresh_id && !id_asked {
-            let url = format!(
-                "{api}/leaderboard/{}/{}/{}",
-                encode_component(&hash),
-                encode_component(&difficulty),
-                encode_component(&mode)
-            );
-            let request = self.net.get(&url, Cache::Mutable, false);
-            self.leaderboards
-                .requests
-                .push((request, Request::Id(key.clone())));
-            self.leaderboards.ids.insert(key, (now, BoardId::Loading));
+            self.request_board_id(&hash, &difficulty, &mode);
             return;
         }
         let Some((_, BoardId::Found(Some(id)))) = self.leaderboards.ids.get(&key) else {

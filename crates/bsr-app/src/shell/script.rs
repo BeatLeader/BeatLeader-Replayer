@@ -7,7 +7,7 @@ use winit::keyboard::KeyCode;
 
 use crate::cli::home_path;
 use crate::platform::{FileDialog, TRAITS};
-use crate::ui::{NotesChoice, Popover, RandomAction, ReeScript, Tab};
+use crate::ui::{LiveScript, NotesChoice, Popover, RandomAction, ReeScript, Tab};
 
 /// A --ui-script entry: an action at seconds since the window opened.
 #[derive(Clone)]
@@ -27,6 +27,7 @@ impl ScriptStep {
 #[derive(Clone)]
 pub(super) enum UiAction {
     Key(Option<KeyCode>),
+    Wheel(Option<[f64; 3]>),
     Device(DeviceAction),
     ContextMenu(Option<[f32; 2]>),
     CopyLink { with_time: bool, with_camera: bool },
@@ -67,6 +68,10 @@ pub(super) enum UiAction {
     MapsWip(bool),
     MapsFilter(String),
     MyMap(usize),
+    PlaylistPicker,
+    PlaylistStep(i32),
+    PlaylistInfo,
+    Live(Option<LiveScript>),
     X11Keys(String),
     Window(WindowChange),
     Exit,
@@ -150,6 +155,7 @@ fn key_code(name: &str) -> Option<KeyCode> {
         "I" => KeyCode::KeyI,
         "Minus" => KeyCode::Minus,
         "Equal" => KeyCode::Equal,
+        "C" => KeyCode::KeyC,
         _ => return None,
     })
 }
@@ -199,6 +205,11 @@ impl UiAction {
             }),
             "picker" if arg != "dismiss" => UiAction::PickerOpen(arg != "0"),
             "move" => UiAction::MoveCursor(pair(arg)),
+            // wheel:<x>,<y>,<lines> in points; lines > 0: the wheel up
+            "wheel" => {
+                let v: Vec<f64> = numbers(arg);
+                UiAction::Wheel((v.len() == 3).then(|| [v[0], v[1], v[2]]))
+            }
             "play" | "pause" => UiAction::TogglePlay,
             "seek" => UiAction::Seek(arg.parse().unwrap_or(0.0)),
             "pass" => UiAction::PassThrough(arg == "1"),
@@ -242,6 +253,14 @@ impl UiAction {
             "wip" => UiAction::MapsWip(arg == "1"),
             "filter" => UiAction::MapsFilter(arg.to_owned()),
             "mymap" => UiAction::MyMap(arg.parse().unwrap_or(0)),
+            // The playlist: plpicker ("Add to playlist" for the playing load), plstep:<1|-1>, plinfo (its info form)
+            "plpicker" => UiAction::PlaylistPicker,
+            "plstep" => UiAction::PlaylistStep(arg.parse().unwrap_or(1)),
+            "plinfo" => UiAction::PlaylistInfo,
+            // the live chat: live:type:<text>, live:send, live:tab:<chat|queue|about>, live:mod, live:picker, live:vote:<n>,
+            // live:actions:<n>, live:user:<n>, live:close, live:reply:<n>, live:pick:<n>, live:poll, live:command,
+            // live:about, live:board, live:up
+            "live" => UiAction::Live(arg.parse().ok()),
             // Key presses the app sends to its own X11 window, delivered by winit as real ones (xkey:ctrl+v, ...).
             "xkey" if TRAITS.x11_key_injection => UiAction::X11Keys(arg.to_owned()),
             "window" => UiAction::Window(match arg {
@@ -315,6 +334,7 @@ impl DialogButton {
             "ImportHsv" => FileDialog::ImportHsv,
             "OpenPlaylist" => FileDialog::OpenPlaylist,
             "HitSound" => FileDialog::HitSound,
+            "EmoteImage" => FileDialog::EmoteImage,
             "Folder" => return DialogButton::MapsFolder,
             "ExportHsv" => return DialogButton::HsvExport,
             other => return DialogButton::Unknown(other.to_owned()),
@@ -345,5 +365,13 @@ mod tests {
         } else {
             assert!(matches!(dismiss, UiAction::Unknown));
         }
+    }
+
+    #[test]
+    fn playlist_steps() {
+        assert!(matches!(action("plpicker"), UiAction::PlaylistPicker));
+        assert!(matches!(action("plstep:-1"), UiAction::PlaylistStep(-1)));
+        assert!(matches!(action("plstep:1"), UiAction::PlaylistStep(1)));
+        assert!(matches!(action("plinfo"), UiAction::PlaylistInfo));
     }
 }

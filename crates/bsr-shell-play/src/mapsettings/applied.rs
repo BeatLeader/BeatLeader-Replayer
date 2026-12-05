@@ -1,5 +1,5 @@
 use bsr_shell_core::json::Json;
-use bsr_shell_core::number::js_parse_int;
+use bsr_shell_core::number::{js_parse_int, js_round, js_trim};
 use bsr_shell_core::query::ZenWalls;
 
 pub(super) struct Invalid;
@@ -18,7 +18,7 @@ fn as_bool(value: &Json, strings: bool) -> Result<bool, Invalid> {
     match value {
         Json::Bool(b) => Ok(*b),
         _ if finite(value).is_some() => Ok(finite(value) != Some(0.0)),
-        Json::Str(text) if strings => match text.trim().to_lowercase().as_str() {
+        Json::Str(text) if strings => match js_trim(text).to_lowercase().as_str() {
             "true" => Ok(true),
             "false" => Ok(false),
             _ => Err(Invalid),
@@ -33,15 +33,15 @@ fn as_int(value: &Json, strings: bool) -> Result<f64, Invalid> {
         Json::Bool(b) => Ok(if *b { 1.0 } else { 0.0 }),
         _ if finite(value).is_some() => {
             let n = finite(value).unwrap();
-            let rounded = (n + 0.5).floor();
+            let rounded = js_round(n);
             Ok(if (n % 1.0).abs() == 0.5 {
-                2.0 * (n / 2.0 + 0.5).floor()
+                2.0 * js_round(n / 2.0)
             } else {
                 rounded
             })
         }
         Json::Str(text) if strings => {
-            let trimmed = text.trim();
+            let trimmed = js_trim(text);
             let digits = trimmed.strip_prefix(['+', '-']).unwrap_or(trimmed);
             if !digits.is_empty() && digits.bytes().all(|b| b.is_ascii_digit()) {
                 Ok(js_parse_int(trimmed, 10))
@@ -290,5 +290,15 @@ mod tests {
         assert_eq!(as_int(&Json::Num(3.5), false).ok(), Some(4.0));
         assert_eq!(as_int(&Json::Num(-2.5), false).ok(), Some(-2.0));
         assert_eq!(as_int(&Json::Num(1.4), false).ok(), Some(1.0));
+        let int_bits = |n: f64| as_int(&Json::Num(n), false).ok().map(f64::to_bits);
+        for (n, expected) in [
+            (0.49999999999999994, 0.0),
+            (4503599627370497.0, 4503599627370497.0),
+            (-4503599627370497.0, -4503599627370497.0),
+            (-0.5, -0.0),
+            (-0.4, -0.0),
+        ] {
+            assert_eq!(int_bits(n), Some(f64::to_bits(expected)), "{n}");
+        }
     }
 }

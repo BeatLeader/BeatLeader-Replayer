@@ -390,3 +390,19 @@ fn composes_the_hand_built_tabs() {
             && keys(map).contains("\"mapBookmarks\"")
     );
 }
+
+#[test]
+fn timeline_offers_the_centred_time() {
+    let defaults = bsr_shell_core::settings::defaults(true);
+    let is_setting = |k: &str| defaults.iter().any(|(d, _)| d == k);
+    let panes = super::parse(super::INDEX_HTML, &is_setting);
+    let timeline = panes
+        .iter()
+        .find(|p| p.tab == super::Tab::Timeline)
+        .unwrap();
+    assert!(timeline.items.iter().any(|i| matches!(
+        i,
+        super::Item::Row { label: "Time in the middle", controls, .. }
+            if matches!(controls.as_slice(), [super::Control::Check("barCenterTime")])
+    )));
+}

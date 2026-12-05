@@ -1,7 +1,7 @@
 use bsr_shell_core::json::Json;
-use bsr_shell_core::number::{js_round, js_to_fixed};
+use bsr_shell_core::number::{js_max, js_min, js_round, js_to_fixed};
 
-use super::js::{js_max, js_min, to_number};
+use super::js::to_number;
 use super::text::{parse, Item, TokenSet};
 use crate::hsv::{Details, Gameplay};
 
@@ -39,7 +39,7 @@ pub fn sample_at(total: f64, gameplay: Gameplay, time_dependence: f64) -> Detail
         30.0
     };
     let max = 70.0 + 15.0 + max_after;
-    let total = js_round(total).clamp(0.0, max);
+    let total = js_max(0.0, js_min(max, js_round(total)));
     let center = js_round(total * 15.0 / max);
     let after = js_round(total * max_after / max);
     sample_details(
@@ -73,7 +73,7 @@ pub fn sample_details(
     } else {
         before + center + after
     };
-    let z = time_dependence.clamp(0.0, 0.99);
+    let z = js_min(0.99, js_max(0.0, time_dependence));
     let r = (1.0 - z * z).sqrt();
     Details {
         gameplay: Some(gameplay),

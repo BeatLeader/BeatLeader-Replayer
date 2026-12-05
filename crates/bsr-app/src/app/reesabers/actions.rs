@@ -13,7 +13,7 @@ use crate::app::App;
 const KEPT: &str = "Kept as your setup.";
 
 impl App {
-    fn reesabers_save_mine(&mut self, setup: &Setup) {
+    pub(super) fn reesabers_save_mine(&mut self, setup: &Setup) {
         self.set(keys::REESABERS_SETUP, setup.to_json());
     }
 
@@ -21,7 +21,7 @@ impl App {
         self.set(keys::REESABERS_SOURCE, Json::str(Source::Mine.as_str()));
     }
 
-    fn reesabers_say(&mut self, text: &str, error: bool) {
+    pub(super) fn reesabers_say(&mut self, text: &str, error: bool) {
         self.reesabers.message = Some((text.to_owned(), error));
         self.reesabers.serial += 1;
     }
@@ -55,19 +55,13 @@ impl App {
                 self.reesabers_search();
             }
             ReeAction::CopyLink => self.reesabers_copy_link(),
-            ReeAction::SaveOnWeb => {
-                let url = format!(
-                    "{PAGE_URL}?reesetup={}",
-                    rs::encode_setup(&self.reesabers_mine())
-                );
-                crate::platform::open_url(&url);
-                self.event("reesabersSaveOnWeb", json!({"url": url}));
-                self.reesabers_say("The page opened with your setup: there, Keep it as mine, then Save to my profile.", false);
-            }
+            ReeAction::SaveProfile => self.reesabers_profile_save(),
+            ReeAction::LoadProfile => self.reesabers_profile_load(),
+            ReeAction::RemoveProfile => self.reesabers_profile_remove(),
         }
     }
 
-    fn reesabers_keep(&mut self, setup: &Setup) {
+    pub(super) fn reesabers_keep(&mut self, setup: &Setup) {
         self.reesabers_save_mine(setup);
         self.reesabers_show_mine();
         self.reesabers_say(KEPT, false);

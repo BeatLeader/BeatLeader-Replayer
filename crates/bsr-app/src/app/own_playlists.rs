@@ -250,7 +250,7 @@ impl App {
     }
 
     /// What "Add to playlist" adds for the current load.
-    pub(super) fn add_target_current(&self) -> Option<AddTarget> {
+    pub(crate) fn add_target_current(&self) -> Option<AddTarget> {
         let l = self.load.as_ref()?;
         let hash = l.loader.map_hash.clone().or_else(|| self.map_view_hash())?;
         let session = l.loader.session.as_ref();

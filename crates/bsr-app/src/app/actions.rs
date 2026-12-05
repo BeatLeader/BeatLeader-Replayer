@@ -81,16 +81,26 @@ impl App {
                 None => self.notify("Not a BeatLeader playlist id or link", Some(Icon::ListUl)),
             },
             A::PlaylistOpenFile { path, own } => self.playlist_open_file(&path, own),
-            A::PlaylistPlay(index, key) => self.playlist_play(index, key),
-            A::PlaylistStep(direction) => self.playlist_go(direction),
+            A::PlaylistPlay(index, key) => {
+                self.playlist.autoplaying = false;
+                self.playlist_play(index, key);
+            }
+            A::PlaylistStep(direction) => {
+                self.playlist.autoplaying = false;
+                self.playlist_go(direction);
+            }
             A::PlaylistClose => self.playlist_close(),
             A::PlaylistAdd { file, new, target } => self.playlist_add(file, new, &target),
             A::PlaylistAddFolder { file, new, dir } => self.playlist_add_folder(file, new, &dir),
             A::PlaylistRemove(index) => self.playlist_remove(index),
+            A::PlaylistEdit(edit) => self.playlist_edit(edit),
+            A::Picker(action) => self.playlist_picker_action(action),
             A::CacheCap(mb) => self.set_cache_cap(mb),
             A::ClearMapsFolder => self.clear_maps_folder(),
             A::ProfileColor(index, value) => self.profile_color(index, value),
             A::ResetColors => self.reset_colors(),
+            A::Account(action) => self.account_action(action),
+            A::HsvServer(action) => self.hsv_server_action(action),
             // main.rs relaunches.
             A::ReloadNoVivify | A::Reload => {}
             A::MapsRefresh => self.refresh_my_maps(),
@@ -109,6 +119,14 @@ impl App {
             A::Ree(action) => self.reesabers_action(action),
             A::OpenMap(dir) => {
                 self.open_query(Source::preview(PreviewMap::Folder(dir)), &Params::default())
+            }
+            A::LiveGo => self.go_live(),
+            A::LiveChat => self.live_chat_toggle(),
+            A::Live(action) => self.live_action(action),
+            A::OpenChatLink(url) => {
+                if url.starts_with("https://") || url.starts_with("http://") {
+                    crate::platform::open_url(&url);
+                }
             }
         }
         true

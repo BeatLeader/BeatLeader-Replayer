@@ -13,10 +13,13 @@ mod fetch;
 pub(crate) mod json;
 mod shared;
 mod stream;
+mod transport;
 pub(crate) mod uri;
 
 pub use stream::{Opener, Stream};
+pub(crate) use transport::AgentTransport;
 
+use crate::account::HttpRequest;
 use fetch::{cache_name, run, write_atomic};
 use shared::Shared;
 
@@ -47,6 +50,8 @@ struct Job {
     target: Target,
     cache: Cache,
     gunzip: bool,
+    /// An API call with its method and body; its target is the URL.
+    call: Option<HttpRequest>,
 }
 
 #[derive(Debug)]
@@ -65,6 +70,8 @@ pub struct Reply {
 pub struct Failure {
     pub status: Option<u16>,
     pub message: String,
+    /// An API call's error answer.
+    pub body: Vec<u8>,
 }
 
 impl std::fmt::Display for Failure {
@@ -169,6 +176,7 @@ impl Net {
             target: Target::Url(url.to_owned()),
             cache,
             gunzip: false,
+            call: None,
         };
         let _ = std::thread::Builder::new()
             .name("net aside".into())
@@ -207,14 +215,31 @@ impl Net {
     }
 
     pub fn get(&mut self, url: &str, cache: Cache, gunzip: bool) -> u64 {
-        self.send(Target::Url(url.to_owned()), cache, gunzip)
+        self.send(Target::Url(url.to_owned()), cache, gunzip, None)
     }
 
     pub fn file(&mut self, path: &Path, gunzip: bool) -> u64 {
-        self.send(Target::File(path.to_owned()), Cache::None, gunzip)
+        self.send(Target::File(path.to_owned()), Cache::None, gunzip, None)
     }
 
-    fn send(&mut self, target: Target, cache: Cache, gunzip: bool) -> u64 {
+    /// An API call, never cached; BeatLeader's login endpoints get the access token.
+    pub(crate) fn call(&mut self, request: HttpRequest) -> u64 {
+        let target = Target::Url(request.url.clone());
+        self.send(target, Cache::None, false, Some(request))
+    }
+
+    /// The API answers kept in memory: they were another login's.
+    pub(crate) fn forget_answers(&self) {
+        self.shared.memory.lock().unwrap().clear();
+    }
+
+    fn send(
+        &mut self,
+        target: Target,
+        cache: Cache,
+        gunzip: bool,
+        call: Option<HttpRequest>,
+    ) -> u64 {
         let id = self.next;
         self.next += 1;
         let _ = self.tx.as_ref().unwrap().send(Job {
@@ -222,6 +247,7 @@ impl Net {
             target,
             cache,
             gunzip,
+            call,
         });
         id
     }

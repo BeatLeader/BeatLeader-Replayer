@@ -1,5 +1,7 @@
+use std::str::FromStr;
+
 use bsr_shell_core::json::{self, obj_set, Json};
-use bsr_shell_core::number::{js_number, js_parse_float};
+use bsr_shell_core::number::{js_number, js_parse_float, js_trim};
 use bsr_shell_core::query::parse_playlist_id;
 
 use crate::js::{text_or_empty, truthy_text};
@@ -36,10 +38,75 @@ impl ReplayType {
     }
 
     fn from_name(name: &str) -> Option<ReplayType> {
-        let name = name.to_lowercase();
+        name.to_lowercase().parse().ok()
+    }
+}
+
+#[derive(Debug)]
+pub struct UnknownReplayType;
+
+impl FromStr for ReplayType {
+    type Err = UnknownReplayType;
+
+    fn from_str(name: &str) -> Result<ReplayType, UnknownReplayType> {
         ReplayType::ALL
             .into_iter()
             .find(|replay_type| replay_type.as_str() == name)
+            .ok_or(UnknownReplayType)
+    }
+}
+
+/// playlistPick: which score of a map's board plays.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum ScorePick {
+    #[default]
+    NoMods,
+    Top,
+    /// The logged-in viewer's own.
+    Player,
+}
+
+impl ScorePick {
+    pub const ALL: [ScorePick; 3] = [ScorePick::NoMods, ScorePick::Top, ScorePick::Player];
+    pub const TITLE: &'static str = "Which score to watch on each map";
+
+    pub fn as_str(self) -> &'static str {
+        match self {
+            ScorePick::NoMods => "nomods",
+            ScorePick::Top => "top",
+            ScorePick::Player => "player",
+        }
+    }
+
+    pub fn label(self) -> &'static str {
+        match self {
+            ScorePick::NoMods => "Top score without modifiers",
+            ScorePick::Top => "Top score",
+            ScorePick::Player => "My score",
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct UnknownScorePick;
+
+impl FromStr for ScorePick {
+    type Err = UnknownScorePick;
+
+    fn from_str(name: &str) -> Result<ScorePick, UnknownScorePick> {
+        ScorePick::ALL
+            .into_iter()
+            .find(|pick| pick.as_str() == name)
+            .ok_or(UnknownScorePick)
+    }
+}
+
+/// A step that could not load a map's scores; "My score" asked for while logged out is a 400.
+pub fn scores_failed_message(status: Option<u16>, pick: &str) -> &'static str {
+    if status == Some(400) && pick == ScorePick::Player.as_str() {
+        "Log in on BeatLeader to watch your own scores."
+    } else {
+        "Couldn't load the scores for this map."
     }
 }
 
@@ -114,7 +181,7 @@ fn replay_item(item: &Json, id: usize) -> Option<ReplayItem> {
     }
     let id_text = match item.get("id") {
         None | Some(Json::Null) => String::new(),
-        Some(value) => value.to_js_string().trim().to_owned(),
+        Some(value) => js_trim(&value.to_js_string()).to_owned(),
     };
     if !is_integer_text(&id_text) {
         return None;
@@ -124,7 +191,7 @@ fn replay_item(item: &Json, id: usize) -> Option<ReplayItem> {
     let replay = item
         .get("replayUrl")
         .and_then(Json::as_str)
-        .map(str::trim)
+        .map(js_trim)
         .filter(|url| {
             url.get(..8)
                 .is_some_and(|scheme| scheme.eq_ignore_ascii_case("https://"))
@@ -136,7 +203,7 @@ fn replay_item(item: &Json, id: usize) -> Option<ReplayItem> {
     let description = item
         .get("description")
         .and_then(Json::as_str)
-        .filter(|description| !description.trim().is_empty())
+        .filter(|description| !js_trim(description).is_empty())
         .map(|description| js_slice(description, DESCRIPTION_MAX_UNITS));
     let difficulty = item
         .get("difficulty")

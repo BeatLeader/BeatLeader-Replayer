@@ -286,6 +286,9 @@ impl Ui {
         if view.has_load && !self.open_box {
             self.over_scene(ui, screen, fade, view, s, actions);
         }
+        if let (Some(live), false) = (&view.live, self.open_box) {
+            self.live_overlays(ui, screen, fade, live, actions);
+        }
         if self.open_box {
             self.open_box_ui(ui, screen, view, actions);
         }
@@ -309,6 +312,7 @@ impl Ui {
         if self.help_open {
             self.help(ui, screen);
         }
+        self.playlist_picker_follow(actions);
         if self.playlist_picker.is_some() {
             self.playlist_picker(ui, screen, view, actions);
         }
@@ -325,7 +329,14 @@ impl Ui {
                 self.file_open_serial = None;
             }
         }
-        if !view.has_load {
+        // a live view before its first load shows its card, not the start page
+        if self.live_seen != view.live.is_some() {
+            self.live_seen = view.live.is_some();
+            if self.live_seen {
+                self.open_box = false;
+            }
+        }
+        if !view.has_load && view.live.is_none() {
             self.open_box = true;
         }
         if view.loaded {

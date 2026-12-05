@@ -1,3 +1,5 @@
+use crate::number::js_trim;
+
 /// URLSearchParams.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct Params(pub Vec<(String, String)>);
@@ -44,7 +46,7 @@ impl Params {
 
     pub(super) fn trimmed(&self, key: &str) -> Option<String> {
         self.get(key)
-            .map(str::trim)
+            .map(js_trim)
             .filter(|value| !value.is_empty())
             .map(str::to_owned)
     }

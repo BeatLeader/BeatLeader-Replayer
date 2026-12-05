@@ -5,7 +5,7 @@ mod vivify;
 pub use vivify::vivify_marks;
 
 use bsr_shell_core::json::{obj_get, obj_set, Json, Object};
-use bsr_shell_core::number::js_number;
+use bsr_shell_core::number::{js_number, js_string_to_number, js_trim};
 
 use applied::{Invalid, APPLIED};
 use labels::{lookup, not_applied, FIELD_NAMES, GROUP_NAMES, MOD_GROUPS, NO_SETTING};
@@ -120,11 +120,41 @@ pub fn skipped_lines(
 pub fn comparable_text(value: Option<&Json>) -> String {
     match value {
         None => "undefined".into(),
-        // isFinite(Number(v)), hex forms aside.
-        Some(Json::Str(text)) if !text.trim().is_empty() => match text.trim().parse::<f64>() {
-            Ok(n) if n.is_finite() => js_number(n),
-            _ => text.clone(),
-        },
+        Some(Json::Str(text)) if !js_trim(text).is_empty() => {
+            let n = js_string_to_number(text);
+            if n.is_finite() {
+                js_number(n)
+            } else {
+                text.clone()
+            }
+        }
         Some(value) => value.to_js_string(),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn comparable_text_as_number() {
+        for (text, expected) in [
+            ("0x10", "16"),
+            (" 0b11 ", "3"),
+            ("\u{feff}5", "5"),
+            ("\u{85}5", "\u{85}5"),
+            ("1e400", "1e400"),
+            ("", ""),
+            (" ", " "),
+            ("-0", "0"),
+            ("1.50", "1.5"),
+            ("abc", "abc"),
+        ] {
+            assert_eq!(
+                comparable_text(Some(&Json::str(text))),
+                expected,
+                "{text:?}"
+            );
+        }
     }
 }

@@ -1,4 +1,5 @@
 use bsr_shell_core::json::{self, Json};
+use bsr_shell_core::number::{js_max, js_min};
 
 pub const CONFIG_NAMES: [&str; 2] = ["cinema-video.json", "theater-video.json"];
 
@@ -15,7 +16,7 @@ pub(super) fn finite(value: Option<&Json>) -> Option<f64> {
 
 /// JS `Math.min(max, Math.max(min, value))`.
 pub(super) fn clamp(value: f64, min: f64, max: f64) -> f64 {
-    max.min(min.max(value))
+    js_min(max, js_max(min, value))
 }
 
 pub(super) fn is_present(value: Option<&Json>) -> bool {
@@ -72,4 +73,17 @@ pub fn user_offset(offsets: &Json, hash: Option<&str>) -> f64 {
     hash.map_or(0.0, |hash| {
         finite_or(offsets.get(&hash.to_uppercase()), 0.0)
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn clamp_as_javascript() {
+        assert!(clamp(f64::NAN, 0.0, 1.0).is_nan());
+        assert_eq!(clamp(5.0, 0.0, 1.0), 1.0);
+        assert_eq!(clamp(-0.0, 0.0, 1.0).to_bits(), 0);
+        assert_eq!(clamp(0.25, 0.0, 1.0), 0.25);
+    }
 }

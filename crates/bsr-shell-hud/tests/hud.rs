@@ -491,3 +491,37 @@ fn hud_updates() {
         }
     }
 }
+
+#[test]
+fn picks_only_whole_list_indexes() {
+    let custom = custom();
+    for (kind, ordinal, random, text) in [
+        (HitKind::Bad, 1.0, 0.0, Some("A<b>!</b>")),
+        (HitKind::Bad, 1.5, 0.0, None),
+        (HitKind::Bad, 0.5, 0.0, None),
+        (HitKind::Bad, -1.0, 0.0, None),
+        (HitKind::Bad, 3.0, 0.0, Some("A<b>!</b>")),
+        (HitKind::Bomb, 2.25, 0.0, None),
+        (HitKind::Miss, 0.0, f64::NAN, None),
+        (HitKind::Miss, 0.7, 0.5, Some("MISS 2")),
+        (HitKind::Miss, 0.0, 1.5, Some("<i>m3</i>")),
+    ] {
+        let display = hsv::pick_display(&custom, kind, true, ordinal, random);
+        assert_eq!(
+            display.and_then(|d| d.text.as_deref()),
+            text,
+            "{kind:?} {ordinal} {random}"
+        );
+    }
+}
+
+#[test]
+fn color_regex_skips_javascript_whitespace() {
+    let color = |text: &str| hsv::read_color(Some(&Json::str(text)));
+    assert_eq!(
+        color("[\u{a0}1,\u{3000}0.5, 0\u{2028}, 1\u{feff}]"),
+        [1.0, 0.5, 0.0, 1.0]
+    );
+    assert_eq!(color("[\u{85}1, 0, 0, 1]"), [0.0; 4]);
+    assert_eq!(color("[1,\u{180e}0, 0, 1]"), [0.0; 4]);
+}

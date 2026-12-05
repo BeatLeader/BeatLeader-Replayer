@@ -12,6 +12,10 @@ use crate::ui::Icon;
 impl App {
     /// `from`: the channel, for the log. False when refused.
     pub fn open_link(&mut self, text: &str, from: &str) -> bool {
+        if self.account_link(text) {
+            self.event("loginRedirect", json!({"from": from}));
+            return false;
+        }
         let parsed = {
             let data = &self.data;
             deeplink::parse(text, &|p| data.has_pack(p))
@@ -53,6 +57,9 @@ impl App {
         self.applier.query_jd = self.opts.jd;
         self.opts.whole = params.get("whole") == Some("1");
         self.opts.no_mirror = params.get("mirror") == Some("0");
+        self.opts.live_delay = params
+            .get("liveDelay")
+            .map(bsr_shell_core::number::js_parse_float);
         let camera = CameraParams::from_query(params);
         if camera.force_fpv.is_some() || camera.pose.iter().any(Option::is_some) {
             let (cameras, calls) = Cameras::new(&mut self.settings, &camera);
@@ -88,9 +95,10 @@ impl App {
         self.reesabers_link(params.get("reesetup"), params.get("reesaber"));
         let changed = self.settings.relayer();
         self.apply_changed(changed);
-        let Some(source) = link.load().and_then(Source::from_query) else {
+        let Some(load) = link.load() else {
             return;
         };
+        let source = Source::from_query(load);
         self.open_query(source.clone(), params);
         if let Some(playlist) = params
             .get("playlist")

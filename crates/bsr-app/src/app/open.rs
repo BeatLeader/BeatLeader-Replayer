@@ -40,6 +40,8 @@ impl Load {
             resume: false,
             score_id: None,
             song_note: None,
+            keep_canvas: false,
+            live: None,
         }
     }
 }
@@ -74,6 +76,12 @@ impl App {
             self.playlist_open(&id);
             return;
         }
+        if let Source::Live(channel) = &source {
+            let channel = channel.clone();
+            self.open_live(&channel);
+            return;
+        }
+        self.leave_live();
         self.drop_pending();
         self.playlist_note_open(&source);
         let mut cold_view = None;
@@ -96,6 +104,7 @@ impl App {
             _ => None,
         };
         let mut loader = Loader::new(source, &mut self.player, &mut self.net);
+        loader.count_watch = self.counts_watch();
         loader.mark("open");
         // A fresh Zen preview starts once the map's settings request is read (pump: start_zen).
         loader.zen_walls = (preview && self.zen).then(|| self.zen_walls_code());
@@ -124,7 +133,7 @@ impl App {
         }
     }
 
-    fn reset_for_new_load(&mut self, first: bool, preview: bool) {
+    pub(super) fn reset_for_new_load(&mut self, first: bool, preview: bool) {
         let calls = self.applier.new_load(&self.settings, first);
         self.dispatch(calls);
         self.hit_sounds.reset(&mut self.audio);
@@ -140,7 +149,14 @@ impl App {
         self.jump_new_load();
     }
 
-    fn plays_at_once(&self, first: bool) -> bool {
+    /// Not for a load that opened by itself, the game's view or an automated run (test runs would inflate BeatLeader's
+    /// view counts).
+    pub(super) fn counts_watch(&mut self) -> bool {
+        let auto = std::mem::take(&mut self.auto_load);
+        !auto && self.opts.interactive && !self.applier.game_view
+    }
+
+    pub(super) fn plays_at_once(&self, first: bool) -> bool {
         self.opts.held.is_some()
             || self.opts.play
             || (first && self.opts.time_param)
@@ -225,12 +241,21 @@ impl App {
 
     pub(super) fn start_playback(&mut self) {
         let held = self.opts.held.is_some();
+        let delay = self.live.as_ref().map_or(0.0, |l| l.delay);
         let Some(load) = &mut self.load else { return };
         if load.started || !load.ready {
             return;
         }
+        // a live load starts its delay behind the recording's newest frame as it is now
+        if let Some(live) = load.live.as_ref().filter(|_| !held) {
+            load.start_time = live.start_at(delay);
+        }
         if load.keep_song {
             load.started = true;
+            // a restarted live map the player kept: the song from the new recording's time
+            if load.live.is_some() && !held {
+                self.audio.seek(load.start_time);
+            }
             if load.swap && load.resume && !held {
                 self.audio.resume();
                 self.playing_since.get_or_insert(self.audio.now());

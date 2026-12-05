@@ -30,12 +30,12 @@ fn describe_replay(text: &str) -> Result<String, String> {
         }
         Ok(ReplayQuery::Link { .. }) => Ok("A replay file link — Enter to open".into()),
         Ok(ReplayQuery::Playlist { id }) => Ok(format!("BeatLeader playlist {id} — Enter to open")),
-        Ok(ReplayQuery::Page { load, .. }) => Ok(match load {
-            query::Load::Preview { .. } => "A map preview link — Enter to open".into(),
-            query::Load::PlayerScore { player_id, .. } => {
+        Ok(ReplayQuery::Page { load, .. }) => Ok(match Source::from_query(load) {
+            Source::Preview { .. } => "A map preview link — Enter to open".into(),
+            Source::PlayerScore { player_id, .. } => {
                 format!("The replay of player {player_id} on this map — Enter to open")
             }
-            query::Load::MapScore { score_id, .. } => {
+            Source::MapScore { score_id, .. } => {
                 format!("BeatLeader score {score_id} in the map view — Enter to open")
             }
             _ => "A replay player link (its time, speed and camera kept) — Enter to open".into(),
@@ -83,5 +83,13 @@ mod tests {
             .unwrap()
             .starts_with("BeatSaver map 3f2a1"));
         assert!(describe("not a thing at all", true).is_err());
+    }
+
+    #[test]
+    fn describes_live_streams_as_the_page() {
+        assert_eq!(
+            describe("https://replayx.beatleader.com/?live=abc", false).unwrap(),
+            "A replay player link (its time, speed and camera kept) — Enter to open"
+        );
     }
 }

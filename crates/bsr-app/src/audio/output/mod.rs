@@ -1,6 +1,6 @@
-//! The audio outputs: the default device through cpal (WASAPI shared mode on Windows), or a null device (`--audio null`)
-//! that renders on a thread paced by the clock, as the device would, and opens nothing. Either can record the mix
-//! (before the master gain) to a WAV file (`--mix-out`).
+//! The audio outputs: the default device through cpal (WASAPI shared mode on Windows, PulseAudio on Linux), or a null
+//! device (`--audio null`) that renders on a thread paced by the clock, as the device would, and opens nothing. Either
+//! can record the mix (before the master gain) to a WAV file (`--mix-out`).
 
 mod device;
 mod null;

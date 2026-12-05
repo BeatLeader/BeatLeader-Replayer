@@ -17,8 +17,9 @@ pub(crate) use self::fonts::{fallback_fonts, system_fonts};
 pub(crate) use self::gpu::SystemGpu;
 pub(crate) use self::panels::{file_dialog, pick_folder};
 pub(crate) use super::apple::{
-    bring_to_front, claim_instance, process_cpu_seconds, take_opened_files, take_opened_urls,
-    thread_cpu, MediaControls, VideoDecoder, GPU_BACKENDS, NO_VIDEO_DECODER,
+    bring_to_front, claim_instance, delete_login_secret, load_login_secret, process_cpu_seconds,
+    save_login_secret, take_opened_files, take_opened_urls, thread_cpu, MediaControls,
+    VideoDecoder, GPU_BACKENDS, NO_VIDEO_DECODER,
 };
 #[cfg(test)]
 pub(crate) use super::fallbacks::make_directory_junction;
@@ -29,7 +30,7 @@ pub(crate) use super::fallbacks::{
     post_memory_warning, prepare_audio_output, reduced_motion, request_orientation, surface_size,
     take_audio_pause_request, type_text, window_created,
 };
-pub(crate) use super::native_tls::tls_config;
+pub(crate) use super::native_tls::{tls_config, tls_stream};
 
 pub(crate) const TRAITS: Traits = Traits {
     command_key_is_super: true,

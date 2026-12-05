@@ -14,11 +14,15 @@ mod hsvpreview;
 mod icons;
 mod input;
 pub mod links;
+mod live;
 mod loadtext;
 pub mod mapview;
 mod overlays;
 mod pictures;
 mod playlist;
+mod playlist_head;
+mod playlist_picker;
+mod playlist_vote;
 mod reesabers;
 mod settings;
 mod start;
@@ -38,6 +42,7 @@ use dismiss::Places;
 pub use format::format_seconds;
 pub use icons::Icon;
 use icons::Icons;
+pub(crate) use live::LiveScript;
 pub use reesabers::ReeScript;
 pub use settings::banner::MapSettingsView;
 pub use settings::Tab;
@@ -100,6 +105,8 @@ pub struct Ui {
     banner_details: bool,
     pane_ms: Option<std::sync::Arc<MapSettingsView>>,
     pane_tab: Tab,
+    /// BeatLeader said who is logged in: the login's settings take changes.
+    pane_logged_in: bool,
     motion_checked: Option<(Instant, bool)>,
     env_tex: Vec<(u64, egui::TextureHandle, Option<egui::TextureHandle>)>,
     load_text: loadtext::LoadText,
@@ -108,8 +115,18 @@ pub struct Ui {
     hsv: hsv::HsvUi,
     pub reesabers: reesabers::ReeUi,
     gradient_open: Option<&'static str>,
-    playlist_picker: Option<(Option<AddTarget>, Option<std::path::PathBuf>)>,
+    playlist_picker: Option<playlist_picker::PickerTarget>,
+    /// The target the app's BeatLeader part was opened for.
+    playlist_picker_opened: Option<playlist_picker::PickerTarget>,
     playlist_picker_name: String,
+    playlist_picker_note: String,
+    playlist_picker_note_serial: u64,
+    playlist_picker_title: String,
+    playlist_picker_title_focus: bool,
+    /// The playlist's info form: its title and description as typed.
+    playlist_info: Option<(String, String)>,
+    playlist_info_wanted: bool,
+    playlist_vote_confirm: bool,
     playlist_link: String,
     add_base: Option<AddTarget>,
     seen_serial: u32,
@@ -117,6 +134,10 @@ pub struct Ui {
     reset_toast: Option<settings::ResetToast>,
     crash_vivify: bool,
     file_open_serial: Option<u32>,
+    effects: bsr_shell_play::mapview::EffectsButton,
+    live_pictures: live::Pictures,
+    live_chat: live::ChatUi,
+    live_seen: bool,
 }
 
 impl Ui {
@@ -211,6 +232,7 @@ impl Ui {
             banner_details: false,
             pane_ms: None,
             pane_tab: Tab::Player,
+            pane_logged_in: false,
             motion_checked: None,
             env_tex: Vec::new(),
             load_text: loadtext::LoadText::default(),
@@ -220,7 +242,15 @@ impl Ui {
             reesabers: reesabers::ReeUi::default(),
             gradient_open: None,
             playlist_picker: None,
+            playlist_picker_opened: None,
             playlist_picker_name: String::new(),
+            playlist_picker_note: String::new(),
+            playlist_picker_note_serial: 0,
+            playlist_picker_title: bsr_shell_library::playlist_picker::NEW_TITLE.into(),
+            playlist_picker_title_focus: false,
+            playlist_info: None,
+            playlist_info_wanted: false,
+            playlist_vote_confirm: false,
             playlist_link: String::new(),
             add_base: None,
             seen_serial: 0,
@@ -228,6 +258,10 @@ impl Ui {
             reset_toast: None,
             crash_vivify: false,
             file_open_serial: None,
+            effects: Default::default(),
+            live_pictures: Default::default(),
+            live_chat: Default::default(),
+            live_seen: false,
         })
     }
 }

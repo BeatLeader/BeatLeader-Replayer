@@ -1,7 +1,7 @@
 use bsr_shell_core::json::Json;
-use bsr_shell_core::number::js_round;
+use bsr_shell_core::number::{js_max, js_min, js_round};
 
-use super::js::{fixed_number, js_max, js_min, set, strict_equal, threshold, to_number};
+use super::js::{fixed_number, set, strict_equal, threshold, to_number};
 use crate::hsv;
 
 #[derive(Clone, Copy, Debug, PartialEq)]

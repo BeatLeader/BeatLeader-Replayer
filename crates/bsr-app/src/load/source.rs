@@ -9,6 +9,8 @@ use super::is_url;
 
 #[derive(Clone, Debug)]
 pub enum Source {
+    /// A player's live stream (its channel id); the live view makes its loads.
+    Live(String),
     Score(String),
     /// A .bsor URL or path: the map by the replay's hash.
     Link(String),
@@ -61,8 +63,9 @@ impl From<MapSource> for PreviewMap {
 }
 
 impl Source {
-    pub fn from_query(load: query::Load) -> Option<Source> {
-        Some(match load {
+    pub fn from_query(load: query::Load) -> Source {
+        match load {
+            query::Load::Live { player_id } => Source::Live(player_id),
             query::Load::Score { score_id, .. } => Source::Score(score_id),
             query::Load::Link { link, .. } => Source::Link(link),
             query::Load::Files { map, bsor } => Source::Files { map, bsor },
@@ -100,7 +103,7 @@ impl Source {
                 score_id,
                 map: source.into(),
             },
-        })
+        }
     }
 
     pub fn preview(map: PreviewMap) -> Source {
@@ -129,7 +132,7 @@ pub fn source_of_text(
     }
     if tab.is_none() && (text.starts_with('?') || (text.contains('=') && !text.contains("://"))) {
         *params = Params::parse(text);
-        return Ok(query::load_of(params).and_then(Source::from_query));
+        return Ok(query::load_of(params).map(Source::from_query));
     }
     if tab != Some(true) {
         match query::parse_replay_query(text) {
@@ -137,7 +140,7 @@ pub fn source_of_text(
             Ok(ReplayQuery::Link { link }) => return Ok(Some(Source::Link(link))),
             Ok(ReplayQuery::Page { query, load }) => {
                 *params = Params::parse(&query);
-                return Ok(Source::from_query(load));
+                return Ok(Some(Source::from_query(load)));
             }
             Ok(ReplayQuery::Playlist { id }) => return Ok(Some(Source::Playlist(id))),
             Err(e) if tab == Some(false) => return Err(format!("{text}: {e}")),
@@ -152,7 +155,7 @@ pub fn source_of_text(
         Ok(MapQuery::Leaderboard { id }) => Ok(preview(PreviewMap::Leaderboard(id))),
         Ok(MapQuery::Page { query, load }) => {
             *params = Params::parse(&query);
-            Ok(Source::from_query(load))
+            Ok(Some(Source::from_query(load)))
         }
         Err(e) => Err(format!("{text}: {e}")),
     }

@@ -135,6 +135,10 @@ impl App {
             keys,
             skipped,
             marks: marks.clone(),
+            environment_option: self
+                .environment_label
+                .as_ref()
+                .map(|(_, label)| label.option.clone()),
         }))
     }
 }

@@ -1,4 +1,5 @@
 use bsr_shell_core::json::{obj_remove, Json};
+use bsr_shell_core::number::js_trim;
 
 use super::js::white_region;
 use crate::hit_scores::BuiltinLook;
@@ -195,11 +196,12 @@ pub const MODES: [ModeCard; 6] = [
 ];
 
 pub fn config_id_of(text: &str) -> Option<String> {
-    let trimmed = text.trim();
+    let trimmed = js_trim(text);
     if !trimmed.is_empty() && trimmed.bytes().all(|c| c.is_ascii_digit()) {
         return Some(trimmed.to_owned());
     }
-    let lower = trimmed.to_lowercase();
+    // A non-unicode /i regex folds only ASCII against this pattern; the byte offsets stay the text's.
+    let lower = trimmed.to_ascii_lowercase();
     let digits = |from: usize| -> String {
         trimmed[from..]
             .chars()

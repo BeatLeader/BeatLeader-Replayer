@@ -1,4 +1,4 @@
-use bsr_shell_core::json::Json;
+use bsr_shell_core::json::{obj_get, obj_remove, obj_set, Json, Object};
 
 const CUSTOM_LEVEL_PREFIX: &str = "custom_level_";
 const HASH_LENGTH: usize = 40;
@@ -23,97 +23,75 @@ pub fn search_order(names: &[String], target: &str) -> Vec<usize> {
     order
 }
 
-/// Insertion-ordered, as a JS object's keys.
-type Pairs = Vec<(String, String)>;
-
-fn pair_value<'a>(pairs: &'a [(String, String)], key: &str) -> Option<&'a str> {
-    pairs
-        .iter()
-        .find(|(k, _)| k == key)
-        .map(|(_, value)| value.as_str())
+fn text_value<'a>(object: &'a [(String, Json)], key: &str) -> Option<&'a str> {
+    obj_get(object, key).and_then(Json::as_str)
 }
 
-fn set_pair(pairs: &mut Pairs, key: &str, value: &str) {
-    match pairs.iter_mut().find(|(k, _)| k == key) {
-        Some(pair) => pair.1 = value.to_owned(),
-        None => pairs.push((key.to_owned(), value.to_owned())),
-    }
-}
-
+/// Two JS objects: integer-like keys first, ascending, then the others in insertion order.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct HashCache {
-    folder_hashes: Pairs,
-    hash_folders: Pairs,
+    folder_hashes: Object,
+    hash_folders: Object,
     pub dirty: bool,
 }
 
 impl HashCache {
     pub fn from_json(json: Option<&Json>) -> HashCache {
-        let pairs = |key: &str| -> Pairs {
-            match json.and_then(|json| json.get(key)) {
-                Some(Json::Obj(object)) => object
-                    .iter()
-                    .filter_map(|(k, value)| {
-                        value.as_str().map(|value| (k.clone(), value.to_owned()))
-                    })
-                    .collect(),
-                _ => Vec::new(),
+        let texts = |key: &str| -> Object {
+            let mut texts = Object::new();
+            if let Some(Json::Obj(object)) = json.and_then(|json| json.get(key)) {
+                for (k, value) in object.iter().filter(|(_, value)| value.as_str().is_some()) {
+                    obj_set(&mut texts, k, value.clone());
+                }
             }
+            texts
         };
         HashCache {
-            folder_hashes: pairs("folderHashes"),
-            hash_folders: pairs("hashFolders"),
+            folder_hashes: texts("folderHashes"),
+            hash_folders: texts("hashFolders"),
             dirty: false,
         }
     }
 
     pub fn to_json(&self) -> Json {
-        let object = |pairs: &[(String, String)]| {
-            Json::Obj(
-                pairs
-                    .iter()
-                    .map(|(key, value)| (key.clone(), Json::str(value)))
-                    .collect(),
-            )
-        };
         Json::Obj(vec![
-            ("folderHashes".into(), object(&self.folder_hashes)),
-            ("hashFolders".into(), object(&self.hash_folders)),
+            ("folderHashes".into(), Json::Obj(self.folder_hashes.clone())),
+            ("hashFolders".into(), Json::Obj(self.hash_folders.clone())),
         ])
     }
 
     pub fn prune(&mut self, present: &dyn Fn(&str) -> bool) {
-        let gone: Pairs = self
+        let gone: Vec<(String, String)> = self
             .folder_hashes
             .iter()
             .filter(|(name, _)| !present(name))
-            .cloned()
+            .map(|(name, hash)| (name.clone(), hash.as_str().unwrap_or("").to_owned()))
             .collect();
         for (name, hash) in gone {
-            self.folder_hashes.retain(|(folder, _)| *folder != name);
-            if pair_value(&self.hash_folders, &hash) == Some(name.as_str()) {
-                self.hash_folders.retain(|(key, _)| *key != hash);
+            obj_remove(&mut self.folder_hashes, &name);
+            if text_value(&self.hash_folders, &hash) == Some(name.as_str()) {
+                obj_remove(&mut self.hash_folders, &hash);
             }
             self.dirty = true;
         }
     }
 
     pub fn folder_hash(&self, name_lower: &str) -> Option<&str> {
-        pair_value(&self.folder_hashes, name_lower)
+        text_value(&self.folder_hashes, name_lower)
     }
 
     pub fn folder_of(&self, hash: &str) -> Option<&str> {
-        pair_value(&self.hash_folders, hash)
+        text_value(&self.hash_folders, hash)
     }
 
     pub fn set(&mut self, name_lower: &str, hash: &str) {
         if let Some(previous) = self.folder_hash(name_lower).map(str::to_owned) {
             if self.folder_of(&previous) == Some(name_lower) {
-                self.hash_folders.retain(|(key, _)| *key != previous);
+                obj_remove(&mut self.hash_folders, &previous);
             }
         }
-        set_pair(&mut self.folder_hashes, name_lower, hash);
-        set_pair(&mut self.hash_folders, hash, name_lower);
+        obj_set(&mut self.folder_hashes, name_lower, Json::str(hash));
+        obj_set(&mut self.hash_folders, hash, Json::str(name_lower));
         self.dirty = true;
     }
 }
@@ -185,9 +163,27 @@ mod tests {
         pruned.prune(&|name| name == "a");
         assert_eq!(
             pruned.folder_hashes,
-            vec![("a".to_owned(), "h3".to_owned())]
+            vec![("a".to_owned(), Json::str("h3"))]
         );
         assert_eq!(pruned.folder_of("h2"), None);
         assert!(pruned.dirty);
+    }
+
+    #[test]
+    fn cache_keys_in_javascript_object_order() {
+        let mut cache = HashCache::default();
+        for (name, hash) in [
+            ("b song", "1111"),
+            ("10", "aaaa"),
+            ("2", "0042"),
+            ("a", "7"),
+            ("4294967295", "4294967294"),
+        ] {
+            cache.set(name, hash);
+        }
+        assert_eq!(
+            cache.to_json().stringify(),
+            r#"{"folderHashes":{"2":"0042","10":"aaaa","b song":"1111","a":"7","4294967295":"4294967294"},"hashFolders":{"7":"a","1111":"b song","4294967294":"4294967295","aaaa":"10","0042":"2"}}"#
+        );
     }
 }

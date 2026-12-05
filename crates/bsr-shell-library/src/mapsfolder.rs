@@ -1,4 +1,5 @@
 use bsr_shell_core::json::{self, Json};
+use bsr_shell_core::number::{is_js_whitespace, js_trim};
 
 use crate::js::{is_truthy, text_or_empty, truthy_text};
 
@@ -72,7 +73,7 @@ pub struct MapInfo {
 }
 
 fn parse_lenient(text: &str) -> Option<Json> {
-    let cleaned: String = text.trim().chars().filter(|&c| c != '\0').collect();
+    let cleaned: String = js_trim(text).chars().filter(|&c| c != '\0').collect();
     let start = if cleaned.starts_with('{') {
         0
     } else {
@@ -235,7 +236,10 @@ pub fn badges(info: &MapInfo) -> Badges {
 
 pub fn matches_filter(folder: &str, info: Option<&MapInfo>, query: &str) -> bool {
     let query = query.to_lowercase();
-    let words: Vec<&str> = query.split_whitespace().collect();
+    let words: Vec<&str> = query
+        .split(is_js_whitespace)
+        .filter(|word| !word.is_empty())
+        .collect();
     if words.is_empty() {
         return true;
     }

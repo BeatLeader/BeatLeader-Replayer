@@ -144,18 +144,27 @@ impl App {
         })
     }
 
-    /// Clamped to the song.
+    /// Clamped to the song; a live recording also to its delay behind the newest frame.
     pub fn seek(&mut self, t: f64) {
+        let live = self.load.as_ref().is_some_and(|l| l.live.is_some());
+        if self
+            .load
+            .as_ref()
+            .is_none_or(|l| l.loader.session.is_none())
+        {
+            return;
+        }
+        let t = if live { self.live_clamp_seek(t) } else { t };
         let duration = self.duration();
         let t = t.max(0.0).min(if duration > 0.0 {
             duration
         } else {
             f64::INFINITY
         });
-        let Some(load) = &mut self.load else { return };
-        if load.loader.session.is_none() {
-            return;
+        if live {
+            self.live_seeked(t);
         }
+        let Some(load) = &mut self.load else { return };
         load.finished = false;
         if !load.started {
             load.start_time = t;
@@ -178,6 +187,11 @@ impl App {
             self.start_playback();
             return;
         }
+        // the live clock's hold and Go live
+        if self.live_toggle_play() {
+            return;
+        }
+        let Some(load) = &mut self.load else { return };
         if load.finished {
             self.restart();
             return;

@@ -85,16 +85,17 @@ impl App {
             self.own_playlists = Some((Instant::now(), Arc::new(self.own_playlists())));
         }
         let own_playlists = self.own_playlists.as_ref().map(|o| o.1.clone());
+        let playlist_picker = self.playlist_picker_view();
         let add_target = self.add_target_current();
         let cache_cap_mb = self.cache_cap_mb();
         let profile_colors = self.applier.profile.clone();
         let profile_applies = self.applier.profile_applies(&self.settings);
-        // Not logged in: never the viewer's own replay.
         let profile_note = bsr_shell_play::settings_apply::profile_note(
             &self.settings,
             self.applier.game_view,
-            false,
+            self.own_replay(),
         );
+        let account = self.account_view();
         let diag = self.diag_line();
         let (vsync, present) = (self.vsync(), self.present_text.clone());
         self.assoc_tick();
@@ -105,6 +106,7 @@ impl App {
         let switching = self.pending.is_some();
         let reesabers = self.reesabers_view();
         let env_bg = self.env_shots.view();
+        let environment = self.environment_label();
         let common = View {
             pov,
             fullscreen,
@@ -116,6 +118,7 @@ impl App {
             hsv,
             playlist,
             own_playlists,
+            playlist_picker,
             cache_cap_mb,
             profile_colors,
             profile_applies,
@@ -129,10 +132,15 @@ impl App {
             hidden,
             stream,
             reesabers,
+            environment,
+            account,
             ..Default::default()
         };
         if self.load.is_none() {
-            return common;
+            return View {
+                live: self.live_ui(),
+                ..common
+            };
         }
         self.refresh_load_data();
         self.refresh_env_parts();
@@ -142,7 +150,21 @@ impl App {
             return common;
         };
         let has_session = load.loader.session.is_some();
-        let loading_text = loading_text(load);
+        let mut loading_text = loading_text(load).to_owned();
+        // a live load's own lines; the live clock holding the song is not PAUSED
+        if load.live.is_some() {
+            let failed = load.loader.failed.is_some();
+            if !has_session && !failed && !load.swap {
+                loading_text = self.live_loading_text().unwrap_or_default();
+            }
+            if let Some(hold) = self.live_hold_text().filter(|_| has_session) {
+                loading_text = hold;
+            }
+        }
+        let live = self.live_ui();
+        let Some(load) = &self.load else {
+            return common;
+        };
         let gesture_text =
             has_session && load.ready && !load.started && !load.gesture && self.opts.held.is_none();
         let (eye_tracking, tricks) = if has_session {
@@ -208,8 +230,9 @@ impl App {
             jump_distance: self.jump_view(),
             add_target,
             vivify_map: load.vivify_map && !self.opts.no_vivify,
-            loading_text: loading_text.to_owned(),
+            loading_text: loading_text.clone(),
             gesture_text,
+            live,
             camera: if loading_text.is_empty() && !gesture_text {
                 Vec::new()
             } else {
@@ -366,7 +389,8 @@ impl App {
         }
         if load.loader.session.is_some() {
             let status: ReplayStatus = player_state::parse(&self.player.replay_status());
-            if status.frames_complete == Some(false) {
+            // a live recording's frames never complete while it plays
+            if status.frames_complete == Some(false) && load.live.is_none() {
                 let received = status.frames_received.unwrap_or(0);
                 lines.push(match status.frame_count.filter(|c| *c > 0) {
                     Some(count) => format!("frames {received} / {count}"),

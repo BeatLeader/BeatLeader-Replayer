@@ -95,6 +95,7 @@ fn run_file_dialog(kind: FileDialog, name: &str) -> Vec<PathBuf> {
             FileDialog::OpenPlaylist => open(false, &[filter(w!("Playlists (*.bplist, *.bsorlist, *.json)"), w!("*.bplist;*.bsorlist;*.json"))], w!("Open a playlist")),
             FileDialog::HitSound => open(false, &[filter(w!("Sounds (*.mp3, *.wav, *.ogg)"), w!("*.mp3;*.wav;*.ogg"))], w!("Choose a hit sound")),
             FileDialog::ImportSettings => open(false, &[filter(w!("Settings (*.json)"), w!("*.json"))], w!("Import settings")),
+            FileDialog::EmoteImage => open(false, &[filter(w!("Images (*.png, *.gif, *.webp)"), w!("*.png;*.gif;*.webp"))], w!("Choose an emote image")),
             FileDialog::OpenReplays => open(true, &[filter(w!("Replays and maps (*.bsor, *.bsortemp, *.zip)"), w!("*.bsor;*.bsortemp;*.zip"))], w!("Open replay files (a .bsor and its map's .zip)")),
             FileDialog::StartReplays => open(true, &[filter(w!("Replays, map zips, playlists (*.bsor, *.bsortemp, *.zip, *.bplist, *.bsorlist)"), w!("*.bsor;*.bsortemp;*.zip;*.bplist;*.bsorlist")), map_folder], w!("Open a replay, a map or a playlist")),
             FileDialog::StartMaps => open(true, &[filter(w!("Map zips (*.zip)"), w!("*.zip")), map_folder], w!("Open a map")),

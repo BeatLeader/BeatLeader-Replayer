@@ -242,10 +242,11 @@ bsr-format  bsr-game  bsr-pack  bsr-engine (+ its `vivify` converter feature nat
 
 ### 2.2 Audio: output, decoding, the song clock
 
-- **Output**: cpal 0.18: WASAPI shared mode on Windows, CoreAudio on Apple. The default device, f32 samples, the
-  device's own rate (usually 48 kHz). With `--audio null`, a timer-paced thread stands in for the device (no device is
-  opened) and the mix goes to a WAV (`--mix-out`). Every automated run and every proof uses it, so nothing reaches the
-  speakers.
+- **Output**: cpal 0.18: WASAPI shared mode on Windows, CoreAudio on Apple, PulseAudio on Linux (ALSA without a
+  server). The default device, f32 samples (asked for when the device's default is another format but f32 is offered),
+  the device's own rate and channels (usually 48 kHz). With `--audio null`, a timer-paced thread stands in for the
+  device (no device is opened) and the mix goes to a WAV (`--mix-out`). Every automated run and every proof uses it, so
+  nothing reaches the speakers.
 - **Decoding**: lewton (already in the lock, via bsr-shot) for Ogg Vorbis: every .egg / .ogg song, including the map
   mirror's `song` file. The AAC copy (song-aac) exists for Safari, so the app never asks for it. The decode runs on its
   own thread, start to end, and publishes prefixes. A start or seek past the decoded part waits for it, as the page
@@ -1513,9 +1514,18 @@ cfg(target_os = "linux"); platform_linux.rs and media_linux.rs are new.
   hidden (unmapped) one parks too (is_visible() false: X11 sends no Occluded), unless --no-park. A Wayland surface that
   gives no image parks by Native 13's no-image rule. ui-script `window:min|restore|hide|show` (proofs: the app acts on
   its own window, no input to the desktop).
-- **Audio**: cpal 0.18 on ALSA (alsa-sys links libasound.so.2, the system's; PipeWire's and PulseAudio's ALSA plugins
-  carry it to the desktop's sound server). Building needs libasound2-dev's alsa.pc (on trainer: the .deb extracted into
-  a sysroot, no root).
+- **Audio**: cpal 0.18's PulseAudio host (its `pulseaudio` feature: the pulseaudio crate, a pure-Rust client of the
+  protocol, no libpulse) wherever a PulseAudio or pipewire-pulse server answers ($PULSE_SERVER / $XDG_RUNTIME_DIR's
+  pulse/native socket), so the sound follows the desktop's default output like a browser's; ALSA otherwise (alsa-sys
+  links libasound.so.2, the system's). Why not ALSA first: its `default` reaches the sound server only through
+  PipeWire's / PulseAudio's ALSA plugin, which a system may lack (a PipeWire box without
+  /etc/alsa/conf.d/99-pipewire-default.conf played to card 0, a USB device, while every PulseAudio-API app was heard).
+  The sink reports its hardware format (s32le), the stream asks for f32 and the server converts. The buffer is fixed
+  at 20 ms periods (a 40 ms target): the server's default kept ~2 s of mix ahead of the speakers (the clock log's
+  playback lead 1979 ms, now 29 ms; ALSA's 5 ms), so pauses and seeks were heard 2 s late. Building needs
+  libasound2-dev's alsa.pc (on trainer: the .deb extracted into a sysroot, no root). New lock entries: pulseaudio 0.3.2
+  (MIT), enum-primitive-derive 0.3.0 (MIT), futures / -channel / -executor / -macro / -sink 0.3.34 (MIT OR
+  Apache-2.0).
 - **TLS**: ureq 3 over rustls 0.23 with ring 0.17 and the system's root certificates (rustls-native-certs 0.8:
   SSL_CERT_FILE / SSL_CERT_DIR, else the distribution's bundle), never the distribution's OpenSSL, whose versions differ
   across distributions. Windows and macOS keep native-tls (the ureq dependency split by target in Cargo.toml).

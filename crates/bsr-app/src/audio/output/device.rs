@@ -8,6 +8,16 @@ use super::Output;
 use crate::audio::mixer::Mixer;
 use crate::audio::wav::WavWriter;
 
+fn buffer_size(host: &cpal::Host, rate: u32) -> cpal::BufferSize {
+    // PulseAudio's default buffer keeps ~2 s of mix ahead of the speakers: 20 ms periods instead
+    #[cfg(target_os = "linux")]
+    if host.id() == cpal::HostId::PulseAudio {
+        return cpal::BufferSize::Fixed((rate / 50).max(1));
+    }
+    let _ = (host, rate);
+    cpal::BufferSize::Default
+}
+
 /// The default output device, its rate and channels; `make_mixer` gets the device's rate.
 pub(in crate::audio) fn open_device(
     make_mixer: impl FnOnce(f64) -> Mixer,
@@ -19,16 +29,30 @@ pub(in crate::audio) fn open_device(
         .default_output_device()
         .ok_or("no audio output device")?;
     let supported = device.default_output_config().map_err(|e| e.to_string())?;
-    // WASAPI shared mode mixes in f32
+    let rate = supported.sample_rate();
+    let channels = supported.channels();
+    // a PulseAudio sink reports its hardware format (s32le) but converts an f32 stream
     if supported.sample_format() != cpal::SampleFormat::F32 {
-        return Err(format!(
-            "the output device mixes {:?}, not f32",
-            supported.sample_format()
-        ));
+        let offers_f32 = device
+            .supported_output_configs()
+            .map_err(|e| e.to_string())?
+            .any(|range| {
+                range.sample_format() == cpal::SampleFormat::F32
+                    && range.channels() == channels
+                    && (range.min_sample_rate()..=range.max_sample_rate()).contains(&rate)
+            });
+        if !offers_f32 {
+            return Err(format!(
+                "the output device mixes {:?}, not f32",
+                supported.sample_format()
+            ));
+        }
     }
-    let rate = supported.sample_rate() as u32;
-    let channels = supported.channels() as u16;
-    let config: cpal::StreamConfig = supported.into();
+    let config = cpal::StreamConfig {
+        channels,
+        sample_rate: rate,
+        buffer_size: buffer_size(&host, rate),
+    };
     let mut mixer = make_mixer(rate as f64);
     let recording = Arc::new(Mutex::new(match recording_path {
         Some(path) => Some(WavWriter::create(path, rate).map_err(|e| e.to_string())?),

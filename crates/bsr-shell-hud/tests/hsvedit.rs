@@ -622,3 +622,38 @@ fn brighten_matches_colors_js() {
         }
     }
 }
+
+#[test]
+fn config_ids_past_non_ascii_text() {
+    for (text, id) in [
+        ("\u{130}?hsvConfig=123", "123"),
+        ("\u{130}\u{130}\u{130}?hsvConfig=1", "1"),
+        ("\u{130}/hsvconfig/77?x", "77"),
+        ("\u{17f}?hsvConfig=5", "5"),
+        ("\u{130}&HSVCONFIG=9/\u{130}", "9"),
+    ] {
+        assert_eq!(e::config_id_of(text).as_deref(), Some(id), "{text:?}");
+    }
+}
+
+#[test]
+fn numbers_as_javascript_number() {
+    let number = |value: Json| e::to_number(Some(&value));
+    assert_eq!(number(Json::str("0o17")), 15.0);
+    assert_eq!(number(Json::str("\u{feff}5\u{feff}")), 5.0);
+    assert_eq!(number(Json::str("0b11")), 3.0);
+    assert!(number(Json::str(" \u{85}5")).is_nan());
+    assert_eq!(number(Json::Arr(vec![Json::str("0o17")])), 15.0);
+    assert_eq!(number(Json::Arr(vec![Json::str("\u{3000}7")])), 7.0);
+    assert!(number(Json::str("-0")).is_sign_negative());
+}
+
+#[test]
+fn samples_clamp_to_positive_zero() {
+    for total in [-0.3, -0.0] {
+        let details = e::sample_at(total, Gameplay::Normal, 0.12);
+        for part in [details.before, details.center, details.after, details.total] {
+            assert_eq!(part.to_bits(), 0, "{total}");
+        }
+    }
+}

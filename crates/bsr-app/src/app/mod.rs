@@ -8,6 +8,7 @@ use bsr_player::Player;
 use bsr_shell_core::json::Json;
 use bsr_shell_core::settings::Settings;
 use bsr_shell_play::camera::Cameras;
+use bsr_shell_play::environment::EnvironmentLabel;
 use bsr_shell_play::settings_apply::Applier;
 use serde_json::{json, Value};
 
@@ -29,6 +30,7 @@ use my_maps::MyMaps;
 use random_replay::Random;
 use skip::SkipState;
 
+pub(crate) mod account;
 mod actions;
 mod art;
 mod card_stats;
@@ -46,6 +48,7 @@ pub(crate) mod hsv;
 pub(crate) mod jump;
 mod leaderboard;
 mod links;
+pub(crate) mod live;
 mod map_settings;
 mod map_switch;
 mod mapview;
@@ -58,7 +61,11 @@ pub(crate) mod own_playlists;
 mod playback;
 mod player_state;
 pub(crate) mod playlist;
+pub(crate) mod playlist_edit;
 mod playlist_entries;
+pub(crate) mod playlist_picker;
+mod playlist_replies;
+pub(crate) mod playlist_vote;
 mod profile;
 mod pump;
 pub(crate) mod random_replay;
@@ -124,6 +131,9 @@ struct Load {
     score_id: Option<String>,
     /// Why the song plays no sound (MP3 / FLAC, an unreadable file).
     song_note: Option<(String, Instant)>,
+    /// A live phase loaded after one that played: the scene keeps its last frame until the new session draws.
+    keep_canvas: bool,
+    live: Option<live::LiveLoad>,
 }
 
 enum EnvStage {
@@ -164,6 +174,8 @@ pub struct App {
     sfx: Option<u64>,
     loaded_env: Option<String>,
     env_loading: Option<(String, EnvStage)>,
+    /// The scene the Environment row last named, and its texts.
+    environment_label: Option<(String, EnvironmentLabel)>,
     /// Re-read each second: a Chroma show's geometry joins once bound.
     env_parts: (Option<Instant>, Vec<(String, String, String)>),
     pub opts: Options,
@@ -210,6 +222,7 @@ pub struct App {
     overlay: Option<crate::overlay::Overlay>,
     hsv: hsv::HsvState,
     playlist: playlist::PlaylistState,
+    picker: playlist_picker::PickerState,
     cinema: cinema::CinemaState,
     vivify_videos: vivify_video::VivifyVideos,
     pub env_shots: env_shots::EnvShots,
@@ -248,6 +261,12 @@ pub struct App {
     map_settings: map_settings::MapSettingsState,
     jump: jump::JumpState,
     reesabers: reesabers::ReeSabersState,
+    account: account::AccountState,
+    /// The next load opens by itself (a countdown's, a playlist's autoplay): its watch is not counted.
+    auto_load: bool,
+    profile_saves: colors::ProfileSaves,
+    /// ?live=: the channel watched.
+    live: Option<live::LiveView>,
 }
 
 fn image_host_allowed(url: &str) -> bool {

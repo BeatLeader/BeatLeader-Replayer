@@ -5,6 +5,7 @@
 //! setting refuses the link; test switches, repeated parameters, bad viewer values and unknown names are dropped with
 //! a reason. Every refusal says why.
 
+use bsr_shell_core::number::js_trim;
 use bsr_shell_core::query::{normalize_difficulty, parse_playlist_id, Params};
 
 pub const SCHEME: &str = "beatleader-replays";
@@ -30,8 +31,10 @@ pub const ZIP_HOSTS: [&str; 4] = [
     "cdn.songs.beatleader.com",
 ];
 
-/// query.js DROPPED_PARAMS and the debug forms.
-const TEST_SWITCHES: [&str; 14] = [
+/// query.js DROPPED_PARAMS, the debug forms and the live mock's socket and login.
+const TEST_SWITCHES: [&str; 16] = [
+    "liveSocket",
+    "as",
     "overlay",
     "bench",
     "benchEnd",
@@ -186,8 +189,14 @@ fn check(
     v: &str,
     known_pack: &dyn Fn(&str) -> bool,
 ) -> Option<(Kind, Result<String, String>)> {
-    let v = v.trim();
+    let v = js_trim(v);
     Some(match key {
+        "live" => (
+            Kind::Load,
+            bsr_shell_live::channel::live_player_id(v)
+                .ok_or_else(|| "not a channel id (1-32 letters, digits, _ or -)".into()),
+        ),
+        "liveDelay" => (Kind::Viewer, number(v).map(|_| v.to_owned())),
         "scoreId" => (Kind::Load, digits(v, 20)),
         "playerID" => (Kind::Load, digits(v, 25)),
         "id" => (
@@ -303,7 +312,7 @@ fn check(
             Kind::Viewer,
             (v.len() <= 128
                 && v.split(',')
-                    .all(|n| n.trim().bytes().all(|b| b.is_ascii_alphabetic())))
+                    .all(|n| js_trim(n).bytes().all(|b| b.is_ascii_alphabetic())))
             .then(|| v.to_owned())
             .ok_or_else(|| "not a list of object kinds".into()),
         ),
@@ -575,6 +584,41 @@ mod tests {
     }
 
     #[test]
+    fn values_trimmed_as_query_js() {
+        // loadOf / viewOf in node: U+FEFF and U+3000 are JS whitespace.
+        let l = ok("beatleader-replays://open?scoreId=%EF%BB%BF123%EF%BB%BF&hide=notes%EF%BB%BF,%EF%BB%BFwalls&zen=%EF%BB%BFon");
+        assert!(l.dropped.is_empty(), "{l:?}");
+        assert_eq!(
+            l.load(),
+            Some(Load::Score {
+                score_id: "123".into(),
+                playlist: None
+            })
+        );
+        let v = bsr_shell_core::query::view_of(&l.params);
+        assert_eq!(
+            (v.zen, v.hide),
+            (true, vec![ObjectKind::Notes, ObjectKind::Walls])
+        );
+        let hash = "a".repeat(40);
+        assert_eq!(
+            ok(&format!("beatleader-replays://open?hash=%EF%BB%BF{hash}")).load(),
+            Some(Load::Preview {
+                source: MapSource::Hash(hash),
+                difficulty: None,
+                mode: None
+            })
+        );
+        assert_eq!(
+            ok("beatleader-replays://open?scoreId=%E3%80%80123").load(),
+            Some(Load::Score {
+                score_id: "123".into(),
+                playlist: None
+            })
+        );
+    }
+
+    #[test]
     fn dropped_with_reasons() {
         let l = ok("beatleader-replays://open?scoreId=1&scoreId=2&t=30&bench=60&utm_source=x&speed=250&env=nowhere&forceFpv=no#frag");
         assert_eq!(l.params.to_query(), "scoreId=1", "the first scoreId wins");
@@ -772,6 +816,27 @@ mod tests {
                 && !is_link("beatleader-replays")
                 && !is_link("C:\\a.bsor")
                 && !is_link("beatleader-replaysx://")
+        );
+    }
+
+    #[test]
+    fn live_channels() {
+        let l = ok("beatleader-replays://open?live=nsgolova&liveDelay=3.5&liveSocket=ws://127.0.0.1:1&as=2003&stream=1");
+        assert_eq!(
+            l.load(),
+            Some(Load::Live {
+                player_id: "nsgolova".into()
+            })
+        );
+        assert_eq!(l.params.to_query(), "live=nsgolova&liveDelay=3.5&stream=1");
+        let names: Vec<&str> = l.dropped.iter().map(|(k, _)| k.as_str()).collect();
+        assert_eq!(names, ["liveSocket", "as"]);
+        assert!(
+            refused("beatleader-replays://open?live=a%2Fb").starts_with("live: not a channel id")
+        );
+        assert_eq!(
+            ok("beatleader-replays://open?live=1001&liveDelay=soon").dropped[0].0,
+            "liveDelay"
         );
     }
 }

@@ -4,4 +4,7 @@ pub mod customlevels;
 mod js;
 pub mod mapsfolder;
 pub mod playlist;
+pub mod playlist_edit;
+pub mod playlist_picker;
+pub mod playlist_vote;
 pub mod songcore;

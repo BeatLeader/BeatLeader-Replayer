@@ -1,7 +1,9 @@
+use crate::number::js_trim;
+
 pub(crate) const DIFFICULTIES: [&str; 5] = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"];
 
 pub fn normalize_difficulty(name: &str) -> Option<&'static str> {
-    match name.trim().to_lowercase().as_str() {
+    match js_trim(name).to_lowercase().as_str() {
         "easy" => Some("Easy"),
         "normal" => Some("Normal"),
         "hard" => Some("Hard"),

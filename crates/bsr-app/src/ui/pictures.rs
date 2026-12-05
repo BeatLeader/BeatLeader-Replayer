@@ -30,10 +30,14 @@ fn thumbnail(ctx: &egui::Context, name: &str, bytes: &PictureBytes) -> Option<eg
 
 impl Ui {
     pub fn memory_warning(&mut self) -> usize {
-        let n = self.start_covers.len() + self.avatars.len() + self.flags.len();
+        let n = self.start_covers.len()
+            + self.avatars.len()
+            + self.flags.len()
+            + self.live_pictures.len();
         self.start_covers.clear();
         self.avatars.clear();
         self.flags.clear();
+        self.live_pictures.clear();
         n
     }
 

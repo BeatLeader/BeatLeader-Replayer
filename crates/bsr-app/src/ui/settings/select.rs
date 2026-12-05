@@ -13,6 +13,20 @@ const PRESET_KEY: &str = "colorPreset";
 const CUSTOM_PRESET: &str = "custom";
 const LIST_ROW_H: f32 = 26.0;
 const LIST_MAX_H: f32 = 320.0;
+pub(super) const ENVIRONMENT_KEY: &str = "environment";
+const MAP_ENVIRONMENT: &str = "map";
+
+/// An option's text: the Environment row's "map" option is named for the loaded map.
+pub(super) fn option_text<'a>(
+    key: &str,
+    (value, text): &(&str, &'a str),
+    environment: Option<&'a str>,
+) -> &'a str {
+    match environment {
+        Some(name) if key == ENVIRONMENT_KEY && *value == MAP_ENVIRONMENT => name,
+        _ => text,
+    }
+}
 
 impl Ui {
     #[allow(clippy::too_many_arguments)]
@@ -133,7 +147,7 @@ impl Ui {
                 .on_hover_text(tip);
         }
         let lr = row(ui, r, label);
-        let locked = self.held(ui, s, key, lr);
+        let locked = self.held(ui, s, key, lr) || self.needs_login(key);
         if !locked {
             row_reset(ui, lr, &[key], s, actions);
         }
@@ -150,6 +164,10 @@ impl Ui {
             vec2(w, 26.0),
         );
         self.select_box(ui, br, s, key, options, locked, actions);
+    }
+
+    fn needs_login(&self, key: &str) -> bool {
+        key == "randomScoreSource" && !self.pane_logged_in
     }
 
     pub(super) fn held(&self, ui: &egui::Ui, s: &Settings, key: &str, label: Rect) -> bool {

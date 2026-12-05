@@ -1,10 +1,12 @@
-//! Embeds the page's country flags (OUT_DIR/flags.rs), rasterized map-type icons (OUT_DIR/maptypes.rs) and the classic
-//! stage's pack (OUT_DIR/classic.bsenv.gz). On Windows MSVC, writes the exe's icon and version resource as a .res file
-//! for the linker (no rc.exe).
+//! Embeds the page's country flags (OUT_DIR/flags.rs), rasterized map-type icons and BeatLeader logo
+//! (OUT_DIR/svg_icons.rs), the characteristics' icon masks (OUT_DIR/characteristics.rs) and the classic stage's pack
+//! (OUT_DIR/classic.bsenv.gz). On Windows MSVC, writes the exe's icon and version resource as a .res file for the
+//! linker (no rc.exe).
 
 fn main() {
     country_flags();
-    map_type_icons();
+    svg_icons();
+    characteristic_icons();
     classic_pack();
     windows_icon();
 }
@@ -49,10 +51,84 @@ fn country_flags() {
     std::fs::write(dest, out).unwrap();
 }
 
-/// web/assets/maptypes/*.svg as premultiplied RGBA, fitted and centred in ICON_PX squares (CSS `contain`).
-fn map_type_icons() {
+/// The SVG with its `@media (prefers-color-scheme: dark)` rules unwrapped, which usvg skips: the song card is
+/// `color-scheme: dark`, and an SVG image takes its embedding element's scheme.
+fn dark_scheme(svg: &str) -> String {
+    let mut out = svg.to_owned();
+    let mut from = 0;
+    while let Some(found) = out[from..].find("@media") {
+        let at = from + found;
+        let Some(open) = out[at..].find('{').map(|i| at + i) else {
+            break;
+        };
+        let condition: String = out[at + "@media".len()..open]
+            .chars()
+            .filter(|c| !c.is_whitespace())
+            .collect();
+        let mut depth = 0;
+        let close = out[open..].char_indices().find_map(|(i, c)| {
+            depth += match c {
+                '{' => 1,
+                '}' => -1,
+                _ => 0,
+            };
+            (depth == 0).then_some(open + i)
+        });
+        let Some(close) = close else {
+            break;
+        };
+        if condition == "(prefers-color-scheme:dark)" {
+            out = format!(
+                "{}{}{}",
+                &out[..at],
+                &out[open + 1..close],
+                &out[close + 1..]
+            );
+        }
+        from = at + 1;
+    }
+    out
+}
+
+/// web/assets/maptypes/*.svg and the BeatLeader logo, by lowercase name.
+fn svg_icons() {
     const ICON_PX: u32 = 48;
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/assets/maptypes");
+    let web = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/assets");
+    let dir = web.join("maptypes");
+    let logo = web.join("logos/beatleader.svg");
+    println!("cargo:rerun-if-changed={}", dir.display());
+    println!("cargo:rerun-if-changed={}", logo.display());
+    let out_dir = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
+    let mut files: Vec<(std::path::PathBuf, bool)> = std::fs::read_dir(&dir)
+        .map(|r| {
+            r.flatten()
+                .map(|e| (e.path(), false))
+                .filter(|(p, _)| p.extension().is_some_and(|x| x.eq_ignore_ascii_case("svg")))
+                .collect()
+        })
+        .unwrap_or_default();
+    files.sort();
+    files.push((logo, true));
+    let mut table = String::from("[\n");
+    for (p, dark) in files {
+        let stem = p.file_stem().unwrap().to_string_lossy().to_lowercase();
+        let file = out_dir.join(format!("svg-{stem}.rgba"));
+        std::fs::write(&file, render_svg(&p, ICON_PX, dark).take()).unwrap();
+        table += &format!(
+            "    ({stem:?}, {ICON_PX}, {ICON_PX}, include_bytes!({:?}).as_slice()),\n",
+            file.display().to_string()
+        );
+    }
+    table += "]\n";
+    std::fs::write(out_dir.join("svg_icons.rs"), table).unwrap();
+}
+
+/// web/assets/characteristics/*.svg as alpha masks (the page draws them as CSS masks), fitted and centred in MASK_PX
+/// squares.
+fn characteristic_icons() {
+    const MASK_PX: u32 = 96;
+    let dir =
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/assets/characteristics");
     println!("cargo:rerun-if-changed={}", dir.display());
     let out_dir = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(&dir)
@@ -67,30 +143,41 @@ fn map_type_icons() {
     let mut table = String::from("[\n");
     for p in files {
         let stem = p.file_stem().unwrap().to_string_lossy().to_lowercase();
-        let data = std::fs::read(&p).unwrap_or_else(|e| panic!("{}: {e}", p.display()));
-        let tree = resvg::usvg::Tree::from_data(&data, &resvg::usvg::Options::default())
-            .unwrap_or_else(|e| panic!("{}: {e}", p.display()));
-        let size = tree.size();
-        let scale = (ICON_PX as f32 / size.width()).min(ICON_PX as f32 / size.height());
-        let (tx, ty) = (
-            (ICON_PX as f32 - size.width() * scale) / 2.0,
-            (ICON_PX as f32 - size.height() * scale) / 2.0,
-        );
-        let mut pixmap = resvg::tiny_skia::Pixmap::new(ICON_PX, ICON_PX).unwrap();
-        resvg::render(
-            &tree,
-            resvg::tiny_skia::Transform::from_scale(scale, scale).post_translate(tx, ty),
-            &mut pixmap.as_mut(),
-        );
-        let file = out_dir.join(format!("maptype-{stem}.rgba"));
-        std::fs::write(&file, pixmap.data()).unwrap();
+        let alpha: Vec<u8> = render_svg(&p, MASK_PX, false)
+            .pixels()
+            .iter()
+            .map(|pixel| pixel.alpha())
+            .collect();
+        let file = out_dir.join(format!("characteristic-{stem}.a8"));
+        std::fs::write(&file, alpha).unwrap();
         table += &format!(
-            "    ({stem:?}, {ICON_PX}, {ICON_PX}, include_bytes!({:?}).as_slice()),\n",
+            "    ({stem:?}, {MASK_PX}, include_bytes!({:?}).as_slice()),\n",
             file.display().to_string()
         );
     }
     table += "]\n";
-    std::fs::write(out_dir.join("maptypes.rs"), table).unwrap();
+    std::fs::write(out_dir.join("characteristics.rs"), table).unwrap();
+}
+
+/// Fitted and centred in a `px` square (CSS `contain`), premultiplied RGBA.
+fn render_svg(path: &std::path::Path, px: u32, dark: bool) -> resvg::tiny_skia::Pixmap {
+    let text = std::fs::read_to_string(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let text = if dark { dark_scheme(&text) } else { text };
+    let tree = resvg::usvg::Tree::from_str(&text, &resvg::usvg::Options::default())
+        .unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+    let size = tree.size();
+    let scale = (px as f32 / size.width()).min(px as f32 / size.height());
+    let (tx, ty) = (
+        (px as f32 - size.width() * scale) / 2.0,
+        (px as f32 - size.height() * scale) / 2.0,
+    );
+    let mut pixmap = resvg::tiny_skia::Pixmap::new(px, px).unwrap();
+    resvg::render(
+        &tree,
+        resvg::tiny_skia::Transform::from_scale(scale, scale).post_translate(tx, ty),
+        &mut pixmap.as_mut(),
+    );
+    pixmap
 }
 
 /// The .ico as rc.exe's .res: an empty first entry, one RT_ICON per image (ids 1..n) and RT_GROUP_ICON 1 (the .ico's

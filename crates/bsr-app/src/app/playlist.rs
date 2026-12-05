@@ -1,16 +1,19 @@
 //! Playlists (the pure part in bsr_shell_library::playlist): BeatLeader's public ones, .bplist / .bsorlist files (a map
 //! playlist plays each map's picked BeatLeader score), and the app's own .bplist files (own_playlists).
 
-use std::collections::HashMap;
+use std::collections::{HashMap, VecDeque};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Instant;
 
 use bsr_shell_core::json::Json;
 use bsr_shell_library::playlist::{self as pl, Bplist, MapItem};
+use bsr_shell_library::playlist_picker::ReplayRef;
 use serde_json::json;
 
-use super::playlist_entries::PlaylistRequest;
+use super::playlist_edit::{HeaderView, Mutation, RemoteInfo};
+use super::playlist_entries::{Entries, Fetch, PlaylistRequest};
+use super::playlist_vote::{VoteState, VoteUi};
 use super::App;
 use crate::app::setting_keys as keys;
 use crate::load::Source;
@@ -52,6 +55,8 @@ pub struct Entry {
     pub song: String,
     /// An attempt's replay URL: attempts have no score page and play by their link.
     pub link: Option<String>,
+    /// The replay as the playlist API names it.
+    pub replay: Option<ReplayRef>,
 }
 
 impl Entry {
@@ -87,7 +92,7 @@ pub struct Item {
     pub hidden: bool,
 }
 
-#[derive(Clone, Debug, Default)]
+#[derive(Clone, Debug)]
 pub struct PlaylistView {
     pub title: String,
     pub author: String,
@@ -104,6 +109,10 @@ pub struct PlaylistView {
     pub maps: bool,
     /// playlistDifficulties
     pub difficulties: String,
+    /// playlistPick
+    pub pick: String,
+    pub header: HeaderView,
+    pub vote: Option<VoteUi>,
 }
 
 /// A step waiting for items' entries.
@@ -133,12 +142,22 @@ pub(super) struct PlaylistState {
     playing: Option<String>,
     pub(super) pending: Option<PendingStep>,
     countdown: Option<Instant>,
+    /// The autoplay's step is on its way: its replay's watch is not counted.
+    pub(super) autoplaying: bool,
     /// ?playlist= with a score: marked when the playlist comes in.
     pub(super) want_score: Option<String>,
     /// 'top' / 'all' on a remote item with picks: its /scores entries, kept while its map's boards come.
     pub(super) served: HashMap<String, Vec<Entry>>,
     /// Each item's boards in the mode's order; its entries are sorted by them once in.
     pub(super) order: HashMap<String, Vec<String>>,
+    pub(super) remote: RemoteInfo,
+    /// A flash's status clears then.
+    pub(super) status_until: Option<Instant>,
+    pub(super) mutations: VecDeque<Mutation>,
+    pub(super) mutating: bool,
+    /// The edit in flight failed or was not the next revision: the reload's answer lets the next one go.
+    pub(super) reload_ends_mutation: bool,
+    pub(super) vote: VoteState,
 }
 
 /// BeatLeader playlists by numeric id or guid.
@@ -170,6 +189,11 @@ fn item_of_replay(replay: pl::ReplayItem) -> Item {
         } else {
             None
         },
+        replay: Some(ReplayRef {
+            replay_type: replay.replay_type,
+            id: replay.replay_id,
+        })
+        .filter(|r| r.id != 0.0),
     };
     Item {
         id: replay.id.to_string(),
@@ -196,6 +220,7 @@ pub(super) fn item_of_map(map: MapItem) -> Item {
             accuracy: None,
             song: map.song_name.clone(),
             link: None,
+            replay: None,
         }]
     });
     Item {
@@ -214,6 +239,7 @@ pub(super) fn item_of_map(map: MapItem) -> Item {
 impl App {
     pub(super) fn set_playlist_status(&mut self, text: &str, error: bool) {
         self.playlist.status = (text.to_owned(), error);
+        self.playlist.status_until = None;
         if !text.is_empty() {
             self.event("playlist", json!({"status": text, "error": error}));
         }
@@ -251,11 +277,11 @@ impl App {
         let request = self.net.get(&url, Cache::None, false);
         self.playlist
             .requests
-            .push((request, PlaylistRequest::Info));
+            .push((request, PlaylistRequest::Info(Fetch::Open)));
         let request = self.net.get(&format!("{url}/replays"), Cache::None, false);
         self.playlist
             .requests
-            .push((request, PlaylistRequest::Replays));
+            .push((request, PlaylistRequest::Replays(Fetch::Open)));
         self.event("playlistOpen", json!({"id": id}));
     }
 
@@ -408,13 +434,21 @@ impl App {
             return;
         };
         while i < self.playlist.items.len() && skipped < MAX_SKIPPED {
-            if !self.playlist_entries(i) {
-                self.playlist.pending = Some(PendingStep {
-                    direction,
-                    item: i,
-                    skipped,
-                });
-                return;
+            match self.playlist_entries(i) {
+                Entries::Ready => {}
+                Entries::Loading => {
+                    self.playlist.pending = Some(PendingStep {
+                        direction,
+                        item: i,
+                        skipped,
+                    });
+                    return;
+                }
+                Entries::Failed(status) => {
+                    self.playlist.pending = None;
+                    let pick = self.playlist_pick();
+                    return self.playlist_flash(pl::scores_failed_message(status, &pick), true);
+                }
             }
             let entries = self.playlist.items[i].entries.clone().unwrap_or_default();
             let playable: Vec<&Entry> = entries.iter().filter(|e| e.playable()).collect();
@@ -452,14 +486,20 @@ impl App {
             .and_then(|k| entries.iter().find(|e| e.key() == *k))
             .or_else(|| entries.iter().find(|e| e.playable()));
         let Some(what) = entry.and_then(Entry::what) else {
-            if !self.playlist_entries(i) {
-                self.playlist.pending = Some(PendingStep {
-                    direction: 1,
-                    item: i,
-                    skipped: 0,
-                });
-            } else {
-                self.set_playlist_status("There is no score to watch on this map.", true);
+            match self.playlist_entries(i) {
+                Entries::Loading => {
+                    self.playlist.pending = Some(PendingStep {
+                        direction: 1,
+                        item: i,
+                        skipped: 0,
+                    });
+                }
+                Entries::Ready => {
+                    self.set_playlist_status("There is no score to watch on this map.", true)
+                }
+                Entries::Failed(_) => {
+                    self.playlist_flash("Couldn't load the scores for this map.", true)
+                }
             }
             return;
         };
@@ -475,6 +515,7 @@ impl App {
         } else {
             Source::Score(what)
         };
+        self.auto_load = std::mem::take(&mut self.playlist.autoplaying);
         self.open_query(source, &bsr_shell_core::query::Params::default());
     }
 
@@ -492,6 +533,9 @@ impl App {
 
     /// The countdown at a replay's end, then the step.
     pub(super) fn playlist_tick(&mut self) {
+        self.playlist_flash_tick();
+        self.playlist_vote_tick();
+        self.playlist_picker_tick();
         if !self.playlist.active || self.playlist.playing.is_none() {
             return;
         }
@@ -510,7 +554,11 @@ impl App {
             }
             Some(t) if t.elapsed().as_secs_f64() >= AUTOPLAY_DELAY => {
                 self.playlist.countdown = None;
+                self.playlist.autoplaying = true;
                 self.playlist_go(1);
+                if self.playlist.pending.is_none() {
+                    self.playlist.autoplaying = false;
+                }
             }
             _ => {}
         }
@@ -553,7 +601,23 @@ impl App {
             can_prev: p.current.as_ref().is_some_and(|(i, _)| *i > 0),
             maps: p.maps,
             difficulties: self.difficulty_mode().id().to_owned(),
+            pick: self.playlist_pick(),
+            header: self.playlist_header_view(),
+            vote: self.playlist_vote_view(),
         }))
+    }
+
+    /// The playing entry's replay as the playlist API names it.
+    pub(super) fn playlist_current_replay(&self) -> Option<ReplayRef> {
+        let p = &self.playlist;
+        let (i, key) = p.current.as_ref().filter(|_| p.active)?;
+        let item = p.items.get(*i).filter(|item| !item.hidden)?;
+        let entries = item.entries.as_ref()?;
+        let entry = match key {
+            Some(key) => entries.iter().find(|e| e.key() == *key),
+            None => entries.first(),
+        };
+        entry?.replay
     }
 
     /// The map items' entries load again, the playing one's first.

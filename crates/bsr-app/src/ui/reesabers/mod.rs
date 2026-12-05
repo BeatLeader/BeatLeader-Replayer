@@ -2,6 +2,7 @@ mod browser;
 mod controls;
 mod covers;
 mod group_settings;
+mod profile;
 mod setup;
 
 use std::collections::HashMap;
@@ -12,11 +13,11 @@ use bsr_shell_reesabers as rs;
 use egui::{pos2, vec2, Color32, Id, Rect, Sense};
 
 use crate::app::reesabers::{ReeAction, ReeView};
-use crate::ui::icons::{Icon, Icons};
+use crate::ui::icons::Icons;
 use crate::ui::style::{self, font, Weight};
 use crate::ui::widgets::{self, hint, section, text_width};
 use crate::ui::Action;
-use controls::{button, link};
+use controls::link;
 
 const SEARCH_DELAY: Duration = Duration::from_millis(350);
 const ERROR: Color32 = Color32::from_rgb(0xff, 0x8a, 0x8a);
@@ -275,22 +276,7 @@ impl ReeUi {
         *y += 10.0;
         section(ui, pos2(x, *y), "BeatLeader profile");
         *y += 22.0;
-        *y += hint(ui, pos2(x, *y), w, "The app has no login yet: Save to my profile opens the page with your setup, where your BeatLeader login keeps it. Supporters' saved setups show on their replays.", style::FAINT) + 6.0;
-        if button(
-            ui,
-            icons,
-            x,
-            *y,
-            Some(Icon::FileExport),
-            "Save to my profile",
-            "saveOnWeb",
-            !v.mine.is_empty(),
-        )
-        .1
-        {
-            actions.push(Action::Ree(ReeAction::SaveOnWeb));
-        }
-        *y += 38.0;
+        profile::profile_box(ui, icons, y, x, w, &v.profile, actions);
         if let Some((text, error)) = &v.message {
             let h = hint(
                 ui,

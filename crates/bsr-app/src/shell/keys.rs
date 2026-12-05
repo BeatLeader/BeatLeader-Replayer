@@ -96,6 +96,7 @@ impl Shell {
                 app.volume_step(code == KeyCode::ArrowUp, shift)
             }
             KeyCode::KeyM if !ctrl => app.toggle_mute(),
+            KeyCode::KeyC if !ctrl && !alt => app.live_chat_toggle(),
             KeyCode::KeyO if !ctrl => app.toggle_loop(),
             KeyCode::KeyU if !ctrl => app.toggle_slow_mo(),
             KeyCode::KeyI if !ctrl => app.skip_intro_key(),

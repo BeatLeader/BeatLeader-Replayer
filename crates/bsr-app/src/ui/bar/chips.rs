@@ -1,7 +1,6 @@
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke};
 
 use crate::ui::difficulty::{difficulty_color, difficulty_name};
-use crate::ui::icons::Icon;
 use crate::ui::style::{self, font, rgba, Weight};
 use crate::ui::widgets::{self, ellipsize, text_width};
 use crate::ui::{Ui, View};
@@ -130,14 +129,32 @@ impl Ui {
                     )
                 },
             );
-            let (rect, r) = chip(ui, x, room, "previewChip", "Map preview", &diff, None, None);
+            let (rect, r) = chip(ui, x, room, "previewChip", "Difficulty", &diff, None, None);
             let badge = Rect::from_min_size(pos2(rect.left() + 6.0, at.y - 16.0), vec2(32.0, 32.0));
             ui.painter().rect_filled(badge, 8.0, style::ACCENT);
-            self.icons.paint(
+            let characteristic = view
+                .pick
+                .as_ref()
+                .map(|p| p.characteristic.as_str())
+                .or_else(|| {
+                    view.map_view
+                        .as_ref()
+                        .map(|m| m.mode.as_str())
+                        .filter(|m| !m.is_empty())
+                });
+            self.icons.paint_characteristic(
                 ui,
-                Icon::Cube,
-                Rect::from_center_size(badge.center(), vec2(17.0, 17.0)),
+                characteristic,
+                badge.center(),
+                22.0,
+                17.0,
                 Color32::WHITE,
+            );
+            widgets::probe(
+                ui,
+                || format!("chip:preview:{}", characteristic.unwrap_or("")),
+                badge,
+                None,
             );
             let sf = font(11.0, Weight::Regular);
             let dw = text_width(ui, &diff, &sf).min(rect.right() - 10.0 - (badge.right() + 8.0));
@@ -184,7 +201,7 @@ impl Ui {
                         song.player_country.as_deref().and_then(|c| self.flag(c))
                     };
                     let (name, sub, room) = if sw <= 520.0 {
-                        ("", "", rest.min(42.0))
+                        ("", "", rest.min(super::PLAYER_CHIP_NARROW))
                     } else if sw <= 760.0 {
                         (player.as_str(), "", rest)
                     } else {

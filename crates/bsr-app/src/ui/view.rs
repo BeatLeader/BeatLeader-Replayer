@@ -90,6 +90,8 @@ pub struct View {
     pub hsv: crate::app::hsv::HsvView,
     pub playlist: Option<std::sync::Arc<crate::app::playlist::PlaylistView>>,
     pub own_playlists: Option<std::sync::Arc<crate::app::own_playlists::OwnPlaylists>>,
+    /// "Add to playlist"'s BeatLeader part; None: not logged in or no BeatLeader replay.
+    pub playlist_picker: Option<std::sync::Arc<crate::app::playlist_picker::PickerView>>,
     pub add_target: Option<AddTarget>,
     pub cache_cap_mb: u64,
     /// The replay player's profile scheme by PROFILE_KEYS (None: not set), whether it applies, the note under it.
@@ -111,7 +113,12 @@ pub struct View {
     /// The environment's pack ("thefirst", "classic") and its parts (key, name, "lights" | "objects" | "atmosphere").
     pub env_pack: Option<String>,
     pub env_parts: Vec<(String, String, String)>,
+    /// The Environment row's "map" option and title; None: the page's markup.
+    pub environment: Option<bsr_shell_play::environment::EnvironmentLabel>,
     pub reesabers: Option<std::sync::Arc<crate::app::reesabers::ReeView>>,
+    pub account: crate::app::account::AccountView,
+    /// ?live=: the pill, the channel's card, the chat.
+    pub live: Option<crate::app::live::LiveUi>,
 }
 
 #[derive(Clone, Debug, PartialEq)]

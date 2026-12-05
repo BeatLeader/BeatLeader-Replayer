@@ -39,6 +39,7 @@ impl App {
             }
             FileDialog::ImportHsv | FileDialog::ExportHsv => self.hsv_files(kind, &paths),
             FileDialog::OpenPlaylist => self.playlist_open_file(&paths[0], false),
+            FileDialog::EmoteImage => self.live_emote_file_chosen(paths.first()),
             FileDialog::HitSound => {}
         }
     }

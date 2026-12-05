@@ -124,6 +124,7 @@ impl App {
         );
         // A staged preview's constructor ends focused on the staged switch.
         self.player.stage_focus(false);
+        loader.count_watch = self.counts_watch();
         loader.mark("open");
         // Ready with frames past the switch's time.
         self.configure_loader(&mut loader, t);
@@ -163,7 +164,7 @@ impl App {
 
     /// The per-load resets of a switch: the song, the spectrogram and the map's settings request (with the user's
     /// Revert / Apply) stay.
-    fn swap_resets(&mut self, preview: bool) {
+    pub(super) fn swap_resets(&mut self, preview: bool) {
         self.loads += 1;
         self.serial += 1;
         self.skip = Default::default();
@@ -227,6 +228,12 @@ impl App {
                     .clone()
                     .or(env_override)
                     .unwrap_or_else(|| self.data.pack_of(&scene));
+                // a staged live switch plays in the environment loaded; another one loads unstaged at its turn
+                if pending.live.is_some() && self.loaded_env.as_ref() != Some(&pack) {
+                    pending.loader.mark("stageEnvMismatch");
+                    self.live_restage();
+                    return;
+                }
                 pending.env = Some(pack.clone());
                 pending.loader.mark("environment");
                 self.start_env(&pack);
@@ -302,14 +309,23 @@ impl App {
         if pending.loader.session.is_none() || !pending.env_done || !self.objects_loaded {
             return;
         }
+        let live = pending.live.is_some();
         let t = self.current_time();
-        self.player.stage_focus(true);
-        let status: ReplayStatus = player_state::parse(&self.player.replay_status());
-        self.player.stage_focus(false);
-        let covered = status.frames_complete == Some(true)
-            || status.last_frame_time.is_some_and(|l| l >= t + SWAP_LEAD);
-        if !covered {
-            return;
+        // a live switch needs no frames past the song's time (the next phase starts from its own first frame): the live
+        // view says when it is due
+        if live {
+            if !self.live_phase_ended() {
+                return;
+            }
+        } else {
+            self.player.stage_focus(true);
+            let status: ReplayStatus = player_state::parse(&self.player.replay_status());
+            self.player.stage_focus(false);
+            let covered = status.frames_complete == Some(true)
+                || status.last_frame_time.is_some_and(|l| l >= t + SWAP_LEAD);
+            if !covered {
+                return;
+            }
         }
         let at = std::time::Instant::now();
         let session = match self.player.stage_commit() {
@@ -351,8 +367,24 @@ impl App {
         let zen = pending.loader.zen_walls.is_some();
         let started = pending.started;
         let marks = pending.loader.marks.clone();
+        let fresh_live = live && !pending.keep_song;
+        if live && started {
+            // a live switch's clock from the new phase's start, silent until its song (loaded now) can play
+            let delay = self.live.as_ref().map_or(0.0, |l| l.delay);
+            pending.start_time = pending.live.as_ref().map_or(t, |l| l.start_at(delay));
+            if fresh_live {
+                pending.song_ready = false;
+                pending.song_handled = false;
+                self.audio.no_song();
+            }
+            self.audio.start(pending.start_time);
+        }
         self.load = Some(pending);
         self.swap_resets(preview);
+        if fresh_live {
+            self.vivify_content = None;
+            self.map_settings_new_load();
+        }
         // The Notes choice changed while it was staged (Auto-cut <-> Pass-through stays in a session).
         if preview && !zen && self.player.preview_mode() != Some(self.pass_through) {
             self.player.set_preview_pass_through(self.pass_through);

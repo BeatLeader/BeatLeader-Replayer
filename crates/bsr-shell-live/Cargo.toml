@@ -1,0 +1,13 @@
+[package]
+name = "bsr-shell-live"
+description = "The page's live streaming logic (ports of web/live-*.js): the protocol's sections and recording copy, the socket client, the live clock, the chat model"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+bsr-shell-core = { path = "../bsr-shell-core" }
+# WHATWG URLs, as the page's URL / URLSearchParams
+url = "2"
+# \p{L} / \p{N} of the composer's @ rule (Apache-2.0)
+unicode-general-category = "1.1"

@@ -188,6 +188,11 @@ impl App {
         )
     }
 
+    /// The scene Cinema moved the environment to.
+    pub(super) fn cinema_moved_scene(&self) -> Option<&str> {
+        self.cinema.moved_env.then_some(self.cinema.scene.as_str())
+    }
+
     /// The environment goes back when Cinema moved it.
     fn cinema_close(&mut self, why: &str) {
         let was = self.cinema.config.is_some() || self.cinema.video.is_some();
