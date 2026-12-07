@@ -1,0 +1,24 @@
+[package]
+name = "bsr-vorbis-web"
+description = "Ogg Vorbis decoding for the browser on Safari, whose decodeAudioData has no Vorbis: a wasm module the page's worker loads on the first Ogg song or hit sound there (site/src/app/vorbis.ts, vorbis-worker.ts)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+lewton = "0.10"
+ogg = "0.8"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true
+
+# names stripped (binaryen's -O passes made the compressed package larger). Unlike the other lazy packages no
+# opt-level z: it decoded songs ~20 % slower (12 KB smaller), and Safari plays an Ogg song once all of it is decoded.
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["--strip-debug"]
+
+[package.metadata.wasm-pack.profile.dev]
+wasm-opt = false

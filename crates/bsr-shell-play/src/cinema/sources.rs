@@ -1,7 +1,7 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_core::number::js_trim;
 use bsr_shell_core::sources::encode_component;
-use url::Url;
+use bsr_shell_core::web_url::WebUrl;
 
 /// Answers an H.264 MP4 without audio.
 const PROXY: &str = "https://ytproxy.beatleader.pro/";
@@ -28,22 +28,16 @@ pub fn file_safe(name: &str) -> String {
 }
 
 pub fn youtube_id(url: &str) -> Option<String> {
-    let url = Url::parse(url).ok()?;
-    let hostname = url.host_str().unwrap_or("");
+    let url = WebUrl::parse(url)?;
+    let hostname = url.host().unwrap_or_default();
     let host = hostname
         .strip_prefix("www.")
         .or_else(|| hostname.strip_prefix("m."))
-        .unwrap_or(hostname);
+        .unwrap_or(&hostname);
+    let path = url.path();
     let non_empty = |id: &str| (!id.is_empty()).then(|| id.to_owned());
     if host == "youtu.be" {
-        return non_empty(
-            url.path()
-                .get(1..)
-                .unwrap_or("")
-                .split('/')
-                .next()
-                .unwrap_or(""),
-        );
+        return non_empty(path.get(1..).unwrap_or("").split('/').next().unwrap_or(""));
     }
     let is_youtube = YOUTUBE_DOMAINS
         .iter()
@@ -51,14 +45,14 @@ pub fn youtube_id(url: &str) -> Option<String> {
     if !is_youtube {
         return None;
     }
-    if let Some((_, id)) = url.query_pairs().find(|(key, _)| key == "v") {
+    if let Some(id) = url.search_params().get("v") {
         if !id.is_empty() {
-            return Some(id.into_owned());
+            return Some(id.to_owned());
         }
     }
     YOUTUBE_ID_PATHS
         .iter()
-        .find_map(|prefix| url.path().strip_prefix(prefix))
+        .find_map(|prefix| path.strip_prefix(prefix))
         .and_then(|rest| non_empty(rest.split('/').next().unwrap_or("")))
 }
 

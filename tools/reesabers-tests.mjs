@@ -1,14 +1,20 @@
-// Tests of the ReeSabers setups in node with stand-ins: web/reesabers-setup.js (the profile API's SetupDocument clamped
-// as the server clamps it, the URL forms, what the module draws of a setup, the save hints) and web/reesabers-adapter.js
-// (which file reaches the module, stale loads, clearing) against a stand-in player, network and wasm.
-//   node tools/reesabers-tests.mjs [path to the web folder]   (default web/)
+// Tests of the ReeSabers setups in node with stand-ins: site/src/app/reesabers-setup.ts over the wasm package
+// site/src/app/pkg-reesabers (the profile API's SetupDocument clamped as the server clamps it, the URL forms, the
+// tables, the page's link, which setup shows, the sub-tabs a link opens, the viewer's own setup's edits, the profile's
+// answers, the save hints), that the startup graph leaves the package out, and site/src/app/reesabers-adapter.ts over
+// ext.ts's plans (which file reaches the module, stale loads, clearing) against a stand-in player, network and wasm.
+// Build the package first (README).
+//   node tools/reesabers-tests.mjs [path to the modules folder]   (default site/src/app/)
+import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {bootFrom} from './boot-pkg.mjs';
 
 globalThis.location = new URL('http://localhost:3387/');
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const web = path.resolve(process.argv[2] || path.join(HERE, '..', 'web'));
-const load = name => import(pathToFileURL(path.join(web, name)).href);
+const app = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src', 'app'));
+bootFrom(app);
+const load = name => import(pathToFileURL(path.join(app, name)).href);
 
 let passed = 0;
 let failed = 0;
@@ -22,11 +28,17 @@ function eq(name, got, want) {
 	}
 }
 
-const rs = await load('reesabers-setup.js');
+// the package's wasm from its file (the page fetches it); reesabers-setup.ts's own init then finds it ready
+const glue = await load('pkg-reesabers/bsr_reesabers_web.js');
+glue.initSync({module: fs.readFileSync(path.join(app, 'pkg-reesabers', 'bsr_reesabers_web_bg.wasm'))});
+const rs = await load('reesabers-setup.ts');
+const group = g => rs.normalizeSetup({equipped: {leftSabers: [g]}}).equipped.leftSabers[0] || null;
+const emptySetup = () => rs.normalizeSetup(null);
+const decode = text => (rs.parseReesetupParam(text) || {}).setup || null;
 
 // groups: the server's clamps, Identity for what is missing, Everything for a missing visibility
 {
-	const g = rs.normalizeGroup({
+	const g = group({
 		presetId: '24',
 		fileId: 6,
 		colorSettings: {type: 7, hue: 3, saturation: -1, value: 'x', hueShiftPerSecond: -20, fakeGlowMultiplier: 11, colorSource: 2},
@@ -39,10 +51,16 @@ const rs = await load('reesabers-setup.js');
 	eq('tweak clamps', [g.tweaks.scaleMultiplier, g.tweaks.blurMultiplier, g.tweaks.thicknessMultiplier], [10, 0, 1]);
 	eq('ignoreSmoothing only true', g.ignoreSmoothing, false);
 	eq('visibility', g.visibility, {mode: 1, hmd: false, desktop: true, reflections: true, layerOverride: null, inGame: true, inMenu: true, inVR: true, inFPFC: true});
-	eq('layer 0 and 31 kept', [rs.normalizeVisibility({layerOverride: 0}).layerOverride, rs.normalizeVisibility({layerOverride: 31}).layerOverride], [0, 31]);
-	const bare = rs.normalizeGroup({presetId: 1, fileId: 2});
-	eq('missing settings = Identity', [bare.colorSettings, bare.tweaks, bare.visibility], [rs.identityColor(), rs.identityTweaks(), rs.everything()]);
-	eq('no file -> null', [rs.normalizeGroup({presetId: 1}), rs.normalizeGroup({presetId: 0, fileId: 2}), rs.normalizeGroup({presetId: 1.5, fileId: 2}), rs.normalizeGroup(null)], [null, null, null, null]);
+	const layer = visibility => group({presetId: 1, fileId: 1, visibility}).visibility.layerOverride;
+	eq('layer 0 and 31 kept', [layer({layerOverride: 0}), layer({layerOverride: 31})], [0, 31]);
+	const bare = group({presetId: 1, fileId: 2});
+	const identity = [
+		{type: 0, hue: 0, saturation: 1, value: 1, hueShiftPerSecond: 0, fakeGlowMultiplier: 1, colorSource: 0},
+		Object.fromEntries(rs.TWEAK_INPUTS.map(s => [s.key, 1])),
+		{mode: 0, hmd: true, desktop: true, reflections: true, layerOverride: null, inGame: true, inMenu: true, inVR: true, inFPFC: true},
+	];
+	eq('missing settings = Identity', [bare.colorSettings, bare.tweaks, bare.visibility], identity);
+	eq('no file -> null', [group({presetId: 1}), group({presetId: 0, fileId: 2}), group({presetId: 1.5, fileId: 2}), group(null)], [null, null, null, null]);
 	eq('new group: notes color, same hand', [rs.newGroup(1, 2).colorSettings.type, rs.newGroup(1, 2).colorSettings.colorSource], [3, 0]);
 }
 
@@ -53,32 +71,36 @@ const rs = await load('reesabers-setup.js');
 	eq('4 groups', s.equipped.leftSabers.map(g => g.presetId), [1, 2, 3, 4]);
 	eq('bad group dropped', s.equipped.rightSabers, []);
 	eq('version', s.version, 1);
-	eq('empty', [rs.isEmpty(rs.emptySetup()), rs.isEmpty(s), rs.isEmpty(null)], [true, false, true]);
-	eq('groupCount', rs.groupCount(s), 4);
-	eq('garbage -> empty', rs.normalizeSetup('nope'), rs.emptySetup());
+	eq('empty', [rs.isEmpty(emptySetup()), rs.isEmpty(s), rs.isEmpty(null)], [true, false, true]);
+	eq('presetIds of the kept groups', rs.presetIds(s), [1, 2, 3, 4]);
+	eq('garbage -> empty', rs.normalizeSetup('nope'), emptySetup());
+	// the page edits what it gets
+	const [a, b] = [rs.normalizeSetup(s), rs.normalizeSetup(s)];
+	a.equipped.leftSabers.pop();
+	eq('each answer a new object', [a === b, b.equipped.leftSabers.length, rs.normalizeSetup(s).equipped.leftSabers.length], [false, 4, 4]);
 }
 
 // the URL forms
 {
-	const s = rs.emptySetup();
+	const s = emptySetup();
 	s.equipped.leftSabers.push(rs.newGroup(24, 6));
 	s.equipped.bombs.push(rs.newGroup(7, 9));
 	s.equipped.bombs[0].visibility.layerOverride = 3;
 	s.equipped.bombs[0].visibility.hmd = false;
 	s.equipped.bombs[0].tweaks.blurMultiplier = 0;
 	s.equipped.bombs[0].ignoreSmoothing = true;
-	s.equipped.leftSabers.push(rs.normalizeGroup({presetId: 3, fileId: 4}));
+	s.equipped.leftSabers.push(group({presetId: 3, fileId: 4}));
 	const text = rs.encodeSetup(s);
 	eq('encoded is URL-safe', /^[A-Za-z0-9_-]+$/.test(text), true);
-	eq('round trip', rs.decodeSetup(text), s);
-	const two = rs.emptySetup();
+	eq('round trip', decode(text), s);
+	const two = emptySetup();
 	two.equipped.leftSabers.push(rs.newGroup(24, 26));
 	two.equipped.rightSabers.push(rs.newGroup(24, 26));
 	eq('a two-group link is short', rs.encodeSetup(two).length < 300, true);
-	eq('decode garbage', [rs.decodeSetup('!!!'), rs.decodeSetup(''), rs.decodeSetup(rs.encodeSetup(null).slice(0, 5))], [null, null, null]);
+	eq('decode garbage', [decode('!!!'), decode(''), decode(rs.encodeSetup(null).slice(0, 5))], [null, null, null]);
 	const link = doc => btoa(JSON.stringify(doc)).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 	const one = {leftSabers: [{presetId: 1, fileId: 2}]};
-	eq('version 1 only', [link({version: 1, equipped: one}), link({version: 2, equipped: one}), link({equipped: one}), link({version: '1', equipped: one})].map(t => !!rs.decodeSetup(t)), [true, false, false, false]);
+	eq('version 1 only', [link({version: 1, equipped: one}), link({version: 2, equipped: one}), link({equipped: one}), link({version: '1', equipped: one})].map(t => !!decode(t)), [true, false, false, false]);
 	eq('reesetup sources', ['player', 'mine', 'none'].map(rs.parseReesetupParam), [{source: 'player'}, {source: 'mine'}, {source: 'none'}]);
 	eq('reesetup setup', rs.parseReesetupParam(text), {setup: s});
 	eq('reesetup absent / unreadable', [rs.parseReesetupParam(null), rs.parseReesetupParam(' '), rs.parseReesetupParam('zzz'), rs.parseReesetupParam(text.slice(0, -3)), rs.parseReesetupParam(link({version: 2, equipped: one}))], [null, null, {unreadable: true}, {unreadable: true}, {unreadable: true}]);
@@ -126,24 +148,23 @@ const rs = await load('reesabers-setup.js');
 	eq('categoryOfRoot', [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14].map(r => (rs.categoryOfRoot(r) || {id: null}).id), ['sabers', 'controllers', 'platform', 'headset', 'menu', 'menu', 'menu', 'notes', 'notes', 'notes', 'notes', 'notes', 'bombs', 'notes', null]);
 }
 
-// what the module draws today and what the note lists
+// what the module draws and what the note lists (the tables' flags), the lookups (the tables' own objects: the page
+// compares categories), presetIds
 {
-	const s = rs.emptySetup();
-	eq('nothing', [rs.hasSabers(s), rs.notDrawn(s), rs.hasSabers(null)], [false, [], false]);
+	const ids = keep => rs.CATEGORIES.filter(keep).map(c => c.id);
+	eq('drawn and shown categories', [ids(c => c.drawn), ids(c => c.shown !== false)], [['sabers', 'notes', 'bombs', 'platform', 'headset'], ['sabers', 'notes', 'bombs', 'platform', 'headset']]);
+	eq('a note on each category not drawn', rs.CATEGORIES.filter(c => !c.drawn).map(c => c.note), ["Replays don't record the controllers.", 'Menu pointers show only in menus and the pause screen.']);
+	eq('lookups', [rs.categoryOfRoot(7) === rs.CATEGORIES[1], rs.categoryOfRoot(-0) === rs.CATEGORIES[0], rs.categoryOf('bombs') === rs.CATEGORIES[2], rs.listOf('bombs') === rs.LISTS[4], rs.listOf('x'), rs.categoryOf('x')], [true, true, true, true, null, null]);
+	const s = emptySetup();
 	s.equipped.rightSabers.push(rs.newGroup(5, 50));
-	eq('right only', [rs.hasSabers(s), rs.notDrawn(s)], [true, []]);
 	s.equipped.leftSabers.push(rs.newGroup(4, 40), rs.newGroup(9, 90));
-	s.equipped.leftSabers[0].tweaks.blurMultiplier = 2;
-	eq('hands, stacks and settings all drawn', rs.notDrawn(s), []);
 	s.equipped.bombs.push(rs.newGroup(6, 60));
 	s.equipped.platform.push(rs.newGroup(10, 8));
 	s.equipped.rightNotes.push(rs.newGroup(3, 30));
-	eq('notes, bombs and the platform drawn', rs.notDrawn(s), []);
 	s.equipped.leftControllers.push(rs.newGroup(11, 110));
-	s.equipped.rightMenu.push(rs.newGroup(12, 120));
-	eq('controllers and menu not drawn', rs.notDrawn(s), ['controllers', 'menu']);
-	const original = rs.emptySetup();
-	original.equipped.leftSabers.push(rs.normalizeGroup({presetId: 4, fileId: 40}));
+	s.equipped.rightMenu.push(rs.newGroup(12, 120), rs.newGroup(4, 41));
+	const original = emptySetup();
+	original.equipped.leftSabers.push(group({presetId: 4, fileId: 40}));
 	eq('presetIds', [rs.presetIds(s).sort((a, b) => a - b), rs.presetIds(original)], [[3, 4, 5, 6, 9, 10, 11, 12], [4]]);
 }
 
@@ -157,6 +178,56 @@ const rs = await load('reesabers-setup.js');
 	eq('tweak fields', rs.TWEAK_INPUTS.map(s => s.field[0] + '-' + s.field[1]), ['0.01-10', '0-10', '0-10', '0-10', '0-10', '0-10', '0-10']);
 }
 
+// which setup shows, the page's link, the sub-tabs a link opens (the package's rules over the page's objects)
+{
+	const s = emptySetup();
+	s.equipped.leftSabers.push(rs.newGroup(24, 6));
+	const params = (query) => new URLSearchParams(query);
+	const read = rs.readLink(params(`reesetup=${rs.encodeSetup(s)}`));
+	eq('a link setup', [read.link.text, read.link.setup, read.entries, read.error], ['a shared setup', s, [], '']);
+	const pending = rs.readLink(params('reesaber=5.7,x'));
+	eq('a pending link', [pending.link, pending.entries], [{pending: true, text: '?reesaber=5.7,x'}, [{presetId: 5, fileId: 7}]]);
+	eq('an unreadable link', rs.readLink(params('reesetup=zzz')), {link: null, entries: [], error: rs.UNREADABLE_LINK});
+	const presets = new Map([[5, {id: 5, files: [{id: 7, rootType: 0}]}]]);
+	const resolved = rs.resolveLink(pending.link, pending.entries, presets);
+	eq('resolved', [resolved.link.pending, resolved.link.text, resolved.link.setup.equipped.rightSabers.map(g => g.fileId), resolved.error], [false, '?reesaber=5.7,x', [7], '']);
+	eq('resolved to nothing', rs.resolveLink(pending.link, pending.entries, new Map()).error, '?reesaber=5.7,x: no preset file to draw');
+	eq('sources', [rs.sourceOf(null, 'mine'), rs.sourceOf({source: 'none', text: ''}, 'mine'), rs.sourceOf(null, 5), rs.sourceOf(read.link, 'bogus')], ['mine', 'none', 'player', 'player']);
+	const player = {playerId: '1', name: 'P', setup: s, shown: true};
+	eq('effective', [rs.effective(read.link, false, 'none', null, null), rs.effective(pending.link, false, 'player', null, null), rs.effective(null, true, 'player', player, s), rs.effective(null, false, 'player', player, null), rs.effective(null, false, 'player', {...player, setup: undefined, loading: true}, null), rs.effective(null, false, 'mine', player, s), rs.effective(null, false, 'mine', player, null)], ['link', 'wait', null, 'player', 'wait', 'mine', null]);
+	eq('auto-opened tabs', [rs.autoOpens(read.link, false, []), rs.autoOpens({source: 'none', text: ''}, false, []), rs.autoOpens(null, true, [{list: 'bombs', drawn: true}]), rs.autoOpens(null, false, [{list: 'bombs', drawn: true}]), rs.autoOpens({setup: emptySetup(), text: ''}, false, [])], [['sabers'], ['sabers', 'notes'], ['notes'], [], ['sabers']]);
+}
+
+// the viewer's own setup: a group on the other hand, a portal file added, the profile's answers
+{
+	const s = emptySetup();
+	s.equipped.leftSabers.push(rs.newGroup(24, 6));
+	eq('mirrored', rs.mirrorGroup(s, 'leftSabers', 0).setup.equipped.rightSabers, [rs.newGroup(24, 6)]);
+	for (let i = 0; i < 4; i++) s.equipped.rightSabers.push(rs.newGroup(i + 1, 1));
+	eq('the other hand full', rs.mirrorGroup(s, 'leftSabers', 0), {error: 'Right saber already has 4 groups.'});
+	eq('no other hand', rs.mirrorGroup(s, 'bombs', 0), {});
+	const record = rs.normalizeRecord({id: 5, name: 'P', files: [{id: 50, name: 'f', rootType: 12}]});
+	const added = rs.addFile(s, record, 50, ['bombs'], 'none', null);
+	eq('added', [added.setup.equipped.bombs.map(g => g.presetId), added.showMine, added.message], [[5], true, 'P (f) added to Bombs.']);
+	eq('added under a link', rs.addFile(s, record, 50, ['bombs'], 'none', {source: 'player', text: ''}).showMine, false);
+	const saved = rs.saveReply(200, '{"setup":{"equipped":{"bombs":[{"presetId":5,"fileId":50}]}},"shown":false,"presets":[{"id":5}],"timeupdated":7}');
+	eq('profile replies', [[saved.change, saved.text, saved.error], rs.saveReply(400, '"Nope"').text, rs.saveReply(null, 'offline').text, rs.removeReply(204, ''), rs.removeReply(401, '').text], [['saved', 'Saved to your profile. Your role hides it from others for now.', false], 'Not saved: Nope.', 'Saving failed: offline', {change: 'cleared', text: "Your profile's setup is removed.", error: false}, 'Log in on BeatLeader first.']);
+	eq('a saved profile', [saved.profile.setup.equipped.bombs.map(g => g.fileId), saved.profile.shown, saved.profile.presets, saved.profile.updated], [[50], false, [{id: 5}], 7]);
+	eq('a 200 that does not read', rs.saveReply(200, '<html>'), {change: 'unchanged', text: 'Saving failed (200).', error: true});
+	eq('profile loads', [rs.loadProfile(200, '<html>'), rs.loadProfile(200, '{"setup":null}').profile.shown], [{profile: null}, true]);
+	eq('profile lines', [rs.profileLine(null, true), rs.profileLine({none: true}, false), rs.profileLine({setup: s, shown: false}, true)], [`Your profile could not be read. It shows on your replays for everyone who watches with "Player's".`, 'Your profile has no setup yet. Saving one is for supporters on Patreon.', `Your profile has a setup (${s.equipped.leftSabers.length + s.equipped.rightSabers.length} groups), hidden from others by your role. It shows on your replays for everyone who watches with "Player's".`]);
+	eq('portal errors', [rs.recordError(9, 404), rs.recordError(9), rs.recordError(9, null, 'Failed to fetch'), rs.fileError('https://x/f.reesaber', 403), rs.browseError(500), rs.browseError(null, 'Unexpected token')], ['preset 9: 404', 'preset 9: not a preset record', 'Failed to fetch', 'https://x/f.reesaber: 403', 'Presets could not load: the portal answered 500', 'Presets could not load: Unexpected token']);
+	eq('tables', [rs.SORTS.map(([id]) => id), rs.SORTS[3], rs.FILE_CACHE], [['new', 'trending', 'updated', 'top', 'downloads', 'comments', 'name'], ['top', 'Top rated'], 4]);
+	// the browser's query and page, the replay player's setup
+	const query = {search: ' blue ', sort: 'top', order: 'asc', parts: 0, tags: 2, page: 3};
+	eq('browser query', rs.browseUrl('https://api.beatleader.com', 'notes', query), 'https://api.beatleader.com/reepresets?page=3&count=24&sort=top&order=asc&search=blue&parts=6&tags=2');
+	const page = rs.browsePage(JSON.stringify({data: [{id: 7, name: 'P7', owner: {name: 'A'}, parts: 1, files: [], coverLink: 'https://x/c.png'}], metadata: {total: 25}}));
+	eq('browser page', [page.pages, page.cards.map(c => [c.id, c.name, c.owner, c.parts, c.cover, c.record.id])], [2, [[7, 'P7', 'A', 1, 'https://x/c.png', 7]]]);
+	eq('browser page that does not read', [rs.browsePage('<html>'), rs.browsePage('null')], [{error: "Presets could not load: the portal's answer does not read"}, {error: "Presets could not load: the portal's answer does not read"}]);
+	const player = rs.playerSetup(200, JSON.stringify({setup: {equipped: {bombs: [{presetId: 5, fileId: 50}]}}, presets: [{id: 5}], shown: false}));
+	eq('player setup', [player.setup.equipped.bombs.map(g => g.fileId), player.shown, player.presets, rs.playerSetup(404, ''), rs.playerSetup(200, 'null'), rs.playerSetup(null, 'Failed to fetch')], [[50], false, [{id: 5}], null, null, null]);
+}
+
 // the server's 400 answers
 eq(
 	'save hints',
@@ -164,10 +235,26 @@ eq(
 	['The', 'Each', 'A', 'A', 'Saving', 'This', '']
 );
 
-// ext.js loadModule: an answer's Error log lines on the call function (a file the module can't read); a trap heard once,
+// the startup graph (boot.ts, early.ts, main.ts and their static imports; type-only imports are erased) imports
+// neither reesabers-setup.ts nor the package: they load on the first ReeSabers use
+{
+	const roots = ['boot.ts', 'early.ts', 'main.ts'];
+	const graph = new Set();
+	const visit = file => {
+		if (graph.has(file) || !/\.(js|ts)$/.test(file) || !fs.existsSync(path.join(app, file))) return;
+		graph.add(file);
+		const text = fs.readFileSync(path.join(app, file), 'utf8');
+		for (const m of text.matchAll(/^\s*(?:import|export)\b(?!\s+type\b)[^'"();]*?\bfrom\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]/gm)) visit(path.posix.join(path.posix.dirname(file), m[1] || m[2]));
+	};
+	roots.forEach(visit);
+	eq('the startup graph holds the ReeSabers modules', ['main.ts', 'reesabers.svelte.ts', 'reesabers-adapter.ts', 'ext.ts', 'pkg/bsr_web.js'].map(f => graph.has(f)), [true, true, true, true, true]);
+	eq('the startup graph leaves the package out', [...graph].filter(f => f === 'reesabers-setup.ts' || f.startsWith('pkg-reesabers/')), []);
+}
+
+// ext.ts loadModule: an answer's Error log lines on the call function (a file the module can't read); a trap heard once,
 // after the call, and every later call throws
 {
-	const ext = await load('ext.js');
+	const ext = await load('ext.ts');
 	const realWasm = globalThis.WebAssembly;
 	const realFetch = globalThis.fetch;
 	globalThis.fetch = async () => ({ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8)});
@@ -218,11 +305,11 @@ eq(
 	globalThis.fetch = realFetch;
 }
 
-// the adapter through ext.js loadSetup: each group in its slot (category, hand, index), files sent once, settings and
+// the adapter through ext.ts loadSetup: each group in its slot (category, hand, index), files sent once, settings and
 // unequips as the setup changes, the first drawn saber slot's names, superseded calls, stopping
 {
-	const {DATA} = await load('data.js');
-	const {ReeSabersAdapter} = await load('reesabers-adapter.js');
+	const {default: DATA} = await import(pathToFileURL(path.join(HERE, '..', 'shared', 'data.json')).href, {with: {type: 'json'}});
+	const {ReeSabersAdapter} = await load('reesabers-adapter.ts');
 	const requests = [];
 	const gates = new Map();
 	globalThis.fetch = async url => {
@@ -265,7 +352,7 @@ eq(
 	};
 	const ad = new ReeSabersAdapter(player);
 	const setupOf = (left, right = [], more = {}) => {
-		const s = rs.emptySetup();
+		const s = emptySetup();
 		left.forEach(([p, f]) => s.equipped.leftSabers.push(rs.newGroup(p, f)));
 		right.forEach(([p, f]) => s.equipped.rightSabers.push(rs.newGroup(p, f)));
 		for (const [k, groups] of Object.entries(more)) groups.forEach(([p, f]) => s.equipped[k].push(rs.newGroup(p, f)));
@@ -304,7 +391,7 @@ eq(
 		const [a, b] = await Promise.all([slow, fast]);
 		eq('superseded', [a.file, b.file, log.filter(l => l[0] === 'equip').map(l => l[4])], ['f11', 'f11', [110]]);
 		log.length = 0;
-		eq('empty stops', [await ad.apply(rs.emptySetup(), new Map()), log.splice(0)], [null, [['set', null]]]);
+		eq('empty stops', [await ad.apply(emptySetup(), new Map()), log.splice(0)], [null, [['set', null]]]);
 		eq('empty again: nothing to do', [await ad.apply(null, new Map()), log.splice(0)], [null, []]);
 		const r5 = await ad.apply(setupOf([[99999, 1]]), new Map());
 		eq('only a missing preset: nothing equipped, the error kept', [r5, log.splice(0)], [{module: null, slots: [], errors: ['preset 99999: 404']}, []]);
@@ -337,7 +424,7 @@ eq(
 		open2();
 		const [x1, x2] = await Promise.all([p1, p2]);
 		eq('the same setup twice on its way: applied once', [x1 === x2, slots(x2), modules - before, requests.filter(u => /\/f[56]\.reesaber/.test(u)).length, log.splice(0).filter(l => l[0] === 'set').length], [true, ['leftSabers.0 P5/f5', 'rightSabers.0 P6/f6'], 1, 2, 1]);
-	} else console.log('skipped the adapter: data.js names no ReeSabers module');
+	} else console.log('skipped the adapter: shared/data.json names no ReeSabers module');
 	globalThis.WebAssembly = realWasm;
 }
 

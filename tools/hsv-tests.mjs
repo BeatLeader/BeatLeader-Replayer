@@ -1,16 +1,22 @@
-// Tests of web/hsv-config.js (HitScoreVisualizer configs), web/tmp-text.js (TextMesh Pro's rich text layout) and
-// web/hsv-builder.js (the visual editor's generators), against configs from the
-// HitScoreVisualizer repository (github.com/ErisApps/HitScoreVisualizer, MIT, (c) 2020 Eris: Config-Documentation.md's
-// example, the changelog's snippets, HsvConfigModel.Default / .Vanilla) and hand-made edge cases.
+// Tests of site/src/app/hsv-config.ts (HitScoreVisualizer configs, over the engine package site/src/app/pkg), the
+// engine's TmpText (TextMesh Pro's rich text layout, the editor's previews) and site/src/app/hsv-edit.ts (the visual
+// editor's generators, over the package site/src/app/pkg-hsvedit), against configs from the HitScoreVisualizer repository
+// (github.com/ErisApps/HitScoreVisualizer, MIT, (c) 2020 Eris: Config-Documentation.md's example, the changelog's
+// snippets, HsvConfigModel.Default / .Vanilla) and hand-made edge cases. Build both packages first (README).
 //   node tools/hsv-tests.mjs
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
-import * as hsv from '../web/hsv-config.js';
-import {TmpFont, layoutText, textQuads} from '../web/tmp-text.js';
-import * as B from '../web/hsv-builder.js';
+import {TmpText, initSync} from '../site/src/app/pkg/bsr_web.js';
+import * as hsv from '../site/src/app/hsv-config.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
+const APP = path.join(HERE, '..', 'site', 'src', 'app');
+// the packages' wasm from their files (the page fetches them); hsv-edit.ts's own init then finds its package ready
+initSync({module: fs.readFileSync(path.join(APP, 'pkg', 'bsr_web_bg.wasm'))});
+const editGlue = await import('../site/src/app/pkg-hsvedit/bsr_hsvedit_web.js');
+editGlue.initSync({module: fs.readFileSync(path.join(APP, 'pkg-hsvedit', 'bsr_hsvedit_web_bg.wasm'))});
+const B = await import('../site/src/app/hsv-edit.ts');
 let passed = 0;
 let failed = 0;
 function check(name, ok, detail = '') {
@@ -221,7 +227,7 @@ const cut = (before, center, after, extra = {}) => ({gameplay: 'normal', before,
 	eq('migrated state', [m.state, m.migrated, m.from], ['Compatible', true, '3.4.0']);
 	eq('migrated judgments', m.config.judgments.map(x => x.threshold), [110, 50]);
 	eq('migrated chain head', m.config.chainHeadJudgments, [{threshold: 0, text: '%s', color: [1, 1, 1, 1], fade: false}]);
-	eq('migrated version', hsv.versionOf(m.config), [3, 7, 4]);
+	eq('migrated version', [m.config.majorVersion, m.config.minorVersion, m.config.patchVersion], [3, 7, 4]);
 	// 3.2.0's fixed position
 	const f = hsv.loadConfig({majorVersion: 3, minorVersion: 1, patchVersion: 0, useFixedPos: true, fixedPosX: 0, fixedPosY: 2, fixedPosZ: 5, judgments: j, chainHeadJudgments: j});
 	eq('fixed position migration', f.config.fixedPosition, [0, 2, 5]);
@@ -253,45 +259,47 @@ const cut = (before, center, after, extra = {}) => ({gameplay: 'normal', before,
 	eq('written display mode', hsv.writeConfig(r.config).displayMode, 'Format');
 }
 
-// TextMesh Pro layout with the game's font
+// TextMesh Pro layout with the game's font (the flying score's text; crates/bsr-shell-hud's tests match it to the old
+// JS bit for bit): quads of 18 floats, corners TL, BL, TR, BR, uv, bold, rgb (NaN: the component's), alpha, solid
 {
-	const font = new TmpFont(JSON.parse(fs.readFileSync(path.join(HERE, '..', 'web', 'assets', 'hitscores', 'teko-medium-sdf.json'), 'utf8')));
-	const opts = {fontSize: 2.2, style: 2, characterSpacing: -2, lineSpacing: -10, align: 'center', vAlign: 'capline', rect: [0.7, 0.7], offset: [-0.01, 0], richText: true};
-	const plain = layoutText('115', font, opts);
-	const q = textQuads(plain);
+	const font = new TmpText(fs.readFileSync(path.join(HERE, '..', 'web', 'assets', 'hitscores', 'teko-medium-sdf.json'), 'utf8'));
+	const quads = (text, {richText = true, style = 2} = {}) => {
+		const q = font.quads(text, false, richText, style);
+		const out = [];
+		for (let i = 0; i < q.length; i += 18) {
+			const f = q.slice(i, i + 18);
+			out.push({tl: [f[0], f[1]], bl: [f[2], f[3]], tr: [f[4], f[5]], uv: Array.from(f.slice(8, 12)), bold: f[12] === 1, color: Number.isNaN(f[13]) ? null : Array.from(f.slice(13, 16)), alpha: Number.isNaN(f[16]) ? null : f[16], solid: f[17] === 1});
+		}
+		return out;
+	};
+	const q = quads('115');
 	eq('115 quads', q.length, 3);
-	// centered: the advance of "115" (less the last spacing) around x = -0.01
-	const adv = ['1', '1', '5'].map(c => font.glyph(c.charCodeAt(0)).adv).reduce((a, b) => a + b, 0) * (2.2 / 89) * 0.1 + 2 * -2 * 0.0022;
-	near('115 centered', plain.lines[0].dx, -0.35 - 0.01 + (0.7 / 2 + 0.0001 / 2 - adv / 2), 1e-5);
-	// capline: the caps' middle at y 0 (cap height 57 of 89 at 2.2 → 0.1409 m)
-	near('capline', plain.lines[0].dy, -((57 * 2.2) / 89) * 0.1 / 2, 1e-6);
-	const big = textQuads(layoutText('<size=200%>1</size>1', font, opts));
-	near('size 200%', (big[0].pts[2][0] - big[0].pts[0][0]) / (big[1].pts[2][0] - big[1].pts[0][0]), 2, 0.02);
-	const colored = textQuads(layoutText('<color=#ff000080>A</color><alpha=#40>B<#00f>C', font, opts));
-	eq('colors', colored.map(c => [c.color, c.alpha]), [[[255, 0, 0], 128], [null, 64], [[0, 0, 255], 255]]);
-	eq('unknown tag literal', layoutText('<foo>1', font, opts).glyphs.map(g => String.fromCharCode(g.code)).join(''), '<foo>1');
-	eq('no rich text', layoutText('<b>1', font, {...opts, richText: false}).glyphs.length, 4);
-	eq('bullet is a space', layoutText('•', font, opts).glyphs.map(g => [g.code, g.visible]), [[32, false]]);
-	const two = layoutText('1<br>2\n3', font, opts);
-	eq('line breaks', two.lines.length, 3);
-	check('lines go down', two.lines[1].baseline < two.lines[0].baseline && two.lines[2].baseline < two.lines[1].baseline);
-	const u = textQuads(layoutText('<u>11</u>', font, opts));
-	eq('underline = 3 slices + 2 glyphs', u.length, 5);
-	const bold = textQuads(layoutText('<b>1</b>1', font, opts));
-	eq('bold flag', bold.map(b => b.bold), [true, false]);
-	const mark = textQuads(layoutText('<mark=#ffff0080>1</mark>', font, opts));
+	// centered on x = -0.01 (the advances; the quads add bearings and padding)
+	near('115 centered', (q[0].tl[0] + q[2].tr[0]) / 2, -0.01, 0.025);
+	// capline: the caps' middle near y 0 (cap height 57 of 89 at 2.2 → 0.1409 m)
+	near('capline', (Math.max(q[0].tl[1], q[1].tl[1]) + Math.min(q[0].bl[1], q[1].bl[1])) / 2, 0, 0.02);
+	const big = quads('<size=200%>1</size>1');
+	near('size 200%', (big[0].tr[0] - big[0].tl[0]) / (big[1].tr[0] - big[1].tl[0]), 2, 0.02);
+	eq('colors', quads('<color=#ff000080>A</color><alpha=#40>B<#00f>C').map(c => [c.color, c.alpha]), [[[255, 0, 0], 128], [null, 64], [[0, 0, 255], 255]]);
+	eq('unknown tag literal', quads('<foo>1').length, quads('<foo>1', {richText: false}).length);
+	eq('no rich text', quads('<b>1', {richText: false}).length, 4);
+	eq('bullet is a space', quads('•').length, 0);
+	const lines = quads('1<br>2\n3');
+	eq('line breaks', lines.length, 3);
+	check('lines go down', lines[1].tl[1] < lines[0].tl[1] && lines[2].tl[1] < lines[1].tl[1]);
+	eq('underline = 3 slices + 2 glyphs', quads('<u>11</u>').length, 5);
+	eq('bold flag', quads('<b>1</b>1').map(b => b.bold), [true, false]);
+	const mark = quads('<mark=#ffff0080>1</mark>');
 	eq('mark solid first', [mark[0].solid, mark[0].alpha], [true, 128]);
-	const upper = layoutText('<uppercase>ab</uppercase><lowercase>CD</lowercase>', font, opts);
-	eq('case tags', upper.glyphs.map(g => String.fromCharCode(g.code)).join(''), 'ABcd');
-	const ital = layoutText('<i>1</i>', font, {...opts, style: 0});
-	check('italic shear', ital.glyphs[0].pts[0][0] > ital.glyphs[0].pts[1][0], 'the top leans right');
-	const astral = layoutText('😀<b>1</b>😀😀<size=50%>2<br>3', font, opts);
+	eq('case tags', quads('<uppercase>ab</uppercase><lowercase>CD</lowercase>').map(g => g.uv), quads('ABcd').map(g => g.uv));
+	const ital = quads('<i>1</i>', {style: 0});
+	check('italic shear', ital[0].tl[0] > ital[0].bl[0], 'the top leans right');
 	// the emoji has no glyph: a space
-	eq('tags after astral characters', astral.glyphs.map(g => g.code), [32, 49, 32, 32, 50, 10, 51]);
-	eq('tags after astral characters: bold', textQuads(layoutText('😀<b>1</b>1', font, opts)).map(q => q.bold), [true, false]);
+	eq('tags after astral characters', quads('😀<b>1</b>😀😀<size=50%>2<br>3').map(g => g.bold), [true, false, false]);
+	eq('tags after astral characters: bold', quads('😀<b>1</b>1').map(g => g.bold), [true, false]);
 }
 
-// The visual editor's generators: what they write is HSV JSON that loads, validates and judges.
+// The visual editor's generators (hsv-edit.ts): what they write is HSV JSON that loads, validates and judges.
 {
 	const texts = new Set(['', '%', '%%', '100%', '%s%', '50% off', '%%%s', '<b', 'a<b>c<', '<<b>>', '<size=150%><u>%s</u></size>', '\n', '%n%t%%', '•', '<alpha=#4C>%C%s', '<color=#ff4f4f> - </color>', '%x%', '<' + 'x'.repeat(130) + '>']);
 	const configs = [hsv.hsvDefaultConfig(), hsv.hsvVanillaConfig(), hsv.masterConfig(), JSON.parse(DOC_EXAMPLE)];
@@ -324,8 +332,8 @@ const cut = (before, center, after, extra = {}) => ({gameplay: 'normal', before,
 	}
 	eq('td string', B.serialize([{k: 'tok', v: 't'}, {k: 'text', v: '% late'}], 'td'), '%t%% late');
 	eq('plain string', B.serialize([{k: 'text', v: '50%'}, {k: 'text', v: '\n'}, {k: 'tag', v: '<b>'}], 'plain'), '50%\n<b>');
-	eq('tokens', Object.keys(B.TOKENS).join(''), 'sbcaptBCATdn%');
-	eq('labels', B.parse('<size=150%><u>%s</u><alpha=#80>%B%q', 'format').map(B.label), ['Size 150%', 'Underline', 'total score', 'end underline', 'Transparency 50%', 'before-cut judgment', '%q']);
+	eq('tokens', B.TOKENS.map(t => t.letter).join(''), 'sbcaptBCATdn%');
+	eq('labels', B.labels(B.parse('<size=150%><u>%s</u><alpha=#80>%B%q', 'format')), ['Size 150%', 'Underline', 'total score', 'end underline', 'Transparency 50%', 'before-cut judgment', '%q']);
 	const one = B.parse('%s', 'format');
 	const bold = B.applyStyle(one, 0, 0, 'b', true);
 	eq('bold', B.serialize(bold, 'format'), '<b>%s</b>');
@@ -338,24 +346,25 @@ const cut = (before, center, after, extra = {}) => ({gameplay: 'normal', before,
 	eq('alpha', B.serialize(alpha, 'format'), '<alpha=#80>%s<alpha=#FF>!');
 	eq('alpha off', B.serialize(B.applyStyle(alpha, 1, 1, 'alpha', null), 'format'), '%s!');
 	eq('nested styles', B.serialize(B.applyStyle(bold, 1, 1, 'size', 80), 'format'), '<b><size=80%>%s</size></b>');
-	eq('styles at', B.stylesAt(B.parse('<b><size=80%>%s</size></b>', 'format'), 2), {b: true, size: '80%'});
+	eq('size at', B.sizeAt(B.parse('<b><size=80%>%s</size></b>', 'format'), 2), '80%');
 	eq('remove a tag takes its partner', B.serialize(B.removeItem(B.parse('<b>%s</b>x', 'format'), 2), 'format'), '%sx');
 	eq('remove an open tag', B.serialize(B.removeItem(B.parse('<u>%s', 'format'), 0), 'format'), '%s');
 	eq('insert', B.serialize(B.insertItem(one, 1, {k: 'tok', v: 'd'}), 'format'), '%s%d');
-	// every style the builder writes is a tag TextMesh Pro takes
-	const font = new TmpFont(JSON.parse(fs.readFileSync(path.join(HERE, '..', 'web', 'assets', 'hitscores', 'teko-medium-sdf.json'), 'utf8')));
+	// every style the builder writes is a tag TextMesh Pro takes: one glyph quad, plus an underline's / strikethrough's
+	// three slices or a highlight's solid quad
+	const font = new TmpText(fs.readFileSync(path.join(HERE, '..', 'web', 'assets', 'hitscores', 'teko-medium-sdf.json'), 'utf8'));
 	for (const [style, value] of [['size', 150], ['color', '#ff0000'], ['alpha', '80'], ['b', true], ['i', true], ['u', true], ['s', true], ['sup', true], ['sub', true], ['mark', '#ffff0080'], ['uppercase', true], ['lowercase', true]]) {
-		const [open, close] = B.styleTags(style, value);
-		const glyphs = layoutText(`${open}1${close}`, font, {fontSize: 2.2, style: 0, characterSpacing: 0, lineSpacing: 0, align: 'center', vAlign: 'capline', rect: [0.7, 0.7], offset: [0, 0], richText: true}).glyphs;
-		eq(`tag ${style} is markup`, glyphs.filter(g => g.visible !== false).map(g => String.fromCharCode(g.code)).join(''), '1');
+		const styled = B.serialize(B.applyStyle(B.parse('1', 'format'), 0, 0, style, value), 'format');
+		const extra = style === 'u' || style === 's' ? 3 : style === 'mark' ? 1 : 0;
+		eq(`tag ${style} is markup`, font.quads(styled, false, true, 0).length / 18, 1 + extra);
 	}
 	const def =hsv.hsvDefaultConfig().judgments;
 	eq('regions', B.regions(def, 115).map(r => [r.index, r.from, r.to]), [[5, 0, 50], [4, 50, 100], [3, 100, 105], [2, 105, 110], [1, 110, 115], [0, 115, 116]]);
 	eq('region at', [B.regionAt(def, 112), B.regionAt(def, 115), B.regionAt(def, -3)], [1, 0, -1]);
 	eq('split', B.splitRegion(def, 1, 112).map(j => j.threshold), [115, 112, 110, 105, 100, 50, 0]);
 	eq('split outside', B.splitRegion(def, 1, 115).map(j => j.threshold), def.map(j => j.threshold));
-	eq('move clamps up', B.moveThreshold(def, 2, 200)[2].threshold, 109);
-	eq('move clamps down', B.moveThreshold(def, 2, -5)[2].threshold, 101);
+	eq('move clamps up', B.moveThreshold(def, 2, 200, 1)[2].threshold, 109);
+	eq('move clamps down', B.moveThreshold(def, 2, -5, 1)[2].threshold, 101);
 	eq('remove top: the next loses its fade', B.removeRegion([{threshold: 115, text: '', color: [1, 1, 1, 1]}, {threshold: 100, text: '', color: [1, 1, 1, 1], fade: true}], 0), [{threshold: 100, text: '', color: [1, 1, 1, 1], fade: false}]);
 	const td = B.moveThreshold(B.splitRegion([{threshold: 0, text: 'a'}], 0, 0.5), 0, 0.3333, 0.01);
 	eq('time dependency steps', td.map(x => x.threshold), [0.33, 0]);
@@ -387,7 +396,7 @@ const cut = (before, center, after, extra = {}) => ({gameplay: 'normal', before,
 		}
 	}
 	eq(`random region edits (${edits}) stay valid`, invalid, 0);
-	const broken = hsv.writeConfig(hsv.loadConfig(hsv.hsvDefaultConfig()).config);
+	let broken = hsv.writeConfig(hsv.loadConfig(hsv.hsvDefaultConfig()).config);
 	broken.judgments = [{threshold: 50, text: '%s', color: [1, 0, 0, 1], fade: true}, {threshold: 100, text: '%s', color: [1, 1, 1, 1]}, {threshold: 100, text: 'x', color: [1, 1, 1, 1]}];
 	delete broken.chainHeadJudgments;
 	broken.beforeCutAngleJudgments = [{threshold: 0, text: '-'}, {threshold: 70, text: '+'}];
@@ -397,10 +406,10 @@ const cut = (before, center, after, extra = {}) => ({gameplay: 'normal', before,
 	const problems = B.explain(broken);
 	eq('problems found', problems.map(p => p.list), ['judgments', 'judgments', 'chainHeadJudgments', 'beforeCutAngleJudgments', 'timing', 'timing']);
 	check('problems are plain words', problems.every(p => /^[A-Z]/.test(p.message) && !/threshold|judgments/.test(p.message)), problems.map(p => p.message).join(' | '));
-	for (let k = 0; k < 4 && B.explain(broken).length; k++) for (const p of B.explain(broken)) p.fix.apply(broken);
+	for (let k = 0; k < 10 && B.explain(broken).length; k++) broken = B.applyFix(broken, 0);
 	eq('fixed: no problems', B.explain(broken).map(p => p.message), []);
 	check('fixed: usable', hsv.loadConfig(JSON.stringify(broken)).usable, hsv.loadConfig(JSON.stringify(broken)).warnings.join('; '));
-	eq('empty judgments explained', B.explain({...hsv.writeConfig(hsv.loadConfig(hsv.hsvDefaultConfig()).config), judgments: []}).map(p => p.fix.label), ['Add one']);
+	eq('empty judgments explained', B.explain({...hsv.writeConfig(hsv.loadConfig(hsv.hsvDefaultConfig()).config), judgments: []}).map(p => p.label), ['Add one']);
 	eq('coverage', [B.coverage([{threshold: 100}, {threshold: 20}], 0, true), B.coverage([{threshold: 0}], 0, true)], ['Scores below 20 have no region: they show the plain number in white.', null]);
 	let samplesOk = true;
 	for (let t = 0; t <= 115; t++) {
@@ -415,16 +424,33 @@ const cut = (before, center, after, extra = {}) => ({gameplay: 'normal', before,
 	eq('sample strip totals', B.SAMPLE_CUTS.map(c => c.before + c.center + c.after), [115, 113, 110, 106, 100, 90, 70]);
 	const odd = {MajorVersion: 3, minorversion: 7, PatchVersion: 4, DisplayMode: 'format', Judgments: [{Threshold: 0, TEXT: '%s', Color: [1, 0, 0, 1]}], chainheadjudgments: [{threshold: 0, text: '%s', color: [1, 1, 1, 1]}], FixedPosition: {X: 1, y: 2, Z: 3}};
 	const before = hsv.writeConfig(hsv.loadConfig(JSON.parse(JSON.stringify(odd))).config);
-	eq('keys renamed', B.canonicalKeys(odd), 12);
-	eq('canonical keys', Object.keys(odd).sort(), ['chainHeadJudgments', 'displayMode', 'fixedPosition', 'judgments', 'majorVersion', 'minorVersion', 'patchVersion']);
-	eq('same config after renaming', hsv.writeConfig(hsv.loadConfig(odd).config), before);
-	for (const p of B.startPoints({name: 'Mine', kind: 'hsv', json: hsv.writeConfig(hsv.loadConfig(hsv.hsvDefaultConfig()).config)})) {
-		const j = p.make();
+	const renamed = B.canonicalKeys(odd);
+	eq('keys renamed', renamed.renamed, 12);
+	eq('canonical keys', Object.keys(renamed.config).sort(), ['chainHeadJudgments', 'displayMode', 'fixedPosition', 'judgments', 'majorVersion', 'minorVersion', 'patchVersion']);
+	eq('same config after renaming', hsv.writeConfig(hsv.loadConfig(renamed.config).config), before);
+	for (const p of B.startPoints({name: 'Mine', json: hsv.writeConfig(hsv.loadConfig(hsv.hsvDefaultConfig()).config)})) {
+		const j = p.json;
 		const r = hsv.loadConfig(JSON.stringify(j));
 		check(`start point ${p.id} usable`, r.usable, hsv.stateDescription(r.state, r.config));
 		eq(`start point ${p.id} as HSV writes it`, hsv.writeConfig(r.config), j);
 	}
 	eq('start points', B.startPoints(null).map(p => p.id), ['hsv-default', 'hsv-vanilla', 'master', 'blank']);
+}
+
+// the startup graph (boot.ts, early.ts, main.ts and their static imports) leaves the editor's model and its package out:
+// they load with the editor, an import, an export or a shared link
+{
+	const graph = new Set();
+	const visit = file => {
+		if (graph.has(file) || !/\.(js|ts)$/.test(file) || !fs.existsSync(path.join(APP, file))) return;
+		graph.add(file);
+		const text = fs.readFileSync(path.join(APP, file), 'utf8');
+		// type-only imports are erased
+		for (const m of text.matchAll(/^\s*(?:import|export)\b(?!\s+type\b)[^'"();]*?\bfrom\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]/gm)) visit(path.posix.join(path.posix.dirname(file), m[1] || m[2]));
+	};
+	['boot.ts', 'early.ts', 'main.ts'].forEach(visit);
+	eq('the startup graph holds the configs', ['hit-score-configs.svelte.ts', 'hsv-config.ts'].map(f => graph.has(f)), [true, true]);
+	eq('the startup graph leaves the editor out', [...graph].filter(f => f === 'hsv-edit.ts' || f.startsWith('pkg-hsvedit/') || f.includes('hitscores/editor/')), []);
 }
 
 console.log(`${passed} passed, ${failed} failed`);

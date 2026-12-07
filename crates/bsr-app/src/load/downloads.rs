@@ -4,9 +4,10 @@
 use std::sync::mpsc::{channel, Receiver};
 
 use bsr_player::Player;
+use bsr_shell_core::loading::{LoadFailure, MapFolder};
 use bsr_shell_core::sources;
 
-use super::{Loader, Song};
+use super::{Loader, Song, ZipError};
 use crate::audio::SongPiece;
 use crate::local_maps::by_hash::Found;
 use crate::net::{Net, Stream};
@@ -27,17 +28,17 @@ pub(super) struct ZipDownload {
     pub(super) bytes: Vec<u8>,
 }
 
-/// The running CustomLevels search: its answer, the hash, the folder URL to download from otherwise.
+/// The running CustomLevels search: its answer, the hash, the mirror's folder to download from otherwise.
 pub(super) struct LocalFind {
     pub(super) rx: Receiver<Found>,
     pub(super) hash: String,
-    pub(super) folder: Option<Option<String>>,
+    pub(super) folder: MapFolder,
 }
 
-/// The second CustomLevels search once the downloads failed, with the download's message.
+/// The second CustomLevels search once the downloads failed, with the downloads' failure.
 pub(super) struct LocalRetry {
     pub(super) rx: Receiver<Found>,
-    pub(super) message: String,
+    pub(super) failure: String,
 }
 
 enum StreamEnd {
@@ -133,7 +134,7 @@ impl Loader {
         let Some(found) = self.local_retry.as_ref().and_then(|f| f.rx.try_recv().ok()) else {
             return;
         };
-        let LocalRetry { message, .. } = self.local_retry.take().unwrap();
+        let LocalRetry { failure, .. } = self.local_retry.take().unwrap();
         let hash = self.map_lookup.clone().unwrap_or_default();
         log_search(&hash, true, &found);
         match &found.dir {
@@ -143,14 +144,16 @@ impl Loader {
                     let id = sources::normalize_hash(&hash);
                     self.map_hash = id.get(..40).map(str::to_lowercase);
                 }
-                Err(e) => self.fail(&format!(
-                    "{message} (the CustomLevels folder's copy does not load: {e})"
-                )),
+                Err(e) => {
+                    eprintln!("Could not load the map from the CustomLevels folder: {e}");
+                    player.map_reset();
+                    self.environment = None;
+                    self.local = None;
+                    self.fail(&LoadFailure::NotInCustomLevels.to_string());
+                }
             },
-            None if found.attempted => self.fail(
-                "Map was not found in saved CustomLevels folder. Drop the replay with its map zip",
-            ),
-            None => self.fail(&message),
+            None if found.attempted => self.fail(&LoadFailure::NotInCustomLevels.to_string()),
+            None => self.fail(&failure),
         }
     }
 
@@ -226,13 +229,9 @@ impl Loader {
                     serde_json::json!({"event": "request", "url": z.url, "from": "net", "status": status, "ms": null, "bytes": z.bytes.len(), "error": message, "streamed": true})
                 );
                 if z.bytes.is_empty() {
-                    if z.fallbacks.is_empty() {
-                        self.map_net_failed(format!("Map was not found ({message})"));
-                    } else {
-                        self.fetch_zip(net, z.fallbacks);
-                    }
+                    self.fetch_zip(net, z.fallbacks);
                 } else {
-                    self.map_net_failed(format!("map zip: the download stopped ({message})"));
+                    self.zip_failed(ZipError::Text(message));
                 }
             }
             Some(StreamEnd::Done {
@@ -253,11 +252,11 @@ impl Loader {
     /// False when the load failed.
     fn zip_piece(&mut self, player: &mut Player, piece: &[u8]) -> bool {
         if let Err(e) = player.map_zip_push(piece) {
-            self.fail(&format!("map zip: {}", e.0));
+            self.zip_failed(ZipError::Text(e.0));
             return false;
         }
         if let Err(e) = self.choose_from_info(player) {
-            self.fail(&e);
+            self.zip_failed(ZipError::Text(e));
             return false;
         }
         self.feed_song(player);
@@ -270,7 +269,7 @@ impl Loader {
                 }
                 Ok(false) => {}
                 Err(e) => {
-                    self.fail(&format!("This map does not play: {}", e.0));
+                    self.zip_failed(ZipError::Text(e.0));
                     return false;
                 }
             }
@@ -281,15 +280,15 @@ impl Loader {
     fn zip_ended(&mut self, player: &mut Player, zip: Vec<u8>) {
         self.mark("zip");
         if let Err(e) = player.map_zip_end() {
-            self.fail(&format!("map zip: {}", e.0));
+            self.zip_failed(ZipError::Text(e.0));
             return;
         }
         if let Err(e) = self.choose_from_info(player) {
-            self.fail(&e);
+            self.zip_failed(ZipError::Text(e));
             return;
         }
         if self.preview_unchosen() {
-            self.fail("This zip holds no map (no Info.dat).");
+            self.zip_failed(ZipError::Text(LoadFailure::NoZipMap.to_string()));
             return;
         }
         self.feed_song(player);
@@ -297,7 +296,7 @@ impl Loader {
         if !self.map_ready {
             // Fails when the archive lacks the played difficulty.
             if let Err(e) = player.map_ready() {
-                self.fail(&format!("This map does not play: {}", e.0));
+                self.zip_failed(ZipError::Text(e.0));
                 return;
             }
             self.mark("mapFiles");

@@ -1,6 +1,6 @@
 use crate::number::js_trim;
 
-pub(crate) const DIFFICULTIES: [&str; 5] = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"];
+pub const DIFFICULTIES: [&str; 5] = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"];
 
 pub fn normalize_difficulty(name: &str) -> Option<&'static str> {
     match js_trim(name).to_lowercase().as_str() {
@@ -53,6 +53,7 @@ pub fn pick_difficulty(
         .filter(|set| !set.difficulties.is_empty())
         .collect();
     let first = *usable.first()?;
+    let mode = mode.filter(|mode| !mode.is_empty());
     if let (Some(mode), Some(wanted)) = (mode, difficulty.and_then(normalize_difficulty)) {
         if let Some(set) = usable
             .iter()

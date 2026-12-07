@@ -2,6 +2,7 @@ mod arrows;
 mod look;
 mod motion;
 mod record;
+mod stats;
 
 use std::collections::HashMap;
 
@@ -14,8 +15,9 @@ use crate::tmp_text::{text_quads, Align, TextOptions, TmpFont, TmpQuad, VAlign, 
 use motion::{evaluate, inverse, lerp, rotate, SCORE_FADE, SCORE_MOVE, SPRITE_FADE, SPRITE_MOVE};
 
 pub use arrows::{add_arrow_glyphs, ARROW_BAND};
-pub use look::{resolve, BuiltinLook, Look};
+pub use look::{BuiltinLook, Look};
 pub use record::{decode, HitKind, HitScoreRecord, ScoreDefinition, RECORD_LEN};
+pub use stats::{CutSample, CutStats};
 
 const SCORE_SECONDS: f64 = 0.7;
 const SCORE_COLOR: [f64; 3] = [0.8, 0.8, 0.8];

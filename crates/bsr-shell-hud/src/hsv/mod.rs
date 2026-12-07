@@ -11,8 +11,10 @@ use std::str::FromStr;
 
 pub use builtins::{hsv_default_config, hsv_vanilla_config, master_config};
 pub use judge::{judge, off_direction, pick_display, Details};
-pub use load::{load_config, state_description, ConfigState, Loaded};
-pub use read::read_color;
+pub use load::{
+    load_config, load_document, state_description, version_state_description, ConfigState, Loaded,
+};
+pub use read::{lenient_json, read_color};
 pub use write::write_config;
 
 const WHITE: [f64; 4] = [1.0; 4];
@@ -77,6 +79,11 @@ impl DisplayMode {
         "scoreOnTop",
         "directions",
     ];
+
+    /// The page's name.
+    pub fn as_str(self) -> &'static str {
+        DisplayMode::NAMES[self as usize]
+    }
 
     pub fn hsv_name(self) -> &'static str {
         match self {

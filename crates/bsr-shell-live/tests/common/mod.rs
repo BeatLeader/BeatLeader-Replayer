@@ -4,10 +4,8 @@ use bsr_shell_core::json::{self, Json};
 
 pub fn fixture() -> Json {
     let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/js-live.json");
-    json::parse(&std::fs::read_to_string(&path).expect(
-        "tests/fixtures/js-live.json: run node crates/bsr-shell-live/tests/js-fixtures.mjs",
-    ))
-    .unwrap()
+    // what the page's JS live modules computed before the page ran this crate; it stays the reference
+    json::parse(&std::fs::read_to_string(&path).expect("tests/fixtures/js-live.json")).unwrap()
 }
 
 pub fn arr(v: &Json) -> &[Json] {

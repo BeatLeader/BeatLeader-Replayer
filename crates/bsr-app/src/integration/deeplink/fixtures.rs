@@ -3,7 +3,7 @@
 
 use super::{app_link, parse};
 use bsr_shell_core::json::{self, Json};
-use bsr_shell_core::query::{Load, MapSource};
+use bsr_shell_core::query::Load;
 
 fn fixture() -> Json {
     let path =
@@ -15,94 +15,15 @@ fn fixture() -> Json {
     .unwrap()
 }
 
-/// web/data.js's environment packs (the app embeds the same file).
+/// shared/data.json's environment packs (the app embeds the same file).
 fn known_pack(p: &str) -> bool {
-    static DATA: &str = include_str!("../../../../../web/data.js");
+    static DATA: &str = include_str!("../../../../../shared/data.json");
     DATA.contains(&format!("\"{p}\": \""))
-}
-
-fn s(v: &Option<String>) -> Json {
-    v.as_ref().map_or(Json::Null, |x| Json::str(x))
-}
-
-fn source(m: &MapSource) -> Json {
-    match m {
-        MapSource::Hash(h) => Json::Obj(vec![("hash".into(), Json::str(h))]),
-        MapSource::Key(k) => Json::Obj(vec![("key".into(), Json::str(k))]),
-        MapSource::Zip(z) => Json::Obj(vec![("zip".into(), Json::str(z))]),
-    }
 }
 
 /// A load as query.js loadOf returns it.
 fn js_load(l: &Option<Load>) -> Json {
-    let o = |kind: &str, rest: Vec<(&str, Json)>| {
-        Json::Obj(
-            std::iter::once(("kind".to_owned(), Json::str(kind)))
-                .chain(rest.into_iter().map(|(k, v)| (k.to_owned(), v)))
-                .collect(),
-        )
-    };
-    match l {
-        None => Json::Null,
-        Some(Load::Live { player_id }) => o("live", vec![("playerId", Json::str(player_id))]),
-        Some(Load::Score { score_id, playlist }) => o(
-            "score",
-            vec![("scoreId", Json::str(score_id)), ("playlist", s(playlist))],
-        ),
-        Some(Load::Link { link, playlist }) => o(
-            "link",
-            vec![("link", Json::str(link)), ("playlist", s(playlist))],
-        ),
-        Some(Load::Files { map, bsor }) => o(
-            "files",
-            vec![("map", Json::str(map)), ("bsor", Json::str(bsor))],
-        ),
-        Some(Load::PlayerScore {
-            id,
-            hash,
-            player_id,
-            difficulty,
-            mode,
-            context,
-        }) => o(
-            "playerScore",
-            vec![
-                ("id", s(id)),
-                ("hash", s(hash)),
-                ("playerID", Json::str(player_id)),
-                ("difficulty", Json::str(difficulty)),
-                ("mode", Json::str(mode)),
-                ("context", Json::str(context)),
-            ],
-        ),
-        Some(Load::Preview {
-            source: m,
-            difficulty,
-            mode,
-        }) => o(
-            "preview",
-            vec![
-                ("source", source(m)),
-                ("difficulty", s(difficulty)),
-                ("mode", s(mode)),
-            ],
-        ),
-        Some(Load::MapScore {
-            score_id,
-            source: m,
-            difficulty,
-            mode,
-        }) => o(
-            "mapScore",
-            vec![
-                ("scoreId", Json::str(score_id)),
-                ("source", source(m)),
-                ("difficulty", s(difficulty)),
-                ("mode", s(mode)),
-            ],
-        ),
-        Some(Load::Playlist { playlist }) => o("playlist", vec![("playlist", Json::str(playlist))]),
-    }
+    l.as_ref().map_or(Json::Null, Load::page_json)
 }
 
 #[test]
@@ -115,21 +36,7 @@ fn views_as_the_page() {
         let c = c.as_array().unwrap();
         let q = c[0].as_str().unwrap();
         let v = view_of(&Params::parse(q));
-        let opt = |s: Option<&str>| s.map_or(Json::Null, Json::str);
-        let got = Json::Obj(vec![
-            ("zen".into(), Json::Bool(v.zen)),
-            (
-                "zenWalls".into(),
-                opt(v.zen_walls.map(|walls| walls.as_str())),
-            ),
-            (
-                "hide".into(),
-                Json::Arr(v.hide.iter().map(|kind| Json::str(kind.name())).collect()),
-            ),
-            ("hud".into(), v.hud.map_or(Json::Null, Json::Bool)),
-            ("stream".into(), Json::Bool(v.stream)),
-        ]);
-        assert_eq!(got, c[1], "{q}: viewOf");
+        assert_eq!(v.page_json(), c[1], "{q}: viewOf");
         let page = view_page(&v);
         assert_eq!(Json::Obj(page.clone()), c[2], "{q}: viewPage");
         let get = |k: &str| bsr_shell_core::json::obj_get(&page, k).cloned();

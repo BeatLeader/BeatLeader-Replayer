@@ -1,4 +1,4 @@
-//! The song's format by its bytes, never its extension (song.js audioMimeType).
+//! The song's format by its bytes, never its extension (song.ts audioMimeType).
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum Format {
@@ -21,7 +21,7 @@ impl std::fmt::Display for Format {
     }
 }
 
-/// song.js audioMimeType: anything unknown is taken for Ogg.
+/// song.ts audioMimeType: anything unknown is taken for Ogg.
 pub(super) fn sniff(bytes: &[u8]) -> Format {
     if bytes.len() >= 4 {
         if bytes[..4] == *b"OggS" {

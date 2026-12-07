@@ -303,11 +303,8 @@ impl ReeUi {
                 actions.push(write(&|g| *g = fresh.clone()));
             }
         }
-        let list = rs::list_of(key).unwrap();
-        let cat = list.category();
-        if cat.lists.len() == 2 {
-            let other = cat.lists.iter().copied().find(|k| *k != key).unwrap();
-            let room = v.mine.list(other).len() < rs::MAX_GROUPS;
+        let mirrored = rs::mirror_group(&v.mine, key, i);
+        if !matches!(mirrored, Ok(None)) {
             let (br, copy) = button(
                 ui,
                 icons,
@@ -316,24 +313,15 @@ impl ReeUi {
                 Some(Icon::Copy),
                 "Copy to the other hand",
                 &id("mirror"),
-                room,
+                mirrored.is_ok(),
             );
             let _ = ui
                 .interact(br, Id::unique(("ree-mirror-tip", key, i)), Sense::hover())
-                .on_hover_text(if room {
-                    "Put this group on the other hand too.".to_owned()
-                } else {
-                    format!(
-                        "{} already has {} groups.",
-                        rs::list_of(other).unwrap().name,
-                        rs::MAX_GROUPS
-                    )
+                .on_hover_text(match &mirrored {
+                    Err(full) => full.clone(),
+                    Ok(_) => "Put this group on the other hand too.".to_owned(),
                 });
-            if copy {
-                let mut next = v.mine.clone();
-                if let Some(o) = rs::list_index(other) {
-                    next.lists[o].push(g.clone());
-                }
+            if let (true, Ok(Some(next))) = (copy, mirrored) {
                 actions.push(Action::Ree(ReeAction::Mine(next)));
             }
         }

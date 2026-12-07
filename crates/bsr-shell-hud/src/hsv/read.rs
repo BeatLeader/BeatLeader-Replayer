@@ -10,7 +10,7 @@ use super::{BadCutType, Config, Display, DisplayMode, Judgment, Segment};
 type ReadResult<T> = Result<T, String>;
 
 /// Newtonsoft takes comments and trailing commas; JSON.parse takes neither.
-pub(super) fn lenient_json(text: &str) -> String {
+pub fn lenient_json(text: &str) -> String {
     let chars: Vec<char> = text.chars().collect();
     let mut out = String::with_capacity(text.len());
     let mut i = 0;
@@ -45,7 +45,7 @@ pub(super) fn lenient_json(text: &str) -> String {
             i = rest
                 .find("*/")
                 .map_or(chars.len(), |at| i + 2 + rest[..at].chars().count() + 2);
-        } else if c == ',' && trailing_comma(&chars[i + 1..(i + 200).min(chars.len())]) {
+        } else if c == ',' && trailing_comma(&chars[i + 1..lookahead_end(&chars, i + 1)]) {
             i += 1;
         } else {
             out.push(c);
@@ -55,8 +55,25 @@ pub(super) fn lenient_json(text: &str) -> String {
     out
 }
 
-/// `/^\s*[\]}]/` on the next 200 characters with their comments removed.
+/// The page looks 199 UTF-16 units ahead; a character split there is left out.
+fn lookahead_end(chars: &[char], start: usize) -> usize {
+    const LOOKAHEAD_UNITS: usize = 199;
+    let mut units = 0;
+    let mut end = start;
+    while end < chars.len() && units + chars[end].len_utf16() <= LOOKAHEAD_UNITS {
+        units += chars[end].len_utf16();
+        end += 1;
+    }
+    end
+}
+
+/// `/^\s*[\]}]/` on the lookahead with its comments removed.
 fn trailing_comma(next: &[char]) -> bool {
+    match next.iter().find(|&&c| !is_js_whitespace(c)) {
+        Some(']' | '}') => return true,
+        Some('/') => {}
+        _ => return false,
+    }
     let next: String = next.iter().collect();
     let mut cleaned = String::new();
     let mut rest = next.as_str();
@@ -89,10 +106,17 @@ fn property<'a>(object: &'a Json, name: &str) -> Option<&'a Json> {
     if let Some((_, value)) = entries.iter().find(|(key, _)| key == name) {
         return Some(value);
     }
+    // The names are ASCII: an ASCII key is compared without lowercasing it.
     let lower = name.to_lowercase();
     entries
         .iter()
-        .find(|(key, _)| key.to_lowercase() == lower)
+        .find(|(key, _)| {
+            if key.is_ascii() {
+                key.eq_ignore_ascii_case(name)
+            } else {
+                key.to_lowercase() == lower
+            }
+        })
         .map(|(_, value)| value)
 }
 
@@ -365,7 +389,7 @@ fn without_nulls<T>(list: Option<Vec<Option<T>>>, what: &str) -> ReadResult<Opti
 }
 
 pub(super) fn read_config(json: &Json) -> ReadResult<Config> {
-    if !matches!(json, Json::Obj(_)) {
+    if read_object(json, "config")?.is_none() {
         return Err("the config is not a JSON object".into());
     }
     let get = |key: &str| present(json, key);

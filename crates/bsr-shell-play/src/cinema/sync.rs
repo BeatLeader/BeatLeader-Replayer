@@ -114,7 +114,8 @@ impl VideoSync {
         self.check_seek = None;
     }
 
-    fn aspect_of(&self, input: &FrameIn) -> Option<f64> {
+    /// The aspect a frame of `input` takes (None: it keeps its own).
+    pub fn aspect_of(&self, input: &FrameIn) -> Option<f64> {
         if !input.broken && input.aspect.is_some() {
             return input.aspect;
         }

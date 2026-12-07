@@ -1,14 +1,22 @@
 // Tests of the map playlists' difficulty modes and the environment's parts, in node with stand-ins:
-//   - web/playlist.js (the server's PlaylistControllerHelper.ResolveScores rules): the entries a remote map playlist
-//     (BeatLeader's /scores, mocked) and a local one get per mode, and the requests a 17-item playlist makes;
-//   - web/viewer.js EnvParts and environmentName.
-//   node tools/playlist-tests.mjs [path to the web folder]   (default web/)
+//   - site/src/app/playlist-library.ts (crates/bsr-shell-library over the wasm package site/src/app/pkg-library: the
+//     server's PlaylistControllerHelper.ResolveScores rules) and the playlist island's map entries
+//     (site/src/islands/playlist/entries.ts): the entries a remote map playlist (BeatLeader's /scores, mocked) and a
+//     local one get per mode, and the requests a 17-item playlist makes;
+//   - site/src/app/viewer.ts: the Environment tab's parts and the environment's names (crates/bsr-shell-play in the
+//     engine package).
+//   node tools/playlist-tests.mjs [path to the modules folder]   (default site/src/app/; its pkg and pkg-library must be
+//   built)
+import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {bootFrom} from './boot-pkg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const web = path.resolve(process.argv[2] || path.join(HERE, '..', 'web'));
-const load = name => import(pathToFileURL(path.join(web, name)).href);
+const app = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src', 'app'));
+bootFrom(app);
+const load = name => import(pathToFileURL(path.join(app, name)).href);
+const island = name => import(pathToFileURL(path.join(HERE, '..', 'site', 'src', 'islands', 'playlist', name)).href);
 
 let passed = 0;
 let failed = 0;
@@ -72,8 +80,14 @@ globalThis.fetch = async url => {
 	return {ok: false, status: 404, statusText: 'Not Found', text: async () => ''};
 };
 
-const P = await load('playlist.js');
-const {hardestBoard, playOrder, modeBoards, Playlist, DIFFICULTY_MODES} = P;
+// the package's wasm from its file (the page fetches it); playlist-library.ts's own init then finds it ready
+const glue = await load('pkg-library/bsr_library_web.js');
+glue.initSync({module: fs.readFileSync(path.join(app, 'pkg-library', 'bsr_library_web_bg.wasm'))});
+const library = await load('playlist-library.ts');
+const {hardestBoard, playOrder, modeBoards, DIFFICULTY_MODES} = library;
+const {fetchWithLogin, getApiUrl} = await load('net.ts');
+const {createApi} = await island('api.ts');
+const {MapEntries} = await island('entries.ts');
 const names = list => list.map(l => `${l.difficulty.difficultyName}/${l.difficulty.modeName}`);
 eq('modes', DIFFICULTY_MODES, ['top', 'playlist', 'all']);
 eq('hardest: Standard first', names([hardestBoard(boardsOf('holdmyhand'))]), ['ExpertPlus/Standard']);
@@ -86,13 +100,11 @@ eq('playlist without picks: the hardest', names(modeBoards(boardsOf('pool'), [],
 eq('all ignores the picks', names(modeBoards(boardsOf('pool'), picks, 'all')), ['Easy/Standard', 'Hard/Standard', 'ExpertPlus/Standard']);
 eq('no boards', modeBoards([], picks, 'top'), []);
 
-// a Playlist's entry methods on a stand-in `this` (the class's constructor needs the page's DOM)
+// the island's map entries (a fresh one: its leaderboards cache empty) for playlist 106443, or a local playlist
 const settingsOf = (mode, pick = 'nomods') => ({get: k => ({playlistDifficulties: mode, playlistPick: pick})[k]});
 function host(mode, local = false, pick = 'nomods') {
-	const h = Object.create(Playlist.prototype);
-	h.settings = settingsOf(mode, pick);
-	h.playlistId = local ? 'local' : '106443';
-	return h;
+	const entries = new MapEntries({api: createApi({fetchWithLogin, apiUrl: getApiUrl}), library, settings: settingsOf(mode, pick), loginId: async () => ''});
+	return {remoteEntries: batch => entries.remote('106443', batch), localEntries: batch => entries.local(batch)};
 }
 const byItem = entries => {
 	const out = {};
@@ -133,12 +145,9 @@ for (const [mode, want] of [
 	eq(`local ${mode}`, got, want);
 }
 
-// the requests of a 17-item map playlist played through, per mode (3-item windows; a fresh module each: hash cache empty)
+// the requests of a 17-item map playlist played through, per mode (3-item windows; fresh entries each: hash cache empty)
 async function countRequests(mode, items) {
-	const mod = await import(pathToFileURL(path.join(web, 'playlist.js')).href + `?count=${mode}${items.length}${Math.random()}`);
-	const h = Object.create(mod.Playlist.prototype);
-	h.settings = settingsOf(mode);
-	h.playlistId = '106443';
+	const h = host(mode);
 	requests = [];
 	for (let i = 0; i < items.length; i += 3) await h.remoteEntries(items.slice(i, i + 3));
 	const count = {};
@@ -157,46 +166,56 @@ eq('17 items, all', counts.all['/v2/playlist/106443/*'], 6);
 eq('17 items, all: hashes cached', counts.all['/leaderboards/hash/*'], 3);
 console.log('requests of a 17-item playlist (3 distinct maps, every item picked):', JSON.stringify(counts));
 
-const elements = new Map();
-const el = id => {
-	if (!elements.has(id)) elements.set(id, {id, innerHTML: '', hidden: false, listeners: {}, classList: {toggle() {}}, addEventListener(t, f) {
-		(this.listeners[t] = this.listeners[t] || []).push(f);
-	}, querySelector: () => null, closest: () => null});
-	return elements.get(id);
-};
-globalThis.document = {getElementById: el, querySelector: () => null, body: {clientWidth: 1280}};
-const V = await load('viewer.js');
+// the viewer's settings as main.js makes them, over stand-ins for the page (its camera's listeners go nowhere)
+const engine = await load('pkg/bsr_web.js');
+engine.initSync({module: fs.readFileSync(path.join(app, 'pkg', 'bsr_web_bg.wasm'))});
+const stub = {addEventListener() {}, classList: {contains: () => false}, style: {}, clientWidth: 1280, clientHeight: 720};
+globalThis.document = {getElementById: () => stub, querySelector: () => null, addEventListener() {}, documentElement: stub, body: stub, activeElement: null};
+globalThis.window = Object.assign(globalThis, {addEventListener() {}});
+globalThis.fetch = () => Promise.reject(new Error('no network in tests'));
+const {ViewerSettings} = await load('viewer.ts');
+const listeners = [];
 const store = {envParts: {weave: ['light:laser'], thefirst: ['chroma', 'sky']}};
-const settings = {get: k => store[k], set: (k, v) => (store[k] = v)};
+const settings = {
+	settings: store,
+	get: k => store[k],
+	num: k => parseFloat(store[k]),
+	set(k, v) {
+		store[k] = v;
+		listeners.forEach(f => f(store, k));
+	},
+	sync: k => listeners.forEach(f => f(store, k ?? null)),
+	applyMap() {},
+	onChange: f => listeners.push(f),
+};
 const calls = [];
-const player = {env_parts: () => JSON.stringify([
+const list = [
 	{key: 'light:back-laser', name: 'Back lasers', group: 'lights', count: 10},
 	{key: 'light:ring-light', name: 'Ring lights', group: 'lights', count: 4},
 	{key: 'obj:platform', name: 'Platform', group: 'objects', count: 6},
 	{key: 'sky', name: 'Sky', group: 'atmosphere', count: 0},
-]), set_env_parts: json => calls.push(json)};
-const parts = new V.EnvParts(player, settings);
-parts.environment('thefirst');
-parts.apply();
-eq('apply: the map of every environment to the player', calls.pop(), JSON.stringify(store.envParts));
-const change = (data, checked) => el('envParts').listeners.change.forEach(f => f({target: {closest: () => ({dataset: data, checked})}}));
-change({part: 'light:back-laser'}, false);
+];
+const player = new Proxy({env_parts: () => JSON.stringify(list), set_env_parts: json => calls.push(json), map_chroma_capability: () => 'null', jump_info: () => new Float32Array(0)}, {get: (target, key) => target[key] ?? (() => undefined)});
+const viewer = new ViewerSettings(player, settings);
+eq('the start: the map of every environment to the player', calls.pop(), JSON.stringify(store.envParts));
+viewer.environment('thefirst', null);
+eq('an environment: its parts listed', viewer.parts.list.map(p => p.key), list.map(p => p.key));
+viewer.showParts(['light:back-laser'], false);
 eq('a part off: kept with the stored keys this environment lacks now (chroma)', store.envParts.thefirst, ['chroma', 'light:back-laser', 'sky']);
-change({group: 'lights'}, false);
+eq('the player told', calls.pop(), JSON.stringify(store.envParts));
+eq('the tab shows it hidden', viewer.parts.hidden, ['chroma', 'light:back-laser', 'sky']);
+viewer.showParts(['light:back-laser', 'light:ring-light'], false);
 eq('a group off: every light', store.envParts.thefirst, ['chroma', 'light:back-laser', 'light:ring-light', 'sky']);
-change({group: 'lights'}, true);
+viewer.showParts(['light:back-laser', 'light:ring-light'], true);
 eq('a group on from off: every light shown', store.envParts.thefirst, ['chroma', 'sky']);
-el('envPartsHideAll').listeners.click[0]();
+viewer.hideAllParts(true);
 eq('Hide all', store.envParts.thefirst, ['chroma', 'light:back-laser', 'light:ring-light', 'obj:platform', 'sky']);
-el('envPartsShowAll').listeners.click[0]();
+viewer.hideAllParts(false);
 eq('Show all: no entry; other environments kept', store.envParts, {weave: ['light:laser']});
-parts.render();
-eq('rows: a group row each, a row per part', (el('envParts').innerHTML.match(/class="row /g) || []).length, 3 + 4);
-change({part: 'light:ring-light'}, false);
-parts.render();
-eq('a mixed group: "some hidden"', el('envParts').innerHTML.includes('some hidden'), true);
-parts.environment(null);
-eq('no environment: the hint', el('envParts').innerHTML.includes('show here'), true);
+settings.set('hidePlatform', true);
+eq('hidePlatform: the loaded pack\'s platform', JSON.parse(calls.pop()).thefirst, ['obj:platform']);
+viewer.environment(null, null);
+eq('no environment: no parts', viewer.parts.list, []);
 for (const [scene, want] of [
 	['DefaultEnvironment', 'The First'],
 	['GridEnvironment', 'Cube'],
@@ -204,9 +223,9 @@ for (const [scene, want] of [
 	['Halloween2026Environment', 'Ghastly'],
 	['PrismEnvironment', 'Prism'],
 	['SomeNewEnvironment', 'Some New'],
-	[null, null],
+	[null, 'Map’s environment'],
 ])
-	eq(`environmentName ${scene}`, V.environmentName(scene), want);
+	eq(`environment name ${scene}`, JSON.parse(engine.environment_names(scene)).option, want);
 
 console.log(`playlist-tests: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -1,11 +1,10 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_core::settings::Settings;
-use bsr_shell_hud::hsv;
-use bsr_shell_hud::hsvedit as e;
+use bsr_shell_hud::hsvedit::{self as e, choice};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::controls::{button, field};
-use super::{entry, ConfigEntry, HsvUi, ImportSource, Work, DEFAULT_NEW_NAME, NAME_MAX_CHARS};
+use super::{entry, ConfigEntry, HsvUi, ImportSource, Work};
 use crate::app::hsv::StatsView;
 use crate::ui::icons::{Icon, Icons};
 use crate::ui::style::{self, font, rgba, Weight};
@@ -187,15 +186,16 @@ fn builtin_rows(
     selected: &str,
     actions: &mut Vec<Action>,
 ) {
-    for b in e::BUILTINS {
-        let row = ConfigRow {
-            id: b.id(),
-            name: b.name,
-            tag: "built-in",
-            note: b.note,
+    for b in e::BUILTINS.iter() {
+        let row = choice::builtin_row(b);
+        let view = ConfigRow {
+            id: &row.id,
+            name: &row.name,
+            tag: &row.tag,
+            note: &row.note,
         };
-        if config_row(ui, y, x, w, selected, row, 0.0) {
-            actions.push(Action::HsvSelect(b.id().into()));
+        if config_row(ui, y, x, w, selected, view, 0.0) {
+            actions.push(Action::HsvSelect(row.id));
         }
     }
 }
@@ -216,26 +216,19 @@ fn local_rows(
         .and_then(Json::as_array)
         .map(<[Json]>::to_vec)
         .unwrap_or_default();
-    for l in &locals {
-        let lid = l.get("id").map(Json::to_js_string).unwrap_or_default();
-        let id = format!("local:{lid}");
-        let name = l.get("name").map(Json::to_js_string).unwrap_or_default();
-        let r = l
-            .get("config")
-            .map_or_else(|| hsv::load_config(&Json::Null), hsv::load_config);
-        let tag = if r.usable {
-            "yours"
-        } else if r.state == hsv::ConfigState::ValidationFailed {
-            "invalid"
-        } else {
-            r.state.as_str()
-        };
+    for (index, l) in locals.iter().enumerate() {
+        let choice::Row {
+            id,
+            name,
+            tag,
+            note,
+            ..
+        } = choice::local_row(index, l);
         let ry = *y;
-        let note = hsv::state_description(r.state, r.config.as_ref());
         let row = ConfigRow {
             id: &id,
             name: &name,
-            tag,
+            tag: &tag,
             note: &note,
         };
         if config_row(ui, y, x, w, selected, row, LOCAL_ACTIONS_W) {
@@ -436,7 +429,7 @@ impl HsvUi {
         match b {
             ConfigButton::New => {
                 self.creating = true;
-                self.new_name = DEFAULT_NEW_NAME.into();
+                self.new_name = choice::NEW_NAME.into();
                 self.new_pick = String::new();
             }
             ConfigButton::File => {
@@ -660,10 +653,9 @@ impl HsvUi {
         let resp = field(ui, fr, text, Id::unique("hsv-name"), true);
         widgets::probe(ui, || "hsv:name".into(), fr, None);
         if resp.changed() {
-            let n: String = text.chars().take(NAME_MAX_CHARS).collect();
             actions.push(Action::HsvRename {
                 id: id.to_owned(),
-                name: n,
+                name: choice::clip_name(text),
             });
         }
         *y += 36.0;

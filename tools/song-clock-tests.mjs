@@ -1,18 +1,29 @@
-// Tests of web/song.js's clock against its <audio> element on a manual clock, with a fake AudioContext and a fake
-// <audio> whose events follow Chrome's and Firefox's recorded order. Each case starts a song at T and reads the clock
-// every frame as the page does; the clock must follow the start and the element, and must not take a position the
+// Tests of site/src/app/song.ts's clock against its <audio> element on a manual clock, with a fake AudioContext and a
+// fake <audio> whose events follow Chrome's and Firefox's recorded order. Each case starts a song at T and reads the
+// clock every frame as the page does; the clock must follow the start and the element, and must not take a position the
 // element reports while it is not trustworthy.
-//   node tools/song-clock-tests.mjs [path to a song.js] [--reference <another song.js>]   (default web/song.js)
+//   node tools/song-clock-tests.mjs [path to a song.ts] [--reference <a song.js or song.ts>]   (default site/src/app/song.ts)
+// A song.ts runs on the engine package beside it (its pkg must be built).
+import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {bootFrom} from './boot-pkg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const refAt = argv.indexOf('--reference');
 // --reference: the cases where the element behaves (4.) must give the same clock reads, read for read
 const REFERENCE = refAt >= 0 ? path.resolve(argv.splice(refAt, 2)[1]) : null;
-const SONG = path.resolve(argv[0] || path.join(HERE, '..', 'web', 'song.js'));
-// song.js's warnings (recoverMedia's) are counted, not printed
+const SONG = path.resolve(argv[0] || path.join(HERE, '..', 'site', 'src', 'app', 'song.ts'));
+bootFrom(path.dirname(SONG));
+for (const file of [SONG, REFERENCE]) {
+	const pkg = file && path.join(path.dirname(file), 'pkg');
+	if (pkg && file.endsWith('.ts')) {
+		const glue = await import(pathToFileURL(path.join(pkg, 'bsr_web.js')).href);
+		glue.initSync({module: fs.readFileSync(path.join(pkg, 'bsr_web_bg.wasm'))});
+	}
+}
+// the song's warnings (an element sent where the song is) are counted, not printed
 const warnings = [];
 console.warn = (...a) => warnings.push(a.join(' '));
 let passed = 0;
@@ -248,7 +259,7 @@ function audioFactory(flavor, opts) {
 	};
 }
 
-// song.js reads the user agent once, at its load: a module per browser and file
+// the song module reads the user agent once, at its load: a module per browser and file
 const songModules = {};
 async function songModule(ua, file) {
 	const key = ua + ' ' + file;
@@ -458,8 +469,9 @@ for (const flavor of ['chrome', 'firefox']) {
 	}
 }
 
-// 5. web/loader.js (next to the song.js tested): a map folder's song URL reaches the page before the map counts as
-// complete, even when the AAC probe answers after the map's files (else main.js starts it as a map without a song).
+// 5. site/src/app/loader.ts (next to the song module tested): a map folder's song URL reaches the page before the map
+// counts as complete, even when the AAC probe answers after the map's files (else main.js starts it as a map without a
+// song).
 {
 	globalThis.location = {hostname: 'replayx.beatleader.com', host: 'replayx.beatleader.com', href: 'https://replayx.beatleader.com/', origin: 'https://replayx.beatleader.com', search: '', pathname: '/'};
 	makeAudio = () => ({canPlayType: () => 'probably'});
@@ -474,7 +486,7 @@ for (const flavor of ['chrome', 'firefox']) {
 		if (/\.dat$/.test(u)) return wait(10).then(() => new Response(new Uint8Array(8), {status: 200}));
 		return new Response('', {status: 404});
 	};
-	const {Loader} = await import(pathToFileURL(path.join(path.dirname(SONG), 'loader.js')).href);
+	const {Loader} = await import(pathToFileURL(path.join(path.dirname(SONG), 'loader.ts')).href);
 	const order = [];
 	const player = new Proxy(
 		{

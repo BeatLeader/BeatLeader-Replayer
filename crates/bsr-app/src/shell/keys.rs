@@ -1,9 +1,35 @@
+use bsr_shell_play::hotkeys::{self, Hotkey, Key};
 use winit::keyboard::KeyCode;
 
 use super::Shell;
 use crate::app::App;
 use crate::platform::TRAITS;
-use crate::ui::{self, Icon};
+use crate::ui::Icon;
+
+/// The player's hotkeys' keys (bsr-shell-play's hotkeys), by key code on any layout.
+fn hotkey_key(code: KeyCode) -> Option<Key> {
+    Some(match code {
+        KeyCode::Space => Key::Space,
+        KeyCode::KeyK => Key::K,
+        KeyCode::KeyF => Key::F,
+        KeyCode::KeyL => Key::L,
+        KeyCode::KeyJ => Key::J,
+        KeyCode::ArrowRight => Key::ArrowRight,
+        KeyCode::ArrowLeft => Key::ArrowLeft,
+        KeyCode::Period => Key::Period,
+        KeyCode::Comma => Key::Comma,
+        KeyCode::Minus => Key::Minus,
+        KeyCode::Equal => Key::Equal,
+        KeyCode::KeyU => Key::U,
+        KeyCode::KeyO => Key::O,
+        KeyCode::ArrowUp => Key::ArrowUp,
+        KeyCode::ArrowDown => Key::ArrowDown,
+        KeyCode::KeyM => Key::M,
+        KeyCode::KeyH => Key::H,
+        KeyCode::KeyI => Key::I,
+        _ => return None,
+    })
+}
 
 impl Shell {
     pub(super) fn shortcut_modifier(&self) -> bool {
@@ -13,10 +39,6 @@ impl Shell {
     pub(super) fn key(&mut self, code: KeyCode, pressed: bool) {
         let shift = self.modifiers.shift_key();
         let ctrl = self.shortcut_modifier();
-        if pressed && code == KeyCode::KeyF && !shift && !ctrl {
-            self.toggle_fullscreen();
-            return;
-        }
         if pressed && (code == KeyCode::Escape || (ctrl && code == KeyCode::KeyO)) {
             let has_load = self.app.as_ref().is_some_and(App::has_load);
             if let Some(ui) = &mut self.ui {
@@ -39,21 +61,26 @@ impl Shell {
             }
             return;
         }
-        if pressed && code == KeyCode::KeyH && !ctrl {
+        let hotkey = hotkey_key(code)
+            .filter(|_| pressed)
+            .and_then(|key| Hotkey::of(key, shift, ctrl));
+        if hotkey == Some(Hotkey::Fullscreen) {
+            let in_fullscreen = self
+                .window
+                .as_ref()
+                .is_some_and(|w| w.fullscreen().is_some());
+            if let Some(app) = &mut self.app {
+                let notice = hotkeys::fullscreen_notice(in_fullscreen);
+                app.notify_hotkey(notice.text, notice.icon);
+            }
+            self.toggle_fullscreen();
+            return;
+        }
+        if hotkey == Some(Hotkey::Controls) {
             if let (Some(ui), Some(app)) = (&mut self.ui, &mut self.app) {
                 ui.manual_hidden = !ui.manual_hidden;
-                app.notify(
-                    if ui.manual_hidden {
-                        "Controls: Hidden"
-                    } else {
-                        "Controls: Visible"
-                    },
-                    Some(if ui.manual_hidden {
-                        Icon::EyeSlash
-                    } else {
-                        Icon::Eye
-                    }),
-                );
+                let notice = hotkeys::controls_notice(ui.manual_hidden);
+                app.notify_hotkey(notice.text, notice.icon);
             }
             return;
         }
@@ -77,60 +104,23 @@ impl Shell {
         if let Some((text, icon)) = notice {
             app.notify(text, icon.parse().ok());
         }
-        let speed = app.base_speed();
         let alt = self.modifiers.alt_key();
         match code {
             // The map view's previous / next bookmark, by key code on any layout.
             KeyCode::BracketLeft | KeyCode::BracketRight if !ctrl && !alt => {
                 app.bookmark_step(if code == KeyCode::BracketRight { 1 } else { -1 })
             }
-            KeyCode::Space | KeyCode::KeyK => app.toggle_play(),
             KeyCode::KeyN if shift && !ctrl => {
-                app.apply(ui::Action::PlaylistStep(1));
+                app.apply(crate::ui::Action::PlaylistStep(1));
             }
             KeyCode::KeyP if shift && !ctrl => {
-                app.apply(ui::Action::PlaylistStep(-1));
+                app.apply(crate::ui::Action::PlaylistStep(-1));
             }
-            KeyCode::Comma | KeyCode::Period => app.beat_step(code == KeyCode::Period, shift),
-            KeyCode::ArrowUp | KeyCode::ArrowDown => {
-                app.volume_step(code == KeyCode::ArrowUp, shift)
-            }
-            KeyCode::KeyM if !ctrl => app.toggle_mute(),
             KeyCode::KeyC if !ctrl && !alt => app.live_chat_toggle(),
-            KeyCode::KeyO if !ctrl => app.toggle_loop(),
-            KeyCode::KeyU if !ctrl => app.toggle_slow_mo(),
-            KeyCode::KeyI if !ctrl => app.skip_intro_key(),
-            KeyCode::ArrowLeft | KeyCode::ArrowRight | KeyCode::KeyJ | KeyCode::KeyL => {
-                let seconds = app.settings.num(if shift {
-                    "skipSecondsShift"
-                } else {
-                    "skipSeconds"
-                });
-                let step = (speed * if seconds > 0.0 { seconds } else { 0.0 }).max(0.01);
-                let time = app.current_time();
-                app.seek(if code == KeyCode::ArrowLeft || code == KeyCode::KeyJ {
-                    time - step
-                } else {
-                    time + step
-                });
-            }
-            KeyCode::Minus | KeyCode::Equal if !ctrl => {
-                let change = if shift { 0.01 } else { 0.1 };
-                let next = if code == KeyCode::Equal {
-                    (speed + change).min(2.0)
-                } else {
-                    (speed - change).max(0.0)
-                };
-                app.set_speed(next);
-                app.notify(
-                    &format!(
-                        "Speed: {}%",
-                        bsr_shell_core::number::js_to_fixed(next * 100.0, 0)
-                    ),
-                    Some(Icon::GaugeSimple),
-                );
-            }
             _ => {}
+        }
+        if let Some(hotkey) = hotkey {
+            hotkey_action(app, hotkey);
         }
     }
 
@@ -139,5 +129,42 @@ impl Shell {
             let on = window.fullscreen().is_none();
             window.set_fullscreen(on.then_some(winit::window::Fullscreen::Borderless(None)));
         }
+    }
+}
+
+fn hotkey_action(app: &mut App, hotkey: Hotkey) {
+    if hotkey.needs_load() && !app.loaded() {
+        return;
+    }
+    let speed = app.base_speed();
+    match hotkey {
+        Hotkey::TogglePlay => app.toggle_play(),
+        Hotkey::Seek { forward, fine } => {
+            let seconds = app.settings.num(if fine {
+                "skipSecondsShift"
+            } else {
+                "skipSeconds"
+            });
+            let step = hotkeys::seek_step(speed, seconds);
+            let time = app.current_time();
+            app.seek(if forward {
+                time + step
+            } else {
+                (time - step).max(0.0)
+            });
+        }
+        Hotkey::Beat { forward, fine } => app.beat_step(forward, fine),
+        Hotkey::Speed { up, fine } => {
+            let next = bsr_shell_play::speed::stepped(speed, up, fine);
+            app.set_speed(next);
+            let (text, icon) = hotkeys::speed_notice(next);
+            app.notify_hotkey(&text, icon);
+        }
+        Hotkey::SlowMo => app.toggle_slow_mo(),
+        Hotkey::Loop => app.toggle_loop(),
+        Hotkey::Volume { up, fine } => app.volume_step(up, fine),
+        Hotkey::Mute => app.toggle_mute(),
+        Hotkey::SkipIntro => app.skip_intro_key(),
+        Hotkey::Fullscreen | Hotkey::Controls => {}
     }
 }

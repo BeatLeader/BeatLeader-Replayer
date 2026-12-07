@@ -4,75 +4,35 @@ use std::sync::Arc;
 
 use bsr_shell_core::json::Json;
 use bsr_shell_core::number::js_number;
-use bsr_shell_core::query::Params;
-use bsr_shell_reesabers::{self as rs, PlayerSetup, Setup};
-use serde::Deserialize;
-use serde_json::{json, Value};
+use bsr_shell_reesabers::{self as rs, BrowsePage, Failure, PlayerSetup, RecordFailure};
+use serde_json::Value;
 
-use super::view::{files_of, text_of, CardView, PAGE_SIZE};
+use super::view::{files_of, text_of, CardView};
 use super::{PlayerState, Scope};
 use crate::app::{image_host_allowed, App};
 use crate::net::uri::encode_component;
-use crate::net::{json, Cache, Reply, Target};
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct PlayerReply {
-    #[serde(deserialize_with = "json::values")]
-    presets: Vec<Value>,
-    setup: Value,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct BrowseReply {
-    #[serde(deserialize_with = "json::list")]
-    data: Vec<PortalCard>,
-    #[serde(deserialize_with = "json::object")]
-    metadata: BrowseMetadata,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct BrowseMetadata {
-    #[serde(deserialize_with = "json::opt_u64")]
-    total: Option<u64>,
-}
-
-/// The id, name and files go to normalize_record as they are.
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct PortalCard {
-    id: Value,
-    name: Value,
-    files: Value,
-    #[serde(deserialize_with = "json::object")]
-    owner: Owner,
-    #[serde(rename = "coverLink", deserialize_with = "json::string")]
-    cover_link: String,
-    #[serde(deserialize_with = "json::opt_u64")]
-    parts: Option<u64>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct Owner {
-    #[serde(deserialize_with = "json::string")]
-    name: String,
-}
+use crate::net::{Cache, Reply, Target};
 
 fn to_json(v: &Value) -> Json {
     bsr_shell_core::json::parse(&v.to_string()).unwrap_or(Json::Null)
 }
 
-/// A failure's HTTP status, else its message.
-fn failure_text(reply: &Reply) -> String {
+/// The answer's HTTP status (a reply from the memory cache: an earlier 200's) and its text.
+fn answer_of(reply: &Reply) -> (Option<u16>, String) {
     match &reply.result {
-        Err(f) => f
-            .status
-            .map_or_else(|| f.message.clone(), |s| s.to_string()),
-        Ok(_) => String::new(),
+        Ok(bytes) => (
+            reply.status.or(Some(200)),
+            String::from_utf8_lossy(bytes).into_owned(),
+        ),
+        Err(failure) => (failure.status, failure.message.clone()),
     }
+}
+
+/// A failed request's HTTP status, else its message.
+fn failure_of(failure: &crate::net::Failure) -> Failure<'_> {
+    failure
+        .status
+        .map_or(Failure::Failed(&failure.message), Failure::Status)
 }
 
 impl App {
@@ -240,7 +200,7 @@ impl App {
     }
 
     fn reesabers_record_reply(&mut self, id: f64, reply: &Reply) {
-        let what = format!("preset {}", js_number(id));
+        let error = |failure| rs::record_error(id, failure);
         match &reply.result {
             Ok(bytes) => match serde_json::from_slice::<Value>(bytes)
                 .ok()
@@ -251,15 +211,16 @@ impl App {
                 None => self
                     .reesabers
                     .failed
-                    .push((id, format!("{what}: not a preset record"))),
+                    .push((id, error(RecordFailure::NotRecord))),
             },
-            Err(f) if f.status == Some(404) => {
-                self.reesabers.missing.push((id, format!("{what}: 404")))
+            Err(f) => {
+                let failure = error(RecordFailure::Request(failure_of(f)));
+                if f.status == Some(404) {
+                    self.reesabers.missing.push((id, failure));
+                } else {
+                    self.reesabers.failed.push((id, failure));
+                }
             }
-            Err(_) => self
-                .reesabers
-                .failed
-                .push((id, format!("{what}: {}", failure_text(reply)))),
         }
         self.reesabers.serial += 1;
     }
@@ -267,33 +228,26 @@ impl App {
     fn reesabers_file_reply(&mut self, id: f64, reply: &Reply) {
         match &reply.result {
             Ok(bytes) => self.reesabers.files.push((id, Arc::new(bytes.clone()))),
-            Err(_) => {
+            Err(f) => {
                 let link = match &reply.target {
                     Target::Url(u) => u.clone(),
                     Target::File(p) => p.display().to_string(),
                 };
-                self.reesabers
-                    .file_failed
-                    .push((id, format!("{link}: {}", failure_text(reply))));
+                let error = rs::file_error(&link, failure_of(f));
+                self.reesabers.file_failed.push((id, error));
             }
         }
     }
 
     /// A 404 (none saved) or any failure: no setup.
     fn reesabers_player_reply(&mut self, reply: &Reply) {
-        let body = reply
-            .result
-            .as_ref()
-            .ok()
-            .and_then(|b| serde_json::from_slice::<Value>(b).ok())
-            .filter(Value::is_object)
-            .map(json::from_value::<PlayerReply>);
-        let setup = match body {
+        let (status, text) = answer_of(reply);
+        let setup = match rs::player_answer(status, &text) {
             Some(body) => {
                 for preset in &body.presets {
-                    self.reesabers_remember(&to_json(preset), None);
+                    self.reesabers_remember(preset, None);
                 }
-                PlayerSetup::Setup(Setup::normalize(Some(&to_json(&body.setup))))
+                PlayerSetup::Setup(body.setup)
             }
             None => PlayerSetup::Missing,
         };
@@ -305,65 +259,47 @@ impl App {
     }
 
     fn reesabers_browse_reply(&mut self, scope: Scope, reply: &Reply) {
-        let Ok(bytes) = &reply.result else {
-            let browser = &mut self.reesabers.browsers[scope.index()];
-            browser.cards = Some(Vec::new());
-            browser.error = format!(
-                "Presets could not load: the portal answered {}",
-                failure_text(reply)
-            );
-            self.reesabers.serial += 1;
-            return;
+        let page = match &reply.result {
+            Ok(bytes) => BrowsePage::read(&String::from_utf8_lossy(bytes)),
+            Err(f) => Err(rs::browse_error(failure_of(f))),
         };
-        let body = json::parse::<BrowseReply>(bytes).unwrap_or_default();
+        let page = match page {
+            Ok(page) => page,
+            Err(error) => {
+                let browser = &mut self.reesabers.browsers[scope.index()];
+                browser.cards = Some(Vec::new());
+                browser.error = error;
+                self.reesabers.serial += 1;
+                return;
+            }
+        };
         let mut cards = Vec::new();
-        for card in body.data {
-            let record = rs::normalize_record(&to_json(
-                &json!({"id": card.id, "name": card.name, "author": card.owner.name, "files": card.files}),
-            ));
-            let cover = Some(card.cover_link).filter(|u| !u.is_empty());
-            if let Some(url) = &cover {
+        for card in page.cards {
+            if let Some(url) = &card.cover {
                 self.reesabers_want_image(url);
             }
             cards.push(CardView {
-                id: rs::id_of(Some(&to_json(&card.id))).unwrap_or(0.0),
-                name: card.name.as_str().unwrap_or("").to_owned(),
-                owner: card.owner.name,
-                parts: card.parts.unwrap_or(0) as u32,
-                cover: cover.map(|u| (u, None)),
-                files: record.as_ref().map(files_of).unwrap_or_default(),
-                record,
+                id: card.id.unwrap_or(0.0),
+                name: card.name,
+                owner: card.owner,
+                parts: card.parts,
+                cover: card.cover.map(|u| (u, None)),
+                files: card.record.as_ref().map(files_of).unwrap_or_default(),
+                record: card.record,
             });
         }
         let browser = &mut self.reesabers.browsers[scope.index()];
-        browser.total = body.metadata.total.map_or(cards.len() as u32, |t| t as u32);
+        browser.total = page.total;
         browser.cards = Some(cards);
         browser.error.clear();
         self.reesabers.serial += 1;
     }
 
-    /// The portal's presets page for a tab's browser query (no parts chosen: the tab's).
+    /// The portal's presets page for a tab's browser query.
     pub(super) fn reesabers_search(&mut self, scope: Scope) {
-        let browse = self.reesabers.browsers[scope.index()].browse.clone();
-        let mut params = Params::default();
-        params.set("page", &browse.page.to_string());
-        params.set("count", &PAGE_SIZE.to_string());
-        params.set("sort", browse.sort.id());
-        params.set("order", if browse.desc { "desc" } else { "asc" });
-        if !browse.search.trim().is_empty() {
-            params.set("search", browse.search.trim());
-        }
-        let parts = if browse.parts == 0 {
-            scope.parts()
-        } else {
-            browse.parts
-        };
-        params.set("parts", &parts.to_string());
-        if browse.tags != 0 {
-            params.set("tags", &browse.tags.to_string());
-        }
+        let browse = &self.reesabers.browsers[scope.index()].browse;
         let request = self.net.get(
-            &format!("{}/reepresets?{}", self.reesabers.api, params.to_query()),
+            &browse.url(&self.reesabers.api, scope),
             Cache::Mutable,
             false,
         );

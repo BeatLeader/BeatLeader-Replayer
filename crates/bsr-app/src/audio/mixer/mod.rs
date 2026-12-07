@@ -171,6 +171,8 @@ impl Mixer {
             }
             Command::Suspend => self.suspended = true,
             Command::Resume => self.suspended = false,
+            // the page's clock's alone
+            Command::Page(_) => {}
         }
     }
 

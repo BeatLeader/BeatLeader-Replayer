@@ -8,7 +8,7 @@ use std::str::FromStr;
 use raster::rasterize;
 use svg::{parse_icons, Element};
 
-const SOURCE: &str = include_str!("../../../../../web/icons.js");
+const SOURCE: &str = include_str!("../../../../../shared/icons.json");
 
 macro_rules! icon_names {
     ($($variant:ident => $name:literal,)*) => {
@@ -249,7 +249,7 @@ mod tests {
     use super::*;
 
     #[test]
-    fn every_icons_js_icon_has_a_variant() {
+    fn every_shared_icon_has_a_variant() {
         let names = parse_icons(SOURCE);
         for name in names.keys() {
             assert!(name.parse::<Icon>().is_ok(), "no Icon for {name}");
@@ -257,14 +257,14 @@ mod tests {
         for icon in Icon::ALL {
             assert!(
                 names.contains_key(icon.name()),
-                "icons.js has no {}",
+                "icons.json has no {}",
                 icon.name()
             );
         }
     }
 
     #[test]
-    fn reads_icons_js() {
+    fn reads_shared_icons() {
         let icons = parse_icons(SOURCE);
         for name in [
             "gear",

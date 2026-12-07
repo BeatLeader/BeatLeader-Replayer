@@ -218,6 +218,9 @@ impl App {
             return;
         }
         self.request_replay_player();
+        if let Some(recorded) = self.load.as_mut().and_then(|l| l.loader.recorded.take()) {
+            self.set_recorded(Some(&recorded));
+        }
         self.choose_environment();
         self.hand_song_to_audio();
         self.step_environment();
@@ -374,7 +377,10 @@ impl App {
             .and_then(|r| r["gameVersion"].as_str().map(str::to_owned));
         // A switch keeps the map's Vivify content when this replay's conversion would be the same.
         if load.swap {
-            if crate::vivify::content_fits(self.vivify_content, version.as_deref()) {
+            if self
+                .vivify_content
+                .is_some_and(|c| c.fits(version.as_deref()))
+            {
                 load.loader.mark("vivifyKept");
             } else {
                 self.player.vivify_reload();

@@ -5,14 +5,11 @@ use std::sync::{Arc, Mutex};
 use bsr_engine::ext::{ExtBridge, LibraryBridge};
 use bsr_shell_core::json::Json;
 use bsr_shell_core::number::{js_number, to_uint32};
-use bsr_shell_reesabers::{self as rs, Applied, Link, Op, Outcome, Planned, Setup};
+use bsr_shell_reesabers::{self as rs, Applied, Link, Op, Outcome, Planned, Setup, FILE_CACHE};
 use serde_json::{json, Value};
 
 use super::view::text_of;
 use crate::app::App;
-
-/// Preset files kept for a module restart (some are tens of megabytes).
-const FILE_CACHE: usize = 4;
 
 pub(super) struct Job {
     pub(super) setup: Option<Setup>,
@@ -73,14 +70,6 @@ fn error_lines(answer: &[u8]) -> Vec<String> {
         at = at.saturating_add(6).saturating_add(len);
     }
     out
-}
-
-/// A module whose status is unreadable or failed starts over.
-fn status_failed(status: &str) -> bool {
-    match bsr_shell_core::json::parse(status) {
-        Ok(s) => !s.truthy() || s.get("failed").is_some_and(Json::truthy),
-        Err(_) => true,
-    }
 }
 
 impl App {
@@ -170,26 +159,14 @@ impl App {
             return None;
         }
         // The portal's 404s are left out with their errors, other failures go in the plan's.
-        let gone: Vec<f64> = ids
-            .iter()
-            .copied()
-            .filter(|id| self.reesabers.missing.iter().any(|(k, _)| k == id))
-            .collect();
-        job.missing = gone
-            .iter()
-            .filter_map(|id| {
-                self.reesabers
-                    .missing
-                    .iter()
-                    .find(|(k, _)| k == id)
-                    .map(|(_, e)| e.clone())
-            })
-            .collect();
-        let kept = job
+        let r = &self.reesabers;
+        let known = |id: f64| r.records.iter().any(|(k, _)| *k == id);
+        let (kept, missing) = job
             .setup
             .as_ref()
-            .map(|s| s.without_presets(&gone))
+            .map(|s| rs::leave_out(s, &r.missing, known))
             .unwrap_or_default();
+        job.missing = missing;
         let records: Vec<(f64, Result<Json, String>)> = kept
             .preset_ids()
             .into_iter()
@@ -209,7 +186,7 @@ impl App {
                 (id, record)
             })
             .collect();
-        let failed = self.reesabers.applied.module && status_failed(&self.player.ext_status());
+        let failed = self.reesabers.applied.module && rs::module_failed(&self.player.ext_status());
         match rs::plan(&self.reesabers.applied, failed, &kept, &records) {
             Planned::Done(plan) => {
                 let mut result = Ok(());
@@ -242,7 +219,7 @@ impl App {
             Op::Stop => {
                 // The library stays loaded with the module's state (the next Hello starts it over): its presets go
                 // first.
-                if !fresh && !status_failed(&self.player.ext_status()) {
+                if !fresh && !rs::module_failed(&self.player.ext_status()) {
                     for (_, s) in &self.reesabers.applied.slots {
                         self.player.ext_unequip(s.category, s.hand, s.index);
                     }
@@ -268,7 +245,7 @@ impl App {
                     errors(c);
                 }
                 self.player
-                    .ext_asset(to_uint32(*file_id), &text_of(file.get("name")), &entry.1);
+                    .ext_asset(to_uint32(*file_id), &rs::asset_name(file), &entry.1);
                 self.reesabers.files.push(entry);
                 return Ok(calls.as_ref().map(errors).unwrap_or_default());
             }
@@ -387,18 +364,6 @@ impl App {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn module_status() {
-        assert!(
-            status_failed("null")
-                && status_failed("not json")
-                && status_failed(r#"{"failed":"trap"}"#)
-        );
-        assert!(!status_failed(
-            r#"{"name":"ReeSabers","failed":null,"errors":[]}"#
-        ));
-    }
 
     #[test]
     fn answer_errors() {

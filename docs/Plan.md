@@ -104,6 +104,6 @@ Every milestone records frame CPU on the catalog's worst maps.
 
 - Clean-room port (Sources above). Comments carry the game fact a line implements, like the JS port.
 - Native tests with `cargo test`; web builds with `wasm-pack build crates/bsr-web --target web --out-dir
-  ../../web/pkg --release`; dev server `python tools/serve.py` (port 3020); browser probe `node tools/probe.js`.
+  ../../site/src/app/pkg --release`; dev server `python tools/serve.py` (port 3020); browser probe `node tools/probe.js`.
 - Nothing in this project touches the JS player's tree, the harness's game install, or the dev servers on
   3003-3005 / 3013.

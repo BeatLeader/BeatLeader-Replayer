@@ -4,7 +4,7 @@ Status 2026-11-11 (Vivify worker 1): research done, a working prototype behind t
 bsr-web; bsr-native always), this plan. The round's log is docs/Progress.md "Vivify 1".
 
 Status 2026-11-12 (Vivify worker 2): production split shipped in the tree (section 10): the converter is a second,
-lazily loaded wasm module (crates/bsr-vivify-web -> web/pkg-vivify, run in a Web Worker by web/vivify.js), it writes a
+lazily loaded wasm module (crates/bsr-vivify-web -> site/src/app/pkg-vivify, run in a Web Worker by site/src/app/vivify.js), it writes a
 Vivify pack (bsr_vivify::pack, the same format a stored `<crc>` pack would be), the main module carries only the
 renderer and the pack reader; Animators play (default states); remote bundles come from Vivify's repository by CRC
 (localhost through the dev proxy; the repository sends no CORS headers). Log: docs/Progress.md "Vivify 2".
@@ -485,13 +485,13 @@ convert in the browser). The engine side is the same for all three: a converted-
 ## 7. Hosting needs
 
 - In-browser (phase 1): nothing new; the map zip is already fetched from BeatSaver. The lazily loaded wasm module is
-  a static file next to bsr_web_bg.wasm (web/pkg-vivify, built by the deploy workflow).
+  a static file next to bsr_web_bg.wasm (site/src/app/pkg-vivify, built by the deploy workflow).
 - Bundles of a replay that plays from BeatLeader's map folder mirror (every ?scoreId= replay): the mirror has no
   `.vivify` files today, so the page falls back to the repository (CORS-blocked) and then the BeatSaver zip whole (2.9 to
   50 MB). Ask: mirror the two bundles with the folder's other files (cdn.maps.beatleader.com/<hash>/bundleWindows2021.vivify
   and bundleAndroid2021.vivify; the page asks there first).
 - Remote bundles (Extra Sensory II and other repository maps): `repo.totalbs.dev` / `cdn.repo.totalbs.dev` send no CORS
-  headers (checked 2026-11-12): a BeatLeader-hosted copy by CRC (`<mirror><crc>.vivify`, web/net.js VIVIFY_MIRROR) or a
+  headers (checked 2026-11-12): a BeatLeader-hosted copy by CRC (`<mirror><crc>.vivify`, site/src/app/net.js VIVIFY_MIRROR) or a
   proxy; the page's code path takes such a URL first.
 - Pack cache (phase 3): a converter run on BeatSaver upload (BeatLeader already ingests maps) or on first view, writing
   `<crc>.bsviv.gz` to cdn.envs.beatleader.com (or R2); invalidation by CRC is free (a changed bundle has a new CRC).
@@ -557,7 +557,7 @@ convert in the browser). The engine side is the same for all three: a converted-
   engine's 184-byte layout, index buffers, texture levels ready for write_texture, curve keys (time + 4 cubic
   coefficients). Stored packs would be the same bytes (`<crc>.bsviv`, gzip on the CDN).
 - `crates/bsr-vivify-web` (cdylib): `convert(windows, android?, request JSON) -> pack`; built with
-  `wasm-pack build crates/bsr-vivify-web --target web --out-dir ../../web/pkg-vivify --release`.
+  `wasm-pack build crates/bsr-vivify-web --target web --out-dir ../../site/src/app/pkg-vivify --release`.
 - `crates/bsr-engine/src/vivify.rs` (always compiled): `request(map)` (the show + the converter's request, None
   without the requirement), `VivifyLoad` (sliced setup), `VivifyRenderer` (draws, Animators, Blits);
   `convert_map` / `attach` under feature `vivify` (bsr-shot / bsr-native convert in-process). vivify_off.rs is no
@@ -732,7 +732,7 @@ convert in the browser). The engine side is the same for all three: a converted-
   `.resource` stream: decoding the bundle to its end only for a map whose events show a video, 43a4a +1.9-2.3 s in the
   page's worker) ride in the pack. Vivify's VideoPlayerSyncController plays a playOnAwake player at `songTime -
   startTime` at the song's rate (resync past 0.2 s); vivify_video::frames lists per frame which clip shows in which
-  RenderTexture at which time; web/vivify.js plays the clip in a muted video element (paused on the exact frame while
+  RenderTexture at which time; site/src/app/vivify.js plays the clip in a muted video element (paused on the exact frame while
   the replay is held) and copies its frames in (Player.vivify_video_frame: copyExternalImageToTexture, rows flipped).
   An sRGB clip's frames land linearized (game capture: the screens show the sRGB decode of the clip's values), so such a
   RenderTexture is kept in an sRGB format; a clip of another size fills it (the page sizes the texture to the clip;
@@ -801,7 +801,7 @@ convert in the browser). The engine side is the same for all three: a converted-
   and its quality settings were lost); `sun` and `ambientIntensity` change nothing without the game's ambient source
   (a skybox ambient probe), which is not known (44f7c's dark road and black arch: ambient and shadows); trilight not
   done for the same reason.
-- **Page crash**: the panic hook (bsr-web install_panic_hook) leaves the message in `globalThis.__bsrPanic`; web/main.js
+- **Page crash**: the panic hook (bsr-web install_panic_hook) leaves the message in `globalThis.__bsrPanic`; site/src/app/main.js
   shows it in the error box with Reload (at the replay's time) and, on a Vivify map, "Play on without Vivify"
   (`?vivify=0`: the map's Vivify content not loaded).
 - **Load time** (the programs and pipelines this section adds): a converted program whose two modules and reflection
@@ -971,7 +971,7 @@ convert in the browser). The engine side is the same for all three: a converted-
   HTMLCanvasElement and OffscreenCanvas sources, not an HTMLVideoElement nor a VideoFrame; wgpu's web binding unwraps
   the call's result, so the refused source panicked the page (43a4a). bsr-web `Player.vivify_video_frame(texture, source,
   width, height)` now copies on the GPUQueue itself (wgpu's `as_webgpu` handles, the call through js_sys: the browser's
-  error comes back as a message) from any source. web/vivify.js copies the video element where the browser takes it
+  error comes back as a message) from any source. site/src/app/vivify.js copies the video element where the browser takes it
   (Chrome: on the GPU) and otherwise an ImageBitmap of the frame (`createImageBitmap`, one in flight per clip, the old
   one closed), and only when the clip has a new frame (requestVideoFrameCallback, a seek, the first data; a playing
   element whose callbacks stop copies every animation frame instead). `__bsr.vivify.video` reports the path and the
@@ -1836,7 +1836,7 @@ screen missing (page JS), and The 15 Sublimit's first-person camera (not Vivify:
   FakeWorld "explosion" cubes (emission 20, scale to 1300) off at 146.27 s; the game's dump at 150-170 s: enabled false.
   Before, the converter dropped the binding silently and the cubes covered the view (the user's "too bright" from
   2:26 = 146 s). Catalog: Light 5129a's intro Sphere (off at clip time 26.63 s) uses it too.
-- **One video element per (clip, clip time)** (web\vivify.js `playVideos`): players of one clip at one time share an
+- **One video element per (clip, clip time)** (site\src\app\vivify.js `playVideos`): players of one clip at one time share an
   element, synced once per frame and copied into each texture. Heartbeat's three MaterialOverride players of "Heartbeat
   Winamp": the shared element, synced once per player, was paused and sent back every frame, and the later players got
   no frame in Chrome while playing.

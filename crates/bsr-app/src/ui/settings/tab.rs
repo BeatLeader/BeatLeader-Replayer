@@ -107,9 +107,7 @@ impl FromStr for Tab {
 }
 
 pub(in crate::ui) fn tabs() -> Vec<(Tab, &'static panes::Pane)> {
-    let defaults = bsr_shell_core::settings::panel_defaults(true);
-    let is_setting = |k: &str| defaults.iter().any(|(d, _)| d == k);
-    panes::panes(&is_setting)
+    panes::panes()
         .iter()
         .filter_map(|p| {
             let tab = p.tab;

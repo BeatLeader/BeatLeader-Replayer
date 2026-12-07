@@ -111,7 +111,9 @@ impl App {
         let common = View {
             pov,
             fullscreen,
-            speed: self.speed.base,
+            speed: self.speed.rules.base,
+            speed_presets: self.speed.rules.presets(),
+            speed_texts: self.speed.rules.texts(),
             start,
             notice,
             my_maps,
@@ -204,8 +206,7 @@ impl App {
             playing: load.started && self.opts.held.is_none() && self.audio.clock.playing,
             time: self.ui_time,
             duration,
-            modifier_speed: self.speed.modifier,
-            slowed: self.speed.slowed,
+            slowed: self.speed.slowed.clone(),
             skip: self.skip.kind,
             preview: load.loader.is_preview(),
             sets: load.loader.sets.clone(),
@@ -284,8 +285,9 @@ impl App {
         }
         if self.timeline.as_ref().map(|t| t.0) != Some(self.serial) {
             let data = (!load.loader.is_preview())
-                .then(|| crate::ui::timeline::TimelineData::from_json(&self.player.timeline()))
-                .flatten();
+                .then(|| crate::ui::timeline::TimelineData::parse(&self.player.timeline()))
+                .flatten()
+                .map(Arc::new);
             self.timeline = Some((self.serial, data));
             let bookmarks = crate::ui::timeline::bookmarks_from_json(&self.player.map_bookmarks());
             self.bookmarks = (!bookmarks.is_empty()).then(|| Arc::new(bookmarks));
@@ -330,31 +332,17 @@ impl App {
 
     /// The score's accuracy and pp, else the profile's rank.
     fn player_sub_line(&self, load: &Load) -> String {
-        let score = load.loader.score.as_ref();
-        let accuracy = score
-            .and_then(|s| s["accuracy"].as_f64())
-            .filter(|a| *a != 0.0);
-        let rank = self
-            .card
-            .player
-            .as_ref()
-            .and_then(|p| p["rank"].as_f64())
-            .filter(|r| *r != 0.0);
-        match (accuracy, rank) {
-            (Some(accuracy), _) => {
-                let pp = score.and_then(|s| s["pp"].as_f64()).filter(|p| *p > 0.0);
-                format!(
-                    "{}%{}",
-                    bsr_shell_core::number::js_to_fixed(accuracy * 100.0, 2),
-                    pp.map_or(String::new(), |p| format!(
-                        " · {}pp",
-                        bsr_shell_core::number::js_to_fixed(p, 2)
-                    ))
-                )
-            }
-            (None, Some(rank)) => format!("#{rank}"),
-            _ => String::new(),
+        let shell = |v: &serde_json::Value| {
+            bsr_shell_core::json::parse(&v.to_string()).unwrap_or(Json::Null)
+        };
+        let score = load.loader.score.as_ref().map(shell);
+        let player = self.card.player.as_ref().map(shell);
+        bsr_shell_library::cards::Facts {
+            score: score.as_ref(),
+            player: player.as_ref(),
+            ..Default::default()
         }
+        .player_sub()
     }
 
     /// The profile's name, else the replay's.
@@ -451,24 +439,8 @@ impl App {
     fn buffered(&self, load: &Load, duration: f64) -> Option<(f32, String)> {
         let frames = load.loader.frames_to;
         let song = self.audio.decoding().then(|| self.audio.decoded_seconds());
-        let has_session = load.loader.session.is_some();
-        if !(has_session && duration > 0.0 && (frames.is_some() || song.is_some())) {
-            return None;
-        }
-        let mut parts = Vec::new();
-        if let Some(f) = frames {
-            parts.push(format!("replay frames to {}", crate::ui::format_seconds(f)));
-        }
-        if let Some(s) = song {
-            parts.push(format!("song decoded to {}", crate::ui::format_seconds(s)));
-        }
-        let reach = frames
-            .unwrap_or(f64::INFINITY)
-            .min(song.unwrap_or(f64::INFINITY))
-            .min(duration);
-        Some((
-            (reach / duration) as f32,
-            format!("Loaded: {}", parts.join(" · ")),
-        ))
+        load.loader.session.as_ref()?;
+        bsr_shell_play::timeline::buffered(frames, song, duration)
+            .map(|(fraction, title)| (fraction as f32, title))
     }
 }

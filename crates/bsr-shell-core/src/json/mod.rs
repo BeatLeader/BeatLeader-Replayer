@@ -114,8 +114,40 @@ impl From<&str> for Json {
 
 /// A canonical array index below 2^32 - 1: JavaScript orders such keys first, ascending.
 fn array_index(key: &str) -> Option<u32> {
+    let canonical = match key.as_bytes() {
+        [b'0'] => true,
+        [b'1'..=b'9', rest @ ..] => rest.iter().all(u8::is_ascii_digit),
+        _ => false,
+    };
+    if !canonical {
+        return None;
+    }
     let index: u32 = key.parse().ok()?;
-    (index != u32::MAX && index.to_string() == key).then_some(index)
+    (index != u32::MAX).then_some(index)
+}
+
+/// The length of the leading run without a quote, a backslash or a control character, eight bytes at a time.
+fn plain_len(bytes: &[u8]) -> usize {
+    const ONES: u64 = u64::from_le_bytes([1; 8]);
+    const HIGH_BITS: u64 = ONES << 7;
+    let is_special = |byte: &u8| matches!(byte, b'"' | b'\\' | 0..0x20);
+    let mut at = 0;
+    for &chunk in bytes.as_chunks::<8>().0 {
+        let word = u64::from_le_bytes(chunk);
+        let quotes = word ^ (ONES * u64::from(b'"'));
+        let backslashes = word ^ (ONES * u64::from(b'\\'));
+        let special = (quotes.wrapping_sub(ONES) & !quotes)
+            | (backslashes.wrapping_sub(ONES) & !backslashes)
+            | (word.wrapping_sub(ONES * 0x20) & !word);
+        if special & HIGH_BITS != 0 {
+            break;
+        }
+        at += 8;
+    }
+    at + bytes[at..]
+        .iter()
+        .position(is_special)
+        .unwrap_or(bytes.len() - at)
 }
 
 pub fn obj_set(object: &mut Object, key: &str, value: Json) {
@@ -171,6 +203,50 @@ mod tests {
         assert_eq!(parse(r#""😀""#), Ok(Json::str("😀")));
         for text in [r#""\u+041""#, r#""\u-041""#, r#""\u 041""#, r#""\u004G""#] {
             assert!(parse(text).is_err(), "{text}");
+        }
+    }
+
+    #[test]
+    fn parsed_objects_match_obj_set() {
+        const KEYS: [&str; 12] = [
+            "0",
+            "1",
+            "7",
+            "10",
+            "01",
+            "4294967294",
+            "4294967295",
+            "a",
+            "b",
+            "",
+            "-1",
+            "1.0",
+        ];
+        let mut state: u64 = 1;
+        let mut random = |bound: usize| {
+            state = state
+                .wrapping_mul(6_364_136_223_846_793_005)
+                .wrapping_add(1_442_695_040_888_963_407);
+            (state >> 33) as usize % bound
+        };
+        for _ in 0..200 {
+            let count = [0, 1, 5, 32, 33, 40, 100, 300][random(8)];
+            let mut text = String::from("{");
+            let mut expected = Object::new();
+            for value in 0..count {
+                let key = match random(3) {
+                    0 => KEYS[random(KEYS.len())].to_owned(),
+                    1 => random(2 * count + 1).to_string(),
+                    _ => format!("k{}", random(count + 1)),
+                };
+                if value > 0 {
+                    text.push(',');
+                }
+                text.push_str(&format!("\"{key}\":{value}"));
+                obj_set(&mut expected, &key, Json::Num(value as f64));
+            }
+            text.push('}');
+            assert_eq!(parse(&text), Ok(Json::Obj(expected)), "{text}");
         }
     }
 }

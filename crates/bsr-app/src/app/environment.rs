@@ -1,4 +1,3 @@
-use bsr_shell_core::json::Json;
 use bsr_shell_play::environment::{environment_label, EnvironmentLabel};
 use serde_json::json;
 
@@ -30,10 +29,11 @@ impl App {
 
     /// None: the map's own.
     pub(super) fn env_override(&self) -> Option<String> {
-        self.opts.env.clone().or_else(|| {
-            (self.settings.get(keys::ENVIRONMENT).and_then(Json::as_str) == Some("classic"))
-                .then(|| "classic".to_owned())
-        })
+        self.data.scenes().env_override(
+            self.settings.get(keys::ENVIRONMENT),
+            self.settings.is_configured(keys::ENVIRONMENT),
+            self.opts.env.as_deref(),
+        )
     }
 
     /// The player's environment steps set the light show up again in the new pack.

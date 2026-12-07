@@ -4,7 +4,6 @@ mod gameplay;
 mod hsl;
 mod note_style;
 mod viewer;
-mod volume;
 
 pub use call::Call;
 pub use colors::{
@@ -18,11 +17,11 @@ pub use note_style::{
     MAX_GRADIENT_STOPS, MIN_GRADIENT_STOPS,
 };
 pub use viewer::SIDE_VIEWS;
-pub use volume::{clamp01, step_volume, volume_levels, VolumeLevels};
 
 use bsr_shell_core::json::Json;
 use bsr_shell_core::query::{hidden_mask, LightshowMode, ObjectKind};
 use bsr_shell_core::settings::Settings;
+use bsr_shell_core::volume::volume_levels;
 
 use crate::camera::{fpv_call, is_fpv_key};
 
@@ -48,6 +47,8 @@ pub struct Applier {
     headset_requested: bool,
     pub fullscreen: Option<usize>,
     pub profile: [Option<String>; 9],
+    /// The replay's own colors (its header's): `set_colors` keys and '#rrggbb'.
+    recorded: Vec<(&'static str, String)>,
     hidden_objects: u32,
     pack: Option<String>,
 }

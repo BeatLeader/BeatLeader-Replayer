@@ -1,0 +1,23 @@
+[package]
+name = "bsr-live-web"
+description = "Live streaming for the browser (bsr-shell-live): a wasm module the page loads when it opens a live view"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# browser-only crate: nothing to build natively
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bsr-shell-core = { path = "../bsr-shell-core" }
+bsr-shell-live = { path = "../bsr-shell-live" }
+wasm-bindgen.workspace = true
+js-sys.workspace = true
+
+# names stripped (binaryen's -O passes made the compressed package larger); .cargo/config.toml: opt-level z
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["--strip-debug"]
+
+[package.metadata.wasm-pack.profile.dev]
+wasm-opt = false

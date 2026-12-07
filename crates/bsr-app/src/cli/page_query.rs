@@ -50,7 +50,9 @@ pub(super) fn apply(launch: &mut Launch, input: PageInput) -> Result<(), String>
         params.set(&key, &value);
     }
     if source.is_none() {
-        source = query::load_of(&params).map(Source::from_query);
+        source = query::load_of(&params)
+            .map(Source::from_query)
+            .transpose()?;
     }
     if let Some(Source::Preview {
         mode,

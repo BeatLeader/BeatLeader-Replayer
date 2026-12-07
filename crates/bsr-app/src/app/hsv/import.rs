@@ -310,8 +310,6 @@ impl App {
                     &format!("Shared config \"{name}\" plays on this page (import it to keep it)."),
                     false,
                 );
-            } else {
-                self.hsv.player_name = Some(name);
             }
         } else if shared {
             self.hsv_message(&format!("The shared config {id} could not be loaded"), true);
@@ -323,7 +321,7 @@ impl App {
                 &mut overlay.player_config
             };
             if slot.as_ref().is_some_and(|(i, _)| *i == id) {
-                *slot = Some((id, config));
+                *slot = Some((id, config.map(|config| (name, config))));
                 overlay.resolve(&self.settings, self.applier.game_view);
             }
         }

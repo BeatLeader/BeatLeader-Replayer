@@ -1,9 +1,10 @@
+use std::sync::OnceLock;
+
 use bsr_shell_core::json::Json;
-use bsr_shell_core::settings::{Holder, Settings};
-use bsr_shell_play::mapsettings::comparable_text;
+use bsr_shell_core::settings::Settings;
+use bsr_shell_play::mapsettings::banner::{self, BannerFacts, LineKind, MapLayer, SettingRows};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
-use super::panes::{Control, Item};
 use super::select::option_text;
 use super::Tab;
 use crate::ui::icons::Icon;
@@ -28,69 +29,41 @@ pub struct MapSettingsView {
     pub environment_option: Option<String>,
 }
 
-fn control_of(key: &str) -> Option<(&'static str, &'static Control)> {
-    for (_, p) in super::tabs() {
-        for item in &p.items {
-            if let Item::Row {
-                label, controls, ..
-            } = item
-            {
-                for c in controls {
-                    let k = match c {
-                        Control::Check(k) | Control::Color(k) => *k,
-                        Control::Range { key, .. }
-                        | Control::Select { key, .. }
-                        | Control::HighlightPaint { key, .. } => *key,
-                        Control::JumpDistance => continue,
-                    };
-                    if k == key {
-                        return Some((label, c));
-                    }
-                }
-            }
-        }
-    }
-    None
+/// The settings panel's rows (shared/settings-panel.json), as the banner's texts read them.
+fn rows() -> &'static SettingRows {
+    static ROWS: OnceLock<SettingRows> = OnceLock::new();
+    ROWS.get_or_init(|| {
+        SettingRows::parse(include_str!("../../../../../shared/settings-panel.json"))
+    })
 }
 
-const VOLUME_LABELS: [(&str, &str); 3] = [
-    ("volume", "Master"),
-    ("musicMix", "Music"),
-    ("hitSoundMix", "Hit sounds"),
-];
+/// (key, value) entries.
+type Entries = Vec<(String, Json)>;
 
-fn label_of(key: &str) -> &str {
-    VOLUME_LABELS
-        .iter()
-        .find(|v| v.0 == key)
-        .map(|v| v.1)
-        .or_else(|| control_of(key).map(|c| c.0))
-        .unwrap_or(key)
-}
-
-fn shown(key: &str, value: Option<&Json>, environment: Option<&str>) -> String {
-    let text = value.map_or_else(|| "undefined".to_owned(), Json::to_js_string);
-    if VOLUME_LABELS.iter().any(|v| v.0 == key) {
-        return format!(
-            "{}%",
-            (bsr_shell_play::settings_apply::clamp01(bsr_shell_core::number::js_parse_float(
-                &text
-            )) * 100.0)
-                .round()
-        );
-    }
-    match control_of(key).map(|c| c.1) {
-        Some(Control::Check(_)) => (if value.is_some_and(Json::truthy) {
-            "on"
-        } else {
-            "off"
-        })
-        .to_owned(),
-        Some(Control::Select { options, .. }) => options
+impl MapSettingsView {
+    /// The request's values and sources as bsr-shell-play's banner takes them.
+    fn layer(&self) -> (Entries, Entries) {
+        self.keys
             .iter()
-            .find(|o| o.0 == text)
-            .map_or(text, |o| option_text(key, o, environment).to_owned()),
-        _ => text,
+            .map(|(key, value, _, source)| {
+                (
+                    (key.clone(), value.clone()),
+                    (key.clone(), Json::Str(source.clone())),
+                )
+            })
+            .unzip()
+    }
+
+    fn user(&self, key: &str) -> Option<Json> {
+        self.keys
+            .iter()
+            .find(|k| k.0 == key)
+            .and_then(|k| k.2.clone())
+    }
+
+    /// The Environment row's "map" option as named for the loaded map.
+    fn option_text(&self, key: &str, value: &str, text: &str) -> String {
+        option_text(key, &(value, text), self.environment_option.as_deref()).to_owned()
     }
 }
 
@@ -101,14 +74,21 @@ pub(super) fn row_tag(
     tab: Tab,
 ) -> Option<(&'static str, String, bool, bool)> {
     let v = view?;
-    if v.applied && s.holder(key) == Some(Holder::Map) {
-        let src = v
-            .keys
-            .iter()
-            .find(|k| k.0 == key)
-            .map_or("", |k| k.3.as_str());
-        let yours = shown(key, s.user_value(key), v.environment_option.as_deref());
-        return Some(("MAP", format!("Set by this map's settings request ({src}). Yours: {yours}; back with Revert above, or with Map settings overrides: Ignore (Player tab)."), true, false));
+    if v.applied && v.keys.iter().any(|k| k.0 == key) {
+        let (values, sources) = v.layer();
+        let layer = MapLayer {
+            values: &values,
+            sources: &sources,
+            applied: true,
+        };
+        let option_text = |k: &str, value: &str, text: &str| v.option_text(k, value, text);
+        let yours = rows().text(key, s.user_value(key), &option_text);
+        return Some((
+            "MAP",
+            banner::map_mark_title(&layer, key, &yours),
+            true,
+            false,
+        ));
     }
     let m = v
         .marks
@@ -165,43 +145,28 @@ impl Ui {
     ) -> f32 {
         let rect_w = panel.width() - 24.0;
         let left = panel.left() + 12.0;
-        let applied = v.has_map && v.applied;
-        let differ = v
-            .keys
+        let (values, sources) = v.layer();
+        let skipped: Vec<(String, String, String)> = v
+            .skipped
             .iter()
-            .filter(|k| comparable_text(Some(&k.1)) != comparable_text(k.2.as_ref()))
-            .count();
-        let title = if v.has_map {
-            if applied {
-                "Map settings override applied"
-            } else {
-                "Map settings override available"
-            }
-        } else {
-            "Settings set by this Vivify map"
+            .map(|(label, value, reason)| (label.clone(), value.clone(), (*reason).to_owned()))
+            .collect();
+        let user = |key: &str| v.user(key);
+        let facts = BannerFacts {
+            map: v.has_map.then_some(MapLayer {
+                values: &values,
+                sources: &sources,
+                applied: v.applied,
+            }),
+            user: &user,
+            skipped: &skipped,
+            vivify_marks: v.marks.len(),
+            game_view: v.game_view,
         };
-        let mut parts = Vec::new();
-        if v.has_map {
-            let n = v.keys.len();
-            parts.push(format!(
-                "This map sets {n} setting{}{}",
-                if n > 1 { "s" } else { "" },
-                if differ > 0 {
-                    format!(
-                        " ({differ} differ{} from yours).",
-                        if differ > 1 { "" } else { "s" }
-                    )
-                } else {
-                    ", all as yours.".into()
-                }
-            ));
-        }
-        if v.has_map && !applied && v.game_view {
-            parts.push("Not applied in the game's view.".into());
-        }
-        if !v.marks.is_empty() {
-            parts.push("Some settings do not apply to the Vivify content: marked “Vivify”.".into());
-        }
+        let option_text = |k: &str, value: &str, text: &str| v.option_text(k, value, text);
+        let shown = banner::banner(rows(), &facts, &option_text);
+        let applied = shown.applied;
+        let title = shown.title.as_str();
         let bf = font(13.0, Weight::Regular);
         let button = if v.has_map {
             Some(if applied { "Revert" } else { "Apply" })
@@ -223,7 +188,7 @@ impl Ui {
             },
         );
         job.append(
-            &format!(" {}", parts.join(" ")),
+            &format!(" {}", shown.detail),
             0.0,
             egui::TextFormat {
                 font_id: font(12.0, Weight::Regular),
@@ -233,34 +198,19 @@ impl Ui {
         );
         let galley = ui.painter().layout_job(job);
         let head_h = galley.size().y.max(30.0);
-        let mut items: Vec<(String, String, String, bool)> = Vec::new();
-        for (k, map_v, mine, src) in &v.keys {
-            let same = comparable_text(Some(map_v)) == comparable_text(mine.as_ref());
-            let label = label_of(k).to_owned();
-            let environment = v.environment_option.as_deref();
-            let value = if same {
-                shown(k, mine.as_ref(), environment)
-            } else {
-                format!(
-                    "{} → {}",
-                    shown(k, mine.as_ref(), environment),
-                    shown(k, Some(map_v), environment)
+        // (label, value, title, faint: as the user's or not applied)
+        let items: Vec<(String, String, String, bool)> = shown
+            .lines
+            .iter()
+            .map(|l| {
+                (
+                    l.label.clone(),
+                    l.value.clone(),
+                    l.title.clone(),
+                    l.kind != LineKind::Plain,
                 )
-            };
-            items.push((label, value, src.clone(), same));
-        }
-        for (label, value, reason) in &v.skipped {
-            items.push((
-                label.clone(),
-                if value.is_empty() {
-                    "not applied".into()
-                } else {
-                    format!("{value}, not applied")
-                },
-                format!("Not applied: {reason}"),
-                true,
-            ));
-        }
+            })
+            .collect();
         let list_h = if self.banner_details && !items.is_empty() {
             (items.len() as f32 * 17.0 + 6.0).min(132.0)
         } else {

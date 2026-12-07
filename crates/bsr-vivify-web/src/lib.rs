@@ -1,7 +1,7 @@
-//! The Vivify converter as its own wasm module (web/pkg-vivify), loaded in a Web Worker only for difficulties that
-//! require Vivify; the main module (bsr-web) carries just the pack reader.
+//! The Vivify converter as its own wasm module (site/src/app/pkg-vivify), loaded in a Web Worker only for difficulties
+//! that require Vivify; the main module (bsr-web) carries just the pack reader.
 //!
-//! Build: `wasm-pack build crates/bsr-vivify-web --target web --out-dir ../../web/pkg-vivify --release`.
+//! Build: `wasm-pack build crates/bsr-vivify-web --target web --out-dir ../../site/src/app/pkg-vivify --release`.
 #![cfg(target_arch = "wasm32")]
 
 use wasm_bindgen::prelude::*;
@@ -23,6 +23,7 @@ pub fn start() {
 #[wasm_bindgen]
 pub struct Converter {
     inner: Option<bsr_vivify::convert::Conversion>,
+    has_text: bool,
 }
 
 #[wasm_bindgen]
@@ -32,7 +33,13 @@ impl Converter {
         let req: bsr_vivify::pack::Request = serde_json::from_str(request).map_err(|e| JsValue::from_str(&format!("Vivify request: {e}")))?;
         let now = || performance_now();
         let c = bsr_vivify::convert::begin(windows, &req, &now).map_err(|e| JsValue::from_str(&e))?;
-        Ok(Converter { inner: Some(c) })
+        Ok(Converter { inner: Some(c), has_text: true })
+    }
+
+    /// The finished pack's prefabs hold TextMeshPro text (bsr_vivify::pack::has_text).
+    #[wasm_bindgen(getter, js_name = hasText)]
+    pub fn has_text(&self) -> bool {
+        self.has_text
     }
 
     /// The passes whose Windows program failed and that the Android bundle's GLSL may draw (0: no fetch needed).
@@ -45,7 +52,9 @@ impl Converter {
     pub fn finish(&mut self, android: Option<Vec<u8>>) -> Result<Vec<u8>, JsValue> {
         let c = self.inner.take().ok_or_else(|| JsValue::from_str("Vivify conversion already finished"))?;
         let now = || performance_now();
-        Ok(c.finish(android.as_deref(), &now))
+        let pack = c.finish(android.as_deref(), &now);
+        self.has_text = bsr_vivify::pack::has_text(&pack);
+        Ok(pack)
     }
 }
 

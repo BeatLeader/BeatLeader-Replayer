@@ -4,13 +4,16 @@
 use std::path::{Path, PathBuf};
 
 use bsr_player::Player;
+use bsr_shell_core::loading::{
+    preview_failure, preview_map_failure, replay_map_failure, LoadFailure, MapFolder, MapSources,
+};
 use bsr_shell_core::query::{self, DifficultySet};
 use bsr_shell_core::sources;
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::downloads::{LocalFind, LocalRetry, ZipDownload};
-use super::{Loader, LocalMap, Song, Want};
+use super::{Loader, LocalMap, Song, Want, ZipError, ZipFor};
 use crate::net::{json, Cache, Net};
 
 /// bsr-player's map info.
@@ -25,7 +28,7 @@ pub(super) struct MapInfo {
     #[serde(deserialize_with = "json::opt_string")]
     cover_image_filename: Option<String>,
     #[serde(deserialize_with = "json::opt_string")]
-    song_filename: Option<String>,
+    pub(super) song_filename: Option<String>,
 }
 
 /// A `files` entry's name and mirrored path.
@@ -114,7 +117,7 @@ impl Loader {
             return Ok(());
         };
         let pick = query::pick_difficulty(sets, p.mode.as_deref(), p.difficulty.as_deref())
-            .ok_or("This map has no playable difficulty.")?;
+            .ok_or_else(|| LoadFailure::NoPlayableDifficulty.to_string())?;
         p.chosen = true;
         self.sets = sets.to_vec();
         self.pick = Some(pick.clone());
@@ -155,12 +158,12 @@ impl Loader {
         }
     }
 
-    /// `folder`: the mirror's folder URL when known (Some(None): none, the zips only).
+    /// A replay's map or a map preview's by its hash: the CustomLevels folder first, then the network.
     pub(super) fn load_map(
         &mut self,
         net: &mut Net,
         hash: &str,
-        folder: Option<Option<String>>,
+        folder: MapFolder,
         mode: &str,
         difficulty: &str,
     ) {
@@ -172,97 +175,100 @@ impl Loader {
             self.mode = mode.to_owned();
             self.difficulty = difficulty.to_owned();
         }
-        let folder = if self.mirror { folder } else { Some(None) };
-        // The CustomLevels folder first; the network when the map is not there.
-        let id = sources::normalize_hash(hash);
-        if id.len() >= 40 {
-            if let Some(root) = self.custom_levels.clone() {
-                self.status = "local map".into();
-                self.mark("customLevelsSearch");
-                self.local_find = Some(LocalFind {
-                    rx: crate::local_maps::by_hash::spawn_find(
-                        root,
-                        id.clone(),
-                        self.hash_cache.clone(),
-                    ),
-                    hash: hash.to_owned(),
-                    folder,
-                });
-                return;
-            }
+        let searched = MapSources::of(hash).key().is_some();
+        if let Some(root) = self.custom_levels.clone().filter(|_| searched) {
+            self.status = "local map".into();
+            self.mark("customLevelsSearch");
+            self.local_find = Some(LocalFind {
+                rx: crate::local_maps::by_hash::spawn_find(
+                    root,
+                    sources::normalize_hash(hash),
+                    self.hash_cache.clone(),
+                ),
+                hash: hash.to_owned(),
+                folder,
+            });
+            return;
         }
         self.load_map_net(net, hash, folder);
     }
 
-    /// A 40-character hash from the map folder mirror (else /map/hash), falling back to BeatSaver's zips; other hashes
-    /// from BeatLeader's song CDN.
-    pub(super) fn load_map_net(
-        &mut self,
-        net: &mut Net,
-        hash: &str,
-        folder: Option<Option<String>>,
-    ) {
-        let id = sources::normalize_hash(hash);
-        if id.len() >= 40 {
-            self.map_lookup = Some(hash.to_owned());
-            let key = id[..40].to_owned();
-            self.map_hash = Some(key.to_lowercase());
-            self.cover_zips = sources::beatsaver_zips(&key).to_vec();
-            match folder {
-                Some(Some(f)) => self.fetch_folder(net, &f),
-                Some(None) => self.zip_fallbacks(net, &key),
-                None => {
-                    let r = net.get(
-                        &sources::map_by_hash_url(self.api, &key),
-                        Cache::Mutable,
-                        false,
-                    );
-                    self.pending.insert(r, Want::MapFolderLookup(key));
-                }
+    /// The map folder mirror (its folder looked up by the hash when unknown), else the zips.
+    pub(super) fn load_map_net(&mut self, net: &mut Net, hash: &str, folder: MapFolder) {
+        let sources_of = MapSources::of(hash);
+        self.cover_zips = sources_of.cover_zips();
+        self.map_lookup = Some(hash.to_owned());
+        if let Some(key) = sources_of.key() {
+            self.map_hash = Some(key.to_owned());
+        }
+        let key = sources_of.key().map(str::to_owned);
+        self.map_sources = Some(sources_of);
+        match (folder, key) {
+            (MapFolder::Unknown, Some(key)) => {
+                let url = sources::map_by_hash_url(self.api, &key);
+                let r = net.get(&url, Cache::Mutable, false);
+                self.pending.insert(r, Want::MapFolderLookup);
             }
-        } else {
-            let zip = sources::songs_cdn_zip(hash);
-            self.cover_zips = vec![zip.clone()];
-            match folder {
-                Some(Some(f)) => self.fetch_folder(net, &f),
-                _ => {
-                    let r = net.get(&zip, Cache::Immutable, false);
-                    self.pending.insert(r, Want::Zip(Vec::new()));
-                }
+            (MapFolder::Url(f), _) if self.mirror => self.fetch_folder(net, &f),
+            _ => self.zips(net),
+        }
+    }
+
+    /// The map's zips: a 40-character hash's in BeatSaver's order (its newest version's download first when it is
+    /// this hash), else the songs CDN's.
+    pub(super) fn zips(&mut self, net: &mut Net) {
+        match &self.map_sources {
+            Some(MapSources::Mirror { key }) => {
+                let key = key.clone();
+                let r = net.get(&sources::beatsaver_by_hash(&key), Cache::Mutable, false);
+                self.pending.insert(r, Want::BeatSaverVersions(key));
             }
+            Some(MapSources::SongsCdn { zip }) => {
+                self.status = "map zip".into();
+                let r = net.get(zip, Cache::Immutable, false);
+                self.pending.insert(r, Want::Zip(Vec::new()));
+            }
+            None => self.zip_failed(ZipError::NotFound),
+        }
+    }
+
+    /// A map zip failed: in the page's words for the load it was for.
+    pub(super) fn zip_failed(&mut self, error: ZipError) {
+        match self.zip_for {
+            ZipFor::Map => self.map_net_failed(error),
+            ZipFor::Link => self.fail(&preview_failure(&error.message())),
+            ZipFor::Files => self.fail(&error.js_string()),
         }
     }
 
     /// The map's downloads failed: the CustomLevels folder is searched once more (a map saved meanwhile is found).
-    pub(super) fn map_net_failed(&mut self, message: String) {
-        let hash = self.map_lookup.clone().filter(|_| !self.local_retried);
-        let id = hash
-            .as_deref()
-            .map(sources::normalize_hash)
-            .unwrap_or_default();
-        match (self.custom_levels.clone(), id.len() >= 40) {
-            (Some(root), true) => {
+    fn map_net_failed(&mut self, error: ZipError) {
+        let hash = self.map_lookup.clone().unwrap_or_default();
+        let id = sources::normalize_hash(&hash);
+        let failure = if self.is_preview() {
+            preview_map_failure(&id, &error.message())
+        } else {
+            replay_map_failure(&error.js_string())
+        };
+        let searched =
+            self.map_sources.as_ref().is_some_and(|m| m.key().is_some()) && !self.local_retried;
+        match self.custom_levels.clone().filter(|_| searched) {
+            Some(root) => {
                 self.local_retried = true;
                 self.mark("customLevelsRetry");
                 self.local_retry = Some(LocalRetry {
                     rx: crate::local_maps::by_hash::spawn_find(root, id, self.hash_cache.clone()),
-                    message,
+                    failure,
                 });
             }
-            _ => self.fail(&message),
+            None => self.fail(&failure),
         }
-    }
-
-    pub(super) fn zip_fallbacks(&mut self, net: &mut Net, key: &str) {
-        let r = net.get(&sources::beatsaver_by_hash(key), Cache::Mutable, false);
-        self.pending
-            .insert(r, Want::BeatSaverVersions(key.to_owned()));
     }
 
     pub(super) fn fetch_zip(&mut self, net: &mut Net, mut fallbacks: Vec<String>) {
         self.status = "map zip".into();
         if fallbacks.is_empty() {
-            self.map_net_failed("Map was not found".into());
+            self.zip_failed(ZipError::NotFound);
             return;
         }
         let url = fallbacks.remove(0);
@@ -278,12 +284,7 @@ impl Loader {
     /// Info.dat, then the played difficulty's files at their mirrored paths, then the song.
     pub(super) fn fetch_folder(&mut self, net: &mut Net, folder: &str) {
         self.status = "map folder".into();
-        let folder = if folder.ends_with('/') {
-            folder.to_owned()
-        } else {
-            format!("{folder}/")
-        };
-        self.folder_url = Some(folder.clone());
+        self.folder_url = Some(folder.to_owned());
         let r = net.get(&format!("{folder}info.dat"), Cache::Immutable, false);
         self.pending.insert(r, Want::FolderInfo);
     }
@@ -299,13 +300,7 @@ impl Loader {
         self.song_download = None;
         self.song_pieces = None;
         self.song_renew |= std::mem::take(&mut self.song_streamed);
-        let key = self
-            .cover_zips
-            .first()
-            .and_then(|z| z.rsplit('/').next())
-            .map(|f| f.trim_end_matches(".zip").to_owned())
-            .unwrap_or_default();
-        self.zip_fallbacks(net, &key);
+        self.zips(net);
     }
 
     /// A local map folder; `song` false: a reload in place keeps the song.
@@ -317,7 +312,7 @@ impl Loader {
     ) -> Result<(), String> {
         self.status = "local map".into();
         let info_path = find_file(dir, "Info.dat")
-            .ok_or_else(|| format!("The folder {} holds no map (no Info.dat).", dir.display()))?;
+            .ok_or_else(|| LoadFailure::NoFolderMap(dir.display().to_string()).to_string())?;
         let info_bytes = std::fs::read(&info_path).map_err(|e| e.to_string())?;
         player.map_file("Info.dat", &info_bytes);
         self.choose_from_info(player)?;

@@ -3,6 +3,7 @@
 use bsr_shell_core::json::{self, Json};
 use bsr_shell_hud::hit_scores::{self, FrameInputs, HitKind, HitScores, Look};
 use bsr_shell_hud::hsv::{self, Details, DisplayMode, Gameplay};
+use bsr_shell_hud::hsvedit::choice;
 use bsr_shell_hud::hud::{Hud, HudSettings, HudUi};
 use bsr_shell_hud::tmp_text::{text_quads, TextOptions, TmpFont, ITALIC};
 
@@ -413,9 +414,25 @@ fn hit_score_frames() {
 fn hit_score_looks() {
     let fx = fixture();
     let b = fx.get("hitScores").unwrap().get("builtins").unwrap();
+    let local = json::parse(r#"[{"id":"abc","name":"x","config":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"judgments":[{"threshold":0,"text":"%s"}],"chainHeadJudgments":[{"threshold":0,"text":"%s"}]}},{"id":"bad","config":{"majorVersion":9}}]"#).unwrap();
+    let plays = |selected: &str| {
+        choice::playing(&choice::Choice {
+            hit_scores: true,
+            apply_player_settings: false,
+            game_view: false,
+            shared: None,
+            player: None,
+            recorded: false,
+            selected,
+            local: local.as_array().unwrap(),
+            server: &[],
+            server_json: &|_| None,
+        })
+        .plays
+    };
     for (id, key) in [("hsv-default", "default"), ("hsv-vanilla", "vanilla")] {
-        match hit_scores::resolve(id, &[], None) {
-            Look::Hsv(c) => assert_eq!(
+        match plays(id) {
+            choice::Plays::Hsv(c) => assert_eq!(
                 hsv::write_config(&c).stringify(),
                 b.get(key).unwrap().stringify(),
                 "{id}"
@@ -423,24 +440,11 @@ fn hit_score_looks() {
             other => panic!("{id}: {other:?}"),
         }
     }
-    assert!(matches!(hit_scores::resolve("game", &[], None), Look::Game));
-    assert!(matches!(
-        hit_scores::resolve("server:5", &[], None),
-        Look::Master(_)
-    ));
-    let local = json::parse(r#"[{"id":"abc","name":"x","config":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"judgments":[{"threshold":0,"text":"%s"}],"chainHeadJudgments":[{"threshold":0,"text":"%s"}]}},{"id":"bad","config":{"majorVersion":9}}]"#).unwrap();
-    assert!(matches!(
-        hit_scores::resolve("local:abc", local.as_array().unwrap(), None),
-        Look::Hsv(_)
-    ));
-    assert!(matches!(
-        hit_scores::resolve("local:bad", local.as_array().unwrap(), None),
-        Look::Master(_)
-    ));
-    assert!(matches!(
-        hit_scores::resolve("local:none", local.as_array().unwrap(), None),
-        Look::Master(_)
-    ));
+    assert!(matches!(plays("game"), choice::Plays::Game));
+    assert!(matches!(plays("server:5"), choice::Plays::Classic));
+    assert!(matches!(plays("local:abc"), choice::Plays::Hsv(_)));
+    assert!(matches!(plays("local:bad"), choice::Plays::Classic));
+    assert!(matches!(plays("local:none"), choice::Plays::Classic));
 }
 
 #[test]
@@ -526,4 +530,60 @@ fn color_regex_skips_javascript_whitespace() {
     );
     assert_eq!(color("[\u{85}1, 0, 0, 1]"), [0.0; 4]);
     assert_eq!(color("[1,\u{180e}0, 0, 1]"), [0.0; 4]);
+}
+
+/// Answers of the page's hsv-config.js before the page ran this crate, none of them in the fixtures.
+#[test]
+fn hsv_edges_as_the_page() {
+    let error = |text: &str| hsv::load_config(&Json::str(text)).error;
+    assert_eq!(error("[1]").as_deref(), Some("config: not an object"));
+    assert_eq!(error("\"x\"").as_deref(), Some("config: not an object"));
+    assert_eq!(
+        error("null").as_deref(),
+        Some("the config is not a JSON object")
+    );
+    assert_eq!(
+        hsv::load_document(&Json::str("x")).error.as_deref(),
+        Some("config: not an object")
+    );
+    // the trailing comma's lookahead: 199 UTF-16 units
+    let emoji = |n: usize| "\u{1F600}".repeat(n);
+    assert_eq!(hsv::lenient_json(&format!("[1,/*{}*/]", emoji(90))), "[1]");
+    assert_eq!(
+        hsv::lenient_json(&format!("[1,/*{}*/]", emoji(120))),
+        "[1,]"
+    );
+    let config = |judgment: &str| {
+        let text = format!(
+            r#"{{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{judgment}],"chainHeadJudgments":[{{"threshold":0,"text":"%s"}}],"timeDependenceDecimalPrecision":20,"timeDependenceDecimalOffset":0}}"#
+        );
+        hsv::load_config(&json::parse(&text).unwrap())
+            .config
+            .unwrap()
+    };
+    let cut = |total: f64, max: f64, normal_z: f64| Details {
+        gameplay: Some(Gameplay::Normal),
+        before: 0.0,
+        center: 0.0,
+        after: 0.0,
+        total,
+        max,
+        cut_normal: [0.0, 1.0, normal_z],
+        note_position: [0.0, 1.0, 0.0],
+        cut_point: [0.0, 1.0, 0.0],
+    };
+    let plain = |text: &str| config(&format!(r#"{{"threshold":0,"text":"{text}"}}"#));
+    // Math.round, which floor(x + 0.5) is not at 0.49999999999999994
+    assert_eq!(
+        hsv::judge(&plain("%p"), &cut(0.49999999999999994, 100.0, 0.0)).0,
+        "0"
+    );
+    // toLocaleString: the shortest round-trip digits, then zeros
+    assert_eq!(
+        hsv::judge(&plain("%t"), &cut(0.0, 115.0, 0.1)).0,
+        "0.10000000149011612000"
+    );
+    let fade = config(r#"{"threshold":5,"text":"%s","color":[1,0,0,1],"fade":true}"#);
+    let (_, color) = hsv::judge(&fade, &cut(f64::NAN, 115.0, 0.0));
+    assert!(color.iter().all(|channel| channel.is_nan()), "{color:?}");
 }

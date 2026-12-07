@@ -12,28 +12,36 @@ ENV CARGO_BUILD_JOBS=${CARGO_BUILD_JOBS}
 COPY Cargo.toml Cargo.lock rust-toolchain.toml ./
 COPY crates ./crates
 COPY web ./web
+# The packages as the deploy workflow's wasm-pack builds them: cargo in each crate's folder (its own features; a small
+# package's .cargo/config.toml: opt-level z), the name section stripped (wasm-pack: wasm-opt --strip-debug)
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/target \
-    cargo build --locked --release --target wasm32-unknown-unknown -p bsr-web -p bsr-vivify-web \
-    && wasm-bindgen --target web --out-dir web/pkg target/wasm32-unknown-unknown/release/bsr_web.wasm \
-    && wasm-bindgen --target web --out-dir web/pkg-vivify target/wasm32-unknown-unknown/release/bsr_vivify_web.wasm \
+    for package in web:pkg boot-web:pkg-boot vivify-web:pkg-vivify reesabers-web:pkg-reesabers library-web:pkg-library live-web:pkg-live hsvedit-web:pkg-hsvedit vorbis-web:pkg-vorbis tarf-web:pkg-tarf; do \
+        crate="bsr-${package%%:*}"; \
+        (cd "crates/$crate" && cargo build --locked --release --target wasm32-unknown-unknown --lib) \
+        && wasm-bindgen --target web --remove-name-section --out-dir "site/src/app/${package#*:}" \
+            "target/wasm32-unknown-unknown/release/$(echo "$crate" | tr - _).wasm" \
+        || exit 1; \
+    done \
     && cargo run --locked --release -p bsr-classic
 
 FROM node:24-bookworm-slim AS assets
 WORKDIR /src
+COPY site/package.json site/package-lock.json ./site/
+RUN --mount=type=cache,target=/root/.npm cd site && npm ci
 COPY --from=build /src/web ./web
-COPY tools/version_modules.mjs ./tools/version_modules.mjs
-COPY docker/runtime.js ./web/runtime.js
-ARG ASSET_VERSION
-RUN revision="${ASSET_VERSION:-$(find web -type f -exec sha256sum {} + | sort | sha256sum | cut -c1-16)}" \
-    && node tools/version_modules.mjs web "$revision"
+COPY site ./site
+COPY --from=build /src/site/src/app ./site/src/app
+COPY shared ./shared
+COPY docker/runtime.ts ./site/src/app/runtime.ts
+RUN cd site && BSR_STATIC=1 npm run build
 
 FROM nginx:stable-alpine AS runtime
 RUN apk add --no-cache ca-certificates
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 COPY docker/nginx.conf /etc/nginx/templates/default.conf.template
-COPY --from=assets /src/web /usr/share/nginx/html
+COPY --from=assets /src/site/build /usr/share/nginx/html
 # The recorded embedding example uses this genuine replay; game assets stay on BeatLeader's CDN.
 COPY tools/fixtures/ta-captured.tarf /usr/share/nginx/html/fixtures/ta-captured.tarf
 EXPOSE 8080

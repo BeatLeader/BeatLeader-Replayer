@@ -9,6 +9,7 @@ use std::time::Instant;
 
 use bsr_player::Player;
 use bsr_shell_core::sources;
+use bsr_vivify::pack;
 use serde::Deserialize;
 use serde_json::Value;
 
@@ -436,7 +437,7 @@ impl VivifyLoad {
                 Msg::Pack(pack, ms) => {
                     self.convert_ms = ms;
                     self.mark("vivifyConverted");
-                    self.has_text = pack_has_text(&pack);
+                    self.has_text = pack::has_text(&pack);
                     match player.vivify_begin(pack) {
                         Ok(()) => self.stage = Stage::Stepping,
                         Err(e) => self.fail(&e.0),
@@ -447,72 +448,9 @@ impl VivifyLoad {
         }
     }
 
-    /// (TextMeshPro text drawn for this load's replay, the pack holds text); None until it draws.
-    pub fn content(&self) -> Option<(bool, bool)> {
-        (self.done() && self.error.is_none()).then(|| {
-            (
-                bsr_vivify::pack::text_drawn(self.request["game_version"].as_str()),
-                self.has_text,
-            )
-        })
-    }
-}
-
-/// Whether the prefabs section holds a renderer of kind "text". The layout: magic (8 bytes), version (u32 LE), the
-/// header's length (u32 LE), the header's JSON ({sections: {name: {offset, len}}}), the data from the next 16-byte
-/// boundary. A pack that does not read: true (converted again rather than kept).
-fn pack_has_text(pack: &[u8]) -> bool {
-    let read = || -> Option<bool> {
-        let len = u32::from_le_bytes(pack.get(12..16)?.try_into().ok()?) as usize;
-        let head: Value = serde_json::from_slice(pack.get(16..16 + len)?).ok()?;
-        let Some(blob) = head["sections"].get("prefabs") else {
-            return Some(false);
-        };
-        let at = (16 + len).div_ceil(16) * 16 + blob["offset"].as_u64()? as usize;
-        let n = blob["len"].as_u64()? as usize;
-        let bytes = pack.get(at..at + n)?;
-        Some(bytes.windows(13).any(|w| w == b"\"kind\":\"text\""))
-    };
-    read().unwrap_or(true)
-}
-
-/// Whether the content converted for (text drawn, has text) draws the same for a replay of `version`.
-pub fn content_fits(content: Option<(bool, bool)>, version: Option<&str>) -> bool {
-    content.is_some_and(|(drawn, has_text)| {
-        !has_text || drawn == bsr_vivify::pack::text_drawn(version)
-    })
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    /// A pack's layout with a prefabs section holding `prefabs`.
-    fn pack(prefabs: &str) -> Vec<u8> {
-        let head = format!(
-            "{{\"sections\":{{\"prefabs\":{{\"offset\":0,\"len\":{}}}}}}}",
-            prefabs.len()
-        );
-        let mut b = b"BSRVIVPK".to_vec();
-        b.extend_from_slice(&16u32.to_le_bytes());
-        b.extend_from_slice(&(head.len() as u32).to_le_bytes());
-        b.extend_from_slice(head.as_bytes());
-        while !b.len().is_multiple_of(16) {
-            b.push(0);
-        }
-        b.extend_from_slice(prefabs.as_bytes());
-        b
-    }
-
-    #[test]
-    fn packs_with_text() {
-        assert!(pack_has_text(&pack("[{\"kind\":\"text\",\"x\":1}]")));
-        assert!(!pack_has_text(&pack("[{\"kind\":\"mesh\"}]")));
-        assert!(pack_has_text(b"BSRVIVPK"));
-        // No text: kept for any replay; text: only for the same game version's text gate.
-        assert!(content_fits(Some((true, false)), Some("1.44.1_1")));
-        assert!(!content_fits(Some((true, true)), Some("1.44.1_1")));
-        assert!(content_fits(Some((false, true)), Some("1.44.1_1")));
-        assert!(!content_fits(None, None));
+    /// What the pack holds that another replay may draw differently; None until it draws.
+    pub fn content(&self) -> Option<pack::Content> {
+        (self.done() && self.error.is_none())
+            .then(|| pack::Content::new(self.request["game_version"].as_str(), self.has_text))
     }
 }

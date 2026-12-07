@@ -1,0 +1,1425 @@
+{
+	"tabs": [
+		{
+			"id": "mapview",
+			"label": "Map view",
+			"icon": "map",
+			"hidden": true,
+			"items": [
+				{"header": "Notes"},
+				{"special": "mapViewNotes"},
+				{
+					"hint": "Auto-cut cuts every note on its beat; Pass-through lets them fly past. Zen Mode shows only the light show: no notes, bombs, chains, arcs or walls (?zen=1 in a link).",
+					"class": "mapViewPreviewOnly"
+				},
+				{
+					"select": "zenWalls",
+					"label": "Walls in Zen Mode",
+					"title": "Which walls stay in Zen Mode.",
+					"class": "mapViewPreviewOnly mapViewZenOnly",
+					"hidden": true,
+					"options": [
+						["none", "None (the game's)"],
+						["decor", "Decorative only"],
+						["nonInteractable", "Non-interactable only"],
+						["all", "All (Chroma's)"]
+					]
+				},
+				{
+					"hint": "Decorative walls are fake or untouchable walls and walls outside the four lanes (?zenWalls=none, decor or all in a link). 90 / 360 maps don't turn in Zen Mode.",
+					"class": "mapViewPreviewOnly mapViewZenOnly",
+					"hidden": true
+				},
+				{
+					"hint": [
+						"This replay plays inside the map view; \"Map preview\" in the bar goes back at the same time. Replays have no Zen Mode: hide notes or walls in ",
+						{"goto": "player", "text": "Player"},
+						"."
+					],
+					"class": "mapViewReplayOnly"
+				},
+				{"header": "Seeking"},
+				{
+					"hint": [
+						"The two boxes in the bar are seek steps in beats: the wheel steps by the first, Ctrl + wheel by the second. Scroll a box to double or halve it, Shift + scroll for ±1; \"Mouse wheel seeks\" in ",
+						{"goto": "playback", "text": "Playback"},
+						" turns the wheel off."
+					]
+				},
+				{"header": "Bookmarks"},
+				{
+					"switch": "mapBookmarks",
+					"label": "Show bookmarks",
+					"title": "The mapper's bookmarks on the timeline; click one to jump there."
+				},
+				{"hint": "[ and ] jump to the previous and next bookmark."},
+				{"header": "Your maps"},
+				{
+					"switch": "mapHotReload",
+					"label": "Reload on save",
+					"title": "Reload your map here each time your editor saves it."
+				},
+				{"hint": "", "id": "mapViewWatch"},
+				{"special": "mapViewFolder"}
+			]
+		},
+		{
+			"id": "player",
+			"label": "Player",
+			"icon": "gamepad",
+			"active": true,
+			"items": [
+				{"header": "Note jump"},
+				{
+					"select": "noteJumpType",
+					"label": "Note jump",
+					"title": "Use the replay's jump distance, the game's settings, or a fixed one.",
+					"options": [
+						["replay", "Recorded"],
+						["dynamic", "Dynamic"],
+						["static", "Static"],
+						["distance", "Fixed distance"]
+					]
+				},
+				{
+					"select": "noteJumpStartBeatOffset",
+					"label": "Start beat offset",
+					"title": "Brings notes closer or further away, as in the game.",
+					"class": "jumpOption",
+					"jump": "dynamic",
+					"options": [
+						["-0.5", "Closest (-0.5)"],
+						["-0.25", "Closer (-0.25)"],
+						["0", "Default (0)"],
+						["0.25", "Further (+0.25)"],
+						["0.5", "Furthest (+0.5)"]
+					]
+				},
+				{
+					"range": "noteJumpFixedDuration",
+					"label": "Reaction time",
+					"title": "Seconds a note takes to reach you once it appears.",
+					"class": "jumpOption",
+					"jump": "static",
+					"min": 0.2,
+					"max": 1.5,
+					"step": 0.01,
+					"value": 0.5,
+					"output": "0.5"
+				},
+				{
+					"special": "jumpDistance",
+					"label": "Jump distance",
+					"title": "How far away notes appear; click the mark for the map's default.",
+					"jump": "distance"
+				},
+				{"header": "Visuals"},
+				{"switch": "reducedDebris", "label": "Reduce debris", "title": "Hide the cut halves of notes."},
+				{
+					"switch": "hideNoteSpawnEffect",
+					"label": "Hide note spawn effect",
+					"title": "No flash where notes appear."
+				},
+				{
+					"select": "arcVisibility",
+					"label": "Arcs visibility",
+					"title": "How bright arcs are, as in the game.",
+					"options": [["none", "None"], ["low", "Low"], ["standard", "Standard"], ["high", "High"]]
+				},
+				{"switch": "showHud", "label": "HUD", "title": "Show the score, combo and accuracy."},
+				{
+					"switch": "showFps",
+					"label": "FPS counter",
+					"title": "Show the viewer's and the replay's frame rates."
+				},
+				{
+					"hint": [
+						"The environment effects filter is in ",
+						{"goto": "environment", "text": "Environment"},
+						"."
+					],
+					"class": "tabLink"
+				},
+				{
+					"header": "Objects",
+					"id": "objectsSection",
+					"comment": "the object switches: draw-only page values, never saved"
+				},
+				{"switch": "showNotes", "label": "Notes", "title": "Show the notes and their cut effects."},
+				{"switch": "showBombs", "label": "Bombs", "title": "Show the bombs."},
+				{"switch": "showChains", "label": "Chains", "title": "Show the chains and their cut effects."},
+				{"switch": "showArcs", "label": "Arcs", "title": "Show the arcs."},
+				{"switch": "showWalls", "label": "Walls", "title": "Show the walls a player can touch."},
+				{
+					"switch": "showDecorWalls",
+					"label": "Decorative walls",
+					"title": "Show the light-show walls: fake ones and those outside the lanes."
+				},
+				{
+					"switch": "showSabers",
+					"label": "Sabers",
+					"title": "Show the sabers and their trails (replays only)."
+				},
+				{"switch": "showHeadset", "label": "Headset", "title": "Show the player's headset (replays only)."},
+				{
+					"hint": [
+						"Until you reload the page (?hide=notes,walls,... in a link hides them from the start). Only the drawing changes: sounds (",
+						{"goto": "audio", "text": "Audio"},
+						"), scores and the light show go on."
+					]
+				},
+				{"header": "Viewer"},
+				{
+					"select": "mapSettingsOverrides",
+					"label": "Map settings overrides",
+					"title": "Use the settings a map asks for, without saving over yours.",
+					"options": [["apply", "Apply"], ["ignore", "Ignore"]]
+				},
+				{
+					"select": "uiAnimations",
+					"label": "UI animations",
+					"title": "Panel and bar animations; Follow system respects reduced motion.",
+					"options": [["system", "Follow system"], ["always", "Always"], ["never", "Never"]]
+				},
+				{
+					"switch": "disableJumps",
+					"label": "No jumps",
+					"title": "Notes fly straight to their place, without the jump."
+				},
+				{
+					"switch": "showNoteModifierVisuals",
+					"label": "Modifier visuals",
+					"title": "Show the replay's modifiers: ghost notes, disappearing arrows, small notes."
+				},
+				{
+					"hint": [
+						"Note size and the error / 115 highlights are in ",
+						{"goto": "notes", "text": "Notes"},
+						"."
+					],
+					"class": "tabLink"
+				},
+				{"switch": "showHitboxes", "label": "Hitboxes", "title": "Show collision boxes for notes and walls."},
+				{
+					"switch": "interpolateFrames",
+					"label": "Interpolate replay frames",
+					"title": "Smooth motion between recorded frames; off shows each frame as is."
+				},
+				{
+					"range": "headsetOpacity",
+					"label": "Headset opacity",
+					"title": "How visible the player's headset model is (0: hidden).",
+					"min": 0,
+					"max": 100,
+					"step": 1,
+					"value": 100,
+					"output": "100"
+				},
+				{
+					"group": {"id": "replayExtras", "style": "display: none"},
+					"items": [
+						{"header": "Replay data"},
+						{
+							"switch": "showHeartrate",
+							"label": "Heart rate (HeartBeat mod)",
+							"title": "Show the heart rate recorded by the HeartBeat mod.",
+							"id": "HeartBeatQuest",
+							"style": "display: none"
+						},
+						{
+							"group": {"id": "EyeTracking", "style": "display: none"},
+							"items": [
+								{
+									"switch": "showEyeTracking",
+									"label": "Eye tracking",
+									"title": "Show where the player was looking (eye-tracking headsets)."
+								},
+								{
+									"range": "eyeTrackingSmoothing",
+									"label": "Eye tracking smoothing",
+									"title": "Smooths the gaze over this time; 0 shows every sample.",
+									"min": 0,
+									"max": 100,
+									"step": 5,
+									"value": 40,
+									"output": "40"
+								}
+							]
+						},
+						{
+							"switch": "showTreecks",
+							"label": "Tricks (ReeSabers mod)",
+							"title": "Show saber tricks recorded by the ReeSabers mod.",
+							"id": "reesabers:tricks-replay",
+							"style": "display: none"
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "notes",
+			"label": "Notes",
+			"icon": "cube",
+			"items": [
+				{
+					"special": "subTabs",
+					"label": "Notes",
+					"tabs": [["settings", "Note settings"], ["reesabers", "ReeSabers"], ["custom", "Custom model"]]
+				},
+				{
+					"group": {"class": "subTabPane", "data-sub": "settings"},
+					"items": [
+						{"header": "Size"},
+						{
+							"range": "noteScale",
+							"label": "Note size",
+							"title": "Note and bomb size; looks only, 100% is the game's.",
+							"min": 50,
+							"max": 150,
+							"step": 5,
+							"value": 100,
+							"output": "100"
+						},
+						{"header": "Highlights"},
+						{
+							"switch": "highlightErrors",
+							"label": "Highlight errors",
+							"title": "Mark misses, bad cuts and bomb hits; hit walls turn yellow."
+						},
+						{
+							"switch": "highlight115s",
+							"label": "Highlight 115s",
+							"title": "Mark the notes cut for a full 115."
+						},
+						{
+							"range": "hlGradientSpeed",
+							"label": "Gradient motion",
+							"title": "How fast the gradients move (cycles per second; 0: still).",
+							"min": 0,
+							"max": 2,
+							"step": 0.1,
+							"value": 0.5,
+							"output": "0.5"
+						},
+						{"header": "Outline"},
+						{
+							"highlight": "hlOutlineMiss",
+							"label": "Misses",
+							"title": "An outline on missed notes.",
+							"cat": "miss",
+							"aria": "Misses' outline",
+							"options": [["off", "Off"], ["color", "Color"], ["gradient", "Gradient"]]
+						},
+						{
+							"highlight": "hlOutlineBadCut",
+							"label": "Bad cuts",
+							"title": "An outline on bad cuts and hit bombs.",
+							"cat": "badCut",
+							"aria": "Bad cuts' outline",
+							"options": [["off", "Off"], ["color", "Color"], ["gradient", "Gradient"]]
+						},
+						{
+							"highlight": "hlOutline115",
+							"label": "115s",
+							"title": "An outline on 115 cuts.",
+							"cat": "perfect",
+							"aria": "115s' outline",
+							"options": [["off", "Off"], ["color", "Color"], ["gradient", "Gradient"]]
+						},
+						{
+							"range": "hlOutlineWidth",
+							"label": "Outline width",
+							"title": "Outline thickness; each step adds 6 mm around the note.",
+							"min": 1,
+							"max": 8,
+							"step": 0.5,
+							"value": 3,
+							"output": "3"
+						},
+						{
+							"switch": "hlOutlineGlow",
+							"label": "Outline glow",
+							"title": "Let the outline glow with the bloom; off draws it flat."
+						},
+						{"header": "Arrow / dot"},
+						{
+							"highlight": "hlDecalMiss",
+							"label": "Misses",
+							"title": "Recolor the arrow or dot of missed notes.",
+							"cat": "miss",
+							"aria": "Misses' arrow / dot",
+							"options": [["off", "Off"], ["color", "Color"], ["gradient", "Gradient"]]
+						},
+						{
+							"highlight": "hlDecalBadCut",
+							"label": "Bad cuts",
+							"title": "Recolor the arrow or dot of bad cuts.",
+							"cat": "badCut",
+							"aria": "Bad cuts' arrow / dot",
+							"options": [["off", "Off"], ["color", "Color"], ["gradient", "Gradient"]]
+						},
+						{
+							"highlight": "hlDecal115",
+							"label": "115s",
+							"title": "Recolor the arrow or dot of 115 cuts.",
+							"cat": "perfect",
+							"aria": "115s' arrow / dot",
+							"options": [["off", "Off"], ["color", "Color"], ["gradient", "Gradient"]]
+						},
+						{"header": "Tint"},
+						{"hint": "Added to the note's own color, strongest at its edges."},
+						{
+							"highlight": "hlTintMiss",
+							"label": "Misses",
+							"title": "Tint missed notes.",
+							"cat": "miss",
+							"aria": "Misses' tint",
+							"options": [["off", "Off"], ["color", "Color"], ["gradient", "Gradient"]]
+						},
+						{
+							"highlight": "hlTintBadCut",
+							"label": "Bad cuts",
+							"title": "Tint bad cuts and hit bombs.",
+							"cat": "badCut",
+							"aria": "Bad cuts' tint",
+							"options": [["off", "Off"], ["color", "Color"], ["gradient", "Gradient"]]
+						},
+						{
+							"highlight": "hlTint115",
+							"label": "115s",
+							"title": "Tint 115 cuts.",
+							"cat": "perfect",
+							"aria": "115s' tint",
+							"options": [["off", "Off"], ["color", "Color"], ["gradient", "Gradient"]]
+						}
+					]
+				},
+				{"group": {"class": "subTabPane", "data-sub": "reesabers", "hidden": true}, "items": []},
+				{
+					"group": {"class": "subTabPane", "data-sub": "custom", "hidden": true},
+					"items": [
+						{
+							"special": "customModel",
+							"kind": "note",
+							"accept": ".cyoob,.qbloq,application/octet-stream,application/zip",
+							"text": "CustomModels .cyoob or legacy Quest .qbloq files. A note file with its own bomb replaces the bombs too."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "walls",
+			"label": "Walls",
+			"icon": "border-all",
+			"items": [
+				{
+					"special": "customModel",
+					"kind": "wall",
+					"accept": ".box,.qwall,application/octet-stream,application/zip",
+					"text": "CustomModels .box or legacy Quest .qwall files."
+				}
+			]
+		},
+		{
+			"id": "sabers",
+			"label": "Sabers",
+			"icon": "wand-sparkles",
+			"items": [
+				{
+					"special": "subTabs",
+					"label": "Sabers",
+					"tabs": [["settings", "Saber settings"], ["reesabers", "ReeSabers"], ["custom", "Custom model"]]
+				},
+				{
+					"group": {"class": "subTabPane", "data-sub": "settings"},
+					"items": [
+						{"header": "Trails"},
+						{
+							"select": "trailType",
+							"label": "Trail type",
+							"title": "How the saber trails look.",
+							"options": [
+								["bright", "Bright (the game's)"],
+								["dim", "Dim"],
+								["timeDependence", "Time dependence"],
+								["slim", "Slim"],
+								["none", "None"]
+							],
+							"selected": "bright"
+						},
+						{
+							"range": "saberTrailIntensity",
+							"label": "Trail intensity",
+							"title": "Trail brightness (the game's default is 0.5).",
+							"class": "trailGame",
+							"min": 0,
+							"max": 1,
+							"step": 0.05,
+							"value": 1,
+							"output": "1"
+						},
+						{
+							"range": "gameTrailLength",
+							"label": "Trail length",
+							"title": "Trail length in frames at 60 FPS; the game's is 24.",
+							"class": "trailGame",
+							"min": 1,
+							"max": 100,
+							"step": 1,
+							"value": 24,
+							"output": "24"
+						},
+						{
+							"range": "trailLength",
+							"label": "Trail length",
+							"title": "Trail length in frames at 60 FPS.",
+							"class": "trailStyled",
+							"min": 0,
+							"max": 100,
+							"step": 1,
+							"value": 20,
+							"output": "20"
+						},
+						{
+							"range": "trailWidth",
+							"label": "Trail width",
+							"title": "How much of the blade the trail covers, from the tip.",
+							"class": "trailAny",
+							"min": 5,
+							"max": 100,
+							"step": 1,
+							"value": 100,
+							"output": "100"
+						},
+						{
+							"switch": "tipTrail",
+							"label": "Tip trail",
+							"title": "A thin line following the saber tip, with any trail type."
+						},
+						{
+							"color": "goodTdColor",
+							"label": "Good TD color",
+							"title": "The time dependence trail's color for good values.",
+							"value": "#00FF00"
+						},
+						{
+							"color": "badTdColor",
+							"label": "Bad TD color",
+							"title": "The time dependence trail's color for bad values.",
+							"value": "#FF0000"
+						},
+						{"header": "Sabers"},
+						{
+							"range": "saberWidth",
+							"label": "Saber width",
+							"title": "How thick the sabers are, 100% being normal.",
+							"min": 0,
+							"max": 200,
+							"step": 1,
+							"value": 100,
+							"output": "100"
+						},
+						{
+							"range": "saberOffset",
+							"label": "Saber z offset",
+							"title": "Moves the sabers along their blades (looks only).",
+							"min": -0.5,
+							"max": 0.5,
+							"step": 0.05,
+							"value": 0,
+							"output": "0"
+						},
+						{
+							"range": "movementSmoothing",
+							"label": "Movement smoothing",
+							"title": "Smooths head and saber motion over this time (looks only).",
+							"min": 0,
+							"max": 200,
+							"step": 5,
+							"value": 0,
+							"output": "0"
+						},
+						{"switch": "showSaberAxes", "label": "Saber axes", "title": "Show saber axes."}
+					]
+				},
+				{"group": {"class": "subTabPane", "data-sub": "reesabers", "hidden": true}, "items": []},
+				{
+					"group": {"class": "subTabPane", "data-sub": "custom", "hidden": true},
+					"items": [
+						{
+							"special": "customModel",
+							"kind": "saber",
+							"accept": ".saber,.whacker,.qsaber,application/octet-stream,application/zip",
+							"text": "SaberFactory .saber, CustomModels .whacker or legacy Quest .qsaber files."
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "graphics",
+			"label": "Graphics",
+			"icon": "display",
+			"items": [
+				{"header": "Quality"},
+				{
+					"range": "fpsLimit",
+					"label": "Frame rate limit",
+					"title": "0 follows the display. Limits rendering without changing the song clock.",
+					"min": 0,
+					"max": 240,
+					"step": 1,
+					"value": 0,
+					"output": "0"
+				},
+				{
+					"range": "pixelRatio",
+					"label": "Resolution scale",
+					"title": "Render resolution: 1 matches the screen, lower is faster.",
+					"min": 0.1,
+					"max": 3,
+					"step": 0.1,
+					"value": 1,
+					"output": "1"
+				},
+				{
+					"switch": "screenDisplacementEffects",
+					"label": "Screen distortion",
+					"title": "Distortion from cut rings, walls and the environment, as in the game."
+				},
+				{
+					"select": "maxShockwaveParticles",
+					"label": "Shockwaves",
+					"title": "Shockwave rings on note cuts (0: none).",
+					"options": [["0", "0"], ["1", "1"]]
+				},
+				{
+					"switch": "mainEffect",
+					"label": "Bloom",
+					"title": "The game's glow; off looks like the game without bloom."
+				},
+				{
+					"select": "antiAliasing",
+					"label": "Anti-aliasing",
+					"title": "Smooths jagged edges (MSAA): Off or 4x.",
+					"options": [["0", "Off"], ["4", "4x"]]
+				},
+				{
+					"select": "firefoxCanvas",
+					"label": "Firefox canvas (reload)",
+					"title": "Firefox on Windows (after a reload): max speed or no memory growth.",
+					"options": [["auto", "Auto"], ["fast", "Max frame rate"], ["safe", "No memory growth"]]
+				},
+				{
+					"hint": [
+						"The environment's settings (mirror, smoke, parts...) are in ",
+						{"goto": "environment", "text": "Environment"},
+						"."
+					],
+					"class": "tabLink"
+				}
+			]
+		},
+		{
+			"id": "environment",
+			"label": "Environment",
+			"icon": "mountain-city",
+			"items": [
+				{"header": "Environment"},
+				{
+					"select": "environment",
+					"label": "Environment",
+					"title": "The map's environment, or Classic: a light stage that loads fast.",
+					"options": [["map", "Map's environment"], ["classic", "Classic"]]
+				},
+				{"header": "Light show"},
+				{
+					"select": "environmentEffects",
+					"label": "Environment effects",
+					"title": "The map's light show: all effects, fewer strobes, or none.",
+					"options": [
+						["all", "All effects"],
+						["strobeFilter", "Strobe filter"],
+						["none", "No effects"],
+						["off", "Lights off"]
+					]
+				},
+				{
+					"select": "lightshowMode",
+					"label": "Scene",
+					"options": [["full", "Gameplay and lightshow"], ["full-lightshow", "Lightshow only"]]
+				},
+				{"header": "Quality"},
+				{
+					"select": "mirrorQuality",
+					"label": "Mirror",
+					"title": "Floor reflection quality, as in the game.",
+					"options": [["off", "Off"], ["medium", "Medium"], ["high", "High"]]
+				},
+				{"switch": "smokeGraphics", "label": "Smoke", "title": "The environments' smoke, as in the game."},
+				{"special": "environmentParts", "label": "Parts"},
+				{
+					"group": {"class": "modEnvLinks"},
+					"items": [
+						{"header": "Map mods"},
+						{
+							"hint": [
+								"Chroma's ",
+								{"b": "Disable environment enhancements"},
+								" is in the ",
+								{"goto": "chroma", "text": "Chroma"},
+								" tab."
+							],
+							"mod": "chroma"
+						},
+						{
+							"hint": [
+								"Cinema's ",
+								{"b": "Force Big Mirror"},
+								" and ",
+								{"b": "Environment overrides"},
+								" are in the ",
+								{"goto": "cinema", "text": "Cinema"},
+								" tab."
+							],
+							"mod": "cinema"
+						}
+					]
+				}
+			]
+		},
+		{
+			"id": "cinema",
+			"label": "Cinema",
+			"icon": "film",
+			"hidden": true,
+			"comment": "BeatSaberTheater's PluginConfig settings that apply to a replay",
+			"items": [
+				{"header": "Video"},
+				{
+					"switch": "cinemaVideos",
+					"label": "Video",
+					"title": "Play the map's video on a screen, synced to the song."
+				},
+				{"hint": "", "id": "cinemaStatus"},
+				{
+					"select": "cinemaQuality",
+					"label": "Video quality",
+					"title": "The video's highest resolution; higher uses more data.",
+					"options": [["1080", "1080p"], ["720", "720p"], ["480", "480p"]]
+				},
+				{"special": "cinemaOffset"},
+				{"header": "Screen"},
+				{
+					"switch": "cinemaCurvedScreen",
+					"label": "Curved screen",
+					"title": "Bend the screen around you; a map's own curve still applies."
+				},
+				{
+					"switch": "cinemaTransparency",
+					"label": "Transparent screen",
+					"title": "Let the environment show through the screen."
+				},
+				{
+					"range": "cinemaCornerRoundness",
+					"label": "Corner roundness",
+					"title": "Round the screen's corners (a map's own setting wins).",
+					"min": 0,
+					"max": 100,
+					"step": 1,
+					"value": 0,
+					"output": "0"
+				},
+				{"header": "Environment"},
+				{
+					"switch": "cinemaOverrideEnvironment",
+					"label": "Force Big Mirror",
+					"title": "Play maps from unsupported environments in Big Mirror."
+				},
+				{
+					"switch": "cinemaEnvironmentOverrides",
+					"label": "Environment overrides",
+					"title": "Let the video config change the environment; off keeps the map's."
+				}
+			]
+		},
+		{
+			"id": "chroma",
+			"label": "Chroma",
+			"icon": "lightbulb",
+			"hidden": true,
+			"comment": "Chroma's own settings (Chroma/Settings/Config.cs) that apply to a replay",
+			"items": [
+				{"header": "Chroma"},
+				{"hint": "", "id": "chromaStatus"},
+				{
+					"switch": "chromaEnvironmentDisabled",
+					"label": "Disable environment enhancements",
+					"title": "Keep the map from changing the environment; its colors still apply."
+				},
+				{
+					"switch": "chromaNoteColorsDisabled",
+					"label": "Disable note coloring",
+					"title": "Notes keep the color scheme's colors; walls and arcs stay Chroma's."
+				},
+				{
+					"switch": "chromaEventsDisabled",
+					"label": "Disable Chroma events",
+					"title": "Drop Chroma on maps that only suggest it."
+				},
+				{
+					"hint": "Use Custom Environment isn't available here. Force Zen Mode Walls is \"All\" in Map view's Walls in Zen Mode."
+				}
+			]
+		},
+		{
+			"id": "colors",
+			"label": "Colors",
+			"icon": "palette",
+			"items": [
+				{"header": "Player's settings"},
+				{
+					"switch": "applyPlayerSettings",
+					"label": "Apply player's settings",
+					"title": "Use the player's own colors and hit score config."
+				},
+				{"header": "Override colors"},
+				{
+					"switch": "colorOverride",
+					"label": "Override default colors",
+					"title": "Use your color scheme instead of the map's (Chroma still wins)."
+				},
+				{
+					"group": {"id": "colorOverrideDetails"},
+					"items": [
+						{
+							"select": "colorOverrideType",
+							"label": "Override",
+							"title": "Recolor everything, or only notes, sabers and walls.",
+							"options": [["all", "All"], ["notes", "Notes only"]]
+						},
+						{
+							"select": "colorPreset",
+							"label": "Preset",
+							"title": "Start from a scheme; ‹ / › or ↑ / ↓ step through them.",
+							"options": [],
+							"stepSkip": "custom",
+							"stepper": ["Previous scheme", "Next scheme"]
+						},
+						{
+							"special": "schemeColors",
+							"cells": [
+								{
+									"key": "saberAColor",
+									"label": "Saber A",
+									"title": "Left: notes, arcs, chains, the saber and its trail."
+								},
+								{
+									"key": "saberBColor",
+									"label": "Saber B",
+									"title": "Right: notes, arcs, chains, the saber and its trail."
+								},
+								{"key": "wallColor", "label": "Obstacles", "title": "Walls"},
+								{
+									"key": "redEventColor",
+									"label": "Lights 0",
+									"title": "The lights' first color (usually red).",
+									"lights": true
+								},
+								{
+									"key": "blueEventColor",
+									"label": "Lights 1",
+									"title": "The lights' second color (usually blue).",
+									"lights": true
+								},
+								{
+									"key": "environment0BoostColor",
+									"label": "Boost 0",
+									"title": "The first light color while boosted.",
+									"lights": true
+								},
+								{
+									"key": "environment1BoostColor",
+									"label": "Boost 1",
+									"title": "The second light color while boosted.",
+									"lights": true
+								}
+							]
+						}
+					]
+				},
+				{
+					"group": {"id": "profileColors"},
+					"items": [
+						{"header": "Player's colors"},
+						{
+							"hint": "The replay player's profile colors. Supporters on Patreon show theirs to everyone, link previews included."
+						},
+						{
+							"special": "profileColors",
+							"cells": [
+								{
+									"key": "leftSaberColor",
+									"label": "Left saber",
+									"title": "Left saber (saber A)",
+									"value": "#bf2121"
+								},
+								{
+									"key": "rightSaberColor",
+									"label": "Right saber",
+									"title": "Right saber (saber B)",
+									"value": "#335aff"
+								},
+								{"key": "obstaclesColor", "label": "Obstacles", "title": "Walls"},
+								{
+									"key": "environmentColor0",
+									"label": "Lights 0",
+									"title": "The lights' first color (usually red)."
+								},
+								{
+									"key": "environmentColor1",
+									"label": "Lights 1",
+									"title": "The lights' second color (usually blue)."
+								},
+								{"key": "environmentColorW", "label": "White", "title": "The lights' white color."},
+								{
+									"key": "environmentColor0Boost",
+									"label": "Boost 0",
+									"title": "The first light color while boosted."
+								},
+								{
+									"key": "environmentColor1Boost",
+									"label": "Boost 1",
+									"title": "The second light color while boosted."
+								},
+								{
+									"key": "environmentColorWBoost",
+									"label": "White boost",
+									"title": "The lights' white color while boosted."
+								}
+							]
+						},
+						{"hint": "", "id": "profileColorsNote"}
+					]
+				},
+				{"header": "Viewer colors"},
+				{
+					"color": "redBGColor",
+					"label": "Background lights 0",
+					"title": "The back lights' first color, used once you change it."
+				},
+				{
+					"color": "blueBGColor",
+					"label": "Background lights 1",
+					"title": "The back lights' second color, used once you change it."
+				},
+				{"color": "bombColor", "label": "Bombs", "title": "The bombs' color."},
+				{"color": "backgroundColor", "label": "Page background", "title": "The color behind the scene."},
+				{"special": "resetColors"}
+			]
+		},
+		{
+			"id": "hitscores",
+			"label": "Hit scores",
+			"icon": "bullseye",
+			"items": [
+				{"header": "Hit scores"},
+				{
+					"switch": "hitScores",
+					"label": "Hit scores",
+					"title": "Show the scores flying from cuts, and miss marks."
+				},
+				{
+					"switch": "hitScoreItalics",
+					"label": "Italic config texts",
+					"title": "Show the configs' texts in italics."
+				},
+				{"hint": "", "id": "hsvActive"},
+				{"header": "Configs"},
+				{"special": "hsvConfigs"},
+				{"hint": "", "id": "hsvMessage", "class": "hsvMessage", "role": "status"},
+				{"header": "BeatLeader"},
+				{"group": {"id": "hsvServer", "class": "hsvServer"}, "items": []},
+				{"header": "Editor"},
+				{"group": {"id": "hsvEditor", "class": "hsvEditor"}, "items": []}
+			]
+		},
+		{
+			"id": "camera",
+			"label": "Camera",
+			"icon": "video",
+			"items": [
+				{"header": "Camera"},
+				{"special": "cameraModes"},
+				{
+					"hint": "In the map preview, Player sees through the player's eyes, 1.7 m up. The First person settings below are for replays.",
+					"id": "cameraPreviewHint",
+					"hidden": true
+				},
+				{"special": "cameraButtons"},
+				{
+					"switch": "savedCameraDefault",
+					"label": "Saved camera as default",
+					"title": "Start with the saved camera."
+				},
+				{"header": "First person", "camera": "fpv"},
+				{
+					"range": "fov",
+					"label": "Field of view",
+					"title": "First person field of view.",
+					"min": 30,
+					"max": 150,
+					"step": 1,
+					"value": 60,
+					"output": "60°"
+				},
+				{
+					"range": "cameraZPosition",
+					"label": "Z position offset",
+					"title": "How far behind the head the camera sits.",
+					"min": -5,
+					"max": 5,
+					"step": 0.1,
+					"value": 1,
+					"output": "1m"
+				},
+				{
+					"range": "cameraXRotation",
+					"label": "X rotation offset",
+					"title": "Tilt the camera up or down.",
+					"class": "uprightOff",
+					"min": -100,
+					"max": 100,
+					"step": 1,
+					"value": 0,
+					"output": "0°"
+				},
+				{
+					"range": "cameraUprightTilt",
+					"label": "X rotation (tilt)",
+					"title": "Tilt the levelled camera up or down.",
+					"class": "uprightOn",
+					"hidden": true,
+					"min": -100,
+					"max": 100,
+					"step": 1,
+					"value": 0,
+					"output": "0°"
+				},
+				{
+					"range": "cameraPositionSmoothing",
+					"label": "Position smoothing",
+					"title": "How fast the camera follows head movement; lower is smoother.",
+					"min": 0.1,
+					"max": 50,
+					"step": 0.1,
+					"value": 10,
+					"output": "10"
+				},
+				{
+					"range": "cameraRotationSmoothing",
+					"label": "Rotation smoothing",
+					"title": "How fast the camera follows head turns; lower is smoother.",
+					"min": 0.1,
+					"max": 50,
+					"step": 0.1,
+					"value": 4,
+					"output": "4"
+				},
+				{
+					"switch": "forceForwardLookDirection",
+					"label": "Force look upright",
+					"title": "Keep the camera level, ignoring the player's average head tilt."
+				},
+				{
+					"switch": "saveFpvToggle",
+					"label": "Remember first person",
+					"title": "Remember whether first person was on."
+				},
+				{"header": "Top camera", "camera": "top"},
+				{
+					"switch": "orthographicTopEnabled",
+					"label": "Show (bottom left)",
+					"title": "Show the view from above."
+				},
+				{
+					"range": "orthographicTopFrustum",
+					"label": "Zoom",
+					"title": "How much the view shows; higher shows more.",
+					"min": 0.5,
+					"max": 5,
+					"step": 0.01,
+					"value": 1.8,
+					"output": "1.8"
+				},
+				{
+					"range": "orthographicTopFar",
+					"label": "Render distance",
+					"title": "How far the view draws.",
+					"min": 0.1,
+					"max": 50,
+					"step": 0.1,
+					"value": 10,
+					"output": "10"
+				},
+				{
+					"range": "orthographicTopPanX",
+					"label": "Left / right",
+					"title": "Moves the view left / right (metres; double-click: 0)",
+					"min": -3,
+					"max": 3,
+					"step": 0.05,
+					"value": 0,
+					"output": "0 m"
+				},
+				{
+					"range": "orthographicTopPanY",
+					"label": "Back / forward",
+					"title": "Moves the view back / forward along the track (metres; double-click: 0)",
+					"min": -3,
+					"max": 3,
+					"step": 0.05,
+					"value": 0,
+					"output": "0 m"
+				},
+				{"header": "Right camera", "camera": "right"},
+				{
+					"switch": "orthographicRightEnabled",
+					"label": "Show (top right)",
+					"title": "Show the view from the right."
+				},
+				{
+					"range": "orthographicRightFrustum",
+					"label": "Zoom",
+					"title": "How much the view shows; higher shows more.",
+					"min": 0.5,
+					"max": 5,
+					"step": 0.01,
+					"value": 1.8,
+					"output": "1.8"
+				},
+				{
+					"range": "orthographicRightFar",
+					"label": "Render distance",
+					"title": "How far the view draws.",
+					"min": 0.1,
+					"max": 50,
+					"step": 0.1,
+					"value": 10,
+					"output": "10"
+				},
+				{
+					"range": "orthographicRightPanX",
+					"label": "Back / forward",
+					"title": "Moves the view back / forward along the track (metres; double-click: 0)",
+					"min": -3,
+					"max": 3,
+					"step": 0.05,
+					"value": 0,
+					"output": "0 m"
+				},
+				{
+					"range": "orthographicRightPanY",
+					"label": "Down / up",
+					"title": "Moves the view down / up (metres; double-click: 0)",
+					"min": -3,
+					"max": 3,
+					"step": 0.05,
+					"value": 0,
+					"output": "0 m"
+				},
+				{"header": "Back camera", "camera": "back"},
+				{
+					"switch": "orthographicBackEnabled",
+					"label": "Show (bottom right)",
+					"title": "Show the view from behind."
+				},
+				{
+					"range": "orthographicBackFrustum",
+					"label": "Zoom",
+					"title": "How much the view shows; higher shows more.",
+					"min": 0.5,
+					"max": 5,
+					"step": 0.01,
+					"value": 1.8,
+					"output": "1.8"
+				},
+				{
+					"range": "orthographicBackFar",
+					"label": "Render distance",
+					"title": "How far the view draws.",
+					"min": 0.1,
+					"max": 50,
+					"step": 0.1,
+					"value": 10,
+					"output": "10"
+				},
+				{
+					"range": "orthographicBackPanX",
+					"label": "Left / right",
+					"title": "Moves the view left / right (metres; double-click: 0)",
+					"min": -3,
+					"max": 3,
+					"step": 0.05,
+					"value": 0,
+					"output": "0 m"
+				},
+				{
+					"range": "orthographicBackPanY",
+					"label": "Down / up",
+					"title": "Moves the view down / up (metres; double-click: 0)",
+					"min": -3,
+					"max": 3,
+					"step": 0.05,
+					"value": 0,
+					"output": "0 m"
+				}
+			]
+		},
+		{
+			"id": "audio",
+			"label": "Audio",
+			"icon": "volume-up",
+			"items": [
+				{"header": "Volume"},
+				{"special": "audioVolume"},
+				{"header": "Hit sounds"},
+				{
+					"switch": "realHitsounds",
+					"label": "Real hit sounds",
+					"title": "Play hit sounds only for notes actually cut."
+				},
+				{
+					"select": "hitSoundChoice",
+					"label": "Hit sound",
+					"title": "The sound of a cut; Custom plays your own file.",
+					"options": [
+						["click", "Classic"],
+						["game", "Game"],
+						["attack-snap", "Attack snap"],
+						["ios-keyboard-click", "iOS keyboard click"],
+						["phonk-cowbell", "Phonk cowbell"],
+						["quiet-hihat", "Quiet hi-hat"],
+						["tick", "Tick"],
+						["tongue-click", "Tongue click"],
+						["custom", "Custom"]
+					]
+				},
+				{"special": "customHitSound"},
+				{
+					"select": "badCutSound",
+					"label": "Bad cut sound",
+					"title": "A bad cut's sound: silence, or the game's sound.",
+					"options": [["none", "None"], ["game", "Game"]]
+				},
+				{"header": "Speed"},
+				{
+					"switch": "pitchCompensation",
+					"label": "Pitch compensation",
+					"title": "Keep the song's pitch at other speeds (0.5-2x).",
+					"id": "pitchCompensationContainer"
+				},
+				{
+					"range": "pitchCompensationTreshold",
+					"label": "Pitch compensation threshold",
+					"title": "Below this speed the pitch isn't kept (0.07-0.5).",
+					"id": "pitchCompensationTresholdContainer",
+					"min": 0.07,
+					"max": 0.5,
+					"step": 0.01,
+					"value": 0.1,
+					"output": "0.1"
+				}
+			]
+		},
+		{
+			"id": "playback",
+			"label": "Playback",
+			"icon": "circle-play",
+			"items": [
+				{"header": "Playback"},
+				{"special": "phoneSpeed"},
+				{
+					"switch": "autoplayOnLoad",
+					"label": "Autoplay on load",
+					"title": "Start playing as soon as a replay loads."
+				},
+				{"special": "autoplayWarning"},
+				{
+					"switch": "pauseOnUnfocus",
+					"label": "Pause when hidden",
+					"title": "Pause when you switch to another tab or app."
+				},
+				{"switch": "loopReplays", "label": "Loop", "title": "Start the replay again when it ends."},
+				{
+					"switch": "downloadFilesFirst",
+					"label": "Download files first",
+					"title": "Download the whole replay and song before playing."
+				},
+				{"switch": "autoSkipIntro", "label": "Auto skip intro", "title": "Skip the empty start of a map."},
+				{"switch": "autoSkipOutro", "label": "Auto skip outro", "title": "Skip the empty end of a map."},
+				{"header": "Seeking"},
+				{
+					"range": "skipSeconds",
+					"label": "Arrow keys skip",
+					"title": "How far ← / → and J / L skip, in seconds at 1x.",
+					"min": 0.5,
+					"max": 30,
+					"step": 0.5,
+					"value": 5,
+					"output": "5 s"
+				},
+				{
+					"range": "skipSecondsShift",
+					"label": "Shift + arrow keys skip",
+					"title": "How far Shift + ← / → skip, in seconds at 1x.",
+					"min": 0.05,
+					"max": 5,
+					"step": 0.05,
+					"value": 0.5,
+					"output": "0.5 s"
+				},
+				{
+					"switch": "wheelSeek",
+					"label": "Mouse wheel seeks",
+					"title": "Scroll over the scene to seek (Shift: finer steps)."
+				},
+				{"header": "Slow motion on mistakes"},
+				{
+					"switch": "autoSpeedControls",
+					"label": "Slow down around mistakes",
+					"title": "Slow down playback around misses, bad cuts and bombs (U)"
+				},
+				{
+					"range": "speedSlow",
+					"label": "Speed multiplier",
+					"title": "The playback speed around mistakes.",
+					"min": 0.01,
+					"max": 2,
+					"step": 0.01,
+					"value": 0.2,
+					"output": "0.2"
+				},
+				{
+					"range": "offsetSlowBeginning",
+					"label": "Seconds before",
+					"title": "When slow motion starts, in seconds from the mistake.",
+					"min": -1,
+					"max": 1,
+					"step": 0.01,
+					"value": -0.3,
+					"output": "-0.3"
+				},
+				{
+					"range": "offsetSlowEnding",
+					"label": "Seconds after",
+					"title": "When slow motion ends, in seconds after the mistake.",
+					"min": -1,
+					"max": 1,
+					"step": 0.01,
+					"value": 0,
+					"output": "0"
+				},
+				{"switch": "slowOnMiss", "label": "On misses", "title": "Slow down around misses."},
+				{"switch": "slowOnBadCut", "label": "On bad cuts", "title": "Slow down around bad cuts."},
+				{"switch": "slowOnBomb", "label": "On bombs", "title": "Slow down around bomb hits."},
+				{"header": "Random replay"},
+				{
+					"switch": "autoplayRandomScore",
+					"label": "Random replay at the end",
+					"title": "Play a random replay when this one ends."
+				},
+				{
+					"select": "randomScoreSource",
+					"label": "Source",
+					"title": "Where random replays come from; Friends and Me need a login.",
+					"options": [["all", "All"], ["friends", "Friends"], ["me", "Me"]]
+				}
+			]
+		},
+		{
+			"id": "timeline",
+			"label": "Timeline",
+			"icon": "xmarks-lines",
+			"items": [
+				{"header": "Timeline"},
+				{
+					"select": "beatTime",
+					"label": "Time in beats",
+					"title": "The current beat after the time: in the map view (map previews and the replays opened there), always, or never.",
+					"options": [["mapView", "Map view"], ["always", "Always"], ["off", "Off"]]
+				},
+				{
+					"switch": "barCenterTime",
+					"label": "Time in the middle",
+					"title": "The current time (and the map view's beat steps) in the middle of the bar; where the bar has no room for it, it stays after the play buttons."
+				},
+				{"header": "Markers"},
+				{
+					"switch": "pauseMarkers",
+					"label": "Pauses",
+					"title": "Mark the player's pauses on the timeline.",
+					"marker": "assets/img/pause-timeline.png"
+				},
+				{
+					"switch": "missMarkers",
+					"label": "Misses",
+					"title": "Mark misses on the timeline.",
+					"marker": "assets/img/miss-timeline.png"
+				},
+				{
+					"switch": "badCutMarkers",
+					"label": "Bad cuts",
+					"title": "Mark bad cuts on the timeline.",
+					"marker": "assets/img/badCut-timeline.png"
+				},
+				{
+					"switch": "bombMarkers",
+					"label": "Bombs",
+					"title": "Mark bomb hits on the timeline.",
+					"marker": "assets/img/bomb-timeline.png"
+				},
+				{
+					"switch": "wallMarkers",
+					"label": "Walls",
+					"title": "Mark wall hits on the timeline.",
+					"marker": "assets/img/wall-timeline.png"
+				},
+				{
+					"switch": "failMarkers",
+					"label": "Start and fail",
+					"title": "Mark where the replay starts and where the player failed.",
+					"marker": "assets/img/fail-timeline.png"
+				},
+				{
+					"switch": "maxStreakMarkers",
+					"label": "115 streak",
+					"title": "Mark where the longest 115 streak starts.",
+					"marker": "assets/img/maxStreak-timeline.png"
+				}
+			]
+		},
+		{
+			"id": "files",
+			"label": "Files",
+			"icon": "folder-open",
+			"items": [
+				{"header": "Replays"},
+				{"special": "openReplayFiles"},
+				{
+					"group": {"id": "appRow"},
+					"items": [{"header": "BeatLeader Replays app"}, {"special": "openInApp"}],
+					"comment": "hidden on iOS / iPadOS and in the overlay"
+				},
+				{"header": "Local maps"},
+				{"special": "customLevelsFolder"},
+				{"header": "Playlists"},
+				{"special": "openPlaylist"},
+				{"header": "Settings"},
+				{"special": "settingsFile"}
+			]
+		}
+	]
+}

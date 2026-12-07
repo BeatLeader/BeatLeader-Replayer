@@ -3,9 +3,10 @@
 
 use bsr_shell_core::json::Json;
 use bsr_shell_core::number::{is_js_whitespace, js_trim};
-use unicode_general_category::{get_general_category, GeneralCategory as G};
 
 use super::message::{list, text, You};
+
+include!(concat!(env!("OUT_DIR"), "/word_units.rs"));
 
 const MAX_COMMAND_WORD: usize = 24;
 const MAX_MENTION_QUERY: usize = 32;
@@ -34,20 +35,7 @@ fn units(text: &str) -> Vec<u16> {
 
 /// `\p{L}`, `\p{N}` or `_`; half a surrogate pair is neither.
 fn word_unit(unit: u16) -> bool {
-    char::from_u32(u32::from(unit)).is_some_and(|c| {
-        c == '_'
-            || matches!(
-                get_general_category(c),
-                G::UppercaseLetter
-                    | G::LowercaseLetter
-                    | G::TitlecaseLetter
-                    | G::ModifierLetter
-                    | G::OtherLetter
-                    | G::DecimalNumber
-                    | G::LetterNumber
-                    | G::OtherNumber
-            )
-    })
+    unit == u16::from(b'_') || WORD_UNITS[usize::from(unit / 64)] >> (unit % 64) & 1 != 0
 }
 
 fn command_word(units: &[u16]) -> bool {
@@ -196,6 +184,21 @@ pub fn command_matches(
     you: Option<&You>,
     prefix: Option<&str>,
 ) -> Vec<CommandMatch> {
+    command_match_indices(commands, you, prefix)
+        .into_iter()
+        .map(|(k, alias)| CommandMatch {
+            command: Command::of(&commands[k]),
+            alias,
+        })
+        .collect()
+}
+
+/// [`command_matches`] as positions in `commands`, each with the alias that matched.
+pub fn command_match_indices(
+    commands: &[Json],
+    you: Option<&You>,
+    prefix: Option<&str>,
+) -> Vec<(usize, Option<String>)> {
     let prefix = prefix
         .filter(|p| !p.is_empty())
         .unwrap_or("!")
@@ -203,7 +206,7 @@ pub fn command_matches(
     let guest = You::default();
     let you = you.unwrap_or(&guest);
     let mut out = Vec::new();
-    for value in commands {
+    for (k, value) in commands.iter().enumerate() {
         if !value.truthy() {
             continue;
         }
@@ -212,15 +215,9 @@ pub fn command_matches(
             continue;
         }
         if c.name.starts_with(&prefix) {
-            out.push(CommandMatch {
-                command: c,
-                alias: None,
-            });
+            out.push((k, None));
         } else if let Some(alias) = c.aliases.iter().find(|a| a.starts_with(&prefix)).cloned() {
-            out.push(CommandMatch {
-                command: c,
-                alias: Some(alias),
-            });
+            out.push((k, Some(alias)));
         }
     }
     out
@@ -288,5 +285,31 @@ pub fn count_text(text: &str) -> String {
         format!("{n} / {}", super::MAX_TEXT)
     } else {
         String::new()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use unicode_general_category::{get_general_category, GeneralCategory as G};
+
+    #[test]
+    fn word_units_as_the_general_category() {
+        for unit in 0..=u16::MAX {
+            let want = char::from_u32(u32::from(unit)).is_some_and(|c| {
+                c == '_'
+                    || matches!(
+                        get_general_category(c),
+                        G::UppercaseLetter
+                            | G::LowercaseLetter
+                            | G::TitlecaseLetter
+                            | G::ModifierLetter
+                            | G::OtherLetter
+                            | G::DecimalNumber
+                            | G::LetterNumber
+                            | G::OtherNumber
+                    )
+            });
+            assert_eq!(super::word_unit(unit), want, "{unit:#06x}");
+        }
     }
 }

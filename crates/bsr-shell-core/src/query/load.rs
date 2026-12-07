@@ -1,9 +1,20 @@
 use super::{normalize_difficulty, Params};
 use crate::number::js_trim;
+use crate::sources::encode_component;
 use std::ops::RangeInclusive;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum Load {
+    /// A TARF recording by URL, with its map's URL when given.
+    Tarf {
+        path: String,
+        map: Option<String>,
+    },
+    /// A TA live stream (`socket`: a server other than TA's own).
+    TaLive {
+        player_id: String,
+        socket: Option<String>,
+    },
     /// A player's live stream.
     Live {
         player_id: String,
@@ -51,6 +62,9 @@ pub enum MapSource {
     Zip(String),
 }
 
+/// CompCube's TA server (`?liveSource=cocu`).
+const COMPCUBE_SOCKET: &str = "wss://ws.compcube.net";
+
 /// /^[A-Za-z0-9_-]{1,32}$/
 fn is_live_channel(text: &str) -> bool {
     (1..=32).contains(&text.len())
@@ -84,6 +98,30 @@ pub fn load_of(params: &Params) -> Option<Load> {
             .filter(|value| !value.is_empty())
             .map(str::to_owned)
     };
+    if let Some(path) = get("tarfPath").or_else(|| get("tarfpath")) {
+        return Some(Load::Tarf {
+            path,
+            map: get("map"),
+        });
+    }
+    let live_source = get("liveSource").or_else(|| get("livesource"));
+    let ta_source = matches!(live_source.as_deref(), Some("ta" | "cocu"));
+    let ta_player = get("taLive").or_else(|| {
+        ta_source
+            .then(|| {
+                get("playerId")
+                    .or_else(|| get("playerid"))
+                    .or_else(|| get("live"))
+            })
+            .flatten()
+    });
+    if let Some(player_id) = ta_player {
+        let compcube = (live_source.as_deref() == Some("cocu")).then(|| COMPCUBE_SOCKET.to_owned());
+        return Some(Load::TaLive {
+            player_id,
+            socket: get("taSocket").or(compcube),
+        });
+    }
     if let Some(player_id) = get("live").filter(|live| is_live_channel(live)) {
         return Some(Load::Live { player_id });
     }
@@ -167,10 +205,10 @@ fn preview_params(
 ) -> Params {
     let mut params = Params::default();
     match source {
-        MapSource::Key(key) => params.set("id", key),
-        MapSource::Hash(hash) => params.set("hash", hash),
-        MapSource::Zip(zip) if with_zip => params.set("mapLink", zip),
-        MapSource::Zip(_) => {}
+        MapSource::Key(key) if !key.is_empty() => params.set("id", key),
+        MapSource::Hash(hash) if !hash.is_empty() => params.set("hash", hash),
+        MapSource::Zip(zip) if with_zip && !zip.is_empty() => params.set("mapLink", zip),
+        _ => {}
     }
     if let Some(difficulty) = difficulty.filter(|d| !d.is_empty()) {
         params.set("difficulty", difficulty);
@@ -193,7 +231,9 @@ pub fn map_score_query(
     score_id: &str,
 ) -> String {
     let preview = preview_params(source, difficulty, mode, false);
-    let mut score = Params::default();
-    score.set("scoreId", score_id);
-    format!("{}&{}", preview.to_query(), score.to_query())
+    format!(
+        "{}&scoreId={}",
+        preview.to_query(),
+        encode_component(score_id)
+    )
 }

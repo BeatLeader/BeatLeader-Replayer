@@ -1,11 +1,13 @@
-// Tests of web/query.js: the start page's Replays / Maps fields, the page's own URL forms, the preview's difficulty pick
-// and the view a URL asks for.
-//   node tools/query-tests.mjs [path to a query.js]   (default web/query.js)
+// Tests of site/src/app/query.ts: the start page's Replays / Maps fields, the page's own URL forms, the preview's
+// difficulty pick and the view a URL asks for.
+//   node tools/query-tests.mjs [path to a query.ts]   (default site/src/app/query.ts)
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {bootFrom} from './boot-pkg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const file = path.resolve(process.argv[2] || path.join(HERE, '..', 'web', 'query.js'));
+const file = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src', 'app', 'query.ts'));
+bootFrom(path.dirname(file));
 const q = await import(pathToFileURL(file).href);
 
 let passed = 0;
@@ -114,10 +116,6 @@ eq('requested missing', q.pickDifficulty(sets, 'Standard', 'Easy'), {characteris
 eq('requested other set', q.pickDifficulty(sets, 'OneSaber', 'Expert'), {characteristic: 'OneSaber', difficulty: 'Expert', requested: true});
 eq('no Standard: first set', q.pickDifficulty([{characteristic: '360Degree', difficulties: [{difficulty: 'Hard', rank: 5}, {difficulty: 'Expert', rank: 7}]}, {characteristic: 'Lawless', difficulties: [{difficulty: 'ExpertPlus', rank: 9}]}]), {characteristic: '360Degree', difficulty: 'Expert', requested: false});
 eq('no difficulties', q.pickDifficulty([{characteristic: 'Standard', difficulties: []}]), null);
-eq('beatsaver sets', q.setsFromBeatSaver([{characteristic: 'Standard', difficulty: 'Expert'}, {characteristic: 'Standard', difficulty: 'ExpertPlus', label: 'Hard core'}, {characteristic: 'Lawless', difficulty: 'Easy'}]), [
-	{characteristic: 'Standard', difficulties: [{difficulty: 'Expert', rank: 7, label: null}, {difficulty: 'ExpertPlus', rank: 9, label: 'Hard core'}]},
-	{characteristic: 'Lawless', difficulties: [{difficulty: 'Easy', rank: 1, label: null}]},
-]);
 eq('normalize', ['expertplus', 'Expert+', 'E+', 'HARD', 'x', null].map(q.normalizeDifficulty), ['ExpertPlus', 'ExpertPlus', 'ExpertPlus', 'Hard', null, null]);
 
 eq('playlist id number', q.parsePlaylistId('96124'), '96124');

@@ -137,7 +137,7 @@ try {
 	await page.waitForFunction(
 		() => {
 			const p = __bsr.players.get('one');
-			return p.hud?.ready && p.hitScores.tmp && p.hitScores.entry.kind === 'hsv';
+			return p.hud?.ready && p.hitScores.loaded && p.hitScores.entry.kind === 'hsv';
 		},
 		{timeout: 30000}
 	);

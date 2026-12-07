@@ -242,10 +242,15 @@ fn check(
                 .ok_or_else(|| "not a difficulty".into()),
         ),
         "mode" | "characteristic" | "context" => (Kind::Load, letters(v)),
-        "link" | "replayUrl" | "bsor" => (
+        "link" | "replayUrl" => (
+            Kind::Load,
+            check_url(v, &REPLAY_HOSTS, &[".bsor", ".bsortemp", ".tarf"]),
+        ),
+        "bsor" => (
             Kind::Load,
             check_url(v, &REPLAY_HOSTS, &[".bsor", ".bsortemp"]),
         ),
+        "tarfPath" | "tarfpath" => (Kind::Load, check_url(v, &REPLAY_HOSTS, &[".tarf"])),
         // a lone map: its hash or key as well
         "map" if is_map_id(v) => (Kind::Load, Ok(v.to_owned())),
         "map" | "mapLink" => (Kind::Load, check_url(v, &ZIP_HOSTS, &[".zip"])),
@@ -459,9 +464,13 @@ pub fn parse(link: &str, known_pack: &dyn Fn(&str) -> bool) -> Result<Link, Stri
             None => dropped.push((k.clone(), "not a link parameter".into())),
         }
     }
-    // with a bsor the map is a file to download (a bare name would be a local path)
+    // with a bsor or a TARF recording the map is a file to download (a bare name would be a local path)
     if params.get("bsor").is_some() && params.get("map").is_some_and(is_map_id) {
         return Err("map: with bsor, not a zip link".into());
+    }
+    let tarf = params.get("tarfPath").or_else(|| params.get("tarfpath"));
+    if tarf.is_some() && params.get("map").is_some_and(is_map_id) {
+        return Err("map: with tarfPath, not a zip link".into());
     }
     Ok(Link { params, dropped })
 }
@@ -792,6 +801,37 @@ mod tests {
             "a".repeat(9 * 1024)
         );
         assert!(refused(&long).contains("over the 8 KB limit"));
+    }
+
+    #[test]
+    fn tarf_recordings() {
+        let recording = "https://cdn.discordapp.com/attachments/1/2/match.tarf";
+        let zip = "https://r2cdn.beatsaver.com/abc.zip";
+        assert_eq!(
+            ok(&format!(
+                "beatleader-replays://open?tarfPath={recording}&map={zip}"
+            ))
+            .load(),
+            Some(Load::Tarf {
+                path: recording.into(),
+                map: Some(zip.into())
+            })
+        );
+        assert!(matches!(
+            ok("beatleader-replays://open?link=https://cdn.discordapp.com/a/b/match.TARF").load(),
+            Some(Load::Link { .. })
+        ));
+        let cases = [
+            ("beatleader-replays://open?tarfPath=https://example.com/a.tarf", "tarfPath: the host example.com"),
+            ("beatleader-replays://open?tarfpath=https://cdn.discordapp.com/a.bsor", "tarfpath: the path does not end in .tarf"),
+            ("beatleader-replays://open?tarfPath=%2Fhome%2Fa.tarf", "tarfPath: a local path"),
+            ("beatleader-replays://open?tarfPath=https://cdn.discordapp.com/a.tarf&map=abc", "map: with tarfPath, not a zip link"),
+            ("beatleader-replays://open?bsor=https://cdn.discordapp.com/a.tarf&map=https://r2cdn.beatsaver.com/a.zip", "bsor: the path does not end in .bsor or .bsortemp"),
+        ];
+        for (link, want) in cases {
+            let got = refused(link);
+            assert!(got.starts_with(want), "{link}: {got} (wanted {want})");
+        }
     }
 
     #[test]

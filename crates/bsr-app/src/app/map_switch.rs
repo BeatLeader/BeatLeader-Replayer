@@ -167,7 +167,7 @@ impl App {
     pub(super) fn swap_resets(&mut self, preview: bool) {
         self.loads += 1;
         self.serial += 1;
-        self.skip = Default::default();
+        self.skip.reset();
         self.jump_new_load();
         let calls = self.applier.new_load(&self.settings, false);
         self.dispatch(calls);

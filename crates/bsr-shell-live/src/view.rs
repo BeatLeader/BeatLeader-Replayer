@@ -1,5 +1,6 @@
 //! The live view's texts: the LIVE pill, the channel's card, the HUD's line while the live clock holds.
 
+use bsr_shell_core::json::Json;
 use bsr_shell_core::number::{js_number, js_round};
 
 /// ms the pill says a map ended.
@@ -271,6 +272,86 @@ pub fn loading_text(
         "Downloading song..."
     } else {
         "Downloading map..."
+    }
+}
+
+/// The channel's name: the channel's, the profile's, else the id.
+pub fn channel_name(channel: Option<&Json>, profile: Option<&Json>, player_id: &str) -> String {
+    crate::js::present(channel, "name")
+        .or_else(|| crate::js::present(profile, "name"))
+        .map_or_else(|| player_id.to_owned(), Json::to_js_string)
+}
+
+/// The view shows channel `id`: the one it was opened with or the main id that alias resolved to (any case).
+pub fn shows_channel(id: &str, player_id: &str, opened: &str) -> bool {
+    let x = id.to_lowercase();
+    x == player_id.to_lowercase() || x == opened.to_lowercase()
+}
+
+/// The page's query after ?live= resolved to the main id (PROTOCOL 1.1).
+pub fn resolved_search(search: &str, player_id: &str) -> String {
+    let bytes = search.as_bytes();
+    let found = (0..bytes.len().saturating_sub(5))
+        .find(|&k| matches!(bytes[k], b'?' | b'&') && search[k + 1..].starts_with("live="));
+    let Some(at) = found else {
+        return search.to_owned();
+    };
+    let value = at + 6;
+    let end = search[value..]
+        .find(['&', '#'])
+        .map_or(search.len(), |k| value + k);
+    format!(
+        "{}live={}{}",
+        &search[..at + 1],
+        bsr_shell_core::sources::encode_component(player_id),
+        &search[end..]
+    )
+}
+
+/// The channel's BeatLeader profile.
+pub fn profile_url(player_id: &str) -> String {
+    format!(
+        "https://beatleader.com/u/{}",
+        bsr_shell_core::sources::encode_component(player_id)
+    )
+}
+
+/// The card's picture: the channel's or the profile's avatar (none for a missing player).
+pub fn card_avatar(
+    channel: Option<&Json>,
+    profile: Option<&Json>,
+    kind: CardKind,
+) -> Option<String> {
+    let avatar =
+        crate::js::present(channel, "avatar").or_else(|| crate::js::present(profile, "avatar"));
+    avatar
+        .filter(|_| kind != CardKind::Missing)
+        .map(Json::to_js_string)
+}
+
+/// The card's "Log in" line reads whether the viewer has a role (not anonymous).
+pub fn logged_in(you: Option<&Json>) -> bool {
+    you.is_some_and(|y| y.truthy() && y.get("role").and_then(Json::as_str) != Some("anonymous"))
+}
+
+/// When the Up next card shows: a switch that has to load (the canvas kept, no session yet), the next map starting
+/// (the menu plays, a recording started since: `over`), the menu or a finished map; never over the channel's card.
+pub fn up_next_moment(
+    card: bool,
+    load: Option<PillLoad>,
+    session: bool,
+    over: bool,
+) -> Option<crate::upnext::CardMoment> {
+    use crate::upnext::CardMoment;
+    let l = load.filter(|_| !card)?;
+    if l.keep_canvas && !session {
+        Some(CardMoment::Loading)
+    } else if l.menu && over {
+        Some(CardMoment::Starting)
+    } else if l.menu || l.finished {
+        Some(CardMoment::Menu)
+    } else {
+        None
     }
 }
 

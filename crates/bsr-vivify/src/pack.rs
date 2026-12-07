@@ -153,6 +153,44 @@ pub fn text_drawn(game_version: Option<&str>) -> bool {
     ver < from
 }
 
+/// What of a pack converted for one replay may draw differently for another replay of the map: TextMeshPro text
+/// (`has_text`), drawn or not for the converted replay's game version (`text_drawn`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Content {
+    pub text_drawn: bool,
+    pub has_text: bool,
+}
+
+impl Content {
+    pub fn new(game_version: Option<&str>, has_text: bool) -> Content {
+        Content { text_drawn: text_drawn(game_version), has_text }
+    }
+
+    /// The content serves a replay of `game_version` as its own conversion would.
+    pub fn fits(&self, game_version: Option<&str>) -> bool {
+        !self.has_text || self.text_drawn == text_drawn(game_version)
+    }
+}
+
+/// Whether a pack's prefabs hold a renderer of kind "text"; a pack that does not read: true (converted again rather than
+/// kept).
+pub fn has_text(pack: &[u8]) -> bool {
+    #[derive(Deserialize)]
+    struct Head {
+        #[serde(default)]
+        sections: Option<BTreeMap<String, Blob>>,
+    }
+    let read = || -> Option<bool> {
+        let len = u32::from_le_bytes(pack.get(12..16)?.try_into().ok()?) as usize;
+        let head: Head = serde_json::from_slice(pack.get(16..16usize.checked_add(len)?)?).ok()?;
+        let Some(blob) = head.sections.as_ref().and_then(|s| s.get("prefabs")) else { return Some(false) };
+        let at = (16 + len).div_ceil(16).checked_mul(16)?.checked_add(usize::try_from(blob.offset).ok()?)?;
+        let prefabs = pack.get(at..at.checked_add(usize::try_from(blob.len).ok()?)?)?;
+        Some(prefabs.windows(13).any(|w| w == b"\"kind\":\"text\""))
+    };
+    read().unwrap_or(true)
+}
+
 // ---------------------------------------------------------------------------------------------------------------
 // Shader programs
 
@@ -1355,6 +1393,35 @@ mod tests {
         assert!(!text_drawn(Some("1.44.1_20239")));
         assert!(text_drawn(None));
         assert!(text_drawn(Some("")));
+    }
+
+    /// A pack's layout with a prefabs section holding `prefabs`.
+    fn prefabs_pack(prefabs: &str) -> Vec<u8> {
+        let head = format!("{{\"sections\":{{\"prefabs\":{{\"offset\":0,\"len\":{}}}}}}}", prefabs.len());
+        let mut b = MAGIC.to_vec();
+        b.extend_from_slice(&VERSION.to_le_bytes());
+        b.extend_from_slice(&(head.len() as u32).to_le_bytes());
+        b.extend_from_slice(head.as_bytes());
+        while !b.len().is_multiple_of(16) {
+            b.push(0);
+        }
+        b.extend_from_slice(prefabs.as_bytes());
+        b
+    }
+
+    #[test]
+    fn packs_with_text() {
+        assert!(has_text(&prefabs_pack("[{\"kind\":\"text\",\"x\":1}]")));
+        assert!(!has_text(&prefabs_pack("[{\"kind\":\"mesh\"}]")));
+        assert!(has_text(MAGIC));
+        let mut cut = prefabs_pack("[{\"kind\":\"mesh\"}]");
+        cut.truncate(cut.len() - 1);
+        assert!(has_text(&cut));
+        // No text: kept for any replay; text: only for the same game version's text gate.
+        assert!(Content::new(Some("1.40.8_1"), false).fits(Some("1.44.1_1")));
+        assert!(!Content::new(Some("1.40.8_1"), true).fits(Some("1.44.1_1")));
+        assert!(Content::new(Some("1.44.0"), true).fits(Some("1.44.1_1")));
+        assert!(Content::new(None, true).fits(Some("1.40.8")));
     }
 
     /// The header carries the videos (the writer lists the header's fields one by one).

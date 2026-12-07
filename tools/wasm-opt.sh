@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Production web build: the release wasm, then binaryen's wasm-opt -O3 over it (off in wasm-pack's own build:
 # ~85 s more per build). wasm-opt 117 (wasm-pack's cached copy) rejects rustc's wasm32 output without these features.
-#   tools/wasm-opt.sh [out dir, default web/pkg]       build + optimize
-#   tools/wasm-opt.sh --only <in.wasm> <out.wasm>       optimize an existing build
+#   tools/wasm-opt.sh [out dir, default site/src/app/pkg]   build + optimize
+#   tools/wasm-opt.sh --only <in.wasm> <out.wasm>           optimize an existing build
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
@@ -28,7 +28,7 @@ if [ "${1:-}" = "--only" ]; then
 	optimize "$2" "$3"
 	exit
 fi
-out="${1:-web/pkg}"
+out="${1:-site/src/app/pkg}"
 wasm-pack build crates/bsr-web --target web --out-dir "../../$out" --release
 optimize "$out/bsr_web_bg.wasm" "$out/bsr_web_bg.wasm"
 ls -l "$out/bsr_web_bg.wasm"

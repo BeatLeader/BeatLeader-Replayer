@@ -1,0 +1,1074 @@
+{
+ "scenes": {
+  "BTSEnvironment": "bts",
+  "BigMirrorEnvironment": "bigmirror",
+  "BillieEnvironment": "billie",
+  "BritneyEnvironment": "britney",
+  "ColdplayEnvironment": "coldplay",
+  "ColliderEnvironment": "collider",
+  "CrabRaveEnvironment": "crabrave",
+  "DaftPunkEnvironment": "daftpunk",
+  "DefaultEnvironment": "thefirst",
+  "Dragons2Environment": "dragons2",
+  "DragonsEnvironment": "dragons",
+  "EDMEnvironment": "edm",
+  "FitBeatEnvironment": "fitbeat",
+  "GagaEnvironment": "gaga",
+  "GlassDesertEnvironment": "glassdesert",
+  "GreenDayEnvironment": "greenday",
+  "GreenDayGrenadeEnvironment": "greendaygrenade",
+  "GridEnvironment": "grid",
+  "Halloween2026Environment": "halloween2026",
+  "Halloween2Environment": "halloween2",
+  "HalloweenEnvironment": "halloween",
+  "HipHopEnvironment": "hiphop",
+  "HipHopMixtape2Environment": "hiphopmixtape2",
+  "InterscopeEnvironment": "interscope",
+  "KDAEnvironment": "kda",
+  "KaleidoscopeEnvironment": "kaleidoscope",
+  "LatticeEnvironment": "lattice",
+  "LinkinPark2Environment": "linkinpark2",
+  "LinkinParkEnvironment": "linkinpark",
+  "LizzoEnvironment": "lizzo",
+  "MetallicaEnvironment": "metallica",
+  "Monstercat2Environment": "monstercat2",
+  "MonstercatEnvironment": "monstercat",
+  "MultiplayerEnvironment": "multiplayer",
+  "NiceEnvironment": "nice",
+  "OriginsEnvironment": "origins",
+  "Panic2Environment": "panic2",
+  "PanicEnvironment": "panic",
+  "PrismEnvironment": "prism",
+  "ProdigyEnvironment": "prodigy",
+  "PyroEnvironment": "pyro",
+  "QueenEnvironment": "queen",
+  "RockMixtapeEnvironment": "rockmixtape",
+  "RocketEnvironment": "rocket",
+  "SkrillexEnvironment": "skrillex",
+  "TheRollingStonesEnvironment": "therollingstones",
+  "TheSecondEnvironment": "thesecond",
+  "TheWeekndEnvironment": "theweeknd",
+  "TimbalandEnvironment": "timbaland",
+  "TriangleEnvironment": "triangle",
+  "TutorialEnvironment": "tutorial",
+  "WeaveEnvironment": "weave"
+ },
+ "overrides": [
+  {
+   "configured": false,
+   "env": null,
+   "pack": null
+  },
+  {
+   "configured": false,
+   "env": "",
+   "pack": null
+  },
+  {
+   "configured": false,
+   "env": "bts",
+   "pack": "bts"
+  },
+  {
+   "configured": false,
+   "env": "BTSEnvironment",
+   "pack": "bts"
+  },
+  {
+   "configured": false,
+   "env": "classic",
+   "pack": "classic"
+  },
+  {
+   "configured": false,
+   "env": "nothere",
+   "pack": "nothere"
+  },
+  {
+   "configured": false,
+   "env": "map",
+   "pack": "map"
+  },
+  {
+   "configured": true,
+   "env": null,
+   "pack": null
+  },
+  {
+   "configured": true,
+   "env": "",
+   "pack": null
+  },
+  {
+   "configured": true,
+   "env": "bts",
+   "pack": null
+  },
+  {
+   "configured": true,
+   "env": "BTSEnvironment",
+   "pack": null
+  },
+  {
+   "configured": true,
+   "env": "classic",
+   "pack": null
+  },
+  {
+   "configured": true,
+   "env": "nothere",
+   "pack": null
+  },
+  {
+   "configured": true,
+   "env": "map",
+   "pack": null
+  },
+  {
+   "setting": null,
+   "configured": false,
+   "env": null,
+   "pack": null
+  },
+  {
+   "setting": null,
+   "configured": false,
+   "env": "",
+   "pack": null
+  },
+  {
+   "setting": null,
+   "configured": false,
+   "env": "bts",
+   "pack": "bts"
+  },
+  {
+   "setting": null,
+   "configured": false,
+   "env": "BTSEnvironment",
+   "pack": "bts"
+  },
+  {
+   "setting": null,
+   "configured": false,
+   "env": "classic",
+   "pack": "classic"
+  },
+  {
+   "setting": null,
+   "configured": false,
+   "env": "nothere",
+   "pack": "nothere"
+  },
+  {
+   "setting": null,
+   "configured": false,
+   "env": "map",
+   "pack": "map"
+  },
+  {
+   "setting": null,
+   "configured": true,
+   "env": null,
+   "pack": null
+  },
+  {
+   "setting": null,
+   "configured": true,
+   "env": "",
+   "pack": null
+  },
+  {
+   "setting": null,
+   "configured": true,
+   "env": "bts",
+   "pack": null
+  },
+  {
+   "setting": null,
+   "configured": true,
+   "env": "BTSEnvironment",
+   "pack": null
+  },
+  {
+   "setting": null,
+   "configured": true,
+   "env": "classic",
+   "pack": null
+  },
+  {
+   "setting": null,
+   "configured": true,
+   "env": "nothere",
+   "pack": null
+  },
+  {
+   "setting": null,
+   "configured": true,
+   "env": "map",
+   "pack": null
+  },
+  {
+   "setting": "",
+   "configured": false,
+   "env": null,
+   "pack": null
+  },
+  {
+   "setting": "",
+   "configured": false,
+   "env": "",
+   "pack": null
+  },
+  {
+   "setting": "",
+   "configured": false,
+   "env": "bts",
+   "pack": "bts"
+  },
+  {
+   "setting": "",
+   "configured": false,
+   "env": "BTSEnvironment",
+   "pack": "bts"
+  },
+  {
+   "setting": "",
+   "configured": false,
+   "env": "classic",
+   "pack": "classic"
+  },
+  {
+   "setting": "",
+   "configured": false,
+   "env": "nothere",
+   "pack": "nothere"
+  },
+  {
+   "setting": "",
+   "configured": false,
+   "env": "map",
+   "pack": "map"
+  },
+  {
+   "setting": "",
+   "configured": true,
+   "env": null,
+   "pack": null
+  },
+  {
+   "setting": "",
+   "configured": true,
+   "env": "",
+   "pack": null
+  },
+  {
+   "setting": "",
+   "configured": true,
+   "env": "bts",
+   "pack": null
+  },
+  {
+   "setting": "",
+   "configured": true,
+   "env": "BTSEnvironment",
+   "pack": null
+  },
+  {
+   "setting": "",
+   "configured": true,
+   "env": "classic",
+   "pack": null
+  },
+  {
+   "setting": "",
+   "configured": true,
+   "env": "nothere",
+   "pack": null
+  },
+  {
+   "setting": "",
+   "configured": true,
+   "env": "map",
+   "pack": null
+  },
+  {
+   "setting": "map",
+   "configured": false,
+   "env": null,
+   "pack": null
+  },
+  {
+   "setting": "map",
+   "configured": false,
+   "env": "",
+   "pack": null
+  },
+  {
+   "setting": "map",
+   "configured": false,
+   "env": "bts",
+   "pack": "bts"
+  },
+  {
+   "setting": "map",
+   "configured": false,
+   "env": "BTSEnvironment",
+   "pack": "bts"
+  },
+  {
+   "setting": "map",
+   "configured": false,
+   "env": "classic",
+   "pack": "classic"
+  },
+  {
+   "setting": "map",
+   "configured": false,
+   "env": "nothere",
+   "pack": "nothere"
+  },
+  {
+   "setting": "map",
+   "configured": false,
+   "env": "map",
+   "pack": "map"
+  },
+  {
+   "setting": "map",
+   "configured": true,
+   "env": null,
+   "pack": null
+  },
+  {
+   "setting": "map",
+   "configured": true,
+   "env": "",
+   "pack": null
+  },
+  {
+   "setting": "map",
+   "configured": true,
+   "env": "bts",
+   "pack": null
+  },
+  {
+   "setting": "map",
+   "configured": true,
+   "env": "BTSEnvironment",
+   "pack": null
+  },
+  {
+   "setting": "map",
+   "configured": true,
+   "env": "classic",
+   "pack": null
+  },
+  {
+   "setting": "map",
+   "configured": true,
+   "env": "nothere",
+   "pack": null
+  },
+  {
+   "setting": "map",
+   "configured": true,
+   "env": "map",
+   "pack": null
+  },
+  {
+   "setting": "classic",
+   "configured": false,
+   "env": null,
+   "pack": "classic"
+  },
+  {
+   "setting": "classic",
+   "configured": false,
+   "env": "",
+   "pack": "classic"
+  },
+  {
+   "setting": "classic",
+   "configured": false,
+   "env": "bts",
+   "pack": "bts"
+  },
+  {
+   "setting": "classic",
+   "configured": false,
+   "env": "BTSEnvironment",
+   "pack": "bts"
+  },
+  {
+   "setting": "classic",
+   "configured": false,
+   "env": "classic",
+   "pack": "classic"
+  },
+  {
+   "setting": "classic",
+   "configured": false,
+   "env": "nothere",
+   "pack": "nothere"
+  },
+  {
+   "setting": "classic",
+   "configured": false,
+   "env": "map",
+   "pack": "map"
+  },
+  {
+   "setting": "classic",
+   "configured": true,
+   "env": null,
+   "pack": "classic"
+  },
+  {
+   "setting": "classic",
+   "configured": true,
+   "env": "",
+   "pack": "classic"
+  },
+  {
+   "setting": "classic",
+   "configured": true,
+   "env": "bts",
+   "pack": "classic"
+  },
+  {
+   "setting": "classic",
+   "configured": true,
+   "env": "BTSEnvironment",
+   "pack": "classic"
+  },
+  {
+   "setting": "classic",
+   "configured": true,
+   "env": "classic",
+   "pack": "classic"
+  },
+  {
+   "setting": "classic",
+   "configured": true,
+   "env": "nothere",
+   "pack": "classic"
+  },
+  {
+   "setting": "classic",
+   "configured": true,
+   "env": "map",
+   "pack": "classic"
+  },
+  {
+   "setting": "BTSEnvironment",
+   "configured": false,
+   "env": null,
+   "pack": "bts"
+  },
+  {
+   "setting": "BTSEnvironment",
+   "configured": false,
+   "env": "",
+   "pack": "bts"
+  },
+  {
+   "setting": "BTSEnvironment",
+   "configured": false,
+   "env": "bts",
+   "pack": "bts"
+  },
+  {
+   "setting": "BTSEnvironment",
+   "configured": false,
+   "env": "BTSEnvironment",
+   "pack": "bts"
+  },
+  {
+   "setting": "BTSEnvironment",
+   "configured": false,
+   "env": "classic",
+   "pack": "classic"
+  },
+  {
+   "setting": "BTSEnvironment",
+   "configured": false,
+   "env": "nothere",
+   "pack": "nothere"
+  },
+  {
+   "setting": "BTSEnvironment",
+   "configured": false,
+   "env": "map",
+   "pack": "map"
+  },
+  {
+   "setting": "BTSEnvironment",
+   "configured": true,
+   "env": null,
+   "pack": "bts"
+  },
+  {
+   "setting": "BTSEnvironment",
+   "configured": true,
+   "env": "",
+   "pack": "bts"
+  },
+  {
+   "setting": "BTSEnvironment",
+   "configured": true,
+   "env": "bts",
+   "pack": "bts"
+  },
+  {
+   "setting": "BTSEnvironment",
+   "configured": true,
+   "env": "BTSEnvironment",
+   "pack": "bts"
+  },
+  {
+   "setting": "BTSEnvironment",
+   "configured": true,
+   "env": "classic",
+   "pack": "bts"
+  },
+  {
+   "setting": "BTSEnvironment",
+   "configured": true,
+   "env": "nothere",
+   "pack": "bts"
+  },
+  {
+   "setting": "BTSEnvironment",
+   "configured": true,
+   "env": "map",
+   "pack": "bts"
+  },
+  {
+   "setting": "bts",
+   "configured": false,
+   "env": null,
+   "pack": "bts"
+  },
+  {
+   "setting": "bts",
+   "configured": false,
+   "env": "",
+   "pack": "bts"
+  },
+  {
+   "setting": "bts",
+   "configured": false,
+   "env": "bts",
+   "pack": "bts"
+  },
+  {
+   "setting": "bts",
+   "configured": false,
+   "env": "BTSEnvironment",
+   "pack": "bts"
+  },
+  {
+   "setting": "bts",
+   "configured": false,
+   "env": "classic",
+   "pack": "classic"
+  },
+  {
+   "setting": "bts",
+   "configured": false,
+   "env": "nothere",
+   "pack": "nothere"
+  },
+  {
+   "setting": "bts",
+   "configured": false,
+   "env": "map",
+   "pack": "map"
+  },
+  {
+   "setting": "bts",
+   "configured": true,
+   "env": null,
+   "pack": "bts"
+  },
+  {
+   "setting": "bts",
+   "configured": true,
+   "env": "",
+   "pack": "bts"
+  },
+  {
+   "setting": "bts",
+   "configured": true,
+   "env": "bts",
+   "pack": "bts"
+  },
+  {
+   "setting": "bts",
+   "configured": true,
+   "env": "BTSEnvironment",
+   "pack": "bts"
+  },
+  {
+   "setting": "bts",
+   "configured": true,
+   "env": "classic",
+   "pack": "bts"
+  },
+  {
+   "setting": "bts",
+   "configured": true,
+   "env": "nothere",
+   "pack": "bts"
+  },
+  {
+   "setting": "bts",
+   "configured": true,
+   "env": "map",
+   "pack": "bts"
+  },
+  {
+   "setting": "WeaveEnvironment",
+   "configured": false,
+   "env": null,
+   "pack": "weave"
+  },
+  {
+   "setting": "WeaveEnvironment",
+   "configured": false,
+   "env": "",
+   "pack": "weave"
+  },
+  {
+   "setting": "WeaveEnvironment",
+   "configured": false,
+   "env": "bts",
+   "pack": "bts"
+  },
+  {
+   "setting": "WeaveEnvironment",
+   "configured": false,
+   "env": "BTSEnvironment",
+   "pack": "bts"
+  },
+  {
+   "setting": "WeaveEnvironment",
+   "configured": false,
+   "env": "classic",
+   "pack": "classic"
+  },
+  {
+   "setting": "WeaveEnvironment",
+   "configured": false,
+   "env": "nothere",
+   "pack": "nothere"
+  },
+  {
+   "setting": "WeaveEnvironment",
+   "configured": false,
+   "env": "map",
+   "pack": "map"
+  },
+  {
+   "setting": "WeaveEnvironment",
+   "configured": true,
+   "env": null,
+   "pack": "weave"
+  },
+  {
+   "setting": "WeaveEnvironment",
+   "configured": true,
+   "env": "",
+   "pack": "weave"
+  },
+  {
+   "setting": "WeaveEnvironment",
+   "configured": true,
+   "env": "bts",
+   "pack": "weave"
+  },
+  {
+   "setting": "WeaveEnvironment",
+   "configured": true,
+   "env": "BTSEnvironment",
+   "pack": "weave"
+  },
+  {
+   "setting": "WeaveEnvironment",
+   "configured": true,
+   "env": "classic",
+   "pack": "weave"
+  },
+  {
+   "setting": "WeaveEnvironment",
+   "configured": true,
+   "env": "nothere",
+   "pack": "weave"
+  },
+  {
+   "setting": "WeaveEnvironment",
+   "configured": true,
+   "env": "map",
+   "pack": "weave"
+  },
+  {
+   "setting": "Unknown",
+   "configured": false,
+   "env": null,
+   "pack": "Unknown"
+  },
+  {
+   "setting": "Unknown",
+   "configured": false,
+   "env": "",
+   "pack": "Unknown"
+  },
+  {
+   "setting": "Unknown",
+   "configured": false,
+   "env": "bts",
+   "pack": "bts"
+  },
+  {
+   "setting": "Unknown",
+   "configured": false,
+   "env": "BTSEnvironment",
+   "pack": "bts"
+  },
+  {
+   "setting": "Unknown",
+   "configured": false,
+   "env": "classic",
+   "pack": "classic"
+  },
+  {
+   "setting": "Unknown",
+   "configured": false,
+   "env": "nothere",
+   "pack": "nothere"
+  },
+  {
+   "setting": "Unknown",
+   "configured": false,
+   "env": "map",
+   "pack": "map"
+  },
+  {
+   "setting": "Unknown",
+   "configured": true,
+   "env": null,
+   "pack": "Unknown"
+  },
+  {
+   "setting": "Unknown",
+   "configured": true,
+   "env": "",
+   "pack": "Unknown"
+  },
+  {
+   "setting": "Unknown",
+   "configured": true,
+   "env": "bts",
+   "pack": "Unknown"
+  },
+  {
+   "setting": "Unknown",
+   "configured": true,
+   "env": "BTSEnvironment",
+   "pack": "Unknown"
+  },
+  {
+   "setting": "Unknown",
+   "configured": true,
+   "env": "classic",
+   "pack": "Unknown"
+  },
+  {
+   "setting": "Unknown",
+   "configured": true,
+   "env": "nothere",
+   "pack": "Unknown"
+  },
+  {
+   "setting": "Unknown",
+   "configured": true,
+   "env": "map",
+   "pack": "Unknown"
+  },
+  {
+   "setting": "btsenvironment",
+   "configured": false,
+   "env": null,
+   "pack": "btsenvironment"
+  },
+  {
+   "setting": "btsenvironment",
+   "configured": false,
+   "env": "",
+   "pack": "btsenvironment"
+  },
+  {
+   "setting": "btsenvironment",
+   "configured": false,
+   "env": "bts",
+   "pack": "bts"
+  },
+  {
+   "setting": "btsenvironment",
+   "configured": false,
+   "env": "BTSEnvironment",
+   "pack": "bts"
+  },
+  {
+   "setting": "btsenvironment",
+   "configured": false,
+   "env": "classic",
+   "pack": "classic"
+  },
+  {
+   "setting": "btsenvironment",
+   "configured": false,
+   "env": "nothere",
+   "pack": "nothere"
+  },
+  {
+   "setting": "btsenvironment",
+   "configured": false,
+   "env": "map",
+   "pack": "map"
+  },
+  {
+   "setting": "btsenvironment",
+   "configured": true,
+   "env": null,
+   "pack": "btsenvironment"
+  },
+  {
+   "setting": "btsenvironment",
+   "configured": true,
+   "env": "",
+   "pack": "btsenvironment"
+  },
+  {
+   "setting": "btsenvironment",
+   "configured": true,
+   "env": "bts",
+   "pack": "btsenvironment"
+  },
+  {
+   "setting": "btsenvironment",
+   "configured": true,
+   "env": "BTSEnvironment",
+   "pack": "btsenvironment"
+  },
+  {
+   "setting": "btsenvironment",
+   "configured": true,
+   "env": "classic",
+   "pack": "btsenvironment"
+  },
+  {
+   "setting": "btsenvironment",
+   "configured": true,
+   "env": "nothere",
+   "pack": "btsenvironment"
+  },
+  {
+   "setting": "btsenvironment",
+   "configured": true,
+   "env": "map",
+   "pack": "btsenvironment"
+  },
+  {
+   "setting": 5,
+   "configured": false,
+   "env": null,
+   "pack": "5"
+  },
+  {
+   "setting": 5,
+   "configured": false,
+   "env": "",
+   "pack": "5"
+  },
+  {
+   "setting": 5,
+   "configured": false,
+   "env": "bts",
+   "pack": "bts"
+  },
+  {
+   "setting": 5,
+   "configured": false,
+   "env": "BTSEnvironment",
+   "pack": "bts"
+  },
+  {
+   "setting": 5,
+   "configured": false,
+   "env": "classic",
+   "pack": "classic"
+  },
+  {
+   "setting": 5,
+   "configured": false,
+   "env": "nothere",
+   "pack": "nothere"
+  },
+  {
+   "setting": 5,
+   "configured": false,
+   "env": "map",
+   "pack": "map"
+  },
+  {
+   "setting": 5,
+   "configured": true,
+   "env": null,
+   "pack": "5"
+  },
+  {
+   "setting": 5,
+   "configured": true,
+   "env": "",
+   "pack": "5"
+  },
+  {
+   "setting": 5,
+   "configured": true,
+   "env": "bts",
+   "pack": "5"
+  },
+  {
+   "setting": 5,
+   "configured": true,
+   "env": "BTSEnvironment",
+   "pack": "5"
+  },
+  {
+   "setting": 5,
+   "configured": true,
+   "env": "classic",
+   "pack": "5"
+  },
+  {
+   "setting": 5,
+   "configured": true,
+   "env": "nothere",
+   "pack": "5"
+  },
+  {
+   "setting": 5,
+   "configured": true,
+   "env": "map",
+   "pack": "5"
+  },
+  {
+   "setting": true,
+   "configured": false,
+   "env": null,
+   "pack": "true"
+  },
+  {
+   "setting": true,
+   "configured": false,
+   "env": "",
+   "pack": "true"
+  },
+  {
+   "setting": true,
+   "configured": false,
+   "env": "bts",
+   "pack": "bts"
+  },
+  {
+   "setting": true,
+   "configured": false,
+   "env": "BTSEnvironment",
+   "pack": "bts"
+  },
+  {
+   "setting": true,
+   "configured": false,
+   "env": "classic",
+   "pack": "classic"
+  },
+  {
+   "setting": true,
+   "configured": false,
+   "env": "nothere",
+   "pack": "nothere"
+  },
+  {
+   "setting": true,
+   "configured": false,
+   "env": "map",
+   "pack": "map"
+  },
+  {
+   "setting": true,
+   "configured": true,
+   "env": null,
+   "pack": "true"
+  },
+  {
+   "setting": true,
+   "configured": true,
+   "env": "",
+   "pack": "true"
+  },
+  {
+   "setting": true,
+   "configured": true,
+   "env": "bts",
+   "pack": "true"
+  },
+  {
+   "setting": true,
+   "configured": true,
+   "env": "BTSEnvironment",
+   "pack": "true"
+  },
+  {
+   "setting": true,
+   "configured": true,
+   "env": "classic",
+   "pack": "true"
+  },
+  {
+   "setting": true,
+   "configured": true,
+   "env": "nothere",
+   "pack": "true"
+  },
+  {
+   "setting": true,
+   "configured": true,
+   "env": "map",
+   "pack": "true"
+  }
+ ],
+ "packs": [
+  [null,"weave"],
+  [null,"weave"],
+  ["","weave"],
+  ["BTSEnvironment","bts"],
+  ["WeaveEnvironment","weave"],
+  ["Unknown","weave"],
+  ["btsenvironment","weave"],
+  ["bts","weave"],
+  ["GlassDesertEnvironment","glassdesert"],
+  ["TheFirst","weave"]
+ ],
+ "scenesOf": [
+  [null,null],
+  ["",null],
+  ["bts","BTSEnvironment"],
+  ["weave","WeaveEnvironment"],
+  ["classic",null],
+  ["nothere",null],
+  ["thefirst","DefaultEnvironment"],
+  ["origins","OriginsEnvironment"]
+ ]
+}

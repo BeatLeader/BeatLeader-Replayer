@@ -1,8 +1,11 @@
-// State tests of web/cinema.js: the Cinema class driven frame by frame on a simulated clock with a fake <video> and a
-// fake engine / GPUDevice. The map is 35276724's config (offset -1700 ms).
-//   node tools/cinema-tests.mjs [path to a cinema.js]   (default web/cinema.js)
+// State tests of site/src/app/cinema.ts (crates/bsr-shell-play's cinema in the engine package): the Cinema class driven
+// frame by frame on a simulated clock with a fake <video> and a fake engine / GPUDevice. The map is 35276724's config
+// (offset -1700 ms). The seek lag's learning is the shell crate's tests' (frames_and_sync_as_the_page).
+//   node tools/cinema-tests.mjs [modules dir]   (default site/src/app/; its pkg must be built)
+import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {bootFrom} from './boot-pkg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let passed = 0;
@@ -181,9 +184,14 @@ const device = {
 	queue: {submit: () => device.submits++},
 };
 
-const file = process.argv[2] ? path.resolve(process.argv[2]) : path.join(HERE, '..', 'web', 'cinema.js');
-const {Cinema, screenOf, coverCrop} = await import(pathToFileURL(file).href);
-console.log('cinema.js:', file);
+const WEB = process.argv[2] ? path.resolve(process.argv[2]) : path.join(HERE, '..', 'site', 'src', 'app');
+bootFrom(WEB);
+const engineGlue = await import(pathToFileURL(path.join(WEB, 'pkg', 'bsr_web.js')).href);
+engineGlue.initSync({module: fs.readFileSync(path.join(WEB, 'pkg', 'bsr_web_bg.wasm'))});
+const {Cinema, coverCrop} = await import(pathToFileURL(path.join(WEB, 'cinema.ts')).href);
+console.log('cinema.ts:', WEB);
+// the screen as cinema.ts places it
+const screenOf = (config, scene, aspect, cc, {curved = true, transparent = true, roundness = 0} = {}) => JSON.parse(engineGlue.cinema_screen(JSON.stringify(config), scene, aspect, JSON.stringify(cc), curved, transparent, roundness));
 
 const CONFIG = {videoID: 'Qc11UPar4dQ', title: 'Lian ai Gaoji', offset: -1700, configByMapper: true};
 const HASH = '8369F9EA48042051C7AC53E0E5CA4AFFA9BD3DD5';
@@ -251,16 +259,17 @@ async function page({config = CONFIG, search = ''} = {}) {
 	};
 	const values = {cinemaVideos: true, cinemaOffsets: {}};
 	const settings = {get: k => values[k], num: () => 0, set: (k, v) => (values[k] = v), onChange() {}};
-	const stage = element('div');
-	const cinema = new Cinema(engine, settings, {stage, canvas: element('canvas'), hooks: {environment: () => false, loadedScene: () => 'BTSEnvironment', cinemaMap() {}}});
-	const p = {cinema, engine, settings, stage, song: {t: 0, playing: false, speed: 1}};
+	const cinema = new Cinema(engine, settings, {hooks: {environment: () => false, loadedScene: () => 'BTSEnvironment', cinemaMap() {}, status: text => (status.textContent = text)}});
+	// the stage's CinemaLayer binds it
+	const holder = (cinema.layer.holder = element('div'));
+	const p = {cinema, engine, settings, holder, song: {t: 0, playing: false, speed: 1}};
 	p.load = async (cfg = config) => {
 		engine.map_extra_file = name => (name === 'cinema-video.json' && cfg ? new TextEncoder().encode(JSON.stringify(cfg)) : undefined);
 		cinema.reset();
 		await cinema.open({loader: {}, scene: 'BTSEnvironment', replayInfo: {hash: HASH}});
 		await tick();
 	};
-	p.video = () => cinema.state && cinema.state.source && cinema.state.source.video;
+	p.video = () => cinema.video;
 	// 60 Hz frames for `secs` of wall time
 	p.run = async secs => {
 		for (let i = 0; i < Math.round(secs * 60); i++) {
@@ -289,8 +298,7 @@ async function page({config = CONFIG, search = ''} = {}) {
 	check('1 the proxy URL at 720p', v.url === PROXY + 'Qc11UPar4dQ' + Q, v.url);
 	check('1 CORS', v.crossOrigin === 'anonymous');
 	check('1 muted, inline', v.muted === true && v.playsInline === true);
-	check('1 in the holder', p.stage.children.length === 1 && p.stage.children[0].children.includes(v));
-	check('1 holder hidden 1 px', /width: 1px/.test(p.stage.children[0].style.cssText) && /opacity: 0/.test(p.stage.children[0].style.cssText));
+	check('1 in the holder', p.holder.children.length === 1 && p.holder.children.includes(v));
 	check('1 no YouTube script / embed', !fetched.some(u => /youtube\.com|youtube-nocookie|iframe_api|oembed/.test(u)));
 	p.song.t = -10;
 	await p.run(0.2);
@@ -299,7 +307,7 @@ async function page({config = CONFIG, search = ''} = {}) {
 	await p.run(0.2);
 	check('1 buffering from 5 s before 0', v.preload === 'auto', v.preload);
 	const q = await page({search: '?cinemaYt=dQw4w9WgXcQ&cinemaProxy=http://127.0.0.1:3242/'});
-	check('1 ?cinemaYt / ?cinemaProxy', q.video().url === 'http://127.0.0.1:3242/dQw4w9WgXcQ' + Q && q.cinema.state.source.id === 'dQw4w9WgXcQ', q.video().url);
+	check('1 ?cinemaYt / ?cinemaProxy', q.video().url === 'http://127.0.0.1:3242/dQw4w9WgXcQ' + Q && globalThis.__bsr.cinema.source === 'youtube dQw4w9WgXcQ', q.video().url);
 	check('1 status names the video', /YouTube video dQw4w9WgXcQ/.test(status.textContent), status.textContent);
 	q.settings.set('cinemaQuality', '1080');
 	await q.load();
@@ -370,7 +378,7 @@ async function page({config = CONFIG, search = ''} = {}) {
 
 // 4. A video the proxy refuses: the media error carries no status, so the page asks the proxy once (its error answers
 //    carry CORS) and shows the reason; no retry. A failure the proxy doesn't explain is retried once per page load.
-const notices = p => p.stage.children.filter(c => /cinemaNotice/.test(c.className || '')).map(c => c.children[0].textContent);
+const notices = p => [p.cinema.layer.notice].filter(Boolean);
 {
 	warnings.length = 0;
 	media[PROXY + 'aaaaaaaaaaa' + Q] = {fail: [400], reason: [404, 'ERROR: [youtube] aaaaaaaaaaa: This video is unavailable']};
@@ -403,7 +411,7 @@ const notices = p => p.stage.children.filter(c => /cinemaNotice/.test(c.classNam
 	check('4 retried once, then ended', videos.filter(v => v.m === media[PROXY + 'NVMEKPw5KEY' + Q]).length === 2 && r.engine.screen === '' && warnings.length === 2, `${warnings.length} ${r.engine.screen}`);
 	check('4 the notice without a reason', notices(r).at(-1) === 'Cinema video unavailable: the video could not be played', JSON.stringify(notices(r)));
 	await r.load(cfg);
-	check('4 a new load drops the notice', notices(r).length === 0 || r.cinema.noticeEl === null);
+	check('4 a new load drops the notice', r.cinema.layer.notice === null);
 	r.song.t = 1;
 	await r.run(1);
 	await sleep(1600);
@@ -447,9 +455,6 @@ const notices = p => p.stage.children.filter(c => /cinemaNotice/.test(c.classNam
 	p.song.speed = 1.5;
 	await p.run(2);
 	check('6 1.5x', Math.abs(p.video().playbackRate - 1.5) < 0.08 && Math.abs(p.error()) < 0.05, `${p.video().playbackRate} ${p.error()}`);
-	p.song.speed = 1;
-	await p.run(1);
-	check('6 a lag learned', p.cinema.state.seekLag.length >= 1, JSON.stringify(p.cinema.state.seekLag));
 }
 
 // 7. The screens: additionalScreens, the placement for Chroma's lookups, the user's screen settings.
@@ -475,7 +480,7 @@ const notices = p => p.stage.children.filter(c => /cinemaNotice/.test(c.classNam
 {
 	const p = await page({search: '?cinemaVideo=media/timecode.mp4'});
 	check('8 ?cinemaVideo', p.video().url === 'http://localhost/media/timecode.mp4' && p.video().crossOrigin === null, `${p.video().url} ${p.video().crossOrigin}`);
-	check('8 a file source', p.cinema.state.source.kind === 'file');
+	check('8 a file source', globalThis.__bsr.cinema.source === 'file http://localhost/media/timecode.mp4', globalThis.__bsr.cinema.source);
 	await p.run(1);
 	check('8 no thumbnail for a file', !p.engine.stillShown && p.engine.stillCopies === 0);
 }

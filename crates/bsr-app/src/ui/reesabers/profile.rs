@@ -1,28 +1,13 @@
+use bsr_shell_reesabers::{self as rs, ProfileLoad};
 use egui::pos2;
 
 use super::controls::button;
 use crate::app::account::AccountAction;
-use crate::app::reesabers::{ProfileSetup, ProfileUser, ProfileView, ReeAction};
+use crate::app::reesabers::{ProfileUser, ProfileView, ReeAction};
 use crate::ui::icons::{Icon, Icons};
 use crate::ui::style;
 use crate::ui::widgets::hint;
 use crate::ui::Action;
-
-fn state_text(setup: Option<&ProfileSetup>) -> String {
-    match setup {
-        None | Some(ProfileSetup::Unread) => "Your profile could not be read.".into(),
-        Some(ProfileSetup::None) => "Your profile has no setup yet.".into(),
-        Some(ProfileSetup::Setup { setup, shown }) => format!(
-            "Your profile has a setup ({} groups){}.",
-            setup.shown_group_count(),
-            if *shown {
-                ""
-            } else {
-                ", hidden from others by your role"
-            }
-        ),
-    }
-}
 
 /// The page's "BeatLeader profile" box, without its title and message.
 #[allow(clippy::too_many_arguments)]
@@ -62,14 +47,9 @@ pub(super) fn profile_box(
         }
         ProfileUser::LoggedIn { supporter } => supporter,
     };
-    let state = state_text(profile.setup.as_ref());
-    let text = if supporter {
-        format!("{state} It shows on your replays for everyone who watches with \"Player's\".")
-    } else {
-        format!("{state} Saving one is for supporters on Patreon.")
-    };
+    let text = rs::profile_line(profile.setup.as_ref(), supporter);
     *y += hint(ui, pos2(x, *y), w, &text, style::FAINT) + 6.0;
-    let has_setup = matches!(profile.setup, Some(ProfileSetup::Setup { .. }));
+    let has_setup = matches!(profile.setup, Some(ProfileLoad::Setup(_)));
     let buttons = [
         (
             Icon::FileExport,

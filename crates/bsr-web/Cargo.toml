@@ -1,6 +1,6 @@
 [package]
 name = "bsr-web"
-description = "Browser entry point: the page's wasm wrapper of bsr-player (canvas surface, frame calls from the page)"
+description = "Browser entry point: the page's wasm wrapper of bsr-player (canvas surface, frame calls from the page) and the shell logic the page runs every visit (HitScoreVisualizer configs, the HUD, the hit scores, the hit sound plan, the song clock, the viewer settings, the camera, the map view, a map's settings request, Cinema, CustomLevels lookups, the custom models' states and texts, the kept Vivify content, the map preview's characteristic icons, the saved ReeSabers setups' answer statuses)"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -12,6 +12,14 @@ crate-type = ["cdylib", "rlib"]
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 bsr-engine = { path = "../bsr-engine" }
 bsr-player = { path = "../bsr-player" }
+bsr-shell-core = { path = "../bsr-shell-core" }
+bsr-shell-hud = { path = "../bsr-shell-hud" }
+bsr-shell-library = { path = "../bsr-shell-library" }
+bsr-shell-play = { path = "../bsr-shell-play" }
+# the saved setups' GET statuses only (the page reads their bodies with its ReeSabers package)
+bsr-shell-reesabers = { path = "../bsr-shell-reesabers" }
+# Vivify's pack format only (bsr-engine's): the kept content's rules
+bsr-vivify = { path = "../bsr-vivify", default-features = false }
 wgpu = { version = "30", default-features = false, features = ["std", "wgsl", "webgpu"] }
 wasm-bindgen.workspace = true
 wasm-bindgen-futures.workspace = true
@@ -19,8 +27,9 @@ js-sys.workspace = true
 console_error_panic_hook.workspace = true
 web-sys = { workspace = true, features = ["HtmlCanvasElement", "HtmlVideoElement", "console", "Window", "Performance"] }
 
+# names stripped (binaryen's -O passes made the compressed package larger)
 [package.metadata.wasm-pack.profile.release]
-wasm-opt = false
+wasm-opt = ["--strip-debug"]
 
 [package.metadata.wasm-pack.profile.dev]
 wasm-opt = false

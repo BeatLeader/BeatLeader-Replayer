@@ -1,7 +1,21 @@
 target/
-web/pkg/
+site/src/app/pkg/
+# bsr-boot-web's wasm module
+site/src/app/pkg-boot/
 # bsr-vivify-web's wasm module
-web/pkg-vivify/
+site/src/app/pkg-vivify/
+# bsr-reesabers-web's wasm module
+site/src/app/pkg-reesabers/
+# bsr-library-web's wasm module
+site/src/app/pkg-library/
+# bsr-live-web's wasm module
+site/src/app/pkg-live/
+# bsr-hsvedit-web's wasm module
+site/src/app/pkg-hsvedit/
+# bsr-vorbis-web's wasm module
+site/src/app/pkg-vorbis/
+# bsr-tarf-web's wasm module
+site/src/app/pkg-tarf/
 tools/serve.pid
 *.bsenv
 # game-derived data, served from cdn.envs.beatleader.com (web/data.js is committed); data-upload/ = data_manifest.py's output
@@ -14,5 +28,9 @@ web/ext/
 # built by `cargo run --release -p bsr-classic` (the deploy workflow too)
 web/assets/classic.bsenv.gz
 .wrangler/
+# the page's packages and builds (site/)
+node_modules/
+site/.svelte-kit/
+site/build/
 __pycache__/
 tools/serve-*.pid

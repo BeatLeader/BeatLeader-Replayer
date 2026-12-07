@@ -28,12 +28,10 @@ use leaderboard::Leaderboards;
 use mapview::{LocalHash, MapView};
 use my_maps::MyMaps;
 use random_replay::Random;
-use skip::SkipState;
 
 pub(crate) mod account;
 mod actions;
 mod art;
-mod card_stats;
 mod cards;
 mod cinema;
 mod colors;
@@ -244,13 +242,13 @@ pub struct App {
     leaderboards: Leaderboards,
     local_hash: Option<LocalHash>,
     notice: Option<Notice>,
-    /// What the Vivify content was converted for (text drawn, has text): a map-view switch keeps it when it fits.
-    vivify_content: Option<(bool, bool)>,
+    /// What the Vivify content was converted for: a map-view switch keeps it when it fits.
+    vivify_content: Option<bsr_vivify::pack::Content>,
     timing: Option<(u32, Arc<bsr_format::timing::BpmTimeline>)>,
     my_maps: MyMaps,
     art: Art,
     random: Random,
-    muted_volume: Option<f64>,
+    mute: bsr_shell_core::volume::Mute,
     /// Minimized: `frame` runs the logic only.
     pub hidden: bool,
     pub present_text: String,
@@ -258,7 +256,7 @@ pub struct App {
     /// The card the UI asked for last frame (true: the map's).
     cards_wanted: Option<bool>,
     speed: speed::Speed,
-    skip: SkipState,
+    skip: bsr_shell_play::skip::IntroSkip,
     map_settings: map_settings::MapSettingsState,
     jump: jump::JumpState,
     reesabers: reesabers::ReeSabersState,

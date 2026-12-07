@@ -2,6 +2,7 @@
 //! (c) 2020 Eris).
 
 pub mod advanced;
+pub mod choice;
 mod colors;
 mod configs;
 mod js;

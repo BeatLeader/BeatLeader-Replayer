@@ -109,6 +109,10 @@ impl UserPlaylist {
         self.items.iter().find(|item| item.is(replay))
     }
 
+    pub fn entry_index(&self, replay: ReplayRef) -> Option<usize> {
+        self.items.iter().position(|item| item.is(replay))
+    }
+
     pub fn entry_mut(&mut self, replay: ReplayRef) -> Option<&mut PickerItem> {
         self.items.iter_mut().find(|item| item.is(replay))
     }
@@ -128,11 +132,27 @@ impl UserPlaylist {
 }
 
 pub fn playlist_cover(playlist: &Json) -> String {
+    playlist_cover_on(playlist, "https://beatleader.com")
+}
+
+/// `website`: playlist_edit::website_url's, whose default icon stands in for a missing cover.
+pub fn playlist_cover_on(playlist: &Json, website: &str) -> String {
     playlist
         .get("cover")
         .filter(|cover| cover.truthy())
         .map(Json::to_js_string)
-        .unwrap_or_else(|| "https://beatleader.com/assets/defaultplaylisticon.png".into())
+        .unwrap_or_else(|| format!("{website}/assets/defaultplaylisticon.png"))
+}
+
+/// A replay playlist the viewer owns or edits, without a running vote.
+pub fn is_editable_replay_playlist(playlist: &Json, now_ms: f64) -> bool {
+    let replays = playlist.get("type").and_then(Json::as_str) == Some("replays");
+    let role = playlist.get("role").and_then(Json::as_str).unwrap_or("");
+    let voting = playlist
+        .get("vote")
+        .filter(|vote| vote.truthy())
+        .is_some_and(|vote| Vote::from_json(vote).is_running(now_ms));
+    replays && Role::from_name(role).can_edit() && !voting
 }
 
 /// /v2/user/playlists: the replay playlists the viewer owns or edits, none with a running vote.
@@ -140,15 +160,7 @@ pub fn editable_replay_playlists(list: &Json, now_ms: f64) -> Vec<UserPlaylist> 
     list.as_array()
         .unwrap_or(&[])
         .iter()
-        .filter(|playlist| {
-            let replays = playlist.get("type").and_then(Json::as_str) == Some("replays");
-            let role = playlist.get("role").and_then(Json::as_str).unwrap_or("");
-            let voting = playlist
-                .get("vote")
-                .filter(|vote| vote.truthy())
-                .is_some_and(|vote| Vote::from_json(vote).is_running(now_ms));
-            replays && Role::from_name(role).can_edit() && !voting
-        })
+        .filter(|playlist| is_editable_replay_playlist(playlist, now_ms))
         .map(UserPlaylist::from_json)
         .collect()
 }

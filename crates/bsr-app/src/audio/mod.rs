@@ -1,4 +1,4 @@
-//! Audio (song.js): the output and its mixer, the song's decode on its own thread, and bsr-shell's SongClock read on
+//! Audio (song.ts): the output and its mixer, the song's decode on its own thread, and bsr-shell's SongClock read on
 //! the context clock: the frames the mixer rendered, at the instants the device plays them (output latency included),
 //! carried by the app's clock between buffers (at most MAX_CLOCK_LEAD past the last buffer, never backwards).
 
@@ -164,10 +164,11 @@ impl Audio {
         result
     }
 
-    /// song.js loadBytes / loadPushed. `Playable` comes with the first frames; the mixer's voice stalls (and the clock
+    /// song.ts loadBytes / loadPushed. `Playable` comes with the first frames; the mixer's voice stalls (and the clock
     /// holds) where the decoded part ends until more comes.
     pub(crate) fn load_song(&mut self, input: SongInput) {
-        self.clock.release(false);
+        let now = self.now();
+        self.clock.release(false, now);
         self.send_clock_commands();
         let (out, decoded) = channel();
         self.song_left.clear();
@@ -183,9 +184,10 @@ impl Audio {
         self.song_decode = Some(decoded);
     }
 
-    /// song.js noSong: the clock runs on the app's clock.
+    /// song.ts noSong: the clock runs on the app's clock.
     pub(crate) fn no_song(&mut self) {
-        self.clock.release(true);
+        let now = self.now();
+        self.clock.release(true, now);
         self.send_clock_commands();
         self.song_decode = None;
     }
@@ -213,7 +215,9 @@ impl Audio {
                         }
                         let _ = self.commands.send(MixerCommand::Chunk(chunk));
                         if !self.clock.copy_ready {
+                            // both voices play the decoded song
                             self.clock.copy_ready = true;
+                            self.clock.media_ready = true;
                             self.decode_ms.0 = self.decode_elapsed_ms();
                             events.push(SongEvent::Playable);
                         }
@@ -294,7 +298,7 @@ impl Audio {
         self.send_clock_commands();
     }
 
-    /// song.js setVolume.
+    /// song.ts setVolume.
     pub(crate) fn set_song_volume(&self, volume: f64) {
         self.send(MixerCommand::SongGain(volume as f32));
     }

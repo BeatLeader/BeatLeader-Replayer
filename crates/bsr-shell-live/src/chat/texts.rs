@@ -326,9 +326,8 @@ pub fn log_text(e: &Json, now: f64) -> String {
             let duration = e
                 .get("duration")
                 .filter(|d| d.truthy())
-                .and_then(Json::as_f64)
                 .map_or(String::new(), |d| {
-                    format!(" for {}", clock_text(d * 1000.0))
+                    format!(" for {}", clock_text(crate::js::number(Some(d)) * 1000.0))
                 });
             format!("timed out {target}{duration}")
         }
@@ -372,7 +371,7 @@ pub fn log_text(e: &Json, now: f64) -> String {
 
 /// The request settings as the Queue tab says them.
 pub fn queue_rules(s: &Json) -> String {
-    let number = |k: &str| s.get(k).filter(|v| v.truthy()).and_then(Json::as_f64);
+    let number = |k: &str| s.get(k).filter(|v| v.truthy());
     let mut rules = Vec::new();
     let modes: Vec<String> = s
         .get("modes")
@@ -385,16 +384,16 @@ pub fn queue_rules(s: &Json) -> String {
         rules.push(format!("{} maps", modes.join(" / ")));
     }
     if let Some(d) = number("maxDuration") {
-        rules.push(format!("up to {}", length_text(&Json::Num(d))));
+        rules.push(format!("up to {}", length_text(d)));
     }
     if let Some(d) = number("minDuration") {
-        rules.push(format!("at least {}", length_text(&Json::Num(d))));
+        rules.push(format!("at least {}", length_text(d)));
     }
     if let Some(n) = number("maxPerUser") {
-        rules.push(format!("{} per person", js_number(n)));
+        rules.push(format!("{} per person", n.to_js_string()));
     }
     if let Some(n) = number("cooldown") {
-        rules.push(format!("{} s between requests", js_number(n)));
+        rules.push(format!("{} s between requests", n.to_js_string()));
     }
     match s.get("minRole").and_then(Json::as_str) {
         Some("vip") => rules.push("VIPs and up".into()),

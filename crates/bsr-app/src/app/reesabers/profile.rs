@@ -1,19 +1,11 @@
 //! The viewer's setup in their BeatLeader profile: GET / PUT / DELETE /user/reesabers.
 
-use bsr_shell_core::json::{self as shell_json, Json};
-use bsr_shell_reesabers::{self as rs, Setup};
+use bsr_shell_reesabers::{self as rs, ProfileBody, ProfileChange, ProfileLoad, RemoveAnswer};
 use serde_json::json;
 
 use crate::account::{Body, HttpRequest, Method};
 use crate::app::App;
 use crate::net::Reply;
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum ProfileSetup {
-    Unread,
-    None,
-    Setup { setup: Box<Setup>, shown: bool },
-}
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub enum ProfileUser {
@@ -30,7 +22,7 @@ pub enum ProfileUser {
 pub struct ProfileView {
     pub user: ProfileUser,
     /// None while it loads.
-    pub setup: Option<ProfileSetup>,
+    pub setup: Option<ProfileLoad>,
 }
 
 enum Call {
@@ -41,15 +33,19 @@ enum Call {
 
 #[derive(Default)]
 pub(super) struct Profile {
-    setup: Option<ProfileSetup>,
+    setup: Option<ProfileLoad>,
     /// BeatLeader answered 401: logged out for this section.
     refused: bool,
     calls: Vec<(u64, Call)>,
 }
 
-fn reply_json(reply: &Reply) -> Option<Json> {
-    let bytes = reply.result.as_ref().ok()?;
-    shell_json::parse(&String::from_utf8_lossy(bytes)).ok()
+/// The answer's text: its body, or the failure's (an API call's error answer).
+fn reply_text(reply: &Reply) -> String {
+    let bytes = match &reply.result {
+        Ok(bytes) => bytes,
+        Err(failure) => &failure.body,
+    };
+    String::from_utf8_lossy(bytes).into_owned()
 }
 
 impl App {
@@ -85,13 +81,13 @@ impl App {
 
     pub(super) fn reesabers_profile_save(&mut self) {
         let mine = self.reesabers_mine().to_json().stringify();
-        self.reesabers_say("Saving...", false);
+        self.reesabers_say(rs::SAVING, false);
         self.reesabers_profile_call(Method::Put, Some(Body::json(mine)), Call::Save);
     }
 
     pub(super) fn reesabers_profile_load(&mut self) {
-        if let Some(ProfileSetup::Setup { setup, .. }) = self.reesabers.profile.setup.clone() {
-            self.reesabers_keep(&setup);
+        if let Some(ProfileLoad::Setup(body)) = self.reesabers.profile.setup.clone() {
+            self.reesabers_keep(&body.setup);
         }
     }
 
@@ -99,14 +95,10 @@ impl App {
         self.reesabers_profile_call(Method::Delete, None, Call::Remove);
     }
 
-    /// The setup the answer carries; its presets are remembered.
-    fn reesabers_profile_of(&mut self, body: &Json) -> ProfileSetup {
-        for preset in body.get("presets").and_then(Json::as_array).unwrap_or(&[]) {
+    /// The answer's presets remembered.
+    fn reesabers_profile_presets(&mut self, body: &ProfileBody) {
+        for preset in &body.presets {
             self.reesabers_remember(preset, None);
-        }
-        ProfileSetup::Setup {
-            setup: Box::new(Setup::normalize(body.get("setup"))),
-            shown: body.get("shown") != Some(&Json::Bool(false)),
         }
     }
 
@@ -117,102 +109,58 @@ impl App {
         };
         let (_, call) = calls.remove(k);
         let status = reply.status;
-        let body = reply_json(reply);
-        let error_text = || {
-            reply.result.as_ref().err().map_or_else(String::new, |f| {
-                String::from_utf8_lossy(&f.body).to_string()
-            })
+        let why = reply
+            .result
+            .as_ref()
+            .err()
+            .map(|f| f.message.clone())
+            .unwrap_or_default();
+        let text = if status.is_some() {
+            reply_text(reply)
+        } else {
+            why
         };
         match call {
-            Call::Load => match (status, body) {
-                (Some(200), Some(body)) => {
-                    let setup = self.reesabers_profile_of(&body);
-                    self.reesabers.profile.setup = Some(setup);
+            Call::Load => {
+                let load = rs::load_answer(status, &text);
+                match &load {
+                    ProfileLoad::Setup(body) => self.reesabers_profile_presets(body),
+                    ProfileLoad::LoggedOut => self.reesabers.profile.refused = true,
+                    ProfileLoad::Empty | ProfileLoad::Unread => {}
                 }
-                (Some(401), _) => self.reesabers.profile.refused = true,
-                (Some(_), _) => self.reesabers.profile.setup = Some(ProfileSetup::None),
-                (None, _) => self.reesabers.profile.setup = Some(ProfileSetup::Unread),
-            },
-            Call::Save => match (status, body) {
-                (Some(200), Some(body)) => {
-                    let setup = self.reesabers_profile_of(&body);
-                    let shown = matches!(setup, ProfileSetup::Setup { shown: true, .. });
-                    if let ProfileSetup::Setup { setup, .. } = &setup {
-                        self.reesabers_save_mine(setup);
+                if load != ProfileLoad::LoggedOut {
+                    self.reesabers.profile.setup = Some(load);
+                }
+            }
+            Call::Save => {
+                let (answer, body) = rs::save_answer(status, &text);
+                let said = rs::save_reply(answer);
+                match said.change {
+                    ProfileChange::Saved => {
+                        if let Some(body) = body {
+                            self.reesabers_profile_presets(&body);
+                            self.reesabers_save_mine(&body.setup);
+                            self.reesabers.profile.setup = Some(ProfileLoad::Setup(Box::new(body)));
+                        }
                     }
-                    self.reesabers.profile.setup = Some(setup);
-                    self.reesabers_say(
-                        if shown {
-                            "Saved to your profile: your replays show it."
-                        } else {
-                            "Saved to your profile. Your role hides it from others for now."
-                        },
-                        false,
-                    );
+                    ProfileChange::Cleared => {
+                        self.reesabers.profile.setup = Some(ProfileLoad::Empty)
+                    }
+                    ProfileChange::LoggedOut => self.reesabers.profile.refused = true,
+                    ProfileChange::Unchanged => {}
                 }
-                (Some(204), _) => {
-                    self.reesabers.profile.setup = Some(ProfileSetup::None);
-                    self.reesabers_say(
-                        "Every list is empty, so your profile's setup is cleared.",
-                        false,
-                    );
+                self.reesabers_say(&said.text, said.error);
+            }
+            Call::Remove => {
+                let said = rs::remove_reply(match status {
+                    Some(status) => RemoveAnswer::Status(status),
+                    None => RemoveAnswer::Failed(&text),
+                });
+                if said.change == ProfileChange::Cleared {
+                    self.reesabers.profile.setup = Some(ProfileLoad::Empty);
                 }
-                (Some(401), _) => {
-                    self.reesabers.profile.refused = true;
-                    self.reesabers_say("Log in on BeatLeader to save your setup.", true);
-                }
-                (Some(400), _) => {
-                    let raw = error_text();
-                    let trimmed = raw.strip_prefix('"').unwrap_or(&raw);
-                    let trimmed = trimmed.strip_suffix('"').unwrap_or(trimmed).trim();
-                    let text = if trimmed.is_empty() {
-                        "the server refused the setup"
-                    } else {
-                        trimmed
-                    };
-                    let stop = if text.ends_with(['.', '!', '?']) {
-                        ""
-                    } else {
-                        "."
-                    };
-                    let hint = rs::save_hint(text);
-                    let hint = if hint.is_empty() {
-                        String::new()
-                    } else {
-                        format!(" {hint}")
-                    };
-                    self.reesabers_say(&format!("Not saved: {text}{stop}{hint}"), true);
-                }
-                (Some(status), _) => {
-                    self.reesabers_say(&format!("Saving failed ({status})."), true)
-                }
-                (None, _) => {
-                    let why = reply
-                        .result
-                        .as_ref()
-                        .err()
-                        .map(|f| f.message.clone())
-                        .unwrap_or_default();
-                    self.reesabers_say(&format!("Saving failed: {why}"), true);
-                }
-            },
-            Call::Remove => match status {
-                Some(s) if (200..300).contains(&s) => {
-                    self.reesabers.profile.setup = Some(ProfileSetup::None);
-                    self.reesabers_say("Your profile's setup is removed.", false);
-                }
-                Some(401) => self.reesabers_say("Log in on BeatLeader first.", true),
-                Some(s) => self.reesabers_say(&format!("Removing failed ({s})."), true),
-                None => {
-                    let why = reply
-                        .result
-                        .as_ref()
-                        .err()
-                        .map(|f| f.message.clone())
-                        .unwrap_or_default();
-                    self.reesabers_say(&format!("Removing failed: {why}"), true);
-                }
-            },
+                self.reesabers_say(&said.text, said.error);
+            }
         }
         self.event("reesabersProfile", json!({"status": status}));
         self.reesabers.serial += 1;

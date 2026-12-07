@@ -220,7 +220,7 @@ impl Ui {
                 let tx = img.right() + 12.0;
                 let tw = rect.right() - 12.0 - tx;
                 let nf = font(13.0, Weight::Bold);
-                let next = format!("Next in {} sec...", r.seconds);
+                let next = r.countdown.clone();
                 let nr = Rect::from_min_size(
                     pos2(tx, img.top()),
                     vec2(text_width(ui, &next, &nf).min(tw), 20.0),

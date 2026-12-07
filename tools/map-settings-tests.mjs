@@ -1,12 +1,17 @@
-// Tests of a map's settings request: web/map-settings.js mapRequest (Heck's SettingsSetter fields as the web settings'
-// values; requests from surveyed maps), the settings layer of web/settings.js (apply / revert / ignore restore the
-// user's values exactly; only the user's own values are ever saved) and the MapSettings controller on a stub DOM.
-//   node tools/map-settings-tests.mjs [web dir]   (default web/)
+// Tests of a map's settings request: crates/bsr-shell-play's mapsettings in the engine package (Heck's SettingsSetter
+// fields as the web settings' values; requests from surveyed maps), the settings layer of site/src/app/settings.ts
+// (apply / revert / ignore restore the user's values exactly; only the user's own values are ever saved), the
+// MapSettings controller (site/src/app/map-settings.ts) and its banner's state, and Map settings overrides (the viewer
+// settings' apply_map, site/src/app/viewer.ts).
+//   node tools/map-settings-tests.mjs [modules dir]   (default site/src/app/; its pkg must be built)
+import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {bootFrom} from './boot-pkg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const WEB = path.resolve(process.argv[2] || path.join(HERE, '..', 'web'));
+const WEB = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src', 'app'));
+bootFrom(WEB);
 let passed = 0;
 let failed = 0;
 function check(name, ok, detail = '') {
@@ -57,8 +62,19 @@ globalThis.localStorage = {
 };
 const saved = () => JSON.parse(store.get('settings') || 'null');
 
-const {Settings, defaults} = await import(pathToFileURL(path.join(WEB, 'settings.js')).href);
-const {mapRequest, MapSettings, vivifyMarks, skippedLines} = await import(pathToFileURL(path.join(WEB, 'map-settings.js')).href);
+globalThis.location = new URL('http://localhost/');
+const load = name => import(pathToFileURL(path.join(WEB, name)).href);
+const engine = await load('pkg/bsr_web.js');
+engine.initSync({module: fs.readFileSync(path.join(WEB, 'pkg', 'bsr_web_bg.wasm'))});
+const {Settings, defaults} = await load('settings.ts');
+const {MapSettings} = await load('map-settings.ts');
+const {ViewerSettings} = await load('viewer.ts');
+// the request as map-settings.ts reads it (none: no values)
+const mapRequest = (settings, difficulty) => JSON.parse(engine.map_settings_request(JSON.stringify({settings, difficulty}))) ?? {values: {}, sources: {}, lines: [], invalid: []};
+// {key: {text, lock}}
+const vivifyMarks = controlled => Object.fromEntries(JSON.parse(engine.map_settings_vivify_marks(JSON.stringify(controlled))).map(([key, text, lock]) => [key, {text, lock}]));
+// the settings the viewer applies, headless: its player calls go nowhere
+const viewer = s => new ViewerSettings(new Proxy({}, {get: () => () => ''}), s, {headless: true});
 
 // 1. mapRequest on surveyed requests
 {
@@ -75,7 +91,7 @@ const {mapRequest, MapSettings, vivifyMarks, skippedLines} = await import(pathTo
 	);
 	check('4f82e values', eq(r.values, {hideNoteSpawnEffect: true, environment: 'map', colorOverride: false, mirrorQuality: 'high', maxShockwaveParticles: '0', chromaEventsDisabled: false, chromaEnvironmentDisabled: false, chromaNoteColorsDisabled: false}), JSON.stringify(r.values));
 	// on Expert+ the default preset is the other difficulties': not applied, not listed
-	check('4f82e E+ ignores the default preset', !('environmentEffects' in r.values) && !r.skipped.some(s => /Preset/.test(s.path)));
+	check('4f82e E+ ignores the default preset', !('environmentEffects' in r.values) && !r.lines.some(([label]) => /Preset/.test(label)));
 	check('4f82e sources', r.sources.mirrorQuality === '_graphics._mirrorGraphicsSettings: 3', r.sources.mirrorQuality);
 	const hard = mapRequest({_playerOptions: {_environmentEffectsFilterDefaultPreset: 'AllEffects', _environmentEffectsFilterExpertPlusPreset: 'NoEffects'}}, 'Hard');
 	check('presets: below Expert+ the default one', hard.values.environmentEffects === 'all');
@@ -94,16 +110,16 @@ const {mapRequest, MapSettings, vivifyMarks, skippedLines} = await import(pathTo
 		'Normal'
 	);
 	check('43a1f values', eq(y.values, {reducedDebris: false, mainEffect: true, screenDisplacementEffects: true, maxShockwaveParticles: '0', chromaEnvironmentDisabled: false}), JSON.stringify(y.values));
-	const skipped = Object.fromEntries(y.skipped.map(s => [s.path, s.reason]));
-	check('43a1f skipped', eq(Object.keys(skipped).sort(), ['_modifiers._noFailOn0Energy', '_playerOptions._leftHanded', '_playerOptions._noteJumpDurationTypeSettings']), JSON.stringify(skipped));
-	check('43a1f reasons', /replay/.test(skipped['_modifiers._noFailOn0Energy']) && /replay/.test(skipped['_playerOptions._leftHanded']));
+	const skipped = Object.fromEntries(y.lines.map(([label, , reason]) => [label, reason]));
+	check('43a1f skipped', eq(Object.keys(skipped).sort(), ['[Modifiers] No Fail', '[Player Options] Jump Duration Type', '[Player Options] Left Handed Mode']), JSON.stringify(skipped));
+	check('43a1f reasons', /replay/.test(skipped['[Modifiers] No Fail']) && /replay/.test(skipped['[Player Options] Left Handed Mode']));
 
 	// 43a4b: smoke off written as 0; 4d66f: sfx 0 = the hit sounds muted (the game's SFX volume is the hit sounds' part
 	// of the master: hitSoundMix)
 	check('43a4b smoke 0', mapRequest({_graphics: {_smokeGraphicsSettings: 0}}, 'Expert').values.smokeGraphics === false);
 	const c = mapRequest({_colors: {_overrideDefaultColors: true}, _playerOptions: {_noTextsAndHuds: true, _sfxVolume: 0, _saberTrailIntensity: 0}}, 'Easy');
 	check('colors true, HUD off, trail intensity 0, sfx 0', c.values.colorOverride === true && c.values.showHud === false && c.values.saberTrailIntensity === 0 && c.values.hitSoundMix === 0);
-	check('sfx volume applied, not listed as skipped', !c.skipped.some(s => s.path === '_playerOptions._sfxVolume'));
+	check('sfx volume applied, not listed as skipped', !c.lines.some(([label]) => label === '[Player Options] SFX Volume'));
 	check('sfx volume clamped to 0..1', mapRequest({_playerOptions: {_sfxVolume: 1.4}}, 'Easy').values.hitSoundMix === 1);
 	check('sfx volume: the hit sounds\' part, not the master', eq(Object.keys(mapRequest({_playerOptions: {_sfxVolume: 0.7}}, 'Easy').values), ['hitSoundMix']) && mapRequest({_playerOptions: {_sfxVolume: 0.7}}, 'Easy').values.hitSoundMix === 0.7);
 
@@ -133,13 +149,13 @@ const {mapRequest, MapSettings, vivifyMarks, skippedLines} = await import(pathTo
 	check('numeric preset invalid', mapRequest({_playerOptions: {_environmentEffectsFilterDefaultPreset: 1}}, 'Hard').invalid.length === 1);
 	check('trail intensity clamped', mapRequest({_playerOptions: {_saberTrailIntensity: 3}}, 'Hard').values.saberTrailIntensity === 1);
 	check('null / non-object request', eq(mapRequest(null, 'Hard').values, {}) && eq(mapRequest({_graphics: 5}, 'Hard').values, {}));
-	check('mod groups listed as not applied', mapRequest({_countersPlus: {_mainEnabled: false}, _uiTweaks: {_comboEnabled: false}, _chroma: {_useCustomEnvironment: true}}, 'Hard').skipped.length === 3);
+	check('mod groups listed as not applied', mapRequest({_countersPlus: {_mainEnabled: false}, _uiTweaks: {_comboEnabled: false}, _chroma: {_useCustomEnvironment: true}}, 'Hard').lines.length === 3);
 	// Chroma's Force Zen Mode Walls (the map preview's Zen Mode) is a SettableSetting<bool>: a bool only
 	const zen = mapRequest({_chroma: {_forceZenModeWalls: true}}, 'Hard');
-	check('force zen walls applied: Zen Mode keeps every wall', zen.values.zenWalls === 'all' && zen.skipped.length === 0 && zen.sources.zenWalls === '_chroma._forceZenModeWalls: true', JSON.stringify(zen));
+	check('force zen walls applied: Zen Mode keeps every wall', zen.values.zenWalls === 'all' && zen.lines.length === 0 && zen.sources.zenWalls === '_chroma._forceZenModeWalls: true', JSON.stringify(zen));
 	check('force zen walls false: the game\'s Zen Mode', mapRequest({_chroma: {_forceZenModeWalls: false}}, 'Hard').values.zenWalls === 'none');
 	check('force zen walls: a number is invalid', mapRequest({_chroma: {_forceZenModeWalls: 1}}, 'Hard').invalid.length === 1);
-	const lines = skippedLines(mapRequest({_uiTweaks: {_comboEnabled: false, _energyEnabled: false}, _modifiers: {_noFailOn0Energy: true}, _playerOptions: {_leftHanded: false}}, 'Hard').skipped);
+	const lines = mapRequest({_uiTweaks: {_comboEnabled: false, _energyEnabled: false}, _modifiers: {_noFailOn0Energy: true}, _playerOptions: {_leftHanded: false}}, 'Hard').lines;
 	check('skipped lines: Heck names, a mod group in one line', eq(lines.map(l => l[0]), ['[Modifiers] No Fail', '[Player Options] Left Handed Mode', '[UITweaks] 2 settings']), JSON.stringify(lines));
 }
 
@@ -213,14 +229,18 @@ const {mapRequest, MapSettings, vivifyMarks, skippedLines} = await import(pathTo
 	let raw = {difficulty: 'ExpertPlus', settings: {_graphics: {_mirrorGraphicsSettings: 0}, _modifiers: {_noFailOn0Energy: true}}};
 	let controlled = null;
 	const player = {map_settings: () => JSON.stringify(raw), vivify_controlled: () => JSON.stringify(controlled)};
+	viewer(s);
 	const m = new MapSettings(player, s);
+	const banner = m.banner;
+	const toggleText = () => (banner.applied ? 'Revert' : 'Apply');
 	writes = 0;
 	m.newLoad();
 	m.load();
-	check('load: applied by default', s.get('mirrorQuality') === 'off' && elements.mapSettingsTitle.textContent === 'Map settings override applied' && elements.mapSettingsToggle.textContent === 'Revert' && !elements.mapSettingsBanner.hidden);
-	check('load: detail', /sets 1 setting \(1 differs from yours\)/.test(elements.mapSettingsDetail.textContent), elements.mapSettingsDetail.textContent);
-	elements.mapSettingsToggle.click();
-	check('Revert: the user value, banner offers Apply', s.get('mirrorQuality') === 'high' && elements.mapSettingsTitle.textContent === 'Map settings override available' && elements.mapSettingsToggle.textContent === 'Apply');
+	check('load: applied by default', s.get('mirrorQuality') === 'off' && banner.title === 'Map settings override applied' && toggleText() === 'Revert' && banner.shown);
+	check('load: detail', /sets 1 setting \(1 differs from yours\)/.test(banner.detail), banner.detail);
+	check('load: the lines (the request, what it leaves out)', eq(banner.lines, [{label: 'Mirror', value: 'High → Off', title: '_graphics._mirrorGraphicsSettings: 0', kind: ''}, {label: '[Modifiers] No Fail', value: 'true, not applied', title: 'Not applied: recorded in the replay (its modifiers)', kind: 'skipped'}]), JSON.stringify(banner.lines));
+	m.toggle();
+	check('Revert: the user value, banner offers Apply', s.get('mirrorQuality') === 'high' && banner.title === 'Map settings override available' && toggleText() === 'Apply');
 	m.load();
 	check('the same request again (the session): the choice kept', s.get('mirrorQuality') === 'high');
 	check('Revert writes nothing', writes === 0);
@@ -228,33 +248,34 @@ const {mapRequest, MapSettings, vivifyMarks, skippedLines} = await import(pathTo
 	m.load();
 	check('next load: applied again', s.get('mirrorQuality') === 'off');
 	s.set('mapSettingsOverrides', 'ignore');
-	check('Ignore: reverted now', s.get('mirrorQuality') === 'high' && elements.mapSettingsToggle.textContent === 'Apply');
+	check('Ignore: reverted now', s.get('mirrorQuality') === 'high' && toggleText() === 'Apply');
 	check('Ignore: the one saved change', saved().mapSettingsOverrides === 'ignore' && saved().mirrorQuality === 'high');
 	m.newLoad();
 	m.load();
-	check('Ignore: a new load starts ignored', s.get('mirrorQuality') === 'high' && !elements.mapSettingsBanner.hidden);
-	elements.mapSettingsToggle.click();
+	check('Ignore: a new load starts ignored', s.get('mirrorQuality') === 'high' && banner.shown);
+	m.toggle();
 	check('Apply under Ignore: this load', s.get('mirrorQuality') === 'off');
 	s.set('mapSettingsOverrides', 'apply');
 	raw = {difficulty: 'Hard', settings: null};
 	m.newLoad();
 	m.load();
-	check('a map without a request: no layer, no banner', s.map === null && elements.mapSettingsBanner.hidden && s.get('mirrorQuality') === 'high');
+	check('a map without a request: no layer, no banner', s.map === null && !banner.shown && s.get('mirrorQuality') === 'high');
 	raw = null;
 	m.newLoad();
 	m.load();
 	check('no info (a failed load): no layer', s.map === null);
 	controlled = {trails: true, sabers: false, notes: true, settings: ['trailType', 'trailLength', 'gameTrailLength', 'trailWidth', 'tipTrail', 'goodTdColor', 'badTdColor', 'notes']};
 	m.vivify();
-	check('Vivify only: banner, no toggle', !elements.mapSettingsBanner.hidden && elements.mapSettingsToggle.hidden && elements.mapSettingsTitle.textContent === 'Settings set by this Vivify map');
+	check('Vivify only: banner, no toggle', banner.shown && !banner.toggleShown && banner.title === 'Settings set by this Vivify map');
 	const marks = vivifyMarks(controlled);
 	check('Vivify marks: trail type annotated, the rest locked', marks.trailType.lock === false && marks.trailLength.lock && marks.notes.lock && !marks.saberWidth);
 	check('Vivify marks: sabers', vivifyMarks({settings: ['saberWidth']}).saberWidth.lock === true && eq(vivifyMarks(null), {}));
-	const g = new MapSettings(player, new Settings({mirrorQuality: 'high'}), {gameView: true});
+	const gs = new Settings({mirrorQuality: 'high'});
+	const g = new MapSettings(player, gs, {gameView: true});
 	raw = {difficulty: 'Hard', settings: {_playerOptions: {_noTextsAndHuds: true}}};
 	g.newLoad();
 	g.load();
-	check("game's view: not applied", g.settings.get('showHud') === true && g.settings.map && g.settings.map.applied === false);
+	check("game's view: not applied", gs.get('showHud') === true && gs.map && gs.map.applied === false);
 }
 
 console.log(`${passed} passed, ${failed} failed`);

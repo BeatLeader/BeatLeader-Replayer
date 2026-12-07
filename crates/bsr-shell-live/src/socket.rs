@@ -187,6 +187,9 @@ pub struct LiveSocket {
     settled: VecDeque<Settled>,
     outputs: Vec<Output>,
     pub stats: SocketStats,
+    /// The join's recording fetch waits for [`LiveSocket::state_handled`].
+    defer_state_fetch: bool,
+    state_fetch: bool,
 }
 
 impl LiveSocket {
@@ -234,6 +237,22 @@ impl LiveSocket {
             settled: VecDeque::new(),
             outputs: Vec::new(),
             stats: SocketStats::default(),
+            defer_state_fetch: false,
+            state_fetch: false,
+        }
+    }
+
+    /// For a driver whose `state` handlers send commands as the page's do (synchronously, before the join's
+    /// getReplay): the fetch a join makes waits until [`LiveSocket::state_handled`].
+    pub fn defer_state_fetch(&mut self) {
+        self.defer_state_fetch = true;
+    }
+
+    /// The `state` event went through its handlers: the join's getReplay goes now.
+    pub fn state_handled(&mut self) {
+        if std::mem::take(&mut self.state_fetch) {
+            self.fetch_recording();
+            self.run_settled();
         }
     }
 
@@ -285,33 +304,60 @@ impl LiveSocket {
         }
     }
 
+    /// When the next timer is due (ms): a driver with timers of its own wakes then.
+    pub fn next_due(&self) -> Option<f64> {
+        self.timers.iter().map(|t| t.at).reduce(f64::min)
+    }
+
     /// Fires what is due up to `now` (each at its own time), then the clock reads `now`.
     pub fn advance(&mut self, now: f64) {
-        loop {
-            let due = self
-                .timers
-                .iter()
-                .enumerate()
-                .filter(|(_, t)| t.at <= now)
-                .min_by(|(_, a), (_, b)| a.at.total_cmp(&b.at).then(a.order.cmp(&b.order)))
-                .map(|(k, _)| k);
-            let Some(k) = due else { break };
-            let timer = self.timers.remove(k);
-            self.now = self.now.max(timer.at);
-            self.firing = Some((timer.id, false));
-            self.fire(timer.kind.clone());
-            let cleared = self.firing.take().is_some_and(|f| f.1);
-            if let (Some(every), false) = (timer.every, cleared) {
-                self.timer_order += 1;
-                self.timers.push(Timer {
-                    at: timer.at + every,
-                    order: self.timer_order,
-                    ..timer
-                });
-            }
-            self.run_settled();
+        while let Some(k) = self.due(now) {
+            let at = self.timers[k].at;
+            self.fire_timer(k, at);
         }
         self.now = self.now.max(now);
+    }
+
+    /// For a driver with a browser's timers, each its own task: the earliest timer due by `now` fires reading `now`
+    /// (an interval goes on from then). False: none due.
+    pub fn fire_next_due(&mut self, now: f64) -> bool {
+        let due = self.due(now);
+        self.clock_to(now);
+        let Some(k) = due else { return false };
+        self.fire_timer(k, now);
+        true
+    }
+
+    /// The clock reads `now` (a timer due by then waits for its own turn).
+    pub fn clock_to(&mut self, now: f64) {
+        self.now = self.now.max(now);
+    }
+
+    fn due(&self, now: f64) -> Option<usize> {
+        self.timers
+            .iter()
+            .enumerate()
+            .filter(|(_, t)| t.at <= now)
+            .min_by(|(_, a), (_, b)| a.at.total_cmp(&b.at).then(a.order.cmp(&b.order)))
+            .map(|(k, _)| k)
+    }
+
+    /// Timer `k` fires at `at`, an interval set again from then.
+    fn fire_timer(&mut self, k: usize, at: f64) {
+        let timer = self.timers.remove(k);
+        self.now = self.now.max(at);
+        self.firing = Some((timer.id, false));
+        self.fire(timer.kind.clone());
+        let cleared = self.firing.take().is_some_and(|f| f.1);
+        if let (Some(every), false) = (timer.every, cleared) {
+            self.timer_order += 1;
+            self.timers.push(Timer {
+                at: at + every,
+                order: self.timer_order,
+                ..timer
+            });
+        }
+        self.run_settled();
     }
 
     fn fire(&mut self, kind: TimerKind) {
@@ -564,7 +610,9 @@ impl LiveSocket {
             fresh,
         });
         // while a map plays, or resuming what we hold
-        if fetch {
+        if fetch && self.defer_state_fetch {
+            self.state_fetch = true;
+        } else if fetch {
             self.fetch_recording();
         }
     }
@@ -760,7 +808,9 @@ impl LiveSocket {
         for (k, v) in fields {
             json::obj_set(&mut all, &k, v);
         }
-        let id = self.send(all, action, Waiter::Command);
+        // the requestId names the action sent (a field may name another)
+        let kind = json::obj_get(&all, "action").map_or_else(String::new, Json::to_js_string);
+        let id = self.send(all, &kind, Waiter::Command);
         self.run_settled();
         Ok(id)
     }

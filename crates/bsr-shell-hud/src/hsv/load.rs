@@ -1,4 +1,4 @@
-use std::cmp::Ordering;
+use std::str::FromStr;
 
 use bsr_shell_core::json::{self, Json};
 use bsr_shell_core::number::js_number;
@@ -43,6 +43,22 @@ impl ConfigState {
     }
 }
 
+impl FromStr for ConfigState {
+    type Err = ();
+
+    fn from_str(name: &str) -> Result<ConfigState, ()> {
+        Ok(match name {
+            "Broken" => ConfigState::Broken,
+            "Incompatible" => ConfigState::Incompatible,
+            "ValidationFailed" => ConfigState::ValidationFailed,
+            "NeedsMigration" => ConfigState::NeedsMigration,
+            "Compatible" => ConfigState::Compatible,
+            "NewerVersion" => ConfigState::NewerVersion,
+            _ => return Err(()),
+        })
+    }
+}
+
 /// A version comparison as the page subtracts the parts.
 fn compare_versions(a: [f64; 3], b: [f64; 3]) -> f64 {
     let major = a[0] - b[0];
@@ -64,13 +80,16 @@ fn version_text(version: [f64; 3]) -> String {
         .join(".")
 }
 
-/// Array.prototype.sort: stable, equal and NaN thresholds keep their order.
-fn sort_descending<T>(list: &mut [T], threshold: impl Fn(&T) -> f64) {
-    list.sort_by(|a, b| {
-        threshold(b)
-            .partial_cmp(&threshold(a))
-            .unwrap_or(Ordering::Equal)
-    });
+/// Array.prototype.sort: stable, equal thresholds keep their order (none is NaN). An insertion sort: a config's lists
+/// are short, and the engine package keeps no copy of the standard sort per list type.
+fn sort_descending<T>(list: &mut [T], threshold: fn(&T) -> f64) {
+    for i in 1..list.len() {
+        let mut k = i;
+        while k > 0 && threshold(&list[k - 1]) < threshold(&list[k]) {
+            list.swap(k - 1, k);
+            k -= 1;
+        }
+    }
 }
 
 const NOT_ORDERED: &str =
@@ -283,9 +302,8 @@ pub struct Loaded {
     pub usable: bool,
 }
 
-/// A `Json::Str` is the config's text, read leniently.
-pub fn load_config(value: &Json) -> Loaded {
-    let broken = |error: String| Loaded {
+fn broken(error: String) -> Loaded {
+    Loaded {
         config: None,
         state: ConfigState::Broken,
         error: Some(error),
@@ -293,18 +311,22 @@ pub fn load_config(value: &Json) -> Loaded {
         migrated: false,
         from: None,
         usable: false,
-    };
-    let parsed;
-    let json = match value {
+    }
+}
+
+/// A `Json::Str` is the config's text, read leniently.
+pub fn load_config(value: &Json) -> Loaded {
+    match value {
         Json::Str(text) => match json::parse(&lenient_json(text)) {
-            Ok(document) => {
-                parsed = document;
-                &parsed
-            }
-            Err(error) => return broken(format!("not valid JSON: {error}")),
+            Ok(document) => load_document(&document),
+            Err(error) => broken(format!("not valid JSON: {error}")),
         },
-        other => other,
-    };
+        other => load_document(other),
+    }
+}
+
+/// [`load_config`] on a parsed config's JSON, where a string is no text to read.
+pub fn load_document(json: &Json) -> Loaded {
     let mut config = match read_config(json) {
         Ok(config) => config,
         Err(error) => return broken(error),
@@ -329,7 +351,12 @@ pub fn load_config(value: &Json) -> Loaded {
 }
 
 pub fn state_description(state: ConfigState, config: Option<&Config>) -> String {
-    let version = config.map_or_else(String::new, |config| version_text(config.version()));
+    version_state_description(state, config.map(Config::version))
+}
+
+/// [`state_description`] of a config of `version`.
+pub fn version_state_description(state: ConfigState, version: Option<[f64; 3]>) -> String {
+    let version = version.map_or_else(String::new, version_text);
     match state {
         ConfigState::NewerVersion => format!("Config is too new. Targets version {version}"),
         ConfigState::Compatible => format!("OK - {version}"),

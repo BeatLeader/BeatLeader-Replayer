@@ -1,12 +1,16 @@
-// Tests of the volume model: web/volume.js (a master `volume`; the song at master x `musicMix`, the hit sounds at
-// master x `hitSoundMix`), its keys in web/settings.js, mute / unmute and the hotkey steps, and a map's _sfxVolume as
-// the hit sounds' part through the settings layer.
-//   node tools/volume-tests.mjs [web dir]   (default web/)
+// Tests of the volume model: crates/bsr-shell-core's volume through the boot package as site/src/app/volume.ts reads it
+// (a master `volume`; the song at master x `musicMix`, the hit sounds at master x `hitSoundMix`), its keys in
+// site/src/app/settings.ts, mute / unmute and the hotkey steps, and a map's _sfxVolume as the hit sounds' part through
+// the settings layer.
+//   node tools/volume-tests.mjs [modules dir]   (default site/src/app/)
+import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {bootFrom} from './boot-pkg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const WEB = path.resolve(process.argv[2] || path.join(HERE, '..', 'web'));
+const WEB = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src', 'app'));
+bootFrom(WEB);
 let passed = 0;
 let failed = 0;
 function check(name, ok, detail = '') {
@@ -25,10 +29,16 @@ globalThis.localStorage = {getItem: k => (store.has(k) ? store.get(k) : null), s
 globalThis.alert = () => {};
 const saved = () => JSON.parse(store.get('settings') || 'null');
 
-const V = await import(pathToFileURL(path.join(WEB, 'volume.js')).href);
-const {Settings, defaults} = await import(pathToFileURL(path.join(WEB, 'settings.js')).href);
-const {mapRequest} = await import(pathToFileURL(path.join(WEB, 'map-settings.js')).href);
-const levelsOf = s => V.volumeLevels(k => s.get(k));
+const V = await import(pathToFileURL(path.join(WEB, 'volume.ts')).href);
+const boot = await import(pathToFileURL(path.join(WEB, 'boot-pkg.ts')).href);
+const {Settings, defaults} = await import(pathToFileURL(path.join(WEB, 'settings.ts')).href);
+// a map's settings request: crates/bsr-shell-play's mapsettings in the engine package, as site/src/app/map-settings.ts reads it
+const engine = await import(pathToFileURL(path.join(WEB, 'pkg', 'bsr_web.js')).href);
+engine.initSync({module: fs.readFileSync(path.join(WEB, 'pkg', 'bsr_web_bg.wasm'))});
+const mapRequest = (settings, difficulty) => JSON.parse(engine.map_settings_request(JSON.stringify({settings, difficulty})));
+const levelsOf = s => V.volumeLevels(boot, k => s.get(k));
+// the chrome's M: the boot package's mute over the master (site/src/islands/chrome/volume.svelte.ts)
+const toggleMute = (master, mute = new boot.VolumeMute()) => ({master: mute.toggle(master), muted: mute.muted, mute});
 
 {
 	const d = defaults();
@@ -36,13 +46,13 @@ const levelsOf = s => V.volumeLevels(k => s.get(k));
 	check('defaults: no hitSoundVolume', !('hitSoundVolume' in d));
 	check('defaults: Simple, no delay', d.volumeMixed === false && d.soundDelay === 0);
 	check('the volume keys', eq(V.VOLUME_KEYS, ['volume', 'musicMix', 'hitSoundMix']));
-	const l = V.volumeLevels(k => d[k]);
+	const l = V.volumeLevels(boot, k => d[k]);
 	check('defaults: the song as before (0.3)', l.song === 0.3, String(l.song));
 	check('defaults: the hit sounds at 0.15 (were 0.3: the user\'s choice)', near(l.hit, 0.15), String(l.hit));
 }
 
 {
-	const of = values => V.volumeLevels(k => values[k]);
+	const of = values => V.volumeLevels(boot, k => values[k]);
 	const a = of({volume: '0.6', musicMix: '1', hitSoundMix: '0.5'});
 	check('master 0.6: song 0.6, hits 0.3', near(a.song, 0.6) && near(a.hit, 0.3));
 	const b = of({volume: '0.5', musicMix: '0.4', hitSoundMix: '0.8'});
@@ -59,34 +69,34 @@ const levelsOf = s => V.volumeLevels(k => s.get(k));
 }
 
 {
-	check('up 0.05', V.stepVolume(0.3, true, false) === 0.35);
-	check('down 0.05', V.stepVolume(0.3, false, false) === 0.25);
-	check('Shift: 0.025', V.stepVolume(0.3, true, true) === 0.325 && V.stepVolume(0.3, false, true) === 0.275);
-	check('a short decimal (0.1 + 0.2 + 0.05)', V.stepVolume(0.1 + 0.2, true, false) === 0.35);
-	check('clamped at 1 and 0', V.stepVolume(0.98, true, false) === 1 && V.stepVolume(0.02, false, false) === 0 && V.stepVolume(1, true, true) === 1 && V.stepVolume(0, false, true) === 0);
-	check('not a number steps from 0', V.stepVolume(NaN, true, false) === 0.05);
-	const m1 = V.toggleMute(0.45, null);
-	check('mute: master 0, 0.45 kept', m1.master === 0 && m1.saved === 0.45);
-	const m2 = V.toggleMute(m1.master, m1.saved);
-	check('unmute: 0.45 back', m2.master === 0.45 && m2.saved === null);
-	const m3 = V.toggleMute(0.45, undefined);
-	check('mute with no saved value yet (undefined)', m3.master === 0 && m3.saved === 0.45);
-	check('mute at 0: unmute gives 0', V.toggleMute(0, null).saved === 0);
-	check('icon: the master\'s', V.volumeIcon(0) === 'volume-mute' && V.volumeIcon(0.001) === 'volume-mute' && V.volumeIcon(0.2) === 'volume-down' && V.volumeIcon(0.4) === 'volume-up');
-	check('pct', V.pct(0.3) === '30%' && V.pct(1) === '100%' && V.pct(0.005) === '1%');
+	check('up 0.05', boot.step_volume(0.3, true, false) === 0.35);
+	check('down 0.05', boot.step_volume(0.3, false, false) === 0.25);
+	check('Shift: 0.025', boot.step_volume(0.3, true, true) === 0.325 && boot.step_volume(0.3, false, true) === 0.275);
+	check('a short decimal (0.1 + 0.2 + 0.05)', boot.step_volume(0.1 + 0.2, true, false) === 0.35);
+	check('clamped at 1 and 0', boot.step_volume(0.98, true, false) === 1 && boot.step_volume(0.02, false, false) === 0 && boot.step_volume(1, true, true) === 1 && boot.step_volume(0, false, true) === 0);
+	check('not a number steps from 0', boot.step_volume(NaN, true, false) === 0.05);
+	const m1 = toggleMute(0.45);
+	check('mute: master 0, muted', m1.master === 0 && m1.muted === true);
+	const m2 = toggleMute(m1.master, m1.mute);
+	check('unmute: 0.45 back', m2.master === 0.45 && m2.muted === false);
+	const m3 = toggleMute(0);
+	check('mute at 0: unmute gives 0', m3.muted && toggleMute(0.7, m3.mute).master === 0);
+	check('icon: the master\'s', boot.volume_icon(0) === 'volume-mute' && boot.volume_icon(0.001) === 'volume-mute' && boot.volume_icon(0.2) === 'volume-down' && boot.volume_icon(0.4) === 'volume-up');
+	check('labels', boot.volume_label(0.3) === '30%' && boot.volume_label(1) === '100%' && boot.volume_label(0.005) === '1%' && boot.volume_label(-0) === '0%');
+	check('stored texts', boot.stored_volume(0.35) === '0.35' && boot.stored_volume(1.4) === '1' && boot.stored_volume(-0) === '0' && boot.stored_volume(NaN) === '0');
 
-	// through the settings, as ui.js writes them (a range's string)
+	// through the settings, as the chrome writes them (a range's string)
 	store.clear();
 	const s = new Settings();
 	s.set('hitSoundMix', '0.8');
 	s.set('volume', '0.6');
 	const before = levelsOf(s);
-	const m = V.toggleMute(before.master, null);
-	s.set('volume', String(m.master));
+	const m = toggleMute(before.master);
+	s.set('volume', boot.stored_volume(m.master));
 	const muted = levelsOf(s);
 	check('muted: nothing plays, the parts kept', muted.song === 0 && muted.hit === 0 && muted.music === 1 && muted.hits === 0.8);
-	const u = V.toggleMute(muted.master, m.saved);
-	s.set('volume', String(u.master));
+	const u = toggleMute(muted.master, m.mute);
+	s.set('volume', boot.stored_volume(u.master));
 	check('unmuted: the levels before', eq(levelsOf(s), before) && near(before.hit, 0.48));
 	check('saved: the master and the parts', saved().volume === '0.6' && saved().hitSoundMix === '0.8' && saved().musicMix === 1);
 }
@@ -109,7 +119,7 @@ const levelsOf = s => V.volumeLevels(k => s.get(k));
 	t.onChange((x, key) => fired.push(key));
 	t.importText(JSON.stringify({headsetOpacity: 100, reducedDebris: true, volume: '0.2', hitSoundVolume: '0.9'}));
 	check('import: the master from the file, the old hit level dropped', t.get('volume') === '0.2' && !('hitSoundVolume' in t.settings) && t.get('hitSoundMix') === 0.5 && near(levelsOf(t).hit, 0.1));
-	check('import: the listeners told (key null: ui.js / hitsounds.js re-read)', fired.includes(null));
+	check('import: the listeners told (key null: the chrome / hitsounds.ts re-read)', fired.includes(null));
 	check('import: saved without the old key', !('hitSoundVolume' in saved()) && saved().volume === '0.2');
 	t.importText(JSON.stringify({headsetOpacity: 100, reducedDebris: true, volume: '0.4', musicMix: '0.5', hitSoundMix: '0.25'}));
 	check('import: a new file\'s parts', near(levelsOf(t).song, 0.2) && near(levelsOf(t).hit, 0.1));

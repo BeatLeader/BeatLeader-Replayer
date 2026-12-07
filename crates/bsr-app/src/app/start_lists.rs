@@ -1,180 +1,75 @@
 use std::sync::Arc;
 
-use serde::de::DeserializeOwned;
-use serde::Deserialize;
+use bsr_shell_core::json::Json;
+use bsr_shell_library::leaderboard::{self, TrendingList};
 
 use super::{image_host_allowed, App};
-use crate::net::json;
 use crate::net::{Cache, Reply};
 use crate::ui::{StartItem, StartList};
 
 const REFRESH_MS: f64 = 5.0 * 60_000.0;
 
-#[derive(Default, Deserialize)]
-#[serde(default, bound = "T: DeserializeOwned + Default")]
-struct ListReply<T> {
-    #[serde(deserialize_with = "json::opt_list")]
-    data: Option<Vec<T>>,
+fn list(which: usize) -> TrendingList {
+    if which == 0 {
+        TrendingList::Replays
+    } else {
+        TrendingList::Maps
+    }
 }
 
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct TrendingScore {
-    #[serde(deserialize_with = "json::id")]
-    id: Option<String>,
-    #[serde(deserialize_with = "json::object")]
-    leaderboard: Leaderboard,
-    #[serde(deserialize_with = "json::object")]
-    player: Player,
-    #[serde(deserialize_with = "json::number")]
-    accuracy: f64,
-    #[serde(rename = "replaysWatched", deserialize_with = "json::number")]
-    replays_watched: f64,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct Leaderboard {
-    #[serde(deserialize_with = "json::object")]
-    song: Song,
-    #[serde(deserialize_with = "json::object")]
-    difficulty: Difficulty,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct Song {
-    #[serde(deserialize_with = "json::string")]
-    name: String,
-    #[serde(deserialize_with = "json::string")]
-    mapper: String,
-    #[serde(rename = "coverImage", deserialize_with = "json::string")]
-    cover_image: String,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct Difficulty {
-    #[serde(rename = "difficultyName", deserialize_with = "json::string")]
-    difficulty_name: String,
-    #[serde(rename = "modeName", deserialize_with = "json::string")]
-    mode_name: String,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct Player {
-    #[serde(deserialize_with = "json::string")]
-    name: String,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct TrendingMap {
-    #[serde(deserialize_with = "json::string")]
-    hash: String,
-    #[serde(deserialize_with = "json::string")]
-    name: String,
-    #[serde(deserialize_with = "json::string")]
-    mapper: String,
-    #[serde(rename = "coverImage", deserialize_with = "json::string")]
-    cover_image: String,
-    #[serde(deserialize_with = "json::list")]
-    difficulties: Vec<MapDifficulty>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct MapDifficulty {
-    #[serde(deserialize_with = "json::number")]
-    plays: f64,
-}
-
-/// The most viewed replays of the past 14 days' scores (list 0), the most played maps of the past 7 days (list 1).
+/// bsr-shell-library's trending lists: the most viewed replays of the past 14 days' scores (list 0), the most played
+/// maps of the past 7 days (list 1).
 fn trending_url(which: usize) -> String {
     let api = bsr_shell_core::sources::api_url("replayx.beatleader.com");
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs()) as i64;
-    const DAY: i64 = 86400;
-    if which == 0 {
-        format!("{api}/scores/all?sortBy=replaysWatched&order=desc&date_from={}&leaderboardContext=general&count=12", now - 14 * DAY)
-    } else {
-        format!("{api}/maps?leaderboardContext=general&page=1&type=all&date_from={}&date_range=score&sortBy=playcount&order=desc&count=12&allTypes=0&allRequirements=0&duration_from=40", now - 7 * DAY)
-    }
+        .map_or(0, |d| d.as_secs());
+    leaderboard::trending_url(list(which), api, now as f64)
 }
 
-/// 1.2k, 34k, 5.6M
-fn compact_count(n: f64) -> String {
-    if n >= 1e6 {
-        format!(
-            "{}M",
-            bsr_shell_core::number::js_to_fixed(n / 1e6, if n >= 1e7 { 0 } else { 1 })
-        )
-    } else if n >= 1e3 {
-        format!(
-            "{}k",
-            bsr_shell_core::number::js_to_fixed(n / 1e3, if n >= 1e4 { 0 } else { 1 })
-        )
-    } else {
-        bsr_shell_core::number::js_number(n)
-    }
+/// A field as the cards write it (attributeText): '' when missing.
+fn text(item: &Json, key: &str) -> String {
+    item.get(key)
+        .filter(|v| **v != Json::Null)
+        .map_or_else(String::new, Json::to_js_string)
 }
 
-fn score_item(score: TrendingScore) -> StartItem {
-    let TrendingScore {
-        id,
-        leaderboard,
-        player,
-        accuracy,
-        replays_watched,
-    } = score;
+fn number(item: &Json, key: &str) -> f64 {
+    item.get(key).and_then(Json::as_f64).unwrap_or(f64::NAN)
+}
+
+fn start_item(which: usize, item: &Json) -> StartItem {
+    let replays = which == 0;
     StartItem {
-        open: id.unwrap_or_default(),
-        song: leaderboard.song.name,
-        sub: leaderboard.song.mapper,
-        difficulty: leaderboard.difficulty.difficulty_name,
-        mode: leaderboard.difficulty.mode_name,
-        player: player.name,
-        acc: if accuracy > 0.0 {
-            format!(
-                "{}%",
-                bsr_shell_core::number::js_to_fixed(accuracy * 100.0, 2)
-            )
+        open: text(item, if replays { "id" } else { "hash" }),
+        song: text(item, "song"),
+        sub: text(item, "mapper"),
+        difficulty: if replays {
+            text(item, "difficulty")
+        } else {
+            leaderboard::difficulties_text(number(item, "difficulties"))
+        },
+        mode: if replays {
+            text(item, "mode")
         } else {
             String::new()
         },
-        stat: compact_count(replays_watched),
-        cover_url: leaderboard.song.cover_image,
-        cover: None,
-    }
-}
-
-fn map_item(map: TrendingMap) -> StartItem {
-    let count = map.difficulties.len();
-    let plays: f64 = map.difficulties.iter().map(|d| d.plays).sum();
-    StartItem {
-        open: map.hash,
-        song: map.name,
-        sub: map.mapper,
-        difficulty: format!("{count} difficult{}", if count == 1 { "y" } else { "ies" }),
-        mode: String::new(),
-        player: String::new(),
-        acc: String::new(),
-        stat: compact_count(plays),
-        cover_url: map.cover_image,
+        player: text(item, "player"),
+        acc: if replays {
+            leaderboard::accuracy_text(number(item, "accuracy"))
+        } else {
+            String::new()
+        },
+        stat: leaderboard::compact(number(item, if replays { "views" } else { "plays" })),
+        cover_url: text(item, "cover"),
         cover: None,
     }
 }
 
 fn start_items(which: usize, bytes: &[u8]) -> Option<Vec<StartItem>> {
-    if which == 0 {
-        let reply = json::parse::<ListReply<TrendingScore>>(bytes)?;
-        Some(reply.data?.into_iter().map(score_item).collect())
-    } else {
-        let reply = json::parse::<ListReply<TrendingMap>>(bytes)?;
-        Some(reply.data?.into_iter().map(map_item).collect())
-    }
+    let reply = bsr_shell_core::json::parse(std::str::from_utf8(bytes).ok()?).ok()?;
+    let items = leaderboard::trending_items(list(which), &reply)?;
+    Some(items.iter().map(|item| start_item(which, item)).collect())
 }
 
 impl App {

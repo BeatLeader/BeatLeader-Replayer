@@ -7,7 +7,7 @@ use egui::{pos2, vec2, Align2, Id, Rect, Stroke, StrokeKind};
 
 use super::controls::{icon_button, icon_button_turned, link};
 use super::{ReeUi, ERROR, SEARCH_DELAY};
-use crate::app::reesabers::{Browse, CardView, PresetSort, ReeAction, ReeView, Scope, PAGE_SIZE};
+use crate::app::reesabers::{page_count, BrowseQuery, CardView, ReeAction, ReeView, Scope, Sort};
 use crate::ui::icons::{Icon, Icons};
 use crate::ui::style::{self, font, rgba, Weight};
 use crate::ui::widgets::{self, dropdown, hint, pill, text_width};
@@ -29,7 +29,7 @@ impl ReeUi {
     ) {
         let sv = v.scope(scope);
         let b = &sv.browse;
-        let browse = |next: Browse| Action::Ree(ReeAction::Browse(scope, next));
+        let browse = |next: BrowseQuery| Action::Ree(ReeAction::Browse(scope, next));
         if sv.cards.is_none() && !sv.browse_loading {
             actions.push(browse(b.clone()));
         }
@@ -45,7 +45,7 @@ impl ReeUi {
             let tw = text_width(ui, &text, &font(11.5, Weight::Regular));
             if link(ui, pos2(x + tw, *y), "Any list", "anyList").1 {
                 self.scopes[scope.index()].add_target_list = None;
-                actions.push(browse(Browse {
+                actions.push(browse(BrowseQuery {
                     parts: scope.parts(),
                     page: 1,
                     ..b.clone()
@@ -70,7 +70,7 @@ impl ReeUi {
         if let Some(at) = s.search_typed_at {
             if Instant::now() >= at {
                 s.search_typed_at = None;
-                actions.push(browse(Browse {
+                actions.push(browse(BrowseQuery {
                     search: s.search.clone(),
                     page: 1,
                     ..b.clone()
@@ -79,18 +79,12 @@ impl ReeUi {
                 ui.ctx().request_repaint_after(at - Instant::now());
             }
         }
-        let names: Vec<String> = PresetSort::ALL
-            .iter()
-            .map(|s| s.label().to_owned())
-            .collect();
-        let cur = PresetSort::ALL
-            .iter()
-            .position(|s| *s == b.sort)
-            .unwrap_or(0);
+        let names: Vec<String> = Sort::ALL.iter().map(|s| s.label().to_owned()).collect();
+        let cur = Sort::ALL.iter().position(|s| *s == b.sort).unwrap_or(0);
         let dr = Rect::from_min_size(pos2(sr.right() + 6.0, *y + 1.0), vec2(sort_w, 26.0));
         if let Some(k) = dropdown(open, ui, dr, "ree:sort", &names, Some(cur), true) {
-            actions.push(browse(Browse {
-                sort: PresetSort::ALL[k],
+            actions.push(browse(BrowseQuery {
+                sort: Sort::ALL[k],
                 page: 1,
                 ..b.clone()
             }));
@@ -103,7 +97,7 @@ impl ReeUi {
         };
         let turn = if b.desc { std::f32::consts::PI } else { 0.0 };
         if icon_button_turned(ui, icons, or, Icon::ArrowUp, tip, "order", true, turn) {
-            actions.push(browse(Browse {
+            actions.push(browse(BrowseQuery {
                 desc: !b.desc,
                 page: 1,
                 ..b.clone()
@@ -135,13 +129,13 @@ impl ReeUi {
                 if widgets::activated(&resp) {
                     let m = mask ^ bit;
                     actions.push(browse(if parts {
-                        Browse {
+                        BrowseQuery {
                             parts: m,
                             page: 1,
                             ..b.clone()
                         }
                     } else {
-                        Browse {
+                        BrowseQuery {
                             tags: m,
                             page: 1,
                             ..b.clone()
@@ -194,7 +188,7 @@ impl ReeUi {
                 *y += h + CARD_GAP;
             }
         });
-        let pages = sv.total.div_ceil(PAGE_SIZE).max(1);
+        let pages = page_count(sv.total);
         let label = format!("Page {} of {pages}", b.page);
         let lf = font(12.0, Weight::Regular);
         let lw = text_width(ui, &label, &lf);
@@ -209,7 +203,7 @@ impl ReeUi {
             "prev",
             b.page > 1,
         ) {
-            actions.push(browse(Browse {
+            actions.push(browse(BrowseQuery {
                 page: b.page - 1,
                 ..b.clone()
             }));
@@ -231,7 +225,7 @@ impl ReeUi {
             "next",
             b.page < pages,
         ) {
-            actions.push(browse(Browse {
+            actions.push(browse(BrowseQuery {
                 page: b.page + 1,
                 ..b.clone()
             }));

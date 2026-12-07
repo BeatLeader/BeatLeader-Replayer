@@ -5,12 +5,10 @@ use bsr_shell_core::query::Params;
 use bsr_shell_reesabers::{self as rs, Link, PlayerSetup, Setup, Source};
 use serde_json::json;
 
-use super::view::{files_of, text_of, ReeAction};
+use super::view::ReeAction;
 use crate::app::extras::PAGE_URL;
 use crate::app::setting_keys as keys;
 use crate::app::App;
-
-const KEPT: &str = "Kept as your setup.";
 
 impl App {
     pub(super) fn reesabers_save_mine(&mut self, setup: &Setup) {
@@ -64,7 +62,7 @@ impl App {
     pub(super) fn reesabers_keep(&mut self, setup: &Setup) {
         self.reesabers_save_mine(setup);
         self.reesabers_show_mine();
-        self.reesabers_say(KEPT, false);
+        self.reesabers_say(rs::KEPT, false);
     }
 
     /// A portal file into the viewer's own lists; Show turns to Mine when nothing else is shown.
@@ -76,48 +74,26 @@ impl App {
         lists: &[&'static str],
     ) {
         self.reesabers_remember(record, cover);
-        let (Some(preset_id), name) = (record.get("id").cloned(), text_of(record.get("name")))
-        else {
+        if record.get("id").is_none() {
             return;
-        };
-        let mut mine = self.reesabers_mine();
-        for key in lists {
-            if let (Some(i), Some(group)) = (
-                rs::list_index(key),
-                rs::Group::new(&preset_id, &Json::Num(file_id)),
-            ) {
-                if mine.lists[i].len() < rs::MAX_GROUPS {
-                    mine.lists[i].push(group);
-                }
-            }
         }
-        self.reesabers_save_mine(&mine);
         let source = rs::source_of(
             self.reesabers.link.as_ref(),
             self.settings.get(keys::REESABERS_SOURCE),
         );
-        if source == Source::None
-            && !matches!(
-                self.reesabers.link,
-                Some(Link::Setup { .. } | Link::Source { .. })
-            )
-        {
+        let added = rs::add_file(
+            &self.reesabers_mine(),
+            record,
+            file_id,
+            lists,
+            source,
+            self.reesabers.link.as_ref(),
+        );
+        self.reesabers_save_mine(&added.setup);
+        if added.show_mine {
             self.reesabers_show_mine();
         }
-        let file = files_of(record)
-            .into_iter()
-            .find(|f| f.id == file_id)
-            .map(|f| f.name)
-            .unwrap_or_default();
-        let names: Vec<&str> = lists
-            .iter()
-            .filter_map(|k| rs::list_of(k))
-            .map(|l| l.name)
-            .collect();
-        self.reesabers_say(
-            &format!("{name} ({file}) added to {}.", names.join(" and ")),
-            false,
-        );
+        self.reesabers_say(&added.message, false);
     }
 
     fn reesabers_copy_link(&mut self) {
@@ -132,9 +108,6 @@ impl App {
         let url = format!("{head}?{}", params.to_query());
         crate::platform::set_clipboard_text(&url);
         self.event("copied", json!({"url": url, "reesabers": true}));
-        self.reesabers_say(
-            "Link copied: it shows your setup to anyone opening it.",
-            false,
-        );
+        self.reesabers_say(rs::LINK_COPIED, false);
     }
 }

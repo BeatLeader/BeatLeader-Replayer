@@ -1,0 +1,2778 @@
+{
+ "score": [
+  {
+   "name": "normal",
+   "status": 200,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/123.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "failed": null,
+   "reset": ["Standard","ExpertPlus"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":"https://cdn.maps.beatleader.com/folder/","mode":"Standard","difficulty":"ExpertPlus"}
+   ],
+   "replays": [
+    {"url":"https://cdn.replays.beatleader.com/123.bsor","offsets":{"frames":300,"notes":83105,"customData":88104}}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"],
+    ["https://api.beatleader.com/watched/123","credentials"]
+   ]
+  },
+  {
+   "name": "not 200",
+   "status": 404,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/123.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "failed": "This score was improved.",
+   "reset": null,
+   "mapHash": null,
+   "maps": [],
+   "replays": [],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"]
+   ]
+  },
+  {
+   "name": "server error",
+   "status": 500,
+   "body": "",
+   "failed": "This score was improved.",
+   "reset": null,
+   "mapHash": null,
+   "maps": [],
+   "replays": [],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"]
+   ]
+  },
+  {
+   "name": "errorMessage",
+   "status": 200,
+   "body": "{\"errorMessage\":\"Score is deleted\"}",
+   "failed": "Score is deleted",
+   "reset": null,
+   "mapHash": null,
+   "maps": [],
+   "replays": [],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"]
+   ]
+  },
+  {
+   "name": "numeric errorMessage",
+   "status": 200,
+   "body": "{\"errorMessage\":404}",
+   "failed": "404",
+   "reset": null,
+   "mapHash": null,
+   "maps": [],
+   "replays": [],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"]
+   ]
+  },
+  {
+   "name": "empty object",
+   "status": 200,
+   "body": "{}",
+   "failed": "Score not found",
+   "reset": null,
+   "mapHash": null,
+   "maps": [],
+   "replays": [],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"]
+   ]
+  },
+  {
+   "name": "null body",
+   "status": 200,
+   "body": "null",
+   "failed": "This score was improved.",
+   "reset": null,
+   "mapHash": null,
+   "maps": [],
+   "replays": [],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"]
+   ]
+  },
+  {
+   "name": "empty playerId",
+   "status": 200,
+   "body": "{\"id\":123,\"playerId\":\"\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/123.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "failed": "Score not found",
+   "reset": null,
+   "mapHash": null,
+   "maps": [],
+   "replays": [],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"]
+   ]
+  },
+  {
+   "name": "difficulty by value",
+   "status": 200,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/123.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"OneSaber\",\"value\":7},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "failed": null,
+   "reset": ["OneSaber","Expert"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":"https://cdn.maps.beatleader.com/folder/","mode":"OneSaber","difficulty":"Expert"}
+   ],
+   "replays": [
+    {"url":"https://cdn.replays.beatleader.com/123.bsor","offsets":{"frames":300,"notes":83105,"customData":88104}}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"],
+    ["https://api.beatleader.com/watched/123","credentials"]
+   ]
+  },
+  {
+   "name": "empty difficultyName",
+   "status": 200,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/123.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Lawless\",\"difficultyName\":\"\",\"value\":5},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "failed": null,
+   "reset": ["Lawless","Hard"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":"https://cdn.maps.beatleader.com/folder/","mode":"Lawless","difficulty":"Hard"}
+   ],
+   "replays": [
+    {"url":"https://cdn.replays.beatleader.com/123.bsor","offsets":{"frames":300,"notes":83105,"customData":88104}}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"],
+    ["https://api.beatleader.com/watched/123","credentials"]
+   ]
+  },
+  {
+   "name": "folder null",
+   "status": 200,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/123.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":null}}",
+   "failed": null,
+   "reset": ["Standard","ExpertPlus"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":null,"mode":"Standard","difficulty":"ExpertPlus"}
+   ],
+   "replays": [
+    {"url":"https://cdn.replays.beatleader.com/123.bsor","offsets":{"frames":300,"notes":83105,"customData":88104}}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"],
+    ["https://api.beatleader.com/watched/123","credentials"]
+   ]
+  },
+  {
+   "name": "folder absent",
+   "status": 200,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/123.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\"}}",
+   "failed": null,
+   "reset": ["Standard","ExpertPlus"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":{"undefined":true},"mode":"Standard","difficulty":"ExpertPlus"}
+   ],
+   "replays": [
+    {"url":"https://cdn.replays.beatleader.com/123.bsor","offsets":{"frames":300,"notes":83105,"customData":88104}}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"],
+    ["https://api.beatleader.com/watched/123","credentials"]
+   ]
+  },
+  {
+   "name": "folder empty",
+   "status": 200,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/123.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"\"}}",
+   "failed": null,
+   "reset": ["Standard","ExpertPlus"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":"","mode":"Standard","difficulty":"ExpertPlus"}
+   ],
+   "replays": [
+    {"url":"https://cdn.replays.beatleader.com/123.bsor","offsets":{"frames":300,"notes":83105,"customData":88104}}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"],
+    ["https://api.beatleader.com/watched/123","credentials"]
+   ]
+  },
+  {
+   "name": "custom_level hash",
+   "status": 200,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/123.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"custom_level_ABCDEF0123456789ABCDEF0123456789ABCDEF01WIP\",\"mapFolderUrl\":null}}",
+   "failed": null,
+   "reset": ["Standard","ExpertPlus"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01wip",
+   "maps": [
+    {"hash":"custom_level_ABCDEF0123456789ABCDEF0123456789ABCDEF01WIP","folder":null,"mode":"Standard","difficulty":"ExpertPlus"}
+   ],
+   "replays": [
+    {"url":"https://cdn.replays.beatleader.com/123.bsor","offsets":{"frames":300,"notes":83105,"customData":88104}}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"],
+    ["https://api.beatleader.com/watched/123","credentials"]
+   ]
+  },
+  {
+   "name": "string id",
+   "status": 200,
+   "body": "{\"id\":\"456\",\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/123.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "failed": null,
+   "reset": ["Standard","ExpertPlus"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":"https://cdn.maps.beatleader.com/folder/","mode":"Standard","difficulty":"ExpertPlus"}
+   ],
+   "replays": [
+    {"url":"https://cdn.replays.beatleader.com/123.bsor","offsets":{"frames":300,"notes":83105,"customData":88104}}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"],
+    ["https://api.beatleader.com/watched/456","credentials"]
+   ]
+  },
+  {
+   "name": "net replay",
+   "status": 200,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://api.beatleader.xyz/otherreplays/1.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "failed": null,
+   "reset": ["Standard","ExpertPlus"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":"https://cdn.maps.beatleader.com/folder/","mode":"Standard","difficulty":"ExpertPlus"}
+   ],
+   "replays": [
+    {"url":"https://api.beatleader.com/otherreplays/1.bsor","offsets":{"frames":300,"notes":83105,"customData":88104}}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"],
+    ["https://api.beatleader.com/watched/123","credentials"]
+   ]
+  },
+  {
+   "name": "no offsets",
+   "status": 200,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/123.bsor\",\"offsets\":null,\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "failed": null,
+   "reset": ["Standard","ExpertPlus"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":"https://cdn.maps.beatleader.com/folder/","mode":"Standard","difficulty":"ExpertPlus"}
+   ],
+   "replays": [
+    {"url":"https://cdn.replays.beatleader.com/123.bsor","offsets":null}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/score/123?fallbackToRedirect=true"],
+    ["https://api.beatleader.com/watched/123","credentials"]
+   ]
+  }
+ ],
+ "prefetch": [
+  {
+   "name": "first (one streamed frames response)",
+   "id": 1,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/1.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder1/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "options": {
+    "first": true
+   },
+   "requests": [
+    ["https://api.beatleader.com/score/1?fallbackToRedirect=true"],
+    ["https://cdn.replays.beatleader.com/1.bsor","bytes=0-303"],
+    ["https://cdn.replays.beatleader.com/1.bsor","bytes=83012-88102"],
+    ["https://cdn.replays.beatleader.com/1.bsor","bytes=304-83103"],
+    ["https://cdn.maps.beatleader.com/folder1/Standard/ExpertPlus.dat"],
+    ["https://cdn.maps.beatleader.com/folder1/info.dat"]
+   ]
+  },
+  {
+   "name": "prefix frames",
+   "id": 2,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/2.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder2/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "options": {},
+   "requests": [
+    ["https://api.beatleader.com/score/2?fallbackToRedirect=true"],
+    ["https://cdn.replays.beatleader.com/2.bsor","bytes=0-303"],
+    ["https://cdn.replays.beatleader.com/2.bsor","bytes=83012-88102"],
+    ["https://cdn.replays.beatleader.com/2.bsor","bytes=304-83103"],
+    ["https://cdn.maps.beatleader.com/folder2/Standard/ExpertPlus.dat"],
+    ["https://cdn.maps.beatleader.com/folder2/info.dat"]
+   ]
+  },
+  {
+   "name": "until 20 s",
+   "id": 3,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/3.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder3/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "options": {
+    "until": 20
+   },
+   "requests": [
+    ["https://api.beatleader.com/score/3?fallbackToRedirect=true"],
+    ["https://cdn.replays.beatleader.com/3.bsor","bytes=0-303"],
+    ["https://cdn.replays.beatleader.com/3.bsor","bytes=83012-88102"],
+    ["https://cdn.replays.beatleader.com/3.bsor","bytes=304-14839"],
+    ["https://cdn.maps.beatleader.com/folder3/Standard/ExpertPlus.dat"],
+    ["https://cdn.maps.beatleader.com/folder3/info.dat"]
+   ]
+  },
+  {
+   "name": "until without a duration",
+   "id": 4,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/4.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"Hard\",\"value\":5},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder4/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "options": {
+    "until": 9
+   },
+   "requests": [
+    ["https://api.beatleader.com/score/4?fallbackToRedirect=true"],
+    ["https://cdn.replays.beatleader.com/4.bsor","bytes=0-303"],
+    ["https://cdn.replays.beatleader.com/4.bsor","bytes=83012-88102"],
+    ["https://cdn.replays.beatleader.com/4.bsor","bytes=304-83103"],
+    ["https://cdn.maps.beatleader.com/folder4/Standard/Hard.dat"],
+    ["https://cdn.maps.beatleader.com/folder4/info.dat"]
+   ]
+  },
+  {
+   "name": "whole",
+   "id": 5,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/5.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder5/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "options": {
+    "whole": true
+   },
+   "requests": [
+    ["https://api.beatleader.com/score/5?fallbackToRedirect=true"],
+    ["https://cdn.maps.beatleader.com/folder5/Standard/ExpertPlus.dat"],
+    ["https://cdn.maps.beatleader.com/folder5/info.dat"]
+   ]
+  },
+  {
+   "name": "no mirror",
+   "id": 6,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/6.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder6/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "options": {
+    "mirror": false
+   },
+   "requests": [
+    ["https://api.beatleader.com/score/6?fallbackToRedirect=true"],
+    ["https://cdn.replays.beatleader.com/6.bsor","bytes=0-303"],
+    ["https://cdn.replays.beatleader.com/6.bsor","bytes=83012-88102"],
+    ["https://cdn.replays.beatleader.com/6.bsor","bytes=304-83103"]
+   ]
+  },
+  {
+   "name": "no offsets",
+   "id": 7,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/7.bsor\",\"offsets\":null,\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder7/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "options": {},
+   "requests": [
+    ["https://api.beatleader.com/score/7?fallbackToRedirect=true"],
+    ["https://cdn.maps.beatleader.com/folder7/Standard/ExpertPlus.dat"],
+    ["https://cdn.maps.beatleader.com/folder7/info.dat"]
+   ]
+  },
+  {
+   "name": "no replay",
+   "id": 8,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder8/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "options": {},
+   "requests": [
+    ["https://api.beatleader.com/score/8?fallbackToRedirect=true"]
+   ]
+  },
+  {
+   "name": "other replays",
+   "id": 9,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://api.beatleader.xyz/otherreplays/9.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder9/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "options": {},
+   "requests": [
+    ["https://api.beatleader.com/score/9?fallbackToRedirect=true"],
+    ["https://cdn.maps.beatleader.com/folder9/Standard/ExpertPlus.dat"],
+    ["https://cdn.maps.beatleader.com/folder9/info.dat"]
+   ]
+  },
+  {
+   "name": "difficulty by value",
+   "id": 10,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/10.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"VerticalStandard\",\"value\":3},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder10/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "options": {},
+   "requests": [
+    ["https://api.beatleader.com/score/10?fallbackToRedirect=true"],
+    ["https://cdn.replays.beatleader.com/10.bsor","bytes=0-303"],
+    ["https://cdn.replays.beatleader.com/10.bsor","bytes=83012-88102"],
+    ["https://cdn.replays.beatleader.com/10.bsor","bytes=304-83103"],
+    ["https://cdn.maps.beatleader.com/folder10/Standard/Normal.dat"],
+    ["https://cdn.maps.beatleader.com/folder10/info.dat"]
+   ]
+  },
+  {
+   "name": "no folder",
+   "id": 11,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/11.bsor\",\"offsets\":{\"frames\":300,\"notes\":83105,\"customData\":88104},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":null}}",
+   "options": {},
+   "requests": [
+    ["https://api.beatleader.com/score/11?fallbackToRedirect=true"],
+    ["https://cdn.replays.beatleader.com/11.bsor","bytes=0-303"],
+    ["https://cdn.replays.beatleader.com/11.bsor","bytes=83012-88102"],
+    ["https://cdn.replays.beatleader.com/11.bsor","bytes=304-83103"]
+   ]
+  },
+  {
+   "name": "no frames",
+   "id": 12,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/12.bsor\",\"offsets\":{\"frames\":300,\"notes\":305},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder12/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "options": {
+    "first": true
+   },
+   "requests": [
+    ["https://api.beatleader.com/score/12?fallbackToRedirect=true"],
+    ["https://cdn.replays.beatleader.com/12.bsor","bytes=0-303"],
+    ["https://cdn.replays.beatleader.com/12.bsor","bytes=304-"],
+    ["https://cdn.maps.beatleader.com/folder12/Standard/ExpertPlus.dat"],
+    ["https://cdn.maps.beatleader.com/folder12/info.dat"]
+   ]
+  },
+  {
+   "name": "one frame",
+   "id": 13,
+   "body": "{\"id\":123,\"playerId\":\"7\",\"player\":{\"name\":\"P\"},\"replay\":\"https://cdn.replays.beatleader.xyz/13.bsor\",\"offsets\":{\"frames\":300,\"notes\":397},\"difficulty\":{\"modeName\":\"Standard\",\"difficultyName\":\"ExpertPlus\",\"value\":9,\"duration\":120},\"song\":{\"hash\":\"ABCDEF0123456789ABCDEF0123456789ABCDEF01\",\"mapFolderUrl\":\"https://cdn.maps.beatleader.com/folder13/\",\"name\":\"Song\",\"mapper\":\"Mapper\"}}",
+   "options": {},
+   "requests": [
+    ["https://api.beatleader.com/score/13?fallbackToRedirect=true"],
+    ["https://cdn.replays.beatleader.com/13.bsor","bytes=0-303"],
+    ["https://cdn.replays.beatleader.com/13.bsor","bytes=304-"],
+    ["https://cdn.replays.beatleader.com/13.bsor","bytes=304-395"],
+    ["https://cdn.maps.beatleader.com/folder13/Standard/ExpertPlus.dat"],
+    ["https://cdn.maps.beatleader.com/folder13/info.dat"]
+   ]
+  },
+  {
+   "name": "failed",
+   "id": 14,
+   "body": "null",
+   "options": {},
+   "requests": [
+    ["https://api.beatleader.com/score/14?fallbackToRedirect=true"]
+   ]
+  }
+ ],
+ "framesUntil": [
+  {
+   "data": {
+    "offsets": {"frames":300,"notes":83105},
+    "difficulty": {"duration":120}
+   },
+   "until": 20,
+   "bytes": 14536
+  },
+  {
+   "data": {
+    "offsets": {"frames":300,"notes":83105},
+    "difficulty": {"duration":120}
+   },
+   "until": 0,
+   "bytes": 736
+  },
+  {
+   "data": {
+    "offsets": {"frames":300,"notes":83105},
+    "difficulty": {"duration":120}
+   },
+   "until": -3,
+   "bytes": 92
+  },
+  {
+   "data": {
+    "offsets": {"frames":300,"notes":83105},
+    "difficulty": {"duration":120}
+   },
+   "until": 2.37,
+   "bytes": 2392
+  },
+  {
+   "data": {
+    "offsets": {"frames":300,"notes":3680305},
+    "difficulty": {"duration":300}
+   },
+   "until": 90,
+   "bytes": 524216
+  },
+  {
+   "data": {
+    "offsets": {"frames":300,"notes":83105},
+    "difficulty": {"duration":0}
+   },
+   "until": 9,
+   "bytes": 110400
+  },
+  {
+   "data": {
+    "offsets": {"frames":300,"notes":83105}
+   },
+   "until": 9,
+   "bytes": 110400
+  },
+  {
+   "data": {
+    "offsets": {"frames":300,"notes":304},
+    "difficulty": {"duration":120}
+   },
+   "until": 5,
+   "bytes": 66240
+  },
+  {
+   "data": {
+    "offsets": {"frames":300,"notes":301},
+    "difficulty": {"duration":120}
+   },
+   "until": 5,
+   "bytes": 66240
+  },
+  {
+   "data": {},
+   "until": 9,
+   "bytes": 138000
+  },
+  {
+   "data": null,
+   "until": 9,
+   "bytes": 138000
+  },
+  {
+   "data": {
+    "offsets": {"frames":100,"notes":749},
+    "difficulty": {"duration":3.3}
+   },
+   "until": 1.1,
+   "bytes": 460
+  },
+  {
+   "data": {
+    "offsets": {"frames":300,"notes":828305},
+    "difficulty": {"duration":100}
+   },
+   "until": 20,
+   "bytes": 173880
+  },
+  {
+   "data": {
+    "offsets": {"frames":300,"notes":828305},
+    "difficulty": {"duration":100}
+   },
+   "until": 90,
+   "bytes": 524216
+  },
+  {
+   "data": {
+    "offsets": {"frames":300,"notes":828305}
+   },
+   "until": 9,
+   "bytes": 110400
+  }
+ ],
+ "playerScore": [
+  {
+   "name": "hash: found",
+   "args": {
+    "id": null,
+    "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+    "playerID": "76561198",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "context": "general"
+   },
+   "answers": [
+    ["/\\/score\\/general\\//",{"status":200,"body":{"id":99}}]
+   ],
+   "failed": null,
+   "loaded": "99",
+   "status": ["score"],
+   "requests": [
+    ["https://api.beatleader.com/score/general/76561198/ABCDEF0123456789ABCDEF0123456789ABCDEF01/ExpertPlus/Standard"]
+   ]
+  },
+  {
+   "name": "hash: string id",
+   "args": {
+    "id": null,
+    "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+    "playerID": "76561198",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "context": "general"
+   },
+   "answers": [
+    ["/\\/score\\/general\\//",{"status":200,"body":{"id":"98"}}]
+   ],
+   "failed": null,
+   "loaded": "98",
+   "status": ["score"],
+   "requests": [
+    ["https://api.beatleader.com/score/general/76561198/ABCDEF0123456789ABCDEF0123456789ABCDEF01/ExpertPlus/Standard"]
+   ]
+  },
+  {
+   "name": "hash: 404",
+   "args": {
+    "id": null,
+    "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+    "playerID": "76561198",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "context": "general"
+   },
+   "answers": [
+    ["/\\/score\\/general\\//",{"status":404}]
+   ],
+   "failed": "No ExpertPlus Standard score of player 76561198 on this map.",
+   "loaded": null,
+   "status": ["score"],
+   "requests": [
+    ["https://api.beatleader.com/score/general/76561198/ABCDEF0123456789ABCDEF0123456789ABCDEF01/ExpertPlus/Standard"]
+   ]
+  },
+  {
+   "name": "hash: no id",
+   "args": {
+    "id": null,
+    "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+    "playerID": "76561198",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "context": "general"
+   },
+   "answers": [
+    ["/\\/score\\/general\\//",{"status":200,"body":{}}]
+   ],
+   "failed": "No ExpertPlus Standard score of player 76561198 on this map.",
+   "loaded": null,
+   "status": ["score"],
+   "requests": [
+    ["https://api.beatleader.com/score/general/76561198/ABCDEF0123456789ABCDEF0123456789ABCDEF01/ExpertPlus/Standard"]
+   ]
+  },
+  {
+   "name": "hash: not JSON",
+   "args": {
+    "id": null,
+    "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+    "playerID": "76561198",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "context": "general"
+   },
+   "answers": [
+    ["/\\/score\\/general\\//",{"status":200,"body":"oops"}]
+   ],
+   "failed": "No ExpertPlus Standard score of player 76561198 on this map.",
+   "loaded": null,
+   "status": ["score"],
+   "requests": [
+    ["https://api.beatleader.com/score/general/76561198/ABCDEF0123456789ABCDEF0123456789ABCDEF01/ExpertPlus/Standard"]
+   ]
+  },
+  {
+   "name": "hash: network",
+   "args": {
+    "id": null,
+    "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+    "playerID": "76561198",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "context": "general"
+   },
+   "answers": [
+    ["/\\/score\\/general\\//","throw"]
+   ],
+   "failed": "score: Failed to fetch",
+   "loaded": null,
+   "status": ["score"],
+   "requests": [
+    ["https://api.beatleader.com/score/general/76561198/ABCDEF0123456789ABCDEF0123456789ABCDEF01/ExpertPlus/Standard"]
+   ]
+  },
+  {
+   "name": "encoded parts",
+   "args": {
+    "id": null,
+    "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+    "playerID": "a b/c",
+    "difficulty": "Expert+",
+    "mode": "One Saber",
+    "context": "no mods"
+   },
+   "answers": [
+    ["/\\/score\\//",{"status":200,"body":{"id":5}}]
+   ],
+   "failed": null,
+   "loaded": "5",
+   "status": ["score"],
+   "requests": [
+    ["https://api.beatleader.com/score/no%20mods/a%20b%2Fc/ABCDEF0123456789ABCDEF0123456789ABCDEF01/Expert%2B/One%20Saber"]
+   ]
+  },
+  {
+   "name": "key: found",
+   "args": {
+    "id": "1a2b",
+    "hash": null,
+    "playerID": "76561198",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "context": "general"
+   },
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/id\\//",{"status":200,"body":{"versions":[{"hash":"AbCdEf0123456789ABCDEF0123456789abcdef01"}]}}],
+    ["/\\/score\\//",{"status":200,"body":{"id":77}}]
+   ],
+   "failed": null,
+   "loaded": "77",
+   "status": ["score"],
+   "requests": [
+    ["https://api.beatsaver.com/maps/id/1a2b"],
+    ["https://api.beatleader.com/score/general/76561198/AbCdEf0123456789ABCDEF0123456789abcdef01/ExpertPlus/Standard"]
+   ]
+  },
+  {
+   "name": "key: 404",
+   "args": {
+    "id": "1a2b",
+    "hash": null,
+    "playerID": "76561198",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "context": "general"
+   },
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/id\\//",{"status":404}]
+   ],
+   "failed": "No BeatSaver map with the key 1a2b.",
+   "loaded": null,
+   "status": ["score"],
+   "requests": [
+    ["https://api.beatsaver.com/maps/id/1a2b"]
+   ]
+  },
+  {
+   "name": "key: no versions",
+   "args": {
+    "id": "zz",
+    "hash": null,
+    "playerID": "76561198",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "context": "general"
+   },
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/id\\//",{"status":200,"body":{"versions":[]}}]
+   ],
+   "failed": "No BeatSaver map with the key zz.",
+   "loaded": null,
+   "status": ["score"],
+   "requests": [
+    ["https://api.beatsaver.com/maps/id/zz"]
+   ]
+  },
+  {
+   "name": "key: no hash",
+   "args": {
+    "id": "zz",
+    "hash": null,
+    "playerID": "76561198",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "context": "general"
+   },
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/id\\//",{"status":200,"body":{"versions":[{}]}}]
+   ],
+   "failed": "No BeatSaver map with the key zz.",
+   "loaded": null,
+   "status": ["score"],
+   "requests": [
+    ["https://api.beatsaver.com/maps/id/zz"]
+   ]
+  },
+  {
+   "name": "key: encoded",
+   "args": {
+    "id": "a/b c",
+    "hash": null,
+    "playerID": "76561198",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "context": "general"
+   },
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/id\\//",{"status":404}]
+   ],
+   "failed": "No BeatSaver map with the key a/b c.",
+   "loaded": null,
+   "status": ["score"],
+   "requests": [
+    ["https://api.beatsaver.com/maps/id/a%2Fb%20c"]
+   ]
+  }
+ ],
+ "preview": [
+  {
+   "name": "leaderboard",
+   "source": {
+    "leaderboard": "lb1"
+   },
+   "options": {},
+   "answers": [
+    ["/\\/leaderboard\\//",{"status":200,"body":{"song":{"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","mapFolderUrl":"https://cdn.maps.beatleader.com/folder/","name":"Song","mapper":"Mapper","difficulties":[{"modeName":"Standard","difficultyName":"Hard"},{"modeName":"Standard","difficultyName":"ExpertPlus"},{"modeName":"OneSaber","difficultyName":"Expert"}]},"difficulty":{"difficultyName":"Hard","modeName":"Standard"}}}]
+   ],
+   "failed": null,
+   "status": ["leaderboard"],
+   "preview": {
+    "mode": "Standard",
+    "difficulty": "Hard",
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "sets": [{"characteristic":"Standard","difficulties":[{"difficulty":"Hard","rank":5,"label":null},{"difficulty":"ExpertPlus","rank":9,"label":null}]},{"characteristic":"OneSaber","difficulties":[{"difficulty":"Expert","rank":7,"label":null}]}],
+    "chosen": {"characteristic":"Standard","difficulty":"Hard","requested":true}
+   },
+   "played": ["Standard","Hard"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "info": {
+    "song": "Song",
+    "mapper": "Mapper",
+    "difficulty": "Hard",
+    "mode": "Standard",
+    "preview": true,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01"
+   },
+   "resolved": {
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "difficulty": "Hard",
+    "mode": "Standard"
+   },
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":"https://cdn.maps.beatleader.com/folder/","mode":"Standard","difficulty":"Hard"}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/leaderboard/lb1?page=1&count=1"]
+   ]
+  },
+  {
+   "name": "leaderboard: options kept",
+   "source": {
+    "leaderboard": "lb1"
+   },
+   "options": {
+    "mode": "OneSaber",
+    "difficulty": "Expert"
+   },
+   "answers": [
+    ["/\\/leaderboard\\//",{"status":200,"body":{"song":{"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","mapFolderUrl":"https://cdn.maps.beatleader.com/folder/","name":"Song","mapper":"Mapper","difficulties":[{"modeName":"Standard","difficultyName":"Hard"},{"modeName":"Standard","difficultyName":"ExpertPlus"},{"modeName":"OneSaber","difficultyName":"Expert"}]},"difficulty":{"difficultyName":"Hard","modeName":"Standard"}}}]
+   ],
+   "failed": null,
+   "status": ["leaderboard"],
+   "preview": {
+    "mode": "OneSaber",
+    "difficulty": "Expert",
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "sets": [{"characteristic":"Standard","difficulties":[{"difficulty":"Hard","rank":5,"label":null},{"difficulty":"ExpertPlus","rank":9,"label":null}]},{"characteristic":"OneSaber","difficulties":[{"difficulty":"Expert","rank":7,"label":null}]}],
+    "chosen": {"characteristic":"OneSaber","difficulty":"Expert","requested":true}
+   },
+   "played": ["OneSaber","Expert"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "info": {
+    "song": "Song",
+    "mapper": "Mapper",
+    "difficulty": "Expert",
+    "mode": "OneSaber",
+    "preview": true,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01"
+   },
+   "resolved": {
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "difficulty": "Expert",
+    "mode": "OneSaber"
+   },
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":"https://cdn.maps.beatleader.com/folder/","mode":"OneSaber","difficulty":"Expert"}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/leaderboard/lb1?page=1&count=1"]
+   ]
+  },
+  {
+   "name": "leaderboard: mode only",
+   "source": {
+    "leaderboard": "lb1"
+   },
+   "options": {
+    "mode": "OneSaber"
+   },
+   "answers": [
+    ["/\\/leaderboard\\//",{"status":200,"body":{"song":{"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","mapFolderUrl":"https://cdn.maps.beatleader.com/folder/","name":"Song","mapper":"Mapper","difficulties":[{"modeName":"Standard","difficultyName":"Hard"},{"modeName":"Standard","difficultyName":"ExpertPlus"},{"modeName":"OneSaber","difficultyName":"Expert"}]},"difficulty":{"difficultyName":"Hard","modeName":"Standard"}}}]
+   ],
+   "failed": null,
+   "status": ["leaderboard"],
+   "preview": {
+    "mode": "Standard",
+    "difficulty": "Hard",
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "sets": [{"characteristic":"Standard","difficulties":[{"difficulty":"Hard","rank":5,"label":null},{"difficulty":"ExpertPlus","rank":9,"label":null}]},{"characteristic":"OneSaber","difficulties":[{"difficulty":"Expert","rank":7,"label":null}]}],
+    "chosen": {"characteristic":"Standard","difficulty":"Hard","requested":true}
+   },
+   "played": ["Standard","Hard"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "info": {
+    "song": "Song",
+    "mapper": "Mapper",
+    "difficulty": "Hard",
+    "mode": "Standard",
+    "preview": true,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01"
+   },
+   "resolved": {
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "difficulty": "Hard",
+    "mode": "Standard"
+   },
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":"https://cdn.maps.beatleader.com/folder/","mode":"Standard","difficulty":"Hard"}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/leaderboard/lb1?page=1&count=1"]
+   ]
+  },
+  {
+   "name": "leaderboard: no difficulty",
+   "source": {
+    "leaderboard": "lb1"
+   },
+   "options": {},
+   "answers": [
+    ["/\\/leaderboard\\//",{"status":200,"body":{"song":{"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","mapFolderUrl":"https://cdn.maps.beatleader.com/folder/","name":"Song","mapper":"Mapper","difficulties":[{"modeName":"Standard","difficultyName":"Hard"},{"modeName":"Standard","difficultyName":"ExpertPlus"},{"modeName":"OneSaber","difficultyName":"Expert"}]},"difficulty":null}}]
+   ],
+   "failed": null,
+   "status": ["leaderboard"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "sets": [{"characteristic":"Standard","difficulties":[{"difficulty":"Hard","rank":5,"label":null},{"difficulty":"ExpertPlus","rank":9,"label":null}]},{"characteristic":"OneSaber","difficulties":[{"difficulty":"Expert","rank":7,"label":null}]}],
+    "chosen": {"characteristic":"Standard","difficulty":"ExpertPlus","requested":false}
+   },
+   "played": ["Standard","ExpertPlus"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "info": {
+    "song": "Song",
+    "mapper": "Mapper",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "preview": true,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01"
+   },
+   "resolved": {
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard"
+   },
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":"https://cdn.maps.beatleader.com/folder/","mode":"Standard","difficulty":"ExpertPlus"}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/leaderboard/lb1?page=1&count=1"]
+   ]
+  },
+  {
+   "name": "leaderboard: no folder field",
+   "source": {
+    "leaderboard": "lb2"
+   },
+   "options": {},
+   "answers": [
+    ["/\\/leaderboard\\//",{"status":200,"body":{"song":{"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","name":"S"}}}]
+   ],
+   "failed": null,
+   "status": ["leaderboard"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "info": {
+    "song": "S",
+    "preview": true,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01"
+   },
+   "resolved": {
+    "hash": "abcdef0123456789abcdef0123456789abcdef01"
+   },
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":{"undefined":true},"mode":"","difficulty":""}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/leaderboard/lb2?page=1&count=1"],
+    ["https://api.beatsaver.com/maps/hash/ABCDEF0123456789ABCDEF0123456789ABCDEF01"]
+   ]
+  },
+  {
+   "name": "leaderboard: null folder",
+   "source": {
+    "leaderboard": "lb2"
+   },
+   "options": {},
+   "answers": [
+    ["/\\/leaderboard\\//",{"status":200,"body":{"song":{"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","mapFolderUrl":null}}}]
+   ],
+   "failed": null,
+   "status": ["leaderboard"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "info": {
+    "preview": true,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01"
+   },
+   "resolved": {
+    "hash": "abcdef0123456789abcdef0123456789abcdef01"
+   },
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":null,"mode":"","difficulty":""}
+   ],
+   "requests": [
+    ["https://api.beatleader.com/leaderboard/lb2?page=1&count=1"],
+    ["https://api.beatsaver.com/maps/hash/ABCDEF0123456789ABCDEF0123456789ABCDEF01"]
+   ]
+  },
+  {
+   "name": "leaderboard: empty difficulties",
+   "source": {
+    "leaderboard": "lb3"
+   },
+   "options": {},
+   "answers": [
+    ["/\\/leaderboard\\//",{"status":200,"body":{"song":{"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","mapFolderUrl":"https://cdn.maps.beatleader.com/folder/","name":"Song","mapper":"Mapper","difficulties":[]},"difficulty":{"difficultyName":"Hard","modeName":"Standard"}}}]
+   ],
+   "failed": "This map has no playable difficulty.",
+   "status": ["leaderboard"],
+   "preview": {
+    "mode": "Standard",
+    "difficulty": "Hard",
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "info": null,
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://api.beatleader.com/leaderboard/lb3?page=1&count=1"]
+   ]
+  },
+  {
+   "name": "leaderboard: 404",
+   "source": {
+    "leaderboard": "nope"
+   },
+   "options": {},
+   "answers": [
+    ["/\\/leaderboard\\//",{"status":404}]
+   ],
+   "failed": "No BeatLeader leaderboard nope.",
+   "status": ["leaderboard"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": null,
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://api.beatleader.com/leaderboard/nope?page=1&count=1"]
+   ]
+  },
+  {
+   "name": "leaderboard: 500",
+   "source": {
+    "leaderboard": "nope"
+   },
+   "options": {},
+   "answers": [
+    ["/\\/leaderboard\\//",{"status":500,"body":"{\"song\":{}}"}]
+   ],
+   "failed": "No BeatLeader leaderboard nope.",
+   "status": ["leaderboard"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": null,
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://api.beatleader.com/leaderboard/nope?page=1&count=1"]
+   ]
+  },
+  {
+   "name": "leaderboard: not JSON",
+   "source": {
+    "leaderboard": "x"
+   },
+   "options": {},
+   "answers": [
+    ["/\\/leaderboard\\//",{"status":200,"body":"<html>"}]
+   ],
+   "failed": "No BeatLeader leaderboard x.",
+   "status": ["leaderboard"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": null,
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://api.beatleader.com/leaderboard/x?page=1&count=1"]
+   ]
+  },
+  {
+   "name": "leaderboard: no song",
+   "source": {
+    "leaderboard": "x"
+   },
+   "options": {},
+   "answers": [
+    ["/\\/leaderboard\\//",{"status":200,"body":{"difficulty":{}}}]
+   ],
+   "failed": "The leaderboard did not load.",
+   "status": ["leaderboard"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": null,
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://api.beatleader.com/leaderboard/x?page=1&count=1"]
+   ]
+  },
+  {
+   "name": "leaderboard: encoded id",
+   "source": {
+    "leaderboard": "a b/c?d"
+   },
+   "options": {},
+   "answers": [
+    ["/\\/leaderboard\\//",{"status":404}]
+   ],
+   "failed": "No BeatLeader leaderboard a b/c?d.",
+   "status": ["leaderboard"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": null,
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://api.beatleader.com/leaderboard/a%20b%2Fc%3Fd?page=1&count=1"]
+   ]
+  },
+  {
+   "name": "leaderboard: network",
+   "source": {
+    "leaderboard": "x"
+   },
+   "options": {},
+   "answers": [
+    ["/\\/leaderboard\\//","throw"]
+   ],
+   "failed": "This map does not play: Failed to fetch.",
+   "status": ["leaderboard"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": null,
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://api.beatleader.com/leaderboard/x?page=1&count=1"]
+   ]
+  },
+  {
+   "name": "key",
+   "source": {
+    "key": "1a2b"
+   },
+   "options": {},
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/id\\//",{"status":200,"body":{"metadata":{"songName":"BS Song","levelAuthorName":"BS Mapper"},"versions":[{"hash":"abcdef0123456789abcdef0123456789abcdef01","diffs":[{"characteristic":"Standard","difficulty":"Expert","label":"Hmm"},{"characteristic":"Standard","difficulty":"ExpertPlus"},{"characteristic":"Lawless","difficulty":"Easy","label":""}]}]}}]
+   ],
+   "failed": null,
+   "status": ["BeatSaver"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "sets": [{"characteristic":"Standard","difficulties":[{"difficulty":"Expert","rank":7,"label":"Hmm"},{"difficulty":"ExpertPlus","rank":9,"label":null}]},{"characteristic":"Lawless","difficulties":[{"difficulty":"Easy","rank":1,"label":null}]}],
+    "chosen": {"characteristic":"Standard","difficulty":"ExpertPlus","requested":false}
+   },
+   "played": ["Standard","ExpertPlus"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "info": {
+    "song": "BS Song",
+    "mapper": "BS Mapper",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "preview": true,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01"
+   },
+   "resolved": null,
+   "maps": [
+    {"hash":"abcdef0123456789abcdef0123456789abcdef01","folder":{"undefined":true},"mode":"Standard","difficulty":"ExpertPlus"}
+   ],
+   "requests": [
+    ["https://api.beatsaver.com/maps/id/1a2b"]
+   ]
+  },
+  {
+   "name": "key: requested",
+   "source": {
+    "key": "1a2b"
+   },
+   "options": {
+    "mode": "Standard",
+    "difficulty": "expert"
+   },
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/id\\//",{"status":200,"body":{"metadata":{"songName":"BS Song","levelAuthorName":"BS Mapper"},"versions":[{"hash":"abcdef0123456789abcdef0123456789abcdef01","diffs":[{"characteristic":"Standard","difficulty":"Expert","label":"Hmm"},{"characteristic":"Standard","difficulty":"ExpertPlus"},{"characteristic":"Lawless","difficulty":"Easy","label":""}]}]}}]
+   ],
+   "failed": null,
+   "status": ["BeatSaver"],
+   "preview": {
+    "mode": "Standard",
+    "difficulty": "expert",
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "sets": [{"characteristic":"Standard","difficulties":[{"difficulty":"Expert","rank":7,"label":"Hmm"},{"difficulty":"ExpertPlus","rank":9,"label":null}]},{"characteristic":"Lawless","difficulties":[{"difficulty":"Easy","rank":1,"label":null}]}],
+    "chosen": {"characteristic":"Standard","difficulty":"Expert","requested":true}
+   },
+   "played": ["Standard","Expert"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "info": {
+    "song": "BS Song",
+    "mapper": "BS Mapper",
+    "difficulty": "Expert",
+    "mode": "Standard",
+    "preview": true,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01"
+   },
+   "resolved": null,
+   "maps": [
+    {"hash":"abcdef0123456789abcdef0123456789abcdef01","folder":{"undefined":true},"mode":"Standard","difficulty":"Expert"}
+   ],
+   "requests": [
+    ["https://api.beatsaver.com/maps/id/1a2b"]
+   ]
+  },
+  {
+   "name": "key: 404",
+   "source": {
+    "key": "zz"
+   },
+   "options": {},
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/id\\//",{"status":404}]
+   ],
+   "failed": "No BeatSaver map with the key zz.",
+   "status": ["BeatSaver"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": null,
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/id/zz"]
+   ]
+  },
+  {
+   "name": "key: 500",
+   "source": {
+    "key": "zz"
+   },
+   "options": {},
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/id\\//",{"status":500}]
+   ],
+   "failed": "BeatSaver did not answer for the key zz (500).",
+   "status": ["BeatSaver"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": null,
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/id/zz"]
+   ]
+  },
+  {
+   "name": "key: no versions",
+   "source": {
+    "key": "zz"
+   },
+   "options": {},
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/id\\//",{"status":200,"body":{"versions":[]}}]
+   ],
+   "failed": "BeatSaver did not answer for the key zz (200).",
+   "status": ["BeatSaver"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": null,
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/id/zz"]
+   ]
+  },
+  {
+   "name": "key: not JSON",
+   "source": {
+    "key": "zz"
+   },
+   "options": {},
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/id\\//",{"status":200,"body":"x"}]
+   ],
+   "failed": "BeatSaver did not answer for the key zz (200).",
+   "status": ["BeatSaver"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": null,
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/id/zz"]
+   ]
+  },
+  {
+   "name": "key: network",
+   "source": {
+    "key": "zz"
+   },
+   "options": {},
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/id\\//","throw"]
+   ],
+   "failed": "This map does not play: Failed to fetch.",
+   "status": ["BeatSaver"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": null,
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/id/zz"]
+   ]
+  },
+  {
+   "name": "key: encoded",
+   "source": {
+    "key": "a b"
+   },
+   "options": {},
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/id\\//",{"status":404}]
+   ],
+   "failed": "No BeatSaver map with the key a b.",
+   "status": ["BeatSaver"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": null,
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/id/a%20b"]
+   ]
+  },
+  {
+   "name": "hash: BeatSaver has it",
+   "source": {
+    "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01"
+   },
+   "options": {},
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/hash\\//",{"status":200,"body":{"metadata":{"songName":"BS Song","levelAuthorName":"BS Mapper"},"versions":[{"hash":"abcdef0123456789abcdef0123456789abcdef01","diffs":[{"characteristic":"Standard","difficulty":"Expert","label":"Hmm"},{"characteristic":"Standard","difficulty":"ExpertPlus"},{"characteristic":"Lawless","difficulty":"Easy","label":""}]}]}}]
+   ],
+   "failed": null,
+   "status": [],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "sets": [{"characteristic":"Standard","difficulties":[{"difficulty":"Expert","rank":7,"label":"Hmm"},{"difficulty":"ExpertPlus","rank":9,"label":null}]},{"characteristic":"Lawless","difficulties":[{"difficulty":"Easy","rank":1,"label":null}]}],
+    "chosen": {"characteristic":"Standard","difficulty":"ExpertPlus","requested":false}
+   },
+   "played": ["Standard","ExpertPlus"],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "info": {
+    "song": "BS Song",
+    "mapper": "BS Mapper",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "preview": true,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01"
+   },
+   "resolved": null,
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":{"undefined":true},"mode":"Standard","difficulty":"ExpertPlus"}
+   ],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/ABCDEF0123456789ABCDEF0123456789ABCDEF01"]
+   ]
+  },
+  {
+   "name": "hash: another version",
+   "source": {
+    "hash": "1111110123456789ABCDEF0123456789ABCDEF01"
+   },
+   "options": {},
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/hash\\//",{"status":200,"body":{"metadata":{"songName":"BS Song","levelAuthorName":"BS Mapper"},"versions":[{"hash":"abcdef0123456789abcdef0123456789abcdef01","diffs":[{"characteristic":"Standard","difficulty":"Expert","label":"Hmm"},{"characteristic":"Standard","difficulty":"ExpertPlus"},{"characteristic":"Lawless","difficulty":"Easy","label":""}]}]}}]
+   ],
+   "failed": null,
+   "status": [],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": "1111110123456789abcdef0123456789abcdef01",
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": "1111110123456789abcdef0123456789abcdef01",
+   "info": {
+    "preview": true,
+    "hash": "1111110123456789abcdef0123456789abcdef01"
+   },
+   "resolved": null,
+   "maps": [
+    {"hash":"1111110123456789ABCDEF0123456789ABCDEF01","folder":{"undefined":true},"mode":"","difficulty":""}
+   ],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/1111110123456789ABCDEF0123456789ABCDEF01"]
+   ]
+  },
+  {
+   "name": "hash: 404",
+   "source": {
+    "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01"
+   },
+   "options": {},
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/hash\\//",{"status":404}]
+   ],
+   "failed": null,
+   "status": [],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "info": {
+    "preview": true,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01"
+   },
+   "resolved": null,
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":{"undefined":true},"mode":"","difficulty":""}
+   ],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/ABCDEF0123456789ABCDEF0123456789ABCDEF01"]
+   ]
+  },
+  {
+   "name": "hash: network",
+   "source": {
+    "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01"
+   },
+   "options": {
+    "mode": "Standard",
+    "difficulty": "Hard"
+   },
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/hash\\//","throw"]
+   ],
+   "failed": null,
+   "status": [],
+   "preview": {
+    "mode": "Standard",
+    "difficulty": "Hard",
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": "abcdef0123456789abcdef0123456789abcdef01",
+   "info": {
+    "preview": true,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01"
+   },
+   "resolved": null,
+   "maps": [
+    {"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","folder":{"undefined":true},"mode":"","difficulty":""}
+   ],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/ABCDEF0123456789ABCDEF0123456789ABCDEF01"]
+   ]
+  },
+  {
+   "name": "zip: network",
+   "source": {
+    "zip": "https://example.com/maps/a.zip"
+   },
+   "options": {},
+   "answers": [
+    ["example.com","throw"]
+   ],
+   "failed": "The browser could not download the zip from example.com: its server does not let other sites download it (CORS), or it is unreachable. Download the zip and drop it here.",
+   "status": ["map zip"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": {
+    "song": "",
+    "preview": true
+   },
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://example.com/maps/a.zip"]
+   ]
+  },
+  {
+   "name": "zip: network, no host",
+   "source": {
+    "zip": "not a url"
+   },
+   "options": {},
+   "answers": [
+    ["not","throw"]
+   ],
+   "failed": "The browser could not download the zip from not a url: its server does not let other sites download it (CORS), or it is unreachable. Download the zip and drop it here.",
+   "status": ["map zip"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": {
+    "song": "",
+    "preview": true
+   },
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["not a url"]
+   ]
+  },
+  {
+   "name": "zip: 404",
+   "source": {
+    "zip": "https://example.com/a.zip"
+   },
+   "options": {},
+   "answers": [
+    ["example.com",{"status":404}]
+   ],
+   "failed": "The zip link answered 404 (not found).",
+   "status": ["map zip"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": {
+    "song": "",
+    "preview": true
+   },
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://example.com/a.zip"]
+   ]
+  },
+  {
+   "name": "zip: 500",
+   "source": {
+    "zip": "https://example.com/a.zip"
+   },
+   "options": {},
+   "answers": [
+    ["example.com",{"status":500}]
+   ],
+   "failed": "The zip link answered 500.",
+   "status": ["map zip"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": {
+    "song": "",
+    "preview": true
+   },
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://example.com/a.zip"]
+   ]
+  },
+  {
+   "name": "zip: discord link",
+   "source": {
+    "zip": "https://cdn.discordapp.com/attachments/1/2/a.zip"
+   },
+   "options": {},
+   "answers": [
+    ["beatleader.pro",{"status":403}]
+   ],
+   "failed": "The zip link answered 403.",
+   "status": ["map zip"],
+   "preview": {
+    "mode": null,
+    "difficulty": null,
+    "hash": null,
+    "sets": null,
+    "chosen": null
+   },
+   "played": [null,null],
+   "mapHash": null,
+   "info": {
+    "song": "",
+    "preview": true
+   },
+   "resolved": null,
+   "maps": [],
+   "requests": [
+    ["https://discord.beatleader.pro/1/2/a.zip"]
+   ]
+  }
+ ],
+ "map": [
+  {
+   "name": "folder",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": "https://cdn.maps.beatleader.com/folder/",
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [],
+   "requests": [],
+   "folders": ["https://cdn.maps.beatleader.com/folder/"],
+   "zips": [],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "folder fails: zips, current first",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": "https://cdn.maps.beatleader.com/folder/",
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/hash\\//",{"status":200,"body":{"versions":[{"hash":"abcdef0123456789abcdef0123456789abcdef01","downloadURL":"https://beatsaver.com/cdn/x.zip"}]}}]
+   ],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": ["https://cdn.maps.beatleader.com/folder/"],
+   "zips": [
+    ["https://beatsaver.com/cdn/x.zip",["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "current is another version: last",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/hash\\//",{"status":200,"body":{"versions":[{"hash":"ffffff0123456789abcdef0123456789abcdef01","downloadURL":"https://beatsaver.com/cdn/x.zip"}]}}]
+   ],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://beatsaver.com/cdn/x.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "current upper case",
+   "hash": "abcdef0123456789abcdef0123456789abcdef01",
+   "folder": null,
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/hash\\//",{"status":200,"body":{"versions":[{"hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01","downloadURL":"https://beatsaver.com/cdn/x.zip"}]}}]
+   ],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://beatsaver.com/cdn/x.zip",["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "versions 404",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/hash\\//",{"status":404}]
+   ],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "versions without hash",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/hash\\//",{"status":200,"body":{"versions":[{"downloadURL":"https://x/y.zip"}]}}]
+   ],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "versions empty",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [
+    ["/beatsaver\\.com\\/maps\\/hash\\//",{"status":200,"body":{"versions":[]}}]
+   ],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "unknown folder: looked up",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": {
+    "undefined": true
+   },
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [
+    ["/\\/map\\/hash\\//",{"status":200,"body":{"mapFolderUrl":"https://cdn.maps.beatleader.com/looked/"}}]
+   ],
+   "requests": [
+    ["https://api.beatleader.com/map/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": ["https://cdn.maps.beatleader.com/looked/"],
+   "zips": [],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "unknown folder: lookup empty",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": {
+    "undefined": true
+   },
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [
+    ["/\\/map\\/hash\\//",{"status":200,"body":{"mapFolderUrl":""}}]
+   ],
+   "requests": [
+    ["https://api.beatleader.com/map/hash/abcdef0123456789abcdef0123456789abcdef01"],
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "unknown folder: lookup 404",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": {
+    "undefined": true
+   },
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [
+    ["/\\/map\\/hash\\//",{"status":404}]
+   ],
+   "requests": [
+    ["https://api.beatleader.com/map/hash/abcdef0123456789abcdef0123456789abcdef01"],
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "unknown folder: lookup null",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": {
+    "undefined": true
+   },
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [
+    ["/\\/map\\/hash\\//",{"status":200,"body":"null"}]
+   ],
+   "requests": [
+    ["https://api.beatleader.com/map/hash/abcdef0123456789abcdef0123456789abcdef01"],
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "unknown folder: lookup fails",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": {
+    "undefined": true
+   },
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [
+    ["/\\/map\\/hash\\//","throw"]
+   ],
+   "requests": [
+    ["https://api.beatleader.com/map/hash/abcdef0123456789abcdef0123456789abcdef01"],
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "no mirror: looked up, not used",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": {
+    "undefined": true
+   },
+   "mirror": false,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [
+    ["/\\/map\\/hash\\//",{"status":200,"body":{"mapFolderUrl":"https://cdn.maps.beatleader.com/folder/"}}]
+   ],
+   "requests": [
+    ["https://api.beatleader.com/map/hash/abcdef0123456789abcdef0123456789abcdef01"],
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "no mirror: folder known",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": "https://cdn.maps.beatleader.com/folder/",
+   "mirror": false,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "empty folder",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": "",
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "WIP hash",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01ABC",
+   "folder": null,
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "custom_level_",
+   "hash": "custom_level_ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "short hash",
+   "hash": "AbC123",
+   "folder": null,
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [],
+   "requests": [],
+   "folders": [],
+   "zips": [
+    ["https://cdn.songs.beatleader.xyz/AbC123.zip",[]]
+   ],
+   "coverZips": ["https://cdn.songs.beatleader.xyz/AbC123.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "short hash: folder",
+   "hash": "AbC123",
+   "folder": "https://cdn.maps.beatleader.com/folder/",
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [],
+   "requests": [],
+   "folders": ["https://cdn.maps.beatleader.com/folder/"],
+   "zips": [],
+   "coverZips": ["https://cdn.songs.beatleader.xyz/AbC123.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "short hash: folder, no mirror",
+   "hash": "AbC123",
+   "folder": "https://cdn.maps.beatleader.com/folder/",
+   "mirror": false,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [],
+   "requests": [],
+   "folders": [],
+   "zips": [
+    ["https://cdn.songs.beatleader.xyz/AbC123.zip",[]]
+   ],
+   "coverZips": ["https://cdn.songs.beatleader.xyz/AbC123.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "short hash: unknown folder",
+   "hash": "abc",
+   "folder": {
+    "undefined": true
+   },
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [],
+   "requests": [],
+   "folders": [],
+   "zips": [
+    ["https://cdn.songs.beatleader.xyz/abc.zip",[]]
+   ],
+   "coverZips": ["https://cdn.songs.beatleader.xyz/abc.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "39 characters",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF0",
+   "folder": {
+    "undefined": true
+   },
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": null,
+   "answers": [],
+   "requests": [],
+   "folders": [],
+   "zips": [
+    ["https://cdn.songs.beatleader.xyz/ABCDEF0123456789ABCDEF0123456789ABCDEF0.zip",[]]
+   ],
+   "coverZips": ["https://cdn.songs.beatleader.xyz/ABCDEF0123456789ABCDEF0123456789ABCDEF0.zip"],
+   "finds": [],
+   "failed": null,
+   "status": []
+  },
+  {
+   "name": "replay: not found",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": {
+    "name": "Error",
+    "message": "Map was not found"
+   },
+   "answers": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": "map: Error: Map was not found",
+   "status": []
+  },
+  {
+   "name": "replay: player error",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": {
+    "thrown": "Difficulty file missing"
+   },
+   "answers": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": "map: Difficulty file missing",
+   "status": []
+  },
+  {
+   "name": "replay: network error",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": false,
+   "customLevels": null,
+   "error": {
+    "name": "TypeError",
+    "message": "network error"
+   },
+   "answers": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": "map: TypeError: network error",
+   "status": []
+  },
+  {
+   "name": "preview: not found",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": true,
+   "customLevels": null,
+   "error": {
+    "name": "Error",
+    "message": "Map was not found"
+   },
+   "answers": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": "No map with the hash abcdef0123456789abcdef0123456789abcdef01 on BeatLeader or BeatSaver.",
+   "status": []
+  },
+  {
+   "name": "preview: Not Found in a player error",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": true,
+   "customLevels": null,
+   "error": {
+    "thrown": "Info.dat NOT FOUND in the zip"
+   },
+   "answers": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": "No map with the hash abcdef0123456789abcdef0123456789abcdef01 on BeatLeader or BeatSaver.",
+   "status": []
+  },
+  {
+   "name": "preview: player error",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": true,
+   "customLevels": null,
+   "error": {
+    "thrown": "The map has no notes"
+   },
+   "answers": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": "This map does not play: The map has no notes.",
+   "status": []
+  },
+  {
+   "name": "preview: full stop",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": true,
+   "customLevels": null,
+   "error": {
+    "name": "Error",
+    "message": "This zip holds no map (no Info.dat)."
+   },
+   "answers": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": "This zip holds no map (no Info.dat).",
+   "status": []
+  },
+  {
+   "name": "preview: question mark",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": true,
+   "customLevels": null,
+   "error": {
+    "thrown": "What?"
+   },
+   "answers": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [],
+   "failed": "What?",
+   "status": []
+  },
+  {
+   "name": "preview: short hash not found",
+   "hash": "Abc",
+   "folder": null,
+   "mirror": true,
+   "preview": true,
+   "customLevels": null,
+   "error": {
+    "name": "Error",
+    "message": "Map was not found"
+   },
+   "answers": [],
+   "requests": [],
+   "folders": [],
+   "zips": [
+    ["https://cdn.songs.beatleader.xyz/Abc.zip",[]]
+   ],
+   "coverZips": ["https://cdn.songs.beatleader.xyz/Abc.zip"],
+   "finds": [],
+   "failed": "No map with the hash abc on BeatLeader or BeatSaver.",
+   "status": []
+  },
+  {
+   "name": "CustomLevels: searched in vain",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": false,
+   "customLevels": {
+    "attempted": true
+   },
+   "error": {
+    "name": "Error",
+    "message": "Map was not found"
+   },
+   "answers": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [
+    ["abcdef0123456789abcdef0123456789abcdef01",false],
+    ["abcdef0123456789abcdef0123456789abcdef01",true]
+   ],
+   "failed": "Map was not found in saved CustomLevels folder. Drop the replay with its map zip",
+   "status": []
+  },
+  {
+   "name": "CustomLevels: not searched",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": false,
+   "customLevels": {
+    "attempted": false
+   },
+   "error": {
+    "name": "Error",
+    "message": "Map was not found"
+   },
+   "answers": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [
+    ["abcdef0123456789abcdef0123456789abcdef01",false],
+    ["abcdef0123456789abcdef0123456789abcdef01",true]
+   ],
+   "failed": "map: Error: Map was not found",
+   "status": []
+  },
+  {
+   "name": "CustomLevels: preview searched in vain",
+   "hash": "ABCDEF0123456789ABCDEF0123456789ABCDEF01",
+   "folder": null,
+   "mirror": true,
+   "preview": true,
+   "customLevels": {
+    "attempted": true
+   },
+   "error": {
+    "name": "Error",
+    "message": "Map was not found"
+   },
+   "answers": [],
+   "requests": [
+    ["https://api.beatsaver.com/maps/hash/abcdef0123456789abcdef0123456789abcdef01"]
+   ],
+   "folders": [],
+   "zips": [
+    ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip",["https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]]
+   ],
+   "coverZips": ["https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip","https://cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"],
+   "finds": [
+    ["abcdef0123456789abcdef0123456789abcdef01",false],
+    ["abcdef0123456789abcdef0123456789abcdef01",true]
+   ],
+   "failed": "Map was not found in saved CustomLevels folder. Drop the replay with its map zip",
+   "status": []
+  },
+  {
+   "name": "CustomLevels: short hash",
+   "hash": "abc",
+   "folder": null,
+   "mirror": true,
+   "preview": false,
+   "customLevels": {
+    "attempted": true
+   },
+   "error": {
+    "name": "Error",
+    "message": "Map was not found"
+   },
+   "answers": [],
+   "requests": [],
+   "folders": [],
+   "zips": [
+    ["https://cdn.songs.beatleader.xyz/abc.zip",[]]
+   ],
+   "coverZips": ["https://cdn.songs.beatleader.xyz/abc.zip"],
+   "finds": [],
+   "failed": "map: Error: Map was not found",
+   "status": []
+  }
+ ],
+ "stream": [
+  {
+   "name": "known, custom data",
+   "url": "https://cdn.replays.beatleader.com/s.bsor",
+   "offsets": {
+    "frames": 300,
+    "notes": 4905,
+    "customData": 6905
+   },
+   "framesEnd": 4904,
+   "whole": false,
+   "requests": [
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=0-303"],
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=304-4903"],
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=4812-6903"],
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=6904-"]
+   ],
+   "calls": [
+    ["replay_last_frame",92],
+    ["replay_tail",2000],
+    ["replay_custom_data",3000]
+   ],
+   "failed": null
+  },
+  {
+   "name": "known, no custom data",
+   "url": "https://cdn.replays.beatleader.com/s.bsor",
+   "offsets": {
+    "frames": 300,
+    "notes": 4905
+   },
+   "framesEnd": 4904,
+   "whole": false,
+   "requests": [
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=0-303"],
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=304-4903"],
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=4812-"]
+   ],
+   "calls": [
+    ["replay_last_frame",92],
+    ["replay_tail",5000]
+   ],
+   "failed": null
+  },
+  {
+   "name": "known, one frame",
+   "url": "https://cdn.replays.beatleader.com/s.bsor",
+   "offsets": {
+    "frames": 300,
+    "notes": 397
+   },
+   "framesEnd": 396,
+   "whole": false,
+   "requests": [
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=0-303"],
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=304-395"],
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=304-"]
+   ],
+   "calls": [
+    ["replay_last_frame",92],
+    ["replay_tail",5000]
+   ],
+   "failed": null
+  },
+  {
+   "name": "known, no frames",
+   "url": "https://cdn.replays.beatleader.com/s.bsor",
+   "offsets": {
+    "frames": 300,
+    "notes": 305
+   },
+   "framesEnd": 304,
+   "whole": false,
+   "requests": [
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=0-303"],
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=304-"]
+   ],
+   "calls": [
+    ["replay_tail",5000]
+   ],
+   "failed": null
+  },
+  {
+   "name": "unknown layout",
+   "url": "https://cdn.replays.beatleader.com/s.bsor",
+   "offsets": null,
+   "framesEnd": 4904,
+   "whole": false,
+   "requests": [
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=0-8191"],
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=304-4903"],
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=4812-"]
+   ],
+   "calls": [
+    ["replay_last_frame",92],
+    ["replay_tail",5000]
+   ],
+   "failed": null
+  },
+  {
+   "name": "whole",
+   "url": "https://cdn.replays.beatleader.com/s.bsor",
+   "offsets": {
+    "frames": 300,
+    "notes": 4905
+   },
+   "framesEnd": 4904,
+   "whole": true,
+   "requests": [
+    ["https://cdn.replays.beatleader.com/s.bsor"]
+   ],
+   "calls": [],
+   "failed": null
+  },
+  {
+   "name": "other replays",
+   "url": "https://api.beatleader.com/otherreplays/5.bsor",
+   "offsets": {
+    "frames": 300,
+    "notes": 4905
+   },
+   "framesEnd": 4904,
+   "whole": false,
+   "requests": [
+    ["https://api.beatleader.com/otherreplays/5.bsor","credentials"]
+   ],
+   "calls": [],
+   "failed": null
+  },
+  {
+   "name": "offsets mismatch: whole",
+   "url": "https://cdn.replays.beatleader.com/s.bsor",
+   "offsets": {
+    "frames": 300,
+    "notes": 4997
+   },
+   "framesEnd": 4904,
+   "whole": false,
+   "requests": [
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=0-303"],
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=304-4995"],
+    ["https://cdn.replays.beatleader.com/s.bsor","bytes=4904-"],
+    ["https://cdn.replays.beatleader.com/s.bsor"]
+   ],
+   "calls": [],
+   "failed": null
+  }
+ ],
+ "readyAt": [
+  {
+   "start": 0,
+   "now": null,
+   "at": 5
+  },
+  {
+   "start": 30,
+   "now": null,
+   "at": 35
+  },
+  {
+   "start": 30,
+   "now": 12,
+   "at": 35
+  },
+  {
+   "start": 30,
+   "now": 45.5,
+   "at": 50.5
+  },
+  {
+   "start": 0,
+   "now": 0.1,
+   "at": 5.1
+  },
+  {
+   "start": -1,
+   "now": null,
+   "at": 4
+  }
+ ],
+ "delayLabels": [
+  [0,"0.00s"],
+  [0.125,"0.13s"],
+  [-0.125,"-0.13s"],
+  [0.005,"0.01s"],
+  [0.015,"0.01s"],
+  [1,"1.00s"],
+  [-1,"-1.00s"],
+  [0.335,"0.34s"],
+  [1e-7,"0.00s"],
+  [-0.001,"-0.00s"],
+  [0.30000000000000004,"0.30s"],
+  [0.25,"0.25s"],
+  [-0.995,"-0.99s"],
+  [0.994999,"0.99s"],
+  [0.0025,"0.00s"],
+  [0,"0.00s"]
+ ]
+}

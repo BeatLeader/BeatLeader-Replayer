@@ -2,6 +2,7 @@
 //! frame after a live phase that played).
 
 use bsr_shell_core::json::Json;
+use bsr_shell_core::loading::MapFolder;
 use bsr_shell_live::channel::{recording_map, same_recording_map};
 use bsr_shell_live::menu::menu_map;
 use serde_json::json;
@@ -157,7 +158,7 @@ impl App {
                             .filter(|f| !f.is_empty())
                             .map(str::to_owned)
                     })
-                    .map(Some);
+                    .map_or(MapFolder::Unknown, MapFolder::Url);
                 let spec = LiveMap {
                     hash,
                     mode,

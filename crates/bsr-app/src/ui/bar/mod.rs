@@ -6,7 +6,7 @@ mod popover;
 mod time;
 
 use bsr_shell_core::settings::Settings;
-use bsr_shell_play::settings_apply::{step_volume, volume_levels};
+use bsr_shell_core::volume::{step_volume, volume_icon, volume_levels, VolumeIcon, VolumeKey};
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke};
 
 pub use popover::Popover;
@@ -14,8 +14,8 @@ pub(in crate::ui) use popover::{popup_bottom, popup_host_bottom};
 
 use crate::ui::icons::Icon;
 use crate::ui::style::{self, font, rgba, Weight};
-use crate::ui::widgets::{self, bar_button, ellipsize, play_button, round_to_step, text_width};
-use crate::ui::{glass, settings::Tab, Action, Ui, View, VolumeKey};
+use crate::ui::widgets::{self, bar_button, ellipsize, play_button, text_width};
+use crate::ui::{glass, settings::Tab, Action, Ui, View};
 use middle::RowEdges;
 
 const SPEED_WHEEL_STEP: f64 = 0.05;
@@ -90,13 +90,11 @@ fn wheel_events(ui: &egui::Ui) -> Vec<egui::Vec2> {
     })
 }
 
-fn volume_icon(master: f64) -> Icon {
-    if master <= 0.001 {
-        Icon::VolumeMute
-    } else if master < 0.4 {
-        Icon::VolumeDown
-    } else {
-        Icon::VolumeUp
+fn volume_button_icon(master: f64) -> Icon {
+    match volume_icon(master) {
+        VolumeIcon::Mute => Icon::VolumeMute,
+        VolumeIcon::Down => Icon::VolumeDown,
+        VolumeIcon::Up => Icon::VolumeUp,
     }
 }
 
@@ -344,7 +342,7 @@ impl Ui {
             ui,
             row,
             rx,
-            volume_icon(master),
+            volume_button_icon(master),
             "volume",
             self.popover == Some(Popover::Volume),
             "Volume",
@@ -378,14 +376,8 @@ impl Ui {
         actions: &mut Vec<Action>,
     ) -> Rect {
         let label_font = font(13.0, Weight::Semibold);
-        let modifier = crate::app::speed::speed_modifier(view.speed);
-        let label = modifier.map_or_else(
-            || format!("{}x", round_to_step(view.speed, 0.0001)),
-            |m| m.0.to_owned(),
-        );
-        let slowed = view
-            .slowed
-            .map(|s| format!(" → {}x", bsr_shell_core::number::js_number(s)));
+        let label = view.speed_texts.button.clone();
+        let slowed = (!view.slowed.is_empty()).then(|| format!(" → {}", view.slowed));
         let slowed_font = font(11.0, Weight::Regular);
         let slowed_w = slowed
             .as_ref()
@@ -394,11 +386,7 @@ impl Ui {
         let speed_rect = Rect::from_min_size(pos2(*rx - w, row.cy - 20.0), vec2(w, 40.0));
         *rx -= w + 4.0;
         let open = self.popover == Some(Popover::Speed);
-        let tip = format!(
-            "Replay speed: {}{}x (- / +)",
-            modifier.map_or(String::new(), |m| format!("{}, ", m.1)),
-            round_to_step(view.speed, 0.0001)
-        );
+        let tip = view.speed_texts.title.clone();
         let response = ui
             .interact(speed_rect, Id::unique("speed"), Sense::CLICK)
             .on_hover_text(tip);

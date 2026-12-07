@@ -3,16 +3,17 @@
 use std::collections::HashMap;
 use std::sync::Arc;
 
+use bsr_shell_core::json::Json;
+use bsr_shell_core::loading::{is_other_replay, Score};
 use bsr_shell_core::sources;
+use bsr_shell_library::leaderboard::{self, ScoreRow};
 use serde::Deserialize;
 use serde_json::json;
 
 use super::{image_host_allowed, App};
-use crate::net::uri::encode_component;
 use crate::net::{json, Cache, Reply};
 use crate::ui::mapview::{LbRow, LbState, MapViewUi};
 
-const PAGE_SIZE: u32 = 10;
 const KEEP_MS: f64 = 5.0 * 60_000.0;
 
 enum BoardId {
@@ -52,84 +53,40 @@ struct BoardReply {
     id: Option<String>,
 }
 
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct PageReply {
-    #[serde(deserialize_with = "json::list")]
-    scores: Vec<BoardScore>,
-    #[serde(deserialize_with = "json::number")]
-    plays: f64,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct BoardScore {
-    #[serde(deserialize_with = "json::text")]
-    id: String,
-    #[serde(deserialize_with = "json::opt_u64")]
-    rank: Option<u64>,
-    #[serde(deserialize_with = "json::object")]
-    player: BoardPlayer,
-    #[serde(deserialize_with = "json::text")]
-    country: String,
-    #[serde(deserialize_with = "json::number")]
-    accuracy: f64,
-    #[serde(deserialize_with = "json::number")]
-    pp: f64,
-    #[serde(deserialize_with = "json::text")]
-    modifiers: String,
-    #[serde(rename = "fullCombo", deserialize_with = "json::flag")]
-    full_combo: bool,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct BoardPlayer {
-    #[serde(deserialize_with = "json::text")]
-    name: String,
-    #[serde(deserialize_with = "json::text")]
-    avatar: String,
-    #[serde(deserialize_with = "json::text")]
-    country: String,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct ScoreReply {
-    #[serde(deserialize_with = "json::opt_string")]
-    replay: Option<String>,
-}
-
-impl BoardScore {
-    fn row(self) -> LbRow {
-        let country = if self.player.country.is_empty() {
-            self.country
-        } else {
-            self.player.country
-        };
-        LbRow {
-            id: self.id,
-            rank: self.rank.unwrap_or(0),
-            name: self.player.name,
-            avatar_url: self.player.avatar,
-            avatar: None,
-            country,
-            accuracy: self.accuracy,
-            pp: self.pp,
-            modifiers: self.modifiers,
-            fc: self.full_combo,
-        }
+/// A leaderboard page's score as its row shows it (bsr-shell-library's leaderboard).
+fn row(score: ScoreRow) -> LbRow {
+    LbRow {
+        id: match &score.id {
+            Json::Null => String::new(),
+            id => id.to_js_string(),
+        },
+        rank: score
+            .rank
+            .as_f64()
+            .filter(|r| *r > 0.0)
+            .map_or(0, |r| r as u64),
+        name: score.name,
+        avatar_url: score.avatar,
+        avatar: None,
+        country: score.country,
+        accuracy: score.accuracy,
+        pp: score.pp,
+        modifiers: score.modifiers,
+        fc: score.fc,
     }
+}
+
+fn shell_json(bytes: &[u8]) -> Option<Json> {
+    bsr_shell_core::json::parse(std::str::from_utf8(bytes).ok()?).ok()
 }
 
 impl App {
     fn request_board_id(&mut self, hash: &str, difficulty: &str, mode: &str) {
-        let url = format!(
-            "{}/leaderboard/{}/{}/{}",
+        let url = leaderboard::board_id_url(
             sources::api_url("replayx.beatleader.com"),
-            encode_component(hash),
-            encode_component(difficulty),
-            encode_component(mode)
+            hash,
+            difficulty,
+            mode,
         );
         let key = format!("{hash}|{difficulty}|{mode}");
         let request = self.net.get(&url, Cache::Mutable, false);
@@ -192,10 +149,7 @@ impl App {
             .iter()
             .any(|(_, r)| matches!(r, Request::Page(i, p) if *i == id && *p == page));
         if !fresh && !page_asked {
-            let url = format!(
-                "{api}/leaderboard/{}?page={page}&count={PAGE_SIZE}",
-                encode_component(&id)
-            );
+            let url = leaderboard::board_page_url(api, &id, page, leaderboard::PAGE_SIZE);
             let request = self.net.get(&url, Cache::Mutable, false);
             self.leaderboards
                 .requests
@@ -236,11 +190,10 @@ impl App {
                 self.leaderboards.ids.insert(key, (now, state));
             }
             Request::Page(id, page) => {
-                let state = match bytes.and_then(|b| json::parse::<PageReply>(b)) {
-                    Some(scores) => {
-                        let rows: Vec<LbRow> =
-                            scores.scores.into_iter().map(BoardScore::row).collect();
-                        let pages = ((scores.plays / PAGE_SIZE as f64).ceil() as u32).max(1);
+                let state = match bytes.and_then(|b| shell_json(b)) {
+                    Some(reply) => {
+                        let (scores, pages) = leaderboard::board_page(&reply);
+                        let rows: Vec<LbRow> = scores.into_iter().map(row).collect();
                         for row in &rows {
                             self.want_avatar(&row.avatar_url);
                         }
@@ -260,10 +213,10 @@ impl App {
             Request::Score(id) => {
                 // Then the replay's file, into the disk cache the switch reads.
                 let replay = bytes
-                    .and_then(|b| json::parse::<ScoreReply>(b))
-                    .and_then(|score| score.replay)
-                    .map(|r| sources::replace_cdn_url(&r, "replayx.beatleader.com"));
-                if let Some(url) = replay.filter(|u| !u.is_empty()) {
+                    .and_then(|b| shell_json(b))
+                    .and_then(|answer| Score::read(&answer, "replayx.beatleader.com").ok())
+                    .map(|score| score.replay);
+                if let Some(url) = replay.filter(|u| !u.is_empty() && !is_other_replay(u)) {
                     let request = self.net.get(&url, Cache::Immutable, false);
                     self.leaderboards.requests.push((request, Request::Replay));
                     self.event("prefetch", json!({"score": id, "replay": url}));

@@ -139,7 +139,7 @@ bsr-format  bsr-game  bsr-pack  bsr-engine (+ its `vivify` converter feature nat
     the settings defaults compared by a node script against the app's `--dump-settings`.
   - **Built (Native 1, 11-20):** query.rs (tests/query.rs = query-tests.mjs's cases, ported), sources.rs and
     hitplan.rs (tests/fixtures.rs against tests/fixtures/js.json, which tools/shell-fixtures.mjs computes from
-    web/net.js and web/hitsounds.js's own code; `--check` tells when the JS changed). Next: settings.rs /
+    site/src/app/net.js and site/src/app/hitsounds.js's own code; `--check` tells when the JS changed). Next: settings.rs /
     settings_apply.rs, songclock.rs, camera.rs (Native 2).
   - **Built (Native 2, 11-20):** json.rs (JSON as JavaScript holds it: ordered keys with array indices first, exact
     number parsing, JSON.stringify's text, parseFloat / parseInt / toFixed / ToUint32), settings.rs, settings_apply.rs,
@@ -179,7 +179,7 @@ bsr-format  bsr-game  bsr-pack  bsr-engine (+ its `vivify` converter feature nat
 3. Rewrite bsr-web lib.rs as the wrapper (CRLF kept) and add bsr-player to its Cargo.toml. Add bsr-player, bsr-shell
    and bsr-app to the workspace members (one line in the shared Cargo.toml).
 4. Check, on the tree with only the move:
-   - `cargo check --release --target wasm32-unknown-unknown -p bsr-web`, and a wasm-pack build: web\pkg's size moves a
+   - `cargo check --release --target wasm32-unknown-unknown -p bsr-web`, and a wasm-pack build: site\src\app\pkg's size moves a
      few KB at most, and the JS bindings are the same (a `diff` of bsr_web.d.ts);
    - the five-crate tests (bsr-player replaces bsr-web in that list), bsr-engine with and without `--features vivify`,
      and a new native test: `load_replay` of a catalog pair through bsr-player into an offscreen texture;
@@ -556,7 +556,7 @@ Sizes are Rust lines (S < 500, M 500-1,500, L 1,500-3,000, XL > 3,000); the web 
 | 11 | The Hit scores tab and the HitScoreVisualizer visual editor | hit-scores-ui.js 819, hsv-editor.js 1,185, hsv-builder.js 396, hsv-render2d.js 145 | egui | ~3,000, XL |
 | 12 | Cinema | cinema.js 965 | bsr-shell + native video (2.8) | its own round, XL |
 | - | Not ported: the overlay mode (the website's iframe) | overlay.js 680, overlay-host.js 408 | - | - |
-| - | Replaced by the platform services | song.js, streamed-song.js, media-capture.js, oggdec.js, pack.js, pack-worker.js, early.js, net.js | section 2 | - |
+| - | Replaced by the platform services | song.js, streamed-song.js, media-capture.js, vorbis.ts, pack.js, pack-worker.js, early.js, net.js | section 2 | - |
 
 Row 1 comes first after milestone 1 because frames vs the page in the normal view need the HUD and the hit scores.
 Full parity is roughly 18-20k Rust lines, against the web UI's ~23k lines of JS and CSS.
@@ -761,7 +761,7 @@ the M1 rows of 3.4, small and solid rather than wide.
   clipboard: egui-winit without its clipboard feature keeps its own in-process string, so Ctrl+V first copies the
   system clipboard into it and the UI's copies go to the system clipboard (raw user32 calls in platform.rs).
 - **The look (3.3)**: ui.css's tokens (style.rs); Segoe UI regular / semibold / bold from C:\Windows\Fonts at run time;
-  the page's icons read from web/icons.js at build time (icons.rs: its PATHS markup parsed, the path data flattened,
+  the page's icons read from site/src/app/icons.js at build time (icons.rs: its PATHS markup parsed, the path data flattened,
   each icon rasterized at its pixel size with 4 x 4 samples per pixel: nonzero fills, round-capped strokes), so the
   JS stays the one source. The controls are drawn with egui's painter after ui.css (widgets.rs): the bar buttons, the
   play / pause morph of three capsules (320 ms, the --ease curve), the range sliders, the gradient switches, the
@@ -774,10 +774,10 @@ the M1 rows of 3.4, small and solid rather than wide.
     person, fullscreen; the timeline on its top edge (the track, the played part, the knob and a time label while
     hovered; click / drag seeks); the controls hide 3 s after the last pointer activity while playing, the cursor with
     them; "Open" top left (the page's Home);
-  - the open box (start.js's card): Replays / Maps, the field with the live hint (what the text names, start.js
-    describe; a local path is accepted in both tabs), Open, the folder button (the system's folder dialog on its own
-    thread); shown by itself while nothing is loaded, over the dimmed scene otherwise (Ctrl+O, Esc / a click outside
-    closes it);
+  - the open box (the page's start page island, site/src/islands/start): Replays / Maps, the field with the live hint
+    (what the text names, queries.ts describeReplay / describeMap; a local path is accepted in both tabs), Open, the
+    folder button (the system's folder dialog on its own thread); shown by itself while nothing is loaded, over the
+    dimmed scene otherwise (Ctrl+O, Esc / a click outside closes it);
   - the settings panel (minimal): Map view (in a preview: Auto-cut / Pass-through, Reload on save), Camera (Free camera
     / First person, Left / Center / Right, Save / Restore, Saved camera as default, the first-person FOV and
     smoothing), Audio (music, hit sounds, sound delay, the hit sound and the bad cut sound, pitch compensation and its
@@ -814,10 +814,12 @@ the M1 rows of 3.4, small and solid rather than wide.
 ## 11. The HUD, the hit scores and the next UI rows (Native 4, 11-20)
 
 The proofs and numbers: docs/Progress.md "Native 4".
-- **The settings' drift guard**: bsr-shell tests/drift.rs reads web/settings.js as source text (defaults(), its
+- **The settings' drift guard**: bsr-shell tests/drift.rs reads site/src/app/settings.js as source text (defaults(), its
   spreads, GAME_SETTINGS, UNITS, REMOVED, UNSUPPORTED) and fails `cargo test -p bsr-shell` by name when a page setting
   has no counterpart in settings.rs (or a default or the order differs, or a literal it can't read appears), without
-  waiting for the fixtures; `node tools/shell-fixtures.mjs --check` stays the other half (the JS behaviour).
+  waiting for the fixtures; `node tools/shell-fixtures.mjs --check` stays the other half (the JS behaviour). Gone since
+  the page runs bsr-shell-core's settings through the boot package (site/src/app/pkg-boot): one implementation, its
+  contract the frozen js-shell.json and js-boot.json (bsr-shell-core tests/boot.rs).
 - **UI row 1, the in-world HUD and the hit scores** (bsr-shell, platform-neutral; the JS the reference through
   tests/fixtures/js-hud.json, bit for bit):
   - hud.rs = hud.js's world part (the Teko-Bold MSDF layout as A-Frame's, the items, the fade-in, the ring's animation,
@@ -825,6 +827,8 @@ The proofs and numbers: docs/Progress.md "Native 4".
   - hit_scores.rs = hit-scores.js (the game's, the JS player's and a HitScoreVisualizer config's looks, the curves,
     the sprites, the golf context) + arrow-glyphs.js + hit-scores-ui.js resolve's choice; tmp_text.rs = tmp-text.js
     (TextMesh Pro's layout with its rich text); hsv.rs = hsv-config.js (loading, migration, validation, judging, picks).
+    Since 12-06 the page runs hsv.rs itself: crates/bsr-web hsv.rs in the engine package, site/src/app/hsv-config.js its thin
+    module; js-hud.json's and js-hsv.json's hsv-config sections are frozen.
   - V8's Math.cos / sin are fdlibm's: the ports call `libm` (musl's, the same kernels; already in the lock) and V8's
     own Math.hypot algorithm, so the layouts match the page's doubles to the last bit.
   - The app (bsr-app overlay.rs): the page's assets embedded at build time (web/assets/fonts, web/assets/hitscores),
@@ -842,13 +846,15 @@ The proofs and numbers: docs/Progress.md "Native 4".
     next note's point), the markers (the page's icons, each type behind its setting) small on the track at rest and at
     their accuracy on the graph, the hover label (time, the next note's accuracy, the markers under it); the map view's
     editor bookmarks (ticks in their colours, names in one row, a click seeks). Not yet: the map view's spectrogram.
-  - the settings panel's tabs from web/index.html at startup (ui/panes.rs, as icons.rs reads icons.js): every tab's
-    rows (switches, ranges, selects, colours; the Player tab's jump rows by the jump type) beside the hand-built Map
-    view / Camera / Audio tabs; settings without a native feature yet are left out (panes.rs NATIVE_LATER, with what
-    each waits for); Cinema and Files have no native rows yet; the Hit scores tab adds the look (the four built-ins).
-  - the start page's trending lists (ui/start.rs, start.js): under the open box, the tab's list from the BeatLeader
-    API (fetched once per five minutes), covers from the BeatLeader / BeatSaver CDNs only; a click opens the score or
-    the map's preview.
+  - the settings panel's tabs from shared/settings-panel.json, the file the page renders its panel from
+    (ui/settings/panes, serde; as icons.rs reads shared/icons.json): every tab's rows (switches, ranges, selects,
+    colours; the Player tab's jump rows by the jump type) beside the hand-built Map view / Camera / Audio tabs, the
+    file's specials as the app's own widgets; settings without a native feature yet are left out (panes NATIVE_LATER,
+    with what each waits for); Cinema and Files have no native rows yet; the Hit scores tab adds the look (the four
+    built-ins).
+  - the start page's trending lists (ui/start.rs, site/src/islands/start): under the open box, the tab's list from the
+    BeatLeader API (fetched once per five minutes), covers from the BeatLeader / BeatSaver CDNs only; a click opens the
+    score or the map's preview.
 
 ## 12. The map view's tools, the CJK fallback, My maps, extras (Native 5, 11-21)
 
@@ -1144,10 +1150,11 @@ The proofs and numbers: docs/Progress.md "Native 9".
 - **Images**: GIF too (BeatLeader's animated avatars): the player chip / card play its frames by their delays, as the
   page's <img> (at most 200 frames, 128 px).
 - **The hand-built tabs** (ui/panes.rs hand_built, ui/mod.rs special): Map view, Camera and Audio are the page's panes
-  read from index.html like the other tabs, with their own widgets (Item::Special) at their places: the notes' Auto-cut
-  / Pass-through, the folder line and My maps…, the camera mode and presets, the volume mixer. Every row of the page's
-  panes shows (the upright rows by Force look upright: Item::Row `when`), and panel.js's section Reset (selects last;
-  the mixer's keys as KEY_ALIAS). The hit sound's Custom choice stays out (no file picker yet).
+  read from shared/settings-panel.json like the other tabs, with their own widgets (Item::Special, the file's specials)
+  at their places: the notes' Auto-cut / Pass-through, the folder line and My maps…, the camera mode and presets, the
+  volume mixer. Every row of the page's panes shows (the upright rows by Force look upright: Item::Row `when`), and
+  panel.js's section Reset (selects last; the mixer's keys as KEY_ALIAS). The hit sound's Custom choice stays out (no
+  file picker yet).
 - **The Chroma tab** only on a Chroma map (viewer.js session: required / suggested / legacy lighting); the Chroma and
   Cinema tabs leave for Graphics on other maps and come back on the next such map (ui.js setChromaMap / setCinemaMap).
 - **Colour presets** (colors.js): the Preset row (‹ select ›) over web/assets/color-schemes.json (embedded); a choice
@@ -1250,13 +1257,13 @@ session (clicks at --ui-rects' places, keybd_event keys, the system's media keys
 in front).
 - **Colors tab** (panes.rs: the tab read with its own widgets at their places; bsr-shell settings_apply profile_unset_shows
   / colors_changed / colors_reset_values / profile_note): "Player's colors" after its hint (#profileColors: the replay
-  player's nine profile keys as the page's .schemeGrid cells, the labels and titles read from index.html; an unset key
+  player's nine profile keys as the page's .schemeGrid cells, labels and titles from settings-panel.json; an unset key
   shows colors.js UNSET_SHOWS dimmed with "(not set)", a set one its × clear; the grid at 0.55 while Apply player's
   settings is off; the note #profileColorsNote as a viewer who is not logged in sees it). A change or a × applies to this
   replay only (Applier.profile, the colours' call again): the save to the profile (PATCH /user) waits on the login.
   "Reset colors" (#resetColors) at the pane's end while a colour differs from its default or a profile key is set: the JS
   colours, the default scheme and the preset 'thefirst' written, the profile unset, every key applied (a null sync).
-- **The start page's file button** (#startFile): the system's dialog with start.js ACCEPT's types (Replays: .bsor,
+- **The start page's file button** (#startFile): the system's dialog with the island's ACCEPT types (Replays: .bsor,
   .bsortemp, .zip, .bplist, several; Maps: .zip), plus "A map's folder (its Info.dat)": a desktop's folder picked by its
   Info.dat. What is chosen opens as main.js openFiles (App::open_files, the drop's rule too): a .bsor with its zip or alone,
   else a .bplist, else a zip's preview, else a map's folder; else the page's "Drop a .bsor replay, a map .zip or a .bplist
@@ -1329,7 +1336,7 @@ in front).
 
 The proofs and numbers: docs/Progress.md "Native 12". Real input in the box's console session (clicks at --ui-rects'
 places only where the window under the point is the app's own, keybd_event keys only while the app is in front).
-- **The environment screenshots** (app_envshots.rs, ui/envbg.rs; env-shots.js, start.js background, main.js
+- **The environment screenshots** (app_envshots.rs, ui/envbg.rs; env-shots.js, islands/start background, main.js
   LoadingBackground, ui.css .startBg / #loadBg): the deployed page's own https://replayx.beatleader.com/assets/env-shots/
   (manifest.json, WebP `large` 1920 x 1080 / `small` ~960) through the app's HTTP client on threads of their own outside
   the request pool (Net::get_aside: a load's requests never wait behind a picture); the manifest asked for only once a
@@ -2350,9 +2357,10 @@ Linux by compile checks; one iPhone 16 (26.0) simulator run.
 ## 29. ReeSabers in the app (Native R1, 12-03)
 
 The design: ReeSabers-Rust docs/Native-Design.md (the user's decisions of 12-03: the module is bundled on every
-platform, loaded in-process, and updated with app releases only). The page is the spec: web/reesabers-ui.js,
+platform, loaded in-process, and updated with app releases only). The page is the spec: site/src/app/reesabers-ui.js,
 reesabers-adapter.js and ext.js loadSetup. The model is bsr-shell reesabers.rs, tested against fixtures made from the
-page's JS (tools/shell-fixtures.mjs, js-reesabers.json). Windows only for now: the Apple and Linux module paths are
+page's JS (tools/shell-fixtures.mjs, js-reesabers.json; the setups' sections frozen since 12-05, when the page
+moved to the crate itself: crates/bsr-reesabers-web -> site/src/app/pkg-reesabers). Windows only for now: the Apple and Linux module paths are
 placeholders.
 - **The module** (app_reesabers.rs):
   - `reesabers.dll` beside the exe, or `--reesabers-module <path>`.

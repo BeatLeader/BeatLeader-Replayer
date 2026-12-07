@@ -3,6 +3,7 @@
 //! it.
 
 use bsr_player::Player;
+use bsr_shell_core::loading::MapFolder;
 use bsr_shell_core::sources;
 use bsr_shell_live::menu::{MenuMap, MENU_DIFFICULTY_FILE};
 use serde_json::Value;
@@ -15,8 +16,7 @@ pub struct LiveMap<'a> {
     pub hash: &'a str,
     pub mode: &'a str,
     pub difficulty: &'a str,
-    /// The mirror's folder when known (Some(None): none).
-    pub folder: Option<Option<String>>,
+    pub folder: MapFolder,
     /// The recording's info as the server summarized it: the replay's names before its own info arrives.
     pub info: Option<Value>,
 }

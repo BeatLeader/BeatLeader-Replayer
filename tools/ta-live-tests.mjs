@@ -1,79 +1,97 @@
-// Exercise the live adapter with the real poses and cuts in the captured TA recording. This verifies ingest, not
-// socket availability: use ta-live-check.mjs with an actively streaming player for that separate check.
+// The TA live view (site/src/app/ta-live.ts) over site/src/app/pkg-tarf with real packets: tools/fixtures/ta-live-start.bin
+// and the 55 of ta-live-captured.bin (start and chunks of a production stream), and hand-built ones. This verifies
+// ingest, not socket availability: use ta-live-check.mjs with an actively streaming player for that separate check.
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
-import {parseTarf} from '../web/tarf.js';
-import {taChunkRecords, taStartInfo, taSocketUrl, TaLiveView} from '../web/ta-live.js';
-import {decode} from '../web/protobuf.js';
-import {TA_LIVE} from '../web/ta-schema.js';
-import {walkSections, playerCalls, readInfo, encodeInfo} from '../web/live-protocol.js';
+import {initSync as initLive} from '../site/src/app/pkg-live/bsr_live_web.js';
+import {initSync as initTarf} from '../site/src/app/pkg-tarf/bsr_tarf_web.js';
 
-const replay = await parseTarf(new Uint8Array(await readFile(new URL('./fixtures/ta-captured.tarf', import.meta.url))));
-const {header} = replay;
-const info = taStartInfo({
-	protocolVersion: 1,
-	player: {playerId: header.player.id, gameVersion: header.player.gameVersion},
-	beatmap: {mapHash: header.map.hash, difficulty: 9, characteristic: header.map.characteristic, modifiers: header.settings.modifiers},
-	replayMetadata: {initialHeight: header.settings.playerHeight, jumpDistance: header.settings.jumpDistance, songSpeed: header.settings.songSpeed},
-}, header.player.id);
-assert.equal(info.hash, replay.info.hash);
-assert.equal(info.gameVersion, replay.info.gameVersion);
-assert.equal(info.difficulty, replay.info.difficulty);
-assert.equal(info.jumpDistance, replay.info.jumpDistance);
-const records = taChunkRecords({events: {
-	poseFrames: replay.frames.map(f => ({...f, timeSeconds: f.time})),
-	noteEvents: replay.events.filter(e => e.note).map(e => ({
-		...e.note.cut, eventType: e.note.kind, timeSeconds: e.timeUs / 1e6,
-		noteId: {...e.note.note, timeSeconds: e.note.note.time},
-	})),
-}});
-assert.equal(records.bytes.length, replay.frames.length * 92);
-for (let i = 0; i < replay.frames.length; i++) {
-	const view = new DataView(records.bytes.buffer, i * 92, 92);
-	assert.equal(view.getFloat32(0, true), Math.fround(replay.frames[i].time));
-	assert.equal(view.getFloat32(12, true), Math.fround(replay.frames[i].head.position.y));
-}
-const actual = playerCalls(records.sections[0], walkSections(records.sections[0]).sections)[0];
-assert.equal(actual.count, 1073);
-const bsorNotes = walkSections(replay.bsor, 5).sections.find(s => s.type === 2);
-const expected = replay.bsor.slice(bsorNotes.start, bsorNotes.end);
-// TA's live schema omits BSOR's speed/type/early-cut flags. The adapter derives those flags; every recorded
-// timestamp, identity and cut float still needs to match the TARF path byte for byte.
-let offset = 5;
-for (const event of replay.events) {
-	if (!event.note) continue;
-	if (event.note.kind === 1 || event.note.kind === 2) {
-		for (const byte of [16, 18, 19]) expected[offset + byte] = records.sections[0][offset + byte];
-		offset += 72;
-	}
-	offset += 16;
-}
-assert.deepEqual(records.sections[0], expected);
-assert.equal(taSocketUrl(header.player.id), `wss://server.tournamentassistant.net:8676/live/u/${header.player.id}`);
+// ta-live.ts's live clock and the BSOR walk are the live package's, its packets the TARF package's (the page fetches both)
+initLive({module: await readFile(new URL('../site/src/app/pkg-live/bsr_live_web_bg.wasm', import.meta.url))});
+initTarf({module: await readFile(new URL('../site/src/app/pkg-tarf/bsr_tarf_web_bg.wasm', import.meta.url))});
+const {taSocketUrl, TaLiveView} = await import('../site/src/app/ta-live.ts');
+const {decodeTaPacket} = await import('../site/src/app/tarf-shell.ts');
+const {walkSections, playerCalls, readInfo, encodeInfo} = await import('../site/src/app/live-shell.ts');
+
+const player = '76561198373666538';
+assert.equal(taSocketUrl(player), `wss://server.tournamentassistant.net:8676/live/u/${player}`);
 assert.equal(taSocketUrl('player one', 'ws://localhost:8676'), 'ws://localhost:8676/live/u/player%20one');
 assert.throws(() => taSocketUrl('player', 'https://example.com'), /ws:/);
-console.log(`ta-live-tests: verified ${replay.frames.length} captured frames and ${actual.count} note records`);
+
+// A view of a stand-in page and player recording what the view feeds the player
+function viewOf(playerId) {
+	const calls = {info: [], frames: 0, frameBytes: 0, sections: [], end: null, recorded: []};
+	const player = {
+		live_info: bytes => calls.info.push(bytes),
+		live_events: bytes => calls.sections.push(bytes),
+		replay_frames: bytes => ((calls.frames++, (calls.frameBytes += bytes.length)), 2),
+		live_end_info: (bytes, completion, failTime) => (calls.end = {bytes, completion, failTime}),
+	};
+	const loader = {player, hooks: {recorded: header => calls.recorded.push(header)}, loadLive: summary => (calls.summary = summary), liveInfo() {}, liveReady() {}, liveEnd() {}};
+	const load = {loader};
+	const view = new TaLiveView({newLoad: open => (open(loader), load), load: () => load, song: {pause() {}}});
+	view.playerId = playerId;
+	const feed = bytes => {
+		const packet = decodeTaPacket(bytes);
+		try {
+			view.packet(packet);
+		} finally {
+			packet.free();
+		}
+	};
+	return {view, calls, feed};
+}
 
 // Captured from the active production stream which exposed the non-BSOR "PC" platform label.
-const livePacket = decode(TA_LIVE, 'ReplayStreamPacket', new Uint8Array(await readFile(new URL('./fixtures/ta-live-start.bin', import.meta.url))));
-assert.equal(livePacket.start.replayMetadata.platform, 'PC');
-const liveInfo = taStartInfo(livePacket.start, livePacket.playerId);
+const startBytes = new Uint8Array(await readFile(new URL('./fixtures/ta-live-start.bin', import.meta.url)));
+const startPacket = decodeTaPacket(startBytes);
+assert.equal(startPacket.kind, 'start');
+assert.equal(startPacket.target, player);
+const start = startPacket.start(player);
+const liveInfo = JSON.parse(start.json);
 assert.equal(liveInfo.platform, 'steam');
-const encoded = encodeInfo(liveInfo);
+const encoded = start.bytes(0, 0);
 const [decoded, used] = readInfo(new DataView(encoded.buffer, encoded.byteOffset, encoded.byteLength), 0);
 assert.equal(used, encoded.length);
-assert.equal(decoded.playerID, livePacket.playerId);
+assert.equal(decoded.playerID, player);
 assert.equal(decoded.playerName, liveInfo.playerName);
 assert.equal(decoded.hash, liveInfo.hash);
+// the live package's struct writer agrees with the TARF package's
+assert.deepEqual([...encodeInfo(liveInfo)], [...encoded]);
+assert.deepEqual(JSON.parse(start.colors), {saberA: {r: 0.7506498098373413, g: 0.6591382622718811, b: 0.37254902720451355, a: 1}, saberB: {r: 0.6666666865348816, g: 0.7254902124404907, b: 0.9372549057006836, a: 1}});
 console.log('ta-live-tests: captured PC start packet consumes exactly one BSOR ReplayInfo');
 
 // TA names its modifiers; BSOR uses BeatLeader's codes. BSOR's speed is the practice speed, which TA streams lack.
 assert.equal(liveInfo.modifiers, 'NF');
 assert.equal(liveInfo.speed, 0);
-const named = taStartInfo({protocolVersion: 1, beatmap: {mapHash: header.map.hash, modifiers: ['FastSong', 'GhostNotes', 'DisappearingArrows', 'Unknown']}, replayMetadata: {songSpeed: 1}}, 'p');
-assert.equal(named.modifiers, 'FS,GN,DA,Unknown');
-assert.equal(named.speed, 0);
-assert.equal(taStartInfo({protocolVersion: 1, beatmap: {mapHash: header.map.hash}, replayMetadata: {modifiers: ['SlowerSong', 'SuperFastSong']}}, 'p').modifiers, 'SS,SF');
+
+// The captured stream through the view: every chunk's frames and sections reach the player.
+const captured = new Uint8Array(await readFile(new URL('./fixtures/ta-live-captured.bin', import.meta.url)));
+const stream = viewOf(player);
+let packets = 0;
+let frames = 0;
+for (let at = 0; at < captured.length; packets++) {
+	const n = new DataView(captured.buffer, captured.byteOffset + at).getUint32(0, true);
+	const bytes = captured.subarray(at + 4, at + 4 + n);
+	const chunk = decodeTaPacket(bytes).chunk();
+	if (chunk) frames += chunk.frameCount;
+	stream.feed(bytes);
+	at += 4 + n;
+}
+assert.equal(packets, 55);
+assert.equal(stream.calls.info.length, 1);
+assert.deepEqual([...stream.calls.info[0]], [...encoded]);
+assert.equal(stream.calls.summary.info.hash, liveInfo.hash);
+assert.equal(stream.calls.recorded.length, 1);
+assert.equal(stream.calls.frames, 54);
+assert.equal(stream.calls.frameBytes, frames * 92);
+assert.equal(frames, 1295);
+const notes = stream.calls.sections.map(s => playerCalls(s, walkSections(s).sections)[0]).filter(c => c.type === 2).reduce((n, c) => n + c.count, 0);
+assert(notes > 0);
+// a number while exact (the page's state as compositor-live-browser-tests.mjs reads it)
+assert.equal(stream.view.sequence, 606);
+assert(stream.view.first > 0);
+console.log(`ta-live-tests: ${packets} captured packets, ${frames} frames and ${notes} note records through the view`);
 
 // Hand-built packets: NaN floats and 64-bit integers beyond 2^53 decode; sequences that share a double stay distinct.
 const u8 = list => Uint8Array.from(list);
@@ -91,9 +109,16 @@ const len = (n, body) => [...varint(n * 8 + 2), ...varint(body.length), ...body]
 const str = (n, text) => len(n, [...new TextEncoder().encode(text)]);
 const float = (n, value) => [...varint(n * 8 + 5), ...new Uint8Array(Float32Array.of(value).buffer)];
 const double = (n, value) => [...varint(n * 8 + 1), ...new Uint8Array(Float64Array.of(value).buffer)];
-const packet = body => decode(TA_LIVE, 'ReplayStreamPacket', u8([...str(1, 'stream'), ...str(3, 'p1'), ...body]));
-const start = packet(len(10, [...int(1, 1), ...len(3, [...str(1, header.map.hash), ...str(7, 'NoFail'), ...str(7, 'SuperFastSong')]), ...int(10, 2n ** 62n)]));
-assert.equal(start.start.serverStartTimeUnixMs, 2n ** 62n);
+const hash = '547697D4B7139C67E9823B7AF6C7F9BC8C31B0EC';
+const packet = body => u8([...str(1, 'stream'), ...str(3, 'p1'), ...body]);
+const startOf = beatmap => JSON.parse(decodeTaPacket(packet(len(10, [...int(1, 1), ...len(3, beatmap)]))).start('p').json);
+assert.equal(startOf([...str(1, hash), ...['FastSong', 'GhostNotes', 'DisappearingArrows', 'Unknown'].flatMap(m => str(7, m))]).modifiers, 'FS,GN,DA,Unknown');
+assert.equal(JSON.parse(decodeTaPacket(packet(len(10, [...int(1, 1), ...len(3, str(1, hash)), ...len(13, [...str(6, 'SlowerSong'), ...str(6, 'SuperFastSong')])]))).start('p').json).modifiers, 'SS,SF');
+assert.throws(() => decodeTaPacket(packet(len(10, [...int(1, 1), ...len(3, str(1, 'abc'))]))).start('p'), /no BeatSaver hash/);
+assert.throws(() => decodeTaPacket(packet(len(10, [...int(1, 2), ...len(3, str(1, hash))]))).start('p'), /unsupported TA live version 2/);
+assert.throws(() => decodeTaPacket(u8([...str(1, 'stream'), ...int(3, 1)])), /wrong protobuf wire type for ReplayStreamPacket.playerId/);
+const start2 = packet(len(10, [...int(1, 1), ...len(3, [...str(1, hash), ...str(7, 'NoFail'), ...str(7, 'SuperFastSong')]), ...int(10, 2n ** 62n)]));
+assert.equal(JSON.parse(decodeTaPacket(start2).start('p1').json).timestamp, String(Math.floor(Number(2n ** 62n) / 1000)));
 const chunk = sequence => packet(len(11, [...len(1, int(1, sequence)), ...len(2, [
 	...len(1, float(5, NaN)), ...len(1, float(5, 1)), ...len(1, float(5, 2)),
 	...len(10, [...int(1, 1), ...float(2, NaN)]),
@@ -104,27 +129,32 @@ const end = packet(len(13, [
 	...len(3, [...int(1, 123), ...double(4, NaN)]),
 	...int(5, 2n ** 63n),
 ]));
-assert(Number.isNaN(end.end.score.accuracy));
-assert.equal(end.end.cursor.sequence, 2n ** 64n - 1n);
-assert.equal(end.end.cursor.songTimeMs, 90_000);
-assert.equal(end.end.cursor.clientTimeUnixMs, -1);
-assert.equal(end.end.chunkCount, 2n ** 63n);
+assert.equal(decodeTaPacket(end).sequence, 2n ** 64n - 1n);
 const sequence = 2n ** 60n + 1n;
 assert.equal(Number(sequence), Number(sequence + 1n));
-const calls = {frames: 0, end: null};
-const player = {live_info() {}, live_events() {}, replay_frames: () => (calls.frames++, 2), live_end_info: (info, completion, failTime) => (calls.end = {completion, failTime})};
-const loader = {player, hooks: {}, loadLive() {}, liveInfo() {}, liveReady() {}, liveEnd() {}};
-const load = {loader};
-const view = new TaLiveView({newLoad: open => (open(loader), load), load: () => load, song: {pause() {}}});
-view.playerId = 'p1';
-view.packet(start);
-assert.equal(view.info.modifiers, 'NF,SF');
-view.packet(chunk(sequence));
-view.packet(chunk(sequence + 1n));
-view.packet(chunk(sequence + 1n));
-assert.equal(calls.frames, 2);
-assert.equal(view.first, 1);
-assert.equal(view.pauseEvents.length, 0);
-view.packet(end);
-assert.deepEqual(calls.end, {completion: 2, failTime: 90});
-console.log('ta-live-tests: NaN floats, 64-bit integers, exact sequences and modifier names');
+const hand = viewOf('p1');
+hand.feed(start2);
+assert.equal(hand.view.info.modifiers, 'NF,SF');
+hand.feed(chunk(sequence));
+hand.feed(chunk(sequence + 1n));
+hand.feed(chunk(sequence + 1n));
+assert.equal(hand.calls.frames, 2);
+assert.equal(hand.view.sequence, sequence + 1n);
+assert.equal(hand.view.first, 1);
+assert.equal(hand.view.pauseEvents.length, 0);
+hand.feed(end);
+assert.equal(hand.calls.end.completion, 2);
+assert.equal(hand.calls.end.failTime, 90);
+const [ended] = readInfo(new DataView(hand.calls.end.bytes.buffer), 0);
+assert.equal(ended.score, 123);
+assert.equal(ended.failTime, 90);
+// a pause in a chunk holds the view's clock until its resume
+const paused = viewOf('p1');
+paused.feed(start2);
+paused.feed(packet(len(11, [...len(1, int(1, 1)), ...len(2, [...len(10, [...int(1, 1), ...float(2, 2)]), ...len(10, [...int(1, 0), ...float(2, 1)]), ...len(10, [...int(1, 1), ...float(2, -Infinity)])])])));
+assert.deepEqual(paused.view.pauseEvents, [{timeSeconds: 1, paused: false}, {timeSeconds: 2, paused: true}]);
+// another player's packets are not this view's
+const other = viewOf('p2');
+other.feed(start2);
+assert.equal(other.calls.info.length, 0);
+console.log('ta-live-tests: NaN floats, 64-bit integers, exact sequences, pauses and modifier names');

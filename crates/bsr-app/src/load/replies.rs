@@ -1,155 +1,52 @@
 //! The load's requests answered: BeatLeader's score, player score and leaderboard, BeatSaver's map, the mirror's
-//! folder, the replay and the map zip.
+//! folder, the replay and the map zip. The answers read by bsr-shell-core's loading rules.
 
 use bsr_player::Player;
-use bsr_shell_core::query::{self, DifficultySet};
+use bsr_shell_core::json::{self as shell_json, Json};
+use bsr_shell_core::loading::{
+    self, player_score_error, preview_failure, replay_failure, BeatSaverMap, Leaderboard,
+    LoadFailure, MapFolder, Score,
+};
 use bsr_shell_core::sources;
 use serde::Deserialize;
 use serde_json::Value;
 
 use super::downloads::SongDownload;
 use super::map::{file_entry, MapInfo};
-use super::replay_stream::{Layout, ReplayStream};
-use super::{keep_map, Loader, Song, Source, Want, CDN_HOST};
+use super::replay_stream::ReplayStream;
+use super::tarf::{is_tarf, Origin};
+use super::{keep_map, Loader, Song, Source, Want, ZipError, ZipFor, CDN_HOST};
 use crate::account::{HttpRequest, Method};
-use crate::net::{json, uri, Cache, Failure, Net, Reply, Target};
-
-#[derive(Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct ScoreReply {
-    #[serde(deserialize_with = "json::object")]
-    difficulty: Difficulty,
-    #[serde(deserialize_with = "json::object")]
-    song: ScoreSong,
-    #[serde(deserialize_with = "json::string")]
-    replay: String,
-    #[serde(deserialize_with = "json::object")]
-    offsets: Offsets,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct Difficulty {
-    #[serde(deserialize_with = "json::opt_string")]
-    mode_name: Option<String>,
-    #[serde(deserialize_with = "json::opt_string")]
-    difficulty_name: Option<String>,
-    #[serde(deserialize_with = "json::opt_u64")]
-    value: Option<u64>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct ScoreSong {
-    #[serde(deserialize_with = "json::string")]
-    hash: String,
-    /// Present (a string or not): the mirror's folder is known.
-    #[serde(deserialize_with = "json::present")]
-    map_folder_url: Option<Value>,
-}
-
-/// Byte offsets into the replay file.
-#[derive(Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct Offsets {
-    #[serde(deserialize_with = "json::number")]
-    frames: f64,
-    #[serde(deserialize_with = "json::number")]
-    notes: f64,
-    #[serde(deserialize_with = "json::number")]
-    custom_data: f64,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct IdReply {
-    #[serde(deserialize_with = "json::id")]
-    id: Option<String>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct BeatSaverMap {
-    #[serde(deserialize_with = "json::list")]
-    versions: Vec<BeatSaverVersion>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct BeatSaverVersion {
-    #[serde(deserialize_with = "json::opt_string")]
-    hash: Option<String>,
-    #[serde(rename = "downloadURL", deserialize_with = "json::string")]
-    download_url: String,
-    #[serde(deserialize_with = "json::list")]
-    diffs: Vec<BeatSaverDiff>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct BeatSaverDiff {
-    #[serde(deserialize_with = "json::string")]
-    characteristic: String,
-    #[serde(deserialize_with = "json::string")]
-    difficulty: String,
-    #[serde(deserialize_with = "json::opt_string")]
-    label: Option<String>,
-}
-
-impl BeatSaverVersion {
-    fn sets(&self) -> Vec<DifficultySet> {
-        let diffs: Vec<(String, String, Option<String>)> = self
-            .diffs
-            .iter()
-            .map(|d| {
-                (
-                    d.characteristic.clone(),
-                    d.difficulty.clone(),
-                    d.label.clone(),
-                )
-            })
-            .collect();
-        query::sets_from_beatsaver(&diffs)
-    }
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct LeaderboardReply {
-    #[serde(deserialize_with = "json::object")]
-    difficulty: Difficulty,
-    #[serde(deserialize_with = "json::opt_object")]
-    song: Option<LeaderboardSong>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct LeaderboardSong {
-    #[serde(deserialize_with = "json::list")]
-    difficulties: Vec<Difficulty>,
-    #[serde(deserialize_with = "json::string")]
-    hash: String,
-    #[serde(deserialize_with = "json::opt_string")]
-    map_folder_url: Option<String>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct MapByHash {
-    #[serde(deserialize_with = "json::opt_string")]
-    map_folder_url: Option<String>,
-}
+use crate::net::{json, Cache, Failure, Net, Reply, Target};
 
 /// The fields of the replay's info a load reads.
 #[derive(Default, Deserialize)]
 #[serde(default)]
-struct ReplayMap {
+pub(super) struct ReplayMap {
     #[serde(deserialize_with = "json::string")]
-    hash: String,
+    pub(super) hash: String,
     #[serde(deserialize_with = "json::string")]
-    mode: String,
+    pub(super) mode: String,
     #[serde(deserialize_with = "json::string")]
-    difficulty: String,
+    pub(super) difficulty: String,
+}
+
+/// An answer's JSON as the rules read it: Null unless it came and parses (without a byte order mark, as the page's
+/// text decoding drops it).
+fn answer(body: Option<&[u8]>) -> Json {
+    body.and_then(|b| std::str::from_utf8(b).ok())
+        .map(|text| text.strip_prefix('\u{feff}').unwrap_or(text))
+        .and_then(|text| shell_json::parse(text).ok())
+        .unwrap_or(Json::Null)
+}
+
+/// As the page's String(error) writes a failed request: fetchOk's Error(`${status} ${url}`) for an answer, the
+/// transport's words otherwise.
+fn js_error(failure: &Failure) -> String {
+    match failure.status {
+        Some(_) => format!("Error: {failure}"),
+        None => failure.to_string(),
+    }
 }
 
 impl Loader {
@@ -167,58 +64,61 @@ impl Loader {
             Ok(b) => (Some(b), None),
             Err(e) => (None, Some(e)),
         };
-        let why = || failure.as_ref().map_or_else(String::new, |f| f.to_string());
+        // The answer's HTTP status (a cached answer was a 200).
+        let status = failure
+            .as_ref()
+            .and_then(|f| f.status)
+            .or(reply.status)
+            .unwrap_or(200);
+        // No answer at all: the page's fetch threw.
+        let thrown = failure.as_ref().filter(|f| f.status.is_none());
         match want {
-            Want::Score => self.score_reply(player, net, body.as_deref(), failure.as_ref()),
-            Want::PlayerScore => {
-                match body
-                    .as_deref()
-                    .and_then(json::parse::<IdReply>)
-                    .and_then(|r| r.id)
-                {
-                    Some(id) => {
-                        let r = net.get(&sources::score_url(self.api, &id), Cache::Mutable, false);
-                        self.pending.insert(r, Want::Score);
-                    }
-                    None => self.fail("No score of this player on this map."),
-                }
+            Want::Score => self.score_reply(player, net, body.as_deref(), &failure, reply.status),
+            Want::PlayerScore => self.player_score_reply(net, body.as_deref(), thrown),
+            Want::BeatSaverKey(key) => {
+                self.beatsaver_key_reply(player, net, &key, status, body.as_deref(), thrown)
             }
-            Want::BeatSaverKey => self.beatsaver_key_reply(player, net, body.as_deref()),
-            Want::BeatSaverHash => self.beatsaver_hash_reply(player, net, body.as_deref()),
-            Want::Leaderboard => self.leaderboard_reply(player, net, body.as_deref()),
-            Want::MapFolderLookup(key) => {
-                let folder = body
-                    .as_deref()
-                    .and_then(json::parse::<MapByHash>)
-                    .and_then(|m| m.map_folder_url);
-                match folder {
+            Want::BeatSaverHash { hash, folder } => {
+                self.beatsaver_hash_reply(player, net, &hash, folder, body.as_deref())
+            }
+            Want::Leaderboard(id) => {
+                self.leaderboard_reply(player, net, &id, status, body.as_deref(), thrown)
+            }
+            Want::MapFolderLookup => {
+                let folder = loading::lookup_folder(&answer(body.as_deref()));
+                match folder.filter(|_| self.mirror) {
                     Some(f) => self.fetch_folder(net, &f),
-                    None => self.zip_fallbacks(net, &key),
+                    None => self.zips(net),
                 }
             }
             Want::BeatSaverVersions(key) => {
-                // The current version's download URL: first when it is this hash, else last.
-                let current = body
-                    .as_deref()
-                    .and_then(json::parse::<BeatSaverMap>)
-                    .and_then(|m| m.versions.into_iter().next())
-                    .map(|v| (v.hash.unwrap_or_default(), v.download_url));
-                let list = sources::zip_fallbacks(
-                    &key,
-                    current
-                        .as_ref()
-                        .filter(|(_, u)| !u.is_empty())
-                        .map(|(h, u)| (h.as_str(), u.as_str())),
-                );
+                let list = loading::zip_fallbacks(&key, &answer(body.as_deref()));
                 self.fetch_zip(net, list);
             }
+            // A file's bytes tell a TARF recording (the page's dropped files).
             Want::Replay => match body {
+                Some(bytes) if reply_url.is_none() && is_tarf(&bytes) => {
+                    self.tarf_reply(player, net, &bytes, Origin::File)
+                }
                 Some(bytes) => self.replay_reply(player, net, &bytes),
-                None => self.fail(&format!("replay: {}", why())),
+                None => {
+                    let error = failure.as_ref().map_or_else(String::new, js_error);
+                    self.fail(&replay_failure(&error));
+                }
+            },
+            Want::Tarf(map) => match body {
+                Some(bytes) => self.tarf_reply(player, net, &bytes, Origin::Link(map)),
+                None => {
+                    let why = failure.as_ref().map_or_else(String::new, |f| f.to_string());
+                    self.fail(&format!("TARF replay: {why}"));
+                }
             },
             Want::FolderInfo => match body {
                 Some(bytes) => self.folder_info_reply(player, net, &bytes),
-                None => self.folder_failed(player, net, &why()),
+                None => {
+                    let why = failure.as_ref().map_or_else(String::new, |f| f.to_string());
+                    self.folder_failed(player, net, &why);
+                }
             },
             Want::FolderFile(name) => match body {
                 Some(bytes) => {
@@ -242,44 +142,55 @@ impl Loader {
                     self.zip_reply(player, bytes);
                 }
                 None if !fallbacks.is_empty() => self.fetch_zip(net, fallbacks),
-                None => self.map_net_failed(format!("Map was not found ({})", why())),
+                None => {
+                    let error = match (&failure, self.zip_for) {
+                        (Some(f), ZipFor::Link) => match f.status {
+                            Some(status) => ZipError::Status(status),
+                            None => ZipError::Text(f.to_string()),
+                        },
+                        _ => ZipError::NotFound,
+                    };
+                    self.zip_failed(error);
+                }
             },
         }
         true
     }
 
+    /// `status`: the answer's (None from a cache: a 200).
     fn score_reply(
         &mut self,
         player: &mut Player,
         net: &mut Net,
         body: Option<&[u8]>,
-        failure: Option<&Failure>,
+        failure: &Option<Failure>,
+        status: Option<u16>,
     ) {
         self.mark("score");
-        let data = body
-            .and_then(|b| serde_json::from_slice::<Value>(b).ok())
-            .filter(|d| !d["playerId"].is_null());
-        let Some(data) = data else {
-            self.fail(&match failure {
-                Some(f) => format!("score: {f}"),
-                None => "Score not found".into(),
-            });
+        // The page shows its fetch's own error then; the app its transport's.
+        if let Some(f) = failure.as_ref().filter(|f| f.status.is_none()) {
+            self.fail(&format!("score: {f}"));
             return;
+        }
+        // Not a 200: no score.
+        let body = body.filter(|_| status.is_none_or(|s| s == 200));
+        let score = match Score::read(&answer(body), CDN_HOST) {
+            Ok(score) => score,
+            Err(failure) => {
+                self.fail(&failure.to_string());
+                return;
+            }
         };
-        let score: ScoreReply = json::from_value(data.clone());
-        let mode = score
-            .difficulty
-            .mode_name
-            .unwrap_or_else(|| "Standard".to_owned());
-        let difficulty = score
-            .difficulty
-            .difficulty_name
-            .or_else(|| {
-                sources::difficulty_from_id(score.difficulty.value.unwrap_or(0) as u32)
-                    .map(str::to_owned)
-            })
-            .unwrap_or_default();
-        let hash = score.song.hash;
+        let Score {
+            id,
+            mode,
+            difficulty,
+            hash,
+            map_folder,
+            replay,
+            layout,
+            ..
+        } = score;
         // A map-view switch on the same map and difficulty only swaps the replay in.
         let normalized = sources::normalize_hash(&hash).to_lowercase();
         let kept = self.keep.take();
@@ -293,25 +204,20 @@ impl Loader {
         if !swapped {
             player.reset(&mode, &difficulty);
         }
-        let folder = score
-            .song
-            .map_folder_url
-            .map(|f| f.as_str().map(str::to_owned));
-        let replay = sources::replace_cdn_url(&score.replay, CDN_HOST);
-        let offsets = &score.offsets;
-        let layout = Layout::of(offsets.frames, offsets.notes, offsets.custom_data);
-        let stream = self.stream_replays && !net.is_cached(&replay);
-        self.score = Some(data);
+        let stream =
+            self.stream_replays && !net.is_cached(&replay) && !loading::is_other_replay(&replay);
+        self.score = body.and_then(|b| serde_json::from_slice::<Value>(b).ok());
         match kept.filter(|_| swapped) {
             Some(k) => {
                 self.mode = mode.clone();
                 self.difficulty = difficulty.clone();
                 self.adopt(player, k);
             }
-            None => self.load_map(net, &hash, folder, &mode, &difficulty),
+            None => self.load_map(net, &hash, map_folder, &mode, &difficulty),
         }
         match layout.filter(|_| stream) {
             Some(layout) => {
+                self.status = "replay".into();
                 self.stream = Some(ReplayStream::start(net, &replay, layout));
                 self.mark("replayStream");
             }
@@ -320,120 +226,179 @@ impl Loader {
                 self.pending.insert(r, Want::Replay);
             }
         }
-        let id = self.score.as_ref().and_then(|s| json::id_of(&s["id"]));
         if let Some(id) = id.filter(|_| self.count_watch) {
-            let url = format!("{}/watched/{}", self.api, uri::encode_component(&id));
+            let url = sources::watched_url(self.api, &id);
             net.call(HttpRequest::new(Method::Get, url, None));
         }
     }
 
-    fn beatsaver_key_reply(&mut self, player: &mut Player, net: &mut Net, body: Option<&[u8]>) {
-        let version = body
-            .and_then(json::parse::<BeatSaverMap>)
-            .and_then(|m| m.versions.into_iter().next());
-        let Some(version) = version else {
-            self.fail("No BeatSaver map with this key.");
+    /// A player's score by the map: its id, then the score.
+    fn player_score_reply(&mut self, net: &mut Net, body: Option<&[u8]>, thrown: Option<&Failure>) {
+        if let Some(f) = thrown {
+            self.fail(&player_score_error(&f.to_string()));
             return;
-        };
-        let hash = version.hash.as_deref().unwrap_or("").to_lowercase();
+        }
+        if let Some(id) = loading::player_score_id(&answer(body)) {
+            self.request_score(net, &id);
+            return;
+        }
         if let Source::PlayerScore {
             player_id,
             difficulty,
             mode,
-            context,
             ..
         } = &self.source
         {
-            let r = net.get(
-                &sources::player_score_url(self.api, context, player_id, &hash, difficulty, mode),
-                Cache::Mutable,
-                false,
-            );
-            self.pending.insert(r, Want::PlayerScore);
-            return;
+            let failure = LoadFailure::NoPlayerScore {
+                player: player_id.clone(),
+                difficulty: difficulty.clone(),
+                mode: mode.clone(),
+            };
+            self.fail(&failure.to_string());
         }
-        if let Err(e) = self.choose(player, &version.sets()) {
-            self.fail(&e);
-            return;
-        }
-        let (m, d) = (self.mode.clone(), self.difficulty.clone());
-        self.load_map(net, &hash, None, &m, &d);
     }
 
-    fn beatsaver_hash_reply(&mut self, player: &mut Player, net: &mut Net, body: Option<&[u8]>) {
-        let hash = self
-            .score
-            .as_ref()
-            .and_then(|s| s["hash"].as_str())
-            .unwrap_or("")
-            .to_owned();
-        let version = body.and_then(json::parse::<BeatSaverMap>).and_then(|m| {
-            m.versions.into_iter().find(|v| {
-                v.hash
-                    .as_deref()
-                    .is_some_and(|h| h.eq_ignore_ascii_case(&hash))
-            })
-        });
-        if let Some(version) = version {
-            if let Err(e) = self.choose(player, &version.sets()) {
-                self.fail(&e);
+    fn beatsaver_key_reply(
+        &mut self,
+        player: &mut Player,
+        net: &mut Net,
+        key: &str,
+        status: u16,
+        body: Option<&[u8]>,
+        thrown: Option<&Failure>,
+    ) {
+        let player_score = matches!(self.source, Source::PlayerScore { .. });
+        if let Some(f) = thrown {
+            let message = f.to_string();
+            self.fail(&if player_score {
+                player_score_error(&message)
+            } else {
+                preview_failure(&message)
+            });
+            return;
+        }
+        let answer = answer(body);
+        if player_score {
+            match loading::beatsaver_newest_hash(&answer) {
+                Some(hash) => self.request_player_score(net, &hash),
+                None => self.fail(&LoadFailure::NoBeatSaverKey(key.to_owned()).to_string()),
+            }
+            return;
+        }
+        let map = match BeatSaverMap::read_key(key, status, &answer) {
+            Ok(map) => map,
+            Err(failure) => {
+                self.fail(&failure.to_string());
                 return;
             }
-        }
-        let (m, d) = (self.mode.clone(), self.difficulty.clone());
-        self.load_map(net, &hash, None, &m, &d);
-    }
-
-    fn leaderboard_reply(&mut self, player: &mut Player, net: &mut Net, body: Option<&[u8]>) {
-        let leaderboard = body.and_then(json::parse::<LeaderboardReply>);
-        let Some((difficulty, song)) = leaderboard.and_then(|l| Some((l.difficulty, l.song?)))
-        else {
-            self.fail("No BeatLeader leaderboard with this id.");
-            return;
         };
-        if let Some(p) = &mut self.preview {
-            if p.difficulty.is_none() {
-                p.difficulty = difficulty.difficulty_name;
-                p.mode = difficulty.mode_name;
-            }
+        if let Err(e) = self.choose(player, &map.sets) {
+            self.fail(&preview_failure(&e));
+            return;
         }
-        let diffs: Vec<(String, String, Option<String>)> = song
-            .difficulties
-            .into_iter()
-            .map(|d| {
-                (
-                    d.mode_name.unwrap_or_default(),
-                    d.difficulty_name.unwrap_or_default(),
-                    None,
-                )
-            })
-            .collect();
-        if !diffs.is_empty() {
-            if let Err(e) = self.choose(player, &query::sets_from_beatsaver(&diffs)) {
-                self.fail(&e);
+        let (m, d) = (self.mode.clone(), self.difficulty.clone());
+        self.load_map(net, &map.hash, MapFolder::Unknown, &m, &d);
+    }
+
+    fn beatsaver_hash_reply(
+        &mut self,
+        player: &mut Player,
+        net: &mut Net,
+        hash: &str,
+        folder: MapFolder,
+        body: Option<&[u8]>,
+    ) {
+        if let Some(map) = BeatSaverMap::read_hash(hash, &answer(body)) {
+            if let Err(e) = self.choose(player, &map.sets) {
+                self.fail(&preview_failure(&e));
                 return;
             }
         }
         let (m, d) = (self.mode.clone(), self.difficulty.clone());
-        self.load_map(net, &song.hash, Some(song.map_folder_url), &m, &d);
+        self.load_map(net, hash, folder, &m, &d);
+    }
+
+    fn leaderboard_reply(
+        &mut self,
+        player: &mut Player,
+        net: &mut Net,
+        id: &str,
+        status: u16,
+        body: Option<&[u8]>,
+        thrown: Option<&Failure>,
+    ) {
+        if let Some(f) = thrown {
+            self.fail(&preview_failure(&f.to_string()));
+            return;
+        }
+        let leaderboard = match Leaderboard::read(id, status, &answer(body)) {
+            Ok(leaderboard) => leaderboard,
+            Err(failure) => {
+                self.fail(&failure.to_string());
+                return;
+            }
+        };
+        if let (Some(p), Some(d)) = (&mut self.preview, leaderboard.difficulty) {
+            if p.difficulty.as_deref().is_none_or(str::is_empty) {
+                p.difficulty = d.difficulty;
+                p.mode = d.mode;
+            }
+        }
+        let Leaderboard {
+            hash,
+            map_folder,
+            sets,
+            ..
+        } = leaderboard;
+        match sets {
+            Some(sets) => {
+                if let Err(e) = self.choose(player, &sets) {
+                    self.fail(&preview_failure(&e));
+                    return;
+                }
+            }
+            None if !hash.is_empty() => {
+                self.request_beatsaver_hash(net, hash, map_folder);
+                return;
+            }
+            None => {}
+        }
+        let (m, d) = (self.mode.clone(), self.difficulty.clone());
+        self.load_map(net, &hash, map_folder, &m, &d);
+    }
+
+    /// The whole replay to the player: its info kept, the replay done. Its map's hash, mode and difficulty.
+    pub(super) fn replay_whole(
+        &mut self,
+        player: &mut Player,
+        bytes: &[u8],
+    ) -> Result<ReplayMap, String> {
+        let info = player.replay_whole(bytes).map_err(|e| e.0)?;
+        let info: Value = serde_json::from_str(&info).unwrap_or(Value::Null);
+        let map: ReplayMap = json::from_value(info.clone());
+        self.replay_info = Some(info);
+        self.replay_done(player);
+        Ok(map)
     }
 
     fn replay_reply(&mut self, player: &mut Player, net: &mut Net, bytes: &[u8]) {
         self.mark("replay");
-        match player.replay_whole(bytes) {
-            Ok(info) => {
-                let info: Value = serde_json::from_str(&info).unwrap_or(Value::Null);
-                let map: ReplayMap = json::from_value(info.clone());
-                self.replay_info = Some(info);
-                self.replay_done(player);
+        match self.replay_whole(player, bytes) {
+            Ok(map) => {
                 // A replay alone: the map by its hash.
                 if !self.map_requested {
-                    self.load_map(net, &map.hash, None, &map.mode, &map.difficulty);
+                    self.load_map(
+                        net,
+                        &map.hash,
+                        MapFolder::Unknown,
+                        &map.mode,
+                        &map.difficulty,
+                    );
                 } else {
                     self.environment_from_zip(player);
                 }
             }
-            Err(e) => self.fail(&format!("replay: {}", e.0)),
+            Err(e) => self.fail(&replay_failure(&e)),
         }
     }
 
@@ -441,7 +406,7 @@ impl Loader {
         if self.preview_unchosen() {
             player.map_file("Info.dat", bytes);
             if let Err(e) = self.choose_from_info(player) {
-                self.fail(&e);
+                self.fail(&preview_failure(&e));
                 return;
             }
         }
@@ -486,20 +451,20 @@ impl Loader {
             .map_zip_push(&bytes)
             .and_then(|_| player.map_zip_end());
         if let Err(e) = pushed {
-            self.fail(&format!("map zip: {}", e.0));
+            self.zip_failed(ZipError::Text(e.0));
             return;
         }
         if let Err(e) = self.choose_from_info(player) {
-            self.fail(&e);
+            self.zip_failed(ZipError::Text(e));
             return;
         }
         if self.preview_unchosen() {
-            self.fail("This zip holds no map (no Info.dat).");
+            self.zip_failed(ZipError::Text(LoadFailure::NoZipMap.to_string()));
             return;
         }
         self.environment_from_zip(player);
         if let Err(e) = player.map_ready() {
-            self.fail(&format!("This map does not play: {}", e.0));
+            self.zip_failed(ZipError::Text(e.0));
             return;
         }
         self.zip = Some(bytes);

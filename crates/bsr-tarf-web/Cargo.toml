@@ -1,0 +1,22 @@
+[package]
+name = "bsr-tarf-web"
+description = "TournamentAssistant's recordings and live streams for the browser (bsr-format's ta): a wasm module the page loads with its first TARF recording or TA live stream (site/src/app/tarf-shell.ts)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# browser-only crate: nothing to build natively
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bsr-format = { path = "../bsr-format", features = ["ta"] }
+wasm-bindgen.workspace = true
+js-sys.workspace = true
+
+# names stripped (binaryen's -O passes made the compressed package larger); .cargo/config.toml: opt-level z
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["--strip-debug"]
+
+[package.metadata.wasm-pack.profile.dev]
+wasm-opt = false

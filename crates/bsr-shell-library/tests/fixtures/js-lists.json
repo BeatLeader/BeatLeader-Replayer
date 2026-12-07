@@ -1,0 +1,342 @@
+{
+ "rows": [
+  [
+   {
+    "id": 1,
+    "rank": 1,
+    "player": {"name":"A","avatar":"a.png","country":"US"},
+    "country": "XX",
+    "accuracy": 0.95,
+    "pp": 300.5,
+    "modifiers": "FS",
+    "fullCombo": true,
+    "missedNotes": 1,
+    "badCuts": 2
+   },
+   {
+    "id": 1,
+    "rank": 1,
+    "name": "A",
+    "avatar": "a.png",
+    "country": "US",
+    "accuracy": 0.95,
+    "pp": 300.5,
+    "modifiers": "FS",
+    "fc": true,
+    "misses": 3
+   }
+  ],
+  [
+   {
+    "id": "2",
+    "rank": 2,
+    "country": "DE",
+    "accuracy": 0,
+    "pp": null,
+    "fullCombo": 0
+   },
+   {
+    "id": "2",
+    "rank": 2,
+    "name": "",
+    "avatar": "",
+    "country": "DE",
+    "accuracy": 0,
+    "pp": 0,
+    "modifiers": "",
+    "fc": false,
+    "misses": 0
+   }
+  ],
+  [
+   {
+    "id": 3,
+    "player": null,
+    "missedNotes": 5
+   },
+   {
+    "id": 3,
+    "name": "",
+    "avatar": "",
+    "country": "",
+    "accuracy": 0,
+    "pp": 0,
+    "modifiers": "",
+    "fc": false,
+    "misses": 5
+   }
+  ],
+  [
+   {
+    "id": 4,
+    "rank": 4,
+    "player": {"name":7,"country":""},
+    "country": "FR",
+    "modifiers": "",
+    "badCuts": 1
+   },
+   {
+    "id": 4,
+    "rank": 4,
+    "name": 7,
+    "avatar": "",
+    "country": "FR",
+    "accuracy": 0,
+    "pp": 0,
+    "modifiers": "",
+    "fc": false,
+    "misses": 1
+   }
+  ],
+  [
+   {},
+   {
+    "name": "",
+    "avatar": "",
+    "country": "",
+    "accuracy": 0,
+    "pp": 0,
+    "modifiers": "",
+    "fc": false,
+    "misses": 0
+   }
+  ]
+ ],
+ "pages": [
+  {
+   "reply": null,
+   "page": {
+    "scores": [],
+    "pages": 1
+   },
+   "urls": ["https://api.beatleader.com/leaderboard/board%200%2Fx?page=1&count=10"]
+  },
+  {
+   "reply": {},
+   "page": {
+    "scores": [],
+    "pages": 1
+   },
+   "urls": ["https://api.beatleader.com/leaderboard/board%201%2Fx?page=2&count=10"]
+  },
+  {
+   "reply": {
+    "scores": [{"id":1,"rank":1,"player":{"name":"A","avatar":"a.png","country":"US"},"country":"XX","accuracy":0.95,"pp":300.5,"modifiers":"FS","fullCombo":true,"missedNotes":1,"badCuts":2}],
+    "plays": 0
+   },
+   "page": {
+    "scores": [{"id":1,"rank":1,"name":"A","avatar":"a.png","country":"US","accuracy":0.95,"pp":300.5,"modifiers":"FS","fc":true,"misses":3}],
+    "pages": 1
+   },
+   "urls": ["https://api.beatleader.com/leaderboard/board%202%2Fx?page=3&count=10"]
+  },
+  {
+   "reply": {
+    "scores": [{"id":1,"rank":1,"player":{"name":"A","avatar":"a.png","country":"US"},"country":"XX","accuracy":0.95,"pp":300.5,"modifiers":"FS","fullCombo":true,"missedNotes":1,"badCuts":2},{"id":"2","rank":2,"country":"DE","accuracy":0,"pp":null,"fullCombo":0}],
+    "plays": 10
+   },
+   "page": {
+    "scores": [{"id":1,"rank":1,"name":"A","avatar":"a.png","country":"US","accuracy":0.95,"pp":300.5,"modifiers":"FS","fc":true,"misses":3},{"id":"2","rank":2,"name":"","avatar":"","country":"DE","accuracy":0,"pp":0,"modifiers":"","fc":false,"misses":0}],
+    "pages": 1
+   },
+   "urls": ["https://api.beatleader.com/leaderboard/board%203%2Fx?page=4&count=10"]
+  },
+  {
+   "reply": {
+    "scores": [],
+    "plays": 11
+   },
+   "page": {
+    "scores": [],
+    "pages": 2
+   },
+   "urls": ["https://api.beatleader.com/leaderboard/board%204%2Fx?page=5&count=10"]
+  },
+  {
+   "reply": {
+    "scores": [{"id":1,"rank":1,"player":{"name":"A","avatar":"a.png","country":"US"},"country":"XX","accuracy":0.95,"pp":300.5,"modifiers":"FS","fullCombo":true,"missedNotes":1,"badCuts":2},{"id":"2","rank":2,"country":"DE","accuracy":0,"pp":null,"fullCombo":0},{"id":3,"player":null,"missedNotes":5},{"id":4,"rank":4,"player":{"name":7,"country":""},"country":"FR","modifiers":"","badCuts":1},{}],
+    "plays": 12345
+   },
+   "page": {
+    "scores": [{"id":1,"rank":1,"name":"A","avatar":"a.png","country":"US","accuracy":0.95,"pp":300.5,"modifiers":"FS","fc":true,"misses":3},{"id":"2","rank":2,"name":"","avatar":"","country":"DE","accuracy":0,"pp":0,"modifiers":"","fc":false,"misses":0},{"id":3,"name":"","avatar":"","country":"","accuracy":0,"pp":0,"modifiers":"","fc":false,"misses":5},{"id":4,"rank":4,"name":7,"avatar":"","country":"FR","accuracy":0,"pp":0,"modifiers":"","fc":false,"misses":1},{"name":"","avatar":"","country":"","accuracy":0,"pp":0,"modifiers":"","fc":false,"misses":0}],
+    "pages": 1235
+   },
+   "urls": ["https://api.beatleader.com/leaderboard/board%205%2Fx?page=6&count=10"]
+  },
+  {
+   "reply": {
+    "plays": 9.5
+   },
+   "page": {
+    "scores": [],
+    "pages": 1
+   },
+   "urls": ["https://api.beatleader.com/leaderboard/board%206%2Fx?page=7&count=10"]
+  }
+ ],
+ "ids": [
+  [
+   "abc",
+   "ExpertPlus",
+   "Standard",
+   ["https://api.beatleader.com/leaderboard/abc/ExpertPlus/Standard"]
+  ],
+  [
+   "a b/c",
+   "Hard",
+   "One Saber",
+   ["https://api.beatleader.com/leaderboard/a%20b%2Fc/Hard/One%20Saber"]
+  ]
+ ],
+ "trendingUrls": [
+  ["replays","https://api.beatleader.com/scores/all?sortBy=replaysWatched&order=desc&date_from=1794096000&leaderboardContext=general&count=12"],
+  ["maps","https://api.beatleader.com/maps?leaderboardContext=general&page=1&type=all&date_from=1794700800&date_range=score&sortBy=playcount&order=desc&count=12&allTypes=0&allRequirements=0&duration_from=40"]
+ ],
+ "now": 1795305600,
+ "scoreItems": [
+  [
+   {
+    "id": 5,
+    "accuracy": 0.9123,
+    "replaysWatched": 1234,
+    "leaderboard": {"song":{"name":"S","mapper":"M","coverImage":"c.png"},"difficulty":{"difficultyName":"ExpertPlus","modeName":"Standard"}},
+    "player": {"name":"P","avatar":"a.png"}
+   },
+   {
+    "id": 5,
+    "song": "S",
+    "mapper": "M",
+    "cover": "c.png",
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "player": "P",
+    "avatar": "a.png",
+    "accuracy": 0.9123,
+    "views": 1234
+   }
+  ],
+  [
+   {
+    "id": 6
+   },
+   {
+    "id": 6
+   }
+  ],
+  [
+   {
+    "leaderboard": {"song":null,"difficulty":{}},
+    "player": {},
+    "accuracy": 0
+   },
+   {
+    "accuracy": 0
+   }
+  ]
+ ],
+ "mapItems": [
+  [
+   {
+    "hash": "h",
+    "name": "N",
+    "mapper": "M",
+    "coverImage": "c",
+    "difficulties": [{"plays":3},{"plays":0},{},{"plays":10}]
+   },
+   {
+    "hash": "h",
+    "song": "N",
+    "mapper": "M",
+    "cover": "c",
+    "plays": 13,
+    "difficulties": 4
+   }
+  ],
+  [
+   {
+    "hash": "g"
+   },
+   {
+    "hash": "g",
+    "plays": 0,
+    "difficulties": 0
+   }
+  ],
+  [
+   {
+    "difficulties": [{"plays":1}]
+   },
+   {
+    "plays": 1,
+    "difficulties": 1
+   }
+  ]
+ ],
+ "compacts": [
+  [0,"0"],
+  [1,"1"],
+  [999,"999"],
+  [1000,"1.0k"],
+  [1049,"1.0k"],
+  [1050,"1.1k"],
+  [9999,"10.0k"],
+  [10000,"10k"],
+  [15500,"16k"],
+  [999999,"1000k"],
+  [1000000,"1.0M"],
+  [1050000,"1.1M"],
+  [9999999,"10.0M"],
+  [10000000,"10M"],
+  [25500000,"26M"],
+  [-5,"-5"],
+  [0.5,"0.5"],
+  [
+   {
+    "num": "NaN"
+   },
+   "0"
+  ],
+  [null,"0"],
+  ["undefined","0"],
+  ["1234","1.2k"],
+  ["abc","0"]
+ ],
+ "lookups": [
+  {
+   "source": {
+    "leaderboard": "lb 1"
+   },
+   "difficulty": null,
+   "mode": null,
+   "id": "77",
+   "urls": ["https://api.beatleader.com/leaderboard/lb%201?page=1&count=5","https://api.beatleader.com/score/77","https://cdn.replays.beatleader.com/r.bsor"]
+  },
+  {
+   "source": {
+    "hash": "HASH1"
+   },
+   "difficulty": "Hard",
+   "mode": "OneSaber",
+   "id": "77",
+   "urls": ["https://api.beatleader.com/leaderboard/HASH1/Hard/OneSaber","https://api.beatleader.com/leaderboard/found%20id?page=1&count=5","https://api.beatleader.com/score/77","https://cdn.replays.beatleader.com/r.bsor"]
+  },
+  {
+   "source": {
+    "hash": "h2"
+   },
+   "difficulty": null,
+   "mode": null,
+   "id": "77",
+   "urls": ["https://api.beatleader.com/leaderboard/h2/ExpertPlus/Standard","https://api.beatleader.com/leaderboard/found%20id?page=1&count=5","https://api.beatleader.com/score/77","https://cdn.replays.beatleader.com/r.bsor"]
+  },
+  {
+   "source": {
+    "key": "3f2a1"
+   },
+   "difficulty": "",
+   "mode": "",
+   "id": "77",
+   "urls": ["https://api.beatsaver.com/maps/id/3f2a1","https://api.beatleader.com/leaderboard/fromkey/ExpertPlus/Standard","https://api.beatleader.com/leaderboard/found%20id?page=1&count=5","https://api.beatleader.com/score/77","https://cdn.replays.beatleader.com/r.bsor"]
+  }
+ ]
+}

@@ -1,0 +1,4322 @@
+{
+ "formatSeconds": [
+  [0,"0:00","0:00.000"],
+  [0.4,"0:00","0:00.400"],
+  [0.5,"0:00","0:00.500"],
+  [0.9996,"0:00","0:00.1000"],
+  [1,"0:01","0:01.000"],
+  [9.5,"0:09","0:09.500"],
+  [59.999,"0:59","0:59.999"],
+  [60,"1:00","1:00.000"],
+  [61.25,"1:01","1:01.250"],
+  [65.9,"1:05","1:05.900"],
+  [599.4,"9:59","9:59.400"],
+  [3599.9995,"59:59","59:59.999"],
+  [3600,"1:00:00","1:00:00.000"],
+  [3725,"1:02:05","1:02:05.000"],
+  [36000.5,"10:00:00","10:00:00.500"],
+  [86399.123,"23:59:59","23:59:59.123"],
+  [-1,"0:00","0:00.000"],
+  [0,"0:00","0:00.000"],
+  [
+   {
+    "num": "NaN"
+   },
+   "0:00",
+   "0:00.000"
+  ],
+  [
+   {
+    "num": "Infinity"
+   },
+   "0:00",
+   "0:00.000"
+  ],
+  [
+   {
+    "num": "-Infinity"
+   },
+   "0:00",
+   "0:00.000"
+  ],
+  [10000000000,"2777777:46:08","2777777:46:08.000"],
+  [2147483647.5,"596523:14:07","596523:14:07.500"],
+  [4294967296.25,"1193046:28:00","1193046:28:00.250"],
+  [0.0005,"0:00","0:00.001"],
+  [12.3456,"0:12","0:12.346"],
+  [7.9995,"0:07","0:07.1000"]
+ ],
+ "wheels": [
+  [0,0,0,false,1,0],
+  [0,0,0,false,0,0],
+  [0,0,0,false,0.005,0],
+  [0,0,0,false,2,0],
+  [0,0,0,false,1.25,0],
+  [
+   0,
+   0,
+   0,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [0,0,0,true,1,0],
+  [0,0,0,true,0,0],
+  [0,0,0,true,0.005,0],
+  [0,0,0,true,2,0],
+  [0,0,0,true,1.25,0],
+  [
+   0,
+   0,
+   0,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [0,100,0,false,1,-0.2808988764044944],
+  [0,100,0,false,0,-0.002808988764044944],
+  [0,100,0,false,0.005,-0.002808988764044944],
+  [0,100,0,false,2,-0.5617977528089888],
+  [0,100,0,false,1.25,-0.351123595505618],
+  [
+   0,
+   100,
+   0,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [0,100,0,true,1,-0.025],
+  [0,100,0,true,0,-0.00025],
+  [0,100,0,true,0.005,-0.00025],
+  [0,100,0,true,2,-0.05],
+  [0,100,0,true,1.25,-0.03125],
+  [
+   0,
+   100,
+   0,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [0,-100,0,false,1,0.2808988764044944],
+  [0,-100,0,false,0,0.002808988764044944],
+  [0,-100,0,false,0.005,0.002808988764044944],
+  [0,-100,0,false,2,0.5617977528089888],
+  [0,-100,0,false,1.25,0.351123595505618],
+  [
+   0,
+   -100,
+   0,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [0,-100,0,true,1,0.025],
+  [0,-100,0,true,0,0.00025],
+  [0,-100,0,true,0.005,0.00025],
+  [0,-100,0,true,2,0.05],
+  [0,-100,0,true,1.25,0.03125],
+  [
+   0,
+   -100,
+   0,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [0,0,120,false,1,0],
+  [0,0,120,false,0,0],
+  [0,0,120,false,0.005,0],
+  [0,0,120,false,2,0],
+  [0,0,120,false,1.25,0],
+  [
+   0,
+   0,
+   120,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [0,0,120,true,1,-0.03],
+  [0,0,120,true,0,-0.0003],
+  [0,0,120,true,0.005,-0.0003],
+  [0,0,120,true,2,-0.06],
+  [0,0,120,true,1.25,-0.0375],
+  [
+   0,
+   0,
+   120,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [0,3,7,false,1,-0.008426966292134831],
+  [0,3,7,false,0,-0.00008426966292134831],
+  [0,3,7,false,0.005,-0.00008426966292134831],
+  [0,3,7,false,2,-0.016853932584269662],
+  [0,3,7,false,1.25,-0.010533707865168539],
+  [
+   0,
+   3,
+   7,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [0,3,7,true,1,-0.00075],
+  [0,3,7,true,0,-0.0000075],
+  [0,3,7,true,0.005,-0.0000075],
+  [0,3,7,true,2,-0.0015],
+  [0,3,7,true,1.25,-0.0009375],
+  [
+   0,
+   3,
+   7,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [0,-53,-4,false,1,0.14887640449438203],
+  [0,-53,-4,false,0,0.0014887640449438202],
+  [0,-53,-4,false,0.005,0.0014887640449438202],
+  [0,-53,-4,false,2,0.29775280898876405],
+  [0,-53,-4,false,1.25,0.18609550561797752],
+  [
+   0,
+   -53,
+   -4,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [0,-53,-4,true,1,0.01325],
+  [0,-53,-4,true,0,0.0001325],
+  [0,-53,-4,true,0.005,0.0001325],
+  [0,-53,-4,true,2,0.0265],
+  [0,-53,-4,true,1.25,0.0165625],
+  [
+   0,
+   -53,
+   -4,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [
+   0,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   1,
+   0
+  ],
+  [
+   0,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   0,
+   0
+  ],
+  [
+   0,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   0.005,
+   0
+  ],
+  [
+   0,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   2,
+   0
+  ],
+  [
+   0,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   1.25,
+   0
+  ],
+  [
+   0,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [
+   0,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   1,
+   -0.0075
+  ],
+  [
+   0,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   0,
+   -0.000075
+  ],
+  [
+   0,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   0.005,
+   -0.000075
+  ],
+  [
+   0,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   2,
+   -0.015
+  ],
+  [
+   0,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   1.25,
+   -0.009375
+  ],
+  [
+   0,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [10,0,0,false,1,10],
+  [10,0,0,false,0,10],
+  [10,0,0,false,0.005,10],
+  [10,0,0,false,2,10],
+  [10,0,0,false,1.25,10],
+  [
+   10,
+   0,
+   0,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [10,0,0,true,1,10],
+  [10,0,0,true,0,10],
+  [10,0,0,true,0.005,10],
+  [10,0,0,true,2,10],
+  [10,0,0,true,1.25,10],
+  [
+   10,
+   0,
+   0,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [10,100,0,false,1,9.719101123595506],
+  [10,100,0,false,0,9.997191011235955],
+  [10,100,0,false,0.005,9.997191011235955],
+  [10,100,0,false,2,9.438202247191011],
+  [10,100,0,false,1.25,9.648876404494382],
+  [
+   10,
+   100,
+   0,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [10,100,0,true,1,9.975],
+  [10,100,0,true,0,9.99975],
+  [10,100,0,true,0.005,9.99975],
+  [10,100,0,true,2,9.95],
+  [10,100,0,true,1.25,9.96875],
+  [
+   10,
+   100,
+   0,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [10,-100,0,false,1,10.280898876404494],
+  [10,-100,0,false,0,10.002808988764045],
+  [10,-100,0,false,0.005,10.002808988764045],
+  [10,-100,0,false,2,10.561797752808989],
+  [10,-100,0,false,1.25,10.351123595505618],
+  [
+   10,
+   -100,
+   0,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [10,-100,0,true,1,10.025],
+  [10,-100,0,true,0,10.00025],
+  [10,-100,0,true,0.005,10.00025],
+  [10,-100,0,true,2,10.05],
+  [10,-100,0,true,1.25,10.03125],
+  [
+   10,
+   -100,
+   0,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [10,0,120,false,1,10],
+  [10,0,120,false,0,10],
+  [10,0,120,false,0.005,10],
+  [10,0,120,false,2,10],
+  [10,0,120,false,1.25,10],
+  [
+   10,
+   0,
+   120,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [10,0,120,true,1,9.97],
+  [10,0,120,true,0,9.9997],
+  [10,0,120,true,0.005,9.9997],
+  [10,0,120,true,2,9.94],
+  [10,0,120,true,1.25,9.9625],
+  [
+   10,
+   0,
+   120,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [10,3,7,false,1,9.991573033707866],
+  [10,3,7,false,0,9.99991573033708],
+  [10,3,7,false,0.005,9.99991573033708],
+  [10,3,7,false,2,9.98314606741573],
+  [10,3,7,false,1.25,9.989466292134832],
+  [
+   10,
+   3,
+   7,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [10,3,7,true,1,9.99925],
+  [10,3,7,true,0,9.9999925],
+  [10,3,7,true,0.005,9.9999925],
+  [10,3,7,true,2,9.9985],
+  [10,3,7,true,1.25,9.9990625],
+  [
+   10,
+   3,
+   7,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [10,-53,-4,false,1,10.148876404494382],
+  [10,-53,-4,false,0,10.001488764044943],
+  [10,-53,-4,false,0.005,10.001488764044943],
+  [10,-53,-4,false,2,10.297752808988765],
+  [10,-53,-4,false,1.25,10.186095505617978],
+  [
+   10,
+   -53,
+   -4,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [10,-53,-4,true,1,10.01325],
+  [10,-53,-4,true,0,10.0001325],
+  [10,-53,-4,true,0.005,10.0001325],
+  [10,-53,-4,true,2,10.0265],
+  [10,-53,-4,true,1.25,10.0165625],
+  [
+   10,
+   -53,
+   -4,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [
+   10,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   1,
+   10
+  ],
+  [
+   10,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   0,
+   10
+  ],
+  [
+   10,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   0.005,
+   10
+  ],
+  [
+   10,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   2,
+   10
+  ],
+  [
+   10,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   1.25,
+   10
+  ],
+  [
+   10,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [
+   10,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   1,
+   9.9925
+  ],
+  [
+   10,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   0,
+   9.999925
+  ],
+  [
+   10,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   0.005,
+   9.999925
+  ],
+  [
+   10,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   2,
+   9.985
+  ],
+  [
+   10,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   1.25,
+   9.990625
+  ],
+  [
+   10,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [61.5,0,0,false,1,61.5],
+  [61.5,0,0,false,0,61.5],
+  [61.5,0,0,false,0.005,61.5],
+  [61.5,0,0,false,2,61.5],
+  [61.5,0,0,false,1.25,61.5],
+  [
+   61.5,
+   0,
+   0,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [61.5,0,0,true,1,61.5],
+  [61.5,0,0,true,0,61.5],
+  [61.5,0,0,true,0.005,61.5],
+  [61.5,0,0,true,2,61.5],
+  [61.5,0,0,true,1.25,61.5],
+  [
+   61.5,
+   0,
+   0,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [61.5,100,0,false,1,61.21910112359551],
+  [61.5,100,0,false,0,61.497191011235955],
+  [61.5,100,0,false,0.005,61.497191011235955],
+  [61.5,100,0,false,2,60.938202247191015],
+  [61.5,100,0,false,1.25,61.14887640449438],
+  [
+   61.5,
+   100,
+   0,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [61.5,100,0,true,1,61.475],
+  [61.5,100,0,true,0,61.49975],
+  [61.5,100,0,true,0.005,61.49975],
+  [61.5,100,0,true,2,61.45],
+  [61.5,100,0,true,1.25,61.46875],
+  [
+   61.5,
+   100,
+   0,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [61.5,-100,0,false,1,61.78089887640449],
+  [61.5,-100,0,false,0,61.502808988764045],
+  [61.5,-100,0,false,0.005,61.502808988764045],
+  [61.5,-100,0,false,2,62.061797752808985],
+  [61.5,-100,0,false,1.25,61.85112359550562],
+  [
+   61.5,
+   -100,
+   0,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [61.5,-100,0,true,1,61.525],
+  [61.5,-100,0,true,0,61.50025],
+  [61.5,-100,0,true,0.005,61.50025],
+  [61.5,-100,0,true,2,61.55],
+  [61.5,-100,0,true,1.25,61.53125],
+  [
+   61.5,
+   -100,
+   0,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [61.5,0,120,false,1,61.5],
+  [61.5,0,120,false,0,61.5],
+  [61.5,0,120,false,0.005,61.5],
+  [61.5,0,120,false,2,61.5],
+  [61.5,0,120,false,1.25,61.5],
+  [
+   61.5,
+   0,
+   120,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [61.5,0,120,true,1,61.47],
+  [61.5,0,120,true,0,61.4997],
+  [61.5,0,120,true,0.005,61.4997],
+  [61.5,0,120,true,2,61.44],
+  [61.5,0,120,true,1.25,61.4625],
+  [
+   61.5,
+   0,
+   120,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [61.5,3,7,false,1,61.491573033707866],
+  [61.5,3,7,false,0,61.49991573033708],
+  [61.5,3,7,false,0.005,61.49991573033708],
+  [61.5,3,7,false,2,61.48314606741573],
+  [61.5,3,7,false,1.25,61.48946629213483],
+  [
+   61.5,
+   3,
+   7,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [61.5,3,7,true,1,61.49925],
+  [61.5,3,7,true,0,61.4999925],
+  [61.5,3,7,true,0.005,61.4999925],
+  [61.5,3,7,true,2,61.4985],
+  [61.5,3,7,true,1.25,61.4990625],
+  [
+   61.5,
+   3,
+   7,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [61.5,-53,-4,false,1,61.64887640449438],
+  [61.5,-53,-4,false,0,61.50148876404494],
+  [61.5,-53,-4,false,0.005,61.50148876404494],
+  [61.5,-53,-4,false,2,61.79775280898876],
+  [61.5,-53,-4,false,1.25,61.68609550561798],
+  [
+   61.5,
+   -53,
+   -4,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [61.5,-53,-4,true,1,61.51325],
+  [61.5,-53,-4,true,0,61.5001325],
+  [61.5,-53,-4,true,0.005,61.5001325],
+  [61.5,-53,-4,true,2,61.5265],
+  [61.5,-53,-4,true,1.25,61.5165625],
+  [
+   61.5,
+   -53,
+   -4,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [
+   61.5,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   1,
+   61.5
+  ],
+  [
+   61.5,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   0,
+   61.5
+  ],
+  [
+   61.5,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   0.005,
+   61.5
+  ],
+  [
+   61.5,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   2,
+   61.5
+  ],
+  [
+   61.5,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   1.25,
+   61.5
+  ],
+  [
+   61.5,
+   {
+    "num": "NaN"
+   },
+   30,
+   false,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ],
+  [
+   61.5,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   1,
+   61.4925
+  ],
+  [
+   61.5,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   0,
+   61.499925
+  ],
+  [
+   61.5,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   0.005,
+   61.499925
+  ],
+  [
+   61.5,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   2,
+   61.485
+  ],
+  [
+   61.5,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   1.25,
+   61.490625
+  ],
+  [
+   61.5,
+   {
+    "num": "NaN"
+   },
+   30,
+   true,
+   {
+    "num": "NaN"
+   },
+   {
+    "num": "NaN"
+   }
+  ]
+ ],
+ "markerSettings": [
+  ["pause","pauseMarkers"],
+  ["fail","failMarkers"],
+  ["start","failMarkers"],
+  ["maxStreak","maxStreakMarkers"],
+  ["miss","missMarkers"],
+  ["badCut","badCutMarkers"],
+  ["wall","wallMarkers"],
+  ["bomb","bombMarkers"],
+  ["other","otherMarkers"]
+ ],
+ "markerTexts": [
+  [
+   {
+    "type": "pause",
+    "time": 12.5,
+    "accuracy": 0.9,
+    "duration": 3.7
+   },
+   "Pause at 0:12 for 0:03"
+  ],
+  [
+   {
+    "type": "pause",
+    "time": 3700.1,
+    "accuracy": 0.9,
+    "duration": 61.9
+   },
+   "Pause at 1:01:40 for 1:01"
+  ],
+  [
+   {
+    "type": "pause",
+    "time": 1,
+    "accuracy": 0.9
+   },
+   "Pause at 0:01 for 0:00"
+  ],
+  [
+   {
+    "type": "pause",
+    "time": 1,
+    "accuracy": 0.9,
+    "duration": null
+   },
+   "Pause at 0:01 for 0:00"
+  ],
+  [
+   {
+    "type": "pause",
+    "time": 1,
+    "accuracy": 0.9,
+    "duration": 1e+21
+   },
+   "Pause at 0:01 for 0:01"
+  ],
+  [
+   {
+    "type": "pause",
+    "time": 1,
+    "accuracy": 0.9,
+    "duration": -0.5
+   },
+   "Pause at 0:01 for 0:00"
+  ],
+  [
+   {
+    "type": "fail",
+    "time": 100.25,
+    "accuracy": 0.5
+   },
+   "Failed at 1:40"
+  ],
+  [
+   {
+    "type": "start",
+    "time": 30,
+    "accuracy": 0
+   },
+   "Started at 0:30"
+  ],
+  [
+   {
+    "type": "maxStreak",
+    "time": 42.1,
+    "accuracy": 0.95,
+    "count": 57
+   },
+   "57 streak of 115s at 0:42"
+  ],
+  [
+   {
+    "type": "maxStreak",
+    "time": 42.1,
+    "accuracy": 0.95
+   },
+   "undefined streak of 115s at 0:42"
+  ],
+  [
+   {
+    "type": "maxStreak",
+    "time": 42.1,
+    "accuracy": 0.95,
+    "count": 1.5
+   },
+   "1.5 streak of 115s at 0:42"
+  ],
+  [
+   {
+    "type": "miss",
+    "time": 0.2,
+    "accuracy": 0.1
+   },
+   "Miss at 0:00"
+  ],
+  [
+   {
+    "type": "badCut",
+    "time": 75,
+    "accuracy": 0.8
+   },
+   "Bad cut at 1:15"
+  ],
+  [
+   {
+    "type": "wall",
+    "time": 80,
+    "accuracy": 0.8,
+    "duration": null
+   },
+   "Wall hit at 1:20"
+  ],
+  [
+   {
+    "type": "bomb",
+    "time": 81.999,
+    "accuracy": 0.8
+   },
+   "Bomb hit at 1:21"
+  ]
+ ],
+ "graphs": [
+  {
+   "source": "{\"accuracy\":[],\"markers\":[]}",
+   "duration": 0,
+   "notes": [],
+   "range": [0,100],
+   "markers": [],
+   "labels": [],
+   "next": [
+    [0,null],
+    [50,null],
+    [100,null],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[],\"markers\":[]}",
+   "duration": 40,
+   "notes": [],
+   "range": [0,100],
+   "markers": [],
+   "labels": [],
+   "next": [
+    [0,null],
+    [50,null],
+    [100,null],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[],\"markers\":[]}",
+   "duration": 8.25,
+   "notes": [],
+   "range": [0,100],
+   "markers": [],
+   "labels": [],
+   "next": [
+    [0,null],
+    [50,null],
+    [100,null],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[1,0.95]],\"markers\":[{\"type\":\"miss\",\"time\":1,\"accuracy\":0.95}]}",
+   "duration": 0,
+   "notes": [
+    [1,95]
+   ],
+   "range": [94.65,95.15],
+   "markers": [
+    {"type":"miss","time":1,"accuracy":0.95,"frac":0}
+   ],
+   "labels": ["94.8%","95.0%"],
+   "next": [
+    [0,null],
+    [50,null],
+    [100,null],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[1,0.95]],\"markers\":[{\"type\":\"miss\",\"time\":1,\"accuracy\":0.95}]}",
+   "duration": 40,
+   "notes": [
+    [1,95]
+   ],
+   "range": [94.65,95.15],
+   "markers": [
+    {"type":"miss","time":1,"accuracy":0.95,"frac":0.025}
+   ],
+   "labels": ["94.8%","95.0%"],
+   "next": [
+    [0,0],
+    [50,null],
+    [100,null],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[1,0.95]],\"markers\":[{\"type\":\"miss\",\"time\":1,\"accuracy\":0.95}]}",
+   "duration": 8.25,
+   "notes": [
+    [1,95]
+   ],
+   "range": [94.65,95.15],
+   "markers": [
+    {"type":"miss","time":1,"accuracy":0.95,"frac":0.12121212121212122}
+   ],
+   "labels": ["94.8%","95.0%"],
+   "next": [
+    [0,0],
+    [50,0],
+    [100,null],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[1,0.9],[2,0.95],[3,0.97],[4.5,1]],\"markers\":[{\"type\":\"miss\",\"time\":2,\"accuracy\":0.95},{\"type\":\"nope\",\"time\":3,\"accuracy\":0.5},{\"type\":\"maxStreak\",\"time\":3,\"accuracy\":0.97,\"count\":12}]}",
+   "duration": 0,
+   "notes": [
+    [1,90],
+    [2,95],
+    [3,97],
+    [4.5,100]
+   ],
+   "range": [89.2,100],
+   "markers": [
+    {"type":"miss","time":2,"accuracy":0.95,"frac":0},
+    {"type":"maxStreak","time":3,"accuracy":0.97,"count":12,"frac":0}
+   ],
+   "labels": ["90%","95%","100%"],
+   "next": [
+    [0,null],
+    [50,null],
+    [100,null],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[1,0.9],[2,0.95],[3,0.97],[4.5,1]],\"markers\":[{\"type\":\"miss\",\"time\":2,\"accuracy\":0.95},{\"type\":\"nope\",\"time\":3,\"accuracy\":0.5},{\"type\":\"maxStreak\",\"time\":3,\"accuracy\":0.97,\"count\":12}]}",
+   "duration": 40,
+   "notes": [
+    [1,90],
+    [2,95],
+    [3,97],
+    [4.5,100]
+   ],
+   "range": [89.2,100],
+   "markers": [
+    {"type":"miss","time":2,"accuracy":0.95,"frac":0.05},
+    {"type":"maxStreak","time":3,"accuracy":0.97,"count":12,"frac":0.075}
+   ],
+   "labels": ["90%","95%","100%"],
+   "next": [
+    [0,0],
+    [50,2],
+    [100,null],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[1,0.9],[2,0.95],[3,0.97],[4.5,1]],\"markers\":[{\"type\":\"miss\",\"time\":2,\"accuracy\":0.95},{\"type\":\"nope\",\"time\":3,\"accuracy\":0.5},{\"type\":\"maxStreak\",\"time\":3,\"accuracy\":0.97,\"count\":12}]}",
+   "duration": 8.25,
+   "notes": [
+    [1,90],
+    [2,95],
+    [3,97],
+    [4.5,100]
+   ],
+   "range": [89.2,100],
+   "markers": [
+    {"type":"miss","time":2,"accuracy":0.95,"frac":0.24242424242424243},
+    {"type":"maxStreak","time":3,"accuracy":0.97,"count":12,"frac":0.36363636363636365}
+   ],
+   "labels": ["90%","95%","100%"],
+   "next": [
+    [0,0],
+    [50,0],
+    [100,1],
+    [400,3],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[0.5,0.2],[10,0.85],[20,0.6],[30,0.999]],\"markers\":[{\"type\":\"pause\",\"time\":15,\"accuracy\":0.7,\"duration\":4},{\"type\":\"wall\",\"time\":25,\"accuracy\":0.8,\"duration\":null},{\"type\":\"bomb\",\"time\":31,\"accuracy\":0.9}]}",
+   "duration": 0,
+   "notes": [
+    [0.5,20],
+    [10,85],
+    [20,60],
+    [30,99.9]
+   ],
+   "range": [13.608,100],
+   "markers": [
+    {"type":"pause","time":15,"accuracy":0.7,"duration":4,"frac":0},
+    {"type":"wall","time":25,"accuracy":0.8,"duration":null,"frac":0},
+    {"type":"bomb","time":31,"accuracy":0.9,"frac":0}
+   ],
+   "labels": ["25%","50%","75%","100%"],
+   "next": [
+    [0,null],
+    [50,null],
+    [100,null],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[0.5,0.2],[10,0.85],[20,0.6],[30,0.999]],\"markers\":[{\"type\":\"pause\",\"time\":15,\"accuracy\":0.7,\"duration\":4},{\"type\":\"wall\",\"time\":25,\"accuracy\":0.8,\"duration\":null},{\"type\":\"bomb\",\"time\":31,\"accuracy\":0.9}]}",
+   "duration": 40,
+   "notes": [
+    [0.5,20],
+    [10,85],
+    [20,60],
+    [30,99.9]
+   ],
+   "range": [13.608,100],
+   "markers": [
+    {"type":"pause","time":15,"accuracy":0.7,"duration":4,"frac":0.375},
+    {"type":"wall","time":25,"accuracy":0.8,"duration":null,"frac":0.625},
+    {"type":"bomb","time":31,"accuracy":0.9,"frac":0.775}
+   ],
+   "labels": ["25%","50%","75%","100%"],
+   "next": [
+    [0,0],
+    [50,1],
+    [100,1],
+    [400,3],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[0.5,0.2],[10,0.85],[20,0.6],[30,0.999]],\"markers\":[{\"type\":\"pause\",\"time\":15,\"accuracy\":0.7,\"duration\":4},{\"type\":\"wall\",\"time\":25,\"accuracy\":0.8,\"duration\":null},{\"type\":\"bomb\",\"time\":31,\"accuracy\":0.9}]}",
+   "duration": 8.25,
+   "notes": [
+    [0.5,20],
+    [10,85],
+    [20,60],
+    [30,99.9]
+   ],
+   "range": [13.608,100],
+   "markers": [
+    {"type":"pause","time":15,"accuracy":0.7,"duration":4,"frac":1.8181818181818181},
+    {"type":"wall","time":25,"accuracy":0.8,"duration":null,"frac":3.0303030303030303},
+    {"type":"bomb","time":31,"accuracy":0.9,"frac":3.757575757575758}
+   ],
+   "labels": ["25%","50%","75%","100%"],
+   "next": [
+    [0,0],
+    [50,1],
+    [100,1],
+    [400,1],
+    [799,1],
+    [800,1]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[5,0.9123],[6,0.9125],[7,0.9124]],\"markers\":[{\"type\":\"fail\",\"time\":7,\"accuracy\":0.9124},{\"type\":\"start\",\"time\":4,\"accuracy\":0.9}]}",
+   "duration": 0,
+   "notes": [
+    [5,91.23],
+    [6,91.25],
+    [7,91.24]
+   ],
+   "range": [90.9,91.4],
+   "markers": [
+    {"type":"fail","time":7,"accuracy":0.9124,"frac":0},
+    {"type":"start","time":4,"accuracy":0.9,"frac":0}
+   ],
+   "labels": ["91.0%","91.2%","91.4%"],
+   "next": [
+    [0,null],
+    [50,null],
+    [100,null],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[5,0.9123],[6,0.9125],[7,0.9124]],\"markers\":[{\"type\":\"fail\",\"time\":7,\"accuracy\":0.9124},{\"type\":\"start\",\"time\":4,\"accuracy\":0.9}]}",
+   "duration": 40,
+   "notes": [
+    [5,91.23],
+    [6,91.25],
+    [7,91.24]
+   ],
+   "range": [90.9,91.4],
+   "markers": [
+    {"type":"fail","time":7,"accuracy":0.9124,"frac":0.175},
+    {"type":"start","time":4,"accuracy":0.9,"frac":0.1}
+   ],
+   "labels": ["91.0%","91.2%","91.4%"],
+   "next": [
+    [0,0],
+    [50,0],
+    [100,1],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[5,0.9123],[6,0.9125],[7,0.9124]],\"markers\":[{\"type\":\"fail\",\"time\":7,\"accuracy\":0.9124},{\"type\":\"start\",\"time\":4,\"accuracy\":0.9}]}",
+   "duration": 8.25,
+   "notes": [
+    [5,91.23],
+    [6,91.25],
+    [7,91.24]
+   ],
+   "range": [90.9,91.4],
+   "markers": [
+    {"type":"fail","time":7,"accuracy":0.9124,"frac":0.8484848484848485},
+    {"type":"start","time":4,"accuracy":0.9,"frac":0.48484848484848486}
+   ],
+   "labels": ["91.0%","91.2%","91.4%"],
+   "next": [
+    [0,0],
+    [50,0],
+    [100,0],
+    [400,0],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[5,0],[6,0.002]],\"markers\":[]}",
+   "duration": 0,
+   "notes": [
+    [5,0],
+    [6,0.2]
+   ],
+   "range": [0,0.35],
+   "markers": [],
+   "labels": ["0.0%","0.1%","0.2%","0.3%"],
+   "next": [
+    [0,null],
+    [50,null],
+    [100,null],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[5,0],[6,0.002]],\"markers\":[]}",
+   "duration": 40,
+   "notes": [
+    [5,0],
+    [6,0.2]
+   ],
+   "range": [0,0.35],
+   "markers": [],
+   "labels": ["0.0%","0.1%","0.2%","0.3%"],
+   "next": [
+    [0,0],
+    [50,0],
+    [100,1],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[5,0],[6,0.002]],\"markers\":[]}",
+   "duration": 8.25,
+   "notes": [
+    [5,0],
+    [6,0.2]
+   ],
+   "range": [0,0.35],
+   "markers": [],
+   "labels": ["0.0%","0.1%","0.2%","0.3%"],
+   "next": [
+    [0,0],
+    [50,0],
+    [100,0],
+    [400,0],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[5,1],[6,0.999]],\"markers\":[]}",
+   "duration": 0,
+   "notes": [
+    [5,100],
+    [6,99.9]
+   ],
+   "range": [99.5,100],
+   "markers": [],
+   "labels": ["99.6%","99.8%","100.0%"],
+   "next": [
+    [0,null],
+    [50,null],
+    [100,null],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[5,1],[6,0.999]],\"markers\":[]}",
+   "duration": 40,
+   "notes": [
+    [5,100],
+    [6,99.9]
+   ],
+   "range": [99.5,100],
+   "markers": [],
+   "labels": ["99.6%","99.8%","100.0%"],
+   "next": [
+    [0,0],
+    [50,0],
+    [100,1],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[5,1],[6,0.999]],\"markers\":[]}",
+   "duration": 8.25,
+   "notes": [
+    [5,100],
+    [6,99.9]
+   ],
+   "range": [99.5,100],
+   "markers": [],
+   "labels": ["99.6%","99.8%","100.0%"],
+   "next": [
+    [0,0],
+    [50,0],
+    [100,0],
+    [400,0],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[5,0.5],[6,0.7],[7,0.3],[8,0.95]],\"markers\":[{\"type\":\"badCut\",\"time\":6.5,\"accuracy\":0.6}]}",
+   "duration": 0,
+   "notes": [
+    [5,50],
+    [6,70],
+    [7,30],
+    [8,95]
+   ],
+   "range": [24.8,100],
+   "markers": [
+    {"type":"badCut","time":6.5,"accuracy":0.6,"frac":0}
+   ],
+   "labels": ["40%","60%","80%","100%"],
+   "next": [
+    [0,null],
+    [50,null],
+    [100,null],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[5,0.5],[6,0.7],[7,0.3],[8,0.95]],\"markers\":[{\"type\":\"badCut\",\"time\":6.5,\"accuracy\":0.6}]}",
+   "duration": 40,
+   "notes": [
+    [5,50],
+    [6,70],
+    [7,30],
+    [8,95]
+   ],
+   "range": [24.8,100],
+   "markers": [
+    {"type":"badCut","time":6.5,"accuracy":0.6,"frac":0.1625}
+   ],
+   "labels": ["40%","60%","80%","100%"],
+   "next": [
+    [0,0],
+    [50,0],
+    [100,1],
+    [400,null],
+    [799,null],
+    [800,null]
+   ]
+  },
+  {
+   "source": "{\"accuracy\":[[5,0.5],[6,0.7],[7,0.3],[8,0.95]],\"markers\":[{\"type\":\"badCut\",\"time\":6.5,\"accuracy\":0.6}]}",
+   "duration": 8.25,
+   "notes": [
+    [5,50],
+    [6,70],
+    [7,30],
+    [8,95]
+   ],
+   "range": [24.8,100],
+   "markers": [
+    {"type":"badCut","time":6.5,"accuracy":0.6,"frac":0.7878787878787878}
+   ],
+   "labels": ["40%","60%","80%","100%"],
+   "next": [
+    [0,0],
+    [50,0],
+    [100,0],
+    [400,0],
+    [799,null],
+    [800,null]
+   ]
+  }
+ ],
+ "gridSteps": [
+  [0,0.1],
+  [0.05,0.1],
+  [0.3,0.1],
+  [0.4,0.1],
+  [0.41,0.2],
+  [0.8,0.2],
+  [1.9,0.5],
+  [2,0.5],
+  [4,1],
+  [4.01,2],
+  [7,2],
+  [19,5],
+  [21,10],
+  [40,10],
+  [79,20],
+  [80,20],
+  [100,25],
+  [101,50],
+  [250,50],
+  [
+   {
+    "num": "NaN"
+   },
+   50
+  ]
+ ],
+ "speedRuns": [
+  {
+   "name": "plain",
+   "settings": {},
+   "steps": [
+    {"op":"set","value":1,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"set","value":"1.25","setSpeed":[1.25],"base":1.25,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1.25x","label":"1.25x","title":"Replay speed: 1.25x (- / +)","effective":"","effectiveSpeed":1.25,"isPreset":[false,false,false,true,false,false,false,false]},
+    {"op":"set","value":0.85,"setSpeed":[0.85],"base":0.85,"modifier":"SS","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SS","label":"0.85x (SS)","title":"Replay speed: Slower Song, 0.85x (- / +)","effective":"","effectiveSpeed":0.85,"isPreset":[false,false,false,false,false,false,true,false]},
+    {"op":"set","value":"1.123456","setSpeed":[1.1235],"base":1.1235,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1.1235x","label":"1.1235x","title":"Replay speed: 1.1235x (- / +)","effective":"","effectiveSpeed":1.1235,"isPreset":[false,false,false,false,false,false,false,false]},
+    {"op":"set","value":1.2,"setSpeed":[1.2],"base":1.2,"modifier":"FS","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"FS","label":"1.2x (FS)","title":"Replay speed: Faster Song, 1.2x (- / +)","effective":"","effectiveSpeed":1.2,"isPreset":[false,false,false,false,false,false,false,true]},
+    {"op":"set","value":1.50004,"setSpeed":[1.5],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"set","value":"abc","setSpeed":[{"num":"NaN"}],"base":{"num":"NaN"},"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"NaNx","label":"NaNx","title":"Replay speed: NaNx (- / +)","effective":"","effectiveSpeed":{"num":"NaN"},"isPreset":[false,false,false,false,false,false,false,false]},
+    {"op":"set","value":0.333333333,"setSpeed":[0.3333],"base":0.3333,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"0.3333x","label":"0.3333x","title":"Replay speed: 0.3333x (- / +)","effective":"","effectiveSpeed":0.3333,"isPreset":[false,false,false,false,false,false,false,false]},
+    {"op":"wheel","from":1,"up":true,"step":0.05,"setSpeed":[1.05],"base":1.05,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1.05x","label":"1.05x","title":"Replay speed: 1.05x (- / +)","effective":"","effectiveSpeed":1.05,"isPreset":[false,false,false,false,false,false,false,false]},
+    {"op":"wheel","from":1.98,"up":true,"step":0.05,"setSpeed":[2],"base":2,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"2x","label":"2x","title":"Replay speed: 2x (- / +)","effective":"","effectiveSpeed":2,"isPreset":[false,false,false,false,false,true,false,false]},
+    {"op":"wheel","from":0.03,"up":false,"step":0.05,"setSpeed":[0],"base":0,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"0x","label":"0x","title":"Replay speed: 0x (- / +)","effective":"","effectiveSpeed":0,"isPreset":[false,false,false,false,false,false,false,false]},
+    {"op":"wheel","from":0.5,"up":false,"step":0.01,"setSpeed":[0.49],"base":0.49,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"0.49x","label":"0.49x","title":"Replay speed: 0.49x (- / +)","effective":"","effectiveSpeed":0.49,"isPreset":[false,false,false,false,false,false,false,false]},
+    {"op":"replay","info":{"speed":1.1},"fromUrl":false,"setSpeed":[1.1],"base":1.1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1.1x","label":"1.1x","title":"Replay speed: 1.1x (- / +)","effective":"","effectiveSpeed":1.1,"isPreset":[false,false,false,false,false,false,false,false]},
+    {"op":"replay","info":{"modifiers":"FS,NF"},"fromUrl":false,"setSpeed":[1.2],"base":1.2,"modifier":"FS","replayModifier":["FS",1.2],"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"FS","value":1.2,"modifier":true},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"FS","label":"1.2x (FS)","title":"Replay speed: Faster Song, 1.2x (- / +)","effective":"","effectiveSpeed":1.2,"isPreset":[false,false,false,false,false,false,false,true]},
+    {"op":"replay","info":{"modifiers":"SS,SF"},"fromUrl":false,"setSpeed":[1.5],"base":1.5,"modifier":"SF","replayModifier":["SF",1.5],"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"SF","value":1.5,"modifier":true},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"reset","setSpeed":[],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"replay","info":{"modifiers":"NF,SS"},"fromUrl":false,"setSpeed":[0.85],"base":0.85,"modifier":"SS","replayModifier":["SS",0.85],"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"SS","value":0.85,"modifier":true},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SS","label":"0.85x (SS)","title":"Replay speed: Slower Song, 0.85x (- / +)","effective":"","effectiveSpeed":0.85,"isPreset":[false,false,false,false,false,false,true,false]},
+    {"op":"set","value":2,"setSpeed":[2],"base":2,"modifier":null,"replayModifier":["SS",0.85],"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"SS","value":0.85,"modifier":true},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"2x","label":"2x","title":"Replay speed: 2x (- / +)","effective":"","effectiveSpeed":2,"isPreset":[false,false,false,false,false,true,false,false]},
+    {"op":"reset","setSpeed":[],"base":2,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"2x","label":"2x","title":"Replay speed: 2x (- / +)","effective":"","effectiveSpeed":2,"isPreset":[false,false,false,false,false,true,false,false]},
+    {"op":"replay","info":{"speed":0,"modifiers":"SF"},"fromUrl":false,"setSpeed":[1.5],"base":1.5,"modifier":"SF","replayModifier":["SF",1.5],"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"SF","value":1.5,"modifier":true},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"reset","setSpeed":[],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"replay","info":{"speed":0.00005,"modifiers":""},"fromUrl":false,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"replay","info":{"modifiers":"FS"},"fromUrl":true,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"replay","info":{},"fromUrl":false,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"replay","info":{"speed":null,"modifiers":"SSX,FS"},"fromUrl":false,"setSpeed":[1.2],"base":1.2,"modifier":"FS","replayModifier":["FS",1.2],"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"FS","value":1.2,"modifier":true},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"FS","label":"1.2x (FS)","title":"Replay speed: Faster Song, 1.2x (- / +)","effective":"","effectiveSpeed":1.2,"isPreset":[false,false,false,false,false,false,false,true]}
+   ]
+  },
+  {
+   "name": "slow defaults",
+   "settings": {
+    "autoSpeedControls": true,
+    "speedSlow": 0.2,
+    "offsetSlowBeginning": -1,
+    "offsetSlowEnding": 2,
+    "slowOnMiss": true,
+    "slowOnBadCut": true,
+    "slowOnBomb": false
+   },
+   "steps": [
+    {"op":"markers","markers":[{"type":"miss","time":10,"accuracy":0.9},{"type":"badCut","time":11,"accuracy":0.9},{"type":"bomb","time":30,"accuracy":0.9},{"type":"wall","time":40,"accuracy":0.9},{"type":"miss","time":0.5,"accuracy":0.9},{"type":"miss","time":60,"accuracy":0.9},{"type":"badCut","time":61.5,"accuracy":0.9}],"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"set","value":1,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":0,"now":0,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":5,"now":5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":8.9,"now":8.9,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9,"now":9,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9.3,"now":9.3,"setSpeed":[0.2799999999999983],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.28x","effectiveSpeed":0.2799999999999983,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9.6,"now":9.6,"setSpeed":[0.2],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.2x","effectiveSpeed":0.2,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":10,"now":10,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.2x","effectiveSpeed":0.2,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":11.5,"now":11.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.2x","effectiveSpeed":0.2,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":12,"now":12,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.2x","effectiveSpeed":0.2,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":12.01,"now":12.01,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.2x","effectiveSpeed":0.2,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":13,"now":13,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.2x","effectiveSpeed":0.2,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":29,"now":29,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":31,"now":31,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":32,"now":32,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":40,"now":40,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":59.5,"now":59.5,"setSpeed":[0.2],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.2x","effectiveSpeed":0.2,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":61,"now":61,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.2x","effectiveSpeed":0.2,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":62.5,"now":62.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.2x","effectiveSpeed":0.2,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":64,"now":64,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":0.2,"now":0.2,"setSpeed":[0.5199999999999999],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.52x","effectiveSpeed":0.5199999999999999,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":0,"now":0,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":1.5,"now":1.5,"setSpeed":[0.2],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.2x","effectiveSpeed":0.2,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":10,"now":50,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"effective","now":9.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":0.2,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"set","value":1.5,"setSpeed":[0.30000000000000004],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"1x","effectiveSpeed":0.30000000000000004,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"update","t":9.5,"now":9.5,"setSpeed":[0.30000000000000004],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"0.3x","effectiveSpeed":0.30000000000000004,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"markers","markers":null,"setSpeed":[],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"0.3x","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"update","t":9.5,"now":9.5,"setSpeed":[1.5],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]}
+   ]
+  },
+  {
+   "name": "slow strings",
+   "settings": {
+    "autoSpeedControls": true,
+    "speedSlow": "0.5",
+    "offsetSlowBeginning": "-1.5",
+    "offsetSlowEnding": "0.5",
+    "slowOnMiss": true,
+    "slowOnBadCut": false,
+    "slowOnBomb": true
+   },
+   "steps": [
+    {"op":"markers","markers":[{"type":"miss","time":10,"accuracy":0.9},{"type":"badCut","time":11,"accuracy":0.9},{"type":"bomb","time":30,"accuracy":0.9},{"type":"wall","time":40,"accuracy":0.9},{"type":"miss","time":0.5,"accuracy":0.9},{"type":"miss","time":60,"accuracy":0.9},{"type":"badCut","time":61.5,"accuracy":0.9}],"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"set","value":1,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":0,"now":0,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":5,"now":5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":8.9,"now":8.9,"setSpeed":[0.5999999999999996],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.6x","effectiveSpeed":0.5999999999999996,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9,"now":9,"setSpeed":[0.5],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.5x","effectiveSpeed":0.5,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9.3,"now":9.3,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.5x","effectiveSpeed":0.5,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9.6,"now":9.6,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.5x","effectiveSpeed":0.5,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":10,"now":10,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.5x","effectiveSpeed":0.5,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":11.5,"now":11.5,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":12,"now":12,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":12.01,"now":12.01,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":13,"now":13,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":29,"now":29,"setSpeed":[0.5],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.5x","effectiveSpeed":0.5,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":31,"now":31,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":32,"now":32,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":40,"now":40,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":59.5,"now":59.5,"setSpeed":[0.5],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.5x","effectiveSpeed":0.5,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":61,"now":61,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":62.5,"now":62.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":64,"now":64,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":0.2,"now":0.2,"setSpeed":[0.8],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.8x","effectiveSpeed":0.8,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":0,"now":0,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":1.5,"now":1.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":10,"now":50,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"effective","now":9.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":0.5,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"set","value":1.5,"setSpeed":[0.75],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"1x","effectiveSpeed":0.75,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"update","t":9.5,"now":9.5,"setSpeed":[0.75],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"0.75x","effectiveSpeed":0.75,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"markers","markers":null,"setSpeed":[],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"0.75x","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"update","t":9.5,"now":9.5,"setSpeed":[1.5],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]}
+   ]
+  },
+  {
+   "name": "slow off",
+   "settings": {
+    "autoSpeedControls": false,
+    "speedSlow": "0.5",
+    "offsetSlowBeginning": "-1.5",
+    "offsetSlowEnding": "0.5",
+    "slowOnMiss": true
+   },
+   "steps": [
+    {"op":"markers","markers":[{"type":"miss","time":10,"accuracy":0.9},{"type":"badCut","time":11,"accuracy":0.9},{"type":"bomb","time":30,"accuracy":0.9},{"type":"wall","time":40,"accuracy":0.9},{"type":"miss","time":0.5,"accuracy":0.9},{"type":"miss","time":60,"accuracy":0.9},{"type":"badCut","time":61.5,"accuracy":0.9}],"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"set","value":1,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":0,"now":0,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":5,"now":5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":8.9,"now":8.9,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9,"now":9,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9.3,"now":9.3,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9.6,"now":9.6,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":10,"now":10,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":11.5,"now":11.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":12,"now":12,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":12.01,"now":12.01,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":13,"now":13,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":29,"now":29,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":31,"now":31,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":32,"now":32,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":40,"now":40,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":59.5,"now":59.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":61,"now":61,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":62.5,"now":62.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":64,"now":64,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":0.2,"now":0.2,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":0,"now":0,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":1.5,"now":1.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":10,"now":50,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"effective","now":9.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"set","value":1.5,"setSpeed":[1.5],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"update","t":9.5,"now":9.5,"setSpeed":[1.5],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"markers","markers":null,"setSpeed":[],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"update","t":9.5,"now":9.5,"setSpeed":[],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]}
+   ]
+  },
+  {
+   "name": "slow odd",
+   "settings": {
+    "autoSpeedControls": 1,
+    "speedSlow": 0,
+    "offsetSlowBeginning": 0,
+    "offsetSlowEnding": "",
+    "slowOnMiss": true,
+    "slowOnBadCut": true,
+    "slowOnBomb": true
+   },
+   "steps": [
+    {"op":"markers","markers":[{"type":"miss","time":10,"accuracy":0.9},{"type":"badCut","time":11,"accuracy":0.9},{"type":"bomb","time":30,"accuracy":0.9},{"type":"wall","time":40,"accuracy":0.9},{"type":"miss","time":0.5,"accuracy":0.9},{"type":"miss","time":60,"accuracy":0.9},{"type":"badCut","time":61.5,"accuracy":0.9}],"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"set","value":1,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":0,"now":0,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":5,"now":5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":8.9,"now":8.9,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9,"now":9,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9.3,"now":9.3,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9.6,"now":9.6,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":10,"now":10,"setSpeed":[0.2],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.2x","effectiveSpeed":0.2,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":11.5,"now":11.5,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":12,"now":12,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":12.01,"now":12.01,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":13,"now":13,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":29,"now":29,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":31,"now":31,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":32,"now":32,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":40,"now":40,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":59.5,"now":59.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":61,"now":61,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":62.5,"now":62.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":64,"now":64,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":0.2,"now":0.2,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":0,"now":0,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":1.5,"now":1.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":10,"now":50,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"effective","now":9.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"set","value":1.5,"setSpeed":[1.5],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"1x","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"update","t":9.5,"now":9.5,"setSpeed":[1.5],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"markers","markers":null,"setSpeed":[],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"update","t":9.5,"now":9.5,"setSpeed":[],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]}
+   ]
+  },
+  {
+   "name": "slow tiny",
+   "settings": {
+    "autoSpeedControls": true,
+    "speedSlow": "0.001",
+    "offsetSlowBeginning": "1",
+    "offsetSlowEnding": "3",
+    "slowOnMiss": true
+   },
+   "steps": [
+    {"op":"markers","markers":[{"type":"miss","time":10,"accuracy":0.9},{"type":"badCut","time":11,"accuracy":0.9},{"type":"bomb","time":30,"accuracy":0.9},{"type":"wall","time":40,"accuracy":0.9},{"type":"miss","time":0.5,"accuracy":0.9},{"type":"miss","time":60,"accuracy":0.9},{"type":"badCut","time":61.5,"accuracy":0.9}],"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"set","value":1,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":0,"now":0,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":5,"now":5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":8.9,"now":8.9,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9,"now":9,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9.3,"now":9.3,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9.6,"now":9.6,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":10,"now":10,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":11.5,"now":11.5,"setSpeed":[0.01],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.01x","effectiveSpeed":0.01,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":12,"now":12,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.01x","effectiveSpeed":0.01,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":12.01,"now":12.01,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.01x","effectiveSpeed":0.01,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":13,"now":13,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.01x","effectiveSpeed":0.01,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":29,"now":29,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":31,"now":31,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":32,"now":32,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":40,"now":40,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":59.5,"now":59.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":61,"now":61,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":62.5,"now":62.5,"setSpeed":[0.01],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.01x","effectiveSpeed":0.01,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":64,"now":64,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":0.2,"now":0.2,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":0,"now":0,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":1.5,"now":1.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":10,"now":50,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"effective","now":9.5,"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"set","value":1.5,"setSpeed":[1.5],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"update","t":9.5,"now":9.5,"setSpeed":[1.5],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"markers","markers":null,"setSpeed":[],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]},
+    {"op":"update","t":9.5,"now":9.5,"setSpeed":[],"base":1.5,"modifier":"SF","replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"SF","label":"1.5x (SF)","title":"Replay speed: Super Fast Song, 1.5x (- / +)","effective":"","effectiveSpeed":1.5,"isPreset":[false,false,false,false,true,false,false,false]}
+   ]
+  },
+  {
+   "name": "slow change",
+   "settings": {
+    "autoSpeedControls": true,
+    "speedSlow": 0.2,
+    "offsetSlowBeginning": -1,
+    "offsetSlowEnding": 2,
+    "slowOnMiss": true
+   },
+   "steps": [
+    {"op":"markers","markers":[{"type":"miss","time":10,"accuracy":0.9},{"type":"badCut","time":11,"accuracy":0.9},{"type":"bomb","time":30,"accuracy":0.9},{"type":"wall","time":40,"accuracy":0.9},{"type":"miss","time":0.5,"accuracy":0.9},{"type":"miss","time":60,"accuracy":0.9},{"type":"badCut","time":61.5,"accuracy":0.9}],"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9.5,"now":9.5,"setSpeed":[0.2],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.2x","effectiveSpeed":0.2,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"settings","values":{"speedSlow":"0.6"},"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.2x","effectiveSpeed":0.6,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9.5,"now":9.5,"setSpeed":[0.6],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.6x","effectiveSpeed":0.6,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"settings","values":{"autoSpeedControls":false},"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.6x","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":9.5,"now":9.5,"setSpeed":[1],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":1,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"settings","values":{"autoSpeedControls":true},"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":0.6,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"markers","markers":[{"type":"miss","time":10,"accuracy":0.9},{"type":"badCut","time":11,"accuracy":0.9},{"type":"bomb","time":30,"accuracy":0.9},{"type":"wall","time":40,"accuracy":0.9},{"type":"miss","time":0.5,"accuracy":0.9},{"type":"miss","time":60,"accuracy":0.9},{"type":"badCut","time":61.5,"accuracy":0.9}],"setSpeed":[],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"1x","effectiveSpeed":0.6,"isPreset":[false,false,true,false,false,false,false,false]},
+    {"op":"update","t":10.2,"now":10.2,"setSpeed":[0.6],"base":1,"modifier":null,"replayModifier":null,"presets":[{"label":"0.5x","value":0.5,"modifier":false},{"label":"0.75x","value":0.75,"modifier":false},{"label":"1x","value":1,"modifier":false},{"label":"1.25x","value":1.25,"modifier":false},{"label":"1.5x","value":1.5,"modifier":false},{"label":"2x","value":2,"modifier":false}],"buttonLabel":"1x","label":"1x","title":"Replay speed: 1x (- / +)","effective":"0.6x","effectiveSpeed":0.6,"isPreset":[false,false,true,false,false,false,false,false]}
+   ]
+  }
+ ],
+ "replaySpeeds": [
+  [null,1],
+  ["undefined",1],
+  [
+   {},
+   1
+  ],
+  [
+   {
+    "speed": 1.25
+   },
+   1.25
+  ],
+  [
+   {
+    "speed": 0.0001
+   },
+   1
+  ],
+  [
+   {
+    "speed": 0.00011
+   },
+   0.00011
+  ],
+  [
+   {
+    "speed": 0,
+    "modifiers": "FS"
+   },
+   1.2
+  ],
+  [
+   {
+    "modifiers": "SS,FS"
+   },
+   1.2
+  ],
+  [
+   {
+    "modifiers": "FS,SS"
+   },
+   1.2
+  ],
+  [
+   {
+    "modifiers": "NF"
+   },
+   1
+  ],
+  [
+   {
+    "modifiers": "SF"
+   },
+   1.5
+  ],
+  [
+   {
+    "speed": null,
+    "modifiers": "SS"
+   },
+   0.85
+  ],
+  [
+   {
+    "modifiers": ""
+   },
+   1
+  ],
+  [
+   {
+    "speed": -1,
+    "modifiers": "SF,SS"
+   },
+   1.5
+  ]
+ ],
+ "skipRuns": [
+  {
+   "name": "intro and outro",
+   "settings": {},
+   "span": [12.300000190734863,100.69999694824219],
+   "steps": [
+    {"op":"tick","t":0,"duration":120,"now":1000,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":0.5,"duration":120,"now":1000,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":0.51,"duration":120,"now":1000,"seeks":[],"notices":[],"kind":"intro"},
+    {"op":"tick","t":5,"duration":120,"now":1000,"seeks":[],"notices":[],"kind":"intro"},
+    {"op":"tick","t":10.3,"duration":120,"now":1000,"seeks":[],"notices":[],"kind":"intro"},
+    {"op":"tick","t":10.31,"duration":120,"now":1000,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":50,"duration":120,"now":1000,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":101.2,"duration":120,"now":1000,"seeks":[],"notices":[],"kind":"outro"},
+    {"op":"tick","t":101.21,"duration":120,"now":1000,"seeks":[],"notices":[],"kind":"outro"},
+    {"op":"tick","t":118.49,"duration":120,"now":1000,"seeks":[],"notices":[],"kind":"outro"},
+    {"op":"tick","t":118.5,"duration":120,"now":1000,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":119,"duration":120,"now":1000,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":3,"duration":120,"now":1000,"seeks":[],"notices":[],"kind":"intro"},
+    {"op":"key","now":1000,"seeks":[10.300000190734863],"notices":[["Skip Intro","forward-fast"]],"kind":""},
+    {"op":"tick","t":10.3,"duration":120,"now":1500,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":3,"duration":120,"now":2000,"seeks":[],"notices":[],"kind":"intro"},
+    {"op":"tick","t":3,"duration":120,"now":2001,"seeks":[],"notices":[],"kind":"intro"},
+    {"op":"tick","t":105,"duration":120,"now":3000,"seeks":[],"notices":[],"kind":"outro"},
+    {"op":"skip","now":3000,"seeks":[118.5],"notices":[],"kind":""},
+    {"op":"tick","t":105,"duration":120,"now":3999,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":105,"duration":120,"now":4000,"playing":false,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":105,"duration":120,"now":4000,"playing":true,"seeks":[],"notices":[],"kind":"outro"},
+    {"op":"key","now":4000,"seeks":[118.5],"notices":[["Skip Outro","forward-fast"]],"kind":""},
+    {"op":"key","now":5000,"seeks":[],"notices":[],"kind":""},
+    {"op":"reset","seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":105,"duration":120,"now":6000,"seeks":[],"notices":[],"kind":"outro"},
+    {"op":"tick","t":105,"duration":130,"now":6000,"seeks":[],"notices":[],"kind":"outro"}
+   ]
+  },
+  {
+   "name": "auto skips",
+   "settings": {
+    "autoSkipIntro": true,
+    "autoSkipOutro": 1
+   },
+   "span": [8,60],
+   "steps": [
+    {"op":"tick","t":1,"duration":90,"now":10000,"seeks":[6],"notices":[],"kind":""},
+    {"op":"tick","t":1.5,"duration":90,"now":10000,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":7,"duration":90,"now":10000,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":62,"duration":90,"now":10000,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":65,"duration":90,"now":10000,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":1,"duration":90,"now":11000,"seeks":[6],"notices":[],"kind":""},
+    {"op":"tick","t":62,"duration":90,"now":12001,"seeks":[88.5],"notices":[],"kind":""}
+   ]
+  },
+  {
+   "name": "short intro, no outro",
+   "settings": {},
+   "span": [5,116],
+   "steps": [
+    {"op":"tick","t":1,"duration":120,"now":0,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":3,"duration":120,"now":0,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":116.5,"duration":120,"now":0,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":117,"duration":120,"now":0,"seeks":[],"notices":[],"kind":""}
+   ]
+  },
+  {
+   "name": "exact five",
+   "settings": {},
+   "span": [5.000000953674316,115],
+   "steps": [
+    {"op":"tick","t":1,"duration":120,"now":0,"seeks":[],"notices":[],"kind":"intro"},
+    {"op":"tick","t":3.0001,"duration":120,"now":0,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":115.5,"duration":120,"now":0,"seeks":[],"notices":[],"kind":"outro"},
+    {"op":"tick","t":118.4,"duration":120,"now":0,"seeks":[],"notices":[],"kind":"outro"}
+   ]
+  },
+  {
+   "name": "no span",
+   "settings": {},
+   "span": [],
+   "steps": [
+    {"op":"tick","t":1,"duration":120,"now":0,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":50,"duration":120,"now":0,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":119,"duration":120,"now":0,"seeks":[],"notices":[],"kind":""}
+   ]
+  },
+  {
+   "name": "span later",
+   "settings": {},
+   "span": [],
+   "steps": [
+    {"op":"tick","t":1,"duration":120,"now":0,"seeks":[],"notices":[],"kind":""},
+    {"op":"tick","t":1,"duration":121,"now":0,"span":[20,50],"seeks":[],"notices":[],"kind":"intro"},
+    {"op":"tick","t":1,"duration":121,"now":0,"seeks":[],"notices":[],"kind":"intro"},
+    {"op":"tick","t":60,"duration":121,"now":0,"seeks":[],"notices":[],"kind":"outro"},
+    {"op":"tick","t":1,"duration":122,"now":0,"span":[],"seeks":[],"notices":[],"kind":"intro"},
+    {"op":"tick","t":1,"duration":122,"now":0,"seeks":[],"notices":[],"kind":"intro"},
+    {"op":"tick","t":60,"duration":122,"now":0,"seeks":[],"notices":[],"kind":"outro"}
+   ]
+  }
+ ],
+ "pauser": [
+  [
+   true,
+   0,
+   0,
+   0,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   0,
+   0,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   0,
+   50,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   0,
+   50,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   0,
+   120,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   0,
+   120,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   0,
+   -1,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   0,
+   -1,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   50,
+   0,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   50,
+   0,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   50,
+   50,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   50,
+   50,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   50,
+   120,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   50,
+   120,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   50,
+   -1,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   50,
+   -1,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   99.99,
+   0,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   99.99,
+   0,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   99.99,
+   50,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   99.99,
+   50,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   99.99,
+   120,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   99.99,
+   120,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   99.99,
+   -1,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   99.99,
+   -1,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   100,
+   0,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   100,
+   0,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   100,
+   50,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   100,
+   50,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   100,
+   120,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   100,
+   120,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   100,
+   -1,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   100,
+   -1,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   101,
+   0,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   101,
+   0,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   101,
+   50,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   101,
+   50,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   101,
+   120,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   101,
+   120,
+   true,
+   []
+  ],
+  [
+   true,
+   0,
+   101,
+   -1,
+   false,
+   []
+  ],
+  [
+   true,
+   0,
+   101,
+   -1,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   0,
+   0,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   0,
+   0,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   0,
+   50,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   0,
+   50,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   0,
+   120,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   0,
+   120,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   0,
+   -1,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   0,
+   -1,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   50,
+   0,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   50,
+   0,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   50,
+   50,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   50,
+   50,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   50,
+   120,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   50,
+   120,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   50,
+   -1,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   50,
+   -1,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   0,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   0,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   50,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   50,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   120,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   120,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   -1,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   -1,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   100,
+   0,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   100,
+   0,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   100,
+   50,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   100,
+   50,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   100,
+   120,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   100,
+   120,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   100,
+   -1,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   100,
+   -1,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   101,
+   0,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   101,
+   0,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   101,
+   50,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   101,
+   50,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   101,
+   120,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   101,
+   120,
+   true,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   101,
+   -1,
+   false,
+   []
+  ],
+  [
+   true,
+   {
+    "num": "NaN"
+   },
+   101,
+   -1,
+   true,
+   []
+  ],
+  [
+   true,
+   100,
+   0,
+   0,
+   false,
+   []
+  ],
+  [
+   true,
+   100,
+   0,
+   0,
+   true,
+   []
+  ],
+  [
+   true,
+   100,
+   0,
+   50,
+   false,
+   []
+  ],
+  [
+   true,
+   100,
+   0,
+   50,
+   true,
+   []
+  ],
+  [
+   true,
+   100,
+   0,
+   120,
+   false,
+   []
+  ],
+  [
+   true,
+   100,
+   0,
+   120,
+   true,
+   []
+  ],
+  [
+   true,
+   100,
+   0,
+   -1,
+   false,
+   []
+  ],
+  [
+   true,
+   100,
+   0,
+   -1,
+   true,
+   []
+  ],
+  [
+   true,
+   100,
+   50,
+   0,
+   false,
+   []
+  ],
+  [
+   true,
+   100,
+   50,
+   0,
+   true,
+   []
+  ],
+  [
+   true,
+   100,
+   50,
+   50,
+   false,
+   ["finish"]
+  ],
+  [
+   true,
+   100,
+   50,
+   50,
+   true,
+   [
+    ["seek",0]
+   ]
+  ],
+  [
+   true,
+   100,
+   50,
+   120,
+   false,
+   []
+  ],
+  [
+   true,
+   100,
+   50,
+   120,
+   true,
+   []
+  ],
+  [
+   true,
+   100,
+   50,
+   -1,
+   false,
+   []
+  ],
+  [
+   true,
+   100,
+   50,
+   -1,
+   true,
+   []
+  ],
+  [
+   true,
+   100,
+   99.99,
+   0,
+   false,
+   []
+  ],
+  [
+   true,
+   100,
+   99.99,
+   0,
+   true,
+   []
+  ],
+  [
+   true,
+   100,
+   99.99,
+   50,
+   false,
+   ["finish"]
+  ],
+  [
+   true,
+   100,
+   99.99,
+   50,
+   true,
+   [
+    ["seek",0]
+   ]
+  ],
+  [
+   true,
+   100,
+   99.99,
+   120,
+   false,
+   []
+  ],
+  [
+   true,
+   100,
+   99.99,
+   120,
+   true,
+   []
+  ],
+  [
+   true,
+   100,
+   99.99,
+   -1,
+   false,
+   []
+  ],
+  [
+   true,
+   100,
+   99.99,
+   -1,
+   true,
+   []
+  ],
+  [
+   true,
+   100,
+   100,
+   0,
+   false,
+   ["finish"]
+  ],
+  [
+   true,
+   100,
+   100,
+   0,
+   true,
+   [
+    ["seek",0]
+   ]
+  ],
+  [
+   true,
+   100,
+   100,
+   50,
+   false,
+   ["finish"]
+  ],
+  [
+   true,
+   100,
+   100,
+   50,
+   true,
+   [
+    ["seek",0]
+   ]
+  ],
+  [
+   true,
+   100,
+   100,
+   120,
+   false,
+   ["finish"]
+  ],
+  [
+   true,
+   100,
+   100,
+   120,
+   true,
+   [
+    ["seek",0]
+   ]
+  ],
+  [
+   true,
+   100,
+   100,
+   -1,
+   false,
+   ["finish"]
+  ],
+  [
+   true,
+   100,
+   100,
+   -1,
+   true,
+   [
+    ["seek",0]
+   ]
+  ],
+  [
+   true,
+   100,
+   101,
+   0,
+   false,
+   ["finish"]
+  ],
+  [
+   true,
+   100,
+   101,
+   0,
+   true,
+   [
+    ["seek",0]
+   ]
+  ],
+  [
+   true,
+   100,
+   101,
+   50,
+   false,
+   ["finish"]
+  ],
+  [
+   true,
+   100,
+   101,
+   50,
+   true,
+   [
+    ["seek",0]
+   ]
+  ],
+  [
+   true,
+   100,
+   101,
+   120,
+   false,
+   ["finish"]
+  ],
+  [
+   true,
+   100,
+   101,
+   120,
+   true,
+   [
+    ["seek",0]
+   ]
+  ],
+  [
+   true,
+   100,
+   101,
+   -1,
+   false,
+   ["finish"]
+  ],
+  [
+   true,
+   100,
+   101,
+   -1,
+   true,
+   [
+    ["seek",0]
+   ]
+  ],
+  [
+   false,
+   0,
+   0,
+   0,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   0,
+   0,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   0,
+   50,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   0,
+   50,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   0,
+   120,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   0,
+   120,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   0,
+   -1,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   0,
+   -1,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   50,
+   0,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   50,
+   0,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   50,
+   50,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   50,
+   50,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   50,
+   120,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   50,
+   120,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   50,
+   -1,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   50,
+   -1,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   99.99,
+   0,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   99.99,
+   0,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   99.99,
+   50,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   99.99,
+   50,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   99.99,
+   120,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   99.99,
+   120,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   99.99,
+   -1,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   99.99,
+   -1,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   100,
+   0,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   100,
+   0,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   100,
+   50,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   100,
+   50,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   100,
+   120,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   100,
+   120,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   100,
+   -1,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   100,
+   -1,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   101,
+   0,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   101,
+   0,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   101,
+   50,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   101,
+   50,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   101,
+   120,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   101,
+   120,
+   true,
+   []
+  ],
+  [
+   false,
+   0,
+   101,
+   -1,
+   false,
+   []
+  ],
+  [
+   false,
+   0,
+   101,
+   -1,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   0,
+   0,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   0,
+   0,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   0,
+   50,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   0,
+   50,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   0,
+   120,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   0,
+   120,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   0,
+   -1,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   0,
+   -1,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   50,
+   0,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   50,
+   0,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   50,
+   50,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   50,
+   50,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   50,
+   120,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   50,
+   120,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   50,
+   -1,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   50,
+   -1,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   0,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   0,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   50,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   50,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   120,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   120,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   -1,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   99.99,
+   -1,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   100,
+   0,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   100,
+   0,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   100,
+   50,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   100,
+   50,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   100,
+   120,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   100,
+   120,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   100,
+   -1,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   100,
+   -1,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   101,
+   0,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   101,
+   0,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   101,
+   50,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   101,
+   50,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   101,
+   120,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   101,
+   120,
+   true,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   101,
+   -1,
+   false,
+   []
+  ],
+  [
+   false,
+   {
+    "num": "NaN"
+   },
+   101,
+   -1,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   0,
+   0,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   0,
+   0,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   0,
+   50,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   0,
+   50,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   0,
+   120,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   0,
+   120,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   0,
+   -1,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   0,
+   -1,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   50,
+   0,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   50,
+   0,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   50,
+   50,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   50,
+   50,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   50,
+   120,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   50,
+   120,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   50,
+   -1,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   50,
+   -1,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   99.99,
+   0,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   99.99,
+   0,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   99.99,
+   50,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   99.99,
+   50,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   99.99,
+   120,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   99.99,
+   120,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   99.99,
+   -1,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   99.99,
+   -1,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   100,
+   0,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   100,
+   0,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   100,
+   50,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   100,
+   50,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   100,
+   120,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   100,
+   120,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   100,
+   -1,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   100,
+   -1,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   101,
+   0,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   101,
+   0,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   101,
+   50,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   101,
+   50,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   101,
+   120,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   101,
+   120,
+   true,
+   []
+  ],
+  [
+   false,
+   100,
+   101,
+   -1,
+   false,
+   []
+  ],
+  [
+   false,
+   100,
+   101,
+   -1,
+   true,
+   []
+  ]
+ ],
+ "random": {
+  "sources": [
+   [
+    null,
+    ["https://api.beatleader.com/user","https://api.beatleader.com/score/random?scoreSource=general"]
+   ],
+   [
+    "",
+    ["https://api.beatleader.com/score/random?scoreSource=general"]
+   ],
+   [
+    "all",
+    ["https://api.beatleader.com/score/random?scoreSource=general"]
+   ],
+   [
+    "friends",
+    ["https://api.beatleader.com/score/random?scoreSource=friends"]
+   ],
+   [
+    "me",
+    ["https://api.beatleader.com/score/random?scoreSource=self"]
+   ],
+   [
+    "x",
+    ["https://api.beatleader.com/score/random?scoreSource=general"]
+   ]
+  ],
+  "countdown": {
+   "view": {
+    "shown": false,
+    "cover": "c.png",
+    "playerName": "P",
+    "songName": "Song",
+    "href": "/?scoreId=77"
+   },
+   "texts": [
+    ["Next in 10 sec...",true,[]],
+    ["Next in 9 sec...",true,[]],
+    ["Next in 8 sec...",true,[]],
+    ["Next in 7 sec...",true,[]],
+    ["Next in 6 sec...",true,[]],
+    ["Next in 5 sec...",true,[]],
+    ["Next in 4 sec...",true,[]],
+    ["Next in 3 sec...",true,[]],
+    ["Next in 2 sec...",true,[]],
+    ["Next in 1 sec...",false,[["77",false]]]
+   ]
+  },
+  "fallback": ["https://api.beatleader.com/score/random?scoreSource=general","https://api.beatleader.com/score/random?scoreSource=general"]
+ }
+}

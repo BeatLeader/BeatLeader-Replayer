@@ -1,23 +1,68 @@
-//! environment against web/viewer.js: ENV_NAMES read as source text; the labels as node gives them.
+//! environment against the page's former site/src/app/viewer.js: its ENV_NAMES table (frozen here: the page runs this
+//! crate's names now); the labels as node gave them.
 
 use bsr_shell_play::environment::{environment_label, environment_name};
 
+/// viewer.js's ENV_NAMES.
+const VIEWER_JS_NAMES: [(&str, &str); 51] = [
+    ("BTSEnvironment", "BTS"),
+    ("BigMirrorEnvironment", "Big Mirror"),
+    ("BillieEnvironment", "Billie"),
+    ("BritneyEnvironment", "Britney Spears"),
+    ("ColdplayEnvironment", "Coldplay"),
+    ("ColliderEnvironment", "Collider"),
+    ("CrabRaveEnvironment", "Crab Rave"),
+    ("DaftPunkEnvironment", "Daft Punk"),
+    ("DefaultEnvironment", "The First"),
+    ("Dragons2Environment", "Dragons 2.0"),
+    ("DragonsEnvironment", "Dragons"),
+    ("EDMEnvironment", "EDM"),
+    ("FitBeatEnvironment", "Fit Beat"),
+    ("GagaEnvironment", "Gaga"),
+    ("GlassDesertEnvironment", "Glass Desert"),
+    ("GreenDayEnvironment", "Green Day"),
+    ("GreenDayGrenadeEnvironment", "Green Day Grenade"),
+    ("GridEnvironment", "Cube"),
+    ("Halloween2026Environment", "Ghastly"),
+    ("Halloween2Environment", "Spoooky"),
+    ("HalloweenEnvironment", "Spooky"),
+    ("HipHopEnvironment", "Hip Hop Mixtape"),
+    ("HipHopMixtape2Environment", "Hip Hop Mixtape 2"),
+    ("InterscopeEnvironment", "Interscope"),
+    ("KDAEnvironment", "KDA"),
+    ("KaleidoscopeEnvironment", "Kaleidoscope"),
+    ("LatticeEnvironment", "Lattice"),
+    ("LinkinPark2Environment", "Linkin Park 2.0"),
+    ("LinkinParkEnvironment", "Linkin Park"),
+    ("LizzoEnvironment", "Lizzo"),
+    ("MetallicaEnvironment", "Metallica"),
+    ("Monstercat2Environment", "Monstercat 2.0"),
+    ("MonstercatEnvironment", "Monstercat"),
+    ("MultiplayerEnvironment", "Multiplayer"),
+    ("NiceEnvironment", "Nice"),
+    ("OriginsEnvironment", "Origins"),
+    ("Panic2Environment", "Panic 2.0"),
+    ("PanicEnvironment", "Panic"),
+    ("ProdigyEnvironment", "Prodigy"),
+    ("PyroEnvironment", "Fall Out Boy"),
+    ("QueenEnvironment", "Queen"),
+    ("RockMixtapeEnvironment", "Rock Mixtape"),
+    ("RocketEnvironment", "Rocket"),
+    ("SkrillexEnvironment", "Skrillex"),
+    ("TheRollingStonesEnvironment", "The Rolling Stones"),
+    ("TheSecondEnvironment", "The Second"),
+    ("TheWeekndEnvironment", "The Weeknd"),
+    ("TimbalandEnvironment", "Timbaland"),
+    ("TriangleEnvironment", "Triangle"),
+    ("TutorialEnvironment", "Tutorial"),
+    ("WeaveEnvironment", "Weave"),
+];
+
 #[test]
 fn names_as_viewer_js_table() {
-    let path = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/viewer.js");
-    let text = std::fs::read_to_string(&path).unwrap();
-    let start = text
-        .find("const ENV_NAMES = {")
-        .expect("ENV_NAMES in viewer.js");
-    let body = &text[start..start + text[start..].find("};").unwrap()];
-    let mut count = 0;
-    for line in body.lines().skip(1) {
-        let (scene, rest) = line.trim().split_once(": '").unwrap();
-        let name = rest.strip_suffix("',").unwrap();
+    for (scene, name) in VIEWER_JS_NAMES {
         assert_eq!(environment_name(scene).as_deref(), Some(name), "{scene}");
-        count += 1;
     }
-    assert_eq!(count, 51);
 }
 
 #[test]

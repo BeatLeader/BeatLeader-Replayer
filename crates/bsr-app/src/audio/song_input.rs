@@ -1,7 +1,7 @@
 use std::io::SeekFrom;
 use std::sync::mpsc::Receiver;
 
-/// A streamed song's bytes (song.js loadPushed). Failed: the rest won't come, what arrived plays.
+/// A streamed song's bytes (song.ts loadPushed). Failed: the rest won't come, what arrived plays.
 pub(crate) enum SongPiece {
     Data(Vec<u8>),
     End,

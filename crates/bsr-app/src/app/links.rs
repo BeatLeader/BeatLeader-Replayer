@@ -98,7 +98,13 @@ impl App {
         let Some(load) = link.load() else {
             return;
         };
-        let source = Source::from_query(load);
+        let source = match Source::from_query(load) {
+            Ok(source) => source,
+            Err(reason) => {
+                self.notify(&format!("Link not opened: {reason}"), Some(Icon::Link));
+                return;
+            }
+        };
         self.open_query(source.clone(), params);
         if let Some(playlist) = params
             .get("playlist")

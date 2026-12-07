@@ -1,0 +1,22 @@
+[package]
+name = "bsr-reesabers-web"
+description = "The ReeSabers setups for the browser (bsr-shell-reesabers): a wasm module the page loads on its first ReeSabers use (web/reesabers-setup.js)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# browser-only crate: nothing to build natively
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bsr-shell-core = { path = "../bsr-shell-core" }
+bsr-shell-reesabers = { path = "../bsr-shell-reesabers" }
+wasm-bindgen.workspace = true
+
+# names stripped (binaryen's -O passes made the compressed package larger); .cargo/config.toml: opt-level z
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["--strip-debug"]
+
+[package.metadata.wasm-pack.profile.dev]
+wasm-opt = false

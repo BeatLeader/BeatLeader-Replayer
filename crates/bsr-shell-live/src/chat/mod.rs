@@ -4,7 +4,9 @@
 
 pub mod compose;
 mod message;
+pub mod panel;
 pub mod parts;
+pub mod queue;
 pub mod texts;
 pub mod tools;
 
@@ -54,6 +56,8 @@ pub struct ChatModel {
     pub pinned: Option<ChatMessage>,
     pub poll: Option<Json>,
     pub you: Option<You>,
+    /// The viewer as the server sent them.
+    pub you_raw: Option<Json>,
     pub has_more: bool,
     pub last_seq: f64,
     /// Bumped on every change.
@@ -85,6 +89,7 @@ impl Default for ChatModel {
             pinned: None,
             poll: None,
             you: None,
+            you_raw: None,
             has_more: false,
             last_seq: 0.0,
             version: 0,
@@ -138,7 +143,8 @@ impl ChatModel {
             .and_then(|c| c.get("poll"))
             .filter(|p| p.truthy())
             .cloned();
-        self.you = msg.get("you").filter(|y| y.truthy()).map(You::of);
+        self.you_raw = msg.get("you").filter(|y| y.truthy()).cloned();
+        self.you = self.you_raw.as_ref().map(You::of);
         self.features = list(msg, "features")
             .iter()
             .filter_map(|f| f.as_str().map(str::to_owned))
@@ -347,24 +353,29 @@ impl ChatModel {
     }
 
     pub fn set_you(&mut self, you: Option<&Json>) {
-        self.you = you.filter(|y| y.truthy()).map(You::of);
+        self.you_raw = you.filter(|y| y.truthy()).cloned();
+        self.you = self.you_raw.as_ref().map(You::of);
         self.version += 1;
     }
 
-    /// The viewer's vote is kept for the same poll.
+    /// The viewer's vote is kept for the same poll (a poll of the join's state without one keeps none: undefined, as
+    /// the page holds it).
     pub fn set_poll(&mut self, poll: Option<&Json>) {
         let poll = poll.filter(|p| p.truthy());
         let mine = match (&self.poll, poll) {
-            (Some(old), Some(p)) if old.get("id") == p.get("id") => {
-                old.get("myVote").cloned().unwrap_or(Json::Null)
-            }
-            _ => Json::Null,
+            (Some(old), Some(p)) if old.get("id") == p.get("id") => old.get("myVote").cloned(),
+            _ => Some(Json::Null),
         };
         self.poll = poll.map(|p| {
             let mut p = p.clone();
             let vote = p.get("myVote").filter(|v| **v != Json::Null).cloned();
             if let Json::Obj(fields) = &mut p {
-                json::obj_set(fields, "myVote", vote.unwrap_or(mine));
+                match vote.or(mine) {
+                    Some(vote) => json::obj_set(fields, "myVote", vote),
+                    None => {
+                        json::obj_remove(fields, "myVote");
+                    }
+                }
             }
             p
         });

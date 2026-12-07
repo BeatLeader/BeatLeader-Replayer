@@ -7,7 +7,7 @@ license.workspace = true
 
 [dependencies]
 bsr-engine = { path = "../bsr-engine", features = ["vivify"] }
-bsr-format = { path = "../bsr-format" }
+bsr-format = { path = "../bsr-format", features = ["ta"] }
 bsr-player = { path = "../bsr-player" }
 bsr-shell-core = { path = "../bsr-shell-core" }
 bsr-shell-play = { path = "../bsr-shell-play" }

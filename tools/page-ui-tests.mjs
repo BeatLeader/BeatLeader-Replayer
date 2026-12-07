@@ -1,12 +1,15 @@
-// Tests of the page's platform choices and the difficulty picker, in node with stand-ins: web/panel.js
-// focusOpensPicker, web/fullscreen.js fullscreenWay / homeScreenHint, web/preview-ui.js icons and pickerColumns.
-//   node tools/page-ui-tests.mjs [path to the web folder]   (default web/)
+// Tests of the page's platform choices and the difficulty picker, in node with stand-ins: site/src/lib/controls.ts
+// focusOpensPicker, site/src/app/fullscreen.ts fullscreenWay / homeScreenHint, the engine package's characteristic
+// icons and site/src/app/preview.ts pickerColumns.
+//   node tools/page-ui-tests.mjs [path to the modules folder]   (default site/src/app/)
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {bootFrom} from './boot-pkg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const web = path.resolve(process.argv[2] || path.join(HERE, '..', 'web'));
-const load = name => import(pathToFileURL(path.join(web, name)).href);
+const app = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src', 'app'));
+bootFrom(app);
+const load = name => import(pathToFileURL(path.join(app, name)).href);
 
 let passed = 0;
 let failed = 0;
@@ -20,24 +23,28 @@ function eq(name, got, want) {
 	}
 }
 
-// the characteristics' icons (BeatLeader's website's files), the cube for any other
+// the characteristics' icons (BeatLeader's website's files) as the preview chip's path has them
+// (site/src/islands/chrome/preview.svelte.ts), the cube for any other
 {
-	const {characteristicIcon, modeIcon} = await load('preview-ui.js');
+	const fs = await import('node:fs');
+	const engine = await load('pkg/bsr_web.js');
+	engine.initSync({module: fs.readFileSync(path.join(app, 'pkg', 'bsr_web_bg.wasm'))});
+	const characteristicIcon = name => {
+		const file = engine.characteristic_icon(name || '');
+		return file === undefined ? null : `assets/characteristics/${file}.svg`;
+	};
 	eq('icon Standard', characteristicIcon('Standard'), 'assets/characteristics/standard.svg');
 	eq('icon any case', characteristicIcon('onesaber'), 'assets/characteristics/onesaber.svg');
 	eq('icon 360', characteristicIcon('360Degree'), 'assets/characteristics/360degree.svg');
 	eq('icon Lawless controllable', characteristicIcon('Lawless-PinkPlay_Controllable'), 'assets/characteristics/lawless-controllable-icon.svg');
 	eq('icon ReBeat', characteristicIcon('ReBeat_Lightshow'), 'assets/characteristics/rebeatlightshow.svg');
 	eq('icon unknown', [characteristicIcon('HorizontalOneSaber-PinkPlay_Controllable'), characteristicIcon(''), characteristicIcon(null)], [null, null, null]);
-	eq('modeIcon mask', modeIcon('Lightshow'), `<span class="modeIcon" style="--icon: url('assets/characteristics/lightshow.svg')" aria-hidden="true"></span>`);
-	eq('modeIcon fallback cube', /^<svg class="icon /.test(modeIcon('Nope')), true);
-	const fs = await import('node:fs');
 	const names = ['Standard', 'OneSaber', 'NoArrows', '90Degree', '360Degree', 'Lightshow', 'Lawless', 'Legacy', 'Generated90Degree', 'Generated360Degree', 'HorizontalStandard', 'InverseStandard', 'InvertedStandard', 'VerticalStandard', 'RhythmGameStandard', 'Standard-PinkPlay_Controllable', 'OneSaber-PinkPlay_Controllable', 'Lawless-PinkPlay_Controllable', 'ReBeat_Standard', 'ReBeat_OneSaber', 'ReBeat_NoArrows', 'ReBeat_90Degree', 'ReBeat_360Degree', 'ReBeat_Lawless', 'ReBeat_Lightshow'];
-	eq('icon files', names.filter(n => !fs.existsSync(path.join(web, characteristicIcon(n)))), []);
+	eq('icon files', names.filter(n => !fs.existsSync(path.join(HERE, '..', 'web', characteristicIcon(n)))), []);
 }
 
 // iOS / iPadOS: a select focused during a tap shows the system picker
-const {focusOpensPicker} = await load('panel.js');
+const {focusOpensPicker} = await import(pathToFileURL(path.join(HERE, '..', 'site', 'src', 'lib', 'controls.ts')).href);
 // iOS 26.0 Safari: platform 'iPhone', 5 touch points; iPadOS Safari names itself a Mac with touch
 eq('iPhone', focusOpensPicker({platform: 'iPhone', maxTouchPoints: 5}), true);
 eq('iPad (iPadOS 12)', focusOpensPicker({platform: 'iPad', maxTouchPoints: 5}), true);
@@ -47,7 +54,7 @@ eq('Windows with touch', focusOpensPicker({platform: 'Win32', maxTouchPoints: 10
 eq('Android', focusOpensPicker({platform: 'Linux armv81', maxTouchPoints: 5}), false);
 eq('no navigator', focusOpensPicker(null), false);
 
-const {fullscreenWay, homeScreenHint} = await load('fullscreen.js');
+const {fullscreenWay, homeScreenHint} = await load('fullscreen.ts');
 class Doc {
 	constructor(props = {}) {
 		Object.assign(this, props);
@@ -124,7 +131,7 @@ eq('hint: desktop', homeScreenHint({platform: 'Win32'}, mm([])), false);
 
 // a column per difficulty in the game's order across every characteristic
 globalThis.document = globalThis.document || {getElementById: () => null};
-const {pickerColumns} = await load('preview-ui.js');
+const {pickerColumns} = await load('preview.ts');
 const girl = [
 	{characteristic: 'Standard', difficulties: [{difficulty: 'Hard'}, {difficulty: 'Expert'}, {difficulty: 'ExpertPlus'}]},
 	{characteristic: 'Lawless', difficulties: [{difficulty: 'Expert'}, {difficulty: 'ExpertPlus'}]},

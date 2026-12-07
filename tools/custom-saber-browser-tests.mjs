@@ -91,6 +91,24 @@ try {
 			console.log('error', m.text());
 		}
 	});
+	// the bar hides below the view after 3 s without pointer activity: bring it back before clicking its buttons
+	const showControls = async () => {
+		await page.mouse.move(640, 500);
+		await page.mouse.move(640, 700, {steps: 5});
+		await page.waitForFunction(() => {
+			const rect = document.getElementById('settingsButton')?.getBoundingClientRect();
+			return document.body.classList.contains('showControls') && !!rect && rect.bottom <= innerHeight;
+		});
+	};
+	// the settings panel opens with a transition (display: none before it): its controls are clickable once it is in view
+	const openSettings = async () => {
+		await showControls();
+		await page.click('#settingsButton');
+		await page.waitForFunction(() => {
+			const rect = document.getElementById('settingsClose')?.getBoundingClientRect();
+			return !!document.querySelector('#settingsContainer.settingsActive') && !!rect && rect.width > 0 && rect.bottom <= innerHeight && rect.right <= innerWidth;
+		});
+	};
 	const url = new URL('?tarfPath=/fixtures/ta-captured.tarf&t=15&reesetup=none', base);
 	await page.goto(url.href, {waitUntil: 'domcontentloaded'});
 	await page.waitForFunction(() => window.__bsr?.load?.ready || window.__bsr?.error, {timeout: 180000});
@@ -99,6 +117,9 @@ try {
 		for (const [key, value] of Object.entries({fpsLimit: 30, mirrorQuality: 'off', showHud: false, pixelRatio: 0.6}))
 			__bsr.settings.set(key, value);
 	});
+	// the Custom model blocks are the settings panel island's, in once the panel has opened
+	await openSettings();
+	await page.click('#settingsClose');
 	await new Promise((resolve) => setTimeout(resolve, 1500));
 	const baseline = png(Buffer.from(await page.screenshot()));
 	const results = [];
@@ -135,7 +156,7 @@ try {
 		results.push({file: name, different, report});
 		console.log(JSON.stringify({file: name, different, draws: report.draws, programs: report.stats.programs_ok}));
 	}
-	await page.click('#settingsButton');
+	await openSettings();
 	await page.click('button.settings-tab-button[data-tab=sabers]');
 	await page.click('.settings-tab-pane[data-tab=sabers] .subTabs [data-sub=custom]');
 	await page.$eval('#customModel-saber', (el) => el.scrollIntoView({block: 'center'}));

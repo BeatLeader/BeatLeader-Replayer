@@ -1,0 +1,117 @@
+{
+ "cases": [
+  {
+   "name": "off",
+   "steps": [
+    {"what":"start","kind":"saber","state":"default","status":"Using the default sabers.","failed":false,"error":"","snapshot":{"status":"default","name":null,"author":null,"url":null,"error":null},"active":null},
+    {"what":"start","kind":"note","state":"default","status":"Using the default notes.","failed":false,"error":"","snapshot":{"status":"default","name":null,"author":null,"url":null,"error":null},"active":null},
+    {"what":"start","kind":"wall","state":"default","status":"Using the default walls.","failed":false,"error":"","snapshot":{"status":"default","name":null,"author":null,"url":null,"error":null},"active":null}
+   ]
+  },
+  {
+   "name": "noUpload saber",
+   "steps": [
+    {"what":"loading","kind":"saber","state":"loading","status":"Loading custom sabers…","failed":false,"error":"","snapshot":{"status":"loading","name":null,"author":null,"url":null,"error":null},"active":null},
+    {"what":"noUpload","kind":"saber","state":"error","status":"Upload a .saber, .whacker or .qsaber file to choose your custom sabers.","failed":true,"error":"Upload a .saber, .whacker or .qsaber file to choose your custom sabers.","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"Upload a .saber, .whacker or .qsaber file to choose your custom sabers."},"active":null}
+   ]
+  },
+  {
+   "name": "noUpload note",
+   "steps": [
+    {"what":"loading","kind":"note","state":"loading","status":"Loading custom notes…","failed":false,"error":"","snapshot":{"status":"loading","name":null,"author":null,"url":null,"error":null},"active":null},
+    {"what":"noUpload","kind":"note","state":"error","status":"Upload a .cyoob or .qbloq file to choose your custom notes.","failed":true,"error":"Upload a .cyoob or .qbloq file to choose your custom notes.","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"Upload a .cyoob or .qbloq file to choose your custom notes."},"active":null}
+   ]
+  },
+  {
+   "name": "noUpload wall",
+   "steps": [
+    {"what":"loading","kind":"wall","state":"loading","status":"Loading custom walls…","failed":false,"error":"","snapshot":{"status":"loading","name":null,"author":null,"url":null,"error":null},"active":null},
+    {"what":"noUpload","kind":"wall","state":"error","status":"Upload a .box or .qwall file to choose your custom walls.","failed":true,"error":"Upload a .box or .qwall file to choose your custom walls.","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"Upload a .box or .qwall file to choose your custom walls."},"active":null}
+   ]
+  },
+  {
+   "name": "url ftp://example.com/a.saber",
+   "steps": [
+    {"what":"loading","kind":"saber","url":"ftp://example.com/a.saber","state":"loading","status":"Loading custom sabers…","failed":false,"error":"","snapshot":{"status":"loading","name":null,"author":null,"url":"ftp://example.com/a.saber","error":null},"active":null},
+    {"what":"url","kind":"saber","url":"ftp://example.com/a.saber","state":"error","status":"Saber URL must use HTTP, HTTPS or blob.","failed":true,"error":"Saber URL must use HTTP, HTTPS or blob.","snapshot":{"status":"error","name":null,"author":null,"url":"ftp://example.com/a.saber","error":"Saber URL must use HTTP, HTTPS or blob."},"active":null}
+   ]
+  },
+  {
+   "name": "url https://example.com/missing.saber",
+   "steps": [
+    {"what":"loading","kind":"saber","url":"https://example.com/missing.saber","state":"loading","status":"Loading custom sabers…","failed":false,"error":"","snapshot":{"status":"loading","name":null,"author":null,"url":"https://example.com/missing.saber","error":null},"active":null},
+    {"what":"url","kind":"saber","url":"https://example.com/missing.saber","state":"error","status":"Saber download: HTTP 404","failed":true,"error":"Saber download: HTTP 404","snapshot":{"status":"error","name":null,"author":null,"url":"https://example.com/missing.saber","error":"Saber download: HTTP 404"},"active":null}
+   ]
+  },
+  {
+   "name": "url https://example.com/huge.saber",
+   "steps": [
+    {"what":"loading","kind":"saber","url":"https://example.com/huge.saber","state":"loading","status":"Loading custom sabers…","failed":false,"error":"","snapshot":{"status":"loading","name":null,"author":null,"url":"https://example.com/huge.saber","error":null},"active":null},
+    {"what":"url","kind":"saber","url":"https://example.com/huge.saber","state":"error","status":"Saber file exceeds 64 MiB.","failed":true,"error":"Saber file exceeds 64 MiB.","snapshot":{"status":"error","name":null,"author":null,"url":"https://example.com/huge.saber","error":"Saber file exceeds 64 MiB."},"active":null}
+   ]
+  },
+  {
+   "name": "url https://example.com/offline.saber",
+   "steps": [
+    {"what":"loading","kind":"saber","url":"https://example.com/offline.saber","state":"loading","status":"Loading custom sabers…","failed":false,"error":"","snapshot":{"status":"loading","name":null,"author":null,"url":"https://example.com/offline.saber","error":null},"active":null},
+    {"what":"url","kind":"saber","url":"https://example.com/offline.saber","state":"error","status":"Failed to fetch","failed":true,"error":"Failed to fetch","snapshot":{"status":"error","name":null,"author":null,"url":"https://example.com/offline.saber","error":"Failed to fetch"},"active":null}
+   ]
+  },
+  {
+   "name": "url https://example.com/models/My%20Saber.saber",
+   "steps": [
+    {"what":"loading","kind":"saber","url":"https://example.com/models/My%20Saber.saber","state":"loading","status":"Loading custom sabers…","failed":false,"error":"","snapshot":{"status":"loading","name":null,"author":null,"url":"https://example.com/models/My%20Saber.saber","error":null},"active":null},
+    {"what":"url","kind":"saber","url":"https://example.com/models/My%20Saber.saber","state":"active","status":"Using Neon by A.","failed":false,"error":"","snapshot":{"status":"active","name":"Neon","author":"A","url":"https://example.com/models/My%20Saber.saber","error":null},"active":"My Saber.saber"}
+   ]
+  },
+  {
+   "name": "url https://example.com/",
+   "steps": [
+    {"what":"loading","kind":"saber","url":"https://example.com/","state":"loading","status":"Loading custom sabers…","failed":false,"error":"","snapshot":{"status":"loading","name":null,"author":null,"url":"https://example.com/","error":null},"active":null},
+    {"what":"url","kind":"saber","url":"https://example.com/","state":"active","status":"Using Neon by A.","failed":false,"error":"","snapshot":{"status":"active","name":"Neon","author":"A","url":"https://example.com/","error":null},"active":"Custom saber"}
+   ]
+  },
+  {
+   "name": "uploads",
+   "steps": [
+    {"what":"too big (converting)","kind":"saber","state":"error","status":"Saber file exceeds 64 MiB.","failed":true,"error":"Saber file exceeds 64 MiB.","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"Saber file exceeds 64 MiB."},"active":null},
+    {"what":"too big (after the conversion)","kind":"saber","state":"error","status":"Saber file exceeds 64 MiB.","failed":true,"error":"Saber file exceeds 64 MiB.","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"Saber file exceeds 64 MiB."},"active":null},
+    {"what":"too big","kind":"saber","state":"error","status":"Saber file exceeds 64 MiB.","failed":true,"error":"Saber file exceeds 64 MiB.","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"Saber file exceeds 64 MiB."},"active":null},
+    {"what":"empty (converting)","kind":"saber","state":"converting","status":"Converting empty.saber…","failed":false,"error":"","snapshot":{"status":"converting","name":null,"author":null,"url":null,"error":null},"active":null},
+    {"what":"empty (after the conversion)","kind":"saber","state":"error","status":"Choose a nonempty saber file up to 64 MiB.","failed":true,"error":"Choose a nonempty saber file up to 64 MiB.","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"Choose a nonempty saber file up to 64 MiB."},"active":null},
+    {"what":"empty","kind":"saber","state":"error","status":"Choose a nonempty saber file up to 64 MiB.","failed":true,"error":"Choose a nonempty saber file up to 64 MiB.","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"Choose a nonempty saber file up to 64 MiB."},"active":null},
+    {"what":"converter error (converting)","kind":"saber","state":"converting","status":"Converting bad.saber…","failed":false,"error":"","snapshot":{"status":"converting","name":null,"author":null,"url":null,"error":null},"active":null},
+    {"what":"converter error (after the conversion)","kind":"saber","state":"error","status":"not a SaberFactory bundle","failed":true,"error":"not a SaberFactory bundle","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"not a SaberFactory bundle"},"active":null},
+    {"what":"converter error","kind":"saber","state":"error","status":"not a SaberFactory bundle","failed":true,"error":"not a SaberFactory bundle","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"not a SaberFactory bundle"},"active":null},
+    {"what":"worker event (converting)","kind":"saber","state":"converting","status":"Converting crash.saber…","failed":false,"error":"","snapshot":{"status":"converting","name":null,"author":null,"url":null,"error":null},"active":null},
+    {"what":"worker event (after the conversion)","kind":"saber","state":"error","status":"out of memory","failed":true,"error":"out of memory","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"out of memory"},"active":null},
+    {"what":"worker event","kind":"saber","state":"error","status":"out of memory","failed":true,"error":"out of memory","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"out of memory"},"active":null},
+    {"what":"worker event without message (converting)","kind":"saber","state":"converting","status":"Converting crash2.saber…","failed":false,"error":"","snapshot":{"status":"converting","name":null,"author":null,"url":null,"error":null},"active":null},
+    {"what":"worker event without message (after the conversion)","kind":"saber","state":"error","status":"Saber converter failed.","failed":true,"error":"Saber converter failed.","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"Saber converter failed."},"active":null},
+    {"what":"worker event without message","kind":"saber","state":"error","status":"Saber converter failed.","failed":true,"error":"Saber converter failed.","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"Saber converter failed."},"active":null},
+    {"what":"draws (converting)","kind":"saber","state":"converting","status":"Converting a.saber…","failed":false,"error":"","snapshot":{"status":"converting","name":null,"author":null,"url":null,"error":null},"active":null},
+    {"what":"draws (after the conversion)","kind":"saber","state":"loading","status":"Preparing a.saber…","failed":false,"error":"","snapshot":{"status":"loading","name":null,"author":null,"url":null,"error":null},"active":null},
+    {"what":"draws","kind":"saber","state":"active","status":"Using Neon by A (some effects could not be translated).","failed":false,"error":"","snapshot":{"status":"active","name":"Neon","author":"A","url":null,"error":null},"active":"a.saber"},
+    {"what":"not kept (converting)","kind":"saber","state":"converting","status":"Converting b.saber…","failed":false,"error":"","snapshot":{"status":"converting","name":"Neon","author":"A","url":null,"error":null},"active":"a.saber"},
+    {"what":"not kept (after the conversion)","kind":"saber","state":"loading","status":"Preparing b.saber…","failed":false,"error":"","snapshot":{"status":"loading","name":"Neon","author":"A","url":null,"error":null},"active":"a.saber"},
+    {"what":"not kept","kind":"saber","state":"active","status":"Using b.saber. Browser storage is unavailable; upload it again after reloading.","failed":false,"error":"","snapshot":{"status":"active","name":"b.saber","author":null,"url":null,"error":null},"active":"b.saber"},
+    {"what":"fails after one drew (converting)","kind":"saber","state":"converting","status":"Converting c.saber…","failed":false,"error":"","snapshot":{"status":"converting","name":"b.saber","author":null,"url":null,"error":null},"active":"b.saber"},
+    {"what":"fails after one drew (after the conversion)","kind":"saber","state":"active","status":"Corrupted zip archive","failed":true,"error":"Corrupted zip archive","snapshot":{"status":"active","name":"b.saber","author":null,"url":null,"error":"Corrupted zip archive"},"active":"b.saber"},
+    {"what":"fails after one drew","kind":"saber","state":"active","status":"Corrupted zip archive","failed":true,"error":"Corrupted zip archive","snapshot":{"status":"active","name":"b.saber","author":null,"url":null,"error":"Corrupted zip archive"},"active":"b.saber"},
+    {"what":"no model in the report (converting)","kind":"saber","state":"converting","status":"Converting d.saber…","failed":false,"error":"","snapshot":{"status":"converting","name":"b.saber","author":null,"url":null,"error":null},"active":"b.saber"},
+    {"what":"no model in the report (after the conversion)","kind":"saber","state":"loading","status":"Preparing d.saber…","failed":false,"error":"","snapshot":{"status":"loading","name":"b.saber","author":null,"url":null,"error":null},"active":"b.saber"},
+    {"what":"no model in the report","kind":"saber","state":"active","status":"Using d.saber.","failed":false,"error":"","snapshot":{"status":"active","name":"d.saber","author":null,"url":null,"error":null},"active":"d.saber"},
+    {"what":"off","kind":"saber","state":"default","status":"Using the default sabers.","failed":false,"error":"","snapshot":{"status":"default","name":null,"author":null,"url":null,"error":null},"active":null}
+   ]
+  },
+  {
+   "name": "uploads list",
+   "steps": [
+    {"what":"none","uploads":[]},
+    {"what":"note with a bomb","uploads":["notes","bombs"]},
+    {"what":"saber too","uploads":["sabers","notes","bombs"]},
+    {"what":"a note whose bomb is false","uploads":["sabers","notes"]}
+   ]
+  }
+ ]
+}

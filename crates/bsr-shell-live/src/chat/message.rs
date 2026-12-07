@@ -111,7 +111,8 @@ impl ChatUser {
         }
     }
 
-    fn rank(&self) -> u8 {
+    /// PROTOCOL 2.2's rank of its role (0 without one).
+    pub fn rank(&self) -> u8 {
         self.role.map_or(0, Role::rank)
     }
 }
@@ -151,6 +152,8 @@ pub struct Emote {
     pub code: String,
     pub url: String,
     pub animated: bool,
+    /// As the server sent it.
+    pub raw: Json,
 }
 
 impl Emote {
@@ -160,6 +163,7 @@ impl Emote {
             code: text(value, "code"),
             url: text(value, "url"),
             animated: value.get("animated").is_some_and(Json::truthy),
+            raw: value.clone(),
         }
     }
 }
@@ -194,6 +198,8 @@ pub struct ChatMessage {
     pub emotes: Vec<EmoteRange>,
     /// The text invokes a command (PROTOCOL 2.5).
     pub command: bool,
+    /// As the server sent it.
+    pub raw: Json,
 }
 
 impl ChatMessage {
@@ -239,6 +245,7 @@ impl ChatMessage {
                 })
                 .collect(),
             command: present("command").is_some(),
+            raw: m.clone(),
         }
     }
 }

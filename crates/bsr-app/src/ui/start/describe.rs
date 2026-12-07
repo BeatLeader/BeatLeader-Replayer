@@ -31,11 +31,11 @@ fn describe_replay(text: &str) -> Result<String, String> {
         Ok(ReplayQuery::Link { .. }) => Ok("A replay file link — Enter to open".into()),
         Ok(ReplayQuery::Playlist { id }) => Ok(format!("BeatLeader playlist {id} — Enter to open")),
         Ok(ReplayQuery::Page { load, .. }) => Ok(match Source::from_query(load) {
-            Source::Preview { .. } => "A map preview link — Enter to open".into(),
-            Source::PlayerScore { player_id, .. } => {
+            Ok(Source::Preview { .. }) => "A map preview link — Enter to open".into(),
+            Ok(Source::PlayerScore { player_id, .. }) => {
                 format!("The replay of player {player_id} on this map — Enter to open")
             }
-            Source::MapScore { score_id, .. } => {
+            Ok(Source::MapScore { score_id, .. }) => {
                 format!("BeatLeader score {score_id} in the map view — Enter to open")
             }
             _ => "A replay player link (its time, speed and camera kept) — Enter to open".into(),

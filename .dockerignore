@@ -7,8 +7,13 @@
 target
 node_modules
 **/node_modules
-web/pkg
-web/pkg-vivify
+site/src/app/pkg
+site/src/app/pkg-vivify
+site/src/app/pkg-reesabers
+site/src/app/pkg-library
+site/src/app/pkg-live
+site/src/app/pkg-hsvedit
+site/src/app/pkg-vorbis
 web/envs
 web/ext
 web/objects.bsobj.gz
@@ -19,3 +24,5 @@ data-upload
 **/__pycache__
 **/*.local.md
 tools/*.pid
+site/.svelte-kit
+site/build

@@ -23,9 +23,9 @@ Structured note identities match by time, lane, color and cut direction; scoring
 
 The decoder keeps TA score/combo/energy events and mid-play modifiers in metadata. The Rust game derives scoring from cuts and does not apply those modifier events. Euler/shared controller offsets are not translated.
 
-Decoding runs in the browser in `web/tarf.js`, using the checked-in TA protobuf schemas. It adapts the result to the Rust player's existing BSOR input; native file opening has not gained TARF support. `python3 tools/ta-schema.py` regenerates field tables after a schema update. The packed JSON reader is adapted from ChroViewer.
+Decoding is `crates/bsr-format`'s `ta` module (the `ta` feature), using the checked-in TA protobuf schemas; the page runs it as the wasm package `site/src/app/pkg-tarf` (`crates/bsr-tarf-web`, loaded with the first recording or TA stream) and the native app opens `.tarf` files (the open box, the file dialog, dropped files, the command line and `tarfPath` / `.tarf` links) with it. It adapts the result to the player's existing BSOR input. `python3 tools/ta-schema.py` regenerates the Rust message types and decoders (`crates/bsr-format/src/ta/schema.rs`) after a schema update. The packed JSON reader is adapted from ChroViewer.
 
-`node tools/tarf-tests.mjs` verifies a captured TA recording, checks corruption/interruption handling and walks the adapted BSOR records independently. See [fixture provenance](../tools/fixtures/README.md) for counts and the source. Additional real replay URLs or file paths can be passed as arguments. To validate the bytes in Rust too:
+`cargo test -p bsr-format` checks the BSOR bytes, error texts, packed JSON and TA live records against the frozen outputs of the page's former TypeScript reader (`crates/bsr-format/tests/fixtures/js-tarf.json`). `node tools/tarf-tests.mjs` verifies a captured TA recording through the page's package, checks corruption/interruption handling and walks the adapted BSOR records independently. See [fixture provenance](../tools/fixtures/README.md) for counts and the source. Additional real replay URLs or file paths can be passed as arguments. To validate the bytes in Rust too:
 
 ```sh
 node tools/tarf-tests.mjs --bsor-dir /tmp/replayx-bsor

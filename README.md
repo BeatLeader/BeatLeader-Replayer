@@ -10,18 +10,29 @@ A Beat Saber replay viewer that draws replays the way the game does. It runs in 
 ## Building
 
 You need Rust through [rustup](https://rustup.rs) (`rustup toolchain install` sets up the version and the wasm target
-named in `rust-toolchain.toml`), [wasm-pack](https://rustwasm.github.io/wasm-pack/) 0.13 and Python 3.
+named in `rust-toolchain.toml`), [wasm-pack](https://rustwasm.github.io/wasm-pack/) 0.13, Node.js 24 and Python 3.
 
 The web page:
 
 ```sh
-wasm-pack build crates/bsr-web --target web --out-dir ../../web/pkg --release
-wasm-pack build crates/bsr-vivify-web --target web --out-dir ../../web/pkg-vivify --release
+wasm-pack build crates/bsr-web --target web --out-dir ../../site/src/app/pkg --release
+wasm-pack build crates/bsr-boot-web --target web --out-dir ../../site/src/app/pkg-boot --release
+wasm-pack build crates/bsr-vivify-web --target web --out-dir ../../site/src/app/pkg-vivify --release
+wasm-pack build crates/bsr-reesabers-web --target web --out-dir ../../site/src/app/pkg-reesabers --release
+wasm-pack build crates/bsr-library-web --target web --out-dir ../../site/src/app/pkg-library --release
+wasm-pack build crates/bsr-live-web --target web --out-dir ../../site/src/app/pkg-live --release
+wasm-pack build crates/bsr-hsvedit-web --target web --out-dir ../../site/src/app/pkg-hsvedit --release
+wasm-pack build crates/bsr-vorbis-web --target web --out-dir ../../site/src/app/pkg-vorbis --release
+wasm-pack build crates/bsr-tarf-web --target web --out-dir ../../site/src/app/pkg-tarf --release
 cargo run --release -p bsr-classic
+cd site && npm ci && cd ..
 python tools/serve.py
 ```
 
-Then open `http://127.0.0.1:3020/?scoreId=<BeatLeader score id>`.
+Then open `http://127.0.0.1:3020/?scoreId=<BeatLeader score id>`. `tools/serve.py` serves `web/` and runs the page's
+SvelteKit dev server (`site/`, which serves the page's modules as sources) behind it. In `site/`: `npm run check` (types
+and Svelte), `npm test`, and `npm run build` for the Cloudflare Worker, which also answers link-preview crawlers with
+BeatLeader's preview of the replay. The build bundles the page's scripts (`site/vite.client.ts`).
 
 The native app:
 
@@ -29,7 +40,8 @@ The native app:
 cargo run --release -p bsr-app
 ```
 
-Tests: `cargo test --release --workspace`, and `node tools/<name>-tests.mjs` for the page's scripts.
+Tests: `cargo test --release --workspace`, and `node tools/<name>-tests.mjs` for the page's scripts (with the wasm
+packages above built).
 
 ## Docker
 
@@ -55,13 +67,16 @@ Open TARF recordings with `?tarfPath=<URL>` or the file picker, and TA live stre
 | `crates/bsr-particles`                    | Unity particle systems                                                   |
 | `crates/bsr-vivify`                       | Vivify bundles: reading them and converting their shaders                |
 | `crates/bsr-player`                       | The player the page and the app share                                    |
-| `crates/bsr-web`, `crates/bsr-vivify-web` | The page's wasm modules                                                  |
+| `crates/bsr-web`, `crates/bsr-*-web`      | The page's wasm modules (Vivify and ReeSabers: loaded on first use)      |
 | `crates/bsr-app`                          | The native app                                                           |
 | `crates/bsr-shell-*`                      | The page's logic in Rust (core, play, hud, library, reesabers)           |
 | `crates/bsr-format`, `crates/bsr-pack`    | File formats: replays, maps, environment packs                           |
 | `crates/bsr-classic`                      | The classic stage's pack                                                 |
 | `crates/bsr-shot`, `crates/bsr-native`    | Headless rendering for comparisons with the game                         |
-| `web/`                                    | The page                                                                 |
+| `site/`                                   | The page: SvelteKit (TypeScript) and its Cloudflare Worker               |
+| `site/src/app/`                           | The page's scripts and their wasm packages (`pkg*`, built)               |
+| `web/`                                    | The page's static files: assets, the overlay host script, test pages     |
+| `shared/`                                 | Files the page and the app both read: data manifest, icons               |
 | `tools/`                                  | The dev server, tests and data scripts                                   |
 | `docs/`                                   | Design notes and the progress log                                        |
 

@@ -1,10 +1,11 @@
+use bsr_shell_hud::hsvedit::choice;
 use egui::{pos2, vec2, Align2, Id, Rect, Sense};
 
 use super::configs::{config_row, ConfigRow};
 use super::controls::{button, field};
 use super::HsvUi;
 use crate::app::account::AccountAction;
-use crate::app::hsv::{ServerAction, ServerConfig, ServerView, SERVER_PREFIX};
+use crate::app::hsv::{ServerAction, ServerConfig, ServerView};
 use crate::ui::icons::{Icon, Icons};
 use crate::ui::style::{self, font, rgba, Weight};
 use crate::ui::widgets::{self, hint, text_width};
@@ -62,22 +63,19 @@ impl HsvUi {
         server: &ServerView,
         actions: &mut Vec<Action>,
     ) {
-        for config in server.list.iter().flatten() {
-            let id = format!("{SERVER_PREFIX}{}", config.id);
-            let note = format!(
-                "BeatLeader config {}{}",
-                config.id,
-                if config.is_public { ", public" } else { "" }
-            );
+        for (index, config) in server.list.iter().flatten().enumerate() {
+            let choice::Row {
+                id,
+                name,
+                tag,
+                note,
+                ..
+            } = choice::server_row(index, &config.row());
             let row_y = *y;
             let row = ConfigRow {
                 id: &id,
-                name: &config.name,
-                tag: if config.selected {
-                    "BeatLeader ★"
-                } else {
-                    "BeatLeader"
-                },
+                name: &name,
+                tag: &tag,
                 note: &note,
             };
             if config_row(ui, y, x, w, selected, row, ROW_ACTIONS_W) {
@@ -175,7 +173,7 @@ impl HsvUi {
             self.server_row(ui, icons, y, x, w, config, actions);
         }
         let (selected_id, selected_name) = selected;
-        if selected_id.starts_with("local:") {
+        if selected_id.starts_with(choice::LOCAL_PREFIX) {
             let label = format!("Save \"{selected_name}\" to BeatLeader");
             if button(
                 ui,

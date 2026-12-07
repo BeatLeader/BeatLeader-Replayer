@@ -3,7 +3,6 @@ use serde_json::{json, Value};
 use super::mapview::MapView;
 use super::player_state::{self, AudioLinkState, ChromaCapability};
 use super::random_replay::Random;
-use super::skip::SkipState;
 use super::{App, Load};
 use crate::app::setting_keys as keys;
 use crate::load::{Loader, PreviewMap, Source};
@@ -138,13 +137,14 @@ impl App {
         self.dispatch(calls);
         self.hit_sounds.reset(&mut self.audio);
         self.on_player(None);
+        self.set_recorded(None);
         let calls = self.applier.set_preview(&self.settings, preview);
         self.dispatch(calls);
         let calls = self.cameras.set_preview(&mut self.settings, preview);
         self.dispatch(calls);
         self.vivify_content = None;
         self.random = Random::default();
-        self.skip = SkipState::default();
+        self.skip.reset();
         self.map_settings_new_load();
         self.jump_new_load();
     }

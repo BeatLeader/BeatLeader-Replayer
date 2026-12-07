@@ -1,14 +1,19 @@
-// Tests of the live streaming client: web/live-protocol.js, web/live-chat.js, web/live-chat-tools.js, web/stage.js and
-// web/live-socket.js against a scripted WebSocket and timers.
-//   node tools/live-tests.mjs [web dir]   (default web/)
+// Tests of the live streaming client: site/src/app/live-shell.ts (crates/bsr-shell-live over the wasm package
+// site/src/app/pkg-live: the protocol, the chat and the tools' rules, the socket client against a scripted WebSocket and
+// timers), site/src/app/stage.ts, and the page's startup graph without them.
+//   node tools/live-tests.mjs [modules dir]   (default site/src/app/; its pkg-live must be built)
+import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const WEB = path.resolve(process.argv[2] || path.join(HERE, '..', 'web'));
-const P = await import(pathToFileURL(path.join(WEB, 'live-protocol.js')).href);
-const {LiveSocket} = await import(pathToFileURL(path.join(WEB, 'live-socket.js')).href);
-const C = await import(pathToFileURL(path.join(WEB, 'live-chat.js')).href);
+const WEB = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src', 'app'));
+const load = name => import(pathToFileURL(path.join(WEB, name)).href);
+const glue = await load('pkg-live/bsr_live_web.js');
+glue.initSync({module: fs.readFileSync(path.join(WEB, 'pkg-live', 'bsr_live_web_bg.wasm'))});
+const P = await load('live-shell.ts');
+const {LiveSocket} = P;
+const C = P;
 
 let passed = 0;
 let failed = 0;
@@ -520,8 +525,8 @@ const menuMessage = times => bytesOf(u8(100), u32(times.length), ...times.map(fr
 
 // protocol v2.1: chat commands, emotes, mentions, quizzes, requests; Up next; staging
 {
-	const T = await import(pathToFileURL(path.join(WEB, 'live-chat-tools.js')).href);
-	const S = await import(pathToFileURL(path.join(WEB, 'stage.js')).href);
+	const T = P;
+	const S = await load('stage.ts');
 	const viewer = {id: '2003', name: 'ViewerVal', role: 'viewer'};
 	const vip = {id: '2002', name: 'VipVictor', role: 'vip'};
 	const mod = {id: '2001', name: 'ModMia', role: 'moderator'};
@@ -615,6 +620,21 @@ const menuMessage = times => bytesOf(u8(100), u32(times.length), ...times.map(fr
 	due = true;
 	eq('v21: a live switch due', S.commitWait(ll, {lastFrameTime: 0}, 100, true), null);
 	eq('v21: a live switch waits for its setup first', S.commitWait({...ll, stagedSession: null}, null, 0, true), 'setup');
+}
+
+// the startup graph (boot.ts, early.ts, main.ts and their static imports; type-only imports are erased) leaves the
+// live view out: the package, the view and its UI load with the first live view
+{
+	const graph = new Set();
+	const visit = file => {
+		if (graph.has(file) || !/\.(js|ts)$/.test(file) || !fs.existsSync(path.join(WEB, file))) return;
+		graph.add(file);
+		const text = fs.readFileSync(path.join(WEB, file), 'utf8');
+		for (const m of text.matchAll(/^\s*(?:import|export)\b(?!\s+type\b)[^'"();]*?\bfrom\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]/gm)) visit(path.posix.join(path.posix.dirname(file), m[1] || m[2]));
+	};
+	['boot.ts', 'early.ts', 'main.ts'].forEach(visit);
+	eq('the startup graph holds main.ts', graph.has('main.ts'), true);
+	eq('the startup graph leaves the live view out', [...graph].filter(f => /^(live|ta-live)|^pkg-live\/|islands\/live\//.test(f)), []);
 }
 
 console.log(`${passed} passed, ${failed} failed`);

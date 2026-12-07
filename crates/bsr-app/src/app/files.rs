@@ -66,12 +66,12 @@ impl App {
         }
     }
 
-    /// Files opened together: a .bsor (or .bsortemp) with or without its map's zip; else a playlist; else a map's zip;
-    /// else a map's folder or its Info.dat. False when nothing opened.
+    /// Files opened together: a .bsor (or .bsortemp, or a .tarf recording) with or without its map's zip; else a
+    /// playlist; else a map's zip; else a map's folder or its Info.dat. False when nothing opened.
     pub fn open_files(&mut self, files: &[PathBuf]) -> bool {
-        let bsor = files
-            .iter()
-            .find(|p| has_extension(p, "bsor") || has_extension(p, "bsortemp"));
+        let bsor = files.iter().find(|p| {
+            has_extension(p, "bsor") || has_extension(p, "bsortemp") || has_extension(p, "tarf")
+        });
         let zip = files.iter().find(|p| has_extension(p, "zip"));
         let bplist = files
             .iter()
@@ -106,7 +106,7 @@ impl App {
             (None, None, None, Some(dir)) => Source::preview(PreviewMap::Folder(dir)),
             _ => {
                 self.notify(
-                    "Drop a .bsor replay, a map .zip or a .bplist / .bsorlist playlist",
+                    "Drop a .bsor or .tarf replay, a map .zip or a .bplist / .bsorlist playlist",
                     Some(Icon::FolderOpen),
                 );
                 return false;

@@ -1,0 +1,445 @@
+{
+ "pageSize": 24,
+ "queries": [
+  {
+   "tab": "sabers",
+   "browse": {
+    "search": "",
+    "sort": "new",
+    "order": "desc",
+    "parts": 97,
+    "tags": 0,
+    "page": 1
+   },
+   "url": "https://api.beatleader.com/reepresets?page=1&count=24&sort=new&order=desc&parts=97"
+  },
+  {
+   "tab": "notes",
+   "browse": {
+    "search": "",
+    "sort": "new",
+    "order": "desc",
+    "parts": 6,
+    "tags": 0,
+    "page": 1
+   },
+   "url": "https://api.beatleader.com/reepresets?page=1&count=24&sort=new&order=desc&parts=6"
+  },
+  {
+   "tab": "sabers",
+   "browse": {
+    "search": "  blue  ",
+    "sort": "top",
+    "order": "asc",
+    "parts": 97,
+    "tags": 0,
+    "page": 3
+   },
+   "url": "https://api.beatleader.com/reepresets?page=3&count=24&sort=top&order=asc&search=blue&parts=97"
+  },
+  {
+   "tab": "sabers",
+   "browse": {
+    "search": "a&b=c+d é",
+    "sort": "new",
+    "order": "desc",
+    "parts": 97,
+    "tags": 5,
+    "page": 1
+   },
+   "url": "https://api.beatleader.com/reepresets?page=1&count=24&sort=new&order=desc&search=a%26b%3Dc%2Bd+%C3%A9&parts=97&tags=5"
+  },
+  {
+   "tab": "sabers",
+   "browse": {
+    "search": "   ",
+    "sort": "new",
+    "order": "desc",
+    "parts": 97,
+    "tags": 0,
+    "page": 1
+   },
+   "url": "https://api.beatleader.com/reepresets?page=1&count=24&sort=new&order=desc&parts=97"
+  },
+  {
+   "tab": "sabers",
+   "browse": {
+    "search": " x ",
+    "sort": "new",
+    "order": "desc",
+    "parts": 97,
+    "tags": 0,
+    "page": 1
+   },
+   "url": "https://api.beatleader.com/reepresets?page=1&count=24&sort=new&order=desc&search=x&parts=97"
+  },
+  {
+   "tab": "sabers",
+   "browse": {
+    "search": "﻿x",
+    "sort": "new",
+    "order": "desc",
+    "parts": 97,
+    "tags": 0,
+    "page": 1
+   },
+   "url": "https://api.beatleader.com/reepresets?page=1&count=24&sort=new&order=desc&search=x&parts=97"
+  },
+  {
+   "tab": "sabers",
+   "browse": {
+    "search": "x",
+    "sort": "new",
+    "order": "desc",
+    "parts": 97,
+    "tags": 0,
+    "page": 1
+   },
+   "url": "https://api.beatleader.com/reepresets?page=1&count=24&sort=new&order=desc&search=%C2%85x%C2%85&parts=97"
+  },
+  {
+   "tab": "notes",
+   "browse": {
+    "search": "",
+    "sort": "new",
+    "order": "desc",
+    "parts": 0,
+    "tags": 0,
+    "page": 1
+   },
+   "url": "https://api.beatleader.com/reepresets?page=1&count=24&sort=new&order=desc&parts=6"
+  },
+  {
+   "tab": "sabers",
+   "browse": {
+    "search": "",
+    "sort": "name",
+    "order": "desc",
+    "parts": 0,
+    "tags": 0,
+    "page": 2
+   },
+   "url": "https://api.beatleader.com/reepresets?page=2&count=24&sort=name&order=desc&parts=97"
+  },
+  {
+   "tab": "notes",
+   "browse": {
+    "search": "",
+    "sort": "downloads",
+    "order": "desc",
+    "parts": 4,
+    "tags": 0,
+    "page": 1
+   },
+   "url": "https://api.beatleader.com/reepresets?page=1&count=24&sort=downloads&order=desc&parts=4"
+  }
+ ],
+ "browse": [
+  {
+   "text": "{\"data\":[{\"id\":7,\"name\":\"P7\",\"owner\":{\"name\":\"A\"},\"parts\":1,\"files\":[{\"id\":70,\"name\":\"f7\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f7.reesaber\"}],\"coverLink\":\"https://cdn.assets.beatleader.com/c7.png\"},{\"id\":8,\"name\":\"P8\",\"owner\":{\"name\":\"A\"},\"parts\":1,\"files\":[{\"id\":80,\"name\":\"f8\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f8.reesaber\"}],\"coverLink\":\"https://cdn.assets.beatleader.com/c8.png\"}],\"metadata\":{\"total\":48}}",
+   "cards": [
+    {"id":7,"name":"P7","owner":"A","parts":1,"cover":"https://cdn.assets.beatleader.com/c7.png","record":{"id":7,"name":"P7","author":"A","files":[{"id":70,"name":"f7","rootType":0,"link":"https://cdn.assets.beatleader.com/f7.reesaber"}]}},
+    {"id":8,"name":"P8","owner":"A","parts":1,"cover":"https://cdn.assets.beatleader.com/c8.png","record":{"id":8,"name":"P8","author":"A","files":[{"id":80,"name":"f8","rootType":0,"link":"https://cdn.assets.beatleader.com/f8.reesaber"}]}}
+   ],
+   "pages": 2,
+   "error": ""
+  },
+  {
+   "text": "{\"data\":[{\"id\":7,\"name\":\"P7\",\"owner\":{\"name\":\"A\"},\"parts\":1,\"files\":[{\"id\":70,\"name\":\"f7\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f7.reesaber\"}],\"coverLink\":\"https://cdn.assets.beatleader.com/c7.png\"},{\"id\":8,\"name\":\"P8\",\"owner\":{\"name\":\"A\"},\"parts\":1,\"files\":[{\"id\":80,\"name\":\"f8\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f8.reesaber\"}],\"coverLink\":\"https://cdn.assets.beatleader.com/c8.png\"},{\"id\":9,\"name\":\"P9\",\"owner\":{\"name\":\"A\"},\"parts\":1,\"files\":[{\"id\":90,\"name\":\"f9\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f9.reesaber\"}],\"coverLink\":\"https://cdn.assets.beatleader.com/c9.png\"}],\"metadata\":{\"total\":0}}",
+   "cards": [
+    {"id":7,"name":"P7","owner":"A","parts":1,"cover":"https://cdn.assets.beatleader.com/c7.png","record":{"id":7,"name":"P7","author":"A","files":[{"id":70,"name":"f7","rootType":0,"link":"https://cdn.assets.beatleader.com/f7.reesaber"}]}},
+    {"id":8,"name":"P8","owner":"A","parts":1,"cover":"https://cdn.assets.beatleader.com/c8.png","record":{"id":8,"name":"P8","author":"A","files":[{"id":80,"name":"f8","rootType":0,"link":"https://cdn.assets.beatleader.com/f8.reesaber"}]}},
+    {"id":9,"name":"P9","owner":"A","parts":1,"cover":"https://cdn.assets.beatleader.com/c9.png","record":{"id":9,"name":"P9","author":"A","files":[{"id":90,"name":"f9","rootType":0,"link":"https://cdn.assets.beatleader.com/f9.reesaber"}]}}
+   ],
+   "pages": 1,
+   "error": ""
+  },
+  {
+   "text": "{\"data\":[{\"id\":7,\"name\":\"P7\",\"owner\":{\"name\":\"A\"},\"parts\":1,\"files\":[{\"id\":70,\"name\":\"f7\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f7.reesaber\"}],\"coverLink\":\"https://cdn.assets.beatleader.com/c7.png\"}]}",
+   "cards": [
+    {"id":7,"name":"P7","owner":"A","parts":1,"cover":"https://cdn.assets.beatleader.com/c7.png","record":{"id":7,"name":"P7","author":"A","files":[{"id":70,"name":"f7","rootType":0,"link":"https://cdn.assets.beatleader.com/f7.reesaber"}]}}
+   ],
+   "pages": 1,
+   "error": ""
+  },
+  {
+   "text": "{\"data\":[{\"id\":7,\"name\":\"P7\",\"owner\":{\"name\":\"A\"},\"parts\":1,\"files\":[{\"id\":70,\"name\":\"f7\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f7.reesaber\"}],\"coverLink\":\"https://cdn.assets.beatleader.com/c7.png\"}],\"metadata\":{\"total\":25}}",
+   "cards": [
+    {"id":7,"name":"P7","owner":"A","parts":1,"cover":"https://cdn.assets.beatleader.com/c7.png","record":{"id":7,"name":"P7","author":"A","files":[{"id":70,"name":"f7","rootType":0,"link":"https://cdn.assets.beatleader.com/f7.reesaber"}]}}
+   ],
+   "pages": 2,
+   "error": ""
+  },
+  {
+   "text": "{\"data\":[{\"id\":7,\"name\":\"P7\",\"owner\":{\"name\":\"A\"},\"parts\":1,\"files\":[{\"id\":70,\"name\":\"f7\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f7.reesaber\"}],\"coverLink\":\"https://cdn.assets.beatleader.com/c7.png\"}],\"metadata\":{\"total\":24.5}}",
+   "cards": [
+    {"id":7,"name":"P7","owner":"A","parts":1,"cover":"https://cdn.assets.beatleader.com/c7.png","record":{"id":7,"name":"P7","author":"A","files":[{"id":70,"name":"f7","rootType":0,"link":"https://cdn.assets.beatleader.com/f7.reesaber"}]}}
+   ],
+   "pages": 2,
+   "error": ""
+  },
+  {
+   "text": "{\"data\":[{\"id\":7,\"name\":\"P7\",\"owner\":{\"name\":\"A\"},\"parts\":1,\"files\":[{\"id\":70,\"name\":\"f7\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f7.reesaber\"}],\"coverLink\":\"https://cdn.assets.beatleader.com/c7.png\"}],\"metadata\":{\"total\":\"48\"}}",
+   "cards": [
+    {"id":7,"name":"P7","owner":"A","parts":1,"cover":"https://cdn.assets.beatleader.com/c7.png","record":{"id":7,"name":"P7","author":"A","files":[{"id":70,"name":"f7","rootType":0,"link":"https://cdn.assets.beatleader.com/f7.reesaber"}]}}
+   ],
+   "pages": 2,
+   "error": ""
+  },
+  {
+   "text": "{\"data\":[{\"id\":7,\"name\":\"P7\",\"owner\":{\"name\":\"A\"},\"parts\":1,\"files\":[{\"id\":70,\"name\":\"f7\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f7.reesaber\"}],\"coverLink\":\"https://cdn.assets.beatleader.com/c7.png\"}],\"metadata\":null}",
+   "cards": [
+    {"id":7,"name":"P7","owner":"A","parts":1,"cover":"https://cdn.assets.beatleader.com/c7.png","record":{"id":7,"name":"P7","author":"A","files":[{"id":70,"name":"f7","rootType":0,"link":"https://cdn.assets.beatleader.com/f7.reesaber"}]}}
+   ],
+   "pages": 1,
+   "error": ""
+  },
+  {
+   "text": "{\"metadata\":{\"total\":5}}",
+   "cards": [],
+   "pages": 1,
+   "error": ""
+  },
+  {
+   "text": "{\"data\":null,\"metadata\":{\"total\":5}}",
+   "cards": [],
+   "pages": 1,
+   "error": ""
+  },
+  {
+   "text": "{\"data\":[{\"id\":\"8\",\"name\":5,\"owner\":null,\"parts\":\"3\",\"files\":[{\"id\":80,\"name\":\"f8\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f8.reesaber\"}],\"coverLink\":\"\"},{\"id\":9,\"name\":\"P9\",\"owner\":{},\"parts\":3.7,\"coverLink\":null},{\"id\":10,\"name\":null,\"owner\":{\"name\":12},\"parts\":true,\"files\":[{\"id\":100,\"name\":\"f10\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f10.reesaber\"}],\"coverLink\":\"https://cdn.assets.beatleader.com/c10.png\"},{\"id\":11,\"owner\":{\"name\":\"\"},\"parts\":-1,\"files\":[{\"id\":110,\"name\":\"f11\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f11.reesaber\"}],\"coverLink\":\"https://cdn.assets.beatleader.com/c11.png\"}]}",
+   "cards": [
+    {"id":"8","name":"5","owner":"","parts":3,"cover":null,"record":{"id":8,"name":5,"author":"","files":[{"id":80,"name":"f8","rootType":0,"link":"https://cdn.assets.beatleader.com/f8.reesaber"}]}},
+    {"id":9,"name":"P9","owner":"","parts":3,"cover":null,"record":{"id":9,"name":"P9","files":[]}},
+    {"id":10,"name":"","owner":"12","parts":1,"cover":"https://cdn.assets.beatleader.com/c10.png","record":{"id":10,"name":null,"author":12,"files":[{"id":100,"name":"f10","rootType":0,"link":"https://cdn.assets.beatleader.com/f10.reesaber"}]}},
+    {"id":11,"name":"","owner":"","parts":4294967295,"cover":"https://cdn.assets.beatleader.com/c11.png","record":{"id":11,"author":"","files":[{"id":110,"name":"f11","rootType":0,"link":"https://cdn.assets.beatleader.com/f11.reesaber"}]}}
+   ],
+   "pages": 1,
+   "error": ""
+  },
+  {
+   "text": "{\"data\":[{},{\"id\":\"x\"},{\"id\":0,\"name\":\"zero\"}]}",
+   "cards": [
+    {"id":null,"name":"","owner":"","parts":0,"cover":null,"record":null},
+    {"id":"x","name":"","owner":"","parts":0,"cover":null,"record":null},
+    {"id":0,"name":"zero","owner":"","parts":0,"cover":null,"record":null}
+   ],
+   "pages": 1,
+   "error": ""
+  },
+  {
+   "text": "[]",
+   "cards": [],
+   "pages": 1,
+   "error": ""
+  },
+  {
+   "text": "\"text\"",
+   "cards": [],
+   "pages": 1,
+   "error": ""
+  },
+  {
+   "text": "5",
+   "cards": [],
+   "pages": 1,
+   "error": ""
+  },
+  {
+   "text": "true",
+   "cards": [],
+   "pages": 1,
+   "error": ""
+  },
+  {
+   "text": "{}",
+   "cards": [],
+   "pages": 1,
+   "error": ""
+  }
+ ],
+ "players": [
+  {
+   "status": 200,
+   "text": "{\"setup\":{\"equipped\":{\"leftSabers\":[{\"presetId\":7,\"fileId\":70}]}},\"presets\":[{\"id\":7,\"name\":\"P7\",\"author\":\"A\",\"files\":[{\"id\":70,\"name\":\"f7\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f7.reesaber\"}]}],\"shown\":true}",
+   "answer": {
+    "setup": {"version":1,"equipped":{"leftSabers":[{"presetId":7,"fileId":70,"colorSettings":{"type":0,"hue":0,"saturation":1,"value":1,"hueShiftPerSecond":0,"fakeGlowMultiplier":1,"colorSource":0},"tweaks":{"scaleMultiplier":1,"thicknessMultiplier":1,"blurMultiplier":1,"trailLengthMultiplier":1,"trailWidthMultiplier":1,"particlesCountMultiplier":1,"distortionMultiplier":1},"ignoreSmoothing":false,"visibility":{"mode":0,"hmd":true,"desktop":true,"reflections":true,"layerOverride":null,"inGame":true,"inMenu":true,"inVR":true,"inFPFC":true}}],"rightSabers":[],"leftNotes":[],"rightNotes":[],"bombs":[],"leftControllers":[],"rightControllers":[],"leftMenu":[],"rightMenu":[],"platform":[],"headset":[]}},
+    "shown": true
+   },
+   "records": [
+    {"id":7,"name":"P7","author":"A","files":[{"id":70,"name":"f7","rootType":0,"link":"https://cdn.assets.beatleader.com/f7.reesaber"}],"cover":null}
+   ]
+  },
+  {
+   "status": 200,
+   "text": "{\"setup\":{\"equipped\":{\"leftSabers\":[{\"presetId\":7,\"fileId\":70}]}},\"presets\":[{\"id\":7,\"name\":\"P7\",\"author\":\"A\",\"files\":[{\"id\":70,\"name\":\"f7\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f7.reesaber\"}]}],\"shown\":false}",
+   "answer": {
+    "setup": {"version":1,"equipped":{"leftSabers":[{"presetId":7,"fileId":70,"colorSettings":{"type":0,"hue":0,"saturation":1,"value":1,"hueShiftPerSecond":0,"fakeGlowMultiplier":1,"colorSource":0},"tweaks":{"scaleMultiplier":1,"thicknessMultiplier":1,"blurMultiplier":1,"trailLengthMultiplier":1,"trailWidthMultiplier":1,"particlesCountMultiplier":1,"distortionMultiplier":1},"ignoreSmoothing":false,"visibility":{"mode":0,"hmd":true,"desktop":true,"reflections":true,"layerOverride":null,"inGame":true,"inMenu":true,"inVR":true,"inFPFC":true}}],"rightSabers":[],"leftNotes":[],"rightNotes":[],"bombs":[],"leftControllers":[],"rightControllers":[],"leftMenu":[],"rightMenu":[],"platform":[],"headset":[]}},
+    "shown": false
+   },
+   "records": [
+    {"id":7,"name":"P7","author":"A","files":[{"id":70,"name":"f7","rootType":0,"link":"https://cdn.assets.beatleader.com/f7.reesaber"}],"cover":null}
+   ]
+  },
+  {
+   "status": 200,
+   "text": "{\"setup\":{\"equipped\":{\"leftSabers\":[{\"presetId\":7,\"fileId\":70}]}},\"presets\":[{\"id\":7,\"name\":\"P7\",\"author\":\"A\",\"files\":[{\"id\":70,\"name\":\"f7\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f7.reesaber\"}]},{\"id\":\"x\"},5,null]}",
+   "answer": {
+    "setup": {"version":1,"equipped":{"leftSabers":[{"presetId":7,"fileId":70,"colorSettings":{"type":0,"hue":0,"saturation":1,"value":1,"hueShiftPerSecond":0,"fakeGlowMultiplier":1,"colorSource":0},"tweaks":{"scaleMultiplier":1,"thicknessMultiplier":1,"blurMultiplier":1,"trailLengthMultiplier":1,"trailWidthMultiplier":1,"particlesCountMultiplier":1,"distortionMultiplier":1},"ignoreSmoothing":false,"visibility":{"mode":0,"hmd":true,"desktop":true,"reflections":true,"layerOverride":null,"inGame":true,"inMenu":true,"inVR":true,"inFPFC":true}}],"rightSabers":[],"leftNotes":[],"rightNotes":[],"bombs":[],"leftControllers":[],"rightControllers":[],"leftMenu":[],"rightMenu":[],"platform":[],"headset":[]}},
+    "shown": true
+   },
+   "records": [
+    {"id":7,"name":"P7","author":"A","files":[{"id":70,"name":"f7","rootType":0,"link":"https://cdn.assets.beatleader.com/f7.reesaber"}],"cover":null}
+   ]
+  },
+  {
+   "status": 200,
+   "text": "{\"setup\":{\"equipped\":{\"leftSabers\":[{\"presetId\":7,\"fileId\":70}]}}}",
+   "answer": {
+    "setup": {"version":1,"equipped":{"leftSabers":[{"presetId":7,"fileId":70,"colorSettings":{"type":0,"hue":0,"saturation":1,"value":1,"hueShiftPerSecond":0,"fakeGlowMultiplier":1,"colorSource":0},"tweaks":{"scaleMultiplier":1,"thicknessMultiplier":1,"blurMultiplier":1,"trailLengthMultiplier":1,"trailWidthMultiplier":1,"particlesCountMultiplier":1,"distortionMultiplier":1},"ignoreSmoothing":false,"visibility":{"mode":0,"hmd":true,"desktop":true,"reflections":true,"layerOverride":null,"inGame":true,"inMenu":true,"inVR":true,"inFPFC":true}}],"rightSabers":[],"leftNotes":[],"rightNotes":[],"bombs":[],"leftControllers":[],"rightControllers":[],"leftMenu":[],"rightMenu":[],"platform":[],"headset":[]}},
+    "shown": true
+   },
+   "records": []
+  },
+  {
+   "status": 200,
+   "text": "{\"presets\":[{\"id\":7,\"name\":\"P7\",\"author\":\"A\",\"files\":[{\"id\":70,\"name\":\"f7\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f7.reesaber\"}]}]}",
+   "answer": {
+    "setup": {"version":1,"equipped":{"leftSabers":[],"rightSabers":[],"leftNotes":[],"rightNotes":[],"bombs":[],"leftControllers":[],"rightControllers":[],"leftMenu":[],"rightMenu":[],"platform":[],"headset":[]}},
+    "shown": true
+   },
+   "records": [
+    {"id":7,"name":"P7","author":"A","files":[{"id":70,"name":"f7","rootType":0,"link":"https://cdn.assets.beatleader.com/f7.reesaber"}],"cover":null}
+   ]
+  },
+  {
+   "status": 200,
+   "text": "{\"setup\":{\"equipped\":{\"leftSabers\":[{\"presetId\":7,\"fileId\":70}]}},\"presets\":null,\"shown\":0}",
+   "answer": {
+    "setup": {"version":1,"equipped":{"leftSabers":[{"presetId":7,"fileId":70,"colorSettings":{"type":0,"hue":0,"saturation":1,"value":1,"hueShiftPerSecond":0,"fakeGlowMultiplier":1,"colorSource":0},"tweaks":{"scaleMultiplier":1,"thicknessMultiplier":1,"blurMultiplier":1,"trailLengthMultiplier":1,"trailWidthMultiplier":1,"particlesCountMultiplier":1,"distortionMultiplier":1},"ignoreSmoothing":false,"visibility":{"mode":0,"hmd":true,"desktop":true,"reflections":true,"layerOverride":null,"inGame":true,"inMenu":true,"inVR":true,"inFPFC":true}}],"rightSabers":[],"leftNotes":[],"rightNotes":[],"bombs":[],"leftControllers":[],"rightControllers":[],"leftMenu":[],"rightMenu":[],"platform":[],"headset":[]}},
+    "shown": true
+   },
+   "records": []
+  },
+  {
+   "status": 200,
+   "text": "{\"setup\":{\"equipped\":{\"leftSabers\":[{\"presetId\":7,\"fileId\":70}]}},\"presets\":\"ab\"}",
+   "answer": {
+    "setup": {"version":1,"equipped":{"leftSabers":[{"presetId":7,"fileId":70,"colorSettings":{"type":0,"hue":0,"saturation":1,"value":1,"hueShiftPerSecond":0,"fakeGlowMultiplier":1,"colorSource":0},"tweaks":{"scaleMultiplier":1,"thicknessMultiplier":1,"blurMultiplier":1,"trailLengthMultiplier":1,"trailWidthMultiplier":1,"particlesCountMultiplier":1,"distortionMultiplier":1},"ignoreSmoothing":false,"visibility":{"mode":0,"hmd":true,"desktop":true,"reflections":true,"layerOverride":null,"inGame":true,"inMenu":true,"inVR":true,"inFPFC":true}}],"rightSabers":[],"leftNotes":[],"rightNotes":[],"bombs":[],"leftControllers":[],"rightControllers":[],"leftMenu":[],"rightMenu":[],"platform":[],"headset":[]}},
+    "shown": true
+   },
+   "records": []
+  },
+  {
+   "status": 200,
+   "text": "{\"setup\":{\"equipped\":{\"leftSabers\":[{\"presetId\":7,\"fileId\":70}]}},\"presets\":\"\"}",
+   "answer": {
+    "setup": {"version":1,"equipped":{"leftSabers":[{"presetId":7,"fileId":70,"colorSettings":{"type":0,"hue":0,"saturation":1,"value":1,"hueShiftPerSecond":0,"fakeGlowMultiplier":1,"colorSource":0},"tweaks":{"scaleMultiplier":1,"thicknessMultiplier":1,"blurMultiplier":1,"trailLengthMultiplier":1,"trailWidthMultiplier":1,"particlesCountMultiplier":1,"distortionMultiplier":1},"ignoreSmoothing":false,"visibility":{"mode":0,"hmd":true,"desktop":true,"reflections":true,"layerOverride":null,"inGame":true,"inMenu":true,"inVR":true,"inFPFC":true}}],"rightSabers":[],"leftNotes":[],"rightNotes":[],"bombs":[],"leftControllers":[],"rightControllers":[],"leftMenu":[],"rightMenu":[],"platform":[],"headset":[]}},
+    "shown": true
+   },
+   "records": []
+  },
+  {
+   "status": 200,
+   "text": "{\"setup\":{\"equipped\":{\"leftSabers\":[{\"presetId\":7,\"fileId\":70}]}},\"presets\":{\"a\":{\"id\":7,\"name\":\"P7\",\"author\":\"A\",\"files\":[{\"id\":70,\"name\":\"f7\",\"rootType\":0,\"link\":\"https://cdn.assets.beatleader.com/f7.reesaber\"}]}}}",
+   "answer": null,
+   "records": []
+  },
+  {
+   "status": 200,
+   "text": "{\"setup\":{\"equipped\":{\"leftSabers\":[{\"presetId\":7,\"fileId\":70}]}},\"presets\":5}",
+   "answer": null,
+   "records": []
+  },
+  {
+   "status": 200,
+   "text": "{\"setup\":{\"equipped\":{\"leftSabers\":[{\"presetId\":7,\"fileId\":70}]}},\"presets\":true}",
+   "answer": null,
+   "records": []
+  },
+  {
+   "status": 200,
+   "text": "[]",
+   "answer": {
+    "setup": {"version":1,"equipped":{"leftSabers":[],"rightSabers":[],"leftNotes":[],"rightNotes":[],"bombs":[],"leftControllers":[],"rightControllers":[],"leftMenu":[],"rightMenu":[],"platform":[],"headset":[]}},
+    "shown": true
+   },
+   "records": []
+  },
+  {
+   "status": 200,
+   "text": "\"text\"",
+   "answer": {
+    "setup": {"version":1,"equipped":{"leftSabers":[],"rightSabers":[],"leftNotes":[],"rightNotes":[],"bombs":[],"leftControllers":[],"rightControllers":[],"leftMenu":[],"rightMenu":[],"platform":[],"headset":[]}},
+    "shown": true
+   },
+   "records": []
+  },
+  {
+   "status": 200,
+   "text": "7",
+   "answer": {
+    "setup": {"version":1,"equipped":{"leftSabers":[],"rightSabers":[],"leftNotes":[],"rightNotes":[],"bombs":[],"leftControllers":[],"rightControllers":[],"leftMenu":[],"rightMenu":[],"platform":[],"headset":[]}},
+    "shown": true
+   },
+   "records": []
+  },
+  {
+   "status": 200,
+   "text": "null",
+   "answer": null,
+   "records": []
+  },
+  {
+   "status": 200,
+   "text": "not json",
+   "answer": null,
+   "records": []
+  },
+  {
+   "status": 204,
+   "text": "",
+   "answer": null,
+   "records": []
+  },
+  {
+   "status": 201,
+   "text": "{\"setup\":{\"equipped\":{\"leftSabers\":[{\"presetId\":7,\"fileId\":70}]}}}",
+   "answer": null,
+   "records": []
+  },
+  {
+   "status": 401,
+   "text": "{\"setup\":{\"equipped\":{\"leftSabers\":[{\"presetId\":7,\"fileId\":70}]}}}",
+   "answer": null,
+   "records": []
+  },
+  {
+   "status": 404,
+   "text": "",
+   "answer": null,
+   "records": []
+  },
+  {
+   "status": 500,
+   "text": "{\"setup\":{\"equipped\":{\"leftSabers\":[{\"presetId\":7,\"fileId\":70}]}}}",
+   "answer": null,
+   "records": []
+  },
+  {
+   "status": null,
+   "text": "Failed to fetch",
+   "answer": null,
+   "records": []
+  }
+ ],
+ "profiles": [
+  [200,"body"],
+  [401,"loggedOut"],
+  [404,"empty"],
+  [500,"empty"],
+  [204,"empty"],
+  [403,"empty"],
+  [null,"unread"]
+ ]
+}

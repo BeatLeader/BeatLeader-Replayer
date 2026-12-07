@@ -12,44 +12,14 @@ pub(super) struct Element {
     pub(super) subpaths: Vec<Vec<[f32; 2]>>,
 }
 
-pub(super) fn parse_icons(src: &str) -> HashMap<String, Vec<Element>> {
-    let consts = |name: &str| -> String {
-        let start = src
-            .find(&format!("const {name} = '"))
-            .map(|i| i + name.len() + 10);
-        start
-            .and_then(|s| src[s..].find('\'').map(|e| src[s..s + e].to_owned()))
-            .unwrap_or_default()
-    };
-    let (stroke, fill) = (consts("S"), consts("F"));
-    let mut out = HashMap::new();
-    let Some(body_start) = src.find("const PATHS = {") else {
-        return out;
-    };
-    let body = &src[body_start + 15..];
-    let body = &body[..body.find("\n};").unwrap_or(body.len())];
-    let mut rest = body;
-    while let Some(tick) = rest.find('`') {
-        let line_start = rest[..tick].rfind('\n').map_or(0, |i| i + 1);
-        let key_text = rest[line_start..tick]
-            .trim()
-            .trim_end_matches(':')
-            .trim()
-            .trim_matches('\'')
-            .to_owned();
-        let Some(end) = rest[tick + 1..].find('`') else {
-            break;
-        };
-        let markup = rest[tick + 1..tick + 1 + end]
-            .replace("${S}", &stroke)
-            .replace("${F}", &fill);
-        rest = &rest[tick + end + 2..];
-        if key_text.starts_with("//") || key_text.is_empty() {
-            continue;
-        }
-        out.insert(key_text, parse_markup(&markup));
-    }
-    out
+/// shared/icons.json: each icon's SVG markup by name.
+pub(super) fn parse_icons(json: &str) -> HashMap<String, Vec<Element>> {
+    let markup: HashMap<String, String> =
+        serde_json::from_str(json).expect("shared/icons.json: names to markup");
+    markup
+        .into_iter()
+        .map(|(name, markup)| (name, parse_markup(&markup)))
+        .collect()
 }
 
 fn attr<'a>(el: &'a str, name: &str) -> Option<&'a str> {

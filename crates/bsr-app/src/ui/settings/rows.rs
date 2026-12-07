@@ -9,7 +9,7 @@ use super::select::{option_text, ENVIRONMENT_KEY};
 use super::Tab;
 use crate::ui::focus;
 use crate::ui::style::{self, font, Weight};
-use crate::ui::widgets::{self, range, range_row, round_to_step, row, section, switch, text_width};
+use crate::ui::widgets::{self, range, range_row, row, section, switch, text_width};
 use crate::ui::{Action, NotesChoice, Ui, View};
 
 pub(super) const ROW_H: f32 = if crate::platform::TRAITS.touch_screen {
@@ -485,7 +485,7 @@ impl Ui {
         let view = cx.view;
         let r = cx.row_rect(y);
         let (_, sw) = range_row(ui, r, "Speed");
-        paint_range_value(ui, r, format!("{}x", round_to_step(view.speed, 0.0001)));
+        paint_range_value(ui, r, view.speed_texts.label.clone());
         let sr = slider_rect(r, sw);
         widgets::probe(ui, || "range:phoneSpeed".to_owned(), sr, None);
         if let Some(nv) = range(

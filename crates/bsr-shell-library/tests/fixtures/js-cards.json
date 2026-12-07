@@ -1,0 +1,1994 @@
+{
+ "grouped": [
+  [0,"0","0.00"],
+  [1,"1","1.00"],
+  [12,"12","12.00"],
+  [999,"999","999.00"],
+  [1000,"1,000","1,000.00"],
+  [1234,"1,234","1,234.00"],
+  [652451,"652,451","652,451.00"],
+  [1234567.891,"1,234,568","1,234,567.89"],
+  [4.159,"4","4.16"],
+  [727,"727","727.00"],
+  [1.005,"1","1.01"],
+  [2.5,"3","2.50"],
+  [-2.5,"-3","-2.50"],
+  [0.125,"0","0.13"],
+  [0.5,"1","0.50"],
+  [1.5,"2","1.50"],
+  [8.345,"8","8.35"],
+  [99.995,"100","100.00"],
+  [999.995,"1,000","1,000.00"],
+  [1e+21,"1,000,000,000,000,000,000,000","1,000,000,000,000,000,000,000.00"],
+  [1.5e+21,"1,500,000,000,000,000,000,000","1,500,000,000,000,000,000,000.00"],
+  [123456789012,"123,456,789,012","123,456,789,012.00"],
+  [
+   {
+    "num": "-0"
+   },
+   "-0",
+   "-0.00"
+  ],
+  [-0.001,"-0","-0.00"],
+  [-1234.5678,"-1,235","-1,234.57"],
+  [0.0001,"0","0.00"],
+  [3.14159,"3","3.14"],
+  [17.999,"18","18.00"],
+  [
+   {
+    "num": "NaN"
+   },
+   "",
+   ""
+  ],
+  [
+   {
+    "num": "Infinity"
+   },
+   "",
+   ""
+  ],
+  [
+   {
+    "num": "-Infinity"
+   },
+   "",
+   ""
+  ],
+  ["5","",""],
+  [null,"",""],
+  ["undefined","",""],
+  [true,"",""],
+  [18.000000000000004,"18","18.00"],
+  [0.30000000000000004,"0","0.30"],
+  [32.95384615384615,"33","32.95"],
+  [28.8,"29","28.80"]
+ ],
+ "fixed": [
+  [0,"0.00","0"],
+  [1,"1.00","1"],
+  [12,"12.00","12"],
+  [999,"999.00","999"],
+  [1000,"1000.00","1000"],
+  [1234,"1234.00","1234"],
+  [652451,"652451.00","652451"],
+  [1234567.891,"1234567.89","1234568"],
+  [4.159,"4.16","4"],
+  [727,"727.00","727"],
+  [1.005,"1.00","1"],
+  [2.5,"2.50","3"],
+  [-2.5,"-2.50","-3"],
+  [0.125,"0.13","0"],
+  [0.5,"0.50","1"],
+  [1.5,"1.50","2"],
+  [8.345,"8.35","8"],
+  [99.995,"100.00","100"],
+  [999.995,"1000.00","1000"],
+  [1e+21,"1e+21","1e+21"],
+  [1.5e+21,"1.5e+21","1.5e+21"],
+  [123456789012,"123456789012.00","123456789012"],
+  [
+   {
+    "num": "-0"
+   },
+   "0.00",
+   "0"
+  ],
+  [-0.001,"-0.00","-0"],
+  [-1234.5678,"-1234.57","-1235"],
+  [0.0001,"0.00","0"],
+  [3.14159,"3.14","3"],
+  [17.999,"18.00","18"],
+  [
+   {
+    "num": "NaN"
+   },
+   "",
+   ""
+  ],
+  [
+   {
+    "num": "Infinity"
+   },
+   "",
+   ""
+  ],
+  [
+   {
+    "num": "-Infinity"
+   },
+   "",
+   ""
+  ],
+  ["5","",""],
+  [null,"",""],
+  ["undefined","",""],
+  [true,"",""],
+  [18.000000000000004,"18.00","18"],
+  [0.30000000000000004,"0.30","0"],
+  [32.95384615384615,"32.95","33"],
+  [28.8,"28.80","29"]
+ ],
+ "thousands": [
+  [0,"0"],
+  [12,"12"],
+  [999,"999"],
+  [1000,"1 000"],
+  [652451,"652 451"],
+  [1234567,"1 234 567"],
+  [-1234,"-1 234"],
+  [2.5,"3"],
+  [-2.5,"-2"],
+  [1e+21,"1e+21"],
+  [1e+22,"1e+22"],
+  [
+   {
+    "num": "NaN"
+   },
+   "NaN"
+  ],
+  [0.4,"0"],
+  [999999.5,"1 000 000"],
+  [-0.4,"0"],
+  [12345678901234567000,"12 345 678 901 234 567 000"]
+ ],
+ "jd": [
+  [0,0,0,null],
+  [0,0,0.1,null],
+  [0,0,-0.5,null],
+  [0,0,-4,null],
+  [0,0,1,null],
+  [0,0.005,0,null],
+  [0,0.005,0.1,null],
+  [0,0.005,-0.5,null],
+  [0,0.005,-4,null],
+  [0,0.005,1,null],
+  [0,10,0,null],
+  [0,10,0.1,null],
+  [0,10,-0.5,null],
+  [0,10,-4,null],
+  [0,10,1,null],
+  [0,16,0,null],
+  [0,16,0.1,null],
+  [0,16,-0.5,null],
+  [0,16,-4,null],
+  [0,16,1,null],
+  [0,17,0,null],
+  [0,17,0.1,null],
+  [0,17,-0.5,null],
+  [0,17,-4,null],
+  [0,17,1,null],
+  [0,23,0,null],
+  [0,23,0.1,null],
+  [0,23,-0.5,null],
+  [0,23,-4,null],
+  [0,23,1,null],
+  [0,null,0,null],
+  [0,null,0.1,null],
+  [0,null,-0.5,null],
+  [0,null,-4,null],
+  [0,null,1,null],
+  [60,0,0,null],
+  [60,0,0.1,null],
+  [60,0,-0.5,null],
+  [60,0,-4,null],
+  [60,0,1,null],
+  [60,0.005,0,20],
+  [60,0.005,0.1,22],
+  [60,0.005,-0.5,10],
+  [60,0.005,-4,5],
+  [60,0.005,1,40],
+  [60,10,0,20],
+  [60,10,0.1,22],
+  [60,10,-0.5,10],
+  [60,10,-4,5],
+  [60,10,1,40],
+  [60,16,0,32],
+  [60,16,0.1,35.2],
+  [60,16,-0.5,16],
+  [60,16,-4,8],
+  [60,16,1,64],
+  [60,17,0,34],
+  [60,17,0.1,37.400000000000006],
+  [60,17,-0.5,17],
+  [60,17,-4,8.5],
+  [60,17,1,68],
+  [60,23,0,23],
+  [60,23,0.1,27.599999999999998],
+  [60,23,-0.5,11.5],
+  [60,23,-4,11.5],
+  [60,23,1,69],
+  [60,null,0,null],
+  [60,null,0.1,null],
+  [60,null,-0.5,null],
+  [60,null,-4,null],
+  [60,null,1,null],
+  [130,0,0,null],
+  [130,0,0.1,null],
+  [130,0,-0.5,null],
+  [130,0,-4,null],
+  [130,0,1,null],
+  [130,0.005,0,18.461538461538463],
+  [130,0.005,0.1,19.384615384615387],
+  [130,0.005,-0.5,13.846153846153847],
+  [130,0.005,-4,2.307692307692308],
+  [130,0.005,1,27.692307692307693],
+  [130,10,0,18.461538461538463],
+  [130,10,0.1,19.384615384615387],
+  [130,10,-0.5,13.846153846153847],
+  [130,10,-4,2.307692307692308],
+  [130,10,1,27.692307692307693],
+  [130,16,0,29.53846153846154],
+  [130,16,0.1,31.01538461538462],
+  [130,16,-0.5,22.153846153846153],
+  [130,16,-4,3.6923076923076925],
+  [130,16,1,44.30769230769231],
+  [130,17,0,31.384615384615387],
+  [130,17,0.1,32.95384615384616],
+  [130,17,-0.5,23.538461538461537],
+  [130,17,-4,3.9230769230769234],
+  [130,17,1,47.07692307692307],
+  [130,23,0,21.230769230769234],
+  [130,23,0.1,23.353846153846156],
+  [130,23,-0.5,10.615384615384617],
+  [130,23,-4,5.307692307692308],
+  [130,23,1,42.46153846153847],
+  [130,null,0,null],
+  [130,null,0.1,null],
+  [130,null,-0.5,null],
+  [130,null,-4,null],
+  [130,null,1,null],
+  [200,0,0,null],
+  [200,0,0.1,null],
+  [200,0,-0.5,null],
+  [200,0,-4,null],
+  [200,0,1,null],
+  [200,0.005,0,24],
+  [200,0.005,0.1,24.599999999999994],
+  [200,0.005,-0.5,21],
+  [200,0.005,-4,1.5],
+  [200,0.005,1,30],
+  [200,10,0,24],
+  [200,10,0.1,24.599999999999994],
+  [200,10,-0.5,21],
+  [200,10,-4,1.5],
+  [200,10,1,30],
+  [200,16,0,19.2],
+  [200,16,0.1,20.16],
+  [200,16,-0.5,14.399999999999999],
+  [200,16,-4,2.4],
+  [200,16,1,28.799999999999997],
+  [200,17,0,20.4],
+  [200,17,0.1,21.42],
+  [200,17,-0.5,15.299999999999999],
+  [200,17,-4,2.55],
+  [200,17,1,30.599999999999998],
+  [200,23,0,27.599999999999998],
+  [200,23,0.1,28.98],
+  [200,23,-0.5,20.7],
+  [200,23,-4,3.4499999999999997],
+  [200,23,1,41.4],
+  [200,null,0,null],
+  [200,null,0.1,null],
+  [200,null,-0.5,null],
+  [200,null,-4,null],
+  [200,null,1,null],
+  [300,0,0,null],
+  [300,0,0.1,null],
+  [300,0,-0.5,null],
+  [300,0,-4,null],
+  [300,0,1,null],
+  [300,0.005,0,16],
+  [300,0.005,0.1,16.4],
+  [300,0.005,-0.5,14.000000000000002],
+  [300,0.005,-4,1],
+  [300,0.005,1,20],
+  [300,10,0,16],
+  [300,10,0.1,16.4],
+  [300,10,-0.5,14.000000000000002],
+  [300,10,-4,1],
+  [300,10,1,20],
+  [300,16,0,25.6],
+  [300,16,0.1,26.24],
+  [300,16,-0.5,22.400000000000002],
+  [300,16,-4,1.6],
+  [300,16,1,32],
+  [300,17,0,27.200000000000003],
+  [300,17,0.1,27.88],
+  [300,17,-0.5,23.8],
+  [300,17,-4,1.7000000000000002],
+  [300,17,1,34],
+  [300,23,0,18.400000000000002],
+  [300,23,0.1,19.32],
+  [300,23,-0.5,13.800000000000002],
+  [300,23,-4,2.3000000000000003],
+  [300,23,1,27.600000000000005],
+  [300,null,0,null],
+  [300,null,0.1,null],
+  [300,null,-0.5,null],
+  [300,null,-4,null],
+  [300,null,1,null],
+  [
+   {
+    "num": "NaN"
+   },
+   0,
+   0,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   0,
+   0.1,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   0,
+   -0.5,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   0,
+   -4,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   0,
+   1,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   0.005,
+   0,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   0.005,
+   0.1,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   0.005,
+   -0.5,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   0.005,
+   -4,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   0.005,
+   1,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   10,
+   0,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   10,
+   0.1,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   10,
+   -0.5,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   10,
+   -4,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   10,
+   1,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   16,
+   0,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   16,
+   0.1,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   16,
+   -0.5,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   16,
+   -4,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   16,
+   1,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   17,
+   0,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   17,
+   0.1,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   17,
+   -0.5,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   17,
+   -4,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   17,
+   1,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   23,
+   0,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   23,
+   0.1,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   23,
+   -0.5,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   23,
+   -4,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   23,
+   1,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   null,
+   0,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   null,
+   0.1,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   null,
+   -0.5,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   null,
+   -4,
+   null
+  ],
+  [
+   {
+    "num": "NaN"
+   },
+   null,
+   1,
+   null
+  ],
+  [null,0,0,null],
+  [null,0,0.1,null],
+  [null,0,-0.5,null],
+  [null,0,-4,null],
+  [null,0,1,null],
+  [null,0.005,0,null],
+  [null,0.005,0.1,null],
+  [null,0.005,-0.5,null],
+  [null,0.005,-4,null],
+  [null,0.005,1,null],
+  [null,10,0,null],
+  [null,10,0.1,null],
+  [null,10,-0.5,null],
+  [null,10,-4,null],
+  [null,10,1,null],
+  [null,16,0,null],
+  [null,16,0.1,null],
+  [null,16,-0.5,null],
+  [null,16,-4,null],
+  [null,16,1,null],
+  [null,17,0,null],
+  [null,17,0.1,null],
+  [null,17,-0.5,null],
+  [null,17,-4,null],
+  [null,17,1,null],
+  [null,23,0,null],
+  [null,23,0.1,null],
+  [null,23,-0.5,null],
+  [null,23,-4,null],
+  [null,23,1,null],
+  [null,null,0,null],
+  [null,null,0.1,null],
+  [null,null,-0.5,null],
+  [null,null,-4,null],
+  [null,null,1,null]
+ ],
+ "diffTexts": [
+  [null,null,""],
+  [null,"",""],
+  [null,"Standard",""],
+  [null,"OneSaber",""],
+  [null,"Lawless",""],
+  ["",null,""],
+  ["","",""],
+  ["","Standard",""],
+  ["","OneSaber",""],
+  ["","Lawless",""],
+  ["Easy",null,"Easy"],
+  ["Easy","","Easy"],
+  ["Easy","Standard","Easy"],
+  ["Easy","OneSaber","Easy OneSaber"],
+  ["Easy","Lawless","Easy Lawless"],
+  ["Normal",null,"Normal"],
+  ["Normal","","Normal"],
+  ["Normal","Standard","Normal"],
+  ["Normal","OneSaber","Normal OneSaber"],
+  ["Normal","Lawless","Normal Lawless"],
+  ["Hard",null,"Hard"],
+  ["Hard","","Hard"],
+  ["Hard","Standard","Hard"],
+  ["Hard","OneSaber","Hard OneSaber"],
+  ["Hard","Lawless","Hard Lawless"],
+  ["Expert",null,"Expert"],
+  ["Expert","","Expert"],
+  ["Expert","Standard","Expert"],
+  ["Expert","OneSaber","Expert OneSaber"],
+  ["Expert","Lawless","Expert Lawless"],
+  ["ExpertPlus",null,"Expert+"],
+  ["ExpertPlus","","Expert+"],
+  ["ExpertPlus","Standard","Expert+"],
+  ["ExpertPlus","OneSaber","Expert+ OneSaber"],
+  ["ExpertPlus","Lawless","Expert+ Lawless"],
+  ["expertplus",null,"expertplus"],
+  ["expertplus","","expertplus"],
+  ["expertplus","Standard","expertplus"],
+  ["expertplus","OneSaber","expertplus OneSaber"],
+  ["expertplus","Lawless","expertplus Lawless"],
+  ["Custom",null,"Custom"],
+  ["Custom","","Custom"],
+  ["Custom","Standard","Custom"],
+  ["Custom","OneSaber","Custom OneSaber"],
+  ["Custom","Lawless","Custom Lawless"]
+ ],
+ "titles": [
+  [
+   {
+    "name": "MOSHI",
+    "subName": "Remix",
+    "author": "Pegboard Nerds",
+    "mapper": "Huh"
+   },
+   "",
+   null,
+   null,
+   false,
+   {
+    "title": "Replay |  | MOSHI",
+    "description": "A Beat Saber replay of MOSHI by Pegboard Nerds, mapped by Huh.",
+    "album": ""
+   }
+  ],
+  [
+   {
+    "name": "MOSHI",
+    "subName": "Remix",
+    "author": "Pegboard Nerds",
+    "mapper": "Huh"
+   },
+   "",
+   null,
+   null,
+   true,
+   {
+    "title": "Map preview | MOSHI | Huh",
+    "description": "Map preview of MOSHI by Pegboard Nerds, mapped by Huh: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Huh"
+   }
+  ],
+  [
+   {
+    "name": "MOSHI",
+    "subName": "Remix",
+    "author": "Pegboard Nerds",
+    "mapper": "Huh"
+   },
+   "",
+   "ExpertPlus",
+   "Standard",
+   false,
+   {
+    "title": "Replay |  | MOSHI",
+    "description": "A Beat Saber replay of MOSHI by Pegboard Nerds, Expert+, mapped by Huh.",
+    "album": ""
+   }
+  ],
+  [
+   {
+    "name": "MOSHI",
+    "subName": "Remix",
+    "author": "Pegboard Nerds",
+    "mapper": "Huh"
+   },
+   "",
+   "ExpertPlus",
+   "Standard",
+   true,
+   {
+    "title": "Map preview | MOSHI | Expert+ | Huh",
+    "description": "Map preview of MOSHI by Pegboard Nerds, Expert+, mapped by Huh: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Expert+ · Huh"
+   }
+  ],
+  [
+   {
+    "name": "MOSHI",
+    "subName": "Remix",
+    "author": "Pegboard Nerds",
+    "mapper": "Huh"
+   },
+   "",
+   "Hard",
+   "OneSaber",
+   false,
+   {
+    "title": "Replay |  | MOSHI",
+    "description": "A Beat Saber replay of MOSHI by Pegboard Nerds, Hard OneSaber, mapped by Huh.",
+    "album": ""
+   }
+  ],
+  [
+   {
+    "name": "MOSHI",
+    "subName": "Remix",
+    "author": "Pegboard Nerds",
+    "mapper": "Huh"
+   },
+   "",
+   "Hard",
+   "OneSaber",
+   true,
+   {
+    "title": "Map preview | MOSHI | Hard OneSaber | Huh",
+    "description": "Map preview of MOSHI by Pegboard Nerds, Hard OneSaber, mapped by Huh: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Hard OneSaber · Huh"
+   }
+  ],
+  [
+   {
+    "name": "MOSHI",
+    "subName": "Remix",
+    "author": "Pegboard Nerds",
+    "mapper": "Huh"
+   },
+   "Pandita",
+   null,
+   null,
+   false,
+   {
+    "title": "Replay | Pandita | MOSHI",
+    "description": "Pandita's Beat Saber replay of MOSHI by Pegboard Nerds, mapped by Huh.",
+    "album": "Pandita"
+   }
+  ],
+  [
+   {
+    "name": "MOSHI",
+    "subName": "Remix",
+    "author": "Pegboard Nerds",
+    "mapper": "Huh"
+   },
+   "Pandita",
+   null,
+   null,
+   true,
+   {
+    "title": "Map preview | MOSHI | Huh",
+    "description": "Map preview of MOSHI by Pegboard Nerds, mapped by Huh: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Huh"
+   }
+  ],
+  [
+   {
+    "name": "MOSHI",
+    "subName": "Remix",
+    "author": "Pegboard Nerds",
+    "mapper": "Huh"
+   },
+   "Pandita",
+   "ExpertPlus",
+   "Standard",
+   false,
+   {
+    "title": "Replay | Pandita | MOSHI",
+    "description": "Pandita's Beat Saber replay of MOSHI by Pegboard Nerds, Expert+, mapped by Huh.",
+    "album": "Pandita"
+   }
+  ],
+  [
+   {
+    "name": "MOSHI",
+    "subName": "Remix",
+    "author": "Pegboard Nerds",
+    "mapper": "Huh"
+   },
+   "Pandita",
+   "ExpertPlus",
+   "Standard",
+   true,
+   {
+    "title": "Map preview | MOSHI | Expert+ | Huh",
+    "description": "Map preview of MOSHI by Pegboard Nerds, Expert+, mapped by Huh: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Expert+ · Huh"
+   }
+  ],
+  [
+   {
+    "name": "MOSHI",
+    "subName": "Remix",
+    "author": "Pegboard Nerds",
+    "mapper": "Huh"
+   },
+   "Pandita",
+   "Hard",
+   "OneSaber",
+   false,
+   {
+    "title": "Replay | Pandita | MOSHI",
+    "description": "Pandita's Beat Saber replay of MOSHI by Pegboard Nerds, Hard OneSaber, mapped by Huh.",
+    "album": "Pandita"
+   }
+  ],
+  [
+   {
+    "name": "MOSHI",
+    "subName": "Remix",
+    "author": "Pegboard Nerds",
+    "mapper": "Huh"
+   },
+   "Pandita",
+   "Hard",
+   "OneSaber",
+   true,
+   {
+    "title": "Map preview | MOSHI | Hard OneSaber | Huh",
+    "description": "Map preview of MOSHI by Pegboard Nerds, Hard OneSaber, mapped by Huh: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Hard OneSaber · Huh"
+   }
+  ],
+  [
+   {
+    "name": "Solo"
+   },
+   "",
+   null,
+   null,
+   false,
+   {
+    "title": "Replay |  | Solo",
+    "description": "A Beat Saber replay of Solo.",
+    "album": ""
+   }
+  ],
+  [
+   {
+    "name": "Solo"
+   },
+   "",
+   null,
+   null,
+   true,
+   {
+    "title": "Map preview | Solo",
+    "description": "Map preview of Solo: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview"
+   }
+  ],
+  [
+   {
+    "name": "Solo"
+   },
+   "",
+   "ExpertPlus",
+   "Standard",
+   false,
+   {
+    "title": "Replay |  | Solo",
+    "description": "A Beat Saber replay of Solo, Expert+.",
+    "album": ""
+   }
+  ],
+  [
+   {
+    "name": "Solo"
+   },
+   "",
+   "ExpertPlus",
+   "Standard",
+   true,
+   {
+    "title": "Map preview | Solo | Expert+",
+    "description": "Map preview of Solo, Expert+: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Expert+"
+   }
+  ],
+  [
+   {
+    "name": "Solo"
+   },
+   "",
+   "Hard",
+   "OneSaber",
+   false,
+   {
+    "title": "Replay |  | Solo",
+    "description": "A Beat Saber replay of Solo, Hard OneSaber.",
+    "album": ""
+   }
+  ],
+  [
+   {
+    "name": "Solo"
+   },
+   "",
+   "Hard",
+   "OneSaber",
+   true,
+   {
+    "title": "Map preview | Solo | Hard OneSaber",
+    "description": "Map preview of Solo, Hard OneSaber: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Hard OneSaber"
+   }
+  ],
+  [
+   {
+    "name": "Solo"
+   },
+   "Pandita",
+   null,
+   null,
+   false,
+   {
+    "title": "Replay | Pandita | Solo",
+    "description": "Pandita's Beat Saber replay of Solo.",
+    "album": "Pandita"
+   }
+  ],
+  [
+   {
+    "name": "Solo"
+   },
+   "Pandita",
+   null,
+   null,
+   true,
+   {
+    "title": "Map preview | Solo",
+    "description": "Map preview of Solo: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview"
+   }
+  ],
+  [
+   {
+    "name": "Solo"
+   },
+   "Pandita",
+   "ExpertPlus",
+   "Standard",
+   false,
+   {
+    "title": "Replay | Pandita | Solo",
+    "description": "Pandita's Beat Saber replay of Solo, Expert+.",
+    "album": "Pandita"
+   }
+  ],
+  [
+   {
+    "name": "Solo"
+   },
+   "Pandita",
+   "ExpertPlus",
+   "Standard",
+   true,
+   {
+    "title": "Map preview | Solo | Expert+",
+    "description": "Map preview of Solo, Expert+: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Expert+"
+   }
+  ],
+  [
+   {
+    "name": "Solo"
+   },
+   "Pandita",
+   "Hard",
+   "OneSaber",
+   false,
+   {
+    "title": "Replay | Pandita | Solo",
+    "description": "Pandita's Beat Saber replay of Solo, Hard OneSaber.",
+    "album": "Pandita"
+   }
+  ],
+  [
+   {
+    "name": "Solo"
+   },
+   "Pandita",
+   "Hard",
+   "OneSaber",
+   true,
+   {
+    "title": "Map preview | Solo | Hard OneSaber",
+    "description": "Map preview of Solo, Hard OneSaber: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Hard OneSaber"
+   }
+  ],
+  [
+   {
+    "name": "A",
+    "author": "B"
+   },
+   "",
+   null,
+   null,
+   false,
+   {
+    "title": "Replay |  | A",
+    "description": "A Beat Saber replay of A by B.",
+    "album": ""
+   }
+  ],
+  [
+   {
+    "name": "A",
+    "author": "B"
+   },
+   "",
+   null,
+   null,
+   true,
+   {
+    "title": "Map preview | A",
+    "description": "Map preview of A by B: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview"
+   }
+  ],
+  [
+   {
+    "name": "A",
+    "author": "B"
+   },
+   "",
+   "ExpertPlus",
+   "Standard",
+   false,
+   {
+    "title": "Replay |  | A",
+    "description": "A Beat Saber replay of A by B, Expert+.",
+    "album": ""
+   }
+  ],
+  [
+   {
+    "name": "A",
+    "author": "B"
+   },
+   "",
+   "ExpertPlus",
+   "Standard",
+   true,
+   {
+    "title": "Map preview | A | Expert+",
+    "description": "Map preview of A by B, Expert+: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Expert+"
+   }
+  ],
+  [
+   {
+    "name": "A",
+    "author": "B"
+   },
+   "",
+   "Hard",
+   "OneSaber",
+   false,
+   {
+    "title": "Replay |  | A",
+    "description": "A Beat Saber replay of A by B, Hard OneSaber.",
+    "album": ""
+   }
+  ],
+  [
+   {
+    "name": "A",
+    "author": "B"
+   },
+   "",
+   "Hard",
+   "OneSaber",
+   true,
+   {
+    "title": "Map preview | A | Hard OneSaber",
+    "description": "Map preview of A by B, Hard OneSaber: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Hard OneSaber"
+   }
+  ],
+  [
+   {
+    "name": "A",
+    "author": "B"
+   },
+   "Pandita",
+   null,
+   null,
+   false,
+   {
+    "title": "Replay | Pandita | A",
+    "description": "Pandita's Beat Saber replay of A by B.",
+    "album": "Pandita"
+   }
+  ],
+  [
+   {
+    "name": "A",
+    "author": "B"
+   },
+   "Pandita",
+   null,
+   null,
+   true,
+   {
+    "title": "Map preview | A",
+    "description": "Map preview of A by B: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview"
+   }
+  ],
+  [
+   {
+    "name": "A",
+    "author": "B"
+   },
+   "Pandita",
+   "ExpertPlus",
+   "Standard",
+   false,
+   {
+    "title": "Replay | Pandita | A",
+    "description": "Pandita's Beat Saber replay of A by B, Expert+.",
+    "album": "Pandita"
+   }
+  ],
+  [
+   {
+    "name": "A",
+    "author": "B"
+   },
+   "Pandita",
+   "ExpertPlus",
+   "Standard",
+   true,
+   {
+    "title": "Map preview | A | Expert+",
+    "description": "Map preview of A by B, Expert+: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Expert+"
+   }
+  ],
+  [
+   {
+    "name": "A",
+    "author": "B"
+   },
+   "Pandita",
+   "Hard",
+   "OneSaber",
+   false,
+   {
+    "title": "Replay | Pandita | A",
+    "description": "Pandita's Beat Saber replay of A by B, Hard OneSaber.",
+    "album": "Pandita"
+   }
+  ],
+  [
+   {
+    "name": "A",
+    "author": "B"
+   },
+   "Pandita",
+   "Hard",
+   "OneSaber",
+   true,
+   {
+    "title": "Map preview | A | Hard OneSaber",
+    "description": "Map preview of A by B, Hard OneSaber: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Hard OneSaber"
+   }
+  ],
+  [
+   {
+    "name": "C",
+    "mapper": "D"
+   },
+   "",
+   null,
+   null,
+   false,
+   {
+    "title": "Replay |  | C",
+    "description": "A Beat Saber replay of C, mapped by D.",
+    "album": ""
+   }
+  ],
+  [
+   {
+    "name": "C",
+    "mapper": "D"
+   },
+   "",
+   null,
+   null,
+   true,
+   {
+    "title": "Map preview | C | D",
+    "description": "Map preview of C, mapped by D: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · D"
+   }
+  ],
+  [
+   {
+    "name": "C",
+    "mapper": "D"
+   },
+   "",
+   "ExpertPlus",
+   "Standard",
+   false,
+   {
+    "title": "Replay |  | C",
+    "description": "A Beat Saber replay of C, Expert+, mapped by D.",
+    "album": ""
+   }
+  ],
+  [
+   {
+    "name": "C",
+    "mapper": "D"
+   },
+   "",
+   "ExpertPlus",
+   "Standard",
+   true,
+   {
+    "title": "Map preview | C | Expert+ | D",
+    "description": "Map preview of C, Expert+, mapped by D: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Expert+ · D"
+   }
+  ],
+  [
+   {
+    "name": "C",
+    "mapper": "D"
+   },
+   "",
+   "Hard",
+   "OneSaber",
+   false,
+   {
+    "title": "Replay |  | C",
+    "description": "A Beat Saber replay of C, Hard OneSaber, mapped by D.",
+    "album": ""
+   }
+  ],
+  [
+   {
+    "name": "C",
+    "mapper": "D"
+   },
+   "",
+   "Hard",
+   "OneSaber",
+   true,
+   {
+    "title": "Map preview | C | Hard OneSaber | D",
+    "description": "Map preview of C, Hard OneSaber, mapped by D: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Hard OneSaber · D"
+   }
+  ],
+  [
+   {
+    "name": "C",
+    "mapper": "D"
+   },
+   "Pandita",
+   null,
+   null,
+   false,
+   {
+    "title": "Replay | Pandita | C",
+    "description": "Pandita's Beat Saber replay of C, mapped by D.",
+    "album": "Pandita"
+   }
+  ],
+  [
+   {
+    "name": "C",
+    "mapper": "D"
+   },
+   "Pandita",
+   null,
+   null,
+   true,
+   {
+    "title": "Map preview | C | D",
+    "description": "Map preview of C, mapped by D: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · D"
+   }
+  ],
+  [
+   {
+    "name": "C",
+    "mapper": "D"
+   },
+   "Pandita",
+   "ExpertPlus",
+   "Standard",
+   false,
+   {
+    "title": "Replay | Pandita | C",
+    "description": "Pandita's Beat Saber replay of C, Expert+, mapped by D.",
+    "album": "Pandita"
+   }
+  ],
+  [
+   {
+    "name": "C",
+    "mapper": "D"
+   },
+   "Pandita",
+   "ExpertPlus",
+   "Standard",
+   true,
+   {
+    "title": "Map preview | C | Expert+ | D",
+    "description": "Map preview of C, Expert+, mapped by D: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Expert+ · D"
+   }
+  ],
+  [
+   {
+    "name": "C",
+    "mapper": "D"
+   },
+   "Pandita",
+   "Hard",
+   "OneSaber",
+   false,
+   {
+    "title": "Replay | Pandita | C",
+    "description": "Pandita's Beat Saber replay of C, Hard OneSaber, mapped by D.",
+    "album": "Pandita"
+   }
+  ],
+  [
+   {
+    "name": "C",
+    "mapper": "D"
+   },
+   "Pandita",
+   "Hard",
+   "OneSaber",
+   true,
+   {
+    "title": "Map preview | C | Hard OneSaber | D",
+    "description": "Map preview of C, Hard OneSaber, mapped by D: every note cut on its beat in Beat Saber's environment, in the browser.",
+    "album": "Map preview · Hard OneSaber · D"
+   }
+  ]
+ ],
+ "runs": [
+  {
+   "name": "empty",
+   "steps": [],
+   "state": {
+    "difficulty": null,
+    "mode": null,
+    "label": null,
+    "modifierText": "",
+    "outdated": false,
+    "hash": "",
+    "leaderboardId": null,
+    "key": null,
+    "isPreview": false,
+    "song": {}
+   },
+   "shownPlayer": null,
+   "difficultyBadge": "",
+   "playerSub": "",
+   "songBadges": [],
+   "mapTypes": [],
+   "mapStats": [],
+   "playerBadges": [],
+   "playerRanks": null,
+   "playerStats": [],
+   "playerLines": [],
+   "songLink": null,
+   "playerLink": null,
+   "title": ""
+  },
+  {
+   "name": "score",
+   "steps": [
+    ["score",{"leaderboardId":"lb1","song":{"name":"MOSHI","subName":"Remix","author":"Pegboard Nerds","mapper":"Huh","cover":"cover.png","hash":"abc"},"modifiers":"FS,NF,XX","player":{"id":"7","name":"Pandita","alias":"panda","avatar":"a.png","country":"AR","rank":1234,"countryRank":56,"pp":10000},"difficulty":{"stars":9.5,"status":3,"type":73,"duration":205.5,"notes":1000,"nps":7.5,"peakSustainedEBPM":312.4,"njs":18,"noteJumpStartBeatOffset":-0.25,"bombs":3,"chains":12,"sliders":4,"walls":56,"linearPercentage":0.4321,"multiRating":0.12345},"accuracy":0.9512,"pp":512.3,"rank":4567,"modifiedScore":1234567,"baseScore":1300000,"fcAccuracy":0.9612,"maxCombo":500,"missedNotes":2,"badCuts":0,"bombCuts":1,"wallsHit":0,"pauses":3,"fullCombo":false,"timeset":"1700000000"}],
+    ["session",{"songName":"Session song","songSubName":"sub","songAuthor":"author","mapper":"mapper","difficulty":"Expert","difficultyLabel":"Fun one","songDuration":99.9,"notes":321,"bpm":128,"njs":16,"njsOffset":0.5},"Standard","ExpertPlus"],
+    ["lb",{"bpm":150,"stats":{"crouchWalls":7,"dodgeWalls":0}}]
+   ],
+   "state": {
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "label": "Fun one",
+    "modifierText": "FS,NF,XX",
+    "outdated": false,
+    "hash": "",
+    "leaderboardId": "lb1",
+    "key": null,
+    "isPreview": false,
+    "song": {"name":"MOSHI","subName":"Remix","author":"Pegboard Nerds","mapper":"Huh","cover":"cover.png","hash":"abc"}
+   },
+   "shownPlayer": {
+    "id": "7",
+    "name": "Pandita",
+    "alias": "panda",
+    "avatar": "a.png",
+    "country": "AR",
+    "rank": 1234,
+    "countryRank": 56,
+    "pp": 10000
+   },
+   "difficultyBadge": "Expert+",
+   "playerSub": "95.12% · 512.30pp",
+   "songBadges": [
+    {"text":"Expert+","background":"#8f48db"},
+    {"text":"Fun one","title":"Fun one"},
+    {"text":"9.50","title":"BeatLeader stars","star":true},
+    {"text":"Ranked","class":"ranked"}
+   ],
+   "mapTypes": [1,8,64],
+   "mapStats": [
+    {"icon":{"fa":"clock"},"parts":[{"label":"Duration: ","value":"3:25"}]},
+    {"icon":{"file":"notecount.svg"},"parts":[{"label":"Notes: ","value":"1,000"},{"label":"NPS","value":"7.50","title":"Notes per second","after":true}]},
+    {"icon":{"file":"metronome-solid.svg"},"parts":[{"label":"BPM: ","value":"150"},{"label":"peak EBPM","value":"312","title":"Peak sustained effective BPM","after":true}]},
+    {"icon":{"file":"njs.svg"},"parts":[{"label":"NJS: ","value":"18.00"},{"label":"default JD","value":"25.20","title":"Default map jump distance (-0.25 offset)","after":true}]},
+    {"icon":{"fa":"bomb"},"parts":[{"label":"Bombs: ","value":"3"}]},
+    {"icon":{"fa":"link"},"parts":[{"label":"Chain links: ","value":"12"}]},
+    {"icon":{"file":"arcs.svg"},"parts":[{"label":"Arcs: ","value":"4"}]},
+    {"icon":{"file":"obstacle.svg"},"parts":[{"label":"Obstacles: ","value":"56"},{"label":"Crouch: ","value":"7","title":"How many walls that require squatting to pass in a map"}]},
+    {"icon":{"file":"linear-solid.svg"},"parts":[{"label":"Linearity: ","value":"43.21%","title":"How linear the map is (ie. what is the fraction of the map notes on the same line)"},{"label":"Multi Hits: ","value":"12.35%","title":"Percentage of multi note hits in a map"}]}
+   ],
+   "playerBadges": [
+    {"text":"FS","title":"\"Faster Song\" - song is 25% faster"},
+    {"text":"NF","title":"No Fail"},
+    {"text":"XX","title":"Modifier XX"}
+   ],
+   "playerRanks": ["#1 234","#56 AR","10000.00pp"],
+   "playerStats": [
+    {"label":"Accuracy","value":"95.12%","class":""},
+    {"label":"PP","value":"512.30","class":"pp"},
+    {"label":"Rank","value":"#4 567","class":""},
+    {"label":"Score","value":"1 234 567","class":""},
+    {"label":"FC accuracy","value":"96.12%","class":""},
+    {"label":"Max combo","value":"500","class":""},
+    {"label":"Misses","value":"2","class":"bad"},
+    {"label":"Bad cuts","value":"0","class":"good"},
+    {"label":"Bombs","value":"1","class":"bad"},
+    {"label":"Pauses","value":"3","class":""}
+   ],
+   "playerLines": [
+    {"text":"Played ","played":true}
+   ],
+   "songLink": {
+    "href": "https://beatleader.com/leaderboard/global/lb1",
+    "site": true
+   },
+   "playerLink": "https://beatleader.com/u/panda",
+   "title": "Replay | Pandita | MOSHI"
+  },
+  {
+   "name": "score no lb",
+   "steps": [
+    ["score",{"leaderboardId":"lb1","song":{"name":"MOSHI","subName":"Remix","author":"Pegboard Nerds","mapper":"Huh","cover":"cover.png","hash":"abc"},"modifiers":"FS,NF,XX","player":{"id":"7","name":"Pandita","alias":"panda","avatar":"a.png","country":"AR","rank":1234,"countryRank":56,"pp":10000},"difficulty":{"stars":9.5,"status":3,"type":73,"duration":205.5,"notes":1000,"nps":7.5,"peakSustainedEBPM":312.4,"njs":18,"noteJumpStartBeatOffset":-0.25,"bombs":3,"chains":12,"sliders":4,"walls":56,"linearPercentage":0.4321,"multiRating":0.12345},"accuracy":0.9512,"pp":512.3,"rank":4567,"modifiedScore":1234567,"baseScore":1300000,"fcAccuracy":0.9612,"maxCombo":500,"missedNotes":2,"badCuts":0,"bombCuts":1,"wallsHit":0,"pauses":3,"fullCombo":false,"timeset":"1700000000"}],
+    ["session",{"songName":"x","bpm":150},"Standard","ExpertPlus"]
+   ],
+   "state": {
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "label": null,
+    "modifierText": "FS,NF,XX",
+    "outdated": false,
+    "hash": "",
+    "leaderboardId": "lb1",
+    "key": null,
+    "isPreview": false,
+    "song": {"name":"MOSHI","subName":"Remix","author":"Pegboard Nerds","mapper":"Huh","cover":"cover.png","hash":"abc"}
+   },
+   "shownPlayer": {
+    "id": "7",
+    "name": "Pandita",
+    "alias": "panda",
+    "avatar": "a.png",
+    "country": "AR",
+    "rank": 1234,
+    "countryRank": 56,
+    "pp": 10000
+   },
+   "difficultyBadge": "Expert+",
+   "playerSub": "95.12% · 512.30pp",
+   "songBadges": [
+    {"text":"Expert+","background":"#8f48db"},
+    {"text":"9.50","title":"BeatLeader stars","star":true},
+    {"text":"Ranked","class":"ranked"}
+   ],
+   "mapTypes": [1,8,64],
+   "mapStats": [
+    {"icon":{"fa":"clock"},"parts":[{"label":"Duration: ","value":"3:25"}]},
+    {"icon":{"file":"notecount.svg"},"parts":[{"label":"Notes: ","value":"1,000"},{"label":"NPS","value":"7.50","title":"Notes per second","after":true}]},
+    {"icon":{"file":"metronome-solid.svg"},"parts":[{"label":"BPM: ","value":"150"},{"label":"peak EBPM","value":"312","title":"Peak sustained effective BPM","after":true}]},
+    {"icon":{"file":"njs.svg"},"parts":[{"label":"NJS: ","value":"18.00"},{"label":"default JD","value":"25.20","title":"Default map jump distance (-0.25 offset)","after":true}]},
+    {"icon":{"fa":"bomb"},"parts":[{"label":"Bombs: ","value":"3"}]},
+    {"icon":{"fa":"link"},"parts":[{"label":"Chain links: ","value":"12"}]},
+    {"icon":{"file":"arcs.svg"},"parts":[{"label":"Arcs: ","value":"4"}]},
+    {"icon":{"file":"obstacle.svg"},"parts":[{"label":"Obstacles: ","value":"56"}]},
+    {"icon":{"file":"linear-solid.svg"},"parts":[{"label":"Linearity: ","value":"43.21%","title":"How linear the map is (ie. what is the fraction of the map notes on the same line)"},{"label":"Multi Hits: ","value":"12.35%","title":"Percentage of multi note hits in a map"}]}
+   ],
+   "playerBadges": [
+    {"text":"FS","title":"\"Faster Song\" - song is 25% faster"},
+    {"text":"NF","title":"No Fail"},
+    {"text":"XX","title":"Modifier XX"}
+   ],
+   "playerRanks": ["#1 234","#56 AR","10000.00pp"],
+   "playerStats": [
+    {"label":"Accuracy","value":"95.12%","class":""},
+    {"label":"PP","value":"512.30","class":"pp"},
+    {"label":"Rank","value":"#4 567","class":""},
+    {"label":"Score","value":"1 234 567","class":""},
+    {"label":"FC accuracy","value":"96.12%","class":""},
+    {"label":"Max combo","value":"500","class":""},
+    {"label":"Misses","value":"2","class":"bad"},
+    {"label":"Bad cuts","value":"0","class":"good"},
+    {"label":"Bombs","value":"1","class":"bad"},
+    {"label":"Pauses","value":"3","class":""}
+   ],
+   "playerLines": [
+    {"text":"Played ","played":true}
+   ],
+   "songLink": {
+    "href": "https://beatleader.com/leaderboard/global/lb1",
+    "site": true
+   },
+   "playerLink": "https://beatleader.com/u/panda",
+   "title": "Replay | Pandita | MOSHI"
+  },
+  {
+   "name": "sparse",
+   "steps": [
+    ["score",{"leaderboardId":"lb2","song":{"name":"Lone"},"player":{"id":9,"name":"Nine"},"accuracy":0.8,"pp":0,"missedNotes":0,"badCuts":3,"pauses":0,"fullCombo":true,"difficulty":{"status":1,"notes":50}}],
+    ["session",{},"OneSaber","Hard"]
+   ],
+   "state": {
+    "difficulty": "Hard",
+    "mode": "OneSaber",
+    "label": null,
+    "modifierText": "",
+    "outdated": false,
+    "hash": "",
+    "leaderboardId": "lb2",
+    "key": null,
+    "isPreview": false,
+    "song": {"name":"Lone"}
+   },
+   "shownPlayer": {
+    "id": 9,
+    "name": "Nine"
+   },
+   "difficultyBadge": "Hard",
+   "playerSub": "80.00%",
+   "songBadges": [
+    {"text":"Hard","background":"tomato"},
+    {"text":"OneSaber"},
+    {"text":"Nominated","class":""}
+   ],
+   "mapTypes": [],
+   "mapStats": [
+    {"icon":{"file":"notecount.svg"},"parts":[{"label":"Notes: ","value":"50"}]}
+   ],
+   "playerBadges": [
+    {"text":"FC","class":"ranked"}
+   ],
+   "playerRanks": [],
+   "playerStats": [
+    {"label":"Accuracy","value":"80.00%","class":""},
+    {"label":"PP","value":"-","class":"pp"},
+    {"label":"Score","value":"0","class":""},
+    {"label":"Misses","value":"0","class":"good"},
+    {"label":"Bad cuts","value":"3","class":"bad"},
+    {"label":"Pauses","value":"0","class":""}
+   ],
+   "playerLines": [],
+   "songLink": {
+    "href": "https://beatleader.com/leaderboard/global/lb2",
+    "site": true
+   },
+   "playerLink": "https://beatleader.com/u/9",
+   "title": "Replay | Nine | Lone"
+  },
+  {
+   "name": "status 2",
+   "steps": [
+    ["score",{"leaderboardId":"lb3","song":{"name":"Q"},"player":{"id":3,"name":"Three","pp":0},"accuracy":0,"pp":-1,"difficulty":{"status":2,"stars":0,"type":0},"maxCombo":0,"modifiedScore":0,"baseScore":0}],
+    ["session",{"songName":"Session song","songSubName":"sub","songAuthor":"author","mapper":"mapper","difficulty":"Expert","difficultyLabel":"Fun one","songDuration":99.9,"notes":321,"bpm":128,"njs":16,"njsOffset":0.5},"Lawless","Custom"]
+   ],
+   "state": {
+    "difficulty": "Custom",
+    "mode": "Lawless",
+    "label": "Fun one",
+    "modifierText": "",
+    "outdated": false,
+    "hash": "",
+    "leaderboardId": "lb3",
+    "key": null,
+    "isPreview": false,
+    "song": {"name":"Q","subName":"sub","author":"author","mapper":"mapper"}
+   },
+   "shownPlayer": {
+    "id": 3,
+    "name": "Three",
+    "pp": 0
+   },
+   "difficultyBadge": "Custom",
+   "playerSub": "",
+   "songBadges": [
+    {"text":"Custom","background":""},
+    {"text":"Lawless"},
+    {"text":"Fun one","title":"Fun one"},
+    {"text":"Qualified","class":"ranked"}
+   ],
+   "mapTypes": [],
+   "mapStats": [
+    {"icon":{"fa":"clock"},"parts":[{"label":"Duration: ","value":"1:39"}]},
+    {"icon":{"file":"metronome-solid.svg"},"parts":[{"label":"BPM: ","value":"128"}]}
+   ],
+   "playerBadges": [],
+   "playerRanks": [],
+   "playerStats": [
+    {"label":"Accuracy","value":"0.00%","class":""},
+    {"label":"PP","value":"-","class":"pp"},
+    {"label":"Score","value":"0","class":""}
+   ],
+   "playerLines": [],
+   "songLink": {
+    "href": "https://beatleader.com/leaderboard/global/lb3",
+    "site": true
+   },
+   "playerLink": "https://beatleader.com/u/3",
+   "title": "Replay | Three | Q"
+  },
+  {
+   "name": "replay only",
+   "steps": [
+    ["replayInfo",{"hash":"CUSTOM_LEVEL_ABCDEF0123456789ABCDEF0123456789ABCDEF01XYZ","modifiers":"SS,GN","playerId":"76561198000000000","playerName":"Replayer","leftHanded":true,"score":987654,"hmd":"Quest \"\"3\"\" ","gameVersion":"1.40.8_7379","platform":"oculus"}],
+    ["session",{"songName":"Session song","songSubName":"sub","songAuthor":"author","mapper":"mapper","difficulty":"Expert","difficultyLabel":"Fun one","songDuration":99.9,"notes":321,"bpm":128,"njs":16,"njsOffset":0.5},"Standard",null],
+    ["mapSource","https://r2cdn.beatsaver.com/other.zip"]
+   ],
+   "state": {
+    "difficulty": "Expert",
+    "mode": "Standard",
+    "label": "Fun one",
+    "modifierText": "SS,GN",
+    "outdated": true,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "leaderboardId": null,
+    "key": null,
+    "isPreview": false,
+    "song": {"name":"Session song","subName":"sub","author":"author","mapper":"mapper"}
+   },
+   "shownPlayer": {
+    "name": "Replayer",
+    "id": "76561198000000000"
+   },
+   "difficultyBadge": "Expert",
+   "playerSub": "",
+   "songBadges": [
+    {"text":"Expert","background":"#bf2a42"},
+    {"text":"Fun one","title":"Fun one"},
+    {"text":"Different map version","title":"The map was updated and differs from the one the play was made on","class":"warn"}
+   ],
+   "mapTypes": [],
+   "mapStats": [
+    {"icon":{"fa":"clock"},"parts":[{"label":"Duration: ","value":"1:39"}]},
+    {"icon":{"file":"notecount.svg"},"parts":[{"label":"Notes: ","value":"321"}]},
+    {"icon":{"file":"metronome-solid.svg"},"parts":[{"label":"BPM: ","value":"128"}]},
+    {"icon":{"file":"njs.svg"},"parts":[{"label":"NJS: ","value":"16.00"},{"label":"default JD","value":"37.50","title":"Default map jump distance (0.50 offset)","after":true}]}
+   ],
+   "playerBadges": [
+    {"text":"SS","title":"\"Slower Song\" - song is 25% slower"},
+    {"text":"GN","title":"Ghost Notes"},
+    {"text":"Left-handed"}
+   ],
+   "playerRanks": [],
+   "playerStats": [
+    {"label":"Score","value":"987 654","class":""}
+   ],
+   "playerLines": [
+    {"text":"On ","bold":"Quest  3"},
+    {"text":"Beat Saber 1.40.8 · oculus"}
+   ],
+   "songLink": null,
+   "playerLink": null,
+   "title": "Replay |  | Session song"
+  },
+  {
+   "name": "replay sparse",
+   "steps": [
+    ["replayInfo",{"playerName":"P","hmd":"","gameVersion":"","score":0}],
+    ["session",{"songDuration":0,"notes":0,"bpm":0,"njs":0},"Standard","Easy"]
+   ],
+   "state": {
+    "difficulty": "Easy",
+    "mode": "Standard",
+    "label": null,
+    "modifierText": "",
+    "outdated": false,
+    "hash": "",
+    "leaderboardId": null,
+    "key": null,
+    "isPreview": false,
+    "song": {}
+   },
+   "shownPlayer": {
+    "name": "P",
+    "id": ""
+   },
+   "difficultyBadge": "Easy",
+   "playerSub": "",
+   "songBadges": [
+    {"text":"Easy","background":"MediumSeaGreen"}
+   ],
+   "mapTypes": [],
+   "mapStats": [],
+   "playerBadges": [],
+   "playerRanks": [],
+   "playerStats": [],
+   "playerLines": [],
+   "songLink": null,
+   "playerLink": null,
+   "title": ""
+  },
+  {
+   "name": "replay no name",
+   "steps": [
+    ["replayInfo",{"playerId":"5"}]
+   ],
+   "state": {
+    "difficulty": null,
+    "mode": null,
+    "label": null,
+    "modifierText": "",
+    "outdated": false,
+    "hash": "",
+    "leaderboardId": null,
+    "key": null,
+    "isPreview": false,
+    "song": {}
+   },
+   "shownPlayer": null,
+   "difficultyBadge": "",
+   "playerSub": "",
+   "songBadges": [],
+   "mapTypes": [],
+   "mapStats": [],
+   "playerBadges": [],
+   "playerRanks": null,
+   "playerStats": [],
+   "playerLines": [],
+   "songLink": null,
+   "playerLink": null,
+   "title": ""
+  },
+  {
+   "name": "player profile",
+   "steps": [
+    ["replayInfo",{"hash":"CUSTOM_LEVEL_ABCDEF0123456789ABCDEF0123456789ABCDEF01XYZ","modifiers":"SS,GN","playerId":"76561198000000000","playerName":"Replayer","leftHanded":true,"score":987654,"hmd":"Quest \"\"3\"\" ","gameVersion":"1.40.8_7379","platform":"oculus"}],
+    ["setPlayer",{"id":5,"name":"Prof","country":"US","rank":2,"countryRank":0,"pp":0.5}],
+    ["session",{"songName":"S","njs":20,"bpm":200},"Standard","Normal"]
+   ],
+   "state": {
+    "difficulty": "Normal",
+    "mode": "Standard",
+    "label": null,
+    "modifierText": "SS,GN",
+    "outdated": false,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "leaderboardId": null,
+    "key": null,
+    "isPreview": false,
+    "song": {"name":"S"}
+   },
+   "shownPlayer": {
+    "id": 5,
+    "name": "Prof",
+    "country": "US",
+    "rank": 2,
+    "countryRank": 0,
+    "pp": 0.5
+   },
+   "difficultyBadge": "Normal",
+   "playerSub": "#2",
+   "songBadges": [
+    {"text":"Normal","background":"#59b0f4"}
+   ],
+   "mapTypes": [],
+   "mapStats": [
+    {"icon":{"file":"metronome-solid.svg"},"parts":[{"label":"BPM: ","value":"200"}]},
+    {"icon":{"file":"njs.svg"},"parts":[{"label":"NJS: ","value":"20.00"},{"label":"default JD","value":"24.00","title":"Default map jump distance (0.00 offset)","after":true}]}
+   ],
+   "playerBadges": [
+    {"text":"SS","title":"\"Slower Song\" - song is 25% slower"},
+    {"text":"GN","title":"Ghost Notes"},
+    {"text":"Left-handed"}
+   ],
+   "playerRanks": ["#2","0.50pp"],
+   "playerStats": [
+    {"label":"Score","value":"987 654","class":""}
+   ],
+   "playerLines": [
+    {"text":"On ","bold":"Quest  3"},
+    {"text":"Beat Saber 1.40.8 · oculus"}
+   ],
+   "songLink": null,
+   "playerLink": "https://beatleader.com/u/5",
+   "title": "Replay | Prof | S"
+  },
+  {
+   "name": "preview",
+   "steps": [
+    ["preview",{"name":"Prev","mapper":"M","hash":"ABCDEF0123456789ABCDEF0123456789ABCDEF01"}],
+    ["session",{"songName":"Session song","songSubName":"sub","songAuthor":"author","mapper":"mapper","difficulty":"Expert","difficultyLabel":"Fun one","songDuration":99.9,"notes":321,"bpm":128,"njs":16,"njsOffset":0.5},"Standard","ExpertPlus"],
+    ["mapSource","https://r2cdn.beatsaver.com/abcdef0123456789abcdef0123456789abcdef01.zip"]
+   ],
+   "state": {
+    "difficulty": "ExpertPlus",
+    "mode": "Standard",
+    "label": "Fun one",
+    "modifierText": "",
+    "outdated": false,
+    "hash": "abcdef0123456789abcdef0123456789abcdef01",
+    "leaderboardId": null,
+    "key": null,
+    "isPreview": true,
+    "song": {"name":"Prev","mapper":"M","subName":"sub","author":"author"}
+   },
+   "shownPlayer": null,
+   "difficultyBadge": "Expert+",
+   "playerSub": "",
+   "songBadges": [
+    {"text":"Expert+","background":"#8f48db"},
+    {"text":"Fun one","title":"Fun one"}
+   ],
+   "mapTypes": [],
+   "mapStats": [
+    {"icon":{"fa":"clock"},"parts":[{"label":"Duration: ","value":"1:39"}]},
+    {"icon":{"file":"notecount.svg"},"parts":[{"label":"Notes: ","value":"321"}]},
+    {"icon":{"file":"metronome-solid.svg"},"parts":[{"label":"BPM: ","value":"128"}]},
+    {"icon":{"file":"njs.svg"},"parts":[{"label":"NJS: ","value":"16.00"},{"label":"default JD","value":"37.50","title":"Default map jump distance (0.50 offset)","after":true}]}
+   ],
+   "playerBadges": [],
+   "playerRanks": null,
+   "playerStats": [],
+   "playerLines": [],
+   "songLink": null,
+   "playerLink": null,
+   "title": "Map preview | Prev | Expert+ | M"
+  },
+  {
+   "name": "weird numbers",
+   "steps": [
+    ["score",{"leaderboardId":"lb1","song":{"name":"MOSHI","subName":"Remix","author":"Pegboard Nerds","mapper":"Huh","cover":"cover.png","hash":"abc"},"modifiers":"FS,NF,XX","player":{"id":"7","name":"Pandita","alias":"panda","avatar":"a.png","country":"AR","rank":1234,"countryRank":56,"pp":10000},"difficulty":{"notes":"500","njs":0.004,"noteJumpStartBeatOffset":null,"walls":2,"linearPercentage":0},"pp":null,"rank":0,"modifiedScore":1234567,"baseScore":1300000,"fcAccuracy":0.9612,"maxCombo":500,"missedNotes":null,"badCuts":0,"bombCuts":1,"wallsHit":0,"fullCombo":false,"timeset":"abc"}],
+    ["session",{"bpm":60},"Standard","Expert"],
+    ["lb",{"bpm":0,"stats":null}]
+   ],
+   "state": {
+    "difficulty": "Expert",
+    "mode": "Standard",
+    "label": null,
+    "modifierText": "FS,NF,XX",
+    "outdated": false,
+    "hash": "",
+    "leaderboardId": "lb1",
+    "key": null,
+    "isPreview": false,
+    "song": {"name":"MOSHI","subName":"Remix","author":"Pegboard Nerds","mapper":"Huh","cover":"cover.png","hash":"abc"}
+   },
+   "shownPlayer": {
+    "id": "7",
+    "name": "Pandita",
+    "alias": "panda",
+    "avatar": "a.png",
+    "country": "AR",
+    "rank": 1234,
+    "countryRank": 56,
+    "pp": 10000
+   },
+   "difficultyBadge": "Expert",
+   "playerSub": "#1234",
+   "songBadges": [
+    {"text":"Expert","background":"#bf2a42"}
+   ],
+   "mapTypes": [],
+   "mapStats": [
+    {"icon":{"file":"metronome-solid.svg"},"parts":[{"label":"BPM: ","value":"60"}]},
+    {"icon":{"file":"njs.svg"},"parts":[{"label":"NJS: ","value":"0.00"},{"label":"default JD","value":"20.00","title":"Default map jump distance (0.00 offset)","after":true}]},
+    {"icon":{"file":"obstacle.svg"},"parts":[{"label":"Obstacles: ","value":"2"}]}
+   ],
+   "playerBadges": [
+    {"text":"FS","title":"\"Faster Song\" - song is 25% faster"},
+    {"text":"NF","title":"No Fail"},
+    {"text":"XX","title":"Modifier XX"}
+   ],
+   "playerRanks": ["#1 234","#56 AR","10000.00pp"],
+   "playerStats": [
+    {"label":"PP","value":"-","class":"pp"},
+    {"label":"Score","value":"1 234 567","class":""},
+    {"label":"FC accuracy","value":"96.12%","class":""},
+    {"label":"Max combo","value":"500","class":""},
+    {"label":"Bad cuts","value":"0","class":"good"},
+    {"label":"Bombs","value":"1","class":"bad"}
+   ],
+   "playerLines": [],
+   "songLink": {
+    "href": "https://beatleader.com/leaderboard/global/lb1",
+    "site": true
+   },
+   "playerLink": "https://beatleader.com/u/panda",
+   "title": "Replay | Pandita | MOSHI"
+  }
+ ]
+}

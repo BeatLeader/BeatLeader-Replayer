@@ -47,6 +47,14 @@ impl EmoteIndex {
         index
     }
 
+    pub fn by_code(&self, code: &str) -> Option<&Emote> {
+        self.by_code.get(code)
+    }
+
+    pub fn by_id(&self, id: &Json) -> Option<&Emote> {
+        self.by_id.get(&id.to_js_string())
+    }
+
     fn find(&self, id: &Json, code: Option<&str>) -> Option<&Emote> {
         self.by_id
             .get(&id.to_js_string())

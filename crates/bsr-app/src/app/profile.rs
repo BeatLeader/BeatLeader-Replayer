@@ -2,6 +2,7 @@ use bsr_shell_core::json::Json;
 use serde_json::Value;
 
 use super::App;
+use crate::load::Recorded;
 
 impl App {
     /// The replay's BeatLeader player (None between replays): the card, the avatar, the profile's colors and its hit
@@ -40,5 +41,26 @@ impl App {
         if let Some(id) = config_id.filter(|_| !self.applier.game_view) {
             self.hsv_request(&id, false);
         }
+    }
+
+    /// The replay's own colors (the base scheme: the viewer's overrides and the profile still win) and
+    /// HitScoreVisualizer config, a TARF recording's; None between replays.
+    pub(super) fn set_recorded(&mut self, recorded: Option<&Recorded>) {
+        let colors = recorded
+            .and_then(|r| r.colors.as_deref())
+            .map(|text| bsr_shell_core::json::parse(text).unwrap_or(Json::Null));
+        let calls = self
+            .applier
+            .recorded_colors(&self.settings, colors.as_ref());
+        self.dispatch(calls);
+        let Some(overlay) = &mut self.overlay else {
+            return;
+        };
+        overlay.recorded_config = recorded
+            .and_then(|r| r.hsv.as_ref())
+            .map(|text| bsr_shell_hud::hsv::load_config(&Json::Str(text.clone())))
+            .filter(|loaded| loaded.usable)
+            .and_then(|loaded| loaded.config);
+        overlay.resolve(&self.settings, self.applier.game_view);
     }
 }

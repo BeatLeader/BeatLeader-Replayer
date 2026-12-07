@@ -57,6 +57,11 @@ pub fn score_url(api: &str, score_id: &str) -> String {
     format!("{api}/score/{score_id}?fallbackToRedirect=true")
 }
 
+/// The logged-in viewer's watch of a score.
+pub fn watched_url(api: &str, score_id: &str) -> String {
+    format!("{api}/watched/{score_id}")
+}
+
 pub fn player_score_url(
     api: &str,
     context: &str,

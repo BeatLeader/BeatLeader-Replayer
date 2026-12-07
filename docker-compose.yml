@@ -4,7 +4,6 @@ services:
       context: .
       dockerfile: Dockerfile
       args:
-        ASSET_VERSION: ${REPLAYX_ASSET_VERSION:-}
         CARGO_BUILD_JOBS: ${REPLAYX_BUILD_JOBS:-1}
     image: replayx:local
     init: true

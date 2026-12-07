@@ -113,15 +113,6 @@ pub(crate) fn values<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<Value>, D::E
     })
 }
 
-/// None when it is no array.
-pub(crate) fn opt_list<'de, D, T>(d: D) -> Result<Option<Vec<T>>, D::Error>
-where
-    D: Deserializer<'de>,
-    T: DeserializeOwned + Default,
-{
-    Ok(opt_list_of(Value::deserialize(d)?))
-}
-
 fn opt_list_of<T: DeserializeOwned + Default>(value: Value) -> Option<Vec<T>> {
     match value {
         Value::Array(items) => Some(items.into_iter().map(from_value).collect()),

@@ -1,6 +1,7 @@
+import './boot-pkg.mjs';
 import assert from 'node:assert/strict';
-import {validateCompositor, placements, legacyCompositor, replaySpeed, liveBounds, autoOwner} from '../web/compositor-protocol.js';
-import {validateConfig} from '../web/embed.js';
+import {validateCompositor, placements, legacyCompositor, liveBounds, autoOwner} from '../site/src/app/compositor-protocol.ts';
+import {validateConfig} from '../site/src/app/embed.ts';
 const base = 'https://viewer.example/embed/';
 const player = {id: 'one', source: {kind: 'tarf', path: './one.tarf'}};
 const config = validateConfig(
@@ -54,15 +55,6 @@ assert.equal(labelled.views[0].waitingText, 'Waiting for Red');
 assert.throws(() => validateCompositor({views: [{id: 'v', player: 'red', waitingText: 'x'.repeat(201)}]}, base), /waitingText/);
 assert.equal(validateCompositor({players: [{id: 'p', source: {kind: 'preview', source: {key: '3f2a1'}, replay: 'beatleader'}}]}, base).players[0].source.replay, 'beatleader');
 assert.throws(() => validateCompositor({players: [{id: 'p', source: {kind: 'preview', source: {key: '3f2a1'}, replay: 'scoresaber'}}]}, base), /replay must be beatleader/);
-
-// BSOR speed is the practice speed (0 outside practice); TA live and TARF carry a song speed
-assert.equal(replaySpeed({speed: 0, modifiers: 'SF,GN'}), 1.5);
-assert.equal(replaySpeed({speed: 0, modifiers: 'FS'}), 1.2);
-assert.equal(replaySpeed({speed: 0, modifiers: 'NF,SS'}), 0.85);
-assert.equal(replaySpeed({speed: 0.7, modifiers: 'SF'}), 0.7);
-assert.equal(replaySpeed({speed: 1.5, modifiers: 'NoFail'}), 1.5);
-assert.equal(replaySpeed({speed: 0, modifiers: ''}), 1);
-assert.equal(replaySpeed(undefined), 1);
 
 const live = (id, fields = {}, stream = {}) => ({id, ready: true, offset: 0, source: {kind: 'taLive'}, map: 'a', ...fields, live: {status: 'watching', ended: false, first: 0, edge: 10, delay: 1.5, ...stream}});
 const mapOf = (p) => p.map;

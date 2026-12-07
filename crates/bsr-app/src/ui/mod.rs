@@ -35,11 +35,10 @@ use std::time::Instant;
 
 use egui::Rect;
 
-pub use action::{Action, AddTarget, NotesChoice, RandomAction, VolumeKey};
+pub use action::{Action, AddTarget, NotesChoice, RandomAction};
 pub use bar::Popover;
 pub use difficulty::difficulty_name;
 use dismiss::Places;
-pub use format::format_seconds;
 pub use icons::Icon;
 use icons::Icons;
 pub(crate) use live::LiveScript;

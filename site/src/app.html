@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+	<!-- Safari on iPhone has no page fullscreen; added to the Home Screen the page opens without Safari's bars, under a
+	     translucent status bar -->
+	<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+	<meta name="apple-mobile-web-app-title" content="BL Replays" />
+	<title>Beat Saber web replays</title>
+	<link rel="icon" href="favicon.ico" sizes="16x16 32x32 48x48 64x64" />
+	<link rel="icon" type="image/png" href="assets/img/favicon-16x16.png" sizes="16x16" />
+	<link rel="icon" type="image/png" href="assets/img/favicon-32x32.png" sizes="32x32" />
+	<link rel="icon" type="image/png" href="assets/img/favicon-96x96.png" sizes="96x96" />
+	<link rel="icon" type="image/png" href="assets/img/favicon-128.png" sizes="128x128" />
+	<link rel="icon" type="image/png" href="assets/img/favicon-196x196.png" sizes="196x196" />
+	<link rel="apple-touch-icon" sizes="152x152" href="assets/img/apple-touch-icon-152x152.png" />
+	<!-- The load starts here: the boot package's wasm (the URL's and the settings' rules, which early.ts waits for) and
+	     the engine's at once (?wasm=<path>: another build), then early.ts requests the score, replay, map and environment
+	     pack before main.ts's module graph is in; the module graph is preloaded in one wave.
+	     src/lib/server/page-scripts.ts fills in the client build's file names. -->
+	<script>
+		window.__bsrBootWasm = fetch('%bsr.bootWasm%');
+		window.__bsrWasm = fetch(new URLSearchParams(location.search).get('wasm') || '%bsr.wasm%');
+		// the overlay mode: a transparent page from the first paint
+		if (new URLSearchParams(location.search).get('overlay') === '1' && window.parent !== window) document.documentElement.classList.add('overlay');
+		// inside another page's frame: no Home button
+		if (window.parent !== window) document.documentElement.classList.add('inFrame');
+		// the empty URL: the start page from the first paint, its island preloaded (other pages import it when it shows)
+		if (!/[?&](scoreId|scoreIdBL|link|replayUrl|map|bsor|id|hash|mapLink|playlist|env|overlay|live|tarfPath|tarfpath|taLive|liveSource|livesource)=/.test(location.search)) {
+			document.documentElement.classList.add('startEarly');
+			for (const href of %bsr.start%) document.head.appendChild(Object.assign(document.createElement('link'), {rel: 'modulepreload', href}));
+		}
+		// the start form only opens through the start page island, also before it is in
+		document.addEventListener('submit', function (e) { if (e.target.id === 'startForm') e.preventDefault(); }, true);
+	</script>
+	<!-- The page says why when it cannot start (a load failure, a script error or rejection before window.__bsrReady, or
+	     no player after 30 s) instead of staying black. An error box the page already shows is left alone. -->
+	<script>
+		(function () {
+			var shown = false;
+			function show(detail) {
+				if (shown || window.__bsrReady) return;
+				var el = document.getElementById('error');
+				if (!el) {
+					document.addEventListener('DOMContentLoaded', function () { show(detail); });
+					return;
+				}
+				if (el.style.display === 'flex') return;
+				shown = true;
+				window.__bsrStartShown = true;
+				el.textContent = '';
+				var box = document.createElement('div');
+				box.style.cssText = 'max-width: min(760px, 100%); display: flex; flex-direction: column; gap: 12px; align-items: center';
+				var title = document.createElement('div');
+				title.textContent = 'The player did not start.';
+				var text = document.createElement('pre');
+				text.textContent = detail;
+				text.style.cssText = 'margin: 0; max-height: 40vh; overflow: auto; white-space: pre-wrap; word-break: break-word; text-align: left; font-size: 12px; opacity: 0.85';
+				var reload = document.createElement('button');
+				reload.textContent = 'Reload';
+				reload.addEventListener('click', function () { location.reload(); });
+				box.append(title, '\n', text, '\n', reload);
+				el.appendChild(box);
+				el.style.display = 'flex';
+			}
+			window.addEventListener('error', function (e) {
+				if (window.__bsrReady) return;
+				var t = e.target;
+				// only a script or stylesheet that did not load counts (not a blocked avatar)
+				if (t && t !== window && t.tagName) {
+					if (t.tagName === 'SCRIPT' || (t.tagName === 'LINK' && /modulepreload|stylesheet/.test(t.rel))) show('Could not load ' + (t.src || t.href) + '.');
+					return;
+				}
+				show(String(e.message || e.error || 'Script error') + (e.filename ? '\n' + e.filename + (e.lineno ? ':' + e.lineno : '') : ''));
+			}, true);
+			window.addEventListener('unhandledrejection', function (e) {
+				var r = e.reason;
+				show(String((r && (r.stack || r.message)) || r));
+			});
+			setTimeout(function () { show('Nothing started within 30 seconds (a slow connection, or a script that failed to load).'); }, 30000);
+		})();
+	</script>
+	%bsr.early%
+	%bsr.main%
+	%sveltekit.head%
+</head>
+<body id="body" class="showControls">
+%sveltekit.body%
+	%bsr.boot%
+</body>
+</html>

@@ -1,5 +1,5 @@
 use bsr_shell_core::json::{self, Json};
-use bsr_shell_core::number::{js_round, js_string_to_number, js_trim};
+use bsr_shell_core::number::{js_round, js_string_to_number, js_to_fixed, js_trim};
 
 pub const PRECISION_MIN: u32 = 1;
 pub const PRECISION_MAX: u32 = 64;
@@ -291,6 +291,21 @@ pub fn center_layout(on: bool, widths: BarWidths) -> bool {
     half >= widths.right && half >= widths.left
 }
 
+/// The setting beatTime ("mapView", "always" or "off"): whether the bar shows the current beat.
+pub fn beats_shown(mode: Option<&str>, map_view: bool) -> bool {
+    mode == Some("always") || (mode == Some("mapView") && map_view)
+}
+
+/// Fixed three decimals so the readout keeps its width, rounded to the thousandth first: a step lands on its grid line
+/// within f32 error, which must read x.000, never x.999. Empty when not finite.
+pub fn format_beat(beat: f64) -> String {
+    if !beat.is_finite() {
+        return String::new();
+    }
+    let rounded = js_round(beat * 1000.0) / 1000.0;
+    js_to_fixed(if rounded == 0.0 { 0.0 } else { rounded }, 3)
+}
+
 /// The setting environmentEffects.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum EnvironmentEffects {
@@ -419,6 +434,37 @@ pub fn bookmark_color(color: Option<[f64; 4]>) -> ([u8; 3], bool) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn beats_as_the_bar_shows_them() {
+        let formatted: Vec<String> = [
+            0.0,
+            12.5,
+            1.0 / 3.0,
+            12.0625,
+            12.999_999_6,
+            12.0005,
+            1e-9,
+            -1e-9,
+            -0.25,
+            f64::NAN,
+            f64::INFINITY,
+        ]
+        .map(format_beat)
+        .into();
+        assert_eq!(
+            formatted,
+            [
+                "0.000", "12.500", "0.333", "12.063", "13.000", "12.001", "0.000", "0.000",
+                "-0.250", "", ""
+            ]
+        );
+        assert!(beats_shown(Some("always"), false));
+        assert!(beats_shown(Some("mapView"), true));
+        assert!(!beats_shown(Some("mapView"), false));
+        assert!(!beats_shown(Some("off"), true));
+        assert!(!beats_shown(None, true));
+    }
 
     #[test]
     fn steps_on_the_region_grid() {

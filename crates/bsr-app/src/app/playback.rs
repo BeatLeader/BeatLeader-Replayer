@@ -1,3 +1,4 @@
+use bsr_shell_play::ending::EndAction;
 use serde_json::json;
 
 use super::App;
@@ -71,26 +72,29 @@ impl App {
 
     /// At the song's end or the replay's fail time the replay loops or finishes.
     pub(super) fn check_end(&mut self, t: f64) {
-        let duration = self.duration();
-        if !self.playing() || !(duration > 0.0) {
-            return;
-        }
         let fail_time = self
             .load
             .as_ref()
             .and_then(|l| l.loader.replay_info.as_ref())
             .and_then(|i| i["failTime"].as_f64())
             .unwrap_or(0.0);
-        if t >= duration || (fail_time > 0.0 && t >= fail_time) {
-            if self.settings.truthy(keys::LOOP_REPLAYS) {
-                self.seek(0.0);
-            } else {
+        let end = bsr_shell_play::ending::end_action(
+            t,
+            self.duration(),
+            fail_time,
+            self.playing(),
+            self.settings.truthy(keys::LOOP_REPLAYS),
+        );
+        match end {
+            Some(EndAction::Loop) => self.seek(0.0),
+            Some(EndAction::Finish) => {
                 if let Some(load) = &mut self.load {
                     load.finished = true;
                 }
                 self.audio.pause();
                 self.event("finished", json!({"t": t}));
             }
+            None => {}
         }
     }
 
@@ -206,9 +210,16 @@ impl App {
         }
     }
 
+    /// A replay or a map with its session (the hotkeys' "loaded").
+    pub fn loaded(&self) -> bool {
+        self.load
+            .as_ref()
+            .is_some_and(|l| l.loader.session.is_some())
+    }
+
     /// Without slow motion.
     pub fn base_speed(&self) -> f64 {
-        self.speed.base
+        self.speed.rules.base
     }
 
     pub fn set_pass_through(&mut self, on: bool) {

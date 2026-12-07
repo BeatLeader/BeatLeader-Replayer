@@ -46,13 +46,22 @@ fn hash_input_files(info: &Json) -> Vec<String> {
     files
 }
 
+fn parse_info(info_bytes: &[u8]) -> Option<Json> {
+    let text = String::from_utf8_lossy(info_bytes);
+    json::parse(text.trim_start_matches('\u{feff}')).ok()
+}
+
+/// The files [`level_hash`] reads after Info.dat, in its order; None when the bytes are no JSON.
+pub fn hash_inputs(info_bytes: &[u8]) -> Option<Vec<String>> {
+    parse_info(info_bytes).map(|info| hash_input_files(&info))
+}
+
 /// A file `read` doesn't find is skipped, as the page skips it.
 pub fn level_hash(
     info_bytes: &[u8],
     read: &mut dyn FnMut(&str) -> Option<Vec<u8>>,
 ) -> Option<String> {
-    let text = String::from_utf8_lossy(info_bytes);
-    let info = json::parse(text.trim_start_matches('\u{feff}')).ok()?;
+    let info = parse_info(info_bytes)?;
     let mut hasher = Sha1::new();
     hasher.update(info_bytes);
     for name in hash_input_files(&info) {
@@ -66,6 +75,30 @@ pub fn level_hash(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn hashed_files_in_order() {
+        let v2 = br#"{"_difficultyBeatmapSets":[{"_difficultyBeatmaps":[{"_beatmapFilename":"Hard.dat"},{"_beatmapFilename":""}]},{"_difficultyBeatmaps":[{"_beatmapFilename":"Lawless.dat"}]}]}"#;
+        assert_eq!(
+            hash_inputs(v2),
+            Some(vec!["Hard.dat".to_owned(), "Lawless.dat".to_owned()])
+        );
+        let v4 = "\u{feff}{\"version\":\"4.0.1\",\"audio\":{\"audioDataFilename\":\"a.dat\"},\"difficultyBeatmaps\":[{\"beatmapDataFilename\":\"e.dat\",\"lightshowDataFilename\":\"l.dat\"}]}";
+        assert_eq!(
+            hash_inputs(v4.as_bytes()),
+            Some(vec![
+                "a.dat".to_owned(),
+                "e.dat".to_owned(),
+                "l.dat".to_owned()
+            ])
+        );
+        assert_eq!(hash_inputs(b"not json"), None);
+        let mut read = |name: &str| (name == "Hard.dat").then(|| b"x".to_vec());
+        assert_eq!(
+            level_hash(v2, &mut read),
+            Some(sha1_hex(&[v2.as_slice(), b"x"]))
+        );
+    }
 
     fn sha1_hex(parts: &[&[u8]]) -> String {
         let mut hasher = Sha1::new();

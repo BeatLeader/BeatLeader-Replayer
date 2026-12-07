@@ -223,7 +223,7 @@ impl App {
             my_maps: Default::default(),
             art: Default::default(),
             random: Default::default(),
-            muted_volume: None,
+            mute: Default::default(),
             hidden: false,
             present_text: String::new(),
             card: Default::default(),

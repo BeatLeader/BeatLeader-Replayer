@@ -2,7 +2,7 @@ use bsr_shell_core::json::Json;
 use egui::{pos2, vec2, Color32, Id, Rect};
 
 use super::rows::{row_switch, PaneCtx};
-use crate::app::custom_models::ModelKind;
+use crate::app::custom_models::{AppModelKind, ModelKind};
 use crate::ui::style::{self, font, Weight};
 use crate::ui::widgets::{self, hint, pill, row, text_width};
 use crate::ui::{Action, Ui};

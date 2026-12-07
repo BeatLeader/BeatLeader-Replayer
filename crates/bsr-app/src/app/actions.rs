@@ -1,11 +1,12 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_core::query::Params;
+use bsr_shell_core::volume::{stored_volume, VolumeKey};
 use serde_json::json;
 
 use super::{App, CACHE_CAP_KEY, UI_ZOOM_KEY, VSYNC_KEY};
 use crate::load::{PreviewMap, Source};
 use crate::platform::FileDialog;
-use crate::ui::{Action, Icon, VolumeKey};
+use crate::ui::{Action, Icon};
 
 impl App {
     /// False: the window's action (Fullscreen).
@@ -146,11 +147,7 @@ impl App {
 
     /// Stored clamped, as a string.
     fn set_volume(&mut self, key: VolumeKey, value: f64) {
-        let clamped = bsr_shell_play::settings_apply::clamp01(value);
-        self.set(
-            key.setting(),
-            Json::str(&bsr_shell_core::number::js_number(clamped)),
-        );
+        self.set(key.setting(), Json::Str(stored_volume(value)));
     }
 
     fn open_text(&mut self, text: &str, maps: bool) {

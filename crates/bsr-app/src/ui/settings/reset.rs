@@ -50,7 +50,7 @@ pub(super) fn reset_value(key: &str) -> Json {
     let d = bsr_shell_core::json::obj_get(defaults_obj(), key)
         .cloned()
         .unwrap_or(Json::Null);
-    let range = panes::panes(&|k: &str| bsr_shell_core::json::obj_get(defaults_obj(), k).is_some())
+    let range = panes::panes()
         .iter()
         .flat_map(|p| p.items.iter())
         .any(|i| matches!(i, Item::Row { controls, .. } if controls.iter().any(|c| matches!(c, Control::Range { key: k, .. } if *k == key))));

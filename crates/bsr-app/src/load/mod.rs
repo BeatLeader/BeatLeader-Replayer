@@ -7,6 +7,7 @@ use std::sync::mpsc::{Receiver, Sender};
 use std::time::Instant;
 
 use bsr_player::Player;
+use bsr_shell_core::loading::{preview_failure, LoadFailure, MapFolder, MapSources, MAP_NOT_FOUND};
 use bsr_shell_core::query::{self, DifficultySet};
 use bsr_shell_core::sources;
 use serde_json::Value;
@@ -20,10 +21,12 @@ mod map;
 mod replay_stream;
 mod replies;
 mod source;
+mod tarf;
 
 pub use live::LiveMap;
 pub use map::find_file;
 pub use source::{local_source, source_of_text, PreviewMap, Source};
+pub use tarf::Recorded;
 
 use downloads::{LocalFind, LocalRetry, SongDownload, ZipDownload};
 use map::sets_of;
@@ -52,16 +55,65 @@ pub enum Song {
 enum Want {
     Score,
     PlayerScore,
-    BeatSaverKey,
-    BeatSaverHash,
-    Leaderboard,
-    MapFolderLookup(String),
+    /// A map preview's or a player's score's map by its BeatSaver key.
+    BeatSaverKey(String),
+    /// A map preview's difficulties by its hash; then the map from `folder`.
+    BeatSaverHash {
+        hash: String,
+        folder: MapFolder,
+    },
+    /// A map preview's leaderboard by its id.
+    Leaderboard(String),
+    /// The mirror's folder of the map's key.
+    MapFolderLookup,
     BeatSaverVersions(String),
     Replay,
+    /// A TARF recording and its map's zip when given.
+    Tarf(Option<String>),
     FolderInfo,
     FolderFile(String),
     FolderSong,
     Zip(Vec<String>),
+}
+
+/// The load a map zip is for: its failure reads as the page's for it.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum ZipFor {
+    /// A replay's map or a map preview's by its hash: the CustomLevels folder is searched once more.
+    Map,
+    /// A map preview's zip link or file.
+    Link,
+    /// ?map=&bsor=: the error as it is.
+    Files,
+}
+
+/// A map zip's error.
+#[derive(Debug)]
+enum ZipError {
+    /// Every zip of the map failed.
+    NotFound,
+    /// A zip link's answer.
+    Status(u16),
+    /// The player's or the transport's words.
+    Text(String),
+}
+
+impl ZipError {
+    fn message(&self) -> String {
+        match self {
+            ZipError::NotFound => MAP_NOT_FOUND.to_owned(),
+            ZipError::Status(status) => LoadFailure::ZipLinkStatus(*status).to_string(),
+            ZipError::Text(text) => text.clone(),
+        }
+    }
+
+    /// As the page's String(error) writes it: the page throws the misses as Errors.
+    fn js_string(&self) -> String {
+        match self {
+            ZipError::Text(text) => text.clone(),
+            other => format!("Error: {}", other.message()),
+        }
+    }
 }
 
 /// A preview's wanted mode and difficulty, and whether the played one was chosen.
@@ -91,8 +143,11 @@ pub struct Loader {
     /// None: the hash cache stays in memory.
     pub hash_cache: Option<PathBuf>,
     local_find: Option<LocalFind>,
-    /// The 40-character hash the map downloads were for.
+    /// The hash the map downloads were for.
     map_lookup: Option<String>,
+    /// Where the map's files come from (a failed mirror falls back to its zips).
+    map_sources: Option<MapSources>,
+    zip_for: ZipFor,
     local_retry: Option<LocalRetry>,
     local_retried: bool,
     song_download: Option<SongDownload>,
@@ -119,6 +174,8 @@ pub struct Loader {
     folder_files: usize,
     pub song: Option<Song>,
     pub replay_info: Option<Value>,
+    /// A TARF recording's own colors and HitScoreVisualizer config, until the app takes them.
+    pub recorded: Option<Recorded>,
     pub score: Option<Value>,
     pub local: Option<LocalMap>,
     /// Vivify's bundles and a song entry read it.
@@ -216,6 +273,7 @@ impl Loader {
             folder_files: 0,
             song: None,
             replay_info: None,
+            recorded: None,
             stream_replays: false,
             start_time: 0.0,
             stream: None,
@@ -226,6 +284,8 @@ impl Loader {
             hash_cache: None,
             local_find: None,
             map_lookup: None,
+            map_sources: None,
+            zip_for: ZipFor::Map,
             local_retry: None,
             local_retried: false,
             song_download: None,
@@ -408,38 +468,33 @@ impl Loader {
                 let r = get_or_file(net, &url, Cache::Immutable);
                 l.pending.insert(r, Want::Replay);
             }
+            Source::Tarf { path, map } => {
+                l.status = "TARF replay".into();
+                let r = get_or_file(net, &path, Cache::Immutable);
+                l.pending.insert(r, Want::Tarf(map));
+            }
             Source::Files { map, bsor } => {
                 let r = get_or_file(net, &bsor, Cache::Immutable);
                 l.pending.insert(r, Want::Replay);
                 l.map_requested = true;
+                l.zip_for = ZipFor::Files;
                 let z = get_or_file(net, &map, Cache::Immutable);
                 l.pending.insert(z, Want::Zip(Vec::new()));
             }
             Source::PlayerScore {
-                ref id,
-                ref hash,
-                ref player_id,
-                ref difficulty,
-                ref mode,
-                ref context,
-            } => match hash {
-                Some(h) => {
-                    let r = net.get(
-                        &sources::player_score_url(l.api, context, player_id, h, difficulty, mode),
-                        Cache::Mutable,
-                        false,
-                    );
-                    l.pending.insert(r, Want::PlayerScore);
+                ref id, ref hash, ..
+            } => {
+                l.status = "score".into();
+                match hash {
+                    Some(h) => l.request_player_score(net, h),
+                    None => {
+                        // the page's template string writes a missing key as "null"
+                        let key = id.clone().unwrap_or_else(|| "null".into());
+                        let r = net.get(&sources::beatsaver_by_id(&key), Cache::Mutable, false);
+                        l.pending.insert(r, Want::BeatSaverKey(key));
+                    }
                 }
-                None => {
-                    let r = net.get(
-                        &sources::beatsaver_by_id(id.as_deref().unwrap_or("")),
-                        Cache::Mutable,
-                        false,
-                    );
-                    l.pending.insert(r, Want::BeatSaverKey);
-                }
-            },
+            }
             Source::Preview {
                 map,
                 mode,
@@ -465,10 +520,28 @@ impl Loader {
         self.pending.insert(r, Want::Score);
     }
 
+    /// A player's score on the map `hash` (Source::PlayerScore's).
+    fn request_player_score(&mut self, net: &mut Net, hash: &str) {
+        let Source::PlayerScore {
+            player_id,
+            difficulty,
+            mode,
+            context,
+            ..
+        } = &self.source
+        else {
+            return;
+        };
+        let url = sources::player_score_url(self.api, context, player_id, hash, difficulty, mode);
+        let r = net.get(&url, Cache::Mutable, false);
+        self.pending.insert(r, Want::PlayerScore);
+    }
+
     fn request_preview_map(&mut self, player: &mut Player, net: &mut Net, map: PreviewMap) {
         match map {
             PreviewMap::Zip(z) => {
                 self.map_requested = true;
+                self.zip_for = ZipFor::Link;
                 let url = if is_url(&z) {
                     sources::normalize_link(&z, self.api)
                 } else {
@@ -480,29 +553,31 @@ impl Loader {
             PreviewMap::Folder(dir) => {
                 self.map_requested = true;
                 if let Err(e) = self.load_local(player, &dir, true) {
-                    self.fail(&e);
+                    self.fail(&preview_failure(&e));
                 }
             }
             PreviewMap::Key(k) => {
                 self.status = "BeatSaver".into();
                 let r = net.get(&sources::beatsaver_by_id(&k), Cache::Mutable, false);
-                self.pending.insert(r, Want::BeatSaverKey);
+                self.pending.insert(r, Want::BeatSaverKey(k));
             }
-            PreviewMap::Hash(h) => {
-                let r = net.get(&sources::beatsaver_by_hash(&h), Cache::Mutable, false);
-                self.pending.insert(r, Want::BeatSaverHash);
-                // The hash for load_map once BeatSaver answers.
-                self.score = Some(serde_json::json!({ "hash": h }));
-            }
+            PreviewMap::Hash(h) => self.request_beatsaver_hash(net, h, MapFolder::Unknown),
             PreviewMap::Leaderboard(id) => {
+                self.status = "leaderboard".into();
                 let r = net.get(
                     &sources::leaderboard_url(self.api, &id, 1, 1),
                     Cache::Mutable,
                     false,
                 );
-                self.pending.insert(r, Want::Leaderboard);
+                self.pending.insert(r, Want::Leaderboard(id));
             }
         }
+    }
+
+    /// The picker's list before the files (an unpublished hash: the info's, once it is in), then the map.
+    fn request_beatsaver_hash(&mut self, net: &mut Net, hash: String, folder: MapFolder) {
+        let r = net.get(&sources::beatsaver_by_hash(&hash), Cache::Mutable, false);
+        self.pending.insert(r, Want::BeatSaverHash { hash, folder });
     }
 
     pub fn mark(&mut self, name: &str) {
@@ -571,7 +646,31 @@ impl Loader {
                 self.whole_zip_song(player);
             }
             Ok(None) => {}
-            Err(e) => self.fail(&format!("This map does not play: {}", e.0)),
+            Err(e) => self.fail(&e.0),
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::ZipError;
+    use bsr_shell_core::loading::{preview_failure, replay_map_failure};
+
+    #[test]
+    fn zip_failures_read_as_the_page_writes_them() {
+        assert_eq!(
+            replay_map_failure(&ZipError::NotFound.js_string()),
+            "map: Error: Map was not found"
+        );
+        assert_eq!(ZipError::NotFound.js_string(), "Error: Map was not found");
+        assert_eq!(
+            preview_failure(&ZipError::Status(404).message()),
+            "The zip link answered 404 (not found)."
+        );
+        assert_eq!(
+            preview_failure(&ZipError::Text("no notes".into()).message()),
+            "This map does not play: no notes."
+        );
+        assert_eq!(ZipError::Text("bad zip".into()).js_string(), "bad zip");
     }
 }

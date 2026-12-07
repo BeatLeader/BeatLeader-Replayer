@@ -1,7 +1,6 @@
-use url::Url;
-
 use super::{load_of, Load, Params};
 use crate::number::{is_js_whitespace, js_trim};
+use crate::web_url::WebUrl;
 
 const DROPPED_PARAMS: [&str; 13] = [
     "overlay",
@@ -56,7 +55,7 @@ fn dashes_at_group_ends(text: &str) -> bool {
     !text.contains("--")
 }
 
-fn parse_url(text: &str) -> Option<Url> {
+fn parse_url(text: &str) -> Option<WebUrl> {
     let text = js_trim(text);
     if text.is_empty() {
         return None;
@@ -76,8 +75,8 @@ fn parse_url(text: &str) -> Option<Url> {
     } else {
         return None;
     };
-    let url = Url::parse(text).ok()?;
-    matches!(url.scheme(), "http" | "https").then_some(url)
+    let url = WebUrl::parse(text)?;
+    matches!(url.scheme().as_str(), "http" | "https").then_some(url)
 }
 
 fn host_looking(text: &str) -> bool {
@@ -97,8 +96,8 @@ fn host_looking(text: &str) -> bool {
         && port.is_none_or(|port| !port.is_empty() && is_digits(port))
 }
 
-fn host_is(url: &Url, domains: &[&str]) -> bool {
-    let host = url.host_str().unwrap_or("").to_lowercase();
+fn host_is(url: &WebUrl, domains: &[&str]) -> bool {
+    let host = url.host().unwrap_or_default().to_lowercase();
     domains
         .iter()
         .any(|domain| host == *domain || host.ends_with(&format!(".{domain}")))
@@ -115,10 +114,10 @@ pub fn parse_playlist_id(text: &str) -> Option<String> {
     if let Some(id) = guid(text) {
         return Some(id);
     }
-    let url = Url::parse(text).ok()?;
-    if let Some((_, value)) = url.query_pairs().find(|(key, _)| key == "playlist") {
+    let url = WebUrl::parse(text)?;
+    if let Some(value) = url.search_params().get("playlist") {
         if !value.is_empty() {
-            return parse_playlist_id(&value);
+            return parse_playlist_id(value);
         }
     }
     // /\/playlist\/(?:guid\/)?([0-9a-f-]{32,36}|\d+)(?:[/?#]|$)/i over pathname + '/'
@@ -162,7 +161,7 @@ pub enum ReplayQuery {
     },
 }
 
-fn beatleader_replay_link(url: &Url) -> Option<ReplayQuery> {
+fn beatleader_replay_link(url: &WebUrl) -> Option<ReplayQuery> {
     let lower = url.path().to_lowercase();
     let trimmed = lower.strip_suffix('/').unwrap_or(&lower);
     if let Some(id) = trimmed
@@ -185,7 +184,7 @@ fn beatleader_replay_link(url: &Url) -> Option<ReplayQuery> {
         .strip_prefix("/v2/playlist/")
         .is_some_and(|rest| rest.starts_with(|c: char| c.is_ascii_digit()));
     if lower.starts_with("/playlist/") || guid_path || v2 {
-        return parse_playlist_id(url.as_str()).map(|id| ReplayQuery::Playlist { id });
+        return parse_playlist_id(&url.href()).map(|id| ReplayQuery::Playlist { id });
     }
     None
 }
@@ -211,16 +210,17 @@ pub fn parse_replay_query(text: &str) -> Result<ReplayQuery, &'static str> {
     }
     let path = url.path().to_lowercase();
     let replay_cdn = url
-        .host_str()
-        .unwrap_or("")
+        .host()
+        .unwrap_or_default()
         .to_lowercase()
         .starts_with("cdn.replays.beatleader.");
-    if path.ends_with(".bsor") || path.ends_with(".bsortemp") || replay_cdn {
-        return Ok(ReplayQuery::Link {
-            link: url.as_str().to_owned(),
-        });
+    let replay_file = [".bsor", ".bsortemp", ".tarf"]
+        .iter()
+        .any(|end| path.ends_with(end));
+    if replay_file || replay_cdn {
+        return Ok(ReplayQuery::Link { link: url.href() });
     }
-    let params = Params::parse(url.query().unwrap_or(""));
+    let params = url.search_params();
     match load_of(&params) {
         Some(Load::Preview { .. }) => Err("That is a map link: open it in the Maps tab."),
         Some(load) => {
@@ -332,16 +332,14 @@ pub fn parse_map_query(text: &str) -> Result<MapQuery, &'static str> {
         };
     }
     if host_is(&url, &BEATLEADER) {
-        if let Some(id) = leaderboard_id(path) {
+        if let Some(id) = leaderboard_id(&path) {
             return Ok(MapQuery::Leaderboard { id: id.to_owned() });
         }
     }
     if path_lower.ends_with(".zip") {
-        return Ok(MapQuery::Zip {
-            url: url.as_str().to_owned(),
-        });
+        return Ok(MapQuery::Zip { url: url.href() });
     }
-    let params = Params::parse(url.query().unwrap_or(""));
+    let params = url.search_params();
     match load_of(&params) {
         Some(load @ Load::Preview { .. }) => {
             let mut query = Params::default();

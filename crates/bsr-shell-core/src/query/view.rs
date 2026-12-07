@@ -160,7 +160,7 @@ pub struct View {
     pub stream: bool,
 }
 
-fn is_on(value: &str) -> bool {
+pub(super) fn is_on(value: &str) -> bool {
     ["1", "true", "yes", "on"].contains(&js_trim(value).to_lowercase().as_str())
 }
 

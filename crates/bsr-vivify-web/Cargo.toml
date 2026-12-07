@@ -15,8 +15,9 @@ serde_json = "1.0"
 wasm-bindgen.workspace = true
 console_error_panic_hook.workspace = true
 
+# names stripped (binaryen's -O passes made the compressed package larger)
 [package.metadata.wasm-pack.profile.release]
-wasm-opt = false
+wasm-opt = ["--strip-debug"]
 
 [package.metadata.wasm-pack.profile.dev]
 wasm-opt = false

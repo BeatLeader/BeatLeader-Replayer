@@ -1,0 +1,15 @@
+<!doctype html>
+<html lang="en">
+<head>
+	<meta charset="utf-8" />
+	<meta name="viewport" content="width=device-width, initial-scale=1" />
+	<title>ReplayX compositor</title>
+	<link rel="stylesheet" href="./compositor.css" />
+	<!-- the boot package's wasm (the settings' rules, ./boot-pkg.ts) at once -->
+	<script>window.__bsrBootWasm = fetch('./pkg-boot/bsr_boot_web_bg.wasm');</script>
+</head>
+<body>
+	<!-- the canvas, the views' labels, the audio button and the error line: ../islands/compositor -->
+	<script type="module" src="./compositor.ts"></script>
+</body>
+</html>

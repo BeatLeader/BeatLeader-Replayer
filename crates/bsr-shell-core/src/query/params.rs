@@ -6,7 +6,7 @@ impl Params {
     pub fn parse(text: &str) -> Params {
         let text = text.strip_prefix('?').unwrap_or(text);
         Params(
-            url::form_urlencoded::parse(text.as_bytes())
+            form_urlencoded::parse(text.as_bytes())
                 .into_owned()
                 .collect(),
         )
@@ -35,7 +35,7 @@ impl Params {
     }
 
     pub fn to_query(&self) -> String {
-        let mut serializer = url::form_urlencoded::Serializer::new(String::new());
+        let mut serializer = form_urlencoded::Serializer::new(String::new());
         for (key, value) in &self.0 {
             serializer.append_pair(key, value);
         }

@@ -1,6 +1,6 @@
 [package]
 name = "bsr-format"
-description = "Beat Saber data formats: streaming zip, BSOR replays, info and difficulty files, environment packs"
+description = "Beat Saber data formats: streaming zip, BSOR replays (read and written), info and difficulty files, environment packs; with the `ta` feature TournamentAssistant's TARF recordings and TA live packets as BSOR"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -10,7 +10,19 @@ license.workspace = true
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = { version = "1.0.154", features = ["raw_value"] }
 miniz_oxide = { version = "0.9.1", default-features = false, features = ["with-alloc"] }
+# ta: JSON, numbers and texts as JavaScript holds them (the page's TA adapters wrote them so)
+bsr-shell-core = { path = "../bsr-shell-core", optional = true }
+# ta: TARF's record checksums (CRC-32/ISO-HDLC; MIT OR Apache-2.0)
+crc = { version = "3.4", optional = true }
+
+[features]
+ta = ["dep:bsr-shell-core", "dep:crc"]
 
 [dev-dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
+# the tests cover the ta feature
+bsr-format = { path = ".", features = ["ta"] }
+# the frozen fixtures' bytes and digests (MIT OR Apache-2.0)
+base64 = "0.23"
+sha2 = "0.10"

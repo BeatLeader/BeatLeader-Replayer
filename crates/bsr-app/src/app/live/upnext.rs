@@ -2,12 +2,14 @@
 //! are fetched as the announcement arrives (into the cache), so its load is quick and the menu between maps shows in
 //! its environment; the card shows in the menu and over a switch that has to load.
 
+use bsr_format::mirror;
 use bsr_player::map_environment;
-use bsr_shell_core::json::Json;
+use bsr_shell_core::json::{self as shell_json, Json};
+use bsr_shell_core::loading::{lookup_folder, MapSources};
 use bsr_shell_core::sources;
 use bsr_shell_live::channel::{countdown_text, up_next_key, up_next_matches};
 use bsr_shell_live::chat::texts::difficulty_label;
-use serde_json::{json, Value};
+use serde_json::json;
 
 use super::wall_ms;
 use crate::app::startup::fetch_data;
@@ -83,47 +85,6 @@ impl Prefetch {
     }
 }
 
-/// v4 info: the played difficulty's lightshow and the audio data, at their mirrored paths.
-fn v4_extras(info: &[u8], mode: &str, difficulty: &str) -> Vec<String> {
-    let text = String::from_utf8_lossy(info);
-    let Ok(info) = serde_json::from_str::<Value>(text.trim_start_matches('\u{feff}').trim()) else {
-        return Vec::new();
-    };
-    if !info["version"].as_str().unwrap_or("").starts_with('4') {
-        return Vec::new();
-    }
-    let path = sources::map_folder_difficulty_path(mode, difficulty);
-    let base = path.trim_end_matches(".dat");
-    let characteristic = base.split('/').next().unwrap_or(mode);
-    let mut out = Vec::new();
-    let played = info["difficultyBeatmaps"].as_array().and_then(|list| {
-        list.iter().find(|d| {
-            d["characteristic"]
-                .as_str()
-                .unwrap_or("")
-                .eq_ignore_ascii_case(characteristic)
-                && d["difficulty"]
-                    .as_str()
-                    .unwrap_or("")
-                    .eq_ignore_ascii_case(difficulty)
-        })
-    });
-    if played.is_some_and(|d| {
-        d["lightshowDataFilename"]
-            .as_str()
-            .is_some_and(|f| !f.is_empty())
-    }) {
-        out.push(format!("{base}.lightshow.dat"));
-    }
-    if info["audio"]["audioDataFilename"]
-        .as_str()
-        .is_some_and(|f| !f.is_empty())
-    {
-        out.push("audiodata.dat".into());
-    }
-    out
-}
-
 impl App {
     /// An `upNext` event or the state's (None: cleared).
     pub(super) fn live_set_up_next(&mut self, value: Option<&Json>) {
@@ -180,9 +141,10 @@ impl App {
             .collect::<String>()
             .to_lowercase();
         let api = sources::api_url("replayx.beatleader.com");
-        let lookup = (hash.len() >= 40).then(|| {
+        let sources_of = MapSources::of(&text(value, "hash").unwrap_or_default());
+        let lookup = sources_of.key().map(|key| {
             self.net
-                .get(&sources::map_by_hash_url(api, &hash), Cache::Mutable, false)
+                .get(&sources::map_by_hash_url(api, key), Cache::Mutable, false)
         });
         let Some(live) = self.live.as_mut() else {
             return;
@@ -209,17 +171,7 @@ impl App {
         if n.lookup == Some(reply.id) {
             n.lookup = None;
             let folder = reply.result.as_ref().ok().and_then(|bytes| {
-                let song: Value = serde_json::from_slice(bytes).ok()?;
-                song["mapFolderUrl"]
-                    .as_str()
-                    .filter(|f| !f.is_empty())
-                    .map(|f| {
-                        if f.ends_with('/') {
-                            f.to_owned()
-                        } else {
-                            format!("{f}/")
-                        }
-                    })
+                lookup_folder(&shell_json::parse(std::str::from_utf8(bytes).ok()?).ok()?)
             });
             n.folder = Some(folder.clone());
             let (mode, difficulty) = (n.mode.clone(), n.difficulty.clone());
@@ -250,11 +202,17 @@ impl App {
         let Ok(bytes) = &reply.result else {
             return true;
         };
-        let (mode, difficulty) = (n.mode.clone(), n.difficulty.clone().unwrap_or_default());
+        let (mode, difficulty) = (n.mode.clone(), n.difficulty.clone());
         let folder = n.folder.clone().flatten().unwrap_or_default();
-        for path in v4_extras(bytes, &mode, &difficulty) {
+        // the difficulty's file was asked for with the lookup's answer
+        let asked = difficulty
+            .as_deref()
+            .map(|d| sources::map_folder_difficulty_path(&mode, d));
+        let difficulty = difficulty.unwrap_or_default();
+        let files = mirror::info_files(bytes, &mode, &difficulty).unwrap_or_default();
+        for file in files.iter().filter(|f| Some(&f.path) != asked.as_ref()) {
             self.net
-                .get(&format!("{folder}{path}"), Cache::Immutable, false);
+                .get(&format!("{folder}{}", file.path), Cache::Immutable, false);
         }
         let Some(scene) = map_environment(bytes, &mode, &difficulty) else {
             eprintln!("live: the next map names no environment");

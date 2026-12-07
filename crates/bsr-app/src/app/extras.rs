@@ -1,13 +1,15 @@
 //! Home, the page link, the keys' toggles and steps.
 
 use bsr_shell_core::json::Json;
+use bsr_shell_core::volume::{step_volume, volume_levels, VolumeKey};
+use bsr_shell_play::hotkeys;
 use serde_json::json;
 
 use super::random_replay::Random;
 use super::App;
 use crate::app::setting_keys as keys;
 use crate::load::{PreviewMap, Source};
-use crate::ui::{Action, Icon, VolumeKey};
+use crate::ui::{Action, Icon};
 
 pub(super) const PAGE_URL: &str = "https://replayx.beatleader.com/";
 
@@ -42,7 +44,7 @@ impl App {
         self.player.reset("", "");
         self.hit_sounds.reset(&mut self.audio);
         self.on_player(None);
-        self.skip = Default::default();
+        self.skip.reset();
         self.random = Random::default();
         self.map_settings_new_load();
         self.jump_new_load();
@@ -169,44 +171,33 @@ impl App {
             .map(|_| self.ui_time)
     }
 
+    /// A hotkey's notice (bsr-shell-play's hotkeys).
+    pub fn notify_hotkey(&mut self, text: &str, icon: &str) {
+        self.notify(text, icon.parse().ok());
+    }
+
     pub fn toggle_loop(&mut self) {
         let on = !self.settings.truthy(keys::LOOP_REPLAYS);
         self.set(keys::LOOP_REPLAYS, Json::Bool(on));
-        self.notify(
-            if on {
-                "Loop Replays: On"
-            } else {
-                "Loop Replays: Off"
-            },
-            Some(Icon::Repeat),
-        );
+        let notice = hotkeys::loop_notice(self.settings.truthy(keys::LOOP_REPLAYS));
+        self.notify_hotkey(notice.text, notice.icon);
     }
 
     /// The master by 0.05 (fine: 0.025).
     pub fn volume_step(&mut self, up: bool, fine: bool) {
-        let master = bsr_shell_play::settings_apply::volume_levels(&self.settings).master;
-        let volume = bsr_shell_play::settings_apply::step_volume(master, up, fine);
+        let master = volume_levels(&self.settings).master;
+        let volume = step_volume(master, up, fine);
         self.apply(Action::Volume(VolumeKey::Master, volume));
-        self.notify(
-            &format!("Volume: {}%", (volume * 100.0).round()),
-            Some(if up { Icon::VolumeUp } else { Icon::VolumeDown }),
-        );
+        let (text, icon) = hotkeys::volume_notice(volume, up);
+        self.notify_hotkey(&text, icon);
     }
 
     /// The master only.
     pub fn toggle_mute(&mut self) {
-        match self.muted_volume.take() {
-            None => {
-                self.muted_volume =
-                    Some(bsr_shell_play::settings_apply::volume_levels(&self.settings).master);
-                self.apply(Action::Volume(VolumeKey::Master, 0.0));
-                self.notify("Muted", Some(Icon::VolumeMute));
-            }
-            Some(master) => {
-                self.apply(Action::Volume(VolumeKey::Master, master));
-                self.notify("Unmuted", Some(Icon::VolumeUp));
-            }
-        }
+        let master = self.mute.toggle(volume_levels(&self.settings).master);
+        self.apply(Action::Volume(VolumeKey::Master, master));
+        let notice = hotkeys::mute_notice(self.mute.muted());
+        self.notify_hotkey(notice.text, notice.icon);
     }
 
     /// A beat (fine: 0.1 beat) through the map's BPM changes.
@@ -218,37 +209,21 @@ impl App {
         {
             return;
         }
-        let step = if fine { 0.1 } else { 1.0 } * if forward { 1.0 } else { -1.0 };
+        let step = hotkeys::beat_step(forward, fine);
         let t = self.current_time();
         let to = self
             .player
             .beat_to_time((self.player.time_to_beat(t as f32) as f64 + step) as f32)
             as f64;
         self.seek(to.max(0.0));
-        self.notify(
-            &format!(
-                "{}{}",
-                if forward { "+" } else { "-" },
-                if fine { "0.1 Beat" } else { "1 Beat" }
-            ),
-            Some(if forward {
-                Icon::StepForward
-            } else {
-                Icon::StepBackward
-            }),
-        );
+        let notice = hotkeys::beat_notice(forward, fine);
+        self.notify_hotkey(notice.text, notice.icon);
     }
 
     pub fn toggle_slow_mo(&mut self) {
         let on = !self.settings.truthy(keys::AUTO_SPEED_CONTROLS);
         self.set(keys::AUTO_SPEED_CONTROLS, Json::Bool(on));
-        self.notify(
-            if on {
-                "Slow-mo on mistakes: On"
-            } else {
-                "Slow-mo on mistakes: Off"
-            },
-            Some(Icon::Robot),
-        );
+        let notice = hotkeys::slow_mo_notice(self.settings.truthy(keys::AUTO_SPEED_CONTROLS));
+        self.notify_hotkey(notice.text, notice.icon);
     }
 }

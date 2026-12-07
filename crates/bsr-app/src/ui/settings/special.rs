@@ -1,4 +1,5 @@
 use bsr_shell_core::json::Json;
+use bsr_shell_core::volume::{delay_label, volume_label, volume_levels, VolumeKey};
 use bsr_shell_play::camera::CameraPreset;
 use egui::{pos2, vec2, Id, Rect, Sense};
 
@@ -11,7 +12,7 @@ use crate::platform::FileDialog;
 use crate::ui::format::finite;
 use crate::ui::style::{self, font, Weight};
 use crate::ui::widgets::{self, hint, pill, range, range_row, row, segmented, text_width};
-use crate::ui::{Action, NotesChoice, Ui, VolumeKey};
+use crate::ui::{Action, NotesChoice, Ui};
 
 /// (choice, label, title)
 const NOTES_CHOICES: [(NotesChoice, &str, &str); 3] = [
@@ -178,7 +179,7 @@ impl Ui {
         if let Some(i) = clicked {
             actions.push(Action::Set("volumeMixed".into(), Json::Bool(i == 1)));
         }
-        let levels = bsr_shell_play::settings_apply::volume_levels(s);
+        let levels = volume_levels(s);
         for (volume, label, value) in [
             (VolumeKey::Master, "Master", levels.master),
             (VolumeKey::Music, "Music", levels.music),
@@ -192,7 +193,7 @@ impl Ui {
             if !locked {
                 row_reset(ui, lr, &[key], s, actions);
             }
-            paint_range_value(ui, r, format!("{}%", (value * 100.0).round()));
+            paint_range_value(ui, r, volume_label(value));
             let sr = slider_rect(r, sw);
             widgets::probe(ui, || format!("range:{key}"), sr, None);
             let moved = range(
@@ -214,7 +215,7 @@ impl Ui {
         let (lr, sw) = range_row(ui, r, "Sound delay");
         row_reset(ui, lr, &["soundDelay"], s, actions);
         let delay = finite(s.num("soundDelay"));
-        paint_range_value(ui, r, format!("{delay:.2}s"));
+        paint_range_value(ui, r, delay_label(delay));
         let sr = slider_rect(r, sw);
         if let Some(v) = range(ui, sr, Id::unique("audio-delay"), delay, -1.0, 1.0, 0.01) {
             actions.push(Action::Set("soundDelay".into(), Json::Num(v)));

@@ -6,16 +6,16 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use bsr_shell_core::json::Json;
+pub(crate) use bsr_shell_hud::hsvedit::choice::SERVER_PREFIX;
+use bsr_shell_hud::hsvedit::choice::{self, CLASSIC};
 use serde::Deserialize;
 use serde_json::json;
 
-use super::{text_of, CLASSIC};
+use super::text_of;
 use crate::account::{Body, HttpRequest, Method};
 use crate::app::setting_keys as keys;
 use crate::app::App;
 use crate::net::{json, Reply};
-
-pub(crate) const SERVER_PREFIX: &str = "server:";
 const MAX_BYTES: usize = 64 * 1024;
 const SAVE_DELAY: Duration = Duration::from_millis(1000);
 const TOO_LARGE: &str = "Too large for BeatLeader: a config may take 64 KB.";
@@ -35,6 +35,18 @@ pub struct ServerConfig {
     pub size: f64,
 }
 
+impl ServerConfig {
+    /// As the configs list and the look's choice read it.
+    pub fn row(&self) -> choice::ServerConfig {
+        choice::ServerConfig {
+            id: self.id.clone(),
+            name: self.name.clone(),
+            is_public: self.is_public,
+            selected: self.selected,
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct ServerView {
     /// BeatLeader said who is logged in.
@@ -44,12 +56,6 @@ pub struct ServerView {
     pub list: Option<Vec<ServerConfig>>,
     pub error: Option<String>,
     pub configs: HashMap<String, Json>,
-}
-
-impl ServerView {
-    pub fn info(&self, id: &str) -> Option<&ServerConfig> {
-        self.list.as_ref()?.iter().find(|c| c.id == id)
-    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -126,6 +132,14 @@ impl App {
     fn hsv_server_changed(&mut self) {
         self.hsv.server.view = None;
         if let Some(overlay) = &mut self.overlay {
+            overlay.server_list = self
+                .hsv
+                .server
+                .list
+                .iter()
+                .flatten()
+                .map(ServerConfig::row)
+                .collect();
             overlay.server_configs = self.hsv.server.configs.clone();
             overlay.resolve(&self.settings, self.applier.game_view);
         }
@@ -155,13 +169,6 @@ impl App {
         });
         self.hsv.server.view = Some(view.clone());
         view
-    }
-
-    /// "server:<id>": its name and its JSON when it came.
-    pub(super) fn hsv_server_entry(&self, selected: &str) -> Option<(String, Option<Json>)> {
-        let id = selected.strip_prefix(SERVER_PREFIX)?;
-        let info = self.hsv.server.list.as_ref()?.iter().find(|c| c.id == id)?;
-        Some((info.name.clone(), self.hsv.server.configs.get(id).cloned()))
     }
 
     /// Each frame: the selected BeatLeader config's JSON is asked for; the editor's changes go out after a pause.
@@ -236,16 +243,9 @@ impl App {
                 if compact_size(&config) > MAX_BYTES {
                     return self.hsv_message(TOO_LARGE, true);
                 }
-                let name: String = text_of(&entry, "name").trim().chars().take(64).collect();
+                let name = choice::save_name(&text_of(&entry, "name"));
                 let body = Json::Obj(vec![
-                    (
-                        "name".into(),
-                        Json::Str(if name.is_empty() {
-                            "Config".into()
-                        } else {
-                            name
-                        }),
-                    ),
+                    ("name".into(), Json::Str(name)),
                     ("config".into(), config.clone()),
                     ("isPublic".into(), Json::Bool(false)),
                 ]);
@@ -276,13 +276,12 @@ impl App {
                     false,
                 );
             }
-            ServerAction::Rename(id, name) => {
-                let name = name.trim();
-                if !(1..=64).contains(&name.chars().count()) {
-                    return self.hsv_message("A name takes 1 to 64 characters.", true);
+            ServerAction::Rename(id, name) => match choice::server_name(&name) {
+                Ok(name) => {
+                    self.hsv_server_update(&id, Json::Obj(vec![("name".into(), Json::Str(name))]))
                 }
-                self.hsv_server_update(&id, Json::Obj(vec![("name".into(), Json::str(name))]));
-            }
+                Err(refused) => self.hsv_message(refused, true),
+            },
             ServerAction::Delete(id) => {
                 let Some(config) = info(&id) else { return };
                 self.hsv_server_call(
@@ -405,7 +404,7 @@ impl App {
                     self.hsv_message(&format!("Not deleted: {}", refusal(reply)), true);
                 } else {
                     self.hsv.server.configs.remove(&config.id);
-                    if self.hsv_selected() == format!("{SERVER_PREFIX}{}", config.id) {
+                    if self.hsv_selected() == choice::server_config_id(&config.id) {
                         self.set(keys::HIT_SCORE_CONFIG, Json::str(CLASSIC));
                     }
                     self.hsv_message(&format!("Deleted \"{}\".", config.name), false);

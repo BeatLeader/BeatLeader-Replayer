@@ -1,24 +1,8 @@
 use std::str::FromStr;
 
 use bsr_shell_core::json::Json;
+use bsr_shell_core::volume::VolumeKey;
 use bsr_shell_play::camera::CameraPreset;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum VolumeKey {
-    Master,
-    Music,
-    HitSounds,
-}
-
-impl VolumeKey {
-    pub fn setting(self) -> &'static str {
-        match self {
-            VolumeKey::Master => "volume",
-            VolumeKey::Music => "musicMix",
-            VolumeKey::HitSounds => "hitSoundMix",
-        }
-    }
-}
 
 /// The Map view tab's Notes choice.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]

@@ -1,8 +1,8 @@
-use bsr_shell_hud::hsvedit as e;
+use bsr_shell_hud::hsvedit::{self as e, choice};
 use egui::{pos2, vec2, Align2, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::controls::{button, field, h4};
-use super::{ConfigEntry, HsvUi, DEFAULT_NEW_NAME, NAME_MAX_CHARS};
+use super::{ConfigEntry, HsvUi};
 use crate::ui::icons::Icons;
 use crate::ui::style::{self, font, rgba, Weight};
 use crate::ui::widgets;
@@ -74,17 +74,12 @@ impl HsvUi {
                 .iter()
                 .find(|p| p.id == self.new_pick)
                 .unwrap_or(&points[0]);
-            let n: String = self.new_name.trim().chars().take(NAME_MAX_CHARS).collect();
-            let n = if n.is_empty() {
-                DEFAULT_NEW_NAME.to_owned()
-            } else {
-                n
-            };
+            let n = choice::new_name(&self.new_name);
             self.creating = false;
             actions.push(Action::HsvAdd {
                 name: n.clone(),
                 json: p.json.clone(),
-                message: Some(format!("Created \"{n}\" from {}.", p.name)),
+                message: Some(choice::created_message(&n, &p.name)),
             });
         }
         if button(

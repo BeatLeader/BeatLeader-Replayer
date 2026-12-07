@@ -15742,5 +15742,2003 @@
    "#1aff5e",
    [0.5829694323144105,1,0.5509803921568628]
   ]
- ]
+ ],
+ "configs": {
+  "local": [
+   {
+    "id": "a",
+    "name": "Alpha",
+    "config": {"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"ALPHA","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"ALPHA","color":[1,1,1,1]}]},
+    "updated": 1
+   },
+   {
+    "id": "b",
+    "name": "Bad",
+    "config": {"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]},
+    "updated": 2
+   },
+   {
+    "id": "c",
+    "name": "Empty",
+    "config": null,
+    "updated": 3
+   },
+   {
+    "id": 7,
+    "name": "Numbered",
+    "config": {"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"SEVEN","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"SEVEN","color":[1,1,1,1]}]},
+    "updated": 4
+   },
+   {
+    "id": "n",
+    "name": "Newer",
+    "config": {"majorVersion":9,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"N","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"N","color":[1,1,1,1]}]},
+    "updated": 5
+   },
+   {
+    "id": "o",
+    "name": "Old",
+    "config": {"majorVersion":2,"minorVersion":6,"patchVersion":0,"judgments":[{"threshold":0,"text":"O","color":[1,1,1,1]}]},
+    "updated": 6
+   },
+   {
+    "id": "x",
+    "name": "Text",
+    "config": "nope",
+    "updated": 7
+   },
+   {
+    "id": "k",
+    "name": "Broken",
+    "config": {"majorVersion":3,"minorVersion":7,"patchVersion":4,"judgments":[{"threshold":0,"text":"B","color":[1,1,1,1]}]},
+    "updated": 8
+   }
+  ],
+  "server": [
+   {
+    "id": 5,
+    "name": "Five",
+    "isPublic": true,
+    "selected": false,
+    "size": 10
+   },
+   {
+    "id": "6",
+    "name": "Six",
+    "isPublic": false,
+    "selected": true
+   },
+   {
+    "id": 7,
+    "name": "Seven"
+   }
+  ],
+  "served": {
+   "5": {
+    "id": 5,
+    "name": "Five",
+    "config": {"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"FIVE","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"FIVE","color":[1,1,1,1]}]}
+   },
+   "6": {
+    "id": 6,
+    "name": "Six",
+    "config": {"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"SIX","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"SIX","color":[1,1,1,1]}]}
+   },
+   "7": {
+    "id": 7,
+    "name": "Seven",
+    "config": "not json {"
+   },
+   "31": {
+    "id": 31,
+    "name": "Player cfg",
+    "config": {"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"PLAYER","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"PLAYER","color":[1,1,1,1]}]}
+   }
+  },
+  "plays": [
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "The replay's recorded HitScoreVisualizer profile",
+    "kind": "hsv",
+    "config": "Format|RECORDED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true},
+    "active": "The replay player's config \"Player cfg\" (Apply player's settings)",
+    "kind": "hsv",
+    "config": "Format|PLAYER",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "The replay player's config \"Player cfg\" (Apply player's settings)",
+    "kind": "hsv",
+    "config": "Format|PLAYER",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "The replay player's config \"Player cfg\" (Apply player's settings)",
+    "kind": "hsv",
+    "config": "Format|PLAYER",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Shared config \"Shared S\" (this page's link)",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|RECORDED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|PLAYER",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|PLAYER",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|PLAYER",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":false,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":false,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"RECORDED","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":false,"applyPlayerSettings":false,"hitScoreConfig":"local:a"},
+    "gameView": true,
+    "servers": false,
+    "loaded": [],
+    "over": {"shared":true,"player":true,"recorded":{"majorVersion":3,"minorVersion":7,"patchVersion":4,"displayMode":"format","judgments":[{"threshold":5,"text":"I","color":[1,1,1,1]},{"threshold":5,"text":"I","color":[1,1,1,1]}],"chainHeadJudgments":[{"threshold":0,"text":"I","color":[1,1,1,1]}]}},
+    "active": "Hit scores are off.",
+    "kind": "hsv",
+    "config": "Format|SHARED",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Classic",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Classic",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":""},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Classic",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":""},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Classic",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"game"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: The game's",
+    "kind": "game",
+    "config": null,
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"game"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: The game's",
+    "kind": "game",
+    "config": null,
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"master"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Classic",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"master"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Classic",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"hsv-default"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: HitScoreVisualizer default",
+    "kind": "hsv",
+    "config": "Format|<size=150%><u>%s</u></size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"hsv-default"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: HitScoreVisualizer default",
+    "kind": "hsv",
+    "config": "Format|<size=150%><u>%s</u></size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"hsv-vanilla"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: HitScoreVisualizer vanilla",
+    "kind": "hsv",
+    "config": "Format|%C%s",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"hsv-vanilla"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: HitScoreVisualizer vanilla",
+    "kind": "hsv",
+    "config": "Format|%C%s",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:a"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Alpha",
+    "kind": "hsv",
+    "config": "Format|ALPHA",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:b"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Bad (not usable: the Classic look plays)",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:b"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Bad (not usable: the Classic look plays)",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:c"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Empty (loading)",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:c"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Empty (loading)",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:7"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Numbered",
+    "kind": "hsv",
+    "config": "Format|SEVEN",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:7"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Numbered",
+    "kind": "hsv",
+    "config": "Format|SEVEN",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:n"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Newer (not usable: the Classic look plays)",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:n"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Newer (not usable: the Classic look plays)",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:o"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Old",
+    "kind": "hsv",
+    "config": "None|O",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:o"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Old",
+    "kind": "hsv",
+    "config": "None|O",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:x"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Text (not usable: the Classic look plays)",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:x"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Text (not usable: the Classic look plays)",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:k"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Broken (not usable: the Classic look plays)",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:k"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Broken (not usable: the Classic look plays)",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:zz"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Classic",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"local:zz"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Classic",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"server:5"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Five (loading)",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": ["GET /hsvconfig/5"],
+    "after": ["Playing: Five","hsv","Format|FIVE"]
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"server:5"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Five",
+    "kind": "hsv",
+    "config": "Format|FIVE",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"server:6"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Six (loading)",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": ["GET /hsvconfig/6"],
+    "after": ["Playing: Six","hsv","Format|SIX"]
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"server:6"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Six",
+    "kind": "hsv",
+    "config": "Format|SIX",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"server:7"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Seven (loading)",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": ["GET /hsvconfig/7"],
+    "after": ["Playing: Seven (not usable: the Classic look plays)","master","Numeric|<size=200%>%s</size>"]
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"server:7"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Seven (not usable: the Classic look plays)",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"server:9"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Classic",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"server:9"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Classic",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"bogus"},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Classic",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":"bogus"},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Classic",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":0},
+    "gameView": false,
+    "servers": true,
+    "loaded": [],
+    "over": {},
+    "active": "Playing: Classic",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   },
+   {
+    "values": {"hitScores":true,"applyPlayerSettings":true,"hitScoreConfig":0},
+    "gameView": false,
+    "servers": true,
+    "loaded": ["6","7"],
+    "over": {},
+    "active": "Playing: Classic",
+    "kind": "master",
+    "config": "Numeric|<size=200%>%s</size>",
+    "asked": [],
+    "after": null
+   }
+  ],
+  "rows": [
+   {
+    "id": "game",
+    "name": "The game's",
+    "note": "Beat Saber's own flying scores, MISS and X",
+    "tag": "built-in"
+   },
+   {
+    "id": "master",
+    "name": "Classic",
+    "note": "The classic replay viewer: the final score in its judgment color",
+    "tag": "built-in"
+   },
+   {
+    "id": "hsv-default",
+    "name": "HitScoreVisualizer default",
+    "note": "HitScoreVisualizer 3.7.4's default config",
+    "tag": "built-in"
+   },
+   {
+    "id": "hsv-vanilla",
+    "name": "HitScoreVisualizer vanilla",
+    "note": "HitScoreVisualizer's imitation of the game",
+    "tag": "built-in"
+   },
+   {
+    "id": "local:a",
+    "name": "Alpha",
+    "note": "OK - 3.7.4",
+    "tag": "yours",
+    "local": 0
+   },
+   {
+    "id": "local:b",
+    "name": "Bad",
+    "note": "Validation failed, please check the file again.",
+    "tag": "invalid",
+    "local": 1
+   },
+   {
+    "id": "local:c",
+    "name": "Empty",
+    "note": "Invalid config. Not selectable...",
+    "tag": "Broken",
+    "local": 2
+   },
+   {
+    "id": "local:7",
+    "name": "Numbered",
+    "note": "OK - 3.7.4",
+    "tag": "yours",
+    "local": 3
+   },
+   {
+    "id": "local:n",
+    "name": "Newer",
+    "note": "Config is too new. Targets version 9.7.4",
+    "tag": "NewerVersion",
+    "local": 4
+   },
+   {
+    "id": "local:o",
+    "name": "Old",
+    "note": "OK - 3.7.4",
+    "tag": "yours",
+    "local": 5
+   },
+   {
+    "id": "local:x",
+    "name": "Text",
+    "note": "Invalid config. Not selectable...",
+    "tag": "Broken",
+    "local": 6
+   },
+   {
+    "id": "local:k",
+    "name": "Broken",
+    "note": "Invalid config. Not selectable...",
+    "tag": "Broken",
+    "local": 7
+   },
+   {
+    "id": "server:5",
+    "name": "Five",
+    "note": "BeatLeader config 5, public",
+    "tag": "BeatLeader",
+    "server": 0
+   },
+   {
+    "id": "server:6",
+    "name": "Six",
+    "note": "BeatLeader config 6",
+    "tag": "BeatLeader ★",
+    "server": 1
+   },
+   {
+    "id": "server:7",
+    "name": "Seven",
+    "note": "BeatLeader config 7",
+    "tag": "BeatLeader",
+    "server": 2
+   }
+  ],
+  "entries": [
+   [
+    "game",
+    {"id":"game","name":"The game's","kind":"game","note":"Beat Saber's own flying scores, MISS and X","json":null,"editable":false}
+   ],
+   [
+    "master",
+    {"id":"master","name":"Classic","kind":"master","note":"The classic replay viewer: the final score in its judgment color","json":"Numeric|<size=200%>%s</size>","editable":false}
+   ],
+   [
+    "hsv-default",
+    {"id":"hsv-default","name":"HitScoreVisualizer default","kind":"hsv","note":"HitScoreVisualizer 3.7.4's default config","json":"Format|<size=150%><u>%s</u></size>","editable":false}
+   ],
+   [
+    "hsv-vanilla",
+    {"id":"hsv-vanilla","name":"HitScoreVisualizer vanilla","kind":"hsv","note":"HitScoreVisualizer's imitation of the game","json":"Format|%C%s","editable":false}
+   ],
+   [
+    "local:a",
+    {"id":"local:a","name":"Alpha","kind":"hsv","json":"Format|ALPHA","editable":true,"local":0}
+   ],
+   [
+    "local:7",
+    {"id":"local:7","name":"Numbered","kind":"hsv","json":"Format|SEVEN","editable":true,"local":3}
+   ],
+   [
+    "local:c",
+    {"id":"local:c","name":"Empty","kind":"hsv","json":null,"editable":true,"local":2}
+   ],
+   ["local:zz",null],
+   [
+    "server:5",
+    {"id":"server:5","name":"Five","kind":"hsv","json":null,"editable":true,"server":0}
+   ],
+   [
+    "server:6",
+    {"id":"server:6","name":"Six","kind":"hsv","json":"Format|SIX","editable":true,"server":1}
+   ],
+   ["server:9",null],
+   ["bogus",null],
+   ["local:",null],
+   ["server:",null]
+  ],
+  "names": [
+   {
+    "text": "abc",
+    "added": ["abc","12",true],
+    "created": ["abc","Created \"abc\" from Classic."],
+    "renamed": "abc",
+    "server": ["Saved to BeatLeader.",false,["PUT /hsvconfig/5 {\"name\":\"abc\"}"]]
+   },
+   {
+    "text": "",
+    "added": ["Config","12",true],
+    "created": ["","Created \"My config\" from Classic."],
+    "renamed": "",
+    "server": ["A name takes 1 to 64 characters.",true,[]]
+   },
+   {
+    "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "added": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","12",true],
+    "created": ["xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx","Created \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\" from Classic."],
+    "renamed": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+    "server": ["A name takes 1 to 64 characters.",true,[]]
+   },
+   {
+    "text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa😀",
+    "added": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d","12",true],
+    "created": ["aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d","Created \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d\" from Classic."],
+    "renamed": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\ud83d",
+    "server": ["A name takes 1 to 64 characters.",true,[]]
+   },
+   {
+    "text": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "added": ["😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀","12",true],
+    "created": ["😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀","Created \"😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀\" from Classic."],
+    "renamed": "😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀😀",
+    "server": ["A name takes 1 to 64 characters.",true,[]]
+   },
+   {
+    "text": " spaced ",
+    "added": [" spaced ","12",true],
+    "created": [" spaced ","Created \"spaced\" from Classic."],
+    "renamed": " spaced ",
+    "server": ["Saved to BeatLeader.",false,["PUT /hsvconfig/5 {\"name\":\"spaced\"}"]]
+   },
+   {
+    "text": "",
+    "added": ["","12",true],
+    "created": ["","Created \"\" from Classic."],
+    "renamed": "",
+    "server": ["Saved to BeatLeader.",false,["PUT /hsvconfig/5 {\"name\":\"\"}"]]
+   },
+   {
+    "text": "﻿ x ﻿",
+    "added": ["﻿ x ﻿","12",true],
+    "created": ["﻿ x ﻿","Created \"x\" from Classic."],
+    "renamed": "﻿ x ﻿",
+    "server": ["Saved to BeatLeader.",false,["PUT /hsvconfig/5 {\"name\":\"x\"}"]]
+   },
+   {
+    "text": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "added": ["yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","12",true],
+    "created": ["yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy","Created \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\" from Classic."],
+    "renamed": "yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+    "server": ["Saved to BeatLeader.",false,["PUT /hsvconfig/5 {\"name\":\"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy\"}"]]
+   },
+   {
+    "text": null,
+    "server": ["",false,[]]
+   }
+  ],
+  "removes": [
+   {
+    "selected": "local:b",
+    "id": "b",
+    "removed": ["Deleted \"Bad\".",true,["a","c",7,"n","o","x","k"],"master"],
+    "restored": ["Restored \"Bad\".",["a","b","c",7,"n","o","x","k"],"local:b"]
+   },
+   {
+    "selected": "local:a",
+    "id": "c",
+    "removed": ["Deleted \"Empty\".",true,["a","b",7,"n","o","x","k"],"local:a"],
+    "restored": ["Restored \"Empty\".",["a","b","c",7,"n","o","x","k"],"local:a"]
+   },
+   {
+    "selected": "master",
+    "id": "x",
+    "removed": ["Deleted \"Text\".",true,["a","b","c",7,"n","o","k"],"master"],
+    "restored": ["Restored \"Text\".",["a","b","c",7,"n","o","x","k"],"master"]
+   },
+   {
+    "selected": "local:a",
+    "id": "zz",
+    "removed": ["",false,["a","b","c",7,"n","o","x","k"],"local:a"],
+    "restored": ["",["a","b","c",7,"n","o","x","k"],"local:a"]
+   },
+   {
+    "selected": "local:7",
+    "id": "7",
+    "removed": ["",false,["a","b","c",7,"n","o","x","k"],"local:7"],
+    "restored": ["",["a","b","c",7,"n","o","x","k"],"local:7"]
+   }
+  ]
+ }
 }

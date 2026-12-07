@@ -2,14 +2,14 @@ use std::sync::OnceLock;
 
 use super::Tab;
 use crate::ui::icons::Icon;
+use panel::{ControlDef, HintDef, ItemDef, PartDef, RowDef, SpecialDef, TextDef};
 
 mod colour_cells;
+mod panel;
 #[cfg(test)]
 mod tests;
 
 pub(in crate::ui) use colour_cells::{profile_cells, scheme_cells, ColourCell};
-
-const INDEX_HTML: &str = include_str!("../../../../../../web/index.html");
 
 const NATIVE_LATER: [(&str, &str); 2] = [
     (
@@ -168,7 +168,7 @@ pub(in crate::ui) enum Item {
         controls: Vec<Control>,
     },
     Special(Special),
-    /// `<p class="hint">` without an id (those with one are filled by the page's scripts).
+    /// A hint without an id (those with one are filled by the page's scripts).
     Hint {
         segs: Vec<HintSeg>,
         mod_tab: Option<Tab>,
@@ -183,36 +183,6 @@ pub(in crate::ui) struct HintSeg {
     pub(in crate::ui) goto: Option<Tab>,
 }
 
-fn hint_segs(inner: &'static str) -> Vec<HintSeg> {
-    let mut out = Vec::new();
-    let (mut i, mut bold, mut goto) = (0, false, None);
-    while i < inner.len() {
-        if inner[i..].starts_with('<') {
-            let end = inner[i..].find('>').map_or(inner.len(), |e| i + e + 1);
-            let tag = &inner[i..end];
-            // `</button` before `</b`, which it starts with.
-            if tag.starts_with("<b>") || tag.starts_with("<b ") {
-                bold = true;
-            } else if tag.starts_with("</button") {
-                goto = None;
-            } else if tag.starts_with("</b") {
-                bold = false;
-            } else if tag.starts_with("<button") {
-                goto = attr(tag, "data-goto").and_then(|id| id.parse().ok());
-            }
-            i = end;
-        } else {
-            let end = inner[i..].find('<').map_or(inner.len(), |e| i + e);
-            let text = leak_unescape(&inner[i..end]);
-            if !text.is_empty() {
-                out.push(HintSeg { text, bold, goto });
-            }
-            i = end;
-        }
-    }
-    out
-}
-
 #[derive(Clone, Debug)]
 pub(in crate::ui) struct Pane {
     pub(in crate::ui) tab: Tab,
@@ -221,107 +191,31 @@ pub(in crate::ui) struct Pane {
     pub(in crate::ui) items: Vec<Item>,
 }
 
-fn attr(tag: &'static str, name: &str) -> Option<&'static str> {
-    let pat = format!(" {name}=\"");
-    let at = tag.find(&pat)? + pat.len();
-    let end = tag[at..].find('"')? + at;
-    Some(&tag[at..end])
-}
-
-fn text_after(s: &'static str, from: usize, open: &str) -> Option<&'static str> {
-    let at = s[from..].find(open)? + from + open.len();
-    let end = s[at..].find('<')? + at;
-    Some(s[at..end].trim())
-}
-
-fn leak_unescape(s: &'static str) -> &'static str {
-    if !s.contains('&') {
-        return s;
-    }
-    let t = s
-        .replace("&amp;", "&")
-        .replace("&lt;", "<")
-        .replace("&gt;", ">")
-        .replace("&quot;", "\"")
-        .replace("&#39;", "'")
-        .replace("&nbsp;", " ");
-    Box::leak(t.into_boxed_str())
-}
-
-pub(in crate::ui) fn panes(is_setting: &dyn Fn(&str) -> bool) -> &'static [Pane] {
+pub(in crate::ui) fn panes() -> &'static [Pane] {
     static PANES: OnceLock<Vec<Pane>> = OnceLock::new();
-    PANES.get_or_init(|| parse(INDEX_HTML, is_setting))
-}
-
-fn tab_icon(tag: &'static str) -> Option<Icon> {
-    let name = tag.find("fa-").map_or("", |i| {
-        let s = &tag[i + 3..];
-        &s[..s.find(['"', ' ']).unwrap_or(s.len())]
-    });
-    name.parse().ok()
-}
-
-fn parse(html: &'static str, is_setting: &dyn Fn(&str) -> bool) -> Vec<Pane> {
-    let mut out = Vec::new();
-    let mut at = 0;
-    while let Some(p) = html[at..].find("<button class=\"settings-tab-button") {
-        let start = at + p;
-        let end = html[start..]
-            .find("</button>")
-            .map_or(html.len(), |e| start + e);
-        let tag = &html[start..end];
-        let label = text_after(html, start, "<span>").unwrap_or("");
-        if let Some(tab) = attr(tag, "data-tab").and_then(|id| id.parse().ok()) {
-            out.push(Pane {
-                tab,
-                label: leak_unescape(label),
-                icon: tab_icon(tag),
-                items: Vec::new(),
-            });
-        }
-        at = end;
-    }
-    // The app's own: the page has the website's login.
-    out.push(Pane {
-        tab: Tab::Account,
-        label: "Account",
-        icon: Some(Icon::User),
-        items: Vec::new(),
-    });
-    for pane in out.iter_mut() {
-        let Some((body_start, body_end)) = pane_body(html, pane.tab.id()) else {
-            continue;
-        };
-        pane.items = if matches!(pane.tab, Tab::Colors | Tab::Environment) {
-            compose(
-                pane.tab,
-                parse_pane(html, body_start, body_end, is_setting, true),
-            )
-        } else {
-            parse_pane(html, body_start, body_end, is_setting, false)
-        };
-    }
-    out
-}
-
-fn pane_body(html: &'static str, id: &str) -> Option<(usize, usize)> {
-    let marker = "<section class=\"settings-tab-pane tab-pane";
-    let mut from = 0;
-    while let Some(p) = html[from..].find(marker) {
-        let s = from + p;
-        let tag_end = html[s..].find('>').map_or(html.len(), |e| s + e);
-        if attr(&html[s..tag_end], "data-tab") == Some(id) {
-            let body_start = tag_end + 1;
-            return Some((
-                body_start,
-                html[body_start..]
-                    .find("</section>")
-                    .map_or(html.len(), |e| body_start + e),
-            ));
-        }
-        from = tag_end;
-    }
-    None
+    PANES.get_or_init(|| {
+        let mut panes: Vec<Pane> = panel::panel()
+            .tabs
+            .iter()
+            .map(|tab| Pane {
+                tab: tab.id.0,
+                label: &tab.label,
+                icon: Some(tab.icon.0),
+                items: items(
+                    &tab.items,
+                    matches!(tab.id.0, Tab::Colors | Tab::Environment),
+                ),
+            })
+            .collect();
+        // The app's own: the page has the website's login.
+        panes.push(Pane {
+            tab: Tab::Account,
+            label: "Account",
+            icon: Some(Icon::User),
+            items: Vec::new(),
+        });
+        panes
+    })
 }
 
 pub(in crate::ui) fn hand_built(tab: Tab) -> &'static [Item] {
@@ -335,276 +229,214 @@ pub(in crate::ui) fn hand_built(tab: Tab) -> &'static [Item] {
         _ => return &[],
     };
     cell.get_or_init(|| {
-        let defaults = bsr_shell_core::settings::panel_defaults(true);
-        let is_setting = |k: &str| defaults.iter().any(|(d, _)| d == k);
-        let Some((s, e)) = pane_body(INDEX_HTML, tab.id()) else {
-            return Vec::new();
-        };
-        compose(tab, parse_pane(INDEX_HTML, s, e, &is_setting, true))
+        panel::panel()
+            .tabs
+            .iter()
+            .find(|t| t.id.0 == tab)
+            .map_or_else(Vec::new, |t| items(&t.items, true))
     })
 }
 
-fn is_scheme_colour_row(controls: &[Control]) -> bool {
-    matches!(controls, [Control::Color(k)] if scheme_cells().iter().any(|c| c.key == *k))
-}
-
-fn has_select(controls: &[Control], select: &str) -> bool {
-    controls
-        .iter()
-        .any(|c| matches!(c, Control::Select { key, .. } if *key == select))
-}
-
-fn compose(tab: Tab, items: Vec<Item>) -> Vec<Item> {
-    const YOUR_MAPS: &str = "Your maps";
+/// A tab's items with the app's own widgets at their blocks, or without them and without the sections that have
+/// neither a row nor a map mod's hint.
+fn items(defs: &'static [ItemDef], with_specials: bool) -> Vec<Item> {
     let mut out = Vec::new();
-    let mut section: &'static str = "";
-    for it in items {
-        match &it {
-            Item::Header(t) => {
-                let t: &'static str = t;
-                if tab == Tab::MapView && section == YOUR_MAPS {
-                    out.push(Item::Special(Special::MapViewFolder));
-                }
-                section = t;
-                out.push(it);
-                match (tab, t) {
-                    (Tab::MapView, "Notes") => out.push(Item::Special(Special::MapViewNotes)),
-                    (Tab::Camera, "Camera") => out.push(Item::Special(Special::CameraModes)),
-                    (Tab::Audio, "Volume") => out.push(Item::Special(Special::AudioVolume)),
-                    (Tab::Environment, "Parts") => {
-                        out.push(Item::Special(Special::EnvironmentParts))
-                    }
-                    _ => {}
-                }
-            }
-            Item::Row { controls, .. } if tab == Tab::Colors && is_scheme_colour_row(controls) => {
-                if !out
+    push_items(defs, with_specials, &mut out);
+    if with_specials {
+        return out;
+    }
+    let mut keep = true;
+    let kept: Vec<bool> = (0..out.len())
+        .map(|k| {
+            if let Item::Header(_) = out[k] {
+                keep = out[k + 1..]
                     .iter()
-                    .any(|i| matches!(i, Item::Special(Special::ColorsScheme)))
-                {
-                    out.push(Item::Special(Special::ColorsScheme));
-                }
+                    .take_while(|i| !matches!(i, Item::Header(_)))
+                    .any(|i| {
+                        matches!(
+                            i,
+                            Item::Row { .. }
+                                | Item::Hint {
+                                    mod_tab: Some(_),
+                                    ..
+                                }
+                        )
+                    });
             }
-            Item::Hint { .. } if tab == Tab::Colors && section == "Player's colors" => {
-                out.push(it);
-                out.push(Item::Special(Special::ColorsProfile));
-            }
-            Item::Row { controls, .. }
-                if tab == Tab::Audio && has_select(controls, "hitSoundChoice") =>
-            {
-                out.push(it);
-                out.push(Item::Special(Special::AudioCustomSound));
-            }
-            _ => out.push(it),
-        }
-    }
-    if tab == Tab::MapView && section == YOUR_MAPS {
-        out.push(Item::Special(Special::MapViewFolder));
-    }
-    if tab == Tab::Colors {
-        out.push(Item::Special(Special::ColorsReset));
-    }
-    out
+            keep
+        })
+        .collect();
+    out.into_iter()
+        .zip(kept)
+        .filter_map(|(item, keep)| keep.then_some(item))
+        .collect()
 }
 
-fn parse_pane(
-    html: &'static str,
-    start: usize,
-    end: usize,
-    is_setting: &dyn Fn(&str) -> bool,
-    keep_all: bool,
-) -> Vec<Item> {
-    let mut items = Vec::new();
-    let mut i = start;
-    // label, tooltip, jump type, condition, controls
-    type Reading = Option<(
-        &'static str,
-        &'static str,
-        Option<&'static str>,
-        Option<When>,
-        Vec<Control>,
-    )>;
-    let mut row: Reading = None;
-    let mut row_only: Option<Only> = None;
-    let flush = |row: &mut Reading, items: &mut Vec<Item>, only: Option<Only>| {
-        if let Some((label, tip, jump, mut when, mut controls)) = row.take() {
-            if let [Control::Select { key, options }, Control::Color(c)] = controls.as_slice() {
-                if key.starts_with("hl") && *c == format!("{key}Color") {
-                    controls = vec![Control::HighlightPaint {
-                        key,
-                        options: options.clone(),
-                    }];
-                }
-            }
-            // The time dependence trail's colours only with that trail type (by the inputs' ids: their rows have no class).
-            if when.is_none()
-                && controls
-                    .iter()
-                    .any(|c| matches!(c, Control::Color("goodTdColor" | "badTdColor")))
-            {
-                when = Some(When::Value {
-                    key: "trailType",
-                    values: &["timeDependence"],
-                    among: true,
-                });
-            }
-            if !controls.is_empty() {
-                items.push(Item::Row {
-                    label,
-                    tip,
-                    jump,
-                    when,
-                    only,
-                    controls,
-                });
-            }
+fn push_items(defs: &'static [ItemDef], with_specials: bool, out: &mut Vec<Item>) {
+    for def in defs {
+        match def {
+            ItemDef::Special(special) => push_special(special, with_specials, out),
+            ItemDef::Header { header } => out.push(Item::Header(header)),
+            ItemDef::Hint(hint) => out.extend(hint_item(hint)),
+            ItemDef::Row(row) => out.extend(row_item(row)),
+            ItemDef::Group { items, .. } => push_items(items, with_specials, out),
         }
+    }
+}
+
+fn push_special(def: &'static SpecialDef, with_specials: bool, out: &mut Vec<Item>) {
+    let special = match def {
+        SpecialDef::JumpDistance { label, title, jump } => {
+            out.push(Item::Row {
+                label,
+                tip: title,
+                jump: Some(jump.as_str()),
+                when: None,
+                only: None,
+                controls: vec![Control::JumpDistance],
+            });
+            return;
+        }
+        // The page's block starts with the section's heading.
+        SpecialDef::EnvironmentParts { label } => {
+            out.push(Item::Header(label));
+            Special::EnvironmentParts
+        }
+        SpecialDef::MapViewNotes => Special::MapViewNotes,
+        SpecialDef::MapViewFolder => Special::MapViewFolder,
+        SpecialDef::CameraModes => Special::CameraModes,
+        SpecialDef::AudioVolume => Special::AudioVolume,
+        SpecialDef::CustomHitSound => Special::AudioCustomSound,
+        SpecialDef::SchemeColors { .. } => Special::ColorsScheme,
+        SpecialDef::ProfileColors { .. } => Special::ColorsProfile,
+        SpecialDef::ResetColors => Special::ColorsReset,
+        SpecialDef::SubTabs
+        | SpecialDef::CustomModel
+        | SpecialDef::CinemaOffset
+        | SpecialDef::HsvConfigs
+        | SpecialDef::CameraButtons
+        | SpecialDef::PhoneSpeed
+        | SpecialDef::AutoplayWarning
+        | SpecialDef::OpenReplayFiles
+        | SpecialDef::OpenInApp
+        | SpecialDef::CustomLevelsFolder
+        | SpecialDef::OpenPlaylist
+        | SpecialDef::SettingsFile => return,
     };
-    while i < end {
-        let Some(p) = html[i..end].find('<') else {
-            break;
-        };
-        let s = i + p;
-        let tag_end = html[s..end].find('>').map_or(end, |e| s + e + 1);
-        let tag = &html[s..tag_end];
-        if tag.starts_with("<p")
-            && attr(tag, "class").is_some_and(|c| c.split(' ').any(|c| c == "hint"))
-            && attr(tag, "id").is_none()
-        {
-            flush(&mut row, &mut items, row_only);
-            let close = html[tag_end..end].find("</p>").map_or(end, |e| tag_end + e);
-            let segs = hint_segs(&html[tag_end..close]);
-            if !segs.is_empty() {
-                items.push(Item::Hint {
-                    segs,
-                    mod_tab: attr(tag, "data-mod").and_then(|id| id.parse().ok()),
-                    only: Only::of_class(attr(tag, "class").unwrap_or("")),
-                });
-            }
-            i = close;
-            continue;
-        } else if tag.starts_with("<h3") {
-            flush(&mut row, &mut items, row_only);
-            if let Some(t) = text_after(html, s, ">") {
-                items.push(Item::Header(leak_unescape(t)));
-            }
-        } else if tag.starts_with("<div")
-            && attr(tag, "class").is_some_and(|c| c.split(' ').any(|c| c == "row"))
-        {
-            flush(&mut row, &mut items, row_only);
-            let class = attr(tag, "class").unwrap_or("");
-            let when = when_of_class(class);
-            row_only = Only::of_class(class);
-            let hidden = tag.contains(" hidden") && when.is_none() && row_only.is_none();
-            row = (!hidden).then(|| {
-                (
-                    "",
-                    leak_unescape(attr(tag, "title").unwrap_or("")),
-                    attr(tag, "data-jump"),
-                    when,
-                    Vec::new(),
-                )
-            });
-        } else if tag.starts_with("<label")
-            && attr(tag, "class").is_some_and(|c| c.split(' ').any(|c| c == "schemeColor"))
-        {
-            flush(&mut row, &mut items, row_only);
-            row_only = None;
-            let label = html[tag_end..end]
-                .find("<span>")
-                .and_then(|q| text_after(html, tag_end + q, "<span>"))
-                .unwrap_or("");
-            row = Some((
-                leak_unescape(label),
-                leak_unescape(attr(tag, "title").unwrap_or("")),
-                None,
-                None,
-                Vec::new(),
-            ));
-        } else if tag.starts_with("<span") && attr(tag, "class") == Some("rowLabel") {
-            // The label's text without its tags (the Timeline tab's labels start with the marker's icon).
-            if let (Some(r), Some(close)) = (row.as_mut(), html[tag_end..end].find("</span>")) {
-                let inner = &html[tag_end..tag_end + close];
-                let mut text = String::new();
-                let mut in_tag = false;
-                for ch in inner.chars() {
-                    match ch {
-                        '<' => in_tag = true,
-                        '>' => in_tag = false,
-                        c if !in_tag => text.push(c),
-                        _ => {}
-                    }
-                }
-                r.0 = leak_unescape(Box::leak(text.trim().to_owned().into_boxed_str()));
-            }
-        } else if tag.starts_with("<input") || tag.starts_with("<select") {
-            let id = attr(tag, "id").unwrap_or("");
-            let control = if id == "jd" {
-                Some(Control::JumpDistance)
-            } else if !is_setting(id) || NATIVE_LATER.iter().any(|(k, _)| *k == id) {
-                None
-            } else if tag.starts_with("<select") {
-                let close = html[s..end].find("</select>").map_or(end, |e| s + e);
-                let mut options = Vec::new();
-                let mut o = tag_end;
-                while let Some(q) = html[o..close].find("<option") {
-                    let os = o + q;
-                    let oe = html[os..close].find('>').map_or(close, |e| os + e + 1);
-                    let value = attr(&html[os..oe], "value").unwrap_or("");
-                    let text = text_after(html, os, ">").unwrap_or("");
-                    options.push((value, leak_unescape(text)));
-                    o = oe;
-                }
-                Some(Control::Select { key: id, options })
-            } else {
-                match attr(tag, "type") {
-                    Some("checkbox") => Some(Control::Check(id)),
-                    Some("color") => Some(Control::Color(id)),
-                    Some("range") => {
-                        let n = |k: &str, d: f64| {
-                            attr(tag, k).and_then(|v| v.parse().ok()).unwrap_or(d)
-                        };
-                        Some(Control::Range {
-                            key: id,
-                            min: n("min", 0.0),
-                            max: n("max", 100.0),
-                            step: n("step", 1.0),
-                        })
-                    }
-                    _ => None,
-                }
-            };
-            if let (Some(c), Some(r)) = (control, row.as_mut()) {
-                r.4.push(c);
-            }
-        }
-        i = tag_end;
+    if with_specials {
+        out.push(Item::Special(special));
     }
-    flush(&mut row, &mut items, row_only);
-    if keep_all {
-        return items;
+}
+
+fn hint_item(def: &'static HintDef) -> Option<Item> {
+    if def.id.is_some() {
+        return None;
     }
-    let mut kept = Vec::new();
-    let mut keep = true;
-    for (k, it) in items.iter().enumerate() {
-        if let Item::Header(_) = it {
-            let section = items[k + 1..]
-                .iter()
-                .take_while(|i| !matches!(i, Item::Header(_)));
-            keep = section.clone().any(|i| {
-                matches!(
-                    i,
-                    Item::Row { .. }
-                        | Item::Hint {
-                            mod_tab: Some(_),
-                            ..
-                        }
-                )
-            });
-        }
-        if keep {
-            kept.push(it.clone());
-        }
+    let segs = hint_segs(&def.hint);
+    (!segs.is_empty()).then(|| Item::Hint {
+        segs,
+        mod_tab: def.mod_tab.map(|tab| tab.0),
+        only: Only::of_class(&def.class),
+    })
+}
+
+fn hint_segs(text: &'static TextDef) -> Vec<HintSeg> {
+    let plain = |text: &'static str| HintSeg {
+        text,
+        bold: false,
+        goto: None,
+    };
+    let segs = match text {
+        TextDef::Plain(text) => vec![plain(text)],
+        TextDef::Parts(parts) => parts
+            .iter()
+            .map(|part| match part {
+                PartDef::Plain(text) => plain(text),
+                PartDef::Bold { b } => HintSeg {
+                    text: b,
+                    bold: true,
+                    goto: None,
+                },
+                PartDef::TabLink { goto, text } => HintSeg {
+                    text,
+                    bold: false,
+                    goto: Some(goto.0),
+                },
+            })
+            .collect(),
+    };
+    segs.into_iter().filter(|s| !s.text.is_empty()).collect()
+}
+
+/// A key the app has a setting for (the page's panel values included), but not one it leaves for later.
+fn is_native_setting(key: &str) -> bool {
+    static DEFAULTS: OnceLock<bsr_shell_core::json::Object> = OnceLock::new();
+    let defaults = DEFAULTS.get_or_init(|| bsr_shell_core::settings::panel_defaults(true));
+    bsr_shell_core::json::obj_get(defaults, key).is_some()
+        && !NATIVE_LATER.iter().any(|(k, _)| *k == key)
+}
+
+fn native_setting(key: &'static str) -> Option<&'static str> {
+    is_native_setting(key).then_some(key)
+}
+
+fn options(options: &'static [(String, String)]) -> Vec<(&'static str, &'static str)> {
+    options
+        .iter()
+        .map(|(value, text)| (value.as_str(), text.as_str()))
+        .collect()
+}
+
+fn row_item(def: &'static RowDef) -> Option<Item> {
+    let when = when_of_class(&def.class);
+    let only = Only::of_class(&def.class);
+    if def.hidden && when.is_none() && only.is_none() {
+        return None;
     }
-    kept
+    let control = match &def.control {
+        ControlDef::Switch { switch } => native_setting(switch).map(Control::Check),
+        ControlDef::Range {
+            range,
+            min,
+            max,
+            step,
+        } => native_setting(range).map(|key| Control::Range {
+            key,
+            min: *min,
+            max: *max,
+            step: *step,
+        }),
+        ControlDef::Select { select, options: o } => {
+            native_setting(select).map(|key| Control::Select {
+                key,
+                options: options(o),
+            })
+        }
+        ControlDef::Color { color } => native_setting(color).map(Control::Color),
+        ControlDef::Highlight {
+            highlight,
+            options: o,
+        } => native_setting(highlight)
+            .filter(|key| is_native_setting(&format!("{key}Color")))
+            .map(|key| Control::HighlightPaint {
+                key,
+                options: options(o),
+            }),
+    }?;
+    // The time dependence trail's colours only with that trail type (by the keys: their rows have no class).
+    let when = when.or_else(|| {
+        matches!(control, Control::Color("goodTdColor" | "badTdColor")).then_some(When::Value {
+            key: "trailType",
+            values: &["timeDependence"],
+            among: true,
+        })
+    });
+    Some(Item::Row {
+        label: &def.label,
+        tip: &def.title,
+        jump: def.jump.as_deref(),
+        when,
+        only,
+        controls: vec![control],
+    })
 }

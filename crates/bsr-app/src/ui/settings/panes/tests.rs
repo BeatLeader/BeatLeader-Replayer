@@ -1,8 +1,6 @@
 #[test]
-fn reads_the_page_panes() {
-    let defaults = bsr_shell_core::settings::defaults(true);
-    let is_setting = |k: &str| defaults.iter().any(|(d, _)| d == k);
-    let panes = super::parse(super::INDEX_HTML, &is_setting);
+fn reads_the_panel_panes() {
+    let panes = super::panes();
     let ids: Vec<&str> = panes.iter().map(|p| p.tab.id()).collect();
     for t in [
         "player",
@@ -104,10 +102,12 @@ fn reads_the_page_panes() {
 }
 
 #[test]
-fn hint_parts_end_with_their_tags() {
-    let segs = super::hint_segs(
-        r#"Scroll; "Mouse wheel seeks" in <button type="button" class="linkButton inlineLink" data-goto="playback">Playback</button> turns it <b>off</b>."#,
-    );
+fn hint_parts_keep_their_marks() {
+    let text: super::TextDef = serde_json::from_str(
+        r#"["Scroll; \"Mouse wheel seeks\" in ", {"goto": "playback", "text": "Playback"}, " turns it ", {"b": "off"}, "."]"#,
+    )
+    .unwrap();
+    let segs = super::hint_segs(Box::leak(Box::new(text)));
     let parts: Vec<(&str, bool, Option<super::Tab>)> =
         segs.iter().map(|s| (s.text, s.bold, s.goto)).collect();
     assert_eq!(
@@ -125,10 +125,7 @@ fn hint_parts_end_with_their_tags() {
 #[test]
 fn shows_the_trail_rows_by_type() {
     use super::{Control, Item};
-    let defaults = bsr_shell_core::settings::defaults(true);
-    let is_setting = |k: &str| defaults.iter().any(|(d, _)| d == k);
-    let panes = super::parse(super::INDEX_HTML, &is_setting);
-    let sabers = &panes
+    let sabers = &super::panes()
         .iter()
         .find(|p| p.tab == super::Tab::Sabers)
         .unwrap()
@@ -248,10 +245,7 @@ fn zen_rows_and_objects() {
             && !Only::Preview.shows(false, false)
             && Only::Replay.shows(false, false)
     );
-    let defaults = bsr_shell_core::settings::panel_defaults(true);
-    let is_setting = |k: &str| defaults.iter().any(|(d, _)| d == k);
-    let panes = super::parse(super::INDEX_HTML, &is_setting);
-    let player = &panes
+    let player = &super::panes()
         .iter()
         .find(|p| p.tab == super::Tab::Player)
         .unwrap()
@@ -393,10 +387,7 @@ fn composes_the_hand_built_tabs() {
 
 #[test]
 fn timeline_offers_the_centred_time() {
-    let defaults = bsr_shell_core::settings::defaults(true);
-    let is_setting = |k: &str| defaults.iter().any(|(d, _)| d == k);
-    let panes = super::parse(super::INDEX_HTML, &is_setting);
-    let timeline = panes
+    let timeline = super::panes()
         .iter()
         .find(|p| p.tab == super::Tab::Timeline)
         .unwrap();

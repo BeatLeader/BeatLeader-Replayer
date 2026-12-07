@@ -1,4 +1,4 @@
-use bsr_shell_core::json::Json;
+use bsr_shell_core::json::{self, Json};
 use bsr_shell_core::number::js_number;
 
 use crate::setup::{Group, Setup};
@@ -117,6 +117,43 @@ pub struct Pending {
     left_out: Vec<(f64, String)>,
     slotted: Vec<Slotted>,
     errors: Vec<String>,
+}
+
+/// The name an Asset's file goes to the module with ('' for none).
+pub fn asset_name(file: &Json) -> String {
+    match file.get("name") {
+        None | Some(Json::Null) => String::new(),
+        Some(name) => name.to_js_string(),
+    }
+}
+
+/// The setup without the presets the portal doesn't have (`missing`: their ids and errors) and no record of is known,
+/// and those presets' errors in the setup's order.
+pub fn leave_out(
+    setup: &Setup,
+    missing: &[(f64, String)],
+    known: impl Fn(f64) -> bool,
+) -> (Setup, Vec<String>) {
+    let gone: Vec<(f64, &str)> = setup
+        .preset_ids()
+        .into_iter()
+        .filter(|&id| !known(id))
+        .filter_map(|id| {
+            let error = missing.iter().find(|(missing, _)| *missing == id)?;
+            Some((id, error.1.as_str()))
+        })
+        .collect();
+    let ids: Vec<f64> = gone.iter().map(|(id, _)| *id).collect();
+    let errors = gone.iter().map(|(_, error)| (*error).to_owned()).collect();
+    (setup.without_presets(&ids), errors)
+}
+
+/// The player's extension status (JSON) says the module failed, or can't be read: the next plan starts it over.
+pub fn module_failed(status: &str) -> bool {
+    match json::parse(status) {
+        Ok(status) => !status.truthy() || status.get("failed").is_some_and(Json::truthy),
+        Err(_) => true,
+    }
 }
 
 fn stopped(module: bool, errors: Option<Vec<String>>) -> Plan {

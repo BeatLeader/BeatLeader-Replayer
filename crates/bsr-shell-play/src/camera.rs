@@ -242,6 +242,16 @@ impl Cameras {
         (cameras, calls)
     }
 
+    /// A map preview's camera ("Player" for first person).
+    pub fn preview(&self) -> bool {
+        self.preview
+    }
+
+    /// The recorded head pose as it is (?rawHead=1, an embedding page's raw camera).
+    pub fn set_raw_head(&mut self, on: bool) {
+        self.raw_head = on;
+    }
+
     pub fn take_changed(&mut self) -> Vec<&'static str> {
         std::mem::take(&mut self.changed)
     }

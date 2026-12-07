@@ -7,7 +7,6 @@ mod actions;
 mod module;
 mod portal;
 mod profile;
-mod scope;
 mod view;
 
 use std::path::PathBuf;
@@ -25,9 +24,9 @@ use super::App;
 use crate::app::setting_keys as keys;
 use module::{Calls, Job};
 
-pub use profile::{ProfileSetup, ProfileUser, ProfileView};
-pub use scope::Scope;
-pub use view::{Browse, CardView, FileView, PresetSort, ReeAction, ReeView, PAGE_SIZE};
+pub use bsr_shell_reesabers::{page_count, BrowseQuery, Scope, Sort};
+pub use profile::{ProfileUser, ProfileView};
+pub use view::{CardView, FileView, ReeAction, ReeView};
 
 const APPLY_DELAY: Duration = Duration::from_millis(120);
 
@@ -49,6 +48,14 @@ enum Effective {
 }
 
 impl Effective {
+    fn shown(&self) -> Shown<'_> {
+        match self {
+            Effective::Wait => Shown::Wait,
+            Effective::Nothing => Shown::Nothing,
+            Effective::Setup(setup, origin) => Shown::Setup(setup, *origin),
+        }
+    }
+
     fn key(&self) -> String {
         match self {
             Effective::Wait => "wait".into(),
@@ -61,7 +68,7 @@ impl Effective {
 /// A tab's presets browser: its query and the portal's page.
 #[derive(Default)]
 struct Browser {
-    browse: Browse,
+    browse: BrowseQuery,
     cards: Option<Vec<CardView>>,
     total: u32,
     error: String,
@@ -139,7 +146,7 @@ impl App {
             .and_then(|r| r.split('/').next())
             .map(str::to_owned);
         for scope in Scope::ALL {
-            self.reesabers.browsers[scope.index()].browse.parts = scope.parts();
+            self.reesabers.browsers[scope.index()].browse = BrowseQuery::new(scope);
         }
         let (setup, saber) = (self.opts.reesetup.clone(), self.opts.reesaber.clone());
         self.reesabers_link(setup.as_deref(), saber.as_deref());

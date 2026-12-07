@@ -85,9 +85,9 @@ pub(super) fn panel_spec(kind: FileDialog, name: &str) -> PanelSpec {
         FileDialog::ImportHsv => open("Import a hit score config", "HitScoreVisualizer configs (.json, .hsv, .hsvconfig)", &["json", "hsv", "hsvconfig"], false, false),
         FileDialog::OpenPlaylist => open("Open a playlist", "Playlists (.bplist, .bsorlist, .json)", &["bplist", "bsorlist", "json"], false, false),
         FileDialog::HitSound => open("Choose a hit sound", "Sounds (.mp3, .wav, .ogg)", &["mp3", "wav", "ogg"], false, false),
-        FileDialog::StartReplays => open("Open a replay, a map or a playlist", "Replays, map zips, playlists (.bsor, .bsortemp, .zip, .bplist, .bsorlist), or a map's folder", &["bsor", "bsortemp", "zip", "bplist", "bsorlist", "dat"], true, true),
+        FileDialog::StartReplays => open("Open a replay, a map or a playlist", "Replays, map zips, playlists (.bsor, .bsortemp, .tarf, .zip, .bplist, .bsorlist), or a map's folder", &["bsor", "bsortemp", "tarf", "zip", "bplist", "bsorlist", "dat"], true, true),
         FileDialog::StartMaps => open("Open a map", "Map zips (.zip), or a map's folder", &["zip", "dat"], true, true),
-        FileDialog::OpenReplays => open("Open replay files (a .bsor and its map's .zip)", "Replays and maps (.bsor, .bsortemp, .zip)", &["bsor", "bsortemp", "zip"], false, true),
+        FileDialog::OpenReplays => open("Open replay files (a .bsor or .tarf and its map's .zip)", "Replays and maps (.bsor, .bsortemp, .tarf, .zip)", &["bsor", "bsortemp", "tarf", "zip"], false, true),
         FileDialog::ImportSettings => open("Import settings", "Settings (.json)", &["json"], false, false),
         FileDialog::EmoteImage => open("Choose an emote image", "Images (.png, .gif, .webp)", &["png", "gif", "webp"], false, false),
         FileDialog::CustomSaber => open("Upload a saber", "Sabers (.saber, .whacker, .qsaber)", &["saber", "whacker", "qsaber"], false, false),
@@ -135,7 +135,7 @@ mod tests {
         assert!(
             start.dirs
                 && start.multiple
-                && ["bsor", "bsortemp", "zip", "bplist", "bsorlist"]
+                && ["bsor", "bsortemp", "tarf", "zip", "bplist", "bsorlist"]
                     .iter()
                     .all(|t| start.types.contains(t))
         );

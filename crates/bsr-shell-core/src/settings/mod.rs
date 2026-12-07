@@ -26,6 +26,34 @@ pub enum Holder {
     Map,
 }
 
+/// The settings an embedding frame's own parameter (`?loop=` / `?autoplay=`) overrides.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum FrameSwitch {
+    Loop,
+    Autoplay,
+}
+
+impl FrameSwitch {
+    pub fn key(self) -> &'static str {
+        match self {
+            FrameSwitch::Loop => "loopReplays",
+            FrameSwitch::Autoplay => "autoplayOnLoad",
+        }
+    }
+
+    pub fn param(self) -> &'static str {
+        match self {
+            FrameSwitch::Loop => "loop",
+            FrameSwitch::Autoplay => "autoplay",
+        }
+    }
+}
+
+/// A value as a number, as the page reads a range's: parseFloat of its text (none: NaN).
+pub fn number(value: Option<&Json>) -> f64 {
+    value.map_or(f64::NAN, |value| js_parse_float(&value.to_js_string()))
+}
+
 /// Values are JavaScript's: a range input stores its string, a checkbox a boolean.
 #[derive(Clone, Debug)]
 pub struct Settings {
@@ -34,6 +62,8 @@ pub struct Settings {
     pub map: Option<MapLayer>,
     effective: Object,
     dirty: bool,
+    /// The keys an embedder's configuration set (set_page), in their first setting's order.
+    configured: Vec<String>,
 }
 
 impl Settings {
@@ -45,6 +75,7 @@ impl Settings {
             map: None,
             effective: Object::new(),
             dirty: false,
+            configured: Vec::new(),
         };
         settings.compose();
         settings
@@ -63,8 +94,7 @@ impl Settings {
     }
 
     pub fn num(&self, key: &str) -> f64 {
-        self.get(key)
-            .map_or(f64::NAN, |value| js_parse_float(&value.to_js_string()))
+        number(self.get(key))
     }
 
     pub fn truthy(&self, key: &str) -> bool {
@@ -107,25 +137,33 @@ impl Settings {
         }
     }
 
-    pub fn absorb(&mut self) {
+    /// Returns the keys an applied map request holds whose writes became the user's (their effective value reverted).
+    pub fn absorb(&mut self) -> Vec<String> {
         let held = self
             .map
             .as_ref()
             .filter(|map| map.applied)
             .map(|map| &map.values);
+        let mut reverted = Vec::new();
         for (key, value) in &mut self.effective {
-            let key = key.as_str();
             if obj_get(&self.page, key).is_some() {
                 obj_set(&mut self.page, key, value.clone());
             } else if let Some(map_value) = held.and_then(|values| obj_get(values, key)) {
                 if *value != *map_value {
                     obj_set(&mut self.user, key, value.clone());
                     *value = map_value.clone();
+                    reverted.push(key.clone());
                 }
             } else {
                 obj_set(&mut self.user, key, value.clone());
             }
         }
+        reverted
+    }
+
+    /// The effective values as another holder of them (the page's own object) has them now, not yet absorbed.
+    pub fn set_effective(&mut self, effective: Object) {
+        self.effective = effective;
     }
 
     pub fn relayer(&mut self) -> Vec<String> {
@@ -156,6 +194,52 @@ impl Settings {
                 self.relayer()
             }
             _ => Vec::new(),
+        }
+    }
+
+    /// An embedder's settings: page values, notified as changes by hand.
+    pub fn set_page(&mut self, values: Object) -> Vec<String> {
+        for (key, value) in values {
+            if !self.configured.contains(&key) {
+                self.configured.push(key.clone());
+            }
+            obj_set(&mut self.page, &key, value);
+        }
+        self.relayer()
+    }
+
+    /// The page layer replaced by an embedder's settings.
+    pub fn replace_page(&mut self, values: Object) -> Vec<String> {
+        self.page = values.clone();
+        self.set_page(values)
+    }
+
+    pub fn is_configured(&self, key: &str) -> bool {
+        self.configured.iter().any(|k| k == key)
+    }
+
+    /// The user's own values back at the defaults (not saved until the next change).
+    pub fn reset_user(&mut self, wide: bool) {
+        self.user = defaults(wide);
+        self.compose();
+    }
+
+    /// An embedding frame's own parameter ("true" / "false") overrides the setting's truthiness (`value`) unless the
+    /// embedder's configuration set it.
+    pub fn frame_switch(
+        &self,
+        switch: FrameSwitch,
+        value: bool,
+        in_frame: bool,
+        param: Option<&str>,
+    ) -> bool {
+        if self.is_configured(switch.key()) || !in_frame {
+            return value;
+        }
+        match param {
+            Some("true") => true,
+            Some("false") => false,
+            _ => value,
         }
     }
 

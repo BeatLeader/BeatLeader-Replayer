@@ -1,11 +1,12 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_core::settings::Settings;
+use bsr_shell_core::volume::{delay_label, volume_label, volume_levels, VolumeKey};
 use egui::{pos2, vec2, Align2, Id, Rect, Sense};
 
 use crate::ui::format::finite;
 use crate::ui::style::{self, font, Weight};
-use crate::ui::widgets::{self, glass, pill, range, round_to_step, segmented, text_width};
-use crate::ui::{Action, Ui, View, VolumeKey};
+use crate::ui::widgets::{self, glass, pill, range, segmented, text_width};
+use crate::ui::{Action, Ui, View};
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
 pub enum Popover {
@@ -13,7 +14,6 @@ pub enum Popover {
     Volume,
 }
 
-const SPEED_PRESETS: [f64; 6] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
 const POPUP_GAP: f32 = 10.0;
 const BAR_BORDER: f32 = 1.0;
 
@@ -58,21 +58,14 @@ impl Ui {
         let pf = font(12.0, Weight::Regular);
         let mut presets = Vec::new();
         let (mut px, mut py) = (0.0f32, 0.0f32);
-        let mut values: Vec<(f64, Option<&'static str>)> =
-            SPEED_PRESETS.iter().map(|v| (*v, None)).collect();
-        if let Some((m, v)) = view.modifier_speed {
-            values.push((v, Some(m)));
-        }
-        values.sort_by(|a, b| a.0.total_cmp(&b.0));
         let pfb = font(12.0, Weight::Bold);
-        for (v, modifier) in values {
-            let label = modifier.map_or_else(|| format!("{v}x"), str::to_owned);
-            let bw = text_width(ui, &label, if modifier.is_some() { &pfb } else { &pf }) + 18.0;
+        for preset in &view.speed_presets {
+            let bw = text_width(ui, &preset.label, if preset.modifier { &pfb } else { &pf }) + 18.0;
             if px > 0.0 && px + bw > w - 24.0 {
                 px = 0.0;
                 py += 26.0;
             }
-            presets.push((v, label, px, py, bw, modifier));
+            presets.push((preset, px, py, bw));
             px += bw + 4.0;
         }
         let h = match which {
@@ -101,12 +94,10 @@ impl Ui {
                             tf,
                             style::TEXT,
                         );
-                        let m = crate::app::speed::speed_modifier(view.speed)
-                            .map_or(String::new(), |m| format!(" ({})", m.0));
                         ui.painter().text(
                             pos2(inner.right() - 4.0, inner.top() + 10.0),
                             Align2::RIGHT_CENTER,
-                            format!("{}x{m}", round_to_step(view.speed, 0.0001)),
+                            &view.speed_texts.label,
                             font(13.0, Weight::Regular),
                             style::DIM,
                         );
@@ -125,13 +116,14 @@ impl Ui {
                         ) {
                             actions.push(Action::Speed(v));
                         }
-                        for (v, label, px, py, bw, modifier) in &presets {
+                        for (preset, px, py, bw) in &presets {
                             let br = Rect::from_min_size(
                                 pos2(inner.left() + px, sr.bottom() + 8.0 + py),
                                 vec2(*bw, 22.0),
                             );
-                            let on = (view.speed - v).abs() < 1e-4;
-                            let r = if modifier.is_some() {
+                            let label = &preset.label;
+                            let on = (view.speed - preset.value).abs() < 1e-4;
+                            let r = if preset.modifier {
                                 widgets::pill_bold(
                                     ui,
                                     br,
@@ -150,14 +142,10 @@ impl Ui {
                                     12.0,
                                 )
                             };
-                            let r = r.on_hover_text(if modifier.is_some() {
-                                format!("The replay's {label} modifier ({v}x)")
-                            } else {
-                                format!("{v}x")
-                            });
+                            let r = r.on_hover_text(preset.title());
                             widgets::probe(ui, || format!("preset:{label}"), br, Some(on));
                             if r.clicked() {
-                                actions.push(Action::Speed(*v));
+                                actions.push(Action::Speed(preset.value));
                             }
                         }
                     }
@@ -188,7 +176,7 @@ impl Ui {
                             actions.push(Action::Set("volumeMixed".into(), Json::Bool(i == 1)));
                         }
                         let mut y = inner.top() + 34.0;
-                        let v = bsr_shell_play::settings_apply::volume_levels(s);
+                        let v = volume_levels(s);
                         let mut volume_row = |ui: &mut egui::Ui,
                                               id: &str,
                                               label: &str,
@@ -223,7 +211,6 @@ impl Ui {
                             );
                             range(ui, slider, Id::unique(id), value, min, max, step)
                         };
-                        let pct = |v: f64| format!("{}%", (v * 100.0).round());
                         if let Some(x) = volume_row(
                             ui,
                             "master",
@@ -232,7 +219,7 @@ impl Ui {
                             0.0,
                             1.0,
                             0.005,
-                            pct(v.master),
+                            volume_label(v.master),
                         ) {
                             actions.push(Action::Volume(VolumeKey::Master, x));
                         }
@@ -245,7 +232,7 @@ impl Ui {
                                 0.0,
                                 1.0,
                                 0.005,
-                                pct(v.music),
+                                volume_label(v.music),
                             ) {
                                 actions.push(Action::Volume(VolumeKey::Music, x));
                             }
@@ -263,7 +250,7 @@ impl Ui {
                                 0.0,
                                 1.0,
                                 0.005,
-                                pct(v.hits),
+                                volume_label(v.hits),
                             ) {
                                 if !held {
                                     actions.push(Action::Volume(VolumeKey::HitSounds, x));
@@ -278,7 +265,7 @@ impl Ui {
                                 -1.0,
                                 1.0,
                                 0.01,
-                                format!("{delay:.2}s"),
+                                delay_label(delay),
                             ) {
                                 actions.push(Action::Set("soundDelay".into(), Json::Num(v)));
                             }

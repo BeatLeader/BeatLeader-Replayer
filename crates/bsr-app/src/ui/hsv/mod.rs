@@ -14,8 +14,9 @@ use std::collections::HashMap;
 use bsr_shell_core::json::Json;
 use bsr_shell_core::settings::Settings;
 use bsr_shell_hud::hsvedit as e;
+use bsr_shell_hud::hsvedit::choice::{self, Place};
 
-use crate::app::hsv::{ServerView, SERVER_PREFIX};
+use crate::app::hsv::ServerView;
 use crate::ui::hsvpreview::Preview;
 
 const BAD_TYPES: [(&str, &str); 4] = [
@@ -24,8 +25,6 @@ const BAD_TYPES: [(&str, &str); 4] = [
     ("WrongColor", "Wrong saber"),
     ("Bomb", "Bomb hit"),
 ];
-const NAME_MAX_CHARS: usize = 64;
-const DEFAULT_NEW_NAME: &str = "My config";
 
 #[derive(Clone, Copy, Default, PartialEq, Eq)]
 enum EditorTab {
@@ -122,48 +121,29 @@ struct ConfigEntry {
 }
 
 fn entry(s: &Settings, server: &ServerView, id: &str) -> Option<ConfigEntry> {
-    if let Some(b) = e::BUILTINS.iter().find(|b| b.id() == id) {
-        return Some(ConfigEntry {
-            id: id.to_owned(),
-            name: b.name.to_owned(),
-            kind: b.kind(),
-            json: e::builtin_json(id),
-            editable: false,
-            server: false,
-        });
-    }
-    if let Some(sid) = id.strip_prefix(SERVER_PREFIX) {
-        let info = server.info(sid)?;
-        return Some(ConfigEntry {
-            id: id.to_owned(),
-            name: info.name.clone(),
-            kind: "hsv",
-            json: server.configs.get(sid).cloned(),
-            editable: true,
-            server: true,
-        });
-    }
-    let l = id.strip_prefix("local:")?;
-    let item = s
-        .get("hitScoreConfigs")?
-        .as_array()?
-        .iter()
-        .find(|x| x.get("id").map(Json::to_js_string).as_deref() == Some(l))?
-        .clone();
+    let local = s
+        .get("hitScoreConfigs")
+        .and_then(Json::as_array)
+        .unwrap_or(&[]);
+    let list: Vec<choice::ServerConfig> = server.list.iter().flatten().map(|c| c.row()).collect();
+    let found = choice::entry_of(id, local, &list)?;
+    let json = match found.place {
+        Place::Builtin(builtin) => e::builtin_json(builtin.id()),
+        Place::Local(i) => local[i].get("config").cloned(),
+        Place::Server(i) => server.configs.get(&list[i].id).cloned(),
+    };
     Some(ConfigEntry {
-        id: id.to_owned(),
-        name: item.get("name").map(Json::to_js_string).unwrap_or_default(),
-        kind: "hsv",
-        json: item.get("config").cloned(),
-        editable: true,
-        server: false,
+        id: found.id,
+        name: found.name,
+        kind: found.kind.as_str(),
+        json,
+        editable: found.editable,
+        server: matches!(found.place, Place::Server(_)),
     })
 }
 
 impl HsvUi {
     fn selected(s: &Settings) -> String {
-        s.get("hitScoreConfig")
-            .filter(|v| v.truthy())
-            .map_or_else(|| "master".to_owned(), Json::to_js_string)
+        choice::selected_id(s.get("hitScoreConfig"))
     }
 }

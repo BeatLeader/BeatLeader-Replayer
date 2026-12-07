@@ -1,18 +1,24 @@
-"""Static dev server for web/ (no caching, wasm MIME, byte ranges). python tools/serve.py [--port 3020]
-Writes its PID to tools/serve.pid (--pid <file>: elsewhere). --cache: web/pkg/ cacheable for an hour (V8 keeps its
-compiled wasm only for a cacheable response). --log <file>: every request as JSON lines (appended): "start", a proxied
-request's upstream answer "up", then "end" / "error" / "abort", with the request id, the client's port and ms since
-start, to tell a request never sent (queued in the browser) from one waiting upstream or sending.
+"""Dev server: web/'s files (no caching, wasm MIME, byte ranges) and the page from SvelteKit's dev server (`npm run dev`
+in site/), which serves the page's modules (site/src/app/, the islands) as sources. python tools/serve.py [--port 3020]
+Writes its PID to tools/serve.pid (--pid <file>: elsewhere). --cache: the wasm packages (/src/app/pkg*/) cacheable for
+an hour (V8 keeps its compiled wasm only for a cacheable response). --log <file>: every request as JSON lines
+(appended): "start", a proxied request's upstream answer "up", then "end" / "error" / "abort", with the request id, the
+client's port and ms since start, to tell a request never sent (queued in the browser) from one waiting upstream or
+sending.
 
 Routes:
   /catalog/...          D:\\bsq-perf\\pcref\\webparity (replay catalog: maps, replays), read-only
-  /data/<stem>.<hash>.<ext>  web/data.js's content-hashed names: web/envs/<stem>.bsenv.gz, web/objects.bsobj.gz,
-                        web/gameclips.bssfx.gz or an extension module web/ext/<stem>.wasm, only while its SHA-256 starts with <hash> (else 404: web/data.js is stale);
+  /data/<stem>.<hash>.<ext>  shared/data.json's content-hashed names: web/envs/<stem>.bsenv.gz, web/objects.bsobj.gz,
+                        web/gameclips.bssfx.gz or an extension module web/ext/<stem>.wasm, only while its SHA-256 starts with <hash> (else 404: shared/data.json is stale);
                         a file this checkout lacks (the game-derived data is not in the repository) is streamed from
                         cdn.envs.beatleader.com
   /proxy/<host>/<path>  GET / HEAD forwarded to https://<host>/<path> for BeatLeader / BeatSaver hosts and totalbs.dev
                         only (they send no CORS headers to localhost), Range passed through; no cookies, credentials
                         or bodies.
+  / and any path web/ has no file for
+                        the page's SvelteKit dev server: started on a free port for this server's lifetime (site/'s
+                        packages installed: npm ci in site/), or --page <url>: one already running (npm run dev in
+                        site/: http://127.0.0.1:5173)
 """
 import argparse
 import functools
@@ -23,6 +29,8 @@ import itertools
 import json
 import os
 import re
+import socket
+import subprocess
 import threading
 import time
 import urllib.parse
@@ -30,11 +38,15 @@ import urllib.request
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 WEB = os.path.normpath(os.path.join(HERE, "..", "web"))
+SITE = os.path.normpath(os.path.join(HERE, "..", "site"))
 CATALOG = os.path.normpath("D:/bsq-perf/pcref/webparity")
 FIXTURES = os.path.join(HERE, "fixtures")
 
 PROXY_HOSTS = re.compile(r"^([a-z0-9-]+\.)*(beatleader\.(com|xyz|net|pro)|beatsaver\.com|totalbs\.dev)$")
 PROXY_PASS_HEADERS = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified")
+HOP_BY_HOP = {"connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te", "trailer"}
+# this server sets its own
+PAGE_DROP_HEADERS = HOP_BY_HOP | {"cache-control", "access-control-allow-origin", "date", "server"}
 RANGE = re.compile(r"^bytes=(\d*)-(\d*)$")
 DATA_NAME = re.compile(r"^([A-Za-z0-9_-]+)\.([0-9a-f]{12})\.(bsenv\.gz|bsobj\.gz|bssfx\.gz|wasm)$")
 DATA_CDN = "https://cdn.envs.beatleader.com/"
@@ -85,7 +97,7 @@ def data_file(name):
         with _data_lock:
             _data_hashes[key] = full
     if not full.startswith(digest):
-        print(f"/data/{name}: {path} hashes to {full[:12]} (web/data.js is stale: run python tools/data_manifest.py)",
+        print(f"/data/{name}: {path} hashes to {full[:12]} (shared/data.json is stale: run python tools/data_manifest.py)",
               flush=True)
         return None
     return path
@@ -143,6 +155,24 @@ def log_event(**fields):
         _log_file.flush()
 
 
+def start_page_server():
+    """site/'s dev server on a free port, stopping when this process ends; None when site/'s packages are missing."""
+    vite = os.path.join(SITE, "node_modules", "vite", "bin", "vite.js")
+    if not os.path.exists(vite):
+        print("the page needs site/'s packages: npm ci in site/", flush=True)
+        return None
+    with socket.socket() as s:
+        s.bind(("127.0.0.1", 0))
+        port = s.getsockname()[1]
+    subprocess.Popen(
+        ["node", vite, "dev", "--port", str(port)],
+        cwd=SITE,
+        env={**os.environ, "BSR_PARENT_PID": str(os.getpid())},
+        creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
+    )
+    return f"http://127.0.0.1:{port}"
+
+
 def release(conn, response, complete):
     """Returns a connection whose response was read to its end to the pool; closes it otherwise."""
     if complete and not response.will_close:
@@ -186,7 +216,7 @@ class Handler(http.server.SimpleHTTPRequestHandler):
     cache_pkg = False
 
     def end_headers(self):
-        cacheable = self.cache_pkg and self.path.split("?", 1)[0].startswith("/pkg")
+        cacheable = self.cache_pkg and self.path.split("?", 1)[0].startswith("/src/app/pkg")
         self.send_header("Cache-Control", "max-age=3600" if cacheable else "no-store")
         self.send_header("Access-Control-Allow-Origin", "*")
         self.send_header("Access-Control-Expose-Headers", "Content-Range, Content-Length")
@@ -286,13 +316,69 @@ class Handler(http.server.SimpleHTTPRequestHandler):
             print(f"/data/: {os.path.relpath(path, WEB)} is not here: missing game data comes from {DATA_CDN}", flush=True)
         return DATA_CDN + name
 
+    page_server = None
+    # a dev server this process started gets this long to come up
+    page_server_until = 0.0
+
+    def for_page(self):
+        p = urllib.parse.urlsplit(self.path).path
+        if p == "/":
+            return True
+        if p.startswith(("/data/", "/catalog/", "/fixtures/", "/proxy/")):
+            return False
+        return not os.path.exists(self.translate_path(self.path))
+
     def serve(self, head):
         target = self.proxy_target()
         if target is None:
             target = self.data_fallback()
-        if target is None:
-            return super().do_HEAD() if head else super().do_GET()
-        self.proxy(target, head=head)
+        if target is not None:
+            self.proxy(target, head=head)
+        elif self.for_page():
+            self.forward_to_page(head)
+        else:
+            super().do_HEAD() if head else super().do_GET()
+
+    def forward_to_page(self, head):
+        if self.page_server is None:
+            self.send_error(502, "the page needs site/'s packages: npm ci in site/")
+            return
+        u = urllib.parse.urlsplit(self.page_server)
+        # Host kept: the page's links name this server
+        headers = {k: v for k, v in self.headers.items() if k.lower() not in HOP_BY_HOP}
+        asked = time.perf_counter()
+        while True:
+            conn = http.client.HTTPConnection(u.hostname, u.port or 80, timeout=60)
+            try:
+                conn.request("HEAD" if head else "GET", self.path, headers=headers)
+                response = conn.getresponse()
+                break
+            except ConnectionRefusedError as e:
+                conn.close()
+                if time.monotonic() < self.page_server_until:
+                    time.sleep(0.25)
+                    continue
+                error = e
+            except OSError as e:
+                conn.close()
+                error = e
+            log_event(ev="up", id=self._rid, err=repr(error)[:200], ms=round((time.perf_counter() - asked) * 1000, 1))
+            self.send_error(502, f"the page's server {self.page_server} does not answer")
+            return
+        log_event(ev="up", id=self._rid, st=response.status, ms=round((time.perf_counter() - asked) * 1000, 1), len=response.getheader("Content-Length"))
+        self.send_response(response.status)
+        for name, value in response.getheaders():
+            if name.lower() not in PAGE_DROP_HEADERS:
+                self.send_header(name, value)
+        self.end_headers()
+        try:
+            while not head and (chunk := response.read1(64 * 1024)):
+                self.wfile.write(chunk)
+                self._sent += len(chunk)
+        except (BrokenPipeError, ConnectionResetError, ConnectionAbortedError) as e:
+            log_event(ev="abort", id=self._rid, b=self._sent, err=type(e).__name__)
+        finally:
+            conn.close()
 
     def proxy(self, target, head):
         if target is False:
@@ -356,8 +442,14 @@ if __name__ == "__main__":
     ap.add_argument("--pid", default=os.path.join(HERE, "serve.pid"))
     ap.add_argument("--cache", action="store_true")
     ap.add_argument("--log", default=None)
+    ap.add_argument("--page", default=None)
     a = ap.parse_args()
     Handler.cache_pkg = a.cache
+    if a.page:
+        Handler.page_server = a.page
+    else:
+        Handler.page_server = start_page_server()
+        Handler.page_server_until = time.monotonic() + 60
     if a.log:
         _log_file = open(a.log, "a", encoding="utf-8")
     open(a.pid, "w").write(str(os.getpid()))

@@ -9,6 +9,7 @@ pub mod viewer;
 
 use bsr_engine::{Gpu, Renderer};
 use bsr_format::bsor::{self, CustomDataEntry, Frame, FrameReader, FramesLayout, Replay, ReplayInfo, ReplaySections};
+use bsr_format::mirror;
 use bsr_format::package::{LoadError, LoadedMap, MapFiles};
 use bsr_format::zip::{ZipEntry, ZipStream};
 use bsr_game::lights::GraphicsQuality;
@@ -582,14 +583,6 @@ fn info_json(info: &ReplayInfo, layout: Option<&FramesLayout>) -> serde_json::Va
         "framesAt": layout.map(|l| l.frames_at), "frameCount": layout.map(|l| l.frame_count),
         "framesEnd": layout.map(|l| l.frames_end),
     })
-}
-
-/// BeatLeader's map folder mirror: the characteristic and difficulty names in the mirror's casing.
-const MIRROR_CHARACTERISTICS: [&str; 8] = ["Standard", "OneSaber", "NoArrows", "90Degree", "360Degree", "Lightshow", "Lawless", "Legacy"];
-const MIRROR_DIFFICULTIES: [&str; 5] = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"];
-
-fn mirror_name(names: &[&str], name: &str) -> String {
-    names.iter().find(|n| n.eq_ignore_ascii_case(name)).map_or_else(|| name.to_owned(), |n| (*n).to_owned())
 }
 
 /// The page's jump setting: 0 = the replay's recorded jump, 1 = the game's Dynamic with the start beat offset `value`,
@@ -2763,14 +2756,7 @@ impl Player {
         inc.map.insert(ZipEntry { name: "Info.dat".into(), data: bytes.to_vec(), crc_ok: true });
         let needed = inc.map.needed_files(&inc.mode, &inc.difficulty).ok_or_else(|| Error::new("no info"))?.map_err(to_err)?;
         let info = inc.map.info().unwrap().map_err(to_err)?;
-        let base = format!("{}/{}", mirror_name(&MIRROR_CHARACTERISTICS, &needed.characteristic), mirror_name(&MIRROR_DIFFICULTIES, &needed.difficulty));
-        let mut files = vec![json!([needed.beatmap, format!("{base}.dat")])];
-        if let Some(l) = &needed.lightshow {
-            files.push(json!([l, format!("{base}.lightshow.dat")]));
-        }
-        if let Some(a) = &needed.audio_data {
-            files.push(json!([a, "audiodata.dat"]));
-        }
+        let files: Vec<_> = mirror::files(&needed).into_iter().map(|f| json!([f.name, f.path])).collect();
         let env = info
             .find_difficulty(&inc.mode, &inc.difficulty)
             .map(|(set, diff)| environment_scene(&info, &set.characteristic, diff.environment_name_idx))

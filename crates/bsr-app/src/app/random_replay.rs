@@ -2,80 +2,41 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use bsr_shell_core::json::Json;
-use serde::Deserialize;
-use serde_json::{json, Value};
+use bsr_shell_play::ending::{self, Countdown, RandomScore};
+use serde_json::json;
 
 use super::{image_host_allowed, App};
 use crate::app::setting_keys as keys;
 use crate::load::Source;
-use crate::net::{json, Cache, Reply};
+use crate::net::{Cache, Reply};
 use crate::ui::RandomAction;
 
-const COUNTDOWN_SECONDS: f64 = 10.0;
 const RETRY_AFTER_SECONDS: u64 = 10;
-const EVERYONE: &str = "general";
 
-/// The randomScoreSource setting's API names.
-fn api_source(setting: &str) -> &'static str {
-    match setting {
-        "friends" => "friends",
-        "me" => "self",
-        _ => EVERYONE,
-    }
-}
-
-fn random_url(source: &str) -> String {
-    format!(
-        "{}/score/random?scoreSource={source}",
-        bsr_shell_core::sources::api_url("replayx.beatleader.com")
+fn random_url(fallback: bool, setting: Option<&str>) -> String {
+    let source = if fallback {
+        ending::EVERYONE
+    } else {
+        ending::random_source(setting)
+    };
+    ending::random_score_url(
+        bsr_shell_core::sources::api_url("replayx.beatleader.com"),
+        source,
     )
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct RandomScore {
-    #[serde(deserialize_with = "json::present")]
-    id: Option<Value>,
-    #[serde(deserialize_with = "json::object")]
-    song: RandomSong,
-    #[serde(deserialize_with = "json::object")]
-    player: RandomPlayer,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct RandomSong {
-    #[serde(deserialize_with = "json::string")]
-    name: String,
-    #[serde(deserialize_with = "json::string")]
-    cover: String,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct RandomPlayer {
-    #[serde(deserialize_with = "json::string")]
-    name: String,
-}
-
-impl RandomScore {
-    fn has_id(&self) -> bool {
-        self.id.as_ref().is_some_and(|id| !id.is_null())
-    }
-
-    fn id_text(&self) -> Option<String> {
-        self.id.as_ref().and_then(json::id_of)
-    }
 }
 
 #[derive(Default)]
 pub(super) struct Random {
     score: Option<RandomScore>,
-    /// The request and the source it asked; a failing source falls back to everyone.
-    request: Option<(u64, &'static str)>,
+    /// The request and whether it is everyone's after the source failed.
+    request: Option<(u64, bool)>,
     cover_request: Option<u64>,
     cover: Option<Arc<Vec<u8>>>,
-    countdown_since: Option<Instant>,
+    countdown: Countdown,
+    /// The countdown's start and the seconds it ticked.
+    countdown_since: Option<(Instant, u32)>,
+    /// The box shows.
+    shown: bool,
     /// Until the next load.
     canceled: bool,
     failed_at: Option<Instant>,
@@ -88,72 +49,90 @@ pub struct RandomView {
     pub player: String,
     pub song: String,
     pub cover: Option<Arc<Vec<u8>>>,
-    /// Whole seconds left.
-    pub seconds: u32,
+    /// "Next in 9 sec...".
+    pub countdown: String,
 }
 
 impl App {
+    fn stop_countdown(&mut self) {
+        self.random.countdown.stop();
+        self.random.countdown_since = None;
+        self.random.shown = false;
+    }
+
     /// A replay's end (not looping, not the map view) shows a random score with a countdown.
     pub(super) fn tick_random(&mut self) {
         let t = self.ui_time;
         let duration = self.duration();
-        let replay = self.load.as_ref().is_some_and(|l| {
+        let loaded = self.load.as_ref().is_some_and(|l| {
             l.loader.session.is_some()
                 && !l.loader.is_preview()
                 && l.map_view.is_none()
                 && l.live.is_none()
         });
-        let at_end = replay && duration > 0.0 && (t - duration).abs() < 0.1;
-        // A playlist plays its own next replay.
-        let on = !self.random.canceled
-            && !self.playlist.active
-            && self.settings.truthy(keys::AUTOPLAY_RANDOM_SCORE)
-            && !self.settings.truthy(keys::LOOP_REPLAYS)
-            && self.opts.held.is_none()
-            && at_end;
-        if !on {
-            self.random.countdown_since = None;
+        let due = ending::random_due(
+            loaded,
+            t,
+            duration,
+            self.settings.truthy(keys::AUTOPLAY_RANDOM_SCORE),
+            self.settings.truthy(keys::LOOP_REPLAYS),
+            self.random.canceled,
+            self.playlist.active,
+        ) && self.opts.held.is_none();
+        if !due {
+            if self.random.shown {
+                self.stop_countdown();
+            }
             return;
         }
-        match &self.random.score {
-            None => {
-                let waiting = self
-                    .random
-                    .failed_at
-                    .is_some_and(|f| f.elapsed().as_secs() < RETRY_AFTER_SECONDS);
-                if self.random.request.is_none() && !waiting {
-                    self.request_random();
-                }
+        if self.random.score.is_none() {
+            let waiting = self
+                .random
+                .failed_at
+                .is_some_and(|f| f.elapsed().as_secs() < RETRY_AFTER_SECONDS);
+            if self.random.request.is_none() && !waiting {
+                self.request_random(false);
             }
-            Some(score) => {
-                let since = *self.random.countdown_since.get_or_insert_with(Instant::now);
-                if since.elapsed().as_secs_f64() >= COUNTDOWN_SECONDS {
-                    let id = score.id_text().unwrap_or_default();
-                    self.play_random(id, false);
-                }
+            return;
+        }
+        self.random.shown = true;
+        if !self.random.countdown.running() {
+            self.random.countdown.start();
+            self.random.countdown_since = Some((Instant::now(), 0));
+        }
+        // A tick per second passed, as the page's 1 s interval.
+        while let Some((since, ticks)) = self.random.countdown_since {
+            if since.elapsed().as_secs_f64() < f64::from(ticks + 1) {
+                break;
+            }
+            self.random.countdown_since = Some((since, ticks + 1));
+            if self.random.countdown.tick() {
+                let id = self.random.score.as_ref().map(|s| s.id.clone());
+                self.play_random(id.unwrap_or_default(), false);
+                break;
             }
         }
     }
 
-    fn request_random(&mut self) {
+    fn request_random(&mut self, fallback: bool) {
         let setting = self
             .settings
             .get(keys::RANDOM_SCORE_SOURCE)
             .and_then(Json::as_str)
-            .unwrap_or("all");
-        self.request_random_from(api_source(setting));
-    }
-
-    fn request_random_from(&mut self, source: &'static str) {
-        let id = self.net.get(&random_url(source), Cache::None, false);
-        self.random.request = Some((id, source));
+            .map(str::to_owned);
+        let id = self.net.get(
+            &random_url(fallback, setting.as_deref()),
+            Cache::None,
+            false,
+        );
+        self.random.request = Some((id, fallback));
     }
 
     /// `picked`: the viewer chose it (the watch counts), not a countdown or the start page's Random replay.
     fn play_random(&mut self, id: String, picked: bool) {
         self.random.score = None;
-        self.random.countdown_since = None;
         self.random.cover = None;
+        self.stop_countdown();
         if id.is_empty() {
             return;
         }
@@ -170,29 +149,31 @@ impl App {
     }
 
     pub(super) fn random_reply(&mut self, reply: &Reply) -> bool {
-        if let Some((_, source)) = self.random.request.filter(|(id, _)| *id == reply.id) {
+        if let Some((_, fallback)) = self.random.request.filter(|(id, _)| *id == reply.id) {
             self.random.request = None;
-            let score = reply
+            let text = reply
                 .result
                 .as_ref()
                 .ok()
-                .and_then(|bytes| json::parse::<RandomScore>(bytes))
-                .filter(RandomScore::has_id);
-            if score.is_none() && source != EVERYONE {
-                self.request_random_from(EVERYONE);
+                .and_then(|bytes| std::str::from_utf8(bytes).ok())
+                .filter(|text| bsr_shell_core::json::parse(text).is_ok());
+            // A failing source (an error or no JSON) asks everyone's once.
+            if text.is_none() && !fallback {
+                self.request_random(true);
                 return true;
             }
-            match score {
+            match text.and_then(RandomScore::parse) {
                 Some(score) => {
                     if std::mem::take(&mut self.random.play_at_once) {
-                        self.play_random(score.id_text().unwrap_or_default(), false);
+                        self.play_random(score.id, false);
                         return true;
                     }
-                    if image_host_allowed(&score.song.cover) {
+                    if image_host_allowed(&score.cover) {
                         self.random.cover_request =
-                            Some(self.net.get(&score.song.cover, Cache::Immutable, false));
+                            Some(self.net.get(&score.cover, Cache::Immutable, false));
                     }
                     self.random.score = Some(score);
+                    self.random.shown = true;
                 }
                 None => {
                     self.random.play_at_once = false;
@@ -210,42 +191,42 @@ impl App {
     }
 
     pub(super) fn random_view(&self) -> Option<RandomView> {
-        let since = self.random.countdown_since?;
-        let score = self.random.score.as_ref()?;
+        let score = self.random.score.as_ref().filter(|_| self.random.shown)?;
         Some(RandomView {
-            player: score.player.name.clone(),
-            song: score.song.name.clone(),
+            player: score.player.clone(),
+            song: score.song.clone(),
             cover: self.random.cover.clone(),
-            seconds: (COUNTDOWN_SECONDS - since.elapsed().as_secs_f64())
-                .ceil()
-                .max(1.0) as u32,
+            countdown: self.random.countdown.text.clone(),
         })
     }
 
     pub fn random_action(&mut self, action: RandomAction) {
         match action {
             RandomAction::Start => {
-                let id = self.random.score.as_ref().and_then(RandomScore::id_text);
+                let id = self.random.score.as_ref().map(|s| s.id.clone());
                 if let Some(id) = id {
                     self.play_random(id, false);
-                } else if self.random.request.is_none() {
-                    self.random.play_at_once = true;
-                    self.request_random();
                 } else {
                     self.random.play_at_once = true;
+                    if self.random.request.is_none() {
+                        self.request_random(false);
+                    }
                 }
             }
             RandomAction::Cancel => {
                 self.random.canceled = true;
-                self.random.countdown_since = None;
+                self.stop_countdown();
             }
             RandomAction::Reroll => {
                 self.random.score = None;
-                self.random.countdown_since = None;
                 self.random.cover = None;
+                self.random.countdown.restart_seconds();
+                if self.random.request.is_none() {
+                    self.request_random(false);
+                }
             }
             RandomAction::Play => {
-                let id = self.random.score.as_ref().and_then(RandomScore::id_text);
+                let id = self.random.score.as_ref().map(|s| s.id.clone());
                 if let Some(id) = id {
                     self.play_random(id, true);
                 }
@@ -258,18 +239,13 @@ impl App {
 mod tests {
     #[test]
     fn sources_as_the_page_names_them() {
-        for (setting, api) in [
-            ("all", "general"),
-            ("friends", "friends"),
-            ("me", "self"),
-            ("", "general"),
-            ("x", "general"),
-        ] {
-            assert_eq!(super::api_source(setting), api, "{setting:?}");
-        }
         assert_eq!(
-            super::random_url("self"),
+            super::random_url(false, Some("me")),
             "https://api.beatleader.com/score/random?scoreSource=self"
+        );
+        assert_eq!(
+            super::random_url(true, Some("friends")),
+            "https://api.beatleader.com/score/random?scoreSource=general"
         );
     }
 }

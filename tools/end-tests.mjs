@@ -1,9 +1,11 @@
-// Tests of the end of a replay in web/extras.js: the Pauser (finish, or loop with seek(0), at the song's end or the
-// recorded fail) and the RandomReplay (another random score after a 10 s countdown), on fake timers and a fake page.
-// No path restarts the same replay unless Loop is on.
-//   node tools/end-tests.mjs [path to an extras.js]   (default web/extras.js)
+// Tests of the end of a replay in site/src/app/extras.ts: the Pauser (finish, or loop with seek(0), at the song's end
+// or the recorded fail) and the RandomReplay (another random score after a 10 s countdown), on fake timers and a fake
+// page. No path restarts the same replay unless Loop is on.
+//   node tools/end-tests.mjs [path to an extras.ts]   (default site/src/app/extras.ts)
+import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {bootFrom} from './boot-pkg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let passed = 0;
@@ -59,13 +61,18 @@ let randomRequests = 0;
 globalThis.fetch = url => {
 	if (/\/score\/random/.test(String(url))) {
 		randomRequests++;
-		return Promise.resolve({ok: true, json: () => Promise.resolve(RANDOM)});
+		return Promise.resolve({ok: true, json: () => Promise.resolve(RANDOM), text: () => Promise.resolve(JSON.stringify(RANDOM))});
 	}
 	return Promise.resolve({ok: false, status: 401, json: () => Promise.resolve(null)});
 };
 
-const file = path.resolve(process.argv[2] || path.join(HERE, '..', 'web', 'extras.js'));
-const {Pauser, RandomReplay} = await import(pathToFileURL(file).href);
+const file = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src', 'app', 'extras.ts'));
+bootFrom(path.dirname(file));
+// the engine package extras.ts runs its rules in, started as early.ts starts it
+const pkg = path.join(path.dirname(file), 'pkg');
+const engine = await import(pathToFileURL(path.join(pkg, 'bsr_web.js')).href);
+engine.initSync({module: fs.readFileSync(path.join(pkg, 'bsr_web_bg.wasm'))});
+const {Pauser, RandomReplay, randomReplayView} = await import(pathToFileURL(file).href);
 
 // the page's defaults: Loop off, random replay at the end on
 function settings(values = {}) {
@@ -98,6 +105,7 @@ async function page({values = {}, duration = 157.882, from = 150, failTime = 0, 
 	const r = replay(duration, from, {failTime});
 	const pauser = new Pauser(s, r.actions);
 	const opened = [];
+	const view = randomReplayView();
 	const random = new RandomReplay(s, {
 		openScore: (id, countWatch) => opened.push({id, countWatch, at: now}),
 		loaded: () => loaded,
@@ -105,9 +113,9 @@ async function page({values = {}, duration = 157.882, from = 150, failTime = 0, 
 		currentTime: () => (r.finished ? Math.min(r.currentTime(), duration) : r.currentTime()),
 		duration: () => duration,
 		playlistActive: () => false,
-	});
+	}, view);
 	await flush();
-	return {s, r, pauser, random, opened, box: () => elements.randomReplay.style.display, next: () => elements.randomReplayNext.textContent};
+	return {s, r, pauser, random, opened, box: () => (view.shown ? 'flex' : 'none'), next: () => view.countdown};
 }
 
 {
@@ -144,7 +152,7 @@ async function page({values = {}, duration = 157.882, from = 150, failTime = 0, 
 {
 	const p = await page();
 	await advance(9000);
-	elements.randomReplayCancel.onclick();
+	p.random.cancel();
 	await advance(30000);
 	check('4 canceled: nothing opened', p.opened.length === 0, JSON.stringify(p.opened));
 	check('4 canceled: the box hidden', p.box() === 'none', p.box());

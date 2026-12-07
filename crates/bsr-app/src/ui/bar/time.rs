@@ -4,7 +4,10 @@ use bsr_shell_core::settings::Settings;
 use egui::{pos2, Galley};
 
 use super::BarRow;
-use crate::ui::format::{beats_shown, format_beat, format_seconds};
+use bsr_shell_play::mapview::format_beat;
+use bsr_shell_play::timeline::{duration_text, format_seconds};
+
+use crate::ui::format::beats_shown;
 use crate::ui::style::{self, font, Weight};
 use crate::ui::View;
 
@@ -19,13 +22,9 @@ impl TimeText {
         let f = font(if row.narrow520 { 12.0 } else { 13.0 }, Weight::Regular);
         let painter = ui.painter();
         let mut parts =
-            vec![painter.layout_no_wrap(format_seconds(view.time), f.clone(), style::TEXT)];
+            vec![painter.layout_no_wrap(format_seconds(view.time, false), f.clone(), style::TEXT)];
         if !row.narrow400 {
-            let total = if view.duration > 0.0 {
-                format_seconds(view.duration)
-            } else {
-                "-:--".into()
-            };
+            let total = duration_text(view.duration);
             parts.push(painter.layout_no_wrap(format!(" / {total}"), f.clone(), style::DIM));
         }
         if let (true, Some(timing)) = (

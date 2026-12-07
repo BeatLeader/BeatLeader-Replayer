@@ -1,10 +1,14 @@
 //! BSOR replays (BeatLeader's open replay format): magic, version byte 1, then sections (a type byte and its
 //! content, no length). Little-endian; strings are an i32 byte length and UTF-8.
 //!
-//! [`decode`] reads a whole file, [`BsorStream`] one pushed in chunks. [`decode_head`], [`FrameReader`] and
+//! [`decode`] reads a whole file, [`BsorStream`] one pushed in chunks, [`encode`] writes one. [`decode_head`], [`FrameReader`] and
 //! [`decode_tail`] serve range-request streaming (head and tail fetched first, the frames streamed in between).
 
 use std::fmt;
+
+mod write;
+
+pub use write::{encode, encode_frames, encode_heights, encode_info, encode_notes};
 
 pub const MAGIC: i32 = 0x442d_3d69;
 pub const FRAME_SIZE: usize = 92;

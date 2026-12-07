@@ -9,8 +9,11 @@ use bsr_shell_core::json::Json;
 use bsr_shell_core::query::LightshowMode;
 use bsr_shell_core::settings::Settings;
 use bsr_shell_hud::atlas::Atlas;
-use bsr_shell_hud::hit_scores::{self, FrameInputs, HitScores};
+use bsr_shell_hud::hit_scores::{FrameInputs, HitScores, Look};
 use bsr_shell_hud::hsv::Config;
+use bsr_shell_hud::hsvedit::choice::{self, Playing, Plays};
+
+use crate::app::setting_keys as keys;
 use bsr_shell_hud::hud::{Hud, HudSettings, HudUi};
 
 pub(crate) use self::assets::{HUD_FONT_JSON, HUD_FONT_PNG, SPRITES, TMP_FONT_JSON, TMP_FONT_PNG};
@@ -23,8 +26,43 @@ pub(crate) fn lightshow_only(settings: &Settings) -> bool {
     LightshowMode::of_setting(mode).is_lightshow_only()
 }
 
-/// (BeatLeader id, the config once fetched).
-pub(crate) type RemoteConfig = Option<(String, Option<Config>)>;
+/// (BeatLeader id, its name and config once fetched and usable).
+pub(crate) type RemoteConfig = Option<(String, Option<(String, Config)>)>;
+
+/// What plays and the line saying so: `remote` the link's and the replay player's configs, `recorded` whether the
+/// replay brought its own usable HitScoreVisualizer config (a TARF recording).
+pub(crate) fn playing(
+    settings: &Settings,
+    game_view: bool,
+    [shared, player]: [&RemoteConfig; 2],
+    recorded: bool,
+    server: &[choice::ServerConfig],
+    server_configs: &std::collections::HashMap<String, Json>,
+) -> Playing {
+    fn name(remote: &RemoteConfig) -> Option<&str> {
+        remote
+            .as_ref()
+            .and_then(|(_, loaded)| loaded.as_ref())
+            .map(|(name, _)| name.as_str())
+    }
+    let selected = choice::selected_id(settings.get(keys::HIT_SCORE_CONFIG));
+    let server_json = |id: &str| server_configs.get(id);
+    choice::playing(&choice::Choice {
+        hit_scores: settings.truthy(keys::HIT_SCORES),
+        apply_player_settings: settings.truthy(keys::APPLY_PLAYER_SETTINGS),
+        game_view,
+        shared: name(shared),
+        player: name(player),
+        recorded,
+        selected: &selected,
+        local: settings
+            .get(keys::HIT_SCORE_CONFIGS)
+            .and_then(Json::as_array)
+            .unwrap_or(&[]),
+        server,
+        server_json: &server_json,
+    })
+}
 
 pub(crate) struct Overlay {
     hud: Hud,
@@ -34,7 +72,10 @@ pub(crate) struct Overlay {
     /// The replay player's config (Apply player's settings) and the shared ?hsvConfig=.
     pub(crate) player_config: RemoteConfig,
     pub(crate) url_config: RemoteConfig,
-    /// The logged-in viewer's BeatLeader configs' JSON by id, once fetched.
+    /// The replay's own usable config (a TARF recording's).
+    pub(crate) recorded_config: Option<Config>,
+    /// The logged-in viewer's BeatLeader configs and their JSON by id, once fetched.
+    pub(crate) server_list: Vec<choice::ServerConfig>,
     pub(crate) server_configs: std::collections::HashMap<String, Json>,
     started: std::time::Instant,
 }
@@ -50,6 +91,8 @@ impl Overlay {
             shown: false,
             player_config: None,
             url_config: None,
+            recorded_config: None,
+            server_list: Vec::new(),
             server_configs: Default::default(),
             started: std::time::Instant::now(),
         })
@@ -67,38 +110,34 @@ impl Overlay {
         }
     }
 
-    /// ?hsvConfig=, else the player's config (never in the game's view), else the selected one.
+    pub(crate) fn playing(&self, settings: &Settings, game_view: bool) -> Playing {
+        playing(
+            settings,
+            game_view,
+            [&self.url_config, &self.player_config],
+            self.recorded_config.is_some(),
+            &self.server_list,
+            &self.server_configs,
+        )
+    }
+
     pub(crate) fn resolve(&mut self, settings: &Settings, game_view: bool) {
-        let usable = |remote: &RemoteConfig| remote.as_ref().and_then(|(_, c)| c.clone());
-        let over = usable(&self.url_config).or_else(|| {
-            (!game_view && settings.truthy("applyPlayerSettings"))
-                .then(|| usable(&self.player_config))
-                .flatten()
-        });
-        let selected = settings
-            .get("hitScoreConfig")
-            .filter(|v| v.truthy())
-            .map_or_else(|| "master".to_owned(), Json::to_js_string);
-        let look = match selected.strip_prefix("server:") {
-            // A BeatLeader config plays as a local one would (none yet: the Classic look).
-            Some(id) => {
-                let config = self.server_configs.get(id).cloned().unwrap_or(Json::Null);
-                let entry = Json::Obj(vec![
-                    ("id".into(), Json::str("server")),
-                    ("config".into(), config),
-                ]);
-                hit_scores::resolve("local:server", &[entry], over.as_ref())
-            }
-            None => {
-                let local: Vec<Json> = settings
-                    .get("hitScoreConfigs")
-                    .and_then(Json::as_array)
-                    .map(<[Json]>::to_vec)
-                    .unwrap_or_default();
-                hit_scores::resolve(&selected, &local, over.as_ref())
-            }
+        let config = |remote: &RemoteConfig| {
+            remote
+                .as_ref()
+                .and_then(|(_, loaded)| loaded.as_ref())
+                .map(|(_, config)| config.clone())
         };
-        self.hits.set_look(look);
+        let look = match self.playing(settings, game_view).plays {
+            Plays::Shared => config(&self.url_config).map(Look::Hsv),
+            Plays::Player => config(&self.player_config).map(Look::Hsv),
+            Plays::Game => Some(Look::Game),
+            Plays::Hsv(config) => Some(Look::Hsv(*config)),
+            Plays::Recorded => self.recorded_config.clone().map(Look::Hsv),
+            Plays::Classic => None,
+        };
+        self.hits
+            .set_look(look.unwrap_or_else(|| Look::Master(bsr_shell_hud::hsv::master_config())));
     }
 
     /// Before the player's frame; `session`: a replay plays (not a preview).

@@ -62,7 +62,7 @@ pub(super) fn decode_clip(bytes: &[u8]) -> Result<Clip, String> {
     Ok(Clip { rate, pcm })
 }
 
-/// The song by its sniffed format (song.js audioMimeType). MP3 / FLAC / MP4 have no decoder here: the replay plays
+/// The song by its sniffed format (song.ts audioMimeType). MP3 / FLAC / MP4 have no decoder here: the replay plays
 /// without sound.
 pub(super) fn decode_song(input: SongInput, out: Sender<Decoded>) {
     let mut reader = SongReader::new(input);

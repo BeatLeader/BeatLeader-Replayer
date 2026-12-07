@@ -1,5 +1,5 @@
 use bsr_shell_core::json::Json;
-use bsr_shell_core::number::js_trim;
+use bsr_shell_core::number::{js_max, js_min, js_round, js_trim};
 use bsr_shell_core::settings::{Settings, DEFAULT_COLORS, DEFAULT_SCHEME};
 
 use super::{Applier, Call};
@@ -156,6 +156,33 @@ pub fn profile_note(settings: &Settings, game_view: bool, own: bool) -> String {
     parts.join(" ")
 }
 
+/// The replay header's color names and the `set_colors` keys they fill.
+const RECORDED_KEYS: [(&str, &str); 9] = [
+    ("saberA", "saberA"),
+    ("saberB", "saberB"),
+    ("obstacle", "walls"),
+    ("environment0", "light0"),
+    ("environment1", "light1"),
+    ("environmentWhite", "lightW"),
+    ("environment0Boost", "light0Boost"),
+    ("environment1Boost", "light1Boost"),
+    ("environmentWhiteBoost", "lightWBoost"),
+];
+
+/// {r, g, b} 0..1 as '#rrggbb'.
+fn recorded_hex(color: &Json) -> String {
+    let channel = |key: &str| {
+        let value = color.get(key).and_then(Json::as_f64).unwrap_or(f64::NAN);
+        let byte = js_round(js_max(0.0, js_min(1.0, value)) * 255.0);
+        if byte.is_nan() {
+            "NaN".to_owned()
+        } else {
+            format!("{:02x}", byte as u8)
+        }
+    };
+    format!("#{}{}{}", channel("r"), channel("g"), channel("b"))
+}
+
 /// None: undefined, left out of the JSON; Some(Null): null.
 type ColorEntries = Vec<(&'static str, Option<Json>)>;
 
@@ -185,6 +212,18 @@ impl Applier {
                 }
             }
         }
+        vec![self.colors(settings)]
+    }
+
+    /// The replay header's colors (None: none) as the base scheme: the viewer's overrides and the profile still win.
+    pub fn recorded_colors(&mut self, settings: &Settings, colors: Option<&Json>) -> Vec<Call> {
+        self.recorded = RECORDED_KEYS
+            .iter()
+            .filter_map(|(source, key)| {
+                let color = colors?.get(source).filter(|color| color.truthy())?;
+                Some((*key, recorded_hex(color)))
+            })
+            .collect();
         vec![self.colors(settings)]
     }
 
@@ -244,6 +283,15 @@ impl Applier {
             ("lightWBoost", Some(Json::Null)),
             ("bombs", Some(unless_default("bombColor"))),
         ];
+        for (key, color) in &self.recorded {
+            let entry = entries
+                .iter_mut()
+                .find(|(k, _)| k == key)
+                .expect("a set_colors key");
+            if !entry.1.as_ref().is_some_and(Json::truthy) {
+                entry.1 = Some(Json::str(color));
+            }
+        }
         if self.profile_applies(settings) {
             self.apply_profile(&mut entries);
         }
@@ -294,5 +342,36 @@ impl Applier {
         }
         self.set_if_in_profile(entries, "lightW", ProfileKey::LightW);
         self.set_if_in_profile(entries, "lightWBoost", ProfileKey::LightWBoost);
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn colors_json(calls: Vec<Call>) -> Json {
+        match calls.as_slice() {
+            [Call::SetColors(json)] => bsr_shell_core::json::parse(json).unwrap(),
+            other => panic!("{other:?}"),
+        }
+    }
+
+    #[test]
+    fn recorded_colors_under_the_overrides() {
+        let mut settings = Settings::new(None, Vec::new(), true);
+        let mut applier = Applier::new(false);
+        let header = bsr_shell_core::json::parse(
+            r#"{"saberA":{"r":1,"g":0.5,"b":0},"obstacle":{"r":0,"g":0,"b":2},"environmentWhite":null}"#,
+        )
+        .unwrap();
+        let colors = colors_json(applier.recorded_colors(&settings, Some(&header)));
+        assert_eq!(colors.get("saberA"), Some(&Json::str("#ff8000")));
+        assert_eq!(colors.get("walls"), Some(&Json::str("#0000ff")));
+        assert_eq!(colors.get("lightW"), Some(&Json::Null));
+        settings.set("colorOverride", Json::Bool(true));
+        let colors = colors_json(vec![applier.colors(&settings)]);
+        assert_eq!(colors.get("saberA"), settings.get("saberAColor"));
+        let none = colors_json(applier.recorded_colors(&settings, None));
+        assert_eq!(none.get("walls"), settings.get("wallColor"));
     }
 }

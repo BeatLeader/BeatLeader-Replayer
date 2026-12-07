@@ -322,6 +322,28 @@ pub fn js_to_fixed(n: f64, digits: usize) -> String {
     }
 }
 
+/// The page's times: '1:01', '4:03:59'; `precise` adds the milliseconds ('1:01.250'). Negative and non-finite: 0.
+pub fn format_seconds(time: f64, precise: bool) -> String {
+    let time = if time.is_finite() && time >= 0.0 {
+        time
+    } else {
+        0.0
+    };
+    let hours = to_int32(time / 3600.0);
+    let minutes = to_int32((time % 3600.0) / 60.0);
+    let seconds = to_int32(time) % 60;
+    let mut text = String::new();
+    if hours > 0 {
+        text += &format!("{hours}:{}", if minutes < 10 { "0" } else { "" });
+    }
+    text += &format!("{minutes}:{}{seconds}", if seconds < 10 { "0" } else { "" });
+    if precise {
+        let millis = js_round((time - time.floor()) * 1000.0);
+        text += &format!(".{:0>3}", js_number(millis));
+    }
+    text
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

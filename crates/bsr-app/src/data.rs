@@ -1,17 +1,16 @@
-//! The game-derived data files by content-hashed name, from web/data.js embedded at build time: the exe asks for
+//! The game-derived data files by content-hashed name, from shared/data.json embedded at build time: the exe asks for
 //! exactly the files it was built with. `--data-dir <web>` reads a web folder's files instead (development).
 
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use bsr_shell_core::environment::Scenes;
+use bsr_shell_core::json::Json;
 use serde::de::Deserializer;
 use serde::Deserialize;
 use serde_json::Value;
 
-const DATA_JS: &str = include_str!("../../../web/data.js");
-const DATA_PREFIX: &str = "export const DATA = ";
-/// The pack of a scene data.js does not name.
-const DEFAULT_PACK: &str = "weave";
+const DATA_JSON: &str = include_str!("../../../shared/data.json");
 
 pub const CLASSIC: &str = "classic";
 /// The classic stage's pack (not game-derived), built by build.rs.
@@ -20,9 +19,6 @@ pub const CLASSIC_PACK: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/classi
 #[derive(Default, Deserialize)]
 #[serde(default)]
 struct Manifest {
-    /// Environment scene -> pack.
-    #[serde(deserialize_with = "strings")]
-    scenes: HashMap<String, String>,
     /// Pack -> file name.
     #[serde(deserialize_with = "strings")]
     packs: HashMap<String, String>,
@@ -45,6 +41,7 @@ fn strings<'de, D: Deserializer<'de>>(d: D) -> Result<HashMap<String, String>, D
 
 pub struct Data {
     manifest: Manifest,
+    scenes: Scenes,
     dir: Option<PathBuf>,
 }
 
@@ -55,21 +52,22 @@ pub enum Location {
 
 impl Data {
     pub fn new(dir: Option<PathBuf>) -> Data {
-        let start = DATA_JS.find(DATA_PREFIX).expect("data.js: DATA") + DATA_PREFIX.len();
-        let text = DATA_JS[start..].trim_end().trim_end_matches(';');
-        let value: Value = serde_json::from_str(text).expect("data.js: its JSON");
+        let value: Value = serde_json::from_str(DATA_JSON).expect("shared/data.json");
+        let data = bsr_shell_core::json::parse(DATA_JSON).expect("shared/data.json");
         Data {
             manifest: crate::net::json::from_value(value),
+            scenes: Scenes::from_json(data.get("scenes").unwrap_or(&Json::Null)),
             dir,
         }
     }
 
+    /// Environment scene -> pack.
+    pub fn scenes(&self) -> &Scenes {
+        &self.scenes
+    }
+
     pub fn pack_of(&self, scene: &str) -> String {
-        self.manifest
-            .scenes
-            .get(scene)
-            .map_or(DEFAULT_PACK, String::as_str)
-            .to_owned()
+        self.scenes.pack_of(Some(scene)).to_owned()
     }
 
     fn locate(&self, name: &str, local: &Path) -> Location {

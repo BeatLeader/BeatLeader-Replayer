@@ -4,43 +4,12 @@
 use std::sync::mpsc::Receiver;
 
 use bsr_player::Player;
+use bsr_shell_core::loading::ready_at;
+use bsr_shell_core::sources::ReplayLayout;
 use serde_json::Value;
 
 use super::{Loader, Want};
 use crate::net::{Cache, Net, Opener, Stream};
-
-/// A replay frame record's size in bytes.
-const FRAME_SIZE: u64 = 92;
-/// A streamed replay is ready once its frames reach this many seconds past the start time.
-const READY_AHEAD: f64 = 5.0;
-
-/// The score's offsets into the replay file.
-#[derive(Clone, Copy)]
-pub(super) struct Layout {
-    frames_at: u64,
-    frames_end: u64,
-    custom_data_at: Option<u64>,
-}
-
-impl Layout {
-    /// From the score's `offsets` (frames, notes, customData); None without frames.
-    pub(super) fn of(frames: f64, notes: f64, custom_data: f64) -> Option<Layout> {
-        (frames > 0.0 && notes > frames).then(|| Layout {
-            frames_at: frames as u64,
-            frames_end: notes as u64 - 1,
-            custom_data_at: (custom_data > notes).then(|| custom_data as u64 - 1),
-        })
-    }
-
-    /// The tail request starts with the last frame when there is one.
-    fn lead(&self) -> u64 {
-        if self.frames_end >= self.frames_at + 4 + FRAME_SIZE {
-            FRAME_SIZE
-        } else {
-            0
-        }
-    }
-}
 
 /// One range request: its stream (None once done), the bytes so far, whether it ended.
 struct RangeRead {
@@ -90,7 +59,7 @@ enum StreamStage {
 pub(super) struct ReplayStream {
     url: String,
     opener: Opener,
-    layout: Layout,
+    layout: ReplayLayout,
     head: RangeRead,
     tail: RangeRead,
     frames: RangeRead,
@@ -103,23 +72,16 @@ pub(super) struct ReplayStream {
 
 impl ReplayStream {
     /// Head, tail and frames at once; the custom data once ready.
-    pub(super) fn start(net: &Net, url: &str, layout: Layout) -> ReplayStream {
+    pub(super) fn start(net: &Net, url: &str, layout: ReplayLayout) -> ReplayStream {
         let opener = net.opener(url);
-        let Layout {
-            frames_at,
-            frames_end,
-            custom_data_at,
-        } = layout;
-        let tail_from = if frames_end >= frames_at + 4 + FRAME_SIZE {
-            frames_end - FRAME_SIZE
-        } else {
-            frames_end
-        };
+        let custom_data_at = layout.custom_data_at;
         ReplayStream {
             url: url.to_owned(),
-            head: RangeRead::open(opener.open_range(0, Some(frames_at + 4))),
-            tail: RangeRead::open(opener.open_range(tail_from, custom_data_at)),
-            frames: RangeRead::open(opener.open_range(frames_at + 4, Some(frames_end))),
+            head: RangeRead::open(opener.open_range(0, Some(layout.frames_from()))),
+            tail: RangeRead::open(opener.open_range(layout.tail_from(), custom_data_at)),
+            frames: RangeRead::open(
+                opener.open_range(layout.frames_from(), Some(layout.frames_end)),
+            ),
             custom: RangeRead {
                 rx: None,
                 bytes: Vec::new(),
@@ -135,7 +97,7 @@ impl ReplayStream {
     }
 
     fn lead(&self) -> usize {
-        self.layout.lead() as usize
+        self.layout.tail_lead() as usize
     }
 
     /// The whole file, for the disk cache.
@@ -241,7 +203,7 @@ impl Loader {
         if info["framesAt"].as_u64() != Some(s.layout.frames_at)
             || info["framesEnd"].as_u64() != Some(s.layout.frames_end)
         {
-            return Err("the replay's offsets do not match the file".into());
+            return Err("Replay offsets do not match the file".into());
         }
         self.mark("replayHead");
         self.replay_info = Some(info);
@@ -260,8 +222,7 @@ impl Loader {
         }
     }
 
-    /// READY_AHEAD past the start time, or past the song's time for a staged switch.
     fn ready_at(&self) -> f64 {
-        self.now.map_or(self.start_time, |n| n.max(self.start_time)) + READY_AHEAD
+        ready_at(self.start_time, self.now)
     }
 }

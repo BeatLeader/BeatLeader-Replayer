@@ -12,17 +12,14 @@ use std::sync::Arc;
 
 use bsr_shell_core::json::{obj_set, Json};
 use bsr_shell_hud::hsv::Gameplay;
-use bsr_shell_hud::hsvedit::{self, CutValue};
+use bsr_shell_hud::hsvedit::choice::{self, CLASSIC, LOCAL_PREFIX};
+use bsr_shell_hud::hsvedit::CutValue;
 use serde_json::json;
 
 use super::App;
 use crate::app::setting_keys as keys;
 use import::{ConfigRequest, ImportRequest};
 use stats::Gather;
-
-const CLASSIC: &str = "master";
-const LOCAL_PREFIX: &str = "local:";
-const MAX_NAME_CHARS: usize = 64;
 
 /// One good cut.
 #[derive(Clone, Debug)]
@@ -109,8 +106,6 @@ pub(super) struct HsvState {
     /// BeatLeader configs asked for: the shared one or the replay player's.
     config_requests: Vec<ConfigRequest>,
     shared: Option<SharedConfig>,
-    /// The replay player's config's name.
-    player_name: Option<String>,
     gather: Gather,
     /// (name, JSON) waiting for the save dialog.
     export: Option<(String, Json)>,
@@ -119,10 +114,7 @@ pub(super) struct HsvState {
 
 /// Whether a local config list entry is `id` ("local:<id>").
 fn is_local(entry: &Json, id: &str) -> bool {
-    entry
-        .get("id")
-        .map(Json::to_js_string)
-        .is_some_and(|i| format!("{LOCAL_PREFIX}{i}") == id)
+    choice::local_id(entry) == id
 }
 
 fn text_of(entry: &Json, key: &str) -> String {
@@ -168,17 +160,13 @@ impl App {
     }
 
     fn hsv_local_entry(&self, selected: &str) -> Option<Json> {
-        let id = selected.strip_prefix(LOCAL_PREFIX)?;
         self.hsv_local()
             .into_iter()
-            .find(|x| x.get("id").map(Json::to_js_string).as_deref() == Some(id))
+            .find(|entry| is_local(entry, selected))
     }
 
     fn hsv_selected(&self) -> String {
-        self.settings
-            .get(keys::HIT_SCORE_CONFIG)
-            .filter(|v| v.truthy())
-            .map_or_else(|| CLASSIC.to_owned(), Json::to_js_string)
+        choice::selected_id(self.settings.get(keys::HIT_SCORE_CONFIG))
     }
 
     fn hsv_show_message(&mut self, text: &str, error: bool, undo: bool) {
@@ -201,17 +189,9 @@ impl App {
     /// A new config of the viewer's own, selected.
     pub(super) fn hsv_add(&mut self, name: &str, config: Json, from: Option<String>) -> String {
         let id = random_id();
-        let name: String = name.chars().take(MAX_NAME_CHARS).collect();
         let mut item = vec![
             ("id".into(), Json::str(&id)),
-            (
-                "name".into(),
-                Json::Str(if name.is_empty() {
-                    "Config".into()
-                } else {
-                    name
-                }),
-            ),
+            ("name".into(), Json::Str(choice::local_name(name))),
             ("config".into(), config),
             ("updated".into(), Json::Num(wall_ms())),
         ];
@@ -221,7 +201,7 @@ impl App {
         let mut list = self.hsv_local();
         list.push(Json::Obj(item));
         self.hsv_save_local(list);
-        self.hsv_select(&format!("{LOCAL_PREFIX}{id}"));
+        self.hsv_select(&choice::local_config_id(&id));
         id
     }
 
@@ -249,11 +229,7 @@ impl App {
     pub(super) fn hsv_rename(&mut self, id: &str, name: &str) {
         let mut list = self.hsv_local();
         if let Some(Json::Obj(o)) = list.iter_mut().find(|x| is_local(x, id)) {
-            obj_set(
-                o,
-                "name",
-                Json::Str(name.chars().take(MAX_NAME_CHARS).collect()),
-            );
+            obj_set(o, "name", Json::Str(choice::clip_name(name)));
         }
         self.hsv_save_local(list);
     }
@@ -271,7 +247,7 @@ impl App {
             self.hsv_select(CLASSIC);
         }
         let name = text_of(&config, "name");
-        self.hsv_show_message(&format!("Deleted \"{name}\"."), false, true);
+        self.hsv_show_message(&choice::deleted_message(&name), false, true);
         self.hsv.undo = Some(Deleted {
             index,
             config,
@@ -289,58 +265,29 @@ impl App {
         list.insert(deleted.index.min(list.len()), deleted.config);
         self.hsv_save_local(list);
         if deleted.was_selected {
-            self.hsv_select(&format!("{LOCAL_PREFIX}{id}"));
+            self.hsv_select(&choice::local_config_id(&id));
         }
-        self.hsv_message(&format!("Restored \"{name}\"."), false);
+        self.hsv_message(&choice::restored_message(&name), false);
     }
 
     /// The look that plays, in words.
     fn hsv_active(&self) -> String {
-        if !self.settings.truthy(keys::HIT_SCORES) {
-            return "Hit scores are off.".into();
-        }
-        if let Some(shared) = &self.hsv.shared {
-            return format!("Shared config \"{}\" (this page's link)", shared.name);
-        }
-        let player = self
-            .overlay
-            .as_ref()
-            .and_then(|o| o.player_config.as_ref())
-            .is_some_and(|(_, c)| c.is_some());
-        if !self.applier.game_view && self.settings.truthy(keys::APPLY_PLAYER_SETTINGS) && player {
-            return format!(
-                "The replay player's config \"{}\" (Apply player's settings)",
-                self.hsv.player_name.clone().unwrap_or_default()
-            );
-        }
-        let selected = self.hsv_selected();
-        if let Some(builtin) = hsvedit::BUILTINS.iter().find(|b| b.id() == selected) {
-            return format!("Playing: {}", builtin.name);
-        }
-        let entry = match self.hsv_server_entry(&selected) {
-            Some(server) => Some(server),
-            None => self
-                .hsv_local_entry(&selected)
-                .map(|e| (text_of(&e, "name"), e.get("config").cloned())),
-        };
-        let Some((name, config)) = entry else {
-            return "Playing: Classic".into();
-        };
-        let usable = config
-            .as_ref()
-            .map(bsr_shell_hud::hsv::load_config)
-            .is_some_and(|r| r.usable);
-        let has_config = config.as_ref().is_some_and(Json::truthy);
-        format!(
-            "Playing: {name}{}",
-            if usable {
-                ""
-            } else if has_config {
-                " (not usable: the Classic look plays)"
-            } else {
-                " (loading)"
+        let game_view = self.applier.game_view;
+        match &self.overlay {
+            Some(overlay) => overlay.playing(&self.settings, game_view).label,
+            None => {
+                let configs = Default::default();
+                crate::overlay::playing(
+                    &self.settings,
+                    game_view,
+                    [&None, &None],
+                    false,
+                    &[],
+                    &configs,
+                )
+                .label
             }
-        )
+        }
     }
 
     pub(super) fn hsv_view(&mut self) -> HsvView {

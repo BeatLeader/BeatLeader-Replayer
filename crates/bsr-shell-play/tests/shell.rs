@@ -1,12 +1,15 @@
-//! Settings, setting calls, camera and song clock against tests/fixtures/js-shell.json; camera poses within ulps.
+//! Settings, setting calls, camera and song clock against tests/fixtures/js-shell.json; camera poses within ulps. The
+//! volume's levels and steps are bsr-shell-core's (tests/fixtures/js-volume.json there).
 
 use bsr_shell_core::json::{self, Json};
 use bsr_shell_core::number::js_number;
 use bsr_shell_core::query::Params;
 use bsr_shell_core::settings::{self, Settings};
 use bsr_shell_play::camera::{fpv_call, is_fpv_key, CameraParams, CameraPreset, Cameras};
-use bsr_shell_play::settings_apply::{step_volume, volume_levels, Applier, Call, SIDE_VIEWS};
-use bsr_shell_play::songclock::{Command, SongClock, Voice};
+use bsr_shell_play::settings_apply::{Applier, Call, SIDE_VIEWS};
+use bsr_shell_play::songclock::{
+    Browser, Command, Element, Observed, PageCommand, Quirks, SongClock, Voice,
+};
 
 fn fixture() -> Json {
     let path =
@@ -188,51 +191,6 @@ fn imports_and_num() {
             text(case.get("num").unwrap()),
             "num of {}",
             case.get("value").unwrap().stringify()
-        );
-    }
-}
-
-#[test]
-fn volume_levels_and_steps() {
-    let fx = fixture();
-    let volume = fx.get("volume").unwrap();
-    for case in arr(volume.get("levels").unwrap()) {
-        let mut s = Settings::new(None, Vec::new(), true);
-        for (k, v) in case.get("values").unwrap().as_object().unwrap() {
-            s.write(k, v.clone());
-        }
-        let l = volume_levels(&s);
-        let want = case.get("levels").unwrap();
-        let got = [
-            ("master", l.master),
-            ("music", l.music),
-            ("hits", l.hits),
-            ("song", l.song),
-            ("hit", l.hit),
-        ];
-        for (name, v) in got {
-            assert_eq!(
-                v,
-                f(want.get(name).unwrap()),
-                "{name} of {}",
-                case.get("values").unwrap().stringify()
-            );
-        }
-    }
-    let steps = arr(volume.get("steps").unwrap());
-    assert!(steps.len() >= 32);
-    for case in steps {
-        // JSON.stringify wrote NaN as null.
-        let v = case.get("value").unwrap().as_f64().unwrap_or(f64::NAN);
-        let (up, fine) = (
-            case.get("up").unwrap().truthy(),
-            case.get("fine").unwrap().truthy(),
-        );
-        assert_eq!(
-            step_volume(v, up, fine),
-            f(case.get("step").unwrap()),
-            "{}",
-            case.stringify()
         );
     }
 }
@@ -487,25 +445,52 @@ fn camera_events() {
     }
 }
 
+/// song.js's clock runs (its element's drift correction and checks off) for the app's clock and the page's (its
+/// element: at the position it was sent to, playing, with data).
 #[test]
 fn song_clock() {
+    song_clock_runs(false);
+    song_clock_runs(true);
+}
+
+fn song_clock_runs(page: bool) {
     let fx = fixture();
     for (r, run) in arr(fx.get("clock").unwrap()).iter().enumerate() {
         let setup = run.get("setup").unwrap();
-        let mut c = SongClock::new();
-        if setup.get("silent").is_some_and(Json::truthy) {
-            c.release(true);
+        let flag = |key: &str| setup.get(key).is_some_and(Json::truthy);
+        let mut c = if page {
+            SongClock::for_page(Quirks::of(Browser::Other), 0.0)
+        } else {
+            SongClock::new()
+        };
+        if flag("silent") {
+            c.release(true, 0.0);
         }
-        if setup.get("copy").is_some_and(Json::truthy) {
+        if flag("copy") {
             c.copy_ready = true;
             c.duration = 200.0;
         }
-        c.media = setup.get("media").is_some_and(Json::truthy);
+        c.media_ready = flag("media");
         c.take_commands();
         let (mut ctx, mut now) = (0.0, 0.0);
+        let (mut context_running, mut element_time) = (true, 0.0);
         for (k, step) in arr(run.get("steps").unwrap()).iter().enumerate() {
             let op = text(step.get("op").unwrap());
             let num = |key: &str| f(step.get(key).unwrap());
+            if page {
+                c.observe(Observed {
+                    now,
+                    context_running,
+                    media_ready: flag("media"),
+                    duration: if flag("copy") { 200.0 } else { 0.0 },
+                    element: Element {
+                        future_data: true,
+                        time: element_time,
+                        ..Element::default()
+                    },
+                    ..Observed::default()
+                });
+            }
             let mut value = Json::Null;
             match op {
                 "ctx" => ctx = num("t"),
@@ -536,8 +521,18 @@ fn song_clock() {
                 }
                 _ => unreachable!("{op}"),
             }
-            let events: Vec<Json> = c
-                .take_commands()
+            let commands = c.take_commands();
+            for command in &commands {
+                match command {
+                    Command::Suspend => context_running = false,
+                    Command::Resume => context_running = true,
+                    Command::Page(PageCommand::Seek(t) | PageCommand::SetTime(t)) => {
+                        element_time = *t
+                    }
+                    _ => {}
+                }
+            }
+            let events: Vec<Json> = commands
                 .into_iter()
                 .filter_map(|e| match e {
                     Command::Start {
@@ -558,10 +553,11 @@ fn song_clock() {
                     ])),
                     Command::Suspend => Some(Json::Arr(vec![Json::str("suspend")])),
                     Command::Resume => Some(Json::Arr(vec![Json::str("resume")])),
-                    Command::Stop | Command::Rate(_) => None,
+                    Command::Stop | Command::Rate(_) | Command::Page(_) => None,
                 })
                 .collect();
-            let at = format!("clock run {r} step {k}: {}", step.stringify());
+            let host = if page { "page" } else { "app" };
+            let at = format!("{host} clock run {r} step {k}: {}", step.stringify());
             assert_eq!(value, *step.get("value").unwrap(), "{at}");
             assert_eq!(
                 Json::Arr(events),

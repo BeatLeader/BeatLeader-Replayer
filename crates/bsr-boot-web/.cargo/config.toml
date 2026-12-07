@@ -1,0 +1,4 @@
+# wasm-pack runs cargo here: this package, which the page's startup waits for, builds every crate for size (the native
+# app keeps the workspace profile)
+[profile.release]
+opt-level = "z"

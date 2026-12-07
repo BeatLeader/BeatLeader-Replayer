@@ -2,6 +2,7 @@
 
 use bsr_shell_core::json::Json;
 use bsr_shell_core::number::js_number;
+use bsr_shell_core::web_url::WebUrl;
 
 pub const LIVE_SOCKET: &str = "wss://sockets.api.beatleader.com/stream/player/listen";
 const LIVE_PATH: &str = "/stream/player/listen";
@@ -40,33 +41,36 @@ pub fn live_socket_url(live_socket: Option<&str>, login_as: Option<&str>) -> Soc
     let Some(raw) = live_socket.filter(|r| !r.is_empty()) else {
         return production(false);
     };
-    let Ok(mut u) = url::Url::parse(raw) else {
+    let Some(mut u) = WebUrl::parse(raw) else {
         return production(true);
     };
     let dev_host = u
-        .host_str()
+        .host()
         .is_some_and(|h| DEV_HOSTS.contains(&h.to_lowercase().as_str()));
-    if !matches!(u.scheme(), "ws" | "wss") || !dev_host {
+    if !matches!(u.scheme().as_str(), "ws" | "wss") || !dev_host {
         return production(true);
     }
     if u.path() == "/" || u.path().is_empty() {
         u.set_path(LIVE_PATH);
     }
     if let Some(id) = login_as.filter(|a| is_channel_id(a)) {
-        let mut pairs: Vec<(String, String)> = u
-            .query_pairs()
+        let query = u.query();
+        let mut pairs: Vec<(String, String)> = form_urlencoded::parse(query.as_bytes())
             .filter(|(k, _)| k != "as")
             .map(|(k, v)| (k.into_owned(), v.into_owned()))
             .collect();
-        let at = u
-            .query_pairs()
+        let at = form_urlencoded::parse(query.as_bytes())
             .position(|(k, _)| k == "as")
             .unwrap_or(pairs.len());
         pairs.insert(at.min(pairs.len()), ("as".to_owned(), id.to_owned()));
-        u.query_pairs_mut().clear().extend_pairs(pairs);
+        u.set_query(
+            &form_urlencoded::Serializer::new(String::new())
+                .extend_pairs(pairs)
+                .finish(),
+        );
     }
     SocketUrl {
-        url: u.to_string(),
+        url: u.href(),
         dev: true,
         ignored: false,
     }

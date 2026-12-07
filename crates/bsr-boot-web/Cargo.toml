@@ -1,0 +1,21 @@
+[package]
+name = "bsr-boot-web"
+description = "The page's startup logic for the browser (bsr-shell-core's query, settings, hosts, volume and environments): a small wasm module the page's head requests at once, before the engine package (site/src/app/boot-pkg.ts)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# browser-only crate: nothing to build natively
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bsr-shell-core = { path = "../bsr-shell-core" }
+wasm-bindgen.workspace = true
+
+# names stripped (binaryen's -O passes made the compressed package larger); .cargo/config.toml: opt-level z
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["--strip-debug"]
+
+[package.metadata.wasm-pack.profile.dev]
+wasm-opt = false

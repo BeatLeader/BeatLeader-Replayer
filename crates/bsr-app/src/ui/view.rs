@@ -1,4 +1,6 @@
 use bsr_shell_core::query::{DifficultySet, Pick};
+pub use bsr_shell_play::skip::SkipKind;
+use bsr_shell_play::speed::{Preset, SpeedTexts};
 
 use crate::ui::{cards, extras, links, mapview, timeline, AddTarget, MapSettingsView, NotesChoice};
 
@@ -10,21 +12,6 @@ pub struct SongInfo {
     pub player: Option<String>,
     pub player_sub: String,
     pub player_country: Option<String>,
-}
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SkipKind {
-    Intro,
-    Outro,
-}
-
-impl SkipKind {
-    pub fn id(self) -> &'static str {
-        match self {
-            SkipKind::Intro => "intro",
-            SkipKind::Outro => "outro",
-        }
-    }
 }
 
 #[derive(Clone, Debug, Default)]
@@ -79,9 +66,11 @@ pub struct View {
     pub player_avatar: Option<std::sync::Arc<Vec<u8>>>,
     pub random: Option<crate::app::random_replay::RandomView>,
     pub cards: Option<std::sync::Arc<cards::Cards>>,
-    /// The replay's modifier preset (SS / FS / SF) and its speed.
-    pub modifier_speed: Option<(&'static str, f64)>,
-    pub slowed: Option<f64>,
+    /// The speed popover's presets (the replay's SS / FS / SF among them) and the speed control's texts.
+    pub speed_presets: Vec<Preset>,
+    pub speed_texts: SpeedTexts,
+    /// The effective speed in a mistake's slow window ("0.2x"), else "".
+    pub slowed: String,
     pub skip: Option<SkipKind>,
     pub map_settings: Option<std::sync::Arc<MapSettingsView>>,
     pub jump_distance: Option<crate::app::jump::JumpDistanceView>,

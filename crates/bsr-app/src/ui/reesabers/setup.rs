@@ -4,7 +4,7 @@ use egui::{pos2, vec2, Align2, Id, Rect, Sense};
 
 use super::controls::{button, icon_button, link};
 use super::ReeUi;
-use crate::app::reesabers::{Browse, ReeAction, ReeView, Scope};
+use crate::app::reesabers::{BrowseQuery, ReeAction, ReeView, Scope};
 use crate::ui::icons::{Icon, Icons};
 use crate::ui::style::{self, font, rgba, Weight};
 use crate::ui::widgets::{self, hint, text_width};
@@ -177,7 +177,7 @@ impl ReeUi {
             s.add_target_list = Some(key);
             actions.push(Action::Ree(ReeAction::Browse(
                 scope,
-                Browse {
+                BrowseQuery {
                     parts: cat.part,
                     page: 1,
                     ..v.scope(scope).browse.clone()

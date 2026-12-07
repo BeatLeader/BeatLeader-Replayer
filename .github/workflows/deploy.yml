@@ -1,9 +1,9 @@
-# Builds web/pkg and deploys the viewer to the Cloudflare Worker of wrangler.jsonc.
+# Builds the wasm packages and the page (site/) and deploys them to the Cloudflare Worker of site/wrangler.jsonc.
 # Repository secrets:
 #   CLOUDFLARE_API_TOKEN   "Edit Cloudflare Workers" template token for the account and the beatleader.com zone
 #   CLOUDFLARE_ACCOUNT_ID  that account's id
 # The game-derived data is not in the repo: upload data-upload/ (tools/data_manifest.py) to cdn.envs.beatleader.com
-# before pushing a new web/data.js.
+# before pushing a new shared/data.json.
 name: Deploy
 
 on:
@@ -36,30 +36,71 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 24
+          cache: npm
+          cache-dependency-path: site/package-lock.json
 
       - name: Check the page's scripts
-        run: for f in web/*.js; do node --check "$f"; done
+        run: for f in site/src/app/*.js web/*.js; do node --check "$f"; done
 
-      - name: Build web/pkg
-        run: wasm-pack build crates/bsr-web --target web --out-dir ../../web/pkg --release
+      # the page's modules import the packages: the tests build the page
+      - name: Build site/src/app/pkg
+        run: wasm-pack build crates/bsr-web --target web --out-dir ../../site/src/app/pkg --release
+
+      # the URL's and the settings' rules, which the page's startup waits for (the head requests it first)
+      - name: Build site/src/app/pkg-boot
+        run: wasm-pack build crates/bsr-boot-web --target web --out-dir ../../site/src/app/pkg-boot --release
 
       # the Vivify converter, loaded only for difficulties requiring Vivify
-      - name: Build web/pkg-vivify
-        run: wasm-pack build crates/bsr-vivify-web --target web --out-dir ../../web/pkg-vivify --release
+      - name: Build site/src/app/pkg-vivify
+        run: wasm-pack build crates/bsr-vivify-web --target web --out-dir ../../site/src/app/pkg-vivify --release
+
+      # the ReeSabers setups, loaded on the page's first ReeSabers use
+      - name: Build site/src/app/pkg-reesabers
+        run: wasm-pack build crates/bsr-reesabers-web --target web --out-dir ../../site/src/app/pkg-reesabers --release
+
+      # the playlists' rules, loaded with the page's first playlist or "Add to playlist"
+      - name: Build site/src/app/pkg-library
+        run: wasm-pack build crates/bsr-library-web --target web --out-dir ../../site/src/app/pkg-library --release
+
+      # live streaming's logic, loaded when a live view opens
+      - name: Build site/src/app/pkg-live
+        run: wasm-pack build crates/bsr-live-web --target web --out-dir ../../site/src/app/pkg-live --release
+
+      # the Hit scores editor's model, loaded when the editor first shows
+      - name: Build site/src/app/pkg-hsvedit
+        run: wasm-pack build crates/bsr-hsvedit-web --target web --out-dir ../../site/src/app/pkg-hsvedit --release
+
+      # Safari's Ogg Vorbis decoder, loaded with its first Ogg song or hit sound
+      - name: Build site/src/app/pkg-vorbis
+        run: wasm-pack build crates/bsr-vorbis-web --target web --out-dir ../../site/src/app/pkg-vorbis --release
+
+      # TournamentAssistant's recordings and live streams, loaded with the first TARF recording or TA stream
+      - name: Build site/src/app/pkg-tarf
+        run: wasm-pack build crates/bsr-tarf-web --target web --out-dir ../../site/src/app/pkg-tarf --release
 
       # not game-derived: built here and deployed with the page
       - name: Build the classic environment pack
         run: cargo run --release -p bsr-classic
 
-      # ?v=<commit> on every same-origin module / wasm URL (Safari ran cached modulepreloads of older modules next to a
-      # new wasm: a black page); fails on any relative .js / .wasm reference left unversioned
-      - name: Version the module URLs
-        run: node tools/version_modules.mjs web "${GITHUB_SHA::8}"
+      - name: Install the page's packages
+        working-directory: site
+        run: npm ci
 
+      - name: Check and test the page
+        working-directory: site
+        run: npm run check && npm test
+
+      # the Worker (link previews for crawlers, the page) and its assets: web/ and the build's own (the page's scripts,
+      # wasm and stylesheets under content-hashed names)
+      - name: Build the page
+        working-directory: site
+        run: npm run build
+
+      # site's own wrangler (the adapter's), with the adapter's generated config
       - name: Deploy
         uses: cloudflare/wrangler-action@v3
         with:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
-          wranglerVersion: "4"
+          workingDirectory: site
           command: deploy

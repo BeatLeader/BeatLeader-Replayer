@@ -1,10 +1,12 @@
 use bsr_shell_core::json::{obj_remove, Json};
 use bsr_shell_core::number::js_trim;
 
+use super::choice::EntryKind;
 use super::js::white_region;
 use crate::hit_scores::BuiltinLook;
 use crate::hsv::{self, ConfigState};
 
+#[derive(Debug, PartialEq)]
 pub struct Builtin {
     pub look: BuiltinLook,
     pub name: &'static str,
@@ -17,10 +19,14 @@ impl Builtin {
     }
 
     pub fn kind(&self) -> &'static str {
+        self.entry_kind().as_str()
+    }
+
+    pub fn entry_kind(&self) -> EntryKind {
         match self.look {
-            BuiltinLook::Game => "game",
-            BuiltinLook::Master => "master",
-            BuiltinLook::HsvDefault | BuiltinLook::HsvVanilla => "hsv",
+            BuiltinLook::Game => EntryKind::Game,
+            BuiltinLook::Master => EntryKind::Master,
+            BuiltinLook::HsvDefault | BuiltinLook::HsvVanilla => EntryKind::Hsv,
         }
     }
 }

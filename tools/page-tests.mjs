@@ -1,10 +1,12 @@
-// Tests of the page's title / meta (web/info.js pageMeta, Info.updateTitle) on a stand-in document.
-//   node tools/page-tests.mjs [path to the web folder]   (default web/)
+// Tests of the page's title / meta (site/src/app/info.ts pageMeta; the titles: the engine package's info_cards) on a
+// stand-in document.
+//   node tools/page-tests.mjs [path to the modules folder]   (default site/src/app/)
+import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const web = path.resolve(process.argv[2] || path.join(HERE, '..', 'web'));
+const app = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src', 'app'));
 
 class Meta {
 	constructor() {
@@ -32,7 +34,9 @@ globalThis.location = {hostname: 'localhost', host: 'localhost', href: 'http://l
 // no media session here: updateTitle stops after the title and the metas
 globalThis.window = globalThis;
 
-const info = await import(pathToFileURL(path.join(web, 'info.js')).href);
+const info = await import(pathToFileURL(path.join(app, 'info.ts')).href);
+const engine = await import(pathToFileURL(path.join(app, 'pkg', 'bsr_web.js')).href);
+engine.initSync({module: fs.readFileSync(path.join(app, 'pkg', 'bsr_web_bg.wasm'))});
 
 let passed = 0;
 let failed = 0;
@@ -55,9 +59,12 @@ eq('metas kept in step, not duplicated', [head.children.length, metas()['og:titl
 info.pageMeta();
 eq('start page', [document.title, metas().description], [info.DEFAULT_TITLE, 'Beat Saber replays and map previews in the browser.']);
 
-const title = state => {
-	const self = Object.assign(Object.create(info.Info.prototype), {player: null, difficulty: null, mode: null, isPreview: false}, state);
-	self.updateTitle();
+// the chips' Info: the title and the metas once the song has a name
+const title = ({song, player = null, difficulty = null, mode = null, isPreview = false}) => {
+	if (song.name) {
+		const t = JSON.parse(engine.info_cards(JSON.stringify({song, player, difficulty, mode, isPreview}), location.host)).title;
+		info.pageMeta(t.title, t.description);
+	}
 	return [document.title, metas().description];
 };
 const song = {name: 'MOSHI', author: 'Pegboard Nerds & Tokyo Machine', mapper: 'Huh'};

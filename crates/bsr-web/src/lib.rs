@@ -1,7 +1,9 @@
 //! The page's player: [`bsr_player::Player`] wrapped for the browser (wasm-bindgen). The page owns the loop and calls
 //! `Player.frame` once per frame. Here: the canvas surface, the GPUDevice's error listener, JS-object handovers, the
-//! wasm heap's growth, the panic hook and the player's hooks; every other method forwards to bsr-player. The doc
-//! comments are the JS API's (wasm-bindgen writes them into bsr_web.d.ts).
+//! wasm heap's growth, the panic hook and the player's hooks; every other method forwards to bsr-player. Beside it, the
+//! shell logic the page needs every visit (hsv: hsv-config.js's; hud, hitscores, hitsounds: the in-world texts and the
+//! hit sound plan; songclock: the song's clock). The doc comments are the JS API's (wasm-bindgen writes them into
+//! bsr_web.d.ts).
 #![cfg(target_arch = "wasm32")]
 
 use bsr_engine::{gpu, Gpu};
@@ -1317,4 +1319,23 @@ pub fn map_environment(info: &[u8], mode: &str, difficulty: &str) -> Option<Stri
 }
 
 
+mod cards;
+mod cinema;
 mod compositor;
+mod customlevels;
+mod custommodels;
+mod hitscores;
+mod hitsounds;
+mod hsv;
+mod hsvconfigs;
+mod hud;
+mod leaderboard;
+mod loading;
+mod mapsettings;
+mod mapview;
+mod playback;
+mod preview;
+mod reesabers;
+mod songclock;
+mod viewer;
+mod vivify;

@@ -1,60 +1,46 @@
-//! The bar's map and player cards from what the load knows now.
+//! The bar's map and player cards from what the load knows now: bsr-shell-library's cards over the app's widgets.
 
 use std::collections::HashMap;
 
-use bsr_shell_core::number::js_to_fixed;
+use bsr_shell_core::json::Json;
+use bsr_shell_library::cards::{self, BadgeClass, Facts, PlayerLine};
 use egui::Color32;
-use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
-use super::card_stats::map_stats;
 use super::App;
-use crate::net::{json, Cache, Reply};
+use crate::net::{Cache, Reply};
 use crate::ui::cards::{
-    Badge, BadgeKind, Card, Cards, Link, LinkIcon, MapType, Seg, Stat, StatClass,
+    Badge, BadgeKind, Card, Cards, Link, LinkIcon, MapType, Seg, Stat, StatClass, StatIcon,
+    StatLine, StatPart,
 };
 use crate::ui::Icon;
 
-const SITE: &str = "https://beatleader.com";
+/// The page's host: the website's links.
+const HOST: &str = "replayx.beatleader.com";
 
-/// (`type` bit, name, description, border, fill, icon)
-const MAP_TYPES: [(u64, &str, &str, Color32, Color32, &str); 7] = [
-    (1, "acc", "Slower map suitable for high accuracy plays.", Color32::from_rgb(0x80, 0x00, 0x80), Color32::from_rgba_premultiplied(0x1b, 0x00, 0x1b, 0x36), "seal"),
-    (2, "tech", "Tech map with quirky patterns", Color32::from_rgb(0xff, 0x00, 0x00), Color32::from_rgba_premultiplied(0x36, 0x00, 0x00, 0x36), "snek"),
-    (4, "midspeed", "Medium speed map with regular patterns", Color32::from_rgb(0x00, 0x80, 0x00), Color32::from_rgba_premultiplied(0x00, 0x1b, 0x00, 0x36), "midspeed"),
-    (8, "speed", "High speed map. Please warm up before playing!", Color32::from_rgb(0xff, 0xa5, 0x00), Color32::from_rgba_premultiplied(0x36, 0x23, 0x00, 0x36), "speed"),
-    (16, "fitbeat", "Maps that focus on moving the player with walls (mostly crouch walls, but also dodge walls)", Color32::from_rgb(0x80, 0x00, 0x80), Color32::from_rgba_premultiplied(0x1b, 0x00, 0x1b, 0x36), "fitbeat"),
-    (32, "linear", "Maps with low amount of repositioning and rotation required.", Color32::from_rgb(0x00, 0x00, 0xff), Color32::from_rgba_premultiplied(0x00, 0x00, 0x36, 0x36), "linear"),
-    (64, "bombReset", "Maps that contains bomb avoidances.", Color32::from_rgb(0xff, 0x00, 0x00), Color32::from_rgba_premultiplied(0x36, 0x00, 0x00, 0x36), "bombavoidance"),
-];
-
-fn modifier_tip(modifier: &str) -> String {
-    match modifier {
-        "DA" => "Disappearing Arrows".into(),
-        "FS" => "\"Faster Song\" - song is 25% faster".into(),
-        "SS" => "\"Slower Song\" - song is 25% slower".into(),
-        "SF" => "\"Super Fast Song\" - song is 50% faster".into(),
-        "GN" => "Ghost Notes".into(),
-        "NA" => "No Arrows".into(),
-        "NB" => "No Bombs".into(),
-        "NF" => "No Fail".into(),
-        "NO" => "No Obstacles(Walls)".into(),
-        _ => format!("Modifier {modifier}"),
+/// The CSS colors of the cards' tables: names, #rrggbb and #rrggbbaa.
+fn css_color(css: &str) -> Color32 {
+    let named = match css {
+        "MediumSeaGreen" => Some([0x3c, 0xb3, 0x71]),
+        "tomato" => Some([0xff, 0x63, 0x47]),
+        "purple" => Some([0x80, 0x00, 0x80]),
+        "red" => Some([0xff, 0x00, 0x00]),
+        "green" => Some([0x00, 0x80, 0x00]),
+        "orange" => Some([0xff, 0xa5, 0x00]),
+        "blue" => Some([0x00, 0x00, 0xff]),
+        _ => None,
+    };
+    if let Some([r, g, b]) = named {
+        return Color32::from_rgb(r, g, b);
     }
-}
-
-/// Rounded, groups of three digits split by spaces.
-fn thousands(v: f64) -> String {
-    let s = format!("{}", v.round() as i64);
-    let (sign, digits) = s.strip_prefix('-').map_or(("", s.as_str()), |d| ("-", d));
-    let mut out = String::new();
-    for (i, c) in digits.chars().enumerate() {
-        if i > 0 && (digits.len() - i) % 3 == 0 {
-            out.push(' ');
-        }
-        out.push(c);
-    }
-    format!("{sign}{out}")
+    let hex = css.trim_start_matches('#');
+    let byte = |i: usize| {
+        hex.get(i..i + 2)
+            .and_then(|h| u8::from_str_radix(h, 16).ok())
+            .unwrap_or(0)
+    };
+    let alpha = if hex.len() == 8 { byte(6) } else { 255 };
+    Color32::from_rgba_unmultiplied(byte(0), byte(2), byte(4), alpha)
 }
 
 /// toLocaleDateString(undefined, {year: 'numeric', month: 'short', day: 'numeric'}) as en-US writes it, in UTC.
@@ -66,6 +52,11 @@ fn date_text(unix: i64) -> String {
     format!("{} {d}, {y}", MONTHS[(m - 1) as usize])
 }
 
+/// A serde value as the shell's JSON.
+fn shell_json(value: &Value) -> Json {
+    bsr_shell_core::json::parse(&value.to_string()).unwrap_or(Json::Null)
+}
+
 fn text(v: &Value) -> String {
     v.as_str()
         .map(str::to_owned)
@@ -73,73 +64,43 @@ fn text(v: &Value) -> String {
         .unwrap_or_default()
 }
 
-/// A number, or a string holding one.
-pub(super) fn number(v: &Value) -> Option<f64> {
-    v.as_f64()
-        .or_else(|| v.as_str().and_then(|s| s.parse().ok()))
-}
-
-fn difficulty_badge(difficulty: &str) -> Option<(&'static str, Color32)> {
-    Some(match difficulty {
-        "Easy" => ("Easy", Color32::from_rgb(0x3c, 0xb3, 0x71)),
-        "Normal" => ("Normal", Color32::from_rgb(0x59, 0xb0, 0xf4)),
-        "Hard" => ("Hard", Color32::from_rgb(0xff, 0x63, 0x47)),
-        "Expert" => ("Expert", Color32::from_rgb(0xbf, 0x2a, 0x42)),
-        "ExpertPlus" => ("Expert+", Color32::from_rgb(0x8f, 0x48, 0xdb)),
-        _ => return None,
-    })
-}
-
-fn badge(text: &str, kind: BadgeKind) -> Badge {
+fn badge(b: cards::Badge) -> Badge {
     Badge {
-        text: text.to_owned(),
-        tip: String::new(),
-        kind,
+        text: if b.star {
+            format!("★ {}", b.text)
+        } else {
+            b.text
+        },
+        tip: b.title,
+        kind: match (b.class, b.background.filter(|c| !c.is_empty())) {
+            (_, Some(css)) => BadgeKind::Color(css_color(css)),
+            (BadgeClass::Ranked, None) => BadgeKind::Ranked,
+            (BadgeClass::Warn, None) => BadgeKind::Warn,
+            (BadgeClass::Plain, None) => BadgeKind::Plain,
+        },
     }
 }
 
-fn optional_number<'de, D: Deserializer<'de>>(d: D) -> Result<Option<f64>, D::Error> {
-    Ok(number(&Value::deserialize(d)?))
-}
-
-/// The map card's leaderboard: the song's BPM and its wall statistics.
-#[derive(Clone, Copy, Default)]
-pub(super) struct BoardStats {
-    pub(super) bpm: Option<f64>,
-    pub(super) crouch_walls: Option<f64>,
-    pub(super) dodge_walls: Option<f64>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct BoardReply {
-    #[serde(deserialize_with = "json::object")]
-    song: BoardSong,
-    #[serde(deserialize_with = "json::object")]
-    difficulty: BoardDifficulty,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct BoardSong {
-    #[serde(deserialize_with = "optional_number")]
-    bpm: Option<f64>,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct BoardDifficulty {
-    #[serde(rename = "difficultyStatistics", deserialize_with = "json::object")]
-    statistics: WallStatistics,
-}
-
-#[derive(Default, Deserialize)]
-#[serde(default)]
-struct WallStatistics {
-    #[serde(rename = "crouchWalls", deserialize_with = "optional_number")]
-    crouch_walls: Option<f64>,
-    #[serde(rename = "dodgeWalls", deserialize_with = "optional_number")]
-    dodge_walls: Option<f64>,
+fn stat_line(line: cards::StatLine) -> StatLine {
+    StatLine {
+        icon: Some(match line.icon {
+            cards::StatIcon::Fa(name) => match name.parse::<Icon>() {
+                Ok(icon) => StatIcon::Icon(icon),
+                Err(_) => StatIcon::Svg(name),
+            },
+            cards::StatIcon::File(file) => StatIcon::Svg(file.trim_end_matches(".svg")),
+        }),
+        parts: line
+            .parts
+            .into_iter()
+            .map(|p| StatPart {
+                label: p.label,
+                value: p.value,
+                after: p.after,
+                tip: p.title,
+            })
+            .collect(),
+    }
 }
 
 #[derive(Default)]
@@ -147,37 +108,31 @@ pub(super) struct CardState {
     /// The leaderboard whose statistics are asked for.
     stats_for: Option<String>,
     stats_request: Option<u64>,
-    stats: Option<BoardStats>,
+    /// The leaderboard's {bpm, stats}.
+    board: Option<Json>,
     /// hash -> (key, mapper)
     pub(super) beatsaver: HashMap<String, (Option<String>, Option<String>)>,
     pub(super) player: Option<Value>,
 }
 
-/// What the map card shows.
+/// What the map card shows besides the facts.
 struct SongFacts<'a> {
+    facts: Facts<'a>,
     score: Option<&'a Value>,
     session: &'a Value,
     /// BeatSaver's (key, mapper).
     beatsaver: Option<(Option<String>, Option<String>)>,
     board_id: Option<&'a str>,
-    mode: &'a str,
-    difficulty: &'a str,
-    /// A BeatSaver zip of another version than the replay's.
-    outdated: bool,
-    board_stats: Option<BoardStats>,
 }
 
-fn song_card(facts: SongFacts) -> Option<Card> {
+fn song_card(song: SongFacts) -> Option<Card> {
     let SongFacts {
+        facts,
         score,
         session,
         beatsaver,
         board_id,
-        mode,
-        difficulty,
-        outdated,
-        board_stats,
-    } = facts;
+    } = song;
     let of_score = |key: &str| {
         score
             .map(|s| text(&s["song"][key]))
@@ -201,58 +156,17 @@ fn song_card(facts: SongFacts) -> Option<Card> {
         .flatten()
         .collect::<Vec<_>>()
         .join(" · ");
-    let score_difficulty = score.map_or(Value::Null, |s| s["difficulty"].clone());
-    let leaderboard_url = board_id.map(|id| format!("{SITE}/leaderboard/global/{id}"));
-    let beatsaver_url = key.map(|k| format!("https://beatsaver.com/maps/{k}"));
-    let mut badges = Vec::new();
-    let known = difficulty_badge(difficulty);
-    if known.is_some() || !difficulty.is_empty() {
-        badges.push(Badge {
-            text: known.map_or(difficulty.to_owned(), |d| d.0.to_owned()),
-            tip: String::new(),
-            kind: known.map_or(BadgeKind::Plain, |d| BadgeKind::Color(d.1)),
-        });
-    }
-    if !mode.is_empty() && mode != "Standard" {
-        badges.push(badge(mode, BadgeKind::Plain));
-    }
-    if let Some(label) = of_session("difficultyLabel") {
-        badges.push(Badge {
-            text: label.clone(),
-            tip: label,
-            kind: BadgeKind::Plain,
-        });
-    }
-    if let Some(stars) = number(&score_difficulty["stars"]).filter(|s| *s > 0.0) {
-        badges.push(Badge {
-            text: format!("★ {}", js_to_fixed(stars, 2)),
-            tip: "BeatLeader stars".into(),
-            kind: BadgeKind::Plain,
-        });
-    }
-    match score_difficulty["status"].as_u64() {
-        Some(1) => badges.push(badge("Nominated", BadgeKind::Plain)),
-        Some(2) => badges.push(badge("Qualified", BadgeKind::Ranked)),
-        Some(3) => badges.push(badge("Ranked", BadgeKind::Ranked)),
-        _ => {}
-    }
-    if outdated {
-        badges.push(Badge {
-            text: "Different map version".into(),
-            tip: "The map was updated and differs from the one the play was made on".into(),
-            kind: BadgeKind::Warn,
-        });
-    }
-    let bits = score_difficulty["type"].as_u64().unwrap_or(0);
-    let types = MAP_TYPES
-        .iter()
-        .filter(|t| bits & t.0 != 0)
+    let leaderboard_url = board_id.map(|id| cards::leaderboard_url(HOST, id));
+    let beatsaver_url = key.as_deref().map(cards::beatsaver_url);
+    let types = facts
+        .map_types()
+        .into_iter()
         .map(|t| MapType {
-            name: t.1.to_owned(),
-            tip: format!("{}: {}", t.1, t.2),
-            fg: t.3,
-            bg: t.4,
-            icon: t.5,
+            name: t.name.to_owned(),
+            tip: format!("{}: {}", t.name, t.title),
+            fg: css_color(t.fg),
+            bg: css_color(t.bg),
+            icon: t.icon,
         })
         .collect();
     let title_url = leaderboard_url.clone().or_else(|| beatsaver_url.clone());
@@ -282,8 +196,8 @@ fn song_card(facts: SongFacts) -> Option<Card> {
         title_url,
         sub: vec![Seg::Text(sub)],
         types,
-        badges,
-        map_stats: map_stats(&score_difficulty, session, board_stats),
+        badges: facts.song_badges().into_iter().map(badge).collect(),
+        map_stats: facts.map_stats().into_iter().map(stat_line).collect(),
         stats: Vec::new(),
         lines,
         links,
@@ -291,95 +205,48 @@ fn song_card(facts: SongFacts) -> Option<Card> {
 }
 
 /// The profile's, else the replay's name.
-fn player_card(
-    profile: Option<&Value>,
-    score: Option<&Value>,
-    replay: Option<&Value>,
-) -> Option<Card> {
-    let from_replay = || {
-        replay
-            .filter(|r| !text(&r["playerName"]).is_empty())
-            .map(|r| serde_json::json!({"name": r["playerName"], "id": r["playerId"]}))
-    };
-    let shown = profile.cloned().or_else(from_replay)?;
-    let link = profile.map(|p| {
-        let alias = Some(text(&p["alias"])).filter(|a| !a.is_empty());
-        format!("{SITE}/u/{}", alias.unwrap_or_else(|| text(&p["id"])))
-    });
-    let country = text(&shown["country"]);
+fn player_card(facts: &Facts) -> Option<Card> {
+    let (name, _) = facts.shown_player()?;
+    let link = facts.player.map(|p| cards::player_url(HOST, p));
+    let country = facts
+        .player
+        .and_then(|p| p.get("country"))
+        .filter(|c| c.truthy())
+        .map(Json::to_js_string);
     let mut sub = Vec::new();
     let mut rank = Vec::new();
-    if !country.is_empty() {
+    if let Some(country) = &country {
         sub.push(Seg::Flag(country.to_lowercase()));
         rank.push(country.clone());
     }
-    if let Some(r) = number(&shown["rank"]).filter(|r| *r != 0.0) {
-        rank.push(format!("#{}", thousands(r)));
-    }
-    if let Some(r) = number(&shown["countryRank"]).filter(|r| *r != 0.0) {
-        rank.push(format!("#{} {country}", thousands(r)).trim_end().to_owned());
-    }
-    if let Some(pp) = number(&shown["pp"]).filter(|pp| *pp > 0.0) {
-        rank.push(format!("{}pp", js_to_fixed(pp, 2)));
-    }
+    rank.extend(Facts::player_ranks(facts.player));
     sub.push(Seg::Text(rank.join(" · ")));
-    let modifiers = score
-        .map(|s| text(&s["modifiers"]))
-        .or_else(|| replay.map(|r| text(&r["modifiers"])))
-        .unwrap_or_default();
-    let mut badges: Vec<Badge> = modifiers
-        .split(',')
-        .filter(|m| !m.is_empty())
-        .map(|m| Badge {
-            text: m.to_owned(),
-            tip: modifier_tip(m),
-            kind: BadgeKind::Plain,
+    let stats = facts
+        .player_stats()
+        .into_iter()
+        .map(|s| Stat {
+            label: s.label,
+            value: s.value,
+            class: match s.class {
+                cards::StatClass::Plain => StatClass::Plain,
+                cards::StatClass::Pp => StatClass::Pp,
+                cards::StatClass::Bad => StatClass::Bad,
+                cards::StatClass::Good => StatClass::Good,
+            },
         })
         .collect();
-    if score.is_some_and(|s| s["fullCombo"].as_bool() == Some(true)) {
-        badges.push(badge("FC", BadgeKind::Ranked));
-    }
-    if replay.is_some_and(|r| r["leftHanded"].as_bool() == Some(true)) {
-        badges.push(badge("Left-handed", BadgeKind::Plain));
-    }
-    let stats = match (score, replay) {
-        (Some(score), _) => score_stats(score),
-        (None, Some(replay)) => {
-            let total = number(&replay["score"])
-                .filter(|v| *v != 0.0)
-                .map_or(String::new(), thousands);
-            stat_list([("Score", total, StatClass::Plain)])
-        }
-        (None, None) => Vec::new(),
-    };
-    let mut lines = Vec::new();
-    if let Some(t) = score.and_then(|s| number(&s["timeset"])) {
-        lines.push(vec![
-            ("Played ".to_owned(), false),
-            (date_text(t as i64), true),
-        ]);
-    }
-    if let Some(r) = replay {
-        let headset = text(&r["hmd"])
-            .replace("\"\"", " ")
-            .replace('"', "")
-            .trim()
-            .to_owned();
-        if !headset.is_empty() {
-            lines.push(vec![("On ".to_owned(), false), (headset, true)]);
-        }
-        let game_version = text(&r["gameVersion"]);
-        if !game_version.is_empty() {
-            let platform = text(&r["platform"]);
-            let platform = if platform.is_empty() {
-                String::new()
-            } else {
-                format!(" · {platform}")
-            };
-            let version = game_version.split('_').next().unwrap_or("");
-            lines.push(vec![(format!("Beat Saber {version}{platform}"), false)]);
-        }
-    }
+    let lines = facts
+        .player_lines()
+        .into_iter()
+        .map(|line| match line {
+            PlayerLine::Played { ms } => vec![
+                ("Played ".to_owned(), false),
+                (date_text((ms / 1000.0).floor() as i64), true),
+            ],
+            PlayerLine::On { headset } => vec![("On ".to_owned(), false), (headset, true)],
+            PlayerLine::Game { text } => vec![(text, false)],
+        })
+        .collect();
     let links = link
         .iter()
         .map(|url| Link {
@@ -390,111 +257,16 @@ fn player_card(
         .collect();
     Some(Card {
         round: true,
-        title: text(&shown["name"]),
+        title: name,
         title_url: link,
         sub,
         types: Vec::new(),
-        badges,
+        badges: facts.player_badges().into_iter().map(badge).collect(),
         map_stats: Vec::new(),
         stats,
         lines,
         links,
     })
-}
-
-/// Empty values are left out.
-fn stat_list<const N: usize>(entries: [(&str, String, StatClass); N]) -> Vec<Stat> {
-    entries
-        .into_iter()
-        .filter(|(_, value, _)| !value.is_empty())
-        .map(|(label, value, class)| Stat {
-            label: label.to_owned(),
-            value,
-            class,
-        })
-        .collect()
-}
-
-fn score_stats(score: &Value) -> Vec<Stat> {
-    let n = |key: &str| number(&score[key]);
-    let good_or_bad = |key: &str| {
-        if n(key).unwrap_or(0.0) != 0.0 {
-            StatClass::Bad
-        } else {
-            StatClass::Good
-        }
-    };
-    let mut stats = stat_list([
-        (
-            "Accuracy",
-            format!("{}%", js_to_fixed(n("accuracy").unwrap_or(0.0) * 100.0, 2)),
-            StatClass::Plain,
-        ),
-        (
-            "PP",
-            n("pp")
-                .filter(|p| *p > 0.0)
-                .map_or("-".into(), |p| js_to_fixed(p, 2)),
-            StatClass::Pp,
-        ),
-        (
-            "Rank",
-            n("rank")
-                .filter(|r| *r != 0.0)
-                .map_or(String::new(), |r| format!("#{}", thousands(r))),
-            StatClass::Plain,
-        ),
-        (
-            "Score",
-            thousands(
-                n("modifiedScore")
-                    .filter(|v| *v != 0.0)
-                    .or(n("baseScore"))
-                    .unwrap_or(0.0),
-            ),
-            StatClass::Plain,
-        ),
-        (
-            "FC accuracy",
-            n("fcAccuracy")
-                .filter(|v| *v != 0.0)
-                .map_or(String::new(), |v| format!("{}%", js_to_fixed(v * 100.0, 2))),
-            StatClass::Plain,
-        ),
-        (
-            "Max combo",
-            n("maxCombo")
-                .filter(|v| *v != 0.0)
-                .map_or(String::new(), |v| text(&serde_json::json!(v))),
-            StatClass::Plain,
-        ),
-        (
-            "Misses",
-            text(&score["missedNotes"]),
-            good_or_bad("missedNotes"),
-        ),
-        ("Bad cuts", text(&score["badCuts"]), good_or_bad("badCuts")),
-    ]);
-    if n("bombCuts").is_some_and(|v| v != 0.0) {
-        stats.extend(stat_list([(
-            "Bombs",
-            text(&score["bombCuts"]),
-            StatClass::Bad,
-        )]));
-    }
-    if n("wallsHit").is_some_and(|v| v != 0.0) {
-        stats.extend(stat_list([(
-            "Walls",
-            text(&score["wallsHit"]),
-            StatClass::Bad,
-        )]));
-    }
-    stats.extend(stat_list([(
-        "Pauses",
-        text(&score["pauses"]),
-        StatClass::Plain,
-    )]));
-    stats
 }
 
 impl App {
@@ -504,8 +276,8 @@ impl App {
             return;
         }
         self.card.stats_for = Some(id.to_owned());
-        self.card.stats = None;
-        let api = bsr_shell_core::sources::api_url("replayx.beatleader.com");
+        self.card.board = None;
+        let api = bsr_shell_core::sources::api_url(HOST);
         let request = self.net.get(
             &format!("{api}/leaderboard/{id}?page=1&count=1"),
             Cache::Mutable,
@@ -523,14 +295,25 @@ impl App {
             .result
             .as_ref()
             .ok()
-            .and_then(|b| json::parse::<BoardReply>(b));
+            .and_then(|b| std::str::from_utf8(b).ok())
+            .and_then(|text| bsr_shell_core::json::parse(text).ok())
+            .filter(Json::truthy);
         if let Some(board) = board {
-            let walls = board.difficulty.statistics;
-            self.card.stats = Some(BoardStats {
-                bpm: board.song.bpm,
-                crouch_walls: walls.crouch_walls,
-                dodge_walls: walls.dodge_walls,
-            });
+            let bpm = board
+                .get("song")
+                .and_then(|s| s.get("bpm"))
+                .cloned()
+                .unwrap_or(Json::Null);
+            let stats = board
+                .get("difficulty")
+                .and_then(|d| d.get("difficultyStatistics"))
+                .filter(|s| s.truthy())
+                .cloned()
+                .unwrap_or(Json::Null);
+            self.card.board = Some(Json::Obj(vec![
+                ("bpm".into(), bpm),
+                ("stats".into(), stats),
+            ]));
         }
         true
     }
@@ -551,23 +334,10 @@ impl App {
             .filter(|h| h.len() == 40)
             .map(|h| h.to_lowercase());
         let (mode, difficulty) = (l.loader.mode.clone(), l.loader.difficulty.clone());
-        // A BeatSaver zip whose URL lacks the replay's hash is another version of the map.
         let replay_hash = replay
             .as_ref()
-            .map(|r| {
-                text(&r["hash"])
-                    .to_lowercase()
-                    .replace("custom_level_", "")
-                    .chars()
-                    .take(40)
-                    .collect::<String>()
-            })
-            .unwrap_or_default();
-        let outdated = l.loader.zip_url.as_ref().is_some_and(|z| {
-            z.contains("beatsaver")
-                && !replay_hash.is_empty()
-                && !z.to_lowercase().contains(&replay_hash)
-        });
+            .map_or_else(String::new, |r| cards::replay_hash(&text(&r["hash"])));
+        let outdated = cards::outdated(l.loader.zip_url.as_deref(), &replay_hash);
         let score_board = score
             .as_ref()
             .map(|s| text(&s["leaderboardId"]))
@@ -585,22 +355,37 @@ impl App {
             _ => score_board,
         };
         let beatsaver = hash.as_ref().and_then(|h| self.beatsaver_entry(h));
+        let score_json = score.as_ref().map(shell_json);
+        let replay_json = replay.as_ref().map(shell_json);
+        let session_json = shell_json(&session);
+        let player_json = self.card.player.as_ref().map(shell_json);
+        let modifiers = score
+            .as_ref()
+            .map(|s| text(&s["modifiers"]))
+            .or_else(|| replay.as_ref().map(|r| text(&r["modifiers"])))
+            .unwrap_or_default();
+        let label = text(&session["difficultyLabel"]);
+        let facts = Facts {
+            score: score_json.as_ref(),
+            player: player_json.as_ref(),
+            replay: replay_json.as_ref(),
+            session: Some(&session_json),
+            board: self.card.board.as_ref(),
+            difficulty: Some(difficulty.as_str()),
+            mode: Some(mode.as_str()),
+            label: Some(label.as_str()),
+            modifiers: &modifiers,
+            outdated,
+        };
         let song = song_card(SongFacts {
+            facts,
             score: score.as_ref(),
             session: &session,
             beatsaver,
             board_id: board_id.as_deref(),
-            mode: &mode,
-            difficulty: &difficulty,
-            outdated,
-            board_stats: self.card.stats,
         });
         // No player card in a map preview.
-        let player = if preview {
-            None
-        } else {
-            player_card(self.card.player.as_ref(), score.as_ref(), replay.as_ref())
-        };
+        let player = if preview { None } else { player_card(&facts) };
         Cards { song, player }
     }
 }
@@ -609,9 +394,11 @@ impl App {
 mod tests {
     #[test]
     fn formats_as_the_page() {
-        assert_eq!(super::thousands(652451.0), "652 451");
-        assert_eq!(super::thousands(12.0), "12");
         // 2026-11-22 00:00 UTC
         assert_eq!(super::date_text(1_795_305_600), "Nov 22, 2026");
+        assert_eq!(
+            super::css_color("#80008036"),
+            egui::Color32::from_rgba_unmultiplied(0x80, 0, 0x80, 0x36)
+        );
     }
 }

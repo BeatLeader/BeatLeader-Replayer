@@ -1,12 +1,16 @@
-// Tests of the map view's replay swap: web/loader.js's Loader with `keepMap` (the previous load, whose map the player
-// keeps: Player.swap_replay) against a recording stand-in Player and fetch, web/stage.js's staged switch, and
-// web/vivify-keep.js (whether kept Vivify content serves the next replay).
-//   node tools/swap-tests.mjs [web dir]   (default web/)
+// Tests of the map view's replay swap: site/src/app/loader.ts's Loader with `keepMap` (the previous load, whose map the
+// player keeps: Player.swap_replay) against a recording stand-in Player and fetch, site/src/app/stage.ts's staged
+// switch, and the engine's vivify_text_drawn / vivify_content_fits (whether kept Vivify content serves the next replay;
+// site/src/app/pkg must be built).
+//   node tools/swap-tests.mjs [modules dir]   (default site/src/app/)
+import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
+import {bootFrom} from './boot-pkg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const WEB = path.resolve(process.argv[2] || path.join(HERE, '..', 'web'));
+const WEB = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src', 'app'));
+bootFrom(WEB);
 
 globalThis.location = {hostname: 'replayx.beatleader.com', host: 'replayx.beatleader.com', href: 'https://replayx.beatleader.com/', origin: 'https://replayx.beatleader.com', search: '', pathname: '/'};
 globalThis.document = {createElement: () => ({canPlayType: () => ''}), addEventListener: () => {}};
@@ -62,8 +66,10 @@ globalThis.fetch = async (url, opts = {}) => {
 	return new Response('', {status: 404});
 };
 
-const {Loader, READY_AHEAD, prefetchScore, framesUntil} = await import(pathToFileURL(path.join(WEB, 'loader.js')).href);
-const keep = await import(pathToFileURL(path.join(WEB, 'vivify-keep.js')).href);
+const {Loader, READY_AHEAD, prefetchScore} = await import(pathToFileURL(path.join(WEB, 'loader.ts')).href);
+// the engine package from its file (the page fetches it)
+const engine = await import(pathToFileURL(path.join(WEB, 'pkg', 'bsr_web.js')).href);
+engine.initSync({module: fs.readFileSync(path.join(WEB, 'pkg', 'bsr_web_bg.wasm'))});
 
 let passed = 0;
 let failed = 0;
@@ -328,12 +334,6 @@ for (const walls of [0, 1, 2]) {
 {
 	await quiet();
 	requests = [];
-	const data = {offsets: {frames: FRAMES_AT, notes: FRAMES_END + 1}, difficulty: {duration: 100}};
-	// 9000 frames over 100 s: 90 a second; to 20 s (+1): 1890 frames
-	eq('framesUntil', framesUntil(data, 20), 1890 * FRAME);
-	eq('framesUntil capped', framesUntil(data, 90), Math.floor((512 * 1024) / FRAME) * FRAME);
-	eq('framesUntil no length: 120 a second', framesUntil({offsets: data.offsets}, 9), 1200 * FRAME);
-	eq('framesUntil no offsets', framesUntil({}, 9), 1500 * FRAME);
 	prefetchScore('555', {mirror: false, until: 2});
 	await until(() => requests.filter(r => /555\.bsor$/.test(r.url)).length >= 3);
 	await quiet();
@@ -356,7 +356,7 @@ for (const walls of [0, 1, 2]) {
 	eq('prefetched swap: every frame', player.received, FRAME_COUNT * FRAME);
 }
 
-// stage.js. A stand-in for Player's staging: each call records whether it ran focused, so the tests see which calls
+// stage.ts. A stand-in for Player's staging: each call records whether it ran focused, so the tests see which calls
 // reached the staged switch and which the playing session.
 class StagingPlayer extends FakePlayer {
 	constructor(opts = {}) {
@@ -394,7 +394,7 @@ class StagingPlayer extends FakePlayer {
 		return super.start();
 	}
 }
-const {stagedPlayer, framesCover, commitWait, SWAP_LEAD} = await import(pathToFileURL(path.join(WEB, 'stage.js')).href);
+const {stagedPlayer, framesCover, commitWait, SWAP_LEAD} = await import(pathToFileURL(path.join(WEB, 'stage.ts')).href);
 const focusOf = (p, name) => p.calls.filter(c => c[0] === name).map(c => c[c.length - 1]);
 {
 	const p = new StagingPlayer();
@@ -503,28 +503,11 @@ eq('SWAP_LEAD', SWAP_LEAD, 2);
 	slowChunks = 0;
 }
 
-// vivify-keep.js: textDrawn must match bsr_vivify::pack::text_drawn
-eq('textDrawn', ['1.40.8_7379', '1.29.1_4575554838', '1.42.0', '1.42.1_123', '1.44.1_20239', null, ''].map(keep.textDrawn), [true, true, true, false, false, true, true]);
-eq('textDrawn more', ['1.42', '1', '2.0.0', '1.42.1', '1.42.x', '+1.43.0', '1.41.99_1', undefined].map(keep.textDrawn), [true, true, false, false, true, false, true, true]);
-// a pack: magic, version, header length, the header JSON, the data area (the prefabs section) at the next 16 bytes
-function pack(prefabs) {
-	const enc = new TextEncoder();
-	const body = enc.encode(JSON.stringify(prefabs));
-	const head = enc.encode(JSON.stringify({version: 1, log: [], sections: {prefabs: {offset: 8, len: body.length}}}));
-	const dataAt = Math.ceil((16 + head.length) / 16) * 16;
-	const out = new Uint8Array(dataAt + 8 + body.length);
-	out.set(enc.encode('BSRVIVPK'), 0);
-	const v = new DataView(out.buffer);
-	v.setUint32(8, 1, true);
-	v.setUint32(12, head.length, true);
-	out.set(head, 16);
-	out.set(body, dataAt + 8);
-	return out.buffer;
-}
-eq('packHasText: text', keep.packHasText(pack({a: [{renderers: [{kind: 'mesh'}, {kind: 'text'}]}]})), true);
-eq('packHasText: none', keep.packHasText(pack({a: [{renderers: [{kind: 'mesh'}, {kind: 'skinned'}]}], text: 'kind text'})), false);
-eq('packHasText: unreadable', keep.packHasText(new Uint8Array(20).buffer), true);
-eq('contentFits', [keep.contentFits({hasText: false, textDrawn: true}, '1.44.1'), keep.contentFits({hasText: true, textDrawn: true}, '1.44.1'), keep.contentFits({hasText: true, textDrawn: true}, '1.40.8'), keep.contentFits({hasText: true, textDrawn: false}, '1.42.1'), keep.contentFits({hasText: true, textDrawn: true}, null), keep.contentFits(null, '1.40.8')], [true, false, true, true, true, false]);
+// the kept content's rules (bsr_vivify::pack's text gate and Content; a pack's text: its fixture test)
+eq('textDrawn', ['1.40.8_7379', '1.29.1_4575554838', '1.42.0', '1.42.1_123', '1.44.1_20239', null, ''].map(v => engine.vivify_text_drawn(v)), [true, true, true, false, false, true, true]);
+eq('textDrawn more', ['1.42', '1', '2.0.0', '1.42.1', '1.42.x', '+1.43.0', '1.41.99_1', undefined].map(v => engine.vivify_text_drawn(v)), [true, true, false, false, true, false, true, true]);
+const fits = (content, version) => engine.vivify_content_fits(content.textDrawn, content.hasText, version);
+eq('contentFits', [fits({hasText: false, textDrawn: true}, '1.44.1'), fits({hasText: true, textDrawn: true}, '1.44.1'), fits({hasText: true, textDrawn: true}, '1.40.8'), fits({hasText: true, textDrawn: false}, '1.42.1'), fits({hasText: true, textDrawn: true}, null)], [true, false, true, true, true]);
 eq('READY_AHEAD', READY_AHEAD, 5);
 
 console.log(`${passed} passed, ${failed} failed`);
