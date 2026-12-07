@@ -39,8 +39,8 @@ jobs:
           cache: npm
           cache-dependency-path: site/package-lock.json
 
-      - name: Check the page's scripts
-        run: for f in site/src/app/*.js web/*.js; do node --check "$f"; done
+      - name: Check web/'s scripts
+        run: for f in web/*.js; do node --check "$f"; done
 
       # the page's modules import the packages: the tests build the page
       - name: Build site/src/app/pkg
