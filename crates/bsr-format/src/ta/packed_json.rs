@@ -71,8 +71,6 @@ impl std::error::Error for PackedJsonError {}
 
 type Result<T> = std::result::Result<T, PackedJsonError>;
 
-/// The JSON text of packed JSON. `max_text`: the most UTF-16 code units of strings and keys, every reference to a
-/// stored string counted.
 pub fn unpack(data: &[u8], max_text: u64) -> Result<String> {
     let mut reader = Reader {
         data,
@@ -107,7 +105,6 @@ struct Reader<'a> {
     max_values: u64,
     text_length: u64,
     max_text: u64,
-    /// Each with its length in UTF-16 code units.
     strings: Vec<(String, u64)>,
 }
 
@@ -134,7 +131,6 @@ impl<'a> Reader<'a> {
         Ok(bytes)
     }
 
-    /// An unsigned varint of up to 5 bytes.
     fn count(&mut self) -> Result<u64> {
         let mut value = 0;
         for length in 0..5 {
@@ -216,7 +212,6 @@ impl<'a> Reader<'a> {
         if self.value_count > self.max_values {
             return Err(PackedJsonError::TooManyValues);
         }
-        // at most MAX_VALUES from here
         let count = count as usize;
         let kind = self.byte()?;
         if kind != OBJECT && count as u64 > self.remaining() {
@@ -299,7 +294,6 @@ impl<'a> Reader<'a> {
         let mut numerators = numerators.into_iter();
         let mut floats = floats.as_chunks::<4>().0.iter();
         let mut doubles = doubles.as_chunks::<8>().0.iter();
-        // the forms were counted: each float and double is there
         Ok(forms
             .iter()
             .map(|&form| {

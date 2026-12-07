@@ -1,6 +1,6 @@
 [package]
 name = "bsr-shell-live"
-description = "The page's live streaming logic (ports of web/live-*.js): the protocol's sections and recording copy, the socket client, the live clock, the chat model"
+description = "The viewer's live streaming logic, for the page and the app: the protocol's sections and recording copy, the socket client, the live clock and timeline, the chat and its panel"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

@@ -8,4 +8,11 @@ export function bootFrom(app) {
 	globalThis.__bsrBootWasm = fs.readFileSync(path.join(app, 'pkg-boot', 'bsr_boot_web_bg.wasm'));
 }
 
+// the modules folder (the one holding the packages) of a module in it or in one of its subfolders
+export function appFolderOf(file) {
+	let dir = path.dirname(file);
+	while (!fs.existsSync(path.join(dir, 'pkg-boot')) && path.dirname(dir) !== dir) dir = path.dirname(dir);
+	return dir;
+}
+
 bootFrom(path.join(import.meta.dirname, '..', 'site', 'src', 'app'));

@@ -6,7 +6,7 @@ use bsr_shell_core::number::{js_max, js_min, js_number, js_parse_float, js_round
 
 use crate::timeline::{Marker, MarkerKind};
 
-pub const SPEED_PRESETS: [f64; 6] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
+const SPEED_PRESETS: [f64; 6] = [0.5, 0.75, 1.0, 1.25, 1.5, 2.0];
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SpeedModifier {
@@ -221,18 +221,20 @@ impl SlowMo {
         }
         let mut windows: Vec<[f64; 2]> = markers
             .iter()
-            .filter(|m| self.slows(m.kind))
-            .map(|m| {
-                let a = js_max(0.0, m.time + self.begin);
-                [a, js_max(a, m.time + self.end)]
+            .filter(|marker| self.slows(marker.kind))
+            .map(|marker| {
+                let start = js_max(0.0, marker.time + self.begin);
+                [start, js_max(start, marker.time + self.end)]
             })
             .collect();
         windows.sort_by(|a, b| js_sort_order(a[0] - b[0]));
         let mut merged: Vec<[f64; 2]> = Vec::new();
-        for w in windows {
+        for window in windows {
             match merged.last_mut() {
-                Some(current) if w[0] <= current[1] => current[1] = js_max(current[1], w[1]),
-                _ => merged.push(w),
+                Some(current) if window[0] <= current[1] => {
+                    current[1] = js_max(current[1], window[1])
+                }
+                _ => merged.push(window),
             }
         }
         merged
@@ -280,10 +282,10 @@ impl Speed {
         }
     }
 
-    /// The base (4 decimals); the song's speed at `now` (the song's time) to set.
-    pub fn set(&mut self, speed: f64, now: f64) -> f64 {
+    /// The base (4 decimals); the song's speed at `song_time` to set.
+    pub fn set(&mut self, speed: f64, song_time: f64) -> f64 {
         self.base = rounded(speed);
-        self.effective_speed(now)
+        self.effective_speed(song_time)
     }
 
     /// A new load: no replay modifier, no windows.
@@ -324,7 +326,7 @@ impl Speed {
 
     /// The timeline's markers (None: no timeline yet) as the slow windows.
     pub fn set_markers(&mut self, markers: Option<&[Marker]>) {
-        self.windows = markers.map_or_else(Vec::new, |m| self.slow_mo.windows(m));
+        self.windows = markers.map_or_else(Vec::new, |markers| self.slow_mo.windows(markers));
     }
 
     pub fn windows(&self) -> &[[f64; 2]] {
@@ -332,39 +334,38 @@ impl Speed {
     }
 
     /// How far into a slow window.
-    fn window_offset(&self, t: f64) -> Option<f64> {
+    fn window_offset(&self, time: f64) -> Option<f64> {
         self.windows
             .iter()
-            .find(|w| t >= w[0] && t <= w[1])
-            .map(|w| t - w[0])
+            .find(|window| time >= window[0] && time <= window[1])
+            .map(|window| time - window[0])
     }
 
     /// The base times the slow multiplier, ramped in over |offsetSlowBeginning| / 3.
-    pub fn effective_speed(&self, now: f64) -> f64 {
-        let s = &self.slow_mo;
-        if !s.on {
+    pub fn effective_speed(&self, song_time: f64) -> f64 {
+        let slow_mo = &self.slow_mo;
+        if !slow_mo.on {
             return self.base;
         }
-        let Some(into) = self.window_offset(now) else {
+        let Some(into) = self.window_offset(song_time) else {
             return self.base;
         };
-        let ramp = s.begin.abs() / 3.0;
+        let ramp = slow_mo.begin.abs() / 3.0;
         let multiplier = if into < ramp {
-            (into / ramp) * s.slow + (1.0 - into / ramp)
+            (into / ramp) * slow_mo.slow + (1.0 - into / ramp)
         } else {
-            s.slow
+            slow_mo.slow
         };
         self.base * multiplier
     }
 
-    /// A frame: `t` the frame's time, `now` the song's.
-    pub fn update(&mut self, t: f64, now: f64) -> SpeedUpdate {
-        let effective = self.effective_speed(now);
+    pub fn update(&mut self, frame_time: f64, song_time: f64) -> SpeedUpdate {
+        let effective = self.effective_speed(song_time);
         let set_speed = (self.last_effective != Some(effective)).then(|| {
             self.last_effective = Some(effective);
             effective
         });
-        let label = if self.window_offset(t).is_some() {
+        let label = if self.window_offset(frame_time).is_some() {
             format!("{}x", js_number(js_round(effective * 100.0) / 100.0))
         } else {
             String::new()

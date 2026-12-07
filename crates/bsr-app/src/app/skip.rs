@@ -33,7 +33,7 @@ impl App {
         }
         let before = self.skip.kind;
         let frame = SkipFrame {
-            t,
+            time: t,
             playing: self.audio.clock.playing,
             auto_intro: self.settings.truthy(keys::AUTO_SKIP_INTRO),
             auto_outro: self.settings.truthy(keys::AUTO_SKIP_OUTRO),

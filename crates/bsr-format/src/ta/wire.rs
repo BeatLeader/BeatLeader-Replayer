@@ -131,7 +131,6 @@ fn zigzag(value: u64) -> i64 {
     ((value >> 1) as i64) ^ -((value & 1) as i64)
 }
 
-/// A zigzag varint held as a JavaScript number.
 pub(crate) fn signed(value: u64) -> Result<i64, WireError> {
     let v = zigzag(value);
     (v.unsigned_abs() <= MAX_SAFE)
@@ -139,15 +138,12 @@ pub(crate) fn signed(value: u64) -> Result<i64, WireError> {
         .ok_or(WireError::BeyondExactRange)
 }
 
-/// A message type of the generated schema (schema.rs).
 pub(crate) trait Message: Default {
     const NAME: &'static str;
 
-    /// Reads field `number` into the message; false: the schema has no such field (it is skipped).
     fn field(&mut self, number: u32, f: Field<'_, '_>) -> Result<bool, WireError>;
 }
 
-/// A field of a message being read: its wire type and the reader at its value.
 pub(crate) struct Field<'r, 'a> {
     wire: u8,
     message: &'static str,
@@ -157,7 +153,6 @@ pub(crate) struct Field<'r, 'a> {
 }
 
 impl<'a> Field<'_, 'a> {
-    /// `counted`: a value of a repeated field or a message counts against the values' limit.
     fn expect(&mut self, wire: u8, name: &'static str, counted: bool) -> Result<(), WireError> {
         if self.wire != wire {
             return Err(WireError::WrongWireType {
@@ -264,7 +259,6 @@ impl<T: Message> Fields for T {
     }
 }
 
-/// One message from its bytes.
 pub(crate) fn decode<T: Message>(bytes: &[u8]) -> Result<T, WireError> {
     let mut out = T::default();
     read(bytes, 0, &mut 0, &mut out)?;

@@ -1,5 +1,5 @@
-// Tests of the map view's replay swap: site/src/app/loader.ts's Loader with `keepMap` (the previous load, whose map the
-// player keeps: Player.swap_replay) against a recording stand-in Player and fetch, site/src/app/stage.ts's staged
+// Tests of the map view's replay swap: site/src/app/load/loader.ts's Loader with `keepMap` (the previous load, whose map the
+// player keeps: Player.swap_replay) against a recording stand-in Player and fetch, site/src/app/load/stage.ts's staged
 // switch, and the engine's vivify_text_drawn / vivify_content_fits (whether kept Vivify content serves the next replay;
 // site/src/app/pkg must be built).
 //   node tools/swap-tests.mjs [modules dir]   (default site/src/app/)
@@ -66,7 +66,8 @@ globalThis.fetch = async (url, opts = {}) => {
 	return new Response('', {status: 404});
 };
 
-const {Loader, READY_AHEAD, prefetchScore} = await import(pathToFileURL(path.join(WEB, 'loader.ts')).href);
+const {Loader, READY_AHEAD} = await import(pathToFileURL(path.join(WEB, 'load/loader.ts')).href);
+const {prefetchScore} = await import(pathToFileURL(path.join(WEB, 'load/prefetch.ts')).href);
 // the engine package from its file (the page fetches it)
 const engine = await import(pathToFileURL(path.join(WEB, 'pkg', 'bsr_web.js')).href);
 engine.initSync({module: fs.readFileSync(path.join(WEB, 'pkg', 'bsr_web_bg.wasm'))});
@@ -394,7 +395,7 @@ class StagingPlayer extends FakePlayer {
 		return super.start();
 	}
 }
-const {stagedPlayer, framesCover, commitWait, SWAP_LEAD} = await import(pathToFileURL(path.join(WEB, 'stage.ts')).href);
+const {stagedPlayer, framesCover, commitWait, SWAP_LEAD} = await import(pathToFileURL(path.join(WEB, 'load/stage.ts')).href);
 const focusOf = (p, name) => p.calls.filter(c => c[0] === name).map(c => c[c.length - 1]);
 {
 	const p = new StagingPlayer();

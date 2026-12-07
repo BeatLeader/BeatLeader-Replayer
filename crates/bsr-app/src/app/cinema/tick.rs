@@ -233,7 +233,7 @@ impl App {
             && self.cinema.still_aspect == self.cinema.sync.as_ref().and_then(|s| s.aspect)
             && self.player.cinema_still_ready();
         FrameIn {
-            t,
+            time: t,
             playing,
             speed,
             now,

@@ -33,7 +33,7 @@ const CHARACTERISTIC_ICONS: [(&str, &str); 25] = [
     ("rebeat_lightshow", "rebeatlightshow"),
 ];
 
-/// The icon file's stem in web/assets/characteristics for a characteristic in any case; None draws the cube.
+/// The characteristic icon file's stem for a characteristic in any case; None draws the cube.
 pub fn characteristic_icon(name: &str) -> Option<&'static str> {
     let key = name.to_lowercase();
     CHARACTERISTIC_ICONS

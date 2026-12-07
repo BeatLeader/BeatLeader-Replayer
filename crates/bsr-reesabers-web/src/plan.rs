@@ -1,7 +1,3 @@
-//! site/src/app/ext.ts loadSetup's plans: what a player's extension module was given and the calls each setup takes
-//! (bsr-shell-reesabers' plan and Pending::finish). The page fetches the records, the files and the module, and makes the
-//! calls.
-
 use bsr_shell_core::json::{self, Json};
 use bsr_shell_reesabers::{self as reesabers, Applied, Op, Outcome, Pending, Planned};
 use wasm_bindgen::prelude::*;
@@ -10,8 +6,6 @@ use crate::{object, parse, setup};
 
 #[wasm_bindgen]
 extern "C" {
-    /// The page's call of one of a plan's ops (JSON); its answer: the Error log lines of the module's answer (a JSON
-    /// array).
     #[wasm_bindgen(typescript_type = "(op: string) => string")]
     pub type OpCall;
 
@@ -71,7 +65,6 @@ fn op_json(op: &Op) -> Json {
     })
 }
 
-/// loadSetup's slots and errors; a slot's file, preset and author only when the records have them.
 fn outcome_json(outcome: &Outcome) -> Json {
     let slots = outcome.slots.iter().map(|slot| {
         let mut out = object([
@@ -103,7 +96,6 @@ fn answer_json(outcome: Option<&Outcome>) -> Json {
     outcome.map_or(Json::Null, outcome_json)
 }
 
-/// What a player's extension module was given, and the plan waiting for its files.
 #[wasm_bindgen]
 #[derive(Default)]
 pub struct ExtPlan {
@@ -118,16 +110,12 @@ impl ExtPlan {
         ExtPlan::default()
     }
 
-    /// The module was started and not stopped since.
     #[wasm_bindgen(getter)]
     pub fn running(&self) -> bool {
         self.applied.module
     }
 
-    /// The calls `setup` (a setup document) takes. `status`: the player's extension_status() before the records were
-    /// fetched; `records`: [{presetId, record} or {presetId, error}] for the setup's presets. JSON {done: {ops, outcome}}
-    /// (the ops to make now; outcome null when the setup has no group) or {fetch: {fresh, files}} (the files to fetch,
-    /// the module to load when fresh, then [`ExtPlan::finish`]).
+    /// JSON {done: {ops, outcome}} or {fetch: {fresh, files}}: fetch the files (and the module when fresh), then `finish`.
     pub fn plan(&mut self, status: &str, setup_document: &str, records: &str) -> String {
         let records: Vec<(f64, Result<Json, String>)> = parse(records)
             .as_array()
@@ -174,9 +162,6 @@ impl ExtPlan {
         Json::Obj(answer).stringify()
     }
 
-    /// The waiting plan's calls once its files are in: `downloads` [null, or a file's error] in the files' order; `call`
-    /// makes each op. Its outcome (JSON, as in [`ExtPlan::plan`]); throws what an op's call threw (the module is then
-    /// started over by the next plan).
     pub fn finish(&mut self, downloads: &str, call: &OpCall) -> Result<String, JsValue> {
         let Some(pending) = self.pending.take() else {
             return Err(JsValue::from_str("no plan waits for its files"));

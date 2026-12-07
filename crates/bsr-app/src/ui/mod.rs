@@ -247,7 +247,7 @@ impl Ui {
             playlist_picker_name: String::new(),
             playlist_picker_note: String::new(),
             playlist_picker_note_serial: 0,
-            playlist_picker_title: bsr_shell_library::playlist_picker::NEW_TITLE.into(),
+            playlist_picker_title: bsr_shell_library::playlist::picker::NEW_TITLE.into(),
             playlist_picker_title_focus: false,
             playlist_info: None,
             playlist_info_wanted: false,

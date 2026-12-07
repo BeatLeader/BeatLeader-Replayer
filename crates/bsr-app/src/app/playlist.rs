@@ -7,8 +7,8 @@ use std::sync::Arc;
 use std::time::Instant;
 
 use bsr_shell_core::json::Json;
+use bsr_shell_library::playlist::picker::ReplayRef;
 use bsr_shell_library::playlist::{self as pl, Bplist, MapItem};
-use bsr_shell_library::playlist_picker::ReplayRef;
 use serde_json::json;
 
 use super::playlist_edit::{HeaderView, Mutation, RemoteInfo};

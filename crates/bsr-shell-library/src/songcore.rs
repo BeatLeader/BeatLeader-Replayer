@@ -56,7 +56,7 @@ pub fn hash_inputs(info_bytes: &[u8]) -> Option<Vec<String>> {
     parse_info(info_bytes).map(|info| hash_input_files(&info))
 }
 
-/// A file `read` doesn't find is skipped, as the page skips it.
+/// A file `read` doesn't find is skipped.
 pub fn level_hash(
     info_bytes: &[u8],
     read: &mut dyn FnMut(&str) -> Option<Vec<u8>>,

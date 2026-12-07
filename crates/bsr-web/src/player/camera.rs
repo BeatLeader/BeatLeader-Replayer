@@ -1,0 +1,52 @@
+use wasm_bindgen::prelude::*;
+
+use super::Player;
+
+#[wasm_bindgen]
+impl Player {
+    /// 0 the free camera, 1 first person, 2 the recorded head pose as it is.
+    pub fn set_camera_mode(&mut self, mode: u32) {
+        self.core.set_camera_mode(mode)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_fpv(
+        &mut self,
+        z_offset: f32,
+        x_rotation: f32,
+        position_smoothing: f32,
+        rotation_smoothing: f32,
+        force_upright: bool,
+        fov: f32,
+        upright_tilt: f32,
+    ) {
+        self.core.set_fpv(
+            z_offset,
+            x_rotation,
+            position_smoothing,
+            rotation_smoothing,
+            force_upright,
+            fov,
+            upright_tilt,
+        )
+    }
+
+    pub fn snap_camera(&mut self) {
+        self.core.snap_camera()
+    }
+
+    /// [x, y, z, qx, qy, qz, qw, vertical fov °] (Unity space), then the HUD's yaw (EnvironmentSpawnRotation, °).
+    pub fn camera_state(&self) -> Vec<f32> {
+        self.core.camera_state()
+    }
+
+    /// Unity space; Euler (pitch, yaw, 0) in degrees: positive pitch looks down.
+    pub fn set_free_camera(&mut self, x: f32, y: f32, z: f32, yaw: f32, pitch: f32, fov: f32) {
+        self.core.set_free_camera(x, y, z, yaw, pitch, fov)
+    }
+
+    /// [x, y, z, yaw, pitch, fov] (degrees).
+    pub fn camera_pose(&self) -> Vec<f32> {
+        self.core.camera_pose()
+    }
+}

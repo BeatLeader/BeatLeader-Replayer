@@ -1,0 +1,5 @@
+src/app/pkg*/
+.svelte-kit/
+.wrangler/
+build/
+package-lock.json

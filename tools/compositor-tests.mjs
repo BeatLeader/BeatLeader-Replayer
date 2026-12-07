@@ -1,7 +1,7 @@
 import './boot-pkg.mjs';
 import assert from 'node:assert/strict';
-import {validateCompositor, placements, legacyCompositor, liveBounds, autoOwner} from '../site/src/app/compositor-protocol.ts';
-import {validateConfig} from '../site/src/app/embed.ts';
+import {validateCompositor, placements, legacyCompositor, liveBounds, autoOwner} from '../site/src/app/compositor/protocol.ts';
+import {validateConfig} from '../site/src/app/embed/embed.ts';
 const base = 'https://viewer.example/embed/';
 const player = {id: 'one', source: {kind: 'tarf', path: './one.tarf'}};
 const config = validateConfig(

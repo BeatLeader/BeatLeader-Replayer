@@ -33,14 +33,14 @@ impl SkipKind {
 }
 
 /// JS truthiness of an optional time.
-fn set(time: Option<f64>) -> Option<f64> {
-    time.filter(|t| *t != 0.0 && !t.is_nan())
+fn truthy(time: Option<f64>) -> Option<f64> {
+    time.filter(|time| *time != 0.0 && !time.is_nan())
 }
 
 /// The frame's facts the skip reads.
 #[derive(Clone, Copy, Debug)]
 pub struct SkipFrame {
-    pub t: f64,
+    pub time: f64,
     pub playing: bool,
     pub auto_intro: bool,
     pub auto_outro: bool,
@@ -77,9 +77,9 @@ impl IntroSkip {
         self.outro
     }
 
-    fn seek(&mut self, t: f64, now_ms: f64) -> f64 {
+    fn seek(&mut self, time: f64, now_ms: f64) -> f64 {
         self.cooldown_until = now_ms + COOLDOWN_MS;
-        t
+        time
     }
 
     /// The button's (or the I key's) skip: where to seek, if anywhere.
@@ -90,7 +90,7 @@ impl IntroSkip {
             None => None,
         };
         self.kind = None;
-        to.map(|t| self.seek(t, now_ms))
+        to.map(|time| self.seek(time, now_ms))
     }
 
     /// Whether the frame's song length is new: then [`IntroSkip::read_map`] before [`IntroSkip::tick`].
@@ -119,15 +119,15 @@ impl IntroSkip {
         if self.cooldown_until != 0.0 && frame.now_ms < self.cooldown_until {
             return None;
         }
-        let t = frame.t;
-        match (set(self.intro), set(self.last_object), self.outro) {
-            (Some(intro), _, _) if frame.playing && t <= intro && t > 0.5 => {
+        let time = frame.time;
+        match (truthy(self.intro), truthy(self.last_object), self.outro) {
+            (Some(intro), _, _) if frame.playing && time <= intro && time > 0.5 => {
                 if frame.auto_intro {
                     return Some(self.seek(intro, frame.now_ms));
                 }
                 self.kind = Some(SkipKind::Intro);
             }
-            (_, Some(last), Some(outro)) if frame.playing && t >= last && t < outro => {
+            (_, Some(last), Some(outro)) if frame.playing && time >= last && time < outro => {
                 if frame.auto_outro {
                     return Some(self.seek(outro, frame.now_ms));
                 }

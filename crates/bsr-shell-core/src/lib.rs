@@ -1,5 +1,5 @@
-//! The page's shared shell logic (JSON, numbers, query, settings, volume, environments, hosts, the loads' rules); its
-//! JS is the tests' reference.
+//! The shell logic every part shares: JSON and numbers as JavaScript holds them, the query, the settings, the volume,
+//! the environments, the hosts, the loads' rules.
 
 pub mod environment;
 pub mod json;

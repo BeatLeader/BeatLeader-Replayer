@@ -26,6 +26,11 @@ pub fn parse(text: &str) -> Result<Json, String> {
     Ok(value)
 }
 
+/// [`parse`], null for text that is no JSON.
+pub fn parse_or_null(text: &str) -> Json {
+    parse(text).unwrap_or(Json::Null)
+}
+
 /// FNV-1a.
 fn key_hash(key: &str) -> usize {
     key.bytes().fold(0xcbf2_9ce4_8422_2325_u64, |hash, byte| {

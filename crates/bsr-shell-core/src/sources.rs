@@ -87,10 +87,6 @@ pub fn leaderboard_url(api: &str, id: &str, page: u32, count: u32) -> String {
     )
 }
 
-pub fn leaderboard_by_map_url(api: &str, hash: &str, difficulty: &str, mode: &str) -> String {
-    format!("{api}/leaderboard/{hash}/{difficulty}/{mode}")
-}
-
 pub fn beatsaver_by_id(key: &str) -> String {
     format!(
         "https://api.beatsaver.com/maps/id/{}",
@@ -102,7 +98,7 @@ pub fn beatsaver_by_hash(hash: &str) -> String {
     format!("https://api.beatsaver.com/maps/hash/{hash}")
 }
 
-pub fn beatsaver_zips(hash40: &str) -> [String; 2] {
+pub(crate) fn beatsaver_zips(hash40: &str) -> [String; 2] {
     ["r2cdn", "cdn"].map(|host| format!("https://{host}.beatsaver.com/{hash40}.zip"))
 }
 
@@ -119,7 +115,7 @@ pub fn zip_fallbacks(hash40: &str, current: Option<(&str, &str)>) -> Vec<String>
     list
 }
 
-pub fn songs_cdn_zip(hash: &str) -> String {
+pub(crate) fn songs_cdn_zip(hash: &str) -> String {
     format!("https://cdn.songs.beatleader.xyz/{hash}.zip")
 }
 

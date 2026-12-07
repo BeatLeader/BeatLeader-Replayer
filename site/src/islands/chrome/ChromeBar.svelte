@@ -1,144 +1,237 @@
 <script lang="ts">
-	import Icon from '#lib/Icon.svelte';
-	import {setIcons} from '#lib/icons.ts';
-	import Bookmarks from './Bookmarks.svelte';
-	import LeaderboardButton from './LeaderboardButton.svelte';
-	import PlayerChip from './PlayerChip.svelte';
-	import PreviewChip from './PreviewChip.svelte';
-	import SeekSteps from './SeekSteps.svelte';
-	import SongChip from './SongChip.svelte';
-	import SpeedControl from './SpeedControl.svelte';
-	import Timeline from './Timeline.svelte';
-	import VolumeControl from './VolumeControl.svelte';
-	import type {ChromeView} from './view.svelte.ts';
+  import Icon from "#lib/Icon.svelte";
+  import { setIcons } from "#lib/icons.ts";
+  import Bookmarks from "./map-view/Bookmarks.svelte";
+  import LeaderboardButton from "./map-view/LeaderboardButton.svelte";
+  import PlayerChip from "./details/PlayerChip.svelte";
+  import PreviewChip from "./preview/PreviewChip.svelte";
+  import SeekSteps from "./map-view/SeekSteps.svelte";
+  import SongChip from "./details/SongChip.svelte";
+  import SpeedControl from "./playback/SpeedControl.svelte";
+  import Timeline from "./playback/Timeline.svelte";
+  import VolumeControl from "./playback/VolumeControl.svelte";
+  import type { ChromeView } from "./view.svelte.ts";
 
-	let {ui}: {ui: ChromeView} = $props();
+  interface Props {
+    ui: ChromeView;
+  }
 
-	setIcons(() => ui.icons);
+  let { ui }: Props = $props();
 
-	const skip = $derived(ui.introView.kind);
-	const collapsed = $derived(ui.overlayMode === 'collapsed');
-	const effects = $derived(ui.mapTools?.effects.state ?? null);
+  setIcons(() => ui.icons);
 
-	// #barMid goes to the row's centre while it fits there (Ui.placeTime); the map view's seek steps live in it
-	$effect(() => {
-		const {barRow, barLeft, barMid, barRight, infoChips} = ui.els;
-		if (ui.timeCentered) barRow.insertBefore(barMid, barRight);
-		else barLeft.insertBefore(barMid, infoChips);
-	});
+  const skip = $derived(ui.introView.kind);
+  const collapsed = $derived(ui.overlayMode === "collapsed");
+  const effects = $derived(ui.mapTools?.effects.state ?? null);
 
-	function stopped(action: () => void) {
-		return (event: MouseEvent) => {
-			event.stopPropagation();
-			action();
-		};
-	}
+  $effect(() => {
+    const { barRow, barLeft, barMid, barRight, infoChips } = ui.els;
+    if (ui.timeCentered) barRow.insertBefore(barMid, barRight);
+    else barLeft.insertBefore(barMid, infoChips);
+  });
+
+  function stopped(action: () => void) {
+    return (event: MouseEvent) => {
+      event.stopPropagation();
+      action();
+    };
+  }
 </script>
 
-<button id="skipIntro" class="glassButton" style:display={skip ? 'block' : 'none'} onclick={() => ui.skipIntro()}
-	>{skip === 'outro' ? 'Skip outro (i)' : 'Skip intro (i)'}</button
+<button
+  id="skipIntro"
+  class="glassButton"
+  style:display={skip ? "block" : "none"}
+  onclick={() => ui.skipIntro()}
 >
-<!-- The top left corner shows and hides with the bar: Home, and on phones the song and player chips. -->
+  {skip === "outro" ? "Skip outro (i)" : "Skip intro (i)"}
+</button>
 <div id="corner" bind:this={ui.els.corner}>
-	<a id="homeButton" class="glassButton homeButton" href="./" title="Home: the start page" onclick={event => ui.home(event)}
-		><Icon name="home" /><span>Home</span></a
-	>
-	<div id="details" role="group" aria-label="Song and player" bind:this={ui.els.details}>
-		{#if !ui.chipsInBar}<SongChip {ui} /><PlayerChip {ui} />{/if}
-	</div>
+  <a
+    id="homeButton"
+    class="glassButton homeButton"
+    href="./"
+    title="Home: the start page"
+    onclick={(event) => ui.home(event)}
+  >
+    <Icon name="home" /><span>Home</span>
+  </a>
+  <div
+    id="details"
+    role="group"
+    aria-label="Song and player"
+    bind:this={ui.els.details}
+  >
+    {#if !ui.chipsInBar}<SongChip {ui} /><PlayerChip {ui} />{/if}
+  </div>
 </div>
-<div id="controls" role="toolbar" aria-label="Replay controls" class:challengeLoaded={ui.challengeLoaded} bind:this={ui.els.controls}>
-	<Timeline timeline={ui.timeline} />
-	{#if ui.mapTools}<Bookmarks bookmarks={ui.mapTools.bookmarks} timeline={ui.timeline.element} />{/if}
-	<div id="barRow" class:centered={ui.timeCentered} bind:this={ui.els.barRow}>
-		<div id="barLeft" bind:this={ui.els.barLeft}>
-			<button id="barPrevious" class="barButton playlistOnly" title="Previous replay (Shift+P)" onclick={() => ui.previous()}
-				><Icon name="backward-step" /></button
-			>
-			<button
-				id="controlsPause"
-				class="barButton playButton {ui.playing ? 'pause' : 'play'}"
-				title="Play / pause (space)"
-				onclick={event => {
-					event.preventDefault();
-					ui.togglePlayback();
-				}}><span class="bar bar-1"></span><span class="bar bar-2"></span><span class="bar bar-3"></span></button
-			>
-			<button id="barNext" class="barButton playlistOnly" title="Next replay (Shift+N)" onclick={() => ui.next()}
-				><Icon name="forward-step" /></button
-			>
-			<div id="barMid" bind:this={ui.els.barMid}>
-				<p id="songTime">
-					<span id="songProgress">{ui.progress}</span><span class="timeSep">{' / '}</span><span id="songDuration">{ui.total}</span><span
-						id="songBeat"
-						title="The current beat (Time in beats, Timeline tab)">{#if ui.beat}{' · '}<b>{ui.beat}</b>{/if}</span
-					>
-				</p>
-				{#if ui.mapTools}<SeekSteps steps={ui.mapTools.seekSteps} />{/if}
-			</div>
-			<div id="infoChips" bind:this={ui.els.infoChips}>
-				<button
-					type="button"
-					id="backToPreview"
-					class="chip backToPreview"
-					hidden={!ui.backToPreviewShown}
-					title="Back to the map preview, at this time"
-					onclick={() => ui.backToPreview()}
-					><Icon name="arrow-left" /><span class="chipText"><span class="chipTitle">Map preview</span><span class="chipSub">Back, at this time</span></span></button
-				>
-				{#if ui.chipsInBar}<SongChip {ui} /><PlayerChip {ui} />{/if}
-				{#if ui.preview}<PreviewChip preview={ui.preview} />{/if}
-				{#if ui.leaderboard}<LeaderboardButton leaderboard={ui.leaderboard} />{/if}
-			</div>
-		</div>
-		<div id="barRight" bind:this={ui.els.barRight}>
-			<button
-				id="hiddenObjects"
-				class="barButton pill hiddenObjects"
-				type="button"
-				hidden={!ui.hiddenText}
-				title={ui.hiddenTitle}
-				onclick={stopped(() => ui.openHiddenSettings())}><Icon name="eye-slash" /><span id="hiddenObjectsText" class="hiddenObjectsText">{ui.hiddenText}</span></button
-			>
-			<SpeedControl {ui} />
-			<VolumeControl {ui} />
-			<!-- the map view's environment effects (map-tools.svelte.ts); labelled once the page has it -->
-			<!-- svelte-ignore a11y_consider_explicit_label -->
-			<button
-				id="effectsToggle"
-				class={['barButton effectsToggle', effects && !effects.on && 'off', effects && effects.next === null && 'held']}
-				type="button"
-				hidden={!ui.mapTools?.effects.shown}
-				aria-pressed={effects ? effects.on : undefined}
-				aria-label={effects ? `Environment effects: ${effects.label}` : undefined}
-				title={effects?.title}
-				onclick={stopped(() => ui.mapTools?.effects.click())}
-				><span class="effectsIcon">{#if effects}<Icon name={effects.on ? 'lightbulb' : 'lightbulb-slash'} />{/if}</span></button
-			>
-			<button id="settingsButton" class="controlsSettings barButton" class:active={ui.settingsOpen} title="Settings" onclick={stopped(() => ui.toggleSettings())}
-				><Icon name="gear" /></button
-			>
-			<button
-				class={['povswitch barButton', ui.camera?.view.active && 'active']}
-				title="First person view (shift+f)"
-				onclick={event => {
-					event.preventDefault();
-					ui.camera?.togglePov();
-				}}><Icon name="vr-cardboard" /></button
-			>
-			<button
-				class="controlsFullscreen barButton"
-				class:inFullscreen={ui.fullscreen}
-				title={ui.fullscreen ? 'Exit fullscreen (f)' : 'Enter fullscreen (f)'}
-				onclick={() => ui.toggleFullscreen()}><Icon name="expand" class="enterFullscreen" /><Icon name="compress" class="exitFullscreen" /></button
-			>
-			<button
-				id="overlayCollapse"
-				class="barButton overlayOnly"
-				title={collapsed ? 'Expand the player' : 'Collapse the player into a small view'}
-				onclick={() => ui.toggleOverlay()}><Icon name={collapsed ? 'maximize' : 'minimize'} /></button
-			>
-			<button id="overlayClose" class="barButton overlayOnly" title="Close the player" onclick={() => ui.closeOverlay()}><Icon name="xmark" /></button>
-		</div>
-	</div>
+<div
+  id="controls"
+  role="toolbar"
+  aria-label="Replay controls"
+  class:challengeLoaded={ui.challengeLoaded}
+  bind:this={ui.els.controls}
+>
+  <Timeline timeline={ui.timeline} />
+  {#if ui.mapTools}<Bookmarks
+      bookmarks={ui.mapTools.bookmarks}
+      timeline={ui.timeline.element}
+    />{/if}
+  <div id="barRow" class:centered={ui.timeCentered} bind:this={ui.els.barRow}>
+    <div id="barLeft" bind:this={ui.els.barLeft}>
+      <button
+        id="barPrevious"
+        class="barButton playlistOnly"
+        title="Previous replay (Shift+P)"
+        onclick={() => ui.previous()}
+      >
+        <Icon name="backward-step" />
+      </button>
+      <button
+        id="controlsPause"
+        class="barButton playButton {ui.playing ? 'pause' : 'play'}"
+        title="Play / pause (space)"
+        onclick={(event) => {
+          event.preventDefault();
+          ui.togglePlayback();
+        }}
+      >
+        <span class="bar bar-1"></span><span class="bar bar-2"></span><span
+          class="bar bar-3"
+        ></span>
+      </button>
+      <button
+        id="barNext"
+        class="barButton playlistOnly"
+        title="Next replay (Shift+N)"
+        onclick={() => ui.next()}
+      >
+        <Icon name="forward-step" />
+      </button>
+      <div id="barMid" bind:this={ui.els.barMid}>
+        <p id="songTime">
+          <span id="songProgress">{ui.progress}</span><span class="timeSep">
+            {" / "}
+          </span><span id="songDuration">{ui.total}</span><span
+            id="songBeat"
+            title="The current beat (Time in beats, Timeline tab)"
+          >
+            {#if ui.beat}{" · "}<b>{ui.beat}</b>{/if}
+          </span>
+        </p>
+        {#if ui.mapTools}<SeekSteps steps={ui.mapTools.seekSteps} />{/if}
+      </div>
+      <div id="infoChips" bind:this={ui.els.infoChips}>
+        <button
+          type="button"
+          id="backToPreview"
+          class="chip backToPreview"
+          hidden={!ui.backToPreviewShown}
+          title="Back to the map preview, at this time"
+          onclick={() => ui.backToPreview()}
+        >
+          <Icon name="arrow-left" /><span class="chipText">
+            <span class="chipTitle">Map preview</span><span class="chipSub">
+              Back, at this time
+            </span>
+          </span>
+        </button>
+        {#if ui.chipsInBar}<SongChip {ui} /><PlayerChip {ui} />{/if}
+        {#if ui.preview}<PreviewChip preview={ui.preview} />{/if}
+        {#if ui.leaderboard}<LeaderboardButton
+            leaderboard={ui.leaderboard}
+          />{/if}
+      </div>
+    </div>
+    <div id="barRight" bind:this={ui.els.barRight}>
+      <button
+        id="hiddenObjects"
+        class="barButton pill hiddenObjects"
+        type="button"
+        hidden={!ui.hiddenText}
+        title={ui.hiddenTitle}
+        onclick={stopped(() => ui.openHiddenSettings())}
+      >
+        <Icon name="eye-slash" /><span
+          id="hiddenObjectsText"
+          class="hiddenObjectsText"
+        >
+          {ui.hiddenText}
+        </span>
+      </button>
+      <SpeedControl {ui} />
+      <VolumeControl {ui} />
+      <!-- svelte-ignore a11y_consider_explicit_label -->
+      <button
+        id="effectsToggle"
+        class={[
+          "barButton effectsToggle",
+          effects && !effects.on && "off",
+          effects && effects.next === null && "held",
+        ]}
+        type="button"
+        hidden={!ui.mapTools?.effects.shown}
+        aria-pressed={effects ? effects.on : undefined}
+        aria-label={effects
+          ? `Environment effects: ${effects.label}`
+          : undefined}
+        title={effects?.title}
+        onclick={stopped(() => ui.mapTools?.effects.click())}
+      >
+        <span class="effectsIcon">
+          {#if effects}<Icon
+              name={effects.on ? "lightbulb" : "lightbulb-slash"}
+            />{/if}
+        </span>
+      </button>
+      <button
+        id="settingsButton"
+        class="controlsSettings barButton"
+        class:active={ui.settingsOpen}
+        title="Settings"
+        onclick={stopped(() => ui.toggleSettings())}
+      >
+        <Icon name="gear" />
+      </button>
+      <button
+        class={["povswitch barButton", ui.camera?.view.active && "active"]}
+        title="First person view (shift+f)"
+        onclick={(event) => {
+          event.preventDefault();
+          ui.camera?.togglePov();
+        }}
+      >
+        <Icon name="vr-cardboard" />
+      </button>
+      <button
+        class="controlsFullscreen barButton"
+        class:inFullscreen={ui.fullscreen}
+        title={ui.fullscreen ? "Exit fullscreen (f)" : "Enter fullscreen (f)"}
+        onclick={() => ui.toggleFullscreen()}
+      >
+        <Icon name="expand" class="enterFullscreen" /><Icon
+          name="compress"
+          class="exitFullscreen"
+        />
+      </button>
+      <button
+        id="overlayCollapse"
+        class="barButton overlayOnly"
+        title={collapsed
+          ? "Expand the player"
+          : "Collapse the player into a small view"}
+        onclick={() => ui.toggleOverlay()}
+      >
+        <Icon name={collapsed ? "maximize" : "minimize"} />
+      </button>
+      <button
+        id="overlayClose"
+        class="barButton overlayOnly"
+        title="Close the player"
+        onclick={() => ui.closeOverlay()}
+      >
+        <Icon name="xmark" />
+      </button>
+    </div>
+  </div>
 </div>

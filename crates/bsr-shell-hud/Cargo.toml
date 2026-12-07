@@ -1,6 +1,6 @@
 [package]
 name = "bsr-shell-hud"
-description = "The page's in-world texts (ports of web/*.js): the HUD, TextMeshPro layout, hit scores, HitScoreVisualizer configs and their editor"
+description = "The viewer's in-world texts, for the page and the app: the HUD, TextMeshPro layout, hit scores, HitScoreVisualizer configs and their editor"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

@@ -14,7 +14,7 @@ pub enum EndAction {
 
 /// Checked every 10 ms (not per frame: a hidden tab runs no frames and its replay must still end there).
 pub fn end_action(
-    t: f64,
+    time: f64,
     duration: f64,
     fail_time: f64,
     playing: bool,
@@ -23,7 +23,7 @@ pub fn end_action(
     if !playing || duration.is_nan() || duration <= 0.0 {
         return None;
     }
-    (t >= duration || (fail_time > 0.0 && t >= fail_time)).then_some(if loop_replays {
+    (time >= duration || (fail_time > 0.0 && time >= fail_time)).then_some(if loop_replays {
         EndAction::Loop
     } else {
         EndAction::Finish
@@ -50,14 +50,14 @@ pub fn random_score_url(api_url: &str, source: &str) -> String {
 /// no playlist.
 pub fn random_due(
     loaded: bool,
-    t: f64,
+    time: f64,
     duration: f64,
     autoplay: bool,
     loop_replays: bool,
     canceled: bool,
     playlist_active: bool,
 ) -> bool {
-    let at_end = loaded && duration > 0.0 && (t - duration).abs() < 0.1;
+    let at_end = loaded && duration > 0.0 && (time - duration).abs() < 0.1;
     !canceled && !playlist_active && autoplay && !loop_replays && at_end
 }
 
@@ -88,7 +88,7 @@ impl RandomScore {
     }
 }
 
-pub const COUNTDOWN_SECONDS: u32 = 10;
+const COUNTDOWN_SECONDS: u32 = 10;
 
 /// The countdown's text, a second at a time: empty from the start, the first tick writes "Next in 10 sec...", the
 /// tenth plays. The text stays as the last tick left it.

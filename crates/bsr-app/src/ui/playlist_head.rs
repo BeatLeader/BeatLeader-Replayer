@@ -1,8 +1,8 @@
-use bsr_shell_library::playlist::ScorePick;
-use bsr_shell_library::playlist_edit::{
+use bsr_shell_library::playlist::edit::{
     VisibilityBadge, VisibilityIcon, DESCRIPTION_MAX_LENGTH, EDIT_INFO, ROLE_BADGE,
     TITLE_MAX_LENGTH,
 };
+use bsr_shell_library::playlist::ScorePick;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Response, Sense};
 
 use super::icons::Icon;

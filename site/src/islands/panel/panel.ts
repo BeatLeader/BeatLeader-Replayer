@@ -1,137 +1,160 @@
 // shared/settings-panel.json: the settings panel's tabs and panes, rendered by this island and read by the app
-// (crates/bsr-app/src/ui/settings/panes). Every setting input's id is its settings.ts key; classes and data attributes
-// are the page scripts' (and the rows' conditions, model.ts's and the app's, derived from them).
-import json from '../../../../shared/settings-panel.json';
+// (crates/bsr-app/src/ui/settings/panes). Every setting input's id is its settings.ts key.
+import json from "../../../../shared/settings-panel.json";
 
-export interface Panel {
-	tabs: Tab[];
+interface Panel {
+  tabs: Tab[];
 }
 
 interface Commented {
-	comment?: string;
+  comment?: string;
 }
 
 export interface Tab extends Commented {
-	id: string;
-	label: string;
-	// shared/icons.json's name
-	icon: string;
-	active?: boolean;
-	// the mapview, cinema and chroma tabs show only for the loads they apply to (ui.js showLoadTab)
-	hidden?: boolean;
-	items: Item[];
+  id: string;
+  label: string;
+  // shared/icons.json's name
+  icon: string;
+  active?: boolean;
+  // the mapview, cinema and chroma tabs show only for the loads they apply to
+  hidden?: boolean;
+  items: Item[];
 }
 
-export type TextPart = string | {b: string} | {goto: string; text: string};
+type TextPart = string | { b: string } | { goto: string; text: string };
 export type Text = string | TextPart[];
 
 export interface Header extends Commented {
-	header: string;
-	id?: string;
-	// data-camera: the section's view for the panel's camera peek
-	camera?: string;
+  header: string;
+  id?: string;
+  // data-camera: the section's view for the panel's camera peek
+  camera?: string;
 }
 
 export interface Hint extends Commented {
-	hint: Text;
-	id?: string;
-	class?: string;
-	// data-mod: the map mod tab the hint links to
-	mod?: string;
-	role?: string;
-	hidden?: boolean;
+  hint: Text;
+  id?: string;
+  class?: string;
+  // data-mod: the map mod tab the hint links to
+  mod?: string;
+  role?: string;
+  hidden?: boolean;
 }
 
 export interface RowBase extends Commented {
-	label: string;
-	title?: string;
-	// an image before the label
-	marker?: string;
-	id?: string;
-	class?: string;
-	// data-jump: the note jump type showing the row
-	jump?: string;
-	style?: string;
-	hidden?: boolean;
+  label: string;
+  title?: string;
+  // an image before the label
+  marker?: string;
+  id?: string;
+  class?: string;
+  // data-jump: the note jump type showing the row
+  jump?: string;
+  style?: string;
+  hidden?: boolean;
 }
 
 export type Option = [value: string, text: string];
 
 export interface Switch extends RowBase {
-	switch: string;
+  switch: string;
 }
 
 export interface Range extends RowBase {
-	range: string;
-	min: number;
-	max: number;
-	step: number;
-	value: number;
-	output: string;
+  range: string;
+  min: number;
+  max: number;
+  step: number;
+  value: number;
+  output: string;
 }
 
 export interface Select extends RowBase {
-	select: string;
-	options: Option[];
-	selected?: string;
-	// the ‹ / › buttons' titles
-	stepper?: [previous: string, next: string];
-	stepSkip?: string;
+  select: string;
+  options: Option[];
+  selected?: string;
+  // the ‹ / › buttons' titles
+  stepper?: [previous: string, next: string];
+  stepSkip?: string;
 }
 
 export interface Color extends RowBase {
-	color: string;
-	value?: string;
+  color: string;
+  value?: string;
 }
 
 // The mode select, its colour, the gradient's swatch and the gradient's hidden input.
 export interface Highlight extends RowBase {
-	highlight: string;
-	cat: string;
-	aria: string;
-	options: Option[];
+  highlight: string;
+  cat: string;
+  aria: string;
+  options: Option[];
 }
 
 export interface Group extends Commented {
-	group: Record<string, string | true>;
-	items: Item[];
+  group: Record<string, string | true>;
+  items: Item[];
 }
 
-export interface SchemeCell {
-	key: string;
-	label: string;
-	title: string;
-	lights?: true;
+interface SchemeCell {
+  key: string;
+  label: string;
+  title: string;
+  lights?: true;
 }
 
-export interface ProfileCell {
-	key: string;
-	label: string;
-	title: string;
-	value?: string;
+interface ProfileCell {
+  key: string;
+  label: string;
+  title: string;
+  value?: string;
 }
 
 // One union member per name, each narrowed apart.
-type Markup<Name extends string> = Name extends string ? {special: Name} : never;
+type Markup<Name extends string> = Name extends string
+  ? { special: Name }
+  : never;
 
 export type Special = Commented &
-	(
-		| Markup<'mapViewNotes' | 'mapViewFolder' | 'cinemaOffset' | 'resetColors' | 'hsvConfigs' | 'cameraModes'>
-		| Markup<'cameraButtons' | 'audioVolume' | 'customHitSound' | 'phoneSpeed' | 'autoplayWarning'>
-		| Markup<'openReplayFiles' | 'openInApp' | 'customLevelsFolder' | 'openPlaylist' | 'settingsFile'>
-		| {special: 'jumpDistance'; label: string; title: string; jump: string}
-		| {special: 'subTabs'; label: string; tabs: [sub: string, text: string][]}
-		| {special: 'customModel'; kind: string; accept: string; text: string}
-		| {special: 'environmentParts'; label: string}
-		| {special: 'schemeColors'; cells: SchemeCell[]}
-		| {special: 'profileColors'; cells: ProfileCell[]}
-	);
+  (
+    | Markup<
+        | "mapViewNotes"
+        | "mapViewFolder"
+        | "cinemaOffset"
+        | "resetColors"
+        | "hsvConfigs"
+        | "cameraModes"
+      >
+    | Markup<
+        | "cameraButtons"
+        | "audioVolume"
+        | "customHitSound"
+        | "phoneSpeed"
+        | "autoplayWarning"
+      >
+    | Markup<
+        | "openReplayFiles"
+        | "openInApp"
+        | "customLevelsFolder"
+        | "openPlaylist"
+        | "settingsFile"
+      >
+    | { special: "jumpDistance"; label: string; title: string; jump: string }
+    | { special: "subTabs"; label: string; tabs: [sub: string, text: string][] }
+    | { special: "customModel"; kind: string; accept: string; text: string }
+    | { special: "environmentParts"; label: string }
+    | { special: "schemeColors"; cells: SchemeCell[] }
+    | { special: "profileColors"; cells: ProfileCell[] }
+  );
 
-export type Item = Header | Hint | Switch | Range | Select | Color | Highlight | Group | Special;
+export type Item =
+  Header | Hint | Switch | Range | Select | Color | Highlight | Group | Special;
 
 // JSON's types are too wide for the unions; the app's loader checks the file's shape.
 export const panel = json as unknown as Panel;
 
 export function unknownItem(item: never): never {
-	throw new Error('settings-panel.json: an item of no known kind: ' + JSON.stringify(item));
+  throw new Error(
+    "settings-panel.json: an item of no known kind: " + JSON.stringify(item),
+  );
 }

@@ -9,7 +9,8 @@ mod write;
 
 use std::str::FromStr;
 
-pub use builtins::{hsv_default_config, hsv_vanilla_config, master_config};
+pub(crate) use builtins::hsv_vanilla_config;
+pub use builtins::{hsv_default_config, master_config};
 pub use judge::{judge, off_direction, pick_display, Details};
 pub use load::{
     load_config, load_document, state_description, version_state_description, ConfigState, Loaded,
@@ -85,7 +86,7 @@ impl DisplayMode {
         DisplayMode::NAMES[self as usize]
     }
 
-    pub fn hsv_name(self) -> &'static str {
+    pub(crate) fn hsv_name(self) -> &'static str {
         match self {
             DisplayMode::None => "None",
             DisplayMode::Format => "Format",

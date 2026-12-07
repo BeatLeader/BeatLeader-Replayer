@@ -1,3 +1,5 @@
+//! The module's calls for a setup: the preset files it needs, then what it equips, changes, unequips and drops.
+
 use bsr_shell_core::json::{self, Json};
 use bsr_shell_core::number::js_number;
 
@@ -175,7 +177,7 @@ pub fn plan(
 ) -> Planned {
     let groups: Vec<(&SetupList, u8, &Group)> = LISTS
         .iter()
-        .zip(&setup.lists)
+        .zip(setup.lists.iter())
         .flat_map(|(list, groups)| {
             groups
                 .iter()

@@ -1,6 +1,6 @@
 [package]
 name = "bsr-tarf-web"
-description = "TournamentAssistant's recordings and live streams for the browser (bsr-format's ta): a wasm module the page loads with its first TARF recording or TA live stream (site/src/app/tarf-shell.ts)"
+description = "TournamentAssistant's recordings and live streams for the browser (bsr-format's ta): a wasm module the page loads with its first TARF recording or TA live stream (site/src/app/live/tarf-shell.ts)"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

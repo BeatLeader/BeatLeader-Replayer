@@ -65,7 +65,7 @@ fn event_json(e: Event) -> Json {
         Event::Refused(e) => emit("refused", vec![e]),
         Event::Error(e) => emit("error", vec![e]),
         Event::Message { kind, msg } => emit(&kind, vec![msg]),
-        Event::RecordingBytes(how) => emit("recordingBytes", vec![Json::str(how)]),
+        Event::RecordingBytes(how) => emit("recordingBytes", vec![Json::str(how.as_str())]),
         Event::Menu(bytes) => emit("menu", vec![Json::Str(hex(&bytes))]),
         Event::Reply { request_id, result } => {
             let (how, value) = match result {
@@ -84,7 +84,7 @@ fn event_json(e: Event) -> Json {
 
 fn snap(s: &LiveSocket) -> Json {
     let m = &s.mirror;
-    let rec = m.rec.as_ref().map_or(Json::Null, |r| {
+    let rec = m.recording.as_ref().map_or(Json::Null, |r| {
         obj(vec![
             ("id", r.id.clone()),
             ("length", Json::Num(r.bytes.len() as f64)),

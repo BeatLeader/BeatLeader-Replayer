@@ -2,15 +2,15 @@
 //! former web/playlist.js (tools/playlist-tests.mjs's boards, its request paths and texts).
 
 use bsr_shell_core::json::{self, Json};
+use bsr_shell_library::playlist::edit::{
+    copy_error, copy_message, moved, note_change, Edit, MAX_COVER_BYTES,
+};
+use bsr_shell_library::playlist::picker::{
+    is_editable_replay_playlist, playlist_cover_on, ReplayRef, UserPlaylist,
+};
 use bsr_shell_library::playlist::{
     difficulty_badge, hardest_board, mode_boards, open_error, play_order, read_bplist_with,
     read_path, scores_path, website_url, Board, Bplist, DifficultyMode,
-};
-use bsr_shell_library::playlist_edit::{
-    copy_error, copy_message, moved, note_change, Edit, MAX_COVER_BYTES,
-};
-use bsr_shell_library::playlist_picker::{
-    is_editable_replay_playlist, playlist_cover_on, ReplayRef, UserPlaylist,
 };
 
 fn parse(text: &str) -> Json {

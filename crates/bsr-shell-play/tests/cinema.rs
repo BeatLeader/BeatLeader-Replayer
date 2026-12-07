@@ -200,7 +200,7 @@ fn frames_and_sync_as_the_page() {
             };
             let broken = b("broken");
             let input = FrameIn {
-                t: f("t"),
+                time: f("t"),
                 playing: b("playing"),
                 speed: f("speed"),
                 now: f("now"),

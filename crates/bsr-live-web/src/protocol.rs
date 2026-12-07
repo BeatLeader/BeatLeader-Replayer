@@ -1,7 +1,3 @@
-//! The protocol's parts without a socket (web/live-protocol.js): the binary sections and the player's calls, the
-//! recording copy, the socket URL, reconnect waits, the server's clock, the command budget, the live clock, the menu's
-//! stand-in map, the recording's map and the announced next one.
-
 use bsr_shell_core::json::{self, Json};
 
 use bsr_shell_core::number::js_string_to_number;
@@ -94,15 +90,14 @@ fn info_json(info: &ReplayInfo) -> Json {
     out
 }
 
-/// The page's section object: {type, start, body, ...its fields, end}.
-fn section_json(s: &Section) -> Json {
+fn section_json(section: &Section) -> Json {
     let mut out = vec![
-        ("type".to_owned(), Json::Num(f64::from(s.kind.byte()))),
-        ("start".to_owned(), Json::Num(s.start as f64)),
-        ("body".to_owned(), Json::Num(s.body() as f64)),
+        ("type".to_owned(), Json::Num(f64::from(section.kind.byte()))),
+        ("start".to_owned(), Json::Num(section.start as f64)),
+        ("body".to_owned(), Json::Num(section.body() as f64)),
     ];
     let mut put = |k: &str, v: Json| out.push((k.to_owned(), v));
-    match &s.data {
+    match &section.data {
         SectionData::Info(info) => put("info", info_json(info)),
         SectionData::End {
             info,
@@ -134,11 +129,10 @@ fn section_json(s: &Section) -> Json {
             put("records", Json::Num(*records as f64));
         }
     }
-    out.push(("end".to_owned(), Json::Num(s.end as f64)));
+    out.push(("end".to_owned(), Json::Num(section.end as f64)));
     Json::Obj(out)
 }
 
-/// `{sections, used}`, with `error` at an unknown section type (nothing after it can be read: the sections before it).
 #[wasm_bindgen]
 pub fn walk_sections(bytes: &[u8], from: u32) -> String {
     let from = from as usize;
@@ -167,7 +161,6 @@ pub fn walk_sections(bytes: &[u8], from: u32) -> String {
     Json::Obj(out).stringify()
 }
 
-/// `{info, end}`, or `{incomplete: true}` when the struct does not end within the bytes.
 #[wasm_bindgen]
 pub fn read_info(bytes: &[u8], at: u32) -> String {
     match sec::read_info(bytes, at as usize) {
@@ -177,25 +170,24 @@ pub fn read_info(bytes: &[u8], at: u32) -> String {
     .stringify()
 }
 
-/// A section the page holds (its `info` is not read: the calls take the page's own).
-fn section_of(v: &Json) -> Option<Section> {
-    let kind = SectionType::from_byte(number_of(v, "type")? as u8)?;
-    let at = |k: &str| number_of(v, k).map_or(0, |n| n as usize);
-    let count = number_of(v, "count").map_or(0, |n| n as u32);
+fn section_of(value: &Json) -> Option<Section> {
+    let kind = SectionType::from_byte(number_of(value, "type")? as u8)?;
+    let at = |k: &str| number_of(value, k).map_or(0, |n| n as usize);
+    let count = number_of(value, "count").map_or(0, |n| n as u32);
     let data = match kind {
         SectionType::Info => SectionData::Info(ReplayInfo::default()),
         SectionType::End => SectionData::End {
             info: ReplayInfo::default(),
             info_end: at("infoEnd"),
-            end_type: number_of(v, "endType").map_or(0, |n| n as i32),
-            fail_time: number_of(v, "failTime").unwrap_or(0.0) as f32,
-            should_upload: flag(v, "shouldUpload"),
+            end_type: number_of(value, "endType").map_or(0, |n| n as i32),
+            fail_time: number_of(value, "failTime").unwrap_or(0.0) as f32,
+            should_upload: flag(value, "shouldUpload"),
         },
         SectionType::Frames | SectionType::Menu => SectionData::Frames {
             count,
             records: at("records"),
             times: (count > 0).then(|| {
-                let time = |k: &str| number_of(v, k).unwrap_or(0.0) as f32;
+                let time = |k: &str| number_of(value, k).unwrap_or(0.0) as f32;
                 (time("firstTime"), time("lastTime"))
             }),
         },
@@ -212,7 +204,6 @@ fn section_of(v: &Json) -> Option<Section> {
     })
 }
 
-/// [meta, bytes]: each call's fields and its bytes' range in `bytes` (`at`, `length`).
 pub(crate) fn calls_out(calls: Vec<PlayerCall>) -> js_sys::Array {
     let mut all = Vec::new();
     let mut meta = Vec::new();
@@ -271,8 +262,6 @@ pub(crate) fn calls_out(calls: Vec<PlayerCall>) -> js_sys::Array {
     out
 }
 
-/// The player's calls for `sections` (walkSections' list) of `bytes`: [meta, bytes]; an info's or an end's `info` is
-/// the section's.
 #[wasm_bindgen]
 pub fn player_calls(bytes: &[u8], sections: &str) -> js_sys::Array {
     let sections: Vec<Section> = parse(sections)
@@ -284,7 +273,6 @@ pub fn player_calls(bytes: &[u8], sections: &str) -> js_sys::Array {
     calls_out(sec::player_calls(bytes, &sections))
 }
 
-/// A load's walk of the recording as its bytes come (live.js's LiveFeed without the player).
 #[wasm_bindgen]
 pub struct LiveFeedBuffer(FeedBuffer);
 
@@ -295,8 +283,6 @@ impl LiveFeedBuffer {
         LiveFeedBuffer(FeedBuffer::default())
     }
 
-    /// [meta, bytes] of the calls for the sections that end within what came (undefined: nothing new); throws for an
-    /// unknown section.
     pub fn push(&mut self, bytes: &[u8], from: f64) -> Result<Option<js_sys::Array>, JsError> {
         let calls = self
             .0
@@ -317,7 +303,6 @@ impl Default for LiveFeedBuffer {
     }
 }
 
-/// The menu movement on the menu's own clock (live.js's MenuFeed without the player).
 #[wasm_bindgen]
 pub struct LiveMenuBuffer(MenuBuffer);
 
@@ -328,8 +313,6 @@ impl LiveMenuBuffer {
         LiveMenuBuffer(MenuBuffer::default())
     }
 
-    /// [restart, frames]: each menu section's records rebased; restart: the streamer's clock went back (a new menu
-    /// load from this message). Throws for an unknown section.
     pub fn push(&mut self, bytes: &[u8]) -> Result<js_sys::Array, JsError> {
         let pushed = self
             .0
@@ -357,8 +340,6 @@ impl Default for LiveMenuBuffer {
     }
 }
 
-/// The struct's bytes: `strings` the 16 texts in the struct's order (JSON), `numbers` [score, jumpDistance, height,
-/// startTime, failTime, speed] (the score an integer already).
 #[wasm_bindgen]
 pub fn encode_info(strings: &str, numbers: &[f64], left_handed: bool) -> Vec<u8> {
     let strings = parse(strings);
@@ -397,21 +378,25 @@ pub fn encode_info(strings: &str, numbers: &[f64], left_handed: bool) -> Vec<u8>
     .encode()
 }
 
-/// [Info.dat, the difficulty, the replay info, its struct].
 #[wasm_bindgen]
 pub fn menu_map(environment: &str, player_id: &str, player_name: &str) -> js_sys::Array {
-    let m = stand_in_map(environment, player_id, player_name);
-    let mut replay_info = m.replay_info.to_json();
+    let stand_in = stand_in_map(environment, player_id, player_name);
+    let mut replay_info = stand_in.replay_info.to_json();
     if let Json::Obj(fields) = &mut replay_info {
         // the page's object holds the height as written; the struct its f32
-        let height = m.replay_info.height.to_string().parse().unwrap_or(0.0);
+        let height = stand_in
+            .replay_info
+            .height
+            .to_string()
+            .parse()
+            .unwrap_or(0.0);
         json::obj_set(fields, "height", Json::Num(height));
     }
     let out = js_sys::Array::new();
-    out.push(&js_sys::Uint8Array::from(m.info.as_slice()));
-    out.push(&js_sys::Uint8Array::from(m.difficulty.as_slice()));
+    out.push(&js_sys::Uint8Array::from(stand_in.info.as_slice()));
+    out.push(&js_sys::Uint8Array::from(stand_in.difficulty.as_slice()));
     out.push(&JsValue::from_str(&replay_info.stringify()));
-    out.push(&js_sys::Uint8Array::from(m.info_bytes.as_slice()));
+    out.push(&js_sys::Uint8Array::from(stand_in.info_bytes.as_slice()));
     out
 }
 
@@ -420,14 +405,13 @@ pub fn rebase_frames(records: &[u8], t0: f64) -> Vec<u8> {
     sec::rebase_frames(records, t0)
 }
 
-/// `{url, dev, ignored}` from ?liveSocket= and ?as=.
 #[wasm_bindgen]
 pub fn live_socket_url(live_socket: Option<String>, login_as: Option<String>) -> String {
-    let u = channel::live_socket_url(live_socket.as_deref(), login_as.as_deref());
+    let socket_url = channel::live_socket_url(live_socket.as_deref(), login_as.as_deref());
     object([
-        ("url", Json::Str(u.url)),
-        ("dev", Json::Bool(u.dev)),
-        ("ignored", Json::Bool(u.ignored)),
+        ("url", Json::Str(socket_url.url)),
+        ("dev", Json::Bool(socket_url.dev)),
+        ("ignored", Json::Bool(socket_url.ignored)),
     ])
     .stringify()
 }
@@ -446,7 +430,7 @@ pub fn backoff_ms(n: f64, random: f64) -> f64 {
     clock::backoff_ms(n.clamp(0.0, 5.0) as u32, random)
 }
 
-/// The live clock's step (called every frame): [action, to] with action 0 none, 1 hold, 2 resume, 3 seek to `to`.
+/// [action, to]: action 0 none, 1 hold, 2 resume, 3 seek to `to`.
 #[wasm_bindgen]
 #[allow(clippy::too_many_arguments)]
 pub fn live_step(
@@ -460,7 +444,7 @@ pub fn live_step(
     catch_up: f64,
 ) -> Vec<f64> {
     let step = clock::live_step(LiveClock {
-        t,
+        song_time: t,
         edge,
         finished,
         following,
@@ -499,14 +483,14 @@ pub fn same_recording_map(a: &str, b: &str) -> bool {
 }
 
 #[wasm_bindgen]
-pub fn up_next_key(u: &str) -> Option<String> {
-    channel::up_next_key(some(parse(u)).as_ref())
+pub fn up_next_key(up_next: &str) -> Option<String> {
+    channel::up_next_key(some(parse(up_next)).as_ref())
 }
 
 #[wasm_bindgen]
-pub fn up_next_matches(u: &str, summary: &str) -> bool {
-    let (u, summary) = (some(parse(u)), some(parse(summary)));
-    channel::up_next_matches(u.as_ref(), summary.as_ref())
+pub fn up_next_matches(up_next: &str, summary: &str) -> bool {
+    let (up_next, summary) = (some(parse(up_next)), some(parse(summary)));
+    channel::up_next_matches(up_next.as_ref(), summary.as_ref())
 }
 
 #[wasm_bindgen]
@@ -514,12 +498,11 @@ pub fn countdown_text(starts_at: Option<f64>, now: f64) -> String {
     channel::countdown_text(starts_at, now)
 }
 
-/// The recording copy alone (the socket holds its own).
 #[wasm_bindgen]
 pub struct LiveMirror(RecordingMirror);
 
-pub(crate) fn mirror_state(m: &RecordingMirror) -> Json {
-    let rec = m.rec.as_ref().map_or(Json::Null, |r| {
+pub(crate) fn mirror_state(mirror: &RecordingMirror) -> Json {
+    let rec = mirror.recording.as_ref().map_or(Json::Null, |r| {
         object([
             ("id", r.id.clone()),
             ("summary", r.summary.clone().unwrap_or(Json::Null)),
@@ -530,14 +513,14 @@ pub(crate) fn mirror_state(m: &RecordingMirror) -> Json {
     });
     object([
         ("rec", rec),
-        ("awaiting", Json::Num(f64::from(m.awaiting))),
-        ("dump", Json::Bool(m.dump_next)),
-        ("generation", Json::Num(f64::from(m.generation))),
+        ("awaiting", Json::Num(f64::from(mirror.awaiting))),
+        ("dump", Json::Bool(mirror.dump_next)),
+        ("generation", Json::Num(f64::from(mirror.generation))),
     ])
 }
 
-pub(crate) fn resume_json(r: ResumeRequest) -> Json {
-    match r {
+pub(crate) fn resume_json(request: ResumeRequest) -> Json {
+    match request {
         ResumeRequest::Whole => Json::Obj(Vec::new()),
         ResumeRequest::From {
             recording_id,
@@ -549,14 +532,13 @@ pub(crate) fn resume_json(r: ResumeRequest) -> Json {
     }
 }
 
-/// [generation, id (JSON), from, bytes], or undefined.
-pub(crate) fn take_out(m: &mut RecordingMirror) -> Option<js_sys::Array> {
-    let t = m.take()?;
+pub(crate) fn take_out(mirror: &mut RecordingMirror) -> Option<js_sys::Array> {
+    let taken = mirror.take()?;
     let out = js_sys::Array::new();
-    out.push(&JsValue::from_f64(f64::from(t.generation)));
-    out.push(&JsValue::from_str(&t.id.stringify()));
-    out.push(&JsValue::from_f64(t.from as f64));
-    out.push(&js_sys::Uint8Array::from(t.bytes.as_slice()));
+    out.push(&JsValue::from_f64(f64::from(taken.generation)));
+    out.push(&JsValue::from_str(&taken.id.stringify()));
+    out.push(&JsValue::from_f64(taken.from as f64));
+    out.push(&js_sys::Uint8Array::from(taken.bytes.as_slice()));
     Some(out)
 }
 
@@ -632,7 +614,6 @@ impl LiveClockOffset {
         self.0.add(sent, received, server_ts);
     }
 
-    /// `{rtt, offset}` of the lowest-rtt sample, or null.
     pub fn best(&self) -> String {
         clock_best(&self.0).stringify()
     }
@@ -642,8 +623,8 @@ impl LiveClockOffset {
     }
 }
 
-pub(crate) fn clock_best(c: &ClockOffset) -> Json {
-    c.best().map_or(Json::Null, |b| {
+pub(crate) fn clock_best(clock: &ClockOffset) -> Json {
+    clock.best().map_or(Json::Null, |b| {
         object([("rtt", Json::Num(b.rtt)), ("offset", Json::Num(b.offset))])
     })
 }

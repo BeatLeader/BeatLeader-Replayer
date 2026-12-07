@@ -1,4 +1,4 @@
-use bsr_shell_core::json::Json;
+use bsr_shell_core::json::{js_text, Json};
 
 use crate::link::{Link, Source};
 use crate::setup::{Group, Setup};
@@ -58,9 +58,6 @@ pub fn add_file(
         }
     }
     let linked = matches!(link, Some(Link::Setup { .. } | Link::Source { .. }));
-    // A template literal writes a missing name "undefined".
-    let text =
-        |value: Option<&Json>| value.map_or_else(|| "undefined".to_owned(), Json::to_js_string);
     let file = record
         .get("files")
         .and_then(Json::as_array)
@@ -74,8 +71,8 @@ pub fn add_file(
         .collect();
     let message = format!(
         "{} ({}) added to {}.",
-        text(record.get("name")),
-        text(file.and_then(|file| file.get("name"))),
+        js_text(record.get("name")),
+        js_text(file.and_then(|file| file.get("name"))),
         names.join(" and ")
     );
     Added {

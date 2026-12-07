@@ -1,5 +1,4 @@
-//! The presets portal: the browser's query and page, and its answers as the sub-tabs say them: a preset's viewer
-//! record, a preset file, the browser's page.
+//! The presets portal: the browser's query and page, its answers as the sub-tabs say them.
 
 use std::str::FromStr;
 
@@ -7,9 +6,9 @@ use bsr_shell_core::json::{self, Json, Object};
 use bsr_shell_core::number::{js_number, js_string_to_number, js_trim, to_uint32};
 use bsr_shell_core::query::Params;
 
-use crate::convert::id_of;
 use crate::scope::Scope;
 use crate::setup::normalize_record;
+use crate::values::id_of;
 
 /// The browser's presets per page.
 pub const PAGE_SIZE: u32 = 24;

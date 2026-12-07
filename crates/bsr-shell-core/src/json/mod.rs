@@ -1,10 +1,12 @@
 //! Hand-rolled: serde_json's default parse can be an ulp off, and its float_roundtrip feature would change the
 //! engine's map parsing through feature unification.
 
+mod build;
 mod parse;
 mod stringify;
 
-pub use parse::parse;
+pub use build::{object, optional_text, texts};
+pub use parse::{parse, parse_or_null};
 
 use crate::number::js_number;
 
@@ -92,6 +94,11 @@ impl Json {
             Json::Obj(_) => "[object Object]".into(),
         }
     }
+}
+
+/// JS `String(value)`: "undefined" for a missing value.
+pub fn js_text(value: Option<&Json>) -> String {
+    value.map_or_else(|| "undefined".to_owned(), Json::to_js_string)
 }
 
 impl From<bool> for Json {

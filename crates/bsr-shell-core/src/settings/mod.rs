@@ -7,7 +7,7 @@ pub use defaults::{
     DEFAULT_COLORS, DEFAULT_SCHEME, HIGHLIGHT_CATEGORIES, HIGHLIGHT_EFFECTS, RAINBOW,
 };
 pub use file::{IMPORT_CORRUPTED, REMOVED};
-pub use panel::{panel_defaults, unit, UNITS, UNSUPPORTED};
+pub use panel::{panel_defaults, unit, UNSUPPORTED};
 
 use crate::json::{obj_get, obj_set, Json, Object};
 use crate::number::js_parse_float;

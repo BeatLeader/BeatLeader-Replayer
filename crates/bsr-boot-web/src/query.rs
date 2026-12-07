@@ -1,15 +1,12 @@
-//! site/src/app/query.ts's rules: what the start page's fields and the page's URL name.
-
-use bsr_shell_core::json::{obj_get, Json};
+use bsr_shell_core::json::{obj_get, parse_or_null, Json};
 use bsr_shell_core::query::{
     self, error_json, DifficultySet, MapSource, MapViewKey, ObjectKind, Params, View, ZenWalls,
     DIFFICULTIES,
 };
 use wasm_bindgen::prelude::*;
 
-use crate::{object, parse_json, parse_object};
+use crate::parse_object;
 
-/// {objectKinds: [[?hide= name, settings key, hidden bit]], zenWalls: {name: code}, difficulties}
 #[wasm_bindgen]
 pub fn query_tables() -> String {
     let kinds = ObjectKind::ALL.map(|kind| {
@@ -31,7 +28,7 @@ pub fn query_tables() -> String {
             Json::Num(f64::from(walls.code())),
         )
     });
-    object([
+    Json::object([
         ("objectKinds", Json::Arr(kinds.into())),
         ("zenWalls", Json::Obj(walls.into())),
         (
@@ -42,7 +39,6 @@ pub fn query_tables() -> String {
     .stringify()
 }
 
-/// The load a URL query names, or null.
 #[wasm_bindgen]
 pub fn load_of(query: &str) -> String {
     query::load_of(&Params::parse(query))
@@ -57,10 +53,9 @@ pub fn view_of(query: &str) -> String {
         .stringify()
 }
 
-/// `view`: view_of's object.
 #[wasm_bindgen]
 pub fn view_page(view: &str) -> String {
-    let view = View::from_page_json(&parse_json(view));
+    let view = View::from_page_json(&parse_or_null(view));
     Json::Obj(query::view_page(&view)).stringify()
 }
 
@@ -69,7 +64,6 @@ pub fn integration_page(query: &str) -> String {
     Json::Obj(query::integration_page(&Params::parse(query))).stringify()
 }
 
-/// `values`: the settings' values of the object switches and lightshowMode.
 #[wasm_bindgen]
 pub fn hidden_mask(values: &str) -> u32 {
     let values = parse_object(values);
@@ -93,7 +87,6 @@ pub fn parse_playlist_id(text: &str) -> Option<String> {
     query::parse_playlist_id(text)
 }
 
-/// {kind, ...} or {error}
 #[wasm_bindgen]
 pub fn parse_replay_query(text: &str) -> String {
     query::parse_replay_query(text)
@@ -101,7 +94,6 @@ pub fn parse_replay_query(text: &str) -> String {
         .stringify()
 }
 
-/// {kind, ...} or {error}
 #[wasm_bindgen]
 pub fn parse_map_query(text: &str) -> String {
     query::parse_map_query(text)
@@ -109,7 +101,6 @@ pub fn parse_map_query(text: &str) -> String {
         .stringify()
 }
 
-/// The first of a key, a hash and a zip that is not empty.
 fn map_source(key: Option<String>, hash: Option<String>, zip: Option<String>) -> Option<MapSource> {
     let given = |value: Option<String>| value.filter(|value| !value.is_empty());
     given(key)
@@ -118,7 +109,6 @@ fn map_source(key: Option<String>, hash: Option<String>, zip: Option<String>) ->
         .or_else(|| given(zip).map(MapSource::Zip))
 }
 
-/// The old JS player's names for a map preview.
 #[wasm_bindgen]
 pub fn preview_query(
     key: Option<String>,
@@ -131,7 +121,6 @@ pub fn preview_query(
     query::preview_query(&source, difficulty.as_deref(), mode.as_deref())
 }
 
-/// A replay inside the map viewer: the preview's query by the map's key, else its hash, then the score.
 #[wasm_bindgen]
 pub fn map_score_query(
     key: Option<String>,
@@ -144,9 +133,8 @@ pub fn map_score_query(
     query::map_score_query(&source, difficulty.as_deref(), mode.as_deref(), score_id)
 }
 
-/// A map view as JSON [source key, source hash, hash, difficulty, mode].
 fn map_view_key(view: &str) -> MapViewKey {
-    let parts = parse_json(view);
+    let parts = parse_or_null(view);
     let part = |index: usize| {
         parts
             .as_array()
@@ -168,9 +156,8 @@ pub fn same_map_view(a: &str, b: &str) -> bool {
     query::same_map_view(&map_view_key(a), &map_view_key(b))
 }
 
-/// `sets`: [{characteristic, difficulties: [{difficulty, rank, label}]}]
 fn difficulty_sets(sets: &str) -> Vec<DifficultySet> {
-    let sets = parse_json(sets);
+    let sets = parse_or_null(sets);
     let text = |value: Option<&Json>| value.and_then(Json::as_str).unwrap_or("").to_owned();
     sets.as_array()
         .unwrap_or(&[])
@@ -192,7 +179,6 @@ fn difficulty_sets(sets: &str) -> Vec<DifficultySet> {
         .collect()
 }
 
-/// {characteristic, difficulty, requested} or null
 #[wasm_bindgen]
 pub fn pick_difficulty(sets: &str, mode: Option<String>, difficulty: Option<String>) -> String {
     let pick = query::pick_difficulty(
@@ -201,7 +187,7 @@ pub fn pick_difficulty(sets: &str, mode: Option<String>, difficulty: Option<Stri
         difficulty.as_deref(),
     );
     pick.map_or(Json::Null, |pick| {
-        object([
+        Json::object([
             ("characteristic", Json::str(&pick.characteristic)),
             ("difficulty", Json::str(&pick.difficulty)),
             ("requested", Json::Bool(pick.requested)),

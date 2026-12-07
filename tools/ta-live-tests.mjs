@@ -1,4 +1,4 @@
-// The TA live view (site/src/app/ta-live.ts) over site/src/app/pkg-tarf with real packets: tools/fixtures/ta-live-start.bin
+// The TA live view (site/src/app/live/ta-live.ts) over site/src/app/pkg-tarf with real packets: tools/fixtures/ta-live-start.bin
 // and the 55 of ta-live-captured.bin (start and chunks of a production stream), and hand-built ones. This verifies
 // ingest, not socket availability: use ta-live-check.mjs with an actively streaming player for that separate check.
 import assert from 'node:assert/strict';
@@ -9,9 +9,9 @@ import {initSync as initTarf} from '../site/src/app/pkg-tarf/bsr_tarf_web.js';
 // ta-live.ts's live clock and the BSOR walk are the live package's, its packets the TARF package's (the page fetches both)
 initLive({module: await readFile(new URL('../site/src/app/pkg-live/bsr_live_web_bg.wasm', import.meta.url))});
 initTarf({module: await readFile(new URL('../site/src/app/pkg-tarf/bsr_tarf_web_bg.wasm', import.meta.url))});
-const {taSocketUrl, TaLiveView} = await import('../site/src/app/ta-live.ts');
-const {decodeTaPacket} = await import('../site/src/app/tarf-shell.ts');
-const {walkSections, playerCalls, readInfo, encodeInfo} = await import('../site/src/app/live-shell.ts');
+const {taSocketUrl, TaLiveView} = await import('../site/src/app/live/ta-live.ts');
+const {decodeTaPacket} = await import('../site/src/app/live/tarf-shell.ts');
+const {walkSections, playerCalls, readInfo, encodeInfo} = await import('../site/src/app/live/shell/index.ts');
 
 const player = '76561198373666538';
 assert.equal(taSocketUrl(player), `wss://server.tournamentassistant.net:8676/live/u/${player}`);

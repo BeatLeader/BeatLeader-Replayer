@@ -1,6 +1,6 @@
-// Tests of the live streaming client: site/src/app/live-shell.ts (crates/bsr-shell-live over the wasm package
+// Tests of the live streaming client: site/src/app/live/shell/index.ts (crates/bsr-shell-live over the wasm package
 // site/src/app/pkg-live: the protocol, the chat and the tools' rules, the socket client against a scripted WebSocket and
-// timers), site/src/app/stage.ts, and the page's startup graph without them.
+// timers), site/src/app/load/stage.ts, and the page's startup graph without them.
 //   node tools/live-tests.mjs [modules dir]   (default site/src/app/; its pkg-live must be built)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -11,7 +11,7 @@ const WEB = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src',
 const load = name => import(pathToFileURL(path.join(WEB, name)).href);
 const glue = await load('pkg-live/bsr_live_web.js');
 glue.initSync({module: fs.readFileSync(path.join(WEB, 'pkg-live', 'bsr_live_web_bg.wasm'))});
-const P = await load('live-shell.ts');
+const P = await load('live/shell/index.ts');
 const {LiveSocket} = P;
 const C = P;
 
@@ -526,7 +526,7 @@ const menuMessage = times => bytesOf(u8(100), u32(times.length), ...times.map(fr
 // protocol v2.1: chat commands, emotes, mentions, quizzes, requests; Up next; staging
 {
 	const T = P;
-	const S = await load('stage.ts');
+	const S = await load('load/stage.ts');
 	const viewer = {id: '2003', name: 'ViewerVal', role: 'viewer'};
 	const vip = {id: '2002', name: 'VipVictor', role: 'vip'};
 	const mod = {id: '2001', name: 'ModMia', role: 'moderator'};

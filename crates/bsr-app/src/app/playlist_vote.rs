@@ -4,8 +4,8 @@
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use bsr_shell_core::json::Json;
-use bsr_shell_library::playlist_edit::Role;
-use bsr_shell_library::playlist_vote::{
+use bsr_shell_library::playlist::edit::Role;
+use bsr_shell_library::playlist::vote::{
     ballot_error, ballot_message, end_error, pick_box, tally, time_text, toggle_pick, vote_box,
     vote_path, PickBox, Tally, Vote, VoteBox, VoteViewer, LOAD_FAILED, VOTE_ENDED,
 };

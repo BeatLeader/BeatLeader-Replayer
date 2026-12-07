@@ -1,9 +1,20 @@
 <script lang="ts">
-	let {url}: {url: string | null | undefined} = $props();
+  interface Props {
+    url: string | null | undefined;
+  }
+
+  let { url }: Props = $props();
 </script>
 
 {#if url}
-	<img class="startCover" src={url} alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" />
+  <img
+    class="startCover"
+    src={url}
+    alt=""
+    loading="lazy"
+    decoding="async"
+    referrerpolicy="no-referrer"
+  />
 {:else}
-	<span class="startCover"></span>
+  <span class="startCover"></span>
 {/if}

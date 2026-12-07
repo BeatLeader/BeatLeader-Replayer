@@ -1,14 +1,13 @@
-//! The chat panel's Queue tab as the page draws it (web/live-queue-ui.js, PROTOCOL 2.6: the channel's `!bsr` request
-//! queue): what plays, the requests waiting, the last ones played or skipped, the request box, the moderators' actions.
+//! The chat panel's Queue tab (PROTOCOL 2.6, the `!bsr` request queue): its rows, menus and request box.
 
-use bsr_shell_core::json::Json;
+use bsr_shell_core::json::{js_text, Json};
 use bsr_shell_core::sources::encode_component;
 
 use super::message::list;
 use super::panel::{ChannelCommand, MenuItem, NOTE_MS};
 use super::texts::{length_text, queue_rules, request_key};
 use super::{ChatModel, You};
-use crate::js::{dom_text, present, strict_eq, tpl, truthy, utf16_slice};
+use crate::js::{dom_text, present, strict_eq, truthy, utf16_slice};
 
 /// The request box's difficulties ("" the streamer's pick).
 pub const DIFFICULTIES: [&str; 6] = ["", "Easy", "Normal", "Hard", "Expert", "ExpertPlus"];
@@ -20,16 +19,16 @@ pub fn difficulty_option(difficulty: &str) -> &str {
     match difficulty {
         "" => "Any",
         "ExpertPlus" => "Expert+",
-        d => d,
+        named => named,
     }
 }
 
 /// A request's difficulty as its chip says it.
 fn difficulty_chip(value: Option<&Json>) -> String {
-    match value.filter(|v| v.truthy()) {
+    match value.filter(|value| value.truthy()) {
         None => "Any".into(),
-        Some(Json::Str(s)) if s == "ExpertPlus" => "Expert+".into(),
-        Some(v) => v.to_js_string(),
+        Some(Json::Str(name)) if name == "ExpertPlus" => "Expert+".into(),
+        Some(value) => value.to_js_string(),
     }
 }
 
@@ -84,14 +83,19 @@ pub struct ItemPlace {
     pub oops: bool,
 }
 
-pub fn queue_item(it: &Json, place: ItemPlace) -> QueueItem {
-    let status = it.get("status").and_then(Json::as_str);
+pub fn queue_item(request: &Json, place: ItemPlace) -> QueueItem {
+    let status = request.get("status").and_then(Json::as_str);
     let next = status == Some("next");
     let mut chips = vec![
-        (difficulty_chip(it.get("difficulty")), "diff"),
-        (length_text(it.get("duration").unwrap_or(&Json::Null)), ""),
+        (difficulty_chip(request.get("difficulty")), "diff"),
+        (
+            length_text(request.get("duration").unwrap_or(&Json::Null)),
+            "",
+        ),
     ];
-    if let Some(mode) = present(Some(it), "mode").filter(|m| m.as_str() != Some("Standard")) {
+    if let Some(mode) =
+        present(Some(request), "mode").filter(|mode| mode.as_str() != Some("Standard"))
+    {
         chips.push((mode.to_js_string(), ""));
     }
     if next {
@@ -105,31 +109,31 @@ pub fn queue_item(it: &Json, place: ItemPlace) -> QueueItem {
         };
         chips.push((done.into(), ""));
     }
-    let text = |k: &str| present(Some(it), k).map(Json::to_js_string);
+    let text = |key: &str| present(Some(request), key).map(Json::to_js_string);
     let more = place.moderator && !place.past;
     QueueItem {
-        id: it.get("id").cloned().unwrap_or(Json::Null),
+        id: request.get("id").cloned().unwrap_or(Json::Null),
         position: place.position,
         playing: place.playing,
         past: place.past,
         next,
         cover: text("coverUrl").unwrap_or_default(),
-        song: text("songName").unwrap_or_else(|| dom_text(it.get("key"))),
+        song: text("songName").unwrap_or_else(|| dom_text(request.get("key"))),
         link: format!(
             "https://beatsaver.com/maps/{}",
-            encode_component(&tpl(it.get("key")))
+            encode_component(&js_text(request.get("key")))
         ),
         sub: text("songSubName"),
         chips,
         by: format!(
             "{}{}",
-            text("songAuthor").map_or_else(String::new, |a| format!("{a} · ")),
+            text("songAuthor").map_or_else(String::new, |author| format!("{author} · ")),
             text("mapper").unwrap_or_default()
         ),
-        requester: present(Some(it), "requestedBy").map(|r| {
+        requester: present(Some(request), "requestedBy").map(|requester| {
             (
-                tpl(r.get("name")),
-                present(Some(r), "avatar").map_or_else(String::new, Json::to_js_string),
+                js_text(requester.get("name")),
+                present(Some(requester), "avatar").map_or_else(String::new, Json::to_js_string),
             )
         }),
         note: text("message"),
@@ -144,19 +148,23 @@ pub struct QueueMenu {
     pub items: Vec<MenuItem<QueueAction>>,
 }
 
-fn song_or_key(it: &Json) -> String {
-    present(Some(it), "songName").map_or_else(|| tpl(it.get("key")), Json::to_js_string)
+fn song_or_key(request: &Json) -> String {
+    present(Some(request), "songName")
+        .map_or_else(|| js_text(request.get("key")), Json::to_js_string)
 }
 
 /// A request's menu for a moderator; `playing`: the request that plays.
-pub fn queue_menu(it: &Json, model: &ChatModel, playing: bool) -> QueueMenu {
+pub fn queue_menu(request: &Json, model: &ChatModel, playing: bool) -> QueueMenu {
     let me = model.you_raw.as_ref();
     let streamer = me.is_some()
-        && (me.and_then(|m| m.get("role")).and_then(Json::as_str) == Some("broadcaster")
-            || truthy(me.and_then(|m| m.get("admin"))));
-    let first = model.queue.as_ref().and_then(|q| list(q, "items").first());
-    let next = it.get("status").and_then(Json::as_str) == Some("next");
-    let id = || ("id", it.get("id").cloned());
+        && (me.and_then(|me| me.get("role")).and_then(Json::as_str) == Some("broadcaster")
+            || truthy(me.and_then(|me| me.get("admin"))));
+    let first = model
+        .queue
+        .as_ref()
+        .and_then(|queue| list(queue, "items").first());
+    let next = request.get("status").and_then(Json::as_str) == Some("next");
+    let id = || ("id", request.get("id").cloned());
     let mut items = Vec::new();
     let mut item = |label: String, warn: bool, action: QueueAction| {
         items.push(MenuItem {
@@ -168,7 +176,8 @@ pub fn queue_menu(it: &Json, model: &ChatModel, playing: bool) -> QueueMenu {
     let command = |action, fields, done: Option<String>| {
         QueueAction::Command(ChannelCommand::new(action, fields), done)
     };
-    if streamer && first.is_some_and(|f| strict_eq(f.get("id"), it.get("id"))) && !next {
+    if streamer && first.is_some_and(|first| strict_eq(first.get("id"), request.get("id"))) && !next
+    {
         item(
             "Set as Up next".into(),
             false,
@@ -215,14 +224,14 @@ pub fn queue_menu(it: &Json, model: &ChatModel, playing: bool) -> QueueMenu {
         true,
         command(
             "queueBlock",
-            vec![("key", it.get("key").cloned())],
+            vec![("key", request.get("key").cloned())],
             Some(format!(
                 "{} can't be requested any more.",
-                tpl(it.get("songName"))
+                js_text(request.get("songName"))
             )),
         ),
     );
-    if let Some(mapper) = present(Some(it), "mapper") {
+    if let Some(mapper) = present(Some(request), "mapper") {
         let name = mapper.to_js_string();
         item(
             format!("Block maps by {name}"),
@@ -235,39 +244,39 @@ pub fn queue_menu(it: &Json, model: &ChatModel, playing: bool) -> QueueMenu {
         );
     }
     let rank = model.you.as_ref().map_or(0, You::rank);
-    if let Some(r) = present(Some(it), "requestedBy").filter(|_| rank > 2) {
-        let name = tpl(r.get("name"));
+    if let Some(requester) = present(Some(request), "requestedBy").filter(|_| rank > 2) {
+        let name = js_text(requester.get("name"));
         item(
             format!("Ban {name} from requesting"),
             true,
             command(
                 "requestBan",
-                vec![("userId", r.get("id").cloned())],
+                vec![("userId", requester.get("id").cloned())],
                 Some(format!("{name} can't request any more.")),
             ),
         );
     }
     QueueMenu {
-        head: present(Some(it), "songName")
-            .map_or_else(|| dom_text(it.get("key")), Json::to_js_string),
+        head: present(Some(request), "songName")
+            .map_or_else(|| dom_text(request.get("key")), Json::to_js_string),
         items,
     }
 }
 
 /// The note's prompt: its question and the note it starts with.
-pub fn note_prompt(it: &Json) -> (String, String) {
+pub fn note_prompt(request: &Json) -> (String, String) {
     (
-        format!("A note on {} (empty: none)", song_or_key(it)),
-        present(Some(it), "message").map_or_else(String::new, Json::to_js_string),
+        format!("A note on {} (empty: none)", song_or_key(request)),
+        present(Some(request), "message").map_or_else(String::new, Json::to_js_string),
     )
 }
 
 /// The note as sent (up to 200 UTF-16 code units).
-pub fn note_command(it: &Json, text: &str) -> ChannelCommand {
+pub fn note_command(request: &Json, text: &str) -> ChannelCommand {
     ChannelCommand::new(
         "songMessage",
         vec![
-            ("id", it.get("id").cloned()),
+            ("id", request.get("id").cloned()),
             ("text", Some(Json::Str(utf16_slice(text, MAX_NOTE)))),
         ],
     )
@@ -316,18 +325,17 @@ pub fn queue_view(
     let you = model.you.as_ref();
     let me = model.you_raw.as_ref();
     let moderator = you.is_some_and(You::can_moderate);
-    let q = model.queue.as_ref();
+    let queue = model.queue.as_ref();
     let empty = Json::Obj(Vec::new());
-    let s = present(model.info.as_ref(), "requests").unwrap_or(&empty);
-    let open = match q {
-        Some(q) => truthy(q.get("open")),
-        None => truthy(s.get("open")),
+    let settings = present(model.info.as_ref(), "requests").unwrap_or(&empty);
+    let open = match queue {
+        Some(queue) => truthy(queue.get("open")),
+        None => truthy(settings.get("open")),
     };
-    let items = q.map_or(&[][..], |q| list(q, "items"));
+    let items = queue.map_or(&[][..], |queue| list(queue, "items"));
     let mine = model.my_requests();
     let last = mine.last();
-    let item = |it: &Json, place: ItemPlace| queue_item(it, place);
-    let min_rank = match present(Some(s), "minRole").and_then(Json::as_str) {
+    let min_rank = match present(Some(settings), "minRole").and_then(Json::as_str) {
         Some("vip") => 2,
         Some("moderator") => 3,
         _ => 1,
@@ -335,7 +343,7 @@ pub fn queue_view(
     let request_box = if !truthy(present(me, "id")) {
         RequestBox::Login
     } else if you.map_or(0, You::rank) < min_rank {
-        let who = if s.get("minRole").and_then(Json::as_str) == Some("vip") {
+        let who = if settings.get("minRole").and_then(Json::as_str) == Some("vip") {
             "VIPs"
         } else {
             "moderators"
@@ -348,12 +356,14 @@ pub fn queue_view(
     } else {
         RequestBox::Request
     };
-    let history = q.map_or(&[][..], |q| list(q, "history"));
+    let history = queue.map_or(&[][..], |queue| list(queue, "history"));
     QueueView {
         open,
-        summary: q.map(|q| {
-            let total = present(Some(q), "totalDuration")
-                .map_or_else(String::new, |d| format!(" · {}", length_text(d)));
+        summary: queue.map(|queue| {
+            let total = present(Some(queue), "totalDuration")
+                .map_or_else(String::new, |duration| {
+                    format!(" · {}", length_text(duration))
+                });
             format!("{} waiting{total}", items.len())
         }),
         moderator,
@@ -365,12 +375,12 @@ pub fn queue_view(
         }),
         can_clear: items
             .iter()
-            .any(|i| i.get("status").and_then(Json::as_str) != Some("next")),
-        rules: queue_rules(s),
-        loading: q.is_none(),
-        playing: present(q, "current").map(|c| {
-            item(
-                c,
+            .any(|request| request.get("status").and_then(Json::as_str) != Some("next")),
+        rules: queue_rules(settings),
+        loading: queue.is_none(),
+        playing: present(queue, "current").map(|current| {
+            queue_item(
+                current,
                 ItemPlace {
                     moderator,
                     playing: true,
@@ -381,19 +391,19 @@ pub fn queue_view(
         items: items
             .iter()
             .enumerate()
-            .map(|(k, it)| {
-                item(
-                    it,
+            .map(|(k, request)| {
+                queue_item(
+                    request,
                     ItemPlace {
                         moderator,
                         position: Some(k + 1),
-                        oops: last.is_some_and(|l| strict_eq(it.get("id"), l.get("id"))),
+                        oops: last.is_some_and(|last| strict_eq(request.get("id"), last.get("id"))),
                         ..ItemPlace::default()
                     },
                 )
             })
             .collect(),
-        empty: (q.is_some() && items.is_empty()).then_some(if open {
+        empty: (queue.is_some() && items.is_empty()).then_some(if open {
             "Nothing waiting. Request a map below."
         } else {
             "Nothing waiting."
@@ -408,9 +418,9 @@ pub fn queue_view(
                 if history_open {
                     history
                         .iter()
-                        .map(|it| {
-                            item(
-                                it,
+                        .map(|request| {
+                            queue_item(
+                                request,
                                 ItemPlace {
                                     past: true,
                                     ..ItemPlace::default()
@@ -425,7 +435,7 @@ pub fn queue_view(
         }),
         note: note
             .filter(|(_, _, at)| now - at < NOTE_MS)
-            .map(|(text, bad, _)| (text.to_owned(), bad)),
+            .map(|(text, refusal, _)| (text.to_owned(), refusal)),
         request_box,
     }
 }

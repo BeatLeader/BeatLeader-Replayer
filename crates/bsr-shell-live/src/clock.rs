@@ -11,8 +11,8 @@ const COMMANDS_PER_WINDOW: usize = 25;
 const COMMAND_WINDOW_MS: f64 = 10000.0;
 
 /// The wait before reconnect attempt `n` (0-based), up to 30 % longer.
-pub fn backoff_ms(n: u32, random: f64) -> f64 {
-    let base = BACKOFF_MS[(n as usize).min(BACKOFF_MS.len() - 1)];
+pub fn backoff_ms(attempt: u32, random: f64) -> f64 {
+    let base = BACKOFF_MS[(attempt as usize).min(BACKOFF_MS.len() - 1)];
     js_round(base * (1.0 + BACKOFF_JITTER * random))
 }
 
@@ -93,7 +93,7 @@ impl CommandBudget {
     /// ms until the next command may go.
     pub fn wait(&mut self, now: f64) -> f64 {
         let window = self.window_ms;
-        self.sent.retain(|t| now - t < window);
+        self.sent.retain(|sent_at| now - sent_at < window);
         if self.sent.len() < self.max {
             0.0
         } else {
@@ -113,10 +113,10 @@ pub enum StepAction {
     Seek(f64),
 }
 
-/// The live clock's inputs: the song time `t` and the newest frame `edge` (None: no frames yet).
+/// The live clock's inputs: the song time and the newest frame `edge` (None: no frames yet).
 #[derive(Clone, Copy, Debug)]
 pub struct LiveClock {
-    pub t: f64,
+    pub song_time: f64,
     pub edge: Option<f64>,
     pub finished: bool,
     pub following: bool,
@@ -129,7 +129,7 @@ pub struct LiveClock {
 impl Default for LiveClock {
     fn default() -> LiveClock {
         LiveClock {
-            t: 0.0,
+            song_time: 0.0,
             edge: None,
             finished: false,
             following: true,
@@ -144,22 +144,26 @@ impl Default for LiveClock {
 /// Following the edge the view plays `delay` behind it: it holds within `low` of the edge (a pause, a slow link) and
 /// resumes at `delay` behind; more than `catch_up` past that (a hidden window) it seeks to `delay` behind. A finished
 /// recording plays to its end. Watching back, only the edge holds it.
-pub fn live_step(c: LiveClock) -> Option<StepAction> {
-    let Some(edge) = c.edge else {
-        return (!c.holding).then_some(StepAction::Hold);
+pub fn live_step(clock: LiveClock) -> Option<StepAction> {
+    let Some(edge) = clock.edge else {
+        return (!clock.holding).then_some(StepAction::Hold);
     };
-    if c.finished {
-        return c.holding.then_some(StepAction::Resume);
+    if clock.finished {
+        return clock.holding.then_some(StepAction::Resume);
     }
-    if c.holding {
-        let wait = if c.following { c.delay } else { c.low * 2.0 };
-        return (edge - c.t >= wait).then_some(StepAction::Resume);
+    if clock.holding {
+        let wait = if clock.following {
+            clock.delay
+        } else {
+            clock.low * 2.0
+        };
+        return (edge - clock.song_time >= wait).then_some(StepAction::Resume);
     }
-    if c.t > edge - c.low {
+    if clock.song_time > edge - clock.low {
         return Some(StepAction::Hold);
     }
-    if c.following && edge - c.t > c.delay + c.catch_up {
-        return Some(StepAction::Seek(edge - c.delay));
+    if clock.following && edge - clock.song_time > clock.delay + clock.catch_up {
+        return Some(StepAction::Seek(edge - clock.delay));
     }
     None
 }

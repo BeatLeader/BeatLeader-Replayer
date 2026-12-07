@@ -1,9 +1,4 @@
-//! Live streaming as a wasm module (site/src/app/pkg-live) the page loads when it opens a live view: the protocol's
-//! sections and recording copy, the socket client's decisions (the WebSocket and the timers stay the page's), the chat
-//! model and the panel's views, the queue, the tools, Up next, the view's texts and its timeline. Values cross as JSON
-//! text in the page's shapes, bytes as Uint8Array: a lone surrogate in a text comes back as U+FFFD.
-//!
-//! Build: `wasm-pack build crates/bsr-live-web --target web --out-dir ../../site/src/app/pkg-live --release`.
+//! The live streaming package, loaded when the page opens a live view.
 #![cfg(target_arch = "wasm32")]
 
 mod chat;
@@ -20,7 +15,7 @@ pub(crate) fn parse(text: &str) -> Json {
     json::parse(text).unwrap_or(Json::Null)
 }
 
-/// A value JavaScript reads as present (not null, false, 0, "", undefined).
+/// JavaScript's truthiness.
 pub(crate) fn present(value: Json) -> Option<Json> {
     value.truthy().then_some(value)
 }
@@ -54,15 +49,13 @@ pub(crate) fn fields(fields: Vec<(String, Json)>) -> Json {
     Json::Obj(Object::from(fields))
 }
 
-/// `{action, fields}`.
-pub(crate) fn command(c: &ChannelCommand) -> Json {
+pub(crate) fn command(channel_command: &ChannelCommand) -> Json {
     object([
-        ("action", text(c.action)),
-        ("fields", fields(c.fields.clone())),
+        ("action", text(channel_command.action)),
+        ("fields", fields(channel_command.fields.clone())),
     ])
 }
 
-/// `{label, warn, ...}` of a menu entry.
 pub(crate) fn menu_item(label: &str, warn: bool, rest: Vec<(&str, Json)>) -> Json {
     let mut out: Object = vec![
         ("label".into(), text(label)),

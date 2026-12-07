@@ -1,7 +1,6 @@
-//! What the Sabers and Notes tabs' ReeSabers sub-tabs say: what draws and from where, the replay player's setup, when
-//! the viewer's own shows.
+//! What the ReeSabers sub-tabs say: what draws and from where, the replay player's setup, when the viewer's shows.
 
-use bsr_shell_core::json::Json;
+use bsr_shell_core::json::{js_text, Json};
 use bsr_shell_core::number::js_number;
 
 use crate::equip::SlotInfo;
@@ -10,11 +9,6 @@ use crate::scope::Scope;
 use crate::setup::Setup;
 use crate::shown::{Origin, PlayerSetup, Shown};
 use crate::tables::CATEGORIES;
-
-/// A value as a template literal writes it ("undefined" when missing).
-fn template(value: Option<&Json>) -> String {
-    value.map_or_else(|| "undefined".to_owned(), Json::to_js_string)
-}
 
 /// Values as Array.prototype.join writes them (a missing or null one empty), each once (a Set's).
 fn join_once(values: impl Iterator<Item = Option<Json>>, separator: &str) -> String {
@@ -46,8 +40,8 @@ pub fn hands_text(slots: &[SlotInfo]) -> String {
                     .filter(|author| author.truthy())
                     .map(|author| format!(" by {}", author.to_js_string()))
                     .unwrap_or_default();
-                let preset = template(slot.preset.as_ref());
-                let file = template(slot.file.as_ref());
+                let preset = js_text(slot.preset.as_ref());
+                let file = js_text(slot.file.as_ref());
                 format!("{preset}{author} ({file})")
             })
             .collect();
@@ -160,7 +154,7 @@ impl Scope {
             Shown::Setup(_, Origin::Link) => "the link",
             _ => "your setup",
         };
-        let (one, many) = (self.one(), self.many());
+        let (noun, plural) = (self.noun(), self.plural());
         let uploaded: Vec<String> = self
             .categories()
             .filter(|category| now.uploads.contains(&category.id))
@@ -183,18 +177,18 @@ impl Scope {
         let setup = match now.shown {
             Shown::Wait => return "Looking for the player's setup...".to_owned(),
             _ if !now.failure.is_empty() => {
-                return format!("ReeSabers stopped with an error: the base game {many} show. A change to the setup starts it again.");
+                return format!("ReeSabers stopped with an error: the base game {plural} show. A change to the setup starts it again.");
             }
             _ if !drawn.is_empty() => return format!("Drawing {drawn}, from {from}."),
-            Shown::Nothing => return format!("The base game {many} show."),
+            Shown::Nothing => return format!("The base game {plural} show."),
             Shown::Setup(setup, _) => setup,
         };
         if !self.lists().any(|key| !setup.list(key).is_empty()) {
-            format!("No {one} preset in {from}: the base game {many} show.")
+            format!("No {noun} preset in {from}: the base game {plural} show.")
         } else if now.apply_error.is_empty() {
-            format!("Loading the {many}...")
+            format!("Loading the {plural}...")
         } else {
-            format!("The base game {many} show.")
+            format!("The base game {plural} show.")
         }
     }
 
@@ -270,10 +264,10 @@ pub fn player_line(
         }
         PlayerSetup::Setup(setup) => {
             let groups = setup.shown_group_count();
-            let s = if groups == 1 { "" } else { "s" };
+            let plural = if groups == 1 { "" } else { "s" };
             let summary = summary(setup, records);
             line(
-                format!("{name}'s setup: {groups} group{s} ({summary})."),
+                format!("{name}'s setup: {groups} group{plural} ({summary})."),
                 true,
             )
         }

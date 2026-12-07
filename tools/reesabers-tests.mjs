@@ -1,7 +1,7 @@
-// Tests of the ReeSabers setups in node with stand-ins: site/src/app/reesabers-setup.ts over the wasm package
+// Tests of the ReeSabers setups in node with stand-ins: site/src/app/reesabers/reesabers-setup.ts over the wasm package
 // site/src/app/pkg-reesabers (the profile API's SetupDocument clamped as the server clamps it, the URL forms, the
 // tables, the page's link, which setup shows, the sub-tabs a link opens, the viewer's own setup's edits, the profile's
-// answers, the save hints), that the startup graph leaves the package out, and site/src/app/reesabers-adapter.ts over
+// answers, the save hints), that the startup graph leaves the package out, and site/src/app/reesabers/reesabers-adapter.ts over
 // ext.ts's plans (which file reaches the module, stale loads, clearing) against a stand-in player, network and wasm.
 // Build the package first (README).
 //   node tools/reesabers-tests.mjs [path to the modules folder]   (default site/src/app/)
@@ -31,7 +31,7 @@ function eq(name, got, want) {
 // the package's wasm from its file (the page fetches it); reesabers-setup.ts's own init then finds it ready
 const glue = await load('pkg-reesabers/bsr_reesabers_web.js');
 glue.initSync({module: fs.readFileSync(path.join(app, 'pkg-reesabers', 'bsr_reesabers_web_bg.wasm'))});
-const rs = await load('reesabers-setup.ts');
+const rs = await load('reesabers/reesabers-setup.ts');
 const group = g => rs.normalizeSetup({equipped: {leftSabers: [g]}}).equipped.leftSabers[0] || null;
 const emptySetup = () => rs.normalizeSetup(null);
 const decode = text => (rs.parseReesetupParam(text) || {}).setup || null;
@@ -247,14 +247,14 @@ eq(
 		for (const m of text.matchAll(/^\s*(?:import|export)\b(?!\s+type\b)[^'"();]*?\bfrom\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]/gm)) visit(path.posix.join(path.posix.dirname(file), m[1] || m[2]));
 	};
 	roots.forEach(visit);
-	eq('the startup graph holds the ReeSabers modules', ['main.ts', 'reesabers.svelte.ts', 'reesabers-adapter.ts', 'ext.ts', 'pkg/bsr_web.js'].map(f => graph.has(f)), [true, true, true, true, true]);
-	eq('the startup graph leaves the package out', [...graph].filter(f => f === 'reesabers-setup.ts' || f.startsWith('pkg-reesabers/')), []);
+	eq('the startup graph holds the ReeSabers modules', ['main.ts', 'reesabers/reesabers.svelte.ts', 'reesabers/reesabers-adapter.ts', 'reesabers/ext.ts', 'pkg/bsr_web.js'].map(f => graph.has(f)), [true, true, true, true, true]);
+	eq('the startup graph leaves the package out', [...graph].filter(f => f === 'reesabers/reesabers-setup.ts' || f.startsWith('pkg-reesabers/')), []);
 }
 
 // ext.ts loadModule: an answer's Error log lines on the call function (a file the module can't read); a trap heard once,
 // after the call, and every later call throws
 {
-	const ext = await load('ext.ts');
+	const ext = await load('reesabers/ext.ts');
 	const realWasm = globalThis.WebAssembly;
 	const realFetch = globalThis.fetch;
 	globalThis.fetch = async () => ({ok: true, status: 200, arrayBuffer: async () => new ArrayBuffer(8)});
@@ -309,7 +309,7 @@ eq(
 // unequips as the setup changes, the first drawn saber slot's names, superseded calls, stopping
 {
 	const {default: DATA} = await import(pathToFileURL(path.join(HERE, '..', 'shared', 'data.json')).href, {with: {type: 'json'}});
-	const {ReeSabersAdapter} = await load('reesabers-adapter.ts');
+	const {ReeSabersAdapter} = await load('reesabers/reesabers-adapter.ts');
 	const requests = [];
 	const gates = new Map();
 	globalThis.fetch = async url => {

@@ -1,27 +1,18 @@
 //! The query's answers as the page's script holds them (its objects' fields and their order).
 
 use super::{Load, MapQuery, MapSource, ObjectKind, ReplayQuery, View, ZenWalls};
-use crate::json::Json;
-
-fn object(entries: Vec<(&str, Json)>) -> Json {
-    Json::Obj(
-        entries
-            .into_iter()
-            .map(|(key, value)| (key.to_owned(), value))
-            .collect(),
-    )
-}
+use crate::json::{optional_text, Json};
 
 fn text(value: &Option<String>) -> Json {
-    value.as_deref().map_or(Json::Null, Json::str)
+    optional_text(value.as_deref())
 }
 
 impl MapSource {
     pub fn page_json(&self) -> Json {
         match self {
-            MapSource::Key(key) => object(vec![("key", Json::str(key))]),
-            MapSource::Hash(hash) => object(vec![("hash", Json::str(hash))]),
-            MapSource::Zip(zip) => object(vec![("zip", Json::str(zip))]),
+            MapSource::Key(key) => Json::object([("key", Json::str(key))]),
+            MapSource::Hash(hash) => Json::object([("hash", Json::str(hash))]),
+            MapSource::Zip(zip) => Json::object([("zip", Json::str(zip))]),
         }
     }
 }
@@ -29,9 +20,9 @@ impl MapSource {
 impl Load {
     pub fn page_json(&self) -> Json {
         let kind = |kind: &str, rest: Vec<(&str, Json)>| {
-            let mut entries = vec![("kind", Json::str(kind))];
-            entries.extend(rest);
-            object(entries)
+            let mut entries = vec![("kind".to_owned(), Json::str(kind))];
+            entries.extend(rest.into_iter().map(|(key, value)| (key.to_owned(), value)));
+            Json::Obj(entries)
         };
         match self {
             Load::Tarf { path, map } => {
@@ -110,23 +101,23 @@ impl Load {
 
 /// A field's refusal: {error}.
 pub fn error_json(message: &str) -> Json {
-    object(vec![("error", Json::str(message))])
+    Json::object([("error", Json::str(message))])
 }
 
 impl ReplayQuery {
     pub fn page_json(&self) -> Json {
         match self {
-            ReplayQuery::Score { score_id } => object(vec![
+            ReplayQuery::Score { score_id } => Json::object([
                 ("kind", Json::str("score")),
                 ("scoreId", Json::str(score_id)),
             ]),
             ReplayQuery::Link { link } => {
-                object(vec![("kind", Json::str("link")), ("link", Json::str(link))])
+                Json::object([("kind", Json::str("link")), ("link", Json::str(link))])
             }
             ReplayQuery::Playlist { id } => {
-                object(vec![("kind", Json::str("playlist")), ("id", Json::str(id))])
+                Json::object([("kind", Json::str("playlist")), ("id", Json::str(id))])
             }
-            ReplayQuery::Page { query, load } => object(vec![
+            ReplayQuery::Page { query, load } => Json::object([
                 ("kind", Json::str("page")),
                 ("query", Json::str(query)),
                 ("load", load.page_json()),
@@ -139,19 +130,18 @@ impl MapQuery {
     pub fn page_json(&self) -> Json {
         match self {
             MapQuery::Key { key } => {
-                object(vec![("kind", Json::str("key")), ("key", Json::str(key))])
+                Json::object([("kind", Json::str("key")), ("key", Json::str(key))])
             }
             MapQuery::Hash { hash } => {
-                object(vec![("kind", Json::str("hash")), ("hash", Json::str(hash))])
+                Json::object([("kind", Json::str("hash")), ("hash", Json::str(hash))])
             }
             MapQuery::Zip { url } => {
-                object(vec![("kind", Json::str("zip")), ("url", Json::str(url))])
+                Json::object([("kind", Json::str("zip")), ("url", Json::str(url))])
             }
-            MapQuery::Leaderboard { id } => object(vec![
-                ("kind", Json::str("leaderboard")),
-                ("id", Json::str(id)),
-            ]),
-            MapQuery::Page { query, load } => object(vec![
+            MapQuery::Leaderboard { id } => {
+                Json::object([("kind", Json::str("leaderboard")), ("id", Json::str(id))])
+            }
+            MapQuery::Page { query, load } => Json::object([
                 ("kind", Json::str("page")),
                 ("query", Json::str(query)),
                 ("load", load.page_json()),
@@ -162,7 +152,7 @@ impl MapQuery {
 
 impl View {
     pub fn page_json(&self) -> Json {
-        object(vec![
+        Json::object([
             ("zen", Json::Bool(self.zen)),
             (
                 "zenWalls",

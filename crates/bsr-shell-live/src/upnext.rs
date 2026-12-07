@@ -1,10 +1,9 @@
-//! The live view's Up next (web/live-upnext.js, PROTOCOL 1.7): the map the streamer announced to play next, fetched
-//! ahead as the announcement arrives, and its card in the menu and over a switch that has to load.
+//! The announced next map (PROTOCOL 1.7): fetched ahead, and its card in the menu and over a switch that loads.
 
-use bsr_shell_core::json::Json;
+use bsr_shell_core::json::{js_text, Json};
 
 use crate::channel::{countdown_text, up_next_key, up_next_matches};
-use crate::js::{present, tpl, utf16_slice};
+use crate::js::{present, truthy, utf16_slice};
 
 const HASH_LENGTH: usize = 40;
 
@@ -19,12 +18,13 @@ pub struct Prefetch {
 }
 
 impl Prefetch {
-    pub fn of(u: &Json, key: String) -> Prefetch {
+    pub fn of(announcement: &Json, key: String) -> Prefetch {
         Prefetch {
             key,
-            hash: utf16_slice(&tpl(u.get("hash")), HASH_LENGTH).to_lowercase(),
-            mode: present(Some(u), "mode").map_or_else(|| "Standard".into(), Json::to_js_string),
-            difficulty: present(Some(u), "difficulty").map(Json::to_js_string),
+            hash: utf16_slice(&js_text(announcement.get("hash")), HASH_LENGTH).to_lowercase(),
+            mode: present(Some(announcement), "mode")
+                .map_or_else(|| "Standard".into(), Json::to_js_string),
+            difficulty: present(Some(announcement), "difficulty").map(Json::to_js_string),
         }
     }
 
@@ -56,26 +56,27 @@ pub enum UpNextChange {
     Keep,
 }
 
-/// An `upNext` event or the state's (`u` None: cleared); `next`: the prefetch made; `recording`: the channel's.
+/// An `upNext` event or the state's (`announcement` None: cleared); `prefetch`: the one made; `recording`: the
+/// channel's.
 pub fn up_next_change(
-    u: Option<&Json>,
-    next: Option<&Prefetch>,
+    announcement: Option<&Json>,
+    prefetch: Option<&Prefetch>,
     recording: Option<&Json>,
 ) -> UpNextChange {
-    let u = u.filter(|u| u.truthy());
-    if let Some(key) = up_next_key(u) {
-        if next.is_none_or(|n| n.key != key) {
-            return UpNextChange::Prefetch(Prefetch::of(u.unwrap(), key));
+    let announcement = announcement.filter(|announcement| announcement.truthy());
+    if let Some(key) = up_next_key(announcement) {
+        if prefetch.is_none_or(|prefetch| prefetch.key != key) {
+            return UpNextChange::Prefetch(Prefetch::of(announcement.unwrap(), key));
         }
         return UpNextChange::Keep;
     }
-    let (None, Some(n)) = (u, next) else {
+    let (None, Some(prefetch)) = (announcement, prefetch) else {
         return UpNextChange::Keep;
     };
     let recording = recording
-        .filter(|r| r.truthy())
-        .filter(|r| !crate::js::truthy(r.get("finished")));
-    if recording.is_some() && n.matches(recording) {
+        .filter(|recording| recording.truthy())
+        .filter(|recording| !truthy(recording.get("finished")));
+    if recording.is_some() && prefetch.matches(recording) {
         UpNextChange::Keep
     } else {
         UpNextChange::Drop
@@ -137,37 +138,40 @@ pub fn up_next_card(
     now: f64,
 ) -> Option<UpNextCard> {
     let moment = moment?;
-    let value = value.filter(|v| v.truthy());
+    let value = value.filter(|value| value.truthy());
     let starting = matches!(moment, CardMoment::Loading | CardMoment::Starting);
-    let u = value.or_else(|| last_value.filter(|v| starting && v.truthy()))?;
-    let starts_at = u.get("startsAt").and_then(Json::as_f64);
+    let announcement =
+        value.or_else(|| last_value.filter(|last_value| starting && last_value.truthy()))?;
+    let starts_at = announcement.get("startsAt").and_then(Json::as_f64);
     let when = countdown_text(starts_at, now);
     let label = if starting { "Starting" } else { "Up next" };
-    let text = |k: &str| present(Some(u), k).map(Json::to_js_string);
+    let text = |key: &str| present(Some(announcement), key).map(Json::to_js_string);
     let mut chips = Vec::new();
-    if let Some(d) = present(Some(u), "difficulty") {
-        chips.push(match d.as_str() {
+    if let Some(difficulty) = present(Some(announcement), "difficulty") {
+        chips.push(match difficulty.as_str() {
             Some("ExpertPlus") => "Expert+".into(),
-            _ => d.to_js_string(),
+            _ => difficulty.to_js_string(),
         });
     }
-    if let Some(mode) = present(Some(u), "mode").filter(|m| m.as_str() != Some("Standard")) {
+    if let Some(mode) =
+        present(Some(announcement), "mode").filter(|mode| mode.as_str() != Some("Standard"))
+    {
         chips.push(mode.to_js_string());
     }
     let by: Vec<String> = ["songAuthor", "mapper"]
         .iter()
-        .filter_map(|k| text(k))
+        .filter_map(|key| text(key))
         .collect();
     let cover = text("coverUrl")
         .or_else(|| {
-            let song = present(present(Some(u), "map"), "song");
+            let song = present(present(Some(announcement), "map"), "song");
             present(song, "coverImage").map(Json::to_js_string)
         })
         .unwrap_or_default();
     let key = format!(
         "{}|{}|{when}|{}",
-        up_next_key(Some(u)).unwrap_or_else(|| "null".into()),
-        tpl(u.get("setAt")),
+        up_next_key(Some(announcement)).unwrap_or_else(|| "null".into()),
+        js_text(announcement.get("setAt")),
         moment.as_str()
     );
     Some(UpNextCard {
@@ -179,10 +183,10 @@ pub fn up_next_card(
         }),
         chips,
         by: by.join(" · "),
-        requested_by: present(Some(u), "requestedBy").map(|r| {
+        requested_by: present(Some(announcement), "requestedBy").map(|requester| {
             (
-                format!("Requested by {}", tpl(r.get("name"))),
-                present(Some(r), "avatar").map_or_else(String::new, Json::to_js_string),
+                format!("Requested by {}", js_text(requester.get("name"))),
+                present(Some(requester), "avatar").map_or_else(String::new, Json::to_js_string),
             )
         }),
         cover,

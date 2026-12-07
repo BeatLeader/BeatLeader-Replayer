@@ -1,7 +1,5 @@
-//! The ta module against what the page's TypeScript computed (tests/fixtures/js-tarf.json, frozen in
-//! tools/shell-fixtures.mjs): the BSOR of tools/fixtures/ta-captured.tarf, of its edits and of hand-built recordings
-//! byte for byte, the error texts, packed JSON's JSON text, and TA live packets (tools/fixtures/ta-live-*.bin
-//! included). Errors the page took from the browser (DecompressionStream, TextDecoder) only need to be errors.
+//! The ta module against what the page's TypeScript computed (tests/fixtures/js-tarf.json); errors the page took from
+//! the browser only need to be errors.
 
 use std::path::PathBuf;
 
@@ -50,7 +48,6 @@ fn list<'a>(value: &'a Json, key: &str) -> &'a [Json] {
     get(value, key).as_array().unwrap()
 }
 
-/// The page's errors from the browser itself: their texts are the browser's.
 fn browser_error(case: &Json) -> bool {
     case.get("errorType").and_then(Json::as_str) == Some("TypeError")
 }
@@ -191,7 +188,6 @@ fn the_captured_recording() {
             .count(),
         1061
     );
-    // the BSOR reads back as written
     let bsor = parsed.bsor();
     let back = bsr_format::bsor::decode(&bsor).unwrap();
     assert_eq!(back.info, parsed.replay.info);

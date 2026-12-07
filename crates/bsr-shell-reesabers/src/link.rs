@@ -6,9 +6,9 @@ use base64::{alphabet, Engine};
 use bsr_shell_core::json::{self, Json};
 use bsr_shell_core::number::{js_string_to_number, js_trim};
 
-use crate::convert::{is_id, is_object};
 use crate::setup::{setup_from_presets, Group, Setup, VERSION};
 use crate::tables::LISTS;
+use crate::values::{is_id, is_object};
 
 pub const UNREADABLE_LINK: &str = "The link's ReeSabers setup couldn't be read.";
 
@@ -38,7 +38,7 @@ fn atob(text: &str) -> Option<Vec<u8>> {
 pub fn encode_setup(setup: &Setup) -> String {
     let equipped = LISTS
         .iter()
-        .zip(&setup.lists)
+        .zip(setup.lists.iter())
         .filter(|(_, groups)| !groups.is_empty())
         .map(|(list, groups)| {
             let groups = groups.iter().map(Group::compact).collect();

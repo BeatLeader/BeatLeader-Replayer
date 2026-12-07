@@ -1,23 +1,23 @@
-// Tests of site/src/app/song.ts's clock against its <audio> element on a manual clock, with a fake AudioContext and a
+// Tests of site/src/app/audio/song.ts's clock against its <audio> element on a manual clock, with a fake AudioContext and a
 // fake <audio> whose events follow Chrome's and Firefox's recorded order. Each case starts a song at T and reads the
 // clock every frame as the page does; the clock must follow the start and the element, and must not take a position the
 // element reports while it is not trustworthy.
-//   node tools/song-clock-tests.mjs [path to a song.ts] [--reference <a song.js or song.ts>]   (default site/src/app/song.ts)
+//   node tools/song-clock-tests.mjs [path to a song.ts] [--reference <a song.js or song.ts>]   (default site/src/app/audio/song.ts)
 // A song.ts runs on the engine package beside it (its pkg must be built).
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {bootFrom} from './boot-pkg.mjs';
+import {appFolderOf, bootFrom} from './boot-pkg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const argv = process.argv.slice(2);
 const refAt = argv.indexOf('--reference');
 // --reference: the cases where the element behaves (4.) must give the same clock reads, read for read
 const REFERENCE = refAt >= 0 ? path.resolve(argv.splice(refAt, 2)[1]) : null;
-const SONG = path.resolve(argv[0] || path.join(HERE, '..', 'site', 'src', 'app', 'song.ts'));
-bootFrom(path.dirname(SONG));
+const SONG = path.resolve(argv[0] || path.join(HERE, '..', 'site', 'src', 'app', 'audio', 'song.ts'));
+bootFrom(appFolderOf(SONG));
 for (const file of [SONG, REFERENCE]) {
-	const pkg = file && path.join(path.dirname(file), 'pkg');
+	const pkg = file && path.join(appFolderOf(file), 'pkg');
 	if (pkg && file.endsWith('.ts')) {
 		const glue = await import(pathToFileURL(path.join(pkg, 'bsr_web.js')).href);
 		glue.initSync({module: fs.readFileSync(path.join(pkg, 'bsr_web_bg.wasm'))});
@@ -469,7 +469,7 @@ for (const flavor of ['chrome', 'firefox']) {
 	}
 }
 
-// 5. site/src/app/loader.ts (next to the song module tested): a map folder's song URL reaches the page before the map
+// 5. site/src/app/load/map-files.ts (in the song module's tree): a map folder's song URL reaches the page before the map
 // counts as complete, even when the AAC probe answers after the map's files (else main.js starts it as a map without a
 // song).
 {
@@ -486,7 +486,8 @@ for (const flavor of ['chrome', 'firefox']) {
 		if (/\.dat$/.test(u)) return wait(10).then(() => new Response(new Uint8Array(8), {status: 200}));
 		return new Response('', {status: 404});
 	};
-	const {Loader} = await import(pathToFileURL(path.join(path.dirname(SONG), 'loader.ts')).href);
+	const {Loader} = await import(pathToFileURL(path.join(appFolderOf(SONG), 'load', 'loader.ts')).href);
+	const {fetchFolder} = await import(pathToFileURL(path.join(appFolderOf(SONG), 'load', 'map-files.ts')).href);
 	const order = [];
 	const player = new Proxy(
 		{
@@ -497,7 +498,7 @@ for (const flavor of ['chrome', 'firefox']) {
 	const hooks = {status() {}, timing() {}, environment() {}, ready() {}, failed: m => order.push('failed ' + m), song: {url: u => order.push('song.url ' + u.split('/').pop()), whole() {}, pushed() {}}};
 	const l = new Loader(player, hooks, {song: false});
 	l.mapComplete.then(() => order.push('mapComplete'));
-	const ok = await l.fetchFolder('https://cdn.maps.beatleader.com/folder/');
+	const ok = await fetchFolder(l, 'https://cdn.maps.beatleader.com/folder/');
 	await wait(100);
 	check('loader: the folder song URL before the map is complete', ok === true && order.join(', ') === 'song.url song-aac, mapComplete', order.join(', '));
 }

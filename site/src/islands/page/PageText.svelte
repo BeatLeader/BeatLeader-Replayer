@@ -1,5 +1,9 @@
 <script lang="ts">
-	let {text}: {text: () => string} = $props();
+  interface Props {
+    text: () => string;
+  }
+
+  let { text }: Props = $props();
 </script>
 
 {text()}

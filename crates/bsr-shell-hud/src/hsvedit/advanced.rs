@@ -94,17 +94,8 @@ pub const DISPLAY_MODES: [&str; 6] = [
     "Directions",
 ];
 
-fn object(entries: Vec<(&str, Json)>) -> Json {
-    Json::Obj(
-        entries
-            .into_iter()
-            .map(|(key, value)| (key.to_owned(), value))
-            .collect(),
-    )
-}
-
 fn vector_object(x: f64, y: f64, z: f64) -> Json {
-    object(vec![
+    Json::object([
         ("x", Json::Num(x)),
         ("y", Json::Num(y)),
         ("z", Json::Num(z)),
@@ -113,28 +104,28 @@ fn vector_object(x: f64, y: f64, z: f64) -> Json {
 
 pub fn new_item(kind: RowKind) -> Json {
     match kind {
-        RowKind::Judgment => object(vec![
+        RowKind::Judgment => Json::object([
             ("threshold", Json::Num(0.0)),
             ("text", Json::str("%s")),
             ("color", white()),
             ("fade", Json::Bool(false)),
         ]),
         RowKind::Segment { .. } => {
-            object(vec![("threshold", Json::Num(0.0)), ("text", Json::str(""))])
+            Json::object([("threshold", Json::Num(0.0)), ("text", Json::str(""))])
         }
-        RowKind::Display { bad_cut: true } => object(vec![
+        RowKind::Display { bad_cut: true } => Json::object([
             ("text", Json::str("Bad cut")),
             ("color", white()),
             ("type", Json::str("All")),
         ]),
         RowKind::Display { bad_cut: false } => {
-            object(vec![("text", Json::str("MISS")), ("color", white())])
+            Json::object([("text", Json::str("MISS")), ("color", white())])
         }
     }
 }
 
 pub fn new_chain_link() -> Json {
-    object(vec![("text", Json::str("%s")), ("color", white())])
+    Json::object([("text", Json::str("%s")), ("color", white())])
 }
 
 pub fn number(text: &str, integer: bool, default: f64) -> f64 {

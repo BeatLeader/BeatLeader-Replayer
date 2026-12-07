@@ -1,6 +1,6 @@
 [package]
 name = "bsr-shell-core"
-description = "The page's shell logic every part shares (ports of web/*.js): JSON and numbers as JavaScript holds them, the URL's query, the settings, the volume, the environment packs, the hosts"
+description = "The viewer's shell logic every part shares, for the page and the app: JSON and numbers as JavaScript holds them, the URL's query, the settings, the volume, the environment packs, the hosts, the loads' rules"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

@@ -1,9 +1,5 @@
-//! Ogg Vorbis decoded whole to planar f32 with lewton: the page's decoder on Safari, whose decodeAudioData has no
-//! Vorbis (site/src/app/vorbis.ts runs it in vorbis-worker.ts). The samples are libvorbis's, as vorbisfile returns
-//! them: lewton's packets cut the same stream at other places (up to the next window's overlap, not to the window's
-//! center), so libvorbis's trimming is applied to stream positions (`Blocks`).
-//!
-//! Build: `wasm-pack build crates/bsr-vorbis-web --target web --out-dir ../../site/src/app/pkg-vorbis --release`.
+//! Ogg Vorbis decoded with lewton, trimmed as libvorbis does: lewton's packets cut the stream at other places (up to
+//! the next window's overlap, not the window's center), so libvorbis's trimming applies to stream positions (`Blocks`).
 
 use std::io::Cursor;
 use std::ops::Range;
@@ -13,7 +9,6 @@ use lewton::header::{read_header_comment, read_header_ident, read_header_setup};
 use lewton::header::{IdentHeader, SetupHeader};
 use ogg::{Packet, PacketReader};
 
-/// The decoded sound: one sample list per channel.
 pub struct Pcm {
     pub sample_rate: u32,
     pub channels: Vec<Vec<f32>>,
@@ -85,7 +80,6 @@ struct Link {
     setup: SetupHeader,
     previous: PreviousWindowRight,
     blocks: Blocks,
-    /// The channels' length at the link's first sample.
     base: usize,
     /// Stream positions dropped by trimming, and the end of the last range kept.
     dropped: usize,
@@ -96,7 +90,6 @@ struct Link {
 }
 
 impl Link {
-    /// The three header packets, `first` the identification header.
     fn read(
         first: Packet,
         reader: &mut PacketReader<Cursor<&[u8]>>,
@@ -196,7 +189,6 @@ impl Link {
         self.base + position as usize - self.dropped
     }
 
-    /// The samples past the last position handed out go.
     fn finish(&self, channels: &mut [Vec<f32>]) {
         let end = self.index(self.kept);
         for channel in channels.iter_mut() {
@@ -214,7 +206,6 @@ fn decode_packet(
     read_audio_packet_generic(ident, setup, &packet.data, previous).ok()
 }
 
-/// The last page's granule position: the stream's length in frames, as a capacity hint.
 fn length_hint(bytes: &[u8]) -> usize {
     let at = bytes.windows(4).rposition(|w| w == b"OggS");
     let granule = at
@@ -293,7 +284,6 @@ mod web {
             self.0.channels.len()
         }
 
-        /// A channel's samples, moved out: empty when taken before.
         #[wasm_bindgen(js_name = takeChannel)]
         pub fn take_channel(&mut self, channel: usize) -> Vec<f32> {
             self.0

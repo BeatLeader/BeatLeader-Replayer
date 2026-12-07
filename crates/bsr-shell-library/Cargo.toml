@@ -1,6 +1,6 @@
 [package]
 name = "bsr-shell-library"
-description = "The page's maps and lists (ports of web/*.js): playlists, My maps, CustomLevels lookups, SongCore hashes"
+description = "The viewer's maps and lists, for the page and the app: playlists and their edits and votes, My maps, the leaderboards, the bar's cards, CustomLevels lookups, SongCore hashes"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

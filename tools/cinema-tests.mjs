@@ -1,4 +1,4 @@
-// State tests of site/src/app/cinema.ts (crates/bsr-shell-play's cinema in the engine package): the Cinema class driven
+// State tests of site/src/app/cinema/cinema.ts (crates/bsr-shell-play's cinema in the engine package): the Cinema class driven
 // frame by frame on a simulated clock with a fake <video> and a fake engine / GPUDevice. The map is 35276724's config
 // (offset -1700 ms). The seek lag's learning is the shell crate's tests' (frames_and_sync_as_the_page).
 //   node tools/cinema-tests.mjs [modules dir]   (default site/src/app/; its pkg must be built)
@@ -188,7 +188,8 @@ const WEB = process.argv[2] ? path.resolve(process.argv[2]) : path.join(HERE, '.
 bootFrom(WEB);
 const engineGlue = await import(pathToFileURL(path.join(WEB, 'pkg', 'bsr_web.js')).href);
 engineGlue.initSync({module: fs.readFileSync(path.join(WEB, 'pkg', 'bsr_web_bg.wasm'))});
-const {Cinema, coverCrop} = await import(pathToFileURL(path.join(WEB, 'cinema.ts')).href);
+const {Cinema} = await import(pathToFileURL(path.join(WEB, 'cinema/cinema.ts')).href);
+const {coverCrop} = await import(pathToFileURL(path.join(WEB, 'cinema/cinema-files.ts')).href);
 console.log('cinema.ts:', WEB);
 // the screen as cinema.ts places it
 const screenOf = (config, scene, aspect, cc, {curved = true, transparent = true, roundness = 0} = {}) => JSON.parse(engineGlue.cinema_screen(JSON.stringify(config), scene, aspect, JSON.stringify(cc), curved, transparent, roundness));

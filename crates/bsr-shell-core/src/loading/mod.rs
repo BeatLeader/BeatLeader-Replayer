@@ -1,4 +1,4 @@
-//! A score's or a map's load as the page (site/src/app/loader.ts) and the app (bsr-app's load) run it: which answers
+//! A score's or a map's load as the page and the app run it: which answers
 //! say what (a score, a leaderboard, BeatSaver's map), where the map's files come from in which order, the replay's
 //! byte ranges and the texts a failure shows. The requests themselves are each side's.
 

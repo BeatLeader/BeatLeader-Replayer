@@ -1,6 +1,3 @@
-//! The live chat (web/live-chat.js): the model, ranks, the composer's contexts, a message's parts, the texts; the
-//! tools' rules (web/live-chat-tools.js).
-
 use bsr_shell_core::json::Json;
 use bsr_shell_live::chat::compose::{self, ComposeKind};
 use bsr_shell_live::chat::parts::{self, EmoteIndex, LinkPart, Part};
@@ -18,12 +15,12 @@ pub(crate) fn you_of(you: &Json) -> Option<You> {
     you.truthy().then(|| You::of(you))
 }
 
-pub(crate) fn emote_json(e: &Emote) -> Json {
-    e.raw.clone()
+pub(crate) fn emote_json(emote: &Emote) -> Json {
+    emote.raw.clone()
 }
 
-pub(crate) fn part_json(p: &Part) -> Json {
-    match p {
+pub(crate) fn part_json(part: &Part) -> Json {
+    match part {
         Part::Text(t) => object([("text", Json::str(t))]),
         Part::Mention { user_id, name, me } => object([
             (
@@ -39,8 +36,8 @@ pub(crate) fn part_json(p: &Part) -> Json {
     }
 }
 
-pub(crate) fn link_part_json(p: &LinkPart) -> Json {
-    match p {
+pub(crate) fn link_part_json(part: &LinkPart) -> Json {
+    match part {
         LinkPart::Text(t) => object([("text", Json::str(t))]),
         LinkPart::Link(l) => object([("link", Json::str(l))]),
     }
@@ -77,7 +74,6 @@ pub fn chat_tables() -> String {
     .stringify()
 }
 
-/// PROTOCOL 2.2's rank of a user's role.
 #[wasm_bindgen]
 pub fn rank_of(user: &str) -> u8 {
     present(parse(user)).map_or(0, |u| ChatUser::of(&u).rank())
@@ -119,7 +115,6 @@ pub fn outranks(you: &str, target: &str) -> bool {
     }
 }
 
-/// [[index into commands, alias or null]].
 #[wasm_bindgen]
 pub fn command_matches(commands: &str, you: &str, prefix: Option<String>) -> String {
     let commands = parse(commands);
@@ -138,37 +133,35 @@ pub fn command_matches(commands: &str, you: &str, prefix: Option<String>) -> Str
     .stringify()
 }
 
-pub(crate) fn context_json(c: Option<compose::ComposeContext>) -> Json {
-    c.map_or(Json::Null, |c| {
+pub(crate) fn context_json(context: Option<compose::ComposeContext>) -> Json {
+    context.map_or(Json::Null, |context| {
         object([
             (
                 "kind",
-                text(match c.kind {
+                text(match context.kind {
                     ComposeKind::Command => "command",
                     ComposeKind::Mention => "mention",
                 }),
             ),
-            ("query", Json::Str(c.query)),
-            ("start", Json::Num(c.start as f64)),
-            ("end", Json::Num(c.end as f64)),
+            ("query", Json::Str(context.query)),
+            ("start", Json::Num(context.start as f64)),
+            ("end", Json::Num(context.end as f64)),
         ])
     })
 }
 
-/// `{kind, query, start, end}` or null; `caret` a UTF-16 offset.
+/// `caret`: a UTF-16 offset.
 #[wasm_bindgen]
 pub fn compose_context(text: &str, caret: u32) -> String {
     context_json(compose::compose_context(text, caret as usize)).stringify()
 }
 
-/// `{text, caret}`.
 #[wasm_bindgen]
 pub fn insert_at(text_in: &str, start: u32, end: u32, insert: &str) -> String {
     let (out, caret) = compose::insert_at(text_in, start as usize, end as usize, insert);
     object([("text", Json::Str(out)), ("caret", Json::Num(caret as f64))]).stringify()
 }
 
-/// The `chat` command's fields, or null with nothing to send. `picked`: [{id, name}].
 #[wasm_bindgen]
 pub fn send_fields(input: &str, reply_to: &str, picked: &str) -> String {
     let reply_to = present(parse(reply_to));
@@ -197,7 +190,6 @@ pub struct LiveEmoteIndex(pub(crate) EmoteIndex);
 
 #[wasm_bindgen]
 impl LiveEmoteIndex {
-    /// `info`: {emotes, globalEmotes}.
     #[wasm_bindgen(constructor)]
     pub fn new(info: &str) -> LiveEmoteIndex {
         let info = parse(info);
@@ -212,7 +204,6 @@ impl LiveEmoteIndex {
         LiveEmoteIndex(EmoteIndex::new(&list("globalEmotes"), &list("emotes")))
     }
 
-    /// The emote of a code, as the server sent it (undefined: none).
     pub fn by_code(&self, code: &str) -> Option<String> {
         self.0.by_code(code).map(|e| e.raw.stringify())
     }
@@ -221,7 +212,6 @@ impl LiveEmoteIndex {
         self.0.by_id(&parse(id)).map(|e| e.raw.stringify())
     }
 
-    /// [{text} | {mention: {userId, name}, me} | {emote}] from the server's ranges, emotes from this index.
     pub fn message_parts(
         &self,
         message: &str,
@@ -238,14 +228,14 @@ fn parts_of(
     you_name: Option<String>,
     emotes: Option<&EmoteIndex>,
 ) -> String {
-    let m = ChatMessage::of(&parse(message));
+    let chat_message = ChatMessage::of(&parse(message));
     let reader = Reader {
         you_id: you_id.as_deref(),
         you_name: you_name.as_deref(),
         emotes,
     };
     Json::Arr(
-        parts::message_parts(&m, reader)
+        parts::message_parts(&chat_message, reader)
             .iter()
             .map(part_json)
             .collect(),
@@ -253,7 +243,7 @@ fn parts_of(
     .stringify()
 }
 
-/// [{text} | {mention: {userId, name}, me} | {emote}] from the server's ranges (UTF-16 offsets), without emotes.
+/// The server's ranges are UTF-16 offsets.
 #[wasm_bindgen]
 pub fn message_parts(message: &str, you_id: Option<String>, you_name: Option<String>) -> String {
     parts_of(message, you_id, you_name, None)
@@ -261,23 +251,29 @@ pub fn message_parts(message: &str, you_id: Option<String>, you_name: Option<Str
 
 #[wasm_bindgen]
 pub fn mentions_you(message: &str, you: &str) -> bool {
-    let m = parse(message);
-    m.truthy() && message_mentions_you(&ChatMessage::of(&m), you_of(&parse(you)).as_ref())
+    let message_json = parse(message);
+    message_json.truthy()
+        && message_mentions_you(
+            &ChatMessage::of(&message_json),
+            you_of(&parse(you)).as_ref(),
+        )
 }
 
 #[wasm_bindgen]
 pub fn replies_to_you(message: &str, you: &str) -> bool {
-    let m = parse(message);
-    m.truthy() && message_replies_to_you(&ChatMessage::of(&m), you_of(&parse(you)).as_ref())
+    let message_json = parse(message);
+    message_json.truthy()
+        && message_replies_to_you(
+            &ChatMessage::of(&message_json),
+            you_of(&parse(you)).as_ref(),
+        )
 }
 
-/// [{text} | {link}].
 #[wasm_bindgen]
 pub fn link_parts(text: &str) -> String {
     Json::Arr(parts::link_parts(text).iter().map(link_part_json).collect()).stringify()
 }
 
-/// v2's @name reading: [{text} | {mention: name, me}].
 #[wasm_bindgen]
 pub fn text_parts(text: &str, me: Option<String>) -> String {
     let found = parts::text_parts(text, me.as_deref());
@@ -305,7 +301,6 @@ pub fn difficulty_label(difficulty: Option<String>) -> String {
     texts::difficulty_label(difficulty.as_deref())
 }
 
-/// `seconds`: the value as JSON (the page's `+s`).
 #[wasm_bindgen]
 pub fn length_text(seconds: &str) -> String {
     texts::length_text(&parse(seconds))
@@ -343,7 +338,6 @@ pub fn queue_rules(settings: &str) -> String {
     texts::queue_rules(&parse(settings))
 }
 
-/// POST /stream/emotes/{owner}?code= on the socket's host; undefined for a socket URL that does not parse.
 #[wasm_bindgen]
 pub fn emote_upload_url(socket_url: &str, owner: &str, code: &str) -> Option<String> {
     tools::emote_upload_url(socket_url, owner, code)
@@ -359,11 +353,14 @@ pub fn emote_code_ok(code: &str) -> bool {
     tools::emote_code_ok(code)
 }
 
-/// `{fields}` or `{error}` from the command editor's texts.
 #[wasm_bindgen]
 pub fn command_fields(form: &str) -> String {
-    let f = parse(form);
-    let field = |k: &str| f.get(k).map_or_else(String::new, Json::to_js_string);
+    let form_json = parse(form);
+    let field = |k: &str| {
+        form_json
+            .get(k)
+            .map_or_else(String::new, Json::to_js_string)
+    };
     let form = CommandForm {
         name: field("name"),
         kind: field("kind"),
@@ -375,16 +372,15 @@ pub fn command_fields(form: &str) -> String {
         aliases: field("aliases"),
     };
     match tools::command_fields(&form) {
-        Ok(f) => object([("fields", fields(f))]),
+        Ok(form_json) => object([("fields", fields(form_json))]),
         Err(e) => object([("error", text(e))]),
     }
     .stringify()
 }
 
-/// The chat's state (protocol v2 section 2, v2.1 2.4-2.9).
 #[wasm_bindgen]
 pub struct LiveChat {
-    pub(crate) m: ChatModel,
+    pub(crate) model: ChatModel,
     /// Bumped by every change (the model's version is not by all).
     rev: u32,
 }
@@ -398,17 +394,16 @@ impl LiveChat {
     #[wasm_bindgen(constructor)]
     pub fn new() -> LiveChat {
         LiveChat {
-            m: ChatModel::default(),
+            model: ChatModel::default(),
             rev: 0,
         }
     }
 
     fn model(&mut self) -> &mut ChatModel {
         self.rev += 1;
-        &mut self.m
+        &mut self.model
     }
 
-    /// Changes with every change of the model (a snapshot held is stale then).
     #[wasm_bindgen(getter)]
     pub fn revision(&self) -> u32 {
         self.rev
@@ -418,13 +413,12 @@ impl LiveChat {
         *self.model() = ChatModel::default();
     }
 
-    /// The join's state; `fresh`: another server epoch. True when the channel's info must be fetched.
     pub fn state(&mut self, msg: &str, fresh: bool) -> bool {
         self.model().state(&parse(msg), fresh)
     }
 
     pub fn has(&self, feature: &str) -> bool {
-        self.m.has(feature)
+        self.model.has(feature)
     }
 
     pub fn set_info(&mut self, info: &str) {
@@ -443,10 +437,9 @@ impl LiveChat {
         self.model().set_leaderboard(arg(leaderboard).as_ref());
     }
 
-    /// The viewer's requests waiting: indices into the queue's items.
     pub fn my_requests(&self) -> Vec<u32> {
         let Some(items) = self
-            .m
+            .model
             .queue
             .as_ref()
             .and_then(|q| q.get("items"))
@@ -454,7 +447,7 @@ impl LiveChat {
         else {
             return Vec::new();
         };
-        let mine = self.m.my_requests();
+        let mine = self.model.my_requests();
         items
             .iter()
             .enumerate()
@@ -464,7 +457,7 @@ impl LiveChat {
     }
 
     pub fn history_request(&self) -> String {
-        fields(self.m.history_request().fields()).stringify()
+        fields(self.model.history_request().fields()).stringify()
     }
 
     pub fn history(&mut self, msg: &str) {
@@ -508,7 +501,6 @@ impl LiveChat {
         self.model().voted(&parse(poll_id), &parse(option));
     }
 
-    /// `{list: indices into the messages, later}`; `back`: {recordingId, t} watching back, else null.
     pub fn visible(&self, back: &str) -> String {
         let back = parse(back);
         let at = back.truthy().then(|| {
@@ -517,11 +509,11 @@ impl LiveChat {
                 crate::protocol::number_or(&back, "t", 0.0),
             )
         });
-        let v = self.m.visible(at.as_ref().map(|(id, t)| (id, *t)));
+        let in_view = self.model.visible(at.as_ref().map(|(id, t)| (id, *t)));
         // the list keeps the messages' order: one walk finds them all
-        let mut shown = v.list.iter().peekable();
+        let mut shown = in_view.list.iter().peekable();
         let mut list = Vec::new();
-        for (k, m) in self.m.messages.iter().enumerate() {
+        for (k, m) in self.model.messages.iter().enumerate() {
             if shown.peek().is_some_and(|s| std::ptr::eq(**s, m)) {
                 shown.next();
                 list.push(Json::Num(k as f64));
@@ -529,59 +521,61 @@ impl LiveChat {
         }
         object([
             ("list", Json::Arr(list)),
-            ("later", Json::Num(v.later as f64)),
+            ("later", Json::Num(in_view.later as f64)),
         ])
         .stringify()
     }
 
     pub fn marks(&self, recording_id: &str) -> Vec<f64> {
-        self.m.marks(&parse(recording_id))
+        self.model.marks(&parse(recording_id))
     }
 
-    /// The model's fields as the page's ChatModel has them.
     pub fn snapshot(&self) -> String {
-        let m = &self.m;
+        let model = &self.model;
         object([
             (
                 "messages",
-                Json::Arr(m.messages.iter().map(|x| x.raw.clone()).collect()),
+                Json::Arr(model.messages.iter().map(|x| x.raw.clone()).collect()),
             ),
-            ("settings", m.settings.clone()),
+            ("settings", model.settings.clone()),
             (
                 "pinned",
-                m.pinned.as_ref().map_or(Json::Null, |p| p.raw.clone()),
+                model.pinned.as_ref().map_or(Json::Null, |p| p.raw.clone()),
             ),
-            ("poll", m.poll.clone().unwrap_or(Json::Null)),
-            ("you", m.you_raw.clone().unwrap_or(Json::Null)),
-            ("hasMore", Json::Bool(m.has_more)),
-            ("lastSeq", Json::Num(m.last_seq)),
-            ("version", Json::Num(m.version as f64)),
-            ("features", crate::texts(&m.features)),
-            ("info", m.info.clone().unwrap_or(Json::Null)),
-            ("infoVersion", optional_number(m.info_version)),
-            ("queue", m.queue.clone().unwrap_or(Json::Null)),
+            ("poll", model.poll.clone().unwrap_or(Json::Null)),
+            ("you", model.you_raw.clone().unwrap_or(Json::Null)),
+            ("hasMore", Json::Bool(model.has_more)),
+            ("lastSeq", Json::Num(model.last_seq)),
+            ("version", Json::Num(model.version as f64)),
+            ("features", crate::texts(&model.features)),
+            ("info", model.info.clone().unwrap_or(Json::Null)),
+            ("infoVersion", optional_number(model.info_version)),
+            ("queue", model.queue.clone().unwrap_or(Json::Null)),
             (
                 "quizResults",
                 Json::Arr(
-                    m.quiz_results
+                    model
+                        .quiz_results
                         .iter()
                         .map(|(id, r)| Json::Arr(vec![id.clone(), r.clone()]))
                         .collect(),
                 ),
             ),
-            ("leaderboard", m.leaderboard.clone().unwrap_or(Json::Null)),
+            (
+                "leaderboard",
+                model.leaderboard.clone().unwrap_or(Json::Null),
+            ),
         ])
         .stringify()
     }
 
     #[wasm_bindgen(getter)]
     pub fn version(&self) -> f64 {
-        self.m.version as f64
+        self.model.version as f64
     }
 
-    /// The emote index of the channel's info.
     pub fn emote_index(&self) -> LiveEmoteIndex {
-        LiveEmoteIndex(self.m.emotes.clone())
+        LiveEmoteIndex(self.model.emotes.clone())
     }
 }
 

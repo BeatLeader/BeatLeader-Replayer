@@ -1,7 +1,7 @@
 declare global {
-	interface ImportMetaEnv {
-		readonly BSR_STATIC: boolean;
-	}
+  interface ImportMetaEnv {
+    readonly BSR_STATIC: boolean;
+  }
 }
 
 export {};

@@ -1,4 +1,4 @@
-//! The page's playback logic; the page's JS is the tests' reference (fixtures from tools/shell-fixtures.mjs).
+//! The playback logic: settings changes, the camera, the song clock, the timeline, the map view, Cinema, the hotkeys.
 
 pub mod camera;
 pub mod cinema;

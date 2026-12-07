@@ -1,183 +1,222 @@
 <script lang="ts">
-	import Icon from '#lib/Icon.svelte';
-	import {setIcons, type IconPaths} from '#lib/icons.ts';
-	import MapCard from './MapCard.svelte';
-	import MapsFolderView from './MapsFolderView.svelte';
-	import ScoreCard from './ScoreCard.svelte';
-	import type {StartPage, Tab} from './start-page.svelte.ts';
+  import Icon from "#lib/Icon.svelte";
+  import { setIcons, type IconPaths } from "#lib/icons.ts";
+  import MapCard from "./MapCard.svelte";
+  import MapsFolderView from "./MapsFolderView.svelte";
+  import ScoreCard from "./ScoreCard.svelte";
+  import type { StartPage, Tab } from "./start-page.svelte.ts";
 
-	let {page, icons}: {page: StartPage; icons: IconPaths} = $props();
+  interface Props {
+    page: StartPage;
+    icons: IconPaths;
+  }
 
-	setIcons(() => icons);
+  let { page, icons }: Props = $props();
 
-	const PLACEHOLDERS: Record<Tab, string> = {replays: 'Score id or link', maps: 'bsr code, map page or zip link'};
-	const LABELS: Record<Tab, string> = {replays: 'A replay: score id or link', maps: 'A map: bsr code, map page or zip link'};
-	const ACCEPT: Record<Tab, string> = {replays: '.bsor,.bsortemp,.tarf,.zip,.bplist,.bsorlist', maps: '.zip'};
+  setIcons(() => icons);
 
-	const tabButtons: Partial<Record<Tab, HTMLButtonElement>> = {};
-	let fileInput: HTMLInputElement | undefined;
+  const PLACEHOLDERS: Record<Tab, string> = {
+    replays: "Score id or link",
+    maps: "bsr code, map page or zip link",
+  };
+  const LABELS: Record<Tab, string> = {
+    replays: "A replay: score id or link",
+    maps: "A map: bsr code, map page or zip link",
+  };
+  const ACCEPT: Record<Tab, string> = {
+    replays: ".bsor,.bsortemp,.tarf,.zip,.bplist,.bsorlist",
+    maps: ".zip",
+  };
 
-	const listTitle = $derived.by(() => {
-		if (!page.mounted) return '';
-		if (page.tab === 'replays') return 'Most viewed replays · past 2 weeks';
-		return page.local ? 'My maps' : 'Trending maps · past week';
-	});
+  const tabButtons: Partial<Record<Tab, HTMLButtonElement>> = {};
+  let fileInput: HTMLInputElement | undefined;
 
-	function tabIndex(tab: Tab): number | undefined {
-		if (!page.mounted) return undefined;
-		return page.tab === tab ? 0 : -1;
-	}
+  const listTitle = $derived.by(() => {
+    if (!page.mounted) return "";
+    if (page.tab === "replays") return "Most viewed replays · past 2 weeks";
+    return page.local ? "My maps" : "Trending maps · past week";
+  });
 
-	// ← / → move between the tabs
-	function tabKey(event: KeyboardEvent) {
-		if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-		event.preventDefault();
-		page.setTab(page.tab === 'replays' ? 'maps' : 'replays', true);
-		tabButtons[page.tab]?.focus();
-	}
+  function tabIndex(tab: Tab): number | undefined {
+    if (!page.mounted) return undefined;
+    return page.tab === tab ? 0 : -1;
+  }
 
-	function submit(event: SubmitEvent) {
-		event.preventDefault();
-		page.submit();
-	}
+  // ← / → move between the tabs
+  function tabKey(event: KeyboardEvent) {
+    if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
+    event.preventDefault();
+    page.setTab(page.tab === "replays" ? "maps" : "replays", true);
+    tabButtons[page.tab]?.focus();
+  }
 
-	function filesChosen(event: Event & {currentTarget: HTMLInputElement}) {
-		const files = [...(event.currentTarget.files ?? [])];
-		event.currentTarget.value = '';
-		page.openFiles(files);
-	}
+  function submit(event: SubmitEvent) {
+    event.preventDefault();
+    page.submit();
+  }
+
+  function filesChosen(event: Event & { currentTarget: HTMLInputElement }) {
+    const files = [...(event.currentTarget.files ?? [])];
+    event.currentTarget.value = "";
+    page.openFiles(files);
+  }
 </script>
 
-<div class="startBg" aria-hidden="true"><img id="startBgImage" alt="" src={page.background.src} data-env={page.background.env} class={{shown: page.background.shown}} /></div>
+<div class="startBg" aria-hidden="true">
+  <img
+    id="startBgImage"
+    alt=""
+    src={page.background.src}
+    data-env={page.background.env}
+    class={{ shown: page.background.shown }}
+  />
+</div>
 <main class="startCard" aria-labelledby="startTitle">
-	<div class="startHead">
-		<h1 id="startTitle">Beat Saber web replays</h1>
-		<div class="segmented startTabs" role="tablist" aria-label="Open">
-			<button
-				type="button"
-				role="tab"
-				id="startTabReplays"
-				aria-selected={page.tab === 'replays'}
-				tabindex={tabIndex('replays')}
-				bind:this={tabButtons.replays}
-				onclick={() => page.setTab('replays', true)}
-				onkeydown={tabKey}
-			>
-				Replays
-			</button>
-			<button
-				type="button"
-				role="tab"
-				id="startTabMaps"
-				aria-selected={page.tab === 'maps'}
-				tabindex={tabIndex('maps')}
-				bind:this={tabButtons.maps}
-				onclick={() => page.setTab('maps', true)}
-				onkeydown={tabKey}
-			>
-				Maps
-			</button>
-		</div>
-	</div>
-	<form id="startForm" class="startForm" autocomplete="off" onsubmit={submit}>
-		<input
-			id="startInput"
-			type="text"
-			inputmode="url"
-			spellcheck="false"
-			enterkeyhint="go"
-			placeholder={PLACEHOLDERS[page.tab]}
-			aria-label={page.mounted ? LABELS[page.tab] : undefined}
-			aria-describedby="startHint"
-			bind:value={page.query}
-			bind:this={page.input}
-			oninput={() => (page.errorShown = false)}
-			onpaste={() => setTimeout(() => page.openPasted(), 0)}
-		/>
-		<button type="submit" class="startOpen">Open</button>
-		<button
-			type="button"
-			id="startFile"
-			class="startIconButton"
-			title="Open a file (.bsor, a map .zip, .bplist, .bsorlist)"
-			aria-label="Open a file"
-			onclick={() => fileInput?.click()}
-		>
-			<Icon name="folder-open" />
-		</button>
-		<input
-			id="startFileInput"
-			type="file"
-			multiple
-			hidden
-			accept={page.mounted ? ACCEPT[page.tab] : undefined}
-			bind:this={fileInput}
-			onchange={filesChosen}
-		/>
-	</form>
-	<p id="startHint" class={['startHint', page.hint.error && 'error']} aria-live="polite">{page.hint.text}</p>
-	<section class="startList" aria-labelledby="startListTitle">
-		<div class="startListHead">
-			<h2 id="startListTitle">{listTitle}</h2>
-			<div
-				class="segmented startSource"
-				role="group"
-				aria-label="Which maps"
-				hidden={page.mounted && (page.tab !== 'maps' || !page.hasMapsFolder)}
-			>
-				<button
-					type="button"
-					data-source="trending"
-					aria-pressed={page.source === 'trending'}
-					onclick={() => page.setSource('trending', true)}
-				>
-					Trending
-				</button>
-				<button
-					type="button"
-					data-source="local"
-					aria-pressed={page.source === 'local'}
-					onclick={() => page.setSource('local', true)}
-				>
-					My maps
-				</button>
-			</div>
-			<button
-				type="button"
-				id="startRandom"
-				class="startRandom"
-				title="A random BeatLeader replay"
-				hidden={page.local}
-				onclick={() => page.random()}
-			>
-				<Icon name="circle-play" /> Random replay
-			</button>
-		</div>
-		<div id="startLocal" class="startLocal" hidden={!page.local}>
-			<MapsFolderView folder={page.mapsFolder} />
-		</div>
-		<div
-			id="startItems"
-			class="startItems"
-			role="list"
-			hidden={page.local}
-			aria-busy={page.shown ? page.shown.state === 'loading' : undefined}
-		>
-			{#if page.shown?.state === 'loading'}
-				<p class="startEmpty">Loading…</p>
-			{:else if page.shown?.state === 'failed'}
-				<p class="startEmpty">The list did not load.</p>
-			{:else if page.shown?.state === 'empty'}
-				<p class="startEmpty">Nothing here right now.</p>
-			{:else if page.shown?.state === 'replays'}
-				{#each page.shown.scores as score (score)}
-					<ScoreCard {score} difficultyName={page.difficultyName} compact={page.compact} accuracy={page.accuracy} onclick={event => page.openScore(event, score)} />
-				{/each}
-			{:else if page.shown?.state === 'maps'}
-				{#each page.shown.maps as map (map)}
-					<MapCard {map} compact={page.compact} difficulties={page.difficulties} onclick={event => page.openMap(event, map)} />
-				{/each}
-			{/if}
-		</div>
-	</section>
+  <div class="startHead">
+    <h1 id="startTitle">Beat Saber web replays</h1>
+    <div class="segmented startTabs" role="tablist" aria-label="Open">
+      <button
+        type="button"
+        role="tab"
+        id="startTabReplays"
+        aria-selected={page.tab === "replays"}
+        tabindex={tabIndex("replays")}
+        bind:this={tabButtons.replays}
+        onclick={() => page.setTab("replays", true)}
+        onkeydown={tabKey}
+      >
+        Replays
+      </button>
+      <button
+        type="button"
+        role="tab"
+        id="startTabMaps"
+        aria-selected={page.tab === "maps"}
+        tabindex={tabIndex("maps")}
+        bind:this={tabButtons.maps}
+        onclick={() => page.setTab("maps", true)}
+        onkeydown={tabKey}
+      >
+        Maps
+      </button>
+    </div>
+  </div>
+  <form id="startForm" class="startForm" autocomplete="off" onsubmit={submit}>
+    <input
+      id="startInput"
+      type="text"
+      inputmode="url"
+      spellcheck="false"
+      enterkeyhint="go"
+      placeholder={PLACEHOLDERS[page.tab]}
+      aria-label={page.mounted ? LABELS[page.tab] : undefined}
+      aria-describedby="startHint"
+      bind:value={page.query}
+      bind:this={page.input}
+      oninput={() => (page.errorShown = false)}
+      onpaste={() => setTimeout(() => page.openPasted(), 0)}
+    />
+    <button type="submit" class="startOpen">Open</button>
+    <button
+      type="button"
+      id="startFile"
+      class="startIconButton"
+      title="Open a file (.bsor, a map .zip, .bplist, .bsorlist)"
+      aria-label="Open a file"
+      onclick={() => fileInput?.click()}
+    >
+      <Icon name="folder-open" />
+    </button>
+    <input
+      id="startFileInput"
+      type="file"
+      multiple
+      hidden
+      accept={page.mounted ? ACCEPT[page.tab] : undefined}
+      bind:this={fileInput}
+      onchange={filesChosen}
+    />
+  </form>
+  <p
+    id="startHint"
+    class={["startHint", page.hint.error && "error"]}
+    aria-live="polite"
+  >
+    {page.hint.text}
+  </p>
+  <section class="startList" aria-labelledby="startListTitle">
+    <div class="startListHead">
+      <h2 id="startListTitle">{listTitle}</h2>
+      <div
+        class="segmented startSource"
+        role="group"
+        aria-label="Which maps"
+        hidden={page.mounted && (page.tab !== "maps" || !page.hasMapsFolder)}
+      >
+        <button
+          type="button"
+          data-source="trending"
+          aria-pressed={page.source === "trending"}
+          onclick={() => page.setSource("trending", true)}
+        >
+          Trending
+        </button>
+        <button
+          type="button"
+          data-source="local"
+          aria-pressed={page.source === "local"}
+          onclick={() => page.setSource("local", true)}
+        >
+          My maps
+        </button>
+      </div>
+      <button
+        type="button"
+        id="startRandom"
+        class="startRandom"
+        title="A random BeatLeader replay"
+        hidden={page.local}
+        onclick={() => page.random()}
+      >
+        <Icon name="circle-play" /> Random replay
+      </button>
+    </div>
+    <div id="startLocal" class="startLocal" hidden={!page.local}>
+      <MapsFolderView folder={page.mapsFolder} />
+    </div>
+    <div
+      id="startItems"
+      class="startItems"
+      role="list"
+      hidden={page.local}
+      aria-busy={page.shown ? page.shown.state === "loading" : undefined}
+    >
+      {#if page.shown?.state === "loading"}
+        <p class="startEmpty">Loading…</p>
+      {:else if page.shown?.state === "failed"}
+        <p class="startEmpty">The list did not load.</p>
+      {:else if page.shown?.state === "empty"}
+        <p class="startEmpty">Nothing here right now.</p>
+      {:else if page.shown?.state === "replays"}
+        {#each page.shown.scores as score (score)}
+          <ScoreCard
+            {score}
+            difficultyName={page.difficultyName}
+            compact={page.compact}
+            accuracy={page.accuracy}
+            onclick={(event) => page.openScore(event, score)}
+          />
+        {/each}
+      {:else if page.shown?.state === "maps"}
+        {#each page.shown.maps as map (map)}
+          <MapCard
+            {map}
+            compact={page.compact}
+            difficulties={page.difficulties}
+            onclick={(event) => page.openMap(event, map)}
+          />
+        {/each}
+      {/if}
+    </div>
+  </section>
 </main>

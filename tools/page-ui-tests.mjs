@@ -1,6 +1,6 @@
 // Tests of the page's platform choices and the difficulty picker, in node with stand-ins: site/src/lib/controls.ts
-// focusOpensPicker, site/src/app/fullscreen.ts fullscreenWay / homeScreenHint, the engine package's characteristic
-// icons and site/src/app/preview.ts pickerColumns.
+// focusOpensPicker, site/src/app/chrome/fullscreen.ts fullscreenWay / homeScreenHint, the engine package's characteristic
+// icons and site/src/app/chrome/difficulties.ts pickerColumns.
 //   node tools/page-ui-tests.mjs [path to the modules folder]   (default site/src/app/)
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
@@ -24,7 +24,7 @@ function eq(name, got, want) {
 }
 
 // the characteristics' icons (BeatLeader's website's files) as the preview chip's path has them
-// (site/src/islands/chrome/preview.svelte.ts), the cube for any other
+// (site/src/islands/chrome/preview/preview.svelte.ts), the cube for any other
 {
 	const fs = await import('node:fs');
 	const engine = await load('pkg/bsr_web.js');
@@ -54,7 +54,7 @@ eq('Windows with touch', focusOpensPicker({platform: 'Win32', maxTouchPoints: 10
 eq('Android', focusOpensPicker({platform: 'Linux armv81', maxTouchPoints: 5}), false);
 eq('no navigator', focusOpensPicker(null), false);
 
-const {fullscreenWay, homeScreenHint} = await load('fullscreen.ts');
+const {fullscreenWay, homeScreenHint} = await load('chrome/fullscreen.ts');
 class Doc {
 	constructor(props = {}) {
 		Object.assign(this, props);
@@ -131,7 +131,7 @@ eq('hint: desktop', homeScreenHint({platform: 'Win32'}, mm([])), false);
 
 // a column per difficulty in the game's order across every characteristic
 globalThis.document = globalThis.document || {getElementById: () => null};
-const {pickerColumns} = await load('preview.ts');
+const {pickerColumns} = await load('chrome/difficulties.ts');
 const girl = [
 	{characteristic: 'Standard', difficulties: [{difficulty: 'Hard'}, {difficulty: 'Expert'}, {difficulty: 'ExpertPlus'}]},
 	{characteristic: 'Lawless', difficulties: [{difficulty: 'Expert'}, {difficulty: 'ExpertPlus'}]},

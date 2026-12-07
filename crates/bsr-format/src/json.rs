@@ -19,21 +19,26 @@ pub struct CustomData {
 
 impl CustomData {
     pub fn get(&self, key: &str) -> Option<&RawValue> {
-        self.entries.iter().rev().find(|(k, _)| k == key).map(|(_, v)| &**v)
+        self.entries
+            .iter()
+            .rev()
+            .find(|(k, _)| k == key)
+            .map(|(_, v)| &**v)
     }
 
     pub fn is_empty(&self) -> bool {
         self.entries.is_empty()
     }
 
-    /// None when absent or not a `T`.
     pub fn parse<T: DeserializeOwned>(&self, key: &str) -> Option<T> {
-        self.get(key).and_then(|raw| serde_json::from_str(raw.get()).ok())
+        self.get(key)
+            .and_then(|raw| serde_json::from_str(raw.get()).ok())
     }
 
-    /// Anything but an object gives an empty set.
     pub(crate) fn from_raw(raw: Option<&RawValue>) -> CustomData {
-        raw.and_then(|raw| serde_json::from_str::<CustomDataObject>(raw.get()).ok()).map(|o| o.0).unwrap_or_default()
+        raw.and_then(|raw| serde_json::from_str::<CustomDataObject>(raw.get()).ok())
+            .map(|o| o.0)
+            .unwrap_or_default()
     }
 }
 
@@ -96,7 +101,10 @@ impl<'de> Visitor<'de> for NumberVisitor {
         Ok(None)
     }
     fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-        while map.next_entry::<de::IgnoredAny, de::IgnoredAny>()?.is_some() {}
+        while map
+            .next_entry::<de::IgnoredAny, de::IgnoredAny>()?
+            .is_some()
+        {}
         Ok(None)
     }
 }
@@ -175,7 +183,10 @@ pub(crate) fn string_opt<'de, D: Deserializer<'de>>(d: D) -> Result<Option<Strin
             Ok(None)
         }
         fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Self::Value, A::Error> {
-            while map.next_entry::<de::IgnoredAny, de::IgnoredAny>()?.is_some() {}
+            while map
+                .next_entry::<de::IgnoredAny, de::IgnoredAny>()?
+                .is_some()
+            {}
             Ok(None)
         }
     }
@@ -198,25 +209,31 @@ where
 pub(crate) fn i32_seq<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<i32>, D::Error> {
     #[derive(Deserialize)]
     struct I(#[serde(deserialize_with = "i32_")] i32);
-    Ok(Option::<Vec<I>>::deserialize(d)?.unwrap_or_default().into_iter().map(|i| i.0).collect())
+    Ok(Option::<Vec<I>>::deserialize(d)?
+        .unwrap_or_default()
+        .into_iter()
+        .map(|i| i.0)
+        .collect())
 }
 
-/// Non-strings dropped.
 pub(crate) fn string_seq<'de, D: Deserializer<'de>>(d: D) -> Result<Vec<String>, D::Error> {
     #[derive(Deserialize)]
     struct S(#[serde(deserialize_with = "string_opt")] Option<String>);
-    Ok(Option::<Vec<S>>::deserialize(d)?.unwrap_or_default().into_iter().filter_map(|s| s.0).collect())
+    Ok(Option::<Vec<S>>::deserialize(d)?
+        .unwrap_or_default()
+        .into_iter()
+        .filter_map(|s| s.0)
+        .collect())
 }
 
-/// `null` is the same as absent.
 pub(crate) fn raw_opt<'de, D: Deserializer<'de>>(d: D) -> Result<Option<RawJson>, D::Error> {
     let raw = RawJson::deserialize(d)?;
     Ok(if raw.get() == "null" { None } else { Some(raw) })
 }
 
-/// Parses a map JSON file; on failure retries the cleaned text (see [`clean_json_text`]) and reports the first error.
 pub(crate) fn parse_json<T: DeserializeOwned>(bytes: &[u8]) -> Result<T, serde_json::Error> {
-    serde_json::from_slice(strip_utf8_bom(bytes)).or_else(|first| serde_json::from_str(&clean_json_text(bytes)).map_err(|_| first))
+    serde_json::from_slice(strip_utf8_bom(bytes))
+        .or_else(|first| serde_json::from_str(&clean_json_text(bytes)).map_err(|_| first))
 }
 
 fn strip_utf8_bom(bytes: &[u8]) -> &[u8] {
@@ -224,14 +241,20 @@ fn strip_utf8_bom(bytes: &[u8]) -> &[u8] {
 }
 
 fn looks_utf16le(bytes: &[u8]) -> bool {
-    bytes.starts_with(&[0xFF, 0xFE]) || (bytes.len() >= 4 && bytes[0] != 0 && bytes[1] == 0 && bytes[3] == 0)
+    bytes.starts_with(&[0xFF, 0xFE])
+        || (bytes.len() >= 4 && bytes[0] != 0 && bytes[1] == 0 && bytes[3] == 0)
 }
 
 /// The JS loader's cleanup: UTF-16LE files (some BeatSaver maps), NULs, anything before the first `{`, and bare `NaN`
 /// tokens (some editors write them).
 pub(crate) fn clean_json_text(bytes: &[u8]) -> String {
     let decoded = if looks_utf16le(bytes) {
-        let units: Vec<u16> = bytes.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect();
+        let units: Vec<u16> = bytes
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|&pair| u16::from_le_bytes(pair))
+            .collect();
         String::from_utf16_lossy(&units)
     } else {
         String::from_utf8_lossy(strip_utf8_bom(bytes)).into_owned()
@@ -300,10 +323,16 @@ mod tests {
     fn cleanup_paths() {
         let t: T = parse_json(b"\xEF\xBB\xBF{\"a\": NaN, \"b\": 2}").unwrap();
         assert_eq!((t.a, t.b), (0.0, 2));
-        let utf16: Vec<u8> = "\u{feff}{\"b\": 7}".encode_utf16().flat_map(|u| u.to_le_bytes()).collect();
+        let utf16: Vec<u8> = "\u{feff}{\"b\": 7}"
+            .encode_utf16()
+            .flat_map(|u| u.to_le_bytes())
+            .collect();
         let t: T = parse_json(&utf16).unwrap();
         assert_eq!(t.b, 7);
-        assert_eq!(replace_nan_tokens(r#"{"s":"NaN","v":NaN}"#), r#"{"s":"NaN","v":0}"#);
+        assert_eq!(
+            replace_nan_tokens(r#"{"s":"NaN","v":NaN}"#),
+            r#"{"s":"NaN","v":0}"#
+        );
     }
 
     #[test]

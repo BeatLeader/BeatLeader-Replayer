@@ -1,8 +1,6 @@
-//! Difficulty files v2, v3 and v4 in one model: what each version's BeatmapDataLoader (with CustomJSONData's readers
-//! for v2/v3) hands the game. Values a mod's converter replaces stay raw (Mapping Extensions keeps out-of-range
-//! indices, layers and cut directions); the base game's converters are in [`convert`]. customData stays raw.
-//!
-//! List order: v2 and v3 lists stable-sorted by beat (CustomJSONData's OrderBy, the v2 loader's sort), v4 file order.
+//! Difficulty files v2, v3 and v4 as each version's BeatmapDataLoader (with CustomJSONData's v2/v3 readers) hands them
+//! to the game. Values a mod's converter replaces stay raw (Mapping Extensions), customData too. v2 and v3 lists are
+//! stable-sorted by beat (CustomJSONData's OrderBy, the v2 loader's sort); v4 keeps the file order.
 
 mod load;
 
@@ -157,7 +155,6 @@ pub struct BpmEvent {
     pub bpm: f32,
 }
 
-/// v4 audio data: BPM regions in samples and beats.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct AudioData {
     pub song_frequency: i32,
@@ -190,7 +187,6 @@ pub struct CustomEvent {
     pub data: Option<RawJson>,
 }
 
-/// Special event types unlocked by an environment keyword.
 #[derive(Clone, Debug, PartialEq)]
 pub struct EventTypesForKeyword {
     pub keyword: String,
@@ -335,7 +331,6 @@ pub struct FxEvent {
 #[derive(Clone, Debug)]
 pub struct Beatmap {
     pub version: MapVersion,
-    /// Empty when absent.
     pub version_string: String,
     /// v2: notes and bombs in one list. v3/v4: color notes, then bombs.
     pub notes: Vec<Note>,
@@ -363,7 +358,11 @@ pub struct Beatmap {
 
 impl Beatmap {
     /// `lightshow` and `audio_data` are used by v4 beatmaps only (the game's v2/v3 loaders never read them).
-    pub fn parse(beatmap: &[u8], lightshow: Option<&[u8]>, audio_data: Option<&[u8]>) -> Result<Beatmap, MapError> {
+    pub fn parse(
+        beatmap: &[u8],
+        lightshow: Option<&[u8]>,
+        audio_data: Option<&[u8]>,
+    ) -> Result<Beatmap, MapError> {
         load::parse(beatmap, lightshow, audio_data)
     }
 
@@ -375,8 +374,17 @@ impl Beatmap {
 
     /// BeatmapDataBasicInfo's cuttable scoring objects: color notes and chain links.
     pub fn cuttable_count(&self) -> usize {
-        let notes = self.notes.iter().filter(|n| n.kind == NoteKind::Note && !n.fake).count();
-        let links: usize = self.chains.iter().filter(|c| !c.fake).map(|c| (c.slice_count - 1).max(0) as usize).sum();
+        let notes = self
+            .notes
+            .iter()
+            .filter(|n| n.kind == NoteKind::Note && !n.fake)
+            .count();
+        let links: usize = self
+            .chains
+            .iter()
+            .filter(|c| !c.fake)
+            .map(|c| (c.slice_count - 1).max(0) as usize)
+            .sum();
         notes + links
     }
 }

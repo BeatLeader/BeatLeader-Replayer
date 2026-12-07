@@ -118,7 +118,7 @@ pub fn skipped_lines(
     lines
 }
 
-pub fn comparable_text(value: Option<&Json>) -> String {
+fn comparable_text(value: Option<&Json>) -> String {
     match value {
         None => "undefined".into(),
         Some(Json::Str(text)) if !js_trim(text).is_empty() => {

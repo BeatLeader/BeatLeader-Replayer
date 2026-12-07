@@ -1,5 +1,4 @@
-//! Cinema / BeatSaberTheater videos. The mod's rules (BeatSaberTheater, GPL-3.0) as cinema.js ports them; cinema.js
-//! names its sources.
+//! Cinema / BeatSaberTheater videos: the mod's rules (BeatSaberTheater, GPL-3.0).
 
 mod config;
 mod scene;

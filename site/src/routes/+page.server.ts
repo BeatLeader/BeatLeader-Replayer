@@ -1,5 +1,12 @@
-import {chromeBarHtml, chromeMenusHtml, playlistPanelHtml, playlistPickerHtml, settingsPanelHtml, startPageHtml} from '#lib/server/islands.ts';
-import type {PageServerLoad} from './$types';
+import {
+  chromeBarHtml,
+  chromeMenusHtml,
+  playlistPanelHtml,
+  playlistPickerHtml,
+  settingsPanelHtml,
+  startPageHtml,
+} from "#lib/server/islands.ts";
+import type { PageServerLoad } from "./$types";
 
 // Rendered per request on Cloudflare, so hooks.server.ts can answer link-preview crawlers; prerendered in a static build.
 export const prerender = import.meta.env.BSR_STATIC;
@@ -7,10 +14,10 @@ export const prerender = import.meta.env.BSR_STATIC;
 export const csr = false;
 
 export const load: PageServerLoad = () => ({
-	startPage: startPageHtml(),
-	playlistPanel: playlistPanelHtml(),
-	playlistPicker: playlistPickerHtml(),
-	settingsPanel: settingsPanelHtml(),
-	chromeBar: chromeBarHtml(),
-	chromeMenus: chromeMenusHtml(),
+  startPage: startPageHtml(),
+  playlistPanel: playlistPanelHtml(),
+  playlistPicker: playlistPickerHtml(),
+  settingsPanel: settingsPanelHtml(),
+  chromeBar: chromeBarHtml(),
+  chromeMenus: chromeMenusHtml(),
 });

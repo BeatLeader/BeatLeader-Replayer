@@ -12,7 +12,7 @@ pub fn panel_defaults(wide: bool) -> Object {
     values
 }
 
-pub const UNITS: [(&str, &str); 25] = [
+const UNITS: [(&str, &str); 25] = [
     ("headsetOpacity", "%"),
     ("cinemaCornerRoundness", "%"),
     ("saberWidth", "%"),

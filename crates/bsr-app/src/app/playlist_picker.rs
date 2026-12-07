@@ -7,12 +7,12 @@ use std::time::{Duration, Instant};
 
 use bsr_shell_core::json::{self, Json};
 use bsr_shell_core::number::{js_number, js_trim};
-use bsr_shell_library::playlist::ReplayType;
-use bsr_shell_library::playlist_edit::error_text;
-use bsr_shell_library::playlist_picker::{
+use bsr_shell_library::playlist::edit::error_text;
+use bsr_shell_library::playlist::picker::{
     containing_count, create_body, editable_replay_playlists, note_hint, note_targets, picker_note,
     row_title, PickerItem, ReplayRef, UserPlaylist, LOADING, LOAD_FAILED, NOTE_PLACEHOLDER,
 };
+use bsr_shell_library::playlist::ReplayType;
 use serde_json::json;
 
 use super::playlist::LOCAL_ID;

@@ -1,4 +1,4 @@
-// The page's TARF path in node: site/src/app/tarf-shell.ts over the wasm package site/src/app/pkg-tarf (crates/bsr-format's
+// The page's TARF path in node: site/src/app/live/tarf-shell.ts over the wasm package site/src/app/pkg-tarf (crates/bsr-format's
 // ta module, whose own tests hold the TypeScript's frozen outputs), its BSOR records walked independently with the BSOR
 // stream reader of site/src/app/pkg-live. Extra paths / URLs exercise real recordings without modifying this test; no
 // network is needed for the default run.
@@ -16,8 +16,8 @@ import {initSync as initTarf} from '../site/src/app/pkg-tarf/bsr_tarf_web.js';
 // the packages the page fetches
 initLive({module: await readFile(new URL('../site/src/app/pkg-live/bsr_live_web_bg.wasm', import.meta.url))});
 initTarf({module: await readFile(new URL('../site/src/app/pkg-tarf/bsr_tarf_web_bg.wasm', import.meta.url))});
-const {walkSections, playerCalls} = await import('../site/src/app/live-shell.ts');
-const {downloadTarf, parseTarf} = await import('../site/src/app/tarf-shell.ts');
+const {walkSections, playerCalls} = await import('../site/src/app/live/shell/index.ts');
+const {downloadTarf, parseTarf} = await import('../site/src/app/live/tarf-shell.ts');
 
 const concat = parts => Uint8Array.from(parts.flatMap(p => [...p]));
 const infoOf = bsor => playerCalls(bsor, walkSections(bsor, 5).sections).find(c => c.kind === 'info').info;
@@ -207,6 +207,6 @@ const visit = name => {
 };
 ['boot.ts', 'early.ts', 'main.ts'].forEach(visit);
 assert(graph.has('main.ts'));
-assert.deepEqual([...graph].filter(f => /^(tarf-shell|ta-live)\.ts$|^pkg-tarf\//.test(f)), []);
+assert.deepEqual([...graph].filter(f => /^live\/(tarf-shell|ta-live)\.ts$|^pkg-tarf\//.test(f)), []);
 checks += 2;
 console.log(`tarf-tests: ${checks} checks passed`);

@@ -1,5 +1,5 @@
 //! Models uploaded from the mods (sabers, notes, walls): a kind's names and settings, and what its Custom model block
-//! says while the model converts, loads, draws or failed (site/src/app/custom-models.svelte.ts's states and texts).
+//! says while the model converts, loads, draws or failed.
 
 use std::str::FromStr;
 

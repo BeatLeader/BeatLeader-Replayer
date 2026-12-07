@@ -1,6 +1,3 @@
-//! BSOR written: the inverse of the reader. Strings as an i32 byte length and UTF-8; the pauses section, its i64
-//! duration, after the heights; the controller offsets and custom data sections only when the replay has them.
-
 use super::{
     ControllerOffsets, CustomDataEntry, Frame, HeightEvent, NoteEvent, NoteEventType, PauseEvent,
     Pose, Quat, Replay, ReplayInfo, Vec3, WallEvent, FRAME_SIZE, MAGIC, SECTION_CUSTOM_DATA,
@@ -173,8 +170,6 @@ impl Writer {
     }
 }
 
-/// A whole replay: magic, version 1, the info, the frames, the notes, walls, heights and pauses (each even when
-/// empty), the controller offsets and the custom data when there are any.
 pub fn encode(replay: &Replay) -> Vec<u8> {
     let mut w = Writer::default();
     w.i32(MAGIC);
@@ -196,15 +191,13 @@ pub fn encode(replay: &Replay) -> Vec<u8> {
     w.0
 }
 
-/// The ReplayInfo struct alone (a live stream's info and end messages).
 pub fn encode_info(info: &ReplayInfo) -> Vec<u8> {
     let mut w = Writer::default();
     w.info(info);
     w.0
 }
 
-/// Frame records without the section's type and count (a live stream's frames).
-pub fn encode_frames(frames: &[Frame]) -> Vec<u8> {
+pub(crate) fn encode_frames(frames: &[Frame]) -> Vec<u8> {
     let mut w = Writer(Vec::with_capacity(frames.len() * FRAME_SIZE));
     for f in frames {
         w.frame(f);
@@ -212,8 +205,7 @@ pub fn encode_frames(frames: &[Frame]) -> Vec<u8> {
     w.0
 }
 
-/// The notes section: its type, count and records.
-pub fn encode_notes(notes: &[NoteEvent]) -> Vec<u8> {
+pub(crate) fn encode_notes(notes: &[NoteEvent]) -> Vec<u8> {
     let size = notes
         .iter()
         .map(|n| NOTE_SIZE + if n.cut.is_some() { CUT_SIZE } else { 0 })
@@ -223,8 +215,7 @@ pub fn encode_notes(notes: &[NoteEvent]) -> Vec<u8> {
     w.0
 }
 
-/// The heights section: its type, count and records.
-pub fn encode_heights(heights: &[HeightEvent]) -> Vec<u8> {
+pub(crate) fn encode_heights(heights: &[HeightEvent]) -> Vec<u8> {
     let mut w = Writer::default();
     w.list(SECTION_HEIGHTS, heights, Writer::height);
     w.0

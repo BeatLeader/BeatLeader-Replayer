@@ -1,6 +1,4 @@
-//! The live chat's state (protocol v2 section 2, v2.1 2.4-2.9): messages in seq order (history on join, catch-up after
-//! a reconnect by afterSeq, live `chat` events), deletions (hidden, as the server no longer returns them), the pinned
-//! message, settings, the poll, the viewer (`you`), the channel's info, quizzes and the request queue.
+//! The live chat's state (PROTOCOL 2): messages in seq order, pinned message, settings, poll, viewer, queue.
 
 pub mod compose;
 mod message;
@@ -105,7 +103,7 @@ impl Default for ChatModel {
 }
 
 /// `value[key]` when JavaScript reads it as present, else `fallback`.
-fn or(value: &Json, key: &str, fallback: Json) -> Json {
+fn truthy_or(value: &Json, key: &str, fallback: Json) -> Json {
     value
         .get(key)
         .filter(|v| v.truthy())
@@ -150,11 +148,11 @@ impl ChatModel {
             .filter_map(|f| f.as_str().map(str::to_owned))
             .collect();
         self.version += 1;
-        let v = msg
+        let channel_info_version = msg
             .get("channel")
-            .filter(|c| c.truthy())
-            .and_then(|c| number(c, "infoVersion"));
-        v.is_some_and(|v| Some(v) != self.info_version)
+            .filter(|channel| channel.truthy())
+            .and_then(|channel| number(channel, "infoVersion"));
+        channel_info_version.is_some_and(|version| Some(version) != self.info_version)
     }
 
     /// A v2.1 feature: "quiz", "requests", "commands", "emotes", "about", "upNext", "mentions".
@@ -172,41 +170,50 @@ impl ChatModel {
             ("links".into(), Json::Arr(Vec::new())),
         ]);
         let normalized = Json::Obj(vec![
-            ("about".into(), or(info, "about", about)),
+            ("about".into(), truthy_or(info, "about", about)),
             (
                 "commands".into(),
-                or(info, "commands", Json::Arr(Vec::new())),
+                truthy_or(info, "commands", Json::Arr(Vec::new())),
             ),
-            ("emotes".into(), or(info, "emotes", Json::Arr(Vec::new()))),
+            (
+                "emotes".into(),
+                truthy_or(info, "emotes", Json::Arr(Vec::new())),
+            ),
             (
                 "globalEmotes".into(),
-                or(info, "globalEmotes", Json::Arr(Vec::new())),
+                truthy_or(info, "globalEmotes", Json::Arr(Vec::new())),
             ),
-            ("requests".into(), or(info, "requests", Json::Null)),
+            ("requests".into(), truthy_or(info, "requests", Json::Null)),
         ]);
         let emotes =
             |key: &str| -> Vec<Emote> { list(&normalized, key).iter().map(Emote::of).collect() };
         self.emotes = EmoteIndex::new(&emotes("globalEmotes"), &emotes("emotes"));
         self.info = Some(normalized);
-        if let Some(v) = number(info, "version") {
-            self.info_version = Some(v);
+        if let Some(version) = number(info, "version") {
+            self.info_version = Some(version);
         }
         self.version += 1;
     }
 
     /// A `queue` reply or event.
     pub fn set_queue(&mut self, queue: Option<&Json>) {
-        self.queue = queue.filter(|q| q.truthy()).map(|q| {
-            let flag = |k: &str| Json::Bool(q.get(k).is_some_and(Json::truthy));
+        self.queue = queue.filter(|queue| queue.truthy()).map(|queue| {
+            let flag = |key: &str| Json::Bool(queue.get(key).is_some_and(Json::truthy));
             Json::Obj(vec![
                 ("enabled".into(), flag("enabled")),
                 ("open".into(), flag("open")),
-                ("current".into(), or(q, "current", Json::Null)),
-                ("items".into(), or(q, "items", Json::Arr(Vec::new()))),
-                ("history".into(), or(q, "history", Json::Arr(Vec::new()))),
+                ("current".into(), truthy_or(queue, "current", Json::Null)),
+                (
+                    "items".into(),
+                    truthy_or(queue, "items", Json::Arr(Vec::new())),
+                ),
+                (
+                    "history".into(),
+                    truthy_or(queue, "history", Json::Arr(Vec::new())),
+                ),
                 (
                     "totalDuration".into(),
-                    or(q, "totalDuration", Json::Num(0.0)),
+                    truthy_or(queue, "totalDuration", Json::Num(0.0)),
                 ),
             ])
         });
@@ -233,12 +240,18 @@ impl ChatModel {
     }
 
     pub fn set_leaderboard(&mut self, leaderboard: Option<&Json>) {
-        self.leaderboard = leaderboard.filter(|l| l.truthy()).map(|l| {
-            Json::Obj(vec![
-                ("entries".into(), or(l, "entries", Json::Arr(Vec::new()))),
-                ("you".into(), or(l, "you", Json::Null)),
-            ])
-        });
+        self.leaderboard =
+            leaderboard
+                .filter(|leaderboard| leaderboard.truthy())
+                .map(|leaderboard| {
+                    Json::Obj(vec![
+                        (
+                            "entries".into(),
+                            truthy_or(leaderboard, "entries", Json::Arr(Vec::new())),
+                        ),
+                        ("you".into(), truthy_or(leaderboard, "you", Json::Null)),
+                    ])
+                });
         self.version += 1;
     }
 
@@ -251,10 +264,10 @@ impl ChatModel {
         };
         list(queue, "items")
             .iter()
-            .filter(|i| {
-                i.get("requestedBy")
-                    .filter(|r| r.truthy())
-                    .and_then(|r| r.get("id"))
+            .filter(|item| {
+                item.get("requestedBy")
+                    .filter(|requester| requester.truthy())
+                    .and_then(|requester| requester.get("id"))
                     .and_then(Json::as_str)
                     == Some(id)
             })
@@ -277,8 +290,8 @@ impl ChatModel {
 
     /// chatHistory: merged in by id, in seq order.
     pub fn history(&mut self, msg: &Json) {
-        for m in list(msg, "messages") {
-            self.insert(ChatMessage::of(m));
+        for message in list(msg, "messages") {
+            self.insert(ChatMessage::of(message));
         }
         if self.last_seq == 0.0 {
             self.has_more = msg.get("hasMore").is_some_and(Json::truthy);
@@ -297,18 +310,18 @@ impl ChatModel {
         added
     }
 
-    fn insert(&mut self, m: ChatMessage) -> bool {
-        if self.messages.iter().any(|x| x.id == m.id) {
+    fn insert(&mut self, message: ChatMessage) -> bool {
+        if self.messages.iter().any(|held| held.id == message.id) {
             return false;
         }
         let mut k = self.messages.len();
-        while k > 0 && self.messages[k - 1].order > m.order {
+        while k > 0 && self.messages[k - 1].order > message.order {
             k -= 1;
         }
-        if let Some(seq) = m.seq {
+        if let Some(seq) = message.seq {
             self.last_seq = self.last_seq.max(seq);
         }
-        self.messages.insert(k, m);
+        self.messages.insert(k, message);
         true
     }
 
@@ -358,8 +371,7 @@ impl ChatModel {
         self.version += 1;
     }
 
-    /// The viewer's vote is kept for the same poll (a poll of the join's state without one keeps none: undefined, as
-    /// the page holds it).
+    /// The viewer's vote is kept for the same poll (a poll of the join's state without one keeps none: undefined).
     pub fn set_poll(&mut self, poll: Option<&Json>) {
         let poll = poll.filter(|p| p.truthy());
         let mine = match (&self.poll, poll) {
@@ -394,27 +406,27 @@ impl ChatModel {
     /// Live: every message. Watching back `recording_id` at song time `t`: its messages up to t, and how many came
     /// later.
     pub fn visible(&self, back: Option<(&Json, f64)>) -> Visible<'_> {
-        let Some((recording_id, t)) = back else {
+        let Some((recording_id, song_time)) = back else {
             return Visible {
                 list: self.messages.iter().collect(),
                 later: 0,
             };
         };
-        let rec: Vec<&ChatMessage> = self
+        let recorded: Vec<&ChatMessage> = self
             .messages
             .iter()
             .filter(|m| &m.recording_id == recording_id && m.song_time.is_some())
             .collect();
-        let list: Vec<&ChatMessage> = rec
+        let list: Vec<&ChatMessage> = recorded
             .iter()
             .copied()
-            .filter(|m| m.song_time.is_some_and(|s| s <= t))
+            .filter(|m| m.song_time.is_some_and(|s| s <= song_time))
             .collect();
-        // later: that recording's messages past t, and every message after its last one
-        let last_seq = rec.last().map_or(f64::INFINITY, |m| m.order);
+        // later: that recording's messages past song_time, and every message after its last one
+        let last_seq = recorded.last().map_or(f64::INFINITY, |m| m.order);
         let after = self.messages.iter().filter(|m| m.order > last_seq).count();
         Visible {
-            later: rec.len() - list.len() + after,
+            later: recorded.len() - list.len() + after,
             list,
         }
     }

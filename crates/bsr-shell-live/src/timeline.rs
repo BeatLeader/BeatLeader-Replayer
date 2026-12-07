@@ -1,6 +1,5 @@
-//! The live view's timeline (web/live.js): one timeline at one delay. Every phase (a recording's map, the menu
-//! movement between two) plays from its own first frame once the one before it reached its last; the next phase is
-//! staged beside the one that plays. The decisions here, the loads and the clock's moves the caller's.
+//! The live view's timeline at one delay: every phase (a map, the menu between two) plays from its first frame once
+//! the one before reached its last; the next one is staged beside it. The caller loads and moves the clock.
 
 use bsr_shell_core::json::Json;
 use bsr_shell_core::number::{js_max, js_min, js_parse_float};
@@ -30,13 +29,13 @@ pub const STAGE_GIVE_UP_MS: f64 = 6000.0;
 
 /// ?liveDelay=: s behind the newest frame, 0.5 to 30.
 pub fn live_delay(param: Option<&str>) -> f64 {
-    let d = param.map_or(f64::NAN, js_parse_float);
-    let d = if d.is_nan() || d == 0.0 {
+    let delay = param.map_or(f64::NAN, js_parse_float);
+    let delay = if delay.is_nan() || delay == 0.0 {
         DEFAULT_DELAY
     } else {
-        d
+        delay
     };
-    js_min(MAX_DELAY, js_max(MIN_DELAY, d))
+    js_min(MAX_DELAY, js_max(MIN_DELAY, delay))
 }
 
 /// A load plays recording `summary`: its id, and the mirror's generation (ids start over after a server restart).
@@ -46,23 +45,26 @@ pub fn is_current(
     summary: Option<&Json>,
     mirror_generation: u32,
 ) -> bool {
-    summary.filter(|s| s.truthy()).is_some_and(|s| {
-        s.get("id").unwrap_or(&Json::Null) == recording_id && generation == mirror_generation
-    })
+    summary
+        .filter(|summary| summary.truthy())
+        .is_some_and(|summary| {
+            summary.get("id").unwrap_or(&Json::Null) == recording_id
+                && generation == mirror_generation
+        })
 }
 
 /// The channel's recording is a newer one than the load's (`current`: the load plays it), not finished.
 pub fn newer(recording: Option<&Json>, current: bool) -> bool {
     recording
-        .filter(|r| r.truthy())
-        .is_some_and(|r| !r.get("finished").is_some_and(Json::truthy) && !current)
+        .filter(|recording| recording.truthy())
+        .is_some_and(|recording| !recording.get("finished").is_some_and(Json::truthy) && !current)
 }
 
 /// The menu's scene: the announced next map's (its prefetch read it), else the last map's.
 pub fn menu_scene(next_scene: Option<&str>, last_scene: Option<&str>) -> String {
     next_scene
-        .filter(|s| !s.is_empty())
-        .or(last_scene.filter(|s| !s.is_empty()))
+        .filter(|scene| !scene.is_empty())
+        .or(last_scene.filter(|scene| !scene.is_empty()))
         .unwrap_or("DefaultEnvironment")
         .to_owned()
 }
@@ -86,7 +88,7 @@ pub fn pack_of_recording(
     loaded: Option<&str>,
 ) -> Option<String> {
     announced
-        .filter(|p| !p.is_empty())
+        .filter(|pack| !pack.is_empty())
         .or(loaded.filter(|_| same_map))
         .map(str::to_owned)
 }
@@ -109,26 +111,27 @@ pub fn map_ready(staged: bool, from_first: bool, delay: f64) -> f64 {
 }
 
 /// A map load's feed can start: its info, and `ready` s of frames (or the recording ended).
-pub fn feed_ready(info: bool, f: Frames, ready: f64, ended: bool) -> bool {
-    match (info, f.first, f.last) {
+pub fn feed_ready(info: bool, frames: Frames, ready: f64, ended: bool) -> bool {
+    match (info, frames.first, frames.last) {
         (true, Some(first), Some(last)) => last - first >= ready || ended,
         _ => false,
     }
 }
 
 /// A menu load can start.
-pub fn menu_ready(f: Frames) -> bool {
-    f.last
-        .is_some_and(|last| last - f.first.unwrap_or(0.0) >= MENU_READY)
+pub fn menu_ready(frames: Frames) -> bool {
+    frames
+        .last
+        .is_some_and(|last| last - frames.first.unwrap_or(0.0) >= MENU_READY)
 }
 
 /// Where a phase starts: after another phase its first frame (the view stays `delay` behind the stream); joined
 /// live, `delay` behind its newest (a recording that ended shorter than that: its first).
-pub fn start_at(f: Option<Frames>, from_first: bool, feed_ended: bool, delay: f64) -> f64 {
-    let Some(last) = f.and_then(|f| f.last) else {
+pub fn start_at(frames: Option<Frames>, from_first: bool, feed_ended: bool, delay: f64) -> f64 {
+    let Some(last) = frames.and_then(|frames| frames.last) else {
         return 0.0;
     };
-    let first = f.and_then(|f| f.first).unwrap_or(0.0);
+    let first = frames.and_then(|frames| frames.first).unwrap_or(0.0);
     if from_first || (feed_ended && last - first < delay) {
         return first;
     }
@@ -136,23 +139,36 @@ pub fn start_at(f: Option<Frames>, from_first: bool, feed_ended: bool, delay: f6
 }
 
 /// A seek on a live load: not past `delay` behind its newest frame; once its recording ended, its end.
-pub fn clamp_seek(t: f64, f: Option<Frames>, feed_ended: bool, delay: f64) -> f64 {
-    match f.and_then(|f| f.last) {
-        Some(last) => js_min(t, if feed_ended { last } else { last - delay }),
-        None => t,
+pub fn clamp_seek(song_time: f64, frames: Option<Frames>, feed_ended: bool, delay: f64) -> f64 {
+    match frames.and_then(|frames| frames.last) {
+        Some(last) => js_min(song_time, if feed_ended { last } else { last - delay }),
+        None => song_time,
     }
 }
 
 /// After a seek to `t`: whether the view follows the stream, and whether a finished map plays again.
-pub fn seeked(t: f64, f: Option<Frames>, delay: f64, finished: bool) -> Option<(bool, bool)> {
-    let last = f?.last?;
-    Some((t >= last - delay - FOLLOW_SLACK, finished && t < last))
+pub fn seeked(
+    song_time: f64,
+    frames: Option<Frames>,
+    delay: f64,
+    finished: bool,
+) -> Option<(bool, bool)> {
+    let last = frames?.last?;
+    Some((
+        song_time >= last - delay - FOLLOW_SLACK,
+        finished && song_time < last,
+    ))
 }
 
 /// The map that plays reached its finished recording's end at song time `t`.
-pub fn end_reached(t: f64, f: Option<Frames>, feed_ended: bool, finished: bool) -> bool {
-    let edge = f.and_then(|f| f.last);
-    feed_ended && edge.is_some_and(|e| t >= e - END_REACHED) && !finished
+pub fn end_reached(
+    song_time: f64,
+    frames: Option<Frames>,
+    feed_ended: bool,
+    finished: bool,
+) -> bool {
+    let edge = frames.and_then(|frames| frames.last);
+    feed_ended && edge.is_some_and(|edge| song_time >= edge - END_REACHED) && !finished
 }
 
 /// A staged phase still not made this long after its turn is dropped and loads unstaged.
@@ -175,14 +191,17 @@ pub struct Phase {
 
 /// The phase that plays reached its end (following): a map finished; the menu at its last frame, no more to come (a
 /// recording started since: `over`).
-pub fn phase_ended(p: Option<Phase>, following: bool, over: bool, t: f64) -> bool {
-    let Some(p) = p.filter(|p| following && p.started) else {
+pub fn phase_ended(phase: Option<Phase>, following: bool, over: bool, song_time: f64) -> bool {
+    let Some(phase) = phase.filter(|phase| following && phase.started) else {
         return false;
     };
-    if !p.menu {
-        return p.finished;
+    if !phase.menu {
+        return phase.finished;
     }
-    over && p.frames.last.is_some_and(|last| t >= last - END_SLACK)
+    over && phase
+        .frames
+        .last
+        .is_some_and(|last| song_time >= last - END_SLACK)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -256,12 +275,12 @@ pub enum Plan {
     DropStaged,
 }
 
-fn stage_map(i: &PlanInput) -> Plan {
-    if matches!(i.staged, Some(Staged::Map { newer: true })) {
+fn stage_map(input: &PlanInput) -> Plan {
+    if matches!(input.staged, Some(Staged::Map { newer: true })) {
         return Plan::Nothing;
     }
-    let fits = i.newer_pack.is_none() || i.newer_pack == i.loaded_pack;
-    if fits && !i.newer_unstaged {
+    let fits = input.newer_pack.is_none() || input.newer_pack == input.loaded_pack;
+    if fits && !input.newer_unstaged {
         Plan::StageMap
     } else {
         Plan::Nothing
@@ -270,22 +289,26 @@ fn stage_map(i: &PlanInput) -> Plan {
 
 /// Stages the next phase beside the one that plays, while following: the intermission's menu once its movement comes,
 /// a newer recording once it started, each only in the environment loaded (else it loads at its turn).
-pub fn plan(i: &PlanInput) -> Plan {
-    if !i.following || !i.channel || i.no_swap {
+pub fn plan(input: &PlanInput) -> Plan {
+    if !input.following || !input.channel || input.no_swap {
         return Plan::Nothing;
     }
-    let Some(playing) = i.playing.filter(|p| p.session) else {
+    let Some(playing) = input.playing.filter(|phase| phase.session) else {
         return Plan::Nothing;
     };
     if playing.menu {
-        return if i.newer { stage_map(i) } else { Plan::Nothing };
+        return if input.newer {
+            stage_map(input)
+        } else {
+            Plan::Nothing
+        };
     }
-    if i.newer {
-        return stage_map(i);
+    if input.newer {
+        return stage_map(input);
     }
-    match &i.staged {
-        Some(Staged::Menu { pack }) if *pack != i.menu_pack => Plan::DropStaged,
-        None if i.menu_after && i.menu_pack == i.loaded_pack => Plan::StageMenu,
+    match &input.staged {
+        Some(Staged::Menu { pack }) if *pack != input.menu_pack => Plan::DropStaged,
+        None if input.menu_after && input.menu_pack == input.loaded_pack => Plan::StageMenu,
         _ => Plan::Nothing,
     }
 }
@@ -329,49 +352,49 @@ pub enum ActivityAction {
 
 /// The channel's activity in the view: the card hidden first, then the action. A map playing on is not interrupted:
 /// its end takes the view on.
-pub fn show_activity(i: &ActivityInput) -> (bool, ActivityAction) {
+pub fn show_activity(input: &ActivityInput) -> (bool, ActivityAction) {
     use ActivityAction as A;
-    let activity = i.activity.as_deref();
-    let playing = i
-        .playing
-        .is_some_and(|p| !p.finished && (p.menu || !(p.feed_ended && !p.session)));
-    let map = i.playing.filter(|p| !p.menu);
-    if activity == Some("map") && i.recording_open {
-        if i.recording_plays {
+    let activity = input.activity.as_deref();
+    let playing = input.playing.is_some_and(|phase| {
+        !phase.finished && (phase.menu || !(phase.feed_ended && !phase.session))
+    });
+    let map = input.playing.filter(|phase| !phase.menu);
+    if activity == Some("map") && input.recording_open {
+        if input.recording_plays {
             return (true, A::Nothing);
         }
-        if playing && !i.joined {
+        if playing && !input.joined {
             return (false, A::Plan);
         }
-        if playing && !i.following {
+        if playing && !input.following {
             return (false, A::Render);
         }
         return (true, A::LoadMap);
     }
-    if map.is_some_and(|m| !m.finished) && (i.following || i.joined) {
-        let finish = map.is_some_and(|m| !m.feed_ended) && i.recording_ended;
+    if map.is_some_and(|map| !map.finished) && (input.following || input.joined) {
+        let finish = map.is_some_and(|map| !map.feed_ended) && input.recording_ended;
         return (false, if finish { A::FinishThenPlan } else { A::Plan });
     }
     match activity {
         Some("menu") => {
-            let menu_plays = i.playing.is_some_and(|p| p.menu);
+            let menu_plays = input.playing.is_some_and(|phase| phase.menu);
             (
                 true,
                 if menu_plays {
                     A::Nothing
-                } else if !i.loaded && i.scene_coming {
+                } else if !input.loaded && input.scene_coming {
                     A::WaitForScene
-                } else if !i.loaded {
+                } else if !input.loaded {
                     A::LoadMenu
                 } else {
                     A::Plan
                 },
             )
         }
-        Some("offline") if map.is_some_and(|m| !m.finished) => (false, A::Nothing),
+        Some("offline") if map.is_some_and(|map| !map.finished) => (false, A::Nothing),
         Some("offline") => (
             false,
-            A::Card(if i.missing {
+            A::Card(if input.missing {
                 CardKind::Missing
             } else {
                 CardKind::Offline
@@ -398,13 +421,13 @@ pub fn go_live(activity: Option<&str>, newer: bool, playing: Option<Phase>) -> G
     if activity == Some("map") && newer {
         return GoLive::LoadMap;
     }
-    let menu_plays = playing.is_some_and(|p| p.menu);
-    let at_end = playing.is_none_or(|p| p.finished || p.feed_ended);
+    let menu_plays = playing.is_some_and(|phase| phase.menu);
+    let at_end = playing.is_none_or(|phase| phase.finished || phase.feed_ended);
     if activity == Some("menu") && !menu_plays && at_end {
         return GoLive::LoadMenu;
     }
     match playing {
-        Some(p) if p.frames.last.is_some() => GoLive::Seek,
+        Some(phase) if phase.frames.last.is_some() => GoLive::Seek,
         _ => GoLive::Nothing,
     }
 }
@@ -423,8 +446,8 @@ pub enum TogglePlay {
 
 pub fn toggle_play(playing: Option<Phase>, holding: bool, song_playing: bool) -> TogglePlay {
     match playing {
-        Some(p) if p.started => {
-            if p.finished {
+        Some(phase) if phase.started => {
+            if phase.finished {
                 TogglePlay::GoLive
             } else if holding {
                 TogglePlay::FlipIntent

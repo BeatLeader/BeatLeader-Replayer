@@ -107,7 +107,7 @@ impl App {
             end_type: live.end_type.clone(),
             following: live.following,
             delay: live.delay,
-            t,
+            song_time: t,
             newer,
             channel_in_menu: live.activity().as_deref() == Some("menu"),
             status: live.channel_text("status"),

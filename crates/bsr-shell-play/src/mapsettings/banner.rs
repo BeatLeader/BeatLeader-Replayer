@@ -80,11 +80,12 @@ impl SettingRows {
                     .and_then(Json::as_array)
                     .unwrap_or_default()
                     .iter()
-                    .filter_map(|o| {
-                        let o = o.as_array()?;
+                    .filter_map(|option| {
+                        let option = option.as_array()?;
                         Some((
-                            o.first()?.to_js_string(),
-                            o.get(1)
+                            option.first()?.to_js_string(),
+                            option
+                                .get(1)
                                 .map_or_else(|| "undefined".into(), Json::to_js_string),
                         ))
                     })
@@ -235,10 +236,10 @@ pub fn banner(
     };
     let mut parts = Vec::new();
     if map.is_some() {
-        let n = keys.len();
+        let count = keys.len();
         parts.push(format!(
-            "This map sets {n} setting{}{}",
-            if n > 1 { "s" } else { "" },
+            "This map sets {count} setting{}{}",
+            if count > 1 { "s" } else { "" },
             if differ > 0 {
                 format!(
                     " ({differ} differ{} from yours).",

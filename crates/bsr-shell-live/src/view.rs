@@ -101,7 +101,7 @@ pub struct PillInput {
     pub following: bool,
     pub delay: f64,
     /// The song time the pill is for.
-    pub t: f64,
+    pub song_time: f64,
     /// The channel's recording is a newer one, not finished.
     pub newer: bool,
     pub channel_in_menu: bool,
@@ -119,29 +119,29 @@ pub struct Pill {
     pub viewers: Option<String>,
 }
 
-pub fn pill(i: &PillInput) -> Pill {
+pub fn pill(input: &PillInput) -> Pill {
     let mut text = "LIVE".to_owned();
     let mut title = "Watching live".to_owned();
     let mut state = PillState::On;
-    let just_ended = i.since_end.is_some_and(|s| s < END_LINGER_MS) && i.following;
-    let menu = i.load.is_some_and(|l| l.menu);
-    let status = status_text(i.status.as_deref());
-    match i.load {
-        _ if i.reconnecting => {
+    let just_ended = input.since_end.is_some_and(|since| since < END_LINGER_MS) && input.following;
+    let menu = input.load.is_some_and(|load| load.menu);
+    let status = status_text(input.status.as_deref());
+    match input.load {
+        _ if input.reconnecting => {
             text = "Reconnecting".into();
             title = "The connection to the stream dropped: reconnecting".into();
             state = PillState::Wait;
         }
-        Some(l) if !l.started => {
-            state = if l.keep_canvas {
+        Some(load) if !load.started => {
+            state = if load.keep_canvas {
                 PillState::On
             } else {
                 PillState::Wait
             };
         }
         None => state = PillState::Wait,
-        Some(l) if just_ended && (l.menu || l.finished) => {
-            text = if i.end_type.as_deref() == Some("Fail") {
+        Some(load) if just_ended && (load.menu || load.finished) => {
+            text = if input.end_type.as_deref() == Some("Fail") {
                 "Failed"
             } else {
                 "Ended"
@@ -150,12 +150,14 @@ pub fn pill(i: &PillInput) -> Pill {
             title = "The map ended: the stream goes on".into();
             state = PillState::Wait;
         }
-        Some(l) if !l.menu && (!i.following || l.finished) => {
-            let behind = l.edge.map_or(0.0, |edge| (edge - i.delay - i.t).max(0.0));
-            text = if i.newer {
+        Some(load) if !load.menu && (!input.following || load.finished) => {
+            let behind = load
+                .edge
+                .map_or(0.0, |edge| (edge - input.delay - input.song_time).max(0.0));
+            text = if input.newer {
                 "New map · Go live".into()
-            } else if l.finished {
-                if i.channel_in_menu {
+            } else if load.finished {
+                if input.channel_in_menu {
                     "Go live".into()
                 } else {
                     "Ended".into()
@@ -164,7 +166,7 @@ pub fn pill(i: &PillInput) -> Pill {
                 format!("-{} s · Go live", js_number(js_round(behind)))
             };
             title = "Back to the live stream".into();
-            state = if l.finished && !i.newer {
+            state = if load.finished && !input.newer {
                 PillState::Wait
             } else {
                 PillState::Behind
@@ -181,7 +183,7 @@ pub fn pill(i: &PillInput) -> Pill {
         title,
         state,
         status: menu.then(|| status.unwrap_or("In the menu").to_owned()),
-        viewers: i.viewers.map(js_number),
+        viewers: input.viewers.map(js_number),
     }
 }
 
@@ -237,17 +239,17 @@ pub struct HoldInput {
     pub name: String,
 }
 
-pub fn hold_text(i: &HoldInput) -> Option<String> {
-    if !i.holding || i.user_paused {
+pub fn hold_text(input: &HoldInput) -> Option<String> {
+    if !input.holding || input.user_paused {
         return None;
     }
-    if i.reconnecting {
+    if input.reconnecting {
         return Some("Reconnecting to the stream...".into());
     }
-    if i.paused_by_streamer {
-        return Some(format!("{} paused", i.name));
+    if input.paused_by_streamer {
+        return Some(format!("{} paused", input.name));
     }
-    if i.next_map_coming {
+    if input.next_map_coming {
         return None;
     }
     Some("Waiting for the stream...".into())
@@ -284,8 +286,8 @@ pub fn channel_name(channel: Option<&Json>, profile: Option<&Json>, player_id: &
 
 /// The view shows channel `id`: the one it was opened with or the main id that alias resolved to (any case).
 pub fn shows_channel(id: &str, player_id: &str, opened: &str) -> bool {
-    let x = id.to_lowercase();
-    x == player_id.to_lowercase() || x == opened.to_lowercase()
+    let lower = id.to_lowercase();
+    lower == player_id.to_lowercase() || lower == opened.to_lowercase()
 }
 
 /// The page's query after ?live= resolved to the main id (PROTOCOL 1.1).
@@ -331,7 +333,9 @@ pub fn card_avatar(
 
 /// The card's "Log in" line reads whether the viewer has a role (not anonymous).
 pub fn logged_in(you: Option<&Json>) -> bool {
-    you.is_some_and(|y| y.truthy() && y.get("role").and_then(Json::as_str) != Some("anonymous"))
+    you.is_some_and(|you| {
+        you.truthy() && you.get("role").and_then(Json::as_str) != Some("anonymous")
+    })
 }
 
 /// When the Up next card shows: a switch that has to load (the canvas kept, no session yet), the next map starting
@@ -343,12 +347,12 @@ pub fn up_next_moment(
     over: bool,
 ) -> Option<crate::upnext::CardMoment> {
     use crate::upnext::CardMoment;
-    let l = load.filter(|_| !card)?;
-    if l.keep_canvas && !session {
+    let load = load.filter(|_| !card)?;
+    if load.keep_canvas && !session {
         Some(CardMoment::Loading)
-    } else if l.menu && over {
+    } else if load.menu && over {
         Some(CardMoment::Starting)
-    } else if l.menu || l.finished {
+    } else if load.menu || load.finished {
         Some(CardMoment::Menu)
     } else {
         None
@@ -357,10 +361,15 @@ pub fn up_next_moment(
 
 /// m:ss, h:mm:ss from an hour.
 pub fn clock_text(ms: f64) -> String {
-    let s = js_round(ms / 1000.0).max(0.0) as u64;
-    if s >= 3600 {
-        format!("{}:{:02}:{:02}", s / 3600, (s / 60) % 60, s % 60)
+    let seconds = js_round(ms / 1000.0).max(0.0) as u64;
+    if seconds >= 3600 {
+        format!(
+            "{}:{:02}:{:02}",
+            seconds / 3600,
+            (seconds / 60) % 60,
+            seconds % 60
+        )
     } else {
-        format!("{}:{:02}", s / 60, s % 60)
+        format!("{}:{:02}", seconds / 60, seconds % 60)
     }
 }

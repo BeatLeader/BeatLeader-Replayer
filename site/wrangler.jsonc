@@ -2,7 +2,7 @@
 // here). The SvelteKit adapter adds the Worker and the assets: web/ and the build's own; the game-derived data is
 // excluded (web/.assetsignore) and served from cdn.envs.beatleader.com.
 {
-	"name": "beatsaber-rust-replays",
-	"compatibility_date": "2026-10-01",
-	"routes": [{"pattern": "replayx.beatleader.com", "custom_domain": true}]
+  "name": "beatsaber-rust-replays",
+  "compatibility_date": "2026-10-01",
+  "routes": [{ "pattern": "replayx.beatleader.com", "custom_domain": true }],
 }

@@ -1,8 +1,5 @@
-//! TARF v1 recordings (TournamentAssistant's TARF/README.md and protocols/tarf.proto): "TARF", a u16 major version
-//! and two reserved bytes, then records of a 16-byte head (type, codec, two reserved bytes, the stored and decoded
-//! lengths, the decoded payload's CRC-32) and their payload: one header first, motion blocks, event batches, at most
-//! one footer last. Complete records of an interrupted recording stay playable; a corrupt complete record fails with
-//! its offset. The recording becomes a BSOR replay for the player.
+//! TARF v1 recordings (TournamentAssistant's TARF/README.md, protocols/tarf.proto): complete records of an interrupted
+//! recording stay playable; a corrupt complete record fails with its offset.
 
 use std::cmp::Ordering;
 use std::fmt;
@@ -130,23 +127,19 @@ impl From<PackedJsonError> for TarfError {
     }
 }
 
-/// A file of the recording's embedded map.
 #[derive(Clone, Debug, PartialEq)]
 pub struct MapFile {
     pub name: String,
     pub data: Vec<u8>,
 }
 
-/// A parsed recording.
 #[derive(Clone, Debug)]
 pub struct Tarf {
     pub header: Header,
     pub footer: Option<Footer>,
     /// By time; equal times in the recording's order.
     pub events: Vec<Event>,
-    /// What the BSOR bytes hold.
     pub replay: Replay,
-    /// It ends before its footer.
     pub interrupted: bool,
     /// The embedded map's files in the recording's order (a name repeated keeps its first place and its last
     /// bytes); None without them, or when one is in an encoding of a newer writer (the map then comes by its hash).
@@ -154,7 +147,6 @@ pub struct Tarf {
 }
 
 impl Tarf {
-    /// The replay as a BSOR file.
     pub fn bsor(&self) -> Vec<u8> {
         bsor::encode(&self.replay)
     }
@@ -165,7 +157,6 @@ impl Tarf {
         self.header.colors.as_ref().map(colors_json)
     }
 
-    /// The JSON text of the HitScoreVisualizer config the player had selected; None without one.
     pub fn hsv_json(&self) -> Option<&str> {
         self.header.hsv.as_ref().map(|hsv| hsv.json.as_str())
     }
@@ -189,7 +180,6 @@ fn u32_at(bytes: &[u8], at: usize) -> usize {
     u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize
 }
 
-/// Raw deflate, at most `limit` bytes of it; nothing may follow its end.
 fn inflate_raw(data: &[u8], limit: usize) -> Result<Vec<u8>, TarfError> {
     let mut state = InflateState::new_boxed(DataFormat::Raw);
     let mut chunk = vec![0; INFLATE_CHUNK];
@@ -215,7 +205,6 @@ fn inflate_raw(data: &[u8], limit: usize) -> Result<Vec<u8>, TarfError> {
     }
 }
 
-/// A recording from its bytes.
 pub fn parse(bytes: &[u8]) -> Result<Tarf, TarfError> {
     if bytes.len() < 8 || &bytes[..4] != b"TARF" {
         return Err(TarfError::InvalidHeader);
@@ -432,7 +421,6 @@ fn frame(values: &[f64; FRAME_VALUES], encoding: &MotionEncoding) -> bsor::Frame
     }
 }
 
-/// BSOR's ReplayInfo of the recording.
 fn info(header: &Header, footer: Option<&Footer>) -> ReplayInfo {
     let player = header.player.clone().unwrap_or_default();
     let map = header.map.clone().unwrap_or_default();
@@ -509,7 +497,6 @@ fn rotation(q: &Quaternion) -> bsor::Quat {
     quat(q.x, q.y, q.z, q.w)
 }
 
-/// A good, bad, missed or bomb note's record.
 fn note(e: &NoteEvent, time: f64) -> bsor::NoteEvent {
     let kind = e.kind.value();
     let identity = e.note.as_ref();

@@ -47,14 +47,14 @@ impl Scope {
             .fold(0, |parts, category| parts | category.part)
     }
 
-    pub fn one(self) -> &'static str {
+    pub fn noun(self) -> &'static str {
         match self {
             Scope::Sabers => "saber",
             Scope::Notes => "note",
         }
     }
 
-    pub fn many(self) -> &'static str {
+    pub fn plural(self) -> &'static str {
         match self {
             Scope::Sabers => "sabers",
             Scope::Notes => "notes",

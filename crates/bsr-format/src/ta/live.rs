@@ -1,6 +1,4 @@
-//! TA live (TournamentAssistant's replay stream, protocols/replay_stream.proto): binary ReplayStreamPacket messages. A
-//! start packet becomes BSOR's ReplayInfo, a chunk's poses BSOR frame records and its notes and heights BSOR
-//! sections, which the player's live feed takes as they come; the end packet completes the info.
+//! TA live: binary ReplayStreamPacket messages (protocols/replay_stream.proto) as BSOR.
 
 use std::fmt;
 
@@ -19,7 +17,6 @@ const PROTOCOL_VERSION: u32 = 1;
 const HASH_LENGTH: usize = 40;
 const LEVEL_PREFIX: &str = "custom_level_";
 
-/// A packet from its bytes.
 pub fn decode_packet(bytes: &[u8]) -> Result<ReplayStreamPacket, WireError> {
     wire::decode(bytes)
 }
@@ -41,11 +38,9 @@ impl fmt::Display for StartError {
 
 impl std::error::Error for StartError {}
 
-/// BSOR's ReplayInfo of a stream as the page holds it (JavaScript numbers), the song's name and mapper unknown.
 #[derive(Clone, Debug, PartialEq)]
 pub struct StartInfo {
     pub version: String,
-    /// None: neither the metadata nor the player names one.
     pub game_version: Option<String>,
     pub timestamp: String,
     /// Also the player's name.
@@ -62,7 +57,6 @@ pub struct StartInfo {
 }
 
 impl StartInfo {
-    /// BSOR's struct; `score` and `fail_time` the end packet's (0 before it).
     pub fn bsor(&self, score: f64, fail_time: f64) -> ReplayInfo {
         ReplayInfo {
             version: self.version.clone(),
@@ -143,13 +137,11 @@ fn first_text<'s>(texts: &[&'s str]) -> &'s str {
 }
 
 impl ReplayStreamPacket {
-    /// The player the packet is for: its own, else its start's player ("" when neither names one).
     pub fn target(&self) -> &str {
         let start = self.start.as_ref().and_then(|s| s.player.as_ref());
         first_text(&[&self.player_id, start.map_or("", |p| p.player_id.as_str())])
     }
 
-    /// A chunk's or the end's sequence number.
     pub fn sequence(&self) -> Option<u64> {
         let chunk = self.chunk.as_ref().map(|c| &c.cursor);
         let end = self.end.as_ref().map(|e| &e.cursor);
@@ -158,7 +150,6 @@ impl ReplayStreamPacket {
 }
 
 impl ReplayStreamStart {
-    /// The stream's info; `player_id`: the stream's player when the packet names none.
     pub fn info(&self, player_id: &str) -> Result<StartInfo, StartError> {
         let beatmap = self.beatmap.clone().unwrap_or_default();
         let metadata = self.replay_metadata.clone().unwrap_or_default();
@@ -234,8 +225,6 @@ impl ReplayStreamStart {
         })
     }
 
-    /// The streamed sabers' colors as the page's JSON (`{saberA, saberB}`, either left out when absent); None without
-    /// the replay metadata.
     pub fn colors_json(&self) -> Option<String> {
         let metadata = self.replay_metadata.as_ref()?;
         let color = |c: &ReplayColor| {
@@ -257,24 +246,18 @@ impl ReplayStreamStart {
     }
 }
 
-/// A pause or a resume.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Pause {
     pub time: f32,
     pub paused: bool,
 }
 
-/// A chunk's records for the player's live feed.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ChunkRecords {
-    /// BSOR frame records of the poses with a finite time, without the section's type and count.
     pub frames: Vec<u8>,
     pub frame_count: usize,
-    /// The first of those frames' time.
     pub first_time: Option<f32>,
-    /// The BSOR sections of the notes and of the heights, each only when it has records.
     pub sections: Vec<Vec<u8>>,
-    /// The pauses and resumes with a finite time, as sent.
     pub pauses: Vec<Pause>,
 }
 
@@ -389,13 +372,11 @@ impl ReplayChunk {
     }
 }
 
-/// How a stream ended.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct StreamEnd {
     pub score: u32,
     /// The player's end code: 1 passed, 2 failed, 4 quit, 0 otherwise.
     pub completion: u8,
-    /// Failed: the song time it ended at (s); else 0.
     pub fail_time: f64,
 }
 

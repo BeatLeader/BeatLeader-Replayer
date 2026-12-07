@@ -2,7 +2,7 @@
 //! from}, selected as "local:<id>") and the logged-in viewer's BeatLeader configs ("server:<id>"). Which one plays and
 //! the line saying so, the list's rows, a config by its id, the name rules.
 
-use bsr_shell_core::json::Json;
+use bsr_shell_core::json::{js_text, Json};
 use bsr_shell_core::number::js_trim;
 
 use super::configs::{builtin_json, Builtin, BUILTINS};
@@ -12,7 +12,7 @@ pub const CLASSIC: &str = "master";
 pub const LOCAL_PREFIX: &str = "local:";
 pub const SERVER_PREFIX: &str = "server:";
 /// A name's length limit in UTF-16 code units (String.prototype.slice, an input's maxlength).
-pub const NAME_UNITS: usize = 64;
+const NAME_UNITS: usize = 64;
 pub const NAME_REFUSED: &str = "A name takes 1 to 64 characters.";
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -53,11 +53,6 @@ impl ServerConfig {
             selected: flag("selected"),
         }
     }
-}
-
-/// A value as a template literal writes it ("undefined" when missing).
-fn js_text(value: Option<&Json>) -> String {
-    value.map_or_else(|| "undefined".to_owned(), Json::to_js_string)
 }
 
 /// The selected config's id: the hitScoreConfig setting, the Classic look when it is unset or falsy.

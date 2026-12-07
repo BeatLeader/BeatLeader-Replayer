@@ -1,9 +1,9 @@
 // Tests of the map playlists' difficulty modes and the environment's parts, in node with stand-ins:
-//   - site/src/app/playlist-library.ts (crates/bsr-shell-library over the wasm package site/src/app/pkg-library: the
+//   - site/src/app/library/playlist-library.ts (crates/bsr-shell-library over the wasm package site/src/app/pkg-library: the
 //     server's PlaylistControllerHelper.ResolveScores rules) and the playlist island's map entries
 //     (site/src/islands/playlist/entries.ts): the entries a remote map playlist (BeatLeader's /scores, mocked) and a
 //     local one get per mode, and the requests a 17-item playlist makes;
-//   - site/src/app/viewer.ts: the Environment tab's parts and the environment's names (crates/bsr-shell-play in the
+//   - site/src/app/settings/viewer.ts: the Environment tab's parts and the environment's names (crates/bsr-shell-play in the
 //     engine package).
 //   node tools/playlist-tests.mjs [path to the modules folder]   (default site/src/app/; its pkg and pkg-library must be
 //   built)
@@ -83,9 +83,9 @@ globalThis.fetch = async url => {
 // the package's wasm from its file (the page fetches it); playlist-library.ts's own init then finds it ready
 const glue = await load('pkg-library/bsr_library_web.js');
 glue.initSync({module: fs.readFileSync(path.join(app, 'pkg-library', 'bsr_library_web_bg.wasm'))});
-const library = await load('playlist-library.ts');
+const library = await load('library/playlist-library.ts');
 const {hardestBoard, playOrder, modeBoards, DIFFICULTY_MODES} = library;
-const {fetchWithLogin, getApiUrl} = await load('net.ts');
+const {fetchWithLogin, getApiUrl} = await load('net/net.ts');
 const {createApi} = await island('api.ts');
 const {MapEntries} = await island('entries.ts');
 const names = list => list.map(l => `${l.difficulty.difficultyName}/${l.difficulty.modeName}`);
@@ -173,7 +173,7 @@ const stub = {addEventListener() {}, classList: {contains: () => false}, style: 
 globalThis.document = {getElementById: () => stub, querySelector: () => null, addEventListener() {}, documentElement: stub, body: stub, activeElement: null};
 globalThis.window = Object.assign(globalThis, {addEventListener() {}});
 globalThis.fetch = () => Promise.reject(new Error('no network in tests'));
-const {ViewerSettings} = await load('viewer.ts');
+const {ViewerSettings} = await load('settings/viewer.ts');
 const listeners = [];
 const store = {envParts: {weave: ['light:laser'], thefirst: ['chroma', 'sky']}};
 const settings = {

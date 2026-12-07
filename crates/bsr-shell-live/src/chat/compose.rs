@@ -1,5 +1,4 @@
-//! The composer: what its caret is in (a `!` command, an `@` mention), what a pick inserts, the commands a viewer may
-//! use, and a message's fields as sent (PROTOCOL 2.1, 2.5, 2.8). Offsets are UTF-16 code units, as the page's.
+//! The composer (PROTOCOL 2.1, 2.5, 2.8): the caret's command or mention, picks, a message's fields; UTF-16 offsets.
 
 use bsr_shell_core::json::Json;
 use bsr_shell_core::number::{is_js_whitespace, js_trim};
@@ -210,13 +209,18 @@ pub fn command_match_indices(
         if !value.truthy() {
             continue;
         }
-        let c = Command::of(value);
-        if c.name.is_empty() || !you.may_use(c.min_role.as_deref()) {
+        let command = Command::of(value);
+        if command.name.is_empty() || !you.may_use(command.min_role.as_deref()) {
             continue;
         }
-        if c.name.starts_with(&prefix) {
+        if command.name.starts_with(&prefix) {
             out.push((k, None));
-        } else if let Some(alias) = c.aliases.iter().find(|a| a.starts_with(&prefix)).cloned() {
+        } else if let Some(alias) = command
+            .aliases
+            .iter()
+            .find(|a| a.starts_with(&prefix))
+            .cloned()
+        {
             out.push((k, Some(alias)));
         }
     }
@@ -259,9 +263,9 @@ pub fn send_fields(
     }
     let lower = text.to_lowercase();
     let mut ids: Vec<String> = Vec::new();
-    for p in picked {
-        if lower.contains(&format!("@{}", p.name.to_lowercase())) && !ids.contains(&p.id) {
-            ids.push(p.id.clone());
+    for pick in picked {
+        if lower.contains(&format!("@{}", pick.name.to_lowercase())) && !ids.contains(&pick.id) {
+            ids.push(pick.id.clone());
         }
     }
     ids.truncate(MAX_MENTIONS);
@@ -280,9 +284,9 @@ pub fn send_fields(
 
 /// The composer's count, shown near the limit.
 pub fn count_text(text: &str) -> String {
-    let n = text.chars().count();
-    if n > COUNT_FROM {
-        format!("{n} / {}", super::MAX_TEXT)
+    let count = text.chars().count();
+    if count > COUNT_FROM {
+        format!("{count} / {}", super::MAX_TEXT)
     } else {
         String::new()
     }

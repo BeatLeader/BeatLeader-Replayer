@@ -1,22 +1,24 @@
 use bsr_shell_core::json::Json;
 
-use crate::convert::is_integer;
+use crate::values::is_integer;
 
 pub const MAX_GROUPS: usize = 4;
 pub(crate) const LIST_COUNT: usize = 11;
 
-/// `ext`: the bsr-ext category id.
 #[derive(Debug)]
 pub struct Category {
     pub id: &'static str,
     pub name: &'static str,
+    /// The root types of the portal files it takes.
     pub roots: &'static [u32],
+    /// Its bit in the portal's parts.
     pub part: u32,
     pub lists: &'static [&'static str],
     pub drawn: bool,
-    /// false: the page leaves the category out (its lists stay in the setup and are saved with it)
+    /// false: left out of the settings (its lists stay in the setup and are saved with it).
     pub shown: bool,
     pub note: Option<&'static str>,
+    /// The bsr-ext category id.
     pub ext: u8,
 }
 

@@ -1,6 +1,6 @@
 [package]
 name = "bsr-shell-reesabers"
-description = "ReeSabers setups as the page keeps them (ports of web/reesabers-*.js)"
+description = "The viewer's ReeSabers setups, for the page and the app: setups and their links, the presets portal, the profile's setup, the module's calls"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

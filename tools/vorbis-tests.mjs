@@ -1,6 +1,6 @@
 // Tests of Safari's Ogg Vorbis decoding in node: the wasm package site/src/app/pkg-vorbis (crates/bsr-vorbis-web: lewton)
 // against what the page's former decoder, libvorbis (vorbis-tools' oggdec, Emscripten), made of the bundled hit sounds
-// (tools/fixtures/vorbis-oggdec.json: frames, and 16-bit samples on a grid and around each peak), site/src/app/vorbis.ts
+// (tools/fixtures/vorbis-oggdec.json: frames, and 16-bit samples on a grid and around each peak), site/src/app/audio/vorbis.ts
 // with its worker in this thread, and that the startup graph leaves the package out. Build the package first (README).
 //   node tools/vorbis-tests.mjs [path to the modules folder]   (default site/src/app/)
 import fs from 'node:fs';
@@ -90,7 +90,7 @@ for (const [name, want] of Object.entries(REFERENCE.sounds)) {
 // vorbis.ts: its worker (here in this thread) decodes, the buffer is the context's
 {
 	const scope = (globalThis.self = {onmessage: null, postMessage: null});
-	await load('vorbis-worker.ts');
+	await load('audio/vorbis-worker.ts');
 	const workers = [];
 	globalThis.Worker = class {
 		constructor(url, options) {
@@ -113,7 +113,7 @@ for (const [name, want] of Object.entries(REFERENCE.sounds)) {
 			return {numberOfChannels, length, sampleRate, getChannelData: c => data[c], copyToChannel: (source, c) => data[c].set(source)};
 		},
 	};
-	const {decodeVorbis} = await load('vorbis.ts');
+	const {decodeVorbis} = await load('audio/vorbis.ts');
 	const bytes = new Uint8Array(fs.readFileSync(path.join(SOUNDS, 'tongue-click.ogg')));
 	const direct = decode(bytes);
 	const sent = bytes.slice().buffer;
@@ -140,7 +140,7 @@ for (const [name, want] of Object.entries(REFERENCE.sounds)) {
 		for (const m of text.matchAll(/^\s*(?:import|export)\b(?!\s+type\b)[^'"();]*?\bfrom\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]/gm)) visit(path.posix.join(path.posix.dirname(file), m[1] || m[2]));
 	};
 	['boot.ts', 'early.ts', 'main.ts'].forEach(visit);
-	eq('the startup graph leaves the decoder out', [...graph].filter(f => f === 'vorbis-worker.ts' || f.startsWith('pkg-vorbis/')), []);
+	eq('the startup graph leaves the decoder out', [...graph].filter(f => f === 'audio/vorbis-worker.ts' || f.startsWith('pkg-vorbis/')), []);
 }
 
 console.log(`${passed} passed, ${failed} failed`);

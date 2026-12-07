@@ -1,6 +1,6 @@
 [package]
 name = "bsr-vorbis-web"
-description = "Ogg Vorbis decoding for the browser on Safari, whose decodeAudioData has no Vorbis: a wasm module the page's worker loads on the first Ogg song or hit sound there (site/src/app/vorbis.ts, vorbis-worker.ts)"
+description = "Ogg Vorbis decoding for the browser on Safari, whose decodeAudioData has no Vorbis: a wasm module the page's worker loads on the first Ogg song or hit sound there (site/src/app/audio/vorbis.ts, vorbis-worker.ts)"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 
-use bsr_shell_library::playlist_edit::TITLE_MAX_LENGTH;
-use bsr_shell_library::playlist_picker::{
+use bsr_shell_library::playlist::edit::TITLE_MAX_LENGTH;
+use bsr_shell_library::playlist::picker::{
     CLOSE_TITLE, CREATE, EMPTY, NEW_PLAYLIST, NOTE_MAX_LENGTH, TITLE_PLACEHOLDER,
 };
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense};

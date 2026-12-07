@@ -1,13 +1,6 @@
-use bsr_shell_core::json::{Json, Object};
+use bsr_shell_core::json::{object, optional_text, Json, Object};
 
 use super::{Config, Display, Judgment, Segment};
-
-fn entries<const N: usize>(pairs: [(&str, Json); N]) -> Object {
-    pairs
-        .into_iter()
-        .map(|(key, value)| (key.to_owned(), value))
-        .collect()
-}
 
 fn color_json(color: &[f64; 4]) -> Json {
     Json::Arr(color.iter().map(|&channel| Json::Num(channel)).collect())
@@ -15,11 +8,11 @@ fn color_json(color: &[f64; 4]) -> Json {
 
 /// A null text stays: JSON.stringify leaves out only undefined.
 fn text_json(text: &Option<String>) -> Json {
-    text.as_deref().map_or(Json::Null, Json::str)
+    optional_text(text.as_deref())
 }
 
 fn vector_json(vector: [f64; 3]) -> Json {
-    Json::Obj(entries([
+    Json::Obj(object([
         ("x", Json::Num(vector[0])),
         ("y", Json::Num(vector[1])),
         ("z", Json::Num(vector[2])),
@@ -27,7 +20,7 @@ fn vector_json(vector: [f64; 3]) -> Json {
 }
 
 fn judgment_json(judgment: &Judgment) -> Json {
-    Json::Obj(entries([
+    Json::Obj(object([
         ("threshold", Json::Num(judgment.threshold)),
         ("text", text_json(&judgment.text)),
         ("color", color_json(&judgment.color)),
@@ -36,14 +29,14 @@ fn judgment_json(judgment: &Judgment) -> Json {
 }
 
 fn segment_json(segment: &Segment) -> Json {
-    Json::Obj(entries([
+    Json::Obj(object([
         ("threshold", Json::Num(segment.threshold)),
         ("text", text_json(&segment.text)),
     ]))
 }
 
 fn display_json(display: &Display) -> Json {
-    let mut out = entries([
+    let mut out = object([
         ("text", text_json(&display.text)),
         ("color", color_json(&display.color)),
     ]);
@@ -84,7 +77,7 @@ pub fn write_config(config: &Config) -> Json {
         judgments(&config.chain_head_judgments),
     );
     if let Some(display) = &config.chain_link_display {
-        let link = entries([
+        let link = object([
             ("text", text_json(&display.text)),
             ("color", color_json(&display.color)),
         ]);

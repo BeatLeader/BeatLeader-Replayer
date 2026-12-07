@@ -47,11 +47,11 @@ const OUT_PORTAL = path.join(fixtures('bsr-shell-reesabers'), 'js-portal.json');
 const OUT_TARF = path.join(fixtures('bsr-format'), 'js-tarf.json');
 const OUT_LOADER = path.join(fixtures('bsr-shell-core'), 'js-loader.json');
 
-// site/src/app/reesabers-setup.ts's wasm package, instantiated from its file (the page fetches it)
+// site/src/app/reesabers/reesabers-setup.ts's wasm package, instantiated from its file (the page fetches it)
 const reesabersPkg = path.join(ROOT, 'site', 'src', 'app', 'pkg-reesabers');
 const reesabersGlue = await import(pathToFileURL(path.join(reesabersPkg, 'bsr_reesabers_web.js')).href);
 reesabersGlue.initSync({module: fs.readFileSync(path.join(reesabersPkg, 'bsr_reesabers_web_bg.wasm'))});
-// the engine package (site/src/app/hsv-config.ts runs in it), likewise
+// the engine package (site/src/app/hud/hsv-config.ts runs in it), likewise
 const enginePkg = path.join(ROOT, 'site', 'src', 'app', 'pkg');
 const engineGlue = await import(pathToFileURL(path.join(enginePkg, 'bsr_web.js')).href);
 engineGlue.initSync({module: fs.readFileSync(path.join(enginePkg, 'bsr_web_bg.wasm'))});
@@ -64,7 +64,7 @@ globalThis.location = {hostname: 'replayx.beatleader.com', host: 'replayx.beatle
 const netCases = JSON.parse(fs.readFileSync(OUT_NET, 'utf8')).net;
 
 // js-hitsounds.json is frozen: hitsounds.js's draw / Picker / missCurve computed it before the page ran
-// crates/bsr-shell-play's hitplan (site/src/app/hitsounds.ts); it stays the Rust tests' reference.
+// crates/bsr-shell-play's hitplan (site/src/app/audio/hit-sounds.ts); it stays the Rust tests' reference.
 const {draws, picks, curves} = JSON.parse(fs.readFileSync(OUT_HITSOUNDS, 'utf8'));
 
 const {shell, counts} = await shellFixtures();
@@ -225,8 +225,8 @@ async function shellFixtures() {
 
 	// the setting modules' sections are frozen: camera.js, gameplay.js, colors.js and viewer.js computed them (their
 	// calls on a recording Player) before the page ran crates/bsr-shell-play's settings_apply and camera
-	// (site/src/app/viewer.ts); so is the clock's: song.js's clock computed it (its element's drift correction and checks
-	// off) before the page ran crates/bsr-shell-play's songclock (site/src/app/song.ts)
+	// (site/src/app/settings/viewer.ts); so is the clock's: song.js's clock computed it (its element's drift correction and checks
+	// off) before the page ran crates/bsr-shell-play's songclock (site/src/app/audio/song.ts)
 	const {defaults, game, stored, layers, imports, nums, apply, camera, clock} = JSON.parse(fs.readFileSync(OUT_SHELL, 'utf8'));
 
 	const shell = {defaults, game, stored, layers, imports, nums, apply, camera, clock};
@@ -235,7 +235,7 @@ async function shellFixtures() {
 }
 
 // js-hud.json is frozen: tmp-text.js, hsv-config.js, arrow-glyphs.js, hit-scores.js and hud.js computed it before the
-// page ran crates/bsr-shell-hud's tmp_text, hsv, hit_scores and hud (site/src/app/hit-scores.ts, hud.ts, the Hit scores
+// page ran crates/bsr-shell-hud's tmp_text, hsv, hit_scores and hud (site/src/app/hud/hit-scores.ts, hud.ts, the Hit scores
 // editor's previews); it stays the Rust tests' reference.
 async function hudFixtures() {
 	const hud = JSON.parse(fs.readFileSync(OUT_HUD, 'utf8'));
@@ -244,8 +244,8 @@ async function hudFixtures() {
 }
 
 // js-mapview.json and js-mapsfolder.json are frozen: map-view.js's tools and maps-folder.js's listing computed them
-// before the page ran crates/bsr-shell-play's mapview (site/src/app/map-view.ts) and crates/bsr-shell-library's
-// mapsfolder (site/src/app/maps-library.ts); they stay the Rust tests' reference.
+// before the page ran crates/bsr-shell-play's mapview (site/src/app/map-view/map-view.ts) and crates/bsr-shell-library's
+// mapsfolder (site/src/app/library/maps-library.ts); they stay the Rust tests' reference.
 async function mapViewFixtures() {
 	const mapview = JSON.parse(fs.readFileSync(OUT_MAPVIEW, 'utf8'));
 	const mapsfolder = JSON.parse(fs.readFileSync(OUT_MAPSFOLDER, 'utf8'));
@@ -258,7 +258,7 @@ async function mapViewFixtures() {
 }
 
 // js-mapsettings.json is frozen: map-settings.js's mapRequest, skippedLines and vivifyMarks computed it before the page
-// ran crates/bsr-shell-play's mapsettings (site/src/app/map-settings.ts); it stays the Rust tests' reference.
+// ran crates/bsr-shell-play's mapsettings (site/src/app/settings/map-settings.ts); it stays the Rust tests' reference.
 async function mapSettingsFixtures() {
 	const mapsettings = JSON.parse(fs.readFileSync(OUT_MAPSETTINGS, 'utf8'));
 	return {mapsettings, mapsettingsCounts: `${mapsettings.requests.length} requests, ${mapsettings.marks.length} Vivify sets (frozen)`};
@@ -297,7 +297,7 @@ async function reesabersFixtures() {
 }
 
 // js-texts.json, js-custommodels.json and js-vivifykeep.json are frozen: site/src/islands/reesabers/texts.ts with the
-// ReeSabers panes' template lines and reesabers-adapter.ts's portal errors, site/src/app/custom-models.svelte.ts's states
+// ReeSabers panes' template lines and reesabers-adapter.ts's portal errors, site/src/app/custom-models/custom-models.svelte.ts's states
 // and texts (a stand-in player, worker, network and storage) and site/src/app/vivify-keep.ts computed them before the page
 // ran crates/bsr-shell-reesabers' status / portal, crates/bsr-shell-play's custom_models and bsr_vivify::pack's Content;
 // they stay the Rust tests' reference.
@@ -327,7 +327,7 @@ function loaderFixtures() {
 	return [OUT_LOADER, compact(loader) + '\n', `${counts} (frozen)`];
 }
 
-// js-volume.json, js-environment.json and js-portal.json are frozen: site/src/app/volume.ts (levels, steps, mute, icon,
+// js-volume.json, js-environment.json and js-portal.json are frozen: site/src/app/audio/volume.ts (levels, steps, mute, icon,
 // labels) with the chrome's stored level, early.ts's envOverride / packOf with main.ts's scene of the loaded pack, and
 // reesabers.svelte.ts's browser query and page (with PresetBrowser.svelte's reads of a card), replay player's setup and
 // profile GET statuses computed them before the page ran crates/bsr-shell-core's volume / environment through the boot
@@ -354,7 +354,7 @@ async function playlistFixtures() {
 }
 
 // js-cinema.json is frozen: cinema.js's pure parts and its Cinema class's frame / sync computed it before the page ran
-// crates/bsr-shell-play's cinema (site/src/app/cinema.ts); it stays the Rust tests' reference.
+// crates/bsr-shell-play's cinema (site/src/app/cinema/cinema.ts); it stays the Rust tests' reference.
 async function cinemaFixtures() {
 	const out = JSON.parse(fs.readFileSync(OUT_CINEMA, 'utf8'));
 	const {urls, sceneCases, screens, sources, runs} = out;

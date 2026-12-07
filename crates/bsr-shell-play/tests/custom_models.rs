@@ -1,5 +1,5 @@
 //! A Custom model block's states and texts against the page's TypeScript (tests/fixtures/js-custommodels.json, frozen:
-//! site/src/app/custom-models.svelte.ts's own states and texts with a stand-in player, worker, network and storage):
+//! site/src/app/custom-models/custom-models.svelte.ts's own states and texts with a stand-in player, worker, network and storage):
 //! each case's transitions as the page made them.
 
 use bsr_shell_core::json::{self, Json};

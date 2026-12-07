@@ -1,10 +1,10 @@
-//! BeatLeader's leaderboards: a difficulty's id by the map's hash, its pages of scores as rows, the best replay of a
-//! map's leaderboard; the start page's trending lists (the most viewed replays among scores set in the past 14 days,
-//! the most played maps of the past 7 days).
+//! BeatLeader's leaderboards: a difficulty's scores, a map's best replay, the start page's trending lists.
 
 use bsr_shell_core::json::Json;
 use bsr_shell_core::number::{js_number, js_to_fixed};
 use bsr_shell_core::sources::encode_component;
+
+use crate::js::defined_text;
 
 pub const PAGE_SIZE: u32 = 10;
 
@@ -40,10 +40,6 @@ fn field<'a>(value: &'a Json, key: &str) -> Option<&'a Json> {
     value.get(key).filter(|v| v.truthy())
 }
 
-fn text_or_empty(value: Option<&Json>) -> String {
-    value.map_or_else(String::new, Json::to_js_string)
-}
-
 fn number_or_zero(value: Option<&Json>) -> f64 {
     value.and_then(Json::as_f64).unwrap_or(0.0)
 }
@@ -73,12 +69,12 @@ impl ScoreRow {
         ScoreRow {
             id: score.get("id").cloned().unwrap_or(Json::Null),
             rank: score.get("rank").cloned().unwrap_or(Json::Null),
-            name: text_or_empty(of_player("name")),
-            avatar: text_or_empty(of_player("avatar")),
-            country: text_or_empty(of_player("country").or_else(|| field(score, "country"))),
+            name: defined_text(of_player("name")),
+            avatar: defined_text(of_player("avatar")),
+            country: defined_text(of_player("country").or_else(|| field(score, "country"))),
             accuracy: number_or_zero(field(score, "accuracy")),
             pp: number_or_zero(field(score, "pp")),
-            modifiers: text_or_empty(field(score, "modifiers")),
+            modifiers: defined_text(field(score, "modifiers")),
             fc: field(score, "fullCombo").is_some(),
             misses: number_or_zero(field(score, "missedNotes"))
                 + number_or_zero(field(score, "badCuts")),

@@ -1,5 +1,4 @@
-//! A message's text in parts: mentions and emotes from the server's ranges (UTF-16 offsets into the text), the v2
-//! reading of @names, http(s) links.
+//! A message's text in parts: the server's mention and emote ranges (UTF-16 offsets), v2's @names, http(s) links.
 
 use std::collections::HashMap;
 
@@ -40,9 +39,9 @@ pub struct EmoteIndex {
 impl EmoteIndex {
     pub fn new<'a>(global: &'a [Emote], channel: &'a [Emote]) -> EmoteIndex {
         let mut index = EmoteIndex::default();
-        for e in global.iter().chain(channel) {
-            index.by_code.insert(e.code.clone(), e.clone());
-            index.by_id.insert(e.id.to_js_string(), e.clone());
+        for emote in global.iter().chain(channel) {
+            index.by_code.insert(emote.code.clone(), emote.clone());
+            index.by_id.insert(emote.id.to_js_string(), emote.clone());
         }
         index
     }
@@ -141,9 +140,9 @@ pub struct Reader<'a> {
 /// Mentions, emotes and text from the server's ranges (PROTOCOL 2.1: UTF-16 offsets, end exclusive). Ranges that
 /// overlap a taken one, fall outside the text or name an unknown emote stay text. A message without `mentions` (a v2
 /// server) gets v2's @name reading.
-pub fn message_parts(m: &ChatMessage, reader: Reader) -> Vec<Part> {
-    let Some(mentions) = &m.mentions else {
-        return text_parts(&m.text, reader.you_name);
+pub fn message_parts(message: &ChatMessage, reader: Reader) -> Vec<Part> {
+    let Some(mentions) = &message.mentions else {
+        return text_parts(&message.text, reader.you_name);
     };
     enum Range<'a> {
         Mention(Option<&'a str>),
@@ -151,15 +150,24 @@ pub fn message_parts(m: &ChatMessage, reader: Reader) -> Vec<Part> {
     }
     let mut ranges: Vec<(f64, f64, Range)> = mentions
         .iter()
-        .map(|r| (r.start, r.end, Range::Mention(r.user_id.as_deref())))
+        .map(|range| {
+            (
+                range.start,
+                range.end,
+                Range::Mention(range.user_id.as_deref()),
+            )
+        })
         .collect();
-    for r in &m.emotes {
-        if let Some(e) = reader.emotes.and_then(|i| i.find(&r.id, r.code.as_deref())) {
-            ranges.push((r.start, r.end, Range::Emote(e)));
+    for range in &message.emotes {
+        if let Some(emote) = reader
+            .emotes
+            .and_then(|i| i.find(&range.id, range.code.as_deref()))
+        {
+            ranges.push((range.start, range.end, Range::Emote(emote)));
         }
     }
     ranges.sort_by(|a, b| a.0.partial_cmp(&b.0).unwrap_or(std::cmp::Ordering::Equal));
-    let units = utf16(&m.text);
+    let units = utf16(&message.text);
     let length = units.len() as f64;
     let mut parts = Vec::new();
     let mut at = 0.0;
@@ -177,7 +185,7 @@ pub fn message_parts(m: &ChatMessage, reader: Reader) -> Vec<Part> {
                 name: slice(&units, start as usize + 1, end as usize),
                 me: reader.you_id.is_some_and(|y| user_id == Some(y)),
             },
-            Range::Emote(e) => Part::Emote(e.clone()),
+            Range::Emote(emote) => Part::Emote(emote.clone()),
         });
         at = end;
     }
@@ -215,12 +223,12 @@ pub fn link_parts(text: &str) -> Vec<LinkPart> {
     let mut at = 0;
     let mut i = 0;
     while i < text.len() {
-        if let Some(n) = link_at(text, i) {
+        if let Some(length) = link_at(text, i) {
             if i > at {
                 parts.push(LinkPart::Text(text[at..i].to_owned()));
             }
-            parts.push(LinkPart::Link(text[i..i + n].to_owned()));
-            at = i + n;
+            parts.push(LinkPart::Link(text[i..i + length].to_owned()));
+            at = i + length;
             i = at;
         } else {
             i += text[i..].chars().next().map_or(1, char::len_utf8);

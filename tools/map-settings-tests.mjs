@@ -1,8 +1,8 @@
 // Tests of a map's settings request: crates/bsr-shell-play's mapsettings in the engine package (Heck's SettingsSetter
-// fields as the web settings' values; requests from surveyed maps), the settings layer of site/src/app/settings.ts
+// fields as the web settings' values; requests from surveyed maps), the settings layer of site/src/app/settings/settings.ts
 // (apply / revert / ignore restore the user's values exactly; only the user's own values are ever saved), the
-// MapSettings controller (site/src/app/map-settings.ts) and its banner's state, and Map settings overrides (the viewer
-// settings' apply_map, site/src/app/viewer.ts).
+// MapSettings controller (site/src/app/settings/map-settings.ts) and its banner's state, and Map settings overrides (the viewer
+// settings' apply_map, site/src/app/settings/viewer.ts).
 //   node tools/map-settings-tests.mjs [modules dir]   (default site/src/app/; its pkg must be built)
 import fs from 'node:fs';
 import path from 'node:path';
@@ -66,9 +66,9 @@ globalThis.location = new URL('http://localhost/');
 const load = name => import(pathToFileURL(path.join(WEB, name)).href);
 const engine = await load('pkg/bsr_web.js');
 engine.initSync({module: fs.readFileSync(path.join(WEB, 'pkg', 'bsr_web_bg.wasm'))});
-const {Settings, defaults} = await load('settings.ts');
-const {MapSettings} = await load('map-settings.ts');
-const {ViewerSettings} = await load('viewer.ts');
+const {Settings, defaults} = await load('settings/settings.ts');
+const {MapSettings} = await load('settings/map-settings.ts');
+const {ViewerSettings} = await load('settings/viewer.ts');
 // the request as map-settings.ts reads it (none: no values)
 const mapRequest = (settings, difficulty) => JSON.parse(engine.map_settings_request(JSON.stringify({settings, difficulty}))) ?? {values: {}, sources: {}, lines: [], invalid: []};
 // {key: {text, lock}}

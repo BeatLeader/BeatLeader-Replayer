@@ -53,7 +53,7 @@ impl App {
         });
         let Some(live) = &mut self.live else { return };
         let step = live_step(LiveClock {
-            t,
+            song_time: t,
             edge,
             finished: ended,
             following: live.following,

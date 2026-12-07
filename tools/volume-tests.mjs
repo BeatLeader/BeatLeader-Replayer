@@ -1,6 +1,6 @@
-// Tests of the volume model: crates/bsr-shell-core's volume through the boot package as site/src/app/volume.ts reads it
+// Tests of the volume model: crates/bsr-shell-core's volume through the boot package as site/src/app/audio/volume.ts reads it
 // (a master `volume`; the song at master x `musicMix`, the hit sounds at master x `hitSoundMix`), its keys in
-// site/src/app/settings.ts, mute / unmute and the hotkey steps, and a map's _sfxVolume as the hit sounds' part through
+// site/src/app/settings/settings.ts, mute / unmute and the hotkey steps, and a map's _sfxVolume as the hit sounds' part through
 // the settings layer.
 //   node tools/volume-tests.mjs [modules dir]   (default site/src/app/)
 import fs from 'node:fs';
@@ -29,15 +29,15 @@ globalThis.localStorage = {getItem: k => (store.has(k) ? store.get(k) : null), s
 globalThis.alert = () => {};
 const saved = () => JSON.parse(store.get('settings') || 'null');
 
-const V = await import(pathToFileURL(path.join(WEB, 'volume.ts')).href);
+const V = await import(pathToFileURL(path.join(WEB, 'audio/volume.ts')).href);
 const boot = await import(pathToFileURL(path.join(WEB, 'boot-pkg.ts')).href);
-const {Settings, defaults} = await import(pathToFileURL(path.join(WEB, 'settings.ts')).href);
-// a map's settings request: crates/bsr-shell-play's mapsettings in the engine package, as site/src/app/map-settings.ts reads it
+const {Settings, defaults} = await import(pathToFileURL(path.join(WEB, 'settings/settings.ts')).href);
+// a map's settings request: crates/bsr-shell-play's mapsettings in the engine package, as site/src/app/settings/map-settings.ts reads it
 const engine = await import(pathToFileURL(path.join(WEB, 'pkg', 'bsr_web.js')).href);
 engine.initSync({module: fs.readFileSync(path.join(WEB, 'pkg', 'bsr_web_bg.wasm'))});
 const mapRequest = (settings, difficulty) => JSON.parse(engine.map_settings_request(JSON.stringify({settings, difficulty})));
 const levelsOf = s => V.volumeLevels(boot, k => s.get(k));
-// the chrome's M: the boot package's mute over the master (site/src/islands/chrome/volume.svelte.ts)
+// the chrome's M: the boot package's mute over the master (site/src/islands/chrome/playback/volume.svelte.ts)
 const toggleMute = (master, mute = new boot.VolumeMute()) => ({master: mute.toggle(master), muted: mute.muted, mute});
 
 {

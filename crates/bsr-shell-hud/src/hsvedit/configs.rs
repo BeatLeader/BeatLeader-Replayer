@@ -22,7 +22,7 @@ impl Builtin {
         self.entry_kind().as_str()
     }
 
-    pub fn entry_kind(&self) -> EntryKind {
+    pub(super) fn entry_kind(&self) -> EntryKind {
         match self.look {
             BuiltinLook::Game => EntryKind::Game,
             BuiltinLook::Master => EntryKind::Master,

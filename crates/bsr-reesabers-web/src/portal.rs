@@ -1,15 +1,12 @@
-//! The presets portal's browser (its query and page) and the replay player's saved setup.
-
 use bsr_shell_core::json::Json;
 use bsr_shell_reesabers::{
     self as reesabers, page_count, BrowsePage, BrowseQuery, PortalCard, Scope,
 };
 use wasm_bindgen::prelude::*;
 
-use crate::{body_json, object};
+use crate::object;
+use crate::profile::body_json;
 
-/// GET /reepresets's URL on the API at `api` for a tab's (`tab`) browser: `sort` a SORTS id, `parts` the chips' (0:
-/// the tab's).
 #[allow(clippy::too_many_arguments)]
 #[wasm_bindgen]
 pub fn browse_url(
@@ -48,7 +45,6 @@ fn card_json(card: PortalCard) -> Json {
     ]))
 }
 
-/// A 2xx's answer to [`browse_url`]: {cards: [{id, name, owner, parts, cover, record}], pages}, or {error}.
 #[wasm_bindgen]
 pub fn browse_page(text: &str) -> String {
     let answer = match BrowsePage::read(text) {
@@ -65,8 +61,6 @@ pub fn browse_page(text: &str) -> String {
     Json::Obj(answer).stringify()
 }
 
-/// GET /player/{id}/reesabers's answer (`status` none when the request failed): {setup, shown, updated, presets}, or
-/// null for no setup.
 #[wasm_bindgen]
 pub fn player_setup(status: Option<u16>, text: &str) -> String {
     reesabers::player_answer(status, text)

@@ -1,20 +1,11 @@
-//! The loading rules' answers as the page's script holds them (crates/bsr-boot-web and bsr-web hand them over).
+//! The loading rules' answers as the page's script holds them.
 
 use std::fmt::Display;
 
 use super::{BeatSaverMap, Leaderboard, MapFolder, MapSources, Score};
-use crate::json::{Json, Object};
+use crate::json::{optional_text, texts, Json, Object};
 use crate::query::DifficultySet;
 use crate::sources::ReplayLayout;
-
-fn object(entries: Vec<(&str, Json)>) -> Json {
-    Json::Obj(
-        entries
-            .into_iter()
-            .map(|(key, value)| (key.to_owned(), value))
-            .collect(),
-    )
-}
 
 fn number(n: u64) -> Json {
     Json::Num(n as f64)
@@ -38,7 +29,7 @@ fn push_folder(entries: &mut Object, folder: &MapFolder) {
 
 /// {failure}
 pub fn failure_json(failure: &impl Display) -> Json {
-    object(vec![("failure", Json::str(&failure.to_string()))])
+    Json::object([("failure", Json::str(&failure.to_string()))])
 }
 
 /// [{characteristic, difficulties: [{difficulty, rank, label}]}]
@@ -47,13 +38,13 @@ pub fn sets_json(sets: &[DifficultySet]) -> Json {
         sets.iter()
             .map(|set| {
                 let difficulties = set.difficulties.iter().map(|d| {
-                    object(vec![
+                    Json::object([
                         ("difficulty", Json::str(&d.difficulty)),
                         ("rank", Json::Num(f64::from(d.rank))),
-                        ("label", d.label.as_deref().map_or(Json::Null, Json::str)),
+                        ("label", optional_text(d.label.as_deref())),
                     ])
                 });
-                object(vec![
+                Json::object([
                     ("characteristic", Json::str(&set.characteristic)),
                     ("difficulties", Json::Arr(difficulties.collect())),
                 ])
@@ -65,7 +56,7 @@ pub fn sets_json(sets: &[DifficultySet]) -> Json {
 impl ReplayLayout {
     /// {framesAt, framesEnd, customDataAt, framesFrom, tailFrom, lead}
     pub fn page_json(&self) -> Json {
-        object(vec![
+        Json::object([
             ("framesAt", number(self.frames_at)),
             ("framesEnd", number(self.frames_end)),
             (
@@ -83,10 +74,7 @@ impl Score {
     /// {id, mode, difficulty, hash, mapHash, mapFolderUrl?, replay, layout, duration}
     pub fn page_json(&self) -> Json {
         let mut entries: Object = vec![
-            (
-                "id".into(),
-                self.id.as_deref().map_or(Json::Null, Json::str),
-            ),
+            ("id".into(), optional_text(self.id.as_deref())),
             ("mode".into(), Json::str(&self.mode)),
             ("difficulty".into(), Json::str(&self.difficulty)),
             ("hash".into(), Json::str(&self.hash)),
@@ -143,13 +131,13 @@ impl BeatSaverMap {
 impl MapSources {
     /// {key, coverZips} or {zip, coverZips}
     pub fn page_json(&self) -> Json {
-        let covers = Json::Arr(self.cover_zips().iter().map(|z| Json::str(z)).collect());
+        let covers = texts(&self.cover_zips());
         match self {
             MapSources::Mirror { key } => {
-                object(vec![("key", Json::str(key)), ("coverZips", covers)])
+                Json::object([("key", Json::str(key)), ("coverZips", covers)])
             }
             MapSources::SongsCdn { zip } => {
-                object(vec![("zip", Json::str(zip)), ("coverZips", covers)])
+                Json::object([("zip", Json::str(zip)), ("coverZips", covers)])
             }
         }
     }

@@ -1,4 +1,4 @@
-// Tests of the page's title / meta (site/src/app/info.ts pageMeta; the titles: the engine package's info_cards) on a
+// Tests of the page's title / meta (site/src/app/chrome/info.ts pageMeta; the titles: the engine package's info_cards) on a
 // stand-in document.
 //   node tools/page-tests.mjs [path to the modules folder]   (default site/src/app/)
 import fs from 'node:fs';
@@ -34,7 +34,7 @@ globalThis.location = {hostname: 'localhost', host: 'localhost', href: 'http://l
 // no media session here: updateTitle stops after the title and the metas
 globalThis.window = globalThis;
 
-const info = await import(pathToFileURL(path.join(app, 'info.ts')).href);
+const info = await import(pathToFileURL(path.join(app, 'chrome/info.ts')).href);
 const engine = await import(pathToFileURL(path.join(app, 'pkg', 'bsr_web.js')).href);
 engine.initSync({module: fs.readFileSync(path.join(app, 'pkg', 'bsr_web_bg.wasm'))});
 

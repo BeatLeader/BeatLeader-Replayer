@@ -52,7 +52,7 @@ fn the_pill_as_the_page() {
             end_type: optional_text(i, "endType"),
             following: flag(i, "following"),
             delay: num(get(i, "delay")),
-            t: num(get(i, "t")),
+            song_time: num(get(i, "t")),
             newer: flag(i, "newer"),
             channel_in_menu: flag(i, "inMenu"),
             status: optional_text(i, "status"),

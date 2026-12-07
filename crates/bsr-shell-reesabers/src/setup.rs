@@ -1,22 +1,15 @@
-use bsr_shell_core::json::{Json, Object};
+use bsr_shell_core::json::{object, Json, Object};
 
-use crate::convert::{
-    bool_or, clamped, enum_value, field, id_of, is_integer, is_object, number_or, strict_id,
-};
 use crate::link::PresetEntry;
 use crate::tables::{
     category_of_root, list_index, list_of, SetupList, CATEGORIES, LISTS, LIST_COUNT, MAX_GROUPS,
     NOTES_COLOR, TWEAKS, TWEAK_MAX,
 };
+use crate::values::{
+    bool_or, clamped, enum_value, field, id_of, is_integer, is_object, number_or, strict_id,
+};
 
 pub const VERSION: f64 = 1.0;
-
-fn entries<const N: usize>(pairs: [(&str, Json); N]) -> Object {
-    pairs
-        .into_iter()
-        .map(|(key, value)| (key.to_owned(), value))
-        .collect()
-}
 
 fn changed(now: Object, identity: Object) -> Object {
     now.into_iter()
@@ -64,7 +57,7 @@ impl ColorSettings {
     }
 
     fn entries(&self) -> Object {
-        entries([
+        object([
             ("type", Json::Num(f64::from(self.kind))),
             ("hue", Json::Num(self.hue)),
             ("saturation", Json::Num(self.saturation)),
@@ -154,7 +147,7 @@ impl Visibility {
     }
 
     fn entries(&self) -> Object {
-        entries([
+        object([
             ("mode", Json::Num(f64::from(self.mode))),
             ("hmd", Json::Bool(self.hmd)),
             ("desktop", Json::Bool(self.desktop)),
@@ -203,7 +196,7 @@ impl Group {
     }
 
     pub fn new(preset_id: &Json, file_id: &Json) -> Option<Group> {
-        let mut group = Group::normalize(&Json::Obj(entries([
+        let mut group = Group::normalize(&Json::Obj(object([
             ("presetId", preset_id.clone()),
             ("fileId", file_id.clone()),
         ])))?;
@@ -212,7 +205,7 @@ impl Group {
     }
 
     pub fn to_json(&self) -> Json {
-        Json::Obj(entries([
+        Json::Obj(object([
             ("presetId", Json::Num(self.preset_id)),
             ("fileId", Json::Num(self.file_id)),
             ("colorSettings", self.color.to_json()),
@@ -222,8 +215,8 @@ impl Group {
         ]))
     }
 
-    pub fn settings_json(&self) -> String {
-        Json::Obj(entries([
+    pub(crate) fn settings_json(&self) -> String {
+        Json::Obj(object([
             ("colorSettings", self.color.to_json()),
             ("tweaks", self.tweaks.to_json()),
             ("ignoreSmoothing", Json::Bool(self.ignore_smoothing)),
@@ -233,7 +226,7 @@ impl Group {
     }
 
     pub(crate) fn compact(&self) -> Json {
-        let mut out = entries([
+        let mut out = object([
             ("presetId", Json::Num(self.preset_id)),
             ("fileId", Json::Num(self.file_id)),
         ]);
@@ -264,7 +257,7 @@ impl Group {
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Setup {
-    pub lists: [Vec<Group>; LIST_COUNT],
+    pub lists: Box<[Vec<Group>; LIST_COUNT]>,
 }
 
 impl Setup {
@@ -293,13 +286,13 @@ impl Setup {
     pub fn to_json(&self) -> Json {
         let equipped = LISTS
             .iter()
-            .zip(&self.lists)
+            .zip(self.lists.iter())
             .map(|(list, groups)| {
                 let groups = groups.iter().map(Group::to_json).collect();
                 (list.key.to_owned(), Json::Arr(groups))
             })
             .collect();
-        Json::Obj(entries([
+        Json::Obj(object([
             ("version", Json::Num(VERSION)),
             ("equipped", Json::Obj(equipped)),
         ]))
@@ -348,7 +341,7 @@ impl Setup {
 
     pub fn without_presets(&self, ids: &[f64]) -> Setup {
         let mut out = self.clone();
-        for groups in &mut out.lists {
+        for groups in out.lists.iter_mut() {
             groups.retain(|group| !ids.contains(&group.preset_id));
         }
         out
@@ -374,7 +367,7 @@ pub fn normalize_record(record: &Json) -> Option<Json> {
         .filter_map(|file| {
             let file_id = id_of(file.get("id"))?;
             let root = number_or(file.get("rootType"), f64::NAN);
-            let mut out = entries([("id", Json::Num(file_id))]);
+            let mut out = object([("id", Json::Num(file_id))]);
             copy(&mut out, file, "name");
             let known_root = category_of_root(Some(&Json::Num(root))).is_some();
             out.push((
@@ -389,7 +382,7 @@ pub fn normalize_record(record: &Json) -> Option<Json> {
             Some(Json::Obj(out))
         })
         .collect();
-    let mut out = entries([("id", Json::Num(preset_id))]);
+    let mut out = object([("id", Json::Num(preset_id))]);
     copy(&mut out, record, "name");
     copy(&mut out, record, "author");
     out.push(("files".to_owned(), Json::Arr(files)));

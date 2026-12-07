@@ -7,8 +7,8 @@ import {initSync as initTarf} from '../site/src/app/pkg-tarf/bsr_tarf_web.js';
 // ta-live.ts runs on the live package, its packets on the TARF package (the page fetches both)
 initLive({module: await readFile(new URL('../site/src/app/pkg-live/bsr_live_web_bg.wasm', import.meta.url))});
 initTarf({module: await readFile(new URL('../site/src/app/pkg-tarf/bsr_tarf_web_bg.wasm', import.meta.url))});
-const {taSocketUrl} = await import('../site/src/app/ta-live.ts');
-const {decodeTaPacket} = await import('../site/src/app/tarf-shell.ts');
+const {taSocketUrl} = await import('../site/src/app/live/ta-live.ts');
+const {decodeTaPacket} = await import('../site/src/app/live/tarf-shell.ts');
 
 const [player, base, capture] = process.argv.slice(2);
 if (!player) throw new Error('Supply an actively streaming TA player ID');

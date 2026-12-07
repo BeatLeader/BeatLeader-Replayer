@@ -1,6 +1,6 @@
 [package]
 name = "bsr-hsvedit-web"
-description = "The Hit scores editor for the browser (bsr-shell-hud's hsvedit): a wasm module the page loads when the editor first shows (site/src/app/hsv-edit.ts)"
+description = "The Hit scores editor for the browser (bsr-shell-hud's hsvedit): a wasm module the page loads when the editor first shows (site/src/app/hud/hsv-edit.ts)"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

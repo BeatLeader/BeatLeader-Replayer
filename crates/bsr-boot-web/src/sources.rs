@@ -1,9 +1,6 @@
-//! site/src/app/net.ts's host rules and loader.ts's helpers.
-
 use bsr_shell_core::sources;
 use wasm_bindgen::prelude::*;
 
-/// `site_host`: the page's location.host.
 #[wasm_bindgen]
 pub fn api_url(site_host: &str) -> String {
     sources::api_url(site_host).to_owned()
@@ -19,7 +16,6 @@ pub fn normalize_link(file: &str, api: &str) -> String {
     sources::normalize_link(file, api)
 }
 
-/// A game-derived data file on BeatLeader's CDN.
 #[wasm_bindgen]
 pub fn data_url(name: &str) -> String {
     sources::data_url(name)
@@ -35,7 +31,6 @@ pub fn vivify_repository_info(crc: u32) -> String {
     sources::vivify_repository_info(crc)
 }
 
-/// `mode` / `difficulty`: as the page's template strings write them.
 #[wasm_bindgen]
 pub fn map_folder_difficulty_path(mode: &str, difficulty: &str) -> String {
     sources::map_folder_difficulty_path(mode, difficulty)

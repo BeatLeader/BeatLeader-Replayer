@@ -1,4 +1,4 @@
-//! volume against tests/fixtures/js-volume.json (frozen in tools/shell-fixtures.mjs): what site/src/app/volume.ts and
+//! volume against tests/fixtures/js-volume.json (frozen in tools/shell-fixtures.mjs): what site/src/app/audio/volume.ts and
 //! the chrome's volume state computed before the page ran it through the boot package.
 
 use bsr_shell_core::json::{self, Json};

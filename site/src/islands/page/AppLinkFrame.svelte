@@ -1,7 +1,16 @@
 <script lang="ts">
-	import type {PageView} from './page-view.svelte.ts';
+  import type { PageView } from "./page-view.svelte.ts";
 
-	let {view}: {view: PageView} = $props();
+  interface Props {
+    view: PageView;
+  }
+
+  let { view }: Props = $props();
 </script>
 
-<iframe id="appLinkFrame" title="Open in the app" style="display: none" bind:this={view.appFrame}></iframe>
+<iframe
+  id="appLinkFrame"
+  title="Open in the app"
+  style="display: none"
+  bind:this={view.appFrame}
+></iframe>

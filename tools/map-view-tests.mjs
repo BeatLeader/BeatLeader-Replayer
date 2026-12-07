@@ -1,4 +1,4 @@
-// Tests of the map viewer's pure parts: site/src/app/map-view.ts (crates/bsr-shell-play's mapview in the engine package),
+// Tests of the map viewer's pure parts: site/src/app/map-view/map-view.ts (crates/bsr-shell-play's mapview in the engine package),
 // spectrum.ts / spectrum-worker.ts, and My maps' maps-library.ts (crates/bsr-shell-library's mapsfolder in pkg-library),
 // local-watch.ts and customlevels.ts's one-time pick.
 //   node tools/map-view-tests.mjs [modules dir]   (default site/src/app/; its pkg and pkg-library must be built)
@@ -12,7 +12,7 @@ const load = name => import(pathToFileURL(path.join(WEB, name)).href);
 for (const [pkg, glue, wasm] of [['pkg', 'bsr_web.js', 'bsr_web_bg.wasm'], ['pkg-library', 'bsr_library_web.js', 'bsr_library_web_bg.wasm']]) {
 	(await load(`${pkg}/${glue}`)).initSync({module: fs.readFileSync(path.join(WEB, pkg, wasm))});
 }
-const m = await load('map-view.ts');
+const m = await load('map-view/map-view.ts');
 
 let passed = 0;
 let failed = 0;
@@ -131,8 +131,8 @@ eq('short names whole', P([{x: 0, width: 19}, {x: 10, width: 19}, {x: 24, width:
 eq('nothing at all', P([], 200), []);
 
 // the spectrogram
-await load('spectrum.ts');
-const sw = await load('spectrum-worker.ts');
+await load('map-view/spectrum.ts');
+const sw = await load('map-view/spectrum-worker.ts');
 const h = sw.halve(new Float32Array([1, 3, 5, 7, 9]), 48000);
 eq('halve', [Array.from(h.pcm), h.rate], [[2, 6], 24000]);
 eq('halve low rate keeps', sw.halve(new Float32Array([1, 2]), 22050).rate, 22050);
@@ -155,7 +155,7 @@ eq('halve low rate keeps', sw.halve(new Float32Array([1, 2]), 22050).rate, 22050
 {
 	// The streamed copy's parts: one picture of the whole song once the copy says its file is decoded (`complete`),
 	// never earlier (a zip's song entry has no length known ahead).
-	const spec = await load('spectrum.ts');
+	const spec = await load('map-view/spectrum.ts');
 	const rate = 48000;
 	const parts = [4.49, 3, 6, 12, 191.07].map(s => new Float32Array(Math.round(s * rate)).fill(0.25));
 	const posted = [];
@@ -211,9 +211,9 @@ eq('halve low rate keeps', sw.halve(new Float32Array([1, 2]), 22050).rate, 22050
 }
 
 // the local maps folder
-const mf = await load('maps-library.ts');
-const {watchNames} = await load('local-watch.ts');
-const {virtualTree} = await load('customlevels.ts');
+const mf = await load('library/maps-library.ts');
+const {watchNames} = await load('library/local-watch.ts');
+const {virtualTree} = await load('library/custom-levels.ts');
 eq('folder: a map', mf.classifyFolder('My Map', ['Info.dat', 'song.egg']), 'map');
 eq('folder: a map, lower case info', mf.classifyFolder('x', ['info.dat']), 'map');
 eq('folder: the game', mf.classifyFolder('Beat Saber', ['Beat Saber_Data', 'Beat Saber.exe']), 'game');

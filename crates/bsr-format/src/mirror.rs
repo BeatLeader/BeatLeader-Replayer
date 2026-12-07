@@ -1,9 +1,6 @@
-//! BeatLeader's map folder mirror: where it keeps the files a played difficulty needs.
-
 use crate::package::{MapFiles, NeededFiles};
 use crate::zip::ZipEntry;
 
-/// The characteristic and difficulty names in the mirror's casing.
 const CHARACTERISTICS: [&str; 8] = [
     "Standard",
     "OneSaber",
@@ -16,7 +13,6 @@ const CHARACTERISTICS: [&str; 8] = [
 ];
 const DIFFICULTIES: [&str; 5] = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"];
 
-/// A file as the info names it and its path in the map's folder.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct MirrorFile {
     pub name: String,
@@ -52,7 +48,6 @@ pub fn files(needed: &NeededFiles) -> Vec<MirrorFile> {
     out
 }
 
-/// [`files`] for a map folder's info.dat; None when the bytes are no info or the difficulty isn't in it.
 pub fn info_files(info: &[u8], characteristic: &str, difficulty: &str) -> Option<Vec<MirrorFile>> {
     let mut map = MapFiles::new();
     map.insert(ZipEntry {

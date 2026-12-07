@@ -34,7 +34,7 @@ COPY --from=build /src/web ./web
 COPY site ./site
 COPY --from=build /src/site/src/app ./site/src/app
 COPY shared ./shared
-COPY docker/runtime.ts ./site/src/app/runtime.ts
+COPY docker/runtime.ts ./site/src/app/net/runtime.ts
 RUN cd site && BSR_STATIC=1 npm run build
 
 FROM nginx:stable-alpine AS runtime

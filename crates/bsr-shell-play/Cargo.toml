@@ -1,6 +1,6 @@
 [package]
 name = "bsr-shell-play"
-description = "The page's playback logic (ports of web/*.js): settings changes, the camera, a map's settings, the map view, the song clock, hit sounds, Cinema, the custom models' states and texts"
+description = "The viewer's playback logic, for the page and the app: settings changes, the camera, a map's settings, the map view, the song clock, hit sounds, Cinema, the custom models' states and texts"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

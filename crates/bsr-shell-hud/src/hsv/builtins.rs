@@ -91,7 +91,7 @@ pub fn hsv_default_config() -> Config {
 }
 
 /// HsvConfigModel.Vanilla (3.7.4).
-pub fn hsv_vanilla_config() -> Config {
+pub(crate) fn hsv_vanilla_config() -> Config {
     Config {
         judgments: Some(vec![
             judgment(104.0, "%C%s", WHITE, false),

@@ -88,7 +88,7 @@ fn alias(key: &str) -> Option<&'static str> {
 }
 
 pub fn load_of(params: &Params) -> Option<Load> {
-    // query.js: `params.get(k) || params.get(alias)`, so only an empty value (not a blank one) falls back
+    // `params.get(key) || params.get(alias)`: only an empty value (not a blank one) falls back
     let get = |key: &str| {
         params
             .get(key)

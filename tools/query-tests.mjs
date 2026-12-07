@@ -1,13 +1,13 @@
-// Tests of site/src/app/query.ts: the start page's Replays / Maps fields, the page's own URL forms, the preview's
+// Tests of site/src/app/load/query.ts: the start page's Replays / Maps fields, the page's own URL forms, the preview's
 // difficulty pick and the view a URL asks for.
-//   node tools/query-tests.mjs [path to a query.ts]   (default site/src/app/query.ts)
+//   node tools/query-tests.mjs [path to a query.ts]   (default site/src/app/load/query.ts)
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {bootFrom} from './boot-pkg.mjs';
+import {appFolderOf, bootFrom} from './boot-pkg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
-const file = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src', 'app', 'query.ts'));
-bootFrom(path.dirname(file));
+const file = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src', 'app', 'load', 'query.ts'));
+bootFrom(appFolderOf(file));
 const q = await import(pathToFileURL(file).href);
 
 let passed = 0;

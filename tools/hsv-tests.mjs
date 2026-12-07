@@ -1,5 +1,5 @@
-// Tests of site/src/app/hsv-config.ts (HitScoreVisualizer configs, over the engine package site/src/app/pkg), the
-// engine's TmpText (TextMesh Pro's rich text layout, the editor's previews) and site/src/app/hsv-edit.ts (the visual
+// Tests of site/src/app/hud/hsv-config.ts (HitScoreVisualizer configs, over the engine package site/src/app/pkg), the
+// engine's TmpText (TextMesh Pro's rich text layout, the editor's previews) and site/src/app/hud/hsv-edit.ts (the visual
 // editor's generators, over the package site/src/app/pkg-hsvedit), against configs from the HitScoreVisualizer repository
 // (github.com/ErisApps/HitScoreVisualizer, MIT, (c) 2020 Eris: Config-Documentation.md's example, the changelog's
 // snippets, HsvConfigModel.Default / .Vanilla) and hand-made edge cases. Build both packages first (README).
@@ -8,7 +8,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath} from 'node:url';
 import {TmpText, initSync} from '../site/src/app/pkg/bsr_web.js';
-import * as hsv from '../site/src/app/hsv-config.ts';
+import * as hsv from '../site/src/app/hud/hsv-config.ts';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const APP = path.join(HERE, '..', 'site', 'src', 'app');
@@ -16,7 +16,7 @@ const APP = path.join(HERE, '..', 'site', 'src', 'app');
 initSync({module: fs.readFileSync(path.join(APP, 'pkg', 'bsr_web_bg.wasm'))});
 const editGlue = await import('../site/src/app/pkg-hsvedit/bsr_hsvedit_web.js');
 editGlue.initSync({module: fs.readFileSync(path.join(APP, 'pkg-hsvedit', 'bsr_hsvedit_web_bg.wasm'))});
-const B = await import('../site/src/app/hsv-edit.ts');
+const B = await import('../site/src/app/hud/hsv-edit.ts');
 let passed = 0;
 let failed = 0;
 function check(name, ok, detail = '') {
@@ -449,8 +449,8 @@ const cut = (before, center, after, extra = {}) => ({gameplay: 'normal', before,
 		for (const m of text.matchAll(/^\s*(?:import|export)\b(?!\s+type\b)[^'"();]*?\bfrom\s*['"](\.[^'"]+)['"]|^\s*import\s*['"](\.[^'"]+)['"]/gm)) visit(path.posix.join(path.posix.dirname(file), m[1] || m[2]));
 	};
 	['boot.ts', 'early.ts', 'main.ts'].forEach(visit);
-	eq('the startup graph holds the configs', ['hit-score-configs.svelte.ts', 'hsv-config.ts'].map(f => graph.has(f)), [true, true]);
-	eq('the startup graph leaves the editor out', [...graph].filter(f => f === 'hsv-edit.ts' || f.startsWith('pkg-hsvedit/') || f.includes('hitscores/editor/')), []);
+	eq('the startup graph holds the configs', ['hud/hit-score-configs.svelte.ts', 'hud/hsv-config.ts'].map(f => graph.has(f)), [true, true]);
+	eq('the startup graph leaves the editor out', [...graph].filter(f => f === 'hud/hsv-edit.ts' || f.startsWith('pkg-hsvedit/') || f.includes('hitscores/editor/')), []);
 }
 
 console.log(`${passed} passed, ${failed} failed`);

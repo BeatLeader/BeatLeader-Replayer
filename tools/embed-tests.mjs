@@ -3,8 +3,8 @@ import './boot-pkg.mjs';
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
-import {EmbedControl, fetchConfig, validateConfig, validateSettings, validateTransport} from '../site/src/app/embed.ts';
-import {Settings, defaults} from '../site/src/app/settings.ts';
+import {EmbedControl, fetchConfig, validateConfig, validateSettings, validateTransport} from '../site/src/app/embed/embed.ts';
+import {Settings, defaults} from '../site/src/app/settings/settings.ts';
 for (const name of ['tarf', 'map-pool']) {
 	const config = JSON.parse(await readFile(new URL(`../web/examples/${name}.json`, import.meta.url), 'utf8'));
 	assert.equal(validateConfig(config, 'https://viewer.example/examples/config.json').version, 1);

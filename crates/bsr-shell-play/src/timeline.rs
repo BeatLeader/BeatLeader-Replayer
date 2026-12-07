@@ -27,11 +27,14 @@ pub fn buffered(frames: Option<f64>, song: Option<f64>, duration: f64) -> Option
         return None;
     }
     let mut parts = Vec::new();
-    if let Some(f) = frames {
-        parts.push(format!("replay frames to {}", format_seconds(f, false)));
+    if let Some(frames) = frames {
+        parts.push(format!(
+            "replay frames to {}",
+            format_seconds(frames, false)
+        ));
     }
-    if let Some(s) = song {
-        parts.push(format!("song decoded to {}", format_seconds(s, false)));
+    if let Some(song) = song {
+        parts.push(format!("song decoded to {}", format_seconds(song, false)));
     }
     let reach = js_min(
         js_min(
@@ -55,7 +58,7 @@ pub fn bookmark_title(name: &str, beat: f64, time: f64) -> String {
 
 /// Where the wheel over the timeline or the scene seeks to; Shift + wheel comes as a horizontal scroll in some browsers
 /// (Chrome on Windows).
-pub fn wheel_seek_time(t: f64, delta_y: f64, delta_x: f64, shift: bool, speed: f64) -> f64 {
+pub fn wheel_seek_time(time: f64, delta_y: f64, delta_x: f64, shift: bool, speed: f64) -> f64 {
     let delta = if delta_y != 0.0 && !delta_y.is_nan() {
         delta_y
     } else if shift {
@@ -63,7 +66,7 @@ pub fn wheel_seek_time(t: f64, delta_y: f64, delta_x: f64, shift: bool, speed: f
     } else {
         0.0
     };
-    t - (delta / if shift { 4000.0 } else { 356.0 }) * js_max(speed, 0.01)
+    time - (delta / if shift { 4000.0 } else { 356.0 }) * js_max(speed, 0.01)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -208,14 +211,14 @@ impl TimelineData {
             .and_then(Json::as_array)
             .unwrap_or_default()
             .iter()
-            .filter_map(|m| {
-                let kind = m.get("type")?.as_str()?.parse().ok()?;
+            .filter_map(|marker| {
+                let kind = marker.get("type")?.as_str()?.parse().ok()?;
                 Some(Marker {
                     kind,
-                    time: number(m.get("time")),
-                    accuracy: number(m.get("accuracy")),
-                    duration: m.get("duration").and_then(Json::as_f64),
-                    count: m.get("count").and_then(Json::as_f64),
+                    time: number(marker.get("time")),
+                    accuracy: number(marker.get("accuracy")),
+                    duration: marker.get("duration").and_then(Json::as_f64),
+                    count: marker.get("count").and_then(Json::as_f64),
                 })
             })
             .collect();
@@ -227,12 +230,12 @@ impl TimelineData {
         })
     }
 
-    /// The first note after `t` (the hover label's next note).
-    pub fn next_note(&self, t: f64) -> Option<usize> {
+    /// The first note after `time` (the hover label's next note).
+    pub fn next_note(&self, time: f64) -> Option<usize> {
         let (mut lo, mut hi) = (0, self.notes.len());
         while lo < hi {
             let mid = (lo + hi) >> 1;
-            if self.notes[mid][0] > t {
+            if self.notes[mid][0] > time {
                 hi = mid;
             } else {
                 lo = mid + 1;
@@ -273,11 +276,11 @@ pub fn grid_lines(range: [f64; 2]) -> Vec<(f64, String)> {
     let [lo, hi] = range;
     let step = grid_step(hi - lo);
     let mut lines = Vec::new();
-    let mut v = (lo / step).ceil() * step;
-    while v <= hi + 1e-6 {
+    let mut accuracy = (lo / step).ceil() * step;
+    while accuracy <= hi + 1e-6 {
         let digits = if step < 1.0 { 1 } else { 0 };
-        lines.push((v, format!("{}%", js_to_fixed(v, digits))));
-        v += step;
+        lines.push((accuracy, format!("{}%", js_to_fixed(accuracy, digits))));
+        accuracy += step;
     }
     lines
 }

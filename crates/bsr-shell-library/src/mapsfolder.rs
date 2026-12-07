@@ -2,8 +2,8 @@ use bsr_shell_core::json::{self, Json};
 use bsr_shell_core::number::{is_js_whitespace, js_trim};
 
 use crate::js::{is_truthy, text_or_empty, truthy_text};
+use crate::playlist::DEFAULT_CHARACTERISTIC;
 
-const DEFAULT_CHARACTERISTIC: &str = "Standard";
 const DIFFICULTY_ORDER: [&str; 5] = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"];
 const MINUTE: f64 = 60.0;
 const HOUR: f64 = 3600.0;

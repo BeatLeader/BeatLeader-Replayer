@@ -319,7 +319,7 @@ fn skip_as_extras_ts() {
                         skip.read_map(duration, &span);
                     }
                     let frame = SkipFrame {
-                        t: f(get(step, "t")),
+                        time: f(get(step, "t")),
                         playing,
                         auto_intro: auto.0,
                         auto_outro: auto.1,

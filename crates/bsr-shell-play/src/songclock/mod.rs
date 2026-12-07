@@ -1,12 +1,14 @@
 //! The song's clock: the start / seek / rate state machine over its two voices, the song time on the mixer's clock and
-//! back (site/src/app/song.ts through crates/bsr-web, crates/bsr-app's audio). `ctx`: the mixer's clock (stopped while
-//! suspended); `now`: the frame clock (s). Float ops keep song.js's order. On the page the stretched voice is the song's
-//! `<audio>` element ([`SongClock::for_page`], its part in page.rs): song.ts gives the element's and the context's
-//! state before each call ([`SongClock::observe`]) and runs the [`Command::Page`] commands.
+//! back. `context_time`: the mixer's clock (stopped while suspended); `now`: the frame clock (s). On the page the
+//! stretched voice is the song's `<audio>` element ([`SongClock::for_page`]): the page gives the element's and the
+//! context's state before each call ([`SongClock::observe`]) and runs the [`Command::Page`] commands.
 
+mod command;
 mod page;
+mod rate;
 
-use self::page::{is_whole, Page};
+pub use self::command::{Command, PageCommand, Voice};
+use self::page::Page;
 pub use self::page::{Browser, CheckFailure, CheckRecord, Element, Measured, Observed, Quirks};
 
 pub const MAX_CLOCK_LEAD: f64 = 0.1;
@@ -14,77 +16,6 @@ const BUFFER_START_AHEAD: f64 = 0.04;
 const DEFAULT_THRESHOLD: f64 = 0.1;
 const MIN_SPEED: f64 = 0.01;
 const SAME_READING: f64 = 1e-6;
-
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Voice {
-    /// Pitch kept, at max(rate, threshold).
-    Stretched,
-    Resampled,
-}
-
-impl Voice {
-    fn start_at(self, ctx: f64) -> f64 {
-        // As the element: starts at once, the mixer skipping ahead by its lateness.
-        ctx + if self == Voice::Stretched {
-            0.0
-        } else {
-            BUFFER_START_AHEAD
-        }
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub enum Command {
-    Start {
-        voice: Voice,
-        when: f64,
-        offset: f64,
-        rate: f64,
-    },
-    Stop,
-    Rate(f64),
-    Suspend,
-    Resume,
-    Page(PageCommand),
-}
-
-/// The page's: its `<audio>` element and the copy's nodes.
-#[derive(Clone, Debug, PartialEq)]
-pub enum PageCommand {
-    /// The copy's AudioBufferSourceNode gives way to a new one at `when` (Chrome interpolates a fractional read position
-    /// left by another rate on every sample: a low-pass until the next start).
-    Renew {
-        when: f64,
-        offset: f64,
-        rate: f64,
-    },
-    /// The element seeks to `t` (song.ts may reload it first).
-    Seek(f64),
-    /// The element's currentTime is set to `t`.
-    SetTime(f64),
-    /// The element's playbackRate.
-    Rate(f64),
-    Play,
-    PlayIfPaused,
-    Pause,
-    /// The element is at `position` where the song is at `expected`: it is sent there (a Seek follows).
-    Recovered {
-        position: f64,
-        expected: f64,
-    },
-    /// The copy is wanted but not ready: [`SongClock::copy_settled`] once its decode settled.
-    AwaitCopy,
-    /// A capture of `length` samples of what Web Audio receives from the element: [`SongClock::check_window`].
-    Check {
-        length: u32,
-    },
-    /// The media session's position.
-    Session {
-        position: f64,
-    },
-    /// The copy decodes from `t` first.
-    Want(f64),
-}
 
 #[derive(Clone, Debug)]
 pub struct SongClock {
@@ -333,7 +264,7 @@ impl SongClock {
         }
     }
 
-    pub fn start(&mut self, time: f64, ctx: f64, now: f64) {
+    pub fn start(&mut self, time: f64, context_time: f64, now: f64) {
         self.stop_voice();
         self.source = None;
         self.page_command(PageCommand::Pause);
@@ -355,7 +286,7 @@ impl SongClock {
             self.song_start_time = None;
             return;
         };
-        let start_at = voice.start_at(ctx);
+        let start_at = voice.start_at(context_time);
         self.song_start_time = Some((start_at * self.speed - time) / self.speed_floor());
         self.start_voice(voice, start_at, time);
         // held before the element's seek: a clock read in between must not take its old position
@@ -370,12 +301,12 @@ impl SongClock {
         }
     }
 
-    pub fn pause(&mut self, ctx: f64, now: f64) {
+    pub fn pause(&mut self, context_time: f64, now: f64) {
         if !self.playing {
             return;
         }
         if self.source.is_none() {
-            self.held_time = self.current_time(ctx, now);
+            self.held_time = self.current_time(context_time, now);
             self.playing = false;
             return;
         }
@@ -385,13 +316,13 @@ impl SongClock {
     }
 
     /// A seek or a voice change made while paused starts the voice there.
-    pub fn resume(&mut self, ctx: f64, now: f64) {
+    pub fn resume(&mut self, context_time: f64, now: f64) {
         if self.playing {
             return;
         }
         if self.pending_seek.is_some() || self.source.is_none() {
             let time = self.pending_seek.unwrap_or(self.held_time);
-            self.start(time, ctx, now);
+            self.start(time, context_time, now);
             return;
         }
         self.resume_context();
@@ -399,10 +330,10 @@ impl SongClock {
         self.page_command(PageCommand::Play);
     }
 
-    pub fn seek(&mut self, time: f64, ctx: f64, now: f64) {
+    pub fn seek(&mut self, time: f64, context_time: f64, now: f64) {
         let time = time.max(0.0);
         if self.playing {
-            self.start(time, ctx, now);
+            self.start(time, context_time, now);
         } else {
             self.pending_seek = Some(time);
             self.held_time = time;
@@ -430,132 +361,8 @@ impl SongClock {
         self.commands.push(Command::Resume);
     }
 
-    /// Re-picks the voice at once; while paused the new voice starts at the resume (the pending seek).
-    pub fn set_pitch_compensation(&mut self, enabled: bool, threshold: f64, ctx: f64, now: f64) {
-        self.pitch_enabled = enabled;
-        self.threshold = if threshold.is_finite() && threshold > 0.0 {
-            threshold
-        } else {
-            DEFAULT_THRESHOLD
-        };
-        let speed = self.speed;
-        self.set_speed(speed, ctx, now);
-    }
-
-    pub fn set_speed(&mut self, rate: f64, ctx: f64, now: f64) {
-        if self
-            .page
-            .as_ref()
-            .is_some_and(|page| page.quirks.zero_rate_suspends)
-        {
-            if rate == 0.0 {
-                self.zeroed = true;
-                self.suspend_context();
-            } else if self.zeroed {
-                self.zeroed = false;
-                self.suspended = false;
-                if self.playing {
-                    self.resume_context();
-                }
-            }
-        }
-        if !self.playing {
-            // Paused: the pending seek makes resume start the newly picked voice (a copy not decoded yet is awaited).
-            let time = self.current_time(ctx, now);
-            let previous = self.speed;
-            self.speed = rate;
-            if self.source.is_some() {
-                if self.picks_media() != self.is_media_source() {
-                    if self.pending_seek.is_none() {
-                        self.pending_seek = Some(time);
-                    }
-                } else {
-                    self.commands.push(Command::Rate(rate));
-                    if !self.is_media_source() {
-                        // back at a whole rate: a new voice from the resume (PageCommand::Renew)
-                        if self.renews(rate, previous) && self.pending_seek.is_none() {
-                            self.pending_seek = Some(time);
-                        }
-                    } else if self.page.is_some() && self.wants_buffer_source() && !self.copy_ready
-                    {
-                        self.await_copy();
-                    }
-                }
-                if self.page.is_some() {
-                    self.page_command(PageCommand::Rate(self.element_rate()));
-                    self.hold_media_sync(now);
-                }
-            }
-            return;
-        }
-        if self.source.is_none() {
-            let time = self.current_time(ctx, now);
-            self.speed = rate;
-            self.silent_start = now - time / rate.max(MIN_SPEED);
-            return;
-        }
-        // Called for its side effect: brings the clock state to now.
-        self.current_time(ctx, now);
-        self.set_playback_rate(rate, ctx, now);
-    }
-
-    fn set_playback_rate(&mut self, rate: f64, ctx: f64, now: f64) {
-        let rate_changed = rate != self.speed;
-        let previous = self.speed;
-        if let Some(last_ctx) = truthy(self.last_context_time) {
-            if ctx > last_ctx {
-                // JS null + x = x.
-                self.last_current_time =
-                    Some(self.last_current_time.unwrap_or(0.0) + (ctx - last_ctx) * self.speed);
-                self.last_context_time = Some(ctx);
-                self.last_frame_now = Some(now);
-            }
-        }
-        self.speed = rate;
-        let new_source = self.activate_source();
-        if let Some(voice) = new_source.filter(|voice| Some(*voice) != self.source) {
-            self.stop_voice();
-            self.source = Some(voice);
-            let start_at = voice.start_at(ctx);
-            let position =
-                (truthy(self.last_current_time).unwrap_or(0.0) + (start_at - ctx) * rate).max(0.0);
-            self.start_voice(voice, start_at, position);
-            if self.page.is_some() {
-                if self.media_voice() {
-                    self.hold_seek(position, now);
-                }
-                self.set_element_time(position);
-                self.reset_media_sync(now);
-            }
-        } else if rate_changed {
-            self.commands.push(Command::Rate(rate));
-            self.hold_media_sync(now);
-            if self.source == Some(Voice::Resampled) && self.renews(rate, previous) {
-                let start_at = ctx + BUFFER_START_AHEAD;
-                let offset = (truthy(self.last_current_time).unwrap_or(0.0)
-                    + (start_at - ctx) * rate)
-                    .max(0.0);
-                self.page_command(PageCommand::Renew {
-                    when: start_at,
-                    offset,
-                    rate,
-                });
-            }
-        }
-        self.page_command(PageCommand::Rate(self.element_rate()));
-    }
-
-    /// The copy's voice is an AudioBufferSourceNode coming back to a whole rate.
-    fn renews(&self, rate: f64, previous: f64) -> bool {
-        self.page
-            .as_ref()
-            .is_some_and(|page| page.observed.copy_renews)
-            && is_whole(rate)
-            && !is_whole(previous)
-    }
-
     /// The song time now, without the sound delay.
-    pub fn current_time(&mut self, ctx: f64, now: f64) -> f64 {
+    pub fn current_time(&mut self, context_time: f64, now: f64) -> f64 {
         if !self.playing {
             if let Some(time) = self.pending_seek {
                 return time;
@@ -571,15 +378,15 @@ impl SongClock {
             return self.held_time;
         };
         let last_current_time = self.last_current_time;
-        let mut current = ctx;
+        let mut current = context_time;
         let frame_delta = self
             .last_frame_now
             .map_or(0.0, |last_now| (now - last_now).max(0.0));
         let clock_moving = self.is_clock_moving(current);
         // The context clock moves in render quanta; between updates the frame time carries it on.
-        if let Some(last_ctx) = truthy(self.last_context_time) {
-            if current - last_ctx < SAME_READING {
-                current = (last_ctx + if clock_moving { frame_delta } else { 0.0 })
+        if let Some(previous_context_time) = truthy(self.last_context_time) {
+            if current - previous_context_time < SAME_READING {
+                current = (previous_context_time + if clock_moving { frame_delta } else { 0.0 })
                     .min(current + MAX_CLOCK_LEAD);
             }
         }
@@ -620,7 +427,7 @@ impl SongClock {
 
     /// The song's position while held: the element's while it starts, seeks, buffers or was stopped (`expected`: where
     /// the clock has the song now), a stalled copy's stall position, a resumed copy's line.
-    fn stream_position(&mut self, ctx: f64, expected: f64, now: f64) -> Option<f64> {
+    fn stream_position(&mut self, context_time: f64, expected: f64, now: f64) -> Option<f64> {
         if !self.playing || self.source.is_none() {
             return None;
         }
@@ -631,7 +438,7 @@ impl SongClock {
             return Some(at);
         }
         let (position, time) = self.resume.take()?;
-        Some(position + (ctx - time).max(0.0) * self.speed)
+        Some(position + (context_time - time).max(0.0) * self.speed)
     }
 
     /// The context time at which the music reaches song time `time` as the clock runs now, the element's pending
@@ -645,7 +452,7 @@ impl SongClock {
         {
             return None;
         }
-        let last_ctx = self.last_context_time?;
+        let previous_context_time = self.last_context_time?;
         if self.clock_held() {
             return None;
         }
@@ -654,16 +461,16 @@ impl SongClock {
             Some(page) if self.is_media_source() => page.sync.pending,
             _ => 0.0,
         };
-        Some(last_ctx + page::slewed(advance, pending) / self.speed)
+        Some(previous_context_time + page::slewed(advance, pending) / self.speed)
     }
 
     /// Where the copy decodes first.
-    pub fn play_point(&mut self, ctx: f64, now: f64) -> f64 {
+    pub fn play_point(&mut self, context_time: f64, now: f64) -> f64 {
         if let Some(time) = self.pending_seek {
             return time;
         }
         if self.song_start_time.is_some() {
-            self.current_time(ctx, now)
+            self.current_time(context_time, now)
         } else {
             self.held_time
         }
@@ -671,7 +478,7 @@ impl SongClock {
 
     /// The page: the awaited copy's decode settled ([`PageCommand::AwaitCopy`]): the copy plays if it is still wanted
     /// (while paused from the resume).
-    pub fn copy_settled(&mut self, ctx: f64, now: f64) {
+    pub fn copy_settled(&mut self, context_time: f64, now: f64) {
         let Some(page) = &mut self.page else {
             return;
         };
@@ -681,9 +488,9 @@ impl SongClock {
         }
         if self.playing {
             let speed = self.speed;
-            self.set_speed(speed, ctx, now);
+            self.set_speed(speed, context_time, now);
         } else if self.pending_seek.is_none() {
-            self.pending_seek = Some(self.current_time(ctx, now));
+            self.pending_seek = Some(self.current_time(context_time, now));
         }
     }
 

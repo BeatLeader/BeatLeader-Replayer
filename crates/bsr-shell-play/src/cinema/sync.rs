@@ -60,7 +60,7 @@ pub enum Still {
 
 #[derive(Clone, Debug)]
 pub struct FrameIn {
-    pub t: f64,
+    pub time: f64,
     pub playing: bool,
     pub speed: f64,
     pub now: f64,
@@ -139,7 +139,7 @@ impl VideoSync {
                 placed = Some(aspect);
             }
         }
-        let target = video_time(config, input.t, input.user_ms, input.duration);
+        let target = video_time(config, input.time, input.user_ms, input.duration);
         let end = end_of(config, input.duration);
         let visible = target >= 0.0 && target < end;
         let want_frames = visible && self.aspect.is_some();

@@ -203,36 +203,39 @@ pub struct ChatMessage {
 }
 
 impl ChatMessage {
-    pub fn of(m: &Json) -> ChatMessage {
-        let present = |key: &str| m.get(key).filter(|v| v.truthy());
+    pub fn of(message: &Json) -> ChatMessage {
+        let present = |key: &str| message.get(key).filter(|v| v.truthy());
         ChatMessage {
-            id: m.get("id").cloned().unwrap_or(Json::Null),
-            order: to_number(m.get("seq")),
-            seq: number(m, "seq"),
-            song_time: number(m, "songTime"),
-            recording_id: m.get("recordingId").cloned().unwrap_or(Json::Null),
-            bot: m.get("kind").and_then(Json::as_str) == Some("bot"),
+            id: message.get("id").cloned().unwrap_or(Json::Null),
+            order: to_number(message.get("seq")),
+            seq: number(message, "seq"),
+            song_time: number(message, "songTime"),
+            recording_id: message.get("recordingId").cloned().unwrap_or(Json::Null),
+            bot: message.get("kind").and_then(Json::as_str) == Some("bot"),
             user: present("user").map(ChatUser::of),
-            text: text(m, "text"),
+            text: text(message, "text"),
             reply_to: present("replyTo").map(|r| ReplyTo {
                 user_id: text(r, "userId"),
                 user_name: text(r, "userName"),
                 text: text(r, "text"),
             }),
-            mentions: m.get("mentions").and_then(Json::as_array).map(|ranges| {
-                ranges
-                    .iter()
-                    .map(|r| {
-                        let (start, end) = range_ends(r);
-                        MentionRange {
-                            user_id: r.get("userId").and_then(Json::as_str).map(str::to_owned),
-                            start,
-                            end,
-                        }
-                    })
-                    .collect()
-            }),
-            emotes: list(m, "emotes")
+            mentions: message
+                .get("mentions")
+                .and_then(Json::as_array)
+                .map(|ranges| {
+                    ranges
+                        .iter()
+                        .map(|r| {
+                            let (start, end) = range_ends(r);
+                            MentionRange {
+                                user_id: r.get("userId").and_then(Json::as_str).map(str::to_owned),
+                                start,
+                                end,
+                            }
+                        })
+                        .collect()
+                }),
+            emotes: list(message, "emotes")
                 .iter()
                 .map(|r| {
                     let (start, end) = range_ends(r);
@@ -245,7 +248,7 @@ impl ChatMessage {
                 })
                 .collect(),
             command: present("command").is_some(),
-            raw: m.clone(),
+            raw: message.clone(),
         }
     }
 }
@@ -359,18 +362,18 @@ impl You {
     }
 }
 
-pub fn mentions_you(m: &ChatMessage, you: Option<&You>) -> bool {
+pub fn mentions_you(message: &ChatMessage, you: Option<&You>) -> bool {
     let Some(id) = you.and_then(|y| y.id.as_deref()) else {
         return false;
     };
-    match &m.mentions {
+    match &message.mentions {
         Some(ranges) => ranges.iter().any(|r| r.user_id.as_deref() == Some(id)),
-        None => parts::mentions_name(&m.text, you.and_then(|y| y.name.as_deref())),
+        None => parts::mentions_name(&message.text, you.and_then(|y| y.name.as_deref())),
     }
 }
 
 /// The bot's answers to the viewer's commands count too (PROTOCOL 2.1).
-pub fn replies_to_you(m: &ChatMessage, you: Option<&You>) -> bool {
+pub fn replies_to_you(message: &ChatMessage, you: Option<&You>) -> bool {
     let id = you.and_then(|y| y.id.as_deref());
-    id.is_some() && m.reply_to.as_ref().map(|r| r.user_id.as_str()) == id
+    id.is_some() && message.reply_to.as_ref().map(|r| r.user_id.as_str()) == id
 }

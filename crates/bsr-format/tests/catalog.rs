@@ -83,7 +83,6 @@ enum Chunking {
     Random,
 }
 
-/// Also whether the stream fell back to the central directory.
 fn stream_zip(data: &[u8], rng: &mut Rng, mode: Chunking) -> (Vec<ZipEntry>, bool) {
     let mut s = ZipStream::new();
     let mut out = Vec::new();
@@ -96,7 +95,6 @@ fn stream_zip(data: &[u8], rng: &mut Rng, mode: Chunking) -> (Vec<ZipEntry>, boo
     (out, buffered)
 }
 
-/// Also how many bytes had arrived when the info became available.
 fn stream_bsor(data: &[u8], rng: &mut Rng, mode: Chunking) -> (Replay, usize) {
     let mut s = BsorStream::new();
     let mut info_at = 0;
@@ -117,7 +115,10 @@ fn same_replay(a: &Replay, b: &Replay) -> bool {
 fn load_map(e: &CatalogEntry) -> Result<LoadedMap, String> {
     let data = std::fs::read(map_zip(e)).map_err(|err| format!("read zip: {err}"))?;
     let files = MapFiles::from_entries(read_zip(&data).map_err(|err| format!("zip: {err}"))?);
-    files.load(&e.characteristic, &e.difficulty).map_err(|err| err.to_string())?.ok_or_else(|| "incomplete".to_owned())
+    files
+        .load(&e.characteristic, &e.difficulty)
+        .map_err(|err| err.to_string())?
+        .ok_or_else(|| "incomplete".to_owned())
 }
 
 #[test]
@@ -129,7 +130,11 @@ fn catalog_maps_parse() {
     let mut slowest = (0.0f64, String::new(), 0usize);
     let mut seen = std::collections::BTreeSet::new();
     for e in &cat {
-        if !seen.insert((e.hash.clone(), e.characteristic.clone(), e.difficulty.clone())) {
+        if !seen.insert((
+            e.hash.clone(),
+            e.characteristic.clone(),
+            e.difficulty.clone(),
+        )) {
             continue;
         }
         let zip = match std::fs::read(map_zip(e)) {
@@ -145,9 +150,15 @@ fn catalog_maps_parse() {
         match files.load(&e.characteristic, &e.difficulty) {
             Ok(Some(m)) => {
                 let ms = t.elapsed().as_secs_f64() * 1000.0;
-                let size = files.resolve(&m.difficulty.beatmap_filename).map_or(0, |f| f.data.len());
+                let size = files
+                    .resolve(&m.difficulty.beatmap_filename)
+                    .map_or(0, |f| f.data.len());
                 if ms > slowest.0 {
-                    slowest = (ms, format!("{} {}", e.hash, m.difficulty.beatmap_filename), size);
+                    slowest = (
+                        ms,
+                        format!("{} {}", e.hash, m.difficulty.beatmap_filename),
+                        size,
+                    );
                 }
                 let fmt_major = e.map_format.split('.').next().unwrap_or("?").to_owned();
                 let expected = match fmt_major.as_str() {
@@ -158,17 +169,34 @@ fn catalog_maps_parse() {
                 assert_eq!(m.beatmap.version, expected, "{} version", e.hash);
                 if m.beatmap.version == MapVersion::V4 {
                     assert!(m.beatmap.audio_data.is_some(), "{} v4 audio data", e.hash);
-                    assert!(!m.beatmap.light_color_event_box_groups.is_empty() || !m.beatmap.basic_events.is_empty(), "{} v4 lightshow", e.hash);
+                    assert!(
+                        !m.beatmap.light_color_event_box_groups.is_empty()
+                            || !m.beatmap.basic_events.is_empty(),
+                        "{} v4 lightshow",
+                        e.hash
+                    );
                 }
                 assert!(!m.beatmap.notes.is_empty(), "{} has notes", e.hash);
-                *by_version.entry(format!("{:?}", m.beatmap.version)).or_insert(0) += 1;
+                *by_version
+                    .entry(format!("{:?}", m.beatmap.version))
+                    .or_insert(0) += 1;
             }
             Ok(None) => failures.push(format!("{} {}: incomplete", e.hash, e.difficulty)),
-            Err(err) => failures.push(format!("{} {} {}: {err}", e.hash, e.characteristic, e.difficulty)),
+            Err(err) => failures.push(format!(
+                "{} {} {}: {err}",
+                e.hash, e.characteristic, e.difficulty
+            )),
         }
     }
-    println!("maps parsed by version: {by_version:?}; slowest load {:.1} ms ({}, {} bytes)", slowest.0, slowest.1, slowest.2);
-    assert!(failures.is_empty(), "map failures:\n{}", failures.join("\n"));
+    println!(
+        "maps parsed by version: {by_version:?}; slowest load {:.1} ms ({}, {} bytes)",
+        slowest.0, slowest.1, slowest.2
+    );
+    assert!(
+        failures.is_empty(),
+        "map failures:\n{}",
+        failures.join("\n")
+    );
 }
 
 #[test]
@@ -187,8 +215,14 @@ fn catalog_all_difficulties_parse() {
             for d in &set.difficulties {
                 match files.load(&set.characteristic, &d.difficulty) {
                     Ok(Some(_)) => ok += 1,
-                    Ok(None) => failures.push(format!("{hash} {} {}: incomplete", set.characteristic, d.difficulty)),
-                    Err(err) => failures.push(format!("{hash} {} {}: {err}", set.characteristic, d.difficulty)),
+                    Ok(None) => failures.push(format!(
+                        "{hash} {} {}: incomplete",
+                        set.characteristic, d.difficulty
+                    )),
+                    Err(err) => failures.push(format!(
+                        "{hash} {} {}: {err}",
+                        set.characteristic, d.difficulty
+                    )),
                 }
             }
         }
@@ -216,28 +250,57 @@ fn catalog_replays_decode() {
                 continue;
             }
         };
-        if !r.info.hash.to_ascii_uppercase().contains(&e.hash.to_ascii_uppercase()) {
-            failures.push(format!("{}: hash {} != {}", e.replay_file, r.info.hash, e.hash));
+        if !r
+            .info
+            .hash
+            .to_ascii_uppercase()
+            .contains(&e.hash.to_ascii_uppercase())
+        {
+            failures.push(format!(
+                "{}: hash {} != {}",
+                e.replay_file, r.info.hash, e.hash
+            ));
         }
         if r.info.difficulty != e.difficulty {
-            failures.push(format!("{}: difficulty {} != {}", e.replay_file, r.info.difficulty, e.difficulty));
+            failures.push(format!(
+                "{}: difficulty {} != {}",
+                e.replay_file, r.info.difficulty, e.difficulty
+            ));
         }
-        let backwards = r.frames.windows(2).filter(|w| w[1].time < w[0].time).count();
+        let backwards = r
+            .frames
+            .windows(2)
+            .filter(|w| w[1].time < w[0].time)
+            .count();
         if backwards > 0 {
-            failures.push(format!("{}: {backwards} frames go back in time", e.replay_file));
+            failures.push(format!(
+                "{}: {backwards} frames go back in time",
+                e.replay_file
+            ));
         }
         if r.frames.is_empty() {
             failures.push(format!("{}: no frames", e.replay_file));
         }
-        let early = r.notes.iter().filter(|n| n.event_time + 1e-3 < n.spawn_time - 2.0).count();
+        let early = r
+            .notes
+            .iter()
+            .filter(|n| n.event_time + 1e-3 < n.spawn_time - 2.0)
+            .count();
         if early > 0 {
-            failures.push(format!("{}: {early} note events long before their note", e.replay_file));
+            failures.push(format!(
+                "{}: {early} note events long before their note",
+                e.replay_file
+            ));
         }
         for c in &r.custom_data {
             *custom_keys.entry(c.key.clone()).or_insert(0) += 1;
         }
         if r.custom_data("HeartBeatQuest").is_some() {
-            assert!(r.heart_beat().is_some(), "{}: HeartBeatQuest", e.replay_file);
+            assert!(
+                r.heart_beat().is_some(),
+                "{}: HeartBeatQuest",
+                e.replay_file
+            );
         }
         if r.custom_data("EyeTracking").is_some() {
             assert!(r.eye_tracking().is_some(), "{}: EyeTracking", e.replay_file);
@@ -256,7 +319,11 @@ fn catalog_replays_decode() {
         dropped_total,
         notes_total
     );
-    assert!(failures.is_empty(), "replay failures:\n{}", failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "replay failures:\n{}",
+        failures.join("\n")
+    );
 }
 
 struct NoteCheck {
@@ -275,7 +342,10 @@ fn check_notes(map: &Beatmap, info_bpm: f32, replay: &Replay) -> NoteCheck {
     }
     for c in map.chains.iter().filter(|c| !c.fake) {
         // BurstSliderSpawner: link i of n at LerpUnclamped(head, tail, i / (n - 1)) in seconds
-        let (h, t) = (timeline.beat_to_time(c.beat), timeline.beat_to_time(c.tail_beat));
+        let (h, t) = (
+            timeline.beat_to_time(c.beat),
+            timeline.beat_to_time(c.tail_beat),
+        );
         for i in 1..c.slice_count.max(1) {
             times.push(h + (t - h) * (i as f32 / (c.slice_count - 1) as f32));
         }
@@ -285,9 +355,17 @@ fn check_notes(map: &Beatmap, info_bpm: f32, replay: &Replay) -> NoteCheck {
         let i = times.partition_point(|&x| x < t - 1e-3);
         times.get(i).is_some_and(|&x| (x - t).abs() <= 1e-3)
     };
-    let events = replay.notes.iter().filter(|n| n.event_type != NoteEventType::Bomb).count();
+    let events = replay
+        .notes
+        .iter()
+        .filter(|n| n.event_type != NoteEventType::Bomb)
+        .count();
     let unmatched_spawn = replay.notes.iter().filter(|n| !near(n.spawn_time)).count();
-    NoteCheck { events, expected: map.cuttable_count(), unmatched_spawn }
+    NoteCheck {
+        events,
+        expected: map.cuttable_count(),
+        unmatched_spawn,
+    }
 }
 
 #[test]
@@ -311,7 +389,11 @@ fn catalog_replays_match_maps() {
         if c.unmatched_spawn > 0 {
             failures.push(format!(
                 "{} {} ({}): {} of {} note events have no map object at their spawn time",
-                e.score_id, e.hash, e.map_format, c.unmatched_spawn, replay.notes.len()
+                e.score_id,
+                e.hash,
+                e.map_format,
+                c.unmatched_spawn,
+                replay.notes.len()
             ));
         }
         if full_play && c.events == c.expected {
@@ -319,11 +401,22 @@ fn catalog_replays_match_maps() {
         } else {
             report.push(format!(
                 "{} {} {} ({}): events {} map {} (fail {:.1}, start {:.1}, speed {})",
-                e.score_id, e.category, e.hash, e.map_format, c.events, c.expected, replay.info.fail_time, replay.info.start_time, replay.info.speed
+                e.score_id,
+                e.category,
+                e.hash,
+                e.map_format,
+                c.events,
+                c.expected,
+                replay.info.fail_time,
+                replay.info.start_time,
+                replay.info.speed
             ));
         }
     }
-    println!("note events == map scoring objects on {exact} of {} replays; the rest:", cat.len());
+    println!(
+        "note events == map scoring objects on {exact} of {} replays; the rest:",
+        cat.len()
+    );
     for r in &report {
         println!("  {r}");
     }
@@ -344,7 +437,10 @@ fn catalog_streaming_matches_whole() {
     }
     let (mut zips, mut zip_bytes, mut zip_entries, mut fallbacks) = (0, 0usize, 0usize, 0usize);
     let mut byte_by_byte = Vec::new();
-    let mut sizes: Vec<(usize, &CatalogEntry)> = hashes.iter().map(|e| (std::fs::metadata(map_zip(e)).unwrap().len() as usize, *e)).collect();
+    let mut sizes: Vec<(usize, &CatalogEntry)> = hashes
+        .iter()
+        .map(|e| (std::fs::metadata(map_zip(e)).unwrap().len() as usize, *e))
+        .collect();
     sizes.sort_by_key(|s| s.0);
     for (i, (_, e)) in sizes.iter().enumerate() {
         let data = std::fs::read(map_zip(e)).unwrap();
@@ -357,7 +453,12 @@ fn catalog_streaming_matches_whole() {
         for &mode in modes {
             let (streamed, buffered) = stream_zip(&data, &mut rng, mode);
             fallbacks += buffered as usize;
-            assert_eq!(streamed.len(), whole.len(), "{} {mode:?}: entry count", e.hash);
+            assert_eq!(
+                streamed.len(),
+                whole.len(),
+                "{} {mode:?}: entry count",
+                e.hash
+            );
             for (a, b) in streamed.iter().zip(&whole) {
                 assert_eq!(a.name, b.name, "{} {mode:?}: order", e.hash);
                 assert!(a.data == b.data, "{} {mode:?}: {} differs", e.hash, a.name);
@@ -386,23 +487,38 @@ fn catalog_streaming_matches_whole() {
         };
         for &mode in modes {
             let (streamed, info_at) = stream_bsor(&data, &mut rng, mode);
-            assert!(same_replay(&streamed, &whole), "{} {mode:?}: streamed replay differs", e.replay_file);
+            assert!(
+                same_replay(&streamed, &whole),
+                "{} {mode:?}: streamed replay differs",
+                e.replay_file
+            );
             if matches!(mode, Chunking::One) {
                 info_bytes_max = info_bytes_max.max(info_at);
                 byte_by_byte.push(format!("{} ({} bytes)", e.replay_file, data.len()));
             }
         }
-        // the range-request pieces
         let (info, layout) = bsor::decode_head(&data).unwrap().unwrap();
         let mut frames = Vec::new();
         let mut fr = bsor::FrameReader::new();
-        for c in chunks(&data[layout.frames_start()..layout.frames_end], &mut rng, Chunking::Random) {
+        for c in chunks(
+            &data[layout.frames_start()..layout.frames_end],
+            &mut rng,
+            Chunking::Random,
+        ) {
             fr.push(c, &mut frames);
         }
         let tail = bsor::decode_tail(&data[layout.frames_end..]).unwrap();
         assert_eq!(info, whole.info);
-        assert!(format!("{frames:?}") == format!("{:?}", whole.frames), "{}: range frames", e.replay_file);
-        assert!(format!("{:?}", tail.notes) == format!("{:?}", whole.notes), "{}: range tail", e.replay_file);
+        assert!(
+            format!("{frames:?}") == format!("{:?}", whole.frames),
+            "{}: range frames",
+            e.replay_file
+        );
+        assert!(
+            format!("{:?}", tail.notes) == format!("{:?}", whole.notes),
+            "{}: range tail",
+            e.replay_file
+        );
         replay_bytes += data.len();
     }
     println!(
@@ -414,18 +530,25 @@ fn catalog_streaming_matches_whole() {
     );
 }
 
-/// Runs by default when the catalog is on disk.
 #[test]
 fn catalog_smoke() {
     let Some(cat) = catalog() else { return };
     let mut rng = Rng(7);
-    for e in cat.iter().filter(|e| e.category == "vanilla").take(2).chain(cat.iter().filter(|e| e.category == "noodle").take(1)) {
+    for e in cat
+        .iter()
+        .filter(|e| e.category == "vanilla")
+        .take(2)
+        .chain(cat.iter().filter(|e| e.category == "noodle").take(1))
+    {
         let map = load_map(e).expect("map");
         assert!(!map.beatmap.notes.is_empty());
         assert!(map.beatmap.notes.iter().any(|n| n.kind == NoteKind::Note));
         let data = std::fs::read(&e.replay_file).unwrap();
         let whole = bsor::decode(&data).unwrap();
-        assert!(same_replay(&stream_bsor(&data, &mut rng, Chunking::Random).0, &whole));
+        assert!(same_replay(
+            &stream_bsor(&data, &mut rng, Chunking::Random).0,
+            &whole
+        ));
     }
 }
 
@@ -451,9 +574,15 @@ fn parse_speed_largest_maps() {
         "EAA73932276DE46277A82FF720D62500557F18FD",
         "9BB1CDB8A6271C77FE036AE0C3E91E9AA31EF877",
     ] {
-        let Ok(zip) = std::fs::read(Path::new(MAPS).join(format!("{hash}.zip"))) else { continue };
+        let Ok(zip) = std::fs::read(Path::new(MAPS).join(format!("{hash}.zip"))) else {
+            continue;
+        };
         let entries = read_zip(&zip).unwrap();
-        let data = &entries.iter().find(|e| e.name == "ExpertPlusStandard.dat").unwrap().data;
+        let data = &entries
+            .iter()
+            .find(|e| e.name == "ExpertPlusStandard.dat")
+            .unwrap()
+            .data;
         let skip = best_of_5(&|| {
             serde_json::from_slice::<serde::de::IgnoredAny>(data).unwrap();
         });

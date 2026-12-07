@@ -158,7 +158,7 @@ fn infos_read_as_the_page() {
 }
 
 fn mirror_snap(m: &RecordingMirror) -> Json {
-    let rec = m.rec.as_ref().map_or(Json::Null, |r| {
+    let rec = m.recording.as_ref().map_or(Json::Null, |r| {
         obj(vec![
             ("id", r.id.clone()),
             ("length", Json::Num(r.bytes.len() as f64)),
@@ -306,7 +306,7 @@ fn clocks_and_budgets_as_the_page() {
         let i = get(c, "input");
         let flag = |k: &str| get(i, k) == &Json::Bool(true);
         let step = live_step(LiveClock {
-            t: num(get(i, "t")),
+            song_time: num(get(i, "t")),
             edge: get(i, "edge").as_f64(),
             finished: flag("finished"),
             following: flag("following"),

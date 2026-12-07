@@ -1,6 +1,6 @@
 use std::sync::Arc;
 
-use bsr_shell_library::playlist_vote::{
+use bsr_shell_library::playlist::vote::{
     PickBox, Tally, VoteControl, END_CONFIRM, END_VOTE, END_VOTE_TITLE, KEEP_IT, TAKE_BACK,
     VOTES_FINAL,
 };

@@ -1,9 +1,9 @@
-//! Info.dat v2 and v4 in one model: the v2 shape plus the v4-only fields.
-
 use serde::Deserialize;
 
 use crate::beatmap::MapError;
-use crate::json::{self, bool_, f32_, i32_, i32_opt, raw_opt, seq, string_, string_opt, string_seq, RawJson};
+use crate::json::{
+    self, bool_, f32_, i32_, i32_opt, raw_opt, seq, string_, string_opt, string_seq, RawJson,
+};
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum InfoFormat {
@@ -42,7 +42,6 @@ pub struct InfoColorScheme {
 
 #[derive(Clone, Debug)]
 pub struct DifficultyInfo {
-    /// Easy, Normal, Hard, Expert, ExpertPlus.
     pub difficulty: String,
     /// v4: from the name.
     pub difficulty_rank: i32,
@@ -86,7 +85,6 @@ pub struct Info {
     pub song_duration: f32,
     pub lufs: f32,
     pub cover_image_filename: String,
-    /// BPM regions for v4 difficulties.
     pub audio_data_filename: Option<String>,
     /// v4: `environmentNames[0]`.
     pub environment_name: String,
@@ -99,7 +97,12 @@ pub struct Info {
 }
 
 /// BeatLeader's chirality modes: the Standard set mirrored.
-pub const CHIRALITY_MODES: [&str; 4] = ["VerticalStandard", "HorizontalStandard", "InverseStandard", "InvertedStandard"];
+pub const CHIRALITY_MODES: [&str; 4] = [
+    "VerticalStandard",
+    "HorizontalStandard",
+    "InverseStandard",
+    "InvertedStandard",
+];
 
 impl Info {
     pub fn parse(bytes: &[u8]) -> Result<Info, MapError> {
@@ -110,15 +113,31 @@ impl Info {
     /// The (set, difficulty) a replay plays: the first set listing the pair wins (CustomLevelLoader's TryAdd). A
     /// missing characteristic falls back: chirality modes to Standard, else the first set whose name the requested
     /// one contains. Names compare exactly first, then ignoring case.
-    pub fn find_difficulty(&self, characteristic: &str, difficulty: &str) -> Option<(&DifficultySet, &DifficultyInfo)> {
+    pub fn find_difficulty(
+        &self,
+        characteristic: &str,
+        difficulty: &str,
+    ) -> Option<(&DifficultySet, &DifficultyInfo)> {
         let pick = |pred: &dyn Fn(&str) -> bool| -> Option<(&DifficultySet, &DifficultyInfo)> {
-            for set in self.difficulty_sets.iter().filter(|s| pred(&s.characteristic)) {
+            for set in self
+                .difficulty_sets
+                .iter()
+                .filter(|s| pred(&s.characteristic))
+            {
                 if let Some(d) = set.difficulties.iter().find(|d| d.difficulty == difficulty) {
                     return Some((set, d));
                 }
             }
-            for set in self.difficulty_sets.iter().filter(|s| pred(&s.characteristic)) {
-                if let Some(d) = set.difficulties.iter().find(|d| d.difficulty.eq_ignore_ascii_case(difficulty)) {
+            for set in self
+                .difficulty_sets
+                .iter()
+                .filter(|s| pred(&s.characteristic))
+            {
+                if let Some(d) = set
+                    .difficulties
+                    .iter()
+                    .find(|d| d.difficulty.eq_ignore_ascii_case(difficulty))
+                {
                     return Some((set, d));
                 }
             }
@@ -127,7 +146,10 @@ impl Info {
         pick(&|c| c == characteristic)
             .or_else(|| pick(&|c| c.eq_ignore_ascii_case(characteristic)))
             .or_else(|| {
-                if CHIRALITY_MODES.iter().any(|m| m.eq_ignore_ascii_case(characteristic)) {
+                if CHIRALITY_MODES
+                    .iter()
+                    .any(|m| m.eq_ignore_ascii_case(characteristic))
+                {
                     pick(&|c| c == "Standard")
                 } else {
                     None
@@ -157,7 +179,10 @@ impl DifficultyInfo {
         }
         #[derive(Deserialize)]
         struct L(#[serde(deserialize_with = "string_seq")] Vec<String>);
-        json::CustomData::from_raw(self.custom_data.as_deref()).parse::<L>(key).map(|l| l.0).unwrap_or_default()
+        json::CustomData::from_raw(self.custom_data.as_deref())
+            .parse::<L>(key)
+            .map(|l| l.0)
+            .unwrap_or_default()
     }
 }
 
@@ -176,7 +201,12 @@ struct V2Color {
 
 impl V2Color {
     fn color(&self) -> SchemeColor {
-        SchemeColor { r: self.r, g: self.g, b: self.b, a: self.a }
+        SchemeColor {
+            r: self.r,
+            g: self.g,
+            b: self.b,
+            a: self.a,
+        }
     }
 }
 
@@ -396,14 +426,33 @@ struct InfoFile {
 }
 
 /// ColorExtensions.GetColorFromHtmlString: RRGGBB (alpha 1) or RRGGBBAA; any other length opaque black.
-pub fn html_color(s: Option<&str>) -> SchemeColor {
+pub(crate) fn html_color(s: Option<&str>) -> SchemeColor {
     let h = s.unwrap_or("");
     let h = h.strip_prefix('#').unwrap_or(h);
-    let byte = |i: usize| h.get(i..i + 2).and_then(|b| u8::from_str_radix(b, 16).ok()).map_or(0.0, |v| v as f32 / 255.0);
+    let byte = |i: usize| {
+        h.get(i..i + 2)
+            .and_then(|b| u8::from_str_radix(b, 16).ok())
+            .map_or(0.0, |v| v as f32 / 255.0)
+    };
     match h.len() {
-        6 => SchemeColor { r: byte(0), g: byte(2), b: byte(4), a: Some(1.0) },
-        8 => SchemeColor { r: byte(0), g: byte(2), b: byte(4), a: Some(byte(6)) },
-        _ => SchemeColor { r: 0.0, g: 0.0, b: 0.0, a: Some(1.0) },
+        6 => SchemeColor {
+            r: byte(0),
+            g: byte(2),
+            b: byte(4),
+            a: Some(1.0),
+        },
+        8 => SchemeColor {
+            r: byte(0),
+            g: byte(2),
+            b: byte(4),
+            a: Some(byte(6)),
+        },
+        _ => SchemeColor {
+            r: 0.0,
+            g: 0.0,
+            b: 0.0,
+            a: Some(1.0),
+        },
     }
 }
 
@@ -421,7 +470,11 @@ fn rank_for(difficulty: &str) -> i32 {
 impl InfoFile {
     fn normalize(self) -> Info {
         // BeatmapSaveDataHelpers.GetVersion: v4 files have `version` "4.x"
-        if self.version.as_deref().is_some_and(|v| v.trim_start().starts_with('4')) {
+        if self
+            .version
+            .as_deref()
+            .is_some_and(|v| v.trim_start().starts_with('4'))
+        {
             self.v4()
         } else {
             self.v2()
@@ -430,9 +483,17 @@ impl InfoFile {
 
     fn v4(self) -> Info {
         let mut sets: Vec<DifficultySet> = Vec::new();
-        let level_author_name = self.difficulty_beatmaps.first().and_then(|d| d.authors.mappers.first().cloned()).unwrap_or_default();
+        let level_author_name = self
+            .difficulty_beatmaps
+            .first()
+            .and_then(|d| d.authors.mappers.first().cloned())
+            .unwrap_or_default();
         for d in self.difficulty_beatmaps {
-            let characteristic = if d.characteristic.is_empty() { "Standard".to_owned() } else { d.characteristic.clone() };
+            let characteristic = if d.characteristic.is_empty() {
+                "Standard".to_owned()
+            } else {
+                d.characteristic.clone()
+            };
             let info = DifficultyInfo {
                 difficulty_rank: rank_for(&d.difficulty),
                 difficulty: d.difficulty,
@@ -448,7 +509,11 @@ impl InfoFile {
             };
             match sets.iter_mut().find(|s| s.characteristic == characteristic) {
                 Some(set) => set.difficulties.push(info),
-                None => sets.push(DifficultySet { characteristic, difficulties: vec![info], custom_data: None }),
+                None => sets.push(DifficultySet {
+                    characteristic,
+                    difficulties: vec![info],
+                    custom_data: None,
+                }),
             }
         }
         let color_schemes = self
@@ -490,7 +555,11 @@ impl InfoFile {
             cover_image_filename: self.cover_image_filename,
             audio_data_filename: self.audio.audio_data_filename,
             environment_name: self.environment_names.first().cloned().unwrap_or_default(),
-            all_directions_environment_name: self.environment_names.get(1).cloned().unwrap_or_default(),
+            all_directions_environment_name: self
+                .environment_names
+                .get(1)
+                .cloned()
+                .unwrap_or_default(),
             environment_names: self.environment_names,
             color_schemes,
             difficulty_sets: sets,
@@ -586,10 +655,23 @@ mod tests {
         let info = Info::parse(json).unwrap();
         assert_eq!(info.format, InfoFormat::V2);
         assert_eq!(info.beats_per_minute, 128.0);
-        assert_eq!(info.color_schemes[0].saber_a, SchemeColor { r: 1.0, g: 0.5, b: 0.0, a: None });
-        let (set, d) = info.find_difficulty("HorizontalStandard", "Expert").unwrap();
+        assert_eq!(
+            info.color_schemes[0].saber_a,
+            SchemeColor {
+                r: 1.0,
+                g: 0.5,
+                b: 0.0,
+                a: None
+            }
+        );
+        let (set, d) = info
+            .find_difficulty("HorizontalStandard", "Expert")
+            .unwrap();
         assert_eq!(set.characteristic, "Standard");
-        assert_eq!(d.requirements(info.format), vec!["Noodle Extensions".to_owned()]);
+        assert_eq!(
+            d.requirements(info.format),
+            vec!["Noodle Extensions".to_owned()]
+        );
         assert_eq!(d.suggestions(info.format), vec!["Chroma".to_owned()]);
         assert!(info.find_difficulty("Standard", "Easy").is_none());
     }
@@ -608,9 +690,20 @@ mod tests {
         assert!(cs.override_notes && !cs.override_lights);
         assert_eq!(cs.saber_a.a, Some(128.0 / 255.0));
         assert_eq!(cs.saber_b.g, 1.0);
-        assert_eq!(cs.obstacles, SchemeColor { r: 0.0, g: 0.0, b: 0.0, a: Some(1.0) });
+        assert_eq!(
+            cs.obstacles,
+            SchemeColor {
+                r: 0.0,
+                g: 0.0,
+                b: 0.0,
+                a: Some(1.0)
+            }
+        );
         let (_, d) = info.find_difficulty("Standard", "Hard").unwrap();
-        assert_eq!((d.difficulty_rank, d.lightshow_filename.as_deref()), (5, Some("L.dat")));
+        assert_eq!(
+            (d.difficulty_rank, d.lightshow_filename.as_deref()),
+            (5, Some("L.dat"))
+        );
         assert!(d.requirements(info.format).is_empty());
     }
 }

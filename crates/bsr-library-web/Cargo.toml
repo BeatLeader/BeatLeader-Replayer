@@ -1,6 +1,6 @@
 [package]
 name = "bsr-library-web"
-description = "The playlists and My maps for the browser (bsr-shell-library): a wasm module the page loads with its first playlist or My maps (site/src/app/playlist-library.js, maps-library.ts)"
+description = "The playlists and My maps for the browser (bsr-shell-library): a wasm module the page loads with its first playlist or My maps (site/src/app/library/playlist-library.ts, maps-library.ts)"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

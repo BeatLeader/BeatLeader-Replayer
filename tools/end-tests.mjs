@@ -1,11 +1,11 @@
-// Tests of the end of a replay in site/src/app/extras.ts: the Pauser (finish, or loop with seek(0), at the song's end
+// Tests of the end of a replay in site/src/app/chrome/extras.ts: the Pauser (finish, or loop with seek(0), at the song's end
 // or the recorded fail) and the RandomReplay (another random score after a 10 s countdown), on fake timers and a fake
 // page. No path restarts the same replay unless Loop is on.
-//   node tools/end-tests.mjs [path to an extras.ts]   (default site/src/app/extras.ts)
+//   node tools/end-tests.mjs [path to an extras.ts]   (default site/src/app/chrome/extras.ts)
 import fs from 'node:fs';
 import path from 'node:path';
 import {fileURLToPath, pathToFileURL} from 'node:url';
-import {bootFrom} from './boot-pkg.mjs';
+import {appFolderOf, bootFrom} from './boot-pkg.mjs';
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 let passed = 0;
@@ -66,10 +66,10 @@ globalThis.fetch = url => {
 	return Promise.resolve({ok: false, status: 401, json: () => Promise.resolve(null)});
 };
 
-const file = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src', 'app', 'extras.ts'));
-bootFrom(path.dirname(file));
+const file = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src', 'app', 'chrome', 'extras.ts'));
+bootFrom(appFolderOf(file));
 // the engine package extras.ts runs its rules in, started as early.ts starts it
-const pkg = path.join(path.dirname(file), 'pkg');
+const pkg = path.join(appFolderOf(file), 'pkg');
 const engine = await import(pathToFileURL(path.join(pkg, 'bsr_web.js')).href);
 engine.initSync({module: fs.readFileSync(path.join(pkg, 'bsr_web_bg.wasm'))});
 const {Pauser, RandomReplay, randomReplayView} = await import(pathToFileURL(file).href);

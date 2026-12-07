@@ -11,7 +11,7 @@ use std::str::FromStr;
 pub use font::{Face, Glyph, TmpFont};
 
 /// FontStyles bits.
-pub const BOLD: u32 = 1;
+pub(crate) const BOLD: u32 = 1;
 pub const ITALIC: u32 = 2;
 const UNDERLINE: u32 = 4;
 const LOWERCASE: u32 = 8;

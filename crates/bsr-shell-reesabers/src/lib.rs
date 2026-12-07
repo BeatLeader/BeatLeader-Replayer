@@ -1,6 +1,5 @@
-//! ReeSabers setups, links and module calls; the page's JS is the tests' reference.
+//! ReeSabers setups, their links, the presets portal, the profile's setup and the module's calls.
 
-mod convert;
 mod edit;
 mod equip;
 mod link;
@@ -11,8 +10,8 @@ mod setup;
 mod shown;
 mod status;
 mod tables;
+mod values;
 
-pub use convert::id_of;
 pub use edit::{add_file, mirror_group, Added};
 pub use equip::{
     asset_name, leave_out, module_failed, plan, Applied, AppliedSlot, Op, Outcome, Pending, Plan,
@@ -46,3 +45,4 @@ pub use tables::{
     CATEGORIES, COLOR_INPUTS, COLOR_SOURCES, COLOR_TYPES, LISTS, MAX_GROUPS, NOTES_COLOR,
     ROOT_NAMES, TAGS, TWEAKS, TWEAK_INPUTS, TWEAK_MAX, VISIBILITY_FLAGS,
 };
+pub use values::id_of;

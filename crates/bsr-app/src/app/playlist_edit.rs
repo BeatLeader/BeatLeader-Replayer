@@ -4,11 +4,11 @@
 use std::time::{Duration, Instant};
 
 use bsr_shell_core::json::Json;
-use bsr_shell_library::playlist_edit::{
+use bsr_shell_library::playlist::edit::{
     info_change, is_next_revision, save_error, visibility_badge, Role, VisibilityBadge,
     RELOAD_FAILED,
 };
-use bsr_shell_library::playlist_vote::Vote;
+use bsr_shell_library::playlist::vote::Vote;
 use serde_json::json;
 
 use super::playlist::{playlist_url, LOCAL_ID};

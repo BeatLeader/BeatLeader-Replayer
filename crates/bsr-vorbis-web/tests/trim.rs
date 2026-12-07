@@ -1,5 +1,4 @@
-//! libvorbis's trimming and stream start, on the bundled hit sounds re-paged to reach each path. The frame counts are
-//! libvorbis's (vorbis-tools' oggdec, the page's former Safari decoder) on the same re-paged files.
+//! libvorbis's trimming on the bundled hit sounds re-paged to reach each path; frame counts from vorbis-tools' oggdec.
 
 use std::io::Cursor;
 
@@ -38,7 +37,6 @@ fn packets(bytes: &[u8]) -> Stream {
     }
 }
 
-/// libvorbis's stream position at each block's center, the stream starting at `packets[0]`.
 fn centers(bytes: &[u8], packets: &[Vec<u8>]) -> Vec<i64> {
     let mut reader = PacketReader::new(Cursor::new(bytes));
     let ((ident, _, setup), _) = read_headers(&mut reader).unwrap();
@@ -61,8 +59,6 @@ fn centers(bytes: &[u8], packets: &[Vec<u8>]) -> Vec<i64> {
         .collect()
 }
 
-/// The stream's packets from `first` on, `page(index, last index)` saying whether each ends a page and the granule
-/// position it gives the page.
 fn repage(
     stream: &Stream,
     first: usize,
@@ -141,7 +137,6 @@ fn whole_sounds_end_at_the_last_granule_position() {
     }
 }
 
-/// Every sample lewton hands out, untrimmed: the stream from the first block's center when that block is short.
 fn untrimmed(bytes: &[u8]) -> Vec<Vec<f32>> {
     let mut reader = PacketReader::new(Cursor::new(bytes));
     let ((ident, _, setup), _) = read_headers(&mut reader).unwrap();
@@ -211,7 +206,6 @@ fn a_short_first_page_trims_its_last_packet_start() {
     }
 }
 
-/// One end-of-stream page: its granule position cuts the end.
 #[test]
 fn a_single_page_stream_trims_its_end() {
     let bytes = sound("tick.ogg");

@@ -1,8 +1,8 @@
 //! BeatLeader's playlist answers: a playlist, its /replays and /scores entries, a map's boards.
 
 use bsr_shell_core::json::Json;
+use bsr_shell_library::playlist::picker::ReplayRef;
 use bsr_shell_library::playlist::ReplayType;
-use bsr_shell_library::playlist_picker::ReplayRef;
 use serde::{Deserialize, Deserializer};
 use serde_json::Value;
 
