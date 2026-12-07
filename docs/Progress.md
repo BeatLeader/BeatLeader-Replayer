@@ -30417,3 +30417,41 @@ the start page for a moment first.
   `?live=`, Home with the mock going menu -> map -> menu for 36 s stays home with no live UI and the viewer count drops,
   C does nothing, a replay / preview then plays, Back rejoins, the overlay close / preview / rejoin / same-channel cases,
   and a normal session still switches by itself with chat working.
+
+## Extensions 4: note dissolve and debris halves (protocol 8, 2026-12-07)
+
+For the ReeSabers note dissolve and debris (ReeSabers-Rust M13 / M14). bsr-ext protocol v8, filled by the ObjectRenderer
+from what its own draw holds:
+- `NoteInstance` body / arrow cutouts and noises (`note_cutouts`, the draw's fixed random too):
+  - body: the cube's `_Cutout` = 1 - Noodle's dissolve, unclamped (elastic easings overshoot; the module clamps), and
+    its `_CutoutTexOffset` (seed note · 4);
+  - arrow or dot: 1 - its transparency (DA / GN ramp, dissolveArrow), offset seed note · 4 + 1; zeros on chain links and
+    bombs (no ArrowCutoutBlock).
+- `FrameInput.debris`: one row per half the viewer draws (`ext_debris_rows`).
+  - The cut note's instance: kind, color, DOT (the drawn cut direction), LAST_LINK, lane, row, hit time, cut angle;
+    `rgba` the drawn color (Chroma's at the cut), linear.
+  - `id` = note index · 2 + half (`DebrisState.half`: SpawnDebris' debris0 / debris1). A note is cut once, so ids are
+    unique, and the same over the flight and after a seek.
+  - `world` the half's mesh frame as drawn (the viewer's note scale applied as on the half); both cutouts the half's
+    `_Cutout`, both noises its `_CutoutTexOffset`; `cut_plane`.
+  - No rows under reducedDebris (the viewer's debris off) or for a hidden note kind. Rows go out whatever draws the half
+    (vanilla, custom model, Vivify prefab).
+- `HideVanilla.debris` (per color: NOTE / CHAIN_HEAD / CHAIN_LINK, `ext_hides_debris`): such a half draws nothing of
+  the viewer's, no vanilla half, custom-model half or Vivify debris prefab, as a note whose every part the module
+  replaces. Bombs leave no debris; arcs stay.
+- Views: the game's MainCameraCullingMask takes NoteDebris (9) out under reducedDebris, and the mirror's mask lies within
+  the camera's (MirrorRendererSO): debris shows in the mirror at High only. The module's Main view now drops layer 9
+  under reducedDebris (`ext_camera_layers`) and the Mirror follows through `layer::mirror`, as the viewer's own debris.
+  Side views and Vivify cameras still get no module draws.
+- bsr-shot `--ext`: the warm-up frames run without the debris freeze; frame k at the capture time gets k - 1 frozen
+  debris frames, the shot's freeze unchanged.
+- Live notes' `world` now carries the viewer's note scale too (was unscaled), so a custom note and its halves match at
+  the cut.
+- Checks:
+  - unit tests for the note blocks, the debris rows (ids, fields, scale, seek, reducedDebris, hidden kinds), the hide bits
+    and the views' layer 9; bsr-ext, bsr-game, bsr-engine (its GPU tests on the box), bsr-player, bsr-preview; release
+    bsr-shot; bsr-web for wasm32.
+  - Box, no module: bsr-shot built from the tree before and after, on par-glassdesert-vanilla-debris-20261023-113652,
+    p18-rf4-skrillex-noodle-20261104-091420 and par-bigmirror-vanilla-anew-20261022-123528 (glassdesert and skrillex
+    also with `--no-freeze`, live halves in glassdesert's shots 3 / 4): 30 of 30 shots byte-identical.
+- A module built for an earlier version is refused until rebuilt.

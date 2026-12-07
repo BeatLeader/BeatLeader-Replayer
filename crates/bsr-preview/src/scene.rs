@@ -219,6 +219,10 @@ impl Scene {
                     cut_angle: CUT_ANGLE_DOWN,
                     world: affine(turn * p.world),
                     rgba: [linear(c[0]), linear(c[1]), linear(c[2]), 1.0],
+                    body_cutout: 0.0,
+                    body_noise: [0.0; 3],
+                    arrow_cutout: 0.0,
+                    arrow_noise: [0.0; 3],
                 }
             })
             .collect();

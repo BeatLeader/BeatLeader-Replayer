@@ -277,10 +277,12 @@ impl LookState {
 
 /// False when the note is not drawn (cut, or past the end of its jump).
 pub(crate) fn evaluate_note(level: &Level, index: u32, s: f32, look: &mut LookState, out: &mut NoteState) -> bool {
+    s < level.notes[index as usize].cut_at && evaluate_uncut_note(level, index, s, look, out)
+}
+
+/// [`evaluate_note`] as if the note weren't cut yet.
+pub(crate) fn evaluate_uncut_note(level: &Level, index: u32, s: f32, look: &mut LookState, out: &mut NoteState) -> bool {
     let n = &level.notes[index as usize];
-    if s >= n.cut_at {
-        return false;
-    }
     let sp = &n.spawn;
     let head = level.replay.head_position(s);
     let looks = sp.rotate_towards_player;
@@ -586,12 +588,14 @@ pub(crate) fn noodle_root_pose<V: TrackView>(level: &Level, index: u32, s: f32, 
 
 /// [`evaluate_note`] on a Noodle map, through the tracks of `view` at `s`.
 pub(crate) fn evaluate_noodle_note<V: TrackView>(level: &Level, index: u32, s: f32, look: &mut LookState, view: &V, out: &mut NoteState) -> bool {
+    s < level.notes[index as usize].cut_at && evaluate_uncut_noodle_note(level, index, s, look, view, out)
+}
+
+/// [`evaluate_noodle_note`] as if the note weren't cut yet.
+pub(crate) fn evaluate_uncut_noodle_note<V: TrackView>(level: &Level, index: u32, s: f32, look: &mut LookState, view: &V, out: &mut NoteState) -> bool {
     let n = &level.notes[index as usize];
-    if s >= n.cut_at {
-        return false;
-    }
     let Some(o) = n.overrides.noodle.as_deref() else {
-        return evaluate_note(level, index, s, look, out);
+        return evaluate_uncut_note(level, index, s, look, out);
     };
     let heck = view.heck();
     let head = world_head(level, view, level.replay.head_position(s));

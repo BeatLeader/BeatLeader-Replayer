@@ -446,6 +446,21 @@ fn main() {
     let clock = std::fs::read(pair.join("gameclock.json")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok());
     let clock = arg(&args, "--frames").map(|p| read_json(Path::new(&p))).or(clock);
     let frames: Vec<f32> = clock.as_ref().and_then(|c| c["frames"].as_array()).map_or(Vec::new(), |a| a.iter().filter_map(|x| x.as_f64()).map(|x| x as f32).collect());
+    // each capture's crossing frame deltaTime: the whole frame, only its song step is trimmed to the capture time
+    // (bsipa.log: "freeze step: crossing <T> at song time <S> (delta <D> -> <d>)")
+    let crossing_dts: Vec<(f64, f32)> = std::fs::read(run_dir.join("bsipa.log"))
+        .map(|b| {
+            String::from_utf8_lossy(&b)
+                .lines()
+                .filter_map(|l| {
+                    let rest = &l[l.find("freeze step: crossing ")? + "freeze step: crossing ".len()..];
+                    let at: f64 = rest.split_whitespace().next()?.parse().ok()?;
+                    let delta = &rest[rest.find("(delta ")? + "(delta ".len()..];
+                    Some((at, delta.split_whitespace().next()?.parse().ok()?))
+                })
+                .collect()
+        })
+        .unwrap_or_default();
     let options = LightOptions { time_scale: track.time_scale, fixed_random: Some(0.25), frame_times: (!frames.is_empty()).then(|| frames.clone()), ..LightOptions::default() };
     // the run's fixed steps for the ring simulation (--no-fixed-steps: the song-time grid), each capture's
     // TimeHelper.Time, and the capture times the harness froze at (--no-freeze-rule: none)
@@ -550,14 +565,15 @@ fn main() {
     if args.iter().any(|a| a == "--debris-scan") {
         // diagnostics without rendering: the cut debris each capture shows (the harness freeze emulated as in the render)
         let settle = captures["settle"].as_u64().unwrap_or(60) as u32;
-        let spawner = bsr_game::debris::NoteDebrisSpawner::new(game.level(), &replay.notes, (!frames.is_empty()).then(|| frames.clone()));
+        let run_clock = (!frames.is_empty()).then(|| bsr_game::debris::RunClock { times: frames.clone(), freezes: clock_freezes(clock.as_ref()), dts: frame_dts(clock.as_ref(), &frames, &crossing_dts) });
+        let spawner = bsr_game::debris::NoteDebrisSpawner::new(game.level(), &replay.notes, run_clock);
         let mut states = Vec::new();
         let shots = captures["shots"].as_array().unwrap();
         for (k, shot) in shots.iter().enumerate() {
             let t_shot = shot["songTime"].as_f64().unwrap();
             let pose_index = shots[..k].iter().rev().take_while(|s| s["songTime"].as_f64() == Some(t_shot)).count() as u32 + 1;
             let t = frames.iter().copied().filter(|&x| x as f64 >= t_shot - 1e-4).fold(f32::INFINITY, f32::min).min((t_shot + 0.1) as f32);
-            spawner.frame_frozen(t, (settle + 1) * pose_index, 0.011, &mut states);
+            spawner.frame_frozen(t, (settle + 1) * pose_index, 0.0, &mut states);
             let n_frozen = states.len();
             spawner.frame(t, &mut states);
             println!("debris-scan shot {} t {t_shot}: {} halves live at the crossing, {n_frozen} after the freeze", k + 1, states.len());
@@ -777,22 +793,25 @@ fn main() {
                 Ok(st) => println!("objects: {st:?}"),
                 Err(e) => println!("objects: {e}"),
             }
-            // the note spawn flashes run on the run's own frames and their FrameDetail deltaTimes
+            // the note spawn flashes and the cut debris run on the run's own frames and the deltaTimes it logged
             if !frames.is_empty() {
-                let dts = frames.iter().map(|t| detail_dts.get(&t.to_bits()).map(|&dt| dt as f32).unwrap_or(f32::NAN)).collect();
+                let dts = frame_dts(clock.as_ref(), &frames, &crossing_dts);
                 renderer.objects.set_frame_clock(Some(bsr_game::beat_effects::FrameClock { times: frames.clone(), dts }));
-                // a cut the capture's crossing frame reaches arrives in the first frozen frame (the shockwave's delivery)
-                renderer.objects.capture_freezes = clock
-                    .as_ref()
-                    .and_then(|c| c["freezes"].as_array())
-                    .into_iter()
-                    .flatten()
-                    .filter_map(|f| f["songTime"].as_str().and_then(|s| s.parse::<f32>().ok()).or_else(|| f["songTime"].as_f64().map(|x| x as f32)))
-                    .collect();
+                // a cut the capture's crossing frame reaches arrives in the first frozen frame (the shockwave's and
+                // the debris' delivery)
+                renderer.objects.capture_freezes = clock_freezes(clock.as_ref());
             }
             renderer.objects.set_level(game.level());
             if !args.iter().any(|a| a == "--no-debris") {
                 renderer.objects.set_cut_infos(game.level(), &replay.notes);
+            }
+            // the capture's debris: the main camera culls NoteDebris under reduceDebris (the pair's PlayerData.dat, else
+            // the harness's quest-PlayerData.dat: on), and BSQBenchmark disables the NoteDebris renderers unless
+            // captureEffects=1
+            let player = std::fs::read(pair.join("PlayerData.dat")).ok().and_then(|b| serde_json::from_slice::<Value>(&b).ok());
+            renderer.objects.viewer.debris = player.is_some_and(|p| p["localPlayers"][0]["playerSpecificSettings"]["reduceDebris"] == Value::Bool(false));
+            if run["tweaks"]["captureEffects"].as_str() != Some("1") {
+                renderer.objects.hide_group("debris");
             }
             // the captures hide the saber trails (BSQBenchmark Capture.HideTrails)
             renderer.objects.show_trails = args.iter().any(|a| a == "--trails");
@@ -972,9 +991,8 @@ fn main() {
             }
         }
     }
-    // The harness freeze before each capture: captureSettle + 1 frames per pose at the paused song time, real time
-    // running on (the cut debris fly on and dissolve). Their deltaTime is not logged: the median of the run's last 90
-    // logged frames before the shot stands in.
+    // The harness freeze before each capture: captureSettle + 1 frames per pose at the paused song time under
+    // Time.timeScale 0 (BSQBenchmark Capture.Shoot): deltaTime 0 and no FixedUpdate, so the cut debris hold still
     let settle = captures["settle"].as_u64().unwrap_or(60) as u32;
     let run_dts: Vec<(f32, f32)> = std::fs::read_dir(&run_dir)
         .ok()
@@ -988,27 +1006,6 @@ fn main() {
                 .filter_map(|l| {
                     let f: Vec<&str> = l.split(',').collect();
                     Some((f.get(t_col)?.parse().ok()?, f.get(dt_col)?.parse::<f32>().ok()? / 1000.0))
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-    let freeze_dt = |t_shot: f64| -> Option<f32> {
-        let end = run_dts.partition_point(|r| (r.0 as f64) < t_shot - 1e-4);
-        let mut dts: Vec<f32> = run_dts[end.saturating_sub(90)..end].iter().map(|r| r.1).collect();
-        dts.sort_by(f32::total_cmp);
-        dts.get(dts.len() / 2).copied()
-    };
-    // each capture's crossing frame deltaTime: the whole frame, only its song step is trimmed to the capture time
-    // (bsipa.log: "freeze step: crossing <T> at song time <S> (delta <D> -> <d>)")
-    let crossing_dts: Vec<(f64, f32)> = std::fs::read(run_dir.join("bsipa.log"))
-        .map(|b| {
-            String::from_utf8_lossy(&b)
-                .lines()
-                .filter_map(|l| {
-                    let rest = &l[l.find("freeze step: crossing ")? + "freeze step: crossing ".len()..];
-                    let at: f64 = rest.split_whitespace().next()?.parse().ok()?;
-                    let delta = &rest[rest.find("(delta ")? + "(delta ".len()..];
-                    Some((at, delta.split_whitespace().next()?.parse().ok()?))
                 })
                 .collect()
         })
@@ -1039,7 +1036,7 @@ fn main() {
         let t_shot = shot["songTime"].as_f64().unwrap();
         // the pose's place in its freeze: the shots before it at the same song time
         let pose_index = captures["shots"].as_array().unwrap()[..k].iter().rev().take_while(|s| s["songTime"].as_f64() == Some(t_shot)).count() as u32 + 1;
-        renderer.objects.debris_freeze = if args.iter().any(|a| a == "--no-freeze") { None } else { freeze_dt(t_shot).map(|dt| ((settle + 1) * pose_index, dt)) };
+        renderer.objects.debris_freeze = if args.iter().any(|a| a == "--no-freeze") { None } else { Some(((settle + 1) * pose_index, 0.0)) };
         renderer.shader_clock_offset = fixed_clock.or_else(|| clocks.iter().find(|c| (c.0 - t_shot).abs() < 0.01).map(|c| c.1)).unwrap_or(0.0);
         // a Vivify map's shaders read Unity's raw _Time.y (timeSinceLevelLoad): the clock above minus _TimeHelperOffset.y
         if let Some(v) = &mut renderer.vivify {
@@ -1274,6 +1271,7 @@ fn main() {
         // frame's poses over its whole deltaTime) and the freeze's first frame (the poses at the capture time) are apart:
         // one frame more.
         let ext_lag = renderer.ext.as_ref().is_some_and(|x| x.pose_lag);
+        let shot_debris_freeze = renderer.objects.debris_freeze;
         let ext_frames_at_t = if args.iter().any(|a| a == "--no-freeze") { 1 } else { (settle + 1) * pose_index } + u32::from(ext_lag);
         let mut ext_mark = None;
         if let Some(sent_total) = renderer.ext.as_ref().map(|x| x.frames_sent()) {
@@ -1290,6 +1288,8 @@ fn main() {
                     frames.iter().map(|&f| f as f64).filter(|&f| f >= t - warm && f < t - 1e-4).collect()
                 };
                 for &tc in &times {
+                    // before the freeze: its debris (FrameInput::debris) as the game ran
+                    renderer.objects.debris_freeze = None;
                     game.frame(tc, &mut frame);
                     renderer.objects.update(&gpu.device, &gpu.queue, game.level(), &frame);
                     if let (Some(x), false) = (renderer.ext.as_mut(), game_dts.is_empty()) {
@@ -1315,15 +1315,17 @@ fn main() {
                     }
                 }
             }
-            for _ in sent + 1..ext_frames_at_t {
-                // the freeze's frames: the time stopped
+            for at_t in sent + 1..ext_frames_at_t {
+                // the freeze's frames: the time stopped, the debris too (the shot's at the last)
                 if let (Some(x), Some((clock, _))) = (renderer.ext.as_mut(), game_clock.filter(|_| !game_dts.is_empty())) {
                     x.next_clock = Some(clock);
                 }
+                renderer.objects.debris_freeze = shot_debris_freeze.map(|(_, dt)| (at_t - 1, dt));
                 game.frame(t, &mut frame);
                 renderer.objects.update(&gpu.device, &gpu.queue, game.level(), &frame);
                 renderer.ext_advance(&gpu.device, &gpu.queue, w, h);
             }
+            renderer.objects.debris_freeze = shot_debris_freeze;
             ext_mark = renderer.ext.as_ref().map(|x| (ext_frames_at_t - 1, x.frames_sent()));
         }
         let mut cpu = Vec::new();
@@ -1522,8 +1524,8 @@ fn main() {
                 let cut = renderer.objects.debris().and_then(|d| d.cuts().filter(|c| c.note == s.note).last());
                 if let Some(c) = cut {
                     println!(
-                        "  debris note {} (time {:.4}) {:?} at {:.3?} cutout {:.3}; cut delivered {:.4} (t {:.4}) note pos {:.3?} cut point {:.3?} normal {:.2?} saber dir {:.2?} speed {:.2} move {:.2?} ttn {:.3}",
-                        s.note, game.level().notes[s.note as usize].time, s.gameplay, [w.x, w.y, w.z], s.cutout, c.delivered_at, c.song_time, c.note_pos.to_array(), c.cut_point.to_array(), c.cut_normal.to_array(), c.saber_dir.to_array(), c.saber_speed, c.move_vec.to_array(), c.time_to_next_color_note
+                        "  debris note {} (time {:.4}) {:?} at {:.3?} cutout {:.3}; cut delivered {:.4} (t {:.4}) note pos {:.3?} cut point {:.3?} normal {:.2?} saber dir {:.2?} speed {:.2} move {:.2?} ttn {:.3} half {} plane {:.4?} note rot {:.4?}",
+                        s.note, game.level().notes[s.note as usize].time, s.gameplay, [w.x, w.y, w.z], s.cutout, c.delivered_at, c.song_time, c.note_pos.to_array(), c.cut_point.to_array(), c.cut_normal.to_array(), c.saber_dir.to_array(), c.saber_speed, c.move_vec.to_array(), c.time_to_next_color_note, s.half, s.cut_plane.to_array(), c.note_rot.to_array()
                     );
                 }
             }
@@ -1831,6 +1833,31 @@ fn main() {
         let n = totals.len() as f64;
         println!("mean vs game {:.2}, JS vs game {:.2}", totals.iter().map(|x| x.0).sum::<f64>() / n, totals.iter().map(|x| x.1).sum::<f64>() / n);
     }
+}
+
+/// Each run frame's deltaTime where the run logged one, NaN elsewhere: its FrameDetail rows (gameclock.json "detail",
+/// [songTime, deltaTime, ...]) and the capture crossings' (`crossings`, by capture time).
+fn frame_dts(clock: Option<&Value>, frames: &[f32], crossings: &[(f64, f32)]) -> Vec<f32> {
+    let detail: std::collections::HashMap<u32, f32> = clock
+        .and_then(|c| c["detail"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|row| Some(((row.get(0)?.as_f64()? as f32).to_bits(), row.get(1)?.as_f64()? as f32)))
+        .collect();
+    frames
+        .iter()
+        .map(|&t| detail.get(&t.to_bits()).copied().or_else(|| crossings.iter().find(|c| (c.0 - f64::from(t)).abs() < 1e-4).map(|c| c.1)).unwrap_or(f32::NAN))
+        .collect()
+}
+
+/// The song times a capture run's harness froze at (gameclock.json "freezes").
+fn clock_freezes(clock: Option<&Value>) -> Vec<f32> {
+    clock
+        .and_then(|c| c["freezes"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|f| f["songTime"].as_str().and_then(|s| s.parse::<f32>().ok()).or_else(|| f["songTime"].as_f64().map(|x| x as f32)))
+        .collect()
 }
 
 /// The capture run's clocks for the light show: its FixedUpdates for the ring simulation (gameclock.json and each freeze

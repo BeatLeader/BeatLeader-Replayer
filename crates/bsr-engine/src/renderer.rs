@@ -68,11 +68,13 @@ fn ext_queues(lo: i32, hi: i32) -> std::ops::Range<i32> {
 }
 
 /// The main camera's layers for an extension module: the game's mask as CameraUtils sets up a stereo (HMD) or a mono
-/// (desktop) camera.
-fn ext_camera_layers(eye: bsr_ext::Eye) -> u32 {
+/// (desktop) camera. Without `debris` (reducedDebris) MainCameraCullingMask takes NoteDebris out; the mirror's mask is
+/// within the camera's (MirrorRendererSO), so it goes there too.
+fn ext_camera_layers(eye: bsr_ext::Eye, debris: bool) -> u32 {
+    let mask = if debris { MAIN_CAMERA_LAYERS } else { MAIN_CAMERA_LAYERS & !(1 << bsr_ext::layer::NOTE_DEBRIS) };
     match eye {
-        bsr_ext::Eye::Hmd => bsr_ext::layer::hmd(MAIN_CAMERA_LAYERS),
-        bsr_ext::Eye::Desktop => bsr_ext::layer::desktop(MAIN_CAMERA_LAYERS),
+        bsr_ext::Eye::Hmd => bsr_ext::layer::hmd(mask),
+        bsr_ext::Eye::Desktop => bsr_ext::layer::desktop(mask),
     }
 }
 
@@ -1672,7 +1674,7 @@ impl Renderer {
         input.main_effect = self.post_process;
         let view = self.camera.view();
         let view_proj = self.camera.projection(width as f32 / height.max(1) as f32) * view;
-        let layers = ext_camera_layers(self.ext_eye);
+        let layers = ext_camera_layers(self.ext_eye, self.objects.viewer.debris);
         input.views.push(bsr_ext::View { kind: bsr_ext::ViewKind::Main, index: 0, view: view.to_cols_array_2d(), view_proj: view_proj.to_cols_array_2d(), position: self.camera.position.to_array(), size: [width, height], layers, eye: self.ext_eye });
         x.advance(device, queue, input, &self.objects.ext_events);
         self.objects.ext_hide = x.hide();
@@ -2029,7 +2031,7 @@ impl Renderer {
             input.main_effect = self.post_process;
             let eye = self.ext_eye;
             let view_of = |kind, f: &FrameUniforms, layers| bsr_ext::View { kind, index: 0, view: f.view, view_proj: f.view_proj, position: [f.camera_pos[0], f.camera_pos[1], f.camera_pos[2]], size: [f.screen[0] as u32, f.screen[1] as u32], layers, eye };
-            let camera = ext_camera_layers(eye);
+            let camera = ext_camera_layers(eye, self.objects.viewer.debris);
             input.views.push(view_of(bsr_ext::ViewKind::Main, &frames[F_MAIN], camera));
             // the mirror's layers decide what of the module it shows (CameraUtils' SetupMirrorCamera)
             if mirror.is_some() {
@@ -2620,4 +2622,27 @@ fn parse_background(lighting: &serde_json::Value) -> Option<Background> {
         .unwrap_or_default();
     let tint = col(&bg["tintColor"]);
     Some(Background { exec: bg["executionTimeType"].as_i64().unwrap_or(2), tint: [tint[0], tint[1], tint[2]], elements, overrides, node: bg["node"].as_str().map(str::to_string), node_index: None })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::graphics::MirrorQuality;
+
+    /// The module's views take NoteDebris where the game's cameras render it, as the viewer draws its own halves: the
+    /// main view unless reducedDebris, the mirror at High only and never under reducedDebris.
+    #[test]
+    fn ext_views_note_debris_layer() {
+        let debris = |mask: u32| mask >> bsr_ext::layer::NOTE_DEBRIS & 1 == 1;
+        for eye in [bsr_ext::Eye::Hmd, bsr_ext::Eye::Desktop] {
+            assert!(debris(ext_camera_layers(eye, true)));
+            assert!(!debris(ext_camera_layers(eye, false)));
+            assert_eq!(ext_camera_layers(eye, true) & !(1 << bsr_ext::layer::NOTE_DEBRIS), ext_camera_layers(eye, false));
+            for (quality, reflected) in [(MirrorQuality::High, true), (MirrorQuality::Medium, false), (MirrorQuality::Off, false)] {
+                assert_eq!(debris(bsr_ext::layer::mirror(quality.reflect_layers(), ext_camera_layers(eye, true))), reflected, "{quality:?}");
+                assert!(!debris(bsr_ext::layer::mirror(quality.reflect_layers(), ext_camera_layers(eye, false))), "{quality:?}");
+                assert_eq!(quality.reflects(9), reflected);
+            }
+        }
+    }
 }

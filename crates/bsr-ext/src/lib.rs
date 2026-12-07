@@ -20,7 +20,7 @@
 use std::fmt;
 
 /// Bumped on any change to the messages, the commands or [`FRAME_WGSL`]; the viewer refuses a module of another version.
-pub const VERSION: u32 = 7;
+pub const VERSION: u32 = 8;
 
 /// The WGSL declarations of group 0 of a scene draw.
 pub const FRAME_WGSL: &str = include_str!("frame.wgsl");
@@ -46,6 +46,7 @@ pub const MAX_GROUPS: u8 = 4;
 pub mod layer {
     pub const HMD_ONLY: u8 = 7;
     pub const NOTE: u8 = 8;
+    pub const NOTE_DEBRIS: u8 = 9;
     pub const SABER: u8 = 12;
     pub const DESKTOP_ONLY: u8 = 18;
     pub const ALWAYS_VISIBLE: u8 = 21;
@@ -104,6 +105,13 @@ pub mod vanilla_note {
     pub const CHAIN_LINK: u16 = 64;
     /// A chain's last link ([`super::note_flag::LAST_LINK`]).
     pub const CHAIN_TAIL: u16 = 128;
+}
+
+/// [`HideVanilla::debris`] bits: the note kinds whose cut halves the viewer leaves out.
+pub mod vanilla_debris {
+    pub const NOTE: u8 = 1;
+    pub const CHAIN_HEAD: u8 = 2;
+    pub const CHAIN_LINK: u8 = 4;
 }
 
 /// [`HideVanilla::scene`] bits: VanillaGameplayScenePart.
@@ -532,8 +540,27 @@ pub struct NoteInstance {
     pub world: [f32; 12],
     /// The note's color as its material block holds it (the scheme's or Chroma's), linear.
     pub rgba: [f32; 4],
+    /// The cube's `_Cutout` as its block holds it (1 - Noodle's dissolve, unclamped) and `_CutoutTexOffset`.
+    pub body_cutout: f32,
+    pub body_noise: [f32; 3],
+    /// The arrow's (or dot's) `_Cutout` (1 - its transparency: DA / GN ramp, Noodle's dissolveArrow) and
+    /// `_CutoutTexOffset`; zeros on chain links and bombs.
+    pub arrow_cutout: f32,
+    pub arrow_noise: [f32; 3],
 }
-wire_struct!(NoteInstance { id, kind, color, flags, lane, row, hit_time, cut_angle, world, rgba });
+wire_struct!(NoteInstance { id, kind, color, flags, lane, row, hit_time, cut_angle, world, rgba, body_cutout, body_noise, arrow_cutout, arrow_noise });
+
+/// A cut note's half (NoteDebris) as the viewer draws it.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct DebrisInstance {
+    /// The note it was cut from, but: `id` the half's own (stable while it flies), `world` the half's note mesh frame
+    /// (the note's frame as the half carries it, the note's scale kept), and both cutouts and noises the half's block
+    /// (`_Cutout` over its life, its `_CutoutTexOffset`).
+    pub note: NoteInstance,
+    /// NoteDebris' `_CutPlane` in that frame: the half keeps dot(p, xyz) + w >= 0.
+    pub cut_plane: [f32; 4],
+}
+wire_struct!(DebrisInstance { note, cut_plane });
 
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct FrameInput {
@@ -570,6 +597,8 @@ pub struct FrameInput {
     /// Every live note, bomb, chain head and link, in the viewer's order. A new id is a spawn, a missing one a despawn;
     /// a seek starts over.
     pub notes: Vec<NoteInstance>,
+    /// Every cut half the viewer draws now (none while it hides debris), as `notes`: a new id is a spawn.
+    pub debris: Vec<DebrisInstance>,
     /// How many of the module's calls (its Hello the first) are done: their answers' pipelines all built (the viewer
     /// builds them off its frame thread) and their queued work all run. Draws of a pipeline still building are skipped,
     /// and work touching anything made at or after the oldest such pipeline waits, in order, until it is built.
@@ -577,7 +606,7 @@ pub struct FrameInput {
     /// used too.
     pub ready_through: u64,
 }
-wire_struct!(FrameInput { index, clock, song_time, dt, seek, redraw, hands, head, game, events, views, history, main_effect, light_layers, notes, ready_through });
+wire_struct!(FrameInput { index, clock, song_time, dt, seek, redraw, hands, head, game, events, views, history, main_effect, light_layers, notes, debris, ready_through });
 
 /// The game frames [`FrameInput::history`] holds at most.
 pub const HISTORY_FRAMES: usize = 8;
@@ -1071,15 +1100,17 @@ pub struct HideVanilla {
     /// Per hand: the saber, its trail.
     pub sabers: [bool; 2],
     pub trails: [bool; 2],
-    /// Per note color (0 A, 1 B): [`vanilla_note`] bits. Debris and arcs stay.
+    /// Per note color (0 A, 1 B): [`vanilla_note`] bits. Arcs stay.
     pub notes: [u16; 2],
     pub bomb: bool,
     /// [`vanilla_scene`] bits.
     pub scene: u8,
     /// The viewer's headset model.
     pub headset: bool,
+    /// Per note color: [`vanilla_debris`] bits.
+    pub debris: [u8; 2],
 }
-wire_struct!(HideVanilla { sabers, trails, notes, bomb, scene, headset });
+wire_struct!(HideVanilla { sabers, trails, notes, bomb, scene, headset, debris });
 
 #[derive(Clone, Debug, PartialEq)]
 pub enum Command<'a> {
@@ -1325,9 +1356,13 @@ mod tests {
             main_effect: true,
             light_layers: [[0.5, 0.25, 0.0, 0.0], [0.0; 4], [1.0, 1.0, 1.0, 0.0], [0.1, 0.2, 0.3, 0.0]],
             notes: vec![
-                NoteInstance { id: 12, kind: note_kind::CHAIN_LINK, color: 1, flags: note_flag::LAST_LINK | note_flag::HIDDEN, lane: 2, row: -1, hit_time: 3.5, cut_angle: 270.0, world: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.5, 0.25, 1.0, 9.0], rgba: [0.75, 0.0, 0.1, 1.0] },
-                NoteInstance { id: 13, kind: note_kind::BOMB, color: 0, flags: 0, lane: 0, row: 0, hit_time: 4.0, cut_angle: 90.0, world: [0.0; 12], rgba: [0.0; 4] },
+                NoteInstance { id: 12, kind: note_kind::CHAIN_LINK, color: 1, flags: note_flag::LAST_LINK | note_flag::HIDDEN, lane: 2, row: -1, hit_time: 3.5, cut_angle: 270.0, world: [1.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.5, 0.25, 1.0, 9.0], rgba: [0.75, 0.0, 0.1, 1.0], body_cutout: 0.25, body_noise: [1.0, -2.0, 3.0], arrow_cutout: 0.0, arrow_noise: [0.0; 3] },
+                NoteInstance { id: 13, kind: note_kind::BOMB, color: 0, flags: 0, lane: 0, row: 0, hit_time: 4.0, cut_angle: 90.0, world: [0.0; 12], rgba: [0.0; 4], body_cutout: -0.5, body_noise: [0.0; 3], arrow_cutout: 1.0, arrow_noise: [4.0, 5.0, -6.0] },
             ],
+            debris: vec![DebrisInstance {
+                note: NoteInstance { id: 25, kind: note_kind::NOTE, color: 0, flags: note_flag::DOT, lane: 1, row: 2, hit_time: 3.0, cut_angle: 180.0, world: [0.5; 12], rgba: [0.1, 0.2, 0.3, 1.0], body_cutout: 0.4, body_noise: [0.1, 0.2, 0.3], arrow_cutout: 0.4, arrow_noise: [0.1, 0.2, 0.3] },
+                cut_plane: [0.0, 0.6, 0.8, -0.05],
+            }],
             ready_through: 5,
         };
         let blob = [1u8, 2, 3];
@@ -1353,10 +1388,14 @@ mod tests {
             let bytes = m.encode();
             assert_eq!(&Message::decode(&bytes).unwrap(), m);
         }
-        // a note instance is 87 bytes on the wire
+        // a note instance is 119 bytes on the wire, a debris half 135
+        let note = NoteInstance { id: 0, kind: 0, color: 0, flags: 0, lane: 0, row: 0, hit_time: 0.0, cut_angle: 0.0, world: [0.0; 12], rgba: [0.0; 4], body_cutout: 0.0, body_noise: [0.0; 3], arrow_cutout: 0.0, arrow_noise: [0.0; 3] };
         let mut b = Vec::new();
-        NoteInstance { id: 0, kind: 0, color: 0, flags: 0, lane: 0, row: 0, hit_time: 0.0, cut_angle: 0.0, world: [0.0; 12], rgba: [0.0; 4] }.put(&mut b);
-        assert_eq!(b.len(), 87);
+        note.put(&mut b);
+        assert_eq!(b.len(), 119);
+        b.clear();
+        DebrisInstance { note, cut_plane: [0.0; 4] }.put(&mut b);
+        assert_eq!(b.len(), 135);
     }
 
     #[test]
@@ -1400,7 +1439,7 @@ mod tests {
             Command::WriteBuffer { id: 5, offset: 16, data: &[1, 2, 3, 4] },
             Command::OffscreenPass { color: 6, clear: Some([0.0; 4]), draws: vec![Draw::new(0, 0, 3, vec![7], 3)] },
             Command::Draw(Draw { index: Some(IndexSlot { buffer: 8, offset: 0, format: IndexFormat::Uint32 }), ..Draw::new(ALL_VIEWS, 3002, 3, vec![7], 36) }),
-            Command::HideVanilla(HideVanilla { sabers: [true, false], trails: [true, true], notes: [vanilla_note::NOTE_BODY | vanilla_note::CHAIN_TAIL, 0], bomb: true, scene: vanilla_scene::PLATFORM, headset: true }),
+            Command::HideVanilla(HideVanilla { sabers: [true, false], trails: [true, true], notes: [vanilla_note::NOTE_BODY | vanilla_note::CHAIN_TAIL, 0], bomb: true, scene: vanilla_scene::PLATFORM, headset: true, debris: [vanilla_debris::NOTE, vanilla_debris::CHAIN_HEAD | vanilla_debris::CHAIN_LINK] }),
             Command::RenderPipeline(RenderPipelineDesc { id: 9, shader: 1, vertex_entry: "vs", fragment_entry: Some("fs"), target: Target::Screen, layouts: Vec::new(), buffers: Vec::new(), topology: Topology::TriangleList, cull: Cull::None, front_ccw: false, depth: None, blend: None, write_mask: write::ALL }),
             Command::ScreenPass { draws: vec![Draw::new(1, 3000, 3, vec![7], 600)], composite: vec![Draw::new(1, 0, 9, Vec::new(), 3)] },
             Command::Free { kind: Kind::Texture, id: 4 },

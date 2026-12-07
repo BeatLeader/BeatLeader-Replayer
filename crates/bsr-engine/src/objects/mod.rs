@@ -137,54 +137,132 @@ fn ext_hidden_parts(hide: &bsr_ext::HideVanilla, level: &bsr_game::Level, n: &bs
     }
 }
 
-/// A live note as an extension module gets it (GameplayNotesManager's RiddenNote): `bomb_color` the bombs' _SimpleColor
-/// without Chroma.
-fn ext_note(level: &bsr_game::Level, n: &bsr_game::NoteState, colors: &ObjectColors, bomb_color: [f32; 3]) -> bsr_ext::NoteInstance {
+/// The cube's and the arrow's (or dot's) _CutoutTexOffset (xyz) and _Cutout (w) as a note's draw holds them.
+fn note_cutouts(n: &bsr_game::NoteState, fixed_random: Option<f32>) -> ([f32; 4], [f32; 4]) {
+    // Noodle dissolve is the cube's _Cutout (1 - dissolve)
+    let mut cube = cutout_offset(n.note.wrapping_mul(4), fixed_random);
+    cube[3] = 1.0 - n.dissolve;
+    // SetArrowTransparency (DA / GN ramp, Noodle dissolveArrow): the arrow's _Cutout = 1 - transparency, the glows'
+    // alpha = transparency
+    let mut arrow = cutout_offset(n.note.wrapping_mul(4) + 1, fixed_random);
+    arrow[3] = 1.0 - n.arrow_alpha;
+    (cube, arrow)
+}
+
+/// A note as an extension module gets it (GameplayNotesManager's RiddenNote) at `world` in `rgba` (linear), with the
+/// note's index as `id` and no dissolve.
+fn ext_note_base(level: &bsr_game::Level, note: u32, gameplay: GameplayType, color: bsr_format::beatmap::ColorType, cut_direction: i32, world: Mat4, rgba: [f32; 4]) -> bsr_ext::NoteInstance {
     use bsr_ext::{note_flag, note_kind};
-    let def = &level.notes[n.note as usize];
-    let kind = match n.gameplay {
+    let def = &level.notes[note as usize];
+    let kind = match gameplay {
         GameplayType::Normal => note_kind::NOTE,
         GameplayType::BurstSliderHead => note_kind::CHAIN_HEAD,
         GameplayType::BurstSliderElement => note_kind::CHAIN_LINK,
         GameplayType::Bomb => note_kind::BOMB,
     };
-    let color = u8::from(n.color == bsr_format::beatmap::ColorType::B);
-    let c = if n.gameplay == GameplayType::Bomb {
-        n.chroma_color.map_or(bomb_color, |c| [c.x, c.y, c.z])
-    } else {
-        let c = n.chroma_color.map_or_else(|| colors.for_type(n.color as i32), |c| c.to_array());
-        [c[0], c[1], c[2]]
-    };
     let mut flags = 0;
-    if n.cut_direction == 8 && n.gameplay != GameplayType::Bomb {
+    if cut_direction == 8 && gameplay != GameplayType::Bomb {
         flags |= note_flag::DOT;
     }
-    if n.gameplay == GameplayType::BurstSliderElement && is_last_link(level, n.note) {
+    if gameplay == GameplayType::BurstSliderElement && is_last_link(level, note) {
         flags |= note_flag::LAST_LINK;
     }
-    if n.fake {
-        flags |= note_flag::FAKE;
-    }
-    if !n.visible {
-        flags |= note_flag::HIDDEN;
-    }
-    let m = n.world;
     let column = |v: Vec4| [v.x, v.y, v.z];
-    let w = [column(m.x_axis), column(m.y_axis), column(m.z_axis), column(m.w_axis)];
+    let w = [column(world.x_axis), column(world.y_axis), column(world.z_axis), column(world.w_axis)];
     // RiddenNote.CutAngle: Repeat(270 + RotationAngle(cutDirection) + cutDirectionAngleOffset, 360)
-    let cut_angle = (270.0 + bsr_game::timerow::cut_direction_angle(n.cut_direction) + def.angle_offset).rem_euclid(360.0);
+    let cut_angle = (270.0 + bsr_game::timerow::cut_direction_angle(cut_direction) + def.angle_offset).rem_euclid(360.0);
     bsr_ext::NoteInstance {
-        id: n.note,
+        id: note,
         kind,
-        color,
+        color: u8::from(color == bsr_format::beatmap::ColorType::B),
         flags,
         lane: def.line_index,
         row: def.line_layer,
         hit_time: def.time,
         cut_angle,
         world: [w[0][0], w[0][1], w[0][2], w[1][0], w[1][1], w[1][2], w[2][0], w[2][1], w[2][2], w[3][0], w[3][1], w[3][2]],
-        rgba: linear([c[0], c[1], c[2], 1.0]),
+        rgba,
+        body_cutout: 0.0,
+        body_noise: [0.0; 3],
+        arrow_cutout: 0.0,
+        arrow_noise: [0.0; 3],
     }
+}
+
+/// A live note as an extension module gets it: `bomb_color` the bombs' _SimpleColor without Chroma, `scale` the viewer's
+/// note scale (as drawn, so its halves start where it was), `fixed_random` the draw's.
+fn ext_note(level: &bsr_game::Level, n: &bsr_game::NoteState, colors: &ObjectColors, bomb_color: [f32; 3], scale: Option<Mat4>, fixed_random: Option<f32>) -> bsr_ext::NoteInstance {
+    use bsr_ext::note_flag;
+    let c = if n.gameplay == GameplayType::Bomb {
+        n.chroma_color.map_or(bomb_color, |c| [c.x, c.y, c.z])
+    } else {
+        let c = n.chroma_color.map_or_else(|| colors.for_type(n.color as i32), |c| c.to_array());
+        [c[0], c[1], c[2]]
+    };
+    let world = scale.map_or(n.world, |k| n.world * k);
+    let mut out = ext_note_base(level, n.note, n.gameplay, n.color, n.cut_direction, world, linear([c[0], c[1], c[2], 1.0]));
+    if n.fake {
+        out.flags |= note_flag::FAKE;
+    }
+    if !n.visible {
+        out.flags |= note_flag::HIDDEN;
+    }
+    let (cube, arrow) = note_cutouts(n, fixed_random);
+    (out.body_cutout, out.body_noise) = (cube[3], [cube[0], cube[1], cube[2]]);
+    // RiddenNote.ArrowCutoutBlock: none on a chain link (its dot is the body's part) or a bomb
+    if !matches!(n.gameplay, GameplayType::BurstSliderElement | GameplayType::Bomb) {
+        (out.arrow_cutout, out.arrow_noise) = (arrow[3], [arrow[0], arrow[1], arrow[2]]);
+    }
+    out
+}
+
+/// A cut half's _Color (linear): ColorForType, or Chroma's note color at the cut.
+fn debris_color(s: &DebrisState, colors: &ObjectColors) -> [f32; 4] {
+    linear(s.chroma_color.map_or_else(|| colors.for_type(s.color as i32), |c| c.to_array()))
+}
+
+/// A cut half's mesh frame as drawn: under the viewer's note `scale` the halves start as the scaled note (the mesh's
+/// -centroid offset is unscaled).
+fn debris_world(s: &DebrisState, scale: Option<Mat4>) -> Mat4 {
+    scale.map_or(s.world, |k| s.world * k)
+}
+
+/// A cut half as an extension module gets it: its note's instance with the half's own id (the note's index · 2 + the
+/// half: one cut per note, the same over the flight and after a seek), its mesh frame and color as drawn, and its
+/// block as both cutouts.
+fn ext_debris(level: &bsr_game::Level, s: &DebrisState, world: Mat4, rgba: [f32; 4]) -> bsr_ext::DebrisInstance {
+    let cut_direction = bsr_game::notes::drawn_cut_direction(level, &level.notes[s.note as usize]);
+    let mut note = ext_note_base(level, s.note, s.gameplay, s.color, cut_direction, world, rgba);
+    note.id = s.note * 2 + u32::from(s.half);
+    let noise = s.cutout_offset.to_array();
+    (note.body_cutout, note.body_noise, note.arrow_cutout, note.arrow_noise) = (s.cutout, noise, s.cutout, noise);
+    bsr_ext::DebrisInstance { note, cut_plane: s.cut_plane.to_array() }
+}
+
+/// The cut halves an extension module gets: none while the viewer hides the debris (`shown` false: reducedDebris) or
+/// the half's kind ([`hidden`] bits).
+fn ext_debris_rows(level: &bsr_game::Level, states: &[DebrisState], colors: &ObjectColors, scale: Option<Mat4>, hidden_kinds: u32, shown: bool) -> Vec<bsr_ext::DebrisInstance> {
+    if !shown {
+        return Vec::new();
+    }
+    states.iter().filter(|s| hidden_kinds & hidden::note_bit(s.gameplay) == 0).map(|s| ext_debris(level, s, debris_world(s, scale), debris_color(s, colors))).collect()
+}
+
+/// Whether an extension module stands in for a cut half: VanillaNotePart.DebrisBody, the body of its note's kind.
+fn ext_hides_debris(hide: &bsr_ext::HideVanilla, s: &DebrisState) -> bool {
+    use bsr_ext::vanilla_debris as v;
+    let bits = match s.color {
+        bsr_format::beatmap::ColorType::A => hide.debris[0],
+        bsr_format::beatmap::ColorType::B => hide.debris[1],
+        bsr_format::beatmap::ColorType::None => 0,
+    };
+    let part = match s.gameplay {
+        GameplayType::Normal => v::NOTE,
+        GameplayType::BurstSliderHead => v::CHAIN_HEAD,
+        GameplayType::BurstSliderElement => v::CHAIN_LINK,
+        GameplayType::Bomb => 0,
+    };
+    bits & part != 0
 }
 
 /// A highlight paint's instance slot (common.wgsl `paint_at`): p[0..8] its stops (C# gamma rgb), p[8].x their count.
@@ -1597,7 +1675,8 @@ impl ObjectRenderer {
     /// `set_level`'s level, and the extension module's note events.
     pub fn set_cut_infos(&mut self, level: &bsr_game::Level, notes: &[bsr_format::bsor::NoteEvent]) {
         self.cut_infos = notes.to_vec();
-        self.debris = Some(NoteDebrisSpawner::lazy(level, &self.cut_infos, self.effect_clock.as_ref().map(|c| c.times.clone())));
+        let clock = self.effect_clock.as_ref().map(|c| bsr_game::debris::RunClock { times: c.times.clone(), freezes: self.capture_freezes.clone(), dts: c.dts.clone() });
+        self.debris = Some(NoteDebrisSpawner::lazy(level, &self.cut_infos, clock).with_fixed_random(self.fixed_random));
         self.build_shockwaves(level);
         self.set_ext_events(level, notes);
     }
@@ -1837,13 +1916,7 @@ impl ObjectRenderer {
             if ext_decals {
                 flags &= !FLAG_DECALS;
             }
-            // Noodle dissolve is the cube's _Cutout (1 - dissolve)
-            let mut cube_offset = cutout_offset(n.note.wrapping_mul(4), self.fixed_random);
-            cube_offset[3] = 1.0 - n.dissolve;
-            // SetArrowTransparency (DA / GN ramp, Noodle dissolveArrow): the arrow's _Cutout = 1 - transparency, the
-            // glows' alpha = transparency
-            let mut arrow_offset = cutout_offset(n.note.wrapping_mul(4) + 1, self.fixed_random);
-            arrow_offset[3] = 1.0 - n.arrow_alpha;
+            let (cube_offset, arrow_offset) = note_cutouts(n, self.fixed_random);
             // Vivify AssignObjectPrefab may hide the note's own renderers; `layers`: the CreateCamera cameras whose
             // whitelist culling still draws it
             let mut main_shown = true;
@@ -1963,19 +2036,23 @@ impl ObjectRenderer {
         } else {
             self.debris_states.clear();
         }
+        let debris_rows = if self.ext_on { ext_debris_rows(level, &self.debris_states, &colors, scale, hidden_kinds, self.viewer.debris) } else { Vec::new() };
         for (mesh, gameplay) in [(MeshId::NoteCube, GameplayType::Normal), (MeshId::ChainHead, GameplayType::BurstSliderHead), (MeshId::ChainLink, GameplayType::BurstSliderElement)] {
             let start = self.instances.len() as u32;
             for s in self.debris_states.iter().filter(|s| s.gameplay == gameplay && hidden_kinds & hidden::note_bit(s.gameplay) == 0) {
-                let c = s.chroma_color.map_or_else(|| colors.for_type(s.color as i32), |c| c.to_array());
+                // as a note whose every part the module replaces: no Vivify prefab, custom model or vanilla half
+                if ext_hides_debris(&self.ext_hide, s) {
+                    continue;
+                }
+                let c = debris_color(s, &colors);
                 let o = s.cutout_offset;
                 let map_skins = self.vivify_objects.len();
                 if let Some(skins) = &self.vivify {
-                    if skins.debris(level, s, linear(c), frame.song_time, &mut self.vivify_objects) {
+                    if skins.debris(level, s, c, frame.song_time, &mut self.vivify_objects) {
                         continue;
                     }
                 }
-                // the halves start as the scaled note (the mesh's -centroid offset is unscaled)
-                let world = scale.map_or(s.world, |k| s.world * k);
+                let world = debris_world(s, scale);
                 if let Some(skins) = custom_notes.filter(|_| self.vivify_objects.len() == map_skins) {
                     if skins.custom_debris(level, s, world, sides, frame.song_time, &mut self.custom_objects[CustomKind::Note as usize]) {
                         continue;
@@ -1983,7 +2060,7 @@ impl ObjectRenderer {
                 }
                 self.instances.push(Instance {
                     model: world.to_cols_array_2d(),
-                    p: [linear(c), [o.x, o.y, o.z, s.cutout], s.cut_plane.to_array(), [1.0, FLAG_CUBE as f32, 0.0, 0.0], [0.0; 4], [0.0; 4], [0.0; 4], [0.0; 4], [0.0; 4]],
+                    p: [c, [o.x, o.y, o.z, s.cutout], s.cut_plane.to_array(), [1.0, FLAG_CUBE as f32, 0.0, 0.0], [0.0; 4], [0.0; 4], [0.0; 4], [0.0; 4], [0.0; 4]],
                 });
             }
             push(&mut self.draws, Kind::Debris, mesh, start..self.instances.len() as u32);
@@ -2234,7 +2311,7 @@ impl ObjectRenderer {
             }
             let history = self.ext_history(level, frame.song_time, player);
             let bomb_color = self.viewer.bomb_color.unwrap_or([BOMB_SIMPLE_COLOR; 3]);
-            let notes = frame.notes.iter().map(|n| ext_note(level, n, &colors, bomb_color)).collect();
+            let notes = frame.notes.iter().map(|n| ext_note(level, n, &colors, bomb_color, scale, self.fixed_random)).collect();
             self.ext_frame = Some(bsr_ext::FrameInput {
                 song_time: frame.song_time,
                 hands: std::array::from_fn(|k| bsr_ext::Hand { pose: world(&hands[k].0), color: hands[k].1, visible, closest_note_time: closest[k] }),
@@ -2242,6 +2319,7 @@ impl ObjectRenderer {
                 history,
                 light_layers: self.ext_light_layers,
                 notes,
+                debris: debris_rows,
                 ..Default::default()
             });
         }
@@ -2833,5 +2911,155 @@ mod tests {
         assert_eq!(slot.p[8][0], 2.0);
         paint.count = 12;
         assert_eq!(paint_instance(&paint).p[8][0], crate::viewer::MAX_STOPS as f32);
+    }
+
+    /// A v3 level at 120 BPM, every object at beat 8 (4 s): an A arrow note, a B dot note, an A chain (head and three
+    /// links to beat 8.5) and a bomb; the preview's stand-in replay cuts every note perfectly.
+    fn cut_level() -> (bsr_game::Level, Vec<bsr_format::bsor::NoteEvent>) {
+        let beatmap = r#"{"version":"3.3.0",
+            "colorNotes":[{"b":8,"x":1,"y":0,"c":0,"d":1},{"b":8,"x":2,"y":0,"c":1,"d":8},{"b":8,"x":3,"y":2,"c":0,"d":1}],
+            "bombNotes":[{"b":8,"x":0,"y":0}],"obstacles":[],"sliders":[],
+            "burstSliders":[{"b":8,"x":3,"y":2,"c":0,"d":1,"tb":8.5,"tx":3,"ty":0,"sc":4,"s":1}],
+            "basicBeatmapEvents":[]}"#;
+        let info = r#"{"_version":"2.0.0","_songName":"t","_songSubName":"","_songAuthorName":"","_levelAuthorName":"","_beatsPerMinute":120,
+            "_songTimeOffset":0,"_shuffle":0,"_shufflePeriod":0.5,"_previewStartTime":0,"_previewDuration":10,"_songFilename":"song.egg",
+            "_coverImageFilename":"cover.jpg","_environmentName":"DefaultEnvironment","_difficultyBeatmapSets":[{"_beatmapCharacteristicName":"Standard",
+            "_difficultyBeatmaps":[{"_difficulty":"Expert","_difficultyRank":7,"_beatmapFilename":"Expert.dat","_noteJumpMovementSpeed":16,
+            "_noteJumpStartBeatOffset":0}]}]}"#;
+        let entry = |name: &str, data: &str| bsr_format::zip::ZipEntry { name: name.into(), data: data.as_bytes().to_vec(), crc_ok: true };
+        let files = bsr_format::package::MapFiles::from_entries(vec![entry("Info.dat", info), entry("Expert.dat", beatmap)]);
+        let map = files.load("Standard", "Expert").unwrap().unwrap();
+        let mut replay = bsr_game::preview::replay(&map, "Standard");
+        let mut level = bsr_game::Level::new(&map, &replay, &bsr_game::Options { preview: true, ..Default::default() });
+        replay.notes = bsr_game::preview::cut_events(&level, false);
+        level.rematch(&replay);
+        (level, replay.notes)
+    }
+
+    fn first(level: &bsr_game::Level, gameplay: GameplayType) -> u32 {
+        level.notes.iter().position(|n| n.gameplay == gameplay).unwrap() as u32
+    }
+
+    /// A note's body and arrow cutouts and noises are its draw's blocks: _Cutout unclamped, no arrow block on a chain
+    /// link or a bomb.
+    #[test]
+    fn ext_note_dissolve_is_the_draws() {
+        let (level, _) = cut_level();
+        let colors = ObjectColors::default();
+        let state = |note: u32, dissolve: f32| {
+            let def = &level.notes[note as usize];
+            bsr_game::NoteState { note, gameplay: def.gameplay, color: def.color, cut_direction: def.cut_direction, visible: true, dissolve, arrow_alpha: 0.75, ..Default::default() }
+        };
+        for fixed in [None, Some(0.3)] {
+            for gameplay in [GameplayType::Normal, GameplayType::BurstSliderHead, GameplayType::BurstSliderElement, GameplayType::Bomb] {
+                let n = state(first(&level, gameplay), 0.25);
+                let (cube, arrow) = note_cutouts(&n, fixed);
+                assert_eq!(cube, { let mut c = cutout_offset(n.note * 4, fixed); c[3] = 0.75; c });
+                let e = ext_note(&level, &n, &colors, [BOMB_SIMPLE_COLOR; 3], None, fixed);
+                assert_eq!((e.body_cutout, e.body_noise), (0.75, [cube[0], cube[1], cube[2]]), "{gameplay:?}");
+                if matches!(gameplay, GameplayType::BurstSliderElement | GameplayType::Bomb) {
+                    assert_eq!((e.arrow_cutout, e.arrow_noise), (0.0, [0.0; 3]), "{gameplay:?}");
+                } else {
+                    assert_eq!(arrow, { let mut a = cutout_offset(n.note * 4 + 1, fixed); a[3] = 0.25; a });
+                    assert_eq!((e.arrow_cutout, e.arrow_noise), (0.25, [arrow[0], arrow[1], arrow[2]]), "{gameplay:?}");
+                }
+            }
+        }
+        // Noodle's elastic easings overshoot: the module clamps
+        let n = state(first(&level, GameplayType::Normal), 1.5);
+        assert_eq!(ext_note(&level, &n, &colors, [BOMB_SIMPLE_COLOR; 3], None, None).body_cutout, -0.5);
+        // the harness's fixed random: one point for every block
+        let e = ext_note(&level, &n, &colors, [BOMB_SIMPLE_COLOR; 3], None, Some(0.3));
+        assert_eq!(e.body_noise, e.arrow_noise);
+        // the viewer's note scale: the frame as drawn, as its halves get it
+        let k = Mat4::from_scale(Vec3::splat(1.5));
+        let scaled = ext_note(&level, &n, &colors, [BOMB_SIMPLE_COLOR; 3], Some(k), None);
+        assert_eq!(&scaled.world[..3], &(n.world * k).x_axis.to_array()[..3]);
+    }
+
+    /// The debris rows are the halves the viewer draws: ids note · 2 + half (stable over the flight and a seek), the
+    /// note's kind, flags, lane and hit time, the drawn world and color, the half's block and cut plane; none while
+    /// the debris or the half's kind is hidden.
+    #[test]
+    fn ext_debris_rows_are_the_drawn_halves() {
+        use bsr_ext::{note_flag, note_kind};
+        let (level, events) = cut_level();
+        let spawner = NoteDebrisSpawner::new(&level, &events, None);
+        let colors = ObjectColors::default();
+        let mut states = Vec::new();
+        spawner.frame(4.3, &mut states);
+        let kinds = |s: &[DebrisState], g: GameplayType| s.iter().filter(|s| s.gameplay == g).count();
+        // three notes and three links, two halves each
+        assert_eq!((kinds(&states, GameplayType::Normal), kinds(&states, GameplayType::BurstSliderHead), kinds(&states, GameplayType::BurstSliderElement)), (4, 2, 6));
+        let rows = ext_debris_rows(&level, &states, &colors, None, 0, true);
+        assert_eq!(rows.len(), states.len());
+        let mut ids: Vec<u32> = rows.iter().map(|r| r.note.id).collect();
+        ids.sort();
+        ids.dedup();
+        assert_eq!(ids.len(), rows.len());
+        let last_link = level.chains[0].links.last().copied().unwrap();
+        for (s, r) in states.iter().zip(&rows) {
+            let def = &level.notes[s.note as usize];
+            let n = &r.note;
+            assert_eq!(n.id, s.note * 2 + u32::from(s.half));
+            let kind = match s.gameplay {
+                GameplayType::Normal => note_kind::NOTE,
+                GameplayType::BurstSliderHead => note_kind::CHAIN_HEAD,
+                _ => note_kind::CHAIN_LINK,
+            };
+            assert_eq!((n.kind, n.color), (kind, u8::from(def.color == bsr_format::beatmap::ColorType::B)));
+            assert_eq!(n.flags & note_flag::DOT != 0, bsr_game::notes::drawn_cut_direction(&level, def) == 8);
+            assert_eq!(n.flags & note_flag::LAST_LINK != 0, s.note == last_link);
+            assert_eq!(n.flags & (note_flag::FAKE | note_flag::HIDDEN), 0);
+            assert_eq!((n.lane, n.row, n.hit_time), (def.line_index, def.line_layer, def.time));
+            let w = s.world;
+            assert_eq!(&n.world[9..], &w.w_axis.to_array()[..3]);
+            assert_eq!(&n.world[..3], &w.x_axis.to_array()[..3]);
+            assert_eq!(n.rgba, linear(colors.for_type(s.color as i32)));
+            assert_eq!((n.body_cutout, n.arrow_cutout), (s.cutout, s.cutout));
+            assert_eq!((n.body_noise, n.arrow_noise), (s.cutout_offset.to_array(), s.cutout_offset.to_array()));
+            assert_eq!(r.cut_plane, s.cut_plane.to_array());
+        }
+        assert!(rows.iter().any(|r| r.note.flags & note_flag::DOT != 0) && rows.iter().any(|r| r.note.flags & note_flag::LAST_LINK != 0));
+        // the viewer's note scale: the mesh frame as drawn
+        let k = Mat4::from_scale(Vec3::splat(1.5));
+        let scaled = ext_debris_rows(&level, &states, &colors, Some(k), 0, true);
+        let w = states[0].world * k;
+        assert_eq!(&scaled[0].note.world[..3], &w.x_axis.to_array()[..3]);
+        assert_eq!(scaled[0].cut_plane, rows[0].cut_plane);
+        // the same ids a while later, and the same rows after a seek away and back
+        let mut later = Vec::new();
+        spawner.frame(4.35, &mut later);
+        let later_ids: Vec<u32> = ext_debris_rows(&level, &later, &colors, None, 0, true).iter().map(|r| r.note.id).collect();
+        assert_eq!(later_ids, rows.iter().map(|r| r.note.id).collect::<Vec<_>>());
+        spawner.frame(5.9, &mut later);
+        spawner.frame(4.3, &mut later);
+        assert_eq!(ext_debris_rows(&level, &later, &colors, None, 0, true), rows);
+        // reducedDebris, then the hidden kinds
+        assert!(ext_debris_rows(&level, &states, &colors, None, 0, false).is_empty());
+        let notes_hidden = ext_debris_rows(&level, &states, &colors, None, hidden::NOTES, true);
+        assert_eq!(notes_hidden.len(), 8);
+        assert!(notes_hidden.iter().all(|r| r.note.kind != note_kind::NOTE));
+        let chains_hidden = ext_debris_rows(&level, &states, &colors, None, hidden::CHAINS, true);
+        assert_eq!(chains_hidden.len(), 4);
+        assert!(chains_hidden.iter().all(|r| r.note.kind == note_kind::NOTE));
+    }
+
+    /// HideVanilla.debris: per color, the kinds whose halves the module stands in for.
+    #[test]
+    fn ext_debris_hide_bits() {
+        use bsr_ext::vanilla_debris as v;
+        use bsr_format::beatmap::ColorType;
+        let half = |gameplay, color| DebrisState { note: 0, half: 0, gameplay, color, chroma_color: None, world: Mat4::IDENTITY, cut_plane: Vec4::ZERO, cutout: 0.0, cutout_offset: Vec3::ZERO, cut_point: Vec3::ZERO, cut_normal: Vec3::ZERO };
+        let hide = bsr_ext::HideVanilla { debris: [v::NOTE, v::CHAIN_HEAD | v::CHAIN_LINK], ..Default::default() };
+        let hidden = |g, c| ext_hides_debris(&hide, &half(g, c));
+        assert!(hidden(GameplayType::Normal, ColorType::A));
+        assert!(!hidden(GameplayType::BurstSliderHead, ColorType::A) && !hidden(GameplayType::BurstSliderElement, ColorType::A));
+        assert!(!hidden(GameplayType::Normal, ColorType::B));
+        assert!(hidden(GameplayType::BurstSliderHead, ColorType::B) && hidden(GameplayType::BurstSliderElement, ColorType::B));
+        assert!(!hidden(GameplayType::Normal, ColorType::None));
+        // the note parts' bits leave the debris alone
+        let notes = bsr_ext::HideVanilla { notes: [u16::MAX; 2], bomb: true, ..Default::default() };
+        assert!(!ext_hides_debris(&notes, &half(GameplayType::Normal, ColorType::A)));
     }
 }
