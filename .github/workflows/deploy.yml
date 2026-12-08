@@ -83,7 +83,7 @@ jobs:
       - name: Build site/src/lib/server/pkg-card
         env:
           RUSTFLAGS: -C target-feature=+simd128
-          CARGO_TARGET_DIR: target/card
+          CARGO_TARGET_DIR: ${{ github.workspace }}/target/card
         run: wasm-pack build crates/bsr-card-web --target web --out-dir ../../site/src/lib/server/pkg-card --release
 
       # not game-derived: built here and deployed with the page

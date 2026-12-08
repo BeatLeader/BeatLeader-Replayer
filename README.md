@@ -25,7 +25,7 @@ wasm-pack build crates/bsr-hsvedit-web --target web --out-dir ../../site/src/app
 wasm-pack build crates/bsr-vorbis-web --target web --out-dir ../../site/src/app/pkg-vorbis --release
 wasm-pack build crates/bsr-tarf-web --target web --out-dir ../../site/src/app/pkg-tarf --release
 # the Worker's link preview card (/preview.png); the page runs without it
-RUSTFLAGS="-C target-feature=+simd128" CARGO_TARGET_DIR=target/card wasm-pack build crates/bsr-card-web --target web --out-dir ../../site/src/lib/server/pkg-card --release
+RUSTFLAGS="-C target-feature=+simd128" CARGO_TARGET_DIR="$PWD/target/card" wasm-pack build crates/bsr-card-web --target web --out-dir ../../site/src/lib/server/pkg-card --release
 cargo run --release -p bsr-classic
 cd site && npm ci && cd ..
 python tools/serve.py
