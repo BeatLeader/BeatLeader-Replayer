@@ -1,0 +1,21 @@
+[package]
+name = "bsr-card"
+description = "The link preview card of a BeatLeader score (the page's /preview.png): its layout and drawing from the score's API answer, the cover, the avatar and the avatar effect"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+bsr-shell-play = { path = "../bsr-shell-play" }
+# drawing (BSD-3-Clause), shaping and outlines (MIT OR Apache-2.0): the versions resvg and egui already use
+tiny-skia = "0.12"
+png = "0.18"
+harfrust = "0.12"
+skrifa = { version = "0.44", default-features = false, features = ["std"] }
+image = { workspace = true, features = ["jpeg", "gif", "webp"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.154"
+
+# rasterizes the characteristics' SVG icons into alpha masks
+[build-dependencies]
+resvg = { version = "0.50", default-features = false }

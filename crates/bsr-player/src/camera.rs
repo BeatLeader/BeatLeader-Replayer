@@ -1,0 +1,369 @@
+use crate::Player;
+use glam::{EulerRot, Quat, Vec3};
+
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum CameraMode {
+    Free,
+    FirstPerson,
+    Head,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) struct Fpv {
+    pub(crate) z_offset: f32,
+    pub(crate) x_rotation: f32,
+    pub(crate) position_smoothing: f32,
+    pub(crate) rotation_smoothing: f32,
+    pub(crate) force_upright: bool,
+    pub(crate) fov: f32,
+    pub(crate) upright_tilt: f32,
+}
+
+impl Default for Fpv {
+    fn default() -> Fpv {
+        Fpv {
+            z_offset: 1.0,
+            x_rotation: 0.0,
+            position_smoothing: 10.0,
+            rotation_smoothing: 4.0,
+            force_upright: false,
+            fov: 60.0,
+            upright_tilt: 0.0,
+        }
+    }
+}
+
+/// Smoothed in three.js space, as the web player does.
+pub(crate) struct FpvState {
+    pub(crate) position: Vec3,
+    pub(crate) rotation: Quat,
+    /// Its +Z axis is the 360 levels' back direction.
+    pub(crate) rig: Quat,
+    pub(crate) snap: bool,
+    pub(crate) last: f64,
+}
+
+impl Default for FpvState {
+    fn default() -> FpvState {
+        FpvState {
+            position: Vec3::ZERO,
+            rotation: Quat::IDENTITY,
+            rig: Quat::IDENTITY,
+            snap: true,
+            last: 0.0,
+        }
+    }
+}
+
+/// three.js r95 Euler.setFromQuaternion(q, 'XYZ'): through the rotation matrix, gimbal threshold
+/// 0.99999.
+pub(crate) fn three_euler_xyz(q: Quat) -> Vec3 {
+    let m = glam::Mat3::from_quat(q);
+    let (m11, m12, m13) = (m.x_axis.x, m.y_axis.x, m.z_axis.x);
+    let (m22, m23) = (m.y_axis.y, m.z_axis.y);
+    let (m32, m33) = (m.y_axis.z, m.z_axis.z);
+    let y = m13.clamp(-1.0, 1.0).asin();
+    if m13.abs() < 0.99999 {
+        Vec3::new((-m23).atan2(m33), y, (-m12).atan2(m11))
+    } else {
+        Vec3::new(m32.atan2(m22), y, 0.0)
+    }
+}
+
+/// three.js Quaternion.setFromEuler(Euler(x, y, z, 'XYZ')).
+pub(crate) fn three_quat_xyz(e: Vec3) -> Quat {
+    Quat::from_rotation_x(e.x) * Quat::from_rotation_y(e.y) * Quat::from_rotation_z(e.z)
+}
+
+impl Player {
+    pub fn set_camera_mode(&mut self, mode: u32) {
+        let mode = match mode {
+            0 => CameraMode::Free,
+            1 => CameraMode::FirstPerson,
+            _ => CameraMode::Head,
+        };
+        if mode != self.camera_mode {
+            self.fpv_state.snap = true;
+        }
+        self.camera_mode = mode;
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub fn set_fpv(
+        &mut self,
+        z_offset: f32,
+        x_rotation: f32,
+        position_smoothing: f32,
+        rotation_smoothing: f32,
+        force_upright: bool,
+        fov: f32,
+        upright_tilt: f32,
+    ) {
+        let upright_tilt = if upright_tilt.is_finite() {
+            upright_tilt.clamp(-180.0, 180.0)
+        } else {
+            0.0
+        };
+        self.fpv = Fpv {
+            z_offset,
+            x_rotation,
+            position_smoothing,
+            rotation_smoothing,
+            force_upright,
+            fov: fov.clamp(10.0, 150.0),
+            upright_tilt,
+        };
+    }
+
+    pub fn snap_camera(&mut self) {
+        self.fpv_state.snap = true;
+    }
+
+    pub fn camera_state(&self) -> Vec<f32> {
+        let camera = &self.renderer.camera;
+        let hud = self.session.as_ref().map_or(0.0, |s| s.spawn_rotation);
+        vec![
+            camera.position.x,
+            camera.position.y,
+            camera.position.z,
+            camera.rotation.x,
+            camera.rotation.y,
+            camera.rotation.z,
+            camera.rotation.w,
+            camera.fov_y,
+            hud,
+        ]
+    }
+
+    pub fn set_free_camera(&mut self, x: f32, y: f32, z: f32, yaw: f32, pitch: f32, fov: f32) {
+        let camera = &mut self.renderer.camera;
+        camera.position = Vec3::new(x, y, z);
+        camera.rotation =
+            Quat::from_euler(EulerRot::YXZ, yaw.to_radians(), pitch.to_radians(), 0.0);
+        camera.fov_y = fov.clamp(10.0, 150.0);
+    }
+
+    pub fn recorded_camera(&self) -> Option<bsr_engine::Camera> {
+        let session = self.session.as_ref()?;
+        let mut camera = self.renderer.camera;
+        let head = session.frame.head;
+        (camera.position, camera.rotation) = match session.frame.player {
+            Some(p) => (
+                p.transform_point3(head.position),
+                bsr_game::heck::noodle::matrix_rotation(&p) * head.rotation,
+            ),
+            None => (head.position, head.rotation),
+        };
+        Some(camera)
+    }
+
+    pub fn camera_pose(&self) -> Vec<f32> {
+        let camera = &self.renderer.camera;
+        let f = camera.rotation * Vec3::Z;
+        let yaw = f.x.atan2(f.z).to_degrees();
+        let pitch = (-f.y).clamp(-1.0, 1.0).asin().to_degrees();
+        vec![
+            camera.position.x,
+            camera.position.y,
+            camera.position.z,
+            yaw,
+            pitch,
+            camera.fov_y,
+        ]
+    }
+}
+
+/// The web player's first-person camera, computed in three.js space: Camera2's smoothing (lerp /
+/// slerp by min(dt · smoothing, 1)), the rig at Euler(x, y + π, -z + π), the camera in it at
+/// rotation "0 0 -1".
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn first_person(
+    state: &mut FpvState,
+    fpv: &Fpv,
+    camera: &mut bsr_engine::Camera,
+    position: Vec3,
+    rotation: Quat,
+    rotation_mode: bool,
+    upright: Option<(f32, f32)>,
+    now: f64,
+) {
+    use std::f32::consts::PI;
+    let mut target = Vec3::new(position.x, position.y, -position.z);
+    let head = Quat::from_xyzw(rotation.w, rotation.z, rotation.y, rotation.x);
+    if rotation_mode {
+        let back = (state.rig * Vec3::Z).normalize_or_zero() * fpv.z_offset;
+        target.x += back.x;
+        target.z += back.z;
+    } else {
+        target.z += fpv.z_offset;
+    }
+    if state.snap {
+        state.position = target;
+        state.rotation = head;
+        state.snap = false;
+    } else {
+        let dt = ((now - state.last) / 1000.0).max(0.0) as f32;
+        state.position = state
+            .position
+            .lerp(target, (dt * fpv.position_smoothing).min(1.0));
+        state.rotation = state
+            .rotation
+            .slerp(head, (dt * fpv.rotation_smoothing).min(1.0));
+    }
+    state.last = now;
+    let mut e = three_euler_xyz(state.rotation);
+    let mut tilt = 0.0;
+    match upright {
+        Some((x, z)) if fpv.force_upright => {
+            e.x += x;
+            e.z += z;
+            tilt = fpv.upright_tilt;
+        }
+        _ => e.x += fpv.x_rotation * 0.017453,
+    }
+    state.rig = three_quat_xyz(Vec3::new(e.x, e.y + PI, -e.z + PI));
+    if tilt != 0.0 {
+        state.rig *= Quat::from_rotation_x(tilt * 0.017453);
+    }
+    let q = state.rig * Quat::from_rotation_z(-1f32.to_radians());
+    camera.position = Vec3::new(state.position.x, state.position.y, -state.position.z);
+    camera.rotation = Quat::from_xyzw(-q.x, -q.y, q.z, q.w).normalize();
+    camera.fov_y = fpv.fov;
+}
+
+/// As BeatLeader's replayer: the player track applies after the smoothing.
+#[allow(clippy::too_many_arguments)]
+pub(crate) fn first_person_on_track(
+    state: &mut FpvState,
+    fpv: &Fpv,
+    camera: &mut bsr_engine::Camera,
+    head: bsr_game::Pose,
+    player: Option<glam::Mat4>,
+    rotation_mode: bool,
+    upright: Option<(f32, f32)>,
+    now: f64,
+) {
+    first_person(
+        state,
+        fpv,
+        camera,
+        head.position,
+        head.rotation,
+        rotation_mode,
+        upright,
+        now,
+    );
+    if let Some(p) = player {
+        camera.position = p.transform_point3(camera.position);
+        camera.rotation =
+            (bsr_game::heck::noodle::matrix_rotation(&p) * camera.rotation).normalize();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn first_person_follows_a_track_jump_at_once() {
+        let fpv = Fpv::default();
+        let mut state = FpvState::default();
+        let mut camera = bsr_engine::Camera::default();
+        let head = bsr_game::Pose {
+            position: Vec3::new(0.1, 1.7, -0.2),
+            rotation: Quat::from_rotation_y(0.3),
+        };
+        let far = glam::Mat4::from_translation(Vec3::new(4_165_241.5, 0.0, 0.0));
+        first_person_on_track(
+            &mut state,
+            &fpv,
+            &mut camera,
+            head,
+            Some(glam::Mat4::IDENTITY),
+            false,
+            None,
+            1000.0,
+        );
+        first_person_on_track(
+            &mut state,
+            &fpv,
+            &mut camera,
+            head,
+            Some(glam::Mat4::IDENTITY),
+            false,
+            None,
+            1016.7,
+        );
+        let room = camera;
+        first_person_on_track(
+            &mut state,
+            &fpv,
+            &mut camera,
+            head,
+            Some(far),
+            false,
+            None,
+            1033.3,
+        );
+        assert!(
+            (camera.position.x - (4_165_241.5 + room.position.x)).abs() <= 0.25,
+            "x {}",
+            camera.position.x
+        );
+        assert_eq!(
+            (camera.position.y, camera.position.z),
+            (room.position.y, room.position.z)
+        );
+        assert!(camera.rotation.dot(room.rotation).abs() > 0.999_999);
+        first_person_on_track(
+            &mut state,
+            &fpv,
+            &mut camera,
+            head,
+            Some(glam::Mat4::IDENTITY),
+            false,
+            None,
+            1050.0,
+        );
+        assert!((camera.position - room.position).length() < 1e-5);
+        let track = glam::Mat4::from_scale_rotation_translation(
+            Vec3::splat(2.0),
+            Quat::from_rotation_y(1.0),
+            Vec3::new(10.0, 0.0, 5.0),
+        );
+        first_person_on_track(
+            &mut state,
+            &fpv,
+            &mut camera,
+            head,
+            Some(track),
+            false,
+            None,
+            1066.7,
+        );
+        assert!((camera.position - track.transform_point3(room.position)).length() < 1e-4);
+        assert!(
+            camera
+                .rotation
+                .dot(Quat::from_rotation_y(1.0) * room.rotation)
+                .abs()
+                > 0.999_999
+        );
+        let mut st2 = FpvState::default();
+        let mut plain = bsr_engine::Camera::default();
+        first_person(
+            &mut st2,
+            &fpv,
+            &mut plain,
+            head.position,
+            head.rotation,
+            false,
+            None,
+            1000.0,
+        );
+        let mut st3 = FpvState::default();
+        let mut on = bsr_engine::Camera::default();
+        first_person_on_track(&mut st3, &fpv, &mut on, head, None, false, None, 1000.0);
+        assert_eq!((plain.position, plain.rotation), (on.position, on.rotation));
+    }
+}

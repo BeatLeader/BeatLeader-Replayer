@@ -1,14 +1,4 @@
-//! TrackLaneRings: TrackLaneRingsManager, TrackLaneRing, TrackLaneRingsRotationEffect (startup buildup + waves
-//! propagating ring to ring), the rotation / position-step spawners and Chroma's ring chromafiers.
-//!
-//! FixedUpdateRing lerps rotZ and posZ toward their destinations in float (a settling ring stops short: 44.99999 for
-//! 45); LateUpdateRing blends the last two steps by TimeHelper.InterpolationFactor.
-//!
-//! FixedUpdate runs on real time: here steps close at song times k * 0.02 * timeScale (the game's phase is per
-//! session), or at a pcref run's own steps ([`super::FixedSteps`]). Which events share a step matters: the spawner reads
-//! GetFirstRingDestinationRotationAngle, which only a FixedUpdate moves, so two events between two steps rotate from the
-//! same destination. The random draws are stand-ins. Seek-pure: the state after step k is a function of k; checkpoints
-//! every [`CHECKPOINT_STEPS`] steps make a seek a restore plus at most that many steps.
+//! TrackLaneRings: TrackLaneRingsManager, TrackLaneRing, TrackLaneRingsRotationEffect
 
 use std::sync::Arc;
 
@@ -19,7 +9,7 @@ use super::chroma::EventData;
 use super::env::{f32v, i32v};
 use super::rng::{Draws, Mulberry32};
 use super::{FixedSteps, Trs};
-use crate::umath::{clamp01, d, st};
+use crate::unity_math::{clamp01, d, st};
 
 /// Time.fixedDeltaTime (Unity default 50 Hz).
 pub(crate) const FIXED_DT: f32 = 0.02;
@@ -110,16 +100,21 @@ struct SimState {
     draws: Draws,
     next_rot: usize,
     next_step: usize,
-    /// Steps run: 0 = the pre-song state.
     step: u64,
 }
 
 impl Clone for SimState {
     fn clone(&self) -> SimState {
-        SimState { rings: self.rings.clone(), waves: self.waves.clone(), draws: self.draws, next_rot: self.next_rot, next_step: self.next_step, step: self.step }
+        SimState {
+            rings: self.rings.clone(),
+            waves: self.waves.clone(),
+            draws: self.draws,
+            next_rot: self.next_rot,
+            next_step: self.next_step,
+            step: self.step,
+        }
     }
 
-    /// Reuses the vectors: a seek restores a checkpoint without allocating.
     fn clone_from(&mut self, src: &SimState) {
         self.rings.clone_from(&src.rings);
         self.waves.clone_from(&src.waves);
@@ -139,11 +134,10 @@ pub(crate) struct RingSystem {
     step: Option<StepParams>,
     rot_events: Vec<f32>,
     step_events: Vec<f32>,
-    /// Chroma: each event's ChromaEventData (parallel to the event lists) and the spawners' GameObject name.
+    /// Chroma: each event's ChromaEventData
     rot_chroma: Vec<EventData>,
     step_chroma: Vec<EventData>,
     name: String,
-    /// Song seconds per fixed step.
     span: f64,
     /// A pcref run's own steps (None: the song-time grid).
     sched: Option<Arc<FixedSteps>>,
@@ -155,11 +149,7 @@ pub(crate) struct RingSystem {
     live: SimState,
 }
 
-/// Chroma's TrackLaneRingOffset (every ring of a Chroma map): _posZ / _rotZ become offsets from a pose. Init's postfix
-/// sets _posZ = position.z (positionOffset left out), FixedUpdateRing lerps _posZ toward _destPosZ (no
-/// positionOffset.z), LateUpdateRing writes localRotation = rotationOffset · AngleAxis(rotZ, forward), localPosition =
-/// _positionOffset + rotationOffset · forward · posZ. A TransformData (SetTransform, which also zeroes _posZ / _rotZ) and
-/// the ring's TransformController take the local pose as the new offsets.
+/// Chroma's TrackLaneRingOffset: _posZ / _rotZ become offsets from a pose
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct RingOffset {
     pub position: Vec3,
@@ -172,7 +162,11 @@ pub(crate) struct RingOffset {
 impl RingOffset {
     /// LateUpdateRing's local pose from the interpolated (rotZ, posZ).
     pub fn pose(&self, rot_z: f32, pos_z: f32, scale: Vec3) -> Trs {
-        Trs { translation: self.position + self.rotation * (Vec3::Z * pos_z), rotation: self.rotation * Quat::from_rotation_z(rot_z.to_radians()), scale }
+        Trs {
+            translation: self.position + self.rotation * (Vec3::Z * pos_z),
+            rotation: self.rotation * Quat::from_rotation_z(rot_z.to_radians()),
+            scale,
+        }
     }
 }
 
@@ -194,7 +188,7 @@ impl RingSystem {
         let n = rest.len();
         let mut rings = vec![Ring::default(); n];
         for (i, r) in rings.iter_mut().enumerate() {
-            // Init: _posZ = position.z + positionOffset.z; TrackLaneRingOffset leaves the offset out
+            // Init: _posZ = position.z + positionOffset.z
             r.pos_z = match &chroma {
                 Some(c) if c[i].zero_pos => 0.0,
                 Some(_) => rest[i].translation.z - offset.z,
@@ -204,11 +198,18 @@ impl RingSystem {
         }
         let draws = match fixed_random {
             Some(p) => Draws::Fixed(p as f64),
-            // a deterministic per-system seed
-            None => Draws::Stream(Mulberry32::new(0x9e37_79b9u32.wrapping_add((id as u32).wrapping_mul(0x85eb_ca6b)))),
+            None => Draws::Stream(Mulberry32::new(
+                0x9e37_79b9u32.wrapping_add((id as u32).wrapping_mul(0x85eb_ca6b)),
+            )),
         };
-        let mut live = SimState { rings, waves: Vec::new(), draws, next_rot: 0, next_step: 0, step: 0 };
-        // a run's steps are song-time cuts of their own; the grid's step covers fixedDeltaTime of real time
+        let mut live = SimState {
+            rings,
+            waves: Vec::new(),
+            draws,
+            next_rot: 0,
+            next_step: 0,
+            step: 0,
+        };
         let span = match &sched {
             Some(s) => s.dt as f64,
             None => FIXED_DT as f64 * time_scale.max(1e-3) as f64,
@@ -230,11 +231,15 @@ impl RingSystem {
             checkpoints: Vec::new(),
             live: live.clone(),
         };
-        // TrackLaneRingsRotationEffect.Start adds the startup wave. StandardLevelGameplayManager.Start yields frames before
-        // the song's first callbacks, so at least one FixedUpdate has propagated it to ring 0 when a ring event at song
-        // time 0 fires. One step is the guaranteed minimum; a run's schedule carries its own pre-song steps.
+        // TrackLaneRingsRotationEffect.Start adds the startup wave
         if let Some(r) = &sys.rot {
-            live.waves.push(Wave { angle: r.startup_angle, step: r.startup_step, propagation: r.startup_propagation, flexy: r.startup_flexy, progress: 0.0 });
+            live.waves.push(Wave {
+                angle: r.startup_angle,
+                step: r.startup_step,
+                propagation: r.startup_propagation,
+                flexy: r.startup_flexy,
+                progress: 0.0,
+            });
             if sys.sched.is_none() {
                 sys.effects_step(&mut live);
                 sys.rings_step(&mut live);
@@ -245,15 +250,13 @@ impl RingSystem {
         sys
     }
 
-    /// RingRotationChromafier / RingStepChromafier handle the events (`rot` / `step` parallel to the event lists).
-    /// Before the first advance.
+    /// RingRotationChromafier / RingStepChromafier handle the events
     pub fn set_chroma(&mut self, name: String, rot: Vec<EventData>, step: Vec<EventData>) {
         self.name = name;
         self.rot_chroma = rot;
         self.step_chroma = step;
     }
 
-    /// Steps run by song time `t`: step k runs at k * span; a run's schedule: its cuts before `t`.
     fn steps_at(&self, t: f32) -> u64 {
         if let Some(s) = &self.sched {
             return s.cuts.partition_point(|&c| c < t) as u64;
@@ -265,13 +268,18 @@ impl RingSystem {
         }
     }
 
-    /// The song time step `k` (1-based) closes: the events up to it apply in that step. Past a run's last step: on the
-    /// grid from there.
     fn cut_of(&self, k: u64) -> f32 {
         match &self.sched {
             Some(s) => match s.cuts.get(k as usize - 1) {
                 Some(&c) => c,
-                None => (s.cuts.last().copied().filter(|c| c.is_finite()).unwrap_or(0.0) as f64 + (k as usize - s.cuts.len()) as f64 * self.span) as f32,
+                None => {
+                    (s.cuts
+                        .last()
+                        .copied()
+                        .filter(|c| c.is_finite())
+                        .unwrap_or(0.0) as f64
+                        + (k as usize - s.cuts.len()) as f64 * self.span) as f32
+                }
             },
             None => (k as f64 * self.span) as f32,
         }
@@ -281,8 +289,7 @@ impl RingSystem {
         self.sched.as_ref().map_or(FIXED_DT, |s| s.dt)
     }
 
-    /// TrackLaneRingsRotationEffectSpawner.HandleBeatmapEvent (the step drawn first, then the direction), or
-    /// RingRotationChromafier with `ev`.
+    /// TrackLaneRingsRotationEffectSpawner.HandleBeatmapEvent
     fn rotation_event(&self, s: &mut SimState, ev: Option<&EventData>) {
         let Some(rot) = &self.rot else { return };
         let rs = rot.step as f64;
@@ -299,10 +306,11 @@ impl RingSystem {
         };
         let first = s.rings.first().map_or(0.0, |r| r.dest_rot_z);
         if let Some(c) = ev {
-            // The step is drawn before the name filter (a filtered spawner still consumed it). rotRight = `direction` ==
-            // 1, else Random.value < 0.5; v2 `_counterSpin` flips it unless the name contains "Big"; v2 `_reset`:
-            // (rotation, 0, 50, 50). ChromaRingsRotationEffect keeps the propagation a float.
-            if c.name_filter.as_ref().is_some_and(|f| *f != self.name.to_lowercase()) {
+            // The step is drawn before the name filter; rotRight = `direction` == 1
+            if c.name_filter
+                .as_ref()
+                .is_some_and(|f| *f != self.name.to_lowercase())
+            {
                 return;
             }
             let mut right = match c.direction {
@@ -323,7 +331,13 @@ impl RingSystem {
                     st(d(c.speed.unwrap_or(rot.flexy)) * d(c.speed_mult)),
                 )
             };
-            s.waves.push(Wave { angle: st(d(first) + d(rotation) * sign), step, propagation: prop, flexy, progress: 0.0 });
+            s.waves.push(Wave {
+                angle: st(d(first) + d(rotation) * sign),
+                step,
+                propagation: prop,
+                flexy,
+                progress: 0.0,
+            });
             return;
         }
         // int num = !GetBool() ? 1 : -1
@@ -337,11 +351,14 @@ impl RingSystem {
         });
     }
 
-    /// TrackLaneRingsPositionStepEffectSpawner.HandleBeatmapEvent: sameTypeIndex (1-based) parity picks max / min.
-    /// RingStepChromafier: `step` replaces the amount, `speed` the move speed.
+    /// TrackLaneRingsPositionStepEffectSpawner.HandleBeatmapEvent: sameTypeIndex
     fn step_event(&self, s: &mut SimState, same_type_index: usize, ev: Option<&EventData>) {
         let Some(ps) = &self.step else { return };
-        let mut amount = if same_type_index.is_multiple_of(2) { ps.max } else { ps.min };
+        let mut amount = if same_type_index.is_multiple_of(2) {
+            ps.max
+        } else {
+            ps.min
+        };
         let mut speed = ps.move_speed;
         if let Some(c) = ev {
             amount = c.step.unwrap_or(amount);
@@ -353,8 +370,7 @@ impl RingSystem {
         }
     }
 
-    /// TrackLaneRingsRotationEffect.FixedUpdate (execution order -3): each active wave sets the destinations of the
-    /// next `propagation` rings, last added first.
+    /// TrackLaneRingsRotationEffect.FixedUpdate (execution order -3)
     fn effects_step(&self, s: &mut SimState) {
         let n = s.rings.len();
         let mut w = s.waves.len();
@@ -380,18 +396,23 @@ impl RingSystem {
     /// TrackLaneRingsManager.FixedUpdate (execution order -2) -> TrackLaneRing.FixedUpdateRing.
     fn rings_step(&self, s: &mut SimState) {
         // TrackLaneRingOffset's FixedUpdateRing lerps toward _destPosZ alone
-        let oz = if self.chroma.is_some() { 0.0 } else { self.offset.z };
+        let oz = if self.chroma.is_some() {
+            0.0
+        } else {
+            self.offset.z
+        };
         let dt = self.fixed_dt();
         for r in s.rings.iter_mut() {
             r.prev_rot_z = r.rot_z;
-            r.rot_z = st(d(r.rot_z) + (d(r.dest_rot_z) - d(r.rot_z)) * d(clamp01(st(d(dt) * d(r.rot_speed)))));
+            r.rot_z = st(d(r.rot_z)
+                + (d(r.dest_rot_z) - d(r.rot_z)) * d(clamp01(st(d(dt) * d(r.rot_speed)))));
             r.prev_pos_z = r.pos_z;
             let dest = st(d(oz) + d(r.dest_pos_z));
-            r.pos_z = st(d(r.pos_z) + (d(dest) - d(r.pos_z)) * d(clamp01(st(d(dt) * d(r.move_speed)))));
+            r.pos_z =
+                st(d(r.pos_z) + (d(dest) - d(r.pos_z)) * d(clamp01(st(d(dt) * d(r.move_speed)))));
         }
     }
 
-    /// One fixed step: the events delivered up to its song time apply, then the waves propagate and the rings lerp.
     fn fixed_step(&self, s: &mut SimState) {
         s.step += 1;
         let cut = self.cut_of(s.step);
@@ -410,7 +431,6 @@ impl RingSystem {
         self.rings_step(s);
     }
 
-    /// Advances the live state to the steps of song time `t` (a seek: from the nearest checkpoint).
     pub fn advance(&mut self, t: f32) {
         let k = self.steps_at(t);
         if k < self.live.step || k - self.live.step > CHECKPOINT_STEPS {
@@ -419,10 +439,22 @@ impl RingSystem {
                 self.live.clone_from(&self.checkpoints[c]);
             }
         }
-        let mut live = std::mem::replace(&mut self.live, SimState { rings: Vec::new(), waves: Vec::new(), draws: Draws::Fixed(0.0), next_rot: 0, next_step: 0, step: 0 });
+        let mut live = std::mem::replace(
+            &mut self.live,
+            SimState {
+                rings: Vec::new(),
+                waves: Vec::new(),
+                draws: Draws::Fixed(0.0),
+                next_rot: 0,
+                next_step: 0,
+                step: 0,
+            },
+        );
         while live.step < k {
             self.fixed_step(&mut live);
-            if live.step.is_multiple_of(CHECKPOINT_STEPS) && (live.step / CHECKPOINT_STEPS) as usize == self.checkpoints.len() {
+            if live.step.is_multiple_of(CHECKPOINT_STEPS)
+                && (live.step / CHECKPOINT_STEPS) as usize == self.checkpoints.len()
+            {
                 self.checkpoints.push(live.clone());
             }
         }
@@ -445,7 +477,11 @@ impl RingSystem {
             out[i] = match &self.chroma {
                 _ if self.frozen => *rest,
                 Some(c) => c[i].pose(rot, pos, rest.scale),
-                None => Trs { translation: Vec3::new(self.offset.x, self.offset.y, pos), rotation: Quat::from_rotation_z(rot.to_radians()), scale: rest.scale },
+                None => Trs {
+                    translation: Vec3::new(self.offset.x, self.offset.y, pos),
+                    rotation: Quat::from_rotation_z(rot.to_radians()),
+                    scale: rest.scale,
+                },
             };
         }
     }
@@ -454,8 +490,6 @@ impl RingSystem {
         self.chroma.as_ref().and_then(|c| c.get(i).copied())
     }
 
-    /// Every ring's posZ after each step up to song time `end` (step k at index k - 1), for effects that read a ring's
-    /// z when an event arrives.
     pub fn pos_history(&self, end: f32) -> (usize, Vec<f32>) {
         let mut s = self.checkpoints[0].clone();
         let n = s.rings.len();
@@ -468,8 +502,7 @@ impl RingSystem {
         (n, out)
     }
 
-    /// The z a callback reads off ring `ring`: its LateUpdate of the frame before, blending the last two steps run by
-    /// then.
+    /// The z a callback reads off ring `ring`: its LateUpdate of the frame before
     pub fn pos_z_at(&self, history: &(usize, Vec<f32>), ring: usize, frame_before: f32) -> f32 {
         let (n, h) = history;
         let steps = (h.len() / n.max(&1)) as u64;
@@ -479,10 +512,21 @@ impl RingSystem {
             return init;
         }
         let cur = h[(lo as usize - 1) * n + ring];
-        let prev = if lo > 1 { h[(lo as usize - 2) * n + ring] } else { init };
-        // that frame's factor: 1 + its song time past the last step's (a run's schedule: its cut) / the step
-        let last = if self.sched.is_some() { self.cut_of(lo) as f64 } else { lo as f64 * self.span };
-        let f = if last.is_finite() { 1.0 + (frame_before as f64 - last) / self.span } else { 1.0 };
+        let prev = if lo > 1 {
+            h[(lo as usize - 2) * n + ring]
+        } else {
+            init
+        };
+        let last = if self.sched.is_some() {
+            self.cut_of(lo) as f64
+        } else {
+            lo as f64 * self.span
+        };
+        let f = if last.is_finite() {
+            1.0 + (frame_before as f64 - last) / self.span
+        } else {
+            1.0
+        };
         let z = st(d(prev) + (d(cur) - d(prev)) * f);
         match self.chroma_offset(ring) {
             // TrackLaneRingOffset's localPosition z (a track-driven pose is not followed here)
@@ -498,7 +542,12 @@ mod tests {
 
     fn system(rot_events: Vec<f32>) -> RingSystem {
         let n = 5;
-        let rest: Vec<Trs> = (0..n).map(|i| Trs { translation: Vec3::new(0.0, 0.0, 10.0 + i as f32 * 2.0), ..Trs::IDENTITY }).collect();
+        let rest: Vec<Trs> = (0..n)
+            .map(|i| Trs {
+                translation: Vec3::new(0.0, 0.0, 10.0 + i as f32 * 2.0),
+                ..Trs::IDENTITY
+            })
+            .collect();
         let rot = RotParams {
             event_type: 8,
             rotation: 90.0,
@@ -511,8 +560,25 @@ mod tests {
             startup_propagation: 1.0,
             startup_flexy: 10.0,
         };
-        let step = StepParams { event_type: 9, min: 1.0, max: 2.0, move_speed: 5.0 };
-        RingSystem::new(0, Vec3::new(0.0, 0.0, 10.0), rest, Some(rot), Some(step), rot_events, vec![3.0], 1.0, None, None, None)
+        let step = StepParams {
+            event_type: 9,
+            min: 1.0,
+            max: 2.0,
+            move_speed: 5.0,
+        };
+        RingSystem::new(
+            0,
+            Vec3::new(0.0, 0.0, 10.0),
+            rest,
+            Some(rot),
+            Some(step),
+            rot_events,
+            vec![3.0],
+            1.0,
+            None,
+            None,
+            None,
+        )
     }
 
     #[test]
@@ -521,7 +587,6 @@ mod tests {
         let mut b = system(vec![1.0, 1.01, 2.5, 7.0]);
         let mut oa = vec![Trs::IDENTITY; 5];
         let mut ob = vec![Trs::IDENTITY; 5];
-        // continuous play at 90 Hz vs a direct seek, and a backward seek
         let mut t = 0.0f32;
         while t < 12.0 {
             a.advance(t);
@@ -534,67 +599,129 @@ mod tests {
         b.advance(12.0);
         b.write(12.0, &mut ob, &mut raw);
         assert_eq!(oa, ob);
-        // the startup wave settles every ring at 45 deg; the zoom moved ring i to offset + i * 1
         let mut c = system(vec![]);
         c.advance(10.0);
         c.write(10.0, &mut oa, &mut raw);
         let (axis, angle) = oa[3].rotation.to_axis_angle();
         assert!((angle.to_degrees() * axis.z - 45.0).abs() < 1e-2, "{angle}");
-        assert!((oa[3].translation.z - 13.0).abs() < 1e-3, "{}", oa[3].translation.z);
+        assert!(
+            (oa[3].translation.z - 13.0).abs() < 1e-3,
+            "{}",
+            oa[3].translation.z
+        );
     }
 
-    fn sys_with(rot_events: Vec<f32>, sched: Option<FixedSteps>, chroma: Option<Vec<RingOffset>>) -> RingSystem {
-        let rest: Vec<Trs> = (0..3).map(|i| Trs { translation: Vec3::new(0.0, 0.0, 10.0 + i as f32 * 2.0), ..Trs::IDENTITY }).collect();
-        let rot = RotParams { event_type: 8, rotation: 90.0, step: 0.0, step_type: 1, propagation: 1.0, flexy: 50.0, startup_angle: 0.0, startup_step: 0.0, startup_propagation: 1.0, startup_flexy: 50.0 };
-        RingSystem::new(0, Vec3::new(0.0, 0.0, 10.0), rest, Some(rot), None, rot_events, Vec::new(), 1.0, Some(0.25), sched.map(Arc::new), chroma)
+    fn sys_with(
+        rot_events: Vec<f32>,
+        sched: Option<FixedSteps>,
+        chroma: Option<Vec<RingOffset>>,
+    ) -> RingSystem {
+        let rest: Vec<Trs> = (0..3)
+            .map(|i| Trs {
+                translation: Vec3::new(0.0, 0.0, 10.0 + i as f32 * 2.0),
+                ..Trs::IDENTITY
+            })
+            .collect();
+        let rot = RotParams {
+            event_type: 8,
+            rotation: 90.0,
+            step: 0.0,
+            step_type: 1,
+            propagation: 1.0,
+            flexy: 50.0,
+            startup_angle: 0.0,
+            startup_step: 0.0,
+            startup_propagation: 1.0,
+            startup_flexy: 50.0,
+        };
+        RingSystem::new(
+            0,
+            Vec3::new(0.0, 0.0, 10.0),
+            rest,
+            Some(rot),
+            None,
+            rot_events,
+            Vec::new(),
+            1.0,
+            Some(0.25),
+            sched.map(Arc::new),
+            chroma,
+        )
     }
 
-    /// A run's own steps decide which events share a step: two events between the same two steps both rotate from the
-    /// unchanged GetFirstRingDestinationRotationAngle (one 90 deg turn), a step between them makes it two.
     #[test]
     fn run_schedule_groups_events() {
         let dest_at = |s: &mut RingSystem, t: f32| {
             s.advance(t);
             s.live.rings[0].dest_rot_z
         };
-        // the grid (0.02 s steps): events at 1.001 and 1.015 close in the same step
         let mut grid = sys_with(vec![1.001, 1.015], None, None);
-        // a run whose step between them closed at 1.01 (cuts: two pre-song steps, then 0.01 apart)
-        let cuts: Vec<f32> = [f32::NEG_INFINITY; 2].into_iter().chain((0..300).map(|k| k as f32 * 0.01)).collect();
-        let mut run = sys_with(vec![1.001, 1.015], Some(FixedSteps { dt: 0.02, cuts, interp: vec![(2.0, 1.25)] }), None);
+        let cuts: Vec<f32> = [f32::NEG_INFINITY; 2]
+            .into_iter()
+            .chain((0..300).map(|k| k as f32 * 0.01))
+            .collect();
+        let mut run = sys_with(
+            vec![1.001, 1.015],
+            Some(FixedSteps {
+                dt: 0.02,
+                cuts,
+                interp: vec![(2.0, 1.25)],
+            }),
+            None,
+        );
         // fixed random 0.25: GetBool() is true, every event turns -90
         assert_eq!(dest_at(&mut grid, 2.0), -90.0);
         assert_eq!(dest_at(&mut run, 2.0), -180.0);
-        // the steps run by a frame are the cuts before it; the dumped factor blends the last two
         assert_eq!(run.steps_at(1.005), 2 + 101);
         let (mut out, mut raw) = (vec![Trs::IDENTITY; 3], Vec::new());
         run.write(2.0, &mut out, &mut raw);
         let r = run.live.rings[0];
-        assert_eq!(raw[0].0, st(d(r.prev_rot_z) + (d(r.rot_z) - d(r.prev_rot_z)) * 1.25));
+        assert_eq!(
+            raw[0].0,
+            st(d(r.prev_rot_z) + (d(r.rot_z) - d(r.prev_rot_z)) * 1.25)
+        );
     }
 
-    /// TrackLaneRingOffset: the same poses as the base game without a TransformData; a TransformData position zeroes
-    /// _posZ and the ring sits at its pose plus the zoom along its rotated forward.
+    /// TrackLaneRingOffset: the base game's poses without a TransformData; with one
     #[test]
     fn chroma_ring_offset() {
-        let plain = |_: usize| RingOffset { position: Vec3::new(0.0, 0.0, 10.0), rotation: Quat::IDENTITY, zero_pos: false, zero_rot: false };
+        let plain = |_: usize| RingOffset {
+            position: Vec3::new(0.0, 0.0, 10.0),
+            rotation: Quat::IDENTITY,
+            zero_pos: false,
+            zero_rot: false,
+        };
         let mut a = sys_with(vec![1.0], None, None);
         let mut b = sys_with(vec![1.0], None, Some((0..3).map(plain).collect()));
-        let (mut oa, mut ob, mut raw) = (vec![Trs::IDENTITY; 3], vec![Trs::IDENTITY; 3], Vec::new());
+        let (mut oa, mut ob, mut raw) =
+            (vec![Trs::IDENTITY; 3], vec![Trs::IDENTITY; 3], Vec::new());
         a.advance(3.0);
         a.write(3.0, &mut oa, &mut raw);
         b.advance(3.0);
         b.write(3.0, &mut ob, &mut raw);
         for (x, y) in oa.iter().zip(&ob) {
-            assert!(x.translation.distance(y.translation) < 1e-5 && x.rotation.dot(y.rotation).abs() > 1.0 - 1e-6, "{x:?} {y:?}");
+            assert!(
+                x.translation.distance(y.translation) < 1e-5
+                    && x.rotation.dot(y.rotation).abs() > 1.0 - 1e-6,
+                "{x:?} {y:?}"
+            );
         }
         let turned = Quat::from_rotation_y(90f32.to_radians());
         let mut moved: Vec<RingOffset> = (0..3).map(plain).collect();
-        moved[1] = RingOffset { position: Vec3::new(5.0, 1.0, 0.0), rotation: turned, zero_pos: true, zero_rot: true };
+        moved[1] = RingOffset {
+            position: Vec3::new(5.0, 1.0, 0.0),
+            rotation: turned,
+            zero_pos: true,
+            zero_rot: true,
+        };
         let mut c = sys_with(vec![], None, Some(moved));
         c.advance(3.0);
         c.write(3.0, &mut ob, &mut raw);
-        assert!(ob[1].translation.distance(Vec3::new(5.0, 1.0, 0.0)) < 1e-5, "{:?}", ob[1]);
+        assert!(
+            ob[1].translation.distance(Vec3::new(5.0, 1.0, 0.0)) < 1e-5,
+            "{:?}",
+            ob[1]
+        );
         assert!(ob[1].rotation.dot(turned).abs() > 1.0 - 1e-6, "{:?}", ob[1]);
     }
 }

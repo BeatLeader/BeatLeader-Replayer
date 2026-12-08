@@ -1,4 +1,4 @@
-//! Prefab / mesh / material / texture survey: `--example prefabs -- <bundle> [--tree]`
+//! Prefab / mesh / material / texture survey: `--example prefabs -- <bundle> [--tree]`.
 use bsr_vivify::assets::{texture_format_name, MaterialData, MeshData, Prefab, TextureData};
 use bsr_vivify::shader::ShaderDesc;
 use bsr_vivify::{class, AssetBundle};
@@ -13,7 +13,9 @@ fn main() {
     for (fi, o) in ab.objects() {
         if o.class_id == class::TEXTURE_2D {
             if let Ok(t) = TextureData::load(&ab, (fi, o.path_id)) {
-                let e = tex_formats.entry(format!("{}({})", texture_format_name(t.format), t.format)).or_default();
+                let e = tex_formats
+                    .entry(format!("{}({})", texture_format_name(t.format), t.format))
+                    .or_default();
                 e.0 += 1;
                 e.1 += t.data.len();
             }
@@ -53,7 +55,10 @@ fn main() {
                 }
                 rend += n.renderers.len();
             }
-            println!("PREFAB {name}: {} nodes, {rend} renderers, {comps:?}", pf.nodes.len());
+            println!(
+                "PREFAB {name}: {} nodes, {rend} renderers, {comps:?}",
+                pf.nodes.len()
+            );
             let mut shaders: BTreeMap<String, usize> = BTreeMap::new();
             for n in &pf.nodes {
                 if tree {
@@ -105,8 +110,19 @@ fn main() {
             println!("ASSET {name}: {}", class::name(cid));
             if cid == class::MATERIAL {
                 let md = MaterialData::load(&ab, (*f, *p)).unwrap();
-                let sn = md.shader.and_then(|s| ab.read(s).ok()).map(|v| ShaderDesc::from_value(&v).name);
-                println!("  shader {sn:?} floats {:?} colors {:?} tex {:?}", md.floats, md.colors, md.textures.iter().map(|(n, t)| (n.clone(), t.texture.is_some())).collect::<Vec<_>>());
+                let sn = md
+                    .shader
+                    .and_then(|s| ab.read(s).ok())
+                    .map(|v| ShaderDesc::from_value(&v).name);
+                println!(
+                    "  shader {sn:?} floats {:?} colors {:?} tex {:?}",
+                    md.floats,
+                    md.colors,
+                    md.textures
+                        .iter()
+                        .map(|(n, t)| (n.clone(), t.texture.is_some()))
+                        .collect::<Vec<_>>()
+                );
             }
         }
     }

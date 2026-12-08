@@ -1,0 +1,316 @@
+use super::expander::{MeshRange, ParticleExpander};
+use super::*;
+
+impl VivifyRenderer {
+    /// ParticleSystemSyncController plays the systems on the song clock; a playOnAwake-off one
+    /// never plays.
+    pub(in crate::vivify) fn update_particles(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        time: f32,
+        view: Mat4,
+        eye: Vec3,
+        focal_x: f32,
+    ) {
+        self.particle_cost = (0.0, 0.0);
+        if self.particle_slots.is_empty() {
+            return;
+        }
+        let expander = self.particle_expander.get_or_insert_with(|| {
+            crate::vivify::particles::expander::ParticleExpander::new(device)
+        });
+        expander.begin();
+        for s in self.particle_slots.iter_mut() {
+            s.range = (0, 0);
+        }
+        let mesh_ranges = register_meshes(expander, &self.particle_slots, &self.pack);
+        let mut recs: Vec<[f32; 4]> = Vec::new();
+        let mut ranges = Vec::new();
+        let fields = self.active_force_fields();
+        self.update_collision_world();
+        let mut scene_fields = Vec::new();
+        for ii in 0..self.instances.len() {
+            if !self.active.get(ii).copied().unwrap_or(false) {
+                continue;
+            }
+            let Some(mut scene) = self.instances[ii].particles.take() else {
+                continue;
+            };
+            // an empty list too: a field gone stops acting
+            scene_fields.clear();
+            scene_fields.extend(fields.iter().map(|(fi, f)| bsr_particles::FieldInstance {
+                own_node: f.own_node.filter(|_| *fi == ii),
+                ..f.clone()
+            }));
+            scene.set_force_fields(&scene_fields);
+            if !self.collisions_off {
+                scene.set_collision_world(self.collision_world.clone());
+            }
+            let mine = self.start_particle_clocks(&mut scene, ii, time);
+            recs.clear();
+            let t0 = clock_ms();
+            self.simulate_particles(&mut scene, ii, time, &mut recs, &mut ranges);
+            let t1 = clock_ms();
+            let expander = self.particle_expander.as_mut().unwrap();
+            for &k in &mine {
+                let s = &self.particle_slots[k];
+                let sys = &scene.systems[s.system];
+                let range = if s.trail {
+                    let Some(&(first, count)) = scene.trail_ranges.get(s.system) else {
+                        continue;
+                    };
+                    expander.push_trails(&scene.trail_out, first, count)
+                } else {
+                    let Some(&(first, count)) = ranges.get(s.system) else {
+                        continue;
+                    };
+                    let key = match &s.mesh {
+                        Some(MeshRef::Bundle(m)) => Some(*m),
+                        Some(MeshRef::Builtin(b)) => Some(usize::MAX - *b as usize),
+                        Some(MeshRef::Game(_)) | None => None,
+                    };
+                    let mesh = key.and_then(|m| mesh_ranges.get(&m).copied());
+                    let data_at = sys
+                        .stream_data
+                        .then(|| sys.stride - bsr_particles::scene::EXTRA_VEC4S);
+                    expander.push(
+                        &recs,
+                        first,
+                        count,
+                        sys.stride,
+                        &sys.render,
+                        mesh,
+                        s.sort_by_distance,
+                        eye,
+                        data_at,
+                    )
+                };
+                self.particle_slots[k].range = range;
+            }
+            self.particle_cost.0 += t1 - t0;
+            self.particle_cost.1 += clock_ms() - t1;
+            self.instances[ii].particles = Some(scene);
+        }
+        let t2 = clock_ms();
+        let right = Vec3::new(view.x_axis.x, view.y_axis.x, view.z_axis.x);
+        let up = Vec3::new(view.x_axis.y, view.y_axis.y, view.z_axis.y);
+        let fwd = Vec3::new(view.x_axis.z, view.y_axis.z, view.z_axis.z);
+        self.particle_expander
+            .as_mut()
+            .unwrap()
+            .run(device, queue, right, up, fwd, eye, focal_x);
+        self.particle_cost.1 += clock_ms() - t2;
+    }
+
+    fn active_force_fields(&self) -> Vec<(usize, bsr_particles::FieldInstance)> {
+        // every ExternalForcesModule chooses among them (its own prefab's nodes for an influence
+        // list)
+        let fields: Vec<(usize, bsr_particles::FieldInstance)> = self
+            .field_nodes
+            .iter()
+            .filter(|(ii, n, _)| {
+                self.active.get(*ii).copied().unwrap_or(false)
+                    && self.instances[*ii].active.get(*n).copied().unwrap_or(false)
+            })
+            .map(|(ii, n, p)| {
+                let inst = &self.instances[*ii];
+                (
+                    *ii,
+                    bsr_particles::FieldInstance {
+                        params: p.clone(),
+                        world: inst.world[*n],
+                        layer: inst.nodes[*n].layer,
+                        own_node: Some(*n as u32),
+                        id: ((*ii as u64) << 32) | *n as u64,
+                    },
+                )
+            })
+            .collect();
+        fields
+    }
+
+    fn update_collision_world(&mut self) {
+        if !self.collider_nodes.is_empty() {
+            let colliders: Vec<bsr_particles::collide::ColliderInstance> = self
+                .collider_nodes
+                .iter()
+                .filter(|(ii, n, _, _)| {
+                    self.active.get(*ii).copied().unwrap_or(false)
+                        && self.instances[*ii].active.get(*n).copied().unwrap_or(false)
+                })
+                .map(|(ii, n, ci, g)| {
+                    let inst = &self.instances[*ii];
+                    bsr_particles::collide::ColliderInstance {
+                        geom: g.clone(),
+                        world: bsr_particles::field::Affine::from_cols(
+                            &inst.world[*n].to_cols_array_2d(),
+                        ),
+                        layer: inst.nodes[*n].layer,
+                        id: ((*ii as u64) << 32) | ((*n as u64) << 8) | *ci as u64,
+                    }
+                })
+                .collect();
+            if !self
+                .collision_world
+                .as_ref()
+                .is_some_and(|w| w.same(&colliders))
+            {
+                self.collision_world = (!colliders.is_empty()).then(|| {
+                    std::rc::Rc::new(bsr_particles::collide::CollisionWorld::new(&colliders))
+                });
+                if let Some(w) = &self.collision_world {
+                    let line = format!(
+                        "particle collision world: {} colliders, {} triangles",
+                        colliders.len(),
+                        w.triangles()
+                    );
+                    if !self.log.contains(&line) {
+                        self.log.push(line);
+                    }
+                }
+            }
+        }
+    }
+
+    fn start_particle_clocks(
+        &self,
+        scene: &mut bsr_particles::ParticleScene,
+        ii: usize,
+        time: f32,
+    ) -> Vec<usize> {
+        let inst = &self.instances[ii];
+        let local_t = (time - inst.start) as f64;
+        let mine: Vec<usize> = (0..self.particle_slots.len())
+            .filter(|&k| self.particle_slots[k].instance == ii)
+            .collect();
+        for &k in &mine {
+            let s = &self.particle_slots[k];
+            let on = s.play_on_awake
+                && inst.active.get(s.node).copied().unwrap_or(false)
+                && local_t >= 0.0;
+            // Vivify syncs only the systems active at the spawn; one under a node the Animator
+            // switches on later plays from that moment
+            let keys = |ci: usize, k: usize| self.clip_keys[ci][k].as_slice();
+            let since = if on {
+                clip::activation(
+                    &inst.nodes,
+                    &inst.animators,
+                    &self.pack.tables,
+                    &keys,
+                    s.node,
+                    local_t as f32,
+                ) as f64
+            } else {
+                0.0
+            };
+            // a synced system runs at the song's rate (ParticleSystemSyncController sets
+            // simulationSpeed), a late-activated one at its own main.simulationSpeed
+            let speed = if since > 0.0 {
+                inst.nodes[s.node]
+                    .particle
+                    .as_ref()
+                    .and_then(|p| p.tag["simulationSpeed"].as_f64())
+                    .unwrap_or(1.0)
+            } else {
+                1.0
+            };
+            let clock = scene
+                .speed_clock(s.node as u32, local_t, since)
+                .unwrap_or((local_t - since) * speed);
+            scene.set_control_time(s.node as u32, on.then_some(clock));
+            scene.set_force_origin(s.node as u32, since);
+        }
+        mine
+    }
+
+    fn simulate_particles(
+        &mut self,
+        scene: &mut bsr_particles::ParticleScene,
+        ii: usize,
+        time: f32,
+        recs: &mut Vec<[f32; 4]>,
+        ranges: &mut Vec<(u32, u32)>,
+    ) {
+        let inst = &self.instances[ii];
+        let pose = |n: u32| {
+            let n = n as usize;
+            bsr_particles::NodePose {
+                world: inst.world[n],
+                local_scale: inst.local[n].2,
+                visible: inst.active[n],
+            }
+        };
+        let history = |n: u32, t: f64| {
+            let (world, visible) = self.node_world_at(ii, n as usize, t as f32)?;
+            Some(bsr_particles::NodePose {
+                world,
+                local_scale: inst.local[n as usize].2,
+                visible,
+            })
+        };
+        if self.particle_debug.is_some() {
+            scene.debug = Some(Vec::new());
+        }
+        scene.frame_history(time as f64, &pose, Some(&history), recs, ranges);
+        if let (Some((part, lines)), Some(d)) = (self.particle_debug.as_mut(), scene.debug.take()) {
+            for (i, a, st, w) in d {
+                let path = &scene.systems[i].path;
+                if path.contains(part.as_str()) {
+                    lines.push(format!(
+                        "instance {ii} {path} k {} birth {:.4} age {:.4} life {:.4} local {:.3?} world {:.3?} vel {:.3?} size {:.4?} rot3 {:.4?} rot {:.4} color8 {:?}",
+                        a.index, a.birth, a.age, a.life, st.position, w, st.velocity, st.size, st.rotation_3d, st.rotation, st.color32
+                    ));
+                }
+            }
+        }
+        for w in scene.warnings.drain(..) {
+            log::warn!("Vivify: {w}");
+            self.log.push(w);
+        }
+    }
+}
+
+fn register_meshes(
+    expander: &mut ParticleExpander,
+    slots: &[ParticleSlot],
+    pack: &Pack,
+) -> HashMap<usize, MeshRange> {
+    let mut mesh_ranges = HashMap::new();
+    for s in slots {
+        let key = match &s.mesh {
+            Some(MeshRef::Bundle(m)) => *m,
+            Some(MeshRef::Builtin(b)) => usize::MAX - *b as usize,
+            Some(MeshRef::Game(_)) | None => continue,
+        };
+        let mesh = s.mesh.clone();
+        let r = expander.mesh(key, || match mesh {
+            Some(MeshRef::Bundle(m)) => {
+                let mt = &pack.tables.meshes[m];
+                let idx: Vec<u32> = pack
+                    .blob(mt.indices)
+                    .chunks_exact(4)
+                    .map(|c| u32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+                    .collect();
+                let (first, count, base) = mt
+                    .submeshes
+                    .iter()
+                    .enumerate()
+                    .find(|(k, _)| !mt.points.get(*k).copied().unwrap_or(false))
+                    .map(|(_, s)| *s)
+                    .unwrap_or((0, idx.len() as u32, 0));
+                let sub = idx
+                    .get(first as usize..(first + count) as usize)
+                    .unwrap_or(&[])
+                    .iter()
+                    .map(|&i| (i as i32 + base) as u32)
+                    .collect();
+                (pack.floats(mt.vertices), sub)
+            }
+            Some(MeshRef::Builtin(b)) => builtin_mesh_data(b).unwrap_or_default(),
+            Some(MeshRef::Game(_)) | None => Default::default(),
+        });
+        mesh_ranges.insert(key, r);
+    }
+    mesh_ranges
+}

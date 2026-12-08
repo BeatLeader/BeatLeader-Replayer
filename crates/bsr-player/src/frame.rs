@@ -1,0 +1,407 @@
+use crate::camera::{first_person_on_track, CameraMode};
+use crate::hooks::{now_ms, Clock};
+use crate::lights::{
+    advance_lights, LIGHT_LEAD, LIVE_LIGHT_BEGIN, LIVE_LIGHT_LEAD, LIVE_LIGHT_SLICE_MS,
+    RELIGHT_SLICE_MS,
+};
+use crate::session::{add_step, eye_tracking, Session};
+use crate::{viewer, Error, Player};
+use serde_json::json;
+
+impl Player {
+    pub fn prepare(&mut self, time: f64, width: u32, height: u32) -> Result<bool, Error> {
+        self.frame_pending = None;
+        let clock = Clock::new();
+        let mut split = [0.0f64; 7];
+        self.vivify_time = time as f32;
+        self.flush_frames();
+        self.extend_streamed_lights(time);
+        split[0] = clock.lap();
+        if self.env_loaded && (!self.renderer.env_ready() || self.env_stats.is_some()) {
+            return Ok(false);
+        }
+        self.relight_step()?;
+        self.vivify_captures(time, width, height);
+        if let Some(mut session) = self.session.take() {
+            self.prepare_session(&mut session, time, &clock, &mut split);
+            self.session = Some(session);
+        }
+        for v in self.renderer.custom.iter_mut().flatten() {
+            if let Some(session) = &self.session {
+                v.set_tracks(
+                    session.game.level(),
+                    session.game.track_frame(),
+                    time as f32,
+                );
+            }
+            if v.hold(&self.gpu.device, time as f32) {
+                return Ok(false);
+            }
+        }
+        if self
+            .renderer
+            .vivify
+            .as_mut()
+            .is_some_and(|v| v.hold(&self.gpu.device, time as f32))
+        {
+            return Ok(false);
+        }
+        self.frame_pending = Some((clock, split));
+        Ok(true)
+    }
+
+    fn extend_streamed_lights(&mut self, time: f64) {
+        let live = self.incoming.live;
+        let Some(session) = &mut self.session else {
+            return;
+        };
+        let times = &session.game.level().replay.times;
+        let (false, Some((show, _))) = (session.lights_complete, &mut session.lights) else {
+            return;
+        };
+        let horizon = session
+            .lights_frames
+            .checked_sub(1)
+            .and_then(|k| times.get(k))
+            .copied();
+        if live {
+            if session.light_job.is_none()
+                && session.lights_frames < times.len()
+                && horizon.is_some_and(|h| time as f32 + LIVE_LIGHT_BEGIN > h)
+            {
+                session.light_job = show.extend_begin(times).map(|job| (job, times.len()));
+            }
+            let must = horizon.is_some_and(|h| time as f32 + LIVE_LIGHT_LEAD > h);
+            if let Some((job, _)) = &mut session.light_job {
+                let slice = Clock::new();
+                let built =
+                    show.extend_step(job, &mut || must || slice.elapsed() < LIVE_LIGHT_SLICE_MS);
+                add_step(&mut self.load_steps, "lights.extendSlices", 1.0);
+                if built || must {
+                    let (job, n) = session.light_job.take().expect("light job");
+                    show.extend_finish(job);
+                    show.set_level(session.game.level());
+                    session.lights_frames = n;
+                    add_step(&mut self.load_steps, "lights.extends", 1.0);
+                }
+            }
+        } else if session.lights_frames < times.len()
+            && horizon.is_some_and(|h| time as f32 + LIGHT_LEAD > h)
+        {
+            show.extend_frames(times);
+            show.set_level(session.game.level());
+            session.lights_frames = times.len();
+            add_step(&mut self.load_steps, "lights.extends", 1.0);
+        }
+    }
+
+    fn relight_step(&mut self) -> Result<(), Error> {
+        if !self.relight {
+            return Ok(());
+        }
+        if let Some(session) = self
+            .session
+            .as_mut()
+            .filter(|session| session.lights.is_some())
+        {
+            if advance_lights(
+                &mut self.renderer,
+                &self.gpu,
+                session,
+                &mut self.light_setup,
+                &mut self.load_steps,
+                RELIGHT_SLICE_MS,
+                &self.colors,
+                self.quality,
+            )? {
+                self.relight = false;
+            }
+        } else if self.session.is_none() {
+            self.relight = false;
+        }
+        Ok(())
+    }
+
+    fn prepare_session(
+        &mut self,
+        session: &mut Session,
+        time: f64,
+        clock: &Clock,
+        split: &mut [f64; 7],
+    ) {
+        session.game.frame(time, &mut session.frame);
+        // arcVisibility: SliderIntensityEffect's sliderColorIntensity
+        if self.arc_intensity != 1.0 {
+            session
+                .frame
+                .arcs
+                .iter_mut()
+                .for_each(|a| a.intensity *= self.arc_intensity);
+        }
+        session.score = session.scoring.at(time as f32);
+        split[1] = clock.lap();
+        let crossing = self.capture_freeze.map(|_| {
+            let times = &session.game.level().replay.times;
+            times
+                .get(times.partition_point(|&f| f < time as f32))
+                .copied()
+                .unwrap_or(time as f32)
+        });
+        // _SpectrogramData on the replay's frame cadence; a capture's crossing frame reads the
+        // paused source
+        if self.spectrogram.has_pcm() {
+            let replay = &session.game.level().replay;
+            let bands = match crossing {
+                Some(c) => self
+                    .spectrogram
+                    .at_paused(c, &replay.times, replay.time_scale, Some(c)),
+                None => self
+                    .spectrogram
+                    .at(time as f32, &replay.times, replay.time_scale),
+            };
+            self.renderer.set_spectrum(&self.gpu.queue, bands);
+        }
+        if let Some((show, lf)) = &mut session.lights {
+            show.set_spectrum(self.spectrogram.bands());
+            show.frame(time, lf);
+            split[2] = clock.lap();
+            if let Some(heck) = session.game.level().heck.as_deref() {
+                show.frame_tracks(heck, session.game.track_frame(), lf);
+            }
+            split[3] = clock.lap();
+            self.renderer
+                .apply_light_frame(&self.gpu.queue, show.rig(), lf);
+            split[4] = clock.lap();
+        }
+        if let Some((_, lf)) = &session.lights {
+            session.spawn_rotation = lf.spawn_rotation;
+        }
+        let head_camera = self.camera_mode != CameraMode::Free;
+        self.renderer.objects.headset =
+            viewer::headset_pose(&self.debug, &session.frame, head_camera)
+                .filter(|_| self.headset.is_some() && self.preview.is_none());
+        self.renderer.ext_eye = if head_camera {
+            bsr_ext::Eye::Hmd
+        } else {
+            bsr_ext::Eye::Desktop
+        };
+        self.renderer.objects.update(
+            &self.gpu.device,
+            &self.gpu.queue,
+            session.game.level(),
+            &session.frame,
+        );
+        if self.renderer.ext.is_some() {
+            self.renderer.ext_game =
+                bsr_engine::ext::game_state(&session.score, &session.replay.walls);
+        }
+        if let Some(vivify) = self.renderer.vivify.as_mut() {
+            vivify.set_tracks(
+                session.game.level(),
+                session.game.track_frame(),
+                time as f32,
+            );
+            let pcm = match (self.spectrogram.whole_pcm(), self.song_right.as_deref()) {
+                (Some((left, rate)), Some(right)) if vivify.reads_audio_link() => {
+                    Some(bsr_game::audio::audio_link::Pcm {
+                        left,
+                        right: if right.is_empty() { left } else { right },
+                        rate,
+                    })
+                }
+                _ => None,
+            };
+            self.audio_link.frame(
+                vivify,
+                &self.gpu.queue,
+                pcm,
+                session,
+                time,
+                crossing,
+                self.capture_freeze,
+                clock,
+            );
+        }
+        if self.debug.any()
+            || !self.renderer.overlay.lines.is_empty()
+            || !self.renderer.overlay.tris.is_empty()
+        {
+            self.debug_views(session);
+        }
+        self.styled_trails(session);
+        split[5] = clock.lap();
+        if self.camera_mode != CameraMode::Free {
+            self.place_head_camera(session);
+        }
+    }
+
+    fn debug_views(&mut self, session: &mut Session) {
+        if self.debug.gaze {
+            eye_tracking(session);
+        }
+        let gaze = session
+            .eye_tracking
+            .as_ref()
+            .and_then(|e| e.as_ref())
+            .filter(|_| self.debug.gaze);
+        // old dots: OD, an OldDots mode, or a game version x.y.z with y < 20 (none given: '0.0.0')
+        let info = &session.replay.info;
+        let version = if info.game_version.is_empty() {
+            "0.0.0"
+        } else {
+            info.game_version.as_str()
+        };
+        let parts: Vec<&str> = version.split('.').collect();
+        let old_dots = info.modifiers.contains("OD")
+            || info.mode.contains("OldDots")
+            || (parts.len() == 3 && parts[1].parse::<i32>().is_ok_and(|m| m < 20));
+        viewer::debug_overlay(
+            &mut self.renderer.overlay,
+            &self.debug,
+            &session.frame,
+            session.game.level(),
+            gaze,
+            &info.modifiers,
+            old_dots,
+            self.renderer.objects.hidden_objects,
+        );
+    }
+
+    fn styled_trails(&mut self, session: &Session) {
+        let vivify_trails = self
+            .renderer
+            .objects
+            .vivify
+            .as_ref()
+            .is_some_and(|v| v.sets_trails())
+            || self.preview.is_some()
+            || self.renderer.objects.hidden_objects & bsr_engine::objects::hidden::SABERS != 0;
+        if vivify_trails && self.renderer.overlay.trail_style.is_some() {
+            self.renderer.overlay.trails.clear();
+            self.renderer.overlay.trail_style = None;
+        }
+        if (self.trail_style.kind != 0 || self.trail_style.tip) && !vivify_trails {
+            let overlay = &mut self.renderer.overlay;
+            overlay.trails.clear();
+            let level = session.game.level();
+            viewer::styled_trail(
+                &mut overlay.trails,
+                level,
+                bsr_game::Tracked::Left,
+                session.frame.song_time,
+                session.frame.left_saber,
+                session.frame.player,
+                self.trail_style.length,
+            );
+            overlay.trail_split = overlay.trails.len();
+            viewer::styled_trail(
+                &mut overlay.trails,
+                level,
+                bsr_game::Tracked::Right,
+                session.frame.song_time,
+                session.frame.right_saber,
+                session.frame.player,
+                self.trail_style.length,
+            );
+            let scheme = session.object_colors;
+            let blade =
+                |k: usize, c: [f32; 4]| session.frame.saber_colors[k].map_or(c, |v| v.to_array());
+            let (a, b) = (blade(0, scheme.saber_a), blade(1, scheme.saber_b));
+            let style = &self.trail_style;
+            overlay.trail_style = Some((
+                bsr_engine::overlay::TrailStyle {
+                    kind: if style.kind == 0 {
+                        bsr_engine::overlay::TrailStyle::TIP_ONLY
+                    } else {
+                        style.kind
+                    },
+                    cover: style.cover,
+                    tip: style.tip,
+                },
+                [[a[0], a[1], a[2], 1.0], [b[0], b[1], b[2], 1.0]],
+                [style.good[0], style.good[1], style.good[2], 1.0],
+                [style.bad[0], style.bad[1], style.bad[2], 1.0],
+            ));
+        }
+    }
+
+    /// Noodle's player track draws the room-space HMD pose at player × room; a Unity camera ignores
+    /// its transform's scale.
+    fn place_head_camera(&mut self, session: &Session) {
+        let head = session.frame.head;
+        if self.camera_mode == CameraMode::Head {
+            let (position, rotation) = match session.frame.player {
+                Some(p) => (
+                    p.transform_point3(head.position),
+                    bsr_game::heck::noodle::matrix_rotation(&p) * head.rotation,
+                ),
+                None => (head.position, head.rotation),
+            };
+            self.renderer.camera.position = position;
+            self.renderer.camera.rotation = rotation;
+        } else {
+            // as BeatLeader's replayer camera: smoothed in room space (ReplayerCore's local pose
+            // under Noodle's player track)
+            let now = now_ms();
+            let level = session.game.level();
+            let upright = (!level.rotation_mode && self.head_euler_sum.2 > 0).then(|| {
+                let n = self.head_euler_sum.2 as f64;
+                (
+                    (self.head_euler_sum.0 / n) as f32,
+                    (self.head_euler_sum.1 / n) as f32,
+                )
+            });
+            first_person_on_track(
+                &mut self.fpv_state,
+                &self.fpv,
+                &mut self.renderer.camera,
+                head,
+                session.frame.player,
+                level.rotation_mode,
+                upright,
+                now,
+            );
+        }
+    }
+
+    pub fn render(&mut self, target: &wgpu::TextureView, width: u32, height: u32, time: f64) {
+        self.renderer.render(
+            &self.gpu.device,
+            &self.gpu.queue,
+            target,
+            width,
+            height,
+            time as f32,
+        );
+    }
+
+    pub fn finish_frame(&mut self) {
+        let Some((clock, mut split)) = self.frame_pending.take() else {
+            return;
+        };
+        split[6] = clock.lap();
+        if self.profile {
+            self.profile_sum
+                .iter_mut()
+                .zip(split)
+                .for_each(|(a, b)| *a += b);
+            self.profile_frames += 1;
+        }
+    }
+
+    pub fn set_profile(&mut self, on: bool) {
+        self.profile = on;
+        self.profile_sum = [0.0; 7];
+        self.profile_frames = 0;
+    }
+
+    pub fn frame_profile(&self) -> String {
+        let n = self.profile_frames.max(1) as f64;
+        let m = self.profile_sum.map(|v| (v / n * 1000.0).round() / 1000.0);
+        json!({
+            "frames": self.profile_frames, "flush": m[0], "game": m[1], "lights": m[2], "tracks": m[3], "applyLights": m[4],
+            "objects": m[5], "render": m[6],
+        })
+        .to_string()
+    }
+}

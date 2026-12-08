@@ -1,10 +1,17 @@
-//! Shader program dump: `--example shaders -- <bundle> <out dir>` writes every pass's programs (GLES3 GLSL text,
-//! DXBC containers, Vulkan SMOL-V blobs) and prints one line per shader.
+//! Shader program dump: `--example shaders -- <bundle> <out dir>`.
 use bsr_vivify::shader::{self, ShaderDesc};
 use bsr_vivify::{class, AssetBundle};
 
 fn safe(s: &str) -> String {
-    s.chars().map(|c| if c.is_ascii_alphanumeric() || c == '-' || c == '.' { c } else { '_' }).collect()
+    s.chars()
+        .map(|c| {
+            if c.is_ascii_alphanumeric() || c == '-' || c == '.' {
+                c
+            } else {
+                '_'
+            }
+        })
+        .collect()
 }
 
 fn main() {
@@ -33,12 +40,20 @@ fn main() {
                 passes += 1;
                 for var in &p.variants {
                     for b in &blobs {
-                        let Some(raw) = b.entry(var.blob_index) else { continue };
-                        let Ok(sp) = shader::parse_subprogram(raw) else { continue };
+                        let Some(raw) = b.entry(var.blob_index) else {
+                            continue;
+                        };
+                        let Ok(sp) = shader::parse_subprogram(raw) else {
+                            continue;
+                        };
                         if sp.gpu_type != var.gpu_type {
                             continue;
                         }
-                        let kw = if var.keywords.is_empty() { "base".to_string() } else { var.keywords.join("+") };
+                        let kw = if var.keywords.is_empty() {
+                            "base".to_string()
+                        } else {
+                            var.keywords.join("+")
+                        };
                         let base = format!(
                             "{}__s{si}p{pi}__{}__t{}__{}",
                             safe(&desc.name),
@@ -49,7 +64,12 @@ fn main() {
                         let (ext, data): (&str, Vec<u8>) = match sp.gpu_type {
                             t if shader::gpu::is_gles(t) => ("glsl", sp.code.clone()),
                             shader::gpu::SPIRV => ("smolv.bin", sp.code.clone()),
-                            15..=22 => ("dxbc", shader::dxbc_container(&sp.code).map(|c| c.to_vec()).unwrap_or_default()),
+                            15..=22 => (
+                                "dxbc",
+                                shader::dxbc_container(&sp.code)
+                                    .map(|c| c.to_vec())
+                                    .unwrap_or_default(),
+                            ),
                             _ => ("bin", sp.code.clone()),
                         };
                         let path = out.join(format!("{base}.{ext}"));
@@ -64,7 +84,10 @@ fn main() {
         let kinds: Vec<String> = desc
             .subshaders
             .iter()
-            .flat_map(|(_, ps)| ps.iter().map(|p| format!("{}:{}v", p.kind, p.variants.len())))
+            .flat_map(|(_, ps)| {
+                ps.iter()
+                    .map(|p| format!("{}:{}v", p.kind, p.variants.len()))
+            })
             .collect();
         println!(
             "{:60} platforms {:?} passes {passes} [{}] files {written} fallback {:?}",

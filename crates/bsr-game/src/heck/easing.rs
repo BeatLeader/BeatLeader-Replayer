@@ -1,5 +1,4 @@
-//! Heck's easing functions (Heck.Animation.Easings). Mathf functions: each statement is evaluated in double and
-//! stored as a float like Mono does (see [`crate::umath`]).
+//! Heck.Animation.Easings, each statement in double and stored as a float like Mono
 
 /// Heck.Animation.Functions.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Hash)]
@@ -39,7 +38,6 @@ pub enum Easing {
     InOutBounce,
 }
 
-// Easings' float constants.
 const HALFPI: f64 = (std::f32::consts::PI / 2.0) as f64;
 const PI: f64 = std::f32::consts::PI as f64;
 /// Mathf.Epsilon = float.Epsilon (Mono x64 keeps denormals).
@@ -201,7 +199,8 @@ impl Easing {
                 if p < 0.5 {
                     0.5 * sin(13.0 * HALFPI * (2.0 * p)) * pow(2.0, 10.0 * (2.0 * p - 1.0))
                 } else {
-                    0.5 * (sin(-13.0 * HALFPI * (2.0 * p)) * pow(2.0, -10.0 * (2.0 * p - 1.0)) + 2.0)
+                    0.5 * (sin(-13.0 * HALFPI * (2.0 * p)) * pow(2.0, -10.0 * (2.0 * p - 1.0))
+                        + 2.0)
                 }
             }
             InBack => p * p * p - p * sin(p * PI),
@@ -261,17 +260,47 @@ mod tests {
 
     #[test]
     fn endpoints_and_known_values() {
-        // 0 -> 0 and 1 -> 1 (Expo / Elastic within their float residue)
         let all = [
-            "easeLinear", "easeInQuad", "easeOutQuad", "easeInOutQuad", "easeInCubic", "easeOutCubic", "easeInOutCubic", "easeInQuart",
-            "easeOutQuart", "easeInOutQuart", "easeInQuint", "easeOutQuint", "easeInOutQuint", "easeInSine", "easeOutSine", "easeInOutSine",
-            "easeInCirc", "easeOutCirc", "easeInOutCirc", "easeInExpo", "easeOutExpo", "easeInOutExpo", "easeInElastic", "easeOutElastic",
-            "easeInOutElastic", "easeInBack", "easeOutBack", "easeInOutBack", "easeInBounce", "easeOutBounce", "easeInOutBounce",
+            "easeLinear",
+            "easeInQuad",
+            "easeOutQuad",
+            "easeInOutQuad",
+            "easeInCubic",
+            "easeOutCubic",
+            "easeInOutCubic",
+            "easeInQuart",
+            "easeOutQuart",
+            "easeInOutQuart",
+            "easeInQuint",
+            "easeOutQuint",
+            "easeInOutQuint",
+            "easeInSine",
+            "easeOutSine",
+            "easeInOutSine",
+            "easeInCirc",
+            "easeOutCirc",
+            "easeInOutCirc",
+            "easeInExpo",
+            "easeOutExpo",
+            "easeInOutExpo",
+            "easeInElastic",
+            "easeOutElastic",
+            "easeInOutElastic",
+            "easeInBack",
+            "easeOutBack",
+            "easeInOutBack",
+            "easeInBounce",
+            "easeOutBounce",
+            "easeInOutBounce",
         ];
         for name in all {
             let e = Easing::parse(name).unwrap();
             assert!(e.apply(0.0).abs() < 2e-3, "{name} at 0: {}", e.apply(0.0));
-            assert!((e.apply(1.0) - 1.0).abs() < 2e-3, "{name} at 1: {}", e.apply(1.0));
+            assert!(
+                (e.apply(1.0) - 1.0).abs() < 2e-3,
+                "{name} at 1: {}",
+                e.apply(1.0)
+            );
         }
         assert_eq!(Easing::parse("EaseLinear"), None);
         assert_eq!(Easing::parse("easeStep").unwrap().apply(0.99), 0.0);

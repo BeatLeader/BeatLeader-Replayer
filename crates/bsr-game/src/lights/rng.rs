@@ -1,13 +1,7 @@
-//! Random numbers of the light show.
-//!
-//! - [`DotNetRandom`]: System.Random, which the game seeds per index filter: those draws are part of the map and must
-//!   match exactly.
-//! - [`Mulberry32`] and the hashes: deterministic stand-ins for the game's injected IRandom (clock-seeded per effect
-//!   instance, not reproducible from the replay), seeded like the JS player's so both players draw the same motion.
+//! Random numbers of the light show: [`DotNetRandom`]
 
-/// System.Random(seed), the legacy algorithm .NET and Mono share. The C# arithmetic is unchecked int32: a seed above
-/// MSEED makes `SeedArray[55]` negative and later differences wrap before the `< 0 -> += MBIG` fix-up.
-pub struct DotNetRandom {
+/// System.Random(seed), the legacy algorithm .NET and Mono share; unchecked int32 arithmetic.
+pub(crate) struct DotNetRandom {
     seed_array: [i32; 56],
     inext: usize,
     inextp: usize,
@@ -18,7 +12,11 @@ const MSEED: i32 = 161_803_398;
 
 impl DotNetRandom {
     pub fn new(seed: i32) -> DotNetRandom {
-        let subtraction = if seed == i32::MIN { i32::MAX } else { seed.abs() };
+        let subtraction = if seed == i32::MIN {
+            i32::MAX
+        } else {
+            seed.abs()
+        };
         let mut mj = MSEED.wrapping_sub(subtraction);
         let mut arr = [0i32; 56];
         arr[55] = mj;
@@ -40,7 +38,11 @@ impl DotNetRandom {
                 }
             }
         }
-        DotNetRandom { seed_array: arr, inext: 0, inextp: 21 }
+        DotNetRandom {
+            seed_array: arr,
+            inext: 0,
+            inextp: 21,
+        }
     }
 
     fn internal_sample(&mut self) -> i32 {
@@ -65,15 +67,15 @@ impl DotNetRandom {
         ret
     }
 
-    /// Random.Next(maxValue): (int)(Sample() * maxValue), Sample() = InternalSample() * (1.0 / int.MaxValue).
+    /// Random.Next(maxValue): (int)(Sample() * maxValue)
     pub fn next(&mut self, max_value: i32) -> i32 {
         let s = self.internal_sample() as f64 * (1.0 / MBIG as f64);
         (s * max_value as f64) as i32
     }
 }
 
-/// ShuffleExtensions.Shuffle: an insertion shuffle (not Fisher-Yates) with `rnd.Next(list.Count + 1)` per item.
-pub fn dotnet_shuffle(source: &[i32], rnd: &mut DotNetRandom) -> Vec<i32> {
+/// ShuffleExtensions.Shuffle: an insertion shuffle
+pub(crate) fn dotnet_shuffle(source: &[i32], rnd: &mut DotNetRandom) -> Vec<i32> {
     let mut list: Vec<i32> = Vec::with_capacity(source.len());
     for &item in source {
         let num = rnd.next(list.len() as i32 + 1) as usize;
@@ -88,7 +90,6 @@ pub fn dotnet_shuffle(source: &[i32], rnd: &mut DotNetRandom) -> Vec<i32> {
     list
 }
 
-/// mulberry32 in [0, 1).
 #[derive(Clone, Copy, Debug)]
 pub struct Mulberry32 {
     pub state: u32,
@@ -124,13 +125,11 @@ impl Draws {
     }
 }
 
-/// JS `Math.round` (ties toward +infinity).
 pub fn js_round(x: f64) -> f64 {
     (x + 0.5).floor()
 }
 
-/// The laser effects' per-event stream, seeded by the effect id and the event's millisecond.
-pub fn laser_draws(fixed: Option<f32>, rot_id: i32, t: f64) -> Draws {
+pub(crate) fn laser_draws(fixed: Option<f32>, rot_id: i32, t: f64) -> Draws {
     match fixed {
         Some(p) => Draws::Fixed(p as f64),
         None => {
@@ -141,9 +140,8 @@ pub fn laser_draws(fixed: Option<f32>, rot_id: i32, t: f64) -> Draws {
     }
 }
 
-/// LightPairSinMoveEventEffect's per-event-frame GetRange(0, 2π): a hash of the event time and the effect, so both
-/// sides of a pair draw the same value and the pairs draw independently.
-pub fn sin_move_rand(fixed: Option<f32>, t: f64, pair_id: i32) -> f64 {
+/// LightPairSinMoveEventEffect's per-event-frame GetRange(0, 2π)
+pub(crate) fn sin_move_rand(fixed: Option<f32>, t: f64, pair_id: i32) -> f64 {
     if let Some(p) = fixed {
         return p as f64 * std::f64::consts::PI * 2.0;
     }
@@ -164,7 +162,6 @@ mod tests {
         let mut r = DotNetRandom::new(1);
         let v: Vec<i32> = (0..3).map(|_| r.next(100)).collect();
         assert_eq!(v, vec![24, 11, 46]);
-        // a seed past MSEED, verified against .NET
         let mut r = DotNetRandom::new(-1_573_230_386);
         let v: Vec<i32> = (1..=12).map(|m| r.next(m)).collect();
         assert_eq!(v, vec![0, 1, 2, 2, 4, 1, 1, 1, 2, 9, 1, 4]);
@@ -180,7 +177,6 @@ mod tests {
 
     #[test]
     fn mulberry_matches_js() {
-        // mulberry32(1)() in JS
         let mut m = Mulberry32::new(1);
         assert!((m.sample() - 0.627_073_940_588_161_3).abs() < 1e-15);
     }

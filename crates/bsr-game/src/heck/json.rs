@@ -1,6 +1,4 @@
-//! Heck / Noodle / Chroma customData read straight from the map's JSON text, with CustomData.Get's semantics. Objects
-//! are shallow (members stay raw text until read): a serde_json::Value tree of a big Noodle map costs more than the
-//! rest of the level setup.
+//! Heck / Noodle / Chroma customData read from the map's JSON text with CustomData.Get's semantics.
 
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -10,7 +8,6 @@ use glam::{Quat, Vec3, Vec4};
 use serde::de::{self, Deserialize, Deserializer, IgnoredAny, MapAccess, SeqAccess, Visitor};
 use serde_json::value::RawValue;
 
-/// Sorted by key, the last of duplicate keys kept (what serde_json::Map gives).
 pub type Obj<'a> = BTreeMap<Cow<'a, str>, &'a RawValue>;
 
 pub fn object(text: &str) -> Option<Obj<'_>> {
@@ -37,7 +34,6 @@ impl<'de> Visitor<'de> for ObjVisitor {
     }
 }
 
-/// A JSON string, borrowed from the text when it has no escapes.
 struct Text<'a>(Cow<'a, str>);
 
 impl<'de> Deserialize<'de> for Text<'de> {
@@ -125,7 +121,9 @@ impl<'de> Visitor<'de> for F32Visitor {
 }
 
 pub fn f32(r: &RawValue) -> Option<f32> {
-    serde_json::from_str::<F32Of>(text(r)).ok().and_then(|v| v.0)
+    serde_json::from_str::<F32Of>(text(r))
+        .ok()
+        .and_then(|v| v.0)
 }
 
 /// CustomData.Get<bool?>: a bool, or a number != 0.
@@ -155,7 +153,9 @@ fn number(t: &str) -> Option<f64> {
             Ok(v)
         }
     }
-    serde_json::Deserializer::from_str(t).deserialize_any(V).ok()
+    serde_json::Deserializer::from_str(t)
+        .deserialize_any(V)
+        .ok()
 }
 
 /// Convert.ToInt32(double) of [`f32`]: round half to even.
@@ -163,10 +163,13 @@ pub fn int(r: &RawValue) -> Option<i32> {
     f32(r).map(|x| (x as f64).round_ties_even() as i32)
 }
 
-/// Empty for anything but a list.
 pub fn floats(r: Option<&RawValue>) -> Vec<Option<f32>> {
-    let Some(t) = r.map(text).filter(|t| t.starts_with('[')) else { return Vec::new() };
-    serde_json::from_str::<Vec<F32Of>>(t).map(|v| v.into_iter().map(|x| x.0).collect()).unwrap_or_default()
+    let Some(t) = r.map(text).filter(|t| t.starts_with('[')) else {
+        return Vec::new();
+    };
+    serde_json::from_str::<Vec<F32Of>>(t)
+        .map(|v| v.into_iter().map(|x| x.0).collect())
+        .unwrap_or_default()
 }
 
 /// CustomData.GetVector3: a list of at least three numbers.
@@ -175,12 +178,16 @@ pub fn vec3(r: &RawValue) -> Option<Vec3> {
     if a.len() < 3 {
         return None;
     }
-    Some(Vec3::new(a[0].unwrap_or(0.0), a[1].unwrap_or(0.0), a[2].unwrap_or(0.0)))
+    Some(Vec3::new(
+        a[0].unwrap_or(0.0),
+        a[1].unwrap_or(0.0),
+        a[2].unwrap_or(0.0),
+    ))
 }
 
 /// CustomData.GetQuaternion: Quaternion.Euler of a three-number list.
 pub fn quat(r: &RawValue) -> Option<Quat> {
-    vec3(r).map(|e| crate::umath::euler_deg(e.x, e.y, e.z))
+    vec3(r).map(|e| crate::unity_math::euler_deg(e.x, e.y, e.z))
 }
 
 /// CustomData.GetColor: a list of 3 or 4 numbers (alpha 1 when absent).
@@ -234,7 +241,6 @@ impl<'de> Deserialize<'de> for StrOrSkip {
     }
 }
 
-/// A string, or a list of strings (non-strings dropped).
 pub fn track_names(r: &RawValue) -> Vec<String> {
     let t = text(r);
     if t.starts_with('"') {
@@ -243,7 +249,9 @@ pub fn track_names(r: &RawValue) -> Vec<String> {
     if !t.starts_with('[') {
         return Vec::new();
     }
-    serde_json::from_str::<Vec<StrOrSkip>>(t).map(|v| v.into_iter().filter_map(|s| s.0).collect()).unwrap_or_default()
+    serde_json::from_str::<Vec<StrOrSkip>>(t)
+        .map(|v| v.into_iter().filter_map(|s| s.0).collect())
+        .unwrap_or_default()
 }
 
 pub fn list(text: &str) -> Option<Vec<&RawValue>> {
@@ -261,11 +269,30 @@ mod tests {
 
     #[test]
     fn same_reads_as_the_value_tree() {
-        let cases = ["1", "-2", "0.1", "1e3", "-0", "true", "false", "\" 2.5 \"", "\"x\"", "null", "[1, \"a\", [2], {\"b\": 1}, 3]", "{\"a\": 1}", "[]", "[0.3, 7]"];
+        let cases = [
+            "1",
+            "-2",
+            "0.1",
+            "1e3",
+            "-0",
+            "true",
+            "false",
+            "\" 2.5 \"",
+            "\"x\"",
+            "null",
+            "[1, \"a\", [2], {\"b\": 1}, 3]",
+            "{\"a\": 1}",
+            "[]",
+            "[0.3, 7]",
+        ];
         for c in cases {
             let v: Value = serde_json::from_str(c).unwrap();
             let r = raw(c);
-            assert_eq!(f32(&r).map(f32::to_bits), crate::heck::f32_of(&v).map(f32::to_bits), "{c}");
+            assert_eq!(
+                f32(&r).map(f32::to_bits),
+                crate::heck::f32_of(&v).map(f32::to_bits),
+                "{c}"
+            );
             let as_bool = match &v {
                 Value::Bool(b) => Some(*b),
                 Value::Number(n) => n.as_f64().map(|x| x != 0.0),
@@ -277,7 +304,6 @@ mod tests {
             assert_eq!(color(&r), crate::heck::color_of(&v), "{c}");
             assert_eq!(is_null(&r), v.is_null(), "{c}");
         }
-        // sorted keys, the last duplicate wins, escaped keys unescaped
         let o = object(r#"{"b": 1, "a": [2], "b": 3, "cA": "x"}"#).unwrap();
         let keys: Vec<&str> = o.keys().map(|k| k.as_ref()).collect();
         assert_eq!(keys, ["a", "b", "cA"]);

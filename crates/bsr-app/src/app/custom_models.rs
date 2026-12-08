@@ -54,11 +54,11 @@ impl AppModelKind for ModelKind {
     }
 }
 
-fn converter(kind: ModelKind) -> bsr_vivify::custom::Kind {
+fn converter(kind: ModelKind) -> bsr_vivify::custom::ModelKind {
     match kind {
-        ModelKind::Saber => bsr_vivify::custom::Kind::Saber,
-        ModelKind::Note => bsr_vivify::custom::Kind::Note,
-        ModelKind::Wall => bsr_vivify::custom::Kind::Wall,
+        ModelKind::Saber => bsr_vivify::custom::ModelKind::Saber,
+        ModelKind::Note => bsr_vivify::custom::ModelKind::Note,
+        ModelKind::Wall => bsr_vivify::custom::ModelKind::Wall,
     }
 }
 
@@ -543,7 +543,7 @@ mod tests {
             let has = |k: &str| defaults.iter().any(|(d, _)| d == k);
             assert!(has(kind.enabled_key()) && has(kind.url_key()), "{kind:?}");
             assert_eq!(
-                bsr_vivify::custom::Kind::parse(kind.id()),
+                bsr_vivify::custom::ModelKind::parse(kind.id()),
                 Some(converter(kind))
             );
         }

@@ -1,6 +1,4 @@
-//! Writes the page's copy of the classic pack (the app builds its own).
-//!
-//!   bsr-classic [--out web/assets/classic.bsenv.gz] [--assets <folder>, default: the crate's assets/]
+//! bsr-classic [--out web/assets/classic.bsenv.gz] [--assets <folder>]
 
 use std::path::PathBuf;
 use std::time::Instant;

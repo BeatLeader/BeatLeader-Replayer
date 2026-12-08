@@ -1,19 +1,15 @@
-//! The objects asset file (`objects.bsobj`, written by the game-data tools' `bsr-objpack`): every mesh and texture
-//! the beatmap objects and sabers draw with, GPU-ready.
-//!
-//! Layout: `BSOBJ\0\0\0`, version u32, header length u32, the JSON header, zero padding to 16 bytes, then the data blob
-//! (vertices, indices, texels; header offsets are relative to the blob).
-//!
-//! Unity space, winding (clockwise fronts) and UVs; texel rows in Unity storage order (row 0 = v 0), so a Unity UV
-//! reads the texel the game reads. Cube faces in D3D layer order (+X, -X, +Y, -Y, +Z, -Z), each in stored row order.
+//! `objects.bsobj` (the game-data tools' `bsr-objpack`): `BSOBJ\0\0\0`, version u32, header length
+//! u32, the JSON header, zero padding to 16 bytes, then the blob (vertices, indices, texels; header
+//! offsets relative to it). Texel rows in Unity storage order (row 0 = v 0); cube faces in D3D
+//! layer order.
 
 use serde_json::{json, Value};
 
 pub const MAGIC: [u8; 8] = *b"BSOBJ\0\0\0";
 pub const VERSION: u32 = 1;
 
-/// A [`Vertex`]. Streams a game mesh lacks are zeros (the obstacle frame and fake glow have no normals: D3D feeds the
-/// shader zeros too); tangent.w is the handedness.
+/// Streams a game mesh lacks are zeros (the obstacle frame and fake glow have no normals: D3D feeds
+/// the shader zeros too); tangent.w is the handedness.
 pub const VERTEX_STRIDE: usize = 48;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, bytemuck::Pod, bytemuck::Zeroable)]
@@ -28,10 +24,9 @@ pub struct Vertex {
 #[derive(Clone, Debug, PartialEq)]
 pub struct MeshRecord {
     pub name: String,
-    /// First vertex in the vertex section; indices are relative to it.
+    /// Indices are relative to it.
     pub base_vertex: u32,
     pub vertex_count: u32,
-    /// First u16 index in the index section.
     pub first_index: u32,
     pub index_count: u32,
 }
@@ -45,23 +40,22 @@ pub enum Dimension {
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct LevelRecord {
-    /// Blob byte range (tightly packed rows).
     pub offset: u64,
     pub size: u64,
     pub width: u32,
     pub height: u32,
-    /// Depth slices (3D) or faces (cube: 6, back to back), 1 for 2D.
+    /// Depth slices (3D) or faces (cube: 6), 1 for 2D.
     pub layers: u32,
 }
 
 #[derive(Clone, Debug, PartialEq)]
 pub struct TextureRecord {
     pub name: String,
-    /// WebGPU format name: "rgba8unorm", "rgba8unorm-srgb", "r8unorm".
     pub format: String,
     pub dimension: Dimension,
     pub levels: Vec<LevelRecord>,
-    /// Unity sampler state: filter 0 point / 1 bilinear / 2 trilinear; wrap 0 repeat / 1 clamp / 2 mirror.
+    /// Unity sampler state: filter 0 point / 1 bilinear / 2 trilinear; wrap 0 repeat / 1 clamp / 2
+    /// mirror.
     pub filter: u32,
     pub aniso: u32,
     pub wrap_u: u32,
@@ -118,23 +112,34 @@ impl ObjectAssets {
         self.textures.iter().find(|t| t.name == name)
     }
 
-    /// Parses the header and returns it with the data blob (borrowed).
     pub fn read(bytes: &[u8]) -> Result<(ObjectAssets, &[u8]), AssetError> {
         let err = |m: &str| AssetError(m.to_string());
         if bytes.get(0..8) != Some(&MAGIC[..]) {
             return Err(err("not an objects asset file"));
         }
-        let u32_at = |at: usize| bytes.get(at..at + 4).map(|s| u32::from_le_bytes(s.try_into().unwrap())).ok_or_else(|| err("truncated"));
+        let u32_at = |at: usize| {
+            bytes
+                .get(at..at + 4)
+                .map(|s| u32::from_le_bytes(s.try_into().unwrap()))
+                .ok_or_else(|| err("truncated"))
+        };
         let version = u32_at(8)?;
         if version != VERSION {
             return Err(AssetError(format!("version {version}, expected {VERSION}")));
         }
         let len = u32_at(12)? as usize;
-        let header = bytes.get(16..16 + len).ok_or_else(|| err("truncated header"))?;
+        let header = bytes
+            .get(16..16 + len)
+            .ok_or_else(|| err("truncated header"))?;
         let blob_start = (16 + len + 15) & !15;
-        let blob = bytes.get(blob_start..).ok_or_else(|| err("truncated blob"))?;
+        let blob = bytes
+            .get(blob_start..)
+            .ok_or_else(|| err("truncated blob"))?;
         let h: Value = serde_json::from_slice(header).map_err(|e| AssetError(e.to_string()))?;
-        let u = |v: &Value, k: &str| v[k].as_u64().ok_or_else(|| AssetError(format!("missing {k}")));
+        let u = |v: &Value, k: &str| {
+            v[k].as_u64()
+                .ok_or_else(|| AssetError(format!("missing {k}")))
+        };
         let mut meshes = Vec::new();
         for m in h["meshes"].as_array().ok_or_else(|| err("no meshes"))? {
             meshes.push(MeshRecord {
@@ -181,14 +186,25 @@ impl ObjectAssets {
             });
         }
         let range = |k: &str| -> Result<(u64, u64), AssetError> {
-            let a = h[k].as_array().ok_or_else(|| AssetError(format!("missing {k}")))?;
-            let r = (a.first().and_then(Value::as_u64).unwrap_or(0), a.get(1).and_then(Value::as_u64).unwrap_or(0));
+            let a = h[k]
+                .as_array()
+                .ok_or_else(|| AssetError(format!("missing {k}")))?;
+            let r = (
+                a.first().and_then(Value::as_u64).unwrap_or(0),
+                a.get(1).and_then(Value::as_u64).unwrap_or(0),
+            );
             if r.0 + r.1 > blob.len() as u64 {
                 return Err(AssetError(format!("{k} past the blob")));
             }
             Ok(r)
         };
-        let assets = ObjectAssets { meshes, textures, vertex_range: range("vertices")?, index_range: range("indices")?, sources: h["sources"].clone() };
+        let assets = ObjectAssets {
+            meshes,
+            textures,
+            vertex_range: range("vertices")?,
+            index_range: range("indices")?,
+            sources: h["sources"].clone(),
+        };
         Ok((assets, blob))
     }
 }
@@ -205,7 +221,10 @@ pub struct AssetWriter {
 
 impl AssetWriter {
     pub fn mesh(&mut self, name: &str, vertices: &[Vertex], indices: &[u32]) {
-        assert!(vertices.len() <= u16::MAX as usize, "{name}: too many vertices for u16 indices");
+        assert!(
+            vertices.len() <= u16::MAX as usize,
+            "{name}: too many vertices for u16 indices"
+        );
         self.meshes.push(MeshRecord {
             name: name.to_string(),
             base_vertex: self.vertices.len() as u32,
@@ -219,13 +238,29 @@ impl AssetWriter {
 
     /// `levels`: (width, height, layers, bytes) per level, level 0 first.
     #[allow(clippy::too_many_arguments)]
-    pub fn texture(&mut self, name: &str, format: &str, dimension: Dimension, levels: Vec<(u32, u32, u32, Vec<u8>)>, filter: u32, aniso: u32, wrap: [u32; 3], source: &str) {
+    pub fn texture(
+        &mut self,
+        name: &str,
+        format: &str,
+        dimension: Dimension,
+        levels: Vec<(u32, u32, u32, Vec<u8>)>,
+        filter: u32,
+        aniso: u32,
+        wrap: [u32; 3],
+        source: &str,
+    ) {
         let mut recs = Vec::new();
         for (width, height, layers, bytes) in levels {
             while !self.texels.len().is_multiple_of(16) {
                 self.texels.push(0);
             }
-            recs.push(LevelRecord { offset: self.texels.len() as u64, size: bytes.len() as u64, width, height, layers });
+            recs.push(LevelRecord {
+                offset: self.texels.len() as u64,
+                size: bytes.len() as u64,
+                width,
+                height,
+                layers,
+            });
             self.texels.extend_from_slice(&bytes);
         }
         self.textures.push(TextureRecord {
@@ -245,7 +280,8 @@ impl AssetWriter {
     pub fn finish(mut self) -> Vec<u8> {
         // blob: vertices | indices (padded to 16) | texels
         let vbytes: &[u8] = bytemuck::cast_slice(&self.vertices);
-        let mut blob = Vec::with_capacity(vbytes.len() + self.indices.len() * 2 + self.texels.len() + 64);
+        let mut blob =
+            Vec::with_capacity(vbytes.len() + self.indices.len() * 2 + self.texels.len() + 64);
         blob.extend_from_slice(vbytes);
         let vertices = (0u64, vbytes.len() as u64);
         let istart = blob.len() as u64;
@@ -296,23 +332,65 @@ mod tests {
     #[test]
     fn round_trip() {
         let mut w = AssetWriter::default();
-        let v = [Vertex { position: [1.0, 2.0, 3.0], ..Default::default() }, Vertex::default(), Vertex::default()];
+        let v = [
+            Vertex {
+                position: [1.0, 2.0, 3.0],
+                ..Default::default()
+            },
+            Vertex::default(),
+            Vertex::default(),
+        ];
         w.mesh("tri", &v, &[0, 1, 2]);
-        w.texture("t", "r8unorm", Dimension::D3, vec![(2, 2, 2, vec![1, 2, 3, 4, 5, 6, 7, 8])], 1, 1, [0, 0, 0], "test");
-        w.texture("c", "rgba8unorm-srgb", Dimension::Cube, vec![(1, 1, 6, vec![9; 24])], 2, 1, [1, 1, 1], "test");
+        w.texture(
+            "t",
+            "r8unorm",
+            Dimension::D3,
+            vec![(2, 2, 2, vec![1, 2, 3, 4, 5, 6, 7, 8])],
+            1,
+            1,
+            [0, 0, 0],
+            "test",
+        );
+        w.texture(
+            "c",
+            "rgba8unorm-srgb",
+            Dimension::Cube,
+            vec![(1, 1, 6, vec![9; 24])],
+            2,
+            1,
+            [1, 1, 1],
+            "test",
+        );
         let bytes = w.finish();
         let (a, blob) = ObjectAssets::read(&bytes).unwrap();
         let m = a.mesh("tri").unwrap();
-        assert_eq!((m.base_vertex, m.vertex_count, m.first_index, m.index_count), (0, 3, 0, 3));
+        assert_eq!(
+            (m.base_vertex, m.vertex_count, m.first_index, m.index_count),
+            (0, 3, 0, 3)
+        );
         let vb = &blob[a.vertex_range.0 as usize..(a.vertex_range.0 + a.vertex_range.1) as usize];
-        assert_eq!(bytemuck::pod_read_unaligned::<Vertex>(&vb[..VERTEX_STRIDE]).position, [1.0, 2.0, 3.0]);
+        assert_eq!(
+            bytemuck::pod_read_unaligned::<Vertex>(&vb[..VERTEX_STRIDE]).position,
+            [1.0, 2.0, 3.0]
+        );
         let ib = &blob[a.index_range.0 as usize..(a.index_range.0 + a.index_range.1) as usize];
-        assert_eq!(ib.chunks_exact(2).map(|c| u16::from_le_bytes([c[0], c[1]])).collect::<Vec<_>>(), vec![0, 1, 2]);
+        assert_eq!(
+            ib.chunks_exact(2)
+                .map(|c| u16::from_le_bytes([c[0], c[1]]))
+                .collect::<Vec<_>>(),
+            vec![0, 1, 2]
+        );
         let t = a.texture("t").unwrap();
         assert_eq!(t.dimension, Dimension::D3);
         let l = &t.levels[0];
-        assert_eq!(&blob[l.offset as usize..(l.offset + l.size) as usize], &[1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(
+            &blob[l.offset as usize..(l.offset + l.size) as usize],
+            &[1, 2, 3, 4, 5, 6, 7, 8]
+        );
         let c = a.texture("c").unwrap();
-        assert_eq!((c.dimension, c.levels[0].layers, c.wrap_u), (Dimension::Cube, 6, 1));
+        assert_eq!(
+            (c.dimension, c.levels[0].layers, c.wrap_u),
+            (Dimension::Cube, 6, 1)
+        );
     }
 }

@@ -1,11 +1,4 @@
-//! Per-frame CPU of the game logic over a catalog replay: plays it through Game::frame, LightShow::frame and
-//! LightShow::frame_tracks (the web player's order), prints the percentiles and the slowest frames with their live
-//! counts, then times each slowest frame again: warm, cold (a fresh Game seeking there) and Heck's evaluation alone.
-//!
-//! With `runs` > 1 the whole sweep repeats (a fresh Game and LightShow each time) and every frame keeps its fastest run:
-//! a cost every run pays survives, a preemption or page fault does not.
-//!
-//! `cargo run --release -p bsr-game --example spikes -- <beatleader score id> [fps] [top] [runs]`
+//! Per-frame CPU of the game logic over a catalog replay
 
 use std::io::Read;
 use std::path::Path;
@@ -13,7 +6,7 @@ use std::time::Instant;
 
 use bsr_format::package::MapFiles;
 use bsr_format::zip::read_zip;
-use bsr_game::{FrameState, Game, LightFrame, LightOptions, LightShow, Level, Options};
+use bsr_game::{FrameState, Game, Level, LightFrame, LightOptions, LightShow, Options};
 
 const CATALOG: &str = r"D:\bsq-perf\pcref\webparity\catalog.json";
 const MAPS: &str = r"D:\bsq-perf\pcref\webparity\maps";
@@ -24,36 +17,72 @@ fn main() {
     let fps: f64 = args.get(2).map_or(60.0, |v| v.parse().expect("fps"));
     let top: usize = args.get(3).map_or(8, |v| v.parse().expect("top"));
     let runs: usize = args.get(4).map_or(1, |v| v.parse().expect("runs"));
-    let catalog: serde_json::Value = serde_json::from_slice(&std::fs::read(CATALOG).expect("catalog")).unwrap();
-    let e = catalog.as_array().unwrap().iter().find(|e| e["beatleaderScoreId"].as_u64() == Some(id)).expect("score id in the catalog");
+    let catalog: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(CATALOG).expect("catalog")).unwrap();
+    let e = catalog
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|e| e["beatleaderScoreId"].as_u64() == Some(id))
+        .expect("score id in the catalog");
     let s = |k: &str| e[k].as_str().unwrap().to_string();
     let data = std::fs::read(Path::new(MAPS).join(format!("{}.zip", s("hash")))).expect("map zip");
     let t0 = Instant::now();
     let files = MapFiles::from_entries(read_zip(&data).unwrap());
     let unzip_ms = t0.elapsed().as_secs_f64() * 1e3;
     let t0 = Instant::now();
-    let map = files.load(&s("characteristic"), &s("difficulty")).unwrap().expect("complete map");
-    println!("map: unzip {unzip_ms:.0} ms, load (parse) {:.0} ms", t0.elapsed().as_secs_f64() * 1e3);
+    let map = files
+        .load(&s("characteristic"), &s("difficulty"))
+        .unwrap()
+        .expect("complete map");
+    println!(
+        "map: unzip {unzip_ms:.0} ms, load (parse) {:.0} ms",
+        t0.elapsed().as_secs_f64() * 1e3
+    );
     let replay = bsr_format::bsor::decode(&std::fs::read(s("replayFile")).unwrap()).unwrap();
 
     let t0 = Instant::now();
     let level = Level::new(&map, &replay, &Options::default());
     let level_ms = t0.elapsed().as_secs_f64() * 1e3;
-    let gz = std::fs::read(Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../web/envs/{}.bsenv.gz", s("glb")))).expect("pack");
+    let gz = std::fs::read(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join(format!("../../web/envs/{}.bsenv.gz", s("glb"))),
+    )
+    .expect("pack");
     let mut bytes = Vec::new();
-    flate2::read::GzDecoder::new(&gz[..]).read_to_end(&mut bytes).unwrap();
+    flate2::read::GzDecoder::new(&gz[..])
+        .read_to_end(&mut bytes)
+        .unwrap();
     let pack = bsr_pack::Pack::read(&bytes).unwrap();
     let t0 = Instant::now();
-    let options = LightOptions { time_scale: level.replay.time_scale, ..LightOptions::default() };
+    let options = LightOptions {
+        time_scale: level.replay.time_scale,
+        ..LightOptions::default()
+    };
     let mut show = LightShow::new(&map, &pack, &level.replay.times, &options);
     let show_ms = t0.elapsed().as_secs_f64() * 1e3;
     let t0 = Instant::now();
-    let fx = bsr_game::beat_effects::BeatEffects::new(&level, None);
+    let fx = bsr_game::objects::beat_effects::BeatEffects::new(&level, None);
     let fx_ms = t0.elapsed().as_secs_f64() * 1e3;
     drop(fx);
     if let Some(h) = level.heck.as_deref() {
-        let tracked = level.notes.iter().filter(|n| n.overrides.noodle.as_deref().is_some_and(|o| !o.tracks.is_empty())).count();
-        println!("heck: {} slots, {} path slots, providers {}; notes {} ({} on tracks)", h.slots.len(), h.path_slots.len(), !h.providers.is_empty(), level.notes.len(), tracked);
+        let tracked = level
+            .notes
+            .iter()
+            .filter(|n| {
+                n.overrides
+                    .noodle
+                    .as_deref()
+                    .is_some_and(|o| !o.tracks.is_empty())
+            })
+            .count();
+        println!(
+            "heck: {} slots, {} path slots, providers {}; notes {} ({} on tracks)",
+            h.slots.len(),
+            h.path_slots.len(),
+            !h.providers.is_empty(),
+            level.notes.len(),
+            tracked
+        );
     }
     println!("{id} {} {}: Level::new {level_ms:.0} ms, LightShow::new {show_ms:.0} ms, BeatEffects::new {fx_ms:.0} ms", s("glb"), s("category"));
 
@@ -82,7 +111,15 @@ fn main() {
                 show.frame_tracks(h, game.track_frame(), &mut lf);
             }
             let tr = c.elapsed().as_secs_f64() * 1e6;
-            let row = (t, g, sh, tr, fs.notes.len(), fs.obstacles.len(), fs.arcs.len());
+            let row = (
+                t,
+                g,
+                sh,
+                tr,
+                fs.notes.len(),
+                fs.obstacles.len(),
+                fs.arcs.len(),
+            );
             if run == 0 {
                 rows.push(row);
             } else if g + sh + tr < rows[k].1 + rows[k].2 + rows[k].3 {
@@ -96,9 +133,18 @@ fn main() {
         let mut v: Vec<f64> = rows.iter().map(f).collect();
         v.sort_by(f64::total_cmp);
         let q = |p: f64| v[((p * v.len() as f64) as usize).min(v.len() - 1)];
-        format!("p50 {:.0} p95 {:.0} p99 {:.0} max {:.0} us", q(0.5), q(0.95), q(0.99), q(1.0))
+        format!(
+            "p50 {:.0} p95 {:.0} p99 {:.0} max {:.0} us",
+            q(0.5),
+            q(0.95),
+            q(0.99),
+            q(1.0)
+        )
     };
-    println!("{} frames at {fps} Hz, fastest of {runs} run(s)", rows.len());
+    println!(
+        "{} frames at {fps} Hz, fastest of {runs} run(s)",
+        rows.len()
+    );
     println!("  game   {}", pct(|r| r.1));
     println!("  show   {}", pct(|r| r.2));
     println!("  tracks {}", pct(|r| r.3));
@@ -117,7 +163,12 @@ fn main() {
         let he = heck.as_deref().map_or(0.0, |h| {
             let mut tf = bsr_game::heck::TrackFrame::default();
             let c = Instant::now();
-            h.evaluate(r.0 as f32, &game.level().replay, &game.level().provider_inputs, &mut tf);
+            h.evaluate(
+                r.0 as f32,
+                &game.level().replay,
+                &game.level().provider_inputs,
+                &mut tf,
+            );
             c.elapsed().as_secs_f64() * 1e6
         });
         println!("  {:.3}: {:.0} / {:.0} / {:.0}, {} / {} / {}; warm {warm:.0}, cold {cold:.0}, heck {he:.0}", r.0, r.1, r.2, r.3, r.4, r.5, r.6);

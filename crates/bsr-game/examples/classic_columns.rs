@@ -1,9 +1,4 @@
-//! The classic audio columns' levels over a stretch of a song: the JS player's (an emulation of its AnalyserNode on the
-//! song's samples) beside the classic shader's mapping of the engine's spectrogram bands (`level`) and the first
-//! mapping (`old`: 0.7 x the two bands' sum). Prints the mean level and the share of columns at the top per 0.5 s,
-//! per-column means, how much the columns move, and bins 4, 12 and 20 over the first two seconds.
-//!
-//!   cargo run --release -p bsr-game --example classic_columns -- <map zip> <bsor> <from s> <seconds>
+//! The classic audio columns' levels over a stretch of a song
 
 use std::io::Cursor;
 
@@ -38,9 +33,7 @@ impl Analyser {
     }
 }
 
-/// shaders/classic.wgsl's column level: the two ProcessedSamples bands back to GetSpectrumData magnitudes, scaled to
-/// the analyser's (GAIN: its Blackman over 64 samples against the game's Blackman-Harris over 128), their power summed
-/// into the analyser's twice-as-wide bin, then its byte mapping.
+/// shaders/classic.wgsl's column level
 fn level(b: &[f32; 64], bin: usize) -> f64 {
     const GAIN: f64 = 0.47;
     let s = |i: usize| (((b[i] as f64).max(0.0) / (i as f64 + 1.0)).exp() - 1.0) / 2.5;
@@ -56,7 +49,12 @@ fn main() {
     let from: f32 = args.get(3).map_or(60.0, |v| v.parse().unwrap());
     let secs: f32 = args.get(4).map_or(5.0, |v| v.parse().unwrap());
     let entries = bsr_format::zip::read_zip(&std::fs::read(zip).expect("zip")).expect("zip");
-    let song = entries.iter().find(|e| e.name.to_lowercase().ends_with(".egg") || e.name.to_lowercase().ends_with(".ogg")).expect("song entry");
+    let song = entries
+        .iter()
+        .find(|e| {
+            e.name.to_lowercase().ends_with(".egg") || e.name.to_lowercase().ends_with(".ogg")
+        })
+        .expect("song entry");
     let mut r = lewton::inside_ogg::OggStreamReader::new(Cursor::new(&song.data)).expect("ogg");
     let channels = r.ident_hdr.audio_channels.max(1) as usize;
     let rate = r.ident_hdr.audio_sample_rate as f32;
@@ -69,15 +67,17 @@ fn main() {
     }
     let replay = bsr_format::bsor::decode(&std::fs::read(bsor).expect("bsor")).expect("bsor");
     let track = bsr_game::ReplayTrack::new(&replay);
-    let mut spec = bsr_game::spectrogram::Spectrogram::new();
+    let mut spec = bsr_game::audio::spectrogram::Spectrogram::new();
     spec.set_pcm(ch0, rate, true);
     let mut an = Analyser { prev: [0.0; 32] };
-    // the analyser's smoothing warms up over the second before
     let (mut sums, mut n) = ([[0.0f64; 32]; 3], 0usize);
     let (mut sq, mut steps, mut prev) = ([[0.0f64; 32]; 3], [0.0f64; 3], None::<[[f64; 32]; 3]>);
     let mut trace = Vec::new();
     let mut window = ([0.0f64; 3], [0usize; 3], 0usize);
-    println!("{:>7} | {:>23} | {:>23} | {:>23}", "time", "master mean / at top", "level (now) mean / top", "old mean / top");
+    println!(
+        "{:>7} | {:>23} | {:>23} | {:>23}",
+        "time", "master mean / at top", "level (now) mean / top", "old mean / top"
+    );
     let mut k = 0;
     loop {
         let t = from - 1.0 + k as f32 / 60.0;
@@ -87,7 +87,11 @@ fn main() {
         let m = an.levels(&mono, (t * rate) as usize);
         if t >= from {
             let b = *spec.at(t, &track.times, track.time_scale);
-            let cols: [[f64; 32]; 3] = [m, std::array::from_fn(|c| level(&b, c)), std::array::from_fn(|c| (0.7 * (b[2 * c] + b[2 * c + 1]) as f64).clamp(0.0, 1.0))];
+            let cols: [[f64; 32]; 3] = [
+                m,
+                std::array::from_fn(|c| level(&b, c)),
+                std::array::from_fn(|c| (0.7 * (b[2 * c] + b[2 * c + 1]) as f64).clamp(0.0, 1.0)),
+            ];
             for v in 0..3 {
                 for c in 0..32 {
                     sums[v][c] += cols[v][c];
@@ -106,7 +110,13 @@ fn main() {
             n += 1;
             window.2 += 1;
             if window.2 == 30 {
-                let f = |v: usize| format!("{:>10.2} / {:>9.0}%", window.0[v] / 30.0, window.1[v] as f64 / (30.0 * 32.0) * 100.0);
+                let f = |v: usize| {
+                    format!(
+                        "{:>10.2} / {:>9.0}%",
+                        window.0[v] / 30.0,
+                        window.1[v] as f64 / (30.0 * 32.0) * 100.0
+                    )
+                };
                 println!("{:>7.2} | {} | {} | {}", t, f(0), f(1), f(2));
                 window = ([0.0; 3], [0; 3], 0);
             }
@@ -119,12 +129,27 @@ fn main() {
         println!("{name:>6} per column (bin 0 .. 31): {}", means.join(" "));
     }
     for (v, name) in ["master", "level", "old"].iter().enumerate() {
-        let sd = (0..32).map(|c| (sq[v][c] / n - (sums[v][c] / n).powi(2)).max(0.0).sqrt()).sum::<f64>() / 32.0;
-        println!("{name:>6} movement: standard deviation {sd:.3}, change per frame {:.4}", steps[v] / (n - 1.0).max(1.0));
+        let sd = (0..32)
+            .map(|c| (sq[v][c] / n - (sums[v][c] / n).powi(2)).max(0.0).sqrt())
+            .sum::<f64>()
+            / 32.0;
+        println!(
+            "{name:>6} movement: standard deviation {sd:.3}, change per frame {:.4}",
+            steps[v] / (n - 1.0).max(1.0)
+        );
     }
-    println!("{:>7} | {:>20} | {:>20} | {:>20}   (master / level / old)", "time", "bin 4", "bin 12", "bin 20");
+    println!(
+        "{:>7} | {:>20} | {:>20} | {:>20}   (master / level / old)",
+        "time", "bin 4", "bin 12", "bin 20"
+    );
     for (t, b) in trace {
         let f = |x: [f64; 3]| format!("{:.2} / {:.2} / {:.2}", x[0], x[1], x[2]);
-        println!("{:>7.2} | {:>20} | {:>20} | {:>20}", t, f(b[0]), f(b[1]), f(b[2]));
+        println!(
+            "{:>7.2} | {:>20} | {:>20} | {:>20}",
+            t,
+            f(b[0]),
+            f(b[1]),
+            f(b[2])
+        );
     }
 }

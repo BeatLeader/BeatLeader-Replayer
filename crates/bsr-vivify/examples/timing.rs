@@ -1,7 +1,6 @@
-//! A bundle's load times (best of 3): the block stream with this crate's LZMA decoder against lzma-rs (the bytes must
-//! be equal), the prefixes the viewer decodes, the AssetBundle parses, the resumed decode: `--example timing --
-//! <bundle> [...]`.
-use bsr_vivify::{bundle::Bundle, AssetBundle};
+//! Bundle load times: `--example timing -- <bundle> [...]`.
+use bsr_vivify::unity::bundle::Bundle;
+use bsr_vivify::AssetBundle;
 
 fn best(mut f: impl FnMut()) -> f64 {
     let mut b = f64::MAX;
@@ -14,7 +13,6 @@ fn best(mut f: impl FnMut()) -> f64 {
 }
 
 fn lzma_rs_stream(bytes: &[u8]) -> Vec<u8> {
-    // the same block walk as Bundle::parse, through lzma-rs
     let b = Bundle::parse_nodes(bytes, &|_| false).unwrap();
     let mut at = b.blocks_at;
     let mut out = Vec::new();
@@ -24,11 +22,18 @@ fn lzma_rs_stream(bytes: &[u8]) -> Vec<u8> {
         match blk.flags & 0x3f {
             1 => {
                 let opts = lzma_rs::decompress::Options {
-                    unpacked_size: lzma_rs::decompress::UnpackedSize::UseProvided(Some(blk.uncompressed as u64)),
+                    unpacked_size: lzma_rs::decompress::UnpackedSize::UseProvided(Some(
+                        blk.uncompressed as u64,
+                    )),
                     memlimit: None,
                     allow_incomplete: false,
                 };
-                lzma_rs::lzma_decompress_with_options(&mut std::io::Cursor::new(src), &mut out, &opts).unwrap();
+                lzma_rs::lzma_decompress_with_options(
+                    &mut std::io::Cursor::new(src),
+                    &mut out,
+                    &opts,
+                )
+                .unwrap();
             }
             2 | 3 => {
                 let mut o = vec![0u8; blk.uncompressed as usize];
@@ -63,14 +68,16 @@ fn main() {
         let p_and = best(|| {
             AssetBundle::parse_nodes(&bytes, &bsr_vivify::keep_serialized).unwrap();
         });
-        // a video's bytes: the Windows prefix's decode resumed to the end, against decoding the whole bundle again
         let mut resumed = Vec::new();
         let t_resume = best(|| {
             let mut b = Bundle::parse_nodes(&bytes, &bsr_vivify::keep_drawable).unwrap();
             let t = std::time::Instant::now();
             b.complete_from(&bytes).unwrap();
             resumed = b.data;
-            println!("  complete_from alone {:.0} ms", t.elapsed().as_secs_f64() * 1000.0);
+            println!(
+                "  complete_from alone {:.0} ms",
+                t.elapsed().as_secs_f64() * 1000.0
+            );
         });
         println!(
             "{path}: {} -> {} bytes, crc32 {} | equal to lzma-rs {} | whole: mine {t_mine:.0} ms, lzma-rs {t_ref:.0} ms | prefix windows {} B {t_win:.0} ms, android {} B {t_and:.0} ms | AssetBundle windows {p_win:.0} ms, android {p_and:.0} ms | prefix + resume to the end {t_resume:.0} ms (equal to the whole {}): the video's extra decode {:.0} ms, was {t_mine:.0} ms",

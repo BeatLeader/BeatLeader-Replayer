@@ -1,6 +1,5 @@
-//! Immutable assets shared by players on the same device. The host owns the cache; a weak registry lets existing
-//! loaders find it without making the single-player API depend on a compositor. Mutable draw and instance buffers
-//! never enter this cache. Eviction drops only the cache's handle; a player can continue using its own clone.
+//! Immutable assets shared by players on one device; mutable draw and instance buffers never enter
+//! the cache.
 
 use std::{
     cell::RefCell,
@@ -64,13 +63,26 @@ impl SharedAssets {
 }
 
 fn find(device: &wgpu::Device) -> Option<Rc<RefCell<SharedAssets>>> {
-    CACHES.with_borrow(|c| c.iter().filter_map(Weak::upgrade).find(|c| c.borrow().device == *device))
+    CACHES.with_borrow(|c| {
+        c.iter()
+            .filter_map(Weak::upgrade)
+            .find(|c| c.borrow().device == *device)
+    })
 }
 
-pub fn buffer(device: &wgpu::Device, label: &str, bytes: &[u8], usage: wgpu::BufferUsages) -> wgpu::Buffer {
+pub fn buffer(
+    device: &wgpu::Device,
+    label: &str,
+    bytes: &[u8],
+    usage: wgpu::BufferUsages,
+) -> wgpu::Buffer {
     let cache = find(device);
     if cache.is_none() {
-        return device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some(label), contents: bytes, usage });
+        return device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            label: Some(label),
+            contents: bytes,
+            usage,
+        });
     }
     let key = (format!("{label}:{usage:?}"), hash(bytes), bytes.len());
     if let Some(c) = &cache {
@@ -81,7 +93,11 @@ pub fn buffer(device: &wgpu::Device, label: &str, bytes: &[u8], usage: wgpu::Buf
             return buffer;
         }
     }
-    let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor { label: Some(label), contents: bytes, usage });
+    let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+        label: Some(label),
+        contents: bytes,
+        usage,
+    });
     if let Some(c) = cache {
         let mut c = c.borrow_mut();
         c.room(bytes.len());
@@ -91,8 +107,15 @@ pub fn buffer(device: &wgpu::Device, label: &str, bytes: &[u8], usage: wgpu::Buf
     buffer
 }
 
-/// The asset revision is a hash of the complete object pack; texture names alone are not a content identity.
-pub fn texture(device: &wgpu::Device, revision: u64, name: &str, bytes: usize, make: impl FnOnce() -> wgpu::Texture) -> wgpu::Texture {
+/// The revision is a hash of the complete object pack: texture names alone are not a content
+/// identity.
+pub fn texture(
+    device: &wgpu::Device,
+    revision: u64,
+    name: &str,
+    bytes: usize,
+    make: impl FnOnce() -> wgpu::Texture,
+) -> wgpu::Texture {
     let cache = find(device);
     let key = (revision, name.to_owned());
     if let Some(c) = &cache {
@@ -131,7 +154,9 @@ pub fn store_pipeline(device: &wgpu::Device, key: String, pipeline: wgpu::Render
 
 pub fn with_revision<T>(device: &wgpu::Device, revision: u64, call: impl FnOnce() -> T) -> T {
     let cache = find(device);
-    let previous = cache.as_ref().and_then(|c| c.borrow_mut().revision.replace(revision));
+    let previous = cache
+        .as_ref()
+        .and_then(|c| c.borrow_mut().revision.replace(revision));
     let result = call();
     if let Some(c) = cache {
         c.borrow_mut().revision = previous;
@@ -142,12 +167,16 @@ pub fn revision(device: &wgpu::Device) -> Option<u64> {
     find(device).and_then(|c| c.borrow().revision)
 }
 
-/// The content revision of `bytes`, hashed only when the device has a shared cache.
+/// Hashed only when the device has a shared cache.
 pub fn content_revision(device: &wgpu::Device, bytes: &[u8]) -> u64 {
-    if find(device).is_some() { hash(bytes) } else { 0 }
+    if find(device).is_some() {
+        hash(bytes)
+    } else {
+        0
+    }
 }
 
-/// Returns true only for the first upload of a shared texture level. Unshared devices always upload.
+/// True only for the first upload of a shared texture level; unshared devices always upload.
 pub fn upload(device: &wgpu::Device, texture: &wgpu::Texture, mip: u32) -> bool {
     find(device).is_none_or(|c| c.borrow_mut().uploaded.insert((texture.clone(), mip)))
 }

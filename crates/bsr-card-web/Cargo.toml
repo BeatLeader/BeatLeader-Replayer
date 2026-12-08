@@ -1,0 +1,22 @@
+[package]
+name = "bsr-card-web"
+description = "bsr-card for the page's Cloudflare Worker: the /preview.png link preview card (site/src/lib/server/card.ts)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# Worker-only crate: nothing to build natively
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bsr-card = { path = "../bsr-card" }
+serde_json = "1.0.154"
+wasm-bindgen.workspace = true
+
+# names stripped (binaryen's -O passes made the compressed packages larger)
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["--strip-debug"]
+
+[package.metadata.wasm-pack.profile.dev]
+wasm-opt = false

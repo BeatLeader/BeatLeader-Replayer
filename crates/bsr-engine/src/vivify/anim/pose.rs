@@ -1,0 +1,272 @@
+use super::*;
+
+#[derive(Clone)]
+pub(super) struct Pose {
+    pub(super) local: Vec<(Vec3, Quat, Vec3)>,
+    pub(super) eulers: HashMap<usize, [f32; 3]>,
+    pub(super) active: Vec<bool>,
+    pub(super) overrides: Vec<Vec<Override>>,
+    pub(super) slots: Vec<Vec<(usize, usize)>>,
+    pub(super) human: Vec<f32>,
+    pub(super) human_set: bool,
+    pub(super) camera_values: Vec<[Option<f32>; 4]>,
+    pub(super) renderer_enabled: Vec<Option<bool>>,
+}
+
+impl Pose {
+    pub(super) fn bake_eulers(&mut self) {
+        for (node, e) in self.eulers.drain() {
+            self.local[node].1 = euler(e);
+        }
+    }
+}
+
+pub(super) fn apply_clip(
+    r: &VivifyRenderer,
+    clip_index: usize,
+    ct: f32,
+    paths: &HashMap<u32, usize>,
+    pose: &mut Pose,
+) {
+    let clip = &r.pack.tables.clips[clip_index];
+    for (k, cv) in clip.curves.iter().enumerate() {
+        let Some(&node) = paths.get(&cv.path) else {
+            continue;
+        };
+        let v = clip::eval_curve(&r.clip_keys[clip_index][k], ct);
+        let c = cv.comp as usize;
+        match &cv.target {
+            AnimTarget::Position if c < 3 => pose.local[node].0[c] = v,
+            AnimTarget::Scale if c < 3 => pose.local[node].2[c] = v,
+            AnimTarget::Rotation if c < 4 => {
+                let mut q = pose.local[node].1.to_array();
+                q[c] = v;
+                pose.local[node].1 = Quat::from_array(q);
+            }
+            AnimTarget::Euler if c < 3 => {
+                let rest = pose.local[node].1;
+                let e = pose.eulers.entry(node).or_insert_with(|| euler_of(rest));
+                e[c] = v;
+            }
+            AnimTarget::Active => pose.active[node] = v > 0.5,
+            AnimTarget::Material(name) | AnimTarget::MaterialColor(name) if c < 4 => {
+                let color = matches!(cv.target, AnimTarget::MaterialColor(_));
+                let list = &mut pose.overrides[node];
+                match list.iter_mut().find(|o| o.0 == *name) {
+                    Some(o) => {
+                        o.1[c] = v;
+                        o.2 |= 1 << c;
+                    }
+                    None => {
+                        let mut val = [0.0; 4];
+                        val[c] = v;
+                        list.push((name.clone(), val, 1 << c, color));
+                    }
+                }
+            }
+            AnimTarget::MaterialSlot => {
+                if let Some(Some(m)) = clip.pptr.get(v.round().max(0.0) as usize) {
+                    let s = &mut pose.slots[node];
+                    s.retain(|(slot, _)| *slot != c);
+                    s.push((c, *m));
+                }
+            }
+            AnimTarget::Human(i) => {
+                if let Some(x) = pose.human.get_mut(*i as usize) {
+                    *x = v;
+                    pose.human_set = true;
+                }
+            }
+            AnimTarget::Camera(name) => {
+                if let Some(k) = pack::CAMERA_PROPERTIES.iter().position(|p| p == name) {
+                    pose.camera_values[node][k] = Some(v);
+                }
+            }
+            // a bool property: on above 0.5, as m_IsActive
+            AnimTarget::RendererEnabled => pose.renderer_enabled[node] = Some(v > 0.5),
+            _ => {}
+        }
+    }
+}
+
+pub(super) fn apply_human(
+    r: &VivifyRenderer,
+    nodes: &[pack::Node],
+    root: usize,
+    avatar: usize,
+    paths: &HashMap<u32, usize>,
+    pose: &mut Pose,
+) {
+    let Some(a) = r.pack.tables.avatars.get(avatar) else {
+        return;
+    };
+    let hp = bsr_vivify::runtime::humanoid::pose(a, &pose.human);
+    for (k, q) in hp.rotations {
+        if let Some(&n) = a.nodes.get(k).and_then(|x| paths.get(&x.path)) {
+            pose.local[n].1 = Quat::from_array(q);
+        }
+    }
+    let Some((k, x)) = hp.hips else { return };
+    let Some(&hips) = a.nodes.get(k).and_then(|x| paths.get(&x.path)) else {
+        return;
+    };
+    let mut m = glam::Mat4::IDENTITY;
+    let mut p = nodes[hips].parent;
+    while let Some(i) = p {
+        if i == root {
+            break;
+        }
+        let (t, q, s) = pose.local[i];
+        m = glam::Mat4::from_scale_rotation_translation(s, q.normalize(), t) * m;
+        p = nodes[i].parent;
+    }
+    let target =
+        glam::Mat4::from_rotation_translation(Quat::from_array(x.q).normalize(), Vec3::from(x.t));
+    let (_, q, t) = (m.inverse() * target).to_scale_rotation_translation();
+    pose.local[hips].0 = t;
+    pose.local[hips].1 = q;
+}
+
+fn material_default(
+    r: &VivifyRenderer,
+    node: &pack::Node,
+    name: &str,
+    color: bool,
+) -> Option<[f32; 4]> {
+    node.renderers
+        .iter()
+        .flat_map(|re| re.materials.iter().flatten())
+        .find_map(|&m| {
+            let mt = r.pack.tables.materials.get(m)?;
+            if color {
+                mt.color(name)
+            } else {
+                mt.float(name).map(|f| [f, 0.0, 0.0, 0.0])
+            }
+        })
+}
+
+/// Unity's layer blend: rotations as sign-aligned normalized sums, activity by its weighted share
+/// (> 0.5), material slots from the heaviest pose, a missing material value as the material's own.
+pub(super) fn blend(
+    r: &VivifyRenderer,
+    nodes: &[pack::Node],
+    poses: &[(Pose, f32)],
+    out: &mut Pose,
+) {
+    let n = out.local.len();
+    for i in 0..n {
+        let (mut p, mut s, mut q, mut a) = (Vec3::ZERO, Vec3::ZERO, glam::Vec4::ZERO, 0.0f32);
+        let first = poses[0].0.local[i].1;
+        for (pose, w) in poses {
+            let (pp, pq, ps) = pose.local[i];
+            p += pp * *w;
+            s += ps * *w;
+            let pq = if pq.dot(first) < 0.0 { -pq } else { pq };
+            q += glam::Vec4::from(pq) * *w;
+            a += pose.active[i] as i32 as f32 * *w;
+        }
+        out.local[i] = (p, Quat::from_vec4(q).normalize(), s);
+        out.active[i] = a > 0.5;
+        let mut names: Vec<(String, bool)> = Vec::new();
+        for (pose, _) in poses {
+            for o in &pose.overrides[i] {
+                if !names.iter().any(|(nm, _)| *nm == o.0) {
+                    names.push((o.0.clone(), o.3));
+                }
+            }
+        }
+        out.overrides[i].clear();
+        for (name, color) in names {
+            let default = material_default(r, &nodes[i], &name, color);
+            let (mut val, mut mask, mut wsum) = ([0.0f32; 4], 0u8, 0.0f32);
+            for (pose, w) in poses {
+                match pose.overrides[i].iter().find(|o| o.0 == name) {
+                    Some(o) => {
+                        for c in 0..4 {
+                            val[c] += if o.2 & (1 << c) != 0 {
+                                o.1[c]
+                            } else {
+                                default.map_or(o.1[c], |d| d[c])
+                            } * w;
+                        }
+                        mask |= o.2;
+                        wsum += w;
+                    }
+                    None => {
+                        if let Some(d) = default {
+                            for c in 0..4 {
+                                val[c] += d[c] * w;
+                            }
+                            wsum += w;
+                        }
+                    }
+                }
+            }
+            if wsum > 0.0 {
+                out.overrides[i].push((name, val.map(|x| x / wsum), mask, color));
+            }
+        }
+        out.slots[i].clear();
+        let mut heaviest: Vec<(usize, usize, f32)> = Vec::new();
+        for (pose, w) in poses {
+            for &(slot, m) in &pose.slots[i] {
+                match heaviest.iter_mut().find(|h| h.0 == slot) {
+                    Some(h) if h.2 < *w => *h = (slot, m, *w),
+                    Some(_) => {}
+                    None => heaviest.push((slot, m, *w)),
+                }
+            }
+        }
+        out.slots[i].extend(heaviest.into_iter().map(|(slot, m, _)| (slot, m)));
+        if poses.iter().any(|(p, _)| p.renderer_enabled[i].is_some()) {
+            let own = renderer_enabled_own(&nodes[i]);
+            let on: f32 = poses
+                .iter()
+                .map(|(p, w)| p.renderer_enabled[i].unwrap_or(own) as i32 as f32 * w)
+                .sum();
+            out.renderer_enabled[i] = Some(on > 0.5);
+        }
+        if let Some(c) = &nodes[i].camera {
+            let own = [c.ortho_size, c.fov, c.near, c.far];
+            for k in 0..4 {
+                if poses.iter().any(|(p, _)| p.camera_values[i][k].is_some()) {
+                    out.camera_values[i][k] = Some(
+                        poses
+                            .iter()
+                            .map(|(p, w)| p.camera_values[i][k].unwrap_or(own[k]) * w)
+                            .sum(),
+                    );
+                }
+            }
+        }
+    }
+    if !out.human.is_empty() {
+        use bsr_vivify::runtime::humanoid::ROOT_Q;
+        let q0 = &poses[0].0.human[ROOT_Q..ROOT_Q + 4];
+        for k in 0..out.human.len() {
+            out.human[k] = poses
+                .iter()
+                .map(|(p, w)| {
+                    p.human[k]
+                        * w
+                        * if (ROOT_Q..ROOT_Q + 4).contains(&k)
+                            && p.human[ROOT_Q..ROOT_Q + 4]
+                                .iter()
+                                .zip(q0)
+                                .map(|(a, b)| a * b)
+                                .sum::<f32>()
+                                < 0.0
+                        {
+                            -1.0
+                        } else {
+                            1.0
+                        }
+                })
+                .sum();
+        }
+        let q = glam::Vec4::from_slice(&out.human[ROOT_Q..ROOT_Q + 4]).normalize_or_zero();
+        out.human[ROOT_Q..ROOT_Q + 4].copy_from_slice(&q.to_array());
+        out.human_set = poses.iter().any(|(p, _)| p.human_set);
+    }
+}

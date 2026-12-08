@@ -1,7 +1,6 @@
-//! An extension module's pipelines built off the frame thread: natively on worker threads, on the page through the
-//! browser's asynchronous compile (async_pipelines.rs). A module's load compiles for seconds in D3D12's FXC or Metal's
-//! first compile, and Chrome compiles a synchronous `createRenderPipeline` inline in the GPU process, every frame behind
-//! it waiting.
+//! A module's load compiles for seconds in D3D12's FXC or Metal's first compile, and Chrome
+//! compiles a synchronous `createRenderPipeline` inline in the GPU process, every frame waiting
+//! behind it.
 
 use std::collections::HashMap;
 #[cfg(target_arch = "wasm32")]
@@ -23,22 +22,22 @@ pub(super) enum Built {
     Compute(wgpu::ComputePipeline),
 }
 
-/// A pipeline's build from owned inputs: run on a worker thread natively; on the page twice, the first call starting
-/// the browser's compile, the second taking the compiled pipeline by its labels.
+/// Natively on a worker thread; on the page twice: the first call starts the browser's compile, the
+/// second takes the compiled pipeline by its labels.
 #[cfg(not(target_arch = "wasm32"))]
 pub(super) type Make = Box<dyn Fn(&wgpu::Device) -> Result<Built, String> + Send>;
 #[cfg(target_arch = "wasm32")]
 pub(super) type Make = Box<dyn Fn(&wgpu::Device) -> Result<Built, String>>;
 
 struct Entry {
-    /// The build's number: a worker's result for an older build of the key is dropped.
+    /// A worker's result for an older build of the key is dropped.
     #[cfg(not(target_arch = "wasm32"))]
     seq: u64,
     #[cfg(not(target_arch = "wasm32"))]
     cancel: Arc<AtomicBool>,
     #[cfg(target_arch = "wasm32")]
     make: Make,
-    /// The browser's labels of the build's pipelines (async_pipelines.rs's keys: a compute pipeline's `compute:`).
+    /// async_pipelines.rs's keys (a compute pipeline's `compute:`).
     #[cfg(target_arch = "wasm32")]
     labels: Vec<String>,
     #[cfg(target_arch = "wasm32")]
@@ -49,18 +48,17 @@ pub(super) struct Compiler {
     pending: HashMap<Key, Entry>,
     #[cfg(not(target_arch = "wasm32"))]
     next: u64,
-    /// The builds since nothing was pending: when the first started (ms), how many finished.
+    /// (first build's start in ms, how many finished)
     wave: Option<(f64, usize)>,
     #[cfg(not(target_arch = "wasm32"))]
     epoch: std::time::Instant,
     #[cfg(not(target_arch = "wasm32"))]
     pool: Option<Pool>,
-    /// No worker thread could be started: every build at once.
     #[cfg(not(target_arch = "wasm32"))]
     no_threads: bool,
     #[cfg(target_arch = "wasm32")]
     web: Option<crate::async_pipelines::AsyncPipelines>,
-    /// The builds not started yet, in order (the browser's compiles run a few at a time).
+    /// The browser's compiles run a few at a time.
     #[cfg(target_arch = "wasm32")]
     order: VecDeque<Key>,
 }
@@ -89,7 +87,6 @@ impl Compiler {
         }
     }
 
-    /// The builds not finished.
     pub(super) fn pending(&self) -> usize {
         self.pending.len()
     }
@@ -101,9 +98,16 @@ impl Compiler {
         return self.web.as_ref().map_or(0.0, |w| w.now_ms());
     }
 
-    /// Builds `key` (a build of it still pending is dropped): at once when `now` or when there is nowhere else to
-    /// build it (the result), else in the background (None: [`Self::poll`] gives the result).
-    pub(super) fn build(&mut self, device: &wgpu::Device, key: Key, labels: Vec<String>, make: Make, now: bool) -> Option<Result<Built, String>> {
+    /// At once when `now` or when there is nowhere else to build it; else None and [`Self::poll`]
+    /// gives the result.
+    pub(super) fn build(
+        &mut self,
+        device: &wgpu::Device,
+        key: Key,
+        labels: Vec<String>,
+        make: Make,
+        now: bool,
+    ) -> Option<Result<Built, String>> {
         self.cancel(key);
         if now {
             return Some(make(device));
@@ -117,9 +121,16 @@ impl Compiler {
                 self.pool = Pool::new(device);
                 self.no_threads = self.pool.is_none();
             }
-            let Some(pool) = &self.pool else { return Some(make(device)) };
+            let Some(pool) = &self.pool else {
+                return Some(make(device));
+            };
             let cancel = Arc::new(AtomicBool::new(false));
-            if let Err(mpsc::SendError(job)) = pool.jobs.send(Job { key, seq, cancel: cancel.clone(), make }) {
+            if let Err(mpsc::SendError(job)) = pool.jobs.send(Job {
+                key,
+                seq,
+                cancel: cancel.clone(),
+                make,
+            }) {
                 return Some((job.make)(device));
             }
             self.pending.insert(key, Entry { seq, cancel });
@@ -129,7 +140,14 @@ impl Compiler {
             if self.web.is_none() {
                 return Some(make(device));
             }
-            self.pending.insert(key, Entry { make, labels, started: false });
+            self.pending.insert(
+                key,
+                Entry {
+                    make,
+                    labels,
+                    started: false,
+                },
+            );
             self.order.push_back(key);
         }
         let at = self.now();
@@ -139,9 +157,10 @@ impl Compiler {
         None
     }
 
-    /// Drops a pending build of `key`.
     pub(super) fn cancel(&mut self, key: Key) {
-        let Some(e) = self.pending.remove(&key) else { return };
+        let Some(e) = self.pending.remove(&key) else {
+            return;
+        };
         #[cfg(not(target_arch = "wasm32"))]
         e.cancel.store(true, Ordering::Relaxed);
         #[cfg(target_arch = "wasm32")]
@@ -150,7 +169,6 @@ impl Compiler {
         }
     }
 
-    /// The builds finished since the last call.
     pub(super) fn poll(&mut self, device: &wgpu::Device) -> Vec<(Key, Result<Built, String>)> {
         let mut out = Vec::new();
         #[cfg(not(target_arch = "wasm32"))]
@@ -168,7 +186,12 @@ impl Compiler {
         #[cfg(target_arch = "wasm32")]
         {
             let settled: Vec<Key> = match &self.web {
-                Some(web) => self.pending.iter().filter(|(_, e)| e.started && web.settled(&e.labels)).map(|(k, _)| *k).collect(),
+                Some(web) => self
+                    .pending
+                    .iter()
+                    .filter(|(_, e)| e.started && web.settled(&e.labels))
+                    .map(|(k, _)| *k)
+                    .collect(),
                 None => Vec::new(),
             };
             for key in settled {
@@ -184,7 +207,7 @@ impl Compiler {
         out
     }
 
-    /// The finished wave of builds (its count, ms from its first build's start to now) once nothing is pending.
+    /// (count, ms from the first build's start to now) once nothing is pending.
     pub(super) fn wave_done(&mut self) -> Option<(usize, f64)> {
         if !self.pending.is_empty() {
             return None;
@@ -193,12 +216,16 @@ impl Compiler {
         Some((n, self.now() - at))
     }
 
-    /// Starts the next builds' compiles while fewer than the browser's limit run.
     #[cfg(target_arch = "wasm32")]
     fn start(&mut self, device: &wgpu::Device) {
         let Some(web) = &self.web else { return };
         let limit = web.inflight_limit();
-        let mut running: usize = self.pending.values().filter(|e| e.started).map(|e| e.labels.len()).sum();
+        let mut running: usize = self
+            .pending
+            .values()
+            .filter(|e| e.started)
+            .map(|e| e.labels.len())
+            .sum();
         while let Some(&key) = self.order.front() {
             let Some(e) = self.pending.get_mut(&key).filter(|e| !e.started) else {
                 self.order.pop_front();
@@ -209,7 +236,6 @@ impl Compiler {
             }
             self.order.pop_front();
             web.prime_ext(true);
-            // the stand-ins dropped
             let _ = (e.make)(device);
             web.prime_ext(false);
             e.started = true;
@@ -242,7 +268,6 @@ struct Done {
     result: Result<Built, String>,
 }
 
-/// Worker threads taking builds in order; they end with the pool.
 #[cfg(not(target_arch = "wasm32"))]
 struct Pool {
     jobs: mpsc::Sender<Job>,
@@ -260,20 +285,32 @@ impl Pool {
         let mut started = 0;
         for k in 0..n {
             let (queue, finished, device) = (queue.clone(), finished.clone(), device.clone());
-            let spawned = std::thread::Builder::new().name(format!("ext pipelines {k}")).spawn(move || loop {
-                let job = match queue.lock() {
-                    Ok(q) => q.recv(),
-                    Err(_) => return,
-                };
-                let Ok(job) = job else { return };
-                if job.cancel.load(Ordering::Relaxed) {
-                    continue;
-                }
-                let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| (job.make)(&device))).unwrap_or_else(|_| Err("its build panicked".into()));
-                if finished.send(Done { key: job.key, seq: job.seq, result }).is_err() {
-                    return;
-                }
-            });
+            let spawned = std::thread::Builder::new()
+                .name(format!("ext pipelines {k}"))
+                .spawn(move || loop {
+                    let job = match queue.lock() {
+                        Ok(q) => q.recv(),
+                        Err(_) => return,
+                    };
+                    let Ok(job) = job else { return };
+                    if job.cancel.load(Ordering::Relaxed) {
+                        continue;
+                    }
+                    let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                        (job.make)(&device)
+                    }))
+                    .unwrap_or_else(|_| Err("its build panicked".into()));
+                    if finished
+                        .send(Done {
+                            key: job.key,
+                            seq: job.seq,
+                            result,
+                        })
+                        .is_err()
+                    {
+                        return;
+                    }
+                });
             started += usize::from(spawned.is_ok());
         }
         (started > 0).then_some(Pool { jobs, done })

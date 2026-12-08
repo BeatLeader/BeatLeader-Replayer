@@ -1,7 +1,4 @@
-//! Every Chroma and Noodle replay of the pcref web-parity catalog (D:\bsq-perf\pcref\webparity\catalog.json) sets up
-//! and evaluates a 30 Hz frame grid without panics or non-finite values, seek-equivalent, with the per-frame cost
-//! listed: `cargo test -p bsr-game --release --test heck_catalog -- --ignored --nocapture`. Passes vacuously without the
-//! catalog on disk.
+//! Every Chroma and Noodle catalog replay over a 30 Hz grid: no panic or non-finite value
 
 use std::path::{Path, PathBuf};
 use std::time::Instant;
@@ -43,7 +40,10 @@ fn map_zip(e: &CatalogEntry) -> PathBuf {
 fn load(e: &CatalogEntry) -> (LoadedMap, Replay) {
     let data = std::fs::read(map_zip(e)).expect("map zip");
     let files = MapFiles::from_entries(read_zip(&data).expect("zip"));
-    let map = files.load(&e.characteristic, &e.difficulty).expect("map").expect("complete");
+    let map = files
+        .load(&e.characteristic, &e.difficulty)
+        .expect("map")
+        .expect("complete");
     let replay = bsor::decode(&std::fs::read(&e.replay_file).expect("replay")).expect("bsor");
     (map, replay)
 }
@@ -53,7 +53,14 @@ fn finite(f: &FrameState) -> Result<(), String> {
     let q = |x: glam::Quat| x.is_finite() && (x.length() - 1.0).abs() < 1e-2;
     let m = |x: &glam::Mat4| x.is_finite();
     for n in &f.notes {
-        if !(v(n.position) && q(n.rotation) && q(n.root_rotation) && m(&n.world) && n.jump_progress.is_finite() && n.arrow_alpha.is_finite() && n.dissolve.is_finite()) {
+        if !(v(n.position)
+            && q(n.rotation)
+            && q(n.root_rotation)
+            && m(&n.world)
+            && n.jump_progress.is_finite()
+            && n.arrow_alpha.is_finite()
+            && n.dissolve.is_finite())
+        {
             return Err(format!("note {} {:?}", n.note, n));
         }
         if n.chroma_color.is_some_and(|c| !c.is_finite()) {
@@ -61,12 +68,24 @@ fn finite(f: &FrameState) -> Result<(), String> {
         }
     }
     for o in &f.obstacles {
-        if !(v(o.position) && q(o.rotation) && m(&o.world) && o.length.is_finite() && o.width.is_finite() && o.height.is_finite() && o.dissolve.is_finite()) {
+        if !(v(o.position)
+            && q(o.rotation)
+            && m(&o.world)
+            && o.length.is_finite()
+            && o.width.is_finite()
+            && o.height.is_finite()
+            && o.dissolve.is_finite())
+        {
             return Err(format!("wall {} {:?}", o.obstacle, o));
         }
     }
     for a in &f.arcs {
-        if !(v(a.position) && q(a.rotation) && m(&a.world) && a.time_since_head_jump.is_finite() && a.intensity.is_finite()) {
+        if !(v(a.position)
+            && q(a.rotation)
+            && m(&a.world)
+            && a.time_since_head_jump.is_finite()
+            && a.intensity.is_finite())
+        {
             return Err(format!("arc {} {:?}", a.arc, a));
         }
     }
@@ -95,26 +114,73 @@ fn run(e: &CatalogEntry, failures: &mut Vec<String>, step: f64) -> Option<Row> {
     let t0 = Instant::now();
     let level = Level::new(&map, &replay, &Options::default());
     let setup_ms = t0.elapsed().as_secs_f64() * 1000.0;
-    let end = level.notes.iter().map(|n| n.time).chain(level.obstacles.iter().map(|o| o.time + o.duration.max(0.0))).fold(0.0f32, f32::max) as f64 + 2.0;
-    let (tracks, events, malformed) = level.heck.as_ref().map_or((0, 0, 0), |h| (h.tracks.len(), h.event_count, h.malformed_events));
+    let end = level
+        .notes
+        .iter()
+        .map(|n| n.time)
+        .chain(level.obstacles.iter().map(|o| o.time + o.duration.max(0.0)))
+        .fold(0.0f32, f32::max) as f64
+        + 2.0;
+    let (tracks, events, malformed) = level.heck.as_ref().map_or((0, 0, 0), |h| {
+        (h.tracks.len(), h.event_count, h.malformed_events)
+    });
     let filtered = level.noodle_filtered;
     if let Some(h) = level.heck.as_ref() {
         if std::env::var("HECK_ONLY").is_ok() {
             let keys: Vec<&str> = h.providers.keys.iter().map(|k| k.text.as_str()).collect();
-            let fn_ = level.notes.iter().filter(|n| !n.spawn_time.is_finite()).count();
+            let fn_ = level
+                .notes
+                .iter()
+                .filter(|n| !n.spawn_time.is_finite())
+                .count();
             let fw: Vec<(f32, f32, f32, f32, Option<(f32, f32)>)> = level
                 .obstacles
                 .iter()
                 .filter(|o| o.end_bound == f32::NEG_INFINITY)
-                .map(|o| (o.time, o.duration, o.spawn_time, level.replay.delivery_time(o.spawn_time), o.overrides.noodle.as_ref().and_then(|n| n.movement).map(|m| (m.njs, m.half_jump_duration))))
+                .map(|o| {
+                    (
+                        o.time,
+                        o.duration,
+                        o.spawn_time,
+                        level.replay.delivery_time(o.spawn_time),
+                        o.overrides
+                            .noodle
+                            .as_ref()
+                            .and_then(|n| n.movement)
+                            .map(|m| (m.njs, m.half_jump_duration)),
+                    )
+                })
                 .take(3)
                 .collect();
-            let fa = level.arcs.iter().filter(|a| a.end_bound == f32::NEG_INFINITY).count();
-            println!("  filtered: {fn_} notes, {} walls (first {fw:?}), {fa} arcs", level.obstacles.iter().filter(|o| o.end_bound == f32::NEG_INFINITY).count());
-            println!("  {} {}: {} slots, {} path slots, {} defs ({} dynamic), providers {keys:?}", e.score_id, e.glb, h.slots.len(), h.path_slots.len(), h.defs.len(), h.defs.iter().filter(|d| d.dynamic).count());
+            let fa = level
+                .arcs
+                .iter()
+                .filter(|a| a.end_bound == f32::NEG_INFINITY)
+                .count();
+            println!(
+                "  filtered: {fn_} notes, {} walls (first {fw:?}), {fa} arcs",
+                level
+                    .obstacles
+                    .iter()
+                    .filter(|o| o.end_bound == f32::NEG_INFINITY)
+                    .count()
+            );
+            println!(
+                "  {} {}: {} slots, {} path slots, {} defs ({} dynamic), providers {keys:?}",
+                e.score_id,
+                e.glb,
+                h.slots.len(),
+                h.path_slots.len(),
+                h.defs.len(),
+                h.defs.iter().filter(|d| d.dynamic).count()
+            );
         }
     }
-    if let Some(ex) = level.heck.as_ref().and_then(|h| h.malformed_example.as_ref()) {
+    if let Some(ex) = level
+        .heck
+        .as_ref()
+        .and_then(|h| h.malformed_example.as_ref())
+    {
         println!("  {} {}: first malformed event: {ex}", e.score_id, e.glb);
     }
     let mut game = Game::new(level.clone());
@@ -133,7 +199,10 @@ fn run(e: &CatalogEntry, failures: &mut Vec<String>, step: f64) -> Option<Row> {
         }
         live = live.max(f.notes.len() + f.obstacles.len() + f.arcs.len());
         if let Err(err) = finite(&f) {
-            failures.push(format!("{} {} {}: non-finite at {s:.3}: {err}", e.score_id, e.category, e.env));
+            failures.push(format!(
+                "{} {} {}: non-finite at {s:.3}: {err}",
+                e.score_id, e.category, e.env
+            ));
             return None;
         }
         s += step;
@@ -157,28 +226,58 @@ fn run(e: &CatalogEntry, failures: &mut Vec<String>, step: f64) -> Option<Row> {
         c.frame(t + 7.0, &mut fc);
         c.frame(t, &mut fc);
         let close = |x: &FrameState, y: &FrameState| -> Option<String> {
-            if x.notes.len() != y.notes.len() || x.obstacles.len() != y.obstacles.len() || x.arcs.len() != y.arcs.len() {
-                return Some(format!("counts {} / {} notes, {} / {} walls, {} / {} arcs", x.notes.len(), y.notes.len(), x.obstacles.len(), y.obstacles.len(), x.arcs.len(), y.arcs.len()));
+            if x.notes.len() != y.notes.len()
+                || x.obstacles.len() != y.obstacles.len()
+                || x.arcs.len() != y.arcs.len()
+            {
+                return Some(format!(
+                    "counts {} / {} notes, {} / {} walls, {} / {} arcs",
+                    x.notes.len(),
+                    y.notes.len(),
+                    x.obstacles.len(),
+                    y.obstacles.len(),
+                    x.arcs.len(),
+                    y.arcs.len()
+                ));
             }
             for (p, q) in x.notes.iter().zip(&y.notes) {
-                if p.note != q.note || p.position.distance(q.position) > 1e-4 || p.rotation.dot(q.rotation).abs() < 0.999_99 || (p.dissolve - q.dissolve).abs() > 1e-5 {
-                    return Some(format!("note {} {:?} vs {:?}", p.note, p.position, q.position));
+                if p.note != q.note
+                    || p.position.distance(q.position) > 1e-4
+                    || p.rotation.dot(q.rotation).abs() < 0.999_99
+                    || (p.dissolve - q.dissolve).abs() > 1e-5
+                {
+                    return Some(format!(
+                        "note {} {:?} vs {:?}",
+                        p.note, p.position, q.position
+                    ));
                 }
             }
             for (p, q) in x.obstacles.iter().zip(&y.obstacles) {
-                if p.obstacle != q.obstacle || p.position.distance(q.position) > 1e-4 || (p.dissolve - q.dissolve).abs() > 1e-5 {
-                    return Some(format!("wall {} {:?} vs {:?}", p.obstacle, p.position, q.position));
+                if p.obstacle != q.obstacle
+                    || p.position.distance(q.position) > 1e-4
+                    || (p.dissolve - q.dissolve).abs() > 1e-5
+                {
+                    return Some(format!(
+                        "wall {} {:?} vs {:?}",
+                        p.obstacle, p.position, q.position
+                    ));
                 }
             }
             for (p, q) in x.arcs.iter().zip(&y.arcs) {
                 if p.arc != q.arc || p.position.distance(q.position) > 1e-4 {
-                    return Some(format!("arc {} {:?} vs {:?}", p.arc, p.position, q.position));
+                    return Some(format!(
+                        "arc {} {:?} vs {:?}",
+                        p.arc, p.position, q.position
+                    ));
                 }
             }
             None
         };
         if let Some(d) = close(&fa, &fb).or_else(|| close(&fc, &fb)) {
-            failures.push(format!("{} {} {}: seek mismatch at {t:.3}: {d}", e.score_id, e.category, e.env));
+            failures.push(format!(
+                "{} {} {}: seek mismatch at {t:.3}: {d}",
+                e.score_id, e.category, e.env
+            ));
         }
     }
     let mut sorted = times.clone();
@@ -217,13 +316,22 @@ fn heck_catalog_objects() {
     let mut failures = Vec::new();
     let mut rows = Vec::new();
     let only = std::env::var("HECK_ONLY").ok();
-    for e in cat.iter().filter(|e| e.category != "vanilla" && only.as_ref().is_none_or(|o| o.split(',').any(|x| x == e.score_id.to_string()))) {
+    for e in cat.iter().filter(|e| {
+        e.category != "vanilla"
+            && only
+                .as_ref()
+                .is_none_or(|o| o.split(',').any(|x| x == e.score_id.to_string()))
+    }) {
         if let Some(r) = run(e, &mut failures, 1.0 / 30.0) {
             rows.push(r);
         }
     }
     report(&mut rows);
-    println!("{} Chroma / Noodle replays evaluated; {} failures", rows.len(), failures.len());
+    println!(
+        "{} Chroma / Noodle replays evaluated; {} failures",
+        rows.len(),
+        failures.len()
+    );
     for f in failures.iter().take(80) {
         println!("  FAIL {f}");
     }
@@ -236,7 +344,10 @@ fn heck_catalog_smoke() {
     let Some(cat) = catalog() else { return };
     let mut failures = Vec::new();
     let mut rows = Vec::new();
-    for e in cat.iter().filter(|e| e.category == "noodle" && (e.glb == "thefirst" || e.glb == "weave")) {
+    for e in cat
+        .iter()
+        .filter(|e| e.category == "noodle" && (e.glb == "thefirst" || e.glb == "weave"))
+    {
         if let Some(r) = run(e, &mut failures, 1.0 / 60.0) {
             rows.push(r);
         }
@@ -245,19 +356,25 @@ fn heck_catalog_smoke() {
     assert!(failures.is_empty(), "{failures:#?}");
 }
 
-/// The Heck track table alone (Heck::evaluate) at 60 Hz on the heaviest maps: `HECK_ONLY=<score ids>`.
+/// The Heck track table alone (Heck::evaluate) at 60 Hz on the heaviest maps
 #[test]
 #[ignore]
 fn heck_track_eval_cost() {
     let Some(cat) = catalog() else { return };
     let only = std::env::var("HECK_ONLY").unwrap_or_else(|_| "35118712,35118288,34847634".into());
-    for e in cat.iter().filter(|e| only.split(',').any(|x| x == e.score_id.to_string())) {
+    for e in cat
+        .iter()
+        .filter(|e| only.split(',').any(|x| x == e.score_id.to_string()))
+    {
         let (map, replay) = load(e);
         let level = Level::new(&map, &replay, &Options::default());
-        let Some(h) = level.heck.as_ref() else { continue };
+        let Some(h) = level.heck.as_ref() else {
+            continue;
+        };
         let end = level.notes.iter().map(|n| n.time).fold(0.0f32, f32::max) as f64 + 2.0;
         let mut f = bsr_game::heck::TrackFrame::default();
-        let (mut total, mut worst, mut n, mut worst_at, mut worst_sampled, mut sampled_sum) = (0.0f64, 0.0f64, 0usize, 0.0f64, 0u32, 0u64);
+        let (mut total, mut worst, mut n, mut worst_at, mut worst_sampled, mut sampled_sum) =
+            (0.0f64, 0.0f64, 0usize, 0.0f64, 0u32, 0u64);
         let mut s = 0.0f64;
         while s < end {
             let t = Instant::now();
@@ -273,7 +390,6 @@ fn heck_track_eval_cost() {
             n += 1;
             s += 1.0 / 60.0;
         }
-        // the worst frame again, warm (continuous from 0.5 s before it), 5 times
         let mut again = Vec::new();
         for _ in 0..5 {
             let mut g = bsr_game::heck::TrackFrame::default();
@@ -283,7 +399,12 @@ fn heck_track_eval_cost() {
                 u += 1.0 / 60.0;
             }
             let t = Instant::now();
-            h.evaluate(worst_at as f32, &level.replay, &level.provider_inputs, &mut g);
+            h.evaluate(
+                worst_at as f32,
+                &level.replay,
+                &level.provider_inputs,
+                &mut g,
+            );
             again.push(t.elapsed().as_secs_f64() * 1e6);
         }
         println!("  worst frame re-timed: {again:.0?}");
@@ -299,19 +420,27 @@ fn heck_track_eval_cost() {
     }
 }
 
-/// A track whose AnimateTrack point holds a null (Heck reads it as 0): `JUAN5=<map zip>;<bsor>` prints note 345's cube
-/// world position and column lengths at 66.5 / 67.1 / 70 s (the game's: scale 42 at 67.1 s).
+/// A track whose AnimateTrack point holds a null (Heck reads it as 0)
 #[test]
 #[ignore]
 fn juan5_null_point() {
-    let Ok(spec) = std::env::var("JUAN5") else { return };
+    let Ok(spec) = std::env::var("JUAN5") else {
+        return;
+    };
     let p: Vec<&str> = spec.split(';').collect();
     let files = MapFiles::from_entries(read_zip(&std::fs::read(p[0]).unwrap()).unwrap());
     let replay = bsor::decode(&std::fs::read(p[1]).unwrap()).unwrap();
-    let map = files.load(&replay.info.mode, &replay.info.difficulty).unwrap().unwrap();
+    let map = files
+        .load(&replay.info.mode, &replay.info.difficulty)
+        .unwrap()
+        .unwrap();
     let level = Level::new(&map, &replay, &Options::default());
     let h = level.heck.as_ref().expect("heck");
-    println!("track juan5: id {:?}; malformed events {}", h.track_ids.get("juan5"), h.malformed_events);
+    println!(
+        "track juan5: id {:?}; malformed events {}",
+        h.track_ids.get("juan5"),
+        h.malformed_events
+    );
     let mut game = Game::new(level.clone());
     let mut f = FrameState::default();
     for t in [66.5, 67.1, 70.0] {

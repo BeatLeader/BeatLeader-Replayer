@@ -1,7 +1,7 @@
 import type { Handle } from "@sveltejs/kit/hooks";
 import { building } from "$app/env";
 import scripts from "virtual:bsr-page-scripts";
-import { isCrawler, linkPreview } from "#lib/server/link-preview.ts";
+import { CARD_PATH, isCrawler, linkPreview } from "#lib/server/link-preview.ts";
 import { withScripts } from "#lib/server/page-scripts.ts";
 
 const page = {
@@ -17,7 +17,16 @@ export const handle: Handle = async ({ event, resolve }) => {
       headers: { location: "/" + event.url.search },
     });
   }
-  if (building || event.url.pathname !== "/") return resolve(event, page);
+  if (building) return resolve(event, page);
+  if (
+    event.url.pathname === CARD_PATH &&
+    (event.request.method === "GET" || event.request.method === "HEAD")
+  ) {
+    // loaded with the first card: the page itself doesn't need the wasm package
+    const { previewCard } = await import("#lib/server/card.ts");
+    return previewCard(event.url);
+  }
+  if (event.url.pathname !== "/") return resolve(event, page);
 
   const userAgent = event.request.headers.get("user-agent") ?? "";
   if (event.request.method === "GET" && isCrawler(userAgent)) {

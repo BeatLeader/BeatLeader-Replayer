@@ -1,8 +1,6 @@
-//! A small `#ifdef` preprocessor for WGSL: a material's shader keywords are the define set.
-//!
-//! Directives: `#ifdef X`, `#ifndef X`, `#if <expr>`, `#elif <expr>`, `#else`, `#endif`, `#define X` (for the rest of
-//! the file); `<expr>` combines `defined(X)` / `X` with `!`, `&&`, `||` and parentheses. Directive and skipped lines
-//! become empty lines so compiler errors keep the source's line numbers.
+//! `#ifdef` / `#ifndef` / `#if` / `#elif` / `#else` / `#endif` / `#define` over WGSL: a material's
+//! keywords are the define set. Directive and skipped lines become empty lines so compiler errors
+//! keep the line numbers.
 
 use std::collections::BTreeSet;
 
@@ -20,9 +18,7 @@ impl std::fmt::Display for PreprocessError {
 
 struct Frame {
     active: bool,
-    /// Some branch of this #if chain was taken already.
     taken: bool,
-    /// The enclosing block is emitted.
     parent: bool,
     seen_else: bool,
 }
@@ -35,9 +31,14 @@ pub fn preprocess(src: &str, defines: &BTreeSet<String>) -> Result<String, Prepr
         let lineno = n + 1;
         let emitting = stack.last().is_none_or(|f| f.active);
         let t = line.trim_start();
-        let err = |m: &str| PreprocessError { line: lineno, message: m.to_string() };
+        let err = |m: &str| PreprocessError {
+            line: lineno,
+            message: m.to_string(),
+        };
         if let Some(rest) = t.strip_prefix('#') {
-            let (word, arg) = rest.split_once(char::is_whitespace).map_or((rest.trim(), ""), |(w, a)| (w, a.trim()));
+            let (word, arg) = rest
+                .split_once(char::is_whitespace)
+                .map_or((rest.trim(), ""), |(w, a)| (w, a.trim()));
             match word {
                 "ifdef" | "ifndef" | "if" => {
                     let v = match word {
@@ -45,7 +46,12 @@ pub fn preprocess(src: &str, defines: &BTreeSet<String>) -> Result<String, Prepr
                         "ifndef" => !defines.contains(arg),
                         _ => eval(arg, &defines).map_err(|m| err(&m))?,
                     };
-                    stack.push(Frame { active: emitting && v, taken: v, parent: emitting, seen_else: false });
+                    stack.push(Frame {
+                        active: emitting && v,
+                        taken: v,
+                        parent: emitting,
+                        seen_else: false,
+                    });
                 }
                 "elif" => {
                     let f = stack.last_mut().ok_or_else(|| err("#elif without #if"))?;
@@ -84,15 +90,22 @@ pub fn preprocess(src: &str, defines: &BTreeSet<String>) -> Result<String, Prepr
         out.push('\n');
     }
     if !stack.is_empty() {
-        return Err(PreprocessError { line: src.lines().count(), message: "unterminated #if".into() });
+        return Err(PreprocessError {
+            line: src.lines().count(),
+            message: "unterminated #if".into(),
+        });
     }
     Ok(out)
 }
 
-/// `defined(X)`, `X`, `!`, `&&`, `||`, parentheses; `||` binds loosest.
+/// `||` binds loosest.
 fn eval(expr: &str, defines: &BTreeSet<String>) -> Result<bool, String> {
     let tokens = tokenize(expr)?;
-    let mut p = Parser { tokens: &tokens, at: 0, defines };
+    let mut p = Parser {
+        tokens: &tokens,
+        at: 0,
+        defines,
+    };
     let v = p.or()?;
     if p.at != tokens.len() {
         return Err(format!("unexpected '{}' in #if {expr}", tokens[p.at]));
@@ -181,7 +194,11 @@ impl Parser<'_> {
                 if paren {
                     self.at += 1;
                 }
-                let name = self.tokens.get(self.at).ok_or("defined() without a name")?.clone();
+                let name = self
+                    .tokens
+                    .get(self.at)
+                    .ok_or("defined() without a name")?
+                    .clone();
                 self.at += 1;
                 if paren {
                     if self.peek() != Some(")") {
@@ -212,12 +229,22 @@ mod tests {
     #[test]
     fn nesting_and_expressions() {
         let src = "a\n#ifdef X\nx\n#if defined(Y) || !defined(Z)\ny\n#elif Z\nz\n#else\nw\n#endif\n#else\nnx\n#endif\nb\n";
-        let out = |d: &[&str]| preprocess(src, &defs(d)).unwrap().lines().filter(|l| !l.is_empty()).collect::<Vec<_>>().join(",");
+        let out = |d: &[&str]| {
+            preprocess(src, &defs(d))
+                .unwrap()
+                .lines()
+                .filter(|l| !l.is_empty())
+                .collect::<Vec<_>>()
+                .join(",")
+        };
         assert_eq!(out(&[]), "a,nx,b");
         assert_eq!(out(&["X"]), "a,x,y,b");
         assert_eq!(out(&["X", "Z"]), "a,x,z,b");
         assert_eq!(out(&["X", "Y", "Z"]), "a,x,y,b");
-        assert_eq!(preprocess(src, &defs(&[])).unwrap().lines().count(), src.lines().count());
+        assert_eq!(
+            preprocess(src, &defs(&[])).unwrap().lines().count(),
+            src.lines().count()
+        );
     }
 
     #[test]

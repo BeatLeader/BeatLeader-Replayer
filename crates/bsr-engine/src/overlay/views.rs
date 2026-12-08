@@ -1,0 +1,117 @@
+use super::*;
+
+impl Overlay {
+    pub fn prepare_side(
+        &self,
+        queue: &wgpu::Queue,
+        index: usize,
+        view_proj: Mat4,
+        eye: Vec3,
+        backward: Vec3,
+        viewport: [u32; 2],
+    ) {
+        let (true, Some(gpu)) = (self.active, &self.gpu) else {
+            return;
+        };
+        let Some(buffer) = gpu.side_globals.get(index) else {
+            return;
+        };
+        let globals = gpu.globals(
+            view_proj,
+            eye,
+            [viewport[0] as f32, viewport[1] as f32],
+            [0.0; 4],
+            backward.extend(1.0).to_array(),
+        );
+        queue.write_buffer(buffer, 0, bytemuck::bytes_of(&globals));
+    }
+
+    /// The game's mirror reflects TextMesh Pro texts on the UI layer (the High preset's culling
+    /// mask): the flying scores' texts, not their sprites, and the HUD's.
+    pub fn prepare_mirror(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        view_proj: Mat4,
+        eye: Vec3,
+        size: u32,
+        clip: [f32; 4],
+    ) {
+        let (true, Some(gpu)) = (self.active, self.gpu.as_mut()) else {
+            return;
+        };
+        let globals = gpu.globals(view_proj, eye, [size as f32, size as f32], clip, [0.0; 4]);
+        queue.write_buffer(&gpu.mirror_globals, 0, bytemuck::bytes_of(&globals));
+        let texts: Vec<HudQuad> = self
+            .scores
+            .iter()
+            .filter(|q| q.origin[3] != 4.0)
+            .copied()
+            .collect();
+        gpu.mirror_scores.write(
+            device,
+            queue,
+            "overlay mirror scores",
+            bytemuck::cast_slice(&texts),
+            texts.len(),
+        );
+        self.mirror = gpu.mirror_scores.count > 0 || gpu.quads.count > 0;
+    }
+
+    pub fn encode_mirror<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        let (true, true, Some(gpu)) = (self.active, self.mirror, &self.gpu) else {
+            return;
+        };
+        pass.set_bind_group(0, &gpu.mirror_group, &[]);
+        pass.set_pipeline(&gpu.quad_pipeline);
+        for g in [&gpu.mirror_scores, &gpu.quads] {
+            if g.count > 0 {
+                pass.set_vertex_buffer(0, g.buffer.as_ref().unwrap().slice(..));
+                pass.draw(0..6, 0..g.count);
+            }
+        }
+    }
+
+    pub fn encode_side_trails<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, index: usize) {
+        let (true, Some(gpu)) = (self.active, &self.gpu) else {
+            return;
+        };
+        let Some(group) = gpu.side_groups.get(index) else {
+            return;
+        };
+        pass.set_bind_group(0, group, &[]);
+        self.draw_trails(pass, gpu);
+    }
+
+    pub(super) fn draw_trails<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, gpu: &'a Gpu) {
+        if gpu.trails.count == 0 {
+            return;
+        }
+        pass.set_pipeline(&gpu.trail_pipeline);
+        pass.set_bind_group(1, &gpu.trail_group, &[]);
+        let buffer = gpu.trails.buffer.as_ref().unwrap();
+        let split = (self.trail_split as u32).min(gpu.trails.count);
+        let stride = std::mem::size_of::<TrailVertex>() as u64;
+        let (main, tip) = self
+            .trail_style
+            .as_ref()
+            .map_or((true, false), |(s, ..)| (s.kind <= 3, s.tip));
+        // the left strip as instance 0, the right as 1; the tip trail as 2 / 3
+        for (draw, base) in [(main, 0u32), (tip, 2u32)] {
+            if !draw {
+                continue;
+            }
+            if split > 0 {
+                pass.set_vertex_buffer(0, buffer.slice(..split as u64 * stride));
+                pass.draw(0..split, base..base + 1);
+            }
+            if gpu.trails.count > split {
+                pass.set_vertex_buffer(
+                    0,
+                    buffer.slice(split as u64 * stride..gpu.trails.count as u64 * stride),
+                );
+                pass.draw(0..gpu.trails.count - split, base + 1..base + 2);
+            }
+        }
+    }
+}

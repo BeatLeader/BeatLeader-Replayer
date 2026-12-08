@@ -35,18 +35,27 @@ test("browsers, in-app ones too, get the page", () => {
   for (const ua of PEOPLE) assert.ok(!isCrawler(ua), ua);
 });
 
-const PREVIEW = `<meta property="og:url" content="https://replay.beatleader.com/?scoreId=123">
+const PREVIEW = `<meta property="og:image:width" content="700">
+<meta property="og:image:height" content="400">
+<meta property="og:url" content="https://replay.beatleader.com/?scoreId=123">
 <meta property="twitter:player" content="https://replay.beatleader.com/?scoreId=123">
 <meta property="twitter:image" content="https://api.beatleader.com/preview/replay.png?scoreId=123">
+<meta property="og:image" content="https://api.beatleader.com/preview/replay.png?scoreId=123">
 <link rel="icon" type="image/png" href="https://replay.beatleader.com/assets/img/favicon-96x96.png">`;
 
-test("the preview links back to this site", () => {
+test("the preview links back to this site and shows its card", () => {
   assert.equal(
     retarget(PREVIEW, "https://replayx.beatleader.com"),
     PREVIEW.replaceAll(
       'content="https://replay.beatleader.com/?',
       'content="https://replayx.beatleader.com/?',
-    ),
+    )
+      .replaceAll(
+        'content="https://api.beatleader.com/preview/replay.png?',
+        'content="https://replayx.beatleader.com/preview.png?',
+      )
+      .replace('content="700"', 'content="1200"')
+      .replace('content="400"', 'content="628"'),
   );
   assert.equal(
     retarget(
@@ -55,6 +64,12 @@ test("the preview links back to this site", () => {
     ),
     '<meta property="og:url" content="http://127.0.0.1:3020">',
   );
+});
+
+test("other previews keep BeatLeader's image", () => {
+  const map = `<meta property="og:image:width" content="700">
+<meta property="og:image" content="https://api.beatleader.com/preview/replay.png?id=1a2b3&difficulty=ExpertPlus">`;
+  assert.equal(retarget(map, "https://replayx.beatleader.com"), map);
 });
 
 test("BeatLeader's preview page for the same query", async () => {

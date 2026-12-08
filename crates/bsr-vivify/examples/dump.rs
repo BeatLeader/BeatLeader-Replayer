@@ -1,4 +1,4 @@
-//! Bundle survey: `cargo run --release -p bsr-vivify --example dump -- <bundle.vivify> [--objects] [--read <path_id>]`
+//! Bundle survey: `--example dump -- <bundle.vivify> [--objects] [--read <path_id>]`.
 use bsr_vivify::{class, AssetBundle};
 use std::collections::BTreeMap;
 
@@ -45,7 +45,9 @@ fn main() {
     let mut failures = 0;
     let t = std::time::Instant::now();
     for (fi, o) in ab.objects() {
-        *counts.entry(format!("{} ({})", class::name(o.class_id), o.class_id)).or_default() += 1;
+        *counts
+            .entry(format!("{} ({})", class::name(o.class_id), o.class_id))
+            .or_default() += 1;
         if let Err(e) = ab.read((fi, o.path_id)) {
             failures += 1;
             if failures < 10 {
@@ -53,7 +55,10 @@ fn main() {
             }
         }
     }
-    println!("  read all objects {:.1} ms, failures {failures}", t.elapsed().as_secs_f64() * 1000.0);
+    println!(
+        "  read all objects {:.1} ms, failures {failures}",
+        t.elapsed().as_secs_f64() * 1000.0
+    );
     for (k, v) in &counts {
         println!("  class {k}: {v}");
     }
@@ -64,7 +69,12 @@ fn main() {
     if args.iter().any(|a| a == "--objects") {
         for (fi, o) in ab.objects() {
             if let Ok(v) = ab.read((fi, o.path_id)) {
-                println!("  obj {} {} {}", o.path_id, class::name(o.class_id), v.summary(3, 6));
+                println!(
+                    "  obj {} {} {}",
+                    o.path_id,
+                    class::name(o.class_id),
+                    v.summary(3, 6)
+                );
             }
         }
     }

@@ -1,11 +1,4 @@
-//! A live recording (BeatLeader's live streaming protocol: the info first, then frames and events as they are recorded,
-//! the frames' end last) set up as the player does it: a streaming level over the first frames with no event, mirrored
-//! by the info's left-handed flag, then at every apply the level assembled again with the replay so far
-//! (Level::with_jump). Once everything is in, it must equal Level::new on the whole replay. And the replay match's
-//! left-handed rule (more than a tenth unmatched -> mirrored) must agree with info.leftHanded, which the live setup uses.
-//!
-//! The catalog is `#[ignore]`: `cargo test -p bsr-game --release --test live -- --ignored --nocapture`. Without the
-//! catalog on disk the tests pass vacuously.
+//! A live recording set up as the player does it
 
 use std::fmt::Write as _;
 use std::hash::Hasher;
@@ -16,13 +9,12 @@ use bsr_format::bsor::{self, Replay};
 use bsr_format::package::MapFiles;
 use bsr_format::zip::read_zip;
 use bsr_format::LoadedMap;
-use bsr_game::hit_scores::HitScores;
+use bsr_game::scoring::hit_scores::HitScores;
 use bsr_game::{JumpSetting, Level, Options};
 use serde::Deserialize;
 
 const CATALOG: &str = r"D:\bsq-perf\pcref\webparity\catalog.json";
 const MAPS: &str = r"D:\bsq-perf\pcref\webparity\maps";
-/// The live page applies about this often (s of song time).
 const STEP: f32 = 0.5;
 
 #[derive(Deserialize, Clone)]
@@ -45,7 +37,10 @@ fn catalog() -> Option<Vec<CatalogEntry>> {
 fn load(e: &CatalogEntry) -> Option<(LoadedMap, Replay)> {
     let data = std::fs::read(Path::new(MAPS).join(format!("{}.zip", e.hash))).ok()?;
     let files = MapFiles::from_entries(read_zip(&data).expect("zip"));
-    let map = files.load(&e.characteristic, &e.difficulty).expect("map").expect("complete");
+    let map = files
+        .load(&e.characteristic, &e.difficulty)
+        .expect("map")
+        .expect("complete");
     let replay = bsor::decode(&std::fs::read(&e.replay_file).ok()?).expect("bsor");
     Some((map, replay))
 }
@@ -59,8 +54,7 @@ impl std::fmt::Write for HashWriter {
     }
 }
 
-/// The level's Debug text hashed: without Heck's parse (its hash maps print in no fixed order; it reads no replay) and
-/// the layout (an input), with the options' mirror as the whole replay's setup has it (the live setup forces it).
+/// The level's Debug text hashed: without Heck's parse
 fn digest(level: &Level) -> u64 {
     let mut plain = level.clone();
     plain.heck = None;
@@ -74,20 +68,22 @@ fn digest(level: &Level) -> u64 {
     w.0.finish()
 }
 
-/// When each recorded event reaches the page: no earlier than its own time, nor before the events recorded ahead of it
-/// (the game sends them in recorded order).
+/// When each recorded event reaches the page: no earlier than its own time
 fn arrivals(times: impl Iterator<Item = f32>) -> Vec<f32> {
     let mut run = f32::NEG_INFINITY;
-    times.map(|t| {
-        run = run.max(t);
-        run
-    })
-    .collect()
+    times
+        .map(|t| {
+            run = run.max(t);
+            run
+        })
+        .collect()
 }
 
-/// The live session's start: the first two frames, no event yet; the replay so far, its level and the frames sent.
 fn start(map: &LoadedMap, replay: &Replay) -> (Replay, Level, usize) {
-    let options = Options { mirror: Some(replay.info.left_handed), ..Options::default() };
+    let options = Options {
+        mirror: Some(replay.info.left_handed),
+        ..Options::default()
+    };
     let mut r = replay.clone();
     let first = 2.min(replay.frames.len());
     r.frames.truncate(first);
@@ -99,8 +95,6 @@ fn start(map: &LoadedMap, replay: &Replay) -> (Replay, Level, usize) {
     (r, level, first)
 }
 
-/// The live setup of `replay`: frames and events arriving at their times, an apply every STEP s, then the end.
-/// Returns the final level and the with_jump times (ms) of the applies.
 fn live(map: &LoadedMap, replay: &Replay) -> (Level, Vec<f64>) {
     let notes_at = arrivals(replay.notes.iter().map(|n| n.event_time));
     let walls_at = arrivals(replay.walls.iter().map(|w| w.time));
@@ -109,7 +103,10 @@ fn live(map: &LoadedMap, replay: &Replay) -> (Level, Vec<f64>) {
     let (mut r, mut level, first) = start(map, replay);
     let mut sent = first;
     let end = replay.frames.last().map_or(0.0, |f| f.time);
-    let mut t = replay.frames.get(first.saturating_sub(1)).map_or(0.0, |f| f.time);
+    let mut t = replay
+        .frames
+        .get(first.saturating_sub(1))
+        .map_or(0.0, |f| f.time);
     let mut ms = Vec::new();
     let take = |at: &[f32], t: f32| at.partition_point(|&a| a <= t);
     while t < end {
@@ -120,8 +117,20 @@ fn live(map: &LoadedMap, replay: &Replay) -> (Level, Vec<f64>) {
             r.frames.extend_from_slice(&replay.frames[sent..n]);
             sent = n;
         }
-        let counts = (take(&notes_at, t), take(&walls_at, t), take(&heights_at, t), take(&pauses_at, t));
-        if counts != (r.notes.len(), r.walls.len(), r.heights.len(), r.pauses.len()) {
+        let counts = (
+            take(&notes_at, t),
+            take(&walls_at, t),
+            take(&heights_at, t),
+            take(&pauses_at, t),
+        );
+        if counts
+            != (
+                r.notes.len(),
+                r.walls.len(),
+                r.heights.len(),
+                r.pauses.len(),
+            )
+        {
             r.notes = replay.notes[..counts.0].to_vec();
             r.walls = replay.walls[..counts.1].to_vec();
             r.heights = replay.heights[..counts.2].to_vec();
@@ -131,7 +140,6 @@ fn live(map: &LoadedMap, replay: &Replay) -> (Level, Vec<f64>) {
             ms.push(clock.elapsed().as_secs_f64() * 1000.0);
         }
     }
-    // the end: the last frames, the frames' end, every event
     if sent < replay.frames.len() {
         level.append_frames(&replay.frames[sent..]);
         r.frames.extend_from_slice(&replay.frames[sent..]);
@@ -147,10 +155,13 @@ fn live(map: &LoadedMap, replay: &Replay) -> (Level, Vec<f64>) {
     (level, ms)
 }
 
-/// A live session drawn at 20 Hz, 2 s behind the newest frame, events applied as the page does (when the song time is
-/// within 0.35 s of the earliest pending one): the flying scores kept across the applies (HitScores::level_replaced)
-/// equal the ones made again after each apply, in the page's 3 s window at every drawn time. Returns the times compared.
-fn hit_scores_carried(map: &LoadedMap, replay: &Replay, failures: &mut Vec<String>, name: &str) -> usize {
+/// A live session drawn at 20 Hz, 2 s behind the newest frame, events applied as the page does
+fn hit_scores_carried(
+    map: &LoadedMap,
+    replay: &Replay,
+    failures: &mut Vec<String>,
+    name: &str,
+) -> usize {
     let notes_at = arrivals(replay.notes.iter().map(|n| n.event_time));
     let walls_at = arrivals(replay.walls.iter().map(|w| w.time));
     let heights_at = arrivals(replay.heights.iter().map(|h| h.time));
@@ -160,7 +171,10 @@ fn hit_scores_carried(map: &LoadedMap, replay: &Replay, failures: &mut Vec<Strin
     let mut b = HitScores::new(&level, &r);
     let mut sent = first;
     let end = replay.frames.last().map_or(0.0, |f| f.time);
-    let start = replay.frames.get(first.saturating_sub(1)).map_or(0.0, |f| f.time);
+    let start = replay
+        .frames
+        .get(first.saturating_sub(1))
+        .map_or(0.0, |f| f.time);
     let take = |at: &[f32], t: f32| at.partition_point(|&x| x <= t);
     let (mut la, mut lb) = (Vec::new(), Vec::new());
     let mut compared = 0;
@@ -171,7 +185,6 @@ fn hit_scores_carried(map: &LoadedMap, replay: &Replay, failures: &mut Vec<Strin
         if t > end + 1.0 {
             break;
         }
-        // what has arrived: the frames and events up to 2 s past the song time
         let edge = t + 2.0;
         let n = replay.frames.partition_point(|f| f.time <= edge);
         let mut appended = false;
@@ -189,7 +202,12 @@ fn hit_scores_carried(map: &LoadedMap, replay: &Replay, failures: &mut Vec<Strin
             a.frames_appended(&level, &r);
             b.frames_appended(&level, &r);
         }
-        let counts = (take(&notes_at, edge), take(&walls_at, edge), take(&heights_at, edge), take(&pauses_at, edge));
+        let counts = (
+            take(&notes_at, edge),
+            take(&walls_at, edge),
+            take(&heights_at, edge),
+            take(&pauses_at, edge),
+        );
         let earliest = [
             notes_at.get(r.notes.len()).copied(),
             walls_at.get(r.walls.len()).copied(),
@@ -199,7 +217,15 @@ fn hit_scores_carried(map: &LoadedMap, replay: &Replay, failures: &mut Vec<Strin
         .into_iter()
         .flatten()
         .fold(f32::INFINITY, f32::min);
-        if counts != (r.notes.len(), r.walls.len(), r.heights.len(), r.pauses.len()) && t + 0.35 >= earliest {
+        if counts
+            != (
+                r.notes.len(),
+                r.walls.len(),
+                r.heights.len(),
+                r.pauses.len(),
+            )
+            && t + 0.35 >= earliest
+        {
             r.notes = replay.notes[..counts.0].to_vec();
             r.walls = replay.walls[..counts.1].to_vec();
             r.heights = replay.heights[..counts.2].to_vec();
@@ -229,12 +255,28 @@ fn live_hit_scores() {
     let mut times = 0;
     let clock = Instant::now();
     for e in &entries {
-        let Some((map, replay)) = load(e) else { continue };
-        let name = format!("{} {} {}", e.category, e.score_id, e.hash.get(..5).unwrap_or(""));
+        let Some((map, replay)) = load(e) else {
+            continue;
+        };
+        let name = format!(
+            "{} {} {}",
+            e.category,
+            e.score_id,
+            e.hash.get(..5).unwrap_or("")
+        );
         times += hit_scores_carried(&map, &replay, &mut failures, &name);
     }
-    println!("{times} drawn times compared over {} replays in {:.0} s", entries.len(), clock.elapsed().as_secs_f64());
-    assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures.join("\n"));
+    println!(
+        "{times} drawn times compared over {} replays in {:.0} s",
+        entries.len(),
+        clock.elapsed().as_secs_f64()
+    );
+    assert!(
+        failures.is_empty(),
+        "{} failures:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
 }
 
 #[test]
@@ -245,29 +287,51 @@ fn live_catalog() {
     let (mut rule_same, mut rule_left) = (0, 0);
     let mut worst: Vec<(f64, String)> = Vec::new();
     for e in &entries {
-        let Some((map, replay)) = load(e) else { continue };
-        let name = format!("{} {} {}", e.category, e.score_id, e.hash.get(..5).unwrap_or(""));
+        let Some((map, replay)) = load(e) else {
+            continue;
+        };
+        let name = format!(
+            "{} {} {}",
+            e.category,
+            e.score_id,
+            e.hash.get(..5).unwrap_or("")
+        );
         let whole = Level::new(&map, &replay, &Options::default());
-        // the replay match's rule vs the info's flag
         if whole.mirrored == replay.info.left_handed {
             rule_same += 1;
         } else {
-            failures.push(format!("{name}: the match mirrored {} but info.leftHanded {} (unmatched {})", whole.mirrored, replay.info.left_handed, whole.unmatched_events));
+            failures.push(format!(
+                "{name}: the match mirrored {} but info.leftHanded {} (unmatched {})",
+                whole.mirrored, replay.info.left_handed, whole.unmatched_events
+            ));
         }
         if replay.info.left_handed {
             rule_left += 1;
         }
         let (level, ms) = live(&map, &replay);
         if digest(&level) != digest(&whole) {
-            failures.push(format!("{name}: the live level after its end differs from Level::new"));
+            failures.push(format!(
+                "{name}: the live level after its end differs from Level::new"
+            ));
         }
         let max = ms.iter().copied().fold(0.0, f64::max);
         let mean = ms.iter().sum::<f64>() / ms.len().max(1) as f64;
-        println!("{name}: {} applies, with_jump mean {mean:.2} ms, max {max:.2} ms", ms.len());
+        println!(
+            "{name}: {} applies, with_jump mean {mean:.2} ms, max {max:.2} ms",
+            ms.len()
+        );
         worst.push((max, name));
     }
     worst.sort_by(|a, b| b.0.total_cmp(&a.0));
-    println!("left-handed rule = info.leftHanded: {rule_same} / {} ({rule_left} left-handed)", entries.len());
+    println!(
+        "left-handed rule = info.leftHanded: {rule_same} / {} ({rule_left} left-handed)",
+        entries.len()
+    );
     println!("slowest applies: {:?}", &worst[..worst.len().min(8)]);
-    assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} failures:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
 }

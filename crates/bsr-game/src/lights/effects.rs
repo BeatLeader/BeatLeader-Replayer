@@ -1,5 +1,4 @@
-//! The other basic-event effects that move or switch nodes, seek-pure: SmoothStepPosition(Group)EventEffect,
-//! MovementBeatmapEventEffect, LightPairSinMoveEventEffect, and the GameObject / MeshRenderer / Texture switches.
+//! The other basic-event effects that move or switch nodes: SmoothStepPosition(Group)EventEffect
 
 use glam::Vec3;
 use serde_json::Value;
@@ -8,11 +7,12 @@ use super::clock::Clock;
 use super::env::{boolv, f32v, i32v, vec3_of};
 use super::rng::sin_move_rand;
 use super::v2::BasicEv;
-use crate::umath::{clamp01, d, interpolate, st};
+use crate::unity_math::{clamp01, d, interpolate, st};
 
-/// Tweening.EaseType (SmoothStepPosition*EventEffect._easeType) -> the save-data numbering umath::interpolate uses.
+/// Tweening.EaseType (SmoothStepPosition*EventEffect._easeType)
 const TWEEN_EASE: [i32; 35] = [
-    -1, 0, 4, 5, 6, 1, 2, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 100, 101, 102,
+    -1, 0, 4, 5, 6, 1, 2, 3, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24,
+    25, 26, 27, 28, 29, 30, 100, 101, 102,
 ];
 
 fn last_at(list: &[BasicEv], now: f32) -> Option<usize> {
@@ -47,7 +47,6 @@ impl SmoothStep {
         }
     }
 
-    /// Group: moveVec * step * clamp(v) + baseOffset; single: moveVec * step * (clamp(v) - 4), added to the rest.
     fn target(&self, value: i32) -> Vec3 {
         let mut v = value as f32;
         if self.clamp {
@@ -62,8 +61,6 @@ impl SmoothStep {
         }
     }
 
-    /// Each event's target tweens toward the next same-type event's over [event, next]; an event without a successor
-    /// never resumes the tween (a lone first event moves nothing). None = rest.
     pub fn sample(&self, list: &[BasicEv], now: f32) -> Option<Vec3> {
         let i = last_at(list, now)?;
         let e = &list[i];
@@ -72,7 +69,11 @@ impl SmoothStep {
                 let from = self.target(e.value);
                 let to = self.target(n.value);
                 let seg = n.t - e.t;
-                let mut k = if seg > 0.0 { clamp01((now - e.t) / seg) } else { 1.0 };
+                let mut k = if seg > 0.0 {
+                    clamp01((now - e.t) / seg)
+                } else {
+                    1.0
+                };
                 if self.ease != -1 {
                     k = interpolate(k, self.ease);
                 }
@@ -83,7 +84,6 @@ impl SmoothStep {
         }
     }
 
-    /// One element's local position.
     pub fn position(&self, pos: Option<Vec3>, index: f32, rest: Vec3) -> Vec3 {
         match pos {
             None => rest,
@@ -103,10 +103,7 @@ struct MoveAnchor {
     stop_step: i32,
 }
 
-/// MovementBeatmapEventEffect: the i-th event targets offsets[(i + 1) % n] (sameTypeIndex is 1-based); FixedUpdate
-/// lerps toward it by fixedDeltaTime * speed per 0.02 s step (envelope exp(-λt), λ = -ln(1 - h·s) / h) and disables the
-/// component in the first step ending within 0.1 of the target. LateUpdate then no longer runs, so the shown offset
-/// freezes at the previous step's value.
+/// MovementBeatmapEventEffect: event i targets offsets[(i + 1) % n]
 pub(crate) struct Movement {
     offsets: Vec<Vec3>,
     decay: f64,
@@ -129,12 +126,25 @@ fn move_stop_step(from: Vec3, target: Vec3, decay: f64) -> i32 {
 
 impl Movement {
     pub fn new(tag: &Value, list: &[BasicEv]) -> Movement {
-        let offsets: Vec<Vec3> = tag["offsets"].as_array().map(|a| a.iter().filter_map(vec3_of).collect()).filter(|v: &Vec<Vec3>| !v.is_empty()).unwrap_or(vec![Vec3::ZERO]);
+        let offsets: Vec<Vec3> = tag["offsets"]
+            .as_array()
+            .map(|a| a.iter().filter_map(vec3_of).collect())
+            .filter(|v: &Vec<Vec3>| !v.is_empty())
+            .unwrap_or(vec![Vec3::ZERO]);
         let speed = f32v(&tag["speed"], 1.0) as f64;
         let hs = MOVE_FIXED_DT * speed;
         let decay = (1.0 - hs).max(0.0);
-        let lambda = if hs >= 1.0 { 1e6 } else { -(1.0 - hs).ln() / MOVE_FIXED_DT };
-        let mut m = Movement { offsets, decay, lambda, anchors: Vec::new() };
+        let lambda = if hs >= 1.0 {
+            1e6
+        } else {
+            -(1.0 - hs).ln() / MOVE_FIXED_DT
+        };
+        let mut m = Movement {
+            offsets,
+            decay,
+            lambda,
+            anchors: Vec::new(),
+        };
         let mut from = m.offsets[0];
         for (i, e) in list.iter().enumerate() {
             if let Some(prev) = m.anchors.last().copied() {
@@ -142,17 +152,25 @@ impl Movement {
             }
             let target = m.offsets[(i + 1) % m.offsets.len()];
             let stop_step = move_stop_step(from, target, m.decay);
-            m.anchors.push(MoveAnchor { t: e.t, from, target, stop_step });
+            m.anchors.push(MoveAnchor {
+                t: e.t,
+                from,
+                target,
+                stop_step,
+            });
         }
         m
     }
 
-    /// The offset at `t` from an anchor; `current`: _currentPositionOffset (what the next event lerps from: the
-    /// disabling step's value) instead of the shown one (the step before).
+    /// The offset at `t` from an anchor; `current`: _currentPositionOffset
     fn offset_at(&self, a: &MoveAnchor, t: f32, current: bool) -> Vec3 {
         let dt = (t as f64 - a.t as f64).max(0.0);
         let k = if dt >= a.stop_step as f64 * MOVE_FIXED_DT {
-            self.decay.powi(if current { a.stop_step } else { a.stop_step - 1 })
+            self.decay.powi(if current {
+                a.stop_step
+            } else {
+                a.stop_step - 1
+            })
         } else {
             (-self.lambda * dt).exp()
         };
@@ -179,11 +197,7 @@ struct SinAnchor {
     len: u32,
 }
 
-/// LightPairSinMoveEventEffect (one side): value 0 rests the pose; value > 0 advances movementValue at `value`/s from
-/// ±r + startValueOffset (r: the per-event-frame random draw shared by both sides; 0 while the override is on). The
-/// switch event toggles the override by its sameTypeIndex parity and re-anchors at +r with |speed|. Equal times run in
-/// ascending event type. Update integrates movementValue in float per frame. localPosition = rest +
-/// LerpUnclamped(startOffset, endOffset, sin(mv) * 0.5 + 0.5), x * side.
+/// LightPairSinMoveEventEffect (one side)
 pub(crate) struct SinMove {
     start_offset: Vec3,
     end_offset: Vec3,
@@ -195,16 +209,27 @@ pub(crate) struct SinMove {
 }
 
 impl SinMove {
-    pub fn new(tag: &Value, evs: &[BasicEv], sws: &[BasicEv], clock: &Clock, fixed_random: Option<f32>, rest: Vec3) -> SinMove {
+    pub fn new(
+        tag: &Value,
+        evs: &[BasicEv],
+        switch_events: &[BasicEv],
+        clock: &Clock,
+        fixed_random: Option<f32>,
+        rest: Vec3,
+    ) -> SinMove {
         let event_type = i32v(&tag["eventType"], -1);
         let switch_event = i32v(&tag["switchEvent"], -1);
         let side = f32v(&tag["side"], 1.0);
         let svo = f32v(&tag["startValueOffset"], 0.0);
         let pair_id = i32v(&tag["pairId"], 0);
-        // (time, is switch, value or switch index)
         let mut merged: Vec<(f32, bool, i32)> = evs.iter().map(|e| (e.t, false, e.value)).collect();
         if switch_event >= 0 {
-            merged.extend(sws.iter().enumerate().map(|(i, e)| (e.t, true, i as i32)));
+            merged.extend(
+                switch_events
+                    .iter()
+                    .enumerate()
+                    .map(|(i, e)| (e.t, true, i as i32)),
+            );
         }
         let type_of = |m: &(f32, bool, i32)| if m.1 { switch_event } else { event_type };
         merged.sort_by(|a, b| a.0.total_cmp(&b.0).then(type_of(a).cmp(&type_of(b))));
@@ -215,28 +240,41 @@ impl SinMove {
         let mut t_anchor = 0f32;
         let mut anchors = Vec::new();
         for m in &merged {
-            // effective at its delivery frame, whose delta Update has already added
             let t_event = clock.delivery_time(m.0);
             if enabled {
                 mv = clock.float_sum(mv, speed, t_anchor, t_event) as f32;
             }
             t_anchor = t_event;
             if m.1 {
-                // sameTypeIndex is 1-based; both sides re-anchor at +r (no side flip)
                 override_random = (m.2 + 1) % 2 == 1;
-                let r = if override_random { 0.0 } else { sin_move_rand(fixed_random, m.0 as f64, pair_id) };
+                let r = if override_random {
+                    0.0
+                } else {
+                    sin_move_rand(fixed_random, m.0 as f64, pair_id)
+                };
                 mv = st(r + d(svo));
                 speed = speed.abs();
             } else if m.2 == 0 {
                 enabled = false;
             } else if m.2 > 0 {
-                let r = if override_random { 0.0 } else { sin_move_rand(fixed_random, m.0 as f64, pair_id) };
+                let r = if override_random {
+                    0.0
+                } else {
+                    sin_move_rand(fixed_random, m.0 as f64, pair_id)
+                };
                 enabled = true;
                 mv = st(if side < 0.0 { -r } else { r } + d(svo));
-                // kSpeedMultiplier = 1
                 speed = m.2 as f32;
             }
-            anchors.push(SinAnchor { t: t_anchor, enabled, mv, speed, series: u32::MAX, k0: 0, len: 0 });
+            anchors.push(SinAnchor {
+                t: t_anchor,
+                enabled,
+                mv,
+                speed,
+                series: u32::MAX,
+                k0: 0,
+                len: 0,
+            });
         }
         let mut series = Vec::new();
         let mut buf = Vec::new();
@@ -273,11 +311,15 @@ impl SinMove {
                 if !a.enabled {
                     self.start_value_offset as f64
                 } else if a.series != u32::MAX {
-                    let k = clock.last_at_or_before(now).unwrap_or(0).min(a.k0 as usize + a.len as usize - 1);
+                    let k = clock
+                        .last_at_or_before(now)
+                        .unwrap_or(0)
+                        .min(a.k0 as usize + a.len as usize - 1);
                     if k < a.k0 as usize {
                         a.mv as f64
                     } else {
-                        self.series[a.series as usize + k - a.k0 as usize] as f64 + a.speed as f64 * (now as f64 - clock.frames()[k] as f64)
+                        self.series[a.series as usize + k - a.k0 as usize] as f64
+                            + a.speed as f64 * (now as f64 - clock.frames()[k] as f64)
                     }
                 } else {
                     a.mv as f64 + a.speed as f64 * (now as f64 - a.t as f64)
@@ -290,16 +332,23 @@ impl SinMove {
     }
 }
 
-/// GameObjectIntSwitchEventEffect / TextureIntSwitchEventEffect: the last event value at `now` (skipping -1 with
-/// ignoreOnFail), else the default.
+/// GameObjectIntSwitchEventEffect / TextureIntSwitchEventEffect: the last event value at `now`
 pub(crate) fn int_value_at(list: &[BasicEv], default: i32, ignore_on_fail: bool, now: f32) -> i32 {
     let n = list.partition_point(|e| e.t <= now);
-    list[..n].iter().rev().find(|e| !(ignore_on_fail && e.value == -1)).map_or(default, |e| e.value)
+    list[..n]
+        .iter()
+        .rev()
+        .find(|e| !(ignore_on_fail && e.value == -1))
+        .map_or(default, |e| e.value)
 }
 
-/// MeshRendererSwitchEventEffect: renderer.enabled = (last value == 1) == activateOn; the serialized m_Enabled before
-/// the first event.
-pub(crate) fn renderer_switch_at(list: &[BasicEv], activate_on: bool, initial_on: bool, now: f32) -> bool {
+/// MeshRendererSwitchEventEffect: renderer.enabled = (last value == 1) == activateOn
+pub(crate) fn renderer_switch_at(
+    list: &[BasicEv],
+    activate_on: bool,
+    initial_on: bool,
+    now: f32,
+) -> bool {
     match last_at(list, now) {
         None => initial_on,
         Some(i) => (list[i].value == 1) == activate_on,
@@ -311,7 +360,12 @@ mod tests {
     use super::*;
 
     fn ev(t: f32, value: i32) -> BasicEv {
-        BasicEv { t, value, fv: 1.0, ord: 0 }
+        BasicEv {
+            t,
+            value,
+            float_value: 1.0,
+            ord: 0,
+        }
     }
 
     #[test]
@@ -320,20 +374,21 @@ mod tests {
         let s = SmoothStep::parse(&tag);
         let list = [ev(1.0, 1), ev(3.0, 3), ev(5.0, 0)];
         assert_eq!(s.sample(&list, 0.5), None);
-        // linear from 2 to 6 over [1, 3]
         assert_eq!(s.sample(&list, 2.0), Some(Vec3::new(0.0, 0.0, 4.0)));
-        // after the last event: its own target
         assert_eq!(s.sample(&list, 9.0), Some(Vec3::ZERO));
-        assert_eq!(s.position(Some(Vec3::new(0.0, 0.0, 4.0)), 3.0, Vec3::ONE), Vec3::new(0.0, 0.0, 12.0));
+        assert_eq!(
+            s.position(Some(Vec3::new(0.0, 0.0, 4.0)), 3.0, Vec3::ONE),
+            Vec3::new(0.0, 0.0, 12.0)
+        );
     }
 
     #[test]
     fn movement_freezes_short_of_the_target() {
-        let tag: Value = serde_json::json!({"eventType": 9, "speed": 4.0, "offsets": [[0, 0, 0], [0, 6, 0]]});
+        let tag: Value =
+            serde_json::json!({"eventType": 9, "speed": 4.0, "offsets": [[0, 0, 0], [0, 6, 0]]});
         let m = Movement::new(&tag, &[ev(1.0, 1)]);
         assert_eq!(m.sample(0.5), Vec3::ZERO);
         let y = m.sample(30.0).y;
-        // decay 0.92 per step: step 50 reaches within 0.1 and disables the effect, the shown offset is step 49's
         assert!((y - (6.0 - 6.0 * 0.92f32.powi(49))).abs() < 1e-4, "{y}");
         assert!((m.sample(1.0 + 0.02 * 10.0).y - (6.0 - 6.0 * 0.92f32.powi(10))).abs() < 1e-3);
     }

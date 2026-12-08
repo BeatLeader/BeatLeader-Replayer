@@ -75,6 +75,23 @@ function pageScripts(): Plugin {
   };
 }
 
+// A static build has no Worker and so no link previews: the score card's module, with its wasm package that only the
+// deploy builds, is left out.
+function withoutPreviewCard(): Plugin {
+  const stub = "\0bsr-no-preview-card";
+  return {
+    name: "bsr-without-preview-card",
+    enforce: "pre",
+    resolveId(source) {
+      return source === "#lib/server/card.ts" ? stub : undefined;
+    },
+    load(module) {
+      if (module !== stub) return;
+      return 'export function previewCard() { throw new Error("no preview cards in a static build"); }';
+    },
+  };
+}
+
 // tools/serve.py starts the dev server for its own lifetime (BSR_PARENT_PID), also when it is killed
 function stopWithParent(): Plugin {
   return {
@@ -99,6 +116,7 @@ export default defineConfig({
   plugins: [
     stopWithParent(),
     pageScripts(),
+    ...(staticBuild ? [withoutPreviewCard()] : []),
     sveltekit({
       adapter: staticBuild ? adapterStatic() : adapterCloudflare(),
       // the page's static files, served as they are

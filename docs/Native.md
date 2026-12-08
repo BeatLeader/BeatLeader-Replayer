@@ -863,7 +863,7 @@ The proofs and numbers: docs/Progress.md "Native 5".
   tools/shell-fixtures.mjs from the page's own modules): mapview.rs = map-view.js's precision values (clampValue,
   scaleValue, nudgeValue, parsePrecision), stepBeat, WheelSteps, bookmarkAfter / Before, placeLabels, bookmarkCss;
   mapsfolder.rs = maps-folder.js's classifyFolder, parseInfo (v2 / v4), badges, matchesFilter, ago.
-- **The map view** (bsr-app app_mapview.rs, ui/mapview.rs): every map preview is in the map view (main.js `mapView`),
+- **The map view** (bsr-app app/mapview.rs, ui/mapview.rs): every map preview is in the map view (main.js `mapView`),
   and so is a replay opened from its leaderboard.
   - The two precision boxes after the chips (n / d, 1..64; the wheel over a value x2 / ÷2, Shift ±1; a click edits:
     digits, ↑ / ↓, PageUp / PageDown, Home / End, Enter / Esc; kept per viewer as the page's `bsr.seekPrecision` in
@@ -891,7 +891,7 @@ The proofs and numbers: docs/Progress.md "Native 5".
   YaHei UI (msyh.ttc face 1), Yu Gothic UI (YuGothM.ttc), Malgun Gothic (malgun.ttf), Segoe UI Symbol (seguisym.ttf);
   never shipped; with none of the CJK three a console line says so and such text shows boxes as before. They cost
   ~49 MB of memory (the files are held whole by egui).
-- **My maps** (mymaps.rs, app_mymaps.rs, ui/start.rs): the start page's Maps tab switches Trending / My maps
+- **My maps** (local_maps/, app/my_maps.rs, ui/start/): the start page's Maps tab switches Trending / My maps
   (`bsr.startMapSource`), the WIP switch CustomLevels / CustomWIPLevels (`bsr.mapsKind`). The folders: a pick kept in
   state.json (`mapsFolders`), else the game found through Steam (HKCU SteamPath -> libraryfolders.vdf -> app 620980) or
   BSManager (the newest BSInstances\<version>); "Choose folder" takes what maps-folder.js takes (the game's folder,
@@ -899,7 +899,7 @@ The proofs and numbers: docs/Progress.md "Native 5".
   folder's Info.dat, newest first), covers read by the file pool when their card shows, the filter, 120 cards then
   "Show more"; a card opens the folder in the preview (the hot reload watches it). The Map view tab's "My maps…".
   `--maps-folder <dir>` for the proofs.
-- **Extras** (app_extras.rs, ui/extras.rs): the hotkey notification; the random replay at the end (random-replay.js:
+- **Extras** (app/extras.rs, ui/extras.rs): the hotkey notification; the random replay at the end (random-replay.js:
   GET /score/random?scoreSource=general, the 10 s countdown, cancel / reroll / play now; not in the map view); the
   context menu on a right click over the scene (Copy URL; with the time and speed; with the time, speed and camera:
   the page's URL forms on replayx.beatleader.com, the map view's mapScore form; a local file has none); F2 help (the keys
@@ -1000,14 +1000,14 @@ SetCursorPos + mouse_event, SendKeys for the file dialogs and Ctrl + =) in the b
   10 ms (the page's timers in a hidden tab: the hit sounds' plan, the loads, the end, the settings' save) with
   ControlFlow::WaitUntil; restored, the frame loop starts again. Automated runs print a "loop" event every 2 s (frames,
   hidden ticks, CPU).
-- **The bar's cards** (ui/cards.rs, app_cards.rs; info.js songCard / playerCard / mapStats / fetchLeaderboard): over
+- **The bar's cards** (ui/cards.rs, app/cards.rs; info.js songCard / playerCard / mapStats / fetchLeaderboard): over
   their chip while the chip or the card is hovered (the 18 px bridge) or after a click on the chip until a press outside
   or Esc; the map card (cover, the title linked to the leaderboard / BeatSaver, difficulty, mode, label, stars, status,
   "Different map version", map types, the statistics with the default JD, "Mapped by", Leaderboard / BeatSaver) and the
   player card (avatar, flag and ranks, modifiers / FC / Left-handed, the stat grid, played date, headset, game version,
   Profile). Links open in the system's browser: beatleader.com and beatsaver.com/maps only. Not native yet: the
   website's map-type and statistics icons (SVG masks; a box with the type's initial, the stat lines unindented icons).
-- **Speed** (app_speed.rs; ui.js speedHandler / setReplaySpeed / effectiveSpeed): a base speed (the bar, the presets, the
+- **Speed** (app/speed.rs; ui.js speedHandler / setReplaySpeed / effectiveSpeed): a base speed (the bar, the presets, the
   keys, the wheel over the button, ?speed= in percent) and the song's effective one; at a session the replay's practice
   speed or its SS / FS / SF modifier (the bar shows its name, its preset is in the popover); - / + step 0.1 (Shift 0.01)
   with the notice.
@@ -1016,11 +1016,11 @@ SetCursorPos + mouse_event, SendKeys for the file dialogs and Ctrl + =) in the b
 - **The intro / outro skip** (I; extras.js IntroSkip): "Skip intro (i)" / "Skip outro (i)" over the bar's left end, or
   the skip itself with autoSkipIntro / autoSkipOutro; a second's cooldown after a skip.
 - **Map settings** (bsr-shell mapsettings.rs = map-settings.js mapRequest / skippedLines / vivifyMarks, fixtures from
-  the page's module; app_mapsettings.rs, ui/banner.rs): the played difficulty's SettingsSetter request read at the map's
+  the page's module; app/map_settings.rs, ui/settings/banner.rs): the played difficulty's SettingsSetter request read at the map's
   info, the session and the Vivify content, laid over the user's settings (never saved) as "Map settings overrides"
   says; the panel's banner (applied / available, how many differ, Revert / Apply for this load, Details) and the held
   rows' MAP / VIVIFY tags with their controls locked.
-- **The page's own widgets**: the Player tab's jump distance slider (app_jump.rs, gameplay.js: the JD in use, the map's
+- **The page's own widgets**: the Player tab's jump distance slider (app/jump.rs, gameplay.js: the JD in use, the map's
   default mark (a click uses it), the NJS events' mark, the label; moving it sets Fixed distance; the copied link's jd)
   and the jump settings applying mid-session (the applier's session flag was never set before); the Files tab
   (platform.rs file_dialog: IFileOpenDialog / IFileSaveDialog on a thread): Open replay files (a .bsor with its zip),
@@ -1043,7 +1043,7 @@ The proofs and numbers: docs/Progress.md "Native 7".
   stateDescription and loadConfig's `from`; settings_apply.rs notes.js's GRADIENT_PRESETS / presetOf / cssGradient's
   stops; playlist.rs = playlist.js readBplist / pickScore + the app's own .bplist writer; songcore.rs = customlevels.js's
   SongCore hash (SHA-1 written here: the lock has none; FIPS vectors in its test).
-- **The Hit scores tab** (ui/hsv.rs, app_hsv.rs; hit-scores-ui.js + hsv-editor.js): the list (the four built-ins, the
+- **The Hit scores tab** (ui/hsv/, app/hsv/; hit-scores-ui.js + hsv-editor.js): the list (the four built-ins, the
   viewer's own in hitScoreConfigs with Edit / Delete + Undo, the page's shared ?hsvConfig= with Import), New (a name and a
   start point), File / Paste / URL imports (a BeatLeader id or link: GET /hsvconfig/{id}; any other URL: its text),
   Export (the save dialog, 2-space JSON); the editor of the selected config (read-only for a built-in, "Copy to edit"):
@@ -1061,9 +1061,9 @@ The proofs and numbers: docs/Progress.md "Native 7".
 - **The cards' icons**: build.rs rasterizes web/assets/maptypes/*.svg with resvg 0.50 (a build dependency only: no text,
   no raster images) at 48 x 48, premultiplied RGBA in OUT_DIR, embedded (147,456 B); the map types' badges draw them as
   they are (the page's <img>), the statistics' lines as masks tinted --faint (the page's .statIcon).
-- **Local / zip maps' leaderboards** (app_mapview.rs): in the map view a local folder's or a zip's SongCore hash is
+- **Local / zip maps' leaderboards** (app/mapview.rs): in the map view a local folder's or a zip's SongCore hash is
   computed on a thread, then its leaderboard asked for; the trophy shows only when BeatLeader knows that hash.
-- **Playlists** (app_playlist.rs, ui/playlist.rs; playlist.js): ?playlist=<id | guid> (with a score: that item), an id
+- **Playlists** (app/playlist.rs, ui/playlist.rs; playlist.js): ?playlist=<id | guid> (with a score: that item), an id
   or link in the open box or the Files tab, a .bplist (BeatLeader's by its syncURL, else each map's top score without
   modifiers / the top one: playlistPick); BeatLeader's public playlists read without the login (/v2/playlist/<id>,
   /replays, a map playlist's /scores). The app's own playlists: .bplist files in the settings' folder `playlists`
@@ -1123,7 +1123,7 @@ The proofs and numbers: docs/Progress.md "Native 8".
   (the changed ones back, a toast "\"Visuals\" back to its defaults (2 settings)." with Undo for 8 s), the panes' static
   hints with their tab links (the Environment tab's map mods links while their tab shows). The player chip's flag
   (info.js renderPlayer #playerCountry).
-- **Cinema, step 1** (bsr-shell cinema.rs = cinema.js's pure parts, fixtures tests/fixtures/js-cinema.json; app_cinema.rs;
+- **Cinema, step 1** (bsr-shell cinema.rs = cinema.js's pure parts, fixtures tests/fixtures/js-cinema.json; app/cinema/;
   video.rs): the config (the map's files, the folder, else with the capability the mirror's file, then the BeatSaver
   zip's entry), the source (the viewer's local copy, the YouTube id through ytproxy at the Video quality, a direct
   file), one GET streamed through the app's HTTP client (Net::stream: 256 KB pieces as they arrive, the disk cache's
@@ -1160,7 +1160,7 @@ The proofs and numbers: docs/Progress.md "Native 9".
 - **Colour presets** (colors.js): the Preset row (‹ select ›) over web/assets/color-schemes.json (embedded); a choice
   sets the scheme and the bright event colours (bsr-shell settings_apply brighten / hexToHSL / hslToHex), a scheme
   colour's input makes it 'custom'; selects with long lists scroll.
-- **Cinema** (app_cinema.rs, video.rs, mp4.rs, net.rs):
+- **Cinema** (app/cinema/, video/, video/container/mp4/, net/):
   - the retry (cinema.js sourceFailed): an HTTP error answer is the host's refusal (its body's text, proxyReason's
     cleaning) and ends the video at once; any other failure tries again once per run and video after 1.5 s, then the
     video ends as the mod's without its file;
@@ -1168,7 +1168,7 @@ The proofs and numbers: docs/Progress.md "Native 9".
     opens a range request (`Range: bytes=<fragment>-`) on the same URL, its fragments indexed and decoded as they come
     (mp4.rs Fragmented::range / segment_of), dropped once the download itself reaches them; `--no-range-seek` waits as
     before;
-  - Vivify's VideoPlayers (app_vivify_video.rs; vivify.js playVideos): each clip in a decoder of its own (MP4 / WebM by
+  - Vivify's VideoPlayers (app/vivify_video.rs; vivify.js playVideos): each clip in a decoder of its own (MP4 / WebM by
     the clip's container, Media Foundation's content type), synced as VideoPlayerSyncController (the song's rate, a seek
     past 0.2 s, exact while paused), each new frame copied into the RenderTextures that show it (flipped, 8-bit or half
     float; a frame waits until its texture exists). **Blocked by the engine**: bsr-engine vivify_video.rs create_target
@@ -1211,7 +1211,7 @@ The proofs and numbers: docs/Progress.md "Native 9".
 The proofs and numbers: docs/Progress.md "Native 10".
 - **Vivify's video RenderTextures** (the coordinator's approved engine edit, bsr-engine vivify_video.rs only): a static
   `set_video_targets(on)` (AtomicBool, off by default); create_target makes a VideoPlayer's RenderTexture natively only
-  while it is on. bsr-app main() turns it on (app_vivify_video.rs then copies each decoded frame into it); bsr-shot and
+  while it is on. bsr-app main() turns it on (app/vivify_video.rs then copies each decoded frame into it); bsr-shot and
   bsr-native never do (their renders unchanged). The copy's flipped rows go through one reused buffer. The held shots
   also wait (at most 900 frames past --settle) until every clip shows the frame for the held time.
 - **The decoder's frames** (video.rs): each Frame's buffer returns to its decoder thread's pool when dropped (a fresh 3.7
@@ -1295,7 +1295,7 @@ in front).
   maps' CustomLevels (the chosen one, else the game the app finds); found, the map loads from there (load_local: its files,
   the song whole) and nothing of it is downloaded; not found, the network as before. The SongCore hashes are kept in
   local-hashes.json beside the settings ({<root>: {folderHashes, hashFolders}}; none with --no-save).
-- **The OS's media controls** (media.rs; extras.js MediaSession, info.js updateTitle): the window's
+- **The OS's media controls** (integration/media_session.rs; extras.js MediaSession, info.js updateTitle): the window's
   SystemMediaTransportControls (ISystemMediaTransportControlsInterop::GetForWindow): Play / Pause toggle, Next / Previous
   (the playlist, else a random replay / the replay's start), Fast forward / Rewind (the arrow keys' step times the speed), a
   timeline seek; the display (title, artist, album as the page's MediaMetadata; the cover from the bar's bytes through a
@@ -1336,7 +1336,7 @@ in front).
 
 The proofs and numbers: docs/Progress.md "Native 12". Real input in the box's console session (clicks at --ui-rects'
 places only where the window under the point is the app's own, keybd_event keys only while the app is in front).
-- **The environment screenshots** (app_envshots.rs, ui/envbg.rs; env-shots.js, islands/start background, main.js
+- **The environment screenshots** (app/env_shots/, ui/envbg.rs; env-shots.js, islands/start background, main.js
   LoadingBackground, ui.css .startBg / #loadBg): the deployed page's own https://replayx.beatleader.com/assets/env-shots/
   (manifest.json, WebP `large` 1920 x 1080 / `small` ~960) through the app's HTTP client on threads of their own outside
   the request pool (Net::get_aside: a load's requests never wait behind a picture); the manifest asked for only once a
@@ -1376,7 +1376,7 @@ places only where the window under the point is the app's own, keybd_event keys 
   input over its label, 96 px at least), not rows; the Override and Preset rows and the grid at 0.4 without the pointer
   while Override default colors is off (a disabled egui Ui: x0.5, then x0.8; the app's dimmed controls ignore the
   keyboard too, where the page's pointer-events: none leaves its keyboard); the lights' cells at 0.35 for Notes only.
-- **The Cinema still** (app_cinema.rs; cinema.js thumbnailImage / coverCrop / stillReady): a YouTube video's thumbnail
+- **The Cinema still** (app/cinema/still.rs; cinema.js thumbnailImage / coverCrop / stillReady): a YouTube video's thumbnail
   from i.ytimg.com (oar2.jpg, else maxresdefault.jpg, else mqdefault.jpg: the page's order, one image per video; the disk
   cache), decoded on a thread, cropped to the screen's aspect into the engine's still texture (Player::parts_mut ->
   Renderer.cinema.still_texture / still_ready, set_cinema_still_shown: no engine change), shown before the video's first
@@ -1431,7 +1431,7 @@ places only where the window under the point is the app's own, keybd_event keys 
 The proofs and numbers: docs/Progress.md "Native 13". Every Mac run was silent (`--audio null`: no output device opened)
 and took no focus (offscreen from SSH, or `open -g` + --no-activate: an accessory app; the frontmost app sampled
 through the runs stayed the user's); no OS-level input; no panel or alert shown on the Mac's screen.
-- **Video on macOS** (video_apple.rs; mp4.rs, webm.rs; video.rs): VideoToolbox's VTDecompressionSession fed with the
+- **Video on macOS** (platform/apple/video/; video/container/mp4/, video/container/webm/; video/): VideoToolbox's VTDecompressionSession fed with the
   coded samples (no AVPlayer), behind video.rs's VideoElement as Media Foundation is on Windows:
   - the fragment loop (Native 8/9: the fragments indexed as the download arrives, far seeks by range requests) is one
     generic `stream<F: Fragments>` now; Windows' segments are Media Foundation's progressive files as before, macOS's
@@ -1461,7 +1461,7 @@ through the runs stayed the user's); no OS-level input; no panel or alert shown 
   save panels' file names. `--dialog-proof "a|b|..."` (proofs): each panel made, configured and read back
   ("dialogProof"), never begun; its completion's handling runs with the next answer (`cancel`: none). ui-script
   `dialog:<Kind>` sends a dialog's action (its button's).
-- **The media controls** (media.rs mac): MPRemoteCommandCenter (toggle / play / pause, next / previous, skip forward /
+- **The media controls** (platform/apple/now_playing.rs): MPRemoteCommandCenter (toggle / play / pause, next / previous, skip forward /
   back, the playback position) and MPNowPlayingInfoCenter (title, artist, album, the artwork from the bar's cover bytes
   through NSImage, duration, elapsed time, rate; playbackState), by Windows' rules (the shared update logic; the
   handlers run on the main run loop). Automated Mac runs register nothing unless `--media-controls` (registering takes
@@ -1510,8 +1510,8 @@ through the runs stayed the user's); no OS-level input; no panel or alert shown 
 The proofs and numbers: docs/Progress.md "Native 14". Built and proven on the user's Linux box "trainer" (Ubuntu
 22.04.5, kernel 6.8, GNOME on Xorg, RTX 3090 with NVIDIA 580.178.04, Vulkan 1.3.204), every run muted (`--audio null`)
 and inside its own folder (HOME and the XDG folders pointed there). The platform code sits behind the same interfaces as
-Windows' and the Mac's (platform.rs, media.rs, video.rs, ui/style.rs, mymaps.rs, net.rs, main.rs),
-cfg(target_os = "linux"); platform_linux.rs and media_linux.rs are new.
+Windows' and the Mac's (platform/, integration/media_session.rs, video/, ui/style.rs, local_maps/, net/, main.rs),
+cfg(target_os = "linux"); platform/linux/ and its mpris.rs are new.
 - **The window and the GPU**: winit 0.30 with its X11 and Wayland backends (both in the binary; their libraries are
   dlopened from the system: libX11 / libxkbcommon / libwayland-client), wgpu on Vulkan (the loader dlopened). The
   window's class / app id is com.beatleader.replay (WindowAttributesExt{X11,Wayland}::with_name), so the dock matches
@@ -1646,7 +1646,7 @@ app's own automation. Mac: the M1, `open -g` / offscreen.
   Fixed along the way: the settings panel's egui Area had the bar's gear button's Id (Id::unique("settings")). One id in
   two layers is egui's debug assert, so every dev build panicked when the panel opened over the bar. The Area is now
   "settings-panel".
-- **The clipboard on Linux** (platform_linux.rs Clip):
+- **The clipboard on Linux** (platform/linux/clipboard.rs):
   - A Wayland window uses smithay-clipboard on winit's own wl_display: the compositor offers the selection to the
     focused client's wl_data_device, which works on GNOME too (it has no data-control protocol).
   - An X11 window (and the offscreen runs) keeps arboard on X11's CLIPBOARD.
@@ -1656,7 +1656,7 @@ app's own automation. Mac: the M1, `open -g` / offscreen.
   - The Wayland worker ends before winit's display (drop_clipboard after run_app).
   - The UI's paste hook reads the system clipboard only for egui-winit's own paste commands: Ctrl / Cmd + V by logical
     or physical key, the Paste key, and Shift+Insert on Windows. It used to read the clipboard for every "v" typed.
-- **Proof keys** (ui-script `xkey:focus|ctrl+v|Return|...`, X11 only; platform_linux.rs x11_proof_input):
+- **Proof keys** (ui-script `xkey:focus|ctrl+v|Return|...`, X11 only; platform/linux/x11_keys.rs send_x11_input):
   - The app gives its own window the input focus (XSetInputFocus on itself), then sends it core KeyPress / KeyRelease
     events from its own connection (XSendEvent).
   - winit's X11 processor turns them into ModifiersChanged and KeyboardInput like a real key's, so they take the whole
@@ -1749,13 +1749,13 @@ start and Set up / Remove in the Files tab; one running app; the design's hosts 
   GetCommandLineW, everything after the `--url` token, one pair of quotes stripped, the rest ignored: quotes or a
   trailing backslash can't split it into switches), `--open <files or links...>` (the file types' command; Linux's %U
   gives both), a bare link or playlist file; a link at the start becomes the command line's query, a link in the
-  running app App::open_link (app_links.rs: the per-link values as a new page would take them, the load replaced, the
+  running app App::open_link (app/links.rs: the per-link values as a new page would take them, the load replaced, the
   open box closed, ?playlist= its panel). Files from the system go to App::open_files after FILE_BATCH (400 ms without
   another: Explorer starts one process per selected file). macOS: the get-URL Apple event ('GURL' / 'GURL') beside the
   open-documents handler (platform.rs), its queue drained by the frame loop.
 - **The context menu's "Copy app link"** (the page's "Open in the app" mirrored): copyUrl with the time, speed, JD and
   camera as beatleader-replays://open?...; ui-script `copyapp`, `link:<url>`.
-- **Registration** (assoc.rs; `--register`, `--unregister`, `--assoc-state` print an "assoc" event):
+- **Registration** (platform/associations.rs, platform/registration/; `--register`, `--unregister`, `--assoc-state` print an "assoc" event):
   - Windows (HKCU, no admin): ProgIDs BeatLeaderReplays.{bsor,bsorlist,bplist,url}.1 (name, icon, `"<exe>" --open
     "%1"`; the url one `--url "%1"`), the extensions' OpenWithProgids and their default only where empty or ours
     (.bsor, .bsorlist; never .bplist), Content Type on a .bsor key it made, the scheme's key (unless another program's),
@@ -1845,7 +1845,7 @@ environment's BSR_AUDIO=null for a launch by the system).
   types and UTIs as the macOS bundle's (.bsor / .bsortemp and .bsorlist owned, .bplist and the map .zip alternate),
   LSSupportsOpeningDocumentsInPlace, UIFileSharingEnabled (Documents shows in Files), UILaunchScreen, the status bar
   hidden, every orientation on iPad (no upside down on iPhone), arm64 + metal required.
-- **The scene shim** (platform_ios.rs): TN3187: an app built with the iOS 27 SDK must adopt the scene life cycle, and
+- **The scene shim** (platform/ios/scene.rs): TN3187: an app built with the iOS 27 SDK must adopt the scene life cycle, and
   winit 0.30 has none (UIApplicationMain without a delegate, the UIApplication notifications, initWithFrame:). The
   Info.plist names BsrSceneDelegate (define_class!, registered before run_app); scene:willConnectToSession:options:
   keeps the UIWindowScene and the launch's URL contexts (nil on a plain launch: objc2's URLContexts() binding takes it
@@ -1882,7 +1882,7 @@ environment's BSR_AUDIO=null for a launch by the system).
   stays paused). A memory warning drops the UI's decoded covers, avatars and flags (made again from their bytes) and logs
   the footprint ("memoryWarning"); the "loop" events carry phys_footprint (task_info TASK_VM_INFO) and
   os_proc_available_memory (0 on the simulators: no limit there).
-- **The audio session** (platform_ios.rs audio_session_start, before the device opens; never for --audio null): the
+- **The audio session** (platform/ios/audio_session.rs prepare_audio_output, before the device opens; never for --audio null): the
   playback category, active; AVAudioSessionRouteChangeNotification with OldDeviceUnavailable (headphones out) and an
   interruption's Began ask the frame loop to pause a playing replay ("Paused: headphones disconnected" / "Paused"); the
   end of an interruption resumes nothing.
@@ -1894,7 +1894,7 @@ environment's BSR_AUDIO=null for a launch by the system).
   controller, the panel spec's types (UTType by extension; a map's folder as public.folder), several where the dialog
   takes several; files copied out of their scope as above, a folder's scope kept open for the session. A save dialog has
   no picker: the file goes into Documents (Files: On My iPad > BeatLeader Replays). `--dialog-proof` as on the Mac.
-- **The rest of the platform** (platform.rs, platform_ios.rs, ui/style.rs): the folders in the app's container
+- **The rest of the platform** (platform/, platform/ios/, ui/style.rs): the folders in the app's container
   (settings / state in Library/Application Support, the cache in Library/Caches, bsr-app.log / crash.log in
   Documents/Logs: testers send them from Files); the clipboard (UIPasteboard); https links (UIApplication openURL); the
   CPU time (the Mac's getrusage / task_threads code); fonts: the system font's file and face through CoreText
@@ -1918,7 +1918,7 @@ environment's BSR_AUDIO=null for a launch by the system).
     FontServices.framework/CorePrivate/PingFangUI.ttc: 268 faces, every one with only `fvar` + `hvgl`, Apple's newer
     outline table, no `glyf` / `CFF `) was the first fallback. egui picks a fallback by its character map alone (epaint
     family.rs) and skrifa 0.44 reads no hvgl, so everything PingFang maps (hanzi, kana, the fullwidth forms) was laid out
-    and drawn as nothing. platform_ios.rs has_outlines reads a face's table directory (glyf / CFF / CFF2); a fallback
+    and drawn as nothing. platform/ios/fonts.rs has_outlines reads a face's table directory (glyf / CFF / CFF2); a fallback
     without is left out ("skipped" in the fontsIosFallbacks event). The iPad's log names the same files as the 26.0
     simulator's.
   - The cost (ui::style::tests::mac_fallback_chain, #[ignore], macOS, M1 release; it also checks both characters drawn):
@@ -1984,7 +1984,7 @@ environment's BSR_AUDIO=null for a launch by the system).
   The landscape proof copy leaves its scene in landscape: the next windowed launch on the portrait screen drew the
   window rotated 90 degrees (S10). One portrait run of the full-screen copy (orient:portrait) put it back (S10b). That is
   the simulator's saved scene state, not the app.
-- **The window controls' corner** (iPadOS 26 windowing, platform_ios.rs corner_safe_insets, ui/mod.rs): egui-winit
+- **The window controls' corner** (iPadOS 26 windowing, platform/ios/window.rs corner_safe_insets, ui/mod.rs): egui-winit
   reads the plain safe area only at a resize, and the plain one leaves the controls over the top-left corner. They
   covered the replay view's Home pill (S6). Every frame the UI now takes UIKit's
   edgeInsetsForLayoutRegion: with safeAreaLayoutRegionWithCornerAdaptation: vertical (the corner pushes the top edge
@@ -2027,7 +2027,7 @@ environment's BSR_AUDIO=null for a launch by the system).
   link). Not used by a normal launch.
 - **Media controls on iOS** (M1, the iPhone simulator, `--media-controls --media-readback 15,25`): MPNowPlayingInfoCenter
   read back the title, album (the player), 256x256 artwork, duration 181.95 and the state "paused" (autoplay off). The
-  artist was empty because the map has no sub name (as media.rs: artist = the sub name).
+  artist was empty because the map has no sub name (as integration/media_session.rs: artist = the sub name).
 - **Held frames against the Mac** (Native 13's held shots: replay 4863480 at 30 s, preview 559113d5 at 20 s, two
   poses, settle 90; the Mac app offscreen at the other side's surface size). The percentages are the pixels off by
   more than 8; the mean is per channel.
@@ -2254,7 +2254,7 @@ the Apple ID signed in to Xcode. No App Store Connect API key, no password or ke
 The proofs and numbers: docs/Progress.md "Native 17". The page is the spec: Zen 1 (Zen Mode, the object switches, the
 link's view) and Swap 2 (the staged switches), in rebuilds 43-44. Windows proofs on the box with real input; the Mac and
 Linux by compile checks; one iPhone 16 (26.0) simulator run.
-- **Zen Mode in the map preview** (ui/mod.rs "mapview-notes", app_mapview.rs, load.rs):
+- **Zen Mode in the map preview** (ui/mod.rs "mapview-notes", app/mapview.rs, load/):
   - The Map view tab's Notes row is preview-ui.js's: Auto-cut / Pass-through / Zen Mode, each button with its title and
     the row with index.html's (#mapViewNotesRow); the pressed one on the accent (ui.css .segmented.previewNotes). A pane
     too narrow for the label and the group (an iPhone's with SF) puts the group on a line of its own under the label,
@@ -2305,7 +2305,7 @@ Linux by compile checks; one iPhone 16 (26.0) simulator run.
   replay card or context menu, the picker never opens by itself, the start page's first-start card never asks, and no
   cursor over the window. Cold: `bsr-app --url "beatleader-replays://open?...&stream=1"` with `--url` last (the rest of
   the command line is the link).
-- **Seamless switches** (Swap 2's section 7; app_mapview.rs, load.rs):
+- **Seamless switches** (Swap 2's section 7; app/mapview.rs, load/):
   - App.pending is main.js `pending`: a map-view switch (a leaderboard row, "Map preview", the Notes choice, Zen Mode's
     walls, a map request's Apply / Revert in Zen) is staged beside the load that plays while that load has a session;
     without one (a first load still setting up) the swap holds the song as before. ?swap=0 swaps none.
@@ -2362,7 +2362,7 @@ reesabers-adapter.js and ext.js loadSetup. The model is bsr-shell reesabers.rs, 
 page's JS (tools/shell-fixtures.mjs, js-reesabers.json; the setups' sections frozen since 12-05, when the page
 moved to the crate itself: crates/bsr-reesabers-web -> site/src/app/pkg-reesabers). Windows only for now: the Apple and Linux module paths are
 placeholders.
-- **The module** (app_reesabers.rs):
+- **The module** (app/reesabers/):
   - `reesabers.dll` beside the exe, or `--reesabers-module <path>`.
   - It is loaded through bsr-engine's LibraryBridge (the page's wasm ABI as a native library). The player's Hello
     refuses another protocol version.
@@ -2464,7 +2464,7 @@ The module comes from ReeSabers-Rust `tools/build.py`, shipping, with one comman
 - the Mac: `--native-only --ios`, giving a universal `libreesabers.dylib` (macOS 11.0) and `ReeSabers.framework` for
   devices and for the simulator (iOS 16.0).
 
-The app opens it by its path (app_reesabers.rs `MODULE_FILE`):
+The app opens it by its path (app/reesabers/, `platform::REESABERS_MODULE_FILE`):
 - **Linux**: beside the program, `usr/bin/libreesabers.so` in the AppImage. build-appimage.sh takes the module as its
   7th argument.
 - **macOS**: `Contents/Frameworks/libreesabers.dylib`. The bundle is signed inside out: the module, the executable,

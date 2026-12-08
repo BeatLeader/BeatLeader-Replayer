@@ -1,4 +1,3 @@
-//! Diagnostics: load_env cost per environment (pack parse, scene, pipelines) and the pipeline / module counts.
 use bsr_engine::{gpu, Gpu, Renderer};
 fn main() {
     let args: Vec<String> = std::env::args().collect();

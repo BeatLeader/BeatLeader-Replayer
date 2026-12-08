@@ -1,6 +1,3 @@
-//! The kept Vivify content's rules against the page's former site/src/app/vivify-keep.ts (tests/fixtures/
-//! js-vivifykeep.json, frozen): the game version's text gate, a pack's text, whether content serves another replay.
-
 use bsr_vivify::pack::{has_text, text_drawn, Content};
 use serde_json::Value;
 

@@ -1,20 +1,11 @@
-//! Heck base providers: point definitions read live game values by name (`"baseHeadPosition"`), chained with
-//! swizzles (`.xz`) and exponential smoothing (`.s10`, `_` as the decimal point).
-//!
-//! Every value is a function of the song time (seek-pure): player transforms from the replay poses (the
-//! AssignPlayerToTrack rig composed in for world space), colors from the scheme, movement data from the level. The
-//! score family is defaulted (combo 0, multiplier 1, energy 0.5, relative score 1). Smoothing (`Lerp(value, source,
-//! deltaTime · mult)` per frame) is replayed over the recorded frames from far enough back that the start no longer
-//! matters.
+//! Heck base providers: point definitions reading live game values by name
 
 use glam::{Mat4, Quat, Vec3};
 
 use crate::replay::{ReplayTrack, Tracked};
 
-/// A provider's root name; the variants index the name lists below.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Base {
-    /// (SIDES, FIELDS)
     Transform(u8, u8),
     Color(u8),
     Score(u8),
@@ -22,7 +13,13 @@ pub enum Base {
 }
 
 const SIDES: [&str; 3] = ["Head", "LeftHand", "RightHand"];
-const FIELDS: [&str; 5] = ["Position", "LocalPosition", "Rotation", "LocalRotation", "LocalScale"];
+const FIELDS: [&str; 5] = [
+    "Position",
+    "LocalPosition",
+    "Rotation",
+    "LocalRotation",
+    "LocalScale",
+];
 const COLORS: [&str; 11] = [
     "Note0Color",
     "Note1Color",
@@ -48,14 +45,22 @@ const SCORES: [&str; 10] = [
     "SongTime",
     "SongLength",
 ];
-const MOVEMENT: [&str; 4] = ["NoteJumpMovementSpeed", "NoteJumpStartBeatOffset", "JumpDistance", "PlayerHeight"];
+const MOVEMENT: [&str; 4] = [
+    "NoteJumpMovementSpeed",
+    "NoteJumpStartBeatOffset",
+    "JumpDistance",
+    "PlayerHeight",
+];
 
 impl Base {
     fn parse(name: &str) -> Option<Base> {
         let rest = name.strip_prefix("base")?;
         for (s, side) in SIDES.iter().enumerate() {
             if let Some(f) = rest.strip_prefix(side) {
-                return FIELDS.iter().position(|x| *x == f).map(|fi| Base::Transform(s as u8, fi as u8));
+                return FIELDS
+                    .iter()
+                    .position(|x| *x == f)
+                    .map(|fi| Base::Transform(s as u8, fi as u8));
             }
         }
         if let Some(i) = COLORS.iter().position(|x| *x == rest) {
@@ -64,10 +69,12 @@ impl Base {
         if let Some(i) = SCORES.iter().position(|x| *x == rest) {
             return Some(Base::Score(i as u8));
         }
-        MOVEMENT.iter().position(|x| *x == rest).map(|i| Base::Movement(i as u8))
+        MOVEMENT
+            .iter()
+            .position(|x| *x == rest)
+            .map(|i| Base::Movement(i as u8))
     }
 
-    /// Rotations are the 3 euler angles.
     fn len(self) -> usize {
         match self {
             Base::Transform(..) => 3,
@@ -85,7 +92,6 @@ enum Part {
     Smooth(f32),
 }
 
-/// A full provider key ("baseHeadPosition.s10.xz").
 #[derive(Clone, Debug, PartialEq)]
 pub struct ProviderKey {
     pub text: String,
@@ -123,7 +129,12 @@ impl ProviderKey {
                 parts.push(Part::Swizzle(idx));
             }
         }
-        Some(ProviderKey { text: text.to_owned(), base, parts, len })
+        Some(ProviderKey {
+            text: text.to_owned(),
+            base,
+            parts,
+            len,
+        })
     }
 
     pub fn len(&self) -> usize {
@@ -135,10 +146,8 @@ impl ProviderKey {
     }
 }
 
-/// What the providers read besides the replay.
 #[derive(Clone, Debug, Default)]
 pub struct ProviderInputs {
-    /// In COLORS order; Note0/Note1 swapped for a left-handed play.
     pub colors: [[f32; 4]; 11],
     /// The static base movement (Noodle maps carry no NJS events).
     pub njs: f32,
@@ -147,18 +156,15 @@ pub struct ProviderInputs {
     pub song_length: f32,
 }
 
-/// The values of every registered provider key at one song time.
 #[derive(Clone, Debug, Default)]
 pub struct ProviderFrame {
     pub time: f32,
     pub values: Vec<[f32; 4]>,
 }
 
-/// UnityEngine.Quaternion.eulerAngles: Z-X-Y decomposition (x within ±90°), each angle made positive like
-/// Internal_MakePositive.
-pub fn unity_euler_angles(q: Quat) -> Vec3 {
+/// Quaternion.eulerAngles: Z-X-Y decomposition (x within ±90°), each angle made positive
+pub(crate) fn unity_euler_angles(q: Quat) -> Vec3 {
     let (x, y, z, w) = (q.x as f64, q.y as f64, q.z as f64, q.w as f64);
-    // R = Ry · Rx · Rz (row, column)
     let m11 = 1.0 - 2.0 * (y * y + z * z);
     let m13 = 2.0 * (x * z + w * y);
     let m21 = 2.0 * (x * y + w * z);
@@ -170,7 +176,6 @@ pub fn unity_euler_angles(q: Quat) -> Vec3 {
     let (ey, ez) = if m23.abs() < 0.999_999_9 {
         (m13.atan2(m33), m21.atan2(m22))
     } else {
-        // gimbal lock: the roll folds into the yaw
         ((-m31).atan2(m11), 0.0)
     };
     let pos = |a: f64| -> f32 {
@@ -187,17 +192,14 @@ pub fn unity_euler_angles(q: Quat) -> Vec3 {
     Vec3::new(pos(ex), pos(ey), pos(ez))
 }
 
-/// The registered provider keys of one map.
 #[derive(Clone, Debug, Default)]
 pub struct Providers {
     pub keys: Vec<ProviderKey>,
 }
 
-/// The longest smoothing history replayed (seconds of song time): exp(-mult · t) below 1e-4 for mult >= 0.33.
 const SMOOTH_HISTORY_MAX: f32 = 28.0;
 
 impl Providers {
-    /// The key's index, registered on first use; None when it does not parse.
     pub fn register(&mut self, text: &str) -> Option<u32> {
         if let Some(i) = self.keys.iter().position(|k| k.text == text) {
             return Some(i as u32);
@@ -211,8 +213,15 @@ impl Providers {
         self.keys.is_empty()
     }
 
-    /// `player`: the AssignPlayerToTrack Root rig's world matrix (the head and hands hang under it).
-    pub fn evaluate(&self, t: f32, replay: &ReplayTrack, inputs: &ProviderInputs, player: Option<&dyn Fn(f32) -> Mat4>, out: &mut ProviderFrame) {
+    /// `player`: the AssignPlayerToTrack Root rig's world matrix
+    pub fn evaluate(
+        &self,
+        t: f32,
+        replay: &ReplayTrack,
+        inputs: &ProviderInputs,
+        player: Option<&dyn Fn(f32) -> Mat4>,
+        out: &mut ProviderFrame,
+    ) {
         out.time = t;
         out.values.resize(self.keys.len(), [0.0; 4]);
         for (i, k) in self.keys.iter().enumerate() {
@@ -220,13 +229,24 @@ impl Providers {
         }
     }
 
-    fn value(&self, k: &ProviderKey, t: f32, replay: &ReplayTrack, inputs: &ProviderInputs, player: Option<&dyn Fn(f32) -> Mat4>) -> [f32; 4] {
-        // the first smoothing replays the frames of everything before it (a second one continues the first)
+    fn value(
+        &self,
+        k: &ProviderKey,
+        t: f32,
+        replay: &ReplayTrack,
+        inputs: &ProviderInputs,
+        player: Option<&dyn Fn(f32) -> Mat4>,
+    ) -> [f32; 4] {
         match k.parts.iter().position(|p| matches!(p, Part::Smooth(_))) {
             None => swizzles(raw(k.base, t, replay, inputs, player), &k.parts),
             Some(si) => {
-                let Part::Smooth(mult) = k.parts[si] else { unreachable!() };
-                swizzles(smoothed(k.base, &k.parts[..si], mult, t, replay, inputs, player), &k.parts[si + 1..])
+                let Part::Smooth(mult) = k.parts[si] else {
+                    unreachable!()
+                };
+                swizzles(
+                    smoothed(k.base, &k.parts[..si], mult, t, replay, inputs, player),
+                    &k.parts[si + 1..],
+                )
             }
         }
     }
@@ -240,7 +260,6 @@ fn swizzle(v: [f32; 4], idx: &[u8]) -> [f32; 4] {
     out
 }
 
-/// Every swizzle of `parts` applied in order (smoothing parts skipped).
 fn swizzles(mut v: [f32; 4], parts: &[Part]) -> [f32; 4] {
     for p in parts {
         if let Part::Swizzle(idx) = p {
@@ -250,8 +269,13 @@ fn swizzles(mut v: [f32; 4], parts: &[Part]) -> [f32; 4] {
     v
 }
 
-/// World (player rig applied) or local.
-fn pose_at(side: u8, world: bool, t: f32, replay: &ReplayTrack, player: Option<&dyn Fn(f32) -> Mat4>) -> (Vec3, Quat) {
+fn pose_at(
+    side: u8,
+    world: bool,
+    t: f32,
+    replay: &ReplayTrack,
+    player: Option<&dyn Fn(f32) -> Mat4>,
+) -> (Vec3, Quat) {
     let which = match side {
         0 => Tracked::Head,
         1 => Tracked::Left,
@@ -261,7 +285,7 @@ fn pose_at(side: u8, world: bool, t: f32, replay: &ReplayTrack, player: Option<&
     match (world, player) {
         (true, Some(f)) => {
             let m = f(t);
-            let r = crate::noodle::matrix_rotation(&m);
+            let r = crate::heck::noodle::matrix_rotation(&m);
             (m.transform_point3(p.position), r * p.rotation)
         }
         _ => (p.position, p.rotation),
@@ -269,7 +293,13 @@ fn pose_at(side: u8, world: bool, t: f32, replay: &ReplayTrack, player: Option<&
 }
 
 /// Rotations as Quaternion.eulerAngles.
-fn raw(base: Base, t: f32, replay: &ReplayTrack, inputs: &ProviderInputs, player: Option<&dyn Fn(f32) -> Mat4>) -> [f32; 4] {
+fn raw(
+    base: Base,
+    t: f32,
+    replay: &ReplayTrack,
+    inputs: &ProviderInputs,
+    player: Option<&dyn Fn(f32) -> Mat4>,
+) -> [f32; 4] {
     match base {
         Base::Transform(side, field) => match field {
             0 | 1 => {
@@ -301,13 +331,24 @@ fn raw(base: Base, t: f32, replay: &ReplayTrack, inputs: &ProviderInputs, player
 }
 
 /// SmoothProvidersValues / SmoothRotationProvidersValues over the replay frames up to `t`.
-fn smoothed(base: Base, prefix: &[Part], mult: f32, t: f32, replay: &ReplayTrack, inputs: &ProviderInputs, player: Option<&dyn Fn(f32) -> Mat4>) -> [f32; 4] {
+fn smoothed(
+    base: Base,
+    prefix: &[Part],
+    mult: f32,
+    t: f32,
+    replay: &ReplayTrack,
+    inputs: &ProviderInputs,
+    player: Option<&dyn Fn(f32) -> Mat4>,
+) -> [f32; 4] {
     let frames = &replay.times;
     let hi = frames.partition_point(|&f| f <= t);
-    let window = if mult > 0.0 { (9.21 / mult).min(SMOOTH_HISTORY_MAX) } else { SMOOTH_HISTORY_MAX };
+    let window = if mult > 0.0 {
+        (9.21 / mult).min(SMOOTH_HISTORY_MAX)
+    } else {
+        SMOOTH_HISTORY_MAX
+    };
     let lo = frames[..hi].partition_point(|&f| f < t - window);
     if let (Base::Transform(side, field @ (2 | 3)), []) = (base, prefix) {
-        // Slerp(last, rotation, deltaTime · mult)
         let world = field == 2;
         let mut last = Quat::IDENTITY;
         let mut prev_t = frames.get(lo).copied().unwrap_or(t);
@@ -346,30 +387,51 @@ fn smoothed(base: Base, prefix: &[Part], mult: f32, t: f32, replay: &ReplayTrack
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::umath::euler_deg;
+    use crate::unity_math::euler_deg;
 
     #[test]
     fn keys_parse() {
         let k = ProviderKey::parse("baseHeadPosition.s10.xz").unwrap();
         assert_eq!(k.len(), 2);
-        assert_eq!(ProviderKey::parse("baseEnvironmentColor0").unwrap().len(), 4);
-        assert_eq!(ProviderKey::parse("baseLeftHandLocalRotation").unwrap().len(), 3);
+        assert_eq!(
+            ProviderKey::parse("baseEnvironmentColor0").unwrap().len(),
+            4
+        );
+        assert_eq!(
+            ProviderKey::parse("baseLeftHandLocalRotation")
+                .unwrap()
+                .len(),
+            3
+        );
         assert_eq!(ProviderKey::parse("baseSongTime").unwrap().len(), 1);
         assert!(ProviderKey::parse("baseHeadPosition.q").is_none());
         assert!(ProviderKey::parse("baseFoo").is_none());
-        assert_eq!(ProviderKey::parse("baseHeadPosition.s0_5").unwrap().parts, vec![Part::Smooth(0.5)]);
+        assert_eq!(
+            ProviderKey::parse("baseHeadPosition.s0_5").unwrap().parts,
+            vec![Part::Smooth(0.5)]
+        );
     }
 
     #[test]
     fn euler_angles_roundtrip_positive() {
         let e = unity_euler_angles(euler_deg(-30.0, 200.0, 10.0));
-        assert!((e.x - 330.0).abs() < 1e-3 && (e.y - 200.0).abs() < 1e-3 && (e.z - 10.0).abs() < 1e-3, "{e:?}");
+        assert!(
+            (e.x - 330.0).abs() < 1e-3 && (e.y - 200.0).abs() < 1e-3 && (e.z - 10.0).abs() < 1e-3,
+            "{e:?}"
+        );
         let e = unity_euler_angles(euler_deg(0.0, -30.0, 0.0));
         assert!((e.y - 330.0).abs() < 1e-3, "{e:?}");
-        for (x, y, z) in [(10.0, 20.0, 30.0), (80.0, 120.0, 250.0), (-45.0, 10.0, 300.0)] {
+        for (x, y, z) in [
+            (10.0, 20.0, 30.0),
+            (80.0, 120.0, 250.0),
+            (-45.0, 10.0, 300.0),
+        ] {
             let q = euler_deg(x, y, z);
             let e = unity_euler_angles(q);
-            assert!(euler_deg(e.x, e.y, e.z).dot(q).abs() > 0.999_999, "{x} {y} {z} -> {e:?}");
+            assert!(
+                euler_deg(e.x, e.y, e.z).dot(q).abs() > 0.999_999,
+                "{x} {y} {z} -> {e:?}"
+            );
         }
     }
 }

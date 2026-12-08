@@ -16,6 +16,8 @@ site/src/app/pkg-hsvedit/
 site/src/app/pkg-vorbis/
 # bsr-tarf-web's wasm module
 site/src/app/pkg-tarf/
+# bsr-card-web's wasm module (the Worker's link preview card)
+site/src/lib/server/pkg-card/
 tools/serve.pid
 *.bsenv
 # game-derived data, served from cdn.envs.beatleader.com (web/data.js is committed); data-upload/ = data_manifest.py's output

@@ -1,17 +1,6 @@
-//! Render pipelines compiled off the browser's GPU main thread (wasm32 on WebGPU only).
-//!
-//! Chrome compiles a `createRenderPipeline` inline in the GPU process's command stream, so every later command (the
-//! frame's submit and present included) waits behind it; `createRenderPipelineAsync` compiles on Dawn's worker threads.
-//! wgpu only calls the synchronous method, so the device's `createRenderPipeline` (and the compute variant) is wrapped:
-//! - while `prime` is on, a call starts the asynchronous compile of wgpu's own descriptor and returns an unused stand-in;
-//! - a later call with the same label, once that compile resolved, returns the compiled pipeline (identical pixels);
-//!   a rejected or unprimed label takes the synchronous path.
-//!
-//! The Vivify renderer's own compiles ([`AsyncPipelines::prime_own`]) may finish after its load: their labels come
-//! from [`AsyncPipelines::take_resolved`]; a label created synchronously while its compile still ran drops the late
-//! result. Chrome starves the page with every compile at once (limit 4); Firefox runs every device call in turn in its
-//! GPU process, an asynchronous compile included, so there the load waits for its pipelines ([`AsyncPipelines::serial`]).
-//! An extension module's compiles ([`AsyncPipelines::prime_ext`]) are polled by label (ext/compile.rs).
+//! Chrome compiles a `createRenderPipeline` inline in the GPU process's command stream, so every
+//! later command waits behind it; `createRenderPipelineAsync` compiles on Dawn's worker threads.
+//! Firefox runs every device call in turn, an asynchronous compile included.
 
 #[cfg(target_arch = "wasm32")]
 mod web {
@@ -174,8 +163,6 @@ export function bsr_async_now() { return performance.now(); }
     }
 }
 
-/// The wrapped device. `None` natively, without `createRenderPipelineAsync`, or with the page's
-/// `globalThis.__bsrSyncPipelines`: pipelines are then created synchronously.
 #[derive(Clone)]
 pub struct AsyncPipelines {
     #[cfg(target_arch = "wasm32")]
@@ -194,7 +181,6 @@ impl AsyncPipelines {
         None
     }
 
-    /// While on, `device.create_render_pipeline` starts the asynchronous compile and returns a stand-in.
     pub fn prime(&self, on: bool) {
         #[cfg(target_arch = "wasm32")]
         web::bsr_async_prime(&self.device, on);
@@ -209,8 +195,6 @@ impl AsyncPipelines {
         0
     }
 
-    /// The rejected compiles since the last call (`label: message` lines); they take the synchronous path, which
-    /// reports the error as wgpu does.
     pub fn take_failures(&self) -> String {
         #[cfg(target_arch = "wasm32")]
         return web::bsr_async_failures(&self.device);
@@ -218,7 +202,6 @@ impl AsyncPipelines {
         String::new()
     }
 
-    /// [`Self::prime`] for the Vivify renderer's own compiles: not counted by [`Self::pending`].
     pub fn prime_own(&self, on: bool) {
         #[cfg(target_arch = "wasm32")]
         web::bsr_async_prime_own(&self.device, on);
@@ -240,15 +223,16 @@ impl AsyncPipelines {
         String::new()
     }
 
-    /// The own compiles' labels resolved since the last call (compute pipelines' start with `compute:`).
     pub fn take_resolved(&self) -> Vec<String> {
         #[cfg(target_arch = "wasm32")]
-        return web::bsr_async_take_resolved(&self.device).lines().map(str::to_string).collect();
+        return web::bsr_async_take_resolved(&self.device)
+            .lines()
+            .map(str::to_string)
+            .collect();
         #[cfg(not(target_arch = "wasm32"))]
         Vec::new()
     }
 
-    /// [`Self::prime`] for an extension module's compiles: not counted, polled by label ([`Self::settled`]).
     pub fn prime_ext(&self, on: bool) {
         #[cfg(target_arch = "wasm32")]
         web::bsr_async_prime_ext(&self.device, on);
@@ -256,7 +240,6 @@ impl AsyncPipelines {
         let _ = on;
     }
 
-    /// Every label's compile resolved or failed: creating them now takes the compiled pipelines (or reports the error).
     pub fn settled(&self, labels: &[String]) -> bool {
         #[cfg(target_arch = "wasm32")]
         return web::bsr_async_settled(&self.device, &labels.join("\n"));
@@ -267,7 +250,6 @@ impl AsyncPipelines {
         }
     }
 
-    /// The labels' compiles no longer wanted.
     pub fn drop_labels(&self, labels: &[String]) {
         #[cfg(target_arch = "wasm32")]
         web::bsr_async_drop(&self.device, &labels.join("\n"));
@@ -275,13 +257,12 @@ impl AsyncPipelines {
         let _ = labels;
     }
 
-    /// Drops an earlier Vivify renderer's own compiles, finished or running.
     pub fn forget_own(&self) {
         #[cfg(target_arch = "wasm32")]
         web::bsr_async_forget_own(&self.device);
     }
 
-    /// How many background compiles may run at once (0: no limit).
+    /// 0: no limit.
     pub fn inflight_limit(&self) -> usize {
         #[cfg(target_arch = "wasm32")]
         return web::bsr_async_inflight_limit() as usize;
@@ -289,7 +270,7 @@ impl AsyncPipelines {
         0
     }
 
-    /// A running compile holds up the page's frames (Firefox): nothing compiles in the background.
+    /// Firefox: a running compile holds up the page's frames.
     pub fn serial(&self) -> bool {
         #[cfg(target_arch = "wasm32")]
         return web::bsr_async_serial();
@@ -297,7 +278,6 @@ impl AsyncPipelines {
         false
     }
 
-    /// `performance.now()` (0 natively).
     pub fn now_ms(&self) -> f64 {
         #[cfg(target_arch = "wasm32")]
         return web::bsr_async_now();

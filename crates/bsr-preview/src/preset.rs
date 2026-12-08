@@ -1,11 +1,22 @@
-//! A preset file's root types (RootSettings.Type and its roots), and the stand-in a preview equips for an anchor the
-//! viewer's module draws nothing on (a controller or a menu pointer, laser or cursor): the same preset on the saber's
-//! anchor, which takes the hand's pose as those anchors do in the mod's pinned preview (a laser 1 m long).
-
 use bsr_format::zip::{crc32_update, read_zip, read_zip_entry};
 
 /// Models/RootType.cs, by ordinal.
-pub const ROOT_NAMES: [&str; 14] = ["Saber", "Controller", "Platform", "Headset", "MenuPointer", "MenuLaser", "MenuCursor", "NoteBody", "NoteArrow", "NoteDot", "ChainHeadBody", "ChainLink", "Bomb", "ChainTail"];
+pub const ROOT_NAMES: [&str; 14] = [
+    "Saber",
+    "Controller",
+    "Platform",
+    "Headset",
+    "MenuPointer",
+    "MenuLaser",
+    "MenuCursor",
+    "NoteBody",
+    "NoteArrow",
+    "NoteDot",
+    "ChainHeadBody",
+    "ChainLink",
+    "Bomb",
+    "ChainTail",
+];
 
 pub const SABER: i64 = 0;
 pub const CONTROLLER: i64 = 1;
@@ -24,9 +35,7 @@ pub const CHAIN_TAIL: i64 = 13;
 
 pub struct PresetFile {
     pub bytes: Vec<u8>,
-    /// RootSettings.Type; Saber without one.
     pub main: i64,
-    /// The roots holding modules: a version 2 preset's `Roots`, else the main type when its `Modules` aren't empty.
     pub filled: Vec<i64>,
 }
 
@@ -36,56 +45,97 @@ const JSON_LIMIT: usize = 64 << 20;
 pub fn read(bytes: Vec<u8>) -> Result<PresetFile, String> {
     let json = preset_json(&bytes)?;
     let text = std::str::from_utf8(&json).map_err(|e| format!("{PRESET_JSON}: {e}"))?;
-    let v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}')).map_err(|e| format!("{PRESET_JSON}: {e}"))?;
-    let member = |o: &serde_json::Value, key: &str| o.as_object().and_then(|m| m.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)).map(|(_, v)| v.clone()));
-    let main = member(&v, "RootSettings").and_then(|r| member(&r, "Type")).map_or(Ok(SABER), |t| root_type(&t))?;
-    let has_modules = |o: &serde_json::Value| member(o, "Modules").and_then(|m| m.as_array().map(|a| !a.is_empty())).unwrap_or(false);
+    let v: serde_json::Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+        .map_err(|e| format!("{PRESET_JSON}: {e}"))?;
+    let member = |o: &serde_json::Value, key: &str| {
+        o.as_object().and_then(|m| {
+            m.iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(key))
+                .map(|(_, v)| v.clone())
+        })
+    };
+    let main = member(&v, "RootSettings")
+        .and_then(|r| member(&r, "Type"))
+        .map_or(Ok(SABER), |t| root_type(&t))?;
+    let has_modules = |o: &serde_json::Value| {
+        member(o, "Modules")
+            .and_then(|m| m.as_array().map(|a| !a.is_empty()))
+            .unwrap_or(false)
+    };
     let filled = match member(&v, "Roots").and_then(|r| r.as_array().cloned()) {
-        Some(roots) => roots.iter().filter(|r| has_modules(r)).filter_map(|r| member(r, "Type").and_then(|t| root_type(&t).ok())).collect(),
+        Some(roots) => roots
+            .iter()
+            .filter(|r| has_modules(r))
+            .filter_map(|r| member(r, "Type").and_then(|t| root_type(&t).ok()))
+            .collect(),
         None if has_modules(&v) => vec![main],
         None => Vec::new(),
     };
-    Ok(PresetFile { bytes, main, filled })
+    Ok(PresetFile {
+        bytes,
+        main,
+        filled,
+    })
 }
 
 /// A Type value: the ordinal, or the name (Newtonsoft's StringEnumConverter), case aside.
 fn root_type(v: &serde_json::Value) -> Result<i64, String> {
     let n = match v {
         serde_json::Value::Number(n) => n.as_i64(),
-        serde_json::Value::String(s) => ROOT_NAMES.iter().position(|n| n.eq_ignore_ascii_case(s.trim())).map(|i| i as i64),
+        serde_json::Value::String(s) => ROOT_NAMES
+            .iter()
+            .position(|n| n.eq_ignore_ascii_case(s.trim()))
+            .map(|i| i as i64),
         _ => None,
     };
-    n.filter(|n| (0..ROOT_NAMES.len() as i64).contains(n)).ok_or_else(|| format!("{PRESET_JSON}: unknown root type {v}"))
+    n.filter(|n| (0..ROOT_NAMES.len() as i64).contains(n))
+        .ok_or_else(|| format!("{PRESET_JSON}: unknown root type {v}"))
 }
 
 pub fn root_name(t: i64) -> &'static str {
-    usize::try_from(t).ok().and_then(|i| ROOT_NAMES.get(i)).copied().unwrap_or("?")
+    usize::try_from(t)
+        .ok()
+        .and_then(|i| ROOT_NAMES.get(i))
+        .copied()
+        .unwrap_or("?")
 }
 
 fn preset_json(bytes: &[u8]) -> Result<Vec<u8>, String> {
     if bytes.starts_with(b"PK") {
-        Ok(read_zip_entry(bytes, PRESET_JSON, JSON_LIMIT).map_err(|e| format!("preset: {e}"))?.ok_or(format!("preset: no {PRESET_JSON}"))?.data)
+        Ok(read_zip_entry(bytes, PRESET_JSON, JSON_LIMIT)
+            .map_err(|e| format!("preset: {e}"))?
+            .ok_or(format!("preset: no {PRESET_JSON}"))?
+            .data)
     } else {
         Ok(bytes.to_vec())
     }
 }
 
-/// The preset with its main root on the saber's anchor: RootSettings.Type and the roots of the main type become Saber,
-/// the rest of preset.json as written. A zip comes back stored (uncompressed), its other entries as they were.
 pub fn on_saber_anchor(file: &PresetFile) -> Result<Vec<u8>, String> {
     let edit = |json: &[u8]| retarget(json, file.main);
     if !file.bytes.starts_with(b"PK") {
         return edit(&file.bytes);
     }
     let mut entries = read_zip(&file.bytes).map_err(|e| format!("preset: {e}"))?;
-    let entry = entries.iter_mut().find(|e| e.name == PRESET_JSON).ok_or(format!("preset: no {PRESET_JSON}"))?;
+    let entry = entries
+        .iter_mut()
+        .find(|e| e.name == PRESET_JSON)
+        .ok_or(format!("preset: no {PRESET_JSON}"))?;
     entry.data = edit(&entry.data)?;
-    Ok(stored_zip(entries.iter().map(|e| (e.name.as_str(), e.data.as_slice()))))
+    Ok(stored_zip(
+        entries.iter().map(|e| (e.name.as_str(), e.data.as_slice())),
+    ))
 }
 
 fn retarget(json: &[u8], main: i64) -> Result<Vec<u8>, String> {
-    let start = if json.starts_with("\u{feff}".as_bytes()) { 3 } else { 0 };
-    let doc = Scan { s: json, i: start }.document().map_err(|e| format!("{PRESET_JSON}: {e}"))?;
+    let start = if json.starts_with("\u{feff}".as_bytes()) {
+        3
+    } else {
+        0
+    };
+    let doc = Scan { s: json, i: start }
+        .document()
+        .map_err(|e| format!("{PRESET_JSON}: {e}"))?;
     let mut spans = Vec::new();
     if let Some(t) = doc.member("RootSettings").and_then(|r| r.member("Type")) {
         spans.push(t.span.clone());
@@ -93,7 +143,11 @@ fn retarget(json: &[u8], main: i64) -> Result<Vec<u8>, String> {
     if let Some(Node::Array(roots)) = doc.member("Roots").map(|r| &r.node) {
         for t in roots.iter().filter_map(|r| r.member("Type")) {
             let text = std::str::from_utf8(&json[t.span.clone()]).unwrap_or("");
-            if serde_json::from_str(text).ok().and_then(|v| root_type(&v).ok()) == Some(main) {
+            if serde_json::from_str(text)
+                .ok()
+                .and_then(|v| root_type(&v).ok())
+                == Some(main)
+            {
                 spans.push(t.span.clone());
             }
         }
@@ -110,7 +164,6 @@ fn retarget(json: &[u8], main: i64) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-/// A zip of stored entries, UTF-8 names.
 fn stored_zip<'a>(entries: impl Iterator<Item = (&'a str, &'a [u8])>) -> Vec<u8> {
     const UTF8: u16 = 1 << 11;
     const DATE_1980: u16 = (1 << 5) | 1;
@@ -158,7 +211,6 @@ fn stored_zip<'a>(entries: impl Iterator<Item = (&'a str, &'a [u8])>) -> Vec<u8>
     out
 }
 
-/// A JSON value's byte range, with an object's members (keys as written) and an array's items.
 struct Spanned {
     span: std::ops::Range<usize>,
     node: Node,
@@ -174,7 +226,10 @@ impl Spanned {
     /// Newtonsoft matches member names regardless of case.
     fn member(&self, key: &str) -> Option<&Spanned> {
         match &self.node {
-            Node::Object(m) => m.iter().find(|(k, _)| k.eq_ignore_ascii_case(key)).map(|(_, v)| v),
+            Node::Object(m) => m
+                .iter()
+                .find(|(k, _)| k.eq_ignore_ascii_case(key))
+                .map(|(_, v)| v),
             _ => None,
         }
     }
@@ -231,7 +286,8 @@ impl Scan<'_> {
                     loop {
                         self.ws();
                         let k = self.string()?;
-                        let key = String::from_utf8_lossy(&self.s[k.start + 1..k.end - 1]).into_owned();
+                        let key =
+                            String::from_utf8_lossy(&self.s[k.start + 1..k.end - 1]).into_owned();
                         self.expect(b':')?;
                         members.push((key, self.value(depth + 1)?));
                         self.ws();
@@ -274,7 +330,12 @@ impl Scan<'_> {
                 Node::Scalar
             }
             Some(_) => {
-                while self.i < self.s.len() && !matches!(self.s[self.i], b',' | b']' | b'}' | b' ' | b'\t' | b'\n' | b'\r') {
+                while self.i < self.s.len()
+                    && !matches!(
+                        self.s[self.i],
+                        b',' | b']' | b'}' | b' ' | b'\t' | b'\n' | b'\r'
+                    )
+                {
                     self.i += 1;
                 }
                 if self.i == start {
@@ -284,7 +345,10 @@ impl Scan<'_> {
             }
             None => return Err("unexpected end".into()),
         };
-        Ok(Spanned { span: start..self.i, node })
+        Ok(Spanned {
+            span: start..self.i,
+            node,
+        })
     }
 
     fn string(&mut self) -> Result<std::ops::Range<usize>, String> {
@@ -313,18 +377,30 @@ mod tests {
     fn retarget_keeps_the_rest_as_written() {
         let json = br#"{"Version": 2, "RootSettings": {"Description": "x", "Type": "MenuLaser"}, "Roots": [{"Type": 5, "Modules": [{"$type": "a", "Type": 5}]}, {"Type": 4, "Modules": []}]}"#;
         let out = retarget(json, MENU_LASER).unwrap();
-        assert_eq!(std::str::from_utf8(&out).unwrap(), r#"{"Version": 2, "RootSettings": {"Description": "x", "Type": 0}, "Roots": [{"Type": 0, "Modules": [{"$type": "a", "Type": 5}]}, {"Type": 4, "Modules": []}]}"#);
+        assert_eq!(
+            std::str::from_utf8(&out).unwrap(),
+            r#"{"Version": 2, "RootSettings": {"Description": "x", "Type": 0}, "Roots": [{"Type": 0, "Modules": [{"$type": "a", "Type": 5}]}, {"Type": 4, "Modules": []}]}"#
+        );
         let file = read(out).unwrap();
         assert_eq!((file.main, file.filled), (SABER, vec![SABER]));
     }
 
     #[test]
     fn stored_zip_reads_back() {
-        let zip = stored_zip([("preset.json", &b"{}"[..]), ("geometry/a.glb", &[1u8, 2, 3][..])].into_iter());
+        let zip = stored_zip(
+            [
+                ("preset.json", &b"{}"[..]),
+                ("geometry/a.glb", &[1u8, 2, 3][..]),
+            ]
+            .into_iter(),
+        );
         let entries = read_zip(&zip).unwrap();
         assert_eq!(entries.len(), 2);
         assert!(entries.iter().all(|e| e.crc_ok));
-        assert_eq!((entries[1].name.as_str(), entries[1].data.as_slice()), ("geometry/a.glb", &[1u8, 2, 3][..]));
+        assert_eq!(
+            (entries[1].name.as_str(), entries[1].data.as_slice()),
+            ("geometry/a.glb", &[1u8, 2, 3][..])
+        );
     }
 
     #[test]

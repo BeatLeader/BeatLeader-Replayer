@@ -1,5 +1,4 @@
-//! A MeshCollider's mesh: `--example collider_mesh -- <windows bundle> <mesh name> [x,y,z ...]`: its triangles' winding
-//! against the vertex normals, and per probe point (mesh space) the triangles a vertical line through it crosses.
+//! Mesh collider triangles: `--example collider_mesh -- <windows bundle> <mesh> [x,y,z ...]`.
 use bsr_vivify::assets::MeshData;
 use bsr_vivify::{class, AssetBundle};
 
@@ -9,7 +8,11 @@ fn sub(a: &V, b: &V) -> V {
     [a[0] - b[0], a[1] - b[1], a[2] - b[2]]
 }
 fn cross(a: &V, b: &V) -> V {
-    [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]]
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
 }
 fn dot(a: &V, b: &V) -> f64 {
     a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
@@ -32,13 +35,25 @@ fn main() {
         }
     }
     let m = found.expect("mesh not found");
-    let p: Vec<V> = m.positions.iter().map(|q| [q[0] as f64, q[1] as f64, q[2] as f64]).collect();
-    let nrm: Vec<V> = m.normals.iter().map(|q| [q[0] as f64, q[1] as f64, q[2] as f64]).collect();
+    let p: Vec<V> = m
+        .positions
+        .iter()
+        .map(|q| [q[0] as f64, q[1] as f64, q[2] as f64])
+        .collect();
+    let nrm: Vec<V> = m
+        .normals
+        .iter()
+        .map(|q| [q[0] as f64, q[1] as f64, q[2] as f64])
+        .collect();
     let mut tris = Vec::new();
     for s in m.submeshes.iter().filter(|s| s.topology == 0) {
         let (a, n) = (s.first_index as usize, s.index_count as usize);
         for t in m.indices[a..a + n].chunks_exact(3) {
-            tris.push([t[0] as usize + s.base_vertex as usize, t[1] as usize + s.base_vertex as usize, t[2] as usize + s.base_vertex as usize]);
+            tris.push([
+                t[0] as usize + s.base_vertex as usize,
+                t[1] as usize + s.base_vertex as usize,
+                t[2] as usize + s.base_vertex as usize,
+            ]);
         }
     }
     let (mut agree, mut against) = (0, 0);
@@ -60,13 +75,19 @@ fn main() {
             }
         }
     }
-    println!("mesh {} vertices {} triangles {} bounds {:?} .. {:?}", m.name, p.len(), tris.len(), mn, mx);
+    println!(
+        "mesh {} vertices {} triangles {} bounds {:?} .. {:?}",
+        m.name,
+        p.len(),
+        tris.len(),
+        mn,
+        mx
+    );
     println!("cross product with the vertex normals: {agree} agree, {against} against");
     for a in &args[3..] {
         let q: Vec<f64> = a.split(',').map(|x| x.parse().unwrap()).collect();
         let q = [q[0], q[1], q[2]];
         println!("probe {q:?}:");
-        // the triangles a vertical line through the point crosses
         let mut hits = Vec::new();
         for (ti, t) in tris.iter().enumerate() {
             let (a, b, c) = (p[t[0]], p[t[1]], p[t[2]]);
@@ -74,7 +95,6 @@ fn main() {
             if n[1].abs() < 1e-12 {
                 continue;
             }
-            // barycentric in xz
             let d = (b[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (b[2] - a[2]);
             let u = ((q[0] - a[0]) * (c[2] - a[2]) - (c[0] - a[0]) * (q[2] - a[2])) / d;
             let v = ((b[0] - a[0]) * (q[2] - a[2]) - (q[0] - a[0]) * (b[2] - a[2])) / d;
@@ -86,7 +106,13 @@ fn main() {
         }
         hits.sort_by(|x, y| y.0.total_cmp(&x.0));
         for (y, ti, n) in hits {
-            println!("   y {y:9.3} tri {ti} cross normal [{:.3}, {:.3}, {:.3}] {}", n[0], n[1], n[2], if n[1] > 0.0 { "up" } else { "down" });
+            println!(
+                "   y {y:9.3} tri {ti} cross normal [{:.3}, {:.3}, {:.3}] {}",
+                n[0],
+                n[1],
+                n[2],
+                if n[1] > 0.0 { "up" } else { "down" }
+            );
         }
     }
 }

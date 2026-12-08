@@ -1,0 +1,313 @@
+use super::*;
+
+mod render;
+#[cfg(test)]
+mod tests;
+
+/// Unity's probe render textures have 24 depth bits; the stencil keeps the passes' stencil state.
+pub(super) const PROBE_DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
+
+pub(super) struct GpuProbe {
+    pub(super) instance: usize,
+    pub(super) node: usize,
+    pub(super) cube: Option<(wgpu::Texture, wgpu::TextureView)>,
+    pub(super) faces: Vec<wgpu::TextureView>,
+    pub(super) depth: Option<wgpu::TextureView>,
+    pub(super) format: wgpu::TextureFormat,
+    pub(super) size: u32,
+    pub(super) custom: Option<usize>,
+    pub(super) rendered: f32,
+}
+
+/// Unity's (and D3D's / WebGPU's) cubemap faces in layer order: (forward, up) of the view that
+/// fills each. Row 0 is the view's top, column 0 its left, its right `up x forward` (left-handed),
+/// as the cube addressing reads them.
+const CUBE_FACES: [([f32; 3], [f32; 3]); 6] = [
+    ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+    ([-1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
+    ([0.0, 1.0, 0.0], [0.0, 0.0, -1.0]),
+    ([0.0, -1.0, 0.0], [0.0, 0.0, 1.0]),
+    ([0.0, 0.0, 1.0], [0.0, 1.0, 0.0]),
+    ([0.0, 0.0, -1.0], [0.0, 1.0, 0.0]),
+];
+
+/// Unity's choice: the highest importance among the boxes holding it, then the smaller box, then
+/// the lower index.
+pub(super) fn pick_probe(pos: Vec3, live: &[(usize, Vec3, Vec3, i64, f32)]) -> Option<usize> {
+    live.iter()
+        .filter(|(_, lo, hi, _, _)| pos.cmpge(*lo).all() && pos.cmple(*hi).all())
+        .max_by(|a, b| a.3.cmp(&b.3).then(b.4.total_cmp(&a.4)).then(b.0.cmp(&a.0)))
+        .map(|l| l.0)
+}
+
+pub(super) fn cube_face_view(face: usize, pos: Vec3) -> Mat4 {
+    let (f, u) = CUBE_FACES[face];
+    let (f, u) = (Vec3::from(f), Vec3::from(u));
+    let r = u.cross(f);
+    Mat4::from_cols(r.extend(0.0), u.extend(0.0), f.extend(0.0), pos.extend(1.0)).inverse()
+}
+
+impl VivifyRenderer {
+    /// HDR: half floats, as Unity's ARGBHalf; a Baked probe has no texture in a bundle.
+    pub(super) fn add_probe(
+        &mut self,
+        device: &wgpu::Device,
+        ii: usize,
+        ni: usize,
+        p: &pack::ReflectionProbe,
+    ) {
+        let custom = p.custom.filter(|&t| {
+            self.textures
+                .get(t)
+                .and_then(|g| g.as_ref())
+                .is_some_and(|g| matches!(g.dim, TextureDimension::Cube))
+        });
+        let size = p
+            .resolution
+            .clamp(16, device.limits().max_texture_dimension_2d.min(2048));
+        let format = if p.hdr {
+            wgpu::TextureFormat::Rgba16Float
+        } else {
+            wgpu::TextureFormat::Rgba8UnormSrgb
+        };
+        let mut g = GpuProbe {
+            instance: ii,
+            node: ni,
+            cube: None,
+            faces: Vec::new(),
+            depth: None,
+            format,
+            size,
+            custom,
+            rendered: f32::NAN,
+        };
+        match p.mode {
+            1 => {
+                let tex = device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some("vivify reflection probe"),
+                    size: wgpu::Extent3d {
+                        width: size,
+                        height: size,
+                        depth_or_array_layers: 6,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format,
+                    usage: wgpu::TextureUsages::TEXTURE_BINDING
+                        | wgpu::TextureUsages::RENDER_ATTACHMENT
+                        | wgpu::TextureUsages::COPY_SRC,
+                    view_formats: &[],
+                });
+                let cube = tex.create_view(&wgpu::TextureViewDescriptor {
+                    dimension: Some(wgpu::TextureViewDimension::Cube),
+                    ..Default::default()
+                });
+                g.faces = (0..6)
+                    .map(|f| {
+                        tex.create_view(&wgpu::TextureViewDescriptor {
+                            dimension: Some(wgpu::TextureViewDimension::D2),
+                            base_array_layer: f,
+                            array_layer_count: Some(1),
+                            ..Default::default()
+                        })
+                    })
+                    .collect();
+                let depth = device.create_texture(&wgpu::TextureDescriptor {
+                    label: Some("vivify reflection probe depth"),
+                    size: wgpu::Extent3d {
+                        width: size,
+                        height: size,
+                        depth_or_array_layers: 1,
+                    },
+                    mip_level_count: 1,
+                    sample_count: 1,
+                    dimension: wgpu::TextureDimension::D2,
+                    format: PROBE_DEPTH,
+                    usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
+                    view_formats: &[],
+                });
+                g.depth = Some(depth.create_view(&Default::default()));
+                g.cube = Some((tex, cube));
+            }
+            2 if custom.is_some() => {}
+            m => {
+                self.log.push(format!("reflection probe {:?} (mode {m}, custom {:?}): no texture, the default reflection stands", self.instances[ii].nodes[ni].name, p.custom));
+                return;
+            }
+        }
+        self.probes.push(g);
+    }
+
+    /// Drawn only in Skybox-clearing probes (the game's main camera clears to a colour): a sphere
+    /// of 0.9 x the far plane.
+    pub(super) fn build_skies(&mut self, device: &wgpu::Device) {
+        let Some(sphere) = self.builtin.get(&10207).copied().or_else(|| {
+            let m = builtin_mesh(device, 10207)?;
+            self.meshes.push(m);
+            self.builtin.insert(10207, self.meshes.len() - 1);
+            Some(self.meshes.len() - 1)
+        }) else {
+            return;
+        };
+        for name in skybox_materials(&self.show) {
+            let Some(&mat) = self.pack.tables.material_names.get(&name) else {
+                self.log.push(format!("skybox {name}: not in the bundle (the probes clear to their background colour)"));
+                continue;
+            };
+            let node = pack::Node {
+                name: "skybox".into(),
+                parent: None,
+                active: true,
+                position: [0.0; 3],
+                rotation: [0.0, 0.0, 0.0, 1.0],
+                scale: [1.0; 3],
+                renderers: Vec::new(),
+                animator: None,
+                other: Vec::new(),
+                lights: Vec::new(),
+                particle: None,
+                video: None,
+                layer: 0,
+                camera: None,
+                probe: None,
+                force_field: None,
+                colliders: Vec::new(),
+            };
+            let ii = self.instances.len();
+            self.instances.push(Instance {
+                nodes: vec![node],
+                start: 0.0,
+                parent: Mat4::IDENTITY,
+                mpb: Vec::new(),
+                values: Vec::new(),
+                local: vec![(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE)],
+                active: vec![true],
+                world: vec![Mat4::IDENTITY],
+                overrides: vec![Vec::new()],
+                slots: vec![Vec::new()],
+                animators: Vec::new(),
+                particles: None,
+                machines: Vec::new(),
+                root_now: (Vec3::ZERO, Quat::IDENTITY, Vec3::ONE),
+                moving: vec![false],
+                camera_values: Vec::new(),
+                renderer_enabled: Vec::new(),
+            });
+            let (passes, queue) = (
+                self.pack.tables.materials[mat].passes.clone(),
+                self.pack.tables.materials[mat].queue,
+            );
+            let mut draws = Vec::new();
+            for (pi, pass) in passes.into_iter().enumerate() {
+                let Some((program, _)) = self
+                    .pass_programs(mat, &pass, (false, false))
+                    .into_iter()
+                    .next()
+                else {
+                    continue;
+                };
+                if self.programs.get(program).is_none_or(|p| p.is_none()) {
+                    continue;
+                }
+                let (blocks, group) = self.make_draw(device, program, mat, Some(sphere));
+                let state = RenderStateDesc {
+                    cull: 0,
+                    zwrite: false,
+                    ztest: 8,
+                    ..pass.state.clone()
+                };
+                let sk = state_key(&state);
+                self.draws.push(Draw {
+                    instance: ii,
+                    node: 0,
+                    renderer: usize::MAX,
+                    mesh: sphere,
+                    submesh: 0,
+                    slot: 0,
+                    material: mat,
+                    program,
+                    state,
+                    state_key: sk,
+                    queue,
+                    blocks,
+                    group,
+                    particle: None,
+                    pipe: None,
+                    pass: pi,
+                    screen: false,
+                    skin: None,
+                    caster: false,
+                    variant: None,
+                    probe: None,
+                    mirror: false,
+                });
+                draws.push(self.draws.len() - 1);
+            }
+            self.skies.push((mat, ii, draws));
+        }
+    }
+
+    pub(super) fn probe_view(&self, k: Option<usize>) -> Option<&wgpu::TextureView> {
+        let p = self.probes.get(k?)?;
+        match (&p.cube, p.custom) {
+            (Some((_, v)), _) => Some(v),
+            (None, Some(t)) => self
+                .textures
+                .get(t)
+                .and_then(|g| g.as_ref())
+                .map(|g| &g.view),
+            _ => None,
+        }
+    }
+
+    /// Unity's single-probe case: SpecCube1 repeats SpecCube0.
+    pub(super) fn spec_boxes(&self, di: usize) -> SpecBoxes {
+        let Some(g) = self.draws[di].probe.and_then(|k| self.probes.get(k)) else {
+            return SPEC_DEFAULT;
+        };
+        let inst = &self.instances[g.instance];
+        let Some(p) = inst.nodes[g.node].probe.as_ref() else {
+            return SPEC_DEFAULT;
+        };
+        let pos = inst.world[g.node].w_axis.truncate();
+        let c = pos + Vec3::from(p.box_offset);
+        let h = Vec3::from(p.box_size).abs() * 0.5;
+        let (lo, hi) = (c - h, c + h);
+        let min = [lo.x, lo.y, lo.z, 1.0];
+        let max = [hi.x, hi.y, hi.z, 1.0];
+        let at = [
+            pos.x,
+            pos.y,
+            pos.z,
+            if p.box_projection { 1.0 } else { 0.0 },
+        ];
+        [min, max, at, min, max, at]
+    }
+
+    /// Off at the game's quality level until an event turns it on.
+    fn realtime_probes_on(&self, t: f32) -> bool {
+        matches!(self.show.value(&Target::QualitySettings, "realtimeReflectionProbes", t), Some(PropValue::V(v)) if v[0] >= 0.5)
+    }
+
+    pub(super) fn probe_live(&self, k: usize, t: f32) -> bool {
+        if self.probes_off {
+            return false;
+        }
+        let g = &self.probes[k];
+        let inst = &self.instances[g.instance];
+        if !self.active.get(g.instance).copied().unwrap_or(false)
+            || !inst.active.get(g.node).copied().unwrap_or(false)
+        {
+            return false;
+        }
+        let Some(p) = inst.nodes[g.node].probe.as_ref().filter(|p| p.enabled) else {
+            return false;
+        };
+        match p.mode {
+            1 => self.realtime_probes_on(t),
+            2 => g.custom.is_some(),
+            _ => false,
+        }
+    }
+}

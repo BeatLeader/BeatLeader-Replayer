@@ -1,9 +1,5 @@
-//! A live recording's light show as Player::prepare runs it: set up on its first frames, then moved onto the frames
-//! received (2 s ahead of the song time) by LightShow::extend_begin / extend_step / extend_finish: begun 0.75 s before
-//! the song time reaches the show's last frame, built one effect per drawn frame, swapped in once built or 0.25 s before
-//! that frame. At every drawn time (10 Hz) and at the end the show must equal the whole show. Also the cost of one whole
-//! extension at the end of the song.
-//! CPU only. `cargo test --release -p bsr-player --test live_lights -- --ignored --nocapture` (BSR_LIGHT_ONLY=<glb>-<category>,...)
+//! `cargo test --release -p bsr-player --test live_lights -- --ignored --nocapture`
+//! (BSR_LIGHT_ONLY=<glb>-<category>,...)
 
 use std::io::Read;
 use std::path::Path;
@@ -16,7 +12,6 @@ use bsr_game::{LightFrame, LightOptions, LightShow, ReplayTrack};
 const CATALOG: &str = r"D:\bsq-perf\pcref\webparity\catalog.json";
 const MAPS: &str = r"D:\bsq-perf\pcref\webparity\maps";
 
-/// The frames are equal: every rig value the page draws (Debug text: f32s print exactly).
 fn same(a: &LightFrame, b: &LightFrame) -> bool {
     format!("{a:?}") == format!("{b:?}")
 }
@@ -29,12 +24,13 @@ fn live_light_show_equals_whole() {
         return;
     };
     let catalog: serde_json::Value = serde_json::from_slice(&text).unwrap();
-    let only: Option<Vec<String>> = std::env::var("BSR_LIGHT_ONLY").ok().map(|s| s.split(',').map(str::to_string).collect());
+    let only: Option<Vec<String>> = std::env::var("BSR_LIGHT_ONLY")
+        .ok()
+        .map(|s| s.split(',').map(str::to_string).collect());
     let envs = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/envs");
     let mut failures = Vec::new();
     let (mut n, mut compared, mut jobs, mut held) = (0, 0usize, 0usize, 0usize);
     let mut costs: Vec<(f64, String)> = Vec::new();
-    // per replay: the slowest single step (one effect), begin and finish (ms); the jobs `must` cut short
     let mut steps: Vec<(f64, f64, f64, String)> = Vec::new();
     let mut forced = 0usize;
     for e in catalog.as_array().unwrap() {
@@ -43,28 +39,41 @@ fn live_light_show_equals_whole() {
         if only.as_ref().is_some_and(|o| !o.contains(&key)) {
             continue;
         }
-        let Ok(zip) = std::fs::read(Path::new(MAPS).join(format!("{}.zip", s("hash")))) else { continue };
-        let Ok(Some(map)) = MapFiles::from_entries(read_zip(&zip).unwrap()).load(&s("characteristic"), &s("difficulty")) else { continue };
-        let Ok(bsor) = std::fs::read(s("replayFile")) else { continue };
+        let Ok(zip) = std::fs::read(Path::new(MAPS).join(format!("{}.zip", s("hash")))) else {
+            continue;
+        };
+        let Ok(Some(map)) = MapFiles::from_entries(read_zip(&zip).unwrap())
+            .load(&s("characteristic"), &s("difficulty"))
+        else {
+            continue;
+        };
+        let Ok(bsor) = std::fs::read(s("replayFile")) else {
+            continue;
+        };
         let replay = bsr_format::bsor::decode(&bsor).unwrap();
-        let Ok(gz) = std::fs::read(envs.join(format!("{}.bsenv.gz", s("glb")))) else { continue };
+        let Ok(gz) = std::fs::read(envs.join(format!("{}.bsenv.gz", s("glb")))) else {
+            continue;
+        };
         let mut bytes = Vec::new();
-        flate2::read::GzDecoder::new(&gz[..]).read_to_end(&mut bytes).unwrap();
+        flate2::read::GzDecoder::new(&gz[..])
+            .read_to_end(&mut bytes)
+            .unwrap();
         let pack = bsr_pack::Pack::read(&bytes).expect("pack");
         let track = ReplayTrack::new(&replay);
         let times = &track.times;
         if times.len() < 100 {
             continue;
         }
-        let options = LightOptions { time_scale: track.time_scale, ..LightOptions::default() };
+        let options = LightOptions {
+            time_scale: track.time_scale,
+            ..LightOptions::default()
+        };
         let mut whole = LightShow::new(&map, &pack, times, &options);
         let end = *times.last().unwrap();
-        // the live session: the show on the frames of its first 2 s
         let first = times.partition_point(|&f| f <= times[0] + 2.0).max(2);
         let mut live = LightShow::new(&map, &pack, &times[..first], &options);
         let mut on = first;
         let mut job = None;
-        // the slowest begin, single step (one effect) and finish of this replay (ms)
         let mut step_max = (0.0f64, 0.0f64, 0.0f64);
         let (mut fa, mut fb) = (LightFrame::default(), LightFrame::default());
         let mut k = 0u32;
@@ -99,8 +108,6 @@ fn live_light_show_equals_whole() {
                     on = count;
                 }
             }
-            // the page holds the song 0.25 s before the newest frame (a gap in the recording's frames): it draws no time
-            // past that
             if t > times[received - 1] - 0.25 {
                 held += 1;
                 continue;
@@ -110,7 +117,11 @@ fn live_light_show_equals_whole() {
             compared += 1;
             if bad.is_none() && !same(&fa, &fb) {
                 let (da, db) = (format!("{fa:?}"), format!("{fb:?}"));
-                let at = da.bytes().zip(db.bytes()).position(|(x, y)| x != y).unwrap_or(da.len().min(db.len()));
+                let at = da
+                    .bytes()
+                    .zip(db.bytes())
+                    .position(|(x, y)| x != y)
+                    .unwrap_or(da.len().min(db.len()));
                 let from = at.saturating_sub(160);
                 let i = times.partition_point(|&f| f <= t);
                 eprintln!(
@@ -124,7 +135,6 @@ fn live_light_show_equals_whole() {
             }
         }
         steps.push((step_max.1, step_max.0, step_max.2, key.clone()));
-        // the end: every frame
         let c = Instant::now();
         live.extend_frames(times);
         costs.push((c.elapsed().as_secs_f64() * 1000.0, key.clone()));
@@ -135,10 +145,14 @@ fn live_light_show_equals_whole() {
             end_bad |= !same(&fa, &fb);
         }
         if let Some(t) = bad {
-            failures.push(format!("{key}: the live show differs from the whole one at {t:.1} s"));
+            failures.push(format!(
+                "{key}: the live show differs from the whole one at {t:.1} s"
+            ));
         }
         if end_bad {
-            failures.push(format!("{key}: the live show at its end differs from the whole one"));
+            failures.push(format!(
+                "{key}: the live show at its end differs from the whole one"
+            ));
         }
         n += 1;
     }
@@ -149,5 +163,10 @@ fn live_light_show_equals_whole() {
         "{n} replays, {compared} live frames compared ({held} held at the edge: not drawn), {jobs} sliced extensions; slowest whole extensions (ms): {:?}",
         &costs[..costs.len().min(8)]
     );
-    assert!(failures.is_empty(), "{} failures:\n{}", failures.len(), failures.join("\n"));
+    assert!(
+        failures.is_empty(),
+        "{} failures:\n{}",
+        failures.len(),
+        failures.join("\n")
+    );
 }

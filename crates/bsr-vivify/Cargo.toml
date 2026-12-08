@@ -1,6 +1,6 @@
 [package]
 name = "bsr-vivify"
-description = "Vivify map bundles: the pack format the viewer draws (pack.rs), and the converter that writes it: UnityFS / SerializedFile parsing with type trees, prefab / mesh / material / texture / shader / animation extraction, GLSL -> WGSL conversion"
+description = "Vivify map bundles: the pack format the viewer draws (pack), and the converter that writes it: UnityFS / SerializedFile parsing with type trees, prefab / mesh / material / texture / shader / animation extraction, GLSL -> WGSL conversion"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

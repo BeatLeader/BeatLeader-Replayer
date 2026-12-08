@@ -13,7 +13,7 @@ impl Player {
         self.core.set_hud(quads)
     }
 
-    /// bsr_game::hit_scores records (HIT_SCORE_RECORD floats each) whose event frame lies in [time - window, time], then the
+    /// bsr_game::scoring::hit_scores records (HIT_SCORE_RECORD floats each) whose event frame lies in [time - window, time], then the
     /// replay's time scale.
     pub fn hit_scores(&mut self, time: f32, window: f32) -> Vec<f32> {
         self.core.hit_scores(time, window)

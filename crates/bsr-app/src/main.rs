@@ -49,7 +49,7 @@ fn main() {
     applog::init();
     shell::install_panic_hook();
     // The app decodes Vivify's VideoPlayer clips, so the engine makes their RenderTextures (off by default natively).
-    bsr_engine::vivify_video::set_video_targets(true);
+    bsr_engine::vivify::video::set_video_targets(true);
     #[cfg(feature = "libm-math")]
     println!(
         "{}",

@@ -78,6 +78,14 @@ jobs:
       - name: Build site/src/app/pkg-tarf
         run: wasm-pack build crates/bsr-tarf-web --target web --out-dir ../../site/src/app/pkg-tarf --release
 
+      # the Worker's link preview card (site/src/lib/server/card.ts); SIMD draws it a third faster, and its own target
+      # dir keeps the flag from rebuilding the other packages
+      - name: Build site/src/lib/server/pkg-card
+        env:
+          RUSTFLAGS: -C target-feature=+simd128
+          CARGO_TARGET_DIR: target/card
+        run: wasm-pack build crates/bsr-card-web --target web --out-dir ../../site/src/lib/server/pkg-card --release
+
       # not game-derived: built here and deployed with the page
       - name: Build the classic environment pack
         run: cargo run --release -p bsr-classic

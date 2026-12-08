@@ -1,4 +1,4 @@
-//! An object (or every object of a class) in full: `--example readall -- <bundle> <path_id | class name> [depth]`.
+//! `--example readall -- <bundle> <path_id | class name> [depth]`.
 use bsr_vivify::{class, AssetBundle, Value};
 
 fn print(v: &Value, depth: usize, indent: usize, out: &mut String) {
@@ -49,7 +49,12 @@ fn main() {
         let v = ab.read((fi, o.path_id)).unwrap();
         let mut out = String::new();
         print(&v, depth, 0, &mut out);
-        println!("== {} {} {}", class::name(o.class_id), o.path_id, v.s("m_Name"));
+        println!(
+            "== {} {} {}",
+            class::name(o.class_id),
+            o.path_id,
+            v.string("m_Name")
+        );
         println!("{out}");
     }
 }

@@ -1,0 +1,396 @@
+use super::pipelines::shader_code;
+use super::update::paint_instance;
+use super::walls::sort_wall_cores;
+use super::*;
+
+#[test]
+fn wall_core_order() {
+    let tie = 1e-5;
+    let mut order = vec![
+        (0, Vec3::new(2.0, 0.0, 0.0), 5.0),
+        (1, Vec3::new(-1.0, 0.0, 0.0), 9.0),
+        (2, Vec3::new(1.0, 0.0, 0.0), 5.0 + 0.5e-5),
+        (3, Vec3::new(-3.0, 0.0, 0.0), 5.0),
+    ];
+    sort_wall_cores(&mut order, tie);
+    assert_eq!(
+        order.iter().map(|o| o.0).collect::<Vec<_>>(),
+        vec![1, 3, 2, 0]
+    );
+    // chains: every core 0.6 tie from the next, 2000 of them, x scrambled, a NaN among them
+    let mut chain: Vec<(u32, Vec3, f32)> = (0..2000u32)
+        .map(|k| {
+            (
+                k,
+                Vec3::new(((k * 7919) % 2000) as f32, 0.0, 0.0),
+                10.0 + k as f32 * 0.6e-5,
+            )
+        })
+        .collect();
+    chain[777].2 = f32::NAN;
+    sort_wall_cores(&mut chain, tie);
+    assert_eq!(chain.len(), 2000);
+    let mut seen: Vec<u32> = chain.iter().map(|o| o.0).collect();
+    seen.sort();
+    assert_eq!(seen, (0..2000).collect::<Vec<_>>());
+    let finite: Vec<f32> = chain
+        .iter()
+        .map(|o| o.2)
+        .filter(|d| d.is_finite())
+        .collect();
+    for w in finite.windows(2) {
+        assert!(w[0] >= w[1] - tie, "{} then {}", w[0], w[1]);
+    }
+}
+
+/// The device validates only when a pipeline is made.
+#[test]
+fn object_shaders_validate() {
+    for kind in ALL_KINDS {
+        let (src, defines, ..) = pipeline_desc(kind);
+        let code = shader_code(src, defines).unwrap();
+        let module = naga::front::wgsl::parse_str(&code)
+            .unwrap_or_else(|e| panic!("{kind:?}: {}", e.emit_to_string(&code)));
+        naga::valid::Validator::new(
+            naga::valid::ValidationFlags::all(),
+            naga::valid::Capabilities::all(),
+        )
+        .validate(&module)
+        .unwrap_or_else(|e| panic!("{kind:?}: {}", e.emit_to_string(&code)));
+    }
+}
+
+#[test]
+fn object_shaders_read_only_their_frame_bindings() {
+    let (objects, grab) = ObjectRenderer::layout_entries();
+    let mut sources: Vec<(String, String)> = ALL_KINDS
+        .iter()
+        .map(|&kind| {
+            let (src, defines, ..) = pipeline_desc(kind);
+            (format!("{kind:?}"), shader_code(src, defines).unwrap())
+        })
+        .collect();
+    for (name, own, defs) in [
+        (
+            "classic_note",
+            include_str!("../shaders/objects/classic_note.wgsl"),
+            &[][..],
+        ),
+        (
+            "classic_note debris",
+            include_str!("../shaders/objects/classic_note.wgsl"),
+            &["NOTE_DEBRIS"][..],
+        ),
+        (
+            "classic_wall",
+            include_str!("../shaders/objects/classic_wall.wgsl"),
+            &[][..],
+        ),
+    ] {
+        sources.push((name.to_string(), shader_code(own, defs).unwrap()));
+    }
+    let mut most_varyings = 0;
+    for (name, code) in sources {
+        for (stage, entry, locs, builtins) in crate::limits::inter_stage(&code) {
+            assert!(
+                locs + builtins <= wgpu::Limits::default().max_inter_stage_shader_variables,
+                "{name} {entry} ({stage:?}): {locs} locations + {builtins} built-ins"
+            );
+            most_varyings = most_varyings.max(locs + builtins);
+        }
+        for (_, entry, used) in crate::limits::used_bindings(&code) {
+            for (group, binding) in used {
+                let ok = match group {
+                    0 => FRAME_OBJECTS & (1 << binding) != 0,
+                    1 => objects.iter().any(|e| e.binding == binding),
+                    2 => grab.iter().any(|e| e.binding == binding),
+                    _ => false,
+                };
+                assert!(
+                    ok,
+                    "{name} {entry} reads group {group} binding {binding}, not in its layout"
+                );
+            }
+        }
+    }
+    println!("objects: most inter-stage variables {most_varyings}");
+}
+
+#[test]
+fn paint_slots() {
+    let mut paint = crate::viewer::HighlightPaint {
+        count: 2,
+        ..Default::default()
+    };
+    paint.stops[0] = [1.0, 0.5, 0.0];
+    paint.stops[1] = [0.0, 0.0, 1.0];
+    let slot = paint_instance(&paint);
+    assert_eq!(slot.p[0], [1.0, 0.5, 0.0, 1.0]);
+    assert_eq!(slot.p[1], [0.0, 0.0, 1.0, 1.0]);
+    assert_eq!(slot.p[2], [0.0; 4]);
+    assert_eq!(slot.p[8][0], 2.0);
+    paint.count = 12;
+    assert_eq!(
+        paint_instance(&paint).p[8][0],
+        crate::viewer::MAX_STOPS as f32
+    );
+}
+
+/// A v3 level at 120 BPM, every object at beat 8: an A arrow, a B dot, an A chain (head and
+/// three links to beat 8.5) and a bomb; the stand-in replay cuts every note perfectly.
+fn cut_level() -> (bsr_game::Level, Vec<bsr_format::bsor::NoteEvent>) {
+    let beatmap = r#"{"version":"3.3.0",
+        "colorNotes":[{"b":8,"x":1,"y":0,"c":0,"d":1},{"b":8,"x":2,"y":0,"c":1,"d":8},{"b":8,"x":3,"y":2,"c":0,"d":1}],
+        "bombNotes":[{"b":8,"x":0,"y":0}],"obstacles":[],"sliders":[],
+        "burstSliders":[{"b":8,"x":3,"y":2,"c":0,"d":1,"tb":8.5,"tx":3,"ty":0,"sc":4,"s":1}],
+        "basicBeatmapEvents":[]}"#;
+    let info = r#"{"_version":"2.0.0","_songName":"t","_songSubName":"","_songAuthorName":"","_levelAuthorName":"","_beatsPerMinute":120,
+        "_songTimeOffset":0,"_shuffle":0,"_shufflePeriod":0.5,"_previewStartTime":0,"_previewDuration":10,"_songFilename":"song.egg",
+        "_coverImageFilename":"cover.jpg","_environmentName":"DefaultEnvironment","_difficultyBeatmapSets":[{"_beatmapCharacteristicName":"Standard",
+        "_difficultyBeatmaps":[{"_difficulty":"Expert","_difficultyRank":7,"_beatmapFilename":"Expert.dat","_noteJumpMovementSpeed":16,
+        "_noteJumpStartBeatOffset":0}]}]}"#;
+    let entry = |name: &str, data: &str| bsr_format::zip::ZipEntry {
+        name: name.into(),
+        data: data.as_bytes().to_vec(),
+        crc_ok: true,
+    };
+    let files = bsr_format::package::MapFiles::from_entries(vec![
+        entry("Info.dat", info),
+        entry("Expert.dat", beatmap),
+    ]);
+    let map = files.load("Standard", "Expert").unwrap().unwrap();
+    let mut replay = bsr_game::replay::preview::replay(&map, "Standard");
+    let mut level = bsr_game::Level::new(
+        &map,
+        &replay,
+        &bsr_game::Options {
+            preview: true,
+            ..Default::default()
+        },
+    );
+    replay.notes = bsr_game::replay::preview::cut_events(&level, false);
+    level.rematch(&replay);
+    (level, replay.notes)
+}
+
+fn first(level: &bsr_game::Level, gameplay: GameplayType) -> u32 {
+    level
+        .notes
+        .iter()
+        .position(|n| n.gameplay == gameplay)
+        .unwrap() as u32
+}
+
+#[test]
+fn ext_note_dissolve_is_the_draws() {
+    let (level, _) = cut_level();
+    let colors = ObjectColors::default();
+    let state = |note: u32, dissolve: f32| {
+        let def = &level.notes[note as usize];
+        bsr_game::NoteState {
+            note,
+            gameplay: def.gameplay,
+            color: def.color,
+            cut_direction: def.cut_direction,
+            visible: true,
+            dissolve,
+            arrow_alpha: 0.75,
+            ..Default::default()
+        }
+    };
+    for fixed in [None, Some(0.3)] {
+        for gameplay in [
+            GameplayType::Normal,
+            GameplayType::BurstSliderHead,
+            GameplayType::BurstSliderElement,
+            GameplayType::Bomb,
+        ] {
+            let n = state(first(&level, gameplay), 0.25);
+            let (cube, arrow) = note_cutouts(&n, fixed);
+            assert_eq!(cube, {
+                let mut c = cutout_offset(n.note * 4, fixed);
+                c[3] = 0.75;
+                c
+            });
+            let e = ext_note(&level, &n, &colors, [BOMB_SIMPLE_COLOR; 3], None, fixed);
+            assert_eq!(
+                (e.body_cutout, e.body_noise),
+                (0.75, [cube[0], cube[1], cube[2]]),
+                "{gameplay:?}"
+            );
+            if matches!(
+                gameplay,
+                GameplayType::BurstSliderElement | GameplayType::Bomb
+            ) {
+                assert_eq!(
+                    (e.arrow_cutout, e.arrow_noise),
+                    (0.0, [0.0; 3]),
+                    "{gameplay:?}"
+                );
+            } else {
+                assert_eq!(arrow, {
+                    let mut a = cutout_offset(n.note * 4 + 1, fixed);
+                    a[3] = 0.25;
+                    a
+                });
+                assert_eq!(
+                    (e.arrow_cutout, e.arrow_noise),
+                    (0.25, [arrow[0], arrow[1], arrow[2]]),
+                    "{gameplay:?}"
+                );
+            }
+        }
+    }
+    // Noodle's elastic easings overshoot: the module clamps
+    let n = state(first(&level, GameplayType::Normal), 1.5);
+    assert_eq!(
+        ext_note(&level, &n, &colors, [BOMB_SIMPLE_COLOR; 3], None, None).body_cutout,
+        -0.5
+    );
+    let e = ext_note(&level, &n, &colors, [BOMB_SIMPLE_COLOR; 3], None, Some(0.3));
+    assert_eq!(e.body_noise, e.arrow_noise);
+    let k = Mat4::from_scale(Vec3::splat(1.5));
+    let scaled = ext_note(&level, &n, &colors, [BOMB_SIMPLE_COLOR; 3], Some(k), None);
+    assert_eq!(&scaled.world[..3], &(n.world * k).x_axis.to_array()[..3]);
+}
+
+#[test]
+fn ext_debris_rows_are_the_drawn_halves() {
+    use bsr_ext::{note_flag, note_kind};
+    let (level, events) = cut_level();
+    let spawner = NoteDebrisSpawner::new(&level, &events, None);
+    let colors = ObjectColors::default();
+    let mut states = Vec::new();
+    spawner.frame(4.3, &mut states);
+    let kinds = |s: &[DebrisState], g: GameplayType| s.iter().filter(|s| s.gameplay == g).count();
+    assert_eq!(
+        (
+            kinds(&states, GameplayType::Normal),
+            kinds(&states, GameplayType::BurstSliderHead),
+            kinds(&states, GameplayType::BurstSliderElement)
+        ),
+        (4, 2, 6)
+    );
+    let rows = ext_debris_rows(&level, &states, &colors, None, 0, true);
+    assert_eq!(rows.len(), states.len());
+    let mut ids: Vec<u32> = rows.iter().map(|r| r.note.id).collect();
+    ids.sort();
+    ids.dedup();
+    assert_eq!(ids.len(), rows.len());
+    let last_link = level.chains[0].links.last().copied().unwrap();
+    for (s, r) in states.iter().zip(&rows) {
+        let def = &level.notes[s.note as usize];
+        let n = &r.note;
+        assert_eq!(n.id, s.note * 2 + u32::from(s.half));
+        let kind = match s.gameplay {
+            GameplayType::Normal => note_kind::NOTE,
+            GameplayType::BurstSliderHead => note_kind::CHAIN_HEAD,
+            _ => note_kind::CHAIN_LINK,
+        };
+        assert_eq!(
+            (n.kind, n.color),
+            (
+                kind,
+                u8::from(def.color == bsr_format::beatmap::ColorType::B)
+            )
+        );
+        assert_eq!(
+            n.flags & note_flag::DOT != 0,
+            bsr_game::objects::notes::drawn_cut_direction(&level, def) == 8
+        );
+        assert_eq!(n.flags & note_flag::LAST_LINK != 0, s.note == last_link);
+        assert_eq!(n.flags & (note_flag::FAKE | note_flag::HIDDEN), 0);
+        assert_eq!(
+            (n.lane, n.row, n.hit_time),
+            (def.line_index, def.line_layer, def.time)
+        );
+        let w = s.world;
+        assert_eq!(&n.world[9..], &w.w_axis.to_array()[..3]);
+        assert_eq!(&n.world[..3], &w.x_axis.to_array()[..3]);
+        assert_eq!(n.rgba, linear(colors.for_type(s.color as i32)));
+        assert_eq!((n.body_cutout, n.arrow_cutout), (s.cutout, s.cutout));
+        assert_eq!(
+            (n.body_noise, n.arrow_noise),
+            (s.cutout_offset.to_array(), s.cutout_offset.to_array())
+        );
+        assert_eq!(r.cut_plane, s.cut_plane.to_array());
+    }
+    assert!(
+        rows.iter().any(|r| r.note.flags & note_flag::DOT != 0)
+            && rows
+                .iter()
+                .any(|r| r.note.flags & note_flag::LAST_LINK != 0)
+    );
+    let k = Mat4::from_scale(Vec3::splat(1.5));
+    let scaled = ext_debris_rows(&level, &states, &colors, Some(k), 0, true);
+    let w = states[0].world * k;
+    assert_eq!(&scaled[0].note.world[..3], &w.x_axis.to_array()[..3]);
+    assert_eq!(scaled[0].cut_plane, rows[0].cut_plane);
+    let mut later = Vec::new();
+    spawner.frame(4.35, &mut later);
+    let later_ids: Vec<u32> = ext_debris_rows(&level, &later, &colors, None, 0, true)
+        .iter()
+        .map(|r| r.note.id)
+        .collect();
+    assert_eq!(
+        later_ids,
+        rows.iter().map(|r| r.note.id).collect::<Vec<_>>()
+    );
+    spawner.frame(5.9, &mut later);
+    spawner.frame(4.3, &mut later);
+    assert_eq!(
+        ext_debris_rows(&level, &later, &colors, None, 0, true),
+        rows
+    );
+    assert!(ext_debris_rows(&level, &states, &colors, None, 0, false).is_empty());
+    let notes_hidden = ext_debris_rows(&level, &states, &colors, None, hidden::NOTES, true);
+    assert_eq!(notes_hidden.len(), 8);
+    assert!(notes_hidden.iter().all(|r| r.note.kind != note_kind::NOTE));
+    let chains_hidden = ext_debris_rows(&level, &states, &colors, None, hidden::CHAINS, true);
+    assert_eq!(chains_hidden.len(), 4);
+    assert!(chains_hidden.iter().all(|r| r.note.kind == note_kind::NOTE));
+}
+
+#[test]
+fn ext_debris_hide_bits() {
+    use bsr_ext::vanilla_debris as v;
+    use bsr_format::beatmap::ColorType;
+    let half = |gameplay, color| DebrisState {
+        note: 0,
+        half: 0,
+        gameplay,
+        color,
+        chroma_color: None,
+        world: Mat4::IDENTITY,
+        cut_plane: Vec4::ZERO,
+        cutout: 0.0,
+        cutout_offset: Vec3::ZERO,
+        cut_point: Vec3::ZERO,
+        cut_normal: Vec3::ZERO,
+    };
+    let hide = bsr_ext::HideVanilla {
+        debris: [v::NOTE, v::CHAIN_HEAD | v::CHAIN_LINK],
+        ..Default::default()
+    };
+    let hidden = |g, c| ext_hides_debris(&hide, &half(g, c));
+    assert!(hidden(GameplayType::Normal, ColorType::A));
+    assert!(
+        !hidden(GameplayType::BurstSliderHead, ColorType::A)
+            && !hidden(GameplayType::BurstSliderElement, ColorType::A)
+    );
+    assert!(!hidden(GameplayType::Normal, ColorType::B));
+    assert!(
+        hidden(GameplayType::BurstSliderHead, ColorType::B)
+            && hidden(GameplayType::BurstSliderElement, ColorType::B)
+    );
+    assert!(!hidden(GameplayType::Normal, ColorType::None));
+    let notes = bsr_ext::HideVanilla {
+        notes: [u16::MAX; 2],
+        bomb: true,
+        ..Default::default()
+    };
+    assert!(!ext_hides_debris(
+        &notes,
+        &half(GameplayType::Normal, ColorType::A)
+    ));
+}

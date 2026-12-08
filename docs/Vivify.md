@@ -255,7 +255,7 @@ Unity's `unity_DeltaTime` 0.0001 (the game's dump at timeScale 0). Section 36; l
 Status 2026-11-30 (Vivify worker 28, the user's playlist 106443 reports): meshes stored with Unity's Mesh Compression
 (m_CompressedMesh's packed bit vectors) are decoded, and a draw whose submesh lies past its mesh's index data is dropped
 (logged once per mesh) instead of making WebGPU reject the frame's whole command buffer: Light and One of These
-Mornings were black (natively bsr-shot panicked). Texture2DArrays convert (pack VERSION 17, `TextureT::layers`): Fall
+Mornings were black (natively bsr-shot panicked). Texture2DArrays convert (pack VERSION 17, `Texture::layers`): Fall
 Away's MSDF text drew white squares from the default array. VideoPlayers in MaterialOverride mode play into their
 renderer's texture property (Heartbeat's Winamp screens, RSIH's TVs were white); a CustomRenderTexture without an update
 material is a RenderTexture (Fall Away's room TV); DXBC `bfi` (Fall Away's Poiyomi Toon programs). Left: RSIH's
@@ -540,8 +540,8 @@ convert in the browser). The engine side is the same for all three: a converted-
   the Shader object (platform blobs, subprograms, variants for 2019.4 and 2021.3 parsed forms), GLES3 -> WGSL with
   reflection, the scene builder (`VivifyAssets::build`), examples (dump, shaders, convert, prefabs, scene, dxbc_ops),
   tests.
-- `crates/bsr-game/src/vivify.rs`: the events, seek-pure (prefab lifetimes, property values, active Blits), unit tests.
-- `crates/bsr-engine/src/vivify.rs` (feature `vivify`; `vivify_off.rs` without): GPU upload, the material renderer, the
+- `crates/bsr-game/src/vivify/`: the events, seek-pure (prefab lifetimes, property values, active Blits), unit tests.
+- `crates/bsr-engine/src/vivify/` (feature `vivify`; `vivify_off.rs` without): GPU upload, the material renderer, the
   Blit chain, `attach` (a session's Vivify from the map zip); renderer.rs hooks (prepare, the queue segments, the
   post chain). bsr-native renders Vivify; the web build with `-- --features vivify`.
 - Screenshots and numbers: Progress.md "Vivify 1".
@@ -558,10 +558,10 @@ convert in the browser). The engine side is the same for all three: a converted-
   coefficients). Stored packs would be the same bytes (`<crc>.bsviv`, gzip on the CDN).
 - `crates/bsr-vivify-web` (cdylib): `convert(windows, android?, request JSON) -> pack`; built with
   `wasm-pack build crates/bsr-vivify-web --target web --out-dir ../../site/src/app/pkg-vivify --release`.
-- `crates/bsr-engine/src/vivify.rs` (always compiled): `request(map)` (the show + the converter's request, None
+- `crates/bsr-engine/src/vivify/` (always compiled): `request(map)` (the show + the converter's request, None
   without the requirement), `VivifyLoad` (sliced setup), `VivifyRenderer` (draws, Animators, Blits);
   `convert_map` / `attach` under feature `vivify` (bsr-shot / bsr-native convert in-process). vivify_off.rs is no
-  longer compiled (left in the tree: no deletion this round).
+  longer compiled (since removed).
 - bsr-web: `vivify_request()`, `vivify_begin(pack)`, `vivify_step(ms)` (0 / 1 waiting for compiles / 2 done),
   `vivify_report()`; the feature `vivify` is gone (the renderer is always in).
 - web: vivify.js (bundles: map files, CustomLevels folder, mirror, repository by CRC, BeatSaver zip; the worker; the
@@ -591,12 +591,12 @@ convert in the browser). The engine side is the same for all three: a converted-
   (Flat) gives the ambient probe's constant term (unity_SHAr/g/b.w = linear ambientSkyColor; ambientIntensity is the
   skybox source's multiplier, not applied to Flat), unity_AmbientSky / Equator / Ground the linear colors. Before any
   event the ambient stays 0 (Beat Saber's own RenderSettings are not known here).
-- **Particles**: the converter writes each ParticleSystem as bsr-particles' tag (bsr-vivify psys.rs: the environment
-  exporter's `extras.psys` form) with its renderer's material and meshes (NodeT.particle); the engine builds one
+- **Particles**: the converter writes each ParticleSystem as bsr-particles' tag (bsr-vivify assets/particles.rs: the environment
+  exporter's `extras.psys` form) with its renderer's material and meshes (Node.particle); the engine builds one
   bsr_particles::ParticleScene per instance, runs each drawn system at `song time - activation` through the scene's
   control-time entry (ParticleSystemSyncController's song-synced speed), expands the records into the pack's vertex
   layout (world space; unity_ObjectToWorld = identity) as custom_particles.wgsl does (Vivify 4: a compute pass,
-  bsr-engine vivify_particles.rs, from the uploaded records), and draws them with the material's passes.
+  bsr-engine vivify/particles/, from the uploaded records), and draws them with the material's passes.
 
 ## 13. DXBC programs and the frame cost (Vivify 4)
 
@@ -635,7 +635,7 @@ convert in the browser). The engine side is the same for all three: a converted-
   UnityPerCamera, UnityPerFrame, UnityLighting ...) are one shared region filled once per frame. Property events are
   looked up per (target, property) through `VivifyShow::writers` / `value_in` (newest first, bounded by the longest
   duration). Pipelines are resolved per draw once (consecutive draws skip re-setting the pipeline and geometry).
-- **Particles**: vivify_particles.rs uploads the frame's records (64 bytes per particle, sorted by distance on the
+- **Particles**: vivify/particles/ uploads the frame's records (64 bytes per particle, sorted by distance on the
   CPU where the renderer sorts) and a compute pass writes the vertices and indices the material passes draw; its
   pipelines are primed with the load's (async_pipelines.rs now wraps createComputePipeline too).
 - **Undrawable prefabs**: an AssignObjectPrefab prefab whose renderers' materials have no converted pass is left out
@@ -664,7 +664,7 @@ convert in the browser). The engine side is the same for all three: a converted-
   one (0 at the start) and CutoutAnimateEffect.Start, so with Noodle an object whose cutout stays 0 never gets
   `_Cutout` / `_CutoutTexOffset` into its MaterialPropertyBlock and the prefab material's own values apply (43a1f's
   glass notes). The engine leaves both out in that case (`ObjectSkins::cutout_unset`).
-- **SkinnedMeshRenderers** (vivify_skin.rs; pack `RendererT.skinned` / `MeshT.skin`, Vivify 6): bone i's matrix
+- **SkinnedMeshRenderers** (vivify/skinning.rs; pack `Renderer.skinned` / `Mesh.skin`, Vivify 6): bone i's matrix
   `W(root)⁻¹ · W(bones[i]) · bind[i]` from the animated node tree, linear blend skinning of the mesh's 4 influences in
   one compute pass per frame into a shared vertex buffer (a binary search over the frame's slots), drawn with
   object-to-world = `W(root)`. Humanoid (muscle) clips are not evaluated: their bones stay in the bind pose (47172).
@@ -715,7 +715,7 @@ convert in the browser). The engine side is the same for all three: a converted-
   switch (pack::activation), as Vivify song-syncs only the systems active at the spawn; open: the probe dump of
   p6-viv-512ea-late has End/Lines and End/Debris (curves on their own nodes) still running across their switch while
   End/SkyboxIntro's system (curve on its parent) restarted, as the rule says. TrailModule (bsr-particles trail.rs,
-  opt-in set_trails; vivify_particles.rs mode 6): a PerParticle trail is the particle's own path (Sim::state at 13
+  opt-in set_trails; vivify/particles/ mode 6): a PerParticle trail is the particle's own path (Sim::state at 13
   evenly spaced earlier ages over the trail's lifetime), widthOverTrail x size, Color32 x colorOverTrail x
   colorOverLifetime, textureMode; Ribbon mode through the particles newest first; camera-facing strips, clockwise in
   Unity's left-handed world; drawn with the renderer's second material. Custom vertex streams (opt-in set_stream_data:
@@ -724,11 +724,11 @@ convert in the browser). The engine side is the same for all three: a converted-
   stand-ins, Custom / Noise / rotation-speed streams 0 (none in the corpus). Safety: the cap-resolved schedule lists at
   most maxParticles of one burst instant (exact: the cap rejects the rest; 4968d's 999 999-particle bursts), and
   SCHEDULE_LIMIT / WINDOW_LIMIT bound what one system may list (the system then draws nothing; logged once).
-- **RenderTextures** (TextureT::render_target: {color_format, depth_bits, samples} with the asset's size, filter, wrap,
+- **RenderTextures** (Texture::render_target: {color_format, depth_bits, samples} with the asset's size, filter, wrap,
   sRGB): one GPU texture per asset in the engine's texture list, usable as a render attachment (+ a Depth24PlusStencil8
   buffer when the asset has depth) for the cameras to come, sampled by materials like any texture; it starts
   transparent black.
-- **VideoPlayer** (PackTables::videos, NodeT::video; bsr-engine vivify_video.rs): the clip's bytes (the bundle's
+- **VideoPlayer** (PackTables::videos, Node::video; bsr-engine vivify_video.rs): the clip's bytes (the bundle's
   `.resource` stream: decoding the bundle to its end only for a map whose events show a video, 43a4a +1.9-2.3 s in the
   page's worker) ride in the pack. Vivify's VideoPlayerSyncController plays a playOnAwake player at `songTime -
   startTime` at the song's rate (resync past 0.2 s); vivify_video::frames lists per frame which clip shows in which
@@ -821,13 +821,13 @@ convert in the browser). The engine side is the same for all three: a converted-
 
 ## 17. Animator state machines, humanoid clips, particles, load time (Vivify 8)
 
-- **State machines** (bsr_vivify::animator, always compiled; pack `ControllerT::params`, `StateT::transitions /
-  speed_param`, `LayerT::any_state`, `TransitionT`, `CondT`, `ParamT`): the converter (anim.rs) reads each controller's
+- **State machines** (bsr_vivify::animator, always compiled; pack `AnimatorController::params`, `AnimatorState::transitions /
+  speed_param`, `AnimatorLayer::any_state`, `AnimatorTransition`, `AnimatorCondition`, `AnimatorParameter`): the converter (anim.rs) reads each controller's
   parameters (m_Values: name hash = CRC-32 of the name, type 1 Float / 3 Int / 4 Bool / 9 Trigger, the default from
   m_DefaultValues), every state's and the Any State's transitions (destination, duration, offset, exit time,
   has-exit-time, fixed duration, interruption source, can-transition-to-self, conditions) with the exit / entry
   selector states (ids from 30000) followed to the state they enter, and each state's speed parameter. The engine plans
-  each Animator once per instance (`Plan::new`, vivify_anim.rs `plan_animators`): an event-driven simulation over the
+  each Animator once per instance (`Plan::new`, vivify/anim/ `plan_animators`): an event-driven simulation over the
   instance's life (parameter writes, exact exit-time crossings, fade ends) into segments; per frame `Plan::motions` is a
   binary search. Rules (Unity's manual: transitions, exit time, any state, parameters; what the corpus uses): a layer
   starts in its default state at normalized time 0; a state advances by `dt x speed x its speed parameter / clip
@@ -850,7 +850,7 @@ convert in the browser). The engine side is the same for all three: a converted-
   (`AnimTarget::Particle`: 43a4b's dan_p `ForceModule.x / y / z.scalar`, 43999's smoke `EmissionModule.rateOverTime
   .scalar`). The rate curve becomes the system's emission gate (sampled every 1/30 s over the instance's life, mixed
   with the system's own rate during a fade; on while at least half its own rate); force curves are not applied.
-- **Humanoid clips** (bsr_vivify::humanoid, always compiled; pack `AvatarT`, `HumanNodeT`, `AxesT`, `AnimTarget::Human`):
+- **Humanoid clips** (bsr_vivify::humanoid, always compiled; pack `Avatar`, `AvatarNode`, `MuscleAxes`, `AnimTarget::Human`):
   a humanoid clip's bindings are class 95 / customType 8, attribute = the index in the human layout (7-9 RootT, 10-13
   RootQ, 14-41 the IK goals, 42-136 the 95 muscles in HumanTrait.MuscleName's order). The Avatar (m_Avatar.m_Human)
   gives the human skeleton (its nodes' binding path hashes, parents, axes and default-pose locals), the 25 body bones in
@@ -865,7 +865,7 @@ convert in the browser). The engine side is the same for all three: a converted-
   mapped bones only).
 - **Particles** (bsr-particles, every new path opt-in; the environments' systems unchanged):
   - a pose history (`ParticleScene::frame_history`, `History`): the engine evaluates a node's world pose at an earlier
-    song time (vivify_anim.rs `node_world_at`: the instance's Animators at that time; the root under its current
+    song time (vivify/anim/ `node_world_at`: the instance's Animators at that time; the root under its current
     parent / track pose; only nodes an Animator moves), cached on a 1/120 s grid. World-simulation-space particles are
     placed by their system's frame at their birth; worldSpace trails of a Local-space system by the frame of each
     vertex's time; a TrailModule with dieWithParticles off keeps a dead particle's trail until it expires
@@ -937,8 +937,8 @@ convert in the browser). The engine side is the same for all three: a converted-
   every pipeline is made at the first frame showing it (bsr-shot / bsr-native `--vivify-prime-all`: all during the load,
   the old behaviour, for frame-cost runs). Held frames, `?t=` loads and the shot tools draw complete frames (the load's
   gate is the frame they show; a later time takes the synchronous path).
-- **Prefab cameras** (pack VERSION 5: `NodeT::camera` = `CameraT` {enabled, target RenderTexture, clear flags,
-  background, culling mask, orthographic / size, field of view, near / far, depth, viewport rect}, `NodeT::layer`; scene.rs
+- **Prefab cameras** (pack VERSION 5: `Node::camera` = `Camera` {enabled, target RenderTexture, clear flags,
+  background, culling mask, orthographic / size, field of view, near / far, depth, viewport rect}, `Node::layer`; scene.rs
   `camera`). Each frame, before the main pass, every enabled Camera with a RenderTexture target on an active node of an
   active instance renders, in Camera.depth order, into its texture: the view of its node (position and rotation), its
   projection over the viewport rect, its clear flags (Skybox / SolidColor clear to the linear background colour, Depth
@@ -954,7 +954,7 @@ convert in the browser). The engine side is the same for all three: a converted-
   off within 0.5 s of its spawn: a photo the memory panel shows from beat 262. When a material reads a camera's texture
   at `t` (a Texture event's value, an instance's own slot) and the camera does not render then, the host draws the frame
   of the camera's last active moment first (its active spans: the node's activity every 1/60 s for 2 s after the spawn,
-  every 1/4 s after, changes found to 1/120 s; made once per camera on first need; vivify_anim.rs `node_active_at`).
+  every 1/4 s after, changes found to 1/120 s; made once per camera on first need; vivify/anim/ `node_active_at`).
 - **The game's lighting state** (game data, not guesses): the active scene of a standard level is GameCore (BGLib.AppFlow
   GameScenesManager activates the last presented scene; StandardLevelScenesTransitionSetupDataSO presents the
   environment, StandardGameplay, GameCore). GameCore's RenderSettings (maincore scene bundle, examples/rendersettings.rs):
@@ -1002,7 +1002,7 @@ convert in the browser). The engine side is the same for all three: a converted-
   is a 256-entry table. Each is exact except the closed form (f64 instead of the table's f32 accumulation: 1e-4 of the
   radius after 8192 steps).
 - **Mesh shapes** (ShapeModule type 6; 4968d's Arrows): the converter writes the shape's mesh into the tag (`mesh`:
-  positions, normals, triangle-list submeshes' triangles; psys.rs `shape_mesh`), bsr-particles emits from a random vertex
+  positions, normals, triangle-list submeshes' triangles; assets/particles.rs `shape_mesh`), bsr-particles emits from a random vertex
   (Vertex placement), a random edge of an area-picked triangle (Edge) or an area-uniform point of one (Triangle), along
   the (interpolated) normal plus m_MeshNormalOffset, through the shape's transform (the hash's draws; Unity's spawn
   order modes are not modelled).
@@ -1015,7 +1015,7 @@ convert in the browser). The engine side is the same for all three: a converted-
 
 ## 20. Reflection probes, mirrored renderers, the geometry pre-pass, variant picks (Vivify 11)
 
-- **Reflection probes** (pack VERSION 6: `NodeT::probe` / `ProbeT`, class 215): a Realtime probe renders, while live
+- **Reflection probes** (pack VERSION 6: `Node::probe` / `ReflectionProbe`, class 215): a Realtime probe renders, while live
   (QualitySettings.realtimeReflectionProbes on: the game's own "Default" quality has it off, maps turn it on), six
   90-degree faces of the Vivify draws in its culling mask into an HDR (Rgba16Float) or 8-bit cube (EveryFrame each frame,
   OnAwake once), one submission, per (draw, face) own uniform regions; a Skybox clear with a RenderSettings.skybox
@@ -1025,7 +1025,7 @@ convert in the browser). The engine side is the same for all three: a converted-
 - **Negative scale**: an odd-negative-determinant object matrix reverses the winding (the pipeline key's mirror bit).
 - **Uniform values**: `unity_OcclusionMaskSelector` (1, 0, 0, 0) (the realtime light's baked-occlusion term),
   `<texture>_HDR` (1, 1, 0, 0) for plain textures.
-- **Geometry programs** (pack VERSION 7): a compute pre-pass per draw (`Program::compute`, `GeometryT`): one invocation
+- **Geometry programs** (pack VERSION 7): a compute pre-pass per draw (`Program::compute`, `GeometryProgram`): one invocation
   per input primitive (points, lines or triangles) runs the vertex program and the geometry program once and records the
   emits; the draw's vertex module reads the record of its output vertex. The main pass's pre-pass is the frame
   encoder's first pass (renderer.rs hook `encode_geometry`), cameras and probe faces run their own. Record memory per
@@ -1040,8 +1040,8 @@ convert in the browser). The engine side is the same for all three: a converted-
 
 ## 21. Directional shadows, Vivify-controlled settings, ForwardAdd, Trilight (Vivify 12)
 
-- **Directional shadows** (pack VERSION 8: LightT shadow settings, RendererT cast / receive; bsr-engine
-  vivify_shadows.rs). The game's quality level ("Default") has hard shadows, High, Stable Fit, one cascade, 30 m, near
+- **Directional shadows** (pack VERSION 8: Light shadow settings, Renderer cast / receive; bsr-engine
+  vivify/shadows/). The game's quality level ("Default") has hard shadows, High, Stable Fit, one cascade, 30 m, near
   plane offset 1, two-cascade split 0.4582; maps raise them by SetRenderingSettings (now modelled). From the 1.44.1
   UnityPlayer.dll (public PDB): the map size `NextPowerOfTwo(int(max(w, h) x 3.8)) >> (3 - shadowResolution)`, at most
   4096 (a custom resolution: its power of two); the atlas: 1 cascade one tile, 2 side by side (size x size/2), 4 a 2 x 2
@@ -1112,7 +1112,7 @@ convert in the browser). The engine side is the same for all three: a converted-
 
 ## 23. Tessellation, the VertexLit camera path (Vivify 14)
 
-- **Tessellation** (pack VERSION 10: `GeometryT::tess`; bsr-vivify tess.rs, dxbc/tess.rs): a program with hull + domain
+- **Tessellation** (pack VERSION 10: `GeometryProgram::tess`; bsr-vivify tess.rs, dxbc/tess.rs): a program with hull + domain
   (+ geometry) programs runs as a compute pre-pass with three entry points per draw: `count` (per patch: the vertex
   program on its control points pulled from the mesh, the hull's control-point phase per output control point, or the
   control points passed through, its fork / join phases per instance into the patch constants, the factors read by
@@ -1139,7 +1139,7 @@ convert in the browser). The engine side is the same for all three: a converted-
   labels (the page's priming shim matches compiles by label).
 - **Cost / memory**: 43a4b t47 +2.5-3 ms native (51 field draws, 518 000 blades), t250 +4 ms for an off-screen
   41 088-patch field (170 MB of records); 43a25 +0.5-1 ms. Open: a draw-time evaluation (no records) or a per-patch cull.
-- **VertexLit cameras** (pack VERSION 11: `MaterialEntry::vertex_lit`, `CameraT::rendering_path`): Unity's legacy
+- **VertexLit cameras** (pack VERSION 11: `MaterialEntry::vertex_lit`, `Camera::rendering_path`): Unity's legacy
   VertexLit rendering path draws a material's LightMode "Vertex" passes (and the passes without a LightMode); the
   converter keeps the "Vertex" passes apart, a prefab camera with m_RenderingPath 0 draws only them, every other pass
   never does. 43a5d's AreaLit "LightMeshCam" (layer 1 into the 32 x 32 "LightMesh", GraphicsFormat 52 drawn as
@@ -1166,7 +1166,7 @@ convert in the browser). The engine side is the same for all three: a converted-
   with `_CustomColors`), stencil Equal 1 with DecrementSaturate on pass and fail, so the n-th primitive lands in row
   n - 1. AreaLit/Standard sums the rows up to the first empty one. bsr-shot `--vivify-dump-rt <name>` prints a
   RenderTexture's texels, means and stencil.
-- **Particles in side views** (vivify_particles.rs `run_view`): the frame's records expanded again for an orthographic
+- **Particles in side views** (vivify/particles/expander.rs `run_view`): the frame's records expanded again for an orthographic
   side view (its axes; its eye for By Distance sorting, Facing and Stretched; the view's width for the size clamp) into
   the same buffers, submitted after the main pass's and before the view's; nothing runs without a side view.
 - **Built-in particle meshes**: a ParticleSystemRenderer's Mesh-mode mesh in "unity default resources" (Quad, Cube ...)
@@ -1311,7 +1311,7 @@ convert in the browser). The engine side is the same for all three: a converted-
   simulation (q)); dv = -g x multiplier x dt x 30 x (d < start + gravityFocus (end - start) ? -dir : dir), into the
   stored velocity. The direction, rotation, drag and vector-field terms follow in the same function (not ported: none
   of the survey's 9 fields sets them; field.rs names them in the log).
-- **The port**: NodeT::force_field (pack VERSION 13) and the influenceList as node indices; bsr-particles steps the
+- **The port**: Node::force_field (pack VERSION 13) and the influenceList as node indices; bsr-particles steps the
   fields' velocity in the orbit table (6 floats per step) in the game's order; ParticleScene::set_force_fields gives each
   ExternalForcesModule its fields every frame (LayerMask by the field node's layer, List by its node in the same prefab
   instance, LayerMaskAndList either); a changed set restarts the step tables, a moving field does not.
@@ -1370,7 +1370,7 @@ convert in the browser). The engine side is the same for all three: a converted-
   t = |d . Z|, Y and Z the child's localToWorld columns as they are (scaled: 43999's StarCrash at scale 0.2 leans its up
   to Z), the identity for a velocity under 1e-5. Evidence: the 11 StarCrash sparkles that fell through the icosphere all
   left along +z (c15-viv-43999-butterflies, 140 s).
-- **The port**: pack VERSION 14 (`NodeT::colliders`: MeshCollider positions / triangles per mesh, built-in meshes by
+- **The port**: pack VERSION 14 (`Node::colliders`: MeshCollider positions / triangles per mesh, built-in meshes by
   path id, boxes, spheres, capsules; the CollisionModule tag's `planes` as node indices). bsr-particles collide.rs:
   `CollisionWorld` (the frame's colliders in world space under one BVH, rebuilt only when the set or a pose changes;
   single-sided triangles culled before the overlap test, as Unity's queries do not hit back faces), the sweep with the
@@ -1525,12 +1525,12 @@ convert in the browser). The engine side is the same for all three: a converted-
 
 ## 31. Point lists, geometry programs in the vertex stage, Digital Ambience and FXC (Vivify 22)
 
-- **Point lists** (pack VERSION 16): `MeshT::submeshes` holds the triangle and the point submeshes in the mesh's order
-  (Unity's material i -> submesh i), `MeshT::points` flags the point lists (MeshTopology 5). A point list draws only
+- **Point lists** (pack VERSION 16): `Mesh::submeshes` holds the triangle and the point submeshes in the mesh's order
+  (Unity's material i -> submesh i), `Mesh::points` flags the point lists (MeshTopology 5). A point list draws only
   through a program whose geometry stage takes points (`primitive_vertices` 1, no tessellation); its casters and
   ForwardAdd passes are skipped; a Mesh-mode particle system takes the first triangle list. Lines and quads are still
   dropped.
-- **Geometry programs in the vertex stage** (`GeometryT::inline`, dxbc.rs `INLINE_MAX_VERTICES` = 4): for a point-input
+- **Geometry programs in the vertex stage** (`GeometryProgram::inline`, dxbc.rs `INLINE_MAX_VERTICES` = 4): for a point-input
   program of at most 4 output vertices the converter writes no pre-pass; the draw's vertex module (bindings: the frame
   block, the vertex and geometry programs' blocks, textures and samplers, the mesh's vertices / indices read-only at
   `vertex_binding` / `index_binding`, the 4-word header at `draw_binding`) runs, per output vertex (vertex index =
@@ -1646,7 +1646,7 @@ convert in the browser). The engine side is the same for all three: a converted-
 - **Two images per shot.** On 43999 c11, 43a5d c23 / p9, 43a4b c15 and 512ea p8 a render can take a second, "odd"
   image, bit-identical across runs and builds (43999 c11 shots 1-4: 33-49k px, max 34-43; 43a4b c15 shot 1: 77k px,
   max 58); the same exe gives both. `bsr-shot --vivify-digest` (vivify.rs `state_digest` / `tess_headers`,
-  vivify_particles.rs `digest`) hashes per shot the uniform arena, the draw order with visibility / pipelines /
+  vivify/particles/expander.rs `digest`) hashes per shot the uniform arena, the draw order with visibility / pipelines /
   mirroring / probes, the instances' worlds, the particle records, the geometry buffers, the lights, per material the
   uniform bytes, and reads back the tessellation headers: odd and normal runs are equal in every line. The differing
   pixels are edges and thin bright features, one-sided per run. Under a parallel bsr-shot render the odd image comes
@@ -1779,7 +1779,7 @@ after a few seconds, Fall Away 51304 white text squares, Heartbeat 512a6 white f
   m_Format is a GraphicsFormat (3 / 7 R8G8B8 sRGB / UNorm; 4 / 8 R8G8B8A8; 96 / 97 DXT1; 100 / 101 DXT5; 108 / 109 BC7;
   others refused with a log line), m_Depth slices, each slice with its mip chain (slice-major, as a cubemap's faces:
   checked on RSIH's BC1 / BC7 arrays, slice 0's next level is its own mip 1, mean |d| 1.4-2.9 to the downsample vs 12-29
-  read mip-major). Uploaded as a 2D array texture (pack `TextureT::layers`, VERSION 17), bound to `texture_2d_array`
+  read mip-major). Uploaded as a 2D array texture (pack `Texture::layers`, VERSION 17), bound to `texture_2d_array`
   slots. Past the device's maxTextureArrayLayers (256 at WebGPU's default limits) the default array stands in (logged).
   Fall Away's text is MSDFShaderUn/TextPrint (an MSDF "shader printf": each glyph quad picks a slice of the 32 x 64 x 256
   RGB24 atlas "balls"), not TextMeshPro: the game draws it for every version; on our 1x1 white default array every glyph
@@ -1830,7 +1830,7 @@ screen missing (page JS), and The 15 Sublimit's first-person camera (not Vivify:
   Debris at 81.5-115 s) use them too.
 - **Renderer.enabled curves** (pack VERSION 18, `AnimTarget::RendererEnabled`; anim.rs: the binding on MeshRenderer 23 /
   SkinnedMeshRenderer 137 / ParticleSystemRenderer 199 with attribute CRC-32("m_Enabled") = 3305885265, not PPtr;
-  vivify_anim.rs: the pose's per-node flag, value > 0.5, cross-fades by weighted share with the renderer's own flag
+  vivify/anim/pose.rs: the pose's per-node flag, value > 0.5, cross-fades by weighted share with the renderer's own flag
   standing in; `draw_live`): the renderer's draws hide while it is off (a particle system keeps simulating, as in Unity),
   and a prefab-disabled renderer a clip can switch on now gets draws. Fall Away's Spacescene02Fullmove turns its eight
   FakeWorld "explosion" cubes (emission 20, scale to 1300) off at 146.27 s; the game's dump at 150-170 s: enabled false.
