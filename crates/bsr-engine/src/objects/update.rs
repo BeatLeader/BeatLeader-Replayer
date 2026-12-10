@@ -138,6 +138,10 @@ impl ObjectRenderer {
         if !self.viewer.debris {
             self.draws.retain(|d| d.kind != Kind::Debris);
         }
+        if !self.viewer.cut_sparks {
+            self.draws
+                .retain(|d| !matches!(d.kind, Kind::NoteSparkles | Kind::BombSparkles));
+        }
         if !self.hidden.is_empty() {
             let hidden = &self.hidden;
             self.draws.retain(|d| !hidden.contains(&d.kind));

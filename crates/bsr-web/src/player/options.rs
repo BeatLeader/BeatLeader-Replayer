@@ -47,8 +47,15 @@ impl Player {
         self.core.set_colors(json).map_err(js_error)
     }
 
-    pub fn set_switches(&mut self, debris: bool, saber_width: f32, game_trail: bool) {
-        self.core.set_switches(debris, saber_width, game_trail)
+    pub fn set_switches(
+        &mut self,
+        debris: bool,
+        saber_width: f32,
+        game_trail: bool,
+        cut_sparks: bool,
+    ) {
+        self.core
+            .set_switches(debris, saber_width, game_trail, cut_sparks)
     }
 
     /// `paints`: per category (miss, bad cut, 115) its outline, arrow / dot and tint paint as [stop count (0 = off),

@@ -117,6 +117,7 @@ pub fn game_settings() -> Object {
     object! {
         "headsetOpacity": 0.0,
         "reducedDebris": false,
+        "cutSparks": true,
         "showTreecks": false,
         "showEyeTracking": false,
         "noteJumpType": "replay",
@@ -209,6 +210,7 @@ pub fn defaults(wide: bool) -> Object {
         "hitScoreItalics": true,
         "headsetOpacity": 100.0,
         "reducedDebris": true,
+        "cutSparks": false,
         "showHitboxes": false,
         "interpolateFrames": true,
         "mapSettingsOverrides": "apply",

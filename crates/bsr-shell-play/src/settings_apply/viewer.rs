@@ -5,8 +5,9 @@ use bsr_shell_core::settings::Settings;
 use super::{Applier, Call};
 use crate::js::{if_nan, js_or, lookup, lookup_setting, not_false, text_or_empty};
 
-pub(super) const SWITCH_KEYS: [&str; 14] = [
+pub(super) const SWITCH_KEYS: [&str; 15] = [
     "reducedDebris",
+    "cutSparks",
     "saberWidth",
     "trailType",
     "trailLength",
@@ -86,6 +87,7 @@ impl Applier {
                 saber_width / 100.0
             },
             game_trail,
+            cut_sparks: settings.truthy("cutSparks"),
         }];
         let style = lookup(trail, &TRAIL_STYLES);
         let length = settings.num("trailLength");

@@ -109,8 +109,15 @@ impl Player {
         Ok(())
     }
 
-    pub fn set_switches(&mut self, debris: bool, saber_width: f32, game_trail: bool) {
+    pub fn set_switches(
+        &mut self,
+        debris: bool,
+        saber_width: f32,
+        game_trail: bool,
+        cut_sparks: bool,
+    ) {
         self.renderer.objects.viewer.debris = debris;
+        self.renderer.objects.viewer.cut_sparks = cut_sparks;
         self.renderer.objects.viewer.saber_width = if saber_width.is_finite() && saber_width >= 0.0
         {
             saber_width

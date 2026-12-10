@@ -115,6 +115,7 @@
 				},
 				{"header": "Visuals"},
 				{"switch": "reducedDebris", "label": "Reduce debris", "title": "Hide the cut halves of notes."},
+				{"switch": "cutSparks", "label": "Cut sparks", "title": "Sparks from note cuts and bomb hits, as in the game."},
 				{
 					"switch": "hideNoteSpawnEffect",
 					"label": "Hide note spawn effect",

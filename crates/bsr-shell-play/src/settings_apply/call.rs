@@ -43,6 +43,7 @@ pub enum Call {
         debris: bool,
         saber_width: f64,
         game_trail: bool,
+        cut_sparks: bool,
     },
     SetGameTrail {
         length: f64,
@@ -216,9 +217,15 @@ impl Call {
                 debris,
                 saber_width,
                 game_trail,
+                cut_sparks,
             } => (
                 "set_switches",
-                vec![Bool(*debris), number(*saber_width), Bool(*game_trail)],
+                vec![
+                    Bool(*debris),
+                    number(*saber_width),
+                    Bool(*game_trail),
+                    Bool(*cut_sparks),
+                ],
             ),
             Call::SetGameTrail { length, cover } => {
                 ("set_game_trail", vec![number(*length), number(*cover)])
