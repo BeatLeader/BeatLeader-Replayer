@@ -1,5 +1,5 @@
 //! Usage: `USAGE`. Prints one JSON line; exit codes: 0 done, 1 failed, 2 bad arguments, 3 a preset
-//! it can't show (an unknown root type).
+//! it can't show (an unknown root type, or not a Saber for `--swing`).
 
 mod animation;
 mod framing;
@@ -7,6 +7,7 @@ mod options;
 mod preset;
 mod readback;
 mod scene;
+mod swing;
 
 use bsr_engine::backdrop::Backdrop;
 use bsr_engine::objects::colors::ObjectColors;
@@ -65,6 +66,12 @@ fn run(o: &Options) -> Result<(), Failure> {
     let start = Instant::now();
     let bytes = std::fs::read(&o.preset).map_err(|e| format!("{}: {e}", o.preset.display()))?;
     let file = preset::read(bytes).map_err(Failure::Unsupported)?;
+    if o.swing && file.main != preset::SABER {
+        return Err(Failure::Unsupported(format!(
+            "--swing: a Saber preset only, not {}",
+            preset::root_name(file.main)
+        )));
+    }
     let kind = Kind::of(&file);
     // the module draws no controller or menu pointer: the preset on the saber's anchor stands in
     let equipped = if kind == Kind::Hand && file.main != preset::SABER {
@@ -161,6 +168,20 @@ fn run(o: &Options) -> Result<(), Failure> {
     );
     module_failure(&renderer)?;
     let module_ms = ms(t);
+    if o.swing {
+        return swing::run(
+            o,
+            swing::Ready {
+                gpu: &gpu,
+                renderer: &mut renderer,
+                scene: &mut scene,
+                file: &file,
+                start,
+                init_ms,
+                module_ms,
+            },
+        );
+    }
 
     let (w, h) = (o.width * o.supersample, o.height * o.supersample);
     let target = color_target(device, w, h, format);
@@ -318,23 +339,7 @@ fn run(o: &Options) -> Result<(), Failure> {
     module_failure(&renderer)?;
     let warmup_ms = ms(t);
 
-    let background = match &o.background {
-        Some(p) => image::open(p).map_err(|e| format!("{}: {e}", p.display()))?,
-        None => image::load_from_memory(BACKGROUND).map_err(|e| format!("background: {e}"))?,
-    };
-    let background = image::imageops::resize(
-        &background.to_rgba8(),
-        o.width,
-        o.height,
-        image::imageops::FilterType::CatmullRom,
-    );
-    renderer.set_backdrop(Some(Backdrop::new(
-        device,
-        queue,
-        background.as_raw(),
-        o.width,
-        o.height,
-    )));
+    renderer.set_backdrop(Some(backdrop(o, &gpu)?));
 
     let t = Instant::now();
     let mut frames = Vec::with_capacity(o.frames as usize);
@@ -422,6 +427,26 @@ fn run(o: &Options) -> Result<(), Failure> {
     });
     println!("{report}");
     Ok(())
+}
+
+fn backdrop(o: &Options, gpu: &Gpu) -> Result<Backdrop, String> {
+    let background = match &o.background {
+        Some(p) => image::open(p).map_err(|e| format!("{}: {e}", p.display()))?,
+        None => image::load_from_memory(BACKGROUND).map_err(|e| format!("background: {e}"))?,
+    };
+    let background = image::imageops::resize(
+        &background.to_rgba8(),
+        o.width,
+        o.height,
+        image::imageops::FilterType::CatmullRom,
+    );
+    Ok(Backdrop::new(
+        &gpu.device,
+        &gpu.queue,
+        background.as_raw(),
+        o.width,
+        o.height,
+    ))
 }
 
 #[allow(clippy::too_many_arguments)]

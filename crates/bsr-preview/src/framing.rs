@@ -20,6 +20,8 @@ const PADDING: f32 = 1.4;
 pub enum View {
     Top,
     Front,
+    /// From +x: z to the right.
+    Side,
 }
 
 pub type Pick = fn(&[u8], Vec3, View, f32) -> Vec<[f32; 2]>;
@@ -32,6 +34,10 @@ pub fn probe_camera(center: Vec3, view: View, coverage: f32) -> Camera {
             Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
         ),
         View::Front => (center - Vec3::Z * distance, Quat::IDENTITY),
+        View::Side => (
+            center + Vec3::X * distance,
+            Quat::from_rotation_y(-std::f32::consts::FRAC_PI_2),
+        ),
     };
     Camera {
         position,
@@ -65,6 +71,7 @@ fn to_points(mask: &[bool], center: Vec3, view: View, coverage: f32) -> Vec<[f32
     let (u0, v0) = match view {
         View::Top => (center.x, center.z),
         View::Front => (center.x, center.y),
+        View::Side => (center.z, center.y),
     };
     mask.iter()
         .enumerate()
@@ -315,7 +322,6 @@ pub fn frame(
 
 pub fn fit(sweep: &Sweep, elevation: f32, fov_y: f32, aspect: f32, margin: f32) -> Camera {
     let rotation = Quat::from_rotation_x(elevation.to_radians());
-    let (forward, right, up) = (rotation * Vec3::Z, rotation * Vec3::X, rotation * Vec3::Y);
     let r = sweep.radius.max(0.01);
     let rim: Vec<Vec3> = (0..96)
         .flat_map(|i| {
@@ -327,11 +333,27 @@ pub fn fit(sweep: &Sweep, elevation: f32, fov_y: f32, aspect: f32, margin: f32) 
             ]
         })
         .collect();
+    fit_points(&rim, sweep.axis, r, rotation, fov_y, aspect, margin)
+}
+
+/// The camera looking along `rotation` that centers the points and fills the view up to the margin;
+/// `size` is about their radius around `target`.
+pub fn fit_points(
+    rim: &[Vec3],
+    target: Vec3,
+    size: f32,
+    rotation: Quat,
+    fov_y: f32,
+    aspect: f32,
+    margin: f32,
+) -> Camera {
+    let (forward, right, up) = (rotation * Vec3::Z, rotation * Vec3::X, rotation * Vec3::Y);
+    let r = size;
     let ty = (fov_y.to_radians() * 0.5).tan();
     let tx = ty * aspect;
     let bounds = |position: Vec3| -> Option<[f32; 4]> {
         let mut b = [f32::MAX, f32::MIN, f32::MAX, f32::MIN];
-        for p in &rim {
+        for p in rim {
             let v = *p - position;
             let z = v.dot(forward);
             if z < 0.05 {
@@ -343,7 +365,7 @@ pub fn fit(sweep: &Sweep, elevation: f32, fov_y: f32, aspect: f32, margin: f32) 
         Some(b)
     };
     let place = |distance: f32| -> (Vec3, f32) {
-        let mut position = sweep.axis - forward * distance;
+        let mut position = target - forward * distance;
         for _ in 0..6 {
             let Some(b) = bounds(position) else {
                 return (position, f32::MAX);

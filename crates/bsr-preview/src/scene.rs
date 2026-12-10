@@ -10,6 +10,13 @@ const HAND_POSITION: Vec3 = Vec3::new(0.25, 1.1, 0.35);
 const HAND_YAW: f32 = 48.94;
 const HAND_PITCH: f32 = 17.85;
 const HEADSET_YAW: f32 = 145.0;
+/// ReeSabers' editor swing (SaberPreviewController, the web editor's SwingPreviewDriver): the saber
+/// 0.2 m out from a pivot that turns about x on a sine, 230 degrees end to end; each pass through
+/// level counts as a perfect cut.
+const SWING_ARM: f32 = 0.2;
+const SWING_AMPLITUDE: f64 = 115.0;
+/// The right hand's pivot, at the wrist.
+const SWING_PIVOT: Vec3 = Vec3::new(0.25, 1.3, 0.1);
 const NOTES_CENTER: Vec3 = Vec3::new(0.0, 1.0, 1.0);
 const NOTE_SPACING: f32 = 0.75;
 /// NotePreviewGroup: a chain is its head and four links (the last the tail), 0.2 m apart along the
@@ -125,6 +132,23 @@ pub struct Scene {
     rate: f32,
     start: u32,
     zero: u32,
+    swing: Option<Swing>,
+}
+
+#[derive(Clone, Copy)]
+pub struct Swing {
+    pub pivot: Vec3,
+    pub reach: f32,
+    period: u32,
+    zero: u32,
+}
+
+impl Swing {
+    /// Blade up at `zero`, down half a period later.
+    fn angle(&self, k: u32) -> f32 {
+        let phase = (k as f64 - self.zero as f64) / self.period as f64;
+        (-SWING_AMPLITUDE.to_radians() * (std::f64::consts::TAU * phase).cos()) as f32
+    }
 }
 
 impl Scene {
@@ -161,6 +185,7 @@ impl Scene {
             rate: 0.0,
             start: 0,
             zero: 0,
+            swing: None,
         })
     }
 
@@ -175,6 +200,34 @@ impl Scene {
 
     pub fn set_turn(&mut self, axis: Vec3, rate: f32, start: u32, zero: u32) {
         (self.axis, self.rate, self.start, self.zero) = (axis, rate, start, zero);
+    }
+
+    /// One down and up swing every `period` steps, the blade up at `zero`.
+    pub fn set_swing(&mut self, period: u32, zero: u32) -> Swing {
+        let side = if self.hand == 0 { -1.0 } else { 1.0 };
+        let swing = Swing {
+            pivot: SWING_PIVOT * Vec3::new(side, 1.0, 1.0),
+            reach: SWING_ARM + 1.0,
+            period,
+            zero,
+        };
+        self.swing = Some(swing);
+        swing
+    }
+
+    /// The steps through `last` that first reach a pass through level.
+    pub fn cut_steps(&self, last: u32) -> Vec<u32> {
+        let Some(s) = self.swing else {
+            return Vec::new();
+        };
+        let half = s.period as f64 * 0.5;
+        let first = s.zero as f64 + half * 0.5;
+        let skip = (first / half).floor();
+        (0..)
+            .map(|n| (first + half * (n as f64 - skip)).ceil() as u32)
+            .take_while(|&k| k <= last)
+            .filter(|&k| k > 0)
+            .collect()
     }
 
     fn angle(&self, k: u32) -> f32 {
@@ -203,6 +256,13 @@ impl Scene {
     }
 
     fn pose(&self, k: u32) -> ext::Pose {
+        if let Some(s) = &self.swing {
+            let q = Quat::from_rotation_x(s.angle(k));
+            return ext::Pose {
+                position: (s.pivot + q * Vec3::new(0.0, 0.0, SWING_ARM)).to_array(),
+                rotation: q.to_array(),
+            };
+        }
         let q = Quat::from_rotation_y(self.angle(k));
         let position = self.axis + q * (self.base.0 - self.axis);
         ext::Pose {

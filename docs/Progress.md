@@ -2,6 +2,20 @@
 
 Read docs/Plan.md first. Keep this file current: it is the state that survives a frozen session.
 
+## Cut sparks setting (2026-12-10, coordinator)
+
+- New viewer setting `cutSparks` ("Cut sparks", Gameplay > Visuals, under Reduce debris): the sparkles of note cuts and
+  bomb hits (lane sp's NoteCutParticlesEffect / BombExplosionEffect port). The viewer's defaults have it OFF; the game
+  settings preset (`game_settings()`) ON, as the game draws them. bsr-shot keeps the engine default (`ObjectViewer::
+  cut_sparks` true) for game comparisons.
+- Like reducedDebris it only leaves the draws out (`objects/update.rs`): the sparkles keep simulating, so switching it
+  on mid-replay shows the sparks of earlier cuts as the game would.
+- `set_switches(debris, saber_width, game_trail, cut_sparks)` in bsr-player / bsr-web / the app; the shell's
+  `Call::SetSwitches` carries it.
+- Frozen shell fixtures (js-shell.json, js-boot.json) extended with the key: user layers false, game-settings page
+  layers true, effective as the page layer; `set_switches` calls gained the 4th argument (true in game-page runs). The
+  edit is purely additive (verified by stripping it back to the old bytes). Panel test: 73 switch rows.
+
 ## Bomb DebrisPS, cut sparkles from the level's start, debris offset (2026-12-10, lane bx)
 
 - **Captures**: bx-gp1-20261210-011432 and bx-gp2-20261210-012616 (Ground Pound, replay 34387949, CrabRave).

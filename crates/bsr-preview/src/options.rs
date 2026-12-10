@@ -1,7 +1,7 @@
 use crate::animation::Dither;
 use std::path::PathBuf;
 
-pub(crate) const USAGE: &str = "usage: bsr-preview --module <library> --preset <file> --out <file.gif> [--objects <objects.bsobj(.gz)>] [--size WxH] [--frames N] [--delay cs] [--turns N] [--warmup s] [--substeps N] [--samples 1|4] [--supersample N] [--hand right|left] [--elevation deg] [--fov deg] [--margin f] [--zoom f] [--center frame0|sweep] [--background <png>] [--png-dir <dir>] [--dither ordered|none] [--still]";
+pub(crate) const USAGE: &str = "usage: bsr-preview --module <library> --preset <file> (--out <file.gif> | --swing --png-dir <dir>) [--objects <objects.bsobj(.gz)>] [--size WxH] [--frames N] [--delay cs] [--turns N] [--warmup s] [--substeps N] [--samples 1|4] [--supersample N] [--hand right|left] [--elevation deg] [--fov deg] [--margin f] [--zoom f] [--center frame0|sweep] [--background <png>] [--png-dir <dir>] [--dither ordered|none] [--still | --swing]";
 
 pub(crate) struct Options {
     pub(crate) module: PathBuf,
@@ -27,6 +27,8 @@ pub(crate) struct Options {
     pub(crate) center: Center,
     pub(crate) dither: Dither,
     pub(crate) still: bool,
+    /// A Saber preset swung down and up, seen from the side; `--out` is optional.
+    pub(crate) swing: bool,
 }
 
 #[derive(Clone, Copy, PartialEq)]
@@ -63,12 +65,21 @@ pub(crate) fn parse(args: &[String]) -> Result<Options, String> {
         center: Center::Frame0,
         dither: Dither::Ordered,
         still: false,
+        swing: false,
     };
+    let mut substeps = None;
     let mut it = args.iter().skip(1);
     while let Some(name) = it.next() {
-        if name == "--still" {
-            o.still = true;
-            continue;
+        match name.as_str() {
+            "--still" => {
+                o.still = true;
+                continue;
+            }
+            "--swing" => {
+                o.swing = true;
+                continue;
+            }
+            _ => {}
         }
         let v = it.next().ok_or_else(|| format!("{name} needs a value"))?;
         match name.as_str() {
@@ -109,7 +120,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Options, String> {
             "--delay" => o.delay = num(name, v)?,
             "--turns" => o.turns = num(name, v)?,
             "--warmup" => o.warmup = num(name, v)?,
-            "--substeps" => o.substeps = num(name, v)?,
+            "--substeps" => substeps = Some(num(name, v)?),
             "--samples" => o.samples = num(name, v)?,
             "--supersample" => o.supersample = num(name, v)?,
             "--elevation" => o.elevation = Some(num(name, v)?),
@@ -119,14 +130,24 @@ pub(crate) fn parse(args: &[String]) -> Result<Options, String> {
             _ => return Err(format!("unknown argument {name}")),
         }
     }
+    // the swing's module runs at 100 Hz: a step per centisecond of the frame delay
+    o.substeps = substeps.unwrap_or(if o.swing {
+        u32::from(o.delay).clamp(1, 16)
+    } else {
+        3
+    });
+    let out_optional = o.swing && o.png_dir.is_some();
     for (name, p) in [
         ("--module", &o.module),
         ("--preset", &o.preset),
         ("--out", &o.out),
     ] {
-        if p.as_os_str().is_empty() {
+        if p.as_os_str().is_empty() && !(name == "--out" && out_optional) {
             return Err(format!("{name} is required"));
         }
+    }
+    if o.still && o.swing {
+        return Err("--still or --swing, not both".into());
     }
     let checks = [
         (

@@ -185,5 +185,5 @@ test("a switch row toggles from anywhere on it, not from its controls", async ()
     input("showFps").getAttribute("aria-labelledby")!,
   )!;
   assert.equal(label, $(".rowLabel", row));
-  assert.equal($$("[aria-labelledby]", host()).length, 72);
+  assert.equal($$("[aria-labelledby]", host()).length, 73);
 });
