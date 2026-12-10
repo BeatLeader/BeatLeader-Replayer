@@ -17,6 +17,8 @@ pub enum Kind {
     NoteCube,
     /// BombNoteHD
     Bomb,
+    /// BombExplosionEffect's DebrisPS: BombDebris meshes with BombNoteHD
+    BombDebrisPS,
     /// The viewer's highlight outline (not the game's): back faces of the grown mesh.
     NoteOutline,
     CircleGlow,
@@ -53,6 +55,10 @@ pub enum Kind {
     /// BasicSaberModel's FakeGlow0 / FakeGlow1: ConditionalActivation shows them only with the main
     /// effect off.
     SaberFakeGlow,
+    /// NoteCutParticlesEffect's sparkles (Sparkle.mat, sortingOrder 2: after every lower order)
+    NoteSparkles,
+    /// BombExplosionEffect's ExplosionSparkles
+    BombSparkles,
 }
 
 impl Kind {
@@ -63,7 +69,9 @@ impl Kind {
             Kind::SaberHandle | Kind::WallFrame | Kind::WallDepth | Kind::HeadsetOpaque => 2000,
             Kind::Debris => 2001,
             Kind::Arrow | Kind::ArrowLW => 2002,
-            Kind::NoteCube | Kind::Bomb | Kind::NoteCubeLW | Kind::BombLW => 2004,
+            Kind::NoteCube | Kind::Bomb | Kind::BombDebrisPS | Kind::NoteCubeLW | Kind::BombLW => {
+                2004
+            }
             Kind::NoteOutline => 2005,
             Kind::CircleGlow => 2600,
             Kind::HeadsetBlend => 3000,
@@ -77,11 +85,13 @@ impl Kind {
             Kind::WallFakeGlow => 3501,
             Kind::SaberFakeGlow => 3510,
             Kind::SaberTrailLW => 3600,
+            // as env/particles.rs keys a sorting order
+            Kind::NoteSparkles | Kind::BombSparkles => 3000 + 100_000 * 2,
         }
     }
 }
 
-pub(super) const ALL_KINDS: [Kind; 30] = [
+pub(super) const ALL_KINDS: [Kind; 33] = [
     Kind::SaberEdges,
     Kind::SaberBlade,
     Kind::SaberHandle,
@@ -91,6 +101,7 @@ pub(super) const ALL_KINDS: [Kind; 30] = [
     Kind::Arrow,
     Kind::NoteCube,
     Kind::Bomb,
+    Kind::BombDebrisPS,
     Kind::NoteOutline,
     Kind::CircleGlow,
     Kind::BeatEffectSprite,
@@ -112,10 +123,14 @@ pub(super) const ALL_KINDS: [Kind; 30] = [
     Kind::SaberBladeOff,
     Kind::SaberTrailLW,
     Kind::SaberFakeGlow,
+    Kind::NoteSparkles,
+    Kind::BombSparkles,
 ];
 
 /// ObstacleCore (layer 27) and the ShockwaveEffect (17) are not reflected, the fake glow is off
-/// with post-processing, the DepthWrite box draws no color.
+/// with post-processing, the DepthWrite box draws no color. Sparkle.mat is Cull Back and Unity
+/// builds each billboard facing the camera that renders it, so under the reflection's
+/// GL.invertCulling none is drawn, on whatever layer ReeSabers puts them (hv-cutrefl).
 pub(super) fn mirrored(kind: Kind) -> bool {
     !matches!(
         kind,
@@ -126,12 +141,16 @@ pub(super) fn mirrored(kind: Kind) -> bool {
             | Kind::WallFakeGlow
             | Kind::Shockwave
             | Kind::WallDepth
+            | Kind::NoteSparkles
+            | Kind::BombSparkles
     )
 }
 
-/// Note 8, NoteDebris 9, Obstacle 11, Saber 12, NeonLight 13.
+/// Default 0, Note 8, NoteDebris 9, Obstacle 11, Saber 12, NeonLight 13, the note-cut effects 16.
 pub(super) fn kind_layer(kind: Kind) -> u32 {
     match kind {
+        Kind::BombSparkles | Kind::BombDebrisPS => 0,
+        Kind::NoteSparkles => 16,
         Kind::Debris => 9,
         Kind::WallFrame => 11,
         Kind::SaberEdges
@@ -159,6 +178,47 @@ pub(super) fn unity_layer(kind: Kind) -> Option<u32> {
         Kind::WallFakeGlow => Some(0),
         Kind::Shockwave => Some(17),
         k => Some(kind_layer(k)),
+    }
+}
+
+/// Where the module's HideVanilla puts a kind's draws (VanillaEffectsManager.Apply on the base
+/// game effects).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum EffectLayer {
+    Own,
+    Hidden,
+    Moved(u32),
+}
+
+/// Of the VanillaEffects the viewer draws only the cut sparks and the bomb explosion's sparkles.
+pub(super) fn effect_layer(hide: &bsr_ext::HideVanilla, kind: Kind) -> EffectLayer {
+    use bsr_ext::vanilla_effect::*;
+    let bit = match kind {
+        Kind::NoteSparkles => CUT_SPARKS,
+        Kind::BombSparkles => BOMB_EXPLOSION,
+        _ => return EffectLayer::Own,
+    };
+    if hide.effects & bit != 0 {
+        return EffectLayer::Hidden;
+    }
+    match hide.effect_layers[index(bit)] {
+        Some(l) => EffectLayer::Moved(u32::from(l.min(31))),
+        None => EffectLayer::Own,
+    }
+}
+
+/// A view of culling mask `mask` draws it; u32::MAX, the main view and the side views, tests no
+/// layer of the viewer's own, and a moved effect there takes the camera's mask.
+pub(super) fn drawn_in(kind: Kind, effect: EffectLayer, mask: u32, camera: u32) -> bool {
+    match effect {
+        EffectLayer::Hidden => false,
+        EffectLayer::Moved(l) => {
+            let mask = if mask == u32::MAX { camera } else { mask };
+            (mask >> l) & 1 == 1
+        }
+        EffectLayer::Own => {
+            mask == u32::MAX || unity_layer(kind).is_some_and(|l| (mask >> l) & 1 == 1)
+        }
     }
 }
 

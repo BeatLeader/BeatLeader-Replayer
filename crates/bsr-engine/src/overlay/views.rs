@@ -58,17 +58,25 @@ impl Overlay {
         self.mirror = gpu.mirror_scores.count > 0 || gpu.quads.count > 0;
     }
 
+    /// As [`Overlay::encode_hud`].
+    pub fn encode_mirror_hud<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        let (true, true, Some(gpu)) = (self.active, self.mirror, &self.gpu) else {
+            return;
+        };
+        if gpu.quads.count > 0 {
+            pass.set_bind_group(0, &gpu.mirror_group, &[]);
+            draw_quads(pass, gpu, &gpu.quads);
+        }
+    }
+
+    /// The flying scores' texts, as [`Overlay::encode`].
     pub fn encode_mirror<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
         let (true, true, Some(gpu)) = (self.active, self.mirror, &self.gpu) else {
             return;
         };
-        pass.set_bind_group(0, &gpu.mirror_group, &[]);
-        pass.set_pipeline(&gpu.quad_pipeline);
-        for g in [&gpu.mirror_scores, &gpu.quads] {
-            if g.count > 0 {
-                pass.set_vertex_buffer(0, g.buffer.as_ref().unwrap().slice(..));
-                pass.draw(0..6, 0..g.count);
-            }
+        if gpu.mirror_scores.count > 0 {
+            pass.set_bind_group(0, &gpu.mirror_group, &[]);
+            draw_quads(pass, gpu, &gpu.mirror_scores);
         }
     }
 

@@ -5,6 +5,7 @@
 
 pub mod collide;
 mod curve;
+pub mod emitted;
 pub mod events;
 pub mod field;
 mod noise;
@@ -15,6 +16,7 @@ pub mod sim;
 pub mod trail;
 mod vecmath;
 
+pub use curve::{Curve, CurveKey};
 pub use events::{BasicEvents, ParticleEffects};
 pub use scene::{
     ClockParams, FieldInstance, FrameTimes, History, NodePose, NodeView, ParticleInstance,

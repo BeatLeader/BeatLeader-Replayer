@@ -26,7 +26,8 @@ pub struct Card {
     pub accuracy: f64,
     pub rank: u32,
     pub pp: f64,
-    pub difficulty: Difficulty,
+    /// The difficulty as labelled: Expert+ for ExpertPlus.
+    pub difficulty: String,
     pub stars: Option<f64>,
     pub characteristic: String,
     pub badges: Vec<String>,
@@ -36,12 +37,6 @@ pub struct Card {
     pub effect: Option<AvatarEffect>,
     pub left_color: Rgb,
     pub right_color: Rgb,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Difficulty {
-    pub label: String,
-    pub color: Rgb,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -129,7 +124,7 @@ impl Card {
         [
             self.player_name.as_str(),
             self.song_name.as_str(),
-            self.difficulty.label.as_str(),
+            self.difficulty.as_str(),
         ]
         .into_iter()
         .chain(self.badges.iter().map(String::as_str))
@@ -177,19 +172,12 @@ fn context_name(context: u32) -> Option<&'static str> {
     })
 }
 
-fn difficulty(name: &str) -> Difficulty {
-    let (label, color) = match name {
-        "Easy" => ("Easy", Rgb(0, 159, 72)),
-        "Normal" => ("Normal", Rgb(28, 156, 255)),
-        "Hard" => ("Hard", Rgb(255, 99, 71)),
-        "Expert" => ("Expert", Rgb(227, 54, 172)),
-        "ExpertPlus" => ("Expert+", Rgb(143, 72, 219)),
-        other => (other, Rgb(255, 255, 255)),
-    };
-    Difficulty {
-        label: label.to_owned(),
-        color,
+fn difficulty(name: &str) -> String {
+    match name {
+        "ExpertPlus" => "Expert+",
+        other => other,
     }
+    .to_owned()
 }
 
 #[derive(Deserialize)]
@@ -321,7 +309,7 @@ mod tests {
         assert_eq!(card.rank, 30);
         assert_eq!(card.context, Some("SS"));
         assert_eq!(card.badges, ["SS"]);
-        assert_eq!(card.difficulty.label, "Expert+");
+        assert_eq!(card.difficulty, "Expert+");
         assert_eq!(card.stars, Some(13.31));
         assert_eq!(card.left_color, Rgb(0, 0x84, 0xff));
         assert_eq!(card.right_color, DEFAULT_RIGHT_COLOR);

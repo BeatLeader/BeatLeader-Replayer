@@ -8,24 +8,13 @@ mod tests;
 
 pub(super) use depth::{depth_copy_pass, depth_copy_pipeline, DEPTH_TEXTURES};
 pub(super) use game::GameTargets;
-pub use game::{GameLayers, GAME_LAYERS};
+pub use game::{GameCamera, GameLayers, GAME_LAYERS};
 pub(super) use layers::LayerCamera;
 
 impl VivifyRenderer {
-    /// In Camera.depth order; a stopped camera's texture keeps its last frame.
-    pub(super) fn render_cameras(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        main: &FrameInputs,
-        time: f32,
-        main_height: u32,
-        game: Option<&dyn GameLayers>,
-    ) {
-        self.camera_frames.clear();
-        if self.cameras.is_empty() {
-            return;
-        }
+    /// The cameras rendering this frame (active, enabled, into a RenderTexture), in Camera.depth
+    /// order: (instance, node).
+    fn cameras_now(&self) -> Vec<(usize, usize)> {
         let mut list: Vec<(f32, usize, usize)> = Vec::new();
         for &(ii, ni) in &self.cameras {
             let inst = &self.instances[ii];
@@ -49,7 +38,25 @@ impl VivifyRenderer {
             list.push((cam.depth, ii, ni));
         }
         list.sort_by(|a, b| a.0.total_cmp(&b.0));
-        for &(_, ii, ni) in &list {
+        list.into_iter().map(|(_, ii, ni)| (ii, ni)).collect()
+    }
+
+    /// A stopped camera's texture keeps its last frame.
+    pub(super) fn render_cameras(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        main: &FrameInputs,
+        time: f32,
+        main_height: u32,
+        game: Option<&dyn GameLayers>,
+    ) {
+        self.camera_frames.clear();
+        if self.cameras.is_empty() {
+            return;
+        }
+        let list = self.cameras_now();
+        for &(ii, ni) in &list {
             match game.filter(|_| self.camera_takes_game(ii, ni)) {
                 Some(g) => self.render_camera_game(device, queue, main, ii, ni, time, g),
                 None => self.render_camera(device, queue, main, ii, ni, time),

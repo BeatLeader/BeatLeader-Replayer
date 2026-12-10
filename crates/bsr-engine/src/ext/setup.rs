@@ -26,8 +26,6 @@ pub fn group_settings(g: &serde_json::Value) -> ext::GroupSettings {
             .filter(|x| x.is_finite())
             .map_or(d, |x| x.clamp(lo, hi) as f32)
     };
-    let enum4 = |v: &serde_json::Value| v.as_u64().filter(|&x| x <= 3).unwrap_or(0) as u8;
-    let flag = |v: &serde_json::Value, d: bool| v.as_bool().unwrap_or(d);
     let c = &g["colorSettings"];
     let color = ext::ColorSettings {
         ty: enum4(&c["type"]),
@@ -49,32 +47,62 @@ pub fn group_settings(g: &serde_json::Value) -> ext::GroupSettings {
         particles_count: tweak("particlesCountMultiplier"),
         distortion: tweak("distortionMultiplier"),
     };
-    let v = &g["visibility"];
-    let e = ext::Visibility::EVERYTHING;
-    let visibility = if v.is_object() {
-        ext::Visibility {
-            mode: u8::from(v["mode"].as_u64() == Some(1)),
-            hmd: flag(&v["hmd"], e.hmd),
-            desktop: flag(&v["desktop"], e.desktop),
-            reflections: flag(&v["reflections"], e.reflections),
-            layer_override: v["layerOverride"]
-                .as_u64()
-                .filter(|&l| l <= 31)
-                .map(|l| l as u8),
-            in_game: flag(&v["inGame"], e.in_game),
-            in_menu: flag(&v["inMenu"], e.in_menu),
-            in_vr: flag(&v["inVR"], e.in_vr),
-            in_fpfc: flag(&v["inFPFC"], e.in_fpfc),
-        }
-    } else {
-        e
-    };
     ext::GroupSettings {
         color,
         tweaks,
         ignore_smoothing: g["ignoreSmoothing"].as_bool() == Some(true),
-        visibility,
+        visibility: visibility(&g["visibility"]),
     }
+}
+
+fn enum4(v: &serde_json::Value) -> u8 {
+    v.as_u64().filter(|&x| x <= 3).unwrap_or(0) as u8
+}
+
+/// VisibilitySettings' JSON; a missing value is Everything's.
+fn visibility(v: &serde_json::Value) -> ext::Visibility {
+    let e = ext::Visibility::EVERYTHING;
+    if !v.is_object() {
+        return e;
+    }
+    let flag = |v: &serde_json::Value, d: bool| v.as_bool().unwrap_or(d);
+    ext::Visibility {
+        mode: u8::from(v["mode"].as_u64() == Some(1)),
+        hmd: flag(&v["hmd"], e.hmd),
+        desktop: flag(&v["desktop"], e.desktop),
+        reflections: flag(&v["reflections"], e.reflections),
+        layer_override: v["layerOverride"]
+            .as_u64()
+            .filter(|&l| l <= 31)
+            .map(|l| l as u8),
+        in_game: flag(&v["inGame"], e.in_game),
+        in_menu: flag(&v["inMenu"], e.in_menu),
+        in_vr: flag(&v["inVR"], e.in_vr),
+        in_fpfc: flag(&v["inFPFC"], e.in_fpfc),
+    }
+}
+
+/// PreferencesConfig's names of the VanillaEffects, in [`ext::vanilla_effect`] order.
+pub const VANILLA_EFFECT_NAMES: [&str; ext::vanilla_effect::COUNT] = [
+    "CutSparks",
+    "ArcSparks",
+    "BombExplosion",
+    "SaberClash",
+    "WallSparks",
+    "FloorSparks",
+    "BurnMarks",
+];
+
+/// The player's preferences from a ReeSabers.json (PreferencesConfig): `Vanilla<effect>Mode` and
+/// `Vanilla<effect>Visibility`. A missing key is the mod's default; a mode it doesn't know
+/// resolves as Auto.
+pub fn preferences(doc: &serde_json::Value) -> ext::Preferences {
+    let mut p = ext::Preferences::default();
+    for (s, name) in p.effects.iter_mut().zip(VANILLA_EFFECT_NAMES) {
+        s.mode = enum4(&doc[format!("Vanilla{name}Mode")]);
+        s.visibility = visibility(&doc[format!("Vanilla{name}Visibility")]);
+    }
+    p
 }
 
 /// `file`: a local preset (bsr-shot's setups).

@@ -1,5 +1,13 @@
 use super::*;
 
+/// Unity sorts transparent renderers by sorting order before queue. FlyingScoreEffect's text
+/// (TextMeshPro) is at 1: after the game's other transparents and ReeSabers' notes (0), before its
+/// sabers (20).
+const FLYING_SCORE_ORDER: i32 = 1;
+pub(super) const BEFORE_FLYING_SCORES: std::ops::Range<i32> = i32::MIN..FLYING_SCORE_ORDER;
+pub(super) const AFTER_FLYING_SCORES: std::ops::Range<i32> = FLYING_SCORE_ORDER..i32::MAX;
+pub(super) const ALL_SORTING_ORDERS: std::ops::Range<i32> = i32::MIN..i32::MAX;
+
 /// ReeSabers' transparent renderers sort after the game's in the game's captures, whatever their
 /// queue (a blade at 3001 is neither in the wall cores' grab nor erased by a note-cut ring): they
 /// come after the last segment's.
@@ -13,15 +21,20 @@ pub(super) fn ext_queues(lo: i32, hi: i32) -> std::ops::Range<i32> {
     }
 }
 
-/// CameraUtils' stereo (HMD) or mono (desktop) mask. Without `debris` (reducedDebris)
-/// MainCameraCullingMask takes NoteDebris out; the mirror's mask is within the camera's
-/// (MirrorRendererSO).
-pub(super) fn ext_camera_layers(eye: bsr_ext::Eye, debris: bool) -> u32 {
-    let mask = if debris {
-        MAIN_CAMERA_LAYERS
+/// MainCameraCullingMask: without `debris` (reducedDebris) the main camera's mask leaves out
+/// NoteDebris.
+pub(super) fn debris_layers(debris: bool) -> u32 {
+    if debris {
+        u32::MAX
     } else {
-        MAIN_CAMERA_LAYERS & !(1 << bsr_ext::layer::NOTE_DEBRIS)
-    };
+        !(1 << bsr_ext::layer::NOTE_DEBRIS)
+    }
+}
+
+/// CameraUtils' stereo (HMD) or mono (desktop) mask over [`debris_layers`]; the mirror's mask is
+/// within the camera's (MirrorRendererSO).
+pub(super) fn ext_camera_layers(eye: bsr_ext::Eye, debris: bool) -> u32 {
+    let mask = MAIN_CAMERA_LAYERS & debris_layers(debris);
     match eye {
         bsr_ext::Eye::Hmd => bsr_ext::layer::hmd(mask),
         bsr_ext::Eye::Desktop => bsr_ext::layer::desktop(mask),
@@ -88,6 +101,7 @@ impl Renderer {
             layers,
             eye: self.ext_eye,
         });
+        x.time_scale = self.objects.ext_time_scale;
         x.advance(device, queue, input, &self.objects.ext_events);
         self.objects.ext_hide = x.hide();
     }

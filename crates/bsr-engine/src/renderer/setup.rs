@@ -253,6 +253,8 @@ impl Renderer {
             ext: None,
             ext_game: Default::default(),
             ext_eye: bsr_ext::Eye::Hmd,
+            ext_side: [None; crate::side_views::VIEW_COUNT],
+            side_canvas: [0, 0],
             black_cube,
             black,
             probe_sampler,

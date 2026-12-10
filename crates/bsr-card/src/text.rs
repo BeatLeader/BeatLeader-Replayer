@@ -2,48 +2,49 @@ use crate::fonts::{is_cjk, Family, FontSet, Shaped};
 
 const ELLIPSIS: char = '\u{2026}';
 
+/// Shaped text at `size` CSS px.
 pub struct Line {
     pub shaped: Shaped,
     pub size: f32,
 }
 
 impl Line {
+    pub fn new(fonts: &FontSet, text: &str, family: Family, size: f32) -> Line {
+        Line {
+            shaped: fonts.shape(text, family),
+            size,
+        }
+    }
+
     pub fn width(&self) -> f32 {
         self.shaped.width * self.size
     }
 }
 
-pub struct Fit {
-    pub max_width: f32,
-    pub max_size: f32,
-    pub min_size: f32,
-}
-
-/// One line at the largest size that fits, or None when even `min_size` is too wide.
-pub fn fit(fonts: &FontSet, text: &str, family: Family, fit: &Fit) -> Option<Line> {
-    let shaped = fonts.shape(text, family);
-    let size = if shaped.width > 0.0 {
-        (fit.max_width / shaped.width).min(fit.max_size)
-    } else {
-        fit.max_size
-    };
-    (size >= fit.min_size).then_some(Line { shaped, size })
-}
-
-/// One line, at the largest size that fits or cut with an ellipsis at `min_size`.
-pub fn fit_or_ellipsize(fonts: &FontSet, text: &str, family: Family, fitting: &Fit) -> Line {
-    fit(fonts, text, family, fitting)
-        .unwrap_or_else(|| ellipsized(fonts, text, family, fitting.min_size, fitting.max_width))
-}
-
-pub fn ellipsized(fonts: &FontSet, text: &str, family: Family, size: f32, max_width: f32) -> Line {
-    let whole = fonts.shape(text, family);
-    if whole.width * size <= max_width {
-        return Line {
-            shaped: whole,
-            size,
-        };
+/// The page's fit(): the largest of `max`, `max - 0.5`, ... `min` CSS px at which `width_em` ems fit `max_width` (its
+/// scrollWidth, rounded to whole px, at most `max_width + 0.5`); `min` and false when none does.
+pub fn fit_size(width_em: f32, max_width: f32, (max, min): (f32, f32)) -> (f32, bool) {
+    let mut size = max;
+    while size >= min {
+        if width_em * size < max_width + 0.5 {
+            return (size, true);
+        }
+        size -= 0.5;
     }
+    (min, false)
+}
+
+/// One line, cut with an ellipsis if it overflows `max_width` (CSS `text-overflow: ellipsis`).
+pub fn ellipsized(fonts: &FontSet, text: &str, family: Family, size: f32, max_width: f32) -> Line {
+    let whole = Line::new(fonts, text, family, size);
+    if whole.width() <= max_width {
+        return whole;
+    }
+    with_ellipsis(fonts, text, family, size, max_width)
+}
+
+/// The longest start of `text` that fits `max_width` with an ellipsis after it.
+fn with_ellipsis(fonts: &FontSet, text: &str, family: Family, size: f32, max_width: f32) -> Line {
     let cut = |chars: usize| {
         let end = text
             .char_indices()
@@ -61,26 +62,47 @@ pub fn ellipsized(fonts: &FontSet, text: &str, family: Family, size: f32, max_wi
             high = middle - 1;
         }
     }
-    Line {
-        shaped: fonts.shape(&cut(low), family),
-        size,
-    }
+    Line::new(fonts, &cut(low), family, size)
 }
 
-/// Two lines broken after the longest first line that fits; the second is cut with an ellipsis.
-pub fn two_lines(
+/// Wrapped into at most two lines (`-webkit-line-clamp: 2`): each breaks after its last word that fits, and the second
+/// ends with an ellipsis when text is left over.
+pub fn clamped(
     fonts: &FontSet,
     text: &str,
     family: Family,
     size: f32,
     max_width: f32,
-) -> (Line, Line) {
+) -> Vec<Line> {
+    let text = text.trim();
+    let (first, rest) = wrap(fonts, text, family, size, max_width);
+    if rest.is_empty() {
+        return vec![Line::new(fonts, first, family, size)];
+    }
+    let (second, left) = wrap(fonts, rest, family, size, max_width);
+    let second = if left.is_empty() {
+        Line::new(fonts, second, family, size)
+    } else {
+        with_ellipsis(fonts, second, family, size, max_width)
+    };
+    vec![Line::new(fonts, first, family, size), second]
+}
+
+/// The first line of `text` and what is left after it.
+fn wrap<'t>(
+    fonts: &FontSet,
+    text: &'t str,
+    family: Family,
+    size: f32,
+    max_width: f32,
+) -> (&'t str, &'t str) {
     let fits = |end: usize| fonts.shape(text[..end].trim_end(), family).width * size <= max_width;
-    let breaks = break_opportunities(text);
-    let end = breaks
-        .iter()
+    if fits(text.len()) {
+        return (text, "");
+    }
+    let end = break_opportunities(text)
+        .into_iter()
         .rev()
-        .copied()
         .find(|&end| fits(end))
         .or_else(|| {
             text.char_indices()
@@ -89,13 +111,8 @@ pub fn two_lines(
                 .take_while(|&end| fits(end))
                 .last()
         })
-        .unwrap_or(text.len());
-    let first = Line {
-        shaped: fonts.shape(text[..end].trim_end(), family),
-        size,
-    };
-    let second = ellipsized(fonts, text[end..].trim_start(), family, size, max_width);
-    (first, second)
+        .unwrap_or_else(|| text.char_indices().nth(1).map_or(text.len(), |(i, _)| i));
+    (text[..end].trim_end(), text[end..].trim_start())
 }
 
 /// Byte offsets where a line may end: after spaces and around CJK characters.
@@ -119,5 +136,12 @@ mod tests {
     fn breaks_after_spaces_and_around_cjk() {
         assert_eq!(break_opportunities("ab cd  ef"), [3, 7]);
         assert_eq!(break_opportunities("aレッ"), [1, 4]);
+    }
+
+    #[test]
+    fn fit_steps_by_half_px() {
+        assert_eq!(fit_size(10.0, 250.0, (26.0, 14.0)), (25.0, true));
+        assert_eq!(fit_size(20.0, 250.0, (26.0, 14.0)), (14.0, false));
+        assert_eq!(fit_size(1.0, 250.0, (26.0, 14.0)), (26.0, true));
     }
 }

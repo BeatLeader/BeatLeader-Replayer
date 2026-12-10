@@ -1,6 +1,6 @@
 use crate::wire::{Reader, Wire};
 use crate::{Error, Result};
-use crate::{FrameInput, GroupSettings, Slot};
+use crate::{FrameInput, GroupSettings, Preferences, Slot};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Blob<'a> {
@@ -60,6 +60,8 @@ pub enum Message<'a> {
     Unequip {
         slot: Slot,
     },
+    /// Replaces the player's preferences (the default until one comes).
+    Preferences(Preferences),
 }
 
 impl<'a> Message<'a> {
@@ -107,6 +109,10 @@ impl<'a> Message<'a> {
                 7u32.put(&mut out);
                 slot.put(&mut out);
             }
+            Message::Preferences(p) => {
+                8u32.put(&mut out);
+                p.put(&mut out);
+            }
         }
         out
     }
@@ -139,6 +145,7 @@ impl<'a> Message<'a> {
             7 => Message::Unequip {
                 slot: Wire::get(&mut r)?,
             },
+            8 => Message::Preferences(Wire::get(&mut r)?),
             _ => return Err(Error("unknown message")),
         };
         if r.remaining() != 0 {

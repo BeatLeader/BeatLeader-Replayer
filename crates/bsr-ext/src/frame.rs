@@ -62,7 +62,8 @@ pub mod note_flag {
     /// GameplayNotesManager.IsLastLink: timeToNextColorNote over 0.4 s.
     pub const LAST_LINK: u8 = 2;
     pub const FAKE: u8 = 4;
-    /// NoteState.visible false: before its jump, a Noodle note out of view.
+    /// Drawn by nothing: NoteState.visible false (before its jump, a Noodle note out of view), or
+    /// a kind the viewer hides.
     pub const HIDDEN: u8 = 8;
 }
 
@@ -169,10 +170,12 @@ wire_enum!(
     Eye { Desktop = 0, Hmd = 1 }
 );
 
-/// A draw's `views` mask selects kinds by `1 << kind`.
+/// A Camera view is a Vivify prefab camera's: its own culling mask, outside CameraUtils. The
+/// viewer's side views (orthographic) draw the Main view's draws with their own frame.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct View {
     pub kind: ViewKind,
+    /// Its position in [`FrameInput::views`] (at most [`MAX_VIEWS`]): a draw's `views` bit.
     pub index: u8,
     pub view: [[f32; 4]; 4],
     pub view_proj: [[f32; 4]; 4],
@@ -193,6 +196,15 @@ wire_struct!(View {
     layers,
     eye
 });
+
+pub const MAX_VIEWS: usize = 32;
+
+impl View {
+    /// Its bit in a draw's `views`.
+    pub fn bit(&self) -> u32 {
+        1 << self.index
+    }
+}
 
 /// GameplayNotesManager's hosted notes (RiddenNote).
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -250,14 +262,19 @@ pub struct DebrisInstance {
 }
 wire_struct!(DebrisInstance { note, cut_plane });
 
-#[derive(Clone, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub struct FrameInput {
     pub index: u64,
-    /// Unity's Time.time: the song time, so it goes back with a seek.
+    /// Unity's Time.time in the replay's game seconds (song time / the speed modifier's or
+    /// practice speed), so it goes back with a seek.
     pub clock: f64,
     pub song_time: f32,
-    /// The replay frame's step; a pcref crossing frame keeps its whole deltaTime, frozen ones 0.
+    /// Unity's Time.deltaTime: the frame's song step in game seconds; a pcref crossing frame
+    /// keeps its whole deltaTime, frozen ones 0.
     pub dt: f32,
+    /// ModulesCore.State.TargetFps, the host's: the PC game sets the display's refresh rate
+    /// (RoundToInt, clamped 60..244); 60 until the host knows it.
+    pub target_fps: i32,
     /// History-based effects start over.
     pub seek: bool,
     /// The same game frame again: view-dependent work only, per-frame state unchanged.
@@ -275,7 +292,7 @@ pub struct FrameInput {
     pub light_layers: [[f32; 4]; 4],
     /// In the viewer's order; a new id is a spawn, a missing one a despawn.
     pub notes: Vec<NoteInstance>,
-    /// As `notes`; empty while the viewer hides debris.
+    /// As `notes`. Under reducedDebris too: the views' layers leave NoteDebris out.
     pub debris: Vec<DebrisInstance>,
     /// Calls (Hello first) whose pipelines are built and work has run; u64::MAX: built at once.
     pub ready_through: u64,
@@ -285,6 +302,7 @@ wire_struct!(FrameInput {
     clock,
     song_time,
     dt,
+    target_fps,
     seek,
     redraw,
     hands,
@@ -299,5 +317,30 @@ wire_struct!(FrameInput {
     debris,
     ready_through
 });
+
+impl Default for FrameInput {
+    fn default() -> FrameInput {
+        FrameInput {
+            index: 0,
+            clock: 0.0,
+            song_time: 0.0,
+            dt: 0.0,
+            target_fps: 60,
+            seek: false,
+            redraw: false,
+            hands: Default::default(),
+            head: Default::default(),
+            game: Default::default(),
+            events: Vec::new(),
+            views: Vec::new(),
+            history: Vec::new(),
+            main_effect: false,
+            light_layers: Default::default(),
+            notes: Vec::new(),
+            debris: Vec::new(),
+            ready_through: 0,
+        }
+    }
+}
 
 pub const HISTORY_FRAMES: usize = 8;

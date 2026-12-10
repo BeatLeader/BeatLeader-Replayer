@@ -34,6 +34,14 @@ pub(super) fn stage_trail(staging: &mut Vec<[f32; 8]>, rows: &[TrailVertex]) -> 
 }
 
 impl ObjectRenderer {
+    pub fn trail_kind(&self) -> Kind {
+        if self.post_process_enabled {
+            Kind::SaberTrail
+        } else {
+            Kind::SaberTrailLW
+        }
+    }
+
     pub(super) fn stage_sabers(
         &mut self,
         level: &bsr_game::Level,
@@ -88,8 +96,19 @@ impl ObjectRenderer {
             let notes = frame
                 .notes
                 .iter()
-                .map(|n| ext_note(level, n, &colors, bomb_color, scale, self.fixed_random))
+                .map(|n| {
+                    ext_note(
+                        level,
+                        n,
+                        &colors,
+                        bomb_color,
+                        scale,
+                        self.fixed_random,
+                        hidden_kinds,
+                    )
+                })
                 .collect();
+            self.ext_time_scale = level.replay.time_scale;
             self.ext_frame = Some(bsr_ext::FrameInput {
                 song_time: frame.song_time,
                 hands: std::array::from_fn(|k| bsr_ext::Hand {
@@ -293,11 +312,7 @@ impl ObjectRenderer {
         }) {
             self.trail_staging.clear();
             let (now, player) = (frame.song_time, frame.player);
-            let game_kind = if self.post_process_enabled {
-                Kind::SaberTrail
-            } else {
-                Kind::SaberTrailLW
-            };
+            let game_kind = self.trail_kind();
             let mut game_trails: Vec<(Kind, usize)> = Vec::new();
             for (hand, (pose, color)) in hands.into_iter().enumerate() {
                 let mut c = linear(color);

@@ -33,6 +33,17 @@ impl ExtClock {
         }
     }
 
+    /// FramerateManager under the harness's FPFC VSync: the display's refresh rate, so the run's
+    /// frame rate; the synthetic warm-up's 90 without the run's frames.
+    pub fn target_fps(run_dts: &[(f32, f32)]) -> i32 {
+        let mut dts: Vec<f32> = run_dts
+            .iter()
+            .map(|d| d.1)
+            .filter(|dt| (1e-6..=0.2).contains(dt))
+            .collect();
+        bsr_engine::ext::interquartile_rate(&mut dts).unwrap_or(90)
+    }
+
     fn game_dt(&self, song: f64) -> Option<f32> {
         let at = self
             .game_dts
@@ -89,6 +100,14 @@ pub fn attach(
         )
         .unwrap_or_else(|e| panic!("--ext-setup {p}: {e}"));
         let dir = Path::new(p).parent().unwrap_or(Path::new("."));
+        // ReeSabers.json's keys: the player's, not the setup's
+        if doc["preferences"].is_object() {
+            renderer.ext_send(
+                &gpu.device,
+                &gpu.queue,
+                &bsr_ext::Message::Preferences(bsr_engine::ext::preferences(&doc["preferences"])),
+            );
+        }
         for g in bsr_engine::ext::setup_groups(&doc) {
             let file = g.file.unwrap_or_else(|| {
                 panic!(

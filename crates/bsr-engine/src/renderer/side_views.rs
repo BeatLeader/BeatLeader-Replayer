@@ -13,6 +13,7 @@ impl Renderer {
         if self.bundles.as_ref().is_none_or(|b| !b.side) || self.frame_groups.len() <= GROUP_SIDE {
             return;
         }
+        let trail_queue = self.objects.trail_kind().queue();
         for index in self.side_views.order() {
             let Some(cam) = self.side_views.camera(index, width, height) else {
                 continue;
@@ -123,6 +124,9 @@ impl Renderer {
                     pass.set_bind_group(0, &self.frame_groups[GROUP_SIDE][VARIANT_OBJECTS], &[]);
                     let (lo, hi) = MAIN_SEGMENTS[k];
                     self.objects.encode_queues_no_grab(&mut pass, lo..hi);
+                    if (lo..hi).contains(&trail_queue) {
+                        self.overlay.encode_side_trails(&mut pass, index);
+                    }
                     if let Some(v) = &self.vivify {
                         v.encode_side_queues(&mut pass, lo..hi, &vivify_order);
                     }
@@ -131,8 +135,16 @@ impl Renderer {
                             v.encode_side_queues(&mut pass, lo..hi, order);
                         }
                     }
+                    if let (Some(x), Some(view)) = (&self.ext, self.ext_side[index]) {
+                        x.encode_view(
+                            &mut pass,
+                            ext_queues(lo, hi),
+                            ALL_SORTING_ORDERS,
+                            view,
+                            &self.frame_groups[GROUP_SIDE][VARIANT_OBJECTS],
+                        );
+                    }
                 }
-                self.overlay.encode_side_trails(&mut pass, index);
             }
             self.side_views
                 .composite(&mut encoder, target, index, cam.rect, self.post_process);
@@ -152,6 +164,9 @@ pub(super) struct CameraLayers<'a> {
     pub(super) frame_uniforms: &'a wgpu::Buffer,
     pub(super) main: FrameUniforms,
     pub(super) noise_size: u32,
+    pub(super) ext: Option<&'a crate::ext::ExtRenderer>,
+    /// (camera, its view's position in the module's frame)
+    pub(super) ext_cameras: &'a [((usize, usize), usize)],
 }
 
 impl crate::vivify::GameLayers for CameraLayers<'_> {
@@ -216,5 +231,27 @@ impl crate::vivify::GameLayers for CameraLayers<'_> {
         }
         pass.set_bind_group(0, &self.frame[VARIANT_OBJECTS], &[]);
         self.objects.encode_queues_layers(pass, lo..hi, mask);
+    }
+
+    fn encode_module<'p>(
+        &'p self,
+        pass: &mut wgpu::RenderPass<'p>,
+        k: usize,
+        camera: (usize, usize),
+    ) {
+        let (Some(x), Some(&(_, index))) = (
+            self.ext,
+            self.ext_cameras.iter().find(|(id, _)| *id == camera),
+        ) else {
+            return;
+        };
+        let (lo, hi) = MAIN_SEGMENTS[k];
+        x.encode_view(
+            pass,
+            ext_queues(lo, hi),
+            ALL_SORTING_ORDERS,
+            index,
+            &self.frame[VARIANT_OBJECTS],
+        );
     }
 }

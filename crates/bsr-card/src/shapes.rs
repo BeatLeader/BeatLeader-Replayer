@@ -1,70 +1,55 @@
-use tiny_skia::{Path, PathBuilder, Rect};
+use tiny_skia::{Path, PathBuilder, Rect, Transform};
+
+use crate::layout as l;
+
+/// A path command, in the coordinates of the SVG it came from.
+enum Segment {
+    Move(f32, f32),
+    Line(f32, f32),
+    Cubic(f32, f32, f32, f32, f32, f32),
+    Close,
+}
+
+// The BeatLeader Replays logo (beatleader-website public/assets/replays.svg): its ring and two rewind chevrons, the
+// arcs as curves (build.rs).
+include!(concat!(env!("OUT_DIR"), "/logo.rs"));
 
 /// Cubic Bezier handle length of a quarter circle, per unit radius.
 const KAPPA: f32 = 0.552_284_8;
 
-#[derive(Clone, Copy)]
-pub struct Corners {
-    pub top_left: f32,
-    pub top_right: f32,
-    pub bottom_right: f32,
-    pub bottom_left: f32,
-}
-
-impl Corners {
-    pub fn all(radius: f32) -> Corners {
-        Corners {
-            top_left: radius,
-            top_right: radius,
-            bottom_right: radius,
-            bottom_left: radius,
-        }
-    }
-}
-
-pub fn push_rounded_rect(path: &mut PathBuilder, rect: Rect, corners: Corners) {
+pub fn rounded_rect(rect: Rect, radius: f32) -> Option<Path> {
     let (left, top, right, bottom) = (rect.left(), rect.top(), rect.right(), rect.bottom());
-    let Corners {
-        top_left,
-        top_right,
-        bottom_right,
-        bottom_left,
-    } = corners;
-    path.move_to(left + top_left, top);
-    path.line_to(right - top_right, top);
+    let mut path = PathBuilder::new();
+    path.move_to(left + radius, top);
+    path.line_to(right - radius, top);
     quarter(
-        path,
-        (right - top_right, top),
-        (right, top + top_right),
+        &mut path,
+        (right - radius, top),
+        (right, top + radius),
         Turn::RightDown,
     );
-    path.line_to(right, bottom - bottom_right);
+    path.line_to(right, bottom - radius);
     quarter(
-        path,
-        (right, bottom - bottom_right),
-        (right - bottom_right, bottom),
+        &mut path,
+        (right, bottom - radius),
+        (right - radius, bottom),
         Turn::DownLeft,
     );
-    path.line_to(left + bottom_left, bottom);
+    path.line_to(left + radius, bottom);
     quarter(
-        path,
-        (left + bottom_left, bottom),
-        (left, bottom - bottom_left),
+        &mut path,
+        (left + radius, bottom),
+        (left, bottom - radius),
         Turn::LeftUp,
     );
-    path.line_to(left, top + top_left);
+    path.line_to(left, top + radius);
     quarter(
-        path,
-        (left, top + top_left),
-        (left + top_left, top),
+        &mut path,
+        (left, top + radius),
+        (left + radius, top),
         Turn::UpRight,
     );
     path.close();
-}
-
-pub fn rounded_rect(rect: Rect, corners: Corners) -> Option<Path> {
-    let mut path = PathBuilder::new();
-    push_rounded_rect(&mut path, rect, corners);
     path.finish()
 }
 
@@ -91,109 +76,91 @@ fn quarter(path: &mut PathBuilder, from: (f32, f32), to: (f32, f32), turn: Turn)
     path.cubic_to(first.0, first.1, second.0, second.1, to.0, to.1);
 }
 
-/// The inner panel: a rounded rectangle inside the frame with the top right corner taken by the difficulty tab.
-pub struct Panel {
-    pub rect: Rect,
-    pub radius: f32,
-    pub tab_left: f32,
-    pub tab_bottom: f32,
-    pub tab_corner: f32,
-    pub fillet: f32,
+/// The panel (the page's panelPath()) in CSS px: a rounded rectangle inside the frame with the difficulty tab,
+/// `tab_width` x `tab_height`, notched out of its top right corner.
+pub fn panel(height: f32, tab_width: f32, tab_height: f32) -> Option<Path> {
+    let (frame, radius, corner, fillet) =
+        (l::FRAME, l::PANEL_RADIUS, l::NOTCH_RADIUS, l::NOTCH_FILLET);
+    let (left, top, right, bottom) = (frame, frame, l::WIDTH - frame, height - frame);
+    let (tab_left, tab_bottom) = (l::WIDTH - tab_width, tab_height);
+    let mut path = PathBuilder::new();
+    path.move_to(left, top + radius);
+    quarter(
+        &mut path,
+        (left, top + radius),
+        (left + radius, top),
+        Turn::UpRight,
+    );
+    path.line_to(tab_left - corner, top);
+    quarter(
+        &mut path,
+        (tab_left - corner, top),
+        (tab_left, top + corner),
+        Turn::RightDown,
+    );
+    path.line_to(tab_left, tab_bottom - fillet);
+    quarter(
+        &mut path,
+        (tab_left, tab_bottom - fillet),
+        (tab_left + fillet, tab_bottom),
+        Turn::DownRight,
+    );
+    path.line_to(right - corner, tab_bottom);
+    quarter(
+        &mut path,
+        (right - corner, tab_bottom),
+        (right, tab_bottom + corner),
+        Turn::RightDown,
+    );
+    path.line_to(right, bottom - radius);
+    quarter(
+        &mut path,
+        (right, bottom - radius),
+        (right - radius, bottom),
+        Turn::DownLeft,
+    );
+    path.line_to(left + radius, bottom);
+    quarter(
+        &mut path,
+        (left + radius, bottom),
+        (left, bottom - radius),
+        Turn::LeftUp,
+    );
+    path.close();
+    path.finish()
 }
 
-impl Panel {
-    pub fn push(&self, path: &mut PathBuilder) {
-        let (left, top, right, bottom) = (
-            self.rect.left(),
-            self.rect.top(),
-            self.rect.right(),
-            self.rect.bottom(),
-        );
-        let (radius, fillet, corner) = (self.radius, self.fillet, self.tab_corner);
-        let (tab_left, tab_bottom) = (self.tab_left, self.tab_bottom);
-        path.move_to(left + radius, top);
-        path.line_to(tab_left - fillet, top);
-        quarter(
-            path,
-            (tab_left - fillet, top),
-            (tab_left, top + fillet),
-            Turn::RightDown,
-        );
-        path.line_to(tab_left, tab_bottom - corner);
-        quarter(
-            path,
-            (tab_left, tab_bottom - corner),
-            (tab_left + corner, tab_bottom),
-            Turn::DownRight,
-        );
-        path.line_to(right - fillet, tab_bottom);
-        quarter(
-            path,
-            (right - fillet, tab_bottom),
-            (right, tab_bottom + fillet),
-            Turn::RightDown,
-        );
-        path.line_to(right, bottom - radius);
-        quarter(
-            path,
-            (right, bottom - radius),
-            (right - radius, bottom),
-            Turn::DownLeft,
-        );
-        path.line_to(left + radius, bottom);
-        quarter(
-            path,
-            (left + radius, bottom),
-            (left, bottom - radius),
-            Turn::LeftUp,
-        );
-        path.line_to(left, top + radius);
-        quarter(
-            path,
-            (left, top + radius),
-            (left + radius, top),
-            Turn::UpRight,
-        );
-        path.close();
+/// The logo in CSS px, posed on the card.
+pub fn logo() -> Option<Path> {
+    let mut path = PathBuilder::new();
+    for segment in LOGO {
+        match *segment {
+            Segment::Move(x, y) => path.move_to(x, y),
+            Segment::Line(x, y) => path.line_to(x, y),
+            Segment::Cubic(x1, y1, x2, y2, x, y) => path.cubic_to(x1, y1, x2, y2, x, y),
+            Segment::Close => path.close(),
+        }
     }
-
-    /// Signed distance to the outline, negative inside.
-    pub fn distance(&self, x: f32, y: f32) -> f32 {
-        let panel = rounded_rect_distance(self.rect, self.radius, x, y);
-        let tab_rect = Rect::from_ltrb(
-            self.tab_left,
-            self.rect.top() - self.tab_bottom,
-            self.rect.right() + self.tab_bottom,
-            self.tab_bottom,
-        );
-        let tab = tab_rect.map_or(f32::MAX, |rect| {
-            rounded_rect_distance(rect, self.tab_corner, x, y)
-        });
-        panel.max(-tab)
-    }
+    let pose = Transform::from_translate(l::LOGO_POSITION.0, l::LOGO_POSITION.1)
+        .pre_rotate(l::LOGO_ANGLE_DEG)
+        .pre_scale(l::LOGO_SCALE, l::LOGO_SCALE)
+        .pre_translate(-l::LOGO_CENTER.0, -l::LOGO_CENTER.1);
+    path.finish()?.transform(pose)
 }
 
-pub fn rounded_rect_distance(rect: Rect, radius: f32, x: f32, y: f32) -> f32 {
-    let (half_width, half_height) = (rect.width() / 2.0, rect.height() / 2.0);
-    let qx = (x - rect.left() - half_width).abs() - half_width + radius;
-    let qy = (y - rect.top() - half_height).abs() - half_height + radius;
-    let (ox, oy) = (qx.max(0.0), qy.max(0.0));
-    (ox * ox + oy * oy).sqrt() + qx.max(qy).min(0.0) - radius
-}
-
-/// The page's star icon (shared/icons.json "star") in a `size` square at (x, y).
+/// The page's star icon (viewBox 24) in a `size` square at (x, y).
 pub fn star(x: f32, y: f32, size: f32) -> Option<Path> {
     const POINTS: [(f32, f32); 10] = [
-        (12.0, 2.0),
-        (15.0, 8.5),
-        (22.0, 9.4),
-        (16.8, 14.2),
-        (18.2, 21.2),
-        (12.0, 17.8),
-        (5.8, 21.2),
-        (7.2, 14.2),
-        (2.0, 9.4),
-        (9.0, 8.5),
+        (12.0, 1.6),
+        (15.1, 8.2),
+        (22.3, 9.06),
+        (17.0, 14.02),
+        (18.4, 21.16),
+        (12.0, 17.62),
+        (5.6, 21.16),
+        (7.0, 14.02),
+        (1.7, 9.06),
+        (8.9, 8.2),
     ];
     let scale = size / 24.0;
     let mut path = PathBuilder::new();
@@ -209,19 +176,22 @@ pub fn star(x: f32, y: f32, size: f32) -> Option<Path> {
     path.finish()
 }
 
-/// Three bars, as the context icon: `height` tall with the bottoms at `bottom`.
-pub fn bars(left: f32, bottom: f32, width: f32, height: f32) -> Option<Path> {
-    const BARS: [(f32, f32); 3] = [(0.0, 0.55), (0.37, 1.0), (0.74, 0.72)];
-    let bar_width = width * 0.26;
+/// The page's podium icon (viewBox 16), the context chip's, in a `size` square at (x, y).
+pub fn podium(x: f32, y: f32, size: f32) -> Option<Path> {
+    const BARS: [(f32, f32, f32, f32); 3] = [
+        (6.0, 2.0, 4.0, 12.0),
+        (1.0, 7.0, 4.0, 7.0),
+        (11.0, 5.0, 4.0, 9.0),
+    ];
+    let scale = size / 16.0;
     let mut path = PathBuilder::new();
-    for (offset, fraction) in BARS {
-        let rect = Rect::from_xywh(
-            left + offset * width,
-            bottom - height * fraction,
-            bar_width,
-            height * fraction,
-        )?;
-        path.push_rect(rect);
+    for (left, top, width, height) in BARS {
+        path.push_rect(Rect::from_xywh(
+            x + left * scale,
+            y + top * scale,
+            width * scale,
+            height * scale,
+        )?);
     }
     path.finish()
 }
@@ -231,25 +201,17 @@ mod tests {
     use super::*;
 
     #[test]
-    fn rounded_rect_distance_signs() {
-        let rect = Rect::from_ltrb(0.0, 0.0, 10.0, 10.0).unwrap();
-        assert!(rounded_rect_distance(rect, 2.0, 5.0, 5.0) < 0.0);
-        assert!((rounded_rect_distance(rect, 2.0, 5.0, 12.0) - 2.0).abs() < 1e-4);
-        assert!(rounded_rect_distance(rect, 2.0, 0.2, 0.2) > 0.0);
+    fn logo_crosses_the_card() {
+        let bounds = logo().unwrap().bounds();
+        assert!(bounds.left() < 0.0 && bounds.right() > l::WIDTH);
     }
 
     #[test]
-    fn tab_cuts_the_panel() {
-        let panel = Panel {
-            rect: Rect::from_ltrb(10.0, 10.0, 200.0, 100.0).unwrap(),
-            radius: 5.0,
-            tab_left: 150.0,
-            tab_bottom: 30.0,
-            tab_corner: 6.0,
-            fillet: 3.0,
-        };
-        assert!(panel.distance(170.0, 20.0) > 0.0);
-        assert!(panel.distance(170.0, 40.0) < 0.0);
-        assert!(panel.distance(100.0, 20.0) < 0.0);
+    fn panel_leaves_the_frame_and_the_notch() {
+        let bounds = panel(l::HEIGHT, 120.0, 27.0).unwrap().bounds();
+        assert_eq!(
+            (bounds.left(), bounds.top(), bounds.right(), bounds.bottom()),
+            (6.0, 6.0, 506.0, 262.0)
+        );
     }
 }

@@ -1,114 +1,45 @@
-//! The card's body: smooth colour fields at a quarter of its size (the blurred cover under the panel and the frame's
-//! colours), composited at full size inside the card's shape together with the soft shadows.
+//! The card's body: the panel (the cover softened, the saber colours' glows, the logo and a vertical shade), the carve's
+//! floor shade along the panel's edge, and around them the frame of frosted glass (the cover blurred, the logo, the
+//! tint, the saber gradient and grain). The blurred covers and the floor shade are kept at lower resolutions.
 
 use std::sync::OnceLock;
 
 use image::RgbImage;
-use tiny_skia::{FillRule, Mask, Path, Pixmap, Transform};
+use tiny_skia::{Mask, Pixmap};
 
-use crate::layout::{self, Size};
-use crate::raster::{self, to_byte, Region};
+use crate::images;
+use crate::layout::{self as l, Filter, View};
+use crate::noise::Turbulence;
+use crate::raster::{self, to_byte, Bilinear, Region};
 use crate::score::Rgb;
-use crate::shapes::Panel;
 
-const FIELD_DIVISOR: usize = 4;
-
-/// BeatLeader's embed masks (beatleader-server wwwroot/images, MIT): the logo's two bands and the corners.
-const GRADIENT_MASK: &[u8] = include_bytes!("../assets/GradientMask.png");
-const GRADIENT_MASK_BLURRED: &[u8] = include_bytes!("../assets/GradientMaskBlurred.png");
-
-/// An RGB image at a fraction of the card's size.
+/// A cover drawn as the page's `.cover` with its CSS filter, at 1/`divisor` of the card's resolution and with a margin.
 struct Field {
     width: usize,
-    height: usize,
     data: Vec<f32>,
+    columns: Bilinear,
+    rows: Bilinear,
 }
 
-pub struct Fields {
-    background: Field,
-    frame: Field,
-}
-
-/// BeatLeader's saber colour gradient, left colour at (0.4, 0.6) to right colour at (0.6, 0.4) of the card.
-struct Gradient {
-    start: (f32, f32),
-    direction: (f32, f32),
-    left: [f32; 3],
-    right: [f32; 3],
-}
-
-impl Gradient {
-    fn new(size: Size, left: Rgb, right: Rgb) -> Gradient {
-        let start = (size.w(0.4), size.h(0.6));
-        let end = (size.w(0.6), size.h(0.4));
-        let (dx, dy) = (end.0 - start.0, end.1 - start.1);
-        let length_squared = dx * dx + dy * dy;
-        Gradient {
-            start,
-            direction: (dx / length_squared, dy / length_squared),
-            left: rgb(left),
-            right: rgb(right),
-        }
-    }
-
-    fn at(&self, x: f32, y: f32) -> [f32; 3] {
-        let t = ((x - self.start.0) * self.direction.0 + (y - self.start.1) * self.direction.1)
-            .clamp(0.0, 1.0);
-        std::array::from_fn(|i| self.left[i] + (self.right[i] - self.left[i]) * t)
-    }
-}
-
-fn rgb(color: Rgb) -> [f32; 3] {
-    [color.0, color.1, color.2].map(f32::from)
-}
-
-/// A mask PNG's alpha channel and width, decoded once.
-fn mask_alpha(
-    png: &[u8],
-    decoded: &'static OnceLock<(usize, Vec<u8>)>,
-) -> &'static (usize, Vec<u8>) {
-    decoded.get_or_init(|| match image::load_from_memory(png) {
-        Ok(image) => {
-            let image = image.into_rgba8();
-            (
-                image.width() as usize,
-                image.pixels().map(|pixel| pixel[3]).collect(),
-            )
-        }
-        Err(_) => (1, vec![0]),
-    })
-}
-
-fn stretched_mask(
-    png: &[u8],
-    decoded: &'static OnceLock<(usize, Vec<u8>)>,
-    width: usize,
-    height: usize,
-) -> Vec<u8> {
-    let (source_width, alpha) = mask_alpha(png, decoded);
-    let region = Region {
-        x: 0.0,
-        y: 0.0,
-        width: *source_width as f32,
-        height: (alpha.len() / source_width) as f32,
-    };
-    raster::resample(alpha, *source_width, 1, region, width, height)
-}
-
-pub fn fields(
-    size: Size,
-    cover: Option<&RgbImage>,
-    left: Rgb,
-    right: Rgb,
-    panel: &Panel,
-) -> Fields {
-    static SHARP: OnceLock<(usize, Vec<u8>)> = OnceLock::new();
-    static BLURRED: OnceLock<(usize, Vec<u8>)> = OnceLock::new();
-    let width = (size.width as usize).div_ceil(FIELD_DIVISOR);
-    let height = (size.height as usize).div_ceil(FIELD_DIVISOR);
-    let cover = cover.map(|cover| {
-        let region = Region::cover(cover.width(), cover.height(), width as u32, height as u32);
-        let mut filled = raster::resample(
+impl Field {
+    fn new(cover: &RgbImage, view: &View, filter: &Filter, divisor: usize) -> Field {
+        let scale = divisor as f32;
+        let margin = (3.0 * view.px(filter.blur)).ceil();
+        let width = ((view.width as f32 + 2.0 * margin) / scale).ceil() as usize;
+        let height = ((view.height as f32 + 2.0 * margin) / scale).ceil() as usize;
+        let area = l::COVER_BOX;
+        let (image_width, image_height) = (cover.width() as f32, cover.height() as f32);
+        let css_per_pixel = (area.width / image_width).max(area.height / image_height);
+        let to_image = |device: f32, center: f32, size: f32| {
+            (device / view.scale - center) / css_per_pixel + size / 2.0
+        };
+        let region = Region {
+            x: to_image(-margin, area.center_x(), image_width),
+            y: to_image(-margin, area.top + area.height / 2.0, image_height),
+            width: width as f32 * scale / view.scale / css_per_pixel,
+            height: height as f32 * scale / view.scale / css_per_pixel,
+        };
+        let mut pixels = raster::resample(
             cover.as_raw(),
             cover.width() as usize,
             3,
@@ -116,170 +47,330 @@ pub fn fields(
             width,
             height,
         );
-        let sigma = size.w(layout::COVER_BLUR_W) / FIELD_DIVISOR as f32;
-        raster::blur(&mut filled, width, 3, sigma);
-        filled
-    });
-    let sharp = stretched_mask(GRADIENT_MASK, &SHARP, width, height);
-    let blurred = stretched_mask(GRADIENT_MASK_BLURRED, &BLURRED, width, height);
-    let gradient = Gradient::new(size, left, right);
-    let shade_width = size.w(layout::PANEL_SHADE_WIDTH_W);
-    let scale = FIELD_DIVISOR as f32;
-
-    let mut background = Vec::with_capacity(width * height * 3);
-    let mut frame = Vec::with_capacity(width * height * 3);
-    for y in 0..height {
-        for x in 0..width {
-            let i = y * width + x;
-            let (px, py) = ((x as f32 + 0.5) * scale, (y as f32 + 0.5) * scale);
-            let saber = gradient.at(px, py);
-            let base = cover.as_ref().map_or([24.0, 22.0, 30.0], |cover| {
-                std::array::from_fn(|c| f32::from(cover[i * 3 + c]) * layout::COVER_TINT)
-            });
-            let overlay = f32::from(blurred[i]) / 255.0;
-            let edge = (1.0 + panel.distance(px, py) / shade_width).clamp(0.0, 1.0);
-            let shade = 1.0 - layout::PANEL_SHADE * edge * edge;
-            background.extend((0..3).map(|c| (base[c] + (saber[c] - base[c]) * overlay) * shade));
-
-            let amount = layout::FRAME_COLOR_MIN
-                + (layout::FRAME_COLOR_MAX - layout::FRAME_COLOR_MIN) * f32::from(sharp[i]) / 255.0;
-            frame.extend(
-                (0..3).map(|c| layout::FRAME_BASE[c] + (saber[c] - layout::FRAME_BASE[c]) * amount),
-            );
-        }
-    }
-    let field = |data| Field {
-        width,
-        height,
-        data,
-    };
-    Fields {
-        background: field(background),
-        frame: field(frame),
-    }
-}
-
-/// Bilinear sampling positions along one axis when upscaling by `scale`, edges extended.
-struct Taps {
-    pairs: Vec<(usize, usize, f32)>,
-}
-
-impl Taps {
-    fn new(len: usize, source_len: usize, scale: f32, offset: f32) -> Taps {
-        let last = source_len.saturating_sub(1);
-        let pairs = (0..len)
-            .map(|i| {
-                let position = ((i as f32 + 0.5 - offset) / scale - 0.5).max(0.0);
-                let low = (position as usize).min(last);
-                (low, (low + 1).min(last), (position - low as f32).min(1.0))
+        raster::blur(&mut pixels, width, 3, view.px(filter.blur) / scale);
+        let saturate = images::saturate(filter.saturate);
+        let data = pixels
+            .as_chunks::<3>()
+            .0
+            .iter()
+            .flat_map(|pixel| {
+                images::apply(&saturate, pixel.map(|c| f32::from(c) / 255.0))
+                    .map(|c| c * filter.brightness)
             })
             .collect();
-        Taps { pairs }
-    }
-}
-
-/// Soft shadows at half size, darkening the body.
-pub struct Shadow {
-    mask: Mask,
-    offset: f32,
-}
-
-impl Shadow {
-    const DIVISOR: u32 = 2;
-
-    pub fn new(width: u32, height: u32, offset: f32) -> Option<Shadow> {
-        let mask = Mask::new(
-            width.div_ceil(Self::DIVISOR),
-            height.div_ceil(Self::DIVISOR),
-        )?;
-        Some(Shadow { mask, offset })
+        Field {
+            width,
+            data,
+            columns: Bilinear::new(view.width as usize, width, scale, -margin),
+            rows: Bilinear::new(view.height as usize, height, scale, -margin),
+        }
     }
 
-    pub fn add(&mut self, path: &Path) {
-        let scale = 1.0 / Self::DIVISOR as f32;
-        self.mask.fill_path(
-            path,
-            FillRule::Winding,
-            true,
-            Transform::from_scale(scale, scale),
-        );
-    }
-
-    pub fn blur(&mut self, sigma: f32) {
-        let width = self.mask.width() as usize;
-        raster::blur(self.mask.data_mut(), width, 1, sigma / Self::DIVISOR as f32);
-    }
-}
-
-/// The background inside the panel, the frame around it and the shadows, clipped to the card's rounded outline.
-pub fn composite(
-    canvas: &mut Pixmap,
-    fields: &Fields,
-    outline: &Mask,
-    panel: &Mask,
-    shadow: &Shadow,
-) {
-    let (width, height) = (canvas.width() as usize, canvas.height() as usize);
-    let field_scale = FIELD_DIVISOR as f32;
-    let (field_width, field_height) = (fields.background.width, fields.background.height);
-    let columns = Taps::new(width, field_width, field_scale, 0.0);
-    let rows = Taps::new(height, field_height, field_scale, 0.0);
-    let shadow_scale = Shadow::DIVISOR as f32;
-    let shadow_width = shadow.mask.width() as usize;
-    let shadow_columns = Taps::new(width, shadow_width, shadow_scale, 0.0);
-    let shadow_rows = Taps::new(
-        height,
-        shadow.mask.height() as usize,
-        shadow_scale,
-        shadow.offset,
-    );
-    let shadow_data = shadow.mask.data();
-
-    let mut background_row = vec![0.0; field_width * 3];
-    let mut frame_row = vec![0.0; field_width * 3];
-    let mut shadow_row = vec![0.0; shadow_width];
-    let vertical = |field: &Field, (low, high, t): (usize, usize, f32), out: &mut [f32]| {
-        let row = |y: usize| &field.data[y * field.width * 3..(y + 1) * field.width * 3];
+    /// Row `y` of the card, interpolated between the field's rows.
+    fn row(&self, y: usize, out: &mut [f32]) {
+        let (low, high, t) = self.rows.pairs[y];
+        let row = |i: usize| &self.data[i * self.width * 3..(i + 1) * self.width * 3];
         for ((value, a), b) in out.iter_mut().zip(row(low)).zip(row(high)) {
             *value = a + (b - a) * t;
         }
-    };
+    }
+
+    fn sample(&self, row: &[f32], x: usize) -> [f32; 3] {
+        let (low, high, t) = self.columns.pairs[x];
+        std::array::from_fn(|c| row[low * 3 + c] + (row[high * 3 + c] - row[low * 3 + c]) * t)
+    }
+}
+
+/// The carve's floor (the page's #carve filter): the frame's ring grown by FLOOR_DEPTH and blurred, minus the ring
+/// blurred by WALL_WIDTH, at half the card's resolution. 0 to 255, before FLOOR_SHADE.
+struct Floor {
+    width: usize,
+    data: Vec<u8>,
+    columns: Bilinear,
+    rows: Bilinear,
+}
+
+impl Floor {
+    fn new(view: &View, panel: &Mask) -> Floor {
+        let (width, height) = (view.width as usize, view.height as usize);
+        let (half_width, half_height) = (width.div_ceil(2), height.div_ceil(2));
+        let panel = panel.data();
+        let ring_at = |x: usize, y: usize| {
+            255 - u32::from(panel[y.min(height - 1) * width + x.min(width - 1)])
+        };
+        let mut ring = Vec::with_capacity(half_width * half_height);
+        for y in 0..half_height {
+            for x in 0..half_width {
+                let sum = ring_at(2 * x, 2 * y)
+                    + ring_at(2 * x + 1, 2 * y)
+                    + ring_at(2 * x, 2 * y + 1)
+                    + ring_at(2 * x + 1, 2 * y + 1);
+                ring.push(((sum + 2) / 4) as u8);
+            }
+        }
+        let mut near = ring.clone();
+        raster::blur(&mut near, half_width, 1, view.px(l::WALL_WIDTH) / 2.0);
+        let mut far = ring;
+        raster::dilate(
+            &mut far,
+            half_width,
+            (view.px(l::FLOOR_DEPTH) / 2.0).round() as usize,
+        );
+        raster::blur(&mut far, half_width, 1, view.px(l::FLOOR_BLUR) / 2.0);
+        for (far, near) in far.iter_mut().zip(near) {
+            *far = far.saturating_sub(near);
+        }
+        Floor {
+            width: half_width,
+            data: far,
+            columns: Bilinear::new(width, half_width, 2.0, 0.0),
+            rows: Bilinear::new(height, half_height, 2.0, 0.0),
+        }
+    }
+
+    fn row(&self, y: usize, out: &mut [f32]) {
+        let (low, high, t) = self.rows.pairs[y];
+        let row = |i: usize| &self.data[i * self.width..(i + 1) * self.width];
+        for ((value, &a), &b) in out.iter_mut().zip(row(low)).zip(row(high)) {
+            *value = f32::from(a) + (f32::from(b) - f32::from(a)) * t;
+        }
+    }
+
+    fn sample(&self, row: &[f32], x: usize) -> f32 {
+        let (low, high, t) = self.columns.pairs[x];
+        (row[low] + (row[high] - row[low]) * t) / 255.0
+    }
+}
+
+fn unit(color: Rgb) -> [f32; 3] {
+    [color.0, color.1, color.2].map(|c| f32::from(c) / 255.0)
+}
+
+fn unit_bytes(color: [u8; 3]) -> [f32; 3] {
+    color.map(|c| f32::from(c) / 255.0)
+}
+
+fn over(color: &mut [f32; 3], top: [f32; 3], alpha: f32) {
+    for (c, top) in color.iter_mut().zip(top) {
+        *c += (top - *c) * alpha;
+    }
+}
+
+/// sRGB-encoded linear values, as Chrome converts the grain filter's linearRGB result.
+fn srgb_encode(linear: f32) -> f32 {
+    const STEPS: usize = 4096;
+    static TABLE: OnceLock<Vec<f32>> = OnceLock::new();
+    let table = TABLE.get_or_init(|| {
+        (0..=STEPS)
+            .map(|i| {
+                let v = i as f32 / STEPS as f32;
+                if v <= 0.003_130_8 {
+                    12.92 * v
+                } else {
+                    1.055 * v.powf(1.0 / 2.4) - 0.055
+                }
+            })
+            .collect()
+    });
+    table[(linear.clamp(0.0, 1.0) * STEPS as f32 + 0.5) as usize]
+}
+
+/// A linear gradient's position: 0 at `start`, 1 at `start + direction`.
+struct Ramp {
+    start: (f32, f32),
+    step: (f32, f32),
+}
+
+impl Ramp {
+    fn new(start: (f32, f32), direction: (f32, f32)) -> Ramp {
+        let length_squared = direction.0 * direction.0 + direction.1 * direction.1;
+        Ramp {
+            start,
+            step: (direction.0 / length_squared, direction.1 / length_squared),
+        }
+    }
+
+    fn at(&self, x: f32, y: f32) -> f32 {
+        (x - self.start.0) * self.step.0 + (y - self.start.1) * self.step.1
+    }
+}
+
+/// A radial glow fading from `alpha` at its centre to nothing at GLOW_END of its ellipse.
+struct Glow {
+    center: (f32, f32),
+    inverse_radii: (f32, f32),
+    color: [f32; 3],
+    alpha: f32,
+}
+
+impl Glow {
+    fn apply(&self, color: &mut [f32; 3], x: f32, y: f32) {
+        let (dx, dy) = (
+            (x - self.center.0) * self.inverse_radii.0,
+            (y - self.center.1) * self.inverse_radii.1,
+        );
+        let squared = dx * dx + dy * dy;
+        if squared < l::GLOW_END * l::GLOW_END {
+            over(
+                color,
+                self.color,
+                self.alpha * (1.0 - squared.sqrt() / l::GLOW_END),
+            );
+        }
+    }
+}
+
+/// The panel's vertical shade's alpha at `t` of the card's height.
+fn shade_alpha(t: f32) -> f32 {
+    let stops = l::SHADE_STOPS;
+    for pair in stops.windows(2) {
+        let ((t0, a0), (t1, a1)) = (pair[0], pair[1]);
+        if t <= t1 {
+            return a0 + (a1 - a0) * ((t - t0) / (t1 - t0)).clamp(0.0, 1.0);
+        }
+    }
+    stops[stops.len() - 1].1
+}
+
+pub fn draw(
+    canvas: &mut Pixmap,
+    view: &View,
+    cover: Option<&RgbImage>,
+    left: Rgb,
+    right: Rgb,
+    panel: &Mask,
+    logo: &Mask,
+) {
+    let panel_field = cover.map(|cover| Field::new(cover, view, &l::PANEL_FILTER, 2));
+    let frame_field = cover.map(|cover| Field::new(cover, view, &l::FRAME_FILTER, 4));
+    let floor = Floor::new(view, panel);
+    let grain = Turbulence::new(
+        l::GRAIN_FREQUENCY,
+        l::GRAIN_OCTAVES,
+        [view.px(l::WIDTH), view.px(l::HEIGHT)],
+        view.scale,
+    );
+    let (left, right) = (unit(left), unit(right));
+    let background = unit_bytes(l::BACKGROUND);
+    let (tint, shade_color) = (unit_bytes(l::TINT), unit_bytes(l::SHADE_COLOR));
+    let px = |css: f32| view.px(css);
+
+    let [from, to] = l::LOGO_GRADIENT;
+    let logo_ramp = Ramp::new(
+        (px(from.0), px(from.1)),
+        (px(to.0 - from.0), px(to.1 - from.1)),
+    );
+    let radii = (
+        1.0 / px(l::GLOW_RADII.0 * l::WIDTH),
+        1.0 / px(l::GLOW_RADII.1 * l::HEIGHT),
+    );
+    // CSS backgrounds: the first listed on top
+    let glows = [
+        Glow {
+            center: (px(l::WIDTH), 0.0),
+            inverse_radii: radii,
+            color: right,
+            alpha: l::GLOW * l::GLOW_RIGHT,
+        },
+        Glow {
+            center: (0.0, px(l::HEIGHT)),
+            inverse_radii: radii,
+            color: left,
+            alpha: l::GLOW,
+        },
+    ];
+    // CSS linear-gradient(32deg): along (sin, -cos), its length the box's extent in that direction
+    let (sin, cos) = l::SABER_ANGLE_DEG.to_radians().sin_cos();
+    let length = px(l::WIDTH * sin.abs() + l::HEIGHT * cos.abs());
+    let saber_ramp = Ramp::new(
+        (
+            px(l::WIDTH / 2.0) - sin * length / 2.0,
+            px(l::HEIGHT / 2.0) + cos * length / 2.0,
+        ),
+        (sin * length, -cos * length),
+    );
+    let (clear_from, clear_to) = l::SABER_CLEAR;
+
+    let (width, height) = (view.width as usize, view.height as usize);
+    let mut panel_row = vec![0.0; panel_field.as_ref().map_or(0, |field| field.width * 3)];
+    let mut frame_row = vec![0.0; frame_field.as_ref().map_or(0, |field| field.width * 3)];
+    let mut floor_row = vec![0.0; floor.width];
+    let panel_data = panel.data();
+    let logo_data = logo.data();
     let pixels = canvas.data_mut();
     for y in 0..height {
-        let outline_row = &outline.data()[y * width..(y + 1) * width];
-        let panel_row = &panel.data()[y * width..(y + 1) * width];
-        let out = &mut pixels[y * width * 4..(y + 1) * width * 4];
-        vertical(&fields.background, rows.pairs[y], &mut background_row);
-        vertical(&fields.frame, rows.pairs[y], &mut frame_row);
-        let (low, high, t) = shadow_rows.pairs[y];
-        for (x, value) in shadow_row.iter_mut().enumerate() {
-            let a = f32::from(shadow_data[low * shadow_width + x]);
-            let b = f32::from(shadow_data[high * shadow_width + x]);
-            *value = a + (b - a) * t;
+        let yc = y as f32 + 0.5;
+        if let Some(field) = &panel_field {
+            field.row(y, &mut panel_row);
         }
-
+        if let Some(field) = &frame_field {
+            field.row(y, &mut frame_row);
+        }
+        floor.row(y, &mut floor_row);
+        let shade = shade_alpha(yc / px(l::HEIGHT));
+        let out = &mut pixels[y * width * 4..(y + 1) * width * 4];
         for x in 0..width {
-            let coverage = outline_row[x];
+            let xc = x as f32 + 0.5;
+            let i = y * width + x;
+            let ring = 1.0 - f32::from(panel_data[i]) / 255.0;
+            let logo_coverage = f32::from(logo_data[i]) / 255.0;
+            let logo_color = if logo_coverage > 0.0 {
+                let t = logo_ramp.at(xc, yc).clamp(0.0, 1.0);
+                std::array::from_fn(|c| left[c] + (right[c] - left[c]) * t)
+            } else {
+                [0.0; 3]
+            };
+
+            let mut color = panel_field
+                .as_ref()
+                .map_or(background, |field| field.sample(&panel_row, x));
+            for glow in &glows {
+                glow.apply(&mut color, xc, yc);
+            }
+            if logo_coverage > 0.0 {
+                over(&mut color, logo_color, l::LOGO_PANEL * logo_coverage);
+            }
+            over(&mut color, shade_color, shade);
+            let floor_alpha = l::FLOOR_SHADE * floor.sample(&floor_row, x) * (1.0 - ring);
+            color = color.map(|c| c * (1.0 - floor_alpha));
+
+            if ring > 0.0 {
+                let mut glass = frame_field
+                    .as_ref()
+                    .map_or(color, |field| field.sample(&frame_row, x));
+                if logo_coverage > 0.0 {
+                    over(&mut glass, logo_color, l::LOGO_FRAME * logo_coverage);
+                }
+                over(&mut glass, tint, l::FROST);
+                let t = saber_ramp.at(xc, yc);
+                if t < clear_from {
+                    over(&mut glass, left, l::SABER * (1.0 - t.max(0.0) / clear_from));
+                } else if t > clear_to {
+                    over(
+                        &mut glass,
+                        right,
+                        l::SABER * ((t.min(1.0) - clear_to) / (1.0 - clear_to)),
+                    );
+                }
+                let [r, g, b, a] = grain.at(x, y);
+                let grey = srgb_encode(0.213 * r + 0.715 * g + 0.072 * b);
+                let amount = l::GRAIN * a;
+                for c in &mut glass {
+                    let overlay = if *c <= 0.5 {
+                        2.0 * *c * grey
+                    } else {
+                        1.0 - 2.0 * (1.0 - *c) * (1.0 - grey)
+                    };
+                    *c += (overlay - *c) * amount;
+                }
+                over(&mut color, glass, ring);
+            }
+
             let pixel = &mut out[x * 4..x * 4 + 4];
-            if coverage == 0 {
-                pixel.fill(0);
-                continue;
+            for (channel, value) in pixel.iter_mut().zip(color) {
+                *channel = to_byte(value * 255.0);
             }
-            let (low, high, t) = columns.pairs[x];
-            let inside = f32::from(panel_row[x]) / 255.0;
-            let (shadow_low, shadow_high, shadow_t) = shadow_columns.pairs[x];
-            let darkness = shadow_row[shadow_low]
-                + (shadow_row[shadow_high] - shadow_row[shadow_low]) * shadow_t;
-            let light =
-                (1.0 - layout::SHADOW_OPACITY * darkness / 255.0) * f32::from(coverage) / 255.0;
-            for c in 0..3 {
-                let sample =
-                    |row: &[f32]| row[low * 3 + c] + (row[high * 3 + c] - row[low * 3 + c]) * t;
-                let frame = sample(&frame_row);
-                let color = frame + (sample(&background_row) - frame) * inside;
-                pixel[c] = to_byte(color * light);
-            }
-            pixel[3] = coverage;
+            pixel[3] = 255;
         }
     }
 }

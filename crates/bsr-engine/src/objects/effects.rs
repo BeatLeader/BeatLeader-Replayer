@@ -11,9 +11,12 @@ impl ObjectRenderer {
         let hidden_kinds = self.hidden_objects;
         let note_scale = self.viewer.note_scale;
         let scale = (note_scale != 1.0).then(|| Mat4::from_scale(Vec3::splat(note_scale)));
+        // CustomModels' InitNote puts its debris on NoteDebris: reducedDebris culls it as the
+        // vanilla halves
         let custom_notes = self.custom[CustomKind::Note as usize]
             .as_ref()
-            .filter(|_| !level.modifiers.ghost_notes && !level.modifiers.disappearing_arrows);
+            .filter(|_| !level.modifiers.ghost_notes && !level.modifiers.disappearing_arrows)
+            .filter(|_| self.viewer.debris);
         let sides = [linear(colors.saber_a), linear(colors.saber_b)];
         // Cut debris, one draw per pool prefab's mesh. _Color is ColorForType (Chroma's note color
         // at the cut).
@@ -25,14 +28,7 @@ impl ObjectRenderer {
             self.debris_states.clear();
         }
         let debris_rows = if self.ext_on {
-            ext_debris_rows(
-                level,
-                &self.debris_states,
-                &colors,
-                scale,
-                hidden_kinds,
-                self.viewer.debris,
-            )
+            ext_debris_rows(level, &self.debris_states, &colors, scale, hidden_kinds)
         } else {
             Vec::new()
         };
@@ -214,6 +210,101 @@ impl ObjectRenderer {
                 vertices: 6,
                 instances: start..start + 1,
             });
+        }
+    }
+
+    pub(super) fn stage_cut_sparks(&mut self, level: &bsr_game::Level, frame: &FrameState) {
+        let (Some(sparks), Some(debris)) = (&mut self.cut_sparks, &mut self.debris) else {
+            self.spark_states.iter_mut().for_each(Vec::clear);
+            self.debris_pieces.clear();
+            return;
+        };
+        sparks.set_colors(self.colors);
+        sparks.frame(
+            level,
+            &self.cut_infos,
+            debris,
+            frame.song_time,
+            &mut self.spark_states,
+            &mut self.debris_pieces,
+        );
+        let hidden_kinds = self.hidden_objects;
+        if hidden_kinds & hidden::BOMBS == 0 {
+            // BombNoteHD's own _SimpleColor: no property block
+            let c = self.viewer.bomb_color.unwrap_or([BOMB_SIMPLE_COLOR; 3]);
+            let color = linear([c[0], c[1], c[2], 1.0]);
+            let start = self.instances.len() as u32;
+            self.instances
+                .extend(self.debris_pieces.iter().map(|piece| {
+                    Instance {
+                        model: Mat4::from_scale_rotation_translation(
+                            Vec3::splat(piece.size),
+                            piece.rotation,
+                            piece.position,
+                        )
+                        .to_cols_array_2d(),
+                        p: [
+                            color,
+                            [0.0; 4],
+                            [0.0; 4],
+                            [1.0, FLAG_CUBE as f32, 0.0, 0.0],
+                            [0.0; 4],
+                            [0.0; 4],
+                            [0.0; 4],
+                            [0.0; 4],
+                            [0.0; 4],
+                        ],
+                    }
+                }));
+            push_draw(
+                &mut self.draws,
+                Kind::BombDebrisPS,
+                MeshId::BombDebris,
+                start..self.instances.len() as u32,
+            );
+        }
+        for (system, sparks) in cut_sparks::SPARK_SYSTEMS.iter().zip(&self.spark_states) {
+            let stretch = system.stretch();
+            let params = [
+                stretch.size,
+                stretch.length_scale,
+                stretch.velocity_scale,
+                0.0,
+            ];
+            let start = self.instances.len() as u32;
+            let mut count = 0u32;
+            for s in sparks.iter().filter(|s| hidden_kinds & s.hidden_bit == 0) {
+                let k = count as usize % cut_sparks::SPARKS_PER_INSTANCE;
+                if k == 0 {
+                    let mut slot = Instance::zeroed();
+                    slot.p[8] = params;
+                    self.instances.push(slot);
+                }
+                let [r, g, b, a] = s.color.map(f32::from);
+                let slot = self.instances.last_mut().expect("slot");
+                let rgb = r + 256.0 * g + 65536.0 * b;
+                let pos = [s.position.x, s.position.y, s.position.z, rgb];
+                let vel = [s.velocity.x, s.velocity.y, s.velocity.z, a];
+                for (v, value) in [(2 * k, pos), (2 * k + 1, vel)] {
+                    if v < 4 {
+                        slot.model[v] = value;
+                    } else {
+                        slot.p[v - 4] = value;
+                    }
+                }
+                count += 1;
+            }
+            if count > 0 {
+                self.draws.push(DrawCmd {
+                    kind: match system {
+                        cut_sparks::SparkSystem::Bomb => Kind::BombSparkles,
+                        _ => Kind::NoteSparkles,
+                    },
+                    mesh: None,
+                    vertices: 6 * count,
+                    instances: start..start + 1,
+                });
+            }
         }
     }
 

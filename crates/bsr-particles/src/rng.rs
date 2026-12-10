@@ -101,7 +101,7 @@ pub const GAME_HASH_NOISE_POSITION: u32 = 0xb77c_e39a;
 pub const GAME_HASH_NOISE_ROTATION: u32 = 0xa92b_edcb;
 
 /// UnityEngine.Random.InitState.
-fn init_state(seed: u32) -> [u32; 4] {
+pub(crate) fn init_state(seed: u32) -> [u32; 4] {
     let x = seed;
     let y = x.wrapping_mul(INIT_STATE_MULTIPLIER).wrapping_add(1);
     let z = y.wrapping_mul(INIT_STATE_MULTIPLIER).wrapping_add(1);
@@ -110,7 +110,7 @@ fn init_state(seed: u32) -> [u32; 4] {
 }
 
 #[inline]
-fn xorshift(s: &mut [u32; 4]) -> u32 {
+pub(crate) fn xorshift(s: &mut [u32; 4]) -> u32 {
     let t = s[0] ^ (s[0] << 11);
     s[0] = s[1];
     s[1] = s[2];

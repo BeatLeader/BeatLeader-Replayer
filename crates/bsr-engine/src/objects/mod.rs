@@ -21,7 +21,9 @@ use ext_input::{
     ext_note, note_cutouts,
 };
 pub use kinds::Kind;
-use kinds::{grabs, kind_layer, mirrored, unity_layer, ALL_KINDS, SOFT_CASTERS};
+use kinds::{
+    drawn_in, effect_layer, grabs, kind_layer, mirrored, unity_layer, ALL_KINDS, SOFT_CASTERS,
+};
 pub use level::{LevelParts, LevelPartsSetup};
 use pipelines::{pipeline_desc, shader_module, PipelineSource, SLASH_TRAIL_LW_STENCIL_REF};
 use resources::{texture_bindings, HEADSET_BINDING, TEXTURE_NAMES};
@@ -29,6 +31,7 @@ use sabers::{FULL_TRAIL, FULL_TRAIL_SIZE, TRAIL_BUFFER_VERTICES, TRAIL_VERTICES}
 
 pub mod asset;
 pub mod colors;
+pub mod cut_sparks;
 pub mod noise;
 pub mod shockwave;
 
@@ -126,6 +129,7 @@ enum MeshId {
     ChainHead,
     ChainLink,
     Bomb,
+    BombDebris,
     Arrow,
     Quad,
     SaberBlade,
@@ -240,6 +244,10 @@ pub struct ObjectRenderer {
     ring: Option<shockwave::Ring>,
     /// pcref: the song times its harness froze at.
     pub capture_freezes: Vec<f32>,
+    /// pcref: the run's FixedUpdates, which the halves' Rigidbodies step on.
+    pub capture_fixed_steps: Option<bsr_game::lights::FixedSteps>,
+    /// pcref: the run's DebrisPS seed, from its dumps.
+    pub capture_debris_seed: Option<u32>,
     pub shot_freeze: Option<f32>,
     gpu: Option<Gpu>,
     instance_buffer: wgpu::Buffer,
@@ -250,8 +258,6 @@ pub struct ObjectRenderer {
     instances: Vec<Instance>,
     scratch: [Vec<Instance>; NOTE_GROUPS],
     draws: Vec<DrawCmd>,
-    /// The viewer's headset while an extension module's headset replaces it in the scene.
-    side_draws: Vec<DrawCmd>,
     /// Per Vivify CreateCamera camera: the notes its whitelist culling draws.
     layer_scratch: Vec<[Vec<Instance>; OUTLINE_GROUP]>,
     layer_draws: Vec<Vec<DrawCmd>>,
@@ -275,6 +281,9 @@ pub struct ObjectRenderer {
     /// QualitySettings.screenDisplacementEffects: ObstacleCoreHD, else ObstacleCoreLW.
     pub screen_displacement: bool,
     pub mirror_layers: u32,
+    /// The main camera's culling mask (CameraUtils' for the eye): where a base game effect the
+    /// module moved to another layer draws.
+    pub camera_layers: u32,
     /// False: hidden, as the pcref captures do.
     pub show_trails: bool,
     /// A Vivify map that sets the saber trails draws them anyway.
@@ -287,6 +296,8 @@ pub struct ObjectRenderer {
     /// A pcref harness freeze: (frames rendered at the paused song time, their real deltaTime); the
     /// debris fly on through them.
     pub debris_freeze: Option<(u32, f32)>,
+    /// The environment the debris halves collide with.
+    debris_environment: String,
     /// Every renderer's CutoutEffect gets the same _CutoutTexOffset.
     pub fixed_random: Option<f32>,
     /// Vivify's AssignObjectPrefab: the objects its prefabs replace are left out here.
@@ -299,6 +310,8 @@ pub struct ObjectRenderer {
     pub ext_hide: bsr_ext::HideVanilla,
     pub ext_on: bool,
     pub ext_frame: Option<bsr_ext::FrameInput>,
+    /// The level's replay time_scale, for the module's game seconds.
+    pub ext_time_scale: f32,
     /// bsr_game::lights::light_layers
     pub ext_light_layers: [[f32; 4]; 4],
     /// By delivery (crate::ext::note_events).
@@ -339,6 +352,9 @@ pub struct ObjectRenderer {
     debris: Option<NoteDebrisSpawner>,
     cut_infos: Vec<bsr_format::bsor::NoteEvent>,
     debris_states: Vec<DebrisState>,
+    cut_sparks: Option<cut_sparks::CutSparks>,
+    spark_states: [Vec<cut_sparks::Spark>; 3],
+    debris_pieces: Vec<cut_sparks::DebrisPiece>,
     trails: Option<SaberTrails>,
     trail_rows: Vec<TrailVertex>,
     trail_staging: Vec<[f32; 8]>,
@@ -389,6 +405,8 @@ impl ObjectRenderer {
             "beateffect" => &[Kind::BeatEffectSprite],
             "trails" => &[Kind::SaberTrail, Kind::SaberTrailLW],
             "shockwave" => &[Kind::Shockwave],
+            "sparkles" => &[Kind::NoteSparkles, Kind::BombSparkles],
+            "bombdebris" => &[Kind::BombDebrisPS],
             "beatlines" => {
                 self.hide_beat_lines = true;
                 return true;
@@ -424,5 +442,15 @@ impl ObjectRenderer {
     }
     pub fn debris_states(&self) -> &[DebrisState] {
         &self.debris_states
+    }
+
+    /// Per [`cut_sparks::SPARK_SYSTEMS`], the last `update`'s sparkles.
+    pub fn spark_states(&self) -> &[Vec<cut_sparks::Spark>; 3] {
+        &self.spark_states
+    }
+
+    /// The last `update`'s DebrisPS meshes.
+    pub fn debris_pieces(&self) -> &[cut_sparks::DebrisPiece] {
+        &self.debris_pieces
     }
 }

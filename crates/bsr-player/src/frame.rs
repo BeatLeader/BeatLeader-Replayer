@@ -365,6 +365,12 @@ impl Player {
     }
 
     pub fn render(&mut self, target: &wgpu::TextureView, width: u32, height: u32, time: f64) {
+        if let (Some(fps), Some(x)) = (
+            self.target_fps.frame(now_ms() / 1000.0),
+            self.renderer.ext.as_mut(),
+        ) {
+            x.target_fps = fps;
+        }
         self.renderer.render(
             &self.gpu.device,
             &self.gpu.queue,

@@ -45,6 +45,7 @@ impl Renderer {
         height: u32,
         time: f32,
     ) {
+        self.side_canvas = [width, height];
         let Some(rect) = self.side_views.main_rect(width, height) else {
             if let Some(main) = self.render_frame(device, queue, target, width, height, time) {
                 if self.side_views.any() {

@@ -98,6 +98,8 @@ pub struct Player {
     preview_zen: Option<u32>,
     hidden_groups: HiddenGroups,
     frame_pending: Option<(Clock, [f64; 7])>,
+    /// From the presented frames: the page can't read the display's refresh rate.
+    target_fps: bsr_engine::ext::TargetFpsProbe,
     kept_map: Option<LoadedMap>,
     keep_vivify: bool,
     staged: Option<Box<Staged>>,
@@ -174,6 +176,7 @@ impl Player {
             preview_zen: None,
             hidden_groups: HiddenGroups::default(),
             frame_pending: None,
+            target_fps: Default::default(),
             kept_map: None,
             keep_vivify: false,
             staged: None,

@@ -149,6 +149,24 @@ pub fn frame_dts(clock: Option<&Value>, frames: &[f32], crossings: &[(f64, f32)]
         .collect()
 }
 
+/// The probe's `repeats` rows `[song time, deltaTime, frame]` (frames that held the song time) as
+/// (the index in `frames` of the frame they follow, deltaTime), ascending.
+pub fn frame_repeats(clock: Option<&Value>, frames: &[f32]) -> Vec<(usize, f32)> {
+    let mut out: Vec<(usize, f32)> = clock
+        .and_then(|c| c["repeats"].as_array())
+        .into_iter()
+        .flatten()
+        .filter_map(|row| {
+            let song = row.get(0)?.as_f64()? as f32;
+            let dt = row.get(1)?.as_f64()? as f32;
+            let k = frames.partition_point(|&t| t < song);
+            (frames.get(k)?.to_bits() == song.to_bits()).then_some((k, dt))
+        })
+        .collect();
+    out.sort_by_key(|r| r.0);
+    out
+}
+
 pub fn clock_freezes(clock: Option<&Value>) -> Vec<f32> {
     clock
         .and_then(|c| c["freezes"].as_array())
@@ -189,6 +207,79 @@ pub fn lights_pcref_clocks(
             s
         });
     (steps, time_helper)
+}
+
+/// Per freeze, Unity's Rigidbody interpolation factor (Time.time - Time.fixedTime) / fixedDeltaTime
+/// at the crossing: after each frame's fixed loop 0 <= time - fixedTime < fixedDeltaTime, so the
+/// FrameDetail frames before the crossing (their deltaTimes back from the dumped Time.time, their
+/// steps from the cuts) bound fixedTime's origin; the middle of that range. TimeHelper's own factor
+/// is this plus a per-session offset.
+pub fn rigidbody_interpolation(clock: Option<&Value>, freezes: &[(f64, Value)]) -> Vec<(f32, f32)> {
+    let Some(clock) = clock else {
+        return Vec::new();
+    };
+    let Some(steps) = bsr_game::lights::FixedSteps::from_gameclock(clock) else {
+        return Vec::new();
+    };
+    let fdt = f64::from(steps.dt);
+    let steps_through = |song: f64| steps.cuts.partition_point(|&c| c < song as f32) as f64;
+    let detail: std::collections::HashMap<u64, f64> = clock["detail"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(|row| Some((row.get(0)?.as_f64()?.to_bits(), row.get(1)?.as_f64()?)))
+        .collect();
+    let frames: Vec<f64> = clock["frames"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .filter_map(Value::as_f64)
+        .collect();
+    let mut out = Vec::new();
+    let mut since = f64::NEG_INFINITY;
+    for (capture, dump) in freezes {
+        // from 0.1 s after the previous freeze: the resumption's steps keep the frozen song time
+        let after = since + 0.1;
+        since = *capture;
+        let Some(time) = dump["clocks"]["time"].as_f64() else {
+            continue;
+        };
+        let Some(mut k) = (0..frames.len()).min_by(|&a, &b| {
+            (frames[a] - capture)
+                .abs()
+                .total_cmp(&(frames[b] - capture).abs())
+        }) else {
+            continue;
+        };
+        let (mut lo, mut hi, mut t, mut used) = (f64::NEG_INFINITY, f64::INFINITY, time, 0);
+        while let Some(&dt) = detail
+            .get(&frames[k].to_bits())
+            .filter(|_| frames[k] > after)
+        {
+            let u = t - steps_through(frames[k]) * fdt;
+            // a resumption's hitch (a catch-up of many steps) breaks the walk
+            if lo.max(u - fdt) > hi.min(u) {
+                break;
+            }
+            lo = lo.max(u - fdt);
+            hi = hi.min(u);
+            t -= dt;
+            used += 1;
+            if k == 0 {
+                break;
+            }
+            k -= 1;
+        }
+        if used == 0 {
+            continue;
+        }
+        let origin = (lo + hi) * 0.5;
+        out.push((
+            *capture as f32,
+            ((time - origin - steps_through(*capture) * fdt) / fdt) as f32,
+        ));
+    }
+    out
 }
 
 pub fn arc_run_clock(clock: &Value, run_dir: &Path) -> bsr_game::objects::arcs::RunClock {

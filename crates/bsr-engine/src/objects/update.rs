@@ -44,7 +44,6 @@ impl ObjectRenderer {
         frame: &FrameState,
     ) {
         self.draws.clear();
-        self.side_draws.clear();
         self.instances.clear();
         self.vivify_objects.clear();
         self.custom_objects.iter_mut().for_each(Vec::clear);
@@ -99,6 +98,7 @@ impl ObjectRenderer {
         let debris_rows = self.stage_debris(level, frame);
         self.stage_spawn_flashes(level, frame);
         self.stage_shockwave(level, frame);
+        self.stage_cut_sparks(level, frame);
         self.stage_lane_lights(frame);
         self.stage_walls(level, frame, &mut stats);
         let arcs_changed = self.stage_arcs(frame, &mut stats);
@@ -108,11 +108,12 @@ impl ObjectRenderer {
         let hidden_kinds = self.hidden_objects;
         // stable: keeps the per-kind order above
         self.draws.sort_by_key(|d| d.kind);
-        // an extension module's headset replaces it in the scene views, the side views keep it
-        if let Some((model, opacity)) = self
-            .headset
-            .filter(|_| hidden_kinds & hidden::HEADSET == 0 && self.headset_vertices > 0)
-        {
+        // an extension module's headset replaces it, the side views too
+        if let Some((model, opacity)) = self.headset.filter(|_| {
+            hidden_kinds & hidden::HEADSET == 0
+                && self.headset_vertices > 0
+                && !self.ext_hide.headset
+        }) {
             let grey = gamma_to_linear(0.85);
             let start = self.instances.len() as u32;
             let mut p = [[0.0; 4]; 9];
@@ -126,17 +127,12 @@ impl ObjectRenderer {
             } else {
                 Kind::HeadsetBlend
             };
-            let draw = DrawCmd {
+            self.draws.push(DrawCmd {
                 kind,
                 mesh: None,
                 vertices: self.headset_vertices,
                 instances: start..start + 1,
-            };
-            if self.ext_hide.headset {
-                self.side_draws.push(draw);
-            } else {
-                self.draws.push(draw);
-            }
+            });
         }
         // the viewer's reducedDebris
         if !self.viewer.debris {
@@ -145,7 +141,6 @@ impl ObjectRenderer {
         if !self.hidden.is_empty() {
             let hidden = &self.hidden;
             self.draws.retain(|d| !hidden.contains(&d.kind));
-            self.side_draws.retain(|d| !hidden.contains(&d.kind));
             if hidden.contains(&Kind::BeatEffectSprite) {
                 self.effect_lights.clear();
             }

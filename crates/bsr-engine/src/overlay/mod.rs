@@ -1,6 +1,10 @@
-//! What the game does not draw: the HUD, debug views and the JS player's trail styles. Drawn at the
-//! end of the main pass; its alpha clears the bloom mask under it. Colors are sRGB, linearized in
-//! the shader.
+//! What the game does not draw: the HUD, debug views and the JS player's trail styles, each where
+//! Unity sorts the game's own (sorting order before queue). The HUD as the game's HUD canvases
+//! (sorting orders -3 and -2): before the transparent queues. The trail styles as SlashTrail (queue
+//! 3005). The flying scores (TextMesh Pro at order 1) and debug views after the game's draws and
+//! an extension's transparent ones below order 1 (ReeSabers' notes at 0), before those of 1 and
+//! above (its sabers at 20). Its alpha clears the
+//! bloom mask under it. Colors are sRGB, linearized in the shader.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
@@ -11,7 +15,7 @@ mod shader;
 mod tests;
 mod views;
 
-use gpu::{Gpu, TrailUniforms};
+use gpu::{Gpu, Grow, TrailUniforms};
 pub(crate) use shader::SHADER;
 
 #[repr(C)]
@@ -200,6 +204,27 @@ impl Overlay {
         }
     }
 
+    /// At the first transparent queue.
+    pub fn encode_hud<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        let (true, Some(gpu)) = (self.active, &self.gpu) else {
+            return;
+        };
+        if gpu.quads.count > 0 {
+            pass.set_bind_group(0, &gpu.group, &[]);
+            draw_quads(pass, gpu, &gpu.quads);
+        }
+    }
+
+    /// After the game's draws of queue 3005.
+    pub fn encode_trails<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        let (true, Some(gpu)) = (self.active, &self.gpu) else {
+            return;
+        };
+        pass.set_bind_group(0, &gpu.group, &[]);
+        self.draw_trails(pass, gpu);
+    }
+
+    /// After the game's draws.
     pub fn encode<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
         let (true, Some(gpu)) = (self.active, &self.gpu) else {
             return;
@@ -215,21 +240,19 @@ impl Overlay {
             pass.set_vertex_buffer(0, gpu.tris.buffer.as_ref().unwrap().slice(..));
             pass.draw(0..gpu.tris.count, 0..1);
         }
-        self.draw_trails(pass, gpu);
         if gpu.lines.count > 0 {
             pass.set_pipeline(&gpu.line_pipeline);
             pass.set_vertex_buffer(0, gpu.lines.buffer.as_ref().unwrap().slice(..));
             pass.draw(0..gpu.lines.count, 0..1);
         }
-        if gpu.score_quads.count > 0 {
-            pass.set_pipeline(&gpu.quad_pipeline);
-            pass.set_vertex_buffer(0, gpu.score_quads.buffer.as_ref().unwrap().slice(..));
-            pass.draw(0..6, 0..gpu.score_quads.count);
-        }
-        if gpu.quads.count > 0 {
-            pass.set_pipeline(&gpu.quad_pipeline);
-            pass.set_vertex_buffer(0, gpu.quads.buffer.as_ref().unwrap().slice(..));
-            pass.draw(0..6, 0..gpu.quads.count);
-        }
+        draw_quads(pass, gpu, &gpu.score_quads);
+    }
+}
+
+fn draw_quads<'a>(pass: &mut wgpu::RenderPass<'a>, gpu: &'a Gpu, quads: &'a Grow) {
+    if quads.count > 0 {
+        pass.set_pipeline(&gpu.quad_pipeline);
+        pass.set_vertex_buffer(0, quads.buffer.as_ref().unwrap().slice(..));
+        pass.draw(0..6, 0..quads.count);
     }
 }

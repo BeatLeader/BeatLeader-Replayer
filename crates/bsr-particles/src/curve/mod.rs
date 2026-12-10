@@ -3,7 +3,7 @@
 mod gradient;
 mod integral;
 
-pub use gradient::{gradient_at, GradientMode, MinMaxGradient, OptimizedGradient};
+pub use gradient::{gradient_at, Gradient, GradientMode, MinMaxGradient, OptimizedGradient};
 pub use integral::{
     integral_at, product_integral_at, product_tables, speed_integrals, Integrals, SpeedTables,
 };

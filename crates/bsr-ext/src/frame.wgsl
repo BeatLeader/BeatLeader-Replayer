@@ -1,5 +1,5 @@
 // Group 0 of an extension module's scene draws: the viewer's frame of the view being drawn (the main view, the floor
-// mirror, a side view), as the viewer's own object shaders read it. Unity space (left-handed, +Z forward), reversed-Z
+// mirror, a side view, a Vivify prefab camera), as the viewer's own object shaders read it. Unity space (left-handed, +Z forward), reversed-Z
 // depth, the target Rgba8UnormSrgb (shaders write linear colors) with the bloom mask in alpha.
 struct Frame {
     view_proj: mat4x4<f32>,

@@ -59,7 +59,9 @@ impl App {
             (keys::TRAIL_TYPE, Json::str("none")),
             (keys::REDUCED_DEBRIS, Json::Bool(true)),
         ] {
-            if key == keys::SHOW_HUD && self.opts.shot_hud {
+            if key == keys::SHOW_HUD && self.opts.shot_hud
+                || key == keys::TRAIL_TYPE && self.opts.shot_trails
+            {
                 continue;
             }
             bsr_shell_core::json::obj_set(&mut self.settings.page, key, value);

@@ -212,6 +212,36 @@ impl Renderer {
                 .copy_from_slice(bytemuck::bytes_of(f));
         }
         queue.write_buffer(&self.frame_uniforms, 0, &bytes);
+        self.objects.camera_layers = ext_camera_layers(self.ext_eye, self.objects.viewer.debris);
+        // before the module's frame: its views include this frame's prefab cameras
+        let game_cameras = self.bundles.is_some() && self.frame_groups.len() > GROUP_CAMERA;
+        if let Some(v) = &mut self.vivify {
+            // the map's ShadowCaster draws join the depth pass; a program sampling
+            // `_CameraDepthTexture` turns it on
+            v.env_depth = soft_on;
+            v.main_layers = debris_layers(self.objects.viewer.debris);
+            v.prepare_samples(
+                device,
+                queue,
+                time,
+                time + self.shader_clock_offset,
+                view,
+                eye,
+                self.camera.fov_y,
+                self.camera.near,
+                self.camera.far,
+                width,
+                height,
+                self.samples,
+                &self.objects.vivify_objects,
+                &self.objects.vivify_trails,
+            );
+            if v.depth_now() && self.bundles.is_some() {
+                soft_on = true;
+                self.soft_on = true;
+            }
+        }
+        let mut ext_cameras: Vec<((usize, usize), usize)> = Vec::new();
         if let (Some(x), Some(mut input)) = (self.ext.as_mut(), self.objects.ext_frame.take()) {
             input.game = self.ext_game;
             input.main_effect = self.post_process;
@@ -226,7 +256,7 @@ impl Renderer {
                 layers,
                 eye,
             };
-            let camera = ext_camera_layers(eye, self.objects.viewer.debris);
+            let camera = self.objects.camera_layers;
             input
                 .views
                 .push(view_of(bsr_ext::ViewKind::Main, &frames[SLOT_MAIN], camera));
@@ -239,7 +269,51 @@ impl Renderer {
                     bsr_ext::layer::mirror(self.mirror_quality.reflect_layers(), camera),
                 ));
             }
-            x.frame(device, queue, input, &self.objects.ext_events);
+            // a prefab camera's own culling mask (CameraUtils leaves it alone, reducedDebris too)
+            let cameras = match &self.vivify {
+                Some(v) if game_cameras => v.game_cameras(),
+                _ => Vec::new(),
+            };
+            let room = bsr_ext::MAX_VIEWS.saturating_sub(input.views.len());
+            for c in cameras.iter().take(room) {
+                ext_cameras.push((c.id, input.views.len()));
+                input.views.push(bsr_ext::View {
+                    kind: bsr_ext::ViewKind::Camera,
+                    index: 0,
+                    view: c.view.to_cols_array_2d(),
+                    view_proj: c.view_proj.to_cols_array_2d(),
+                    position: c.position.to_array(),
+                    size: c.size,
+                    layers: c.culling_mask,
+                    eye,
+                });
+            }
+            // each side view a camera of its own (the blur blades' per-camera reduction), with
+            // the main view's layers
+            self.ext_side = [None; crate::side_views::VIEW_COUNT];
+            let [w, h] = self.side_canvas;
+            for index in self.side_views.order() {
+                let Some(cam) = self.side_views.camera(index, w, h) else {
+                    continue;
+                };
+                if input.views.len() >= bsr_ext::MAX_VIEWS {
+                    break;
+                }
+                self.ext_side[index] = Some(input.views.len());
+                input.views.push(bsr_ext::View {
+                    kind: bsr_ext::ViewKind::Side,
+                    index: 0,
+                    view: cam.view.to_cols_array_2d(),
+                    view_proj: (cam.proj * cam.view).to_cols_array_2d(),
+                    position: cam.position.to_array(),
+                    size: [cam.rect[2], cam.rect[3]],
+                    layers: camera,
+                    eye,
+                });
+            }
+            // its work at once: the prefab cameras draw it before the frame's encoder
+            x.time_scale = self.objects.ext_time_scale;
+            x.advance(device, queue, input, &self.objects.ext_events);
             self.objects.ext_hide = x.hide();
         }
         // _Color = tintColor through SetColor (rgb sRGB -> linear)
@@ -292,9 +366,6 @@ impl Renderer {
             );
         }
         if let Some(v) = &mut self.vivify {
-            // the map's ShadowCaster draws join the depth pass; a program sampling
-            // `_CameraDepthTexture` turns it on
-            v.env_depth = soft_on;
             let game = match (&self.bundles, self.frame_groups.get(GROUP_CAMERA)) {
                 (Some(b), Some(frame)) => Some(CameraLayers {
                     env: self.env.as_ref(),
@@ -305,30 +376,16 @@ impl Renderer {
                     frame_uniforms: &self.frame_uniforms,
                     main: frames[SLOT_MAIN],
                     noise_size: self.noise_size,
+                    ext: self.ext.as_ref(),
+                    ext_cameras: &ext_cameras,
                 }),
                 _ => None,
             };
-            v.prepare_samples(
+            v.finish_samples(
                 device,
                 queue,
-                time,
-                time + self.shader_clock_offset,
-                view,
-                eye,
-                self.camera.fov_y,
-                self.camera.near,
-                self.camera.far,
-                width,
-                height,
-                self.samples,
-                &self.objects.vivify_objects,
-                &self.objects.vivify_trails,
                 game.as_ref().map(|g| g as &dyn crate::vivify::GameLayers),
             );
-            if v.depth_now() && self.bundles.is_some() {
-                soft_on = true;
-                self.soft_on = true;
-            }
         }
         for (k, slot) in self.custom.iter_mut().enumerate() {
             let Some(v) = slot else { continue };
@@ -354,8 +411,8 @@ impl Renderer {
                 self.samples,
                 &self.objects.custom_objects[k],
                 trails,
-                None,
             );
+            v.finish_samples(device, queue, None);
             if v.depth_now() && self.bundles.is_some() {
                 soft_on = true;
                 self.soft_on = true;
@@ -428,9 +485,6 @@ impl Renderer {
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("frame"),
         });
-        if let Some(x) = &mut self.ext {
-            x.encode_work(&mut encoder);
-        }
         // the Vivify geometry programs' compute pre-pass, first in the frame
         for v in self.vivify.iter().chain(self.custom.iter().flatten()) {
             v.encode_geometry(&mut encoder);
@@ -475,6 +529,7 @@ impl Renderer {
         // without a reader of the grab the main pass runs as one part (a tile GPU keeps the
         // multisampled targets on chip)
         let own_grab = self.objects.reads_grab();
+        let trail_queue = self.objects.trail_kind().queue();
         let (mut first, mut own_done) = (true, !own_grab);
         // Cinema's screens at their queue (3000), once
         let mut screens_done = false;
@@ -511,11 +566,17 @@ impl Renderer {
                         ending = 1;
                         break;
                     }
+                    let (lo, hi) = MAIN_SEGMENTS[k];
                     if !env_done {
+                        if lo == TRANSPARENT_QUEUE {
+                            self.overlay.encode_hud(&mut pass);
+                        }
                         self.segment(&mut pass, k);
+                        if (lo..hi).contains(&trail_queue) {
+                            self.overlay.encode_trails(&mut pass);
+                        }
                         env_done = true;
                     }
-                    let (lo, hi) = MAIN_SEGMENTS[k];
                     let next = vgrabs.get(gi).filter(|g| segment_of(g.0) == k);
                     if !self.frame_groups.is_empty() {
                         for (channel, v) in channels
@@ -543,19 +604,35 @@ impl Renderer {
                         ending = 2;
                         break;
                     }
-                    if let (Some(x), false) = (&self.ext, self.frame_groups.is_empty()) {
+                    let last_segment = k + 1 == MAIN_SEGMENTS.len();
+                    let ext = self.ext.as_ref().filter(|_| !self.frame_groups.is_empty());
+                    if let Some(x) = ext {
                         x.encode_scene(
                             &mut pass,
                             ext_queues(lo, hi),
+                            if last_segment {
+                                BEFORE_FLYING_SCORES
+                            } else {
+                                ALL_SORTING_ORDERS
+                            },
                             bsr_ext::ViewKind::Main,
                             &self.frame_groups[SLOT_MAIN][VARIANT_OBJECTS],
                         );
                     }
+                    if last_segment {
+                        self.overlay.encode(&mut pass);
+                        if let Some(x) = ext {
+                            x.encode_scene(
+                                &mut pass,
+                                ext_queues(lo, hi),
+                                AFTER_FLYING_SCORES,
+                                bsr_ext::ViewKind::Main,
+                                &self.frame_groups[SLOT_MAIN][VARIANT_OBJECTS],
+                            );
+                        }
+                    }
                     k += 1;
                     env_done = false;
-                }
-                if ending == 0 {
-                    self.overlay.encode(&mut pass);
                 }
             }
             first = false;

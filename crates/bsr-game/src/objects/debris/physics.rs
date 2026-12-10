@@ -1,7 +1,9 @@
+use super::contacts::{Actor, RigidSphere, SPHERE_RADIUS};
 use super::{
     CutRecord, CUT_DIR_MULTIPLIER, DEG_TO_RAD, FIXED_DT, FROM_CENTER_SPEED, GRAVITY, LIFE_OFFSET,
     MAX_CUT_POINT_CENTER_DISTANCE, MAX_LIFE, MIN_LIFE, MOVE_SPEED_MULTIPLIER, RAD_TO_DEG, ROTATION,
 };
+use crate::objects::GAMEPLAY_CORE_OFFSET;
 use crate::unity_math::euler_deg;
 use glam::{Quat, Vec3, Vec4};
 
@@ -193,8 +195,9 @@ pub(super) fn init_half(
             zero += v / count;
         }
     }
+    // positionOffset = the spawner's world position: the halves sit that far off the note
     Half {
-        position: c.note_pos + c.note_rot * zero,
+        position: c.note_pos + Vec3::from_array(GAMEPLAY_CORE_OFFSET) + c.note_rot * zero,
         rotation: c.note_rot,
         scale: c.note_scale,
         mesh_offset: -zero,
@@ -257,6 +260,9 @@ pub(super) struct Sim {
     pub(super) rigid_first: bool,
     pub(super) rigid: bool,
     pub(super) prev: Body,
+    /// The Rigidbody's angular velocity (rad/s, world) from the hand-over.
+    w: Vec3,
+    sphere: RigidSphere,
 }
 
 impl Sim {
@@ -273,6 +279,8 @@ impl Sim {
             rigid_first: true,
             rigid: false,
             prev: body,
+            w: Vec3::ZERO,
+            sphere: RigidSphere::new(SPHERE_RADIUS * h.scale.abs().max_element()),
         }
     }
 
@@ -284,46 +292,37 @@ impl Sim {
         self.v += GRAVITY * dt;
     }
 
-    /// `n` more PhysX steps in closed form: gravity only, constant angular velocity.
-    pub(super) fn rigid_steps(&mut self, n: u32) {
-        if n == 0 {
-            return;
-        }
-        let at = |k: f32| -> Body {
-            let p = self.body.p
-                + self.v * (k * FIXED_DT)
-                + GRAVITY * (FIXED_DT * FIXED_DT * k * (k + 1.0) * 0.5);
-            let q = (Quat::from_scaled_axis(self.w_deg * (DEG_TO_RAD * FIXED_DT * k))
-                * self.body.q)
-                .normalize();
-            Body { p, q }
-        };
-        let n = n as f32;
-        self.prev = at(n - 1.0);
-        let last = at(n);
-        self.v += GRAVITY * (FIXED_DT * n);
-        self.body = last;
-    }
-
-    pub(super) fn fixed_step(&mut self) {
+    /// NoteDebrisRigidbodyPhysics.FixedUpdate: the first one after the Init does nothing, the
+    /// next one runs one more simple step, then hands the half to its Rigidbody.
+    pub(super) fn fixed_update(&mut self) {
         if !self.rigid {
             if self.rigid_first {
                 self.rigid_first = false;
                 return;
             }
-            // NoteDebrisRigidbodyPhysics.FixedUpdate: one more simple step
             if self.simple_first {
                 self.simple_first = false;
             } else {
                 self.simple_step(FIXED_DT);
             }
             self.rigid = true;
+            self.w = self.w_deg * DEG_TO_RAD;
+            // isKinematic off and the velocities set with autowake
+            self.sphere.wake_up();
         }
-        // PhysX: velocity first, then position
         self.prev = self.body;
-        self.v += GRAVITY * FIXED_DT;
-        self.body.p += self.v * FIXED_DT;
-        let w = self.w_deg * (DEG_TO_RAD * FIXED_DT);
-        self.body.q = (Quat::from_scaled_axis(w) * self.body.q).normalize();
+    }
+
+    /// The half in the next simulate(): kinematic until the hand-over.
+    pub(super) fn actor(&mut self, id: u32) -> Actor<'_> {
+        Actor {
+            id,
+            dynamic: self.rigid,
+            p: &mut self.body.p,
+            q: &mut self.body.q,
+            v: &mut self.v,
+            w: &mut self.w,
+            rigid: &mut self.sphere,
+        }
     }
 }

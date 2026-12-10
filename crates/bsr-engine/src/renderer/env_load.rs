@@ -103,6 +103,7 @@ impl Renderer {
             bg.node_index = bg.node.as_deref().and_then(|p| env.find_path(p));
         }
         self.objects.set_beat_effect_environment(&env.lighting);
+        self.objects.set_debris_environment(&env.name);
         self.objects.set_floor_tiles(env.floor_tile_params());
         // with asynchronous compiles the classic style's pipelines start with the environment's
         let classic = env.lighting["objectStyle"].as_str() == Some("classic");

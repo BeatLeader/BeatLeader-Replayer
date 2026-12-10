@@ -59,6 +59,8 @@ pub(super) struct Switches {
     #[arg(long)]
     pub(super) shot_hud: bool,
     #[arg(long)]
+    pub(super) shot_trails: bool,
+    #[arg(long)]
     pub(super) play: bool,
     #[arg(long)]
     pub(super) no_save: bool,

@@ -29,7 +29,42 @@ pub trait GameLayers {
         backward: Option<Vec3>,
     );
     fn segments(&self) -> &[(i32, i32)];
+    /// Before the camera's Vivify draws of segment `k`.
     fn encode_segment<'p>(&'p self, pass: &mut wgpu::RenderPass<'p>, k: usize, mask: u32);
+    /// After them: an extension module's draws for `camera` ([`GameCamera::id`]).
+    fn encode_module<'p>(
+        &'p self,
+        pass: &mut wgpu::RenderPass<'p>,
+        k: usize,
+        camera: (usize, usize),
+    );
+}
+
+/// A prefab camera rendering the game's layers this frame.
+#[derive(Clone, Copy, Debug)]
+pub struct GameCamera {
+    /// (instance, node)
+    pub id: (usize, usize),
+    pub view: Mat4,
+    /// Reversed-Z, as its pass draws.
+    pub view_proj: Mat4,
+    pub position: Vec3,
+    pub size: [u32; 2],
+    pub culling_mask: u32,
+}
+
+/// A camera's pass: its view, projections (GL for Vivify's programs, reversed-Z for the game's),
+/// viewport size and clip planes.
+struct CameraSetup {
+    view: Mat4,
+    proj_gl: Mat4,
+    proj: Mat4,
+    position: Vec3,
+    size: [u32; 2],
+    near: f32,
+    far: f32,
+    /// unity_OrthoParams
+    ortho: [f32; 4],
 }
 
 pub(in crate::vivify) struct GameTargets {
@@ -132,31 +167,34 @@ impl VivifyRenderer {
             && matches!(cam.clear, 1 | 2)
     }
 
-    /// The main view's mirror and shadow mask are not this camera's (mirrors show black).
-    #[allow(clippy::too_many_arguments)]
-    pub(super) fn render_camera_game(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        main: &FrameInputs,
+    /// The prefab cameras [`Self::finish_samples`] renders with the game's layers, in order; after
+    /// [`Self::prepare_samples`].
+    pub fn game_cameras(&self) -> Vec<GameCamera> {
+        self.cameras_now()
+            .into_iter()
+            .filter(|&(ii, ni)| self.camera_takes_game(ii, ni))
+            .filter_map(|(ii, ni)| {
+                let cam = self.camera_now(ii, ni)?;
+                let s = self.camera_setup(ii, ni, &cam)?;
+                Some(GameCamera {
+                    id: (ii, ni),
+                    view: s.view,
+                    view_proj: s.proj * s.view,
+                    position: s.position,
+                    size: s.size,
+                    culling_mask: cam.culling_mask,
+                })
+            })
+            .collect()
+    }
+
+    fn camera_setup(
+        &self,
         ii: usize,
         ni: usize,
-        time: f32,
-        game: &dyn GameLayers,
-    ) {
-        let t0 = clock_ms();
-        let Some(cam) = self.camera_now(ii, ni) else {
-            return;
-        };
-        let Some(ti) = cam.target else { return };
-        let Some((color, size)) = self
-            .textures
-            .get(ti)
-            .and_then(|g| g.as_ref())
-            .and_then(|g| g.target.as_ref().map(|rt| (rt.color.clone(), g.size)))
-        else {
-            return;
-        };
+        cam: &bsr_vivify::pack::Camera,
+    ) -> Option<CameraSetup> {
+        let size = self.textures.get(cam.target?)?.as_ref()?.size;
         let (_, rot, pos) = self.instances[ii].world[ni].to_scale_rotation_translation();
         let view = Mat4::from_rotation_translation(rot, pos).inverse();
         let (w, h) = (
@@ -190,6 +228,56 @@ impl VivifyRenderer {
             [cam.ortho_size * aspect, cam.ortho_size, 0.0, 1.0]
         } else {
             [0.0; 4]
+        };
+        Some(CameraSetup {
+            view,
+            proj_gl,
+            proj,
+            position: pos,
+            size: [w, h],
+            near,
+            far,
+            ortho,
+        })
+    }
+
+    /// The main view's mirror and shadow mask are not this camera's (mirrors show black).
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn render_camera_game(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        main: &FrameInputs,
+        ii: usize,
+        ni: usize,
+        time: f32,
+        game: &dyn GameLayers,
+    ) {
+        let t0 = clock_ms();
+        let Some(cam) = self.camera_now(ii, ni) else {
+            return;
+        };
+        let Some(ti) = cam.target else { return };
+        let Some((color, size)) = self
+            .textures
+            .get(ti)
+            .and_then(|g| g.as_ref())
+            .and_then(|g| g.target.as_ref().map(|rt| (rt.color.clone(), g.size)))
+        else {
+            return;
+        };
+        let Some(CameraSetup {
+            view,
+            proj_gl,
+            proj,
+            position: pos,
+            size: [w, h],
+            near,
+            far,
+            ortho,
+        }) = self.camera_setup(ii, ni, &cam)
+        else {
+            return;
         };
         let inp = FrameInputs {
             view_rh: Mat4::from_scale(Vec3::new(1.0, 1.0, -1.0)) * view,
@@ -225,7 +313,7 @@ impl VivifyRenderer {
             label: Some("vivify game camera"),
         });
         self.encode_geo(&mut enc, &geo, None);
-        self.encode_game_camera_pass(&mut enc, &cam, targets, game, mask, &pipes);
+        self.encode_game_camera_pass(&mut enc, &cam, (ii, ni), targets, game, &pipes);
         // Unity's rect is from the bottom-left, as the GL-oriented rows
         if let Some((pipeline, bgl)) = self.game_copy.get(&(color.format(), snorm)) {
             let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
@@ -293,11 +381,12 @@ impl VivifyRenderer {
         &self,
         enc: &mut wgpu::CommandEncoder,
         cam: &bsr_vivify::pack::Camera,
+        id: (usize, usize),
         targets: &GameTargets,
         game: &dyn GameLayers,
-        mask: u32,
         pipes: &[(usize, usize)],
     ) {
+        let mask = cam.culling_mask;
         let g = crate::env::gamma_to_linear;
         let bg = cam.background;
         let clear = wgpu::Color {
@@ -353,6 +442,7 @@ impl VivifyRenderer {
                 }
                 next += 1;
             }
+            game.encode_module(&mut pass, k, id);
         }
     }
 

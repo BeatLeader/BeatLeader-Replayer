@@ -31,12 +31,33 @@ pub mod vanilla_scene {
     pub const SKYBOX: u8 = 32;
 }
 
+/// VanillaEffect bits (`1 << ordinal`); the per-effect lists are in its order.
+pub mod vanilla_effect {
+    pub const CUT_SPARKS: u8 = 1;
+    pub const ARC_SPARKS: u8 = 2;
+    pub const BOMB_EXPLOSION: u8 = 4;
+    pub const SABER_CLASH: u8 = 8;
+    pub const WALL_SPARKS: u8 = 16;
+    pub const FLOOR_SPARKS: u8 = 32;
+    pub const BURN_MARKS: u8 = 64;
+    pub const COUNT: usize = 7;
+
+    /// The effect's place in the per-effect lists.
+    pub const fn index(bit: u8) -> usize {
+        bit.trailing_zeros() as usize
+    }
+}
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Draw {
-    /// `1 << ViewKind` bits; ignored in an offscreen pass.
-    pub views: u8,
+    /// [`View::bit`]s of the frame's views it draws in; ignored in an offscreen pass.
+    pub views: u32,
     /// Unity render queue: drawn after the environment's draws of that queue, in the order given.
     pub queue: i32,
+    /// Unity sorting order (the renderer's SortingGroup's): a transparent draw (queue above 2500) sorts by it before
+    /// its queue, against the viewer's own at 0 (the game's renderers), 1 (the flying scores' texts) and -3 / -2 (the
+    /// HUD's canvases).
+    pub sorting_order: i32,
     pub pipeline: u32,
     /// From group 1 (scene) or group 0 (offscreen).
     pub groups: Vec<u32>,
@@ -52,6 +73,7 @@ pub struct Draw {
 wire_struct!(Draw {
     views,
     queue,
+    sorting_order,
     pipeline,
     groups,
     vertex,
@@ -64,10 +86,11 @@ wire_struct!(Draw {
 });
 
 impl Draw {
-    pub fn new(views: u8, queue: i32, pipeline: u32, groups: Vec<u32>, count: u32) -> Draw {
+    pub fn new(views: u32, queue: i32, pipeline: u32, groups: Vec<u32>, count: u32) -> Draw {
         Draw {
             views,
             queue,
+            sorting_order: 0,
             pipeline,
             groups,
             vertex: Vec::new(),
@@ -81,11 +104,12 @@ impl Draw {
     }
 }
 
-pub const ALL_VIEWS: u8 = 0x0f;
+pub const ALL_VIEWS: u32 = u32::MAX;
 
 wire_enum!(LogLevel { Error = 0, Warn = 1, Info = 2, Debug = 3 });
 
-/// The mod's Auto modes: the viewer's objects the module's groups replace.
+/// The mod's Auto modes: the viewer's objects the module's groups replace. Also the base game
+/// effects the player's preferences hide or move to another layer (VanillaEffectsManager).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct HideVanilla {
     pub sabers: [bool; 2],
@@ -98,6 +122,11 @@ pub struct HideVanilla {
     pub headset: bool,
     /// Per note color: [`vanilla_debris`] bits.
     pub debris: [u8; 2],
+    /// [`vanilla_effect`] bits: not drawn (`forceRenderingOff`).
+    pub effects: u8,
+    /// Per [`vanilla_effect`]: the Unity layer its renderers move to, tested against each view's
+    /// [`crate::View::layers`] as a module's draws are; None: the game's own layer.
+    pub effect_layers: [Option<u8>; vanilla_effect::COUNT],
 }
 wire_struct!(HideVanilla {
     sabers,
@@ -106,7 +135,9 @@ wire_struct!(HideVanilla {
     bomb,
     scene,
     headset,
-    debris
+    debris,
+    effects,
+    effect_layers
 });
 
 #[derive(Clone, Debug, PartialEq)]

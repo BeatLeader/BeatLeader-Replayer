@@ -114,11 +114,13 @@ impl ExtRenderer {
         let dt = self.last.map_or(0.0, |l| input.song_time - l);
         input.seek = self.last.is_none() || !(0.0..=MAX_STEP).contains(&dt);
         let next_dt = self.next_dt.take();
+        let time_scale = self.time_scale.max(1e-3);
         input.dt = if input.seek {
             0.0
         } else {
-            next_dt.unwrap_or(dt)
+            next_dt.unwrap_or(dt / time_scale)
         };
+        input.target_fps = self.target_fps;
         self.repeats = if !input.seek && dt == 0.0 {
             self.repeats + 1
         } else {
@@ -171,10 +173,15 @@ impl ExtRenderer {
                 (input.hands, input.head, input.history) = (hands, head, history);
             }
         }
-        input.clock = self.next_clock.take().unwrap_or(input.song_time as f64);
+        input.clock = self
+            .next_clock
+            .take()
+            .unwrap_or(input.song_time as f64 / time_scale as f64);
         self.last = Some(input.song_time);
         self.frames += 1;
         input.index = self.frames;
+        index_views(&mut input.views);
+        self.frame_views.clone_from(&input.views);
         self.send(device, queue, &ext::Message::Frame(input));
     }
 
@@ -201,4 +208,12 @@ impl ExtRenderer {
 /// Those before the oldest of `unready` (calls with a pipeline building or work not run).
 pub(super) fn calls_ready(calls: u64, unready: impl Iterator<Item = u64>) -> u64 {
     unready.min().map_or(calls, |call| call.saturating_sub(1))
+}
+
+/// Views past [`ext::MAX_VIEWS`] are dropped.
+pub(super) fn index_views(views: &mut Vec<ext::View>) {
+    views.truncate(ext::MAX_VIEWS);
+    for (i, v) in views.iter_mut().enumerate() {
+        v.index = i as u8;
+    }
 }

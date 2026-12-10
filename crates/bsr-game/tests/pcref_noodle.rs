@@ -218,6 +218,7 @@ fn pcref_noodle_beat_effects() {
             Some(FrameClock {
                 times,
                 dts: Vec::new(),
+                repeats: Vec::new(),
             }),
         );
         let mut ours = Vec::new();

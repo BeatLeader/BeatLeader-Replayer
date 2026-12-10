@@ -1,10 +1,11 @@
 use super::*;
 
-pub(super) const MESH_NAMES: [(MeshId, &str); 12] = [
+pub(super) const MESH_NAMES: [(MeshId, &str); 13] = [
     (MeshId::NoteCube, "note_cube"),
     (MeshId::ChainHead, "chain_head"),
     (MeshId::ChainLink, "chain_link"),
     (MeshId::Bomb, "bomb"),
+    (MeshId::BombDebris, "bomb_debris"),
     (MeshId::Arrow, "arrow"),
     (MeshId::Quad, "quad"),
     (MeshId::SaberBlade, "saber_blade"),
@@ -16,7 +17,7 @@ pub(super) const MESH_NAMES: [(MeshId, &str); 12] = [
 ];
 
 /// 20-22 are the trails'.
-pub(super) const TEXTURE_NAMES: [&str; 11] = [
+pub(super) const TEXTURE_NAMES: [&str; 12] = [
     "notes_reflection",
     "cutout_noise",
     "arrow_glow",
@@ -28,6 +29,7 @@ pub(super) const TEXTURE_NAMES: [&str; 11] = [
     "gradient_stripe",
     "distortion_wave",
     "saber_glow",
+    "sparkle",
 ];
 
 /// headset.wgsl `headset_vertices`
@@ -230,6 +232,8 @@ impl ObjectRenderer {
             shockwaves: None,
             ring: None,
             capture_freezes: Vec::new(),
+            capture_fixed_steps: None,
+            capture_debris_seed: None,
             shot_freeze: None,
             gpu: None,
             instance_buffer: Self::buffer(
@@ -248,7 +252,6 @@ impl ObjectRenderer {
             instances: Vec::new(),
             scratch: Default::default(),
             draws: Vec::new(),
-            side_draws: Vec::new(),
             layer_scratch: Vec::new(),
             layer_draws: Vec::new(),
             colors: ObjectColors::default(),
@@ -266,12 +269,14 @@ impl ObjectRenderer {
             headset_vertices: 0,
             screen_displacement: true,
             mirror_layers: crate::graphics::MirrorQuality::High.reflect_layers(),
+            camera_layers: u32::MAX,
             show_trails: true,
             trail_styled: false,
             viewer: crate::viewer::ObjectViewer::default(),
             hidden_objects: 0,
             spawn_rotation: 0.0,
             debris_freeze: None,
+            debris_environment: String::new(),
             fixed_random: None,
             vivify: None,
             vivify_objects: Vec::new(),
@@ -281,6 +286,7 @@ impl ObjectRenderer {
             ext_hide: Default::default(),
             ext_on: false,
             ext_frame: None,
+            ext_time_scale: 1.0,
             ext_light_layers: [[0.0; 4]; 4],
             ext_events: Vec::new(),
             vivify_trails: Vec::new(),
@@ -308,6 +314,9 @@ impl ObjectRenderer {
             debris: None,
             cut_infos: Vec::new(),
             debris_states: Vec::new(),
+            cut_sparks: None,
+            spark_states: Default::default(),
+            debris_pieces: Vec::new(),
             trails: None,
             trail_rows: Vec::with_capacity(TRAIL_VERTICES),
             trail_staging: Vec::with_capacity(TRAIL_BUFFER_VERTICES),

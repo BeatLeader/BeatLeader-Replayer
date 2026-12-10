@@ -144,7 +144,8 @@ pub(super) fn ext_note_base(
     }
 }
 
-/// `scale`: the viewer's note scale (as drawn, so its halves start where it was).
+/// `scale`: the viewer's note scale (as drawn, so its halves start where it was). A kind in
+/// `hidden_kinds` ([`hidden`] bits) is HIDDEN: drawn by nothing, its host kept.
 pub(super) fn ext_note(
     level: &bsr_game::Level,
     n: &bsr_game::NoteState,
@@ -152,6 +153,7 @@ pub(super) fn ext_note(
     bomb_color: [f32; 3],
     scale: Option<Mat4>,
     fixed_random: Option<f32>,
+    hidden_kinds: u32,
 ) -> bsr_ext::NoteInstance {
     use bsr_ext::note_flag;
     let c = if n.gameplay == GameplayType::Bomb {
@@ -175,7 +177,7 @@ pub(super) fn ext_note(
     if n.fake {
         out.flags |= note_flag::FAKE;
     }
-    if !n.visible {
+    if !n.visible || hidden_kinds & hidden::note_bit(n.gameplay) != 0 {
         out.flags |= note_flag::HIDDEN;
     }
     let (cube, arrow) = note_cutouts(n, fixed_random);
@@ -237,23 +239,24 @@ pub(super) fn ext_debris(
     }
 }
 
-/// None while the viewer hides the debris (`shown` false: reducedDebris) or the half's kind
-/// ([`hidden`] bits).
+/// Every half, those of a kind in `hidden_kinds` HIDDEN. reducedDebris spawns them too: the main
+/// camera's mask leaves out NoteDebris (MainCameraCullingMask), the views' layers carry it.
 pub(super) fn ext_debris_rows(
     level: &bsr_game::Level,
     states: &[DebrisState],
     colors: &ObjectColors,
     scale: Option<Mat4>,
     hidden_kinds: u32,
-    shown: bool,
 ) -> Vec<bsr_ext::DebrisInstance> {
-    if !shown {
-        return Vec::new();
-    }
     states
         .iter()
-        .filter(|s| hidden_kinds & hidden::note_bit(s.gameplay) == 0)
-        .map(|s| ext_debris(level, s, debris_world(s, scale), debris_color(s, colors)))
+        .map(|s| {
+            let mut row = ext_debris(level, s, debris_world(s, scale), debris_color(s, colors));
+            if hidden_kinds & hidden::note_bit(s.gameplay) != 0 {
+                row.note.flags |= bsr_ext::note_flag::HIDDEN;
+            }
+            row
+        })
         .collect()
 }
 

@@ -1,3 +1,4 @@
+use super::contacts::{Actor, RigidSphere, SPHERE_RADIUS};
 use super::physics::CENTROID_MESH;
 use super::*;
 
@@ -109,16 +110,214 @@ fn run_spawner(c: CutRecord, p: Pair, times: Vec<f32>) -> NoteDebrisSpawner {
             event: c.event,
         }],
         resolved: vec![Resolved::Cut(c, Some(p))],
+        resolved_through: 1,
         eager: true,
         times,
         replay_clock: false,
         freezes: Vec::new(),
         shift: Vec::new(),
+        fixed_steps: None,
         time_scale: 1.0,
         next_color_note_times: vec![0.5],
         placed: (None, 0),
         fixed_random: None,
+        boxes: players_place(""),
     }
+}
+
+/// A Rigidbody half in the scene of `environment`: (position, velocity, asleep) per step.
+fn drop_in(environment: &str, from: Vec3, v0: Vec3, steps: u32) -> Vec<(Vec3, Vec3, bool)> {
+    let mut world = World::new(players_place(environment));
+    let mut rigid = RigidSphere::new(SPHERE_RADIUS);
+    rigid.wake_up();
+    let (mut p, mut q, mut v, mut w) = (from, Quat::IDENTITY, v0, Vec3::ZERO);
+    (0..steps)
+        .map(|_| {
+            world.simulate(
+                &mut [actor(0, true, &mut p, &mut q, &mut v, &mut w, &mut rigid)],
+                FIXED_DT,
+            );
+            (p, v, rigid.asleep)
+        })
+        .collect()
+}
+
+fn drop_on_platform(from: Vec3, v0: Vec3, steps: u32) -> (Vec3, Vec<Vec3>) {
+    let run = drop_in("", from, v0, steps);
+    (run.last().unwrap().0, run.iter().map(|r| r.1).collect())
+}
+
+fn actor<'a>(
+    id: u32,
+    dynamic: bool,
+    p: &'a mut Vec3,
+    q: &'a mut Quat,
+    v: &'a mut Vec3,
+    w: &'a mut Vec3,
+    rigid: &'a mut RigidSphere,
+) -> Actor<'a> {
+    Actor {
+        id,
+        dynamic,
+        p,
+        q,
+        v,
+        w,
+        rigid,
+    }
+}
+
+/// Two halves in one scene from `from` at `v0` (the second one kinematic unless `dynamic`).
+fn two_halves(from: [Vec3; 2], v0: [Vec3; 2], dynamic: bool, steps: u32) -> [(Vec3, Vec3); 2] {
+    let mut world = World::new(players_place(""));
+    let mut rigid = [
+        RigidSphere::new(SPHERE_RADIUS),
+        RigidSphere::new(SPHERE_RADIUS),
+    ];
+    rigid[0].wake_up();
+    if dynamic {
+        rigid[1].wake_up();
+    }
+    let (mut p, mut v) = (from, v0);
+    let (mut q, mut w) = ([Quat::IDENTITY; 2], [Vec3::ZERO; 2]);
+    for _ in 0..steps {
+        let [p0, p1] = &mut p;
+        let [q0, q1] = &mut q;
+        let [v0, v1] = &mut v;
+        let [w0, w1] = &mut w;
+        let [r0, r1] = &mut rigid;
+        world.simulate(
+            &mut [
+                actor(0, true, p0, q0, v0, w0, r0),
+                actor(1, dynamic, p1, q1, v1, w1, r1),
+            ],
+            FIXED_DT,
+        );
+    }
+    [(p[0], v[0]), (p[1], v[1])]
+}
+
+#[test]
+fn halves_meeting_head_on_bounce_apart_at_half_speed() {
+    let x = 0.2;
+    let [(p0, v0), (p1, v1)] = two_halves(
+        [Vec3::new(-x, 1.5, 0.0), Vec3::new(x, 1.5, 0.0)],
+        [Vec3::new(3.0, 0.0, 0.0), Vec3::new(-3.0, 0.0, 0.0)],
+        true,
+        6,
+    );
+    // NoteDebris against NoteDebris: bounciness 0.5, no friction
+    assert!(
+        (v0.x + 1.5).abs() < 1e-4 && (v1.x - 1.5).abs() < 1e-4,
+        "{v0} {v1}"
+    );
+    assert_eq!((v0.y, v0.z), (v1.y, v1.z));
+    assert!(p1.x - p0.x > 2.0 * SPHERE_RADIUS);
+}
+
+#[test]
+fn a_kinematic_half_is_a_wall_without_velocity() {
+    let [(_, v0), (p1, v1)] = two_halves(
+        [Vec3::new(-0.2, 1.5, 0.0), Vec3::new(0.0, 1.5, 0.0)],
+        [Vec3::new(3.0, 0.0, 0.0), Vec3::new(-3.0, 0.0, 0.0)],
+        false,
+        6,
+    );
+    // the falling half meets it a little off its equator
+    assert!(
+        (v0.x + 1.5).abs() < 0.05 && v0.y < GRAVITY.y * FIXED_DT * 6.0,
+        "{v0}"
+    );
+    assert_eq!(
+        (p1, v1),
+        (Vec3::new(0.0, 1.5, 0.0), Vec3::new(-3.0, 0.0, 0.0))
+    );
+}
+
+#[test]
+fn a_resting_half_falls_asleep_and_stays_put() {
+    let run = drop_in("", Vec3::new(0.3, 0.2, 0.2), Vec3::new(0.0, -1.0, 0.0), 120);
+    let asleep = run.iter().position(|r| r.2).expect("never slept");
+    // the wake counter runs down from 0.4, the energy checked below 0.2
+    assert!((20..100).contains(&asleep), "{asleep}");
+    assert!(run[asleep..]
+        .iter()
+        .all(|r| r.0 == run[asleep].0 && r.1 == Vec3::ZERO));
+}
+
+#[test]
+fn environments_have_their_own_players_place() {
+    let lands = |env: &str, x: f32| {
+        drop_in(env, Vec3::new(x, 0.3, 0.0), Vec3::ZERO, 40)
+            .last()
+            .unwrap()
+            .0
+            .y
+    };
+    // the 3 m platform, glassdesert's 15 m ground box, interscope's 15 m child Collider
+    assert!(lands("DefaultEnvironment", 5.0) < -1.0);
+    assert!((lands("GlassDesertEnvironment", 5.0) - (-0.1 + SPHERE_RADIUS)).abs() < 2e-3);
+    assert!((lands("Interscope", 5.0) - (0.01 + SPHERE_RADIUS)).abs() < 2e-3);
+    assert!(lands("MultiplayerEnvironment", 0.0) < -1.0);
+    assert!((lands("ColliderEnvironment", 0.0) - SPHERE_RADIUS).abs() < 2e-3);
+}
+
+#[test]
+fn simultaneous_cuts_share_one_scene_and_seeking_stays_pure() {
+    let mut a = cut_record();
+    a.cut_point = Vec3::new(-0.6, 1.0, 1.0);
+    a.note_pos = a.cut_point;
+    let mut b = a;
+    b.event = 8;
+    b.note = 1;
+    b.cut_normal = Vec3::NEG_X;
+    b.cut_point = Vec3::new(0.6, 1.0, 1.0);
+    b.note_pos = b.cut_point;
+    let times: Vec<f32> = (0..300).map(|i| i as f32 / 90.0).collect();
+    let (pa, pb) = (spawn(&a, None), spawn(&b, None));
+    let mut both = run_spawner(a, pa, times.clone());
+    both.candidates.push(both.candidates[0]);
+    both.resolved.push(Resolved::Cut(b, Some(pb)));
+    let alone = run_spawner(a, pa, times);
+    let (mut x, mut y, mut z) = (Vec::new(), Vec::new(), Vec::new());
+    both.frame(1.3, &mut x);
+    alone.frame(1.3, &mut y);
+    // the inner halves fly into each other after the hand-over
+    assert_eq!(x.len(), 4);
+    assert_ne!(x[1].world, y[1].world);
+    both.frame(1.45, &mut z);
+    both.frame(1.3, &mut z);
+    assert_eq!(x, z);
+}
+
+#[test]
+fn a_fast_half_bounces_off_the_platform_at_half_speed() {
+    let (p, velocities) = drop_on_platform(Vec3::new(0.0, 0.3, 0.0), Vec3::new(0.0, -4.0, 0.0), 12);
+    let first_up = velocities.iter().position(|v| v.y > 0.0).unwrap();
+    let before = velocities[first_up - 1].y + GRAVITY.y * FIXED_DT;
+    // the Ground box's restitution 0.5 beats the child Collider's 0.25
+    assert!(
+        (velocities[first_up].y + 0.5 * before).abs() < 1e-4,
+        "{before} -> {}",
+        velocities[first_up].y
+    );
+    assert!(p.y > 0.0);
+}
+
+#[test]
+fn a_slow_half_comes_to_rest_on_the_collider() {
+    let (p, velocities) = drop_on_platform(Vec3::new(0.3, 0.2, 0.2), Vec3::new(0.0, -1.0, 0.0), 60);
+    assert!(velocities.iter().all(|v| v.y < 1e-3));
+    // the child Collider's top at y 0.01
+    assert!((p.y - (0.01 + SPHERE_RADIUS)).abs() < 2e-3, "{p}");
+}
+
+#[test]
+fn a_half_beside_the_platform_falls_freely() {
+    let (p, _) = drop_on_platform(Vec3::new(2.0, 0.3, 0.0), Vec3::ZERO, 10);
+    let steps = 10.0;
+    let free = 0.3 + GRAVITY.y * FIXED_DT * FIXED_DT * steps * (steps + 1.0) * 0.5;
+    assert!((p.y - free).abs() < 1e-5, "{} {free}", p.y);
 }
 
 #[test]
@@ -258,6 +457,7 @@ fn a_run_cut_read_after_the_replay_delivery_spawns() {
         times: vec![1.97, 1.99, 2.012, 2.03, 2.05],
         freezes: Vec::new(),
         dts: Vec::new(),
+        fixed_steps: None,
     };
     let on_run = NoteDebrisSpawner::new(&level, &replay.notes, Some(clock));
     assert_eq!(read(&on_run), [(2.03, 2.012)]);

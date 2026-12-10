@@ -224,6 +224,7 @@ pub fn objects(
         return;
     }
     let Ok(bytes) = std::fs::read(&objects_path) else {
+        println!("objects: no {}: none drawn", objects_path.display());
         return;
     };
     let raw = maybe_gunzip(bytes, "gunzip");
@@ -239,8 +240,24 @@ pub fn objects(
             .set_frame_clock(Some(bsr_game::objects::beat_effects::FrameClock {
                 times: frames.to_vec(),
                 dts,
+                repeats: crate::clocks::frame_repeats(run_frames.gameclock, frames),
             }));
         renderer.objects.capture_freezes = clock_freezes(run_frames.gameclock);
+        renderer.objects.capture_fixed_steps = run_frames
+            .gameclock
+            .filter(|_| !options.no_fixed_steps)
+            .and_then(bsr_game::lights::FixedSteps::from_gameclock)
+            .map(|mut steps| {
+                steps.interp = crate::clocks::rigidbody_interpolation(
+                    run_frames.gameclock,
+                    &crate::clocks::probe_freezes(&pair.run_dir),
+                );
+                steps
+            });
+    }
+    if !options.no_particle_dump {
+        renderer.objects.capture_debris_seed =
+            crate::particles::bomb_debris_seed(&crate::clocks::probe_freezes(&pair.run_dir));
     }
     renderer.objects.set_level(game.level());
     if !options.no_debris {
@@ -276,6 +293,7 @@ pub fn objects(
             "--hide-objects: unknown group {g}"
         );
     }
+    renderer.objects.hidden_objects = options.hidden_objects;
     renderer.objects.set_colors(colors);
     let lane = &pack.env_data["lighting"]["environmentSizeData"]["trackLaneType"];
     renderer.objects.track_lane_y = if lane.as_i64() == Some(0) {

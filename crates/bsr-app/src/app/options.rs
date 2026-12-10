@@ -98,6 +98,8 @@ pub struct Options {
     pub env_shot_first: bool,
     /// Held shots keep the HUD.
     pub shot_hud: bool,
+    /// Held shots keep the trail settings.
+    pub shot_trails: bool,
     /// ?env=<pack> next to a replay, over the setting.
     pub env: Option<String>,
     /// My maps' folder for this run, not kept.

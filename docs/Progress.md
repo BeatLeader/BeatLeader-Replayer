@@ -2,6 +2,444 @@
 
 Read docs/Plan.md first. Keep this file current: it is the state that survives a frozen session.
 
+## Bomb DebrisPS, cut sparkles from the level's start, debris offset (2026-12-10, lane bx)
+
+- **Captures**: bx-gp1-20261210-011432 and bx-gp2-20261210-012616 (Ground Pound, replay 34387949, CrabRave).
+  Each has 6 freezes (85.40 / 86.10 / 127.70 / 129.60 / 131.50 / 134.35) and two poses, with
+  captureTrails, captureEffects and captureParticles on. A scratch build of WebParityProbe records Time.deltaTime for
+  every frame from the level's start (the harness's probe was swapped in only for these runs and restored, SHA-256
+  logged). A bomb is cut at about 85.17 s.
+- **DirectionSparkles** (2479d90): with the frame detail from the start, the census matches the game: 1304 of 1304
+  emits in both pairs, none differing. All 32 listed particles of every system match one of ours at all 6 freezes.
+  The game's held frames (song time unchanged, deltaTime > 0: 17 of them, 0.485 s, in bx-gp1) run the systems:
+  FrameClock / CutSparks take them as repeats. The fallback deltaTime stops at TimeManager.maximumDeltaTime (0.3).
+- **maximumParticleDeltaTime** is 0.3 in the game's globalgamemanagers, the same as maximumDeltaTime. So at
+  simulation speed 1 ParticleSystem::Update1b never splits a cut-effect frame. The environment's stepped paths
+  already split by it (`stepped_path::orbit_step`).
+- **Regression check** (box, `--vulkan`, the base tree 5ec97f2 against this one, both built with vivify):
+  - c15-viv-512ea-orbit-20261116-122455 (Billie, Vivify particles): every shot is identical (mean 20.27).
+  - hd-debrisdump-20261209-190322 (`--trails`): 18.10 -> 17.37, each of the 8 shots equal or better. Both builds
+    are brighter than the game there (a pcref-ree run).
+- **Debris halves' start offset** (2479d90): NoteDebris.Init adds positionOffset, the NoteDebrisSpawner's world
+  position (GameplayCore's localPosition (-0.007, 0, -0.006)). GAMEPLAY_CORE_OFFSET moved to bsr-game.
+- **BombExplosionEffect's DebrisPS** (40 BombDebris meshes a bomb cut, BombNoteHD material) is drawn on the page, in
+  the app and in bsr-shot (`Kind::BombDebrisPS`, queue 2004, layer 0, hidden with bombs and with the
+  `bombdebris` object group).
+  - Main module: lifetime [1, 2], speed [6, 12], size [0.3, 1], gravity -9.81. Size over lifetime 1 -> 0;
+    rotation over lifetime on x only.
+  - Shape: cone, angle 70, radius 0.02, rotation (-30, 0, 0), alignToDirection.
+  - StartCone, read in UnityPlayer.dll (1.44.1, RVA 0x12BC450): rho^2 = lerp(1, max(0.001, 1 - radiusThickness), u).
+    The inner fraction is not squared (StartCircle's is) and never 0. With that, the start directions match the
+    dumps exactly.
+  - Seed: SetParticleSystemSeed takes Environment.TickCount, one per session. The viewer uses 0; bsr-shot takes the
+    run's seed from the dumps (`ObjectRenderer::capture_debris_seed`).
+  - Emission at BL's zero cutPoint (the replayer's BombNoteCutInfo). This is a mod bug: an upstream issue is drafted.
+  - The mesh turns by the negated rotation3D in world space, whatever the renderer's View alignment. This was fitted
+    on the game's frames: the dumped pieces projected through both capture cameras (yaw 180 and -90) match these
+    silhouettes. A camera-aligned or mirrored transform does not.
+  - `--sparkles-scan` (seeded from the dump) against the dumps at 85.40 / 86.10, by particle random seed: 32 of 32
+    listed particles in both pairs. Max |d|: position 4.8e-6 m, velocity 1.9e-6 m/s, age 2.4e-7 s,
+    rotation 9.2e-5 deg, size 5e-6.
+  - Box renders (`--vulkan --trails`, mean |d| against the game, DebrisPS drawn / hidden):
+    - bx-gp1: shot 1 1.25 / 2.31, shot 2 4.41 / 7.09, mean 2.14 / 3.07.
+    - bx-gp2: shot 1 1.08 / 1.63, shot 2 4.17 / 5.50, mean 1.73 / 2.20.
+    - Shots 3-4 (86.10) are unchanged: the pieces are out of view.
+    - Shot 2's remainder is not the debris: ours is brighter (28.1 vs 22.9) around the side view's saber trail.
+  - Deploy: the objects pack is web/objects.bsobj.gz, 1,967,018 bytes, SHA-256 c1bdcd8db440...0e7e. It is the
+    previous pack plus the `bomb_debris` mesh (GameData bsr-objpack). shared/data.json names
+    objects.c1bdcd8db440.bsobj.gz. Upload the pack to the CDN first, then deploy the page and the app: a new build
+    refuses a pack without the mesh.
+- **Open**:
+  - Bombs and walls collide with the halves in the game; not ported. NoteDebris (9) collides with Note (8) and
+    Obstacle (11):
+    - the bomb's "Mesh" child is a non-trigger SphereCollider r 0.18 without a Rigidbody (a moved static);
+    - the notes' cuttable boxes are triggers;
+    - ObstacleCore's "Collider" is a non-trigger 1x1x1 box;
+    - the default material (0.6, 0) against NoteDebris (0, 0.5) averages to friction 0.3, restitution 0.25.
+  - The environment's cone (`shape.rs` kinds 4 / 8) still uses StartCircle's (1 - th)^2 with no 0.001 floor.
+  - ReeSabers' BombExplosion visibility (Hide) needs a bsr-ext bit (see lane sp's proposal).
+- GreenDay's and Halloween's "second" PlayersPlace sets are their bundles' other scenes (GreenDayGrenadeEnvironment,
+  Halloween2Environment). All four scenes hold the standard pair: PlayersPlace 3 x 4 x 2 at y -2 (the Ground
+  material) and its child Collider 3 x 0.2 x 2 at y -0.09 (default material), both non-trigger. Only the loaded
+  scene's set exists, so `contacts::players_place`'s standard default is right for all four.
+
+## Base game effects follow ReeSabers' preferences (2026-12-10, lane hv)
+
+- **Protocol 10, extended; VERSION stays 10** (a protocol-10 module or host built before it does not decode the
+  HideVanilla command or the new message):
+  - `Command::HideVanilla` (tag 18) gains two fields after `debris`: `effects: u8`, the `vanilla_effect` bits not
+    drawn (VanillaEffect `1 << ordinal`: CUT_SPARKS 1, ARC_SPARKS 2, BOMB_EXPLOSION 4, SABER_CLASH 8, WALL_SPARKS 16,
+    FLOOR_SPARKS 32, BURN_MARKS 64), and `effect_layers: [Option<u8>; 7]`, per effect in that order the Unity layer
+    its renderers move to (None: the game's own).
+  - New host -> module message `Message::Preferences(Preferences)`, kind 8: `Preferences { effects:
+    [VanillaSetting; 7] }`, `VanillaSetting { mode: u8, visibility: Visibility }` (`vanilla_mode` AUTO 0, SHOW 1,
+    HIDE 2, CUSTOM 3). The module holds the default (Auto, Everything) until one comes; Hello resets it.
+    `Visibility::NOTHING` is new.
+- **Why a message, not a preset field.** ReeSabers 0.4.1's VanillaEffectsManager (bound for every level, whatever is
+  equipped) reads the player's PreferencesConfig, UserData/ReeSabers.json `Vanilla<Effect>Mode` and
+  `Vanilla<Effect>Visibility`, never a preset. At the level's start it resolves each effect with
+  `VanillaVisibilityModes.Resolve(mode, custom, replaced: false)`: Auto and Show leave it, Hide turns its renderers
+  off (`forceRenderingOff`, the bloom pre-pass off), Custom applies the VisibilitySettings: UsesDefaultLayer (Simple
+  with HMD, desktop and reflections) leaves it, IsObjectActive false turns it off, else its GameObjects move to
+  GetVisibilityLayer(Default): Simple AlwaysVisible 21, HmdOnly 7, HmdOnlyAndReflected 24, DesktopOnly 18,
+  DesktopOnlyAndReflected 23, Advanced its layerOverride. Neither BL's SetupDocument nor a replay carries the
+  preferences.
+- **The viewer draws two of the seven:** CutSparks = `Kind::NoteSparkles` (NoteCutParticlesEffect's sparkles and
+  explosion, layer 16), BombExplosion = `Kind::BombSparkles` (BombExplosionEffect's explosion, layer 0). Arc sparks,
+  saber clashes, wall and floor sparks, burn marks and the bomb's DebrisPS are not drawn, so their bits change
+  nothing.
+  - `objects::kinds::effect_layer` gives Own / Hidden / Moved(layer). The main view and the side views test a moved
+    effect's layer against `ObjectRenderer::camera_layers` (the main camera's CameraUtils mask for `ext_eye`, set
+    each frame); a Vivify camera tests it against its own mask.
+  - **No mirror draws the sparkles, whatever their layer** (`kinds::mirrored`). The *AndReflected layers do reach
+    the reflection: CameraUtils' MirrorPatch (a postfix on MirrorRendererSO.CreateOrUpdateMirrorCamera) sets
+    `ToMirrorMask(-17 & reflectLayers & camera) & camera`. But Sparkle.mat is Cull Back (`_CullMode` 2, all three
+    sparkle systems), Unity builds each particle billboard facing the camera that renders it, and the reflection
+    renders under GL.invertCulling: every billboard is culled. In hv-cutrefl (DesktopOnlyAndReflected 23) the
+    game draws the sparkles in the view and none in the platform mirror, where ours drew faint ones first. Before
+    the module could move them, their layers (16, 0) were never reflected, so nothing changes without it.
+  - Only drawing changes: hidden sparkles keep simulating, as under `forceRenderingOff`.
+- **Hosts.** bsr-shot `--ext-setup` reads an optional `"preferences"` object of ReeSabers.json keys
+  (`bsr_engine::ext::preferences`) and sends it after the setup. The page and the app send none: they draw what the
+  default draws.
+- **tools/pcref/capture.py `--ree-prefs <JSON object>`**: sets those keys in the ReeSabers harness's
+  UserData/ReeSabers.json for one run (each key must exist). The file is backed up to `<pair>/ReeSabers.json.orig`,
+  restored after the run with its SHA-256 checked, and recorded in `<pair>/ree-prefs.json` and summary `reePrefs`.
+- Tests: bsr-ext `messages_round_trip` / `commands_round_trip` carry the new message and fields,
+  `vanilla_effects_follow_the_mod`; bsr-engine `preferences_read_reesabers_json`,
+  `vanilla_effects_follow_the_modules_layers` (own, hidden, moved to 24 / 21 per eye and prefab mask, never
+  mirrored).
+- **Game references** (ReeSabers harness, ReeSabers-Rust docs/GameRefs.md "hv"): Ground Pound 34387949 with Basic
+  (Low) sabers at 127.70 / 129.60 / 131.50 / 134.35 s, three poses, 12 shots each.
+  - hv-cutauto-20261210-014148: the defaults.
+  - hv-cuthide-20261210-014707: CutSparks Hide.
+  - hv-cutrefl-20261210-015205: Custom desktop + reflections, layer 23.
+  - hv-cuthmd-20261210-015705: Custom HMD + reflections, layer 24.
+
+  The game draws no sparkles with Hide. With refl it draws them in the view and none in the mirror. With hmd it draws
+  none: the capture camera has CameraUtils' desktop mask, as bsr-shot's `Eye::Desktop`.
+- **bsr-shot on the box** (`--vulkan`, `--ext-setup` with Basic (Low) and the run's preferences): mean |d| against
+  the game over 12 shots.
+
+  | Game pair | Ours with the pair's preferences | Ours with the defaults | No module |
+  |---|---|---|---|
+  | hv-cuthide | 3.01 | 3.79 | 4.90 |
+  | hv-cuthmd | 2.73 (= Hide, byte-identical) | 3.53 | |
+  | hv-cutrefl | 3.75 (= the defaults, byte-identical) | 3.75 | |
+  | hv-cutauto | 3.09 | 3.09 | 4.20 |
+
+  - Against hv-cuthide and hv-cuthmd, the matching preferences are closer on every shot.
+  - Against hv-cutauto, drawing the sparkles is no closer overall than Hide (3.03). The defaults are closer on 6
+    shots (127.70 and most of 129.60), Hide on 5 (mostly 131.50 and 134.35), and 1 is a tie. The streaks are thin
+    lines, so a small offset costs about as much as a missing streak.
+  - Before the mirror rule, refl added faint reflections in the platform (shot 1, x 462-1399, y 966-1079) that the
+    game does not have; refl was then 3.76.
+- **Byte-identical** (`--vulkan`):
+  - default preferences = Show = Auto;
+  - this build = the merged tree's (52cb1dd) without the module and with default preferences (hd-debrisdump, 8 of
+    8);
+  - Hide = Hide both effects = the defaults with `--hide-objects sparkles` (no bomb is cut in the shots);
+  - refl = the defaults, hmd = Hide;
+  - the build without the mirror rule = this one on every run except refl.
+
+## Extension sorting orders, debris in one PhysX scene (2026-12-09, lane dq)
+
+- **Protocol 10 `Draw.sorting_order`** (d5e12ab, 1d7883f): an i32 on the wire right after `queue` (`Draw::new` sets
+  0). VERSION stays 10: protocol 10 is the same day's and ships with the page, the CDN module and the app's library;
+  a protocol-10 module built before it does not decode. Transparent draws (queue 2501 and up) sort by sorting order
+  before queue, in the order given within one order; opaque draws by queue only. The main view's last segment draws
+  the extension's orders below 1, then the overlay (the flying scores: TextMesh Pro at order 1), then orders 1 and
+  up; the other segments and the side views take every order. ReeSabers (ReeSabers-Rust 12-09 lane DQ) sends its
+  note hosts at 0 and its sabers at 20: the flying scores draw over the module's notes and bombs and under its sabers.
+  Box renders (Inferno and N5 setups, Ground Pound): at 131.45 the "20" and "92" scores now draw over the N5 bombs
+  in front of them; the sabers still draw after the scores, as before.
+- **Debris: one PhysX scene** (2f6de56, 8f9e815). NoteDebris (layer 9) collides with itself: the halves of the cuts
+  a frame can reach run together on one fixed-step grid (the run's fixed-step record, else floor((song time + run
+  shift) / (0.02 ts))), the kinematic ones of the simple phase included (teleported: no velocity, infinite mass).
+  - Half-half: PCM sphere-sphere (normal p0 - p1, contact within r0 + r1 + 0.02), friction 0, restitution 0.5, the
+    two-body PGS rows of the box contacts.
+  - Sleeping as PhysX 4.1: threshold 0.005 (1 + broad-phase touches), wake counter 0.4, islands of touching dynamic
+    halves (an active kinematic holds an island awake: a transform write is setGlobalPose with autowake), lost-touch
+    and removal wakes, velocities zeroed on sleep.
+  - PlayersPlace per environment (`contacts::players_place`): GlassDesert, Interscope and Collider have their own
+    boxes, multiplayer none, the rest the standard pair. The engine takes `env.name` at load
+    (`ObjectRenderer::set_debris_environment`), bsr-shot the pack's `meta.env`.
+  - Seeking stays pure: a frame's scene holds the cuts alive at its time and those whose halves were in the scene at
+    a FixedUpdate after the first Init of the alive ones (their despawn frame on the song clock), within
+    2 (MAX_LIFE ts + 0.5) s. The world step keeps its buffers.
+  - Evidence (`--debris-scan`, every half against the run's dump): hd-debrisdump-20261209-190322 median / p90 / max
+    0.87 / 2.07 / 266.1 cm -> 0.85 / 1.04 / 1.2 cm; hd-debrisvel-20261209-194150 1.22 / 1.94 / 10.2 -> 1.21 / 1.78 /
+    2.2 cm. The 12 halves that changed all came closer (1976 h1 266 -> 1.2 cm, 1967 h0 10.2 -> 1.6 cm); the others are
+    bit-identical. Box renders (`--vulkan`, mean |d| against the game): hd-debris60-20261209-183358 4.26 -> 3.95
+    (shots 1-4 4.08 / 3.19 / 4.03 / 5.77 -> 2.75 / 2.92 / 3.66 / 5.28, 5-8 unchanged).
+  - n5-none-20261208-223216 shots 6 and 12 got worse (9.40 / 11.76 -> 15.19 / 16.10). Not the contacts: that run has
+    no fixed-step record, and the shared grid carries the run shift (the crossing frames' full deltaTime) where each
+    cut's own grid dropped it. With the crossing deltas taken out of its bsipa.log, the scan's halves are the old
+    build's except 3 at 129.6 (1976 h0, 1985 h1, 1986 h1: contacts) and none at 131.5 / 134.35. The game's fixed-step
+    phase after a freeze is unknown there either way (the settle frames run FixedUpdates: hd-debris60 counts 106
+    between 127.7 and 129.6), and the game's own captures of the same moment differ (n5-none vs hd-debris60 shot 8:
+    21.9 mean |d|, the near half turned another way).
+  - Cost (Ground Pound E+, 1596 cuts, 10595 frames at 1/60 s, frame() each frame): native 12.3 -> 52 µs a frame,
+    wasm in Node 13.1 -> 70 µs (worst 1 s window 52 -> 270 µs a frame); the same 78310 halves drawn. About 48 steps
+    of 8.5 halves a frame; the step is 1.2 µs.
+  - Open: bombs collide with the halves (not ported); GreenDay's and Halloween's second PlayersPlace sets (two scenes
+    in one bundle, taken as standard); a cut leaving the scene can drop a three-cut chain's touch (a pop); the halves'
+    start offset (x +0.7 cm, z +0.2..0.95 cm, both halves alike) is still unexplained: not the spawner transform,
+    NoteCube's local position, NoteJump's x, the room offsets or the NoteDebris version.
+
+## Cut sparkles and the bomb explosion's sparkles (2026-12-09, lane sp)
+
+NoteCutParticlesEffect's DirectionSparkles and ExplosionSparkles and BombExplosionEffect's ExplosionSparkles are drawn
+on the page, in the app and in bsr-shot (`objects/cut_sparks.rs`, `shaders/objects/cut_sparkles.wgsl`,
+`bsr_particles::emitted`). The prefab's ExplosionCore and ExplosionPrePassBloom GameObjects are inactive, so the game
+draws neither. The bomb's DebrisPS (BombNoteHD meshes) is not ported.
+- **Spawning** (NoteCutCoreEffectsSpawner.HandleNoteWasCut): only allIsOK cuts, not when noteData.time + 0.5 < the
+  song time. Counts (sparkles, explosion) are 150 / 50 for normal notes and chain heads, 50 / 20 for chain elements,
+  and 70 for a bomb. Lifetimes are scaled by clamp(timeToNextColorNote + 0.1, 0.5, 2) (the game's TimeSliceContainer
+  of color notes; for the 131.394 s cut ours gives 0.5367, the game's dumped lifetimes the same). Sparkles start at
+  cutPoint - saberDir · 0.2 with the shape rotated by (LookRotation(cutNormal, saberDir) · Euler(0, 0, 40)).eulerAngles,
+  the explosion at cutPoint. BL's replayer hands SaturateNoteCutInfo the recorded cutPoint, cutNormal and the raw
+  saberDir, and the cut is delivered on the first frame whose song time reaches the recorded time, in replay order.
+  The sparkles read the cuts the debris spawner resolved: NoteDebrisSpawner gained `prepare_through`, `cut` and
+  `delivered_before`. The debris itself is unchanged.
+- **Simulation**: Unity's emit-external path. The InitialModule stream draws per group of four of the requested count
+  (6 draws: alignToDirection makes the start rotation 3D, then size, seed and lifetime; 7 for the bomb, which has no
+  color). The ShapeModule stream draws per group of the accepted count (accepted = min(requested, max - alive)), and
+  the burst spread uses the accepted count. The Euler-to-quaternion conversion of the shape rotation is Unity's
+  (qy · qx · qz), checked in UnityPlayer.dll. The noise offset is 100 × the first three outputs of the system seed's
+  generator, and the scroll grows by scrollSpeed · dt only while particles are alive. A frame is a pure function of
+  the song time: the census is replayed from the start, and seeks restart it.
+- **Draw**: the Sparkle material (Custom/CustomParticles, Blend SrcAlpha One, SQUARE_ALPHA, white boost,
+  CLOSE_TO_CAMERA_DISAPPEAR, no fog) on stretched billboards. The queue is 3000 with sorting order 2, on layer 16 for
+  the note effects and 0 for the bomb's. The texture is the game's Sparkle (256x16 Alpha8), now in
+  `web/objects.bsobj.gz` as `sparkle`. Its opaque end (u = 0) is at the streak's head; see the renders below. The
+  `sparkles` object group (bsr-shot `--split` / `--hide-objects`) hides them, and so do the hidden bits of the
+  cut note's kind and of bombs.
+- **Deploy**: the objects pack is web/objects.bsobj.gz (1,966,830 bytes, SHA-256 95d38a02...3ab6): the previous pack
+  (5c48e7446ace) plus the `sparkle` texture. shared/data.json now names it objects.95d38a025a5a.bsobj.gz.
+  1. Upload it under that name to the CDN's root.
+  2. Then deploy the page and the app, which carry the new data.json.
+  Pages already out keep fetching the old name. A new page or app refuses a pack without the texture ("objects
+  asset: no texture sparkle").
+- **Measured** with `bsr-shot --sparkles-scan` against WebParityProbe's ParticleSystem dumps on the pair
+  hd-debrisdump-20261209-190322 (Ground Pound, 4 freezes, captureParticles):
+  - ExplosionSparkles: the counts are the game's at all 4 freezes (387 / 433 / 290 / 302). All 32 listed particles
+    match per freeze, with positions and velocities within 1.4e-5.
+  - DirectionSparkles: the counts are 500 / 437 / 420 / 464 in the game against ours at 500 / 437 / 406 / 463. Of the
+    first 12 listed particles, 11 / 12 / 9 / 11 have one of ours with the same start lifetime and age. So the
+    InitialModule stream and the emit frames are the game's. Their positions and velocities are off, median 0.15 m and
+    0.47 m/s.
+  - Why Direction is off: the system runs at its 500 cap. 953 of its 1,304 emits up to 134.35 s are capped, 843 of
+    them before 124.7 s, where the run's frame detail (Time.deltaTime) starts. Before that, the dts are song-time
+    steps. A particle that dies one frame apart changes an emit's accepted count, and so the shape stream for every
+    later emit. ExplosionSparkles has 3 capped emits, from 111.47 s, and stays exact, so the accept rule itself
+    matches.
+  - `--sparkles-pairs` searches the shape stream for each pair. At freeze 2, most pairs sit at -30 draws (10 groups),
+    with |d pos| + |d vel| from 0.0023 to 0.032. At freezes 1, 3 and 4 the best offsets scatter, so the history
+    diverges between emits. To pin it down, capture frame detail from the level's start and rerun `--sparkles-pairs`.
+  - Not ported: Time.maximumParticleDeltaTime. ParticleSystem::Update1b splits a frame longer than it into
+    ceil(dt / max) equal substeps, a game fact read from UnityPlayer.dll. Its value (TimeManager + 0x1b4) was not
+    read from the game's settings. It only changes motion on hitch frames: in the pair, 127.736 s (0.0356 s),
+    129.614 s (0.05 s), 129.814 s (0.167 s) and 131.544 s (0.0443 s).
+- **Renders** (box, `--vulkan`, the pair's 8 shots; the pixels our sparkles change, dilated 4 px; scratch
+  sparkcmp.py):
+  - Mean |ours - game| in that region: 4.4 to 18.7. With the texture's u = 0 at the tail instead it is 7.3 to 23.5,
+    worse on all 8 shots. So the head end is u = 0.
+  - Against sparkles hidden: better on shots 1, 2, 3 and 6, worse on 4, 5, 7 and 8, because the Direction streaks are
+    in other places.
+  - Added light, sum(ours - hidden) against sum(game - hidden) over the region: 0.67, 1.08, 0.90, 0.86, 1.20, 1.13,
+    0.94 and 0.98; all 8 shots together 0.96.
+  - Crops of shots 3 and 7: the streaks' color, length, width and density look like the game's.
+- **Page** (box, headless Chrome through win-runtask, serve.py with this copy's web/ and shared/data.json,
+  `?scoreId=34387949`, seeks 129 and 134): it loads, plays (117 frames, cpu median 1.1 ms) and draws the sparkles.
+  The objects pack came from /data/ under its new name, with no 404 and no asset error. The only errors were the
+  usual dev ones: the /user 401, the ReeSabers 404 and the dev websocket.
+- **App** (box, `bsr-app --offscreen --t 134.35 --poses <the pair's two> --data-dir`): it reads the new pack and draws
+  the sparkles. Its streaks look like bsr-shot's and the game's at shot 7. It runs the page's normal clock, so the
+  frame is not the capture's.
+- Lane dq's debris lead (halves start 0.7 to 1.2 cm off):
+  - The ExplosionSparkles exactness confirms the delivery frame and the recorded cutPoint. BL's ReplayerNotesCutter
+    (a Zenject Tick) runs HandleNoteWasCut on the first frame whose song time reaches the recorded time.
+  - In that same call, SpawnDebris takes noteTransform.position / rotation / localScale as they are then, not at the
+    recorded cut time.
+  - A one-frame timing error would move the note by its jump speed / 60, about 25 to 30 cm in z. The offset is under
+    1.2 cm, so it is not the frame. It comes from the transform composition or the debris math.
+- **ReeSabers 0.4.1** (open, needs the protocol). Its VanillaEffectsManager resolves a visibility per vanilla effect:
+  Auto, Show, Hide or Custom, where Auto means Everything. CutSparks covers the sparkles, explosion, explosion core and
+  pre-pass bloom systems; BombExplosion covers the bomb's debris and explosion. A hidden effect gets
+  forceRenderingOff and its BloomPrePassBackgroundNonLightRenderer disabled; Custom moves it to a layer per camera.
+  The viewer draws the sparkles whatever the module says, which is right for Auto and Show. A Hide needs bsr-ext to
+  carry it: proposed, a `HideVanilla.effects: u8` of `vanilla_effect` bits after `debris` (CUT_SPARKS 1,
+  ARC_SPARKS 2, BOMB_EXPLOSION 4, SABER_CLASH 8, WALL_SPARKS 16, FLOOR_SPARKS 32, BURN_MARKS 64), set when the
+  resolved visibility hides the effect on the viewer's camera. CUT_SPARKS would hide Kind::NoteSparkles and
+  BOMB_EXPLOSION Kind::BombSparkles. Custom's per-camera layers don't fit hide bits.
+
+## Extensions 6: TargetFps and game seconds (protocol 10), side views as module cameras (2026-12-09)
+
+ReeSabers' frame-rate dependence (ReeSabers-Rust 12-09). **bsr-ext protocol 10**: `FrameInput.target_fps` (i32,
+`Default` 60) is ModulesCore.State.TargetFps, the host's: what FramerateManager sets on the PC game (the display's
+refresh rate under VSync, RoundToInt, clamped 60..244). `clock` and `dt` are in the replay's game seconds: song time
+over `ExtRenderer::time_scale` (the level's `replay.time_scale`, the speed modifier or practice speed; Time.timeScale
+stays 1), still 0 on pauses, redraws and frozen frames. Protocol 9 and 10 refuse each other: the page, the CDN module
+and the app's library ship together.
+- Hosts. `ExtRenderer::target_fps`, 60 until a host sets it. The page and the app (bsr-player): `TargetFpsProbe` over
+  the presented frames (the ReeSabers editor's CalculateTargetFramerate: 30 frame intervals after the first 2 s,
+  their interquartile mean, rounded, with the game's clamp), once per player; the replay speed, pauses and dropped
+  frames don't move it. bsr-shot: `ExtClock::target_fps`, the game run's frame-time rate (the harness game at 60; 90
+  without a run). bsr-preview: RoundToInt(1 / captureDeltaTime), as PresetRenderer.
+- Box page (headless Chrome, N5 setup, Ground Pound): 16.7 ms frames -> 60, no "TargetFPS set" from the module;
+  `--disable-frame-rate-limit --disable-gpu-vsync` (1 ms frames) -> "TargetFPS set: 244"; `?speed=50` -> 60 (song
+  3.97 s in 8 s).
+- **Side views.** Each side view drawn this frame goes to the module as a `ViewKind::Side` view (its view, view_proj,
+  position and size, the main view's layers; after the prefab cameras, within `MAX_VIEWS`) and draws its own
+  draws (`encode_view`, `Renderer::ext_side`) instead of the Main view's: the blur blades get their per-camera
+  reduction for that camera. `Renderer::side_canvas` holds the canvas size the side cameras are placed on (the main
+  view may render into a quarter). Cost on the box page with all three side views (Basic (Low) sabers, 6 blades, N5
+  notes): render 1.60 -> 1.69 ms a frame, 16 more writeBuffer calls; uploads within run noise.
+- Checks: bsr-ext + bsr-engine + bsr-game + bsr-player tests pass (289 before the side views; bsr-engine 87 + 1 + 1
+  after), `cargo fmt --check` clean. `cargo clippy -D warnings` stops at bsr-ext's `large_enum_variant` on
+  `Message::Frame` (FrameInput, at least 376 bytes against 112: past the 200-byte limit before the 4 new bytes too).
+
+## HUD order, debris collisions (2026-12-09, lane hd)
+
+- **HUD and extension order** (490ca56): Unity sorts the game's transparents by sorting layer and order before the
+  queue. The HUD canvases are at sorting orders -3 (sprites) and -2 (CustomUI), so the HUD draws before the
+  transparent queues: environment transparents and the shockwave go over it, as in the game capture
+  hd-hud-20261209-183015. The trail styles draw after the game's trail queue, the flying scores and debug views after
+  the game's draws. An extension's transparent draws keep its own order (its sorting groups), not a sort by queue. The
+  floor mirror's HUD materials are opaque.
+  - Without the 12-08 overlay hunks (branch hud-nofix), a box render at 134.35 differs by 1,604 px (ree9) and 1,417 px
+    (ree8). With the sorting-order fix it differs from the 12-08 base by about 16k and 10k px, and it matches the game.
+  - Open, needs the protocol: the flying score is at sorting order 1. That is between the module's note hosts (order
+    0) and its sabers (order 20). Drawing it between them needs a bsr-ext protocol change, so it is not done.
+- **Debris collisions** (2d27e82): the PhysX 4.1 step for each half is in `objects/debris/contacts.rs`.
+  - Contacts: PCM sphere-box, radius 0.08, contact distance 0.02.
+  - Solver: PGS with patch friction (anchors kept across steps), 6 position and 1 velocity iterations. The friction
+    rows run in the last 3 iterations, then the conclude step.
+  - Limits: bounce threshold 2, depenetration capped at 10 m/s, angular speed clamped to 7 rad/s.
+  - Integration, then Unity's Rigidbody interpolation.
+  - Static colliders: PlayersPlace's two boxes.
+    - Ground: 3 x 4 x 2, friction 1, bounciness 0.5.
+    - Its child Collider at y -0.09: 3 x 0.2 x 2, default material 0.6 / 0.
+    - Combined with NoteDebris (0 / 0.5) by Average.
+  - The halves step on the run's FixedUpdates (`capture_fixed_steps` from the gameclock cuts).
+  - Interpolation is (Time.time - fixedTime) / fdt (`clocks::rigidbody_interpolation`). It walks back the frame
+    detail and stops at the first bound that disagrees: the resumption hitch after a freeze.
+  - The viewer keeps its fixed grid on the song time and re-simulates every half from its Init, so a frame stays a
+    pure function of the song time (seek-consistent).
+  - Cost (native release): 32 halves x 100 steps is 1.5 ms when all of them rest on the platform, 0.15 ms in the air.
+- **Measured** with bsr-shot `--debris-scan` against the probe's NoteDebris / NoteDebrisSimplePhysics dumps. The pairs
+  hd-debrisdump-20261209-190322 and hd-debrisvel-20261209-194150 have 4 freezes and 66 halves each, and all 66 pair
+  up in both.
+  - Error over all halves, median / p90 / max:
+    - debrisdump: 0.87 / 1.19 cm / 2.66 m. Without contacts: 0.87 / 9.0 cm / 7.8 m.
+    - debrisvel: 1.22 / 1.94 cm / 10 cm. Without contacts: 1.29 / 3.7 cm / 7.9 m.
+  - The 12 halves that touch the platform:
+    - Without contacts: 0.11 to 7.9 m off.
+    - With contacts: 11 of them are within 0.9 to 9.7 cm (10 under 2.3 cm).
+    - Link 1983 h0, the n5 "dissolving" half, goes from 1.9 / 2.3 m to 1.7 / 1.0 cm.
+  - Velocities against the dumps:
+    - Init velocities equal the game's hand-over ones in x and z to 4 decimals for every half. Angular velocities
+      match to 3 decimals.
+    - The y difference is gravity over the simple phase: 0.033 to 0.053 s, i.e. frames plus the 0.02 hand-over step.
+  - The FixedUpdate phase: the Rigidbody factor beats TimeHelper.InterpolationFactor. On debrisvel the medians are 1.7
+    / 1.0 / 1.3 / 0.8 cm against 8.4 / 5.4 / 7.8 / 7.6 cm.
+- **The diagnostic was wrong before this round:**
+  - Its spawner had no fixed random, so the "5 % across" error of young halves was the jitter.
+  - Its pairing used song-time age. Hitches (debrisvel has a 0.3 s deltaTime frame at 127.50) and ATSC stalls broke
+    that.
+  - A half whose elapsed time had reached its life at the freeze still counted.
+  - The probe drops a frame whose song time did not advance, and that frame's deltaTime with it. So a half can count
+    one 60 Hz frame more than the sum of the recorded deltaTimes (debrisvel 129.6: links 1976 / 1980).
+- **Renders** (box, bsr-shot `--vulkan`): the recaptured debris ref hd-debris60-20261209-183358 (settle 60, FrameDetail,
+  fixed steps).
+  - Mean |d| over its 8 shots goes from 7.24 to 4.26. Shot 4 goes from 11.44 to 5.77, shot 8 from 12.96 to 5.26.
+  - The halves resting and dissolving on the platform are where the game has them.
+  - The n5 pairs have no probe clocks, so their fixed-step phase is unknown. n5-none shot 6 goes from 8.99 to 9.40,
+    and the bounced half lands elsewhere there.
+- **Open:**
+  - Half-half contacts (layer 9 with itself). These are the remaining outliers: debrisdump link 1976 h1 at 2.66 m,
+    debrisvel links 1967 / 1969 at 10 cm, 781 / 1985 at 3.5 cm. They need the halves of a window simulated together,
+    including kinematic halves in their simple phase.
+  - Not ported:
+    - The notes' and obstacles' colliders, and the bombs' sphere.
+    - Per-environment PlayersPlace variants (glassdesert, interscope, collider, multiplayer, and greenday's and
+      halloween's duplicates): `Level` carries no environment name.
+    - Sleeping (threshold 0.005).
+    - The camera collider: inactive in BL replays.
+  - A 0.7 to 1.2 cm offset shared by both halves of a note at Init: the note's pose at the cut. To be checked on the
+    notes side.
+  - NoteCutParticlesEffect (cut sparks) is still not drawn.
+- Tests: `a_fast_half_bounces_off_the_platform_at_half_speed`, `a_slow_half_comes_to_rest_on_the_collider` and
+  `a_half_beside_the_platform_falls_freely` were added. The bsr-game debris tests (12) and the bsr-engine objects tests
+  (13) pass, and `cargo check --workspace --all-targets` is clean.
+
+## Extensions 5: hidden kinds, reducedDebris, side views, prefab cameras (protocol 9, 2026-12-08)
+
+Three gaps in feeding and drawing the extension module (12-07 round). **bsr-ext protocol 9**: `View.index` is the
+view's position in `FrameInput.views` (at most `MAX_VIEWS` = 32; `ExtRenderer::frame` sets it and drops the rest,
+`index_views`), `View::bit()` = `1 << index` (u32), and `Draw.views` (u32) holds those bits (`ALL_VIEWS` u32::MAX)
+instead of `1 << ViewKind`. The
+viewer now sends `ViewKind::Camera` views. Protocol 8 and 9 refuse each other: the page, the CDN module and the app's
+library ship together again (ReeSabers-Rust 12-08).
+- **Hidden kinds** (the viewer's `hidden_objects`, `objects::hidden` NOTES / BOMBS / CHAINS): `ext_note` sets
+  `note_flag::HIDDEN` for a hidden kind, as for an invisible note; the module draws nothing on it (custom models,
+  empties, chain parts, bombs) and keeps its hosts, as the viewer keeps its own state. Debris rows: every half goes out,
+  a hidden kind's with HIDDEN (they were left out).
+- **reducedDebris.** Decompiled: GameplayCoreInstaller binds `MainCameraCullingMask.InitData(!reduceDebris)`, whose
+  Start takes NoteDebris (9) out of the main camera's mask; the halves still spawn and fly.
+  - Module: debris rows go out under reducedDebris too; the views' layers (`ext_camera_layers` with `debris_layers`)
+    leave out NoteDebris, so the module's default-layer halves don't draw, and a group with a non-default visibility
+    layer (VisibilitySettings: 7 / 18 / 21 / 23 / 24 / 26) still does, as in the game.
+  - CustomModels (its source, `InitNote`: `SetLayerRecursively(debris ? 9 : 8)`): custom-note debris off under
+    reducedDebris (`effects.rs`).
+  - Vivify 1.1.0 (decompiled DebrisPrefabManager, MpbControllerHijacker; only CullingCameraController sets a layer,
+    22): a debris prefab keeps its bundle's layers, so the main view and the side views leave out every Vivify node on
+    layer 9 (`VivifyRenderer::main_layers`, `on_main_layers`, also in `prepare_side`); a prefab's other nodes draw.
+- **Side views**: each segment of a side pass encodes the module's Main-view draws with the side frame (GROUP_SIDE,
+  `frame.ortho` set; the module's shaders take its backward axis as ours do). `side_draws` is gone: the viewer's
+  headset is left out of the side views too when the module hides it, and the module's headset group shows there.
+- **Vivify prefab cameras** (game-layer path, `camera_takes_game`): the frame splits into `prepare_samples` (to the
+  geometry frame) and `finish_samples` (cameras, probes, shadows, draws, grabs). Between them `game_cameras()` gives
+  each camera's view, reversed-Z view-projection, position, size and culling mask; the ext block sends one Camera
+  view per camera (layers = its mask, eye = the main view's) after Main and Mirror, and `advance` (frame, work, submit)
+  runs before any pass. `encode_game_camera_pass` calls `GameLayers::encode_module` after the camera's Vivify draws of
+  each queue segment, with the camera's frame (no bloom fog, as the game's non-main cameras). Not drawn:
+  CreateCamera's whitelist cameras render layer 22 only (CullingCameraController), which no module group is on;
+  cameras off the game-layer path (VertexLit, depth-only, Depth / Nothing clears) take none of the viewer's objects
+  either; views past 32 are dropped.
+- **View count census** (the 32): no local Vivify map renders more than a few game-layer cameras in one frame. 43a24's
+  prefabs hold 316 cameras over the song (315 on game layers), but its photo prefabs are switched off after use: a
+  bsr-shot `--vivify-frame` census every 0.1 s (1560 frames, 0.1-156 s) finds at most 2 game cameras per frame (one
+  photo prefab's Camera + CameraRight; 3 rendered with DesktopUITex), from 0.1 to 149.1 s; 43a5d at most 3 alive at
+  once (its InstantiatePrefab lifetimes); 1473C and 22641 none on game layers; the other local Vivify maps (and the
+  box's ui13 pcref maps) no cameras. So no local frame has more than 8 views: the wider path is covered by tests.
+- bsr-shot `--hidden-objects <bits>` (the viewer's `hidden_objects`). bsr-shot draws no objects at all without
+  `objects.bsobj.gz` beside the `--envs` folder, and then skips the rest of the object setup (hidden kinds, debris,
+  PlayerData's reduceDebris) too: it now says so in its log.
+- Tests: `ext_notes_of_hidden_kinds_are_hidden`, `ext_debris_rows_are_the_drawn_halves` (hidden kinds flagged, rows
+  kept), bsr-ext `a_views_bit_is_its_position` (all 32 bits; a draw for views 9 and 31 over the wire), bsr-engine
+  `a_frames_views_take_their_positions_up_to_the_cap` (40 views: 32 kept, bits 9 and 31); bsr-ext, bsr-engine
+  (vivify) and `cargo check --workspace --all-targets` pass.
+- Box renders (bsr-shot `--vulkan`, ReeSabers-Rust 12-08 library, Ree-Basic-HD sabers, ReeNote notes, ReeBomb):
+  - ree15-reenote shots 3/4 (127.14): shown = the game's ReeNote capture (mean |d| 1.77 at shot 3; vanilla objects
+    4.09). `--hidden-objects 1` leaves the chains, bombs and sabers; `6` takes the chains and the far bombs only
+    (0.18 / 0.24 changed). Hiding notes also takes their spawn flashes (the viewer's own rule), so the tunnel glow
+    changes there.
+  - ree15e-reenote shots 1/2 (127.70, halves): debris as the game's. A PlayerData copy with reduceDebris drops every
+    ReeNote half (8.9 / 4.4 mean |d|); with the notes' visibility `hmd: false` (desktop-only layer) the halves stay,
+    pixel-identical to the reduceDebris=false render. `--hidden-objects 1` drops the normal notes' halves, the chain
+    heads' stay.
+  - Side views (back, right, top) show the module's notes and sabers where the viewer's own are; `--hidden-objects 1`
+    takes them out there too.
+  - 43a5d (Through The Screen) t 40: the module's notes and sabers draw into the TV's orthographic OrthoCamera RT.
+    Game capture vq-viv-43a5d-reenote-20261208-225444 (pcref-ree, ReeNote equipped; ReeSabers-Rust GameRefs.md): the
+    game's TV shows ReeNote too. On the TV's note pixels ours is at 17.8 mean |d| with the module, 85.3 without.
+  - After the u32 masks (and the library's orthographic point billboards): the renders above (ree15 shots 3/4,
+    ree15e 1/2, side views, 43a5d) are byte-identical; so are Ree-Nebula-HD (points-vfx) in the main view and the side
+    views against the previous binaries, and 43a24 with the Ree sabers at 30 / 70 s (two photo cameras). The Top view
+    shows Nebula's point particles (gone with its points-vfx module disabled), before and after.
+
 ## State
 
 - 2026-11-07 M0 DONE. Workspace (Rust 1.93.1 pinned in rust-toolchain.toml; the machine default stays 1.84.1),
@@ -30455,3 +30893,18 @@ from what its own draw holds:
     p18-rf4-skrillex-noodle-20261104-091420 and par-bigmirror-vanilla-anew-20261022-123528 (glassdesert and skrillex
     also with `--no-freeze`, live halves in glassdesert's shots 3 / 4): 30 of 30 shots byte-identical.
 - A module built for an earlier version is refused until rebuilt.
+
+## Extensions 6: the ReeSabers config per capture (2026-12-08)
+
+For ReeSabers-Rust M10 step 5 (modules on notes), no engine change:
+- tools/pcref/capture.py `--ree-config <MainConfig.json>` (also a plan key `ree-config`): the run's
+  `UserData\ReeSabers\MainConfig.json` (the presets a ReeSabers harness equips) in place of the instance's, as
+  `--chroma` does for Chroma.json. Under the harness lock: the original bytes backed up into the pair folder
+  (`MainConfig.json.orig`), the file written, and after the game has exited the original written back and checked by
+  SHA-256. The pair gets `ree-config.json` and the summary `reeConfig` (original, source, changed, afterRun, restored,
+  restoreOk). The Chroma.json restore became `file_restore(path, ...)`, shared by both.
+- Used for the n5 pairs (ReeSabers-Rust docs/GameRefs.md, "n5"): four runs, every restore equal to the original.
+- Not changed: the engine, bsr-ext and bsr-shot. Written on protocol 8; Extensions 5 (protocol 9) applied on top of it
+  without a conflict.
+- Box: bsr-shot from this tree (`--features vivify`) with the merged ReeSabers module renders Extensions 5's a0 / b0
+  / c0 / d0 / f0 / f2 byte-identically to its own renders (9 shots, `--vulkan`); ReeSabers-Rust Progress 2026-12-09.

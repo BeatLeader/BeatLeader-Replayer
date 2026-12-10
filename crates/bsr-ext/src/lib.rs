@@ -22,7 +22,7 @@ pub use wire::{Reader, Wire};
 use std::fmt;
 
 /// The viewer refuses a module of another version.
-pub const VERSION: u32 = 8;
+pub const VERSION: u32 = 10;
 
 /// Group 0 of a scene draw.
 pub const FRAME_WGSL: &str = include_str!("frame.wgsl");

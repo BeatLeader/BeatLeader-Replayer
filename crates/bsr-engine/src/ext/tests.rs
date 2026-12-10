@@ -1,4 +1,4 @@
-use super::frames::calls_ready;
+use super::frames::{calls_ready, index_views};
 use super::*;
 use crate::objects::shockwave::Timeline;
 
@@ -98,8 +98,104 @@ fn setup_groups_read_a_setup_document() {
 }
 
 #[test]
+fn preferences_read_reesabers_json() {
+    // the pcref-ree harness's UserData/ReeSabers.json keys, two of them changed
+    let doc: serde_json::Value = serde_json::from_str(
+        r#"{"VanillaCutSparksMode": 2, "VanillaArcSparksMode": 0, "VanillaBombExplosionMode": 3,
+            "VanillaBombExplosionVisibility": {"mode": 0, "hmd": true, "desktop": false, "reflections": true,
+                "layerOverride": 12, "inGame": true, "inMenu": true, "inVR": true, "inFPFC": true},
+            "VanillaSaberClashMode": 9, "VanillaWallSparksMode": 1,
+            "VanillaBurnMarksMode": 3, "VanillaBurnMarksVisibility": {"mode": 1, "layerOverride": 7}}"#,
+    )
+    .unwrap();
+    let p = preferences(&doc);
+    let s = |bit| p.effects[ext::vanilla_effect::index(bit)];
+    use ext::vanilla_effect::*;
+    use ext::vanilla_mode::*;
+    assert_eq!(s(CUT_SPARKS).mode, HIDE);
+    assert_eq!(
+        s(BOMB_EXPLOSION),
+        ext::VanillaSetting {
+            mode: CUSTOM,
+            visibility: ext::Visibility {
+                desktop: false,
+                layer_override: Some(ext::layer::SABER),
+                ..ext::Visibility::EVERYTHING
+            }
+        }
+    );
+    // an unknown mode resolves as Auto
+    assert_eq!(s(SABER_CLASH).mode, AUTO);
+    assert_eq!(s(WALL_SPARKS).mode, SHOW);
+    assert_eq!(s(FLOOR_SPARKS), ext::VanillaSetting::default());
+    assert_eq!(
+        s(BURN_MARKS).visibility,
+        ext::Visibility {
+            mode: 1,
+            layer_override: Some(ext::layer::HMD_ONLY),
+            ..ext::Visibility::EVERYTHING
+        }
+    );
+    assert_eq!(
+        preferences(&serde_json::Value::Null),
+        ext::Preferences::default()
+    );
+}
+
+#[test]
 fn calls_ready_stop_before_the_oldest_unready_call() {
     assert_eq!(calls_ready(10, std::iter::empty()), 10);
     assert_eq!(calls_ready(10, [9, 7].into_iter()), 6);
     assert_eq!(calls_ready(1, [1].into_iter()), 0);
+}
+
+#[test]
+fn a_frames_views_take_their_positions_up_to_the_cap() {
+    let view = ext::View {
+        kind: ext::ViewKind::Camera,
+        index: 0,
+        view: [[0.0; 4]; 4],
+        view_proj: [[0.0; 4]; 4],
+        position: [0.0; 3],
+        size: [1, 1],
+        layers: 0,
+        eye: ext::Eye::Desktop,
+    };
+    let mut views = vec![view; 40];
+    index_views(&mut views);
+    assert_eq!(views.len(), ext::MAX_VIEWS);
+    let bits: Vec<u32> = views.iter().map(ext::View::bit).collect();
+    assert_eq!((bits[9], bits[31]), (1 << 9, 1 << 31));
+    assert_eq!(bits.iter().fold(0, |m, b| m | b), ext::ALL_VIEWS);
+}
+
+#[test]
+fn transparent_draws_split_by_sorting_order() {
+    let draw = |pipeline, queue, sorting_order| ext::Draw {
+        sorting_order,
+        ..ext::Draw::new(1, queue, pipeline, Vec::new(), 3)
+    };
+    let mut draws = vec![
+        draw(0, 3002, 0),
+        draw(1, 2000, 0),
+        draw(2, 3000, 20),
+        draw(3, 2450, 20),
+        draw(4, 3001, -1),
+    ];
+    draws.sort_by_key(sort_key);
+    let pipelines = |queues, orders| -> Vec<u32> {
+        scene_draws(&draws, queues, orders, 1)
+            .map(|d| d.pipeline)
+            .collect()
+    };
+    let all = i32::MIN..i32::MAX;
+    assert_eq!(pipelines(i32::MIN..2501, all.clone()), [1, 3]);
+    assert_eq!(pipelines(2501..i32::MAX, i32::MIN..1), [4, 0]);
+    assert_eq!(pipelines(2501..i32::MAX, 1..i32::MAX), [2]);
+    assert_eq!(pipelines(2501..i32::MAX, all), [4, 0, 2]);
+    assert!(
+        scene_draws(&draws, i32::MIN..i32::MAX, i32::MIN..i32::MAX, 2)
+            .next()
+            .is_none()
+    );
 }

@@ -96,21 +96,39 @@ impl ExtRenderer {
         }
     }
 
+    /// The draws of the last frame's view of `kind` (one Main, one Mirror).
     pub fn encode_scene<'p>(
         &'p self,
         pass: &mut wgpu::RenderPass<'p>,
         queues: Range<i32>,
-        view: ext::ViewKind,
+        orders: Range<i32>,
+        kind: ext::ViewKind,
         frame: &'p wgpu::BindGroup,
     ) {
-        if self.failed.is_some() {
-            return;
+        if let Some(index) = self.frame_views.iter().position(|v| v.kind == kind) {
+            self.encode_view(pass, queues, orders, index, frame);
         }
-        let a = self.draws.partition_point(|d| d.queue < queues.start);
-        let b = self.draws.partition_point(|d| d.queue < queues.end);
-        let bit = 1u8 << view as u8;
-        for d in self.draws[a..b].iter().filter(|d| d.views & bit != 0) {
-            let _ = self.draw(pass, d, Host::Scene(view, frame));
+    }
+
+    /// The draws of the last frame's view `index` (its position in the frame's views) in `queues`,
+    /// the transparent ones of the sorting orders `orders` only.
+    pub fn encode_view<'p>(
+        &'p self,
+        pass: &mut wgpu::RenderPass<'p>,
+        queues: Range<i32>,
+        orders: Range<i32>,
+        index: usize,
+        frame: &'p wgpu::BindGroup,
+    ) {
+        let Some(view) = self
+            .frame_views
+            .get(index)
+            .filter(|_| self.failed.is_none())
+        else {
+            return;
+        };
+        for d in scene_draws(&self.draws, queues, orders, view.bit()) {
+            let _ = self.draw(pass, d, Host::Scene(view.kind, frame));
         }
     }
 

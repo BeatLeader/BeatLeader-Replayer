@@ -7,6 +7,7 @@ fn messages_round_trip() {
         clock: 12.5,
         song_time: 3.25,
         dt: 1.0 / 90.0,
+        target_fps: 144,
         seek: true,
         redraw: true,
         hands: [
@@ -197,6 +198,20 @@ fn messages_round_trip() {
             settings: GroupSettings::default(),
         },
         Message::Unequip { slot },
+        Message::Preferences(Preferences::default()),
+        Message::Preferences({
+            let mut p = Preferences::default();
+            p.effects[vanilla_effect::index(vanilla_effect::CUT_SPARKS)].mode = vanilla_mode::HIDE;
+            p.effects[vanilla_effect::index(vanilla_effect::BURN_MARKS)] = VanillaSetting {
+                mode: vanilla_mode::CUSTOM,
+                visibility: Visibility {
+                    mode: 1,
+                    layer_override: Some(layer::HMD_ONLY),
+                    ..Visibility::NOTHING
+                },
+            };
+            p
+        }),
     ];
     for m in &messages {
         let bytes = m.encode();
@@ -228,6 +243,31 @@ fn messages_round_trip() {
     }
     .put(&mut b);
     assert_eq!(b.len(), 135);
+}
+
+#[test]
+fn vanilla_effects_follow_the_mod() {
+    use vanilla_effect::*;
+    // VanillaEffect's order
+    let bits = [
+        CUT_SPARKS,
+        ARC_SPARKS,
+        BOMB_EXPLOSION,
+        SABER_CLASH,
+        WALL_SPARKS,
+        FLOOR_SPARKS,
+        BURN_MARKS,
+    ];
+    assert_eq!(bits.len(), COUNT);
+    for (i, bit) in bits.into_iter().enumerate() {
+        assert_eq!((bit, index(bit)), (1 << i, i));
+    }
+    assert!(Preferences::default()
+        .effects
+        .iter()
+        .all(|s| s.mode == vanilla_mode::AUTO && s.visibility == Visibility::EVERYTHING));
+    let hide = HideVanilla::default();
+    assert_eq!((hide.effects, hide.effect_layers), (0, [None; COUNT]));
 }
 
 #[test]
@@ -366,6 +406,7 @@ fn commands_round_trip() {
                 offset: 0,
                 format: IndexFormat::Uint32,
             }),
+            sorting_order: -20,
             ..Draw::new(ALL_VIEWS, 3002, 3, vec![7], 36)
         }),
         Command::HideVanilla(HideVanilla {
@@ -378,6 +419,16 @@ fn commands_round_trip() {
             debris: [
                 vanilla_debris::NOTE,
                 vanilla_debris::CHAIN_HEAD | vanilla_debris::CHAIN_LINK,
+            ],
+            effects: vanilla_effect::CUT_SPARKS | vanilla_effect::BURN_MARKS,
+            effect_layers: [
+                None,
+                None,
+                Some(layer::HMD_ONLY_AND_REFLECTED),
+                None,
+                Some(0),
+                None,
+                None,
             ],
         }),
         Command::RenderPipeline(RenderPipelineDesc {
@@ -409,6 +460,35 @@ fn commands_round_trip() {
         out.push(c);
     }
     assert_eq!(decode_commands(&out.bytes).unwrap(), cmds);
+}
+
+#[test]
+fn a_views_bit_is_its_position() {
+    let view = |index| View {
+        kind: ViewKind::Camera,
+        index,
+        view: [[0.0; 4]; 4],
+        view_proj: [[0.0; 4]; 4],
+        position: [0.0; 3],
+        size: [1, 1],
+        layers: 0,
+        eye: Eye::Desktop,
+    };
+    let bits: Vec<u32> = (0..MAX_VIEWS as u8).map(|i| view(i).bit()).collect();
+    assert_eq!(bits.len(), 32);
+    assert!(bits.iter().enumerate().all(|(i, &b)| b == 1 << i));
+    assert_eq!(bits.iter().fold(0, |m, b| m | b), ALL_VIEWS);
+
+    let draw = Command::Draw(Draw::new(
+        view(9).bit() | view(31).bit(),
+        3000,
+        1,
+        vec![2],
+        3,
+    ));
+    let mut out = Commands::default();
+    out.push(&draw);
+    assert_eq!(decode_commands(&out.bytes).unwrap(), [draw]);
 }
 
 #[test]

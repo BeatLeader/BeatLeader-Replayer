@@ -4,6 +4,7 @@
         [--fov 60] [--size 1920x1080] [--tweaks "k=v;k=v"] [--set quality.mirror=off ...] [--player hideNoteSpawnEffect=true ...]
         [--chroma ChromaEventsDisabled=true ...] [--worker name] [--duration-pad seconds]
         [--map-file <file>=<name in the level folder> ...] [--fixed-random 0.25] [--probe-extra extra.json] [--no-probe]
+        [--ree-config MainConfig.json] [--ree-prefs overrides.json]
     python tools/pcref/capture.py --batch plan.json [--only name,name]      (plan: a list of objects with the same keys)
 
 Per run:
@@ -15,7 +16,9 @@ Per run:
 3. settings-pc.ini with --set overrides and quest-PlayerData.dat with --player overrides (playerSpecificSettings keys)
    go to pcrun.ps1 -Desktop (FPFC, no headset), which swaps them into LocalLow and puts the user's back after; pcrun's
    and the game's PIDs go to --pids at launch. --chroma k=v changes the instance's UserData/Chroma.json for the run only:
-   backed up into the pair folder first, restored (checked by SHA-256) before the harness lock is released.
+   backed up into the pair folder first, restored (checked by SHA-256) before the harness lock is released. --ree-config
+   does the same with the whole of UserData/ReeSabers/MainConfig.json (a ReeSabers harness's equipped presets), and
+   --ree-prefs (a JSON object of keys) with UserData/ReeSabers.json (the player's PreferencesConfig: Vanilla*Mode ...).
 4. After the run the probe DLL and config are MOVED into the pair folder, the locks released, and the pair folder
    CMP_ROOT/<name>-<run id> gets what bsr-shot reads: summary.json, gameclock.json, probe/ (freeze dumps), settings.ini,
    PlayerData.dat, capture.json. The map zip is copied to MAPS/<hash>.zip when absent.
@@ -52,6 +55,8 @@ PROBE_CONFIG = os.path.join(INSTANCE, "UserData", "WebParityProbe.json")
 PC_SETTINGS = r"D:\bsq-perf\pcref\webparity\settings-pc.ini"
 PLAYER_DATA = os.path.join(PCREF, "quest-PlayerData.dat")
 CHROMA_JSON = os.path.join(INSTANCE, "UserData", "Chroma.json")
+REE_CONFIG = os.path.join(INSTANCE, "UserData", "ReeSabers", "MainConfig.json")
+REE_PREFS = os.path.join(INSTANCE, "UserData", "ReeSabers.json")
 OWNER = "BeatSaber-Rust-Replays Claude session, worker Pcref 1 (game references for new settings and mods)"
 WORKER = "pcref1"
 MIN_FREE = {"C:\\": 40e9, "D:\\": 15e9}
@@ -60,13 +65,15 @@ MIN_FREE = {"C:\\": 40e9, "D:\\": 15e9}
 def set_root(root):
     """--root: another harness root (pcrun.ps1 -Root) with its own 1.44.1 instance, e.g. D:\\bsq-perf\\pcref-ree (the
     harness with ReeSabers). The harness lock, the GPU lock, the pair folders and the maps stay the shared ones."""
-    global ROOT, INSTANCE, CUSTOM_LEVELS, PLUGINS, PROBE_CONFIG, CHROMA_JSON
+    global ROOT, INSTANCE, CUSTOM_LEVELS, PLUGINS, PROBE_CONFIG, CHROMA_JSON, REE_CONFIG, REE_PREFS
     ROOT = root
     INSTANCE = os.path.join(root, "1.44.1")
     CUSTOM_LEVELS = os.path.join(INSTANCE, "Beat Saber_Data", "CustomLevels")
     PLUGINS = os.path.join(INSTANCE, "Plugins")
     PROBE_CONFIG = os.path.join(INSTANCE, "UserData", "WebParityProbe.json")
     CHROMA_JSON = os.path.join(INSTANCE, "UserData", "Chroma.json")
+    REE_CONFIG = os.path.join(INSTANCE, "UserData", "ReeSabers", "MainConfig.json")
+    REE_PREFS = os.path.join(INSTANCE, "UserData", "ReeSabers.json")
 
 
 def set_worker(name):
@@ -316,7 +323,7 @@ def sha256(data):
 
 def chroma_json_set(overrides, original, out_dir, record):
     """Writes `overrides` (key -> "true" / "false", each an existing bool key) into the instance's Chroma.json after
-    backing up its `original` bytes into the pair folder. Call with the harness lock held; chroma_json_restore puts the
+    backing up its `original` bytes into the pair folder. Call with the harness lock held; file_restore puts the
     original back. `record` gets the hashes."""
     backup = os.path.join(out_dir, "Chroma.json.orig")
     with open(backup, "wb") as f:
@@ -338,26 +345,67 @@ def chroma_json_set(overrides, original, out_dir, record):
     log(f"Chroma.json for this run: {overrides} (original {record['original'][:16]}…, backup {backup})")
 
 
-def chroma_json_restore(original, record, notes):
-    """The original Chroma.json bytes back once no game runs from the instance (it may write its config at exit); the
+def ree_config_set(source, original, out_dir, record):
+    """The ReeSabers MainConfig for the run: `source`'s bytes in place of the instance's, whose `original` bytes are
+    backed up into the pair folder first. Call with the harness lock held; file_restore puts the original back."""
+    backup = os.path.join(out_dir, "MainConfig.json.orig")
+    with open(backup, "wb") as f:
+        f.write(original)
+    if open(backup, "rb").read() != original:
+        raise SystemExit(f"MainConfig.json backup {backup} does not match the original")
+    data = open(source, "rb").read()
+    json.loads(data.decode("utf-8-sig"))
+    record.update({"file": REE_CONFIG, "backup": backup, "original": sha256(original), "source": source})
+    with open(REE_CONFIG, "wb") as f:
+        f.write(data)
+    record["changed"] = sha256(open(REE_CONFIG, "rb").read())
+    log(f"MainConfig.json for this run: {source} (original {record['original'][:16]}…, backup {backup})")
+
+
+def ree_prefs_set(source, original, out_dir, record):
+    """`source`'s JSON object (key -> value, each a key the instance's ReeSabers.json has) into that file after backing
+    up its `original` bytes into the pair folder. Call with the harness lock held; file_restore puts the original
+    back."""
+    backup = os.path.join(out_dir, "ReeSabers.json.orig")
+    with open(backup, "wb") as f:
+        f.write(original)
+    if open(backup, "rb").read() != original:
+        raise SystemExit(f"ReeSabers.json backup {backup} does not match the original")
+    overrides = json.load(open(source, encoding="utf-8-sig"))
+    record.update({"file": REE_PREFS, "backup": backup, "original": sha256(original), "source": source,
+                   "overrides": overrides})
+    config = json.loads(original.decode("utf-8-sig"))
+    for k, v in overrides.items():
+        if k not in config:
+            raise SystemExit(f"ReeSabers.json key {k}: not in {REE_PREFS}")
+        config[k] = v
+    with open(REE_PREFS, "wb") as f:
+        f.write((json.dumps(config, indent=2) + "\n").encode("utf-8"))
+    record["changed"] = sha256(open(REE_PREFS, "rb").read())
+    log(f"ReeSabers.json for this run: {overrides} (original {record['original'][:16]}…, backup {backup})")
+
+
+def file_restore(path, original, record, notes):
+    """A config's original bytes back once no game runs from the instance (it may write its config at exit); the
     restore checked by hash."""
+    name = os.path.basename(path)
     for _ in range(60):
-        if not [p for p, path in beat_saber_processes() if path.lower().startswith(INSTANCE.lower())]:
+        if not [pid for pid, exe in beat_saber_processes() if exe.lower().startswith(INSTANCE.lower())]:
             break
         time.sleep(5)
     else:
-        notes.append("Chroma.json: the instance's game still ran after 5 min; restoring anyway")
+        notes.append(f"{name}: the instance's game still ran after 5 min; restoring anyway")
     record.setdefault("original", sha256(original))
     record.setdefault("backup", None)
-    record["afterRun"] = sha256(open(CHROMA_JSON, "rb").read())
-    with open(CHROMA_JSON, "wb") as f:
+    record["afterRun"] = sha256(open(path, "rb").read())
+    with open(path, "wb") as f:
         f.write(original)
-    record["restored"] = sha256(open(CHROMA_JSON, "rb").read())
+    record["restored"] = sha256(open(path, "rb").read())
     record["restoreOk"] = record["restored"] == record["original"]
     record["restoredAt"] = datetime.datetime.now().isoformat(timespec="seconds")
-    log(f"Chroma.json restored: {record['restored'][:16]}… ({'equals' if record['restoreOk'] else 'DIFFERS FROM'} the original)")
+    log(f"{name} restored: {record['restored'][:16]}… ({'equals' if record['restoreOk'] else 'DIFFERS FROM'} the original)")
     if not record["restoreOk"]:
-        notes.append(f"Chroma.json restore hash {record['restored']} != original {record['original']} (backup {record['backup']})")
+        notes.append(f"{name} restore hash {record['restored']} != original {record['original']} (backup {record['backup']})")
 
 
 def probe_config(args, out_dir):
@@ -405,12 +453,20 @@ def run_one(args, notes):
     chroma = dict(kv.split("=", 1) for kv in (args.chroma or []))
     check_disk()
     wait_no_user_game(notes)
+    ree_config = getattr(args, "ree_config", None)
+    ree_prefs = getattr(args, "ree_prefs", None)
     take_lock(f"pcrun.ps1 -Desktop wp-{args.name} (FPFC, no headset)"
-              + (f"; UserData/Chroma.json changed for the run ({chroma}), restored before the release" if chroma else ""))
+              + (f"; UserData/Chroma.json changed for the run ({chroma}), restored before the release" if chroma else "")
+              + (f"; UserData/ReeSabers/MainConfig.json = {ree_config} for the run, restored before the release" if ree_config else "")
+              + (f"; UserData/ReeSabers.json changed by {ree_prefs} for the run, restored before the release" if ree_prefs else ""))
     installed_probe = False
     out_dir = None
     chroma_original = None
     chroma_record = {}
+    ree_original = None
+    ree_record = {}
+    prefs_original = None
+    prefs_record = {}
     try:
         with GpuLock(args.gpu_lock, notes):
             others = [(p, path) for p, path in beat_saber_processes() if not path.lower().startswith(INSTANCE.lower())]
@@ -442,6 +498,12 @@ def run_one(args, notes):
                 # read first: whatever happens from here, the finally block writes these bytes back
                 chroma_original = open(CHROMA_JSON, "rb").read()
                 chroma_json_set(chroma, chroma_original, out_dir, chroma_record)
+            if ree_config:
+                ree_original = open(REE_CONFIG, "rb").read()
+                ree_config_set(ree_config, ree_original, out_dir, ree_record)
+            if ree_prefs:
+                prefs_original = open(REE_PREFS, "rb").read()
+                ree_prefs_set(ree_prefs, prefs_original, out_dir, prefs_record)
             config = probe_config(args, out_dir)
             if config is not None:
                 if os.path.exists(os.path.join(PLUGINS, "WebParityProbe.dll")):
@@ -504,10 +566,22 @@ def run_one(args, notes):
         if chroma_original is not None:
             # restored while the harness lock is still ours
             try:
-                chroma_json_restore(chroma_original, chroma_record, notes)
+                file_restore(CHROMA_JSON, chroma_original, chroma_record, notes)
             finally:
                 if out_dir:
                     json.dump(chroma_record, open(os.path.join(out_dir, "chroma-json.json"), "w", encoding="utf-8"), indent=1)
+        if ree_original is not None:
+            try:
+                file_restore(REE_CONFIG, ree_original, ree_record, notes)
+            finally:
+                if out_dir:
+                    json.dump(ree_record, open(os.path.join(out_dir, "ree-config.json"), "w", encoding="utf-8"), indent=1)
+        if prefs_original is not None:
+            try:
+                file_restore(REE_PREFS, prefs_original, prefs_record, notes)
+            finally:
+                if out_dir:
+                    json.dump(prefs_record, open(os.path.join(out_dir, "ree-prefs.json"), "w", encoding="utf-8"), indent=1)
         release_lock()
     run_id = os.path.basename(run_dir)[:15]
     if abs(_secs(run_id) - _secs(stamp)) > 5:
@@ -524,6 +598,10 @@ def run_one(args, notes):
     if chroma:
         summary["chroma"] = chroma
         summary["chromaJson"] = chroma_record
+    if ree_config:
+        summary["reeConfig"] = ree_record
+    if ree_prefs:
+        summary["reePrefs"] = prefs_record
     json.dump(summary, open(os.path.join(out_dir, "summary.json"), "w", encoding="utf-8"), indent=1)
     if args.map:
         zdst = os.path.join(MAPS, f"{header['hash'].upper()}.zip")
@@ -560,6 +638,8 @@ def parser():
     ap.add_argument("--fixed-random", default="0.25")
     ap.add_argument("--probe-extra")
     ap.add_argument("--no-probe", action="store_true")
+    ap.add_argument("--ree-config", help="a ReeSabers MainConfig.json for the run (restored after it)")
+    ap.add_argument("--ree-prefs", help="a JSON object of UserData/ReeSabers.json keys for the run (restored after it)")
     ap.add_argument("--batch", help="JSON list of runs (objects with these keys, list values for set / player / map-file)")
     ap.add_argument("--only", help="with --batch: only these names (comma-separated)")
     ap.add_argument("--pids", required=True, help="file the PIDs are appended to at launch")

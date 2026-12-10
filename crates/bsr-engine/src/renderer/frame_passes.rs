@@ -51,6 +51,10 @@ impl Renderer {
                     if k == split {
                         self.cinema.encode_mirror(&mut pass);
                     }
+                    let (lo, hi) = MAIN_SEGMENTS[k];
+                    if lo == TRANSPARENT_QUEUE {
+                        self.overlay.encode_mirror_hud(&mut pass);
+                    }
                     self.draw_segment(&mut pass, 1, k);
                     if !self.frame_groups.is_empty() {
                         pass.set_bind_group(
@@ -58,19 +62,36 @@ impl Renderer {
                             &self.frame_groups[SLOT_MIRROR][VARIANT_OBJECTS],
                             &[],
                         );
-                        let (lo, hi) = MAIN_SEGMENTS[k];
                         self.objects.encode_mirror_queues(&mut pass, lo..hi);
-                        if let Some(x) = self.ext.as_ref() {
+                    }
+                    let last_segment = k + 1 == MAIN_SEGMENTS.len();
+                    let ext = self.ext.as_ref().filter(|_| !self.frame_groups.is_empty());
+                    if let Some(x) = ext {
+                        x.encode_scene(
+                            &mut pass,
+                            ext_queues(lo, hi),
+                            if last_segment {
+                                BEFORE_FLYING_SCORES
+                            } else {
+                                ALL_SORTING_ORDERS
+                            },
+                            bsr_ext::ViewKind::Mirror,
+                            &self.frame_groups[SLOT_MIRROR][VARIANT_OBJECTS],
+                        );
+                    }
+                    if last_segment {
+                        self.overlay.encode_mirror(&mut pass);
+                        if let Some(x) = ext {
                             x.encode_scene(
                                 &mut pass,
                                 ext_queues(lo, hi),
+                                AFTER_FLYING_SCORES,
                                 bsr_ext::ViewKind::Mirror,
                                 &self.frame_groups[SLOT_MIRROR][VARIANT_OBJECTS],
                             );
                         }
                     }
                 }
-                self.overlay.encode_mirror(&mut pass);
             } else if env.mirror_plane().is_some() {
                 // a skipped reflection shows black (RenderMirrorTexture returns null)
                 let _ = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {

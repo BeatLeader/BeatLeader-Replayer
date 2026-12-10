@@ -6,6 +6,7 @@ use crate::camera::Camera;
 use crate::env::{
     EnvScene, EnvStats, PassKind, PipelineKey, SceneUniforms, TEXTURE_SLOTS, VERTEX_LAYOUT,
 };
+use crate::ext::TRANSPARENT_QUEUE;
 use crate::material::{Family, RenderState};
 use crate::post::{self, CompositeFrame, FogChain, PostPipelines, ScreenChain};
 use bytemuck::{Pod, Zeroable};
@@ -31,7 +32,10 @@ mod tests;
 mod warm_up;
 
 use bundles::Bundles;
-use extensions::{ext_camera_layers, ext_queues};
+use extensions::{
+    debris_layers, ext_camera_layers, ext_queues, AFTER_FLYING_SCORES, ALL_SORTING_ORDERS,
+    BEFORE_FLYING_SCORES,
+};
 use layouts::{env_variants, frame_variant, VARIANT_OBJECTS};
 pub use layouts::{frame_entries, material_entries, FRAME_VARIANTS};
 use pipelines::stencil_ref_pipeline;
@@ -69,8 +73,6 @@ const MAIN_SEGMENTS: [(i32, i32); 9] = [
     (3008, 3502),
     (3502, i32::MAX),
 ];
-
-const TRANSPARENT_QUEUE: i32 = 2501;
 
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -208,6 +210,10 @@ pub struct Renderer {
     pub ext: Option<crate::ext::ExtRenderer>,
     pub ext_game: bsr_ext::GameState,
     pub ext_eye: bsr_ext::Eye,
+    /// Per side view, its position in the module's frame views this frame (its own camera).
+    ext_side: [Option<usize>; crate::side_views::VIEW_COUNT],
+    /// The canvas the side views are placed on (the main view may render into a quarter).
+    side_canvas: [u32; 2],
     pub stats_draws: usize,
     warmed: std::collections::HashSet<PipelineKey>,
     sky_warmed: bool,

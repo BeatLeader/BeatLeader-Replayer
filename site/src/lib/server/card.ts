@@ -36,6 +36,15 @@ async function loadFont(name: string, origin: string): Promise<void> {
   addFont(name, new Uint8Array(await response.arrayBuffer()));
 }
 
+// The fallbacks are asked for in turn: Noto Sans JP, then Noto Sans Symbols 2, Noto Emoji or CJK for what it lacks
+async function loadFonts(score: string, origin: string): Promise<void> {
+  for (let round = 0; round < 4; round++) {
+    const { fonts } = JSON.parse(cardNeeds(score)) as Needs;
+    if (!fonts.length) return;
+    await Promise.all(fonts.map((name) => loadFont(name, origin)));
+  }
+}
+
 // a missing image is drawn without (the card's default background, a grey avatar)
 async function image(url: string | null): Promise<Uint8Array | undefined> {
   if (!url) return undefined;
@@ -76,12 +85,12 @@ export async function previewCard(url: URL): Promise<Response> {
       initSync({ module: cardModule });
       initialized = true;
     }
-    const needs = JSON.parse(cardNeeds(score)) as Needs;
+    const { images } = JSON.parse(cardNeeds(score)) as Needs;
     const [cover, avatar, effect] = await Promise.all([
-      image(needs.images.cover),
-      image(needs.images.avatar),
-      image(needs.images.effect),
-      Promise.all(needs.fonts.map((name) => loadFont(name, url.origin))),
+      image(images.cover),
+      image(images.avatar),
+      image(images.effect),
+      loadFonts(score, url.origin),
     ]);
     png = renderCard(
       score,

@@ -179,10 +179,16 @@ impl VivifyRenderer {
             == Some(d.material)
     }
 
+    pub(in crate::vivify) fn on_main_layers(&self, di: usize) -> bool {
+        let d = &self.draws[di];
+        let layer = self.instances[d.instance].nodes[d.node].layer.min(31);
+        (self.main_layers >> layer) & 1 != 0
+    }
+
     pub(super) fn update_visibility(&mut self, time: f32, dt: f32) {
         let culled = self.culled_prefabs(time);
         let mut visible: Vec<bool> = (0..self.draws.len())
-            .map(|di| self.draw_shows(di, &culled, true))
+            .map(|di| self.draw_shows(di, &culled, true) && self.on_main_layers(di))
             .collect();
         if self.depth_used {
             let draws = self

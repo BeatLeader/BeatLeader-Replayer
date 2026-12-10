@@ -839,7 +839,8 @@ The proofs and numbers: docs/Progress.md "Native 4".
     (colors.js, Applier::replay_player) and its hit score config (GET /hsvconfig/<id>, without a login: public ones);
     `?hsvConfig=<id>` plays a shared config. extras.js's Pauser natively: at the end the replay loops or finishes
     (THE END, the song paused; a play restarts; the RESTART SONG panel is hit-tested through the frame's camera).
-    `--shot-hud` keeps the HUD in held shots (held.js hides it).
+    `--shot-hud` keeps the HUD in held shots (held.js hides it); `--shot-trails` keeps the trail settings (held
+    shots show no trails otherwise).
 - **UI rows 3-5, first parts**:
   - the timeline (ui/timeline.rs, timeline.js): the accuracy graph raised over the bar while hovered (grid lines and
     labels, the curve over its tint, the played part in the accent through a clip at the playhead, the cursor, the

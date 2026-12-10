@@ -26,45 +26,61 @@ pub fn premultiply(rgba: &mut [u8]) {
     }
 }
 
-/// BeatLeader's avatar effect colouring (FloatColor.ApplyHsbTransform): the hue turned in YIQ space and the chroma
-/// scaled, on straight (not premultiplied) colours.
-pub fn shift_hue(image: &mut RgbaImage, hue_degrees: f32, saturation: f32) {
+pub type Matrix = [[f32; 3]; 3];
+
+/// CSS `saturate()` (the SVG feColorMatrix's), on sRGB values.
+pub fn saturate(amount: f32) -> Matrix {
+    let s = amount;
+    [
+        [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s],
+        [0.213 - 0.213 * s, 0.715 + 0.285 * s, 0.072 - 0.072 * s],
+        [0.213 - 0.213 * s, 0.715 - 0.715 * s, 0.072 + 0.928 * s],
+    ]
+}
+
+/// CSS `hue-rotate()`, on sRGB values.
+pub fn hue_rotate(degrees: f32) -> Matrix {
+    let (sin, cos) = degrees.to_radians().sin_cos();
+    [
+        [
+            0.213 + cos * 0.787 - sin * 0.213,
+            0.715 - cos * 0.715 - sin * 0.715,
+            0.072 - cos * 0.072 + sin * 0.928,
+        ],
+        [
+            0.213 - cos * 0.213 + sin * 0.143,
+            0.715 + cos * 0.285 + sin * 0.140,
+            0.072 - cos * 0.072 - sin * 0.283,
+        ],
+        [
+            0.213 - cos * 0.213 - sin * 0.787,
+            0.715 - cos * 0.715 + sin * 0.715,
+            0.072 + cos * 0.928 + sin * 0.072,
+        ],
+    ]
+}
+
+/// The colour times the matrix, clamped as each CSS filter function clamps.
+pub fn apply(matrix: &Matrix, rgb: [f32; 3]) -> [f32; 3] {
+    matrix.map(|row| (row[0] * rgb[0] + row[1] * rgb[1] + row[2] * rgb[2]).clamp(0.0, 1.0))
+}
+
+/// The avatar effect's CSS `filter: hue-rotate() saturate()`, on straight (not premultiplied) colours.
+pub fn hue_and_saturation(image: &mut RgbaImage, hue_degrees: f32, saturation: f32) {
     if hue_degrees == 0.0 && saturation == 1.0 {
         return;
     }
-    const RGB_TO_YIQ: [[f32; 3]; 3] = [
-        [0.299, 0.587, 0.114],
-        [0.5959, -0.275, -0.3213],
-        [0.2115, -0.5227, 0.3112],
-    ];
-    const YIQ_TO_RGB: [[f32; 3]; 3] = [
-        [1.0, 0.956, 0.619],
-        [1.0, -0.272, -0.647],
-        [1.0, -1.106, 1.702],
-    ];
-    let (sin, cos) = hue_degrees.to_radians().sin_cos();
-    let turn = [
-        [1.0, 0.0, 0.0],
-        [0.0, saturation * cos, saturation * sin],
-        [0.0, -saturation * sin, saturation * cos],
-    ];
-    let matrix = multiply(&YIQ_TO_RGB, &multiply(&turn, &RGB_TO_YIQ));
+    let (hue, saturation) = (hue_rotate(hue_degrees), saturate(saturation));
     for pixel in image.pixels_mut() {
         if pixel[3] == 0 {
             continue;
         }
-        let rgb = [pixel[0], pixel[1], pixel[2]].map(f32::from);
-        for (channel, row) in pixel.0[..3].iter_mut().zip(&matrix) {
-            let value = row[0] * rgb[0] + row[1] * rgb[1] + row[2] * rgb[2];
-            *channel = to_byte(value);
+        let rgb = [pixel[0], pixel[1], pixel[2]].map(|c| f32::from(c) / 255.0);
+        let rgb = apply(&saturation, apply(&hue, rgb));
+        for (channel, value) in pixel.0[..3].iter_mut().zip(rgb) {
+            *channel = to_byte(value * 255.0);
         }
     }
-}
-
-fn multiply(a: &[[f32; 3]; 3], b: &[[f32; 3]; 3]) -> [[f32; 3]; 3] {
-    std::array::from_fn(|row| {
-        std::array::from_fn(|column| (0..3).map(|k| a[row][k] * b[k][column]).sum())
-    })
 }
 
 #[cfg(test)]
@@ -74,14 +90,19 @@ mod tests {
     #[test]
     fn zero_hue_and_full_saturation_keep_colours() {
         let mut image = RgbaImage::from_pixel(1, 1, image::Rgba([10, 120, 250, 255]));
-        shift_hue(&mut image, 0.0, 1.0);
+        hue_and_saturation(&mut image, 0.0, 1.0);
         assert_eq!(image.get_pixel(0, 0).0, [10, 120, 250, 255]);
+        let rgb = apply(&hue_rotate(0.0), [0.04, 0.47, 0.98]);
+        assert!(rgb
+            .iter()
+            .zip([0.04, 0.47, 0.98])
+            .all(|(a, b)| (a - b).abs() < 1e-5));
     }
 
     #[test]
     fn no_saturation_is_grey() {
         let mut image = RgbaImage::from_pixel(1, 1, image::Rgba([200, 40, 40, 255]));
-        shift_hue(&mut image, 90.0, 0.0);
+        hue_and_saturation(&mut image, 90.0, 0.0);
         let [r, g, b, _] = image.get_pixel(0, 0).0;
         assert!(r.abs_diff(g) <= 1 && g.abs_diff(b) <= 1);
     }

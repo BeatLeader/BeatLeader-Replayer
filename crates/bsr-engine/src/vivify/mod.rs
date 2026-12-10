@@ -49,7 +49,7 @@ pub use audio_link::audio_link_theme;
 use audio_link::{make_audio_link, AUDIO_LINK_TEXTURE};
 use blits::{BlitDraw, BlitPool, BlitStep, Chain, FLIP_WGSL};
 use cameras::{depth_copy_pipeline, GameTargets, LayerCamera, DEPTH_TEXTURES};
-pub use cameras::{GameLayers, GAME_LAYERS};
+pub use cameras::{GameCamera, GameLayers, GAME_LAYERS};
 pub(crate) use device_errors::{one_line, scoped};
 use draws::{Draw, MIRROR_BIT};
 use frame::FrameInputs;
@@ -148,6 +148,7 @@ pub struct VivifyRenderer {
     texture_events: Vec<(usize, String)>,
     texture_overrides: HashMap<(usize, String), usize>,
     inputs: Option<FrameInputs>,
+    staged: Option<frame::StagedFrame>,
     last_time: f32,
     pub log: Vec<String>,
     pub limit_skipped: Vec<String>,
@@ -214,6 +215,9 @@ pub struct VivifyRenderer {
     depth_used: bool,
     depth_now: bool,
     pub env_depth: bool,
+    /// The main camera's culling mask: its draws of nodes on other layers stay out of the main and
+    /// side views.
+    pub main_layers: u32,
     depth_copy: Option<(wgpu::RenderPipeline, wgpu::BindGroupLayout)>,
     depth_sampler: wgpu::Sampler,
     vertex_lights: VertexLights,

@@ -13,6 +13,7 @@ mod events;
 mod frames;
 mod pipelines;
 mod setup;
+mod target_fps;
 #[cfg(test)]
 mod tests;
 
@@ -25,7 +26,12 @@ use convert::{
     mipmap_filter_mode, texture_format, texture_usage, topology, vertex_format, view_dimension,
 };
 pub use events::{delivery, game_state, note_events, redeliver, replay_info, ExtEvent};
-pub use setup::{group_settings, setup_groups, SetupGroup, SETUP_LISTS};
+pub use setup::{
+    group_settings, preferences, setup_groups, SetupGroup, SETUP_LISTS, VANILLA_EFFECT_NAMES,
+};
+pub use target_fps::{
+    interquartile_rate, TargetFpsProbe, DEFAULT_TARGET_FPS, MAX_TARGET_FPS, MIN_TARGET_FPS,
+};
 
 mod compile;
 use compile::{Built, Compiler, Key};
@@ -39,6 +45,35 @@ const WRITE_TEXTURE: u16 = 13;
 /// A load's answer never becomes one block of this memory: a wasm page keeps its high-water mark.
 const IN_PLACE_CHUNK: usize = 4 << 20;
 const IN_PLACE_WINDOW: usize = 1 << 20;
+
+/// Unity's first transparent queue.
+pub const TRANSPARENT_QUEUE: i32 = 2501;
+
+/// A draw's place among the scene's queues. Transparent draws sort by their sorting order and keep
+/// the order given within one, whatever their queue: Unity sorts sorting orders before queues
+/// (ReeSabers' notes at 0, sabers at 20).
+fn sort_key(d: &ext::Draw) -> (i32, i32) {
+    if d.queue < TRANSPARENT_QUEUE {
+        (d.queue, 0)
+    } else {
+        (TRANSPARENT_QUEUE, d.sorting_order)
+    }
+}
+
+/// The draws of `draws` (sorted by [`sort_key`]) for the view `bit` in `queues`, the transparent
+/// ones of the sorting orders `orders` only.
+fn scene_draws(
+    draws: &[ext::Draw],
+    queues: Range<i32>,
+    orders: Range<i32>,
+    bit: u32,
+) -> impl Iterator<Item = &ext::Draw> {
+    let a = draws.partition_point(|d| sort_key(d).0 < queues.start);
+    let b = draws.partition_point(|d| sort_key(d).0 < queues.end);
+    draws[a..b].iter().filter(move |d| {
+        d.views & bit != 0 && (d.queue < TRANSPARENT_QUEUE || orders.contains(&d.sorting_order))
+    })
+}
 
 enum Work {
     Dispatch {
@@ -102,6 +137,8 @@ pub struct ExtRenderer {
     work: Vec<(Work, u64)>,
     /// Stable-sorted by queue.
     draws: Vec<ext::Draw>,
+    /// The last frame's views, `index` their position.
+    frame_views: Vec<ext::View>,
     screen: Option<(Vec<ext::Draw>, Vec<ext::Draw>)>,
     hide: ext::HideVanilla,
     compiler: Compiler,
@@ -124,6 +161,11 @@ pub struct ExtRenderer {
     pub next_dt: Option<f32>,
     /// The game's Time.time (bsr-shot: a pcref run's frame times).
     pub next_clock: Option<f64>,
+    /// The replay's speed modifier or practice speed: game seconds = song seconds / time_scale
+    /// (Time.timeScale stays 1).
+    pub time_scale: f32,
+    /// [`ext::FrameInput::target_fps`]: the host's, PluginState's 60 until set.
+    pub target_fps: i32,
     /// BeatLeader's replayer poses the sabers in its Tick (SceneKernel.Update, order -9997) at
     /// AudioTimeSyncController.songTime, which moves later in the frame (-5000): a replay shows the
     /// previous frame's poses. Off on the page: live play has no such lag.
@@ -199,6 +241,7 @@ impl ExtRenderer {
             groups: HashMap::new(),
             work: Vec::new(),
             draws: Vec::new(),
+            frame_views: Vec::new(),
             screen: None,
             hide: ext::HideVanilla::default(),
             compiler: Compiler::new(device),
@@ -213,6 +256,8 @@ impl ExtRenderer {
             frozen_frames: false,
             next_dt: None,
             next_clock: None,
+            time_scale: 1.0,
+            target_fps: DEFAULT_TARGET_FPS,
             pose_lag: false,
             last: None,
             frames: 0,

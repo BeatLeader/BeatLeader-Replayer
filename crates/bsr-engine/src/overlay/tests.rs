@@ -93,7 +93,7 @@ fn draw(
             }),
             ..Default::default()
         });
-        overlay.encode(&mut pass);
+        overlay.encode_hud(&mut pass);
     }
     enc.copy_texture_to_buffer(
         resolved.as_image_copy(),

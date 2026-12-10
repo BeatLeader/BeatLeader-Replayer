@@ -198,6 +198,7 @@ impl ObjectRenderer {
         // the previous level's cut effects are gone until `set_cut_infos`
         self.debris = None;
         self.shockwaves = None;
+        self.cut_sparks = None;
         self.cut_infos.clear();
         self.ext_events.clear();
     }
@@ -216,12 +217,27 @@ impl ObjectRenderer {
                 times: c.times.clone(),
                 freezes: self.capture_freezes.clone(),
                 dts: c.dts.clone(),
+                fixed_steps: self.capture_fixed_steps.clone(),
             });
         self.debris = Some(
             NoteDebrisSpawner::lazy(level, &self.cut_infos, clock)
-                .with_fixed_random(self.fixed_random),
+                .with_fixed_random(self.fixed_random)
+                .with_environment(&self.debris_environment),
         );
         self.build_shockwaves(level);
+        let timeline =
+            Self::effect_timeline(self.effect_clock.as_ref(), &self.capture_freezes, level);
+        let mut sparks = cut_sparks::CutSparks::new(
+            level,
+            &self.cut_infos,
+            &timeline,
+            self.effect_clock.as_ref().map_or(&[], |c| &c.repeats),
+            self.colors,
+        );
+        if let Some(seed) = self.capture_debris_seed {
+            sparks.set_bomb_debris_seed(seed);
+        }
+        self.cut_sparks = Some(sparks);
         self.set_ext_events(level, notes);
     }
 
@@ -269,6 +285,11 @@ impl ObjectRenderer {
         if self.shockwaves.is_some() {
             self.build_shockwaves(level);
         }
+        if let (Some(sparks), Some(debris)) = (&mut self.cut_sparks, &self.debris) {
+            let timeline =
+                Self::effect_timeline(self.effect_clock.as_ref(), &self.capture_freezes, level);
+            sparks.frames_appended(level, &self.cut_infos, &timeline, debris);
+        }
         if !self.ext_events.is_empty() {
             let timeline =
                 Self::effect_timeline(self.effect_clock.as_ref(), &self.capture_freezes, level);
@@ -301,6 +322,14 @@ impl ObjectRenderer {
         self.beat_line_params = BeatLineParams::from_lighting(lighting);
         if let Some(lines) = &mut self.beat_lines {
             lines.params = self.beat_line_params.clone();
+        }
+    }
+
+    /// The loaded environment's pack name: its PlayersPlace colliders catch the debris.
+    pub fn set_debris_environment(&mut self, name: &str) {
+        self.debris_environment = name.to_string();
+        if let Some(d) = &mut self.debris {
+            d.set_environment(name);
         }
     }
 

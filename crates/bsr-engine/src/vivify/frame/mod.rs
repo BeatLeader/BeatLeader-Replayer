@@ -18,7 +18,16 @@ pub(super) struct FrameInputs {
     pub(super) ortho: [f32; 4],
 }
 
+/// The frame [`VivifyRenderer::prepare_samples`] staged for [`VivifyRenderer::finish_samples`].
+#[derive(Clone, Copy)]
+pub(super) struct StagedFrame {
+    pub(super) dt: f32,
+    pub(super) size: [u32; 2],
+}
+
 impl VivifyRenderer {
+    /// Everything up to the cameras: the instances posed, lit and animated
+    /// ([`Self::game_cameras`] are this frame's), then [`Self::finish_samples`].
     /// `shader_clock`: Beat Saber's `_Time.y + _TimeHelperOffset.y`.
     #[allow(clippy::too_many_arguments)]
     pub fn prepare_samples(
@@ -37,7 +46,6 @@ impl VivifyRenderer {
         samples: u32,
         objects: &[SkinnedObject],
         trails: &[SkinnedTrail],
-        game: Option<&dyn GameLayers>,
     ) {
         self.samples = samples;
         self.upload_audio_theme(queue);
@@ -128,6 +136,35 @@ impl VivifyRenderer {
         self.evaluate_dynamic_values(time);
         self.update_probe_bindings(device, time);
         self.geo_frame.set((0, 0));
+        self.frame_cost = cost;
+        self.staged = Some(StagedFrame {
+            dt,
+            size: [width, height],
+        });
+    }
+
+    /// After [`Self::prepare_samples`]: the cameras (`game`: the game's layers for those seeing
+    /// them), probes and shadows, then the main view's draws.
+    pub fn finish_samples(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        game: Option<&dyn GameLayers>,
+    ) {
+        let (Some(inp), Some(StagedFrame { dt, size })) = (self.inputs, self.staged.take()) else {
+            return;
+        };
+        let [width, height] = size;
+        let (time, eye) = (self.last_time, inp.eye);
+        let mut cost = std::mem::take(&mut self.frame_cost);
+        let mut lap = {
+            let mut last = clock_ms();
+            move |cost: &mut Vec<(&'static str, f64)>, name: &'static str| {
+                let now = clock_ms();
+                cost.push((name, now - last));
+                last = now;
+            }
+        };
         self.render_cameras(device, queue, &inp, time, height, game);
         lap(&mut cost, "cameras");
         self.render_probes(device, queue, &inp, time, height);

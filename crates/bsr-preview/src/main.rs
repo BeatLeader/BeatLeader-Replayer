@@ -116,6 +116,8 @@ fn run(o: &Options) -> Result<(), Failure> {
         .map_err(|e| format!("{}: {e}", o.module.display()))?;
     if let Some(x) = renderer.ext.as_mut() {
         x.sync_pipelines = true;
+        // PresetRenderer: TargetFps = RoundToInt(1 / Time.captureDeltaTime)
+        x.target_fps = (1.0 / step).round_ties_even() as i32;
     }
     renderer.ext_eye = bsr_ext::Eye::Desktop;
     renderer.ext_game = bsr_ext::GameState {

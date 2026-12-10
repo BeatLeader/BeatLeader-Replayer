@@ -108,6 +108,7 @@ pub(super) fn pipeline_desc(
     const HEADSET: &str = include_str!("../shaders/objects/headset.wgsl");
     const SABER_GLOW: &str = include_str!("../shaders/objects/saber_glow.wgsl");
     const OUTLINE: &str = include_str!("../shaders/objects/outline.wgsl");
+    const SPARKLES: &str = include_str!("../shaders/objects/cut_sparkles.wgsl");
     let back = Some(wgpu::Face::Back);
     // Blend One Zero, Zero Zero (Handle.mat, NoteArrowHD, the LW notes and arrows) is
     // destination-independent: drawn without the blend unit, alpha 0 written by the program
@@ -128,7 +129,7 @@ pub(super) fn pipeline_desc(
         ),
         Kind::Arrow => (ARROW, &[], None, true, back, true),
         Kind::NoteCube => (NOTE, &[], None, true, back, true),
-        Kind::Bomb => (NOTE, &["NOTE_BOMB"], None, true, back, true),
+        Kind::Bomb | Kind::BombDebrisPS => (NOTE, &["NOTE_BOMB"], None, true, back, true),
         Kind::Debris => (NOTE, &["NOTE_DEBRIS"], None, true, None, true),
         Kind::NoteOutline => (OUTLINE, &[], None, true, Some(wgpu::Face::Front), true),
         Kind::SaberTrail => (
@@ -275,6 +276,15 @@ pub(super) fn pipeline_desc(
             blend(B::One, B::One, B::Zero, B::One),
             true,
             back,
+            false,
+        ),
+        // Cull Back never meets a billboard's back
+        Kind::NoteSparkles | Kind::BombSparkles => (
+            SPARKLES,
+            &[],
+            blend(B::SrcAlpha, B::One, B::Zero, B::One),
+            false,
+            None,
             false,
         ),
     }

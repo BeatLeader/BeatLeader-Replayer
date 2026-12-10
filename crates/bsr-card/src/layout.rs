@@ -1,100 +1,226 @@
-//! The card's proportions: BeatLeader's embed layout (EmbedLayout.cs) with the restyled card's frame, tab, pills and
-//! type sizes. `_W` values are fractions of the width, `_H` of the height; text is placed by the centre of its capitals.
+//! The card's design: beatleader-server docs/replay-preview-v2.html with its "smoke" glass and mixed type, in the CSS px
+//! of its 512 x 268 box. Drawn at `width / 512` device px per CSS px.
 
-/// BeatLeader's embed: 512 x 268.
-pub const ASPECT: f32 = 512.0 / 268.0;
+pub const WIDTH: f32 = 512.0;
+pub const HEIGHT: f32 = 268.0;
+pub const RADIUS: f32 = 16.0;
+pub const BACKGROUND: [u8; 3] = [13, 10, 20];
 
-pub const OUTER_RADIUS_W: f32 = 0.026;
-pub const FRAME_W: f32 = 0.0104;
-pub const PANEL_RADIUS_W: f32 = 0.0156;
-pub const PANEL_FILLET_H: f32 = 0.012;
+/// Both covers (`object-fit: cover`), oversized so that their blur never fades at the card's edges.
+pub const COVER_BOX: Area = Area {
+    left: -64.0,
+    top: -64.0,
+    width: 640.0,
+    height: 396.0,
+};
 
-pub const TAB_HEIGHT_H: f32 = 0.092;
-pub const TAB_CORNER_H: f32 = 0.025;
-pub const TAB_TEXT_H: f32 = 0.06;
-pub const TAB_PAD_LEFT_H: f32 = 0.024;
-pub const TAB_ICON_H: f32 = 0.066;
-pub const TAB_GAP_H: f32 = 0.024;
-pub const TAB_STAR_H: f32 = 0.047;
-pub const TAB_PAD_RIGHT_H: f32 = 0.03;
+/// CSS `filter: blur() saturate() brightness()`.
+pub struct Filter {
+    pub blur: f32,
+    pub saturate: f32,
+    pub brightness: f32,
+}
 
-pub const AVATAR_X_W: f32 = 0.28;
-pub const AVATAR_Y_H: f32 = 0.5;
-pub const AVATAR_DIAMETER_H: f32 = 0.5;
-pub const EFFECT_SCALE: f32 = 1.5;
+pub const PANEL_FILTER: Filter = Filter {
+    blur: 3.0,
+    saturate: 1.05,
+    brightness: 0.57,
+};
+pub const FRAME_FILTER: Filter = Filter {
+    blur: 10.0,
+    saturate: 2.05,
+    brightness: 0.5,
+};
 
-pub const NAME_Y_H: f32 = 0.147;
-pub const NAME_MAX_TEXT_H: f32 = 0.097;
-pub const NAME_MIN_TEXT_H: f32 = 0.05;
-pub const NAME_WIDTH_W: f32 = 0.47;
+pub const FRAME: f32 = 6.0;
+pub const PANEL_RADIUS: f32 = 10.0;
+pub const NOTCH_RADIUS: f32 = 7.0;
+pub const NOTCH_FILLET: f32 = 9.0;
 
-pub const STATS_X_W: f32 = 0.72;
-pub const ACCURACY_Y_H: f32 = 0.329;
-pub const ACCURACY_CAP_H: f32 = 0.136;
-pub const RANK_Y_H: f32 = 0.494;
-pub const RANK_CAP_H: f32 = 0.084;
-pub const PP_SCALE: f32 = 0.58;
-pub const PP_GAP_H: f32 = 0.006;
-pub const DOT_DIAMETER_H: f32 = 0.035;
-pub const DOT_GAP_H: f32 = 0.045;
+/// The saber colours' radial glows in the panel: the left one at the bottom left, the right one at the top right.
+pub const GLOW: f32 = 0.2;
+pub const GLOW_RIGHT: f32 = 0.9;
+pub const GLOW_RADII: (f32, f32) = (0.75, 0.95);
+pub const GLOW_END: f32 = 0.7;
 
-pub const PILLS_Y_H: f32 = 0.6256;
-pub const PILL_HEIGHT_H: f32 = 0.073;
-pub const PILL_RADIUS_H: f32 = 0.017;
-pub const PILL_CAP_H: f32 = 0.0297;
-pub const PILL_PAD_H: f32 = 0.027;
-pub const PILL_GAP_H: f32 = 0.02;
-pub const BARS_WIDTH_H: f32 = 0.03;
-pub const BARS_GAP_H: f32 = 0.017;
+/// The panel's vertical shade: `alpha` at each stop's fraction of the height.
+pub const SHADE_COLOR: [u8; 3] = [8, 4, 16];
+pub const SHADE_STOPS: [(f32, f32); 4] = [(0.0, 0.2), (0.32, 0.0), (0.62, 0.0), (1.0, 0.38)];
 
-pub const SONG_Y_H: f32 = 0.85;
-pub const SONG_MAX_TEXT_H: f32 = 0.111;
-pub const SONG_MIN_TEXT_H: f32 = 0.085;
-pub const SONG_WIDTH_W: f32 = 0.92;
-pub const SONG_TWO_LINE_TEXT_H: f32 = 0.064;
-pub const SONG_LINE_GAP_H: f32 = 0.0705;
-pub const SONG_TWO_LINE_WIDTH_W: f32 = 0.9;
+/// The carve's floor: the frame's ring grown by `FLOOR_DEPTH` and blurred, minus the ring blurred by `WALL_WIDTH`.
+pub const WALL_WIDTH: f32 = 0.5;
+pub const FLOOR_DEPTH: f32 = 5.0;
+pub const FLOOR_BLUR: f32 = 3.0;
+pub const FLOOR_SHADE: f32 = 0.14;
 
-pub const SHADOW_OFFSET_H: f32 = 0.005;
-pub const SHADOW_BLUR_H: f32 = 0.008;
-pub const SHADOW_OPACITY: f32 = 0.55;
+pub const TINT: [u8; 3] = [14, 10, 22];
+pub const FROST: f32 = 0.29;
+/// The saber colours in the frame: a 32deg linear gradient, clear between its 40 % and 60 %.
+pub const SABER: f32 = 0.51;
+pub const SABER_ANGLE_DEG: f32 = 32.0;
+pub const SABER_CLEAR: (f32, f32) = (0.4, 0.6);
+pub const GRAIN: f32 = 0.3;
+pub const GRAIN_FREQUENCY: f32 = 0.85;
+pub const GRAIN_OCTAVES: u32 = 2;
 
-/// The cover, darkened as BeatLeader's (CoverTintColor) and softened.
-pub const COVER_TINT: f32 = 0.6;
-pub const COVER_BLUR_W: f32 = 0.003;
-pub const PANEL_SHADE: f32 = 0.3;
-pub const PANEL_SHADE_WIDTH_W: f32 = 0.022;
+/// The BeatLeader Replays logo coloured by the saber gradient, turned and zoomed so that its chevrons cross the card.
+pub const LOGO_PANEL: f32 = 0.27;
+pub const LOGO_FRAME: f32 = 0.06;
+pub const LOGO_POSITION: (f32, f32) = (256.2 + 1.0, 132.4 - 9.0);
+pub const LOGO_ANGLE_DEG: f32 = 20.0;
+pub const LOGO_SCALE: f32 = 1.21 * 3.554;
+pub const LOGO_CENTER: (f32, f32) = (135.275, 126.95);
+pub const LOGO_GRADIENT: [(f32, f32); 2] = [(204.8, 160.8), (307.2, 107.2)];
 
-pub const FRAME_BASE: [f32; 3] = [34.0, 30.0, 42.0];
-pub const FRAME_COLOR_MIN: f32 = 0.25;
-pub const FRAME_COLOR_MAX: f32 = 0.68;
+pub const TAB_PAD: f32 = 4.5;
+pub const TAB_TEXT: f32 = 17.0;
+pub const TAB_ICON: f32 = 18.0;
+pub const TAB_STAR: f32 = 0.78;
+pub const TAB_STAR_MARGIN_EM: f32 = -0.1;
+pub const TAB_GAP: f32 = 5.0;
+pub const TAB_BELOW_FRAME: f32 = 17.0;
+/// The icon, label and star: rgb(255 255 255 / this).
+pub const TAB_ALPHA: f32 = 0.72;
 
-/// The tab's and pills' labels are heavier than Noto Sans Bold: outlines stroked and glyphs spread, in ems.
-pub const LABEL_BOLDEN_EM: f32 = 0.04;
-pub const LABEL_TRACKING_EM: f32 = 0.06;
+pub const AVATAR: Area = Area {
+    left: 76.0,
+    top: 67.0,
+    width: 134.0,
+    height: 134.0,
+};
+pub const AVATAR_SHADOW: Shadow = Shadow {
+    y: 8.0,
+    blur: 22.0,
+    alpha: 0.5,
+};
+pub const EFFECT: Area = Area {
+    left: 42.0,
+    top: 33.0,
+    width: 202.0,
+    height: 202.0,
+};
 
-pub const TAB_TEXT_WHITENESS: f32 = 0.6;
-pub const BADGE_FILL_ALPHA: f32 = 0.3;
-pub const CONTEXT_FILL_ALPHA: f32 = 0.38;
-pub const PP_ALPHA: f32 = 0.85;
-pub const DOT_ALPHA: f32 = 0.6;
+/// Top to bottom, as CSS lists them.
+pub const TEXT_SHADOWS: [Shadow; 2] = [
+    Shadow {
+        y: 1.0,
+        blur: 2.0,
+        alpha: 0.45,
+    },
+    Shadow {
+        y: 4.0,
+        blur: 16.0,
+        alpha: 0.35,
+    },
+];
+
+pub const NAME: Area = Area {
+    left: 18.0,
+    top: 18.0,
+    width: 250.0,
+    height: 42.0,
+};
+pub const NAME_LINE: f32 = 1.12;
+pub const NAME_SIZES: (f32, f32) = (26.0, 14.0);
+
+pub const ACCURACY: Area = Area {
+    left: 251.0,
+    top: 62.0,
+    width: 236.0,
+    height: 54.0,
+};
+pub const ACCURACY_SIZES: (f32, f32) = (58.0, 40.0);
+pub const RANK: Area = Area {
+    left: 251.0,
+    top: 114.0,
+    width: 236.0,
+    height: 38.0,
+};
+pub const RANK_SIZES: (f32, f32) = (36.0, 24.0);
+pub const SEP_MARGIN_EM: f32 = 0.28;
+pub const SEP_OPACITY: f32 = 0.5;
+pub const UNIT_SCALE: f32 = 0.64;
+pub const UNIT_MARGIN_EM: f32 = 0.06;
+pub const UNIT_OPACITY: f32 = 0.85;
+/// Teko's capitals sit high in a line box.
+pub const NUMBER_NUDGE_EM: f32 = 0.077;
+
+pub const CHIPS_LEFT: f32 = 251.0;
+pub const CHIPS_TOP: f32 = 158.0;
+pub const CHIPS_WIDTH: f32 = 236.0;
+pub const CHIPS_GAP: f32 = 5.0;
+pub const CHIP_HEIGHT: f32 = 20.0;
+pub const CHIP_PAD: f32 = 8.0;
+pub const CHIP_RADIUS: f32 = 6.0;
+pub const CHIP_GAP: f32 = 5.0;
+pub const CHIP_TEXT: f32 = 11.0;
+pub const CHIP_TRACKING_EM: f32 = 0.06;
+pub const CHIP_ICON: f32 = 10.0;
+pub const CHIP_FILL: f32 = 0.2;
+pub const CONTEXT_FILL: f32 = 0.28;
+pub const CHIP_BACKDROP_BLUR: f32 = 8.0;
+pub const CHIP_BACKDROP_SATURATE: f32 = 1.4;
+pub const CHIP_SHADOW: Shadow = Shadow {
+    y: 2.0,
+    blur: 6.0,
+    alpha: 0.2,
+};
+
+pub const SONG: Area = Area {
+    left: 21.0,
+    top: 203.0,
+    width: 470.0,
+    height: 50.0,
+};
+pub const SONG_LINE: f32 = 1.1;
+pub const SONG_SIZES: (f32, f32) = (30.0, 19.0);
+pub const SONG_FIT_WIDTH: f32 = 466.0;
+pub const SONG_TWO_LINES: f32 = 17.0;
 
 #[derive(Clone, Copy)]
-pub struct Size {
+pub struct Area {
+    pub left: f32,
+    pub top: f32,
     pub width: f32,
     pub height: f32,
 }
 
-impl Size {
-    pub fn from_width(width: u32) -> (u32, u32) {
-        (width, (width as f32 / ASPECT).round() as u32)
+impl Area {
+    pub fn center_x(&self) -> f32 {
+        self.left + self.width / 2.0
+    }
+}
+
+/// CSS `box-shadow` / `text-shadow`: a black copy moved down by `y` and blurred by `blur` (twice the deviation).
+pub struct Shadow {
+    pub y: f32,
+    pub blur: f32,
+    pub alpha: f32,
+}
+
+/// The card at `width` device px: its height and the device px per CSS px.
+#[derive(Clone, Copy)]
+pub struct View {
+    pub width: u32,
+    pub height: u32,
+    pub scale: f32,
+}
+
+impl View {
+    pub fn new(width: u32) -> View {
+        View {
+            width,
+            height: (width as f32 * HEIGHT / WIDTH).round() as u32,
+            scale: width as f32 / WIDTH,
+        }
     }
 
-    pub fn w(&self, fraction: f32) -> f32 {
-        self.width * fraction
+    pub fn px(&self, css: f32) -> f32 {
+        css * self.scale
     }
 
-    pub fn h(&self, fraction: f32) -> f32 {
-        self.height * fraction
+    /// The card's height in CSS px (268 up to the rounding of the device height).
+    pub fn css_height(&self) -> f32 {
+        self.height as f32 / self.scale
     }
 }

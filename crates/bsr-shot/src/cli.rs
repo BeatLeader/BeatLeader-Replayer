@@ -43,6 +43,8 @@ pub struct Options {
     pub trail_intensity: Option<f32>,
     pub objects_ab: u32,
     pub hide_objects: Vec<String>,
+    /// The viewer's hidden object kinds (`objects::hidden` bits), as its settings set them.
+    pub hidden_objects: u32,
     pub no_spectrum: bool,
     pub no_cover: bool,
     pub no_freeze: bool,
@@ -113,6 +115,8 @@ pub struct Diagnostics {
     pub fx: bool,
     pub fx_scan: Option<String>,
     pub debris_scan: bool,
+    pub sparkles_scan: bool,
+    pub sparkles_pairs: bool,
     pub track_sweep: Option<f64>,
     pub chroma: bool,
     pub spectrum: bool,
@@ -276,6 +280,9 @@ impl Options {
                 .value("--objects-ab")
                 .map_or(0, |v| v.parse().expect("--objects-ab <bits>")),
             hide_objects: a.list("--hide-objects"),
+            hidden_objects: a
+                .value("--hidden-objects")
+                .map_or(0, |v| v.parse().expect("--hidden-objects <bits>")),
             no_spectrum: a.flag("--no-spectrum"),
             no_cover: a.flag("--no-cover"),
             no_freeze: a.flag("--no-freeze"),
@@ -313,6 +320,8 @@ impl Options {
                 fx: a.flag("--fx"),
                 fx_scan: a.value("--fx-scan"),
                 debris_scan: a.flag("--debris-scan"),
+                sparkles_scan: a.flag("--sparkles-scan"),
+                sparkles_pairs: a.flag("--sparkles-pairs"),
                 track_sweep: a
                     .value("--track-sweep")
                     .map(|v| v.parse::<f64>().expect("--track-sweep <end seconds>")),

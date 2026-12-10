@@ -1,5 +1,5 @@
 {
-	"objects": "objects.5c48e7446ace.bsobj.gz",
+	"objects": "objects.c1bdcd8db440.bsobj.gz",
 	"sfx": "gameclips.cf64a0c50a58.bssfx.gz",
 	"packs": {
 		"bigmirror": "bigmirror.2f7ef6763bda.bsenv.gz",
@@ -110,6 +110,6 @@
 		"WeaveEnvironment": "weave"
 	},
 	"ext": {
-		"reesabers": "reesabers.3cc61bec5363.wasm"
+		"reesabers": "reesabers.73bc69be088d.wasm"
 	}
 }

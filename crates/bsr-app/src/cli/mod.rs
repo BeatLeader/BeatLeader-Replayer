@@ -157,6 +157,7 @@ impl Launch {
             vsync: switches.vsync,
             startup_profile: switches.startup_profile,
             shot_hud: switches.shot_hud,
+            shot_trails: switches.shot_trails,
             play: switches.play,
             no_save: switches.no_save,
             game_settings: switches.game_settings,

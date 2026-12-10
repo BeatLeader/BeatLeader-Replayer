@@ -9,10 +9,9 @@ use glam::Vec3;
 
 /// NoteCutEffectSpawner._shockWaveYPos (the scene's 0.2 overrides the initializer's 0.1).
 const SHOCKWAVE_Y: f32 = 0.2;
-/// GameplayCore's localPosition in the StandardGameplay scene.
-const GAMEPLAY_CORE_OFFSET: [f32; 3] = [-0.007, 0.0, -0.006];
+pub(crate) use bsr_game::objects::GAMEPLAY_CORE_OFFSET;
 const MIN_SPAWN_INTERVAL: f32 = 0.06;
-const LATE_CUT: f32 = 0.5;
+pub(crate) const LATE_CUT: f32 = 0.5;
 // ShockwavePS main module
 const LIFETIME: f32 = 0.9;
 const START_SIZE: f32 = 30.0;
@@ -149,7 +148,7 @@ impl Timeline<'_> {
 }
 
 /// The replay loader's rule (old replays carry bombs as ids ending in 9 / 99, or −1).
-fn is_bomb(n: &NoteEvent) -> bool {
+pub(crate) fn is_bomb(n: &NoteEvent) -> bool {
     matches!(n.event_type, NoteEventType::Bomb)
         || n.note_id == -1
         || (n.note_id > 0 && n.note_id < 100_000 && (n.note_id % 100 == 99 || n.note_id % 10 == 9))
@@ -157,7 +156,7 @@ fn is_bomb(n: &NoteEvent) -> bool {
 
 /// NoteEvent.CutTime (spawnTime − timeDeviation for cuts) as a running maximum: the queue stops at
 /// the first event not reached.
-fn queue_times(notes: &[NoteEvent]) -> Vec<f32> {
+pub(crate) fn queue_times(notes: &[NoteEvent]) -> Vec<f32> {
     let mut run = f32::NEG_INFINITY;
     notes
         .iter()

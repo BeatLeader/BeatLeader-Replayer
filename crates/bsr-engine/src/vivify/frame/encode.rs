@@ -59,6 +59,7 @@ impl VivifyRenderer {
                 !self.draws[di].caster
                     && !self.draws[di].screen
                     && self.draw_shows(di, &culled, true)
+                    && self.on_main_layers(di)
                     && !self.reads_depth_texture(self.draws[di].program)
             })
             .collect();

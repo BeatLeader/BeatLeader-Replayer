@@ -20,10 +20,17 @@ fn main() {
 
     let card = bsr_card::Card::from_score_json(&String::from_utf8(read(&args[0])).unwrap())
         .unwrap_or_else(|e| panic!("{}: {e}", args[0]));
+    // as the Worker loads them: until nothing is missing (the CJK fallback shows only after Noto Sans JP)
     let mut fonts = bsr_card::FontSet::default();
-    for name in fonts.missing(card.texts()) {
-        let data = read(&format!("{}/{name}", args[1])).leak();
-        fonts.add(name, data).unwrap();
+    loop {
+        let missing = fonts.missing(card.texts());
+        if missing.is_empty() {
+            break;
+        }
+        for name in missing {
+            let data = read(&format!("{}/{name}", args[1])).leak();
+            fonts.add(name, data).unwrap();
+        }
     }
     let width = args.get(3).map_or(1200, |width| width.parse().unwrap());
     let (cover, avatar, effect) = (optional(4), optional(5), optional(6));

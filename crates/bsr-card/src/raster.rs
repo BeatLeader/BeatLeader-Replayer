@@ -1,9 +1,72 @@
-//! Resampling and blurring of 8-bit pixel rows (`image`'s generic versions took 5-20 ms per card on these sizes).
+//! Resampling, blurring and dilating of 8-bit pixel rows (`image`'s generic versions took 5-20 ms per card on these
+//! sizes), and soft masks for shadows.
+
+use tiny_skia::{FillRule, Mask, Path, Rect, Transform};
 
 /// Rounded and clamped: float to int `as` casts saturate, and `f32::round` is a libm call on wasm and baseline x86.
 #[inline]
 pub fn to_byte(value: f32) -> u8 {
     (value + 0.5) as u8
+}
+
+/// Chrome on Windows passes glyph masks through Skia's mask gamma with DirectWrite's default rendering parameters
+/// (gamma 1.8, grayscale enhanced contrast 1): SkTMaskGamma_build_correcting_lut for the 3-bit luminance bucket of the
+/// text colour. Plain coverage^(1/1.8) for white; drawn paths and icons don't get it.
+pub fn glyph_gamma(color: [f32; 3]) -> [u8; 256] {
+    const GAMMA: f32 = 1.8;
+    const CONTRAST: f32 = 1.0;
+    let to_luma = |value: f32| value.powf(GAMMA);
+    let from_luma = |luma: f32| luma.powf(1.0 / GAMMA);
+    let [r, g, b] = color.map(|c| to_luma(f32::from(to_byte(c.clamp(0.0, 1.0) * 255.0)) / 255.0));
+    let luminance = to_byte(from_luma(0.2126 * r + 0.7152 * g + 0.0722 * b) * 255.0) >> 5;
+    let src = f32::from((luminance << 5) | (luminance << 2) | (luminance >> 1)) / 255.0;
+    let dst = 1.0 - src;
+    let (src_luma, dst_luma) = (to_luma(src), to_luma(dst));
+    let contrast = CONTRAST * dst_luma;
+    let mut table = [0; 256];
+    for (i, entry) in table.iter_mut().enumerate() {
+        let raw = i as f32 / 255.0;
+        let alpha = raw + (1.0 - raw) * contrast * raw;
+        let value = if (src - dst).abs() < 1.0 / 256.0 {
+            alpha
+        } else {
+            (from_luma(src_luma * alpha + (1.0 - alpha) * dst_luma) - dst) / (src - dst)
+        };
+        *entry = to_byte(value.clamp(0.0, 1.0) * 255.0);
+    }
+    table
+}
+
+/// A path's coverage over its whole device px bounds within the canvas.
+pub struct Coverage {
+    pub mask: Mask,
+    pub left: usize,
+    pub top: usize,
+}
+
+impl Coverage {
+    pub fn new(path: &Path, width: u32, height: u32) -> Option<Coverage> {
+        let bounds = path.bounds();
+        let left = bounds.left().floor().max(0.0);
+        let top = bounds.top().floor().max(0.0);
+        let right = bounds.right().ceil().min(width as f32);
+        let bottom = bounds.bottom().ceil().min(height as f32);
+        if right <= left || bottom <= top {
+            return None;
+        }
+        let mut mask = Mask::new((right - left) as u32, (bottom - top) as u32)?;
+        mask.fill_path(
+            path,
+            FillRule::Winding,
+            true,
+            Transform::from_translate(-left, -top),
+        );
+        Some(Coverage {
+            mask,
+            left: left as usize,
+            top: top as usize,
+        })
+    }
 }
 
 /// A source region in pixels.
@@ -249,6 +312,190 @@ fn box_radii(sigma: f32) -> [usize; 3] {
     })
 }
 
+/// CSS `feMorphology operator="dilate"`: the largest value in a square `2 * radius + 1` wide, edges extended (van
+/// Herk / Gil-Werman, three comparisons a pixel whatever the radius).
+pub fn dilate(data: &mut [u8], width: usize, radius: usize) {
+    let height = data.len() / width.max(1);
+    if width == 0 || height == 0 || radius == 0 {
+        return;
+    }
+    let mut prefix = Vec::new();
+    let mut suffix = Vec::new();
+    for row in data.chunks_exact_mut(width) {
+        let line = row.to_vec();
+        max_window(&line, row, 1, radius, &mut prefix, &mut suffix);
+    }
+    let source = data.to_vec();
+    max_window(&source, data, width, radius, &mut prefix, &mut suffix);
+}
+
+/// `target[i] = max(source[i - radius..=i + radius])` over items of `stride` values (a value, or a whole row).
+fn max_window(
+    source: &[u8],
+    target: &mut [u8],
+    stride: usize,
+    radius: usize,
+    prefix: &mut Vec<u8>,
+    suffix: &mut Vec<u8>,
+) {
+    let len = source.len() / stride;
+    let window = 2 * radius + 1;
+    let padded = len + 2 * radius;
+    let item = |k: usize| {
+        let i = k.saturating_sub(radius).min(len - 1);
+        &source[i * stride..(i + 1) * stride]
+    };
+    prefix.clear();
+    prefix.resize(padded * stride, 0);
+    suffix.clear();
+    suffix.resize(padded * stride, 0);
+    for k in 0..padded {
+        let (done, rest) = prefix.split_at_mut(k * stride);
+        let out = &mut rest[..stride];
+        if k % window == 0 {
+            out.copy_from_slice(item(k));
+        } else {
+            let previous = &done[(k - 1) * stride..];
+            for ((out, &a), &b) in out.iter_mut().zip(previous).zip(item(k)) {
+                *out = a.max(b);
+            }
+        }
+    }
+    for k in (0..padded).rev() {
+        let (out, after) = suffix.split_at_mut((k + 1) * stride);
+        let out = &mut out[k * stride..];
+        if k % window == window - 1 || k == padded - 1 {
+            out.copy_from_slice(item(k));
+        } else {
+            for ((out, &a), &b) in out.iter_mut().zip(&after[..stride]).zip(item(k)) {
+                *out = a.max(b);
+            }
+        }
+    }
+    for (i, out) in target.chunks_exact_mut(stride).enumerate() {
+        let (low, high) = (
+            &suffix[i * stride..(i + 1) * stride],
+            &prefix[(i + window - 1) * stride..(i + window) * stride],
+        );
+        for ((out, &a), &b) in out.iter_mut().zip(low).zip(high) {
+            *out = a.max(b);
+        }
+    }
+}
+
+/// Bilinear sampling positions along one axis of an image `scale` times smaller, whose first pixel starts at `offset`;
+/// edges extended.
+pub struct Bilinear {
+    pub pairs: Vec<(usize, usize, f32)>,
+}
+
+impl Bilinear {
+    pub fn new(len: usize, source_len: usize, scale: f32, offset: f32) -> Bilinear {
+        let last = source_len.saturating_sub(1);
+        let pairs = (0..len)
+            .map(|i| {
+                let position = ((i as f32 + 0.5 - offset) / scale - 0.5).max(0.0);
+                let low = (position as usize).min(last);
+                (low, (low + 1).min(last), (position - low as f32).min(1.0))
+            })
+            .collect();
+        Bilinear { pairs }
+    }
+}
+
+/// A blurred copy of shapes (a shadow), covering their bounds and three deviations around them at 1/`divisor` of the
+/// canvas's resolution.
+pub struct Soft {
+    data: Vec<u8>,
+    width: usize,
+    height: usize,
+    /// Device px of the first pixel's corner.
+    left: f32,
+    top: f32,
+    divisor: f32,
+}
+
+impl Soft {
+    pub fn new(bounds: Rect, sigma: f32, divisor: usize) -> Soft {
+        let divisor = divisor.max(1) as f32;
+        let margin = 3.0 * sigma + divisor;
+        let left = (bounds.left() - margin).floor();
+        let top = (bounds.top() - margin).floor();
+        let width = ((bounds.right() + margin - left) / divisor).ceil().max(1.0) as usize;
+        let height = ((bounds.bottom() + margin - top) / divisor).ceil().max(1.0) as usize;
+        Soft {
+            data: vec![0; width * height],
+            width,
+            height,
+            left,
+            top,
+            divisor,
+        }
+    }
+
+    /// Adds the path's coverage times `weight`.
+    pub fn add(&mut self, path: &Path, weight: f32) {
+        let Some(mut mask) = Mask::new(self.width as u32, self.height as u32) else {
+            return;
+        };
+        let scale = 1.0 / self.divisor;
+        let transform = Transform::from_translate(-self.left, -self.top).post_scale(scale, scale);
+        mask.fill_path(path, FillRule::Winding, true, transform);
+        for (value, &coverage) in self.data.iter_mut().zip(mask.data()) {
+            *value = value.saturating_add(to_byte(f32::from(coverage) * weight));
+        }
+    }
+
+    /// `sigma` in device px.
+    pub fn blur(&mut self, sigma: f32) {
+        blur(&mut self.data, self.width, 1, sigma / self.divisor);
+    }
+
+    /// Darkens a premultiplied, opaque canvas by the copy moved down by `y` device px, times `alpha` and `keep(x, y)`.
+    pub fn shade(
+        &self,
+        canvas: &mut [u8],
+        canvas_width: usize,
+        y: f32,
+        alpha: f32,
+        keep: impl Fn(usize, usize) -> f32,
+    ) {
+        let canvas_height = canvas.len() / (canvas_width * 4).max(1);
+        let span = |start: f32, len: usize, limit: usize| {
+            let first = start.max(0.0) as usize;
+            let end = ((start + len as f32 * self.divisor).ceil().max(0.0) as usize).min(limit);
+            first..end.max(first)
+        };
+        let columns = span(self.left, self.width, canvas_width);
+        let rows = span(self.top + y, self.height, canvas_height);
+        let column_taps = Bilinear::new(columns.end, self.width, self.divisor, self.left);
+        let row_taps = Bilinear::new(rows.end, self.height, self.divisor, self.top + y);
+        let mut line = vec![0.0; self.width];
+        for py in rows {
+            let (low, high, t) = row_taps.pairs[py];
+            for (value, (&a, &b)) in line.iter_mut().zip(
+                self.data[low * self.width..(low + 1) * self.width]
+                    .iter()
+                    .zip(&self.data[high * self.width..(high + 1) * self.width]),
+            ) {
+                *value = f32::from(a) + (f32::from(b) - f32::from(a)) * t;
+            }
+            for px in columns.clone() {
+                let (low, high, t) = column_taps.pairs[px];
+                let value = line[low] + (line[high] - line[low]) * t;
+                if value <= 0.0 {
+                    continue;
+                }
+                let amount = alpha * value / 255.0 * keep(px, py);
+                let pixel = &mut canvas[(py * canvas_width + px) * 4..][..3];
+                for channel in pixel {
+                    *channel = to_byte(f32::from(*channel) * (1.0 - amount));
+                }
+            }
+        }
+    }
+}
+
 #[derive(Clone, Copy)]
 pub enum Blend {
     Over,
@@ -372,5 +619,17 @@ mod tests {
             (region.x, region.width, region.height),
             (50.0, 100.0, 100.0)
         );
+    }
+
+    #[test]
+    fn glyph_gamma_brightens_white_edges() {
+        let white = glyph_gamma([1.0; 3]);
+        assert_eq!((white[0], white[255]), (0, 255));
+        // (128/255)^(1/1.8)
+        assert_eq!(white[128], 174);
+        assert!(white.windows(2).all(|pair| pair[0] <= pair[1]));
+        let tinted = glyph_gamma([0.62, 0.56, 0.67]);
+        assert_eq!((tinted[0], tinted[255]), (0, 255));
+        assert!(tinted[128] > 128 && tinted[128] < white[128]);
     }
 }

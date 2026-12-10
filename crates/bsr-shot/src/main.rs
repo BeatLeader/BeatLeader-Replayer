@@ -75,7 +75,26 @@ fn main() {
         return;
     }
     if options.diagnostics.debris_scan {
-        diagnostics::debris_scan(&game, &pair, &run_frames, gameclock.as_ref(), &crossing_dts);
+        diagnostics::debris_scan(
+            &game,
+            &pair,
+            &pack.meta.env,
+            &run_frames,
+            gameclock.as_ref(),
+            &crossing_dts,
+        );
+        return;
+    }
+    if options.diagnostics.sparkles_scan || options.diagnostics.sparkles_pairs {
+        diagnostics::sparkles_scan(
+            &game,
+            &pair,
+            &run_frames,
+            gameclock.as_ref(),
+            &crossing_dts,
+            setup::object_colors(&pack, &pair.map),
+            options.diagnostics.sparkles_pairs,
+        );
         return;
     }
 
@@ -163,7 +182,11 @@ fn main() {
     // BSQBenchmark Capture.Shoot: captureSettle + 1 frames per pose at Time.timeScale 0, so the cut
     // debris hold still
     let settle = pair.captures["settle"].as_u64().unwrap_or(60) as u32;
-    let ext_clock = ext::ExtClock::new(&clocks::run_dts(&pair.run_dir), options.ext.song_dt);
+    let run_dts = clocks::run_dts(&pair.run_dir);
+    if let Some(x) = renderer.ext.as_mut() {
+        x.target_fps = ext::ExtClock::target_fps(&run_dts);
+    }
+    let ext_clock = ext::ExtClock::new(&run_dts, options.ext.song_dt);
     let mut shots = shots::Shots {
         options: &options,
         pair: &pair,

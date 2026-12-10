@@ -11,7 +11,7 @@ impl ExtRenderer {
                 self.error(e);
             }
         }
-        self.draws.sort_by_key(|d| d.queue);
+        self.draws.sort_by_key(sort_key);
     }
 
     /// A command that doesn't decode, or runs past the answer's end, stops the module after the
@@ -69,7 +69,7 @@ impl ExtRenderer {
             }
             at += 6 + n;
         }
-        self.draws.sort_by_key(|d| d.queue);
+        self.draws.sort_by_key(sort_key);
     }
 
     pub(super) fn write_in_place(

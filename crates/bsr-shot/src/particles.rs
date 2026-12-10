@@ -111,3 +111,24 @@ pub fn particle_handoff(
     }
     (clock, seeds)
 }
+
+/// BombExplosionEffect/DebrisPS's entry in a freeze dump.
+pub fn bomb_debris_entry(dump: &Value) -> Option<&Value> {
+    dump["components"]["ParticleSystem"]
+        .as_array()?
+        .iter()
+        .find(|e| {
+            e["path"]
+                .as_str()
+                .is_some_and(|p| p.ends_with("BombExplosionEffect/DebrisPS"))
+        })
+}
+
+/// The run's DebrisPS seed: its SetParticleSystemSeed (_useRandom) takes Environment.TickCount,
+/// once a session.
+pub fn bomb_debris_seed(freezes: &[(f64, Value)]) -> Option<u32> {
+    freezes.iter().find_map(|(_, dump)| {
+        let seed = bomb_debris_entry(dump)?["particles"]["randomSeed"].as_u64()?;
+        Some(seed as u32)
+    })
+}

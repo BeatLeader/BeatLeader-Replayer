@@ -6,6 +6,7 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 
 use crate::level::time_rows::GameplayType;
 use crate::level::Level;
+use crate::lights::FixedSteps;
 use crate::objects::notes::{LookState, NoteState};
 
 // NoteDebrisSpawner prefab values.
@@ -59,6 +60,8 @@ pub struct DebrisState {
     pub gameplay: GameplayType,
     pub color: ColorType,
     pub chroma_color: Option<Vec4>,
+    /// The NoteDebris transform's position (the Rigidbody's, at the half's centroid).
+    pub position: Vec3,
     pub world: Mat4,
     pub cut_plane: Vec4,
     pub cutout: f32,
@@ -81,6 +84,8 @@ pub struct RunClock {
     pub times: Vec<f32>,
     pub freezes: Vec<f32>,
     pub dts: Vec<f32>,
+    /// The run's FixedUpdates: Unity's fixed grid runs on its own phase against the song time.
+    pub fixed_steps: Option<FixedSteps>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -95,16 +100,21 @@ enum Resolved {
 pub struct NoteDebrisSpawner {
     candidates: Vec<Candidate>,
     resolved: Vec<Resolved>,
+    /// Every candidate before it is resolved.
+    resolved_through: usize,
     eager: bool,
     times: Vec<f32>,
     replay_clock: bool,
     freezes: Vec<f32>,
     shift: Vec<f32>,
+    fixed_steps: Option<FixedSteps>,
     time_scale: f32,
     next_color_note_times: Vec<f32>,
     placed: (Option<f32>, u32),
     /// Every IRandom draw (a pcref harness's fixed random), else the stand-ins.
     fixed_random: Option<f32>,
+    /// The environment's static colliders on the layers NoteDebris collides with.
+    boxes: &'static [StaticBox],
 }
 
 /// NoteData.timeToNextColorNote: per 1 ms time slice of color notes
@@ -280,10 +290,18 @@ impl NoteDebrisSpawner {
         notes: &[bsr_format::bsor::NoteEvent],
         clock: Option<RunClock>,
     ) -> NoteDebrisSpawner {
-        let mut s = NoteDebrisSpawner::lazy(level, notes, clock);
-        s.eager = true;
-        s.resolve(level, notes, 0..s.candidates.len());
-        s
+        NoteDebrisSpawner::lazy(level, notes, clock).resolve_all(level, notes)
+    }
+
+    /// Resolves every cut of a lazy spawner now.
+    pub fn resolve_all(
+        mut self,
+        level: &Level,
+        notes: &[bsr_format::bsor::NoteEvent],
+    ) -> NoteDebrisSpawner {
+        self.eager = true;
+        self.resolve(level, notes, 0..self.candidates.len());
+        self
     }
 
     pub fn lazy(
@@ -296,6 +314,7 @@ impl NoteDebrisSpawner {
             times,
             freezes,
             dts,
+            fixed_steps,
         } = clock.unwrap_or_default();
         let next_color_note_times = time_to_next_color_note(level);
         let time_scale = level.replay.time_scale.max(1e-3);
@@ -307,10 +326,23 @@ impl NoteDebrisSpawner {
             replay_clock,
             freezes,
             shift,
+            fixed_steps,
+            boxes: players_place(""),
             ..Default::default()
         };
         s.place(level, notes, None);
         s
+    }
+
+    /// The halves collide with environment `name`'s PlayersPlace (an environment's or its
+    /// scene's name).
+    pub fn with_environment(mut self, name: &str) -> NoteDebrisSpawner {
+        self.set_environment(name);
+        self
+    }
+
+    pub fn set_environment(&mut self, name: &str) {
+        self.boxes = players_place(name);
     }
 
     /// Every IRandom draw `p` (a pcref harness's fixed random)
@@ -343,6 +375,36 @@ impl NoteDebrisSpawner {
         }
     }
 
+    /// Resolves every cut delivered by `now`; the count of candidates that is, in delivery order
+    /// ([`NoteDebrisSpawner::cut`]).
+    pub fn prepare_through(
+        &mut self,
+        level: &Level,
+        notes: &[bsr_format::bsor::NoteEvent],
+        now: f32,
+    ) -> usize {
+        let hi = self.candidates.partition_point(|c| c.delivered_at <= now);
+        if self.resolved_through < hi {
+            self.resolve(level, notes, self.resolved_through..hi);
+            self.resolved_through = hi;
+        }
+        hi
+    }
+
+    /// Candidate `i`'s cut, once resolved (None: skipped).
+    pub fn cut(&self, i: usize) -> Option<&CutRecord> {
+        match self.resolved.get(i)? {
+            Resolved::Cut(c, _) => Some(c),
+            _ => None,
+        }
+    }
+
+    /// The candidates delivered before `t`: they stay as they are when frames are appended after
+    /// `t`.
+    pub fn delivered_before(&self, t: f32) -> usize {
+        self.candidates.partition_point(|c| c.delivered_at < t)
+    }
+
     pub fn cuts(&self) -> impl Iterator<Item = &CutRecord> {
         self.resolved.iter().filter_map(|r| match r {
             Resolved::Cut(c, _) => Some(c),
@@ -350,8 +412,27 @@ impl NoteDebrisSpawner {
         })
     }
 
+    /// Each half's NoteDebris.Init position for a resolved cut (diagnostics).
+    pub fn init_positions(&self, note: u32) -> Option<[Vec3; 2]> {
+        self.resolved.iter().find_map(|r| match r {
+            Resolved::Cut(c, Some(p)) if c.note == note => Some(p.halves.map(|h| h.position)),
+            _ => None,
+        })
+    }
+
+    /// Each half's Init velocities (linear m/s, angular deg/s) for a resolved cut.
+    pub fn init_velocities(&self, note: u32) -> Option<[(Vec3, Vec3); 2]> {
+        self.resolved.iter().find_map(|r| match r {
+            Resolved::Cut(c, Some(p)) if c.note == note => {
+                Some(p.halves.map(|h| (h.velocity, h.angular_deg)))
+            }
+            _ => None,
+        })
+    }
+
+    /// The cuts a frame's PhysX scene can hold: the ones alive and those they met.
     fn window(&self, now: f32) -> (usize, usize) {
-        let window = MAX_LIFE * self.time_scale + 0.5;
+        let window = 2.0 * (MAX_LIFE * self.time_scale + 0.5);
         let lo = self
             .candidates
             .partition_point(|c| c.delivered_at < now - window);
@@ -377,6 +458,7 @@ impl NoteDebrisSpawner {
         });
         self.candidates.truncate(keep);
         self.resolved.truncate(keep);
+        self.resolved_through = self.resolved_through.min(keep);
         let lo = from.unwrap_or(f32::NEG_INFINITY);
         let track = &level.replay;
         let delivery = |e: u32| {
@@ -563,44 +645,55 @@ impl NoteDebrisSpawner {
     pub fn frame_frozen(&self, now: f32, frozen: u32, dt: f32, out: &mut Vec<DebrisState>) {
         out.clear();
         let (lo, hi) = self.window(now);
-        for r in &self.resolved[lo..hi] {
-            let Resolved::Cut(c, Some(p)) = r else {
-                continue;
-            };
-            for (half, h) in p.halves.iter().enumerate() {
-                if let Some((body, cutout)) = self.simulate(h, p.life, c, now, frozen, dt) {
-                    let world = Mat4::from_scale_rotation_translation(h.scale, body.q, body.p)
-                        * Mat4::from_translation(h.mesh_offset);
-                    out.push(DebrisState {
-                        note: c.note,
-                        half: half as u8,
-                        gameplay: c.gameplay,
-                        color: c.color,
-                        chroma_color: c.chroma_color,
-                        world,
-                        cut_plane: h.cut_plane,
-                        cutout,
-                        cutout_offset: h.cutout_offset,
-                        cut_point: c.cut_point,
-                        cut_normal: h.cut_normal,
-                    });
-                }
+        let cuts: Vec<(&CutRecord, &Pair, Lifetime)> = self.resolved[lo..hi]
+            .iter()
+            .filter_map(|r| match r {
+                Resolved::Cut(c, Some(p)) => Some((c, p, self.lifetime(c, p, now, frozen, dt))),
+                _ => None,
+            })
+            .collect();
+        // the halves share one PhysX scene: every cut still in it after the first Init of the
+        // ones alive
+        let Some(first_alive) = cuts
+            .iter()
+            .filter(|(_, p, l)| l.alive(p.life))
+            .map(|(.., l)| l.born)
+            .min()
+        else {
+            return;
+        };
+        let group: Vec<(&CutRecord, &Pair, Lifetime)> = cuts
+            .into_iter()
+            .filter(|(.., l)| l.last_step > first_alive)
+            .collect();
+        let drawn = self.simulate(&group, now, frozen, dt);
+        for ((c, p, _), halves) in group.iter().zip(drawn) {
+            for (half, (h, d)) in p.halves.iter().zip(halves).enumerate() {
+                let Some((body, cutout)) = d else {
+                    continue;
+                };
+                let world = Mat4::from_scale_rotation_translation(h.scale, body.q, body.p)
+                    * Mat4::from_translation(h.mesh_offset);
+                out.push(DebrisState {
+                    note: c.note,
+                    half: half as u8,
+                    gameplay: c.gameplay,
+                    color: c.color,
+                    chroma_color: c.chroma_color,
+                    position: body.p,
+                    world,
+                    cut_plane: h.cut_plane,
+                    cutout,
+                    cutout_offset: h.cutout_offset,
+                    cut_point: c.cut_point,
+                    cut_normal: h.cut_normal,
+                });
             }
         }
     }
 
-    /// One half from Init through the frame at `now`: its pose and _Cutout, None once despawned.
-    fn simulate(
-        &self,
-        h: &Half,
-        life: f32,
-        c: &CutRecord,
-        now: f32,
-        frozen: u32,
-        dt: f32,
-    ) -> Option<(Body, f32)> {
-        let ts = self.time_scale;
-        let span = FIXED_DT * ts;
+    /// A cut's frames from its Init through the frame at `now`.
+    fn lifetime(&self, c: &CutRecord, p: &Pair, now: f32, frozen: u32, dt: f32) -> Lifetime {
         let delivered = c.delivered_at;
         let (k0, end) = frame_span(&self.times, delivered, now);
         let first = if self.times.get(k0) == Some(&delivered) {
@@ -608,86 +701,241 @@ impl NoteDebrisSpawner {
         } else {
             k0
         };
-        let recorded = first.min(end)..end;
+        let first = first.min(end);
         let shift = |k: usize| self.shift.get(k).copied().unwrap_or(0.0);
         let base = first.checked_sub(1).map_or(0.0, shift);
-        let moved = |k: usize| self.times[k] + (shift(k) - base);
+        let has_now = now > delivered;
+        let count = end - first + usize::from(has_now) + frozen as usize;
+        let life = p.life * self.time_scale;
+        // despawned in the recorded frame after the first whose elapsed time reached its life (on
+        // the song clock: never earlier than on the run's)
+        let reached =
+            first + self.times[first..end].partition_point(|&t| t - delivered < life + 1e-4);
+        let last_step = match reached + 1 {
+            k if k < end => self.steps_before(self.times[k], self.entry(k, end, now, dt, 0.0).1),
+            _ => i64::MAX,
+        };
+        // NoteDebris.Update reads the elapsed time before this frame
+        let before_last = match count {
+            0 => None,
+            1 => Some(delivered),
+            _ => {
+                let i = count - 2;
+                let k = if i < end - first {
+                    first + i
+                } else {
+                    end + usize::from(!has_now) + (i - (end - first))
+                };
+                Some(self.entry(k, end, now, dt, base).1)
+            }
+        };
+        Lifetime {
+            delivered,
+            first,
+            base,
+            has_now,
+            elapsed: before_last.map(|t| (t - delivered) / self.time_scale),
+            born: self.steps_before(delivered, delivered + base),
+            last_step,
+        }
+    }
+
+    /// The FixedUpdates before a frame at `song`, `moved` on the run's clock: Unity's grid, or a
+    /// run's own record of it.
+    fn steps_before(&self, song: f32, moved: f32) -> i64 {
+        match self.fixed_steps.as_ref().filter(|f| !f.cuts.is_empty()) {
+            Some(f) => f.cuts.partition_point(|&c| c < song) as i64,
+            None => (moved / (FIXED_DT * self.time_scale)).floor() as i64,
+        }
+    }
+
+    /// The frame entry `k` (a recorded frame below `end`, then the frame at `now`, then the
+    /// frozen ones): its song time and its time on the run's own clock (Time.time · timeScale)
+    /// less `base`.
+    fn entry(&self, k: usize, end: usize, now: f32, dt: f32, base: f32) -> (f32, f32) {
+        let shift = |k: usize| self.shift.get(k).copied().unwrap_or(0.0);
+        if k < end {
+            return (self.times[k], self.times[k] + (shift(k) - base));
+        }
         let now_moved = if self.times.get(end) == Some(&now) {
-            moved(end)
+            self.times[end] + (shift(end) - base)
         } else {
             now + end.checked_sub(1).map_or(0.0, |k| shift(k) - base)
         };
-        let has_now = usize::from(now > delivered);
-        let count = recorded.len() + has_now + frozen as usize;
-        let frame_at = |i: usize| {
-            if i < recorded.len() {
-                moved(recorded.start + i)
-            } else if i < recorded.len() + has_now {
-                now_moved
-            } else {
-                now_moved + (i - recorded.len() - has_now + 1) as f32 * dt * ts
-            }
-        };
-        let last = if count > 0 {
-            frame_at(count - 1)
-        } else {
-            delivered
-        };
-        // NoteDebris.Update reads the elapsed time before this frame
-        let cutout = match count {
-            0 => crate::objects::beat_effects::eval_curve(CUTOUT_CURVE, 0.0),
-            _ => {
-                let prev_of_now = if count >= 2 {
-                    frame_at(count - 2)
-                } else {
-                    delivered
-                };
-                let elapsed = (prev_of_now - delivered) / ts;
-                if elapsed >= life {
-                    return None;
-                }
-                crate::objects::beat_effects::eval_curve(CUTOUT_CURVE, elapsed / life)
-            }
-        };
-        let mut sim = Sim::new(h);
-        // the Init frame's LateUpdate is skipped
-        sim.simple_first = false;
-        let mut prev_time = delivered;
-        let mut last_step = (delivered / span).floor();
-        for i in 0..count {
-            let s = frame_at(i);
-            if s <= prev_time {
+        if k == end {
+            return (now, now_moved);
+        }
+        (now, now_moved + (k - end) as f32 * dt * self.time_scale)
+    }
+
+    /// The group's halves from their Inits through the frame at `now`, FixedUpdates and
+    /// simulate() shared: each one's pose and _Cutout, None once despawned.
+    fn simulate(
+        &self,
+        group: &[(&CutRecord, &Pair, Lifetime)],
+        now: f32,
+        frozen: u32,
+        dt: f32,
+    ) -> Vec<[Option<(Body, f32)>; 2]> {
+        let ts = self.time_scale;
+        let span = FIXED_DT * ts;
+        let end = self.times.partition_point(|&x| x < now);
+        let fixed = self.fixed_steps.as_ref().filter(|f| !f.cuts.is_empty());
+        let mut runs: Vec<Run> = group
+            .iter()
+            .enumerate()
+            .flat_map(|(g, (_, p, l))| {
+                p.halves.iter().enumerate().map(move |(half, h)| {
+                    let mut sim = Sim::new(h);
+                    // the Init frame's LateUpdate is skipped
+                    sim.simple_first = false;
+                    Run {
+                        id: (g * 2 + half) as u32,
+                        life: p.life,
+                        lifetime: *l,
+                        // the FixedUpdates run before a frame's Update: the Init frame's own
+                        // never reach the half
+                        born: l.born,
+                        sim,
+                        prev_time: l.delivered,
+                        last_frame: l.delivered,
+                        elapsed: None,
+                        dead: false,
+                    }
+                })
+            })
+            .collect();
+        let mut world = World::new(self.boxes);
+        let mut step = runs.iter().map(|r| r.born).min().unwrap_or(0);
+        let start = runs.iter().map(|r| r.lifetime.first).min().unwrap_or(end);
+        let mut last_moved = None;
+        for k in start..=end + frozen as usize {
+            if !runs.iter().any(|r| r.lifetime.frame(k, end)) {
                 continue;
             }
-            let steps = (s / span).floor();
-            while last_step < steps {
-                last_step += 1.0;
-                sim.fixed_step();
+            let (song, moved) = self.entry(k, end, now, dt, 0.0);
+            let target = self.steps_before(song, moved);
+            while step < target {
+                step += 1;
+                for r in runs.iter_mut().filter(|r| r.present(step)) {
+                    r.sim.fixed_update();
+                }
+                let mut actors: Vec<_> = runs
+                    .iter_mut()
+                    .filter(|r| r.present(step))
+                    .map(|r| r.sim.actor(r.id))
+                    .collect();
+                world.simulate(&mut actors, FIXED_DT);
             }
-            if sim.rigid {
-                break;
+            for i in 0..runs.len() {
+                let r = &mut runs[i];
+                if r.dead || !r.lifetime.frame(k, end) {
+                    continue;
+                }
+                let elapsed = (r.last_frame - r.lifetime.delivered) / ts;
+                if elapsed >= r.life {
+                    r.dead = true;
+                    let id = r.id;
+                    let mut actors: Vec<_> = runs
+                        .iter_mut()
+                        .filter(|r| r.present(step))
+                        .map(|r| r.sim.actor(r.id))
+                        .collect();
+                    world.removed(id, &mut actors);
+                    continue;
+                }
+                r.elapsed = Some(elapsed);
+                let s = self.entry(k, end, now, dt, r.lifetime.base).1;
+                if !r.sim.rigid && s > r.prev_time {
+                    r.sim.simple_step((s - r.prev_time) / ts);
+                    r.prev_time = s;
+                }
+                r.last_frame = s;
             }
-            sim.simple_step((s - prev_time) / ts);
-            prev_time = s;
+            last_moved = Some(moved);
         }
-        let drawn = if sim.rigid {
-            let steps = (last / span).floor();
-            sim.rigid_steps((steps - last_step).max(0.0) as u32);
-            last_step = last_step.max(steps);
-            // RigidbodyInterpolation.Interpolate: (Time.time - Time.fixedTime) / fixedDeltaTime
-            let a = ((last - last_step * span) / span).clamp(0.0, 1.0);
-            Body {
-                p: sim.prev.p.lerp(sim.body.p, a),
-                q: sim.prev.q.slerp(sim.body.q, a),
-            }
-        } else {
-            sim.body
+        // RigidbodyInterpolation.Interpolate: (Time.time - Time.fixedTime) / fixedDeltaTime, which
+        // a run's freeze dump gives as TimeHelper.InterpolationFactor
+        let a = match (fixed, last_moved) {
+            (Some(f), _) => f.interp_at(now).unwrap_or(1.0),
+            (None, Some(m)) => ((m - step as f32 * span) / span).clamp(0.0, 1.0),
+            (None, None) => 1.0,
         };
-        Some((drawn, cutout))
+        let drawn = |r: &Run| -> Option<(Body, f32)> {
+            if r.dead {
+                return None;
+            }
+            let Some(elapsed) = r.elapsed else {
+                return Some((r.sim.body, eval_curve(CUTOUT_CURVE, 0.0)));
+            };
+            let body = if r.sim.rigid {
+                Body {
+                    p: r.sim.prev.p.lerp(r.sim.body.p, a),
+                    q: r.sim.prev.q.slerp(r.sim.body.q, a),
+                }
+            } else {
+                r.sim.body
+            };
+            Some((body, eval_curve(CUTOUT_CURVE, elapsed / r.life)))
+        };
+        runs.chunks(2)
+            .map(|h| [drawn(&h[0]), drawn(&h[1])])
+            .collect()
     }
 }
 
+/// A cut's frames: the first after its Init, its clock's offset there, and the elapsed time its
+/// halves' last Update read (None before their first).
+#[derive(Clone, Copy, Debug)]
+struct Lifetime {
+    delivered: f32,
+    first: usize,
+    base: f32,
+    has_now: bool,
+    elapsed: Option<f32>,
+    /// The FixedUpdates before the Init frame, and the last one before the halves despawn.
+    born: i64,
+    last_step: i64,
+}
+
+impl Lifetime {
+    fn alive(&self, life: f32) -> bool {
+        self.elapsed.is_none_or(|e| e < life)
+    }
+
+    /// Whether the halves run frame entry `k`.
+    fn frame(&self, k: usize, end: usize) -> bool {
+        match k.cmp(&end) {
+            std::cmp::Ordering::Less => k >= self.first,
+            std::cmp::Ordering::Equal => self.has_now,
+            std::cmp::Ordering::Greater => true,
+        }
+    }
+}
+
+struct Run {
+    id: u32,
+    life: f32,
+    lifetime: Lifetime,
+    /// The FixedUpdates before the Init frame.
+    born: i64,
+    sim: Sim,
+    prev_time: f32,
+    last_frame: f32,
+    elapsed: Option<f32>,
+    dead: bool,
+}
+
+impl Run {
+    fn present(&self, step: i64) -> bool {
+        !self.dead && step > self.born
+    }
+}
+
+mod contacts;
 mod physics;
 #[cfg(test)]
 mod tests;
-use physics::{spawn, Body, Half, Pair, Sim};
+use crate::objects::beat_effects::eval_curve;
+use contacts::{players_place, StaticBox, World};
+use physics::{spawn, Body, Pair, Sim};

@@ -146,6 +146,14 @@ impl Visibility {
         in_vr: true,
         in_fpfc: true,
     };
+
+    /// VisibilitySettings.Nothing.
+    pub const NOTHING: Visibility = Visibility {
+        hmd: false,
+        desktop: false,
+        reflections: false,
+        ..Visibility::EVERYTHING
+    };
 }
 
 impl Default for Visibility {
@@ -181,3 +189,28 @@ impl GroupSettings {
         }
     }
 }
+
+/// VanillaVisibilityMode.
+pub mod vanilla_mode {
+    pub const AUTO: u8 = 0;
+    pub const SHOW: u8 = 1;
+    pub const HIDE: u8 = 2;
+    pub const CUSTOM: u8 = 3;
+}
+
+/// A base game part's Vanilla*Mode ([`vanilla_mode`]) and Vanilla*Visibility (Custom's).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct VanillaSetting {
+    pub mode: u8,
+    pub visibility: Visibility,
+}
+wire_struct!(VanillaSetting { mode, visibility });
+
+/// The player's PreferencesConfig (ReeSabers.json) as far as the module reads it: per
+/// [`crate::vanilla_effect`], its setting. Neither a setup nor a replay carries it; the default is
+/// the mod's (Auto, Everything).
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Preferences {
+    pub effects: [VanillaSetting; crate::vanilla_effect::COUNT],
+}
+wire_struct!(Preferences { effects });

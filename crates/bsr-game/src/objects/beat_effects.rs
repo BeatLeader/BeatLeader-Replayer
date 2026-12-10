@@ -97,6 +97,9 @@ pub fn eval_curve(keys: &[[f32; 4]], t: f32) -> f32 {
 pub struct FrameClock {
     pub times: Vec<f32>,
     pub dts: Vec<f32>,
+    /// Frames that held the song time (left out of `times`): (the frame they follow, their
+    /// Time.deltaTime), ascending.
+    pub repeats: Vec<(usize, f32)>,
 }
 
 #[derive(Clone, Copy, Debug)]
@@ -178,6 +181,7 @@ impl BeatEffects {
         let clock = clock.unwrap_or_else(|| FrameClock {
             times: level.replay.times.clone(),
             dts: Vec::new(),
+            repeats: Vec::new(),
         });
         let mv = &level.movement;
         let mut effects: Vec<Effect> = level

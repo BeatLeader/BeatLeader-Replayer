@@ -133,8 +133,7 @@ impl ObjectRenderer {
         pass: &mut wgpu::RenderPass<'a>,
         queues: Range<i32>,
     ) {
-        self.encode_list(pass, &self.draws, queues.clone(), None, u32::MAX);
-        self.encode_list(pass, &self.side_draws, queues, None, u32::MAX);
+        self.encode_list(pass, &self.draws, queues, None, u32::MAX);
     }
 
     pub fn encode_queues_layers<'a>(
@@ -181,7 +180,12 @@ impl ObjectRenderer {
             if !queues.contains(&d.kind.queue()) {
                 continue;
             }
-            if mask != u32::MAX && unity_layer(d.kind).is_none_or(|l| (mask >> l) & 1 == 0) {
+            if !drawn_in(
+                d.kind,
+                effect_layer(&self.ext_hide, d.kind),
+                mask,
+                self.camera_layers,
+            ) {
                 continue;
             }
             let kinds: &[Kind] = match (d.kind, grab_group) {
