@@ -288,8 +288,8 @@ impl ObjectRenderer {
         self.ext_events = crate::ext::note_events(level, notes, &timeline);
     }
 
-    /// bsr_ext::FrameInput::history, newest first: the frame clock's frames spaced back from `now`
-    /// as they are from the first frame at or after it. `player`: this frame's player track.
+    /// bsr_ext::FrameInput::history, newest first, at the frame clock's history_times. `player`:
+    /// this frame's player track.
     pub(super) fn ext_history(
         &self,
         level: &bsr_game::Level,
@@ -305,25 +305,16 @@ impl ObjectRenderer {
                 rotation: rotation.to_array(),
             }
         };
-        let mut out = Vec::with_capacity(bsr_ext::HISTORY_FRAMES);
         let times: &[f32] = self
             .effect_clock
             .as_ref()
             .map_or(&level.replay.times, |c| &c.times);
-        if times.is_empty() {
-            return out;
-        }
-        let anchor = times.partition_point(|&t| t < now).min(times.len() - 1);
         // a direct sample of the player track where nothing else moves it (as the saber trails)
         let heck = level.heck.as_deref().filter(|h| {
             !h.player[bsr_game::heck::PLAYER_ROOT].is_empty() && h.providers.is_empty()
         });
         let no_providers = bsr_game::heck::ProviderFrame::default();
-        for i in 1..=anchor {
-            if out.len() >= bsr_ext::HISTORY_FRAMES {
-                break;
-            }
-            let t = now - (times[anchor] - times[anchor - i]);
+        let poses = |t: f32| {
             let m = match heck {
                 Some(h) => bsr_game::heck::noodle::player_matrix(
                     &bsr_game::heck::noodle::AtTime {
@@ -342,11 +333,14 @@ impl ObjectRenderer {
                     .saber_pose(&level.replay, t, which)
                     .unwrap_or_default()
             };
-            out.push([
+            [
                 world(m, &pose(bsr_game::Tracked::Left)),
                 world(m, &pose(bsr_game::Tracked::Right)),
-            ]);
-        }
-        out
+            ]
+        };
+        crate::ext::history_times(times, now)
+            .into_iter()
+            .map(poses)
+            .collect()
     }
 }

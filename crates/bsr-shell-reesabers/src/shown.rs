@@ -56,7 +56,7 @@ pub fn effective<'a>(
             _ => {}
         }
     }
-    if mine.is_empty() {
+    if mine.draws_nothing() {
         Shown::Nothing
     } else {
         Shown::Setup(mine, Origin::Mine)

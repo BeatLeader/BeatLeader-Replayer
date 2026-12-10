@@ -6,7 +6,6 @@ use super::*;
 use std::collections::HashMap;
 
 use glam::Mat4;
-use wgpu::util::DeviceExt;
 
 use crate::vivify::particles::expander::grow;
 
@@ -208,20 +207,24 @@ impl SkinExpander {
         }
         let mut changed = false;
         if self.dirty {
-            self.src = Some(
-                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            self.src = Some(crate::gpu::create_buffer_init(
+                device,
+                queue,
+                &wgpu::util::BufferInitDescriptor {
                     label: Some("vivify skinned meshes"),
                     contents: bytemuck::cast_slice(&self.src_cpu),
                     usage: wgpu::BufferUsages::STORAGE,
-                }),
-            );
-            self.skin = Some(
-                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                },
+            ));
+            self.skin = Some(crate::gpu::create_buffer_init(
+                device,
+                queue,
+                &wgpu::util::BufferInitDescriptor {
                     label: Some("vivify skins"),
                     contents: bytemuck::cast_slice(&self.skin_cpu),
                     usage: wgpu::BufferUsages::STORAGE,
-                }),
-            );
+                },
+            ));
             self.dirty = false;
             changed = true;
         }

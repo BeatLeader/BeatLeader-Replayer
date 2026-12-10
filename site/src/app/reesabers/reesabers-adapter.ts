@@ -27,6 +27,7 @@ export interface Applied {
 export class ReeSabersAdapter {
   player: Player;
   onFailure: ((error: unknown) => void) | null;
+  localBytes: ((file: PresetFile) => Promise<ArrayBuffer>) | null;
   seq = 0;
   last: Promise<Applied | null> | null = null;
   pending: { key: string; p: Promise<Applied | null> } | null = null;
@@ -38,10 +39,16 @@ export class ReeSabersAdapter {
     player: Player,
     {
       onFailure = null,
-    }: { onFailure?: ((error: unknown) => void) | null } = {},
+      localBytes = null,
+    }: {
+      onFailure?: ((error: unknown) => void) | null;
+      // a local preset's file (negative ids): this device's copy, or its URL's
+      localBytes?: ((file: PresetFile) => Promise<ArrayBuffer>) | null;
+    } = {},
   ) {
     this.player = player;
     this.onFailure = onFailure;
+    this.localBytes = localBytes;
   }
 
   async viewer(
@@ -50,6 +57,7 @@ export class ReeSabersAdapter {
   ): Promise<PresetRecord> {
     const known = presets && presets.get(presetId);
     if (known) return known;
+    if (presetId < 0) throw new Error((await loadSetups()).localMissing(null));
     if (this.missing.has(presetId)) throw new Error(this.missing.get(presetId));
     let viewer = this.viewers.get(presetId);
     if (!viewer) {
@@ -75,19 +83,27 @@ export class ReeSabersAdapter {
   fileBytes(file: PresetFile): Promise<ArrayBuffer> {
     let bytes = this.files.get(file.id);
     if (!bytes) {
-      const p = fetch(net(file.link!)).then(async (response) => {
-        if (!response.ok)
-          throw new Error(
-            (await loadSetups()).fileError(file.link!, response.status),
-          );
-        return response.arrayBuffer();
-      });
-      p.catch(() => this.files.delete(file.id));
-      this.files.set(file.id, (bytes = p));
-      while (this.files.size > setups!.FILE_CACHE)
-        this.files.delete(this.files.keys().next().value!);
+      const p =
+        file.id < 0 && this.localBytes
+          ? this.localBytes(file)
+          : fetch(net(file.link!)).then(async (response) => {
+              if (!response.ok)
+                throw new Error(
+                  (await loadSetups()).fileError(file.link!, response.status),
+                );
+              return response.arrayBuffer();
+            });
+      this.keepFile(file.id, (bytes = p));
     }
     return bytes;
+  }
+
+  keepFile(id: number, bytes: Promise<ArrayBuffer>) {
+    bytes.catch(() => this.files.get(id) === bytes && this.files.delete(id));
+    this.files.delete(id);
+    this.files.set(id, bytes);
+    while (setups && this.files.size > setups.FILE_CACHE)
+      this.files.delete(this.files.keys().next().value!);
   }
 
   // The setup on its way is not applied again: a second apply would supersede the first after it loaded the module.

@@ -76,18 +76,23 @@ impl Renderer {
         queue.write_buffer(&self.scene_uniforms, 0, &bytemuck::bytes_of(&scene)[..used]);
     }
 
-    pub fn bind_light_show(&mut self, device: &wgpu::Device, rig: &bsr_game::LightRig) {
+    pub fn bind_light_show(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        rig: &bsr_game::LightRig,
+    ) {
         if let Some(env) = &mut self.env {
             env.mirror_quality = self.mirror_quality;
             env.post_process = self.post_process;
-            env.set_main_effect(device, self.post_process);
+            env.set_main_effect(device, queue, self.post_process);
             env.set_hidden_parts(
                 self.hidden_env_parts
                     .get(&env.name)
                     .map_or(&[][..], Vec::as_slice),
             );
             self.objects.mirror_layers = self.mirror_quality.reflect_layers();
-            env.bind_rig(device, rig);
+            env.bind_rig(device, queue, rig);
             env.legacy.clock = self.anim_clock.clone();
         }
         if let Err(e) = self.build_pipelines(device) {

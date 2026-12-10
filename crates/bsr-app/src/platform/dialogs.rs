@@ -20,6 +20,8 @@ pub(crate) enum FileDialog {
     CustomSaber,
     CustomNote,
     CustomWall,
+    /// A ReeSabers preset for the viewer's own setup.
+    ReesaberPreset,
 }
 
 /// --dialog-proof: no dialog is shown; each one is configured as for real, logged as a "dialogProof" event and
@@ -93,6 +95,7 @@ pub(super) fn panel_spec(kind: FileDialog, name: &str) -> PanelSpec {
         FileDialog::CustomSaber => open("Upload a saber", "Sabers (.saber, .whacker, .qsaber)", &["saber", "whacker", "qsaber"], false, false),
         FileDialog::CustomNote => open("Upload a note", "Notes (.cyoob, .qbloq)", &["cyoob", "qbloq"], false, false),
         FileDialog::CustomWall => open("Upload a wall", "Walls (.box, .qwall)", &["box", "qwall"], false, false),
+        FileDialog::ReesaberPreset => open("Load a ReeSabers preset", "ReeSabers presets (.reesaber, .json)", &["reesaber", "json"], false, false),
     }
 }
 
@@ -117,6 +120,7 @@ mod tests {
             F::CustomSaber,
             F::CustomNote,
             F::CustomWall,
+            F::ReesaberPreset,
         ];
         for k in all {
             let s = panel_spec(k, "");

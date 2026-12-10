@@ -167,10 +167,19 @@ impl Renderer {
         let objects_layout = &frame_layouts[VARIANT_OBJECTS];
         let post_and_fogs = || {
             let post = PostPipelines::new(device, bloom_format, format);
-            let fog_main =
-                FogChain::new(device, &post, FOG_SIZE, false, 1000.0, false, &blue_noise);
+            let fog_main = FogChain::new(
+                device,
+                queue,
+                &post,
+                FOG_SIZE,
+                false,
+                1000.0,
+                false,
+                &blue_noise,
+            );
             let fog_mirror = FogChain::new(
                 device,
+                queue,
                 &post,
                 MIRROR_FOG_SIZE,
                 true,

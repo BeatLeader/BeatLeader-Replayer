@@ -205,6 +205,36 @@ impl ExtRenderer {
     }
 }
 
+/// bsr_ext::FrameInput::history's song times, newest first: the frames before the first frame at
+/// or after `now`, spaced back from `now` as they are from it. A step over MAX_STEP is no game
+/// frame but a skip (an intro or outro skip moves the song time within one frame): it spaces as
+/// the step beside it.
+pub(crate) fn history_times(times: &[f32], now: f32) -> Vec<f32> {
+    let mut out = Vec::with_capacity(ext::HISTORY_FRAMES);
+    if times.is_empty() {
+        return out;
+    }
+    let step = |j: usize| times[j] - times[j - 1];
+    let frame_step = |j: usize| {
+        [j - 1, j + 1]
+            .into_iter()
+            .filter(|&n| n >= 1 && n < times.len())
+            .map(step)
+            .find(|&s| s <= MAX_STEP)
+            .unwrap_or(0.0)
+    };
+    let anchor = times.partition_point(|&t| t < now).min(times.len() - 1);
+    let mut skipped = 0.0;
+    for i in 1..=anchor.min(ext::HISTORY_FRAMES) {
+        let j = anchor - i + 1;
+        if step(j) > MAX_STEP {
+            skipped += step(j) - frame_step(j);
+        }
+        out.push(now - (times[anchor] - times[anchor - i] - skipped));
+    }
+    out
+}
+
 /// Those before the oldest of `unready` (calls with a pipeline building or work not run).
 pub(super) fn calls_ready(calls: u64, unready: impl Iterator<Item = u64>) -> u64 {
     unready.min().map_or(calls, |call| call.saturating_sub(1))

@@ -5,7 +5,6 @@
 use std::collections::HashMap;
 
 use glam::Vec3;
-use wgpu::util::DeviceExt;
 
 use super::expander_shader::WGSL;
 
@@ -379,20 +378,24 @@ impl ParticleExpander {
             } else {
                 self.mesh_i_cpu.clone()
             };
-            self.mesh_v = Some(
-                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+            self.mesh_v = Some(crate::gpu::create_buffer_init(
+                device,
+                queue,
+                &wgpu::util::BufferInitDescriptor {
                     label: Some("vivify particle meshes"),
                     contents: bytemuck::cast_slice(&v),
                     usage: wgpu::BufferUsages::STORAGE,
-                }),
-            );
-            self.mesh_i = Some(
-                device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
+                },
+            ));
+            self.mesh_i = Some(crate::gpu::create_buffer_init(
+                device,
+                queue,
+                &wgpu::util::BufferInitDescriptor {
                     label: Some("vivify particle mesh indices"),
                     contents: bytemuck::cast_slice(&i),
                     usage: wgpu::BufferUsages::STORAGE,
-                }),
-            );
+                },
+            ));
             self.mesh_dirty = false;
             changed = true;
         }

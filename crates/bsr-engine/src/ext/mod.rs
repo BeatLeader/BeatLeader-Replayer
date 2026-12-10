@@ -26,8 +26,10 @@ use convert::{
     mipmap_filter_mode, texture_format, texture_usage, topology, vertex_format, view_dimension,
 };
 pub use events::{delivery, game_state, note_events, redeliver, replay_info, ExtEvent};
+pub(crate) use frames::history_times;
 pub use setup::{
-    group_settings, preferences, setup_groups, SetupGroup, SETUP_LISTS, VANILLA_EFFECT_NAMES,
+    group_settings, preferences, setup_groups, setup_preferences, SetupGroup, SETUP_LISTS,
+    VANILLA_EFFECT_NAMES,
 };
 pub use target_fps::{
     interquartile_rate, TargetFpsProbe, DEFAULT_TARGET_FPS, MAX_TARGET_FPS, MIN_TARGET_FPS,

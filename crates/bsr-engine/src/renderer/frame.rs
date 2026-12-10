@@ -21,7 +21,7 @@ impl Renderer {
             self.warm_pending = false;
             self.warm_up(device, queue);
         }
-        self.ensure_targets(device, width, height);
+        self.ensure_targets(device, queue, width, height);
         // a mirrored renderer's draws moved to a pipeline key registered after the load: created
         // before the bundles
         if self
@@ -459,6 +459,7 @@ impl Renderer {
             {
                 t.camera_screen = Some(ScreenChain::new(
                     device,
+                    queue,
                     &self.post,
                     &t.scene,
                     t.width,

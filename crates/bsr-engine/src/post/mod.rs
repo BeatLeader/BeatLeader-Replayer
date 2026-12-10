@@ -386,17 +386,26 @@ fn group(
     })
 }
 
-fn write_params(device: &wgpu::Device, label: &str, params: &[PassParams]) -> wgpu::Buffer {
+fn write_params(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    label: &str,
+    params: &[PassParams],
+) -> wgpu::Buffer {
     let mut bytes = vec![0u8; params.len().max(1) * STRIDE as usize];
     for (i, p) in params.iter().enumerate() {
         bytes[i * STRIDE as usize..i * STRIDE as usize + std::mem::size_of::<PassParams>()]
             .copy_from_slice(bytemuck::bytes_of(p));
     }
-    device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some(label),
-        contents: &bytes,
-        usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
-    })
+    crate::gpu::create_buffer_init(
+        device,
+        queue,
+        &wgpu::util::BufferInitDescriptor {
+            label: Some(label),
+            contents: &bytes,
+            usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+        },
+    )
 }
 
 /// Per level a down target and (above level 0) an up target, interleaved.

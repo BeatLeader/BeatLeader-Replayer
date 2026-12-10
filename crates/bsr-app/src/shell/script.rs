@@ -338,6 +338,7 @@ impl DialogButton {
             "CustomSaber" => FileDialog::CustomSaber,
             "CustomNote" => FileDialog::CustomNote,
             "CustomWall" => FileDialog::CustomWall,
+            "ReesaberPreset" => FileDialog::ReesaberPreset,
             "Folder" => return DialogButton::MapsFolder,
             "ExportHsv" => return DialogButton::HsvExport,
             other => return DialogButton::Unknown(other.to_owned()),

@@ -2,6 +2,7 @@
 
 use bsr_vivify::pack::{Member, TextureDimension};
 use bsr_vivify::shader::dxbc::{self, CBufferParam, Params, TextureParam};
+use bsr_vivify::shader::literals;
 
 fn signature(elems: &[(&str, u32, u32, u32, u32, u8)]) -> Vec<u8> {
     let mut head = Vec::new();
@@ -330,6 +331,41 @@ fn bfi_translates() {
     assert!(f.contains("& vec4<u32>(31u);"), "{f}");
     assert!(f.contains("((vec4<u32>(1u) << "), "{f}");
     assert!(f.contains(") - vec4<u32>(1u)) << "), "{f}");
+}
+
+#[test]
+fn out_of_range_immediates_are_written_for_safari26() {
+    let (vs, _, vp, pp) = pair();
+    let mut ps = Vec::new();
+    ps.extend(inst(101, 0, &[masked(OUTPUT, 0, 0xf)]));
+    // add: the immediates are floats (a mov copies their bits)
+    ps.extend(inst(
+        0,
+        0,
+        &[
+            masked(OUTPUT, 0, 0xf),
+            imm4([f32::MAX, -f32::MAX, 1e20, 0.5]),
+            imm4([0.0; 4]),
+        ],
+    ));
+    ps.extend(inst(62, 0, &[]));
+    let ps = container(&[
+        (b"ISGN", signature(&[("SV_POSITION", 0, 1, 3, 0, 0xf)])),
+        (b"OSGN", signature(&[("SV_Target", 0, 64, 3, 0, 0xf)])),
+        (b"SHDR", program(0, &ps)),
+    ]);
+    let pp = Params {
+        cbuffers: Vec::new(),
+        textures: Vec::new(),
+        ..pp
+    };
+    let c = dxbc::convert_dxbc(&vs, &ps, &vp, &pp).unwrap_or_else(|e| panic!("{e}\n{}", e.source));
+    let f = &c.fragment_wgsl;
+    assert!(literals::rejected(f).is_empty(), "{f}");
+    assert!(
+        f.contains("3.4028234663852886e38f, -3.4028234663852886e38f, 1e20f, 0.5f"),
+        "{f}"
+    );
 }
 
 #[test]
@@ -817,7 +853,7 @@ fn triangle_geometry_program_keeps_the_prepass() {
 fn corpus_translates() {
     use bsr_vivify::shader::{self, ShaderDesc};
     let paths = std::env::var("BSR_VIVIFY_BUNDLES").expect("BSR_VIVIFY_BUNDLES");
-    let (mut ok, mut failed) = (0, Vec::new());
+    let (mut ok, mut failed, mut safari26_rejects) = (0, Vec::new(), Vec::new());
     for path in paths.split(';').filter(|p| !p.is_empty()) {
         let bytes = std::fs::read(path).expect("bundle");
         let ab = bsr_vivify::AssetBundle::parse(&bytes).expect("parse");
@@ -867,7 +903,16 @@ fn corpus_translates() {
                             }
                         };
                         match dxbc::translate_alone(code, &prm, stage) {
-                            Ok(_) => ok += 1,
+                            Ok(wgsl) => {
+                                ok += 1;
+                                let rejected = literals::rejected(&wgsl);
+                                if !rejected.is_empty() {
+                                    safari26_rejects.push(format!(
+                                        "{} blob {}: {rejected:?}",
+                                        desc.name, var.blob_index
+                                    ));
+                                }
+                            }
                             Err(e) if e.contains("system value 4") => {}
                             Err(e) => {
                                 failed.push(format!("{} blob {}: {e}", desc.name, var.blob_index))
@@ -879,6 +924,12 @@ fn corpus_translates() {
         }
     }
     println!("{ok} programs translated");
+    assert!(
+        safari26_rejects.is_empty(),
+        "Safari 26 rejects literals of {} programs:\n{}",
+        safari26_rejects.len(),
+        safari26_rejects.join("\n")
+    );
     assert!(
         failed.is_empty(),
         "{} failed, first: {}",

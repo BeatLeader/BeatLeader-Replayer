@@ -158,7 +158,7 @@ impl EnvScene {
                 textures.resize(slot + 1, None);
             }
             textures[slot] = Some(ti);
-            let cover = self.make_group(device, "video cover", &params, &textures);
+            let cover = self.make_group(device, queue, "video cover", &params, &textures);
             groups.push((own, cover));
         }
         for (own, cover) in &groups {

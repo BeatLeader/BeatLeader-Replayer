@@ -285,7 +285,7 @@ pub fn mine_note(shown: &Shown, mine: &Setup, link: Option<&Link>) -> Option<Min
     let Shown::Setup(_, origin) = shown else {
         return None;
     };
-    if *origin == Origin::Mine || mine.is_empty() {
+    if *origin == Origin::Mine || mine.draws_nothing() {
         return None;
     }
     let when = if *origin == Origin::Link {

@@ -18,6 +18,7 @@ impl ScreenChain {
     /// PyramidBloomMainEffect: _bloomRadius 5, _bloomTextureWidth 928, final pass plain tent.
     pub fn new(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         pp: &PostPipelines,
         scene: &wgpu::TextureView,
         width: u32,
@@ -85,7 +86,7 @@ impl ScreenChain {
         }
         let composite_slot = params.len() as u64;
         params.push(Self::composite_params(width, height, noise_size, 0.0));
-        let buf = write_params(device, "screen bloom params", &params);
+        let buf = write_params(device, queue, "screen bloom params", &params);
         let mut steps = Vec::new();
         for (i, (kind, src, bloom, dst)) in plan.into_iter().enumerate() {
             let a = if src == usize::MAX {

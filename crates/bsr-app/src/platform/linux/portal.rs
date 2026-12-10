@@ -110,6 +110,7 @@ fn portal_spec(dialog: PortalDialog, name: &str) -> PortalSpec {
         FileDialog::CustomSaber => open("Upload a saber", vec![("Sabers (*.saber, *.whacker, *.qsaber)", vec!["*.saber", "*.whacker", "*.qsaber"]), all_files], false),
         FileDialog::CustomNote => open("Upload a note", vec![("Notes (*.cyoob, *.qbloq)", vec!["*.cyoob", "*.qbloq"]), all_files], false),
         FileDialog::CustomWall => open("Upload a wall", vec![("Walls (*.box, *.qwall)", vec!["*.box", "*.qwall"]), all_files], false),
+        FileDialog::ReesaberPreset => open("Load a ReeSabers preset", vec![("ReeSabers presets (*.reesaber, *.json)", vec!["*.reesaber", "*.json"]), all_files], false),
     }
 }
 
@@ -306,6 +307,7 @@ mod tests {
             F::CustomSaber,
             F::CustomNote,
             F::CustomWall,
+            F::ReesaberPreset,
         ] {
             let s = portal_spec(PortalDialog::File(k), "");
             assert!(

@@ -1,4 +1,4 @@
-use super::frames::{calls_ready, index_views};
+use super::frames::{calls_ready, history_times, index_views};
 use super::*;
 use crate::objects::shockwave::Timeline;
 
@@ -143,10 +143,93 @@ fn preferences_read_reesabers_json() {
 }
 
 #[test]
+fn preferences_read_beatleaders_setup() {
+    // BeatLeader's setup.preferences: camelCase effects, a null one the default
+    let doc: serde_json::Value = serde_json::from_str(
+        r#"{"effects": {"cutSparks": {"mode": 2, "visibility": {"mode": 0, "hmd": true, "desktop": true,
+                "reflections": true, "layerOverride": null, "inGame": true, "inMenu": true, "inVR": true, "inFPFC": true}},
+            "bombExplosion": {"mode": 3, "visibility": {"desktop": false, "layerOverride": 12}},
+            "saberClash": null, "burnMarks": {"mode": 1}}}"#,
+    )
+    .unwrap();
+    let p = setup_preferences(&doc);
+    let s = |bit| p.effects[ext::vanilla_effect::index(bit)];
+    use ext::vanilla_effect::*;
+    use ext::vanilla_mode::*;
+    assert_eq!(
+        s(CUT_SPARKS),
+        ext::VanillaSetting {
+            mode: HIDE,
+            visibility: ext::Visibility::EVERYTHING
+        }
+    );
+    assert_eq!(
+        s(BOMB_EXPLOSION),
+        ext::VanillaSetting {
+            mode: CUSTOM,
+            visibility: ext::Visibility {
+                desktop: false,
+                layer_override: Some(ext::layer::SABER),
+                ..ext::Visibility::EVERYTHING
+            }
+        }
+    );
+    assert_eq!(s(SABER_CLASH), ext::VanillaSetting::default());
+    assert_eq!(s(BURN_MARKS).mode, SHOW);
+    for doc in [
+        serde_json::Value::Null,
+        serde_json::json!({}),
+        serde_json::json!({"effects": null}),
+    ] {
+        assert_eq!(setup_preferences(&doc), ext::Preferences::default());
+    }
+}
+
+#[test]
 fn calls_ready_stop_before_the_oldest_unready_call() {
     assert_eq!(calls_ready(10, std::iter::empty()), 10);
     assert_eq!(calls_ready(10, [9, 7].into_iter()), 6);
     assert_eq!(calls_ready(1, [1].into_iter()), 0);
+}
+
+#[test]
+fn history_spaces_a_skip_as_one_frame() {
+    // score 33348247: the outro skip moved the song time from 342.087 to 350.326 in one frame
+    let before: Vec<f32> = (0..20).map(|k| 341.88 + k as f32 * 0.011).collect();
+    let skip_from = *before.last().unwrap();
+    let times: Vec<f32> = before
+        .iter()
+        .copied()
+        .chain((0..20).map(|k| 350.326 + k as f32 * 0.011))
+        .collect();
+    let plain = |now: f32| {
+        let anchor = times.partition_point(|&t| t < now).min(times.len() - 1);
+        (1..=anchor.min(ext::HISTORY_FRAMES))
+            .map(|i| now - (times[anchor] - times[anchor - i]))
+            .collect::<Vec<f32>>()
+    };
+    for now in [341.95, 342.0, 350.5] {
+        assert_eq!(history_times(&times, now), plain(now), "{now}");
+    }
+    for now in [342.2, 345.0, 350.3] {
+        let got = history_times(&times, now);
+        assert_eq!(got.len(), ext::HISTORY_FRAMES);
+        assert!(
+            got.iter().all(|&t| t > skip_from && t < now),
+            "{now}: {got:?}"
+        );
+        assert!(now - got[7] < 8.5 * 0.011, "{now}: {got:?}");
+    }
+    // the frame after the skip: its previous frames a frame step apart, as the frames before the skip
+    let got = history_times(&times, 350.326);
+    for (k, t) in got.iter().enumerate() {
+        assert!(
+            (350.326 - t - 0.011 * (k + 1) as f32).abs() < 1e-3,
+            "{got:?}"
+        );
+    }
+    assert!(history_times(&[], 1.0).is_empty());
+    assert!(history_times(&[0.5], 1.0).is_empty());
 }
 
 #[test]

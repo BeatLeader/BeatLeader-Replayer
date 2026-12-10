@@ -141,9 +141,9 @@ impl VivifyRenderer {
 
     /// Drawn only in Skybox-clearing probes (the game's main camera clears to a colour): a sphere
     /// of 0.9 x the far plane.
-    pub(super) fn build_skies(&mut self, device: &wgpu::Device) {
+    pub(super) fn build_skies(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         let Some(sphere) = self.builtin.get(&10207).copied().or_else(|| {
-            let m = builtin_mesh(device, 10207)?;
+            let m = builtin_mesh(device, queue, 10207)?;
             self.meshes.push(m);
             self.builtin.insert(10207, self.meshes.len() - 1);
             Some(self.meshes.len() - 1)

@@ -2,11 +2,12 @@ use bsr_shell_core::json::{object, Json, Object};
 
 use crate::link::PresetEntry;
 use crate::tables::{
-    category_of_root, list_index, list_of, SetupList, CATEGORIES, LISTS, LIST_COUNT, MAX_GROUPS,
-    NOTES_COLOR, TWEAKS, TWEAK_MAX,
+    category_of_root, list_index, list_of, SetupList, CATEGORIES, EFFECTS, EFFECT_COUNT, LISTS,
+    LIST_COUNT, MAX_GROUPS, NOTES_COLOR, TWEAKS, TWEAK_MAX,
 };
 use crate::values::{
-    bool_or, clamped, enum_value, field, id_of, is_integer, is_object, number_or, strict_id,
+    bool_or, clamped, enum_value, field, group_id_of, id_of, is_integer, is_local, is_object,
+    number_or, strict_id,
 };
 
 pub const VERSION: f64 = 1.0;
@@ -185,9 +186,14 @@ impl Group {
             return None;
         }
         let group = Some(group);
+        let preset_id = group_id_of(field(group, "presetId"))?;
+        let file_id = group_id_of(field(group, "fileId"))?;
+        if is_local(preset_id) != is_local(file_id) {
+            return None;
+        }
         Some(Group {
-            preset_id: id_of(field(group, "presetId"))?,
-            file_id: id_of(field(group, "fileId"))?,
+            preset_id,
+            file_id,
             color: ColorSettings::normalize(field(group, "colorSettings")),
             tweaks: Tweaks::normalize(field(group, "tweaks")),
             ignore_smoothing: field(group, "ignoreSmoothing") == Some(&Json::Bool(true)),
@@ -255,16 +261,131 @@ impl Group {
     }
 }
 
+/// A base game effect's VanillaVisibilityMode ([`crate::EFFECT_MODES`] index) and Custom's visibility.
+#[derive(Clone, Debug, PartialEq)]
+pub struct EffectSetting {
+    pub mode: u8,
+    pub visibility: Visibility,
+}
+
+impl EffectSetting {
+    pub const AUTO: EffectSetting = EffectSetting {
+        mode: 0,
+        visibility: Visibility::EVERYTHING,
+    };
+    pub const HIDE: u8 = 2;
+    pub const CUSTOM: u8 = 3;
+
+    /// BeatLeader stores a missing or null effect as Auto with Everything.
+    pub fn normalize(setting: Option<&Json>) -> EffectSetting {
+        let setting = setting.filter(|setting| is_object(setting));
+        EffectSetting {
+            mode: enum_value(field(setting, "mode")),
+            visibility: Visibility::normalize(field(setting, "visibility")),
+        }
+    }
+
+    fn entries(&self) -> Object {
+        object([
+            ("mode", Json::Num(f64::from(self.mode))),
+            ("visibility", self.visibility.to_json()),
+        ])
+    }
+
+    /// The mod's Resolve with nothing replacing the effect: Auto and Show leave it as the game has it.
+    pub fn changes_it(&self) -> bool {
+        self.mode == EffectSetting::HIDE
+            || (self.mode == EffectSetting::CUSTOM && self.visibility != Visibility::EVERYTHING)
+    }
+}
+
+/// The player's preferences for the base game effects ([`crate::EFFECTS`] order), BeatLeader's
+/// `setup.preferences`.
+#[derive(Clone, Debug, PartialEq)]
+pub struct Preferences {
+    pub effects: [EffectSetting; EFFECT_COUNT],
+}
+
+impl Default for Preferences {
+    fn default() -> Preferences {
+        Preferences {
+            effects: [const { EffectSetting::AUTO }; EFFECT_COUNT],
+        }
+    }
+}
+
+impl Preferences {
+    pub fn normalize(preferences: &Json) -> Preferences {
+        let effects = Some(preferences)
+            .filter(|preferences| is_object(preferences))
+            .and_then(|preferences| preferences.get("effects"))
+            .filter(|effects| is_object(effects));
+        Preferences {
+            effects: std::array::from_fn(|i| {
+                EffectSetting::normalize(field(effects, EFFECTS[i].key))
+            }),
+        }
+    }
+
+    pub fn effect(&self, key: &str) -> Option<&EffectSetting> {
+        let i = EFFECTS.iter().position(|effect| effect.key == key)?;
+        Some(&self.effects[i])
+    }
+
+    pub fn to_json(&self) -> Json {
+        let effects = EFFECTS
+            .iter()
+            .zip(&self.effects)
+            .map(|(effect, setting)| (effect.key.to_owned(), Json::Obj(setting.entries())))
+            .collect();
+        Json::Obj(object([("effects", Json::Obj(effects))]))
+    }
+
+    /// The effects that differ from Auto with Everything, with only their changed values; None when none does.
+    pub(crate) fn compact(&self) -> Option<Json> {
+        let effects: Object = EFFECTS
+            .iter()
+            .zip(&self.effects)
+            .filter(|(_, setting)| **setting != EffectSetting::AUTO)
+            .map(|(effect, setting)| {
+                let mut out = Object::new();
+                if setting.mode != EffectSetting::AUTO.mode {
+                    out.push(("mode".to_owned(), Json::Num(f64::from(setting.mode))));
+                }
+                let visibility = changed(
+                    setting.visibility.entries(),
+                    Visibility::EVERYTHING.entries(),
+                );
+                if !visibility.is_empty() {
+                    out.push(("visibility".to_owned(), Json::Obj(visibility)));
+                }
+                (effect.key.to_owned(), Json::Obj(out))
+            })
+            .collect();
+        (!effects.is_empty()).then(|| Json::Obj(object([("effects", Json::Obj(effects))])))
+    }
+
+    /// An effect the viewer draws looks other than the game's default: the module has to run for it.
+    pub fn change_drawing(&self) -> bool {
+        EFFECTS
+            .iter()
+            .zip(&self.effects)
+            .any(|(effect, setting)| effect.drawn && setting.changes_it())
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Setup {
     pub lists: Box<[Vec<Group>; LIST_COUNT]>,
+    /// None: never set (the defaults).
+    pub preferences: Option<Preferences>,
 }
 
 impl Setup {
     pub fn normalize(document: Option<&Json>) -> Setup {
         let mut out = Setup::default();
+        let document = document.filter(|document| is_object(document));
         let equipped = document
-            .filter(|document| is_object(document))
             .and_then(|document| document.get("equipped"))
             .filter(|equipped| is_object(equipped));
         for (i, list) in LISTS.iter().enumerate() {
@@ -276,6 +397,9 @@ impl Setup {
                     .collect();
             }
         }
+        out.preferences = field(document, "preferences")
+            .filter(|preferences| matches!(preferences, Json::Obj(_)))
+            .map(Preferences::normalize);
         out
     }
 
@@ -292,14 +416,40 @@ impl Setup {
                 (list.key.to_owned(), Json::Arr(groups))
             })
             .collect();
-        Json::Obj(object([
+        let mut out = object([
             ("version", Json::Num(VERSION)),
             ("equipped", Json::Obj(equipped)),
-        ]))
+        ]);
+        if let Some(preferences) = &self.preferences {
+            out.push(("preferences".to_owned(), preferences.to_json()));
+        }
+        Json::Obj(out)
     }
 
+    /// No group in any list (the preferences don't count).
     pub fn is_empty(&self) -> bool {
         self.lists.iter().all(Vec::is_empty)
+    }
+
+    /// Neither a group nor a preference the viewer's drawing follows: the module isn't needed.
+    pub fn draws_nothing(&self) -> bool {
+        self.is_empty()
+            && !self
+                .preferences
+                .as_ref()
+                .is_some_and(Preferences::change_drawing)
+    }
+
+    /// The local presets' ids, each once.
+    pub fn local_ids(&self) -> Vec<f64> {
+        self.preset_ids()
+            .into_iter()
+            .filter(|&id| is_local(id))
+            .collect()
+    }
+
+    pub fn without_local(&self) -> Setup {
+        self.without_presets(&self.local_ids())
     }
 
     pub fn group_count(&self) -> usize {

@@ -3,7 +3,7 @@
 use bsr_shell_core::json::{self, Json};
 use bsr_shell_core::number::js_number;
 
-use crate::setup::{Group, Setup};
+use crate::setup::{Group, Preferences, Setup};
 use crate::tables::{Category, SetupList, LISTS, MAX_GROUPS};
 
 #[derive(Clone, Debug, Default, PartialEq)]
@@ -12,6 +12,8 @@ pub struct Applied {
     pub assets: Vec<f64>,
     pub unreadable: Vec<(f64, String)>,
     pub slots: Vec<(String, AppliedSlot)>,
+    /// The preferences sent since the module's Hello (None: none, the module holds the defaults).
+    pub preferences: Option<Preferences>,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -52,6 +54,10 @@ pub enum Op {
     },
     DropAsset {
         file_id: f64,
+    },
+    /// The setup's preferences (BeatLeader's `setup.preferences` as JSON text) for Message::Preferences.
+    Preferences {
+        preferences: String,
     },
 }
 
@@ -119,6 +125,7 @@ pub struct Pending {
     left_out: Vec<(f64, String)>,
     slotted: Vec<Slotted>,
     errors: Vec<String>,
+    preferences: Preferences,
 }
 
 /// The name an Asset's file goes to the module with ('' for none).
@@ -186,7 +193,10 @@ pub fn plan(
                 .map(move |(index, group)| (list, index as u8, group))
         })
         .collect();
-    if groups.is_empty() {
+    let preferences = setup.preferences.clone().unwrap_or_default();
+    // the base game effects follow the preferences only while the module runs
+    let for_preferences = preferences.change_drawing();
+    if groups.is_empty() && !for_preferences {
         return Planned::Done(stopped(applied.module, None));
     }
     let state = if applied.module && !module_failed {
@@ -244,7 +254,7 @@ pub fn plan(
             key: format!("{}/{}/{}", category.ext, list.hand, index),
         });
     }
-    if slotted.is_empty() {
+    if slotted.is_empty() && !for_preferences {
         return Planned::Done(stopped(state.module, Some(errors)));
     }
     let fresh = !state.module;
@@ -271,6 +281,7 @@ pub fn plan(
         left_out,
         slotted,
         errors,
+        preferences,
     })
 }
 
@@ -288,6 +299,7 @@ impl Pending {
             mut left_out,
             slotted,
             mut errors,
+            preferences,
         } = self;
         let mut ops = Vec::new();
         let mut run = |op: Op| {
@@ -301,6 +313,18 @@ impl Pending {
                 module: true,
                 ..Applied::default()
             };
+        }
+        // the module's Hello starts from the defaults
+        if *state
+            .preferences
+            .as_ref()
+            .unwrap_or(&Preferences::default())
+            != preferences
+        {
+            run(Op::Preferences {
+                preferences: preferences.to_json().stringify(),
+            })?;
+            state.preferences = Some(preferences.clone());
         }
         for ((file_id, file), download) in files.into_iter().zip(downloads) {
             if let Err(error) = download {
@@ -335,7 +359,7 @@ impl Pending {
             .iter()
             .filter(|slot| failure(slot.file_id).is_none())
             .collect();
-        if kept.is_empty() {
+        if kept.is_empty() && !preferences.change_drawing() {
             run(Op::Stop)?;
             let outcome = Outcome {
                 slots: Vec::new(),

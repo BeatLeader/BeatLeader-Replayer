@@ -105,12 +105,15 @@ impl Cinema {
                     m.built = built;
                 }
                 _ => {
-                    use wgpu::util::DeviceExt;
-                    let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-                        label: Some("cinema screen"),
-                        contents: bytes,
-                        usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-                    });
+                    let buffer = crate::gpu::create_buffer_init(
+                        device,
+                        queue,
+                        &wgpu::util::BufferInitDescriptor {
+                            label: Some("cinema screen"),
+                            contents: bytes,
+                            usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
+                        },
+                    );
                     self.mesh = Some(Mesh {
                         buffer,
                         ranges,

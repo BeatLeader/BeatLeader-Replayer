@@ -39,7 +39,7 @@ pub(super) fn comp(c: usize) -> char {
 pub(super) fn f32_lit(bits: u32) -> String {
     let f = f32::from_bits(bits);
     if f.is_normal() || f == 0.0 {
-        format!("{f:?}f")
+        crate::shader::literals::f32_literal(f)
     } else {
         format!("bitcast<f32>({bits:#x}u)")
     }

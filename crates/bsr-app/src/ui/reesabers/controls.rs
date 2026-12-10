@@ -3,7 +3,7 @@ use egui::{pos2, vec2, Align2, Id, Rect, Sense};
 
 use crate::ui::icons::{Icon, Icons};
 use crate::ui::style::{self, font, rgba, Weight};
-use crate::ui::widgets::{self, pill, switch, text_width};
+use crate::ui::widgets::{self, dropdown, pill, switch, text_width};
 
 /// JS Math.round(v * 100) / 100 as text.
 pub(super) fn two_places(v: f64) -> String {
@@ -109,6 +109,48 @@ pub(super) fn link(ui: &egui::Ui, at: egui::Pos2, label: &str, id: &str) -> (f32
     );
     widgets::probe(ui, || format!("ree:{id}"), r, None);
     (w, resp.clicked())
+}
+
+/// A labelled row with a dropdown on its right; the option picked.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn select_row(
+    ui: &egui::Ui,
+    open: &mut Option<String>,
+    y: &mut f32,
+    x: f32,
+    w: f32,
+    label: &str,
+    tip: &str,
+    id: &str,
+    options: &[String],
+    current: usize,
+) -> Option<usize> {
+    let sel_w = (w * 0.5).min(220.0);
+    let r = Rect::from_min_size(pos2(x, *y), vec2(w, 32.0));
+    widgets::row(ui, r, label);
+    if !tip.is_empty() {
+        let _ = ui
+            .interact(
+                Rect::from_min_size(r.min, vec2(w - sel_w - 14.0, 32.0)),
+                Id::unique(("ree-row-tip", id)),
+                Sense::hover(),
+            )
+            .on_hover_text(tip);
+    }
+    let sr = Rect::from_min_size(
+        pos2(r.right() - 10.0 - sel_w, r.center().y - 13.0),
+        vec2(sel_w, 26.0),
+    );
+    *y += 34.0;
+    dropdown(
+        open,
+        ui,
+        sr,
+        &format!("ree:{id}"),
+        options,
+        Some(current),
+        true,
+    )
 }
 
 pub(super) fn toggle(

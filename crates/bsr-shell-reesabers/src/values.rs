@@ -62,6 +62,17 @@ pub fn id_of(value: Option<&Json>) -> Option<f64> {
     is_id(n).then_some(n)
 }
 
+/// A local preset's id (a file or URL kept on this device): negative, so never a portal id.
+pub fn is_local(id: f64) -> bool {
+    is_integer(id) && (-MAX_SAFE_INTEGER..0.0).contains(&id)
+}
+
+/// A group's preset or file id: the portal's or a local preset's.
+pub(crate) fn group_id_of(value: Option<&Json>) -> Option<f64> {
+    let n = number_or(value, f64::NAN);
+    (is_id(n) || is_local(n)).then_some(n)
+}
+
 pub(crate) fn strict_id(value: Option<&Json>) -> Option<f64> {
     match value {
         Some(Json::Num(n)) if is_id(*n) => Some(*n),

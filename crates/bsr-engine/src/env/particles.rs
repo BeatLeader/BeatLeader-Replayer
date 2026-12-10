@@ -240,7 +240,13 @@ impl EnvParticles {
 impl EnvScene {
     /// `harness`: a pcref render (fixed per-run seeds), else `session_seed` stands in for the
     /// per-run randoms. Call after `load`, before the first `bind_rig` / `build`.
-    pub fn setup_particles(&mut self, device: &wgpu::Device, harness: bool, session_seed: u32) {
+    pub fn setup_particles(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        harness: bool,
+        session_seed: u32,
+    ) {
         let views: Vec<bsr_particles::NodeView> = self
             .nodes
             .iter()
@@ -316,15 +322,20 @@ impl EnvScene {
             };
             let mut params = res.fm.params.clone();
             params.extend_from_slice(bytemuck::bytes_of(&pp));
-            let (state, queue, textures) = (res.fm.state, res.queue, res.textures.clone());
-            let group =
-                self.make_group(device, &format!("{} particles", s.name), &params, &textures);
+            let (state, render_queue, textures) = (res.fm.state, res.queue, res.textures.clone());
+            let group = self.make_group(
+                device,
+                queue,
+                &format!("{} particles", s.name),
+                &params,
+                &textures,
+            );
             // Unity sorts transparents by sorting order before the render queue: m_SortingOrder > 0
             // (the smoke) draws after every order-0 transparent
-            let queue = if r.sorting_order > 0 {
-                queue + 100_000 * r.sorting_order.min(10) as i32
+            let render_queue = if r.sorting_order > 0 {
+                render_queue + 100_000 * r.sorting_order.min(10) as i32
             } else {
-                queue
+                render_queue
             };
             // the High preset's layers register the reflection's pipeline; the build takes the
             // current preset's
@@ -338,7 +349,7 @@ impl EnvScene {
                 group,
                 defines,
                 state,
-                queue,
+                queue: render_queue,
                 soft,
                 reflected,
                 layer: r.layer,
@@ -366,7 +377,7 @@ impl EnvScene {
         } else {
             log::warn!("particles: the device takes no GPU-written draw arguments (INDIRECT_EXECUTION): the particle systems are left out");
         }
-        self.build(device, &[], None);
+        self.build(device, queue, &[], None);
     }
 
     /// ParticleSystem{ContinuousEvent,EmitEvent,Event}Effect; `slot(name)`: the resolved color

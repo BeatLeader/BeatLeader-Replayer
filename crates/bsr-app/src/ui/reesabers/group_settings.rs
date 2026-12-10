@@ -1,14 +1,14 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_core::number::js_number;
-use bsr_shell_reesabers::{self as rs, Group, Input};
+use bsr_shell_reesabers::{self as rs, Group, Input, Visibility};
 use egui::{pos2, vec2, Align2, Id, Rect, Sense};
 
-use super::controls::{button, toggle, two_places};
+use super::controls::{button, select_row, toggle, two_places};
 use super::ReeUi;
 use crate::app::reesabers::{ReeAction, ReeView};
 use crate::ui::icons::{Icon, Icons};
 use crate::ui::style::{self, font, Weight};
-use crate::ui::widgets::{self, dropdown, range};
+use crate::ui::widgets::{self, range};
 use crate::ui::Action;
 
 const VISIBILITY_ADVANCED: u8 = 1;
@@ -50,6 +50,90 @@ const LAYERS: [&str; 32] = [
     "Reserved",
 ];
 
+/// An edit of a visibility as the action that saves it.
+type VisibilityWrite<'a> = &'a dyn Fn(&dyn Fn(&mut Visibility)) -> Action;
+
+/// A group's or an effect's visibility rows: `what` says what the mode does, `write` makes an edit's action.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn visibility_rows(
+    ui: &egui::Ui,
+    open: &mut Option<String>,
+    y: &mut f32,
+    x: f32,
+    w: f32,
+    visibility: &Visibility,
+    what: &str,
+    id: &dyn Fn(&str) -> String,
+    write: VisibilityWrite,
+    actions: &mut Vec<Action>,
+) {
+    let modes = vec!["Simple".to_owned(), "Advanced".to_owned()];
+    if let Some(k) = select_row(
+        ui,
+        open,
+        y,
+        x,
+        w,
+        "Mode",
+        what,
+        &id("mode"),
+        &modes,
+        visibility.mode as usize,
+    ) {
+        actions.push(write(&|v| v.mode = k as u8));
+    }
+    if visibility.mode == VISIBILITY_ADVANCED {
+        let layers: Vec<String> = std::iter::once("Saber (default)".to_owned())
+            .chain(LAYERS.iter().enumerate().map(|(n, l)| format!("{n} {l}")))
+            .collect();
+        let cur = visibility.layer_override.map_or(0, |l| l as usize + 1);
+        if let Some(k) = select_row(
+            ui,
+            open,
+            y,
+            x,
+            w,
+            "Layer",
+            "The layer it is drawn on.",
+            &id("layer"),
+            &layers,
+            cur,
+        ) {
+            actions.push(write(&|v| {
+                v.layer_override = if k == 0 { None } else { Some((k - 1) as u8) }
+            }));
+        }
+    }
+    for (flag, label) in rs::VISIBILITY_FLAGS {
+        if visibility.mode == VISIBILITY_ADVANCED && SIMPLE_MODE_LAYER_FLAGS.contains(&flag) {
+            continue;
+        }
+        let on = match flag {
+            "hmd" => visibility.hmd,
+            "desktop" => visibility.desktop,
+            "reflections" => visibility.reflections,
+            "inGame" => visibility.in_game,
+            "inMenu" => visibility.in_menu,
+            "inVR" => visibility.in_vr,
+            _ => visibility.in_fpfc,
+        };
+        if toggle(ui, y, x, w, label, on, &id(flag), "") {
+            actions.push(write(&|v| {
+                let slot = match flag {
+                    "hmd" => &mut v.hmd,
+                    "desktop" => &mut v.desktop,
+                    "reflections" => &mut v.reflections,
+                    "inGame" => &mut v.in_game,
+                    "inMenu" => &mut v.in_menu,
+                    "inVR" => &mut v.in_vr,
+                    _ => &mut v.in_fpfc,
+                };
+                *slot = !on;
+            }));
+        }
+    }
+}
+
 impl ReeUi {
     #[allow(clippy::too_many_arguments)]
     pub(super) fn settings(
@@ -72,42 +156,6 @@ impl ReeUi {
                 f(g);
             }
             Action::Ree(ReeAction::Mine(next))
-        };
-        let sel_w = (w * 0.5).min(220.0);
-        let select_row = |ui: &egui::Ui,
-                          open: &mut Option<String>,
-                          y: &mut f32,
-                          label: &str,
-                          tip: &str,
-                          id: &str,
-                          options: &[String],
-                          current: usize|
-         -> Option<usize> {
-            let r = Rect::from_min_size(pos2(x, *y), vec2(w, 32.0));
-            widgets::row(ui, r, label);
-            if !tip.is_empty() {
-                let _ = ui
-                    .interact(
-                        Rect::from_min_size(r.min, vec2(w - sel_w - 14.0, 32.0)),
-                        Id::unique(("ree-row-tip", id)),
-                        Sense::hover(),
-                    )
-                    .on_hover_text(tip);
-            }
-            let sr = Rect::from_min_size(
-                pos2(r.right() - 10.0 - sel_w, r.center().y - 13.0),
-                vec2(sel_w, 26.0),
-            );
-            *y += 34.0;
-            dropdown(
-                open,
-                ui,
-                sr,
-                &format!("ree:{id}"),
-                options,
-                Some(current),
-                true,
-            )
         };
         let sub = |ui: &egui::Ui, y: &mut f32, t: &str| {
             *y += 4.0;
@@ -152,6 +200,8 @@ impl ReeUi {
                 ui,
                 open,
                 y,
+                x,
+                w,
                 "File",
                 "Which of the preset's files this group uses.",
                 &id("file"),
@@ -168,6 +218,8 @@ impl ReeUi {
             ui,
             open,
             y,
+            x,
+            w,
             "Color mode",
             "Original keeps the preset's colors; Notes color takes the notes' colors.",
             &id("type"),
@@ -204,6 +256,8 @@ impl ReeUi {
                 ui,
                 open,
                 y,
+                x,
+                w,
                 "Color from",
                 "Which hand's notes color the group takes.",
                 &id("source"),
@@ -224,68 +278,18 @@ impl ReeUi {
             actions.push(write(&|g| g.ignore_smoothing = on));
         }
         sub(ui, y, "Visibility");
-        let modes = vec!["Simple".to_owned(), "Advanced".to_owned()];
-        if let Some(k) = select_row(
+        visibility_rows(
             ui,
             open,
             y,
-            "Mode",
+            x,
+            w,
+            &g.visibility,
             "Simple: where the group shows; Advanced: the one Unity layer it is drawn on.",
-            &id("mode"),
-            &modes,
-            g.visibility.mode as usize,
-        ) {
-            actions.push(write(&|g| g.visibility.mode = k as u8));
-        }
-        if g.visibility.mode == VISIBILITY_ADVANCED {
-            let layers: Vec<String> = std::iter::once("Saber (default)".to_owned())
-                .chain(LAYERS.iter().enumerate().map(|(n, l)| format!("{n} {l}")))
-                .collect();
-            let cur = g.visibility.layer_override.map_or(0, |l| l as usize + 1);
-            if let Some(k) = select_row(
-                ui,
-                open,
-                y,
-                "Layer",
-                "The layer the group is drawn on.",
-                &id("layer"),
-                &layers,
-                cur,
-            ) {
-                actions.push(write(&|g| {
-                    g.visibility.layer_override = if k == 0 { None } else { Some((k - 1) as u8) }
-                }));
-            }
-        }
-        for (flag, label) in rs::VISIBILITY_FLAGS {
-            if g.visibility.mode == VISIBILITY_ADVANCED && SIMPLE_MODE_LAYER_FLAGS.contains(&flag) {
-                continue;
-            }
-            let on = match flag {
-                "hmd" => g.visibility.hmd,
-                "desktop" => g.visibility.desktop,
-                "reflections" => g.visibility.reflections,
-                "inGame" => g.visibility.in_game,
-                "inMenu" => g.visibility.in_menu,
-                "inVR" => g.visibility.in_vr,
-                _ => g.visibility.in_fpfc,
-            };
-            if toggle(ui, y, x, w, label, on, &id(flag), "") {
-                actions.push(write(&|g| {
-                    let v = &mut g.visibility;
-                    let slot = match flag {
-                        "hmd" => &mut v.hmd,
-                        "desktop" => &mut v.desktop,
-                        "reflections" => &mut v.reflections,
-                        "inGame" => &mut v.in_game,
-                        "inMenu" => &mut v.in_menu,
-                        "inVR" => &mut v.in_vr,
-                        _ => &mut v.in_fpfc,
-                    };
-                    *slot = !on;
-                }));
-            }
-        }
+            &id,
+            &|edit| write(&|g| edit(&mut g.visibility)),
+            actions,
+        );
         *y += 4.0;
         let (r, reset) = button(
             ui,

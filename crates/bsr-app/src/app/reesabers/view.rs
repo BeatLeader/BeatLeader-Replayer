@@ -27,6 +27,8 @@ pub enum ReeAction {
     },
     Browse(Scope, BrowseQuery),
     CopyLink,
+    /// A local preset from the URL typed.
+    LoadLocalUrl(String),
     SaveProfile,
     LoadProfile,
     RemoveProfile,
@@ -50,6 +52,8 @@ pub struct RecordView {
     pub files: Vec<FileView>,
     /// The cover's URL and bytes once in.
     pub cover: Cover,
+    /// A local preset's origin ("on this device", "from example.com") and whether it's a URL's.
+    pub local: Option<(String, bool)>,
 }
 
 #[derive(Clone, Debug)]
@@ -82,6 +86,12 @@ pub struct ReeView {
     pub scopes: [ScopeView; 2],
     pub message: Option<(String, bool)>,
     pub profile: super::ProfileView,
+    /// Why the profile save and the link wait.
+    pub local_notice: Option<String>,
+    /// What the last local load said, whether one is on its way, how many were added this run.
+    pub local_message: Option<(String, bool)>,
+    pub local_loading: bool,
+    pub local_added: u64,
 }
 
 impl ReeView {
@@ -150,6 +160,14 @@ impl App {
             author: text_of(record.get("author")),
             files: files_of(record),
             cover,
+            local: rs::local_origin(record).map(|origin| {
+                let link = record
+                    .get("files")
+                    .and_then(Json::as_array)
+                    .and_then(|files| files.first())
+                    .is_some_and(|file| file.get("link").is_some());
+                (origin, link)
+            }),
         }
     }
 
@@ -219,6 +237,8 @@ impl App {
         let player_line = rs::player_line(player, game_view, source, r.link.as_ref(), &r.records);
         let mine_note = rs::mine_note(&effective.shown(), &mine, r.link.as_ref())
             .map(|note| (note.text, note.show_mine));
+        let local_notice = self.reesabers_local_notice();
+        let r = &self.reesabers;
         let records = r
             .records
             .iter()
@@ -241,6 +261,10 @@ impl App {
             scopes,
             message: r.message.clone(),
             profile,
+            local_notice,
+            local_message: r.local_message.clone(),
+            local_loading: r.local_load.is_some(),
+            local_added: r.local_added,
         });
         self.reesabers.view = Some((self.reesabers.serial, view.clone()));
         Some(view)

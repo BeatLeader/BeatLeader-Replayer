@@ -294,7 +294,8 @@ impl Ui {
         {
             actions.push(Action::Fullscreen);
         }
-        if !row.narrow520
+        // the preview's player camera stays reachable through the Camera tab and Shift+F
+        if !view.preview
             && self
                 .right_button(
                     ui,

@@ -16,6 +16,105 @@ Read docs/Plan.md first. Keep this file current: it is the state that survives a
   layers true, effective as the page layer; `set_switches` calls gained the 4th argument (true in game-page runs). The
   edit is purely additive (verified by stripping it back to the old bytes). Panel test: 73 switch rows.
 
+## Safari 26 WGSL literals, buffers without mapping, one crash box (2026-12-10, lane sm)
+
+- **Safari 26 literals** (iPad, Safari 26.6.3): `bsr_vivify::shader::literals` holds the rule the iPad gave: an `f` (or
+  unsuffixed) literal is rejected when it is digits only above i64::MAX or its f64 rounding is above f32::MAX
+  (`3.4028235e38f`). `f32_literal` writes the shortest form, or the exact value's exponent form
+  (`3.4028234663852886e38f`) where the shortest one rounds above. The DXBC emitter's f32 immediates go through it;
+  the GLSL path's naga output is rewritten by `rewrite_rejected`.
+  - Corpus (`tests/literals.rs`, ignored, BSR_VIVIFY_BUNDLES): every pack program in both modes, 5248 modules,
+    0 rejected (before: 4d66f's Unlit_BlackHole in the glsl mode, `340282350000000000000000000000000000000f` twice).
+    `corpus_translates` checks the same on 26069 DXBC programs (its 638 failures are the old ones).
+  - iPad, BlackHole's module before / after: "176:27 Expected one of '(', a literal, or an identifier" and an
+    invalid pipeline / no messages, createRenderPipelineAsync resolves.
+  - Every other WGSL source the page reaches: the engine's .wgsl files, the page bundle, the WGSL strings in
+    bsr_web / bsr_vivify_web, and 27 box captures of the page (536 distinct modules): 21 replays over the OST and DLC
+    envs, ReeSabers, Vivify 512ea / 43999 / 43a4b and 43a4a (`?id=43a4a`: its replay answers 401), on WebKit's
+    path (`bundles=0`, default limits, the iPad's features). None rejected. The env / objects packs and the
+    GameData repo hold no WGSL.
+  - iPad sweep of the captures (own device in the replayx tab, the page's order: layouts, createShaderModule +
+    getCompilationInfo, create*PipelineAsync): 536 modules without a message, 864 pipelines (843 render,
+    21 compute) all resolved, no lost device. A first, batched try with a replay loaded in the tab stalled in its
+    4th module batch for 15 min; the page's own device was then lost ("destroyed") and requestAdapter answered
+    null in that document.
+- **No buffer mapped at creation**: `gpu::create_buffer_init` = create_buffer + queue.write_buffer, at every site the
+  page reaches (env, post, objects, Vivify, cinema; the queue threaded through). WebKit's GPU process answers an
+  empty range for a mapping it can't back: wgpu's glue then throws "RangeError: Length out of range of buffer".
+  - Seen on the deployed page on the iPad after three replays in one tab (web process ~4.1 GB): "The player did not
+    start. RangeError: Length out of range of buffer" at net-*.js (the wasm glue).
+  - Chrome on the box with getMappedRange answering an empty ArrayBuffer: the base build dies at start ("Invalid
+    typed array length: 3840"); this one plays (bts and Billie Vivify), 0 getMappedRange, 0 mappedAtCreation.
+  - `readback::Readback` (crate level; Vivify and the cinema light): the page script fails a short range.
+    Vivify 43a4b reads back every frame (750 mapAsync reads in 25 s).
+  - Renders: bsr-shot `--vulkan`, 30 pcref pairs, 159 of 159 PNGs identical (A/A also 159). Page held frames:
+    The First and ReeSabers equal to a base run; Billie's canvas equal to a base run, the DOM cover thumbnail
+    differs by up to 4 per build (each build equal to itself).
+- **One crash box**: a non-string exception out of a player call (a trap, or a JS exception through the wasm frames)
+  ends the player once: "The player crashed: <original error>" with Reload, the song paused, later calls return
+  undefined; an allocation failure shows its size (`failed_allocation`). Box, a throw injected into one draw and
+  then seeks, pause / play, a resize and a drag: base shows the raw error, keeps the song running and throws
+  "recursive use of an object detected" for each action; this build one box, 0 recursive. Panics were already
+  handled so (unchanged).
+- **iPad memory** (deployed page, Web Inspector's Memory categories: the web content process only, the GPU
+  process is not visible), one tab, one replay after another:
+  - The First replay (33588707): wasm 100 MB; the process 1224 -> 1672 MB in 15 s, then up ~1.7 MB/s with the
+    scene paused. At 88 s the page's device was lost ("destroyed"), the process at 1.8 GB.
+  - Vivify 43a4a (35614702): wasm 147 MB; 2106 -> 2582 MB in 15 s, then 2.9-4.5 MB/s; a non-critical memory
+    pressure event took 330 MB back; 3197 MB after 211 s.
+  - ReeSabers (35116810, preset 31): wasm 392 MB (85 on the box's Chrome); 3196 -> 4393 MB at 3 s, then 3.9-4.15 GB.
+  - The First again: a pressure event (4106 -> 3494 MB) and "The player did not start. RangeError: Length out of
+    range of buffer". A reload started it; on the start page the process still held 2.3 GB (JS 1.4 GB, wasm 50 MB):
+    earlier documents' memory stays (the back-forward cache or the inspector: not known).
+
+## ReeSabers blur across a skip, local presets, copy from the other hand, effect preferences, phone POV (2026-12-10, lane lp)
+
+- **Blur sabers across an outro skip** (user report: score 33348247, Sulfide E+, game 1.40.4, one frame gap
+  342.087 -> 350.326 s):
+  - Cause: `ObjectRenderer::ext_history` spaced `FrameInput::history`'s 8 samples back from now as the recorded frames
+    lie back from the anchor (the first frame at or after now). Inside the gap the anchor is 350.326, so the samples
+    went 8.24 s back, to poses up to 98.5 cm from the hand; the module's BlurMotion swept across them.
+  - The game: the frame after the skip has the previous real frame's pose. BL's replayer (VirtualPlayer) interpolates
+    by song time and ReeSabers there reads Unity's previous frames. Neither blurs across the skip.
+  - Fix (bsr-engine ext/frames.rs `history_times`): a recorded step over MAX_STEP is a skip, not a frame; it is spaced
+    as the step beside it. Without such a step the formula is the old one. Seeks (the page's skips included) were
+    already seeks; pauses are repeats.
+  - Numbers: over the BSOR the farthest history sample is 85.4 / 73.9 / 85.7 / 98.5 / 8.1 cm from the hand at
+    342.2 / 343 / 345 / 348 / 350.2 s before, 0.0 cm after; 341.5 and 350.5 are unchanged.
+  - Box shots (Chrome, `&reesaber=30`): the deployed page and a no-fix build show the wide arcs at 343 / 345 / 348; the
+    fix shows the thin sabers. No-fix vs fix, pixels off by more than 24 levels: 2.6 / 2.8 / 3.4 % at 343 / 345 / 348,
+    0.5 % at 350.2, 0.00 % at 341.9 and 350.6.
+- **Local presets** (bsr-shell-reesabers local.rs; the page and the app):
+  - A .reesaber or .json file, or a URL, loads into the viewer's own setup under a negative id (CRC-32 and length of
+    the bytes, or of the URL). The kind is PresetArchive.PeekHeader's root type, as the mod reads it.
+  - The page keeps the records and a file's bytes in IndexedDB; the app keeps the records in state.json
+    (`bsr.reesabersLocal`) and a file's bytes beside the settings (reesabers-local/<n>.bin). A URL preset is fetched
+    again. Nothing is kept with --no-save. A preset no list holds any more is forgotten.
+  - URL failures say why: a status, unreachable or CORS-blocked (the page), not http(s).
+  - The profile save and the link are refused while the setup has local presets: both buttons disabled with the
+    notice naming them, the notice above the profile box, and a refusal in the save and copy paths.
+- **Copy from the other hand** next to Add (the mod's CopyHandOnClick): the other hand's groups replace this hand's,
+  settings as they are (NotesColor SameHand stays SameHand, as in the mod). Disabled while the other hand is empty;
+  the mod's question when this hand has groups (the page's confirm, the app's inline Replace / Cancel).
+- **Effect preferences** (`setup.preferences.effects`): the seven VanillaEffects per category with the mod's modes
+  (Auto / Show / Hide / Custom, Custom with the visibility rows), stored with the setup, sent as Message::Preferences
+  and in the profile PUT. Cut Sparks and Explosion are drawn; the other five carry a "not drawn" badge and are kept
+  and saved.
+- **First-person button on phones**: the page's bar keeps it at <= 520 px (the map preview still hides it), the app
+  shows it at every width except in the preview. Box, Chrome emulation (mobile, DPR 3) at 320x568, 360x740,
+  390x844, 430x932 and 844x390: one line, nothing past the viewport, no overlap in the replay bar. The app (box,
+  `--ui-rects`, 320 / 360 / 390 / 430 pt portrait and 844 pt landscape): the same. Below a phone's width (a desktop
+  window under about 250 pt) the effects button reaches the time text, and under 218 pt the play button.
+  - Not ours: the map preview's bar overlaps at 320 / 360 / 430 px (previewChip and mapLeaderboard over effectsToggle
+    and settingsButton, up to 21.5 px); the deployed page has the same overlaps.
+- **App box runs** (`--ui-script`, `--dialog-proof` answering the preset dialog): a file local loads on both sabers
+  ("on this device"), Copy link and Save wait with the amber notice, and a fresh launch on the same settings draws it
+  again from reesabers-local/<n>.bin. The URL field and Copy from the other hand weren't clicked there (no click
+  injection on Windows); the shared logic behind them is under test.
+- **Tests**: bsr-shell-reesabers (tests/local_presets.rs), bsr-engine `history_spaces_a_skip_as_one_frame`,
+  tools/reesabers-tests.mjs (the binding: 111 passed), site npm test, svelte-check, and box probes of the page
+  (uiprobe.cjs, barprobe.cjs) and the app.
+
 ## Bomb DebrisPS, cut sparkles from the level's start, debris offset (2026-12-10, lane bx)
 
 - **Captures**: bx-gp1-20261210-011432 and bx-gp2-20261210-012616 (Ground Pound, replay 34387949, CrabRave).

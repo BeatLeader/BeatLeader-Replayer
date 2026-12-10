@@ -4,6 +4,7 @@
 //! it says so in those tabs. Uploaded custom models draw instead of their categories' lists.
 
 mod actions;
+mod local;
 mod module;
 mod portal;
 mod profile;
@@ -126,6 +127,11 @@ pub(super) struct ReeSabersState {
     serial: u64,
     view: Option<(u64, Arc<ReeView>)>,
     profile: profile::Profile,
+    local_load: Option<(u64, local::LocalLoad)>,
+    /// What the last local load said.
+    local_message: Option<(String, bool)>,
+    /// Local presets added this run.
+    local_added: u64,
 }
 
 impl App {
@@ -148,6 +154,7 @@ impl App {
         for scope in Scope::ALL {
             self.reesabers.browsers[scope.index()].browse = BrowseQuery::new(scope);
         }
+        self.reesabers_restore_local();
         let (setup, saber) = (self.opts.reesetup.clone(), self.opts.reesaber.clone());
         self.reesabers_link(setup.as_deref(), saber.as_deref());
         self.event(

@@ -43,6 +43,7 @@ mod tests;
 mod uniforms;
 pub mod video;
 
+use crate::readback::Readback;
 pub use anim::ANIM_COLOR_AB;
 use anim::{euler, euler_of};
 pub use audio_link::audio_link_theme;
@@ -70,7 +71,7 @@ use pipelines::{
     state_key, Background, PipeKey, PipelineEvents, TargetKind, BEFORE_START, STATE_KEY,
 };
 use probes::{GpuProbe, PROBE_DEPTH};
-use readback::{half_le, read_texels, Readback};
+use readback::{half_le, read_texels};
 use render_textures::NamedTexture;
 use reports::clock_ms;
 use resources::{

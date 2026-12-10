@@ -3,21 +3,50 @@
 export type Source = "player" | "mine" | "none";
 export type Origin = "link" | "player" | "mine";
 
+export type Visibility = {
+  mode: number;
+  layerOverride: number | null;
+} & Record<string, boolean | number | null>;
+
 export interface Group {
   presetId: number;
   fileId: number;
   colorSettings: Record<string, number>;
   tweaks: Record<string, number>;
   ignoreSmoothing: boolean;
-  visibility: { mode: number; layerOverride: number | null } & Record<
-    string,
-    boolean | number | null
-  >;
+  visibility: Visibility;
+}
+
+// a base game effect's VanillaVisibilityMode (EFFECT_MODES index) and Custom's visibility
+export interface EffectSetting {
+  mode: number;
+  visibility: Visibility;
+}
+
+// BeatLeader's setup.preferences
+export interface Preferences {
+  effects: Record<string, EffectSetting>;
 }
 
 export interface Setup {
   version: number;
   equipped: Record<string, Group[]>;
+  preferences?: Preferences;
+}
+
+export interface Effect {
+  key: string;
+  name: string;
+  description: string;
+  category: string;
+  drawn: boolean;
+}
+
+export interface CopyHand {
+  label: string;
+  title: string;
+  question: string | null;
+  enabled: boolean;
 }
 
 export interface PresetFile {
@@ -183,6 +212,38 @@ export interface SetupModule {
   LINK_COPIED: string;
   SORTS: [string, string][];
   FILE_CACHE: number;
+  EFFECTS: Effect[];
+  EFFECT_MODES: [string, string][];
+  EFFECTS_NOT_DRAWN: string;
+  LOCAL_HINT: string;
+  LOCAL_URL_INVALID: string;
+  MAX_LOCAL_BYTES: number;
+  readLocal(
+    bytes: Uint8Array,
+    fileName: string,
+    url: string | null,
+  ):
+    | { record: PresetRecord; error?: undefined }
+    | { error: string; record?: undefined };
+  localRecordOf(record: unknown): PresetRecord | null;
+  localOrigin(record: PresetRecord): string | null;
+  addLocal(
+    setup: Setup,
+    record: PresetRecord,
+    source: Source,
+    link: Link | null,
+  ): Added | { error: string };
+  localUrl(
+    text: string,
+  ): { url: string; error?: undefined } | { error: string; url?: undefined };
+  urlFileName(url: string): string;
+  localUrlError(url: string, status: number | null, tooBig?: boolean): string;
+  localMissing(record: PresetRecord | null | undefined): string;
+  localNotKept(record: PresetRecord): string;
+  localNotice(setup: Setup, presets: Map<number, PresetRecord>): string | null;
+  localIds(setup: unknown): number[];
+  copyOtherHand(setup: Setup, key: string): { setup?: Setup };
+  copyHand(setup: Setup, key: string): CopyHand | null;
   listOf(key: string): SetupList | null;
   categoryOf(id: string): Category | null;
   categoryOfRoot(rootType: unknown): Category | null;

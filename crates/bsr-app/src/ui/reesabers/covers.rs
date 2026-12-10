@@ -49,7 +49,7 @@ impl ReeUi {
         icons: &mut Icons,
         r: Rect,
         corners: egui::CornerRadius,
-        wand: f32,
+        (placeholder, size): (Icon, f32),
         cover: Option<&(String, Option<std::sync::Arc<Vec<u8>>>)>,
     ) {
         let tex = cover
@@ -67,8 +67,8 @@ impl ReeUi {
                     .rect_filled(r, corners, rgba(255, 255, 255, 0.06));
                 icons.paint(
                     ui,
-                    Icon::WandSparkles,
-                    Rect::from_center_size(r.center(), vec2(wand, wand)),
+                    placeholder,
+                    Rect::from_center_size(r.center(), vec2(size, size)),
                     style::FAINT,
                 );
             }

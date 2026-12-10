@@ -4526,9 +4526,6 @@ html.motion-soft #details .chip:focus-within > .card > .cardInner {
     width: 38px;
     height: 38px;
   }
-  #barRight .povswitch {
-    display: none;
-  }
   #songTime {
     font-size: 12px;
     margin: 0 2px !important;
@@ -7756,6 +7753,23 @@ html.liveMenu .lcMarks {
 .rsListHead .linkButton:disabled {
   opacity: 0.4;
   cursor: default;
+}
+.rsListButtons {
+  display: inline-flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 2px;
+  min-width: 0;
+}
+.rsEffects .row {
+  padding-left: 18px;
+}
+.rsLocal .rsBar .settingButton {
+  flex: none;
+}
+.hint.rsLocalNotice {
+  margin-top: 8px;
+  color: #ffc46b;
 }
 .hint.rsEmpty {
   margin: 0 10px 4px 18px;

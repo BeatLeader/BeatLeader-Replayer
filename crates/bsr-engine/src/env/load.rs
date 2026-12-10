@@ -105,12 +105,14 @@ impl EnvScene {
         }
         let vertex_buffer = crate::shared_assets::buffer(
             device,
+            queue,
             "env vertices",
             &vertices,
             wgpu::BufferUsages::VERTEX,
         );
         let index_buffer = crate::shared_assets::buffer(
             device,
+            queue,
             "env indices",
             &indices,
             wgpu::BufferUsages::INDEX,
@@ -491,7 +493,7 @@ impl EnvScene {
                         }
                     })
                     .collect();
-                let group = env.make_group(device, &m.name, &fm.params, &textures);
+                let group = env.make_group(device, queue, &m.name, &fm.params, &textures);
                 MaterialRes {
                     fm,
                     family,
@@ -532,7 +534,7 @@ impl EnvScene {
             RenderState::additive(wgpu::BlendOperation::Max),
             PassKind::Prepass,
         );
-        env.build(device, &[], None);
+        env.build(device, queue, &[], None);
         let world0: Vec<Mat4> = (0..env.nodes.len())
             .map(|n| env.world_of(0, n as u32).unwrap_or(Mat4::IDENTITY))
             .collect();

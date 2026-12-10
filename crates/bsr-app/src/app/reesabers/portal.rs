@@ -45,6 +45,12 @@ impl App {
         {
             return;
         }
+        if rs::is_local(id) {
+            if !r.failed.iter().any(|(k, _)| *k == id) {
+                r.failed.push((id, rs::local_missing(None)));
+            }
+            return;
+        }
         r.failed.retain(|(k, _)| *k != id);
         let url = format!("{}/reepreset/{}/viewer", r.api, js_number(id));
         let request = self.net.get(&url, Cache::Mutable, false);
@@ -129,6 +135,10 @@ impl App {
         }
         r.file_failed.retain(|(k, _)| *k != id);
         let link = text_of(file.get("link"));
+        if self.reesabers_want_local_file(id, &link) {
+            return;
+        }
+        let r = &mut self.reesabers;
         let test = r
             .test_host
             .as_ref()
@@ -143,6 +153,9 @@ impl App {
     }
 
     pub(in crate::app) fn reesabers_reply(&mut self, reply: &Reply) -> bool {
+        if self.reesabers_local_reply(reply) {
+            return true;
+        }
         if let Some(k) = self
             .reesabers
             .record_requests
@@ -226,6 +239,9 @@ impl App {
     }
 
     fn reesabers_file_reply(&mut self, id: f64, reply: &Reply) {
+        if rs::is_local(id) {
+            return self.reesabers_local_file_reply(id, reply);
+        }
         match &reply.result {
             Ok(bytes) => self.reesabers.files.push((id, Arc::new(bytes.clone()))),
             Err(f) => {

@@ -170,13 +170,18 @@ impl EnvScene {
     }
 
     /// Rebuilds the draw buffers (the renderer must rebuild its frame bind groups).
-    pub fn bind_rig(&mut self, device: &wgpu::Device, rig: &bsr_game::LightRig) {
+    pub fn bind_rig(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        rig: &bsr_game::LightRig,
+    ) {
         let clones: Vec<(u32, Option<u32>, u32)> = rig
             .instances
             .iter()
             .map(|r| (r.template, r.parent, r.parent_instance))
             .collect();
-        self.build(device, &clones, Some(rig));
+        self.build(device, queue, &clones, Some(rig));
         self.bind_legacy_animations(rig);
         let at = |r: &bsr_game::NodeRef| -> Option<(u32, u32)> {
             let inst = self.instances.get(r.instance as usize)?;
@@ -515,6 +520,7 @@ impl EnvScene {
                         textures[slot] = Some(t);
                         groups.push(Some(self.make_group(
                             device,
+                            queue,
                             "texswitch",
                             &params,
                             &textures,

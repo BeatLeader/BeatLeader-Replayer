@@ -116,7 +116,7 @@ impl VivifyRenderer {
     }
 
     /// Vivify prewarms its pools.
-    pub(in crate::vivify) fn prewarm_pools(&mut self, device: &wgpu::Device) {
+    pub(in crate::vivify) fn prewarm_pools(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         let Some(skins) = self.skins.clone() else {
             return;
         };
@@ -153,13 +153,14 @@ impl VivifyRenderer {
         trails.sort();
         trails.dedup();
         for (hand, slot, material, granularity) in trails {
-            self.trail_slot(device, hand, slot, material, granularity);
+            self.trail_slot(device, queue, hand, slot, material, granularity);
         }
     }
 
     fn trail_slot(
         &mut self,
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         hand: usize,
         slot: usize,
         material: usize,
@@ -178,11 +179,15 @@ impl VivifyRenderer {
             mapped_at_creation: false,
         });
         let indices = bsr_game::objects::saber_trail::trail_indices_for(rows);
-        let ib = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("vivify saber trail"),
-            contents: bytemuck::cast_slice(&indices),
-            usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::STORAGE,
-        });
+        let ib = crate::gpu::create_buffer_init(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("vivify saber trail"),
+                contents: bytemuck::cast_slice(&indices),
+                usage: wgpu::BufferUsages::INDEX | wgpu::BufferUsages::STORAGE,
+            },
+        );
         self.meshes.push(GpuMesh {
             vertex_buffer: vb,
             index_buffer: ib,
@@ -268,7 +273,8 @@ impl VivifyRenderer {
         active: &mut Vec<bool>,
     ) {
         for tr in trails {
-            let (ii, mesh) = self.trail_slot(device, tr.hand, tr.slot, tr.material, tr.granularity);
+            let (ii, mesh) =
+                self.trail_slot(device, queue, tr.hand, tr.slot, tr.material, tr.granularity);
             active.resize(self.instances.len(), false);
             let mut v = vec![0f32; tr.rows.len() * 46];
             for (k, r) in tr.rows.iter().enumerate() {

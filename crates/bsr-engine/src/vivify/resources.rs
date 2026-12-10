@@ -110,6 +110,7 @@ pub(super) fn texture_1x1(
 
 pub(super) fn upload_mesh(
     device: &wgpu::Device,
+    queue: &wgpu::Queue,
     vertices: &[u8],
     indices: &[u8],
     submeshes: Vec<(u32, u32, i32)>,
@@ -137,12 +138,14 @@ pub(super) fn upload_mesh(
     GpuMesh {
         vertex_buffer: crate::shared_assets::buffer(
             device,
+            queue,
             "vivify vertices",
             &v,
             wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::STORAGE,
         ),
         index_buffer: crate::shared_assets::buffer(
             device,
+            queue,
             "vivify indices",
             &i,
             wgpu::BufferUsages::INDEX | wgpu::BufferUsages::STORAGE,
@@ -153,11 +156,16 @@ pub(super) fn upload_mesh(
     }
 }
 
-pub(super) fn builtin_mesh(device: &wgpu::Device, path_id: i64) -> Option<GpuMesh> {
+pub(super) fn builtin_mesh(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    path_id: i64,
+) -> Option<GpuMesh> {
     let (vb, ib) = builtin_mesh_data(path_id)?;
     let count = ib.len() as u32;
     Some(upload_mesh(
         device,
+        queue,
         bytemuck::cast_slice(&vb),
         bytemuck::cast_slice(&ib),
         vec![(0, count, 0)],

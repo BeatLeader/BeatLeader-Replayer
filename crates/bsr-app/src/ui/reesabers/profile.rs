@@ -1,5 +1,5 @@
 use bsr_shell_reesabers::{self as rs, ProfileLoad};
-use egui::pos2;
+use egui::{pos2, Id, Sense};
 
 use super::controls::button;
 use crate::app::account::AccountAction;
@@ -18,6 +18,7 @@ pub(super) fn profile_box(
     x: f32,
     w: f32,
     profile: &ProfileView,
+    local_notice: Option<&str>,
     actions: &mut Vec<Action>,
 ) {
     let supporter = match profile.user {
@@ -55,7 +56,7 @@ pub(super) fn profile_box(
             Icon::FileExport,
             "Save to my profile",
             "saveProfile",
-            supporter,
+            supporter && local_notice.is_none(),
             ReeAction::SaveProfile,
         ),
         (
@@ -76,6 +77,16 @@ pub(super) fn profile_box(
     let mut bx = x;
     for (icon, label, id, enabled, action) in buttons {
         let (rect, clicked) = button(ui, icons, bx, *y, Some(icon), label, id, enabled);
+        if id == "saveProfile" {
+            let tip = match local_notice {
+                _ if !supporter => "For supporters.",
+                Some(notice) => notice,
+                None => "Save your setup to your BeatLeader profile.",
+            };
+            let _ = ui
+                .interact(rect, Id::unique("ree-save-profile-tip"), Sense::hover())
+                .on_hover_text(tip);
+        }
         if clicked {
             actions.push(Action::Ree(action));
         }

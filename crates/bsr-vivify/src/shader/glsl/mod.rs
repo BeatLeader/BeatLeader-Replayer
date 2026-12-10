@@ -191,9 +191,11 @@ fn to_wgsl(src: &str, stage: naga::ShaderStage) -> Result<(String, naga::Module)
     )
     .validate(&module)
     .map_err(|e| e.emit_to_string(src))?;
-    let mut wgsl =
-        naga::back::wgsl::write_string(&module, &info, naga::back::wgsl::WriterFlags::empty())
-            .map_err(|e| format!("wgsl out: {e}"))?;
+    // naga writes an f32 as `{value}f`, digits only from 1e16 up
+    let mut wgsl = crate::shader::literals::rewrite_rejected(
+        &naga::back::wgsl::write_string(&module, &info, naga::back::wgsl::WriterFlags::empty())
+            .map_err(|e| format!("wgsl out: {e}"))?,
+    );
     if stage == naga::ShaderStage::Fragment {
         // GLSL samples textures under divergent branches freely; WGSL's uniformity analysis rejects
         // that

@@ -67,7 +67,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Options, String> {
         still: false,
         swing: false,
     };
-    let mut substeps = None;
+    let (mut substeps, mut margin) = (None, None);
     let mut it = args.iter().skip(1);
     while let Some(name) = it.next() {
         match name.as_str() {
@@ -125,7 +125,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Options, String> {
             "--supersample" => o.supersample = num(name, v)?,
             "--elevation" => o.elevation = Some(num(name, v)?),
             "--fov" => o.fov = num(name, v)?,
-            "--margin" => o.margin = num(name, v)?,
+            "--margin" => margin = Some(num(name, v)?),
             "--zoom" => o.zoom = num(name, v)?,
             _ => return Err(format!("unknown argument {name}")),
         }
@@ -136,6 +136,7 @@ pub(crate) fn parse(args: &[String]) -> Result<Options, String> {
     } else {
         3
     });
+    o.margin = margin.unwrap_or(if o.swing { 0.05 } else { 0.08 });
     let out_optional = o.swing && o.png_dir.is_some();
     for (name, p) in [
         ("--module", &o.module),

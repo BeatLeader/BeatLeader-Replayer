@@ -91,33 +91,32 @@ impl EnvScene {
     pub(super) fn make_group(
         &mut self,
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         label: &str,
         params: &[u8],
         textures: &[Option<u32>],
     ) -> u32 {
-        self.make_group_ubo(device, label, params, textures, false)
+        self.make_group_ubo(device, queue, label, params, textures)
             .0
     }
 
-    /// `writable`: MaterialColorAnimator rewrites it.
     pub(super) fn make_group_ubo(
         &mut self,
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         label: &str,
         params: &[u8],
         textures: &[Option<u32>],
-        writable: bool,
     ) -> (u32, wgpu::Buffer) {
-        let usage = if writable {
-            wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST
-        } else {
-            wgpu::BufferUsages::UNIFORM
-        };
-        let ubo = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("material params"),
-            contents: &param_block(params),
-            usage,
-        });
+        let ubo = crate::gpu::create_buffer_init(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("material params"),
+                contents: &param_block(params),
+                usage: wgpu::BufferUsages::UNIFORM,
+            },
+        );
         let mut slot_views: Vec<(wgpu::TextureView, wgpu::Sampler)> = Vec::new();
         for s in 0..TEXTURE_SLOTS as usize {
             slot_views.push(match textures.get(s).copied().flatten() {
@@ -157,7 +156,7 @@ impl EnvScene {
 
     /// Off: the families whose programs differ resolve from material::main_effect_off's entry; read
     /// by the next build.
-    pub fn set_main_effect(&mut self, device: &wgpu::Device, on: bool) {
+    pub fn set_main_effect(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, on: bool) {
         if self.main_effect_materials == on {
             return;
         }
@@ -189,8 +188,13 @@ impl EnvScene {
             };
             let mut res = res;
             if let Some(fm) = fm.filter(|fm| fm.slots == res.fm.slots) {
-                res.group =
-                    self.make_group(device, "material (main effect)", &fm.params, &res.textures);
+                res.group = self.make_group(
+                    device,
+                    queue,
+                    "material (main effect)",
+                    &fm.params,
+                    &res.textures,
+                );
                 res.fm = fm;
             }
             self.materials[mi] = Some(res);
@@ -214,7 +218,7 @@ impl EnvScene {
             let mut params = res.fm.params.clone();
             params.extend_from_slice(bytemuck::bytes_of(&d.params));
             let (state, textures) = (res.fm.state, res.textures.clone());
-            d.group = self.make_group(device, "particles (main effect)", &params, &textures);
+            d.group = self.make_group(device, queue, "particles (main effect)", &params, &textures);
             d.defines = defines;
             d.state = state;
             self.pipeline_id(Family::CustomParticles, &d.defines, d.state, PassKind::Main);
@@ -262,15 +266,20 @@ impl EnvScene {
     pub(super) fn make_group_raw(
         &mut self,
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         label: &str,
         params: &[u8],
         tex: Option<u32>,
     ) -> u32 {
-        let ubo = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("material params"),
-            contents: &param_block(params),
-            usage: wgpu::BufferUsages::UNIFORM,
-        });
+        let ubo = crate::gpu::create_buffer_init(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("material params"),
+                contents: &param_block(params),
+                usage: wgpu::BufferUsages::UNIFORM,
+            },
+        );
         let (view, sampler) = match tex {
             Some(i) => (
                 self.views[i as usize].clone(),

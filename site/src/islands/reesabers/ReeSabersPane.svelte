@@ -27,6 +27,7 @@
   const source = $derived(ree.source());
   const player = $derived(ree.playerSetup);
   const playerLine = $derived(ree.playerLine());
+  const localNotice = $derived(ree.localNotice());
 
   $effect(() => {
     if (player && player.setup) ree.fetchNames(player.setup);
@@ -105,5 +106,6 @@
   {:else}
     <SetupEditor {ree} {scope} />
   {/if}
+  {#if localNotice}<p class="hint rsLocalNotice">{localNotice}</p>{/if}
   <ProfileBox {ree} />
 </div>

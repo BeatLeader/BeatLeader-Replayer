@@ -15,6 +15,7 @@
   const supporter = $derived(!!user && hasProfileRole(user.role));
   const line = $derived(ree.profileLine(supporter));
   const absent = $derived(!profile || !!profile.none);
+  const notice = $derived(ree.localNotice());
 </script>
 
 {#snippet message()}
@@ -40,10 +41,10 @@
       <button
         type="button"
         class="settingButton primary"
-        disabled={!supporter}
-        title={supporter
-          ? "Save your setup to your BeatLeader profile."
-          : "For supporters."}
+        disabled={!supporter || !!notice}
+        title={!supporter
+          ? "For supporters."
+          : (notice ?? "Save your setup to your BeatLeader profile.")}
         onclick={() => ree.saveProfile()}
       >
         <Icon name="file-export" />Save to my profile

@@ -3,7 +3,7 @@ import {
   mountErrorBox,
   type ErrorContent,
 } from "../../islands/page/page-view.svelte.ts";
-import type { Player } from "../pkg/bsr_web.js";
+import { failed_allocation, type Player } from "../pkg/bsr_web.js";
 import { bsr, currentTime, page, settings, vivifyOff } from "./state.ts";
 
 const host = document.getElementById("error")!;
@@ -41,12 +41,27 @@ export function failPreview(message: string, back: () => void) {
 let crashShown = false;
 export function crashed(): boolean {
   const panic = (globalThis as { __bsrPanic?: string }).__bsrPanic;
-  if (!panic) return false;
+  if (!panic && fault === null) return false;
   if (crashShown) return true;
   crashShown = true;
-  bsr.error = "panic: " + panic;
-  crashBox("The player crashed:", panic);
+  bsr.error = panic ? "panic: " + panic : "crash: " + fault;
+  crashBox("The player crashed:", panic || fault!);
   return true;
+}
+
+// The player's own errors are strings; anything else left a call half done (a trap, or a JS exception thrown through
+// the wasm frames) and the player borrowed.
+let fault: string | null = null;
+function noteFault(error: unknown) {
+  if (fault !== null) return;
+  const allocation = failed_allocation();
+  fault =
+    error instanceof WebAssembly.RuntimeError && allocation > 0
+      ? "memory allocation of " + allocation + " bytes failed"
+      : error instanceof Error
+        ? error.name + ": " + error.message
+        : String(error);
+  console.error("[player] " + fault);
 }
 
 function crashBox(heading: string, message: string) {
@@ -72,14 +87,13 @@ function crashBox(heading: string, message: string) {
   });
 }
 
-window.addEventListener(
-  "error",
-  (e) => e.error instanceof WebAssembly.RuntimeError && crashed(),
-);
-window.addEventListener(
-  "unhandledrejection",
-  (e) => e.reason instanceof WebAssembly.RuntimeError && crashed(),
-);
+function trapped(error: unknown) {
+  if (!(error instanceof WebAssembly.RuntimeError)) return;
+  if (!(globalThis as { __bsrPanic?: string }).__bsrPanic) noteFault(error);
+  crashed();
+}
+window.addEventListener("error", (e) => trapped(e.error));
+window.addEventListener("unhandledrejection", (e) => trapped(e.reason));
 
 // Safari: wgpu's buffers over a lost device throw inside a call, leaving the player borrowed.
 let deviceLost: string | null = null;
@@ -112,7 +126,9 @@ export function deviceLostNow(reason: string) {
 // A panicked call leaves the player borrowed: every later call would throw "recursive use of an object detected".
 export function playerDead(): boolean {
   return (
-    deviceLost !== null || !!(globalThis as { __bsrPanic?: string }).__bsrPanic
+    deviceLost !== null ||
+    fault !== null ||
+    !!(globalThis as { __bsrPanic?: string }).__bsrPanic
   );
 }
 
@@ -121,8 +137,18 @@ export function guardPlayer(player: Player): Player {
     get(target, key) {
       const v = Reflect.get(target, key);
       if (typeof v !== "function") return v;
-      return (...args: unknown[]) =>
-        playerDead() ? undefined : v.apply(target, args);
+      return (...args: unknown[]) => {
+        if (playerDead()) return undefined;
+        try {
+          return v.apply(target, args);
+        } catch (error) {
+          if (typeof error === "string") throw error;
+          if (!(globalThis as { __bsrPanic?: string }).__bsrPanic)
+            noteFault(error);
+          crashed();
+          throw error;
+        }
+      };
     },
   });
 }

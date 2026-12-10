@@ -16,6 +16,7 @@ pub mod objects;
 pub mod overlay;
 pub mod post;
 pub mod preprocess;
+mod readback;
 pub mod renderer;
 pub mod shared_assets;
 pub mod side_views;

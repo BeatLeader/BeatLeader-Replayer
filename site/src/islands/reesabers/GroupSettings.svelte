@@ -4,6 +4,7 @@
   import type { Group, PresetRecord } from "../../app/reesabers/types.ts";
   import type { ReeSabers } from "../../app/reesabers/reesabers.svelte.ts";
   import NumberInput from "./NumberInput.svelte";
+  import VisibilityRows from "./VisibilityRows.svelte";
 
   interface Props {
     ree: ReeSabers;
@@ -15,54 +16,10 @@
   // A group's settings; edits land in the stored setup at once.
   let { ree, listKey, index, preset }: Props = $props();
 
-  // CameraUtils VisibilityLayer (the layers a visibility override can name)
-  const LAYERS = [
-    "Default",
-    "TransparentFX",
-    "Ignore raycast",
-    "Third person",
-    "Water",
-    "UI",
-    "First person",
-    "HMD only",
-    "Note",
-    "Note debris",
-    "Avatar",
-    "Obstacle",
-    "Saber",
-    "Neon light",
-    "Environment",
-    "Grab pass texture",
-    "Cut effect particles",
-    "Screen displacement",
-    "Desktop only",
-    "Non-reflected particles",
-    "Environment physics",
-    "Always visible",
-    "Event",
-    "Desktop only and reflected",
-    "HMD only and reflected",
-    "Fix MR alpha",
-    "Always visible and reflected",
-    "Don't show in external MR camera",
-    "Players place",
-    "Skybox",
-    "MR foreground clip plane",
-    "Reserved",
-  ];
-
   const rs = $derived(ree.rs!);
   const g = $derived(ree.mine().equipped[listKey][index]);
   const files = $derived(rs.filesFor(preset, listKey));
   const colorType = $derived(g.colorSettings.type);
-  // VisibilitySettings: hmd / desktop / reflections pick the layer in Simple mode only
-  const flags = $derived(
-    rs.VISIBILITY_FLAGS.filter(
-      ([k]) =>
-        g.visibility.mode === 0 ||
-        !["hmd", "desktop", "reflections"].includes(k),
-    ),
-  );
   const twoHands = $derived(
     rs.categoryOf(rs.listOf(listKey)!.category)!.lists.length === 2,
   );
@@ -178,49 +135,12 @@
     smoothing,
   )}
   <div class="rsSubhead">Visibility</div>
-  {#snippet visibility()}{@render select(
-      ["Simple", "Advanced"],
-      g.visibility.mode,
-      (v) => write((x) => (x.visibility.mode = v)),
-    )}{/snippet}
-  {@render row(
-    "Mode",
-    "Simple: where the group shows; Advanced: the one Unity layer it is drawn on.",
-    visibility,
-  )}
-  {#if g.visibility.mode === 1}
-    {#snippet layer()}
-      <select
-        class="settingSelect"
-        aria-label="Layer"
-        onchange={(e) => {
-          const value = e.currentTarget.value;
-          write(
-            (x) =>
-              (x.visibility.layerOverride =
-                value === "" ? null : Number(value)),
-          );
-        }}
-      >
-        <option value="" selected={g.visibility.layerOverride === null}>
-          Saber (default)
-        </option>
-        {#each LAYERS as name, n}<option
-            value={String(n)}
-            selected={g.visibility.layerOverride === n}
-          >
-            {`${n} ${name}`}
-          </option>{/each}
-      </select>
-    {/snippet}
-    {@render row("Layer", "The layer the group is drawn on.", layer)}
-  {/if}
-  {#each flags as [key, label]}
-    {#snippet flag()}{@render toggle(!!g.visibility[key], (v) =>
-        write((x) => (x.visibility[key] = v)),
-      )}{/snippet}
-    {@render row(label, "", flag)}
-  {/each}
+  <VisibilityRows
+    {rs}
+    visibility={g.visibility}
+    what="Simple: where the group shows; Advanced: the one Unity layer it is drawn on."
+    edit={(change) => write((x) => change(x.visibility))}
+  />
   <div class="buttonRow">
     <button type="button" class="settingButton" onclick={reset}>
       <Icon name="rotate-right" />Reset settings

@@ -7,5 +7,9 @@ license.workspace = true
 
 [dependencies]
 bsr-shell-core = { path = "../bsr-shell-core" }
+# local presets: an archive's preset.json, and its CRC-32
+bsr-format = { path = "../bsr-format" }
+# a preset URL's file name (MIT OR Apache-2.0)
+percent-encoding = "2.3"
 # ?reesetup= links: base64url, and atob's forgiving decode (MIT OR Apache-2.0)
 base64 = "0.23"

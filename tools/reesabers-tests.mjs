@@ -428,5 +428,25 @@ eq(
 	globalThis.WebAssembly = realWasm;
 }
 
+// local presets, copy from the other hand and the effects through the package (bsr-shell-reesabers tests them; these
+// the values crossing the binding)
+{
+	const read = rs.readLocal(new TextEncoder().encode('{"Version":1}'), 'Mine.json', null);
+	const record = read.record;
+	eq('local preset read', [read.error, record.id < 0, record.name, record.files[0].rootType, record.files[0].id === record.id], [undefined, true, 'Mine', 0, true]);
+	eq('local preset kept and its origin', [rs.localRecordOf(JSON.parse(JSON.stringify(record))).id === record.id, rs.localOrigin(record)], [true, 'on this device']);
+	eq('not a preset', rs.readLocal(new TextEncoder().encode('[1]'), 'x.json', null), {error: "x.json isn't a ReeSabers preset (a .reesaber or .json file)."});
+	const added = rs.addLocal(emptySetup(), record, 'none', null);
+	eq('local preset added', [added.message, added.showMine, rs.localIds(added.setup).length], ['Mine (Mine.json) added to Left saber and Right saber.', true, 1]);
+	eq('the save and the link wait', rs.localNotice(added.setup, new Map([[record.id, record]])), 'Mine is a local preset: remove it to save your setup to your profile or copy a link to it.');
+	eq('nothing waits without one', rs.localNotice(emptySetup(), new Map()), null);
+	eq('url forms', [rs.localUrl(' https://example.com/a b.json ').url, rs.localUrl('ftp://x.org/a').error, rs.urlFileName('https://example.com/a%20b.json')], ['https://example.com/a%20b.json', rs.LOCAL_URL_INVALID, 'a b.json']);
+	eq('url failures', [rs.localUrlError('https://x.org/a', 404), rs.localUrlError('https://x.org/a', null), rs.localUrlError('https://x.org/a', null, true)], ['https://x.org/a didn\'t load: the site answered 404.', "https://x.org/a didn't load: the site can't be reached, or it doesn't let other sites read its files (CORS).", 'https://x.org/a is larger than 64 MiB.']);
+	const left = rs.normalizeSetup({equipped: {leftSabers: [{presetId: 1, fileId: 2, colorSettings: {type: 3, colorSource: 0}}]}});
+	eq('copy from the other hand', [rs.copyHand(left, 'rightSabers'), JSON.stringify(rs.copyOtherHand(left, 'rightSabers').setup.equipped.rightSabers) === JSON.stringify(left.equipped.leftSabers), rs.copyOtherHand(left, 'leftSabers').setup ?? null], [{label: 'Copy from left', title: 'Replace the Right saber groups with copies of the Left saber ones, settings included.', question: null, enabled: true}, true, null]);
+	const effects = rs.normalizeSetup({preferences: {effects: {cutSparks: {mode: 2}}}}).preferences.effects;
+	eq('effects', [rs.EFFECTS.map(e => e.key), effects.cutSparks.mode, effects.burnMarks.mode, rs.EFFECT_MODES.map(([n]) => n)], [['cutSparks', 'arcSparks', 'bombExplosion', 'saberClash', 'wallSparks', 'floorSparks', 'burnMarks'], 2, 0, ['Auto', 'Show', 'Hide', 'Custom']]);
+}
+
 console.log(`${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

@@ -5,6 +5,7 @@ impl EnvScene {
     pub(super) fn build(
         &mut self,
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         clones: &[(u32, Option<u32>, u32)],
         rig: Option<&bsr_game::LightRig>,
     ) {
@@ -428,6 +429,7 @@ impl EnvScene {
         if let Some(rig) = rig {
             self.build_geometry(
                 device,
+                queue,
                 rig,
                 &mut draw_data,
                 &mut base_props,
@@ -499,7 +501,7 @@ impl EnvScene {
         self.unit_tube.clear();
         let mut statics: Vec<TubeStatic> = Vec::new();
         if let Some(rig) = rig {
-            self.bind_tubes(device, rig, &mut main, &mut mirror, &mut statics);
+            self.bind_tubes(device, queue, rig, &mut main, &mut mirror, &mut statics);
         }
         st.tubes = self.tubes.len();
         st.geometry_objects = self
@@ -515,11 +517,15 @@ impl EnvScene {
             statics.push(TubeStatic::zeroed());
         }
         self.tube_dyn = vec![TubeDyn::zeroed(); statics.len()];
-        self.tube_static_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("tube static"),
-            contents: bytemuck::cast_slice(&statics),
-            usage: wgpu::BufferUsages::STORAGE,
-        });
+        self.tube_static_buffer = crate::gpu::create_buffer_init(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("tube static"),
+                contents: bytemuck::cast_slice(&statics),
+                usage: wgpu::BufferUsages::STORAGE,
+            },
+        );
         self.tube_dyn_buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("tube dyn"),
             size: (self.tube_dyn.len() * std::mem::size_of::<TubeDyn>()) as u64,

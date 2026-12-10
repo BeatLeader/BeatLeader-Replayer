@@ -35,7 +35,9 @@ fn atob(text: &str) -> Option<Vec<u8>> {
     ATOB.decode(data).ok()
 }
 
+/// The setup as a `?reesetup=` value; its local presets stay out (they name files on this device).
 pub fn encode_setup(setup: &Setup) -> String {
+    let setup = setup.without_local();
     let equipped = LISTS
         .iter()
         .zip(setup.lists.iter())
@@ -45,12 +47,14 @@ pub fn encode_setup(setup: &Setup) -> String {
             (list.key.to_owned(), Json::Arr(groups))
         })
         .collect();
-    let text = Json::Obj(vec![
+    let mut document = vec![
         ("version".into(), Json::Num(VERSION)),
         ("equipped".into(), Json::Obj(equipped)),
-    ])
-    .stringify();
-    URL_SAFE_NO_PAD.encode(text)
+    ];
+    if let Some(preferences) = setup.preferences.as_ref().and_then(|p| p.compact()) {
+        document.push(("preferences".into(), preferences));
+    }
+    URL_SAFE_NO_PAD.encode(Json::Obj(document).stringify())
 }
 
 pub fn decode_setup(text: &str) -> Option<Setup> {
@@ -66,7 +70,7 @@ pub fn decode_setup(text: &str) -> Option<Setup> {
     let is_setup = is_object(&document)
         && document.get("version") == Some(&Json::Num(VERSION))
         && document.get("equipped").is_some_and(is_object);
-    is_setup.then(|| Setup::normalize(Some(&document)))
+    is_setup.then(|| Setup::normalize(Some(&document)).without_local())
 }
 
 #[derive(Clone, Debug, PartialEq)]

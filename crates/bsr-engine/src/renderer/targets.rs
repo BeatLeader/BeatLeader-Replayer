@@ -178,7 +178,13 @@ impl Renderer {
         self.target_pool.clear();
     }
 
-    pub(super) fn ensure_targets(&mut self, device: &wgpu::Device, width: u32, height: u32) {
+    pub(super) fn ensure_targets(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        width: u32,
+        height: u32,
+    ) {
         let mirror_size = self.mirror_quality.mono_size();
         if self.mirror_targets.size != mirror_size || self.mirror_targets.samples != self.samples {
             self.mirror_targets =
@@ -247,6 +253,7 @@ impl Renderer {
             .set_grab_texture(device, Some(&grab.create_view(&Default::default())));
         let screen = ScreenChain::new(
             device,
+            queue,
             &self.post,
             &scene,
             width,

@@ -44,6 +44,13 @@ impl Player {
             .map_err(|e| JsValue::from_str(&e))
     }
 
+    /// `preferences`: BeatLeader's `setup.preferences` JSON (null: the defaults).
+    pub fn extension_preferences(&mut self, preferences: &str) -> Result<(), JsValue> {
+        self.core
+            .ext_preferences(preferences)
+            .map_err(|e| JsValue::from_str(&e))
+    }
+
     pub fn extension_unequip(&mut self, category: u8, hand: u8, index: u8) {
         self.core.ext_unequip(category, hand, index)
     }

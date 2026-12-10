@@ -28,9 +28,9 @@ pub(super) struct LightGpu {
     pub(super) sampler: wgpu::Sampler,
     pub(super) levels: Vec<wgpu::TextureView>,
     pub(super) groups: Vec<Option<wgpu::BindGroup>>,
-    pub(super) readback: wgpu::Buffer,
-    /// 0 idle, 1 mapping, 2 mapped.
-    pub(super) state: std::sync::Arc<std::sync::atomic::AtomicU8>,
+    /// None while `reading` holds it.
+    pub(super) readback: Option<wgpu::Buffer>,
+    pub(super) reading: Option<crate::readback::Readback>,
 }
 
 impl Cinema {
@@ -42,23 +42,23 @@ impl Cinema {
 
     /// LightManager.ProcessFrame: blitted to 128², halved to 1², one readback at a time.
     pub(super) fn read_light(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
-        use std::sync::atomic::Ordering;
         if self.light_gpu.is_none() {
             self.light_gpu = Some(Self::create_light(device));
         }
         let lg = self.light_gpu.as_mut().unwrap();
-        if lg.state.load(Ordering::Acquire) == 2 {
-            if let Ok(data) = lg.readback.slice(..).get_mapped_range() {
-                self.light_rgb = Some([data[0], data[1], data[2]]);
+        if let Some(result) = lg.reading.as_ref().and_then(|r| r.poll()) {
+            if let Some(&texel) = result.as_ref().and_then(|words| words.first()) {
+                let [r, g, b, _] = texel.to_le_bytes();
+                self.light_rgb = Some([r, g, b]);
             }
-            lg.readback.unmap();
-            lg.state.store(0, Ordering::Release);
+            lg.readback = lg.reading.take().map(|r| r.buf);
         }
         let fresh = std::mem::take(&mut self.new_frame);
-        if !fresh || lg.state.load(Ordering::Acquire) != 0 {
+        if !fresh || lg.readback.is_none() {
             return;
         }
         let Some(v) = self.video.as_ref() else { return };
+        let readback = lg.readback.take().unwrap();
         let view = v.texture.create_view(&wgpu::TextureViewDescriptor {
             format: Some(wgpu::TextureFormat::Rgba8UnormSrgb),
             ..Default::default()
@@ -104,7 +104,7 @@ impl Cinema {
         enc.copy_texture_to_buffer(
             last.as_image_copy(),
             wgpu::TexelCopyBufferInfo {
-                buffer: &lg.readback,
+                buffer: &readback,
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
                     bytes_per_row: Some(256),
@@ -118,13 +118,7 @@ impl Cinema {
             },
         );
         queue.submit(Some(enc.finish()));
-        lg.state.store(1, Ordering::Release);
-        let state = lg.state.clone();
-        lg.readback
-            .slice(..)
-            .map_async(wgpu::MapMode::Read, move |r| {
-                state.store(if r.is_ok() { 2 } else { 0 }, Ordering::Release)
-            });
+        lg.reading = Some(crate::readback::Readback::start(readback));
     }
 
     pub(super) fn create_light(device: &wgpu::Device) -> LightGpu {
@@ -214,8 +208,8 @@ impl Cinema {
             sampler,
             levels,
             groups,
-            readback,
-            state: Default::default(),
+            readback: Some(readback),
+            reading: None,
         }
     }
 }

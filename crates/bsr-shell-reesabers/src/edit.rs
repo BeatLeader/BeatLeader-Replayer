@@ -2,18 +2,19 @@ use bsr_shell_core::json::{js_text, Json};
 
 use crate::link::{Link, Source};
 use crate::setup::{Group, Setup};
-use crate::tables::{list_index, list_of, MAX_GROUPS};
+use crate::tables::{list_index, list_of, SetupList, MAX_GROUPS};
+
+/// The list of the other hand (None: the category has one list).
+pub fn other_hand(key: &str) -> Option<&'static SetupList> {
+    let list = list_of(key)?;
+    let other = list.category().lists.iter().find(|other| **other != key)?;
+    list_of(other)
+}
 
 /// Group `index` of list `key` put on the other hand too: None for a list without another hand (or no such group),
 /// Err the message when the other hand is full.
 pub fn mirror_group(mine: &Setup, key: &str, index: usize) -> Result<Option<Setup>, String> {
-    let Some(other) = list_of(key).and_then(|list| {
-        list.category()
-            .lists
-            .iter()
-            .copied()
-            .find(|other| *other != key)
-    }) else {
+    let Some(other) = other_hand(key).map(|list| list.key) else {
         return Ok(None);
     };
     let (Some(from), Some(to)) = (list_index(key), list_index(other)) else {
@@ -29,6 +30,55 @@ pub fn mirror_group(mine: &Setup, key: &str, index: usize) -> Result<Option<Setu
     let mut next = mine.clone();
     next.lists[to].push(group.clone());
     Ok(Some(next))
+}
+
+/// The mod's CopyHandOnClick: list `key`'s groups replaced with copies of the other hand's, their settings as they are
+/// (a Same hand color then takes this hand's notes color). None without another hand, or when it's empty.
+pub fn copy_other_hand(mine: &Setup, key: &str) -> Option<Setup> {
+    let to = list_index(key)?;
+    let from = list_index(other_hand(key)?.key)?;
+    if mine.lists[from].is_empty() {
+        return None;
+    }
+    let mut next = mine.clone();
+    next.lists[to] = mine.lists[from].clone();
+    Some(next)
+}
+
+/// What the copy from the other hand says: its label, its tooltip, and the question when this hand has groups (the
+/// mod's ConfirmationDialog).
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct CopyHand {
+    pub label: String,
+    pub title: String,
+    pub question: Option<String>,
+    pub enabled: bool,
+}
+
+pub fn copy_hand(mine: &Setup, key: &str) -> Option<CopyHand> {
+    let (list, other) = (list_of(key)?, other_hand(key)?);
+    let side = if other.hand == 0 { "left" } else { "right" };
+    let enabled = !mine.list(other.key).is_empty();
+    let title = if enabled {
+        format!(
+            "Replace the {} groups with copies of the {} ones, settings included.",
+            list.name, other.name
+        )
+    } else {
+        format!("{} is empty.", other.name)
+    };
+    let question = (!mine.list(key).is_empty()).then(|| {
+        format!(
+            "Replace the {} presets with copies of the {} ones?",
+            list.name, other.name
+        )
+    });
+    Some(CopyHand {
+        label: format!("Copy from {side}"),
+        title,
+        question,
+        enabled,
+    })
 }
 
 #[derive(Clone, Debug, PartialEq)]

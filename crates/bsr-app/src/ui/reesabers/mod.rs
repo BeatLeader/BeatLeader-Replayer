@@ -22,6 +22,7 @@ use controls::link;
 
 const SEARCH_DELAY: Duration = Duration::from_millis(350);
 const ERROR: Color32 = Color32::from_rgb(0xff, 0x8a, 0x8a);
+const LOCAL_NOTICE: Color32 = Color32::from_rgb(0xff, 0xc4, 0x6b);
 
 /// A tab's own: its view (setup or browser) and its browser's search.
 #[derive(Default)]
@@ -37,6 +38,11 @@ struct ScopeUi {
 pub struct ReeUi {
     scopes: [ScopeUi; 2],
     open_group: Option<(&'static str, usize)>,
+    /// The list whose copy from the other hand waits for its confirmation.
+    confirm_copy: Option<&'static str>,
+    /// The local presets' URL field, and the adds it has seen (an add clears it).
+    local_url: String,
+    local_added_seen: u64,
     typed_numbers: HashMap<String, String>,
     covers: HashMap<String, Option<egui::TextureHandle>>,
 }
@@ -244,9 +250,20 @@ impl ReeUi {
             self.setup(ui, icons, open, y, x, w, v, scope, actions);
         }
         *y += 10.0;
+        if let Some(notice) = &v.local_notice {
+            let h = hint(ui, pos2(x, *y), w, notice, LOCAL_NOTICE);
+            widgets::probe(
+                ui,
+                || "ree:localNotice".into(),
+                Rect::from_min_size(pos2(x, *y), vec2(w, h)),
+                None,
+            );
+            *y += h + 8.0;
+        }
         section(ui, pos2(x, *y), "BeatLeader profile");
         *y += 22.0;
-        profile::profile_box(ui, icons, y, x, w, &v.profile, actions);
+        let notice = v.local_notice.as_deref();
+        profile::profile_box(ui, icons, y, x, w, &v.profile, notice, actions);
         if let Some((text, error)) = &v.message {
             let h = hint(
                 ui,

@@ -48,6 +48,30 @@ pub fn instance() -> wgpu::Instance {
     wgpu::Instance::new(desc)
 }
 
+/// `wgpu::util::DeviceExt::create_buffer_init` through the queue: WebKit's GPU process hands an empty range to a
+/// buffer mapped at creation when it can't back it (memory pressure).
+pub fn create_buffer_init(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    desc: &wgpu::util::BufferInitDescriptor<'_>,
+) -> wgpu::Buffer {
+    let size = (desc.contents.len() as u64).next_multiple_of(wgpu::COPY_BUFFER_ALIGNMENT);
+    let buffer = device.create_buffer(&wgpu::BufferDescriptor {
+        label: desc.label,
+        size,
+        usage: desc.usage | wgpu::BufferUsages::COPY_DST,
+        mapped_at_creation: false,
+    });
+    if size == desc.contents.len() as u64 {
+        queue.write_buffer(&buffer, 0, desc.contents);
+    } else {
+        let mut padded = desc.contents.to_vec();
+        padded.resize(size as usize, 0);
+        queue.write_buffer(&buffer, 0, &padded);
+    }
+    buffer
+}
+
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub enum LimitsChoice {
     #[default]

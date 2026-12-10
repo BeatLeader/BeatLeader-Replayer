@@ -358,12 +358,14 @@ impl ObjectRenderer {
         stats.vertex_bytes = vertices.len();
         let vertex_buffer = crate::shared_assets::buffer(
             device,
+            queue,
             "object vertices",
             vertices,
             wgpu::BufferUsages::VERTEX,
         );
         let index_buffer = crate::shared_assets::buffer(
             device,
+            queue,
             "object indices",
             &indices,
             wgpu::BufferUsages::INDEX,
@@ -526,16 +528,25 @@ impl ObjectRenderer {
     }
 
     /// Unity axes; each position xyz 1 and face normal xyz 0.
-    pub fn set_headset_mesh(&mut self, device: &wgpu::Device, vertices: &[[f32; 8]]) {
+    pub fn set_headset_mesh(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        vertices: &[[f32; 8]],
+    ) {
         if vertices.is_empty() {
             self.headset_vertices = 0;
             return;
         }
-        self.headset_buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some("headset"),
-            contents: bytemuck::cast_slice(vertices),
-            usage: wgpu::BufferUsages::STORAGE,
-        });
+        self.headset_buffer = crate::gpu::create_buffer_init(
+            device,
+            queue,
+            &wgpu::util::BufferInitDescriptor {
+                label: Some("headset"),
+                contents: bytemuck::cast_slice(vertices),
+                usage: wgpu::BufferUsages::STORAGE,
+            },
+        );
         self.headset_vertices = vertices.len() as u32;
         self.rebuild_group(device);
     }

@@ -56,6 +56,7 @@ impl EnvScene {
     pub(super) fn geometry_material(
         &mut self,
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         gm: &bsr_game::lights::environment::GeometryMaterial,
     ) -> Option<GeoMat> {
         use primitives::GeoKind;
@@ -91,16 +92,16 @@ impl EnvScene {
         // blocks)
         let writable = !gm.tracks.is_empty() && matches!(kind, GeoKind::Lit | GeoKind::Glowing);
         let base_color = material::param4(&entry, "_Color", [1.0; 4]);
-        let queue = entry["renderQueue"].as_i64().unwrap_or(2000) as i32;
+        let render_queue = entry["renderQueue"].as_i64().unwrap_or(2000) as i32;
         let lightmap = fm.defines.contains("SL_LIGHTMAP") || fm.defines.contains("WL_LIGHTMAP");
         let label = format!("chroma {}", gm.name.as_deref().unwrap_or(&gm.shader));
-        let (group, ubo) = self.make_group_ubo(device, &label, &fm.params, &textures, writable);
+        let (group, ubo) = self.make_group_ubo(device, queue, &label, &fm.params, &textures);
         Some(GeoMat {
             kind,
             family,
             defines: fm.defines,
             state: fm.state,
-            queue,
+            queue: render_queue,
             group,
             ubo: writable.then_some(ubo),
             base_color,
@@ -112,6 +113,7 @@ impl EnvScene {
     pub(super) fn build_geometry(
         &mut self,
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         rig: &bsr_game::LightRig,
         draw_data: &mut Vec<DrawData>,
         base_props: &mut Vec<([f32; 4], [f32; 4], f32, f32)>,
@@ -127,7 +129,7 @@ impl EnvScene {
         let mut mats = Vec::with_capacity(rig.geometry_materials.len());
         for (mi, gm) in rig.geometry_materials.iter().enumerate() {
             mats.push(if rig.geometry.iter().any(|g| g.material_index == mi) {
-                self.geometry_material(device, gm)
+                self.geometry_material(device, queue, gm)
             } else {
                 None
             });

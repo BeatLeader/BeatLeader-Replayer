@@ -1,5 +1,7 @@
 //! `--swing`: a Saber preset swung down and up on a fixed camera from the side, one swing cycle per
-//! loop. The warm-up runs whole cycles at the frames' pace, so frame 0 follows the last frame.
+//! loop. The saber is still at first: a probe on black measures it before trails or motion, and
+//! the camera fits it turned through the swing. The warm-up then runs whole cycles at the frames'
+//! pace, so frame 0 follows the last frame.
 
 use crate::framing::{self, View, PROBE_SIZE};
 use crate::options::Options;
@@ -13,9 +15,11 @@ use glam::{Quat, Vec3};
 use std::path::Path;
 use std::time::Instant;
 
-/// Probes per cycle on black from the side: the blade up, level and down are among them.
-const PROBES: u32 = 12;
 const ELEVATION: f32 = 6.0;
+const STILL_SECONDS: f32 = 0.3;
+const ROUNDS: u32 = 4;
+const MIN_COVERAGE: f32 = 0.02;
+const MAX_COVERAGE: f32 = 40.0;
 /// Half the swept volume's thickness across the swing plane.
 const DEPTH: f32 = 0.1;
 const PADDING: f32 = 1.4;
@@ -49,8 +53,9 @@ pub(crate) fn run(o: &Options, ready: Ready) -> Result<(), Failure> {
     let period = o.frames * substeps;
     let cycle = frame_dt * o.frames as f32;
     let cycles = 1 + ((o.warmup / cycle).ceil() as u32).max(1);
-    let first = cycles * period;
-    let swing = scene.set_swing(period, first);
+    let hold = ((STILL_SECONDS / step).round() as u32).max(1);
+    let first = hold + cycles * period;
+    let swing = scene.set_swing(period, first, hold);
     let warm = first - substeps;
     let cuts = scene.cut_steps(first + period - substeps);
     renderer.objects.ext_events = cuts.iter().map(|&k| cut(k, step, o.hand)).collect();
@@ -61,69 +66,53 @@ pub(crate) fn run(o: &Options, ready: Ready) -> Result<(), Failure> {
     let side = if o.hand == 0 { 1.0 } else { -1.0 };
     let rotation = Quat::from_rotation_y(side * std::f32::consts::FRAC_PI_2)
         * Quat::from_rotation_x(elevation.to_radians());
-    let place = |z: [f32; 2], y: [f32; 2]| fit(swing.pivot.x, z, y, rotation, o, aspect);
-    let reach = swing.reach;
-    let guess = (
-        [swing.pivot.z - reach * 0.5, swing.pivot.z + reach],
-        [swing.pivot.y - reach, swing.pivot.y + reach],
+    let place = |(z, y): ([f32; 2], [f32; 2])| fit(swing.pivot.x, z, y, rotation, o, aspect);
+    let rest = swing.angle(hold);
+    // the blade's line from the handle's end to the tip, in the pivot's frame at angle 0
+    let guess = swept(
+        &[[0.1, 0.0], [swing.reach, 0.0]],
+        swing.amplitude(),
+        swing.pivot,
     );
 
     let t = Instant::now();
     let probe = color_target(device, PROBE_SIZE, PROBE_SIZE, format);
     renderer.set_backdrop(Some(Backdrop::new(device, queue, &[0, 0, 0, 255], 1, 1)));
-    let measured: Vec<u32> = (0..PROBES)
-        .map(|m| first - period + m * period / PROBES)
-        .filter(|&k| k <= warm)
-        .collect();
-    let mut center = swing.pivot + Vec3::Z * (reach * 0.25);
-    let mut coverage = reach * 2.0 * PADDING;
-    let mut bounds: Option<([f32; 2], [f32; 2])> = None;
-    let (mut probes, mut probe_ms) = (0, 0);
-    let camera = place(guess.0, guess.1);
+    let mut camera = place(guess);
+    let (mut bounds, mut probes, mut probe_ms) = (None, 0, 0);
     for k in 0..=warm {
         renderer.camera = camera;
         renderer.objects.ext_frame = Some(scene.input(k, LIGHT_LAYERS));
         renderer.ext_advance(device, queue, w, h);
-        if !measured.contains(&k) {
+        if k != hold {
             continue;
         }
         let tp = Instant::now();
-        for round in 1..=3 {
+        let center = swing.pivot + Quat::from_rotation_x(rest) * Vec3::Z * (swing.reach * 0.5);
+        let still = measure(center, swing.reach * PADDING, |center, coverage| {
             probes += 1;
-            let points = probe_side(renderer, gpu, scene, k, &probe, center, coverage);
-            let (Some(z), Some(y)) = (framing::range(&points, 0), framing::range(&points, 1))
-            else {
-                break;
-            };
-            let inner = coverage * 0.5 - 2.0 * coverage / PROBE_SIZE as f32;
-            let outside = |r: [f32; 2], c: f32| r[0] < c - inner || r[1] > c + inner;
-            if round < 3 && (outside(z, center.z) || outside(y, center.y)) {
-                (center, coverage) = (
-                    Vec3::new(center.x, (y[0] + y[1]) * 0.5, (z[0] + z[1]) * 0.5),
-                    coverage * 2.0,
-                );
-                continue;
-            }
-            bounds = Some(match bounds {
-                Some((bz, by)) => (
-                    [bz[0].min(z[0]), bz[1].max(z[1])],
-                    [by[0].min(y[0]), by[1].max(y[1])],
-                ),
-                None => (z, y),
-            });
-            break;
-        }
-        probe_ms += ms(tp);
+            probe_side(renderer, gpu, scene, k, &probe, center, coverage)
+        });
+        let back = Quat::from_rotation_x(-rest);
+        bounds = still.map(|points| {
+            let shape: Vec<[f32; 2]> = points
+                .iter()
+                .map(|p| back * Vec3::new(0.0, p[1] - swing.pivot.y, p[0] - swing.pivot.z))
+                .map(|v| [v.z, v.y])
+                .collect();
+            swept(&shape, swing.amplitude(), swing.pivot)
+        });
+        camera = place(bounds.unwrap_or(guess));
+        probe_ms = ms(tp);
     }
     settle(gpu);
     module_failure(renderer)?;
     let warmup_ms = ms(t);
     let empty = bounds.is_none();
     if empty {
-        eprintln!("bsr-preview: warning: nothing drawn through the swing");
+        eprintln!("bsr-preview: warning: nothing drawn at rest");
     }
     let (z, y) = bounds.unwrap_or(guess);
-    let camera = place(z, y);
 
     renderer.set_backdrop(Some(backdrop(o, gpu)?));
     let target = color_target(device, w, h, format);
@@ -188,7 +177,7 @@ pub(crate) fn run(o: &Options, ready: Ready) -> Result<(), Failure> {
         "bytes": gif_bytes,
         "png_bytes": png_bytes,
         "swing": { "seconds": round(cycle), "module_hz": round(1.0 / step), "warmup_cycles": cycles - 1, "cuts_per_cycle": 2 },
-        "bounds": { "z": z.map(round), "y": y.map(round), "probes": probes },
+        "bounds": { "z": z.map(round), "y": y.map(round), "probes": probes, "rest_degrees": round(rest.to_degrees()) },
         "camera": { "position": camera.position.to_array().map(round), "elevation": elevation, "fov": o.fov },
         "ms": { "init": init_ms, "module": module_ms, "warmup": warmup_ms, "probe": probe_ms, "frames": frames_ms, "encode": encode_ms, "total": ms(start) },
         "frame_ms": frame_ms,
@@ -216,6 +205,59 @@ fn cut(k: u32, step: f32, hand: usize) -> bsr_engine::ext::ExtEvent {
             center_distance: 0.0,
         },
     }
+}
+
+/// Side views (z, y) of the saber still: grows the window while it touches the edge, closes in while
+/// the saber fills little of it.
+fn measure(
+    mut center: Vec3,
+    mut coverage: f32,
+    mut look: impl FnMut(Vec3, f32) -> Vec<[f32; 2]>,
+) -> Option<Vec<[f32; 2]>> {
+    for round in 1..=ROUNDS {
+        let points = look(center, coverage);
+        let (z, y) = (framing::range(&points, 0)?, framing::range(&points, 1)?);
+        let px = coverage / PROBE_SIZE as f32;
+        let inner = coverage * 0.5 - 2.0 * px;
+        let outside = |r: [f32; 2], c: f32| r[0] < c - inner || r[1] > c + inner;
+        let touches = outside(z, center.z) || outside(y, center.y);
+        let mid = Vec3::new(center.x, (y[0] + y[1]) * 0.5, (z[0] + z[1]) * 0.5);
+        let fitted = (((z[1] - z[0]).max(y[1] - y[0]) + 4.0 * px) * PADDING)
+            .clamp(MIN_COVERAGE, MAX_COVERAGE);
+        if round == ROUNDS {
+            return Some(points);
+        }
+        if touches && coverage < MAX_COVERAGE {
+            (center, coverage) = (mid, (coverage * 2.0).min(MAX_COVERAGE));
+        } else if !touches && fitted * 1.25 < coverage {
+            (center, coverage) = (mid, fitted);
+        } else {
+            return Some(points);
+        }
+    }
+    None
+}
+
+/// The bounds (z, y) of a shape given (z, y) in the pivot's frame at angle 0, turned about x
+/// through +-amplitude.
+fn swept(shape: &[[f32; 2]], amplitude: f32, pivot: Vec3) -> ([f32; 2], [f32; 2]) {
+    const STEPS: u32 = 120;
+    let (mut z, mut y) = ([f32::MAX, f32::MIN], [f32::MAX, f32::MIN]);
+    for i in 0..=STEPS {
+        let q = Quat::from_rotation_x(amplitude * (i as f32 / STEPS as f32 * 2.0 - 1.0));
+        let turned: Vec<[f32; 2]> = shape
+            .iter()
+            .map(|p| q * Vec3::new(0.0, p[1], p[0]))
+            .map(|v| [v.z + pivot.z, v.y + pivot.y])
+            .collect();
+        if let (Some(tz), Some(ty)) = (framing::range(&turned, 0), framing::range(&turned, 1)) {
+            (z, y) = (
+                [z[0].min(tz[0]), z[1].max(tz[1])],
+                [y[0].min(ty[0]), y[1].max(ty[1])],
+            );
+        }
+    }
+    (z, y)
 }
 
 fn fit(x: f32, z: [f32; 2], y: [f32; 2], rotation: Quat, o: &Options, aspect: f32) -> Camera {

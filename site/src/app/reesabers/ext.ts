@@ -151,7 +151,8 @@ type ExtOp =
       index: number;
       settings: string;
     }
-  | { op: "drop"; fileId: number };
+  | { op: "drop"; fileId: number }
+  | { op: "preferences"; preferences: string };
 
 type Outcome = { slots: SetupSlot[]; errors: string[] } | null;
 
@@ -174,6 +175,7 @@ async function viewerRecord(
 ): Promise<PresetRecord> {
   const known = presets && presets.get(presetId);
   if (known) return known;
+  if (presetId < 0) throw new Error(setupModule.localMissing(null));
   const response = await fetch(
     net(`${getApiUrl()}/reepreset/${encodeURIComponent(presetId)}/viewer`),
   );
@@ -266,6 +268,9 @@ function runOp(
     case "drop":
       player.extension_drop_asset(op.fileId);
       return [];
+    case "preferences":
+      player.extension_preferences(op.preferences);
+      return [];
   }
 }
 
@@ -326,6 +331,7 @@ async function applySetup(
     return result(state, plan, planned.done.outcome);
   }
   const { fresh, files } = planned.fetch;
+  if (fresh && !module) throw new Error("this deploy has no ReeSabers module");
   const fetchFile =
     options.fetchFile || ((f: PresetFile) => fetchBytes(setupModule, f));
   const fetched = files.map((f) =>

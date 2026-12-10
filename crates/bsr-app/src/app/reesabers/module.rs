@@ -279,6 +279,11 @@ impl App {
                 }
             }
             Op::DropAsset { file_id } => self.player.ext_drop_asset(to_uint32(*file_id)),
+            Op::Preferences { preferences } => {
+                if let Err(e) = self.player.ext_preferences(preferences) {
+                    eprintln!("reesabers: preferences: {e}");
+                }
+            }
         }
         Ok(Vec::new())
     }

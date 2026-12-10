@@ -44,6 +44,7 @@ impl App {
             FileDialog::CustomSaber => self.custom_upload(ModelKind::Saber, &paths[0]),
             FileDialog::CustomNote => self.custom_upload(ModelKind::Note, &paths[0]),
             FileDialog::CustomWall => self.custom_upload(ModelKind::Wall, &paths[0]),
+            FileDialog::ReesaberPreset => self.reesabers_local_file(&paths[0]),
             FileDialog::HitSound => {}
         }
     }

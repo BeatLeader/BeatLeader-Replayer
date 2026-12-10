@@ -80,6 +80,19 @@ impl Player {
         Ok(())
     }
 
+    /// `preferences`: BeatLeader's `setup.preferences` JSON (null: the defaults).
+    pub fn ext_preferences(&mut self, preferences: &str) -> Result<(), String> {
+        let preferences = bsr_engine::ext::setup_preferences(
+            &serde_json::from_str(preferences).map_err(|e| format!("preferences: {e}"))?,
+        );
+        self.renderer.ext_send(
+            &self.gpu.device,
+            &self.gpu.queue,
+            &bsr_ext::Message::Preferences(preferences),
+        );
+        Ok(())
+    }
+
     pub fn ext_unequip(&mut self, category: u8, hand: u8, index: u8) {
         let slot = bsr_ext::Slot {
             category,

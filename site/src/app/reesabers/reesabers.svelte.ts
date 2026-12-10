@@ -2,13 +2,21 @@
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { currentUser, fetchWithLogin, getApiUrl, net } from "../net/net.ts";
 import { ReeSabersAnswer, reesabers_answer } from "../pkg/bsr_web.js";
+import {
+  forgetPresets,
+  storePreset,
+  storedBytes,
+  storedPresets,
+} from "./local-presets.ts";
 import { ReeSabersAdapter } from "./reesabers-adapter.ts";
 import type {
   BrowseQuery,
   Category,
+  EffectSetting,
   Link,
   PlayerSetup,
   PortalCard,
+  PresetFile,
   PresetRecord,
   ProfileBody,
   ProfileReply,
@@ -22,6 +30,7 @@ import type {
 
 const APPLY_DELAY = 120;
 const SEARCH_DELAY = 350;
+const URL_TIMEOUT = 60000;
 
 interface Adapter {
   viewer(presetId: number, presets: null): Promise<unknown>;
@@ -29,10 +38,14 @@ interface Adapter {
     setup: Setup | null | undefined,
     presets: Map<number, PresetRecord>,
   ): Promise<Applied | null>;
+  keepFile(id: number, bytes: Promise<ArrayBuffer>): void;
 }
 const Adapter = ReeSabersAdapter as unknown as new (
   player: unknown,
-  options: { onFailure: (error: unknown) => void },
+  options: {
+    onFailure: (error: unknown) => void;
+    localBytes: (file: PresetFile) => Promise<ArrayBuffer>;
+  },
 ) => Adapter;
 
 export interface Slot {
@@ -118,6 +131,9 @@ export class ReeSabers {
   linkError = $state("");
   openGroup = $state<string | null>(null);
   message = $state({ text: "", error: false });
+  // the local presets' controls: what the last load said, and a load on its way
+  localMessage = $state({ text: "", error: false });
+  localLoading = $state(false);
   url = $state.raw<Link | null>(null);
   readonly loaded: Promise<void>;
   readonly #onApplied: (result: Applied | null) => void;
@@ -155,6 +171,7 @@ export class ReeSabers {
     this.loaded = new Promise((resolve) => (this.#loadedNow = resolve));
     this.adapter = new Adapter(player, {
       onFailure: (e) => this.moduleFailed(e),
+      localBytes: (file) => this.#localBytes(file),
     });
     settings.onChange((_, key) => {
       if (
@@ -183,8 +200,9 @@ export class ReeSabers {
 
   load(): Promise<void> {
     this.#loading ??= import("./reesabers-setup.ts").then(
-      (setupModule) => {
+      async (setupModule) => {
         const rs = setupModule as unknown as SetupModule;
+        await this.#restoreLocal(rs);
         this.shown = rs.CATEGORIES.filter((c) => c.shown !== false);
         this.scopes = rs.SCOPES.map((spec) => new Scope(spec, rs));
         this.rs = rs;
@@ -196,6 +214,15 @@ export class ReeSabers {
       (e) => console.warn("reesabers", e),
     );
     return this.#loading;
+  }
+
+  // the local presets this device keeps (their records; a file's bytes stay stored until applied)
+  async #restoreLocal(rs: SetupModule) {
+    const stored = await storedPresets().catch(() => []);
+    for (const { record } of stored) {
+      const known = rs.localRecordOf(record);
+      if (known) this.presets.set(known.id, { ...known, cover: null });
+    }
   }
 
   #readUrl(setupModule: SetupModule) {
@@ -219,8 +246,21 @@ export class ReeSabers {
   }
 
   saveMine(setup: Setup) {
-    this.settings.set("reesabersSetup", this.rs!.normalizeSetup(setup));
+    const mine = this.rs!.normalizeSetup(setup);
+    this.settings.set("reesabersSetup", mine);
     this.scheduleApply();
+    this.#forgetUnused(mine);
+  }
+
+  // a local preset no list holds any more leaves this device
+  #forgetUnused(mine: Setup) {
+    const used = new Set(this.rs!.localIds(mine));
+    const unused = [...this.presets.keys()].filter(
+      (id) => id < 0 && !used.has(id),
+    );
+    if (!unused.length) return;
+    for (const id of unused) this.presets.delete(id);
+    forgetPresets(unused).catch(() => {});
   }
 
   source(): Source {
@@ -263,6 +303,7 @@ export class ReeSabers {
 
   async preset(id: number): Promise<PresetRecord | undefined> {
     if (this.presets.has(id)) return this.presets.get(id);
+    if (id < 0) throw new Error(this.rs!.localMissing(null));
     if (this.missing.has(id))
       throw new Error(`preset ${id} is not on the portal`);
     try {
@@ -286,7 +327,7 @@ export class ReeSabers {
 
   fetchNames(setup: Setup) {
     const ids = this.rs!.presetIds(setup).filter(
-      (id) => !this.presets.has(id) && !this.missing.has(id),
+      (id) => id > 0 && !this.presets.has(id) && !this.missing.has(id),
     );
     for (const id of ids) this.preset(id).catch(() => null);
   }
@@ -468,6 +509,8 @@ export class ReeSabers {
   async saveProfile() {
     const setupModule = this.rs!;
     const mine = this.mine();
+    const notice = this.localNotice();
+    if (notice) return this.say(notice, true);
     this.say(setupModule.SAVING);
     let response: Response;
     try {
@@ -561,7 +604,138 @@ export class ReeSabers {
     else if (mirrored.setup) this.saveMine(mirrored.setup);
   }
 
+  copyOtherHand(key: string) {
+    const copied = this.rs!.copyOtherHand(this.mine(), key);
+    if (copied.setup) {
+      this.openGroup = null;
+      this.saveMine(copied.setup);
+    }
+  }
+
+  // a base game effect's setting in the viewer's own preferences (the defaults until one changes)
+  editEffect(key: string, edit: (setting: EffectSetting) => void) {
+    let next = this.mine();
+    if (!next.preferences)
+      next = this.rs!.normalizeSetup({ ...next, preferences: {} });
+    edit(next.preferences!.effects[key]);
+    this.saveMine(next);
+  }
+
+  // why the profile save and the link wait: the setup's local presets by name
+  localNotice(): string | null {
+    void this.#version;
+    return this.rs!.localNotice(this.mine(), this.presets);
+  }
+
+  async loadLocalFile(file: File) {
+    const rs = this.rs!;
+    if (file.size > rs.MAX_LOCAL_BYTES) {
+      this.localMessage = {
+        text: rs.localUrlError(file.name, null, true),
+        error: true,
+      };
+      return;
+    }
+    this.localLoading = true;
+    try {
+      const bytes = await file.arrayBuffer();
+      this.#addLocal(
+        rs.readLocal(new Uint8Array(bytes), file.name, null),
+        bytes,
+      );
+    } catch (e) {
+      this.localMessage = {
+        text: String((e as Error).message || e),
+        error: true,
+      };
+    } finally {
+      this.localLoading = false;
+    }
+  }
+
+  async loadLocalUrl(text: string): Promise<boolean> {
+    const rs = this.rs!;
+    const typed = rs.localUrl(text);
+    if (typed.error !== undefined) {
+      this.localMessage = { text: typed.error, error: true };
+      return false;
+    }
+    const url = typed.url;
+    this.localLoading = true;
+    try {
+      const bytes = await this.#fetchLocal(url);
+      return this.#addLocal(
+        rs.readLocal(new Uint8Array(bytes), rs.urlFileName(url), url),
+        bytes,
+      );
+    } catch (e) {
+      this.localMessage = {
+        text: String((e as Error).message || e),
+        error: true,
+      };
+      return false;
+    } finally {
+      this.localLoading = false;
+    }
+  }
+
+  // a URL preset's bytes: fetch throws on no answer and on a site whose CORS keeps them from the page
+  async #fetchLocal(url: string): Promise<ArrayBuffer> {
+    const rs = this.rs!;
+    let response: Response;
+    try {
+      response = await fetch(url, { signal: AbortSignal.timeout(URL_TIMEOUT) });
+    } catch {
+      throw new Error(rs.localUrlError(url, null));
+    }
+    if (!response.ok) throw new Error(rs.localUrlError(url, response.status));
+    if (Number(response.headers.get("content-length")) > rs.MAX_LOCAL_BYTES)
+      throw new Error(rs.localUrlError(url, null, true));
+    return response.arrayBuffer();
+  }
+
+  // a read local preset into its lists, kept on this device (a URL's as its URL)
+  #addLocal(
+    read: { record?: PresetRecord; error?: string },
+    bytes: ArrayBuffer,
+  ): boolean {
+    const rs = this.rs!;
+    if (!read.record) {
+      this.localMessage = { text: read.error ?? "", error: true };
+      return false;
+    }
+    const record = read.record;
+    const added = rs.addLocal(this.mine(), record, this.source(), this.url);
+    if ("error" in added) {
+      this.localMessage = { text: added.error, error: true };
+      return false;
+    }
+    this.presets.set(record.id, { ...record, cover: null });
+    this.adapter.keepFile(record.id, Promise.resolve(bytes));
+    this.saveMine(added.setup);
+    if (added.showMine) this.setSource("mine");
+    this.localMessage = { text: added.message, error: false };
+    const url = record.files[0].link;
+    storePreset(url ? { record } : { record, bytes }).catch(() => {
+      this.localMessage = { text: rs.localNotKept(record), error: true };
+    });
+    return true;
+  }
+
+  #localBytes(file: PresetFile): Promise<ArrayBuffer> {
+    if (file.link) return this.#fetchLocal(file.link);
+    return storedBytes(file.id)
+      .catch(() => undefined)
+      .then((bytes) => {
+        if (!bytes)
+          throw new Error(this.rs!.localMissing(this.presets.get(file.id)));
+        return bytes;
+      });
+  }
+
   copyLink() {
+    const notice = this.localNotice();
+    if (notice) return this.say(notice, true);
     const url = new URL(location.href);
     url.searchParams.delete("reesaber");
     url.searchParams.set("reesetup", this.rs!.encodeSetup(this.mine()));

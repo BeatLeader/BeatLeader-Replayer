@@ -3,8 +3,26 @@
 
 use core::arch::wasm32::memory_size;
 use std::alloc::{GlobalAlloc, Layout, System};
+use std::sync::atomic::{AtomicUsize, Ordering};
+
+use wasm_bindgen::prelude::*;
 
 pub struct GrowingAlloc;
+
+static FAILED_ALLOCATION: AtomicUsize = AtomicUsize::new(0);
+
+/// The size of the last allocation that failed: std aborts on it without a panic, so the page sees only the trap.
+#[wasm_bindgen]
+pub fn failed_allocation() -> usize {
+    FAILED_ALLOCATION.load(Ordering::Relaxed)
+}
+
+fn noted(p: *mut u8, size: usize) -> *mut u8 {
+    if p.is_null() {
+        FAILED_ALLOCATION.store(size, Ordering::Relaxed);
+    }
+    p
+}
 
 const GROW_AHEAD_MIN: usize = 16 << 20;
 const GROW_AHEAD_MAX: usize = 128 << 20;
@@ -30,7 +48,7 @@ unsafe impl GlobalAlloc for GrowingAlloc {
         if memory_size(0) != before {
             grow_ahead(before);
         }
-        p
+        noted(p, layout.size())
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
@@ -39,7 +57,7 @@ unsafe impl GlobalAlloc for GrowingAlloc {
         if memory_size(0) != before {
             grow_ahead(before);
         }
-        p
+        noted(p, layout.size())
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
@@ -48,7 +66,7 @@ unsafe impl GlobalAlloc for GrowingAlloc {
         if memory_size(0) != before {
             grow_ahead(before);
         }
-        p
+        noted(p, new_size)
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {

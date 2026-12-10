@@ -56,6 +56,7 @@ fn call(op: &Op) -> Json {
             Json::str(settings),
         ],
         Op::DropAsset { file_id } => vec![Json::str("drop"), num(*file_id)],
+        Op::Preferences { preferences } => vec![Json::str("preferences"), Json::str(preferences)],
     })
 }
 
@@ -200,6 +201,7 @@ fn module_calls_as_the_page() {
                 Op::Equip { .. } => 4,
                 Op::Settings { .. } => 5,
                 Op::DropAsset { .. } => 6,
+                Op::Preferences { .. } => unreachable!("the page's setups had no preferences"),
             };
             ops_seen[i] = true;
         }

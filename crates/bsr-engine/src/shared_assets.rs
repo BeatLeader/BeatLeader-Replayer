@@ -7,7 +7,6 @@ use std::{
     hash::{Hash, Hasher},
     rc::{Rc, Weak},
 };
-use wgpu::util::DeviceExt;
 
 thread_local! { static CACHES: RefCell<Vec<Weak<RefCell<SharedAssets>>>> = const { RefCell::new(Vec::new()) }; }
 const BUDGET: usize = 192 << 20;
@@ -72,17 +71,19 @@ fn find(device: &wgpu::Device) -> Option<Rc<RefCell<SharedAssets>>> {
 
 pub fn buffer(
     device: &wgpu::Device,
+    queue: &wgpu::Queue,
     label: &str,
     bytes: &[u8],
     usage: wgpu::BufferUsages,
 ) -> wgpu::Buffer {
+    let descriptor = wgpu::util::BufferInitDescriptor {
+        label: Some(label),
+        contents: bytes,
+        usage,
+    };
     let cache = find(device);
     if cache.is_none() {
-        return device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-            label: Some(label),
-            contents: bytes,
-            usage,
-        });
+        return crate::gpu::create_buffer_init(device, queue, &descriptor);
     }
     let key = (format!("{label}:{usage:?}"), hash(bytes), bytes.len());
     if let Some(c) = &cache {
@@ -93,11 +94,7 @@ pub fn buffer(
             return buffer;
         }
     }
-    let buffer = device.create_buffer_init(&wgpu::util::BufferInitDescriptor {
-        label: Some(label),
-        contents: bytes,
-        usage,
-    });
+    let buffer = crate::gpu::create_buffer_init(device, queue, &descriptor);
     if let Some(c) = cache {
         let mut c = c.borrow_mut();
         c.room(bytes.len());

@@ -3,6 +3,7 @@
 
 mod lines;
 mod links;
+mod local;
 mod plan;
 mod portal;
 mod profile;

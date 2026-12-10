@@ -198,7 +198,7 @@ pub(crate) fn attach_lights(
         time_scale: replay.time_scale,
         ..Default::default()
     });
-    renderer.bind_light_show(&gpu.device, show.rig());
+    renderer.bind_light_show(&gpu.device, &gpu.queue, show.rig());
     steps.push(("lights.bind", clock.lap()));
     renderer.set_fire_events(show.fire_color_events(), session.song_length);
     renderer.set_color_scheme(&gpu.device, &gpu.queue, show.scheme());

@@ -20,15 +20,22 @@
   );
   const id = $derived(`${listKey}:${index}`);
   const open = $derived(ree.openGroup === id);
+  const local = $derived(group.presetId < 0);
   const sub = $derived(
-    ree.missing.has(group.presetId)
-      ? "Not on the portal any more"
-      : [
-          file ? file.name : `file ${group.fileId}`,
-          preset && preset.author ? `by ${preset.author}` : null,
-        ]
-          .filter(Boolean)
-          .join(" · "),
+    local && !preset
+      ? "Not on this device any more"
+      : ree.missing.has(group.presetId)
+        ? "Not on the portal any more"
+        : [
+            file ? file.name : `file ${group.fileId}`,
+            local
+              ? ree.rs!.localOrigin(preset!)
+              : preset && preset.author
+                ? `by ${preset.author}`
+                : null,
+          ]
+            .filter(Boolean)
+            .join(" · "),
   );
 
   function moveUp() {
@@ -50,11 +57,21 @@
         alt=""
         loading="lazy"
       />{:else}<span class="rsCover rsNoCover">
-        <Icon name="wand-sparkles" />
+        <Icon
+          name={!local
+            ? "wand-sparkles"
+            : file && file.link
+              ? "globe"
+              : "folder-open"}
+        />
       </span>{/if}
     <div class="rsGroupText">
       <div class="rsGroupName">
-        {preset ? preset.name : `Preset ${group.presetId}`}
+        {preset
+          ? preset.name
+          : local
+            ? "Local preset"
+            : `Preset ${group.presetId}`}
       </div>
       <div class="rsGroupSub">{sub}</div>
     </div>

@@ -1,7 +1,8 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_reesabers::{
     self as reesabers, Category, Input, Scope, Sort, CATEGORIES, COLOR_INPUTS, COLOR_SOURCES,
-    COLOR_TYPES, FILE_CACHE, LISTS, MAX_GROUPS, NOTES_COLOR, ROOT_NAMES, SOURCES, TAGS,
+    COLOR_TYPES, EFFECTS, EFFECTS_NOT_DRAWN, EFFECT_MODES, FILE_CACHE, LISTS, LOCAL_HINT,
+    LOCAL_URL_INVALID, MAX_GROUPS, MAX_LOCAL_BYTES, NOTES_COLOR, ROOT_NAMES, SOURCES, TAGS,
     TWEAK_INPUTS, UNREADABLE_LINK, VISIBILITY_FLAGS,
 };
 use wasm_bindgen::prelude::*;
@@ -79,6 +80,18 @@ pub fn tables() -> String {
             ("many", Json::str(scope.plural())),
         ]))
     });
+    let effects = EFFECTS.iter().map(|effect| {
+        Json::Obj(object([
+            ("key", Json::str(effect.key)),
+            ("name", Json::str(effect.name)),
+            ("description", Json::str(effect.description)),
+            ("category", Json::str(effect.category)),
+            ("drawn", Json::Bool(effect.drawn)),
+        ]))
+    });
+    let modes = EFFECT_MODES
+        .iter()
+        .map(|&(name, description)| texts(&[name, description]));
     Json::Obj(object([
         ("MAX_GROUPS", Json::Num(MAX_GROUPS as f64)),
         ("UNREADABLE_LINK", Json::str(UNREADABLE_LINK)),
@@ -112,6 +125,12 @@ pub fn tables() -> String {
         ("LINK_COPIED", Json::str(reesabers::LINK_COPIED)),
         ("SORTS", Json::Arr(sorts.collect())),
         ("FILE_CACHE", Json::Num(FILE_CACHE as f64)),
+        ("EFFECTS", Json::Arr(effects.collect())),
+        ("EFFECT_MODES", Json::Arr(modes.collect())),
+        ("EFFECTS_NOT_DRAWN", Json::str(EFFECTS_NOT_DRAWN)),
+        ("LOCAL_HINT", Json::str(LOCAL_HINT)),
+        ("LOCAL_URL_INVALID", Json::str(LOCAL_URL_INVALID)),
+        ("MAX_LOCAL_BYTES", Json::Num(MAX_LOCAL_BYTES as f64)),
     ]))
     .stringify()
 }

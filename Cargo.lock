@@ -740,7 +740,9 @@ name = "bsr-shell-reesabers"
 version = "0.1.0"
 dependencies = [
  "base64",
+ "bsr-format",
  "bsr-shell-core",
+ "percent-encoding",
 ]
 
 [[package]]

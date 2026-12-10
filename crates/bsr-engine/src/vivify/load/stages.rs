@@ -121,13 +121,13 @@ impl VivifyLoad {
                     self.step_textures(device, queue);
                 }
                 Stage::Meshes => {
-                    self.step_meshes(device);
+                    self.step_meshes(device, queue);
                 }
                 Stage::Programs => {
                     self.step_programs(device);
                 }
                 Stage::Draws => {
-                    self.step_draws(device, now);
+                    self.step_draws(device, queue, now);
                 }
                 Stage::Prime => {
                     self.step_prime(device, async_pipelines, now);
@@ -315,12 +315,13 @@ impl VivifyLoad {
         }
     }
 
-    fn step_meshes(&mut self, device: &wgpu::Device) {
+    fn step_meshes(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
         let n = self.renderer.pack.tables.meshes.len();
         if self.cursor < n {
             let m = &self.renderer.pack.tables.meshes[self.cursor];
             let g = upload_mesh(
                 device,
+                queue,
                 self.renderer.pack.blob(m.vertices),
                 self.renderer.pack.blob(m.indices),
                 m.submeshes.clone(),
@@ -345,7 +346,7 @@ impl VivifyLoad {
                 if let std::collections::hash_map::Entry::Vacant(e) =
                     self.renderer.builtin.entry(id)
                 {
-                    if let Some(m) = builtin_mesh(device, id) {
+                    if let Some(m) = builtin_mesh(device, queue, id) {
                         self.renderer.meshes.push(m);
                         e.insert(self.renderer.meshes.len() - 1);
                     }
@@ -355,7 +356,7 @@ impl VivifyLoad {
                 let count = (i.len() / 4) as u32;
                 self.renderer
                     .meshes
-                    .push(upload_mesh(device, &v, &i, vec![(0, count, 0)]));
+                    .push(upload_mesh(device, queue, &v, &i, vec![(0, count, 0)]));
                 self.renderer
                     .game_meshes
                     .insert(name, self.renderer.meshes.len() - 1);
@@ -380,16 +381,16 @@ impl VivifyLoad {
         }
     }
 
-    fn step_draws(&mut self, device: &wgpu::Device, now: &dyn Fn() -> f64) {
+    fn step_draws(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, now: &dyn Fn() -> f64) {
         if self.cursor < self.renderer.show.prefabs.len() {
             self.renderer.build_instance(device, self.cursor);
             self.cursor += 1;
         } else {
-            self.finish_draws(device, now);
+            self.finish_draws(device, queue, now);
         }
     }
 
-    fn finish_draws(&mut self, device: &wgpu::Device, now: &dyn Fn() -> f64) {
+    fn finish_draws(&mut self, device: &wgpu::Device, queue: &wgpu::Queue, now: &dyn Fn() -> f64) {
         self.renderer.skins = ObjectSkins::new(
             &self.renderer.show,
             &self.renderer.pack,
@@ -397,10 +398,10 @@ impl VivifyLoad {
         )
         .map(std::sync::Arc::new);
         self.renderer.bound = bound_values(&self.renderer.pack);
-        self.renderer.prewarm_pools(device);
+        self.renderer.prewarm_pools(device, queue);
         self.renderer.build_blits(device);
         if !self.renderer.probes.is_empty() {
-            self.renderer.build_skies(device);
+            self.renderer.build_skies(device, queue);
         }
         let mut idx: Vec<usize> = (0..self.renderer.draws.len()).collect();
         idx.sort_by_key(|&i| self.renderer.draws[i].queue);

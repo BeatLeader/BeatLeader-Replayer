@@ -119,7 +119,7 @@ fn main() {
     setup::environment_parts(&mut renderer, &options);
     let anim_clock = setup::anim_clock(&renderer, &track, &freezes, options.no_anim_clock);
     renderer.set_anim_clock(anim_clock);
-    renderer.bind_light_show(&gpu.device, show.rig());
+    renderer.bind_light_show(&gpu.device, &gpu.queue, show.rig());
     if options.list_parts {
         println!("parts bound {}", renderer.env_parts_json());
     }

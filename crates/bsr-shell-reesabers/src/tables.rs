@@ -303,6 +303,90 @@ pub const TWEAK_INPUTS: [Input; 7] = [
     tweak("distortionMultiplier", "Distortion", [0.0, 2.0], 0.0),
 ];
 
+/// A base game effect (the mod's VanillaEffect, in its order) as the mod's preferences show it.
+#[derive(Debug)]
+pub struct Effect {
+    /// BeatLeader's `setup.preferences.effects` key.
+    pub key: &'static str,
+    pub name: &'static str,
+    pub description: &'static str,
+    /// The category whose base game settings list it.
+    pub category: &'static str,
+    /// The viewer draws it.
+    pub drawn: bool,
+}
+
+pub const EFFECT_COUNT: usize = 7;
+
+pub static EFFECTS: [Effect; EFFECT_COUNT] = [
+    Effect {
+        key: "cutSparks",
+        name: "Cut Sparks",
+        description: "The sparks and flash where a note is cut",
+        category: "notes",
+        drawn: true,
+    },
+    Effect {
+        key: "arcSparks",
+        name: "Arc Sparks",
+        description: "Sparks while a saber follows an arc",
+        category: "notes",
+        drawn: false,
+    },
+    Effect {
+        key: "bombExplosion",
+        name: "Explosion",
+        description: "The burst when a saber hits a bomb",
+        category: "bombs",
+        drawn: true,
+    },
+    Effect {
+        key: "saberClash",
+        name: "Clash",
+        description: "Sparks where your two sabers touch",
+        category: "sabers",
+        drawn: false,
+    },
+    Effect {
+        key: "wallSparks",
+        name: "Wall Sparks",
+        description: "Sparks while a saber cuts through a wall",
+        category: "sabers",
+        drawn: false,
+    },
+    Effect {
+        key: "floorSparks",
+        name: "Floor Sparks",
+        description: "Sparks where a saber touches the floor",
+        category: "sabers",
+        drawn: false,
+    },
+    Effect {
+        key: "burnMarks",
+        name: "Burn Marks",
+        description: "The lines a saber burns into the floor",
+        category: "sabers",
+        drawn: false,
+    },
+];
+
+/// VanillaVisibilityMode's names and the mod's descriptions of them for an effect (Custom shows its visibility).
+pub const EFFECT_MODES: [(&str, &str); 4] = [
+    ("Auto", "Shown: no preset can replace this effect yet."),
+    ("Show", "Always drawn, even under an equipped preset."),
+    ("Hide", "Never drawn."),
+    ("Custom", ""),
+];
+
+pub const EFFECTS_NOT_DRAWN: &str =
+    "The viewer doesn't draw this effect: the setting is kept and saved with your setup.";
+
+pub fn effects_of(category: &str) -> impl Iterator<Item = &'static Effect> + '_ {
+    EFFECTS
+        .iter()
+        .filter(move |effect| effect.category == category)
+}
+
 pub const VISIBILITY_FLAGS: [(&str, &str); 7] = [
     ("hmd", "Headset view"),
     ("desktop", "Desktop view"),

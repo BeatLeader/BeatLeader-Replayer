@@ -24,7 +24,7 @@ impl VivifyRenderer {
         out_format: wgpu::TextureFormat,
     ) -> VivifyRenderer {
         let (defaults, clamp_sampler) = default_resources(device, queue);
-        let quad = unit_quad(device);
+        let quad = unit_quad(device, queue);
         let frame_buf = |label| {
             device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some(label),
@@ -317,9 +317,10 @@ fn default_resources(device: &wgpu::Device, queue: &wgpu::Queue) -> (Defaults, w
     (defaults, clamp_sampler)
 }
 
-fn unit_quad(device: &wgpu::Device) -> GpuMesh {
+fn unit_quad(device: &wgpu::Device, queue: &wgpu::Queue) -> GpuMesh {
     let quad = upload_mesh(
         device,
+        queue,
         &{
             let mut v = Vec::new();
             for (p, uv) in [

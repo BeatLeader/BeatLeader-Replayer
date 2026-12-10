@@ -97,7 +97,7 @@ impl Player {
         let mesh = viewer::HeadsetMesh::parse(obj);
         self.renderer
             .objects
-            .set_headset_mesh(&self.gpu.device, &mesh.vertices());
+            .set_headset_mesh(&self.gpu.device, &self.gpu.queue, &mesh.vertices());
         self.headset = Some(mesh);
     }
 

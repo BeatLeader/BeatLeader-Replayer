@@ -33,6 +33,7 @@ impl FogChain {
     /// intermediate upsamples.
     pub fn new(
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         pp: &PostPipelines,
         size: u32,
         box_up: bool,
@@ -113,7 +114,7 @@ impl FogChain {
                 source_w = if k == 0 { size } else { (b0 >> k).max(1) };
             }
         }
-        let buf = write_params(device, "post params", &params);
+        let buf = write_params(device, queue, "post params", &params);
         let mut steps = Vec::new();
         let mut up_slots = Vec::new();
         for (i, (kind, src, bloom, global, dst)) in plan.into_iter().enumerate() {

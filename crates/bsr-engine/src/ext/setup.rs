@@ -105,6 +105,21 @@ pub fn preferences(doc: &serde_json::Value) -> ext::Preferences {
     p
 }
 
+/// The preferences BeatLeader keeps with a setup (`setup.preferences`): per effect under
+/// `effects.<camelCase name>`, `mode` and Custom's `visibility`. Null, or a missing effect, is the
+/// mod's default (Auto, Everything).
+pub fn setup_preferences(preferences: &serde_json::Value) -> ext::Preferences {
+    let mut p = ext::Preferences::default();
+    let effects = &preferences["effects"];
+    for (s, name) in p.effects.iter_mut().zip(VANILLA_EFFECT_NAMES) {
+        let key = name[..1].to_ascii_lowercase() + &name[1..];
+        let effect = &effects[key.as_str()];
+        s.mode = enum4(&effect["mode"]);
+        s.visibility = visibility(&effect["visibility"]);
+    }
+    p
+}
+
 /// `file`: a local preset (bsr-shot's setups).
 #[derive(Clone, Debug, PartialEq)]
 pub struct SetupGroup {

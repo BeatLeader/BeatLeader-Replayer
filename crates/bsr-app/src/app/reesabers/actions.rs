@@ -13,6 +13,13 @@ use crate::app::App;
 impl App {
     pub(super) fn reesabers_save_mine(&mut self, setup: &Setup) {
         self.set(keys::REESABERS_SETUP, setup.to_json());
+        self.reesabers_forget_local(setup);
+    }
+
+    /// Why the profile save and the link wait: the setup's local presets by name.
+    pub(super) fn reesabers_local_notice(&self) -> Option<String> {
+        let names = rs::local_names(&self.reesabers_mine(), &self.reesabers.records);
+        rs::local_notice(&names)
     }
 
     fn reesabers_show_mine(&mut self) {
@@ -25,6 +32,11 @@ impl App {
     }
 
     pub(in crate::app) fn reesabers_action(&mut self, action: ReeAction) {
+        if matches!(action, ReeAction::CopyLink | ReeAction::SaveProfile) {
+            if let Some(notice) = self.reesabers_local_notice() {
+                return self.reesabers_say(&notice, true);
+            }
+        }
         match action {
             ReeAction::Source(source) => {
                 self.set(keys::REESABERS_SOURCE, Json::str(source.as_str()))
@@ -54,6 +66,7 @@ impl App {
             }
             ReeAction::CopyLink => self.reesabers_copy_link(),
             ReeAction::SaveProfile => self.reesabers_profile_save(),
+            ReeAction::LoadLocalUrl(text) => self.reesabers_local_url(&text),
             ReeAction::LoadProfile => self.reesabers_profile_load(),
             ReeAction::RemoveProfile => self.reesabers_profile_remove(),
         }

@@ -24,6 +24,7 @@ impl EnvScene {
     pub(super) fn bind_tubes(
         &mut self,
         device: &wgpu::Device,
+        queue: &wgpu::Queue,
         rig: &bsr_game::LightRig,
         main: &mut Vec<Draw>,
         mirror: &mut Vec<Draw>,
@@ -234,7 +235,7 @@ impl EnvScene {
                 {
                     if let Some(res) = &self.materials[mi as usize] {
                         if res.family == Family::Sprite3 {
-                            let (fam, defines, state, queue) =
+                            let (fam, defines, state, render_queue) =
                                 (res.family, res.fm.defines.clone(), res.fm.state, res.queue);
                             let params = res.fm.params.clone();
                             bloom_mul = self.material_param(mi, "_BloomMultiplier", 1.0);
@@ -245,8 +246,13 @@ impl EnvScene {
                             let group = match self.sprite_groups.get(&(mi, glow)) {
                                 Some(&g) => g,
                                 None => {
-                                    let g =
-                                        self.make_group_raw(device, &sp.material, &params, glow);
+                                    let g = self.make_group_raw(
+                                        device,
+                                        queue,
+                                        &sp.material,
+                                        &params,
+                                        glow,
+                                    );
                                     self.sprite_groups.insert((mi, glow), g);
                                     g
                                 }
@@ -257,7 +263,7 @@ impl EnvScene {
                             let d = |pipeline| Draw {
                                 pipeline,
                                 material: group,
-                                queue,
+                                queue: render_queue,
                                 first_index: sprite_first,
                                 index_count: 18,
                                 base_vertex: sprite_base,

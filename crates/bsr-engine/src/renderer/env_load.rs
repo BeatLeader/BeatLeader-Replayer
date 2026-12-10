@@ -62,7 +62,7 @@ impl Renderer {
             texels,
             texels_next,
         });
-        env.setup_particles(device, self.particle_harness, self.particle_seed);
+        env.setup_particles(device, queue, self.particle_harness, self.particle_seed);
         // BloomFogEnvironmentParams (lighting.json fog) and the fog chains' auto exposure
         let fog = &env.lighting["fog"];
         let g = |k: &str, d: f64| fog[k].as_f64().unwrap_or(d) as f32;
@@ -82,6 +82,7 @@ impl Renderer {
         self.env_exposure = (limit, legacy);
         self.fog_main = FogChain::new(
             device,
+            queue,
             &self.post,
             FOG_SIZE,
             false,
@@ -91,6 +92,7 @@ impl Renderer {
         );
         self.fog_mirror = FogChain::new(
             device,
+            queue,
             &self.post,
             MIRROR_FOG_SIZE,
             true,

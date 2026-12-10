@@ -30,6 +30,12 @@ type Tables = Pick<
   | "LINK_COPIED"
   | "SORTS"
   | "FILE_CACHE"
+  | "EFFECTS"
+  | "EFFECT_MODES"
+  | "EFFECTS_NOT_DRAWN"
+  | "LOCAL_HINT"
+  | "LOCAL_URL_INVALID"
+  | "MAX_LOCAL_BYTES"
 >;
 
 export const {
@@ -53,6 +59,12 @@ export const {
   LINK_COPIED,
   SORTS,
   FILE_CACHE,
+  EFFECTS,
+  EFFECT_MODES,
+  EFFECTS_NOT_DRAWN,
+  LOCAL_HINT,
+  LOCAL_URL_INVALID,
+  MAX_LOCAL_BYTES,
 }: Tables = JSON.parse(wasm.tables());
 
 const categoryAt = (index: number | undefined): Category | null =>
@@ -144,6 +156,41 @@ export const addFile: SetupModule["addFile"] = (
       json(link),
     ),
   );
+export const copyOtherHand: SetupModule["copyOtherHand"] = (setup, key) =>
+  JSON.parse(wasm.copy_other_hand(json(setup), key));
+export const copyHand: SetupModule["copyHand"] = (setup, key) =>
+  JSON.parse(wasm.copy_hand(json(setup), key));
+
+export const readLocal: SetupModule["readLocal"] = (bytes, fileName, url) =>
+  JSON.parse(wasm.read_local(bytes, fileName, url ?? undefined));
+export const localRecordOf: SetupModule["localRecordOf"] = (record) =>
+  JSON.parse(wasm.local_record_of(json(record)));
+export const localOrigin: SetupModule["localOrigin"] = (record) =>
+  wasm.local_origin(json(record)) ?? null;
+export const addLocal: SetupModule["addLocal"] = (
+  setup,
+  record,
+  source,
+  link,
+) => JSON.parse(wasm.add_local(json(setup), json(record), source, json(link)));
+export const localUrl: SetupModule["localUrl"] = (text) =>
+  JSON.parse(wasm.local_url(text));
+export const urlFileName: SetupModule["urlFileName"] = (url) =>
+  wasm.url_file_name(url);
+export const localUrlError: SetupModule["localUrlError"] = (
+  url,
+  status,
+  tooBig = false,
+) => wasm.local_url_error(url, status ?? undefined, tooBig);
+export const localMissing: SetupModule["localMissing"] = (record) =>
+  wasm.local_missing(json(record ?? null));
+export const localNotKept: SetupModule["localNotKept"] = (record) =>
+  wasm.local_not_kept(json(record));
+export const localNotice: SetupModule["localNotice"] = (setup, presets) =>
+  wasm.local_notice(json(setup), json([...presets])) ?? null;
+export const localIds: SetupModule["localIds"] = (setup) =>
+  Array.from(wasm.local_ids(json(setup)));
+
 export const saveReply: SetupModule["saveReply"] = (status, text) =>
   JSON.parse(wasm.save_reply(status ?? undefined, text));
 export const removeReply: SetupModule["removeReply"] = (status, text) =>

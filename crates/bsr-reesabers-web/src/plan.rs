@@ -62,6 +62,10 @@ fn op_json(op: &Op) -> Json {
         Op::DropAsset { file_id } => {
             object([("op", Json::str("drop")), ("fileId", Json::Num(*file_id))])
         }
+        Op::Preferences { preferences } => object([
+            ("op", Json::str("preferences")),
+            ("preferences", Json::str(preferences)),
+        ]),
     })
 }
 
