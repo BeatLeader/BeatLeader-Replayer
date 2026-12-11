@@ -253,7 +253,7 @@ fn a_frames_views_take_their_positions_up_to_the_cap() {
 }
 
 #[test]
-fn transparent_draws_split_by_sorting_order() {
+fn draws_split_by_sorting_order() {
     let draw = |pipeline, queue, sorting_order| ext::Draw {
         sorting_order,
         ..ext::Draw::new(1, queue, pipeline, Vec::new(), 3)
@@ -262,7 +262,7 @@ fn transparent_draws_split_by_sorting_order() {
         draw(0, 3002, 0),
         draw(1, 2000, 0),
         draw(2, 3000, 20),
-        draw(3, 2450, 20),
+        draw(3, 2001, 20),
         draw(4, 3001, -1),
     ];
     draws.sort_by_key(sort_key);
@@ -273,6 +273,9 @@ fn transparent_draws_split_by_sorting_order() {
     };
     let all = i32::MIN..i32::MAX;
     assert_eq!(pipelines(i32::MIN..2501, all.clone()), [1, 3]);
+    // an opaque draw above the game's order after every opaque queue of the game's
+    assert_eq!(pipelines(i32::MIN..2100, all.clone()), [1]);
+    assert_eq!(pipelines(2100..2501, all.clone()), [3]);
     assert_eq!(pipelines(2501..i32::MAX, i32::MIN..1), [4, 0]);
     assert_eq!(pipelines(2501..i32::MAX, 1..i32::MAX), [2]);
     assert_eq!(pipelines(2501..i32::MAX, all), [4, 0, 2]);

@@ -51,14 +51,18 @@ const IN_PLACE_WINDOW: usize = 1 << 20;
 /// Unity's first transparent queue.
 pub const TRANSPARENT_QUEUE: i32 = 2501;
 
-/// A draw's place among the scene's queues. Transparent draws sort by their sorting order and keep
-/// the order given within one, whatever their queue: Unity sorts sorting orders before queues
-/// (ReeSabers' notes at 0, sabers at 20).
+/// A draw's place among the scene's queues. Unity sorts sorting orders before queues, in the
+/// opaque pass too (ReeSabers' notes at 0, sabers at 20; the game's renderers at 0): a transparent
+/// draw sorts by its order and keeps the order given within one, whatever its queue; an opaque one
+/// above the game's order comes after all of the game's opaque draws (a platform's ZWrite-off blades
+/// at 2001 over the BloomSkyboxQuad at 2100).
 fn sort_key(d: &ext::Draw) -> (i32, i32) {
-    if d.queue < TRANSPARENT_QUEUE {
-        (d.queue, 0)
-    } else {
+    if d.queue >= TRANSPARENT_QUEUE {
         (TRANSPARENT_QUEUE, d.sorting_order)
+    } else if d.sorting_order > 0 {
+        (TRANSPARENT_QUEUE - 1, d.sorting_order)
+    } else {
+        (d.queue, 0)
     }
 }
 

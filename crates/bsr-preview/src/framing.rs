@@ -4,8 +4,8 @@ use glam::{Quat, Vec3};
 pub const PROBE_SIZE: u32 = 256;
 /// Narrow enough that depth barely changes the scale.
 const PROBE_FOV: f32 = 4.0;
-/// Below this an 8-bit channel is the dither on black.
-const FLOOR: u8 = 6;
+/// Up to this an 8-bit channel is the dither on black (0 to 7 on Dx12).
+const FLOOR: u8 = 7;
 /// A pixel counts from this fraction of the bright pixels' level: the bloom's halo around a bright
 /// part doesn't.
 const RELATIVE: f32 = 0.15;
@@ -13,6 +13,8 @@ const RELATIVE: f32 = 0.15;
 const TRIM: f32 = 0.003;
 const MIN_COVERAGE: f32 = 0.02;
 const MAX_COVERAGE: f32 = 40.0;
+/// How far the probes look for a subject that isn't at the start.
+const SEARCH_COVERAGE: f32 = 384.0;
 const MAX_ROUNDS: usize = 6;
 const PADDING: f32 = 1.4;
 
@@ -184,8 +186,26 @@ pub fn measure(
     mut look: impl FnMut(Vec3, f32) -> (Vec<[f32; 2]>, Vec<[f32; 2]>),
 ) -> Option<(Sweep, Vec<[f32; 2]>)> {
     let (mut center, mut coverage) = (start, coverage);
+    let mut seen = look(center, coverage);
+    // nothing at the start (a platform's planets tens of meters out): wider windows until it shows
+    while seen.0.is_empty() || seen.1.is_empty() {
+        if coverage >= SEARCH_COVERAGE {
+            return None;
+        }
+        coverage = (coverage * 4.0).min(SEARCH_COVERAGE);
+        seen = look(center, coverage);
+    }
+    let max = if coverage > MAX_COVERAGE {
+        SEARCH_COVERAGE
+    } else {
+        MAX_COVERAGE
+    };
     for round in 0..MAX_ROUNDS {
-        let (top, front) = look(center, coverage);
+        let (top, front) = if round == 0 {
+            std::mem::take(&mut seen)
+        } else {
+            look(center, coverage)
+        };
         let (Some(x), Some(z), Some(y)) = (range(&top, 0), range(&top, 1), range(&front, 1)) else {
             return None;
         };
@@ -199,10 +219,10 @@ pub fn measure(
             (z[0] + z[1]) * 0.5,
         );
         let extent = (x[1] - x[0]).max(y[1] - y[0]).max(z[1] - z[0]) + 4.0 * px;
-        let fitted = (extent * PADDING).clamp(MIN_COVERAGE, MAX_COVERAGE);
+        let fitted = (extent * PADDING).clamp(MIN_COVERAGE, max);
         let last = round + 1 == MAX_ROUNDS;
-        if touches && coverage < MAX_COVERAGE && !last {
-            (center, coverage) = (mid, (coverage * 2.0).min(MAX_COVERAGE));
+        if touches && coverage < max && !last {
+            (center, coverage) = (mid, (coverage * 2.0).min(max));
         } else if !touches && fitted * 1.25 < coverage && !last {
             (center, coverage) = (mid, fitted);
         } else {
@@ -421,28 +441,33 @@ mod tests {
         assert!((0.9..=0.921).contains(&reach), "reach {reach}");
     }
 
+    /// The probes' points of a solid box.
+    fn look_at_box(lo: Vec3, hi: Vec3, c: Vec3, coverage: f32) -> (Vec<[f32; 2]>, Vec<[f32; 2]>) {
+        let n = PROBE_SIZE as f32;
+        let px = coverage / n;
+        let at = |i: u32, c: f32| c + (i as f32 + 0.5 - n * 0.5) * px;
+        let (mut top, mut front) = (Vec::new(), Vec::new());
+        for i in 0..PROBE_SIZE {
+            for j in 0..PROBE_SIZE {
+                let (u, v) = (at(i, c.x), at(j, 0.0));
+                if (lo.x..=hi.x).contains(&u) && (lo.z..=hi.z).contains(&(c.z + v)) {
+                    top.push([u, c.z + v]);
+                }
+                if (lo.x..=hi.x).contains(&u) && (lo.y..=hi.y).contains(&(c.y + v)) {
+                    front.push([u, c.y + v]);
+                }
+            }
+        }
+        (top, front)
+    }
+
     #[test]
     fn measure_grows_then_closes_in() {
         let (lo, hi) = (Vec3::new(0.9, 1.0, 0.95), Vec3::new(1.0, 1.15, 1.05));
         let mut rounds = 0;
         let look = |c: Vec3, coverage: f32| {
             rounds += 1;
-            let n = PROBE_SIZE as f32;
-            let px = coverage / n;
-            let at = |i: u32, c: f32| c + (i as f32 + 0.5 - n * 0.5) * px;
-            let (mut top, mut front) = (Vec::new(), Vec::new());
-            for i in 0..PROBE_SIZE {
-                for j in 0..PROBE_SIZE {
-                    let (u, v) = (at(i, c.x), at(j, 0.0));
-                    if (lo.x..=hi.x).contains(&u) && (lo.z..=hi.z).contains(&(c.z + v)) {
-                        top.push([u, c.z + v]);
-                    }
-                    if (lo.x..=hi.x).contains(&u) && (lo.y..=hi.y).contains(&(c.y + v)) {
-                        front.push([u, c.y + v]);
-                    }
-                }
-            }
-            (top, front)
+            look_at_box(lo, hi, c, coverage)
         };
         let (s, _) = measure(Vec3::new(0.5, 1.0, 1.0), 1.0, look).expect("a sweep");
         assert!(rounds >= 3, "rounds {rounds}");
@@ -455,6 +480,31 @@ mod tests {
             "{s:?}"
         );
         assert!((s.radius - 0.05 * 2f32.sqrt()).abs() < 0.004, "{s:?}");
+    }
+
+    #[test]
+    fn measure_finds_a_subject_far_from_the_start() {
+        let (lo, hi) = (Vec3::new(-50.0, 20.0, 5.0), Vec3::new(50.0, 65.0, 55.0));
+        let (s, _) = measure(Vec3::new(0.0, 0.5, 0.0), 6.0, |c, coverage| {
+            look_at_box(lo, hi, c, coverage)
+        })
+        .expect("a sweep");
+        assert!(
+            (s.y[0] - 20.0).abs() < 1.0 && (s.y[1] - 65.0).abs() < 1.0,
+            "{s:?}"
+        );
+        assert!(
+            s.axis.x.abs() < 1.0 && (s.axis.z - 30.0).abs() < 1.0,
+            "{s:?}"
+        );
+        assert!((s.radius - 50f32.hypot(25.0)).abs() < 2.0, "{s:?}");
+        let (lo, hi) = (Vec3::new(400.0, 0.0, 0.0), Vec3::new(401.0, 1.0, 1.0));
+        assert!(
+            measure(Vec3::new(0.0, 0.5, 0.0), 6.0, |c, coverage| look_at_box(
+                lo, hi, c, coverage
+            ))
+            .is_none()
+        );
     }
 
     #[test]
