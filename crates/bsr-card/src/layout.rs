@@ -1,5 +1,8 @@
-//! The card's design: beatleader-server docs/replay-preview-v2.html with its "smoke" glass and mixed type, in the CSS px
-//! of its 512 x 268 box. Drawn at `width / 512` device px per CSS px.
+//! The cards' shared design: beatleader-server docs/replay-preview-v2.html (and preview-v2-kit.css, its copy for the
+//! other cards) with its "smoke" glass and mixed type, in the CSS px of the 512 x 268 box. Drawn at `width / 512`
+//! device px per CSS px. Each card's own module has the rest of its page's values.
+
+use crate::score::Rgb;
 
 pub const WIDTH: f32 = 512.0;
 pub const HEIGHT: f32 = 268.0;
@@ -55,11 +58,33 @@ pub const FLOOR_SHADE: f32 = 0.14;
 
 pub const TINT: [u8; 3] = [14, 10, 22];
 pub const FROST: f32 = 0.29;
-/// The saber colours in the frame: a 32deg linear gradient, clear between its 40 % and 60 %.
+/// The saber colours in the frame: a linear gradient, clear between its 40 % and 60 %.
 pub const SABER: f32 = 0.51;
-pub const SABER_ANGLE_DEG: f32 = 32.0;
 pub const SABER_CLEAR: (f32, f32) = (0.4, 0.6);
+/// The difficulty's colour in the frame: an ellipse from the card's top-right corner, its radii these shares of the
+/// card's width and height.
+pub const DIFF_GLOW: f32 = 0.51;
+pub const DIFF_GLOW_RADII: f32 = 0.45;
 pub const GRAIN: f32 = 0.3;
+
+/// The body's colours: the sabers' (the panel's glows, the logo and the frame's gradient at its CSS angle) and the
+/// difficulty glow in the frame.
+pub struct Colors {
+    pub sabers: (Rgb, Rgb),
+    pub saber_angle_deg: f32,
+    pub diff: Option<Rgb>,
+}
+
+impl Colors {
+    /// preview-v2-kit.css.
+    pub fn kit(sabers: (Rgb, Rgb)) -> Colors {
+        Colors {
+            sabers,
+            saber_angle_deg: 32.0,
+            diff: None,
+        }
+    }
+}
 pub const GRAIN_FREQUENCY: f32 = 0.85;
 pub const GRAIN_OCTAVES: u32 = 2;
 
@@ -158,6 +183,9 @@ pub const CHIP_TRACKING_EM: f32 = 0.06;
 pub const CHIP_ICON: f32 = 10.0;
 pub const CHIP_FILL: f32 = 0.2;
 pub const CONTEXT_FILL: f32 = 0.28;
+/// The replay card's full combo chip.
+pub const FC_FILL: (Rgb, f32) = (Rgb(243, 197, 77), 0.85);
+pub const FC_TEXT: Rgb = Rgb(74, 46, 4);
 pub const CHIP_BACKDROP_BLUR: f32 = 8.0;
 pub const CHIP_BACKDROP_SATURATE: f32 = 1.4;
 pub const CHIP_SHADOW: Shadow = Shadow {
@@ -165,6 +193,31 @@ pub const CHIP_SHADOW: Shadow = Shadow {
     blur: 6.0,
     alpha: 0.2,
 };
+/// Difficulty chips: the colour at 78 %; one present but not shown at 26 % over rgb(0 0 0 / 0.2), its text at 0.7.
+pub const DIFF_FILL: f32 = 0.78;
+pub const DIFF_OFF_MIX: f32 = 0.26;
+pub const DIFF_OFF_BACK: f32 = 0.2;
+pub const DIFF_OFF_TEXT: f32 = 0.7;
+pub const DIFF_STAR: f32 = 9.0;
+pub const DIFF_STAR_MARGIN: f32 = -2.0;
+/// The website draws its Maps icon at 1.4em: larger than the other chip icons, into negative margins.
+pub const MAP_ICON_SCALE: f32 = 17.0 / 12.0;
+pub const MAP_ICON_MARGIN: f32 = -2.0;
+
+/// The body's `font: 14px/1.4`: the line height of elements without their own.
+pub const LINE: f32 = 1.4;
+
+/// `.kicker`: a small caps label above a block.
+pub const KICKER_TEXT: f32 = 11.0;
+pub const KICKER_TRACKING_EM: f32 = 0.16;
+pub const KICKER_ALPHA: f32 = 0.72;
+pub const KICKER_ICON: f32 = 11.0;
+pub const KICKER_GAP: f32 = 6.0;
+pub const SMALL_SHADOWS: [Shadow; 1] = [Shadow {
+    y: 1.0,
+    blur: 2.0,
+    alpha: 0.45,
+}];
 
 pub const SONG: Area = Area {
     left: 21.0,

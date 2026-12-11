@@ -120,7 +120,7 @@ pub(super) fn agent() -> ureq::Agent {
     let config = ureq::Agent::config_builder()
         .tls_config(crate::platform::tls_config())
         .user_agent(format!(
-            "BeatLeaderReplays/{} ({})",
+            "BeatSaberReplayer/{} ({})",
             env!("CARGO_PKG_VERSION"),
             crate::platform::USER_AGENT_OS
         ))

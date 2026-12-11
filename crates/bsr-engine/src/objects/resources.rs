@@ -448,6 +448,7 @@ impl ObjectRenderer {
                                 depth_or_array_layers: l.layers,
                             },
                         );
+                        crate::gpu::staged(queue, data.len());
                     }
                     tex
                 },

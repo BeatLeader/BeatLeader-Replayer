@@ -1,6 +1,6 @@
 // The document title and the description meta tags (crates/bsr-shell-library's cards).
 
-export const DEFAULT_TITLE = "Beat Saber web replays";
+export const DEFAULT_TITLE = "Beat Saber Replayer";
 const DEFAULT_DESCRIPTION =
   "Beat Saber replays and map previews in the browser.";
 

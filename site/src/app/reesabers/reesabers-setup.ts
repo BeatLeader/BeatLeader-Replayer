@@ -107,6 +107,19 @@ export const saveHint: SetupModule["saveHint"] = (message) =>
 
 export const sourceOf: SetupModule["sourceOf"] = (link, setting) =>
   wasm.source_of(json(link), setting) as Source;
+export const showControl: SetupModule["showControl"] = (
+  source,
+  gameView,
+  player,
+) =>
+  JSON.parse(
+    wasm.show_control(
+      source,
+      gameView,
+      json(player),
+      player ? player.name : "",
+    ),
+  );
 export const effective: SetupModule["effective"] = (
   link,
   gameView,
@@ -221,8 +234,6 @@ export const statusLines: SetupModule["statusLines"] = (tab, state) =>
 export const playerLine: SetupModule["playerLine"] = (
   player,
   gameView,
-  source,
-  link,
   presets,
 ) =>
   JSON.parse(
@@ -230,8 +241,6 @@ export const playerLine: SetupModule["playerLine"] = (
       json(player),
       player ? player.name : "",
       gameView,
-      source,
-      json(link),
       json([...presets]),
     ),
   );

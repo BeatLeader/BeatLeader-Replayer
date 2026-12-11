@@ -146,6 +146,7 @@ impl ExtRenderer {
         let (done, e) = crate::vivify::scoped(device, || answer.write_texture(queue, t, &write));
         if let Some(done) = done {
             done.map_err(|e| format!("write texture {id}: {e}"))?;
+            crate::gpu::staged(queue, write.len);
             return checked(e, || format!("write texture {id}"));
         }
         let mut data = vec![0u8; write.len];
@@ -175,6 +176,7 @@ impl ExtRenderer {
                 },
             )
         });
+        crate::gpu::staged(queue, data.len());
         checked(e, || format!("write texture {id}"))
     }
 
@@ -508,6 +510,7 @@ impl ExtRenderer {
                         },
                     )
                 });
+                crate::gpu::staged(queue, data.len());
                 checked(e, || format!("write texture {id}"))?;
             }
             Command::CopyBuffer {

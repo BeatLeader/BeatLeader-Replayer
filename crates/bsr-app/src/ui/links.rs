@@ -32,7 +32,7 @@ impl Ui {
             glass(ui, r, style::RADIUS, style::PANEL);
             self.icons.paint(ui, "link", Rect::from_min_size(pos2(r.left() + 18.0, r.top() + 18.0), vec2(16.0, 16.0)), style::ACCENT);
             let tw = r.width() - 18.0 - 16.0 - 10.0 - 18.0;
-            ui.painter().text(pos2(r.left() + 44.0, r.top() + 26.0), Align2::LEFT_CENTER, "Open .bsor replays, .bsorlist replay playlists and BeatLeader app links with BeatLeader Replays?", font(13.5, Weight::Semibold), style::TEXT);
+            ui.painter().text(pos2(r.left() + 44.0, r.top() + 26.0), Align2::LEFT_CENTER, "Open .bsor replays, .bsorlist replay playlists and BeatLeader app links with Beat Saber Replayer?", font(13.5, Weight::Semibold), style::TEXT);
             hint(ui, pos2(r.left() + 44.0, r.top() + 40.0), tw, "For your user only; .bplist playlists only in Open with. The Files tab's Files and links section removes it again.", style::DIM);
             let f = font(13.0, Weight::Semibold);
             let mut x = r.left() + 44.0;

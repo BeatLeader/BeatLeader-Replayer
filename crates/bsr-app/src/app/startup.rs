@@ -119,7 +119,10 @@ impl App {
             opts.net_throttle_mbps,
             opts.hold_request.clone(),
         );
-        let data = Data::new(opts.data_dir.clone());
+        let data = Data::new(
+            opts.data_dir.clone(),
+            bsr_engine::gpu::texel_features(&player.gpu().device).pack_textures(),
+        );
         let audio = Audio::new(
             opts.audio.clone().unwrap_or(OutputKind::Null),
             opts.mix_out.clone(),

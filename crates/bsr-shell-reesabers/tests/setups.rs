@@ -471,7 +471,62 @@ fn the_setup_that_shows_as_the_page() {
             "effective() in {}",
             Json::Arr(c.to_vec()).stringify()
         );
+        let show = show_control(source, game_view, player.map(|p| ("P", p)));
+        assert_eq!(
+            effective(link, game_view, show.source, player, &mine),
+            effective(link, game_view, source, player, &mine),
+            "Show's choice draws what the setting draws in {}",
+            Json::Arr(c.to_vec()).stringify()
+        );
     }
+}
+
+#[test]
+fn show_picks_mine_when_the_player_has_no_setup() {
+    let setup = Setup::normalize(None);
+    let (loading, missing, saved) = (
+        PlayerSetup::Loading,
+        PlayerSetup::Missing,
+        PlayerSetup::Setup(setup),
+    );
+    let no_bl = "Player's setups show on BeatLeader replays of supporters who saved one.";
+    let none_saved = "Pl has no saved setup.";
+    let cases = [
+        (Source::Player, false, None, Source::Mine, Some(no_bl)),
+        (
+            Source::Player,
+            false,
+            Some(&missing),
+            Source::Mine,
+            Some(none_saved),
+        ),
+        (
+            Source::None,
+            false,
+            Some(&missing),
+            Source::None,
+            Some(none_saved),
+        ),
+        (Source::Mine, false, None, Source::Mine, Some(no_bl)),
+        (Source::Player, false, Some(&loading), Source::Player, None),
+        (Source::Player, false, Some(&saved), Source::Player, None),
+        (Source::None, false, Some(&saved), Source::None, None),
+        (Source::Player, true, None, Source::Player, None),
+        (Source::Player, true, Some(&missing), Source::Player, None),
+    ];
+    for (source, game_view, player, shows, off) in cases {
+        let what = format!("{source:?} game view {game_view} {player:?}");
+        let control = show_control(source, game_view, player.map(|p| ("Pl", p)));
+        assert_eq!(control.source, shows, "{what}");
+        assert_eq!(control.player_off.as_deref(), off, "{what}");
+    }
+    let player_link = Link::Source {
+        source: Source::Player,
+        text: "?reesetup=player".into(),
+    };
+    let source = source_of(Some(&player_link), Some(&Json::str("none")));
+    let control = show_control(source, false, Some(("Pl", &missing)));
+    assert_eq!(control.source, Source::Mine);
 }
 
 #[test]

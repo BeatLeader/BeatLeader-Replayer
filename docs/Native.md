@@ -6,6 +6,14 @@ over Bevy and over a WebView on top of the native engine. We keep our own window
 draws its panels on top. **The web UI stays the spec**: every screen the app gets behaves as the page's does, unless a
 section below names a deviation. Windows comes first; the Apple apps follow later on the user's MacBook (section 4).
 
+**The name** (12-10, the user's decision): the app is **Beat Saber Replayer** (it was BeatLeader Replays). The ids
+that something else stores or matches keep the old spelling: the link scheme beatleader-replays (the website, the
+OAuth redirect), the OAuth client id beatleader-replays, com.beatleader.replay, the data folders (BeatLeader\Replays,
+beatleader-replays), the Windows ProgIDs and their BeatLeaderReplays marker, the Linux entry's
+X-BeatLeader-Replays-Registered marker (so a test build's registration is still taken as ours), the instance mutex and
+pipe, the MPRIS bus name, and the iOS Xcode project, target and PRODUCT_NAME (the TestFlight upload script names them).
+The Windows login moved to the credential "Beat Saber Replayer/login": a test build's login stays behind.
+
 Sources read for this design: bsr-web lib.rs / viewer.rs, bsr-native and bsr-shot main.rs, bsr-engine gpu.rs /
 renderer.rs, the web shell (main.js, loader.js, song.js, hitsounds.js, net.js, vivify.js, vivify-worker.js, settings.js,
 query.js, maps-folder.js, preview-ui.js and the headers of the other modules), docs/Progress.md (Audio 1, Hitsound 1-3,
@@ -325,7 +333,7 @@ bsr-format  bsr-game  bsr-pack  bsr-engine (+ its `vivify` converter feature nat
   - Replay ranges go into `replay_frames`, zips into `map_zip_push`. Gzip packs are inflated on the network thread
     (flate2, as pack-worker.js) and go into `env_push`.
 - **No dev proxy**: native requests have no CORS, so every request goes straight to its host. The User-Agent is generic
-  (`BeatLeaderReplays/<version> (<os>)`).
+  (`BeatSaberReplayer/<version> (<os>)`).
 - **The hosts and URL forms** are the page's (net.js, loader.js, vivify.js):
   - the API (`getApiUrl`: api.beatleader.com; .xyz / .net as a setting):
     - `/score/<id>?fallbackToRedirect=true`, `/map/hash/<hash>`, `/score/<context>/<playerID>/<hash>/<diff>/<mode>`;
@@ -960,7 +968,7 @@ uploaded: where they go is the user's call).
     accessory app (no Dock icon, no menu bar). A window that is hidden or covered presents no frames (so the proofs'
     captures need a visible window) and the loop then spins without vsync: a later fix (pace the loop when the surface
     gives no image).
-- **The macOS bundle** "BeatLeader Replays.app": Contents/MacOS/BeatLeader Replays (lipo of the two slices, built with
+- **The macOS bundle** "Beat Saber Replayer.app": Contents/MacOS/Beat Saber Replayer (lipo of the two slices, built with
   MACOSX_DEPLOYMENT_TARGET=11.0), Info.plist (com.beatleader.replay, 0.1.0 / 1, LSMinimumSystemVersion 11.0,
   NSHighResolutionCapable, document types .bsor (the exported UTI com.beatleader.replay.bsor, Owner) and .zip
   (Alternate, Viewer), no URL scheme), AppIcon.icns from web/assets/img/favicon-196x196.png (sips + iconutil: 16 to
@@ -995,7 +1003,7 @@ SetCursorPos + mouse_event, SendKeys for the file dialogs and Ctrl + =) in the b
   (Source::MapScore -> a Score load with its MapView).
 - **The exe's version resource**: build.rs adds VS_VERSIONINFO to the same .res as the icon (FileVersion = the package
   version x.y.z.0, ProductVersion = the app's label "0.1.0 test N" / "0.1.0 dev", ProductName / FileDescription
-  "BeatLeader Replays", CompanyName "BeatLeader", InternalName bsr-app, OriginalFilename "BeatLeader Replays.exe", the
+  "Beat Saber Replayer", CompanyName "BeatLeader", InternalName bsr-app, OriginalFilename "Beat Saber Replayer.exe", the
   prerelease flag unless BSR_APP_RELEASE=release).
 - **Minimized** (main.rs about_to_wait): a minimized window draws nothing and runs no UI pass; the app's logic ticks every
   10 ms (the page's timers in a hidden tab: the hit sounds' plan, the loads, the end, the settings' save) with
@@ -1574,7 +1582,7 @@ cfg(target_os = "linux"); platform/linux/ and its mpris.rs are new.
   mount, which goes away with this process.
 - **The AppImage** (crates/bsr-app/linux: AppRun, com.beatleader.replay.desktop, com.beatleader.replay.xml (the
   application/x-bsor type: *.bsor, *.bsortemp), build-appimage.sh): an AppDir with AppRun (exec
-  usr/bin/beatleader-replays), the stripped program, the .desktop file (root + usr/share/applications), the icon
+  usr/bin/beat-saber-replayer), the stripped program, the .desktop file (root + usr/share/applications), the icon
   (favicon-196: root + .DirIcon; favicon-128 in hicolor), the MIME package, THIRD-PARTY-NOTICES.txt in usr/share/doc;
   packed by appimagetool 1.9.1 with the static type2-runtime 20251108 (pinned files, SHA-256s in Progress.md). Nothing
   but the program is bundled: libc, libasound, Vulkan, X11 / Wayland are the system's. The binary needs glibc 2.35 (its
@@ -1761,11 +1769,11 @@ start and Set up / Remove in the Files tab; one running app; the design's hosts 
     "%1"`; the url one `--url "%1"`), the extensions' OpenWithProgids and their default only where empty or ours
     (.bsor, .bsorlist; never .bplist), Content Type on a .bsor key it made, the scheme's key (unless another program's),
     Applications\<exe name> (FriendlyAppName, SupportedTypes), Software\BeatLeader\Replays\Capabilities (FileAssociations,
-    UrlAssociations) with RegisteredApplications "BeatLeader Replays"; every key it creates carries `BeatLeaderReplays =
+    UrlAssociations) with RegisteredApplications "Beat Saber Replayer"; every key it creates carries `BeatLeaderReplays =
     <exe>`; SHChangeNotify(SHCNE_ASSOCCHANGED). Remove deletes marked keys, its OpenWithProgids values (an emptied
     OpenWithProgids key too), a default that still names its ProgID, the parents it made once empty, its
     RegisteredApplications value. The state per type: AssocQueryStringW (UserChoice included). "Default apps..." opens
-    `ms-settings:defaultapps?registeredAppUser=BeatLeader%20Replays` (build >= 22000; else the Default apps page and the
+    `ms-settings:defaultapps?registeredAppUser=Beat%20Saber%20Replayer` (build >= 22000; else the Default apps page and the
     steps in the section's note). A registration whose exe is gone moves to this copy at the start (a notice); one for
     another existing copy shows "Set up for another copy" and "Use this copy". Raw advapi32 / shell32 / shlwapi
     declarations as platform.rs's (no new windows features).
@@ -1840,7 +1848,7 @@ environment's BSR_AUDIO=null for a launch by the system).
   Xcode's own signing (ad-hoc `-` for the simulator; automatic with the team for a device), Info.plist, Assets.xcassets
   (AppIcon: make-icon.swift's 1024 px from favicon-196 over black: iOS icons have no alpha; LaunchBackground black),
   BeatLeaderReplays.entitlements (the increased memory limit, iphoneos only), a shared scheme. Xcode never runs cargo.
-  PRODUCT_NAME BeatLeaderReplays (the executable), CFBundleDisplayName "BeatLeader Replays", com.beatleader.replay,
+  PRODUCT_NAME BeatLeaderReplays (the executable), CFBundleDisplayName "Beat Saber Replayer", com.beatleader.replay,
   0.1.0 (1), TARGETED_DEVICE_FAMILY 1,2, arm64 only.
 - **Info.plist**: the scene manifest (one scene, BsrSceneDelegate), CFBundleURLTypes beatleader-replays, the document
   types and UTIs as the macOS bundle's (.bsor / .bsortemp and .bsorlist owned, .bplist and the map .zip alternate),
@@ -1894,7 +1902,7 @@ environment's BSR_AUDIO=null for a launch by the system).
 - **The document picker** (platform.rs file_dialog / pick_folder): UIDocumentPickerViewController over winit's view
   controller, the panel spec's types (UTType by extension; a map's folder as public.folder), several where the dialog
   takes several; files copied out of their scope as above, a folder's scope kept open for the session. A save dialog has
-  no picker: the file goes into Documents (Files: On My iPad > BeatLeader Replays). `--dialog-proof` as on the Mac.
+  no picker: the file goes into Documents (Files: On My iPad > Beat Saber Replayer). `--dialog-proof` as on the Mac.
 - **The rest of the platform** (platform/, platform/ios/, ui/style.rs): the folders in the app's container
   (settings / state in Library/Application Support, the cache in Library/Caches, bsr-app.log / crash.log in
   Documents/Logs: testers send them from Files); the clipboard (UIPasteboard); https links (UIApplication openURL); the
@@ -1997,7 +2005,7 @@ environment's BSR_AUDIO=null for a launch by the system).
   - the iPad, full screen landscape: [5.5, 0, 20, 0].
   Home now sits below the controls (S10c).
 - **Links from the system on the simulator and the device**: simctl openurl of the beatleader-replays scheme raises
-  iPadOS 26's "Open in “BeatLeader Replays”?" alert, which no automation of ours may answer. So the simulator has no cold
+  iPadOS 26's "Open in “Beat Saber Replayer”?" alert, which no automation of ours may answer. So the simulator has no cold
   link: the running app's link was proven through our own openURL (ui-script openurl:). On the iPad, devicectl's
   process launch --payload-url gives a cold link with no alert: sceneUrl ("when": "launch"), then deepLink from the
   scene, then the replay (D2-cold, first frame 0.92 s).

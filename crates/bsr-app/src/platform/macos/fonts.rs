@@ -68,7 +68,7 @@ mod tests {
             let mut fonts = Fonts::new(TextOptions::default(), font_definitions);
             let mut view = fonts.with_pixels_per_point(2.0);
             let started = std::time::Instant::now();
-            view.layout_no_wrap("BeatLeader Replays".into(), id.clone(), Color32::WHITE);
+            view.layout_no_wrap("Beat Saber Replayer".into(), id.clone(), Color32::WHITE);
             let plain = started.elapsed().as_secs_f64() * 1e3;
             let started = std::time::Instant::now();
             let galley = view.layout_no_wrap(line.into(), id.clone(), Color32::WHITE);

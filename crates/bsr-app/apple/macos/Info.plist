@@ -9,11 +9,11 @@
 	<key>CFBundleDevelopmentRegion</key>
 	<string>en</string>
 	<key>CFBundleDisplayName</key>
-	<string>BeatLeader Replays</string>
+	<string>Beat Saber Replayer</string>
 	<key>CFBundleName</key>
-	<string>BeatLeader Replays</string>
+	<string>Beat Saber Replayer</string>
 	<key>CFBundleExecutable</key>
-	<string>BeatLeader Replays</string>
+	<string>Beat Saber Replayer</string>
 	<key>CFBundleIdentifier</key>
 	<string>com.beatleader.replay</string>
 	<key>CFBundleIconFile</key>
@@ -33,7 +33,7 @@
 	<key>NSHighResolutionCapable</key>
 	<true/>
 	<key>NSHumanReadableCopyright</key>
-	<string>BeatLeader Replays 0.1.0</string>
+	<string>Beat Saber Replayer 0.1.0</string>
 	<key>CFBundleURLTypes</key>
 	<array>
 		<dict>

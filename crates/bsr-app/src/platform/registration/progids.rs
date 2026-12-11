@@ -2,7 +2,7 @@
 
 use super::instance_switch;
 
-pub(in crate::platform) const APP_NAME: &str = "BeatLeader Replays";
+pub(in crate::platform) const APP_NAME: &str = "Beat Saber Replayer";
 
 pub(in crate::platform) struct FileType {
     pub(in crate::platform) progid: &'static str,
@@ -68,18 +68,18 @@ mod tests {
 
     #[test]
     fn windows_commands() {
-        let c = commands(r"C:\Apps\BeatLeader Replays\BeatLeader Replays.exe", None);
+        let c = commands(r"C:\Apps\Beat Saber Replayer\Beat Saber Replayer.exe", None);
         assert_eq!(
             c.open_files,
-            r#""C:\Apps\BeatLeader Replays\BeatLeader Replays.exe" --open "%1""#
+            r#""C:\Apps\Beat Saber Replayer\Beat Saber Replayer.exe" --open "%1""#
         );
         assert_eq!(
             c.open_link,
-            r#""C:\Apps\BeatLeader Replays\BeatLeader Replays.exe" --url "%1""#
+            r#""C:\Apps\Beat Saber Replayer\Beat Saber Replayer.exe" --url "%1""#
         );
         assert_eq!(
             c.icon,
-            r#""C:\Apps\BeatLeader Replays\BeatLeader Replays.exe",0"#
+            r#""C:\Apps\Beat Saber Replayer\Beat Saber Replayer.exe",0"#
         );
         assert_eq!(
             commands("x.exe", Some("links1")).open_files,

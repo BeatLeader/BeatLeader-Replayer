@@ -1,6 +1,7 @@
 // Gzip downloads inflated in pack-worker.ts; environment packs can start before the player exists.
 
 import { dataUrl } from "../net/net.ts";
+import { loadsAstcBuilds, packFile, type PackFiles } from "./pack-build.ts";
 import type { PackRequest, PackMessage } from "./pack-worker.ts";
 import DATA from "../../../../shared/data.json" with { type: "json" };
 
@@ -29,7 +30,7 @@ function ensureWorker(): Worker {
 }
 
 export class InflateStream {
-  url: string;
+  url = "";
   queue: Uint8Array[] = [];
   waiting: {
     resolve: (chunk: Uint8Array | null) => void;
@@ -40,10 +41,6 @@ export class InflateStream {
   bytes = 0;
   startedAt = performance.now();
   endedAt: number | null = null;
-
-  constructor(url: string) {
-    this.url = url;
-  }
 
   push(chunk: Uint8Array) {
     this.bytes += chunk.length;
@@ -79,16 +76,27 @@ export class InflateStream {
   }
 }
 
-export function inflate(url: string): InflateStream {
-  const href = new URL(url, location.href).href;
+export function inflate(url: string | Promise<string>): InflateStream {
   const id = nextId++;
-  const stream = new InflateStream(href);
+  const stream = new InflateStream();
   streams.set(id, stream);
-  ensureWorker().postMessage({ id, url: href } satisfies PackRequest);
+  const request = (u: string) => {
+    stream.url = new URL(u, location.href).href;
+    stream.startedAt = performance.now();
+    ensureWorker().postMessage({ id, url: stream.url } satisfies PackRequest);
+  };
+  if (typeof url === "string") request(url);
+  else
+    url.then(request, (error: Error) => {
+      streams.delete(id);
+      stream.fail(error);
+    });
   return stream;
 }
 
-export async function inflateAll(url: string): Promise<Uint8Array> {
+export async function inflateAll(
+  url: string | Promise<string>,
+): Promise<Uint8Array> {
   const stream = inflate(url);
   const parts: Uint8Array[] = [];
   for (let c: Uint8Array | null; (c = await stream.next());) parts.push(c);
@@ -104,10 +112,24 @@ export async function inflateAll(url: string): Promise<Uint8Array> {
 
 const packs = new Map<string, InflateStream>();
 
+let astcDevice: Promise<boolean> | null = null;
+
+function loadsAstc(): Promise<boolean> {
+  astcDevice ??= (async () => {
+    const adapter = await navigator.gpu
+      ?.requestAdapter({ powerPreference: "high-performance" })
+      .catch(() => null);
+    return !!adapter && loadsAstcBuilds(adapter.features);
+  })();
+  return astcDevice;
+}
+
 // the classic stage is not game-derived: it ships with the page
-export function packUrl(env: string): string {
+export async function packUrl(env: string): Promise<string> {
   if (env === "classic") return "assets/classic.bsenv.gz";
-  const name = (DATA.packs as Record<string, string | undefined>)[env];
+  const astcPacks = DATA.astcPacks as PackFiles;
+  const astc = !!astcPacks[env] && (await loadsAstc());
+  const name = packFile(env, DATA.packs as PackFiles, astcPacks, astc);
   if (!name) throw new Error(`no environment pack "${env}"`);
   return dataUrl(name);
 }

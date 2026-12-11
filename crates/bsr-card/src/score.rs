@@ -1,15 +1,17 @@
 use serde::Deserialize;
 
+use crate::kit;
+
 pub const ASSETS_CDN: &str = "https://cdn.assets.beatleader.com";
 
-const DEFAULT_LEFT_COLOR: Rgb = Rgb(250, 20, 255);
-const DEFAULT_RIGHT_COLOR: Rgb = Rgb(128, 0, 255);
+pub(crate) const DEFAULT_LEFT_COLOR: Rgb = Rgb(250, 20, 255);
+pub(crate) const DEFAULT_RIGHT_COLOR: Rgb = Rgb(128, 0, 255);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Rgb(pub u8, pub u8, pub u8);
 
 impl Rgb {
-    fn parse_hex(text: &str) -> Option<Rgb> {
+    pub(crate) fn parse_hex(text: &str) -> Option<Rgb> {
         let hex = text.strip_prefix('#')?;
         if hex.len() != 6 && hex.len() != 8 {
             return None;
@@ -28,9 +30,12 @@ pub struct Card {
     pub pp: f64,
     /// The difficulty as labelled: Expert+ for ExpertPlus.
     pub difficulty: String,
+    /// White for one the page doesn't know.
+    pub difficulty_color: Rgb,
     pub stars: Option<f64>,
     pub characteristic: String,
-    pub badges: Vec<String>,
+    pub full_combo: bool,
+    pub modifiers: Vec<String>,
     pub context: Option<&'static str>,
     pub cover_url: Option<String>,
     pub avatar_url: Option<String>,
@@ -59,28 +64,30 @@ impl Card {
             pp: score.pp,
             modifiers: score.modifiers.unwrap_or_default(),
         };
-        let context = best_context(&score.context_extensions, stats.rank).map(|extension| {
-            stats = Stats {
-                accuracy: extension.accuracy,
-                rank: extension.rank,
-                pp: extension.pp,
-                modifiers: extension.modifiers.clone().unwrap_or_default(),
-            };
-            context_name(extension.context)
-        });
+        let context =
+            shown_context(&score.context_extensions, score.valid_contexts).map(|extension| {
+                stats = Stats {
+                    accuracy: extension.accuracy,
+                    rank: extension.rank,
+                    pp: extension.pp,
+                    modifiers: extension.modifiers.clone().unwrap_or_default(),
+                };
+                context_name(extension.context)
+            });
 
-        let mut badges = Vec::new();
-        if score.full_combo {
-            badges.push("FC".to_owned());
-        }
-        badges.extend(
-            stats
-                .modifiers
-                .split(',')
-                .map(str::trim)
-                .filter(|modifier| !modifier.is_empty())
-                .map(str::to_owned),
-        );
+        let modifiers = stats
+            .modifiers
+            .split(',')
+            .map(str::trim)
+            .filter(|modifier| !modifier.is_empty())
+            .map(str::to_owned)
+            .collect();
+        let difficulty_name = score.difficulty.difficulty_name.as_str();
+        let difficulty_color = if kit::ORDER.contains(&difficulty_name) {
+            kit::difficulty(difficulty_name).color
+        } else {
+            Rgb(255, 255, 255)
+        };
 
         let settings = score.player.profile_settings.unwrap_or_default();
         let saber_color = |color: &Option<String>, default| {
@@ -102,7 +109,8 @@ impl Card {
             accuracy: stats.accuracy,
             rank: stats.rank,
             pp: stats.pp,
-            difficulty: difficulty(&score.difficulty.difficulty_name),
+            difficulty: difficulty(difficulty_name),
+            difficulty_color,
             stars: score
                 .difficulty
                 .status
@@ -110,7 +118,8 @@ impl Card {
                 .then_some(score.difficulty.stars)
                 .flatten(),
             characteristic: score.difficulty.mode_name,
-            badges,
+            full_combo: score.full_combo,
+            modifiers,
             context: context.flatten(),
             cover_url: score.song.cover.filter(|url| !url.is_empty()),
             avatar_url: score.player.avatar.filter(|url| !url.is_empty()),
@@ -118,17 +127,6 @@ impl Card {
             left_color: saber_color(&settings.left_saber_color, DEFAULT_LEFT_COLOR),
             right_color: saber_color(&settings.right_saber_color, DEFAULT_RIGHT_COLOR),
         }
-    }
-
-    pub fn texts(&self) -> impl Iterator<Item = &str> {
-        [
-            self.player_name.as_str(),
-            self.song_name.as_str(),
-            self.difficulty.as_str(),
-        ]
-        .into_iter()
-        .chain(self.badges.iter().map(String::as_str))
-        .chain(self.context)
     }
 }
 
@@ -139,17 +137,26 @@ struct Stats {
     modifiers: String,
 }
 
-/// BeatLeader's preview: the context with the best rank, when it beats the general one.
-fn best_context(extensions: &[ContextExtension], rank: u32) -> Option<&ContextExtension> {
-    let best = extensions
+/// BeatLeader's preview (the user's rule 12-11): none for a score in the General context, else the context with the
+/// best rank.
+fn shown_context(
+    extensions: &[ContextExtension],
+    valid_contexts: u32,
+) -> Option<&ContextExtension> {
+    if valid_contexts & CONTEXT_GENERAL != 0 {
+        return None;
+    }
+    extensions
         .iter()
         .filter(|extension| {
-            extension.context != CONTEXT_SPEEDRUN && extension.context != CONTEXT_FUNNY
+            extension.context != CONTEXT_SPEEDRUN
+                && extension.context != CONTEXT_FUNNY
+                && extension.rank != 0
         })
-        .min_by_key(|extension| extension.rank)?;
-    (best.rank != 0 && (best.rank < rank || rank == 0)).then_some(best)
+        .min_by_key(|extension| extension.rank)
 }
 
+const CONTEXT_GENERAL: u32 = 1 << 1;
 const CONTEXT_SPEEDRUN: u32 = 1 << 6;
 const CONTEXT_FUNNY: u32 = 1 << 8;
 
@@ -193,6 +200,7 @@ struct ScoreAnswer {
     modifiers: Option<String>,
     #[serde(default)]
     full_combo: bool,
+    valid_contexts: u32,
     #[serde(default, deserialize_with = "null_as_default")]
     context_extensions: Vec<ContextExtension>,
     difficulty: DifficultyAnswer,
@@ -274,7 +282,7 @@ struct ProfileSettings {
     right_saber_color: Option<String>,
 }
 
-fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
+pub(crate) fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
 where
     D: serde::Deserializer<'de>,
     T: Default + Deserialize<'de>,
@@ -286,10 +294,14 @@ where
 mod tests {
     use super::*;
 
-    fn answer(extensions: &str, rank: u32) -> String {
+    const GENERAL: u32 = 2;
+    const NO_PAUSE: u32 = 8;
+    const SS: u32 = 4096;
+
+    fn answer(extensions: &str, rank: u32, valid_contexts: u32) -> String {
         format!(
             r##"{{"accuracy":0.9043,"rank":{rank},"pp":447.61,"modifiers":"SS","fullCombo":false,
-            "contextExtensions":{extensions},
+            "validContexts":{valid_contexts},"contextExtensions":{extensions},
             "difficulty":{{"difficultyName":"ExpertPlus","modeName":"Standard","status":3,"stars":13.31}},
             "song":{{"name":"INTERDIXION","cover":"https://cdn.beatsaver.com/b2.jpg"}},
             "player":{{"name":"Douxon","avatar":"https://cdn.assets.beatleader.com/a.png",
@@ -299,17 +311,21 @@ mod tests {
     }
 
     #[test]
-    fn better_context_replaces_the_general_stats() {
+    fn outside_general_the_best_context_replaces_the_stats() {
         let card = Card::from_score_json(&answer(
             r#"[{"context":4096,"rank":30,"accuracy":0.9,"pp":447.61,"modifiers":"SS"},
-                {"context":64,"rank":1,"accuracy":0.5,"pp":1,"modifiers":""}]"#,
-            126,
+                {"context":64,"rank":1,"accuracy":0.5,"pp":1,"modifiers":""},
+                {"context":8,"rank":0,"accuracy":0.5,"pp":1,"modifiers":""}]"#,
+            12,
+            SS | NO_PAUSE | 64,
         ))
         .unwrap();
         assert_eq!(card.rank, 30);
         assert_eq!(card.context, Some("SS"));
-        assert_eq!(card.badges, ["SS"]);
+        assert_eq!(card.modifiers, ["SS"]);
+        assert!(!card.full_combo);
         assert_eq!(card.difficulty, "Expert+");
+        assert_eq!(card.difficulty_color, Rgb(0x8F, 0x48, 0xDB));
         assert_eq!(card.stars, Some(13.31));
         assert_eq!(card.left_color, Rgb(0, 0x84, 0xff));
         assert_eq!(card.right_color, DEFAULT_RIGHT_COLOR);
@@ -322,23 +338,26 @@ mod tests {
     }
 
     #[test]
-    fn equal_context_rank_keeps_general() {
+    fn a_general_score_keeps_its_rank_even_when_a_context_ranks_it_better() {
         let card = Card::from_score_json(&answer(
             r#"[{"context":8,"rank":1,"accuracy":0.958,"pp":734.04,"modifiers":"SF"}]"#,
-            1,
+            126,
+            GENERAL | NO_PAUSE,
         ))
         .unwrap();
         assert_eq!(card.context, None);
-        assert_eq!(card.rank, 1);
+        assert_eq!(card.rank, 126);
+        assert_eq!(card.modifiers, ["SS"]);
     }
 
     #[test]
     fn null_lists_and_unranked() {
-        let json = answer("null", 8)
+        let json = answer("null", 8, NO_PAUSE)
             .replace(r#""status":3"#, r#""status":0"#)
             .replace(r#""pp":447.61"#, r#""pp":0"#);
         let card = Card::from_score_json(&json).unwrap();
         assert_eq!(card.stars, None);
         assert_eq!(card.context, None);
+        assert_eq!(card.rank, 8);
     }
 }

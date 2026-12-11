@@ -177,12 +177,13 @@ fn serve(mut stream: TcpStream, state: &str) -> Option<Redirect> {
 }
 
 const PAGE_RECEIVED: &str =
-    "BeatLeader Replays got your login. You can close this tab and go back to the app.";
-const PAGE_REFUSED: &str = "The login was not given to BeatLeader Replays. You can close this tab.";
-const PAGE_NOT_LOGIN: &str = "This is not the login BeatLeader Replays is waiting for.";
+    "Beat Saber Replayer got your login. You can close this tab and go back to the app.";
+const PAGE_REFUSED: &str =
+    "The login was not given to Beat Saber Replayer. You can close this tab.";
+const PAGE_NOT_LOGIN: &str = "This is not the login Beat Saber Replayer is waiting for.";
 
 fn respond(stream: &mut TcpStream, status: &str, text: &str) {
-    let page = format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>BeatLeader Replays</title></head><body style=\"font:16px system-ui,sans-serif;background:#0c0b14;color:#eee;display:flex;align-items:center;justify-content:center;height:90vh\"><p>{text}</p></body></html>");
+    let page = format!("<!DOCTYPE html><html><head><meta charset=\"utf-8\"><title>Beat Saber Replayer</title></head><body style=\"font:16px system-ui,sans-serif;background:#0c0b14;color:#eee;display:flex;align-items:center;justify-content:center;height:90vh\"><p>{text}</p></body></html>");
     let reply = format!("HTTP/1.1 {status}\r\nContent-Type: text/html; charset=utf-8\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{page}", page.len());
     let _ = stream.write_all(reply.as_bytes());
     let _ = stream.flush();

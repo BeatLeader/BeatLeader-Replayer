@@ -10,7 +10,7 @@ const SERVICE: &str = "org.freedesktop.Secret.Service";
 const COLLECTION: &str = "org.freedesktop.Secret.Collection";
 const ITEM: &str = "org.freedesktop.Secret.Item";
 const PROMPT: &str = "org.freedesktop.Secret.Prompt";
-const LABEL: &str = "BeatLeader Replays login";
+const LABEL: &str = "Beat Saber Replayer login";
 const NO_PROMPT: &str = "/";
 
 /// (session, parameters, value, content type)

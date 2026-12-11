@@ -281,6 +281,23 @@ pub(in crate::ui) fn segmented_wrap(
     size: f32,
     max_w: f32,
 ) -> (Rect, Option<usize>) {
+    let (rect, clicked, _) = segmented_off(ui, pos, id, labels, chosen, accent, size, max_w, &[]);
+    (rect, clicked)
+}
+
+/// `off[i]`: why label i can't be picked (its hover text). The bool: the pointer is on such a label.
+#[allow(clippy::too_many_arguments)]
+pub(in crate::ui) fn segmented_off(
+    ui: &Ui,
+    pos: Pos2,
+    id: Id,
+    labels: &[&str],
+    chosen: usize,
+    accent: bool,
+    size: f32,
+    max_w: f32,
+    off: &[Option<&str>],
+) -> (Rect, Option<usize>, bool) {
     let f = font(size, Weight::Semibold);
     let pad = if size < 13.0 {
         vec2(12.0, 4.0)
@@ -312,11 +329,31 @@ pub(in crate::ui) fn segmented_wrap(
     let total = Rect::from_min_size(pos, vec2(widest + 6.0, (row + 1) as f32 * h + 6.0));
     ui.painter()
         .rect_filled(total, 11.0, rgba(255, 255, 255, 0.07));
-    let mut clicked = None;
+    let (mut clicked, mut on_off) = (None, false);
     for (i, (l, w)) in labels.iter().zip(&widths).enumerate() {
         let r = Rect::from_min_size(places[i], vec2(*w, h));
-        let resp = ui.interact(r, id.with(i), Sense::CLICK);
         let on = i == chosen;
+        if let Some(why) = off.get(i).copied().flatten() {
+            let resp = ui.interact(r, id.with(i), Sense::hover());
+            on_off |= resp.hovered();
+            let (bg, fg) = if on {
+                (rgba(255, 255, 255, 0.14), Color32::WHITE)
+            } else {
+                (Color32::TRANSPARENT, style::DIM)
+            };
+            ui.painter().rect_filled(r, 8.0, bg.gamma_multiply(0.55));
+            ui.painter().text(
+                r.center(),
+                Align2::CENTER_CENTER,
+                l,
+                f.clone(),
+                fg.gamma_multiply(0.55),
+            );
+            probe(ui, || format!("seg-off:{l}:{why}"), r, Some(on));
+            let _ = resp.on_hover_text(why);
+            continue;
+        }
+        let resp = ui.interact(r, id.with(i), Sense::CLICK);
         let (bg, fg) = if on {
             (
                 if accent {
@@ -344,7 +381,7 @@ pub(in crate::ui) fn segmented_wrap(
             clicked = Some(i);
         }
     }
-    (total, clicked)
+    (total, clicked, on_off)
 }
 
 pub(in crate::ui) fn activated(r: &Response) -> bool {

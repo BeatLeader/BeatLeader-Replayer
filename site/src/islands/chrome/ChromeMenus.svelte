@@ -125,7 +125,7 @@
       class="menuitem"
       role="menuitem"
       tabindex="0"
-      title="The BeatLeader Replays app (the desktop player) at this time, speed, JD and camera"
+      title="The Beat Saber Replayer app (the desktop player) at this time, speed, JD and camera"
       style:display={ui.appLinks ? undefined : "none"}
       onclick={() => ui.menuOpenInApp()}
     >

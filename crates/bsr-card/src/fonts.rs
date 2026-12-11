@@ -7,12 +7,16 @@ use tiny_skia::PathBuilder;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum Family {
-    /// Names, the song and the chips: Noto Sans 800.
+    /// Names, titles and chips: Noto Sans 800.
     Text,
-    /// The difficulty tab: Noto Sans 900.
+    /// The tab and the LIVE pill: Noto Sans 900.
     Tab,
-    /// Accuracy, rank and pp: Teko 600.
+    /// Numbers: Teko 600.
     Numbers,
+    /// Quieter lines (the mapper, subtitles, the tagline): Noto Sans 700.
+    Bold,
+    /// A playlist row's subtitle: Noto Sans 600.
+    SemiBold,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
@@ -20,10 +24,33 @@ enum Role {
     Text,
     Tab,
     Numbers,
+    Bold,
+    SemiBold,
     Japanese,
+    JapaneseBold,
     Symbols,
     Emoji,
     Fallback,
+}
+
+impl Role {
+    fn primary(family: Family) -> Role {
+        match family {
+            Family::Text => Role::Text,
+            Family::Tab => Role::Tab,
+            Family::Numbers => Role::Numbers,
+            Family::Bold => Role::Bold,
+            Family::SemiBold => Role::SemiBold,
+        }
+    }
+
+    /// Noto Sans JP comes in 700 and 800 (as the design loads it): CSS takes 800 for 800 and 900, 700 for 600 and 700.
+    fn japanese(family: Family) -> Role {
+        match family {
+            Family::Text | Family::Tab => Role::Japanese,
+            Family::Numbers | Family::Bold | Family::SemiBold => Role::JapaneseBold,
+        }
+    }
 }
 
 pub struct FontFile {
@@ -33,8 +60,8 @@ pub struct FontFile {
 
 /// Served from web/assets/fonts/card/ (OFL): Google Fonts' variable fonts at the design's weights, Noto Sans Symbols 2
 /// for symbols Noto Sans JP lacks, Noto Emoji (monochrome) and Noto Sans CJK for JP's other gaps (Hangul, simplified
-/// Chinese), standing in for Chrome's system fallback. The last four are loaded only for text that needs them.
-pub const FONT_FILES: [FontFile; 7] = [
+/// Chinese), standing in for Chrome's system fallback. Each is loaded only for text that needs it.
+pub const FONT_FILES: [FontFile; 10] = [
     FontFile {
         name: "NotoSans-ExtraBold.ttf",
         role: Role::Text,
@@ -48,8 +75,20 @@ pub const FONT_FILES: [FontFile; 7] = [
         role: Role::Numbers,
     },
     FontFile {
+        name: "NotoSans-Bold.ttf",
+        role: Role::Bold,
+    },
+    FontFile {
+        name: "NotoSans-SemiBold.ttf",
+        role: Role::SemiBold,
+    },
+    FontFile {
         name: "NotoSansJP-ExtraBold.ttf",
         role: Role::Japanese,
+    },
+    FontFile {
+        name: "NotoSansJP-Bold.ttf",
+        role: Role::JapaneseBold,
     },
     FontFile {
         name: "NotoSansSymbols2-Regular.ttf",
@@ -138,65 +177,76 @@ impl FontSet {
         self.fonts.iter().any(|font| font.file == name)
     }
 
-    fn loaded(&self, role: Role) -> bool {
-        self.fonts.iter().any(|font| font.role == role)
+    fn loaded(&self, role: Role) -> Option<&Font> {
+        self.fonts.iter().find(|font| font.role == role)
     }
 
-    fn covers(&self, ch: char) -> bool {
-        self.fonts.iter().any(|font| font.covers(ch))
-    }
-
-    /// The font files to add before drawing these texts. Ask again after adding them until none is missing: which
-    /// fallback a character needs shows only once the fonts before it are in.
-    pub fn missing<'t>(&self, texts: impl IntoIterator<Item = &'t str>) -> Vec<&'static str> {
-        let chars: Vec<char> = texts.into_iter().flat_map(str::chars).collect();
-        let uncovered: Vec<char> = chars
-            .iter()
-            .copied()
-            .filter(|&ch| (is_cjk(ch) || is_symbol(ch)) && !self.covers(ch))
-            .collect();
-        // a symbol none of the fonts up to `role` has: the next fallback decides who draws it, whatever comes later
-        let symbol_past = |role: Role| {
-            chars.iter().any(|&ch| {
-                is_symbol(ch)
-                    && !is_emoji(ch)
-                    && !self
-                        .fonts
-                        .iter()
-                        .any(|font| font.role <= role && font.covers(ch))
-            })
-        };
-        let cjk = uncovered.iter().any(|&ch| is_cjk(ch) && !is_hangul(ch));
-        let japanese = cjk || (self.loaded(Role::Text) && symbol_past(Role::Numbers));
-        let symbols = self.loaded(Role::Japanese) && symbol_past(Role::Japanese);
-        let emoji = chars.iter().copied().any(is_emoji)
-            || (self.loaded(Role::Symbols) && symbol_past(Role::Symbols));
-        let fallback = uncovered.iter().any(|&ch| is_cjk(ch))
-            && (self.loaded(Role::Japanese) || uncovered.iter().copied().any(is_hangul));
+    /// The font files to add before drawing these texts in their families. Ask again after adding them until none is
+    /// missing: which fallback a character needs shows only once the fonts before it are in.
+    pub fn missing<'t>(
+        &self,
+        texts: impl IntoIterator<Item = (&'t str, Family)>,
+    ) -> Vec<&'static str> {
+        let mut needed: Vec<Role> = Vec::new();
+        for (text, family) in texts {
+            let primary = Role::primary(family);
+            needed.push(primary);
+            for ch in text
+                .chars()
+                .filter(|&ch| !ch.is_whitespace() && !continues_run(ch))
+            {
+                if let Some(role) = self.next_fallback(family, ch) {
+                    needed.push(role);
+                }
+            }
+        }
         FONT_FILES
             .iter()
-            .filter(|file| match file.role {
-                Role::Japanese => japanese,
-                Role::Symbols => symbols,
-                Role::Emoji => emoji,
-                Role::Fallback => fallback,
-                _ => true,
-            })
+            .filter(|file| needed.contains(&file.role))
             .map(|file| file.name)
             .filter(|name| !self.contains(name))
             .collect()
     }
 
+    /// The first font of the character's fallback chain not loaded yet, unless a loaded one before it has it. CJK and
+    /// emoji skip the fonts known to lack them; other characters go no further than the family's font.
+    fn next_fallback(&self, family: Family, ch: char) -> Option<Role> {
+        let (cjk, emoji) = (is_cjk(ch), is_emoji(ch));
+        if !cjk && !is_symbol(ch) {
+            return None;
+        }
+        let mut chain = vec![Role::primary(family)];
+        if !emoji && !is_hangul(ch) {
+            chain.push(Role::japanese(family));
+        }
+        if !cjk {
+            if !emoji {
+                chain.push(Role::Symbols);
+            }
+            chain.push(Role::Emoji);
+        } else {
+            chain.push(Role::Fallback);
+        }
+        for role in chain {
+            // the family's own font: known to lack CJK and emoji, so their fallback is asked for at once
+            if role == Role::primary(family) && (cjk || emoji) {
+                continue;
+            }
+            match self.loaded(role) {
+                None => return Some(role),
+                Some(font) if font.covers(ch) => return None,
+                Some(_) => {}
+            }
+        }
+        None
+    }
+
     /// Indices into `fonts` in CSS fallback order: the family's font, Noto Sans JP, then the system fallback's stand-ins.
     fn chain(&self, family: Family) -> Vec<usize> {
-        let primary = match family {
-            Family::Text => Role::Text,
-            Family::Tab => Role::Tab,
-            Family::Numbers => Role::Numbers,
-        };
+        let (primary, japanese) = (Role::primary(family), Role::japanese(family));
         let order = |role: Role| match role {
             role if role == primary => Some(0),
-            Role::Japanese => Some(1),
+            role if role == japanese => Some(1),
             Role::Symbols => Some(2),
             Role::Emoji => Some(3),
             Role::Fallback => Some(4),
@@ -229,7 +279,7 @@ impl FontSet {
             (self.fonts[i].ascent, self.fonts[i].descent)
         });
         let (ascent, descent) = ((ascent * size).round(), (descent * size).round());
-        (line_height - (ascent + descent)) / 2.0 + ascent
+        ((line_height - (ascent + descent)) / 2.0).floor() + ascent
     }
 
     /// Glyphs at 1 px; characters no font covers are left out.
@@ -413,13 +463,21 @@ mod tests {
     #[test]
     fn hangul_needs_the_cjk_fallback_at_once() {
         let fonts = FontSet::default();
-        let missing = fonts.missing(["한국어"]);
+        let missing = fonts.missing([("한국어", Family::Text)]);
         assert!(missing.contains(&"NotoSansCJKjp-Bold.otf"));
         assert!(!missing.contains(&"NotoSansJP-ExtraBold.ttf"));
-        let missing = fonts.missing(["レッド"]);
+        let missing = fonts.missing([("レッド", Family::Text)]);
         assert!(missing.contains(&"NotoSansJP-ExtraBold.ttf"));
         assert!(!missing.contains(&"NotoSansCJKjp-Bold.otf"));
-        assert_eq!(fonts.missing(["Douxon"]).len(), 3);
+        assert_eq!(
+            fonts.missing([("Douxon", Family::Text)]),
+            ["NotoSans-ExtraBold.ttf"]
+        );
+        // the lighter weights fall back to Noto Sans JP 700
+        assert_eq!(
+            fonts.missing([("毎日", Family::Bold)]),
+            ["NotoSans-Bold.ttf", "NotoSansJP-Bold.ttf"]
+        );
     }
 
     fn add(fonts: &mut FontSet, name: &str) {
@@ -441,13 +499,19 @@ mod tests {
         ] {
             add(&mut fonts, name);
         }
-        assert!(fonts.missing(["lotus"]).is_empty());
-        assert_eq!(fonts.missing(["lotus ❀"]), ["NotoSansJP-ExtraBold.ttf"]);
+        assert!(fonts.missing([("lotus", Family::Text)]).is_empty());
+        assert_eq!(
+            fonts.missing([("lotus ❀", Family::Text)]),
+            ["NotoSansJP-ExtraBold.ttf"]
+        );
         add(&mut fonts, "NotoSansJP-ExtraBold.ttf");
-        assert!(fonts.missing(["lotus ❀"]).is_empty());
-        assert_eq!(fonts.missing(["❤"]), ["NotoSansSymbols2-Regular.ttf"]);
+        assert!(fonts.missing([("lotus ❀", Family::Text)]).is_empty());
+        assert_eq!(
+            fonts.missing([("❤", Family::Text)]),
+            ["NotoSansSymbols2-Regular.ttf"]
+        );
         add(&mut fonts, "NotoSansSymbols2-Regular.ttf");
-        assert!(fonts.missing(["❤"]).is_empty());
+        assert!(fonts.missing([("❤", Family::Text)]).is_empty());
         assert!(!fonts.shape("lotus ❀ ❤", Family::Text).is_empty());
     }
 
@@ -461,13 +525,19 @@ mod tests {
         ] {
             add(&mut fonts, name);
         }
-        assert_eq!(fonts.missing(["🔥"]), ["NotoEmoji-Bold.ttf"]);
+        assert_eq!(
+            fonts.missing([("🔥", Family::Text)]),
+            ["NotoEmoji-Bold.ttf"]
+        );
         for name in ["NotoSansJP-ExtraBold.ttf", "NotoSansSymbols2-Regular.ttf"] {
             add(&mut fonts, name);
         }
-        assert_eq!(fonts.missing(["👍"]), ["NotoEmoji-Bold.ttf"]);
+        assert_eq!(
+            fonts.missing([("👍", Family::Text)]),
+            ["NotoEmoji-Bold.ttf"]
+        );
         add(&mut fonts, "NotoEmoji-Bold.ttf");
-        assert!(fonts.missing(["👍🏽 🔥"]).is_empty());
+        assert!(fonts.missing([("👍🏽 🔥", Family::Text)]).is_empty());
         // the heart Noto Emoji has too: Symbols 2 is still asked for, it comes first
         let mut emoji_only = FontSet::default();
         for name in [
@@ -478,10 +548,13 @@ mod tests {
         ] {
             add(&mut emoji_only, name);
         }
-        assert_eq!(emoji_only.missing(["🔥 ❤"]), ["NotoSansJP-ExtraBold.ttf"]);
+        assert_eq!(
+            emoji_only.missing([("🔥 ❤", Family::Text)]),
+            ["NotoSansJP-ExtraBold.ttf"]
+        );
         add(&mut emoji_only, "NotoSansJP-ExtraBold.ttf");
         assert_eq!(
-            emoji_only.missing(["🔥 ❤"]),
+            emoji_only.missing([("🔥 ❤", Family::Text)]),
             ["NotoSansSymbols2-Regular.ttf"]
         );
         let shaped = fonts.shape("👍🏽", Family::Text);

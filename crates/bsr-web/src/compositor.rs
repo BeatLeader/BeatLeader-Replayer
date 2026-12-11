@@ -49,6 +49,7 @@ impl Compositor {
             surface: None,
             config: self.host.config.clone(),
             pump_device: None,
+            gpu_frames: None,
         }
     }
 

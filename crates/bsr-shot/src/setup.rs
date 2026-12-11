@@ -24,10 +24,28 @@ pub fn device(options: &Options) -> Gpu {
     } else {
         gpu::instance()
     };
-    let gpu = pollster::block_on(Gpu::with_limits(instance, None, limits)).expect("gpu");
+    let gpu = pollster::block_on(Gpu::with_features(
+        instance,
+        None,
+        limits,
+        options.textures.without_features(),
+    ))
+    .expect("gpu");
     if limits == gpu::LimitsChoice::SpecDefault {
         println!("device limits: the WebGPU defaults (--default-limits)");
     }
+    let features = gpu::texel_features(&gpu.device);
+    let expected = match options.textures {
+        crate::cli::TexturePath::Astc => bsr_pack::PackTextures::Astc,
+        _ => bsr_pack::PackTextures::Bc,
+    };
+    assert_eq!(
+        features.pack_textures(),
+        expected,
+        "--textures {:?}: this adapter's {features:?} pick the other pack build",
+        options.textures
+    );
+    println!("textures: {:?} ({features:?})", options.textures);
     gpu
 }
 

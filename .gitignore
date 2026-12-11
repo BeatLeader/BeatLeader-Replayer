@@ -22,6 +22,7 @@ tools/serve.pid
 *.bsenv
 # game-derived data, served from cdn.envs.beatleader.com (web/data.js is committed); data-upload/ = data_manifest.py's output
 web/envs/
+web/envs-astc/
 web/objects.bsobj.gz
 web/gameclips.bssfx.gz
 data-upload/

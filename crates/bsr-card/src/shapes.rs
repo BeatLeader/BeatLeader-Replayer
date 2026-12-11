@@ -10,47 +10,134 @@ enum Segment {
     Close,
 }
 
-// The BeatLeader Replays logo (beatleader-website public/assets/replays.svg): its ring and two rewind chevrons, the
-// arcs as curves (build.rs).
+// The BeatLeader Replays logo (beatleader-website public/assets/replays.svg): its ring and two rewind chevrons; the
+// cards' icons and BLReplay.svg's arrows, the arcs as curves (build.rs).
 include!(concat!(env!("OUT_DIR"), "/logo.rs"));
+
+/// The cards' icons (the page's icon()), in their view boxes.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Icon {
+    Play,
+    List,
+    Eye,
+    Dot,
+    Map,
+}
+
+impl Icon {
+    fn shape(self) -> (&'static [Segment], [f32; 4]) {
+        match self {
+            Icon::Play => (PLAY, PLAY_VIEW_BOX),
+            Icon::List => (LIST, LIST_VIEW_BOX),
+            Icon::Eye => (EYE, EYE_VIEW_BOX),
+            Icon::Dot => (DOT, DOT_VIEW_BOX),
+            Icon::Map => (MAP, MAP_VIEW_BOX),
+        }
+    }
+}
+
+fn append(path: &mut PathBuilder, segments: &[Segment]) {
+    for segment in segments {
+        match *segment {
+            Segment::Move(x, y) => path.move_to(x, y),
+            Segment::Line(x, y) => path.line_to(x, y),
+            Segment::Cubic(x1, y1, x2, y2, x, y) => path.cubic_to(x1, y1, x2, y2, x, y),
+            Segment::Close => path.close(),
+        }
+    }
+}
+
+fn build(parts: &[&[Segment]], transform: Transform) -> Option<Path> {
+    let mut path = PathBuilder::new();
+    for segments in parts {
+        append(&mut path, segments);
+    }
+    path.finish()?.transform(transform)
+}
+
+/// The icon in a `size` square at (x, y), as an SVG with its view box draws it (`xMidYMid meet`).
+pub fn icon(icon: Icon, x: f32, y: f32, size: f32) -> Option<Path> {
+    let (segments, [_, _, width, height]) = icon.shape();
+    let scale = (size / width).min(size / height);
+    let transform = Transform::from_translate(
+        x + (size - width * scale) / 2.0,
+        y + (size - height * scale) / 2.0,
+    )
+    .pre_scale(scale, scale);
+    build(&[segments], transform)
+}
+
+/// The logo's two chevrons, in the logo's units moved by `transform`.
+pub fn chevrons(transform: Transform) -> Option<Path> {
+    build(&[LOGO_CHEVRONS], transform)
+}
+
+/// The whole logo (ring and chevrons), in the logo's units moved by `transform`.
+pub fn logo_shapes(transform: Transform) -> Option<Path> {
+    build(&[LOGO_RING, LOGO_CHEVRONS], transform)
+}
+
+/// BLReplay.svg's ring (its 1080 units moved by `transform`): the rounded square 105..975 (radius 87) stroked 83.35
+/// wide with round joins, i.e. the band between the square grown and shrunk by half the stroke.
+pub fn blreplay_ring(transform: Transform) -> Option<Path> {
+    const HALF: f32 = 83.35 / 2.0;
+    let outer = Rect::from_ltrb(105.0 - HALF, 105.0 - HALF, 975.0 + HALF, 975.0 + HALF)?;
+    let inner = Rect::from_ltrb(105.0 + HALF, 105.0 + HALF, 975.0 - HALF, 975.0 - HALF)?;
+    let mut path = PathBuilder::new();
+    append_rounded_rect(&mut path, outer, 87.0 + HALF);
+    // the hole wound the other way, so that the band fills by the non-zero rule
+    let hole = rounded_rect(inner, 87.0 - HALF)?
+        .transform(Transform::from_row(-1.0, 0.0, 0.0, 1.0, 1080.0, 0.0))?;
+    path.push_path(&hole);
+    path.finish()?.transform(transform)
+}
+
+/// BLReplay.svg's two arrows, its 1080 units moved by `transform`.
+pub fn blreplay_arrows(transform: Transform) -> Option<Path> {
+    build(&[BLREPLAY_ARROWS], transform)
+}
 
 /// Cubic Bezier handle length of a quarter circle, per unit radius.
 const KAPPA: f32 = 0.552_284_8;
 
 pub fn rounded_rect(rect: Rect, radius: f32) -> Option<Path> {
-    let (left, top, right, bottom) = (rect.left(), rect.top(), rect.right(), rect.bottom());
     let mut path = PathBuilder::new();
+    append_rounded_rect(&mut path, rect, radius);
+    path.finish()
+}
+
+fn append_rounded_rect(path: &mut PathBuilder, rect: Rect, radius: f32) {
+    let (left, top, right, bottom) = (rect.left(), rect.top(), rect.right(), rect.bottom());
     path.move_to(left + radius, top);
     path.line_to(right - radius, top);
     quarter(
-        &mut path,
+        path,
         (right - radius, top),
         (right, top + radius),
         Turn::RightDown,
     );
     path.line_to(right, bottom - radius);
     quarter(
-        &mut path,
+        path,
         (right, bottom - radius),
         (right - radius, bottom),
         Turn::DownLeft,
     );
     path.line_to(left + radius, bottom);
     quarter(
-        &mut path,
+        path,
         (left + radius, bottom),
         (left, bottom - radius),
         Turn::LeftUp,
     );
     path.line_to(left, top + radius);
     quarter(
-        &mut path,
+        path,
         (left, top + radius),
         (left + radius, top),
         Turn::UpRight,
     );
     path.close();
-    path.finish()
 }
 
 /// The direction a quarter circle starts in, then the one it ends in (y down).
@@ -132,20 +219,11 @@ pub fn panel(height: f32, tab_width: f32, tab_height: f32) -> Option<Path> {
 
 /// The logo in CSS px, posed on the card.
 pub fn logo() -> Option<Path> {
-    let mut path = PathBuilder::new();
-    for segment in LOGO {
-        match *segment {
-            Segment::Move(x, y) => path.move_to(x, y),
-            Segment::Line(x, y) => path.line_to(x, y),
-            Segment::Cubic(x1, y1, x2, y2, x, y) => path.cubic_to(x1, y1, x2, y2, x, y),
-            Segment::Close => path.close(),
-        }
-    }
     let pose = Transform::from_translate(l::LOGO_POSITION.0, l::LOGO_POSITION.1)
         .pre_rotate(l::LOGO_ANGLE_DEG)
         .pre_scale(l::LOGO_SCALE, l::LOGO_SCALE)
         .pre_translate(-l::LOGO_CENTER.0, -l::LOGO_CENTER.1);
-    path.finish()?.transform(pose)
+    logo_shapes(pose)
 }
 
 /// The page's star icon (viewBox 24) in a `size` square at (x, y).

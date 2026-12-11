@@ -10,7 +10,7 @@
     class="settingButton"
     title="Open this replay in the app, at this time and camera."
   >
-    <Icon name="up-right" /> Watch in the BeatLeader Replays app
+    <Icon name="up-right" /> Watch in the Beat Saber Replayer app
   </button>
   <p class="hint">
     No app yet? <a

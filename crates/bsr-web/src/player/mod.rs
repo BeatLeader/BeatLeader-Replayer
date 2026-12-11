@@ -14,7 +14,7 @@ use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
 use crate::browser::player_hooks;
-use crate::canvas::{create_canvas, CanvasHost};
+use crate::canvas::{create_canvas, CanvasHost, GpuFrames};
 
 #[wasm_bindgen]
 pub struct Player {
@@ -22,6 +22,7 @@ pub struct Player {
     pub(crate) surface: Option<wgpu::Surface<'static>>,
     pub(crate) config: wgpu::SurfaceConfiguration,
     pub(crate) pump_device: Option<JsValue>,
+    pub(crate) gpu_frames: Option<GpuFrames>,
 }
 
 #[wasm_bindgen]
@@ -36,6 +37,7 @@ impl Player {
             surface,
             config,
             pump_device,
+            gpu_frames,
         } = create_canvas(canvas, default_limits, fast_canvas).await?;
         let view_format = config.format.add_srgb_suffix();
         let core = bsr_player::Player::new(gpu, view_format, player_hooks());
@@ -44,6 +46,7 @@ impl Player {
             surface: Some(surface),
             config,
             pump_device,
+            gpu_frames,
         })
     }
 

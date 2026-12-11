@@ -86,6 +86,14 @@ pub(super) fn texture_format(f: TexelFormat) -> wgpu::TextureFormat {
         Bc5RgUnorm => W::Bc5RgUnorm,
         Bc7RgbaUnorm => W::Bc7RgbaUnorm,
         Bc7RgbaUnormSrgb => W::Bc7RgbaUnormSrgb,
+        Astc4x4Unorm => W::Astc {
+            block: wgpu::AstcBlock::B4x4,
+            channel: wgpu::AstcChannel::Unorm,
+        },
+        Astc4x4UnormSrgb => W::Astc {
+            block: wgpu::AstcBlock::B4x4,
+            channel: wgpu::AstcChannel::UnormSrgb,
+        },
     }
 }
 
@@ -140,18 +148,18 @@ pub(super) fn sampler_for(
         .clone()
 }
 
-pub(super) fn texel_features(device: &wgpu::Device) -> (bool, bool) {
-    let f = device.features();
-    (
-        f.contains(wgpu::Features::TEXTURE_COMPRESSION_BC),
-        f.contains(wgpu::Features::FLOAT32_FILTERABLE),
-    )
+pub(super) fn texel_fallback(t: &bsr_pack::Texture, features: TexelFeatures) -> bool {
+    t.format.feature().is_some_and(|f| !features.has(f))
 }
 
-pub(super) fn texel_fallback(t: &bsr_pack::Texture, bc: bool, float32_filterable: bool) -> bool {
-    (t.format.is_compressed() && !bc)
-        || (matches!(t.format, TexelFormat::R32Float | TexelFormat::Rg32Float)
-            && !float32_filterable)
+/// A texture this device can neither upload nor decode (an ASTC build on a device without ASTC).
+pub(crate) fn unsupported_texture<'p>(
+    pack: &'p Pack,
+    features: TexelFeatures,
+) -> Option<&'p Texture> {
+    pack.textures
+        .iter()
+        .find(|t| texel_fallback(t, features) && !t.format.has_fallback())
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -170,9 +178,9 @@ impl EnvScene {
         texels: &[u8],
         base: u64,
     ) -> Option<u64> {
-        let (bc, float32_filterable) = texel_features(device);
+        let features = crate::gpu::texel_features(device);
         while let Some(t) = self.texture_records.get(upload.texture) {
-            let fallback = texel_fallback(t, bc, float32_filterable);
+            let fallback = texel_fallback(t, features);
             let tex = &self._textures[upload.texture];
             while let Some(level) = t.levels.get(upload.level) {
                 if level.offset < base || level.offset + level.size > base + texels.len() as u64 {
@@ -215,6 +223,7 @@ impl EnvScene {
                         depth_or_array_layers: t.faces.max(1),
                     },
                 );
+                crate::gpu::staged(queue, data.len());
                 upload.level += 1;
             }
             upload.texture += 1;

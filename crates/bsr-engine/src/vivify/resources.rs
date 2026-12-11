@@ -257,6 +257,7 @@ pub(super) fn upload_texture(
         }),
     };
     for l in &t.levels {
+        let data = pack.blob(l.data);
         queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: &tex,
@@ -268,7 +269,7 @@ pub(super) fn upload_texture(
                 },
                 aspect: wgpu::TextureAspect::All,
             },
-            pack.blob(l.data),
+            data,
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
                 bytes_per_row: Some(l.bytes_per_row),
@@ -280,6 +281,7 @@ pub(super) fn upload_texture(
                 depth_or_array_layers: 1,
             },
         );
+        crate::gpu::staged(queue, data.len());
     }
     let (dim, view_dim) = if t.layers > 0 {
         (

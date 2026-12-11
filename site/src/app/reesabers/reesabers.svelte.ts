@@ -24,6 +24,7 @@ import type {
   ScopeSpec,
   Setup,
   SetupModule,
+  ShowControl,
   Shown,
   Source,
 } from "./types.ts";
@@ -273,6 +274,10 @@ export class ReeSabers {
     this.scheduleApply();
   }
 
+  showControl(): ShowControl {
+    return this.rs!.showControl(this.source(), this.gameView, this.playerSetup);
+  }
+
   effective(): Shown {
     const setupModule = this.rs;
     if (!setupModule) return null;
@@ -396,13 +401,7 @@ export class ReeSabers {
   }
 
   playerLine(): { text: string; copy: boolean } {
-    return this.rs!.playerLine(
-      this.playerSetup,
-      this.gameView,
-      this.source(),
-      this.url,
-      this.presets,
-    );
+    return this.rs!.playerLine(this.playerSetup, this.gameView, this.presets);
   }
 
   mineNote(): { text: string; showMine: boolean } | null {

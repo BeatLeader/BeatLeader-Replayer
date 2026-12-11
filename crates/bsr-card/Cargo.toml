@@ -1,6 +1,6 @@
 [package]
 name = "bsr-card"
-description = "The link preview card of a BeatLeader score (the page's /preview.png): its layout and drawing from the score's API answer, the cover, the avatar and the avatar effect"
+description = "The page's link preview cards (a score's replay, a map, a playlist, a live stream, the player itself): their layout and drawing from the card's data and pictures"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

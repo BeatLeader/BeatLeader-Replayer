@@ -42,7 +42,7 @@ pub(in crate::platform) fn desktop_entry(
 ) -> String {
     let try_exec = exe.replace('\\', "\\\\");
     format!(
-        "[Desktop Entry]\nType=Application\nName=BeatLeader Replays\nGenericName=Beat Saber replay viewer\nComment=Watch BeatLeader replays and preview Beat Saber maps\nExec={} {}--open %U\nTryExec={try_exec}\nIcon=com.beatleader.replay\nTerminal=false\nCategories=Game;\nKeywords=Beat Saber;BeatLeader;replay;bsor;\nMimeType={};\nStartupWMClass=com.beatleader.replay\n{MARK_KEY}={version}\n",
+        "[Desktop Entry]\nType=Application\nName=Beat Saber Replayer\nGenericName=Beat Saber replay viewer\nComment=Watch BeatLeader replays and preview Beat Saber maps\nExec={} {}--open %U\nTryExec={try_exec}\nIcon=com.beatleader.replay\nTerminal=false\nCategories=Game;\nKeywords=Beat Saber;BeatLeader;replay;bsor;\nMimeType={};\nStartupWMClass=com.beatleader.replay\n{MARK_KEY}={version}\n",
         exec_quote(exe),
         instance_switch(instance),
         MIME_TYPES.join(";")
@@ -154,12 +154,12 @@ mod tests {
         assert_eq!(exec_quote("/x/a b%"), "\"/x/a b%%\"");
         assert_eq!(exec_quote("/x\\y"), "\"/x\\\\\\\\y\"");
         let e = desktop_entry(
-            "/home/u/Apps/BeatLeader-Replays.AppImage",
+            "/home/u/Apps/Beat-Saber-Replayer.AppImage",
             Some("links1"),
             "0.1.0 dev",
         );
-        assert!(e.contains("\nExec=/home/u/Apps/BeatLeader-Replays.AppImage --instance-name links1 --open %U\n"), "{e}");
-        assert!(e.contains("\nTryExec=/home/u/Apps/BeatLeader-Replays.AppImage\n"));
+        assert!(e.contains("\nExec=/home/u/Apps/Beat-Saber-Replayer.AppImage --instance-name links1 --open %U\n"), "{e}");
+        assert!(e.contains("\nTryExec=/home/u/Apps/Beat-Saber-Replayer.AppImage\n"));
         assert!(e.contains("\nMimeType=application/x-bsor;application/x-bsorlist;application/x-bplist;x-scheme-handler/beatleader-replays;\n"));
         assert!(e.contains(&format!("\n{MARK_KEY}=0.1.0 dev\n")));
         assert!(

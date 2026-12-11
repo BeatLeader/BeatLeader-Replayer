@@ -65,27 +65,48 @@ fn with_ellipsis(fonts: &FontSet, text: &str, family: Family, size: f32, max_wid
     Line::new(fonts, &cut(low), family, size)
 }
 
+/// At most two lines of `-webkit-line-clamp: 2`.
+pub struct Clamped {
+    pub lines: Vec<Line>,
+    /// The width (CSS px) of the ellipsis ending the last line: Chrome aligns the line without it.
+    pub ellipsis: f32,
+}
+
+impl Clamped {
+    /// The width line `i` is aligned by.
+    pub fn align_width(&self, i: usize) -> f32 {
+        let width = self.lines[i].width();
+        if i + 1 == self.lines.len() {
+            width - self.ellipsis
+        } else {
+            width
+        }
+    }
+}
+
 /// Wrapped into at most two lines (`-webkit-line-clamp: 2`): each breaks after its last word that fits, and the second
 /// ends with an ellipsis when text is left over.
-pub fn clamped(
-    fonts: &FontSet,
-    text: &str,
-    family: Family,
-    size: f32,
-    max_width: f32,
-) -> Vec<Line> {
+pub fn clamped(fonts: &FontSet, text: &str, family: Family, size: f32, max_width: f32) -> Clamped {
     let text = text.trim();
     let (first, rest) = wrap(fonts, text, family, size, max_width);
+    let first = Line::new(fonts, first, family, size);
     if rest.is_empty() {
-        return vec![Line::new(fonts, first, family, size)];
+        return Clamped {
+            lines: vec![first],
+            ellipsis: 0.0,
+        };
     }
     let (second, left) = wrap(fonts, rest, family, size, max_width);
-    let second = if left.is_empty() {
-        Line::new(fonts, second, family, size)
-    } else {
-        with_ellipsis(fonts, second, family, size, max_width)
-    };
-    vec![Line::new(fonts, first, family, size), second]
+    if left.is_empty() {
+        return Clamped {
+            lines: vec![first, Line::new(fonts, second, family, size)],
+            ellipsis: 0.0,
+        };
+    }
+    Clamped {
+        lines: vec![first, with_ellipsis(fonts, second, family, size, max_width)],
+        ellipsis: fonts.shape(&ELLIPSIS.to_string(), family).width * size,
+    }
 }
 
 /// The first line of `text` and what is left after it.

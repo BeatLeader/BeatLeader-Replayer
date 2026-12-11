@@ -11,13 +11,18 @@ export function isCrawler(userAgent: string): boolean {
   return CRAWLER.test(userAgent);
 }
 
-// The score card this Worker draws (card.ts), in crates/bsr-card's 512:268 proportions.
+// The cards this Worker draws (card.ts), in crates/bsr-card's 512:268 proportions.
 export const CARD_PATH = "/preview.png";
 export const CARD_WIDTH = 1200;
 export const CARD_HEIGHT = 628;
 
-// The preview's links to the player (og:url, twitter:player) name BeatLeader's viewer, and a score's image is
-// BeatLeader's card: they lead back here instead.
+// BeatLeader's cards of a score and a playlist, and the player's own card (its query, if any, names a map or a live
+// channel): this Worker draws them all.
+const CARD_IMAGE =
+  /(<meta (?:property|name)="(?:og:image|twitter:image)" content=")https:\/\/(?:api\.beatleader\.com\/preview\/replay\.png(?=\?scoreId=\d+")|api\.beatleader\.com\/preview\/playlist\.png(?=\?playlist=)|replay\.beatleader\.com\/preview\.png(?=[?"]))/g;
+
+// The preview's links to the player (og:url, twitter:player) name BeatLeader's viewer, and its image is a card:
+// they lead back here instead.
 export function retarget(html: string, origin: string): string {
   let card = false;
   const retargeted = html
@@ -25,13 +30,10 @@ export function retarget(html: string, origin: string): string {
       /(<meta property="(?:og:url|twitter:player)" content=")https:\/\/replay\.beatleader\.com(?=[/?"])/g,
       (_, attribute: string) => attribute + origin,
     )
-    .replace(
-      /(<meta (?:property|name)="(?:og:image|twitter:image)" content=")https:\/\/api\.beatleader\.com\/preview\/replay\.png(\?scoreId=\d+")/g,
-      (_, attribute: string, query: string) => {
-        card = true;
-        return attribute + origin + CARD_PATH + query;
-      },
-    );
+    .replace(CARD_IMAGE, (_, attribute: string) => {
+      card = true;
+      return attribute + origin + CARD_PATH;
+    });
   if (!card) return retargeted;
   return retargeted
     .replace(

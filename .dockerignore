@@ -15,6 +15,7 @@ site/src/app/pkg-live
 site/src/app/pkg-hsvedit
 site/src/app/pkg-vorbis
 web/envs
+web/envs-astc
 web/ext
 web/objects.bsobj.gz
 web/gameclips.bssfx.gz

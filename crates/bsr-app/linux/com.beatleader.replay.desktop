@@ -1,9 +1,9 @@
 [Desktop Entry]
 Type=Application
-Name=BeatLeader Replays
+Name=Beat Saber Replayer
 GenericName=Beat Saber replay viewer
 Comment=Watch BeatLeader replays and preview Beat Saber maps
-Exec=beatleader-replays --open %U
+Exec=beat-saber-replayer --open %U
 Icon=com.beatleader.replay
 Terminal=false
 Categories=Game;

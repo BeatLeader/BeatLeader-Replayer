@@ -8,7 +8,8 @@ sending.
 
 Routes:
   /catalog/...          D:\\bsq-perf\\pcref\\webparity (replay catalog: maps, replays), read-only
-  /data/<stem>.<hash>.<ext>  shared/data.json's content-hashed names: web/envs/<stem>.bsenv.gz, web/objects.bsobj.gz,
+  /data/<stem>.<hash>.<ext>  shared/data.json's content-hashed names: web/envs/<stem>.bsenv.gz (<stem>-astc:
+                        web/envs-astc/<stem>.bsenv.gz), web/objects.bsobj.gz,
                         web/gameclips.bssfx.gz or an extension module web/ext/<stem>.wasm, only while its SHA-256 starts with <hash> (else 404: shared/data.json is stale);
                         a file this checkout lacks (the game-derived data is not in the repository) is streamed from
                         cdn.envs.beatleader.com
@@ -63,6 +64,8 @@ def data_path(name):
     if not m:
         return None
     stem, _, kind = m.groups()
+    if kind == "bsenv.gz" and stem.endswith("-astc"):
+        return os.path.join(WEB, "envs-astc", stem[: -len("-astc")] + ".bsenv.gz")
     if kind == "bsenv.gz":
         return os.path.join(WEB, "envs", stem + ".bsenv.gz")
     if stem == "objects" and kind == "bsobj.gz":

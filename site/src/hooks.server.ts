@@ -35,7 +35,8 @@ export const handle: Handle = async ({ event, resolve }) => {
   }
 
   const response = await resolve(event, page);
-  response.headers.set("cache-control", "no-cache");
+  // no-store keeps the page out of browsers' back-forward caches, where a left replay holds its GPU device and memory
+  response.headers.set("cache-control", "no-store");
   response.headers.append("vary", "user-agent");
   return response;
 };

@@ -24,7 +24,7 @@
   ];
 
   const lines = $derived(ree.lines(scope));
-  const source = $derived(ree.source());
+  const show = $derived(ree.showControl());
   const player = $derived(ree.playerSetup);
   const playerLine = $derived(ree.playerLine());
   const localNotice = $derived(ree.localNotice());
@@ -40,7 +40,7 @@
   <p class="hint">{lines.note}</p>
   <div
     class="row"
-    title="Whose ReeSabers setup shows: the replay player's (else yours), yours, or none."
+    title="Whose ReeSabers setup shows: the replay player's, yours, or none."
   >
     <span class="rowLabel">Show</span>
     <div
@@ -49,11 +49,13 @@
       aria-label="ReeSabers source"
     >
       {#each ree.rs!.SOURCES as [key, name]}
+        {@const off = key === "player" ? show.playerOff : null}
         <button
           type="button"
-          class={key === source ? "active" : ""}
-          disabled={ree.locked}
-          aria-pressed={key === source ? "true" : "false"}
+          class={key === show.source ? "active" : ""}
+          disabled={ree.locked || !!off}
+          title={off}
+          aria-pressed={key === show.source ? "true" : "false"}
           onclick={() => ree.setSource(key)}
         >
           {name}

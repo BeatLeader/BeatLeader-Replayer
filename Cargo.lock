@@ -423,6 +423,7 @@ dependencies = [
  "bsr-classic",
  "bsr-engine",
  "bsr-format",
+ "bsr-pack",
  "bsr-player",
  "bsr-shell-core",
  "bsr-shell-hud",
@@ -508,6 +509,7 @@ name = "bsr-card-web"
 version = "0.1.0"
 dependencies = [
  "bsr-card",
+ "js-sys",
  "serde_json",
  "wasm-bindgen",
 ]

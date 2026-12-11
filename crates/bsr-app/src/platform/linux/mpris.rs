@@ -167,7 +167,7 @@ impl Root {
     }
     #[zbus(property)]
     fn identity(&self) -> String {
-        "BeatLeader Replays".into()
+        "Beat Saber Replayer".into()
     }
     #[zbus(property)]
     fn desktop_entry(&self) -> String {

@@ -6,7 +6,10 @@ mod texture;
 mod write;
 
 pub use read::{pack_len, section_table, sections, Pack, PackError, Section};
-pub use texture::{f16_bits, fallback_level, LevelLayout, TexelFormat, Texture, TextureLevel};
+pub use texture::{
+    f16_bits, fallback_level, LevelLayout, PackTextures, TexelFeature, TexelFeatures, TexelFormat,
+    Texture, TextureLevel,
+};
 pub use write::Writer;
 
 use serde::{Deserialize, Serialize};

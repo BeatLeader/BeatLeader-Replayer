@@ -41,6 +41,15 @@ impl Renderer {
         queue: &wgpu::Queue,
         mut pack: bsr_pack::Pack<'_>,
     ) -> Result<(), String> {
+        if let Some(t) = crate::env::unsupported_texture(&pack, crate::gpu::texel_features(device))
+        {
+            return Err(format!(
+                "environment texture {} is {}: this device lacks {:?}",
+                t.file,
+                t.format.webgpu_name(),
+                t.format.feature()
+            ));
+        }
         let mut env = EnvScene::load(
             device,
             queue,

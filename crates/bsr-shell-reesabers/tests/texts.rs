@@ -206,14 +206,11 @@ fn player_lines_and_notes_as_the_page() {
     let tables = Tables::of(&fx);
     let records = records(&fx);
     for c in list(&fx, "playerLines") {
-        let link = tables.link(c);
         let player = tables.player(c);
         let game_view = c.get("gameView") == Some(&Json::Bool(true));
         let line = player_line(
             player.as_ref().map(|(name, setup)| (name.as_str(), setup)),
             game_view,
-            source_of(c),
-            link.as_ref(),
             &records,
         );
         let copy = c.get("copy") == Some(&Json::Bool(true));

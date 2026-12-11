@@ -139,7 +139,7 @@ impl App {
                 (
                     path,
                     title,
-                    "BeatLeader Replays".into(),
+                    "Beat Saber Replayer".into(),
                     String::new(),
                     Vec::new(),
                 )

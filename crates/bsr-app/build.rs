@@ -276,11 +276,11 @@ fn version_info() -> Vec<u8> {
     let file_version = format!("{}.{}.{}.{}", v[0], v[1], v[2], v[3]);
     let strings = [
         ("CompanyName", "BeatLeader"),
-        ("FileDescription", "BeatLeader Replays"),
+        ("FileDescription", "Beat Saber Replayer"),
         ("FileVersion", file_version.as_str()),
         ("InternalName", "bsr-app"),
-        ("OriginalFilename", "BeatLeader Replays.exe"),
-        ("ProductName", "BeatLeader Replays"),
+        ("OriginalFilename", "Beat Saber Replayer.exe"),
+        ("ProductName", "Beat Saber Replayer"),
         ("ProductVersion", label.as_str()),
     ];
     let table: Vec<Vec<u8>> = strings

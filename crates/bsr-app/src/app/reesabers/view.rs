@@ -3,7 +3,7 @@
 use std::sync::Arc;
 
 use bsr_shell_core::json::Json;
-use bsr_shell_reesabers::{self as rs, BrowseQuery, Link, Origin, Setup, Source};
+use bsr_shell_reesabers::{self as rs, BrowseQuery, Link, Origin, Setup, ShowControl, Source};
 
 use super::{Effective, Scope};
 use crate::app::App;
@@ -73,7 +73,7 @@ pub struct ReeView {
     /// The module is bundled.
     pub available: bool,
     pub error: String,
-    pub source: Source,
+    pub show: ShowControl,
     /// A link sets it (its text); Keep is offered for a link's setup.
     pub link: Option<(String, bool)>,
     pub player_line: String,
@@ -234,7 +234,8 @@ impl App {
         let error = rs::errors_line(r.link_error.unwrap_or(""), &r.apply_error, &r.failure);
         let player = r.player.as_ref().map(|p| (p.name.as_str(), &p.setup));
         let game_view = self.applier.game_view;
-        let player_line = rs::player_line(player, game_view, source, r.link.as_ref(), &r.records);
+        let show = rs::show_control(source, game_view, player);
+        let player_line = rs::player_line(player, game_view, &r.records);
         let mine_note = rs::mine_note(&effective.shown(), &mine, r.link.as_ref())
             .map(|note| (note.text, note.show_mine));
         let local_notice = self.reesabers_local_notice();
@@ -247,7 +248,7 @@ impl App {
         let view = Arc::new(ReeView {
             available,
             error,
-            source,
+            show,
             link: r
                 .link
                 .as_ref()

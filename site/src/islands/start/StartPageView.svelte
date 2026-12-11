@@ -73,7 +73,7 @@
 </div>
 <main class="startCard" aria-labelledby="startTitle">
   <div class="startHead">
-    <h1 id="startTitle">Beat Saber web replays</h1>
+    <h1 id="startTitle">Beat Saber Replayer</h1>
     <div class="segmented startTabs" role="tablist" aria-label="Open">
       <button
         type="button"

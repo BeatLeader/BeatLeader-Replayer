@@ -122,12 +122,12 @@ impl EnvScene {
             ..Default::default()
         };
 
-        let (bc, float32_filterable) = texel_features(device);
+        let features = crate::gpu::texel_features(device);
         let mut textures = Vec::with_capacity(pack.textures.len() + 1);
         let mut views = Vec::with_capacity(pack.textures.len());
         for t in &pack.textures {
             let l0 = &t.levels[0];
-            let fallback = texel_fallback(t, bc, float32_filterable);
+            let fallback = texel_fallback(t, features);
             let format = if fallback {
                 t.format.fallback()
             } else {

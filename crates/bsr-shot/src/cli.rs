@@ -1,9 +1,12 @@
 use bsr_engine::side_views::SideView;
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 pub struct Options {
     pub pair: PathBuf,
     pub envs: PathBuf,
+    /// The packs' ASTC builds, for `--textures astc`.
+    pub astc_envs: PathBuf,
+    pub textures: TexturePath,
     pub out: PathBuf,
     pub shots: Option<Vec<usize>>,
     pub repeat: usize,
@@ -54,6 +57,30 @@ pub struct Options {
     pub ext: ExtOptions,
     pub vivify: VivifyOptions,
     pub diagnostics: Diagnostics,
+}
+
+/// How the environment's textures reach the GPU: the device's features left out decide it, as on a
+/// device without them.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum TexturePath {
+    /// BC blocks as exported (desktops).
+    Bc,
+    /// No BC: the packs' ASTC builds (the iPad).
+    Astc,
+    /// Neither BC nor ASTC: BC decoded to RGBA8.
+    Rgba,
+}
+
+impl TexturePath {
+    pub fn without_features(self) -> wgpu::Features {
+        match self {
+            TexturePath::Bc => wgpu::Features::empty(),
+            TexturePath::Astc => wgpu::Features::TEXTURE_COMPRESSION_BC,
+            TexturePath::Rgba => {
+                wgpu::Features::TEXTURE_COMPRESSION_BC | wgpu::Features::TEXTURE_COMPRESSION_ASTC
+            }
+        }
+    }
 }
 
 pub struct ForcedFx {
@@ -169,9 +196,20 @@ impl Args<'_> {
 impl Options {
     pub fn parse(args: &[String]) -> Options {
         let a = Args(args);
+        let envs = PathBuf::from(a.value("--envs").unwrap_or_else(|| "web/envs".into()));
         Options {
             pair: PathBuf::from(a.value("--pair").expect("--pair <cmp dir>")),
-            envs: PathBuf::from(a.value("--envs").unwrap_or_else(|| "web/envs".into())),
+            astc_envs: a.value("--astc-envs").map_or_else(
+                || envs.parent().unwrap_or(Path::new(".")).join("envs-astc"),
+                PathBuf::from,
+            ),
+            envs,
+            textures: match a.value("--textures").as_deref() {
+                None | Some("bc") => TexturePath::Bc,
+                Some("astc") => TexturePath::Astc,
+                Some("rgba") => TexturePath::Rgba,
+                Some(v) => panic!("--textures bc|astc|rgba, not {v}"),
+            },
             out: PathBuf::from(a.value("--out").unwrap_or_else(|| "shots".into())),
             shots: a
                 .value("--shots")

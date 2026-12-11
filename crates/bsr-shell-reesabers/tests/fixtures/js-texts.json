@@ -10932,7 +10932,7 @@
    "player": 2,
    "source": "player",
    "gameView": false,
-   "text": "Pl has no saved setup: yours shows instead, if you have one.",
+   "text": "Pl has no saved setup.",
    "copy": false
   },
   {
@@ -10940,7 +10940,7 @@
    "player": 2,
    "source": "player",
    "gameView": true,
-   "text": "Pl has no saved setup: yours shows instead, if you have one.",
+   "text": "Pl has no saved setup.",
    "copy": false
   },
   {
@@ -11700,7 +11700,7 @@
    "player": 2,
    "source": "player",
    "gameView": false,
-   "text": "Pl has no saved setup: yours shows instead, if you have one.",
+   "text": "Pl has no saved setup.",
    "copy": false
   },
   {
@@ -11708,7 +11708,7 @@
    "player": 2,
    "source": "player",
    "gameView": true,
-   "text": "Pl has no saved setup: yours shows instead, if you have one.",
+   "text": "Pl has no saved setup.",
    "copy": false
   },
   {
@@ -11892,7 +11892,7 @@
    "player": 2,
    "source": "player",
    "gameView": false,
-   "text": "Pl has no saved setup: yours shows instead, if you have one.",
+   "text": "Pl has no saved setup.",
    "copy": false
   },
   {
@@ -11900,7 +11900,7 @@
    "player": 2,
    "source": "player",
    "gameView": true,
-   "text": "Pl has no saved setup: yours shows instead, if you have one.",
+   "text": "Pl has no saved setup.",
    "copy": false
   },
   {
@@ -12156,7 +12156,7 @@
    "source": "player",
    "mine": 1,
    "note": {
-    "text": "Your setup shows when Show is Mine, or the player has none.",
+    "text": "Your setup shows when Show is Mine.",
     "showMine": true
    }
   },
@@ -12201,7 +12201,7 @@
    "source": "player",
    "mine": 1,
    "note": {
-    "text": "Your setup shows when Show is Mine, or the player has none.",
+    "text": "Your setup shows when Show is Mine.",
     "showMine": true
    }
   },
@@ -12246,7 +12246,7 @@
    "source": "player",
    "mine": 1,
    "note": {
-    "text": "Your setup shows when Show is Mine, or the player has none.",
+    "text": "Your setup shows when Show is Mine.",
     "showMine": true
    }
   },

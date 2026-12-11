@@ -123,6 +123,25 @@ pub fn source_of(link: &str, setting: &JsValue) -> String {
 }
 
 #[wasm_bindgen]
+pub fn show_control(source: &str, game_view: bool, player: &str, name: &str) -> String {
+    let source = source.parse().unwrap_or(Source::Player);
+    let player = player_of(player);
+    let control = reesabers::show_control(
+        source,
+        game_view,
+        player.as_ref().map(|setup| (name, setup)),
+    );
+    Json::Obj(object([
+        ("source", Json::str(control.source.as_str())),
+        (
+            "playerOff",
+            control.player_off.as_deref().map_or(Json::Null, Json::str),
+        ),
+    ]))
+    .stringify()
+}
+
+#[wasm_bindgen]
 pub fn effective(
     link: &str,
     game_view: bool,

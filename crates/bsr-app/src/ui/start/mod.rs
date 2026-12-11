@@ -12,7 +12,7 @@ use crate::ui::{Action, Ui, View};
 use describe::{describe, open_hint};
 
 const TABS: [&str; 2] = ["Replays", "Maps"];
-const TITLE: &str = "BeatLeader Replays";
+const TITLE: &str = "Beat Saber Replayer";
 const NARROW_MAX_W: f32 = 640.0;
 const HEAD_TO_FIELD: f32 = 14.0;
 const FIELD_H: f32 = 42.0;

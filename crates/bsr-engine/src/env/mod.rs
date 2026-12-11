@@ -5,7 +5,7 @@
 
 use crate::graphics::MirrorQuality;
 use crate::material::{self, Family, FamilyMaterial, RenderState};
-use bsr_pack::{LevelLayout, Pack, TexelFormat, Texture, VERTEX_STRIDE};
+use bsr_pack::{LevelLayout, Pack, TexelFeatures, TexelFormat, Texture, VERTEX_STRIDE};
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Quat, Vec3};
 use serde_json::Value;
@@ -62,8 +62,9 @@ pub use properties::{
 };
 use rig::{FxBind, InstTwin, RigBinding};
 use spectrogram::{eval_unity_curve, SpecRow};
+pub(crate) use textures::unsupported_texture;
 pub use textures::{runtime_mip_chain, TexelUpload};
-use textures::{texel_fallback, texel_features, texture_format};
+use textures::{texel_fallback, texture_format};
 use video::VideoScreen;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]

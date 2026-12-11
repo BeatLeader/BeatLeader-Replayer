@@ -48,6 +48,31 @@ pub fn instance() -> wgpu::Instance {
     wgpu::Instance::new(desc)
 }
 
+pub fn texel_features(device: &wgpu::Device) -> bsr_pack::TexelFeatures {
+    let f = device.features();
+    bsr_pack::TexelFeatures {
+        bc: f.contains(wgpu::Features::TEXTURE_COMPRESSION_BC),
+        astc: f.contains(wgpu::Features::TEXTURE_COMPRESSION_ASTC),
+        float32_filterable: f.contains(wgpu::Features::FLOAT32_FILTERABLE),
+    }
+}
+
+thread_local! { static STAGED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
+
+/// Counts bytes passed to `Queue::write_texture` / `write_buffer`; every 16 MiB an empty submit.
+/// Queue writes stay staged until the next submit (WebKit: in the GPU process's own memory), and a
+/// load writes hundreds of MB in one task without a frame: on an iPad, Safari's GPU process then
+/// outgrew its 300 MB jetsam limit and the device was lost.
+pub fn staged(queue: &wgpu::Queue, bytes: usize) {
+    let total = STAGED.get() + bytes as u64;
+    if total < 16 << 20 {
+        STAGED.set(total);
+        return;
+    }
+    STAGED.set(0);
+    queue.submit(std::iter::empty());
+}
+
 /// `wgpu::util::DeviceExt::create_buffer_init` through the queue: WebKit's GPU process hands an empty range to a
 /// buffer mapped at creation when it can't back it (memory pressure).
 pub fn create_buffer_init(
@@ -69,6 +94,7 @@ pub fn create_buffer_init(
         padded.resize(size as usize, 0);
         queue.write_buffer(&buffer, 0, &padded);
     }
+    staged(queue, size as usize);
     buffer
 }
 
@@ -102,6 +128,17 @@ impl Gpu {
         surface: Option<&wgpu::Surface<'_>>,
         limits: LimitsChoice,
     ) -> Result<Gpu, GpuError> {
+        Gpu::with_features(instance, surface, limits, wgpu::Features::empty()).await
+    }
+
+    /// `without`: optional features left out even where the adapter has them (a test switch for
+    /// the fallbacks).
+    pub async fn with_features(
+        instance: wgpu::Instance,
+        surface: Option<&wgpu::Surface<'_>>,
+        limits: LimitsChoice,
+        without: wgpu::Features,
+    ) -> Result<Gpu, GpuError> {
         let adapter = instance
             .request_adapter(&wgpu::RequestAdapterOptions {
                 power_preference: wgpu::PowerPreference::HighPerformance,
@@ -114,13 +151,15 @@ impl Gpu {
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("bsr device"),
                 // Optional, each with a fallback: D32 depth like the game's D3D11 target (else
-                // Depth24PlusStencil8), BC blocks (else RGBA8), filterable f32 (else f16), RG11B10
-                // like the game's bloom targets (else f16).
+                // Depth24PlusStencil8), BC blocks (else RGBA8, or the packs' ASTC builds), filterable
+                // f32 (else f16), RG11B10 like the game's bloom targets (else f16).
                 required_features: adapter.features()
                     & (wgpu::Features::DEPTH32FLOAT_STENCIL8
                         | wgpu::Features::TEXTURE_COMPRESSION_BC
+                        | wgpu::Features::TEXTURE_COMPRESSION_ASTC
                         | wgpu::Features::FLOAT32_FILTERABLE
-                        | wgpu::Features::RG11B10UFLOAT_RENDERABLE),
+                        | wgpu::Features::RG11B10UFLOAT_RENDERABLE)
+                        - without,
                 required_limits: limits.limits(&adapter),
                 ..Default::default()
             })

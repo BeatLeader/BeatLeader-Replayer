@@ -85,8 +85,8 @@ pub(crate) fn set_up(instance: Option<&str>, _bplist_default: bool) -> Result<St
         &url_base,
         &exe,
         &[
-            ("", "BeatLeader Replays link"),
-            ("FriendlyTypeName", "BeatLeader Replays link"),
+            ("", "Beat Saber Replayer link"),
+            ("FriendlyTypeName", "Beat Saber Replayer link"),
         ],
     )?;
     url_key.set("URL Protocol", "")?;
@@ -131,7 +131,7 @@ pub(crate) fn set_up(instance: Option<&str>, _bplist_default: bool) -> Result<St
         done.push("(the scheme is another program's)");
         eprintln!("assoc: {SCHEME}: held by another program: {command}");
     } else {
-        let scheme_key = ours(&scheme_path, &exe, &[("", "URL:BeatLeader Replays link")])?;
+        let scheme_key = ours(&scheme_path, &exe, &[("", "URL:Beat Saber Replayer link")])?;
         scheme_key.set("URL Protocol", "")?;
         ours(
             &format!("{scheme_path}\\DefaultIcon"),
@@ -314,7 +314,7 @@ pub(crate) fn state(_instance: Option<&str>) -> State {
     let note = if windows_build() >= FIRST_WINDOWS_11_BUILD {
         String::new()
     } else {
-        "Windows 10: in Settings, Choose defaults by file type, then .bsor: BeatLeader Replays (or in Explorer: a .bsor's Open with, Choose another app, BeatLeader Replays, Always).".into()
+        "Windows 10: in Settings, Choose defaults by file type, then .bsor: Beat Saber Replayer (or in Explorer: a .bsor's Open with, Choose another app, Beat Saber Replayer, Always).".into()
     };
     State {
         managed: true,
@@ -345,7 +345,7 @@ fn windows_build() -> u32 {
 /// The choice stays the user's: UserChoice is hash-protected, so Settings opens at the app's Default apps page.
 pub(crate) fn make_default(_bplist: bool) -> Result<String, String> {
     let uri = if windows_build() >= FIRST_WINDOWS_11_BUILD {
-        "ms-settings:defaultapps?registeredAppUser=BeatLeader%20Replays"
+        "ms-settings:defaultapps?registeredAppUser=Beat%20Saber%20Replayer"
     } else {
         "ms-settings:defaultapps"
     };

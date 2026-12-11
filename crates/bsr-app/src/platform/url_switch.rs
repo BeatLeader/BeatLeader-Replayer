@@ -34,8 +34,10 @@ mod tests {
     #[test]
     fn the_raw_link() {
         assert_eq!(
-            link(r#""C:\Apps\BeatLeader Replays.exe" --url "beatleader-replays://open?scoreId=1""#)
-                .as_deref(),
+            link(
+                r#""C:\Apps\Beat Saber Replayer.exe" --url "beatleader-replays://open?scoreId=1""#
+            )
+            .as_deref(),
             Some("beatleader-replays://open?scoreId=1")
         );
         assert_eq!(

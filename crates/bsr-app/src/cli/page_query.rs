@@ -129,7 +129,7 @@ fn link_parameters(launch: &mut Launch) -> Params {
     }) else {
         return Params::default();
     };
-    let packs = crate::data::Data::new(None);
+    let packs = crate::data::Data::new(None, bsr_pack::PackTextures::Bc);
     match crate::integration::deeplink::parse(link, &|p| packs.has_pack(p)) {
         Ok(parsed) => {
             println!(

@@ -100,7 +100,7 @@ fn connect(url: &str, token: Option<String>) -> Result<Socket, String> {
     };
     let mut request = url.into_client_request().map_err(|e| e.to_string())?;
     let agent = format!(
-        "BeatLeaderReplays/{} ({})",
+        "BeatSaberReplayer/{} ({})",
         env!("CARGO_PKG_VERSION"),
         crate::platform::USER_AGENT_OS
     );

@@ -161,15 +161,20 @@ impl ReeUi {
         }
         let r = Rect::from_min_size(pos2(left, *y), vec2(width, 36.0));
         widgets::row(ui, r, "Show");
-        let _ = ui
-            .interact(r, Id::unique("ree-show-row"), Sense::hover())
-            .on_hover_text(
-                "Whose ReeSabers setup shows: the replay player's (else yours), yours, or none.",
-            );
+        let row = ui.interact(r, Id::unique("ree-show-row"), Sense::hover());
         let labels: Vec<&str> = rs::SOURCES.iter().map(|(_, l)| *l).collect();
+        let off: Vec<Option<&str>> = rs::SOURCES
+            .iter()
+            .map(|(s, _)| {
+                v.show
+                    .player_off
+                    .as_deref()
+                    .filter(|_| *s == rs::Source::Player)
+            })
+            .collect();
         let chosen = rs::SOURCES
             .iter()
-            .position(|(s, _)| *s == v.source)
+            .position(|(s, _)| *s == v.show.source)
             .unwrap_or(0);
         let seg_w = labels
             .iter()
@@ -181,12 +186,12 @@ impl ReeUi {
             vec2(seg_w, 28.0),
         );
         let locked = v.link.is_some();
-        let c = ui
+        let (c, on_off) = ui
             .scope(|ui| {
                 if locked {
                     ui.multiply_opacity(0.55);
                 }
-                widgets::segmented(
+                let (_, c, on_off) = widgets::segmented_off(
                     ui,
                     sr.min,
                     Id::unique("ree-source"),
@@ -194,13 +199,19 @@ impl ReeUi {
                     chosen,
                     false,
                     12.0,
-                )
-                .1
+                    f32::INFINITY,
+                    &off,
+                );
+                (c, on_off)
             })
             .inner;
+        if !on_off {
+            let _ = row
+                .on_hover_text("Whose ReeSabers setup shows: the replay player's, yours, or none.");
+        }
         widgets::probe(
             ui,
-            || format!("ree:show:{}", v.source.as_str()),
+            || format!("ree:show:{}", v.show.source.as_str()),
             sr,
             Some(!locked),
         );

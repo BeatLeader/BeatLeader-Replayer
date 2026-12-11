@@ -3,13 +3,16 @@
 The engine and the data change together, so a page must never pair a new engine with a browser's cached older file:
 every data file goes to the CDN as `<stem>.<sha256[:12]>.<ext>`, and shared/data.json (generated here, deployed with
 the page and embedded in the app) lists the names that build was made with: objects, sfx (the game's cut sound clips),
-packs, scenes (environment scene -> pack) and ext (extension modules). The page fetches them from BeatLeader's data CDN
+packs, astcPacks (the packs' ASTC builds, `<stem>-astc.<hash>.bsenv.gz`, loaded by devices without BC compression),
+scenes (environment scene -> pack) and ext (extension modules). The page fetches them from BeatLeader's data CDN
 (net.js dataUrl), or from the dev server's /data/ route on localhost.
 
   python tools/data_manifest.py            write shared/data.json and copy every file the upload folder lacks into it
-  python tools/data_manifest.py --check    exit 1 if shared/data.json does not match web/envs + web/objects.bsobj.gz
+  python tools/data_manifest.py --check    exit 1 if shared/data.json does not match the data files
 
-Inputs: web/envs/*.bsenv.gz, web/envs/scenes.json, web/objects.bsobj.gz, web/gameclips.bssfx.gz, web/ext/*.wasm. Upload
+Inputs: web/envs/*.bsenv.gz, web/envs/scenes.json, web/envs-astc/*.bsenv.gz (the game-data repo's bsr-astcpack; each
+must have been built from the current web/envs pack, which its <stem>.source.sha256 names),
+web/objects.bsobj.gz, web/gameclips.bssfx.gz, web/ext/*.wasm. Upload
 the new files (default data-upload/) to the CDN's root BEFORE the deploy that carries the new shared/data.json.
 tools/serve.py serves the same names under /data/ after checking each hash, so a stale shared/data.json 404s there too.
 """
@@ -24,6 +27,7 @@ ROOT = pathlib.Path(__file__).resolve().parent.parent
 WEB = ROOT / "web"
 OUT = ROOT / "shared" / "data.json"
 HASH_CHARS = 12
+ASTC_SUFFIX = "-astc"
 
 
 def hashed_name(path, stem, ext):
@@ -39,6 +43,18 @@ def manifest():
         stem = p.name[: -len(".bsenv.gz")]
         name = hashed_name(p, stem, "bsenv.gz")
         packs[stem] = name
+        files[name] = p
+    astc_packs = {}
+    for p in sorted((WEB / "envs-astc").glob("*.bsenv.gz")):
+        stem = p.name[: -len(".bsenv.gz")]
+        if stem not in packs:
+            sys.exit(f"{p} is the ASTC build of a pack web/envs lacks")
+        source = p.with_name(stem + ".source.sha256")
+        built_from = source.read_text(encoding="ascii").strip() if source.exists() else None
+        if built_from != hashlib.sha256((envs / f"{stem}.bsenv.gz").read_bytes()).hexdigest():
+            sys.exit(f"{p} was not built from the current web/envs/{stem}.bsenv.gz: rerun the game-data bsr-astcpack")
+        name = hashed_name(p, stem + ASTC_SUFFIX, "bsenv.gz")
+        astc_packs[stem] = name
         files[name] = p
     scenes = json.loads((envs / "scenes.json").read_text(encoding="utf-8"))
     missing = sorted(f"{scene} -> {pack}" for scene, pack in scenes.items() if pack not in packs)
@@ -57,7 +73,8 @@ def manifest():
     for p in sorted((WEB / "ext").glob("*.wasm")):
         ext[p.stem] = hashed_name(p, p.stem, "wasm")
         files[ext[p.stem]] = p
-    data = {"objects": objects_name, "sfx": clips_name, "packs": packs, "scenes": dict(sorted(scenes.items())), "ext": ext}
+    data = {"objects": objects_name, "sfx": clips_name, "packs": packs, "astcPacks": astc_packs,
+            "scenes": dict(sorted(scenes.items())), "ext": ext}
     return data, files
 
 

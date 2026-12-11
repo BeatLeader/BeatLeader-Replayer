@@ -301,14 +301,15 @@ export class Entry {
     this.envTask = this.track(
       (async () => {
         if (previous) await previous.catch(() => {});
-        const bytes = await compositor.assets.pack(packUrl(pack));
+        const url = await packUrl(pack);
+        const bytes = await compositor.assets.pack(url);
         if (this.gone || pack !== this.pack) return;
         this.player.env_stream_begin();
         for (let at = 0; at < bytes.length; at += 65536) {
           if (this.gone || pack !== this.pack) return;
           const state = compositor.gpu!.environment_chunk(
             this.player,
-            packUrl(pack),
+            url,
             bytes.subarray(at, at + 65536),
           );
           if (state >= 1) this.player.step_env(3);

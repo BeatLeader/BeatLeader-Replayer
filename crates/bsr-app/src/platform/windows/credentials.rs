@@ -5,8 +5,8 @@ use windows::Win32::Security::Credentials::{
     CRED_PERSIST_LOCAL_MACHINE, CRED_TYPE_GENERIC,
 };
 
-const TARGET: &str = "BeatLeader Replays/login";
-const TARGET_WIDE: PCWSTR = w!("BeatLeader Replays/login");
+const TARGET: &str = "Beat Saber Replayer/login";
+const TARGET_WIDE: PCWSTR = w!("Beat Saber Replayer/login");
 const USER_NAME: &str = "BeatLeader";
 
 fn not_found(e: &windows::core::Error) -> bool {

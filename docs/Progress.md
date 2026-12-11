@@ -2,6 +2,170 @@
 
 Read docs/Plan.md first. Keep this file current: it is the state that survives a frozen session.
 
+## ASTC builds of the environment packs for devices without BC (2026-12-10, lane as)
+
+- The iPad's adapter (iPad8,1, Safari 26.6.3; read from the deployed page): texture-compression-astc,
+  -astc-sliced-3d and -etc2, no -bc. Until now its environments decoded every BC level to RGBA8 in wasm.
+- **Data**: each pack gets an ASTC 4x4 build (game-data repo, bsr-astcpack): every BC1/BC3/BC5/BC7 level and cube
+  face decoded by bsr-pack's decoder and encoded by Arm's astcenc (ctt-astcenc 0.6.1), sRGB textures in the sRGB
+  profile; all other sections byte for byte. 52/52 packs have one (every pack has BC textures; no pack has BC4, no BC
+  cubemap). `web/envs-astc/<env>.bsenv.gz` + `<env>.source.sha256` (the pack it was made from: data_manifest.py
+  refuses a stale build). shared/data.json: `astcPacks` -> `<env>-astc.<hash>.bsenv.gz`.
+- Preset `thorough` (the knee): level 0 of all packs at 12 threads fastest 11.7 s / fast 15.9 / medium 46.2 /
+  thorough 113.5 / verythorough 271.3 / exhaustive 377.3 s; bc7-srgb rgb PSNR 55.2 / 55.8 / 58.0 / 59.0 / 59.4 /
+  59.6 dB. The full build: 223 s. Against the BC-decoded texels (level 0, 8-bit, pixel-weighted): bc7-srgb 59.0 dB
+  (alpha 64.8), bc7 53.0 (alpha 53.1), bc1-srgb 59.2, bc3-srgb 57.6 (alpha 50.2), bc3 50.0 (alpha 42.9), bc5 64.8.
+  Worst: pyro Smoke3Blended (bc7 512²) 42.3 dB max 36, billie BillieCloudsDistort 44.4, pyro CrowdFlipbook
+  46.9 max 138; alpha: queen Arrow (bc3-srgb 128²) 36.9 dB max 36.
+- Sizes: GPU texels the same as BC (8 bpp) except BC1 (4 -> 8 bpp); the 52 files 258.7 MiB vs 255.7 MiB (BTS 30.8 vs
+  29.4 MiB). A second build on the same PC was byte-identical; astcenc is built without invariance, so another CPU's
+  build may differ in bytes (new hashes, same quality).
+- **Choice**: bsr-pack `TexelFeatures::pack_textures`: ASTC builds only where the adapter lacks BC and has ASTC;
+  everything else loads the packs as before. Page: pack-build.ts asks the adapter before the pack request (Chrome,
+  box: 63-69 ms cold / 116-133 ms warm, resolving with the engine's own request; the pack request starts that much
+  later on desktops too). App: data.rs picks astcPacks from the device's features. The engine requests
+  TEXTURE_COMPRESSION_ASTC where the adapter has it and refuses an ASTC pack on a device without it.
+- bsr-shot `--textures bc|astc|rgba` (features left out of the device) and `--astc-envs`.
+- Verified: BC path on the box (Vulkan) frame-identical to the base build, 18/18 (bts, pyro, queen). M1 (Metal) the
+  three paths: a second BC run identical; ASTC vs BC 61.9-64.7 dB (bts, max 63, > 8 off on <= 0.014 % of pixels),
+  66.5-70.4 (pyro), 64.8-71.5 (queen); RGBA (bsr-pack's decoder) vs Metal's own BC decode 64.8-86.7 dB.
+- iPad, BTS (35110542) with preset 31, this build's wasm in the deployed page (inspector hook: wasm and pack served
+  from in-page Blobs, both paths the same way): textures created 491.5 -> 316.4 MiB (rgba8-srgb 204 tex 364.7 MiB ->
+  ASTC 178 tex 58.3 MiB), writeTexture 276.6 -> 101.6 MiB, the system's GPU allocations' rise at load 608-633 ->
+  420-429 MB (settled 521-599 -> 402-407), environment loaded 3.9-4.2 -> 2.2-2.6 s after the load's start. The web
+  process unchanged (~2.8 GB after GC either way; wasm memory 373 MB). No device loss, no WebKit kill in 5 runs.
+- Not converted: the objects pack (no BC), ReeSabers (PNG/JPEG -> RGBA8; preset 31 has one 512² image), Vivify
+  bundles: their BC textures are still not uploaded on a no-BC device (RSIH: 58 textures, 28.3 MiB stored, 135 MiB
+  as RGBA8, BC6H among them). Proposal in the lane's report.
+
+## Uploads submit every 16 MiB: Safari's GPU process outgrew its jetsam limit (2026-12-10, lane dl)
+
+- The iPad's (iPad8,1, Safari 26.6.3) device losses at the load of 35116810&reesaber=31 are not the preset: iOS kills
+  Safari's GPU process while the environment's textures upload. The kernel log at each loss:
+  `com.apple.WebKit.GPU [5230] exceeded mem limit: ActiveSoft 300 MB (non-fatal)`, `killing_highwater_process pid
+  5230 [com.apple.WebKit.GPU] ... 307204KB`, then Safari's `GPUProcessProxy::gpuProcessExited: reason=Crash`; the
+  page sees device.lost "destroyed" with an empty message. The day's JetsamEvent reports, the viewer's own session
+  before this lane's included: every GPU-process death a `highwater` kill at 300-371 MB, the web process at 1.9-2.4
+  GB (its limit 2867 MB), MobileSafari 466 MB.
+- Why the GPU process is over 300 MB: BTS's texels on a no-BC adapter are ~270 MB of RGBA (BC decoded in wasm),
+  written in one task without a frame: ~2000 `writeTexture`s over 2.1 s, no submit between. WebKit stages queue
+  writes in buffers of the GPU process (not attributed to the web process) until the next submit. The system's GPU
+  allocations (IORegistry AGXAccelerator "Alloc system memory") rose 1.12 -> 1.60 GB over that upload and fell to
+  0.83 GB when the process was killed. The soft limit applies once the system enforces soft limits (memory pressure,
+  the web process at ~2 GB on a 4 GB device).
+- Nothing in WebGPU before it: no validation error, uncaptured error or pipeline failure before the loss (the async
+  pipelines still compiling are rejected after it, GPUPipelineError); at most 1 encoder outstanding.
+- Not the preset: the same score with the viewer's own setup (preset 31 on the left saber only) lost its device the
+  same way (1 of 2 runs); the preset on both sabers 5 of 5. Its GPU objects (Chrome: +59 render pipelines, +12
+  compute, ~500 small buffers, ~50 small textures) stay within the iPad's limits. Lane au's "the preset, not memory"
+  is wrong.
+- **Fix**: `gpu::staged(queue, bytes)` after the bulk writes (environment texels, the objects' and Vivify textures,
+  extension textures, `gpu::create_buffer_init`): an empty submit every 16 MiB, so WebKit commits its staging and
+  frees it as the upload goes (wgpu-core's pending writes likewise).
+- Verified on the iPad with a page hook doing the same (an empty `submit([])` after every 16 MiB of writeTexture /
+  writeBuffer data, installed before the page's scripts): 35116810 (left saber) and 35116810&reesaber=31 (twice)
+  load and play (21-27 s, ReeSabers dispatching), the GPU allocations flat at 1.33 GB through the upload, no kill in
+  the kernel log, through 1-8 memory-pressure events per run. The same runs without the hook, interleaved: lost.
+- bsr-web's wasm memory on the iPad (318-392 MB; ReeSabers' module 7-8 MB) is the environment's, the same with or
+  without the preset; it grows during the same load (18 -> 368 MB). It adds to the web process's footprint behind
+  the pressure, but the process killed is the GPU one.
+
+## The page is served no-store: no back-forward cache (2026-12-10, lane au)
+
+- Which navigations leave a replay document in the back-forward cache: only full document loads. In the page,
+  replays change in the same document (pushState): the random replay after the end (extras.ts, openScore), the
+  map view's leaderboard rows, the start page's cards and search (score / link / playlist), playlists, back and
+  forward between the page's own entries. Full loads: the address bar, links from other sites in the same tab
+  (BeatLeader's website), back / forward across those, and the search's "page" queries (location.assign). Never
+  cached (WebKit's rules): reloads and location.replace (the crash box's Reload, the live overlay).
+- What a cached page holds, iPad (deployed page, Odo 33588707 played 30 s, Heap.gc while away): the web process
+  went 826 MB before the load, 1875 MB playing, 1811 MB on the next document. Its wasm memory (237 MB), the song's
+  AudioBuffer (85 MB), the bsr-web and ReeSabers modules, and the GPU device: going back restored it playing on
+  (34.3 s onwards, frames advancing, device present). Chrome 158 on the box (this build) the same: restored at its
+  position; while it was cached the GPU process held 528 MB, 170 MB when the page was not cached.
+- **Fix**: the page's response is `Cache-Control: no-store` (site/src/hooks.server.ts; docker/nginx.conf for the
+  page's index.html; serve.py already sends no-store). Safari and Chrome do not cache an HTTPS no-store document.
+  The vite preview of this build answers no-store for / and /?scoreId=.
+  - Cost: going back to a replay reloads it from its start (it no longer continues where it was). Chrome on the box:
+    not restored (MainResourceHasCacheControlNoStore), playing again 0.55 s after the back navigation, from 0 s.
+    iPad: reloaded (navigation type back_forward), playing from 0 s 4 s after going back.
+  - Released on pagehide instead (the device destroyed, the song released, a reload on pageshow; emulated): Chrome
+    while away 315 MB in the GPU process, the cached renderer still 478 MB (wasm memory and JS heap stay); going back
+    reloads just the same. So it buys nothing over no-store. Not built.
+- iPad, four replays each a full load and 40 s of play (Odo, Vivify 35614702, ReeSabers 35116810&reesaber=31,
+  Odo), no-store emulated by inspector interception of the page's response, the web process when each starts:
+  - as deployed (from 1.62 GB): 2.11 / 3.21 / 2.14 / 3.31 GB, peak 3.88 GB; going back restored the cached
+    ReeSabers page with its lost device.
+  - no-store (from 0.96 GB): 1.60 / 2.51 / 2.19 / 1.58 GB, peak 2.85 GB; going back reloaded.
+  - no-store with the pagehide release (from a fresh process, 0.24 GB): 0.55 / 1.86 / 2.13 / 1.61 GB, peak 2.0 GB.
+  - A left document's memory is not released when the next one loads, cached or not (WebKit frees it, and the
+    device, only when the collector takes its wrappers): no-store keeps it from adding up over a session.
+- **Device losses remain, from other causes:**
+  - ReeSabers preset 31: 35116810&reesaber=31 loses its device ("destroyed") at load in every run, also as the
+    first replay of a fresh web process (1.5 GB); the same score without `reesaber=31` plays (3.0-3.2 GB). So the
+    earlier entry's 35116810 loss was the preset, not memory. Open (ReeSabers on Safari).
+  - Vivify 35614702 lost its device at 20 s once (no-store run, 2.85 GB, a critical memory-pressure event) and
+    played in the other three runs (up to 3.5 GB). The GPU process's memory is not visible to the inspector.
+  - One Odo load lost its device at 2.4 s with the web process at 1.37 GB, right after two light documents, the
+    viewer's replay page cached or just evicted before it (with three light documents first: no loss).
+  - The viewer's own session today: replays changed in the page (history 5 to 24 entries, one document), then a
+    crash box and its Reload. That in-page path has no back-forward cache; what crashed is not known.
+
+## Safari: the picture waits for the GPU's queue (2026-12-10, lane au)
+
+- The user (iPad): "the song is completely out of sync with notes". Measured on the iPad (iPad8,1, iPadOS 26.7.3,
+  Safari 26.6.3, built-in speaker) on the deployed page (5f49b6c) through Web Inspector:
+  - **The sound is where the clock is.** An AudioWorklet on the song's gain node, its 1 s captures located in the
+    decoded copy: 0 ms (one +8.5 ms) at 17 probes, Odo (33588707: song-aac through the element) and 55dd6 (Ogg: the
+    lewton copy), over 0-150 s with seeks and a pause; context and song clocks advance at 1.0000 of
+    performance.now. The page's own checks agree (real = song time, lead 0.094 s). Safari's AAC decode and lewton's
+    Ogg decode match ffmpeg's decode of song.egg to the sample. Output latency on the speaker: base 2.7 + output
+    3.7 ms. The audio and clock code did not change in today's merge.
+  - **The picture is late.** Safari keeps up to three frames queued behind a GPU that can't keep up. Odo (The First,
+    2388x1404 canvas, 25-41 fps): a frame's GPU work is done 80-112 ms (median per run) after its scene time was
+    read, about three frames; paused the same (93 ms submit to done). Vivify 35614702 (Big Mirror) at 50 fps: 24 ms
+    submit to done. The display adds its own refresh on top. Chrome on the box: 60 fps, one frame in flight.
+- **Fix** (site/src/app/page/loop.ts, bsr-web canvas.rs / player): on Safari a frame waits, skipping vsyncs (at
+  most 250 ms), while more than one presented frame's GPU work is not done. bsr-web's `GpuFrames` counts them
+  (queue.onSubmittedWorkDone per presented frame); `Player.gpu_frames_pending()`.
+  - iPad, the same rule as a runtime hook on the deployed page (Odo, one document, consecutive song ranges): gated
+    60 s 34.9 fps, scene time to GPU done 46 ms median (p90 55), the 250 ms cap never reached; ungated 40 s 32.2 fps,
+    90 ms (p90 97). Shorter pairs: 30.4 fps / 53 ms against 28.3 / 101. A limit of one frame in flight (0 pending)
+    gave 24 fps / 29 ms. Not verified as a build on the iPad (the page can only load the deployed bundle there).
+  - One hooked run lost its inspector connection and left the hook installed: some 50 s later the page had two
+    frames pending and no animation frames at all until the hook was removed. Not seen again in 75 s of gated runs;
+    the cap only helps while animation frames come.
+  - Chrome on the box (this build, Odo): 60 fps, 0 errors, one onSubmittedWorkDone per frame, at most 1 outstanding
+    while playing. With the iPad's user agent (the gate on, Safari's audio path): 60 fps, at most 2 outstanding,
+    0 errors. The deployed build makes no such calls.
+- Not done: what is left (~1 GPU frame plus the display) could be compensated by reading the scene at the clock
+  plus the measured latency; Bluetooth output latency (outputLatency, which the page never reads) is not measured.
+- Also seen on the iPad (deployed page): Safari keeps a replay's document in its back-forward cache (going back
+  restored it with `pageshow.persisted`), so a tab's memory does not drop between replays (each replay started at
+  the last one's 2.8 / 3.6 / 3.9 GB). With the tab at 2.8-3.9 GB, Vivify 35614702, 31977971, 35612987, BlackHole
+  (4d66f) and ReeSabers 35116810 lost their device ("destroyed") within seconds of loading; 35598314 (Vivify) played
+  without errors. The same sequence that ended in "RangeError: Length out of range of buffer" on the old build now
+  plays its last replay (Odo at 3.9-4.1 GB).
+
+## ReeSabers Show: Mine when the player has no setup (2026-12-10, lane ps)
+
+- The user's call: when there is no player's setup to show (Missing: 404 / none, or no BeatLeader player: a local
+  file), Show displays Mine chosen and Player's disabled, its hover text the reason ("<name> has no saved setup." /
+  "Player's setups show on BeatLeader replays of supporters who saved one."). The stored `reesabersSource` is never
+  rewritten: a stored Player's comes back on the next replay whose player has one, a stored None stays None. Loading
+  and game view behave as before; a link that sets the setup still locks the control.
+- One rule: `bsr_shell_reesabers::show_control(source, game_view, player) -> ShowControl { source, player_off }`. The
+  page calls it through the wasm `show_control` (ReeSabersPane.svelte: `disabled`/`title` on Player's); the app
+  through `ReeView.show` and `widgets::segmented_off` (an off label is hover-only, dimmed, probe `seg-off:<label>:<why>`;
+  the row's own tooltip yields while the pointer is on it). It never changes what draws: `effective` with the shown
+  choice equals `effective` with the stored one (checked over the frozen cases in tests/setups.rs).
+- Texts: player_line's Missing line lost ": yours shows instead, if you have one." (player_line no longer takes the
+  source or the link); mine_note "Show is Mine, or the player has none" -> "Show is Mine"; the Show row tooltip
+  "the replay player's (else yours), yours, or none." -> "the replay player's, yours, or none." (page and app).
+  js-texts.json updated (6 playerLines, 3 mineNotes).
+- Box: page (Chrome) and app runs showed (a) 33588707 with and without a Mine setup, (b) a player with a setup
+  (GET /player/<id>/reesabers answered by the probe / a local stub), (c) the stored choice kept across them, (d) links.
+
 ## Cut sparks setting (2026-12-10, coordinator)
 
 - New viewer setting `cutSparks` ("Cut sparks", Gameplay > Visuals, under Reduce debris): the sparkles of note cuts and

@@ -60,8 +60,18 @@ impl Player {
         if let Some(device) = &self.pump_device {
             bsr_present_pump(device, PRESENT_PUMP_MS, PRESENT_PUMP_CAP_MS);
         }
+        if let Some(frames) = &self.gpu_frames {
+            frames.submitted();
+        }
         self.core.finish_frame();
         Ok(())
+    }
+
+    /// Presented frames whose GPU work is not done yet.
+    pub fn gpu_frames_pending(&self) -> u32 {
+        self.gpu_frames
+            .as_ref()
+            .map_or(0, |frames| frames.pending())
     }
 
     pub fn set_profile(&mut self, on: bool) {

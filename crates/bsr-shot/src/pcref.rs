@@ -131,10 +131,18 @@ impl Pair {
         let scene = environment_scene(&self.map);
         let scenes = read_json(&options.envs.join("scenes.json"));
         let stem = scenes[&scene].as_str().unwrap_or("weave").to_string();
-        let mut pack_bytes = read_pack(&options.envs.join(format!("{stem}.bsenv.gz")));
+        let file = format!("{stem}.bsenv.gz");
+        let astc_build = options.astc_envs.join(&file);
+        let path = if options.textures == crate::cli::TexturePath::Astc && astc_build.exists() {
+            astc_build
+        } else {
+            options.envs.join(&file)
+        };
+        let mut pack_bytes = read_pack(&path);
         println!(
-            "pair {} env {scene} ({stem}) replay {}",
+            "pair {} env {scene} ({}) replay {}",
             self.dir.display(),
+            path.display(),
             self.replay_path.display()
         );
         for spec in &options.texture_overrides {

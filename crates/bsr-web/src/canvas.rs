@@ -32,10 +32,29 @@ export function bsr_present_pump(device, ms, capMs) {
     };
     setTimeout(tick, 0);
 }
+// The presented frames whose GPU work is not done yet.
+export class GpuFrames {
+    constructor(device) {
+        this.queue = device.queue;
+        this.pending = 0;
+    }
+    submitted() {
+        this.pending++;
+        const done = () => { this.pending--; };
+        this.queue.onSubmittedWorkDone().then(done, done);
+    }
+}
 "#)]
 extern "C" {
     fn bsr_device_errors(device: &JsValue, on_error: &js_sys::Function);
     pub(crate) fn bsr_present_pump(device: &JsValue, ms: f64, cap_ms: f64);
+    pub(crate) type GpuFrames;
+    #[wasm_bindgen(constructor)]
+    fn new(device: &JsValue) -> GpuFrames;
+    #[wasm_bindgen(method)]
+    pub(crate) fn submitted(this: &GpuFrames);
+    #[wasm_bindgen(method, getter)]
+    pub(crate) fn pending(this: &GpuFrames) -> u32;
 }
 
 pub(crate) const PRESENT_PUMP_MS: f64 = 1.0;
@@ -59,6 +78,7 @@ pub(crate) struct CanvasHost {
     pub(crate) surface: wgpu::Surface<'static>,
     pub(crate) config: wgpu::SurfaceConfiguration,
     pub(crate) pump_device: Option<JsValue>,
+    pub(crate) gpu_frames: Option<GpuFrames>,
 }
 
 pub(crate) async fn create_canvas(
@@ -116,6 +136,10 @@ pub(crate) async fn create_canvas(
     } else {
         None
     };
+    let gpu_frames = gpu
+        .device
+        .as_webgpu()
+        .map(|d| GpuFrames::new(&JsValue::from(d.clone())));
     let view_format = format.add_srgb_suffix();
     let config = wgpu::SurfaceConfiguration {
         usage: wgpu::TextureUsages::RENDER_ATTACHMENT,
@@ -139,5 +163,6 @@ pub(crate) async fn create_canvas(
         surface,
         config,
         pump_device,
+        gpu_frames,
     })
 }

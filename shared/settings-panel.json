@@ -1411,7 +1411,7 @@
 				{"special": "openReplayFiles"},
 				{
 					"group": {"id": "appRow"},
-					"items": [{"header": "BeatLeader Replays app"}, {"special": "openInApp"}],
+					"items": [{"header": "Beat Saber Replayer app"}, {"special": "openInApp"}],
 					"comment": "hidden on iOS / iPadOS and in the overlay"
 				},
 				{"header": "Local maps"},

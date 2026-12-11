@@ -17,7 +17,7 @@ impl Shell {
         let activate = self.launch.activate.unwrap_or(!self.launch.automated);
         let mut attributes = platform::window_attributes(
             Window::default_attributes()
-                .with_title(format!("BeatLeader Replays {}", applog::version()))
+                .with_title(format!("Beat Saber Replayer {}", applog::version()))
                 .with_active(activate)
                 .with_visible(!self.launch.hidden),
             PhysicalSize::new(self.launch.size.0, self.launch.size.1),

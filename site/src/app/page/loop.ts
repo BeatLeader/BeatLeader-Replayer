@@ -1,4 +1,5 @@
 // The frame loop; timers for a hidden tab (no animation frames there).
+import { IS_SAFARI } from "../audio/browser.ts";
 import { fitCanvas, gpuBoundCheck, halveCanvasBudget } from "./canvas.ts";
 import { fail, gpuStatus, playerDead } from "./errors.ts";
 import { buffered, status, tryCommit } from "./loads.ts";
@@ -15,6 +16,11 @@ import {
   settings,
   type Frame,
 } from "./state.ts";
+
+// Safari queues up to three frames behind a GPU that can't keep up, each shown that much later than the song: a frame
+// waits (at most GPU_WAIT_MAX_MS) until at most GPU_FRAMES_AHEAD earlier ones are still on the GPU.
+const GPU_FRAMES_AHEAD = 1;
+const GPU_WAIT_MAX_MS = 250;
 
 export function startLoop() {
   setInterval(() => {
@@ -58,12 +64,25 @@ export function startLoop() {
   let songLength = 0;
   let mediaAt = 0;
   let benchFrame = 0;
+  let gpuWaitFrom = 0;
   let nextDraw = 0;
   let drawInterval = 0;
   const bench: object[] = [];
   if (benchFps !== null) bsr.bench = bench;
   const loop = (now: number) => {
     if (playerDead()) return;
+    if (
+      IS_SAFARI &&
+      benchFps === null &&
+      player.gpu_frames_pending() > GPU_FRAMES_AHEAD
+    ) {
+      if (!gpuWaitFrom) gpuWaitFrom = now;
+      if (now - gpuWaitFrom < GPU_WAIT_MAX_MS) {
+        requestAnimationFrame(loop);
+        return;
+      }
+    }
+    gpuWaitFrom = 0;
     const cap = settings.num("fpsLimit");
     const interval =
       cap > 0 && benchFps === null ? 1000 / Math.min(240, cap) : 0;

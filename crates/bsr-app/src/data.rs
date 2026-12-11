@@ -4,6 +4,7 @@
 use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
+use bsr_pack::PackTextures;
 use bsr_shell_core::environment::Scenes;
 use bsr_shell_core::json::Json;
 use serde::de::Deserializer;
@@ -22,6 +23,9 @@ struct Manifest {
     /// Pack -> file name.
     #[serde(deserialize_with = "strings")]
     packs: HashMap<String, String>,
+    /// Pack -> its ASTC build's file name, for packs with BC textures.
+    #[serde(rename = "astcPacks", deserialize_with = "strings")]
+    astc_packs: HashMap<String, String>,
     #[serde(deserialize_with = "crate::net::json::opt_string")]
     objects: Option<String>,
     #[serde(deserialize_with = "crate::net::json::opt_string")]
@@ -43,6 +47,7 @@ pub struct Data {
     manifest: Manifest,
     scenes: Scenes,
     dir: Option<PathBuf>,
+    pack_textures: PackTextures,
 }
 
 pub enum Location {
@@ -51,13 +56,19 @@ pub enum Location {
 }
 
 impl Data {
-    pub fn new(dir: Option<PathBuf>) -> Data {
-        let value: Value = serde_json::from_str(DATA_JSON).expect("shared/data.json");
-        let data = bsr_shell_core::json::parse(DATA_JSON).expect("shared/data.json");
+    /// `pack_textures`: the device's pack build (`TexelFeatures::pack_textures`).
+    pub fn new(dir: Option<PathBuf>, pack_textures: PackTextures) -> Data {
+        Data::from_json(DATA_JSON, dir, pack_textures)
+    }
+
+    fn from_json(json: &str, dir: Option<PathBuf>, pack_textures: PackTextures) -> Data {
+        let value: Value = serde_json::from_str(json).expect("shared/data.json");
+        let data = bsr_shell_core::json::parse(json).expect("shared/data.json");
         Data {
             manifest: crate::net::json::from_value(value),
             scenes: Scenes::from_json(data.get("scenes").unwrap_or(&Json::Null)),
             dir,
+            pack_textures,
         }
     }
 
@@ -82,8 +93,14 @@ impl Data {
     }
 
     pub fn pack(&self, pack: &str) -> Option<Location> {
+        let file = format!("{pack}.bsenv.gz");
+        if self.pack_textures == PackTextures::Astc {
+            if let Some(name) = self.manifest.astc_packs.get(pack) {
+                return Some(self.locate(name, &Path::new("envs-astc").join(file)));
+            }
+        }
         let name = self.manifest.packs.get(pack)?;
-        Some(self.locate(name, &Path::new("envs").join(format!("{pack}.bsenv.gz"))))
+        Some(self.locate(name, &Path::new("envs").join(file)))
     }
 
     pub fn objects(&self) -> Location {
@@ -98,5 +115,41 @@ impl Data {
             self.manifest.sfx.as_deref().unwrap(),
             Path::new("gameclips.bssfx.gz"),
         )
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const MANIFEST: &str = r#"{"objects": "objects.1.bsobj.gz", "sfx": "gameclips.2.bssfx.gz",
+        "packs": {"bts": "bts.aaa.bsenv.gz", "classic2": "classic2.bbb.bsenv.gz"},
+        "astcPacks": {"bts": "bts-astc.ccc.bsenv.gz"}, "scenes": {}}"#;
+
+    fn url(location: Option<Location>) -> String {
+        match location {
+            Some(Location::Url(url)) => url,
+            Some(Location::File(path)) => path.display().to_string(),
+            None => "none".into(),
+        }
+    }
+
+    #[test]
+    fn only_astc_devices_load_the_astc_builds() {
+        let bc = Data::from_json(MANIFEST, None, PackTextures::Bc);
+        let astc = Data::from_json(MANIFEST, None, PackTextures::Astc);
+        assert!(url(bc.pack("bts")).ends_with("/bts.aaa.bsenv.gz"));
+        assert!(url(astc.pack("bts")).ends_with("/bts-astc.ccc.bsenv.gz"));
+        assert!(url(astc.pack("classic2")).ends_with("/classic2.bbb.bsenv.gz"));
+        assert_eq!(url(astc.pack("nothing")), "none");
+        let dir = Data::from_json(MANIFEST, Some(PathBuf::from("web")), PackTextures::Astc);
+        assert_eq!(
+            url(dir.pack("bts")),
+            Path::new("web")
+                .join("envs-astc")
+                .join("bts.bsenv.gz")
+                .display()
+                .to_string()
+        );
     }
 }

@@ -41,7 +41,7 @@ pub use setup::{
     files_for, normalize_record, save_hint, setup_from_presets, ColorSettings, EffectSetting,
     Group, Preferences, Setup, Tweaks, Visibility, VERSION,
 };
-pub use shown::{effective, source_of, Origin, PlayerSetup, Shown};
+pub use shown::{effective, show_control, source_of, Origin, PlayerSetup, ShowControl, Shown};
 pub use status::{
     drawn_text, errors_line, hands_text, mine_note, player_line, summary, MineNote, PlayerLine,
     Situation,

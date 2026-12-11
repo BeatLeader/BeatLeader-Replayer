@@ -1,4 +1,4 @@
-use image::{RgbImage, RgbaImage};
+use image::RgbaImage;
 
 use crate::raster::to_byte;
 
@@ -7,13 +7,6 @@ pub fn decode(bytes: &[u8]) -> Option<RgbaImage> {
     image::load_from_memory(bytes)
         .ok()
         .map(|image| image.into_rgba8())
-}
-
-/// The first frame without its alpha.
-pub fn decode_rgb(bytes: &[u8]) -> Option<RgbImage> {
-    image::load_from_memory(bytes)
-        .ok()
-        .map(|image| image.into_rgb8())
 }
 
 /// Premultiplied, so that resampling doesn't darken transparent edges.

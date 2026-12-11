@@ -3,6 +3,11 @@
 export type Source = "player" | "mine" | "none";
 export type Origin = "link" | "player" | "mine";
 
+export interface ShowControl {
+  source: Source;
+  playerOff: string | null;
+}
+
 export type Visibility = {
   mode: number;
   layerOverride: number | null;
@@ -267,6 +272,11 @@ export interface SetupModule {
   ): PresetFile[];
   saveHint(message: string): string;
   sourceOf(link: Link | null, setting: unknown): Source;
+  showControl(
+    source: Source,
+    gameView: boolean,
+    player: PlayerSetup | null,
+  ): ShowControl;
   effective(
     link: Link | null,
     gameView: boolean,
@@ -319,8 +329,6 @@ export interface SetupModule {
   playerLine(
     player: PlayerSetup | null,
     gameView: boolean,
-    source: Source,
-    link: Link | null,
     presets: Map<number, PresetRecord>,
   ): { text: string; copy: boolean };
   mineNote(

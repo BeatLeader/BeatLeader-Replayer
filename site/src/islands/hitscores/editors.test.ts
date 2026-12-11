@@ -48,6 +48,7 @@ interface Configs {
 interface Ree {
   load(): Promise<void>;
   loaded: Promise<void>;
+  replayPlayer(player: { id: number; name: string } | null): void;
 }
 interface Built {
   initEngine(bytes: { module: Buffer }): void;
@@ -242,6 +243,14 @@ before(async () => {
       if (path.startsWith("/reepresets?"))
         return new Response(
           JSON.stringify({ data: [CARD], metadata: { total: 1 } }),
+        );
+      if (path === "/player/8/reesabers")
+        return new Response(
+          JSON.stringify({
+            setup: { version: 1, equipped: {} },
+            shown: true,
+            presets: [],
+          }),
         );
       return new Response("", { status: 404 });
     },
@@ -446,8 +455,8 @@ test("ReeSabers: a sub-tab shown loads the package and the panes; a preset added
       ...pane.querySelectorAll(".rsSegmented")[0].querySelectorAll("button"),
     ].map((b) => [b.textContent, b.className]),
     [
-      ["Player's", "active"],
-      ["Mine", ""],
+      ["Player's", ""],
+      ["Mine", "active"],
       ["None", ""],
     ],
   );
@@ -482,5 +491,62 @@ test("ReeSabers: a sub-tab shown loads the package and the panes; a preset added
     pane.querySelector(".rsSettings .rsNumber"),
     "the group’s settings",
   );
+  assert.deepEqual(errors, []);
+});
+
+test("ReeSabers: Show picks Mine while the replay's player has no setup, and the setting stays", async () => {
+  const pane = $('[data-tab="sabers"] .rsRoot');
+  const show = () =>
+    [
+      ...pane
+        .querySelectorAll(".rsSegmented")[0]
+        .querySelectorAll<HTMLButtonElement>("button"),
+    ].map((b) => [b.textContent!.trim(), b.className, b.disabled, b.title]);
+  const playerLine = () =>
+    pane
+      .querySelector(".rsViews")!
+      .previousElementSibling!.textContent!.replace(/\s+/g, " ")
+      .trim();
+  assert.deepEqual(show(), [
+    [
+      "Player's",
+      "",
+      true,
+      "Player's setups show on BeatLeader replays of supporters who saved one.",
+    ],
+    ["Mine", "active", false, ""],
+    ["None", "", false, ""],
+  ]);
+  ree.replayPlayer({ id: 7, name: "Pl" });
+  built.flushSync();
+  assert.deepEqual(show()[0], ["Player's", "active", false, ""], "loading");
+  await settle(20);
+  assert.ok(requests.includes("/player/7/reesabers"));
+  assert.deepEqual(show(), [
+    ["Player's", "", true, "Pl has no saved setup."],
+    ["Mine", "active", false, ""],
+    ["None", "", false, ""],
+  ]);
+  assert.equal(playerLine(), "Pl has no saved setup.");
+  assert.equal(settings.get("reesabersSource"), undefined);
+  ree.replayPlayer({ id: 8, name: "One" });
+  await settle(20);
+  assert.deepEqual(show(), [
+    ["Player's", "active", false, ""],
+    ["Mine", "", false, ""],
+    ["None", "", false, ""],
+  ]);
+  assert.equal(playerLine(), "One's setup: 0 groups (empty). Copy to mine");
+  click(button("None", pane));
+  await settle();
+  assert.equal(settings.get("reesabersSource"), "none");
+  ree.replayPlayer({ id: 7, name: "Pl" });
+  await settle(20);
+  assert.deepEqual(show(), [
+    ["Player's", "", true, "Pl has no saved setup."],
+    ["Mine", "", false, ""],
+    ["None", "active", false, ""],
+  ]);
+  assert.equal(settings.get("reesabersSource"), "none");
   assert.deepEqual(errors, []);
 });

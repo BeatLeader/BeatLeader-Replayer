@@ -85,22 +85,11 @@ pub fn status_lines(
 }
 
 #[wasm_bindgen]
-pub fn player_line(
-    player: &str,
-    name: &str,
-    game_view: bool,
-    source: &str,
-    link: &str,
-    records: &str,
-) -> String {
+pub fn player_line(player: &str, name: &str, game_view: bool, records: &str) -> String {
     let player = player_of(player);
-    let source = source.parse().unwrap_or(Source::Player);
-    let link = link_of(link);
     let line = reesabers::player_line(
         player.as_ref().map(|setup| (name, setup)),
         game_view,
-        source,
-        link.as_ref(),
         &records_of(records),
     );
     Json::Obj(object([

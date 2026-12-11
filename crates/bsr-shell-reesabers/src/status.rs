@@ -4,7 +4,7 @@ use bsr_shell_core::json::{js_text, Json};
 use bsr_shell_core::number::js_number;
 
 use crate::equip::SlotInfo;
-use crate::link::{Link, Source};
+use crate::link::Link;
 use crate::scope::Scope;
 use crate::setup::Setup;
 use crate::shown::{Origin, PlayerSetup, Shown};
@@ -234,34 +234,27 @@ pub struct PlayerLine {
     pub copy: bool,
 }
 
+pub(crate) const NO_PLAYER: &str =
+    "Player's setups show on BeatLeader replays of supporters who saved one.";
+
+pub(crate) fn no_player_setup(name: &str) -> String {
+    format!("{name} has no saved setup.")
+}
+
 /// `player`: the replay player's name and setup (none: no BeatLeader replay); `records` as [`summary`]'s.
 pub fn player_line(
     player: Option<(&str, &PlayerSetup)>,
     game_view: bool,
-    source: Source,
-    link: Option<&Link>,
     records: &[(f64, Json)],
 ) -> PlayerLine {
     let line = |text: String, copy: bool| PlayerLine { text, copy };
     let Some((name, setup)) = player else {
-        let text = if game_view {
-            ""
-        } else {
-            "Player's setups show on BeatLeader replays of supporters who saved one."
-        };
+        let text = if game_view { "" } else { NO_PLAYER };
         return line(text.to_owned(), false);
     };
     match setup {
         PlayerSetup::Loading => line(format!("Looking for {name}'s setup..."), false),
-        PlayerSetup::Missing => {
-            let linked = matches!(link, Some(Link::Setup { .. } | Link::Pending { .. }));
-            let end = if source == Source::Player && !linked {
-                ": yours shows instead, if you have one."
-            } else {
-                "."
-            };
-            line(format!("{name} has no saved setup{end}"), false)
-        }
+        PlayerSetup::Missing => line(no_player_setup(name), false),
         PlayerSetup::Setup(setup) => {
             let groups = setup.shown_group_count();
             let plural = if groups == 1 { "" } else { "s" };
@@ -291,7 +284,7 @@ pub fn mine_note(shown: &Shown, mine: &Setup, link: Option<&Link>) -> Option<Min
     let when = if *origin == Origin::Link {
         "the page's link sets none"
     } else {
-        "Show is Mine, or the player has none"
+        "Show is Mine"
     };
     Some(MineNote {
         text: format!("Your setup shows when {when}."),
