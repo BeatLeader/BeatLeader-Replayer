@@ -20,7 +20,6 @@ impl Overlay {
             view_proj,
             eye,
             [viewport[0] as f32, viewport[1] as f32],
-            [0.0; 4],
             backward.extend(1.0).to_array(),
         );
         queue.write_buffer(buffer, 0, bytemuck::bytes_of(&globals));
@@ -35,12 +34,11 @@ impl Overlay {
         view_proj: Mat4,
         eye: Vec3,
         size: u32,
-        clip: [f32; 4],
     ) {
         let (true, Some(gpu)) = (self.active, self.gpu.as_mut()) else {
             return;
         };
-        let globals = gpu.globals(view_proj, eye, [size as f32, size as f32], clip, [0.0; 4]);
+        let globals = gpu.globals(view_proj, eye, [size as f32, size as f32], [0.0; 4]);
         queue.write_buffer(&gpu.mirror_globals, 0, bytemuck::bytes_of(&globals));
         let texts: Vec<HudQuad> = self
             .scores

@@ -55,13 +55,6 @@ fn object_fog_vis(world_pos: vec3<f32>, start: f32, scale: f32, height_scale: f3
     return vis;
 }
 
-// MirrorRendererSO's oblique near plane (the environment's clip_reflection); a no-op outside the mirror frame.
-fn mirror_clip(p: vec3<f32>) {
-    if frame.misc.x > 0.5 && dot(frame.clip_plane.xyz, p) + frame.clip_plane.w < 0.0 {
-        discard;
-    }
-}
-
 fn object_fog_color(frag_xy: vec2<f32>) -> vec3<f32> {
     let uv = (frag_xy * frame.screen.zw - 0.5) * frame.fog_tex.xy + 0.5;
     return textureSampleLevel(fog_texture, fog_samp, uv, 0.0).rgb;

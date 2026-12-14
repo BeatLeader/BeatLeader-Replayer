@@ -27,13 +27,20 @@ impl ScreenChain {
         noise_size: u32,
     ) -> ScreenChain {
         let format = pp.bloom_format;
-        let b0w = 928u32;
-        let b0h = ((928.0 * height as f64) / width.max(1) as f64)
-            .floor()
-            .max(1.0) as u32;
+        // The game's 928 on the long side: a portrait canvas (never the game's) would get a level 0 taller than itself.
+        let across = |side: u32, long: u32| {
+            ((928.0 * side as f64) / long.max(1) as f64)
+                .floor()
+                .max(1.0) as u32
+        };
+        let (b0w, b0h) = if height > width {
+            (across(width, height), 928)
+        } else {
+            (928, across(height, width))
+        };
         let (n, sample_scale) = pyramid(b0w, b0h, 5.0);
         let (mut targets, down, up) =
-            pyramid_targets(device, ["bloom down", "bloom up"], b0w, b0h, n, format);
+            pyramid_targets(device, ["bloom down", "bloom up"], b0w, b0h, n, format, 0);
         // RenderBloom's dest, level-0 sized
         let published = targets.len();
         targets.push(target(device, "bloom texture", b0w, b0h, format));
@@ -104,6 +111,7 @@ impl ScreenChain {
                 kind,
                 group: g,
                 target: dst,
+                compute: false,
             });
         }
         let g = group(
@@ -120,6 +128,7 @@ impl ScreenChain {
             kind: PASS_COMPOSITE,
             group: g,
             target: usize::MAX,
+            compute: false,
         });
         let no_post_group = group(device, pp, &buf, composite_slot, scene, noise, noise, noise);
         let no_post = Chain {
@@ -128,6 +137,7 @@ impl ScreenChain {
                 kind: PASS_NO_POST,
                 group: no_post_group,
                 target: usize::MAX,
+                compute: false,
             }],
             params: buf.clone(),
         };

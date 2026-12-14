@@ -49,7 +49,6 @@ fn to_linear(c: vec3<f32>) -> vec3<f32> {
 
 @fragment
 fn fs_main(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    mirror_clip(i.world_pos);
     let inst = instances[i.inst];
     let e = cutout_noise_at((i.world_pos - inst.model[3].xyz + inst.p[1].xyz) * CUTOUT_TEX_SCALE) - 1.1 * inst.p[1].w;
     if e + 0.1 < 0.0 {

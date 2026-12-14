@@ -6,8 +6,6 @@ pub(super) struct Globals {
     pub(super) view_proj: [[f32; 4]; 4],
     pub(super) eye: [f32; 4],
     pub(super) viewport: [f32; 4],
-    /// The mirror's clip plane (kept where n·p + d >= 0), zero for the other views.
-    pub(super) clip: [f32; 4],
     /// An orthographic view's backward axis, w = 1; zero for a perspective view.
     pub(super) ortho: [f32; 4],
 }
@@ -91,7 +89,6 @@ impl Gpu {
         view_proj: Mat4,
         eye: Vec3,
         viewport: [f32; 2],
-        clip: [f32; 4],
         ortho: [f32; 4],
     ) -> Globals {
         Globals {
@@ -103,7 +100,6 @@ impl Gpu {
                 self.atlas_size.0 as f32,
                 self.atlas_size.1 as f32,
             ],
-            clip,
             ortho,
         }
     }

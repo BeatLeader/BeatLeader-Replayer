@@ -538,7 +538,8 @@ mod tests {
 
     #[test]
     fn kinds_match_the_settings_and_the_converter() {
-        let defaults = bsr_shell_core::settings::defaults(true);
+        let defaults =
+            bsr_shell_core::settings::defaults(bsr_shell_core::settings::Device::DESKTOP);
         for kind in ModelKind::ALL {
             let has = |k: &str| defaults.iter().any(|(d, _)| d == k);
             assert!(has(kind.enabled_key()) && has(kind.url_key()), "{kind:?}");

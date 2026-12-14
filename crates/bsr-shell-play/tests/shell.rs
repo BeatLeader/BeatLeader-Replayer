@@ -4,7 +4,7 @@
 use bsr_shell_core::json::{self, Json};
 use bsr_shell_core::number::js_number;
 use bsr_shell_core::query::Params;
-use bsr_shell_core::settings::{self, Settings};
+use bsr_shell_core::settings::{self, Device, Settings};
 use bsr_shell_play::camera::{fpv_call, is_fpv_key, CameraParams, CameraPreset, Cameras};
 use bsr_shell_play::settings_apply::{Applier, Call, SIDE_VIEWS};
 use bsr_shell_play::songclock::{
@@ -52,11 +52,11 @@ fn player_calls(calls: Vec<Call>) -> Json {
 fn defaults_and_game_settings() {
     let fx = fixture();
     assert_eq!(
-        Json::Obj(settings::defaults(true)),
+        Json::Obj(settings::defaults(Device::DESKTOP)),
         fx.get("defaults").unwrap().get("wide").unwrap().clone()
     );
     assert_eq!(
-        Json::Obj(settings::defaults(false)),
+        Json::Obj(settings::defaults(Device::default())),
         fx.get("defaults").unwrap().get("narrow").unwrap().clone()
     );
     assert_eq!(
@@ -70,7 +70,7 @@ fn stored_configs() {
     let fx = fixture();
     for case in arr(fx.get("stored").unwrap()) {
         let stored = case.get("stored").unwrap().as_str();
-        let s = Settings::new(stored, Vec::new(), true);
+        let s = Settings::new(stored, Vec::new(), Device::DESKTOP);
         assert_eq!(
             s.stored_text(),
             text(case.get("user").unwrap()),
@@ -88,7 +88,7 @@ fn stored_configs() {
 fn layers() {
     let fx = fixture();
     for (name, page) in [("user", Vec::new()), ("game", settings::game_settings())] {
-        let mut s = Settings::new(None, page, true);
+        let mut s = Settings::new(None, page, Device::DESKTOP);
         for (k, step) in arr(fx.get("layers").unwrap().get(name).unwrap())
             .iter()
             .enumerate()
@@ -170,12 +170,13 @@ fn layers() {
 fn imports_and_num() {
     let fx = fixture();
     for case in arr(fx.get("imports").unwrap()) {
-        let mut s = Settings::new(None, Vec::new(), true);
-        let alerts: Vec<Json> = match s.import_text(text(case.get("text").unwrap()), true) {
-            Ok(m) => vec![Json::str(m)],
-            Err(m) if m == settings::IMPORT_CORRUPTED => vec![Json::str(&m)],
-            Err(m) => panic!("import: {m}"),
-        };
+        let mut s = Settings::new(None, Vec::new(), Device::DESKTOP);
+        let alerts: Vec<Json> =
+            match s.import_text(text(case.get("text").unwrap()), Device::DESKTOP) {
+                Ok(m) => vec![Json::str(m)],
+                Err(m) if m == settings::IMPORT_CORRUPTED => vec![Json::str(&m)],
+                Err(m) => panic!("import: {m}"),
+            };
         assert_eq!(Json::Arr(alerts), case.get("alerts").unwrap().clone());
         assert_eq!(s.stored_text(), text(case.get("user").unwrap()));
         assert_eq!(
@@ -184,7 +185,7 @@ fn imports_and_num() {
         );
     }
     for case in arr(fx.get("nums").unwrap()) {
-        let mut s = Settings::new(None, Vec::new(), true);
+        let mut s = Settings::new(None, Vec::new(), Device::DESKTOP);
         s.write("volume", case.get("value").unwrap().clone());
         assert_eq!(
             js_number(s.num("volume")),
@@ -208,7 +209,7 @@ fn setting_modules_calls() {
             None if game => settings::game_settings(),
             None => Vec::new(),
         };
-        let mut s = Settings::new(None, page, true);
+        let mut s = Settings::new(None, page, Device::DESKTOP);
         let (mut cameras, init) = Cameras::new(&mut s, &CameraParams::default());
         assert_eq!(
             player_calls(init),
@@ -296,7 +297,7 @@ fn camera_events() {
     for run in arr(fx.get("camera").unwrap()) {
         let search = text(run.get("search").unwrap());
         let stored = run.get("stored").unwrap().as_str();
-        let mut s = Settings::new(stored, Vec::new(), true);
+        let mut s = Settings::new(stored, Vec::new(), Device::DESKTOP);
         let params = CameraParams::from_query(&Params::parse(search));
         let (mut c, calls) = Cameras::new(&mut s, &params);
         let state = |c: &Cameras| -> Vec<Json> {
@@ -571,7 +572,7 @@ fn song_clock_runs(page: bool) {
 #[test]
 fn camera_pose_query_and_pitch_clamp_as_javascript() {
     use std::f64::consts::FRAC_PI_2;
-    let mut s = Settings::new(None, Vec::new(), true);
+    let mut s = Settings::new(None, Vec::new(), Device::DESKTOP);
     let params = CameraParams::from_query(&Params::parse("cpx=-0&cpy=abc&cpz=-0.0&crx=-2"));
     let (mut c, _) = Cameras::new(&mut s, &params);
     let is_positive_zero = |x: f64| x.to_bits() == 0;

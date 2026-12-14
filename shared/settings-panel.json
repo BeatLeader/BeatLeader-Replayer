@@ -183,6 +183,11 @@
 					"options": [["system", "Follow system"], ["always", "Always"], ["never", "Never"]]
 				},
 				{
+					"switch": "uiGlass",
+					"label": "Glass look",
+					"title": "Blur the scene behind the bar and the panels; off: plain see-through panels (faster on phones)."
+				},
+				{
 					"switch": "disableJumps",
 					"label": "No jumps",
 					"title": "Notes fly straight to their place, without the jump."

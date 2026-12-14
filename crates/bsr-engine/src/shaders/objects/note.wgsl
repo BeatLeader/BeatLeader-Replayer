@@ -93,7 +93,6 @@ fn vs_main(v: MeshIn, @builtin(instance_index) ii: u32) -> VsOut {
 
 @fragment
 fn fs_main(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    mirror_clip(i.world_pos);
     let inst = instances[i.inst];
     let color = inst.p[0];
 #ifdef NOTE_LW

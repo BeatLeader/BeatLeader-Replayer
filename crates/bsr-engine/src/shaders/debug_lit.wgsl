@@ -54,6 +54,5 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
     let dist = length(i.world - frame.camera_pos.xyz);
     let haze = 1.0 - exp(-dist * 0.004);
     let rgb = mix(c.rgb * shade, vec3(0.02, 0.02, 0.03), haze * 0.6);
-    clip_reflection(i.world);
     return vec4(rgb, 0.0);
 }

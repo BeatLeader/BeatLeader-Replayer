@@ -80,6 +80,5 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
 #ifdef CO_DITHER
     col += vec3(blue_noise_dither(i.noise));
 #endif
-    clip_reflection(i.fog_pos);
     return vec4(col, 0.0);
 }

@@ -53,6 +53,5 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
         }
         c = mix(c, vec4(fog_color(i.clip.xy), 0.0), fog);
     }
-    clip_reflection(i.world_pos);
     return c;
 }

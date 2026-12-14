@@ -17,9 +17,11 @@ struct Frame {
     fog_tex: vec4<f32>,
     // _GlobalBlueNoiseParams.xy (camera px / noise size), _GlobalRandomValue, 0
     noise: vec4<f32>,
-    // mirror reflection plane (n, d), world space: fragments with dot(n, p) + d < 0 are clipped
+    // the mirror's reflection plane (n, d), world space, for the extension modules (the mirror's oblique projection
+    // clips at it)
     clip_plane: vec4<f32>,
-    // x: clip plane on, y: _BaseColorBoost, z: _BaseColorBoostThreshold, w: the pre-pass line half width (px)
+    // x: the mirror view (extension modules), y: _BaseColorBoost, z: _BaseColorBoostThreshold, w: the pre-pass line
+    // half width (px)
     misc: vec4<f32>,
     // the real camera position (the pre-pass light lines' fog distance is a view-space one)
     eye: vec4<f32>,
@@ -387,13 +389,6 @@ fn blend_fold(c: vec4<f32>) -> vec4<f32> {
 #else
     return c;
 #endif
-}
-
-// MirrorRendererSO's oblique near plane: the reflection pass keeps what lies above the reflection plane.
-fn clip_reflection(world_pos: vec3<f32>) {
-    if frame.misc.x > 0.5 && dot(frame.clip_plane.xyz, world_pos) + frame.clip_plane.w < 0.0 {
-        discard;
-    }
 }
 
 // The soft-depth pass's fragment stage: writes nothing (Safari 26 rejects a pipeline without a fragment stage in a

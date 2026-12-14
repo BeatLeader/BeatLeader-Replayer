@@ -86,7 +86,7 @@ test("resets: a changed row’s ↺ and its section’s Reset, through the contr
 test("the rows and sections the resets cover", () => {
   const rows = $$(".row", host()).filter((row) => $(".rowReset", row));
   const sections = $$("h3", host()).filter((h) => $(".sectionReset", h));
-  assert.deepEqual([rows.length, sections.length], [151, 41]);
+  assert.deepEqual([rows.length, sections.length], [152, 41]);
   const keys = (head: string) =>
     main.panel.resets
       .sectionControls(

@@ -94,7 +94,7 @@ fn read_settings(opts: &Options, file: Option<&PathBuf>) -> Settings {
     for (key, value) in &opts.set {
         bsr_shell_core::json::obj_set(&mut page, key, value.clone());
     }
-    let mut settings = Settings::new(stored.as_deref(), page, opts.wide);
+    let mut settings = Settings::new(stored.as_deref(), page, opts.device());
     settings.take_dirty();
     settings
 }

@@ -3,7 +3,7 @@
 
 use bsr_shell_core::json::{self, Json};
 use bsr_shell_core::number::js_string_to_number;
-use bsr_shell_core::settings::Settings;
+use bsr_shell_core::settings::{Device, Settings};
 use bsr_shell_core::volume::{
     clamp01, step_volume, stored_volume, volume_icon, volume_label, volume_levels, Mute,
     VolumeIcon, VolumeKey, VolumeLevels,
@@ -39,7 +39,7 @@ fn pair(case: &Json) -> (&Json, &Json) {
 fn levels_over_the_settings() {
     let fx = fixture();
     for case in cases(&fx, "levels") {
-        let mut s = Settings::new(None, Vec::new(), true);
+        let mut s = Settings::new(None, Vec::new(), Device::DESKTOP);
         for (k, v) in case.get("values").unwrap().as_object().unwrap() {
             s.write(k, v.clone());
         }

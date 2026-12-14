@@ -122,7 +122,6 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
     let dbl = select(2.0 - fog2, 1.0, in_prepass());
     // the always-on dither joins the color before the x2 / bloom lerp
     let dn = select(blue_noise_dither(i.noise), 0.0, in_prepass());
-    clip_reflection(i.world_pos);
 #ifdef NEON_WHITE_BOOST
     // MAIN_EFFECT_ENABLED off: the white boost before the dither
     let lit = clamp(color * a + vec3(a * a * frame.misc.y - frame.misc.z), vec3(0.0), vec3(1.0));
@@ -158,7 +157,6 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
         b *= clamp((i.world_pos.y - m.fog2.z) * m.fog2.w, 0.0, 1.0);
     }
     let r = b * b * vis;
-    clip_reflection(i.world_pos);
 #ifdef NEON_WHITE_BOOST
     return blend_fold(vec4(clamp(color * r + vec3(r * r * frame.misc.y - frame.misc.z), vec3(0.0), vec3(1.0)), r));
 #else

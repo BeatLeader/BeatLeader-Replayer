@@ -30,7 +30,6 @@ struct VsOut {
     @location(0) uv: vec2<f32>,
     @location(1) alpha: f32,
     @location(2) @interpolate(flat) draw: u32,
-    @location(3) world_pos: vec3<f32>,
 };
 
 @vertex
@@ -52,7 +51,6 @@ fn vs_main(v: VsIn, @builtin(instance_index) draw: u32) -> VsOut {
     let wp = d.world * vec4(p, 1.0);
     var o: VsOut;
     o.clip = frame.view_proj * wp;
-    o.world_pos = wp.xyz;
     o.uv = v.uv0;
     o.alpha = clamp(e * m.b.w, 0.0, 1.0);
     o.draw = draw;
@@ -70,6 +68,5 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
     c *= draw_prop(dd, PROP_COLOR, m.color);
     let a2 = c.a * c.a;
     let wb = clamp(a2 * m.c.z, 0.0, 1.0);
-    clip_reflection(i.world_pos);
     return vec4(mix(c.rgb * (a2 * m.c.y), vec3(1.0), wb), a2);
 }

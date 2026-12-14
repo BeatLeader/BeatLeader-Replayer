@@ -68,6 +68,8 @@ pub struct Options {
     pub report: Option<PathBuf>,
     /// Wider than 600 CSS px: the Back side view's default.
     pub wide: bool,
+    /// A phone's whole screen: the phone defaults (the medium mirror).
+    pub phone: bool,
     /// Per frame [now, ctx, music song time, playing, record start, record tap, record playback, running, speed].
     pub clock_log: Option<PathBuf>,
     /// ?bench=<fps>: the held time swept at fps, to `bench_end` (else the replay's end).
@@ -121,4 +123,13 @@ pub struct Options {
     pub live_socket: Option<String>,
     pub live_as: Option<String>,
     pub live_delay: Option<f64>,
+}
+
+impl Options {
+    pub fn device(&self) -> bsr_shell_core::settings::Device {
+        bsr_shell_core::settings::Device {
+            wide: self.wide,
+            phone: self.phone,
+        }
+    }
 }

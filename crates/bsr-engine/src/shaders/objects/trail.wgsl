@@ -21,7 +21,6 @@ struct VsOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) uv: vec2<f32>,
     @location(1) color: vec4<f32>,
-    @location(2) world_pos: vec3<f32>,
 };
 
 @vertex
@@ -31,14 +30,12 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     var o: VsOut;
     o.uv = vec2(f32(k % ROW_VERTICES) * 0.5, v.a.w);
     o.color = v.color;
-    o.world_pos = v.a.xyz;
     o.clip = frame.view_proj * vec4(v.a.xyz, 1.0);
     return o;
 }
 
 @fragment
 fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
-    mirror_clip(i.world_pos);
     let t = textureSample(full_trail_tex, full_trail_samp, i.uv);
     let a = i.color.a * t.a;
     return vec4(i.color.rgb * t.rgb * a, a);

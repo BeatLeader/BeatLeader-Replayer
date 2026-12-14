@@ -831,6 +831,5 @@ fn fs_main(i: VsOut
         bloom_a += k;
     }
 #endif
-    clip_reflection(i.world_pos);
     return blend_fold(vec4(col, bloom_a));
 }

@@ -89,6 +89,5 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
         fog_target = vec3(0.1);
     }
     col = mix(col, fog_target, fog) + vec3(blue_noise_dither(i.noise));
-    clip_reflection(i.world_pos);
     return blend_fold(vec4(col, 0.0));
 }

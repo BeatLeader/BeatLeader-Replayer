@@ -53,6 +53,23 @@
   );
 }
 
+/* uiGlass off (phones by default): see-through fills without the backdrop blur, which the compositor redraws over the
+   changing canvas every frame (~12 ms a frame on a Mali-G52 phone) */
+html.plainGlass {
+  --blur: none;
+  --panel-blur: none;
+  --glass: rgba(16, 16, 24, 0.78);
+  --glass-strong: rgba(16, 16, 24, 0.9);
+}
+html.plainGlass #controls::before {
+  background: rgba(8, 8, 12, 0.8);
+}
+html.plainGlass .hotkey-help-overlay {
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  background: rgba(0, 0, 0, 0.8);
+}
+
 html {
   background: #111;
   user-select: none;

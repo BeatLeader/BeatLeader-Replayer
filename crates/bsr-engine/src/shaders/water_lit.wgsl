@@ -151,6 +151,5 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
 #ifdef WL_Z_FADE
     alpha *= clamp(m.c.w * (m.c.z - i.world_pos.z), 0.0, 1.0);
 #endif
-    clip_reflection(i.world_pos);
     return blend_fold(vec4(col, alpha));
 }

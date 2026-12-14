@@ -358,7 +358,8 @@ mod tests {
 
     #[test]
     fn recorded_colors_under_the_overrides() {
-        let mut settings = Settings::new(None, Vec::new(), true);
+        let mut settings =
+            Settings::new(None, Vec::new(), bsr_shell_core::settings::Device::DESKTOP);
         let mut applier = Applier::new(false);
         let header = bsr_shell_core::json::parse(
             r#"{"saberA":{"r":1,"g":0.5,"b":0},"obstacle":{"r":0,"g":0,"b":2},"environmentWhite":null}"#,

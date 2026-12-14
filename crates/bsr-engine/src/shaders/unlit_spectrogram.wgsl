@@ -44,6 +44,5 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
         let fog = 1.0 - 1.0 / (1.0 + t * frame.fog.x);
         c = mix(c, vec4(fog_color(i.clip.xy), 0.0), fog);
     }
-    clip_reflection(i.world_pos);
     return c;
 }

@@ -13,7 +13,6 @@ struct VsOut {
     @location(0) rel: vec3<f32>,
     @location(1) uv: vec2<f32>,
     @location(2) @interpolate(flat) inst: u32,
-    @location(3) world: vec3<f32>,
 };
 
 @vertex
@@ -27,7 +26,6 @@ fn vs_main(v: MeshIn, @builtin(instance_index) ii: u32) -> VsOut {
     let origin = inst.model * vec4(offset, 1.0);
     let wp = inst.model * vec4(offset + v.position * dims, 1.0);
     o.rel = wp.xyz - origin.xyz;
-    o.world = wp.xyz;
     o.clip = frame.view_proj * wp;
     return o;
 }
@@ -44,7 +42,6 @@ fn to_linear(c: vec3<f32>) -> vec3<f32> {
 
 @fragment
 fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
-    mirror_clip(i.world);
     let inst = instances[i.inst];
     let grid = abs(fract(i.uv - 0.5) - 0.5) / fwidth(i.uv);
     let a = min(grid.x, grid.y);

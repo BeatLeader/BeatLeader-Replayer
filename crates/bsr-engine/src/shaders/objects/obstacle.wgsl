@@ -121,7 +121,6 @@ fn fs_depth(i: VsOut) {
 
 @fragment
 fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
-    mirror_clip(i.world);
     let inst = instances[i.inst];
 #ifdef WALL_FAKE_GLOW
     // no cutout: the fake glow's _Cutout is never set

@@ -64,6 +64,5 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
     if m.a.w > 0.5 {
         rgb = clamp(rgb + vec3(a * a * frame.misc.y - frame.misc.z), vec3(0.0), vec3(1.0));
     }
-    clip_reflection(i.world_pos);
     return vec4(rgb, a);
 }

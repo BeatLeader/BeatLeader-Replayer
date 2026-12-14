@@ -85,6 +85,5 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
     let q = vec3(i.world_pos.x, i.world_pos.y - 1.0, side);
     let runway = clamp(side * inverseSqrt(dot(q, q)) * m.c.y + m.c.x, 0.0, 1.0);
     let rgb = aces(m.color.rgb * f * light * alb.b);
-    clip_reflection(i.world_pos);
     return vec4(rgb, m.color.a * alb.a * f * (1.0 - runway));
 }

@@ -13,7 +13,6 @@ struct VsOut {
     @location(0) uv: vec2<f32>,
     @location(1) @interpolate(flat) inst: u32,
     @location(2) sq_dist: f32,
-    @location(3) world_pos: vec3<f32>,
 };
 
 @vertex
@@ -38,14 +37,12 @@ fn vs_main(v: MeshIn, @builtin(instance_index) ii: u32) -> VsOut {
     let wp = inst.model * vec4(local, 1.0);
     let dc = wp.xyz - frame.camera_pos.xyz;
     o.sq_dist = dot(dc, dc);
-    o.world_pos = wp.xyz;
     o.clip = frame.view_proj * wp;
     return o;
 }
 
 @fragment
 fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
-    mirror_clip(i.world_pos);
     let inst = instances[i.inst];
     let g = globals();
 #ifdef ARROW_GLOW

@@ -121,7 +121,6 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
 
 @fragment
 fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
-    mirror_clip(i.world_pos);
     let inst = instances[i.inst];
     let g = globals();
     // EDGE_FADE across the strip

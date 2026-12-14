@@ -16,7 +16,6 @@ const BLOOM_MULTIPLIER = 1.0;
 
 struct VsOut {
     @builtin(position) clip: vec4<f32>,
-    @location(0) world_pos: vec3<f32>,
     @location(1) uvq: vec3<f32>,
     @location(2) alpha_w: f32,
     @location(3) angle: f32,
@@ -61,7 +60,6 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     let wp = m * vec4(-d.y * off, ly, d.x * off, 1.0);
     var o: VsOut;
     o.clip = frame.view_proj * wp;
-    o.world_pos = wp.xyz;
     o.uvq = vec3(uv.x * w, uv.y + select(sign(uv.y - 0.5) * (0.25 - CAP_UV_SIZE), 0.0, cap), w);
     o.alpha_w = select(ap.x, ap.y, 0.5 - sp.z < ly);
     let t = clamp((dot(cam.xz / length(vec3(cam.x, cam.z, cam.y - ly)), d) - 0.05) * 2.22222233, 0.0, 1.0);
@@ -72,7 +70,6 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
 
 @fragment
 fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
-    mirror_clip(i.world_pos);
     let inst = instances[i.inst];
     let g = globals();
     let ta = textureSample(saber_glow_tex, saber_glow_samp, vec2(i.uvq.x / i.uvq.z, i.uvq.y)).a;

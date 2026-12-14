@@ -36,15 +36,21 @@ export function fitCanvas(now = performance.now()): [number, number] {
   return [w, h];
 }
 
+// The budget's floor: 1920 x 1080, or one pixel per CSS pixel below that (a phone's)
+const budgetFloor = () =>
+  Math.min(
+    1920 * 1080,
+    Math.max(1, canvas.clientWidth) * Math.max(1, canvas.clientHeight),
+  );
+
 export function halveCanvasBudget() {
-  if (canvas.width * canvas.height > 1920 * 1080)
-    canvasBudget = Math.max(
-      1920 * 1080,
-      Math.floor((canvas.width * canvas.height) / 2),
-    );
+  const px = canvas.width * canvas.height;
+  const floor = budgetFloor();
+  if (px > floor) canvasBudget = Math.max(floor, Math.floor(px / 2));
 }
 
-// A GPU that can't keep up above 1920 x 1080 halves the canvas budget (4x MSAA at 4K exhausted an 8 GB laptop GPU).
+// A GPU that can't keep up halves the canvas budget (4x MSAA at 4K exhausted an 8 GB laptop GPU; a Mali-G52 phone drew
+// its 2 MP canvas at 10 fps).
 const SLOW_FRAME_MS = 40;
 const SLOW_FOR_MS = 3000;
 // a smaller canvas takes a few seconds to bring the frames back
@@ -54,6 +60,7 @@ export function gpuBoundCheck(now: number, frames: Frame[]) {
   if (now - slowFrames.at < 1000 || now < slowFrames.hold) return;
   slowFrames.at = now;
   const px = canvas.width * canvas.height;
+  const floor = budgetFloor();
   const dts: number[] = [];
   const own: number[] = [];
   for (let i = frames.length - 1, sum = 0; i >= 0 && sum < 1000; i--) {
@@ -63,7 +70,7 @@ export function gpuBoundCheck(now: number, frames: Frame[]) {
   }
   const median = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1];
   if (!(
-    px > 1920 * 1080 &&
+    px > floor &&
     dts.length >= 5 &&
     median(dts) >= SLOW_FRAME_MS &&
     median(own) * 4 <= median(dts)
@@ -75,7 +82,7 @@ export function gpuBoundCheck(now: number, frames: Frame[]) {
   if (now - slowFrames.since < SLOW_FOR_MS) return;
   slowFrames.since = 0;
   slowFrames.hold = now + SLOW_SETTLE_MS;
-  canvasBudget = Math.max(1920 * 1080, Math.floor(px / 2));
+  canvasBudget = Math.max(floor, Math.floor(px / 2));
   ((bsr.gpuBound as object[] | undefined) || (bsr.gpuBound = [])).push({
     at: Math.round(now),
     canvas: [canvas.width, canvas.height],

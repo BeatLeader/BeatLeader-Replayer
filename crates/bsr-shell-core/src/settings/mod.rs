@@ -3,7 +3,7 @@ mod file;
 mod panel;
 
 pub use defaults::{
-    defaults, game_settings, highlight_defaults, HighlightCategory, HighlightEffect,
+    defaults, game_settings, highlight_defaults, Device, HighlightCategory, HighlightEffect,
     DEFAULT_COLORS, DEFAULT_SCHEME, HIGHLIGHT_CATEGORIES, HIGHLIGHT_EFFECTS, RAINBOW,
 };
 pub use file::{IMPORT_CORRUPTED, REMOVED};
@@ -67,8 +67,8 @@ pub struct Settings {
 }
 
 impl Settings {
-    pub fn new(stored: Option<&str>, page: Object, wide: bool) -> Settings {
-        let user = file::user_values(stored, wide);
+    pub fn new(stored: Option<&str>, page: Object, device: Device) -> Settings {
+        let user = file::user_values(stored, device);
         let mut settings = Settings {
             user,
             page,
@@ -219,8 +219,8 @@ impl Settings {
     }
 
     /// The user's own values back at the defaults (not saved until the next change).
-    pub fn reset_user(&mut self, wide: bool) {
-        self.user = defaults(wide);
+    pub fn reset_user(&mut self, device: Device) {
+        self.user = defaults(device);
         self.compose();
     }
 

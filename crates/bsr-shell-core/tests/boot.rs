@@ -5,7 +5,7 @@
 
 use bsr_shell_core::json::{self, Json, Object};
 use bsr_shell_core::query::{self, error_json, MapViewKey, Params};
-use bsr_shell_core::settings::{self, FrameSwitch, Holder, Settings};
+use bsr_shell_core::settings::{self, Device, FrameSwitch, Holder, Settings};
 use bsr_shell_core::sources;
 
 fn fixture() -> Json {
@@ -103,7 +103,7 @@ fn frame_switches() {
     for case in cases(&fx, "frame") {
         let flag = |key: &str| case.get(key).and_then(Json::as_bool).unwrap();
         let value = flag("value");
-        let mut s = Settings::new(None, Object::new(), true);
+        let mut s = Settings::new(None, Object::new(), Device::DESKTOP);
         s.write(FrameSwitch::Loop.key(), Json::Bool(value));
         s.write(FrameSwitch::Autoplay.key(), Json::Bool(value));
         if flag("configured") {
@@ -142,7 +142,11 @@ fn embedder_pages_and_the_compositor_reset() {
     let fx = fixture();
     for run in cases(&fx, "pageRuns") {
         let stored = text(run.get("stored").unwrap());
-        let mut s = Settings::new(Some(stored), object(run.get("page").unwrap()), true);
+        let mut s = Settings::new(
+            Some(stored),
+            object(run.get("page").unwrap()),
+            Device::DESKTOP,
+        );
         for step in cases(run, "steps") {
             let op = text(step.get("op").unwrap());
             let arg = step.get("arg").unwrap();
@@ -155,7 +159,7 @@ fn embedder_pages_and_the_compositor_reset() {
                     Json::Null
                 }
                 "resetUser" => {
-                    s.reset_user(true);
+                    s.reset_user(Device::DESKTOP);
                     Json::Null
                 }
                 other => panic!("{other}"),
@@ -189,14 +193,18 @@ fn embedder_pages_and_the_compositor_reset() {
             );
         }
     }
-    assert!(!Settings::new(None, Object::new(), true).is_configured("fov"));
+    assert!(!Settings::new(None, Object::new(), Device::DESKTOP).is_configured("fov"));
 }
 
 #[test]
 fn writes_to_the_page_object_absorbed() {
     let fx = fixture();
     let run = &cases(&fx, "absorbRuns")[0];
-    let mut s = Settings::new(None, vec![("showHud".into(), Json::Bool(false))], true);
+    let mut s = Settings::new(
+        None,
+        vec![("showHud".into(), Json::Bool(false))],
+        Device::DESKTOP,
+    );
     let configs = |name: &str| {
         Json::Arr(vec![json::parse(&format!(
             r#"{{"id":"a","name":"{name}","config":{{}},"updated":1}}"#

@@ -136,6 +136,5 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
             col = mix(base, tint * 0.8, stage_fog(i.world_pos));
         }
     }
-    clip_reflection(i.world_pos);
     return vec4(srgb_to_linear(clamp(col, vec3(0.0), vec3(1.0))), a);
 }

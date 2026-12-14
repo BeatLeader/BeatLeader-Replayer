@@ -637,7 +637,6 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
     if clipped {
         discard;
     }
-    clip_reflection(i.world_pos);
     // _BloomMultiplier scales the bloom-mask alpha only
     return vec4(c, a_out * m.f.y);
 }

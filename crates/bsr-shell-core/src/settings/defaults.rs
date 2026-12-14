@@ -113,6 +113,23 @@ pub fn highlight_defaults() -> Object {
     out
 }
 
+/// What the defaults depend on: the screen the settings are first made on.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct Device {
+    /// Wider than 600 CSS px: the Back side view.
+    pub wide: bool,
+    /// A phone (touch, shorter side under 600 CSS px): plain panels instead of the glass blur, the medium mirror, no
+    /// screen displacement (its grab splits the main pass: a tile GPU stores and reloads the multisampled targets).
+    pub phone: bool,
+}
+
+impl Device {
+    pub const DESKTOP: Device = Device {
+        wide: true,
+        phone: false,
+    };
+}
+
 pub fn game_settings() -> Object {
     object! {
         "headsetOpacity": 0.0,
@@ -161,8 +178,8 @@ pub fn game_settings() -> Object {
     }
 }
 
-/// In the page's order: a saved file is its JSON text. `wide`: wider than 600 CSS px.
-pub fn defaults(wide: bool) -> Object {
+/// In the page's order: a saved file is its JSON text.
+pub fn defaults(device: Device) -> Object {
     let mut defaults = object! {
         "noteJumpType": "replay",
         "noteJumpStartBeatOffset": "0",
@@ -177,9 +194,9 @@ pub fn defaults(wide: bool) -> Object {
         "customWallEnabled": false,
         "customWallUrl": "",
         "environmentEffects": "all",
-        "mirrorQuality": "high",
+        "mirrorQuality": if device.phone { "medium" } else { "high" },
         "smokeGraphics": true,
-        "screenDisplacementEffects": true,
+        "screenDisplacementEffects": !device.phone,
         "maxShockwaveParticles": "1",
         "mainEffect": true,
         "antiAliasing": "4",
@@ -246,7 +263,7 @@ pub fn defaults(wide: bool) -> Object {
         "cameraPositionSmoothing": 10.0,
         "cameraRotationSmoothing": 4.0,
         "cameraUprightTilt": 0.0,
-        "orthographicBackEnabled": wide,
+        "orthographicBackEnabled": device.wide,
         "orthographicBackFrustum": 1.4,
         "orthographicBackFar": 25.0,
         "orthographicRightEnabled": false,
@@ -270,6 +287,7 @@ pub fn defaults(wide: bool) -> Object {
         "volumeMixed": false,
         "soundDelay": 0.0,
         "uiAnimations": "system",
+        "uiGlass": !device.phone,
         "pauseMarkers": true,
         "missMarkers": true,
         "badCutMarkers": true,
@@ -325,4 +343,25 @@ pub fn defaults(wide: bool) -> Object {
         "slowOnBomb": true,
     });
     defaults
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::json::obj_get;
+
+    #[test]
+    fn phone_defaults() {
+        let phone = defaults(Device {
+            wide: false,
+            phone: true,
+        });
+        assert_eq!(obj_get(&phone, "uiGlass"), Some(&Json::Bool(false)));
+        assert_eq!(obj_get(&phone, "mirrorQuality"), Some(&Json::str("medium")));
+        assert_eq!(obj_get(&phone, "screenDisplacementEffects"), Some(&Json::Bool(false)));
+        let desktop = defaults(Device::DESKTOP);
+        assert_eq!(obj_get(&desktop, "uiGlass"), Some(&Json::Bool(true)));
+        assert_eq!(obj_get(&desktop, "mirrorQuality"), Some(&Json::str("high")));
+        assert_eq!(obj_get(&desktop, "screenDisplacementEffects"), Some(&Json::Bool(true)));
+    }
 }

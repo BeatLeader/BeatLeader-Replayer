@@ -90,14 +90,18 @@ fn tent(uv: vec2<f32>) -> vec4<f32> {
 }
 
 // Downsample4 (pass 3, the fog chain's prefilter and downsample)
+fn down4(uv: vec2<f32>) -> vec4<f32> {
+    let t = p.texel.xy;
+    var o = tap(uv + t * vec2(-1.0, -1.0));
+    o += tap(uv + t * vec2(1.0, -1.0));
+    o += tap(uv + t * vec2(-1.0, 1.0));
+    o += tap(uv + t * vec2(1.0, 1.0));
+    return vec4(rz11(o.rgb * 0.25), 1.0);
+}
+
 @fragment
 fn fs_down4(i: VsOut) -> @location(0) vec4<f32> {
-    let t = p.texel.xy;
-    var o = tap(i.uv + t * vec2(-1.0, -1.0));
-    o += tap(i.uv + t * vec2(1.0, -1.0));
-    o += tap(i.uv + t * vec2(-1.0, 1.0));
-    o += tap(i.uv + t * vec2(1.0, 1.0));
-    return vec4(rz11(o.rgb * 0.25), 1.0);
+    return down4(i.uv);
 }
 
 // Downsample13 (pass 2, the screen chain)
@@ -114,19 +118,60 @@ fn fs_prefilter13(i: VsOut) -> @location(0) vec4<f32> {
 }
 
 // UpsampleTent (pass 5)
-@fragment
-fn fs_up_tent(i: VsOut) -> @location(0) vec4<f32> {
-    let c = tent(i.uv) * p.a.z + textureSampleLevel(bloom, samp, i.uv, 0.0) * p.a.y;
+fn up_tent(uv: vec2<f32>) -> vec4<f32> {
+    let c = tent(uv) * p.a.z + textureSampleLevel(bloom, samp, uv, 0.0) * p.a.y;
     return vec4(rz11(c.rgb), 1.0);
 }
 
+@fragment
+fn fs_up_tent(i: VsOut) -> @location(0) vec4<f32> {
+    return up_tent(i.uv);
+}
+
 // UpsampleBox (pass 6, the mirror's LD effect): 4 taps at ±0.5·_SampleScale texels
+fn up_box(uv: vec2<f32>) -> vec4<f32> {
+    let b = p.texel.xyxy * vec4(-1.0, -1.0, 1.0, 1.0) * (0.5 * p.a.x);
+    let bx = (tap(uv + b.xy) + tap(uv + b.zy) + tap(uv + b.xw) + tap(uv + b.zw)) * 0.25;
+    let c = bx * p.a.z + textureSampleLevel(bloom, samp, uv, 0.0) * p.a.y;
+    return vec4(rz11(c.rgb), 1.0);
+}
+
 @fragment
 fn fs_up_box(i: VsOut) -> @location(0) vec4<f32> {
-    let b = p.texel.xyxy * vec4(-1.0, -1.0, 1.0, 1.0) * (0.5 * p.a.x);
-    let bx = (tap(i.uv + b.xy) + tap(i.uv + b.zy) + tap(i.uv + b.xw) + tap(i.uv + b.zw)) * 0.25;
-    let c = bx * p.a.z + textureSampleLevel(bloom, samp, i.uv, 0.0) * p.a.y;
-    return vec4(rz11(c.rgb), 1.0);
+    return up_box(i.uv);
+}
+
+// The small levels of a chain as compute dispatches, one per level in one compute pass: the entries above at the texel
+// centre (the rasterizer's uv; exact at the fog chains' power-of-two sizes), stored as rgba16float, which holds every
+// rz11 value exactly.
+@group(0) @binding(6) var level: texture_storage_2d<rgba16float, write>;
+
+fn texel_uv(g: vec2<u32>) -> vec2<f32> {
+    return (vec2<f32>(g) + 0.5) * p.texel.zw;
+}
+
+@compute @workgroup_size(8, 8)
+fn cs_down4(@builtin(global_invocation_id) g: vec3<u32>) {
+    if any(g.xy >= textureDimensions(level)) {
+        return;
+    }
+    textureStore(level, g.xy, down4(texel_uv(g.xy)));
+}
+
+@compute @workgroup_size(8, 8)
+fn cs_up_tent(@builtin(global_invocation_id) g: vec3<u32>) {
+    if any(g.xy >= textureDimensions(level)) {
+        return;
+    }
+    textureStore(level, g.xy, up_tent(texel_uv(g.xy)));
+}
+
+@compute @workgroup_size(8, 8)
+fn cs_up_box(@builtin(global_invocation_id) g: vec3<u32>) {
+    if any(g.xy >= textureDimensions(level)) {
+        return;
+    }
+    textureStore(level, g.xy, up_box(texel_uv(g.xy)));
 }
 
 // UpsampleTentAndACESToneMappingGlobalIntensity (pass 13): auto exposure from the smallest down mip's luminance, then

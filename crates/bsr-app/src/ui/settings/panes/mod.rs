@@ -11,11 +11,12 @@ mod tests;
 
 pub(in crate::ui) use colour_cells::{profile_cells, scheme_cells, ColourCell};
 
-const NATIVE_LATER: [(&str, &str); 2] = [
+const NATIVE_LATER: [(&str, &str); 3] = [
     (
         "firefoxCanvas",
         "the page's Firefox canvas choice (not native)",
     ),
+    ("uiGlass", "the page's backdrop blur (not native)"),
     (
         "showHeartrate",
         "replay custom data: HeartBeatQuest heart rate",
@@ -371,7 +372,9 @@ fn hint_segs(text: &'static TextDef) -> Vec<HintSeg> {
 /// A key the app has a setting for (the page's panel values included), but not one it leaves for later.
 fn is_native_setting(key: &str) -> bool {
     static DEFAULTS: OnceLock<bsr_shell_core::json::Object> = OnceLock::new();
-    let defaults = DEFAULTS.get_or_init(|| bsr_shell_core::settings::panel_defaults(true));
+    let defaults = DEFAULTS.get_or_init(|| {
+        bsr_shell_core::settings::panel_defaults(bsr_shell_core::settings::Device::DESKTOP)
+    });
     bsr_shell_core::json::obj_get(defaults, key).is_some()
         && !NATIVE_LATER.iter().any(|(k, _)| *k == key)
 }

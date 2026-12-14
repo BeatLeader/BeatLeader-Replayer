@@ -21,6 +21,7 @@ mod frame;
 mod frame_passes;
 mod layouts;
 mod light_show;
+mod mirror;
 mod passes;
 mod pipelines;
 mod setup;

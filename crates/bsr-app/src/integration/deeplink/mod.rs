@@ -455,9 +455,11 @@ pub fn parse(link: &str, known_pack: &dyn Fn(&str) -> bool) -> Result<Link, Stri
             Some((_, Ok(value))) => params.0.push((k, value)),
             Some((Kind::Load, Err(why))) => return Err(format!("{k}: {why}")),
             Some((Kind::Viewer, Err(why))) => dropped.push((k.clone(), format!("dropped: {why}"))),
-            None if bsr_shell_core::settings::defaults(true)
-                .iter()
-                .any(|(s, _)| *s == k) =>
+            None if bsr_shell_core::settings::defaults(
+                bsr_shell_core::settings::Device::DESKTOP,
+            )
+            .iter()
+            .any(|(s, _)| *s == k) =>
             {
                 return Err(format!("{k} is a setting, never taken from a link"))
             }

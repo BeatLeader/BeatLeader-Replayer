@@ -1389,7 +1389,7 @@ pub fn split(run: &mut Shots, capture: &Capture, shot: &Value, groups: &[String]
 }
 
 pub fn dump_fog(run: &mut Shots, n: usize) {
-    for (name, (fw, fh, px)) in ["light", "fog"]
+    for (name, (fw, fh, px)) in ["light", "fog", "mirror-light", "mirror-fog"]
         .iter()
         .zip(run.renderer.read_fog(&run.gpu.device, &run.gpu.queue))
     {

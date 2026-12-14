@@ -53,7 +53,6 @@ fn vs_main(v: MeshIn, @builtin(instance_index) ii: u32) -> VsOut {
 
 @fragment
 fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
-    mirror_clip(i.world);
     let inst = instances[i.inst];
 #ifdef ARROW_LW
     // GlowingInstancedLW without MAIN_EFFECT_ENABLED: the white boost from the fogged alpha, alpha not written

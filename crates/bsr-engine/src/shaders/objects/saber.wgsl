@@ -43,7 +43,6 @@ fn vs_main(v: MeshIn, @builtin(instance_index) ii: u32) -> VsOut {
 
 @fragment
 fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
-    mirror_clip(i.world_pos);
     let inst = instances[i.inst];
 #ifdef SABER_EDGES
 #ifdef SABER_EDGES_LW

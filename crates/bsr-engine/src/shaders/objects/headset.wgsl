@@ -11,7 +11,6 @@ struct HeadsetVertex {
 
 struct VsOut {
     @builtin(position) clip: vec4<f32>,
-    @location(0) world_pos: vec3<f32>,
     @location(1) normal: vec3<f32>,
     @location(2) @interpolate(flat) inst: u32,
 };
@@ -22,7 +21,6 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     let m = instances[ii].model;
     let world = m * vec4(v.position.xyz, 1.0);
     var o: VsOut;
-    o.world_pos = world.xyz;
     o.normal = world_normal(m, v.normal.xyz);
     o.inst = ii;
     o.clip = frame.view_proj * world;
@@ -31,7 +29,6 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
 
 @fragment
 fn fs_main(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
-    mirror_clip(i.world_pos);
     var n = normalize(i.normal);
     if (!front) { n = -n; }
     let l = normalize(vec3(0.3, 0.8, -0.5));

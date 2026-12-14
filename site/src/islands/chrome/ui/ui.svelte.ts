@@ -4,6 +4,7 @@ import { flushSync } from "svelte";
 import type { IconPaths } from "#lib/icons.ts";
 import { setupControls } from "#lib/select-menu.svelte.ts";
 import { leaderboardId } from "../../../app/chrome/leaderboard.ts";
+import { applyGlass } from "../../../app/chrome/glass.ts";
 import { applyMotion, followMotion } from "../../../app/chrome/motion.ts";
 import { fillRanges } from "../../../app/chrome/range-fill.ts";
 import { IntroSkip, RandomReplay } from "../../../app/chrome/extras.ts";
@@ -201,6 +202,12 @@ export class Ui extends ChromeView {
       (_, key) =>
         (key === null || key === "uiAnimations") &&
         applyMotion(settings.get("uiAnimations")),
+    );
+    applyGlass(settings.get("uiGlass"));
+    settings.onChange(
+      (_, key) =>
+        (key === null || key === "uiGlass") &&
+        applyGlass(settings.get("uiGlass")),
     );
     settings.onChange((_, key) => {
       if (

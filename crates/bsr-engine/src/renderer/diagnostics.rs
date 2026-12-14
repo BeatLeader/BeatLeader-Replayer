@@ -48,11 +48,15 @@ impl Renderer {
         &self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-    ) -> [(u32, u32, Vec<[f32; 3]>); 2] {
+    ) -> [(u32, u32, Vec<[f32; 3]>); 4] {
+        let (main, mirror) = (&self.fog_main, &self.fog_mirror);
         [
-            post::read_bloom(device, queue, &self.fog_main.light, self.bloom_format),
-            post::read_bloom(device, queue, &self.fog_main.published, self.bloom_format),
+            &main.light,
+            &main.published,
+            &mirror.light,
+            &mirror.published,
         ]
+        .map(|view| post::read_bloom(device, queue, view, self.bloom_format))
     }
 
     pub fn tube_debug(&self) -> Vec<(String, Vec3, Vec3, [f32; 4], u32, [f32; 4])> {

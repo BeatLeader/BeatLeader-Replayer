@@ -1,5 +1,5 @@
 pub(crate) const SHADER: &str = r#"
-struct Globals { view_proj: mat4x4<f32>, eye: vec4<f32>, viewport: vec4<f32>, clip: vec4<f32>, ortho: vec4<f32> };
+struct Globals { view_proj: mat4x4<f32>, eye: vec4<f32>, viewport: vec4<f32>, ortho: vec4<f32> };
 @group(0) @binding(0) var<uniform> g: Globals;
 @group(0) @binding(1) var atlas: texture_2d<f32>;
 @group(0) @binding(2) var samp: sampler;
@@ -48,9 +48,8 @@ struct QuadOut {
     @location(3) color: vec4<f32>,
     @location(4) color2: vec4<f32>,
     @location(5) params: vec4<f32>,
-    @location(6) world: vec3<f32>,
     // the quad's atlas rectangle (u0, v0, u1, v1)
-    @location(7) @interpolate(flat) rect: vec4<f32>,
+    @location(6) @interpolate(flat) rect: vec4<f32>,
 };
 
 @vertex fn vs_quad(@builtin(vertex_index) vi: u32, @location(0) origin: vec4<f32>, @location(1) u: vec4<f32>, @location(2) v: vec4<f32>,
@@ -66,7 +65,6 @@ struct QuadOut {
     o.color = color;
     o.color2 = color2;
     o.params = params;
-    o.world = p;
     o.rect = uv;
     return o;
 }
@@ -136,9 +134,7 @@ fn median3(r: f32, g: f32, b: f32) -> f32 {
         col = mix(col, to_linear(i.color2.rgb), border);
         a = mix(i.color.a, i.color2.a, border) * shape;
     }
-    // (the mirror: nothing below its plane)
-    let kept = select(1.0, 0.0, dot(g.clip.xyz, i.world) + g.clip.w < 0.0);
-    return vec4(col, a * opacity * kept);
+    return vec4(col, a * opacity);
 }
 
 struct TrailU { blade: array<vec4<f32>, 2>, good: vec4<f32>, bad: vec4<f32>, params: vec4<f32> };

@@ -1,9 +1,9 @@
-use super::{defaults, Settings};
+use super::{defaults, Device, Settings};
 use crate::json::{Json, Object};
 use crate::query::ObjectKind;
 
-pub fn panel_defaults(wide: bool) -> Object {
-    let mut values = defaults(wide);
+pub fn panel_defaults(device: Device) -> Object {
+    let mut values = defaults(device);
     values.extend(
         ObjectKind::ALL
             .iter()

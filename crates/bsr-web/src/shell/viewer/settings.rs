@@ -2,7 +2,7 @@
 
 use bsr_shell_core::json::{parse_or_null, Json};
 use bsr_shell_core::query::Params;
-use bsr_shell_core::settings::Settings;
+use bsr_shell_core::settings::{Device, Settings};
 use bsr_shell_play::camera::{CameraParams, CameraPreset, Cameras};
 use bsr_shell_play::settings_apply::{
     colors_changed, profile_note, query_jd, Applier, Call, JumpKind,
@@ -38,7 +38,7 @@ impl ViewerSettings {
     /// `search`: the page's query; none for a page without the camera, the note jump and the view switches (the compositor).
     #[wasm_bindgen(constructor)]
     pub fn new(effective: &str, game_view: bool, search: Option<String>) -> ViewerSettings {
-        let mut settings = Settings::new(None, Vec::new(), true);
+        let mut settings = Settings::new(None, Vec::new(), Device::DESKTOP);
         mirror(&mut settings, effective);
         let mut applier = Applier::new(game_view);
         let (cameras, start) = match search {

@@ -103,6 +103,5 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
     let haze = fog_color(i.clip.xy);
     var o = vec4(mix(refl.rgb, haze, f), refl.a * (1.0 - f));
     o = vec4(o.rgb + vec3(blue_noise_dither(i.noise)), o.a);
-    clip_reflection(i.world_pos);
     return o;
 }

@@ -8,6 +8,8 @@ use wgpu::util::DeviceExt;
 mod fog;
 mod readback;
 mod screen;
+#[cfg(test)]
+mod tests;
 mod textures;
 
 pub use fog::FogChain;
@@ -53,7 +55,93 @@ pub struct PostPipelines {
     output_format: wgpu::TextureFormat,
     module: wgpu::ShaderModule,
     pipeline_layout: wgpu::PipelineLayout,
+    compute: ComputePipelines,
 }
+
+struct ComputePipelines {
+    layout: wgpu::BindGroupLayout,
+    pipeline_layout: wgpu::PipelineLayout,
+    down4: wgpu::ComputePipeline,
+    up_tent: wgpu::ComputePipeline,
+    up_box: wgpu::ComputePipeline,
+}
+
+impl ComputePipelines {
+    fn new(device: &wgpu::Device, module: &wgpu::ShaderModule) -> ComputePipelines {
+        let entry = |binding, ty| wgpu::BindGroupLayoutEntry {
+            binding,
+            visibility: wgpu::ShaderStages::COMPUTE,
+            ty,
+            count: None,
+        };
+        let tex = wgpu::BindingType::Texture {
+            sample_type: wgpu::TextureSampleType::Float { filterable: true },
+            view_dimension: wgpu::TextureViewDimension::D2,
+            multisampled: false,
+        };
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("post levels"),
+            entries: &[
+                entry(
+                    0,
+                    wgpu::BindingType::Buffer {
+                        ty: wgpu::BufferBindingType::Uniform,
+                        has_dynamic_offset: false,
+                        min_binding_size: None,
+                    },
+                ),
+                entry(1, tex),
+                entry(2, tex),
+                entry(3, tex),
+                entry(
+                    4,
+                    wgpu::BindingType::Sampler(wgpu::SamplerBindingType::Filtering),
+                ),
+                entry(
+                    6,
+                    wgpu::BindingType::StorageTexture {
+                        access: wgpu::StorageTextureAccess::WriteOnly,
+                        format: LEVEL_FORMAT,
+                        view_dimension: wgpu::TextureViewDimension::D2,
+                    },
+                ),
+            ],
+        });
+        let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("post levels"),
+            bind_group_layouts: &[Some(&layout)],
+            ..Default::default()
+        });
+        let [down4, up_tent, up_box] = Self::pipelines(device, module, &pipeline_layout);
+        ComputePipelines {
+            layout,
+            pipeline_layout,
+            down4,
+            up_tent,
+            up_box,
+        }
+    }
+
+    fn pipelines(
+        device: &wgpu::Device,
+        module: &wgpu::ShaderModule,
+        layout: &wgpu::PipelineLayout,
+    ) -> [wgpu::ComputePipeline; 3] {
+        ["cs_down4", "cs_up_tent", "cs_up_box"].map(|entry| {
+            device.create_compute_pipeline(&wgpu::ComputePipelineDescriptor {
+                label: Some(entry),
+                layout: Some(layout),
+                module,
+                entry_point: Some(entry),
+                compilation_options: Default::default(),
+                cache: None,
+            })
+        })
+    }
+}
+
+/// The compute levels' format: rz11's values (RGB111110Float's) are all f16 values.
+const LEVEL_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba16Float;
 
 struct PassPipelines([wgpu::RenderPipeline; 8]);
 
@@ -170,6 +258,9 @@ impl PostPipelines {
             composite,
             no_post,
         );
+        let c = &mut self.compute;
+        [c.down4, c.up_tent, c.up_box] =
+            ComputePipelines::pipelines(device, &self.module, &c.pipeline_layout);
     }
 
     pub fn new(
@@ -230,6 +321,7 @@ impl PostPipelines {
         let PassPipelines(
             [down4, down13, prefilter13, up_tent, up_box, up_final, composite, no_post],
         ) = PassPipelines::new(device, &module, &pl, bloom_format, output_format);
+        let compute = ComputePipelines::new(device, &module);
         PostPipelines {
             down4,
             down13,
@@ -245,6 +337,7 @@ impl PostPipelines {
             output_format,
             module,
             pipeline_layout: pl,
+            compute,
         }
     }
 }
@@ -276,11 +369,34 @@ pub fn target(
         .create_view(&Default::default())
 }
 
+/// A level written by a compute dispatch.
+fn level_target(device: &wgpu::Device, label: &str, w: u32, h: u32) -> wgpu::TextureView {
+    device
+        .create_texture(&wgpu::TextureDescriptor {
+            label: Some(label),
+            size: wgpu::Extent3d {
+                width: w.max(1),
+                height: h.max(1),
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format: LEVEL_FORMAT,
+            usage: wgpu::TextureUsages::STORAGE_BINDING
+                | wgpu::TextureUsages::TEXTURE_BINDING
+                | wgpu::TextureUsages::COPY_SRC,
+            view_formats: &[],
+        })
+        .create_view(&Default::default())
+}
+
 struct Step {
     kind: u8,
     group: wgpu::BindGroup,
     /// usize::MAX: the external output.
     target: usize,
+    compute: bool,
 }
 
 struct Chain {
@@ -305,7 +421,31 @@ impl Chain {
         pp: &PostPipelines,
         output: Option<&wgpu::TextureView>,
     ) {
-        for s in &self.steps {
+        let mut steps = self.steps.iter().peekable();
+        while let Some(s) = steps.next() {
+            if s.compute {
+                let cp = &pp.compute;
+                let mut pass = enc.begin_compute_pass(&wgpu::ComputePassDescriptor {
+                    label: Some("post levels"),
+                    timestamp_writes: None,
+                });
+                let mut s = s;
+                loop {
+                    pass.set_pipeline(match s.kind {
+                        PASS_DOWN4 => &cp.down4,
+                        PASS_UP_BOX => &cp.up_box,
+                        _ => &cp.up_tent,
+                    });
+                    pass.set_bind_group(0, &s.group, &[]);
+                    let t = self.targets[s.target].texture();
+                    pass.dispatch_workgroups(t.width().div_ceil(8), t.height().div_ceil(8), 1);
+                    match steps.next_if(|n| n.compute) {
+                        Some(n) => s = n,
+                        None => break,
+                    }
+                }
+                continue;
+            }
             let view = if s.target == usize::MAX {
                 output.expect("output")
             } else {
@@ -350,9 +490,43 @@ fn group(
     c: &wgpu::TextureView,
     noise: &wgpu::TextureView,
 ) -> wgpu::BindGroup {
+    group_of(device, pp, &pp.layout, params, slot, [a, b, c], (5, noise))
+}
+
+/// A compute step's group: `level` is its storage target.
+fn level_group(
+    device: &wgpu::Device,
+    pp: &PostPipelines,
+    params: &wgpu::Buffer,
+    slot: u64,
+    a: &wgpu::TextureView,
+    b: &wgpu::TextureView,
+    c: &wgpu::TextureView,
+    level: &wgpu::TextureView,
+) -> wgpu::BindGroup {
+    group_of(
+        device,
+        pp,
+        &pp.compute.layout,
+        params,
+        slot,
+        [a, b, c],
+        (6, level),
+    )
+}
+
+fn group_of(
+    device: &wgpu::Device,
+    pp: &PostPipelines,
+    layout: &wgpu::BindGroupLayout,
+    params: &wgpu::Buffer,
+    slot: u64,
+    [a, b, c]: [&wgpu::TextureView; 3],
+    last: (u32, &wgpu::TextureView),
+) -> wgpu::BindGroup {
     device.create_bind_group(&wgpu::BindGroupDescriptor {
         label: Some("post pass"),
-        layout: &pp.layout,
+        layout,
         entries: &[
             wgpu::BindGroupEntry {
                 binding: 0,
@@ -379,8 +553,8 @@ fn group(
                 resource: wgpu::BindingResource::Sampler(&pp.sampler),
             },
             wgpu::BindGroupEntry {
-                binding: 5,
-                resource: wgpu::BindingResource::TextureView(noise),
+                binding: last.0,
+                resource: wgpu::BindingResource::TextureView(last.1),
             },
         ],
     })
@@ -408,7 +582,8 @@ fn write_params(
     )
 }
 
-/// Per level a down target and (above level 0) an up target, interleaved.
+/// Per level a down target and (above level 0) an up target, interleaved; levels no larger than
+/// `compute_max` are `level_target`s.
 fn pyramid_targets(
     device: &wgpu::Device,
     labels: [&str; 2],
@@ -416,20 +591,35 @@ fn pyramid_targets(
     b0h: u32,
     n: usize,
     format: wgpu::TextureFormat,
+    compute_max: u32,
 ) -> (Vec<wgpu::TextureView>, Vec<usize>, Vec<usize>) {
     let mut targets = Vec::new();
     let mut down = Vec::new();
     let mut up = Vec::new();
     for i in 0..n {
         let (w, h) = ((b0w >> i).max(1), (b0h >> i).max(1));
+        let make = |label| {
+            if w.max(h) <= compute_max {
+                level_target(device, label, w, h)
+            } else {
+                target(device, label, w, h, format)
+            }
+        };
         down.push(targets.len());
-        targets.push(target(device, labels[0], w, h, format));
+        targets.push(make(labels[0]));
         up.push(if i > 0 {
-            targets.push(target(device, labels[1], w, h, format));
+            targets.push(make(labels[1]));
             targets.len() - 1
         } else {
             usize::MAX
         });
     }
     (targets, down, up)
+}
+
+/// Written by a compute dispatch.
+fn is_level(view: &wgpu::TextureView) -> bool {
+    view.texture()
+        .usage()
+        .contains(wgpu::TextureUsages::STORAGE_BINDING)
 }

@@ -37,7 +37,9 @@ impl Shell {
         if TRAITS.window_is_whole_screen {
             // The page's `document.body.clientWidth > 600` at load.
             let size = window.outer_size();
-            self.launch.opts.wide = f64::from(size.width) / window.scale_factor() > 600.0;
+            let scale = window.scale_factor();
+            self.launch.opts.wide = f64::from(size.width) / scale > 600.0;
+            self.launch.opts.phone = f64::from(size.width.min(size.height)) / scale < 600.0;
         }
         self.scale = window.scale_factor();
         let wants_copy =

@@ -10,7 +10,9 @@ use crate::ui::Action;
 
 fn defaults_obj() -> &'static bsr_shell_core::json::Object {
     static D: std::sync::OnceLock<bsr_shell_core::json::Object> = std::sync::OnceLock::new();
-    D.get_or_init(|| bsr_shell_core::settings::panel_defaults(true))
+    D.get_or_init(|| {
+        bsr_shell_core::settings::panel_defaults(bsr_shell_core::settings::Device::DESKTOP)
+    })
 }
 
 /// A value as compared: ranges store their input's string, the defaults numbers; colours in any case.

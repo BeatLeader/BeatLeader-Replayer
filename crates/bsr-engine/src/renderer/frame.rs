@@ -1,3 +1,4 @@
+use super::mirror::MirrorCamera;
 use super::passes::{fog_projection, main_pass, view_column3};
 use super::*;
 
@@ -105,6 +106,7 @@ impl Renderer {
                 if prepass { 1.0 } else { 0.0 },
             ],
             noise: [noise[0], noise[1], random, 0.0],
+            // the mirror's plane for the extension modules (bsr-ext's Frame)
             clip_plane: clip.unwrap_or(Vec4::ZERO).to_array(),
             // _BaseColorBoost, _BaseColorBoostThreshold 0; the line half width: _LineWidth 0.02 of
             // the buffer
@@ -159,39 +161,18 @@ impl Renderer {
             .and_then(|e| e.mirror_plane())
             .filter(|(p, up)| (eye - *p).dot(*up) > 0.0001);
         if let Some((p, up)) = mirror {
-            let d = -up.dot(p);
-            // MirrorRendererSO: the reflection matrix about (n, d), worldToCamera · reflection
-            let r = Mat4::from_cols(
-                Vec4::new(
-                    1.0 - 2.0 * up.x * up.x,
-                    -2.0 * up.y * up.x,
-                    -2.0 * up.z * up.x,
-                    0.0,
-                ),
-                Vec4::new(
-                    -2.0 * up.x * up.y,
-                    1.0 - 2.0 * up.y * up.y,
-                    -2.0 * up.z * up.y,
-                    0.0,
-                ),
-                Vec4::new(
-                    -2.0 * up.x * up.z,
-                    -2.0 * up.y * up.z,
-                    1.0 - 2.0 * up.z * up.z,
-                    0.0,
-                ),
-                Vec4::new(-2.0 * d * up.x, -2.0 * d * up.y, -2.0 * d * up.z, 1.0),
-            );
-            let view_m = view * r;
-            let eye_m = r.transform_point3(eye);
+            // the bloom pre-pass keeps the plain projection with the reflected view
+            let m = MirrorCamera::new(view, proj, self.camera.near, self.camera.far, p, up);
+            let view_m = m.view;
+            let eye_m = m.reflection.transform_point3(eye);
             frames[SLOT_MIRROR] = frame(
-                proj * view_m,
+                m.proj * view_m,
                 view_m,
                 eye_m,
                 [mirror_size, mirror_size],
                 false,
                 noise_px(mirror_size, mirror_size),
-                Some(up.extend(d)),
+                Some(m.plane),
                 eye_m,
             );
             frames[SLOT_MIRROR_PREPASS] = frame(
@@ -362,7 +343,6 @@ impl Renderer {
                 Mat4::from_cols_array_2d(&m.view_proj),
                 Vec3::new(m.camera_pos[0], m.camera_pos[1], m.camera_pos[2]),
                 mirror_size,
-                m.clip_plane,
             );
         }
         if let Some(v) = &mut self.vivify {

@@ -9,7 +9,6 @@ struct VsIn {
 
 struct VsOut {
     @builtin(position) clip: vec4<f32>,
-    @location(0) world_pos: vec3<f32>,
 };
 
 @vertex
@@ -18,7 +17,6 @@ fn vs_main(v: VsIn, @builtin(instance_index) draw: u32) -> VsOut {
     let wp = d.world * vec4(v.position, 1.0);
     var o: VsOut;
     o.clip = frame.view_proj * wp;
-    o.world_pos = wp.xyz;
     if d.extra.x < 0.5 {
         o.clip = vec4(0.0);
     }
@@ -27,6 +25,5 @@ fn vs_main(v: VsIn, @builtin(instance_index) draw: u32) -> VsOut {
 
 @fragment
 fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
-    clip_reflection(i.world_pos);
     return vec4(0.0);
 }

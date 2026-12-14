@@ -2,7 +2,7 @@
 //! expectation from node running the page's JS.
 
 use bsr_shell_core::json::{self, Json};
-use bsr_shell_core::settings::Settings;
+use bsr_shell_core::settings::{Device, Settings};
 use bsr_shell_play::cinema::{sources_of, Source};
 use bsr_shell_play::mapsettings::map_request;
 use bsr_shell_play::mapview::clamp_text;
@@ -120,7 +120,7 @@ fn profile_roles_and_colors_trim_as_the_page() {
     ] {
         assert_eq!(has_profile_role(role), want, "{role:?}");
     }
-    let settings = Settings::new(None, Vec::new(), true);
+    let settings = Settings::new(None, Vec::new(), Device::DESKTOP);
     for (color, want) in [
         ("\u{feff}#A0B1C2", Some("#a0b1c2")),
         ("\u{85}#a0b1c2", None),

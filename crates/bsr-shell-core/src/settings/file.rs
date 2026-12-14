@@ -1,4 +1,4 @@
-use super::{defaults, Settings};
+use super::{defaults, Device, Settings};
 use crate::json::{self, obj_get, obj_remove, obj_set, Json, Object};
 
 pub const REMOVED: [&str; 14] = [
@@ -48,8 +48,8 @@ fn keyed_entries(value: &Json) -> Object {
     }
 }
 
-pub(super) fn user_values(stored: Option<&str>, wide: bool) -> Object {
-    let mut user = defaults(wide);
+pub(super) fn user_values(stored: Option<&str>, device: Device) -> Object {
+    let mut user = defaults(device);
     let Some(Ok(stored)) = stored.map(json::parse) else {
         return user;
     };
@@ -108,7 +108,7 @@ impl Settings {
         Json::Obj(self.user.clone()).stringify_pretty()
     }
 
-    pub fn import_text(&mut self, text: &str, wide: bool) -> Result<&'static str, String> {
+    pub fn import_text(&mut self, text: &str, device: Device) -> Result<&'static str, String> {
         let raw = match json::parse(text)? {
             Json::Obj(object) => object,
             Json::Null => return Err(IMPORT_NULL.into()),
@@ -117,7 +117,7 @@ impl Settings {
         if REQUIRED.iter().any(|key| obj_get(&raw, key).is_none()) {
             return Err(IMPORT_CORRUPTED.into());
         }
-        let mut user = defaults(wide);
+        let mut user = defaults(device);
         for (key, value) in &raw {
             obj_set(&mut user, key, value.clone());
         }

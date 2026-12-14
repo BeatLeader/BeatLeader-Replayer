@@ -1,5 +1,6 @@
 // Settings stored as the JS player stores them (localStorage 'settings'), in layers: the user's, a map's request, the page's.
 import * as boot from "../boot-pkg.ts";
+import { phone, wide } from "./device.ts";
 
 export type Values = Record<string, unknown>;
 export type Listener = (settings: Values, key: string | null) => void;
@@ -26,11 +27,8 @@ export const GAME_SETTINGS: Values = TABLES.game;
 
 export const UNSUPPORTED: Record<string, string> = TABLES.unsupported;
 
-const wide = () =>
-  typeof document !== "undefined" && (document.body?.clientWidth || 0) > 600;
-
 export function defaults(): Values {
-  return JSON.parse(boot.settings_defaults(wide()));
+  return JSON.parse(boot.settings_defaults(wide(), phone()));
 }
 
 export function rangeLabel(key: string, value: unknown): string {
@@ -53,6 +51,7 @@ export class Settings {
       stored ?? undefined,
       JSON.stringify(page),
       wide(),
+      phone(),
     );
     Object.assign(this.settings, JSON.parse(this.#layers.effective()));
   }
@@ -161,7 +160,7 @@ export class Settings {
   }
 
   resetUser() {
-    this.#apply(this.#layers.reset_user(this.#effective(), wide()));
+    this.#apply(this.#layers.reset_user(this.#effective(), wide(), phone()));
   }
 
   configured(key: string): boolean {
@@ -211,7 +210,7 @@ export class Settings {
 
   importText(text: string) {
     const answer: { alert?: string; difference?: Difference; error?: string } =
-      JSON.parse(this.#layers.import_text(this.#effective(), text, wide()));
+      JSON.parse(this.#layers.import_text(this.#effective(), text, wide(), phone()));
     if (answer.error !== undefined) throw new Error(answer.error);
     if (answer.difference) {
       this.#apply(answer.difference);

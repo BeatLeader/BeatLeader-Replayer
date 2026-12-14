@@ -2,6 +2,179 @@
 
 Read docs/Plan.md first. Keep this file current: it is the state that survives a frozen session.
 
+## Fog chains: the levels up to 64 px as compute dispatches (2026-12-13, lane fg, merged)
+
+- Why: Chrome spends ~95-120 us of GPU-process CPU per render pass (the Redmi below), and the two fog chains were 28
+  of them (main 512: 8 Downsample4 + 7 Upsample; mirror 256: 7 + 6). Now 6 render passes + 2 compute passes (22
+  dispatches).
+- **What runs as compute** (post/fog.rs `COMPUTE_MAX` = 64, `Blur::chain`; post/mod.rs `Chain::run`): every level
+  whose larger side is <= 64 px, so the downsamples into it and the upsamples whose target it is. The last upsample
+  into the published texture stays a render pass. A chain's dispatches share one compute pass ("post levels"), one per
+  level (8x8 workgroups), in the old order. The compute pipelines are made with the others (`PostPipelines::new`,
+  `recreate`). Screen bloom unchanged: its levels are 928 / 464 / 232 / 116 px on the long side.
+- **The same arithmetic** (shaders/post.wgsl): fs_down4 / fs_up_tent / fs_up_box and cs_down4 / cs_up_tent / cs_up_box
+  call the same `down4(uv)` / `up_tent(uv)` / `up_box(uv)`; compute at uv = (gid + 0.5) * texel.zw (texel.zw = 1 /
+  the target size in every step). Same sampler and bindings; the storage target is binding 6.
+- **Why it is exact**:
+  - The compute levels are rgba16float, written by `textureStore` after rz11. Every RGB111110Float value is an f16
+    value (test `rz11_values_are_f16_values`), so a level holds the numbers an rg11b10ufloat level would. The
+    rgba16float fallback bloom format takes the same path.
+  - The next step samples it with the hardware bilinear, equal over both formats (Mali-G52 and NVIDIA in Chrome: 0 of
+    4096 texels). A manual f32 bilinear is not (Mali: 95 of 4096 after rz11), hence one dispatch per level and no
+    single-workgroup chain.
+  - At the chains' power-of-two sizes (gid + 0.5) / w is exact in f32.
+- **Proof (lane, 2026-12-12)**:
+  - The lane's in-frame check (removed with its switch): both chains blurred again from the frame's light buffers as
+    render passes vs compute levels; 0 texels differed in either published texture and in the levels. Box (RTX 3090):
+    the 20 pcref pairs (118 shots), Vulkan and DX12, at <= 32 and <= 64. Redmi 10: 3 moments, both thresholds.
+  - Vulkan PNGs: 118 of 118 identical to base. DX12 isn't repeatable run to run (base vs base 107-108 of 118); the
+    lane's comparisons fell in that range. One DX12 pattern followed the switch (interscope shot 6, 70 px |d| <= 2 on a
+    laser beam) while both chains' textures stayed byte-identical; base flips the same pixels by itself with the mirror
+    off, and with `--aa 0` nothing flips: a DX12 multisampling nondeterminism.
+  - GPU test `fog_chain_compute_levels_match_render_passes` (post/tests.rs): random light buffers (3 seeds, 2 exposure
+    settings), both chains, threshold 0 (all render passes) vs 64 vs size / 2; published textures equal bit for bit,
+    pass counts checked; DX12 and Vulkan, each with rg11b10ufloat and with the rgba16float fallback.
+- Cost: Redmi (phone defaults) pr 0.5 21.9-22.2 -> 21.2-21.4 ms a frame, pr 1 42.3 -> 41.4-41.6. The 3090 (bsr-shot
+  `--render-bench 300`, 1920x1080): Vulkan -24 to -42 us of 1.01-1.11 ms, DX12 -32 to -60 us of 1.19-1.31.
+- Removed with the merge (no switch): `set_fog_compute` (Renderer, Player, the web console), bsr-shot `--fog-compute`,
+  the check (`fog_check`, post/check.rs, bsr-shot `--fog-check`). Kept from the lane: `--dump-fog` writes the mirror
+  chain's light buffer and fog too (`mirror-light`, `mirror-fog`).
+- Merge check (bsrr-win, RTX 3090; the merged tree in bsrr\fg\lane, its target-lane; the lane tree moved to
+  lane-9489eb1): `cargo test --release -p bsr-engine -p bsr-shot` all pass (bsr-engine 101, 2 ignored; the GPU test on
+  DX12 and Vulkan, both bloom formats). The 20 pcref pairs on Vulkan: 118 of 118 PNGs identical to the lane round's
+  base (760fe85) shots. Logs: bsrr\fg\logs\'-Tag (a quoting slip named the folder).
+
+## Phone defaults: plain panels, mirror medium, no displacement, a lower canvas floor, portrait bloom (2026-12-12, coordinator)
+
+- Why: the coordinator's profiling on the user's Redmi 10 2022 (Helio G88, Mali-G52 MC2, Chrome 158, DPR 2.97, a
+  1081x1859 portrait canvas): BTS at 10.6 fps; the page's glass blur ~12 ms a frame, the portrait screen bloom ~14 ms.
+- **Settings depend on a `Device { wide, phone }`** (bsr-shell-core settings/defaults.rs): `phone` = a coarse pointer
+  and a shorter screen side under 600 CSS px (site/src/app/settings/device.ts; the native app's window.rs: the
+  shorter window side / scale < 600). Phone defaults: `uiGlass` false, `mirrorQuality` "medium",
+  `screenDisplacementEffects` false (walls' distortion and the note-cut shockwaves; their grab splits the main pass,
+  below). Stored settings keep their values: a visitor who saved before keeps mirror "high".
+- **`uiGlass`** ("Glass look", Interface): off sets `html.plainGlass` (site/src/app/chrome/glass.ts, ui.css): see-through
+  fills without `backdrop-filter`. At page start it applies the stored `uiGlass` from localStorage, else `!phone()`,
+  then follows the setting. Native: listed in NATIVE_LATER (the app has no backdrop blur).
+- **The canvas budget's floor** (page/canvas.ts `budgetFloor`): min(1920 x 1080, the canvas's CSS pixels), so a phone
+  can fall back below 2 MP. Measured: 1081x1859 -> 764x1314 after ~15 s, then held at ~30 fps (dt 32-34 ms; the 40 ms
+  trigger is not met, and a smaller canvas would show at 30 fps too: see below).
+- **Portrait bloom** (post/screen.rs): the game's 928 goes on the long side (`across`), so a portrait canvas gets a
+  539x928 level 0, not 928x1596 (taller than the canvas). Landscape is unchanged.
+- Tests: shell-core / shell-play (phone_defaults, fixtures with `uiGlass`), site 112/112, panel row counts 74 / 152.
+
+### What the Redmi's frame costs (measurement copy -mp, BTS, scoreId 35116810, 60-90 s)
+
+- Method that held up: the player's frames rendered 30 at a time in one task (rAF parked), timed to
+  onSubmittedWorkDone. Per-frame rAF dt is vsync-quantized (MIUI switches 60/90 Hz), and a throttled frame runs at
+  idle GPU clocks plus ~9-12 ms of work-done latency (even an empty frame).
+- pixelRatio 0.5 (540x929), mirror medium: 26-28 ms a frame (wasm + JS 6-7 ms; the GPU side sets the pace). Every
+  draw skipped: 15 ms. Bloom + mirror off: 19.3; both and no draws: 9.5. pixelRatio 1: 59 ms; no draws 32.
+- Draws by exclusion (pr 0.5): main pass 5-7 ms, screen bloom 4-6, fog chains 2-4, mirror medium 0.5-2, composite
+  0.5-2, soft depth ~0. Mirror high costs 5-7 ms more than medium.
+- **The main pass split at the grab** (walls' ScreenDisplacement; shockwaves): the first part stores the multisampled
+  color + depth/stencil and the second loads them. `screenDisplacementEffects` off: pr 1 59 -> 42.6 ms, pr 0.5
+  26-28 -> 22.4. With no draws at pr 1: 32 -> 10.5-15. AA 0 (still split): pr 1 47.8, pr 0.5 24.0.
+- **Per pass**: Chrome's GPU process spends ~95 us of CPU per render pass (Dawn; an engine-free page: 30 empty 64 px
+  passes = 2.9 ms a frame); ours, with their bind groups and the dependent fog / bloom chains, ~250 us (the 23 bloom
+  + mirror passes: 5.7 ms with no draws). Per draw ~13 us (GPU process). The engine-free copy of our 44-pass layout,
+  empty: 4.5-4.9 ms a frame at pr 0.5, 6.0 at pr 1.
+- Ideas not done: fewer draws; no redraw while paused; no wgpu labels in release (~0.3 ms).
+- **Prototypes (2026-12-12; copies -gr / -fg, their own Progress entries):** both byte-identical to base on the box
+  (RTX 3090, Vulkan; DX12 within its own run-to-run noise) and on the Redmi (canvas / fog texels).
+  - Grab redraw (`set_grab_redraw`; dropped 2026-12-13, the user's call; copy -gr kept for reference): the queues
+    before the grab drawn again into a cleared target instead of storing the multisampled color + depth. Slower
+    everywhere measured: Redmi pr 0.5 26.5 -> 30.9 ms, pr 1 59.0 -> 69.4, pr 1 AA 0 48.8 -> 67.4; the 3090 +11-14%.
+    Drawing the pre-grab queues twice costs more than the store and reload.
+  - Fog chains' small levels as compute dispatches: merged at 64 px (2026-12-13, the entry above).
+
+## The mirror clips with the game's oblique projection, not a fragment discard (2026-12-12, lane ob)
+
+- Why (the coordinator's measurement on the user's Quest 3, Adreno 740, Quest Browser 157): `clip_reflection` /
+  `mirror_clip` were a fragment `discard`, and a fragment stage that can discard loses early-Z / LRZ on tile GPUs in
+  every pass. Clip distances are out (Adreno's Vulkan driver fails such pipelines; wgpu's D3D12 has none).
+- **The game** (MirrorRendererSO.RenderMirror): worldToCameraMatrix · CalculateReflectionMatrix(Plane(pos, normal)),
+  `clipPlane = CameraSpacePlane(...)`, `projectionMatrix = CalculateObliqueMatrix(clipPlane)`. Its bloom pre-pass
+  (GetCameraParams) keeps the plain projection with view · reflection.
+- **Port** (renderer/mirror.rs, `MirrorCamera`):
+  - Plane, CalculateReflectionMatrix, CameraSpacePlane, Matrix4x4 `*`, MultiplyPoint / MultiplyVector and
+    `normalized` with Mono's rounding (double inside an expression, float at stores).
+  - Camera.CalculateObliqueMatrix and InvertMatrix4x4_Full read from UnityPlayer.dll 1.44.1's disassembly (PDB GUID
+    1F32F94F58E7402798BD72478D615C40): SSE float32, no FMA, the Mesa general inverse, `(x > 0) - (x < 0)` signs.
+    Input: SetPerspective's GL matrix. Output: the reversed-Z D3D z row of
+    GfxDevice::CalculateDeviceProjectionMatrix, `-0.5·row2 + 0.5·row3`, the engine's view z negation applied.
+  - Tests: 16 oblique and 8 inverse vectors from those native functions run under an emulator (unicorn), equal bit
+    for bit; the near plane is the reflection plane (depth 1 on it, > 1 below).
+- The mirror frame's view_proj = oblique · reflected view: the x, y and w rows are the main projection's, so only
+  depth changes. The mirror pre-pass: plain projection, the same reflected view.
+- Removed with no fallback: `clip_reflection`, `mirror_clip` and their 31 calls, the varyings only they read
+  (`world_pos` of depth_only, lightning, rain, beat_effect, glow, headset, saber_glow, trail; classic_wall `world`),
+  and the overlay's mirror alpha clip (`Globals.clip`, `QuadOut.world`).
+- Kept: `Frame.clip_plane` / `misc.x` (bsr-ext's Frame ABI). ReeSabers' modules still discard with them, now
+  redundantly.
+- Depth / z-row readers in the mirror frame:
+  - No fragment stage reads clip z.
+  - The shockwave (eye depth from clip z) and cut sparkles aren't mirrored.
+  - custom_particles reads only proj.x and the view; the soft fade is off in the mirror frame.
+  - The sky writes its own clip z (p, 0, 1), unclipped as before.
+  - fs_gradient (inv_view_proj) runs only in the pre-pass frames.
+- Box (3090, Vulkan, 20 pcref pairs, 118 shots, base 6fd590c vs lane):
+  - Repeatability: base vs base 118/118 identical. With the mirror off in both builds, the main view is identical:
+    118/118.
+  - The eight envs with no visible reflection (billie, coldplay, daftpunk, gaga, grid, halloween, metallica, weave):
+    46/46 identical.
+  - The twelve with one: 39583 px differ across 72 shots, 39448 of them inside the reflection region (base vs base
+    without the mirror, dilated 2 px). The other 135 are |d| = 1, at most 14 px from the region: bloom. With
+    `--no-bloom`, those shots have none outside.
+  - Most of the change is MSAA coverage where geometry crosses the plane. The discard killed whole pixels by the
+    pixel-centre test; the oblique near plane clips each sample, as the game's does. With `--aa 0`, lane vs base:
+    collider 0-42 px per shot (52-743 at 4x), pyro 0-121 (3242-5610), britney 0-5 (566 in all at 4x).
+  - The rest is the oblique depth: lizzo shots 2, 4 and 6, 575-919 px each, reflected particles near the floor. On
+    those pixels the error vs the game is unchanged (3960 vs 3969).
+  - The Mono-rounded reflected view alone (the lane with the plain projection and the fragment clip) renders the
+    same as base (collider, lizzo).
+- vs the game (Vulkan, mean |d| over RGB):
+  - Every pixel: 1.2240 -> 1.2240. Inside the reflection regions: 0.9190 -> 0.9189.
+  - Of the pixels that changed, 20543 moved closer to the game and 18429 farther; summed |d| -6960.
+  - Per pair, in-region base -> lane: bigmirror 0.6477 = (46 closer / 31 farther), britney 1.0197 -> 1.0188
+    (403 / 155), bts 1.6668 = (4 / 24), collider 0.9451 -> 0.9468 (473 / 1534), glassdesert 0.6983 = (195 / 356),
+    interscope 0.4075 = (193 / 164), kaleidoscope 1.0338 = (47 / 23), lizzo 0.7291 -> 0.7292 (2609 / 3505), pyro
+    3.5838 -> 3.5805 (14812 / 11452), queen 1.0352 -> 1.0341 (1278 / 781), thefirst 0.7107 -> 0.7106 (99 / 77),
+    theweeknd 1.4446 = (384 / 327).
+  - Collider gets worse. The changes are rows along the floor edges where geometry crosses the plane; base equals the
+    game there pixel for pixel and the lane is 1-3 darker. It is MSAA coverage: with `--aa 0` the change is gone.
+    Likely cause: the game's mirror target uses min(AA, 2) = 2x, the port 4x (graphics.rs). Not tested; WebGPU
+    offers only 1 or 4 samples.
+- DX12: base vs base isn't repeatable (thefirst shot 5: 337 px up to |d| 22 between base runs; queen 5-32 px).
+  - Inside the region the lane differs from base by about the Vulkan counts.
+  - Outside it, every changed pixel is one that base reruns also change, except daftpunk shot 4: 3 px, |d| 1, in
+    every lane run and identical on Vulkan. Not the sprites below; not run down.
+- **Bloom off** (`mainEffect` off, `--no-bloom`): the main view is not identical in 15 of the 20 pairs, up to 8.9 %
+  of a shot (bts), |d| <= 12. The cause is the two Parametric3SliceSprite shaders: the tubes' baked glows
+  (sprite3.wgsl) and the sabers' fake glows (saber_glow.wgsl).
+  - They draw additively and write depth, and their quads are coplanar: each glow turns toward the camera about its
+    axis, so the blade and handle glows share a plane.
+  - Once the shader cannot discard, the GreaterEqual test between them resolves differently. This is the GPU's early
+    depth path.
+  - Evidence: the lane with only those two shaders' discards put back equals base on all 90 shots of those pairs.
+    With the saber glow's depth write off, it renders the same with or without the discard.
+  - The game's shaders have no discard either. There is no game reference without the main effect.
+- Tint (Chrome 158 on the box, NVIDIA Ampere): 106 modules (the environment variant sets, the object kinds, classic,
+  overlay) and 216 pipelines with `layout: "auto"`. No errors or warnings at the default limits (inter-stage 16) or
+  at the adapter's (28).
+- `cargo test -p bsr-engine` on the box: 99 + 3 passed (2 ignored); the GPU tests ran.
+- Web: `wasm-pack build crates/bsr-web --target web --release` into site/src/app/pkg (CARGO_TARGET_DIR
+  C:/bsr-targets/ob/wasm).
+- Quest 3 (the coordinator, 2026-12-12; Quest Browser 157, bench 60-70 s, MSAA 4x, GPU ms per frame from timestamp
+  queries, discard -> oblique at 1280x670):
+  - triangle 16.8 -> 9.4, origins 13.1 -> 9.6, billie v 13.1 -> 9.8, bts 16.3 -> 9.2, pyro 15.8 -> 10.7, bigmirror
+    17.7 -> 9.9, billie n 18.2 -> 4.9; every one now at the browser's 72 fps.
+  - Mirror pass 2.9-8.3 -> 0.6-2.4. Main pass e.g. bigmirror 10.9 -> 7.3, billie n 16.4 -> 2.9 (early-Z / LRZ back).
+  - 1920x1005: origins / billie v / bigmirror 16.5. 2560x1340: 15-27, 36 fps on the heavy envs.
+  - Held frames (`?t=65`) repeat on the Quest. With the mirror off in both builds, the main view still differs by
+    |d| <= 4 (45-54k px, bloom contours over the frame): the box's bloom-off finding (the depth-writing glow sprites
+    without a discard), here reaching the bloom mask with the bloom on.
+
 ## ASTC builds of the environment packs for devices without BC (2026-12-10, lane as)
 
 - The iPad's adapter (iPad8,1, Safari 26.6.3; read from the deployed page): texture-compression-astc,

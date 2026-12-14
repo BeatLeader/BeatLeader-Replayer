@@ -165,6 +165,5 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
 #ifdef SPR_WHITE_BOOST
     c = clamp(c, vec3(0.0), vec3(1.0));
 #endif
-    clip_reflection(i.world_pos);
     return vec4(c, a * ts.spr_c.w);
 }

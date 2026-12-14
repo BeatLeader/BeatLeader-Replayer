@@ -1,14 +1,14 @@
 //! Methods that change the layers take the page's effective values as they are now and return how they change.
 
 use bsr_shell_core::json::{obj_get, parse_or_null, Json, Object};
-use bsr_shell_core::settings::{self, FrameSwitch, Holder, Settings, IMPORT_CORRUPTED};
+use bsr_shell_core::settings::{self, Device, FrameSwitch, Holder, Settings, IMPORT_CORRUPTED};
 use wasm_bindgen::prelude::*;
 
 use crate::parse_object;
 
 #[wasm_bindgen]
-pub fn settings_defaults(wide: bool) -> String {
-    Json::Obj(settings::defaults(wide)).stringify()
+pub fn settings_defaults(wide: bool, phone: bool) -> String {
+    Json::Obj(settings::defaults(Device { wide, phone })).stringify()
 }
 
 #[wasm_bindgen]
@@ -51,8 +51,12 @@ impl SettingsStore {
 #[wasm_bindgen]
 impl SettingsStore {
     #[wasm_bindgen(constructor)]
-    pub fn new(stored: Option<String>, page: &str, wide: bool) -> SettingsStore {
-        SettingsStore(Settings::new(stored.as_deref(), parse_object(page), wide))
+    pub fn new(stored: Option<String>, page: &str, wide: bool, phone: bool) -> SettingsStore {
+        SettingsStore(Settings::new(
+            stored.as_deref(),
+            parse_object(page),
+            Device { wide, phone },
+        ))
     }
 
     pub fn effective(&self) -> String {
@@ -159,8 +163,9 @@ impl SettingsStore {
             .stringify()
     }
 
-    pub fn reset_user(&mut self, effective: &str, wide: bool) -> String {
-        self.change(effective, |s| s.reset_user(wide)).stringify()
+    pub fn reset_user(&mut self, effective: &str, wide: bool, phone: bool) -> String {
+        self.change(effective, |s| s.reset_user(Device { wide, phone }))
+            .stringify()
     }
 
     pub fn frame_switch(
@@ -179,9 +184,11 @@ impl SettingsStore {
             .frame_switch(switch, value, in_frame, param.as_deref())
     }
 
-    pub fn import_text(&mut self, effective: &str, text: &str, wide: bool) -> String {
+    pub fn import_text(&mut self, effective: &str, text: &str, wide: bool, phone: bool) -> String {
         let mut answer = Ok("");
-        let difference = self.change(effective, |s| answer = s.import_text(text, wide));
+        let difference = self.change(effective, |s| {
+            answer = s.import_text(text, Device { wide, phone })
+        });
         match answer {
             Ok(message) => {
                 Json::object([("alert", Json::str(message)), ("difference", difference)])

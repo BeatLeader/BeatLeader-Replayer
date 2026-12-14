@@ -147,7 +147,6 @@ impl Overlay {
             eye,
             [viewport[0] as f32, viewport[1] as f32],
             [0.0; 4],
-            [0.0; 4],
         );
         queue.write_buffer(&gpu.globals, 0, bytemuck::bytes_of(&globals));
         gpu.lines.write(
