@@ -1,7 +1,7 @@
 use std::collections::VecDeque;
 use std::sync::mpsc::{channel, sync_channel, Receiver, Sender};
 
-use super::decode::{decode, Command, Download, Event, Input};
+use super::decode::{decode, Download, Event, Input, Seek};
 use super::frame::Frame;
 
 /// Frames decoded ahead of the clock.
@@ -10,7 +10,7 @@ pub(super) const AHEAD: usize = 3;
 /// Cinema's video seen as a <video> element: play / pause / seek / rate move a media clock, frames show by their
 /// timestamps, a seek waits for the first frame covering its target, a decoder that falls behind holds the clock.
 pub(crate) struct VideoElement {
-    commands: Sender<Command>,
+    commands: Sender<Seek>,
     events: Receiver<Event>,
     generation: u32,
     pub(crate) width: u32,
@@ -109,13 +109,15 @@ impl VideoElement {
     pub(crate) fn seek(&mut self, t: f64) {
         let t = t.max(0.0);
         self.generation += 1;
-        let _ = self.commands.send(Command::Seek {
+        let _ = self.commands.send(Seek {
             time: t,
             generation: self.generation,
         });
         self.seeking = Some(t);
         self.time = t;
-        self.queue.clear();
+        for frame in self.queue.drain(..) {
+            frame.recycle();
+        }
         self.ended = false;
         self.end_of_stream = false;
         self.stalled = false;
@@ -144,6 +146,8 @@ impl VideoElement {
                     self.decoded += 1;
                     if generation == self.generation {
                         self.queue.push_back(frame);
+                    } else {
+                        frame.recycle();
                     }
                 }
                 Ok(Event::End { generation }) => {
@@ -196,7 +200,9 @@ impl VideoElement {
         }
         let mut newest_due = landed;
         while self.queue.front().is_some_and(|f| f.ts <= self.time + 1e-4) {
-            newest_due = self.queue.pop_front();
+            if let Some(passed) = std::mem::replace(&mut newest_due, self.queue.pop_front()) {
+                passed.recycle();
+            }
         }
         // the first frame shows from the start, as a loaded element's poster frame
         if newest_due.is_none() && self.last_shown.is_none() {
@@ -208,13 +214,5 @@ impl VideoElement {
         }
         self.pull();
         newest_due
-    }
-}
-
-impl Drop for VideoElement {
-    fn drop(&mut self) {
-        let _ = self.commands.send(Command::Stop);
-        // the thread may wait on a full channel: drain it so it sees the stop
-        while self.events.try_recv().is_ok() {}
     }
 }

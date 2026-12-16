@@ -10,7 +10,8 @@ use serde_json::Value;
 
 use super::playlist::{playlist_url, DifficultyMode, Entry, Item, LOCAL_ID};
 use super::playlist_edit::{EditCall, RemoteInfo};
-use super::playlist_replies::{shell_json, Board, MapBoards, PlaylistInfo, ScoreEntry};
+use super::playlist_replies::{Board, MapBoards, PlaylistInfo, ScoreEntry};
+use super::shell_json::shell_json;
 use super::App;
 use crate::account;
 use crate::net::{json, Cache, Reply};

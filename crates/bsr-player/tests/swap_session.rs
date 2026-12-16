@@ -73,16 +73,13 @@ struct Rig {
     env: Option<String>,
 }
 
-/// Each rig's device destroyed when the rig goes: the file's tests make ~100 players in one
-/// process, and with the devices left to their deferred release a later device creation crashed
-/// (D3D12).
-impl Drop for Rig {
-    fn drop(&mut self) {
+impl Rig {
+    /// The device destroyed at once: the file's tests make ~100 players in one process, and with the devices left
+    /// to their deferred release a later device creation crashed (D3D12).
+    fn close(self) {
         self.p.gpu().device.destroy();
     }
-}
 
-impl Rig {
     fn new(objects: &[u8]) -> Option<Rig> {
         let gpu =
             pollster::block_on(bsr_engine::Gpu::new(bsr_engine::gpu::instance(), None)).ok()?;
@@ -339,7 +336,7 @@ fn compare(
         lines.push(format!(
             "{t}: swapped/fresh {n} values (max {max}), fresh/fresh {n0} (max {max0})"
         ));
-        if max > max0.max(NOISE_LEVELS) {
+        if max > max0 && max > NOISE_LEVELS {
             bad.push(format!("{what} at {t}: {n} channel values differ (max {max}); two fresh players {n0} (max {max0})"));
         }
     }
@@ -384,9 +381,12 @@ fn streamed_light_show_follows_the_frames() {
         a.p.replay_frames(chunk);
     }
     let Some((mut b, _)) = fresh(&objects, &zip, case, Some(&bsor), Feed::Whole) else {
+        a.close();
         return;
     };
     let Some((mut c, _)) = fresh(&objects, &zip, case, Some(&bsor), Feed::Whole) else {
+        a.close();
+        b.close();
         return;
     };
     let mut bad = Vec::new();
@@ -404,7 +404,7 @@ fn streamed_light_show_follows_the_frames() {
         lines.push(format!(
             "{t}: streamed/whole {n} values (max {max}), whole/whole {n0} (max {max0})"
         ));
-        if max > max0.max(NOISE_LEVELS) {
+        if max > max0 && max > NOISE_LEVELS {
             bad.push(format!(
                 "at {t}: {n} channel values differ (max {max}); two whole loads {n0} (max {max0})"
             ));
@@ -419,6 +419,9 @@ fn streamed_light_show_follows_the_frames() {
         },
         lines.join("; ")
     );
+    a.close();
+    b.close();
+    c.close();
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
@@ -492,9 +495,12 @@ fn swapped_sessions_equal_fresh_loads() {
             a.env(&sa);
             finish_frames(&mut a.p, rest);
             let Some((mut b, sb)) = fresh(&objects, &zip, case, bsor, feed) else {
+                a.close();
                 return;
             };
             let Some((mut c, _)) = fresh(&objects, &zip, case, bsor, feed) else {
+                a.close();
+                b.close();
                 return;
             };
             let what = match k {
@@ -509,6 +515,9 @@ fn swapped_sessions_equal_fresh_loads() {
                 errors.len(),
                 errors[0]
             );
+            drop(errors);
+            b.close();
+            c.close();
         }
         let errors = a.errors.lock().unwrap();
         assert!(
@@ -517,6 +526,8 @@ fn swapped_sessions_equal_fresh_loads() {
             errors.len(),
             errors[0]
         );
+        drop(errors);
+        a.close();
         ran += 1;
     }
     assert!(
@@ -571,6 +582,7 @@ fn staged_sessions_equal_fresh_loads() {
         );
         let Some((mut playing, _)) = fresh(&objects, &zip, case, Some(&replays[0]), first_feed)
         else {
+            a.close();
             return;
         };
         let tp = case.times[1];
@@ -693,9 +705,14 @@ fn staged_sessions_equal_fresh_loads() {
             );
             a.env(&sa);
             let Some((mut b, sb)) = fresh(&objects, &zip, case, bsor, feed) else {
+                a.close();
+                playing.close();
                 return;
             };
             let Some((mut c, _)) = fresh(&objects, &zip, case, bsor, feed) else {
+                a.close();
+                playing.close();
+                b.close();
                 return;
             };
             bad.extend(compare(case, &what, &mut a, &sa, &mut b, &sb, &mut c));
@@ -707,7 +724,8 @@ fn staged_sessions_equal_fresh_loads() {
                 errors[0]
             );
             drop(errors);
-            playing = b;
+            c.close();
+            std::mem::replace(&mut playing, b).close();
         }
         let errors = a.errors.lock().unwrap();
         assert!(
@@ -716,6 +734,9 @@ fn staged_sessions_equal_fresh_loads() {
             errors.len(),
             errors[0]
         );
+        drop(errors);
+        a.close();
+        playing.close();
         ran += 1;
     }
     assert!(

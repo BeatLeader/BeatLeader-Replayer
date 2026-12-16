@@ -14,9 +14,7 @@ fn preview(kind: &str, json: &str) -> Result<Preview, JsError> {
     Preview::from_json(kind, json).map_err(|error| JsError::new(&error.to_string()))
 }
 
-/// What to fetch for a card: `{images: [URLs], fonts: [file names not added yet]}`. `kind`: `replay` with
-/// `api.beatleader.com/score/<id>`'s answer, or `map`, `playlist`, `live` or `home` with the card's fields (bsr-card's
-/// MapCard, PlaylistCard, LiveCard, HomeCard).
+/// What a card of `kind` (replay, map, playlist, live, home) needs: `{images: [URLs], fonts: [names not added]}`.
 #[wasm_bindgen(js_name = cardNeeds)]
 pub fn card_needs(kind: &str, json: &str) -> Result<String, JsError> {
     let preview = preview(kind, json)?;

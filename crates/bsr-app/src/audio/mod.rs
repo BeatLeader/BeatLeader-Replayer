@@ -315,11 +315,3 @@ impl Audio {
         self.output.take()?.finish()
     }
 }
-
-impl Drop for Audio {
-    fn drop(&mut self) {
-        if let Some(output) = self.output.take() {
-            output.finish();
-        }
-    }
-}

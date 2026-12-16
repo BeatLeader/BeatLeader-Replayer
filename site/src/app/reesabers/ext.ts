@@ -3,6 +3,7 @@ import DATA from "../../../../shared/data.json" with { type: "json" };
 import { dataUrl, getApiUrl, net } from "../net/net.ts";
 import type { ExtPlan } from "../pkg-reesabers/bsr_reesabers_web.js";
 import type { Player } from "../pkg/bsr_web.js";
+import { isLocalId } from "./ids.ts";
 import type { PresetFile, PresetRecord } from "./types.ts";
 
 // bsr-ext's Command::Log (tag 1; payload: level u8 Error 0 / Warn 1 / Info 2 / Debug 3, text u32-counted UTF-8)
@@ -175,7 +176,7 @@ async function viewerRecord(
 ): Promise<PresetRecord> {
   const known = presets && presets.get(presetId);
   if (known) return known;
-  if (presetId < 0) throw new Error(setupModule.localMissing(null));
+  if (isLocalId(presetId)) throw new Error(setupModule.localMissing(null));
   const response = await fetch(
     net(`${getApiUrl()}/reepreset/${encodeURIComponent(presetId)}/viewer`),
   );

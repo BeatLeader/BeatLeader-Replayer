@@ -13,47 +13,10 @@
   // VisibilitySettings, a group's or a base game effect's: the mode, Advanced's layer, the flags.
   let { rs, visibility, what, edit }: Props = $props();
 
-  // CameraUtils VisibilityLayer (the layers a visibility override can name)
-  const LAYERS = [
-    "Default",
-    "TransparentFX",
-    "Ignore raycast",
-    "Third person",
-    "Water",
-    "UI",
-    "First person",
-    "HMD only",
-    "Note",
-    "Note debris",
-    "Avatar",
-    "Obstacle",
-    "Saber",
-    "Neon light",
-    "Environment",
-    "Grab pass texture",
-    "Cut effect particles",
-    "Screen displacement",
-    "Desktop only",
-    "Non-reflected particles",
-    "Environment physics",
-    "Always visible",
-    "Event",
-    "Desktop only and reflected",
-    "HMD only and reflected",
-    "Fix MR alpha",
-    "Always visible and reflected",
-    "Don't show in external MR camera",
-    "Players place",
-    "Skybox",
-    "MR foreground clip plane",
-    "Reserved",
-  ];
-
-  // hmd / desktop / reflections pick the layer in Simple mode only
+  const advanced = $derived(visibility.mode === rs.VISIBILITY_ADVANCED);
   const flags = $derived(
     rs.VISIBILITY_FLAGS.filter(
-      ([k]) =>
-        visibility.mode === 0 || !["hmd", "desktop", "reflections"].includes(k),
+      ([k]) => !advanced || !rs.SIMPLE_MODE_FLAGS.includes(k),
     ),
   );
 </script>
@@ -83,7 +46,7 @@
       edit((v) => (v.mode = value));
     }}
   >
-    {#each ["Simple", "Advanced"] as name, k}<option
+    {#each rs.VISIBILITY_MODES as name, k}<option
         value={String(k)}
         selected={k === visibility.mode}
       >
@@ -92,7 +55,7 @@
   </select>
 {/snippet}
 {@render row("Mode", what, mode)}
-{#if visibility.mode === 1}
+{#if advanced}
   {#snippet layer()}
     <select
       class="settingSelect"
@@ -105,7 +68,7 @@
       <option value="" selected={visibility.layerOverride === null}>
         Saber (default)
       </option>
-      {#each LAYERS as name, n}<option
+      {#each rs.VISIBILITY_LAYERS as name, n}<option
           value={String(n)}
           selected={visibility.layerOverride === n}
         >

@@ -321,15 +321,21 @@ def sha256(data):
     return hashlib.sha256(data).hexdigest()
 
 
+def backup_original(out_dir, name, original):
+    """`original` written to `name`.orig in the pair folder and read back; returns its path."""
+    backup = os.path.join(out_dir, f"{name}.orig")
+    with open(backup, "wb") as f:
+        f.write(original)
+    if open(backup, "rb").read() != original:
+        raise SystemExit(f"{name} backup {backup} does not match the original")
+    return backup
+
+
 def chroma_json_set(overrides, original, out_dir, record):
     """Writes `overrides` (key -> "true" / "false", each an existing bool key) into the instance's Chroma.json after
     backing up its `original` bytes into the pair folder. Call with the harness lock held; file_restore puts the
     original back. `record` gets the hashes."""
-    backup = os.path.join(out_dir, "Chroma.json.orig")
-    with open(backup, "wb") as f:
-        f.write(original)
-    if open(backup, "rb").read() != original:
-        raise SystemExit(f"Chroma.json backup {backup} does not match the original")
+    backup = backup_original(out_dir, "Chroma.json", original)
     record.update({"file": CHROMA_JSON, "backup": backup, "original": sha256(original), "overrides": dict(overrides)})
     config = json.loads(original.decode("utf-8-sig"))
     for k, v in overrides.items():
@@ -348,11 +354,7 @@ def chroma_json_set(overrides, original, out_dir, record):
 def ree_config_set(source, original, out_dir, record):
     """The ReeSabers MainConfig for the run: `source`'s bytes in place of the instance's, whose `original` bytes are
     backed up into the pair folder first. Call with the harness lock held; file_restore puts the original back."""
-    backup = os.path.join(out_dir, "MainConfig.json.orig")
-    with open(backup, "wb") as f:
-        f.write(original)
-    if open(backup, "rb").read() != original:
-        raise SystemExit(f"MainConfig.json backup {backup} does not match the original")
+    backup = backup_original(out_dir, "MainConfig.json", original)
     data = open(source, "rb").read()
     json.loads(data.decode("utf-8-sig"))
     record.update({"file": REE_CONFIG, "backup": backup, "original": sha256(original), "source": source})
@@ -366,11 +368,7 @@ def ree_prefs_set(source, original, out_dir, record):
     """`source`'s JSON object (key -> value, each a key the instance's ReeSabers.json has) into that file after backing
     up its `original` bytes into the pair folder. Call with the harness lock held; file_restore puts the original
     back."""
-    backup = os.path.join(out_dir, "ReeSabers.json.orig")
-    with open(backup, "wb") as f:
-        f.write(original)
-    if open(backup, "rb").read() != original:
-        raise SystemExit(f"ReeSabers.json backup {backup} does not match the original")
+    backup = backup_original(out_dir, "ReeSabers.json", original)
     overrides = json.load(open(source, encoding="utf-8-sig"))
     record.update({"file": REE_PREFS, "backup": backup, "original": sha256(original), "source": source,
                    "overrides": overrides})
@@ -453,8 +451,8 @@ def run_one(args, notes):
     chroma = dict(kv.split("=", 1) for kv in (args.chroma or []))
     check_disk()
     wait_no_user_game(notes)
-    ree_config = getattr(args, "ree_config", None)
-    ree_prefs = getattr(args, "ree_prefs", None)
+    ree_config = args.ree_config
+    ree_prefs = args.ree_prefs
     take_lock(f"pcrun.ps1 -Desktop wp-{args.name} (FPFC, no headset)"
               + (f"; UserData/Chroma.json changed for the run ({chroma}), restored before the release" if chroma else "")
               + (f"; UserData/ReeSabers/MainConfig.json = {ree_config} for the run, restored before the release" if ree_config else "")
@@ -563,25 +561,17 @@ def run_one(args, notes):
                     os.replace(src, os.path.join(out_dir, name))
                 except OSError as e:
                     log(f"couldn't move {src}: {e}")
-        if chroma_original is not None:
-            # restored while the harness lock is still ours
+        # restored while the harness lock is still ours
+        for path, original, record, dump in ((CHROMA_JSON, chroma_original, chroma_record, "chroma-json.json"),
+                                             (REE_CONFIG, ree_original, ree_record, "ree-config.json"),
+                                             (REE_PREFS, prefs_original, prefs_record, "ree-prefs.json")):
+            if original is None:
+                continue
             try:
-                file_restore(CHROMA_JSON, chroma_original, chroma_record, notes)
+                file_restore(path, original, record, notes)
             finally:
                 if out_dir:
-                    json.dump(chroma_record, open(os.path.join(out_dir, "chroma-json.json"), "w", encoding="utf-8"), indent=1)
-        if ree_original is not None:
-            try:
-                file_restore(REE_CONFIG, ree_original, ree_record, notes)
-            finally:
-                if out_dir:
-                    json.dump(ree_record, open(os.path.join(out_dir, "ree-config.json"), "w", encoding="utf-8"), indent=1)
-        if prefs_original is not None:
-            try:
-                file_restore(REE_PREFS, prefs_original, prefs_record, notes)
-            finally:
-                if out_dir:
-                    json.dump(prefs_record, open(os.path.join(out_dir, "ree-prefs.json"), "w", encoding="utf-8"), indent=1)
+                    json.dump(record, open(os.path.join(out_dir, dump), "w", encoding="utf-8"), indent=1)
         release_lock()
     run_id = os.path.basename(run_dir)[:15]
     if abs(_secs(run_id) - _secs(stamp)) > 5:

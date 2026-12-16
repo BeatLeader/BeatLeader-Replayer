@@ -82,7 +82,7 @@ impl Player {
 
     /// `preferences`: BeatLeader's `setup.preferences` JSON (null: the defaults).
     pub fn ext_preferences(&mut self, preferences: &str) -> Result<(), String> {
-        let preferences = bsr_engine::ext::setup_preferences(
+        let preferences = bsr_engine::ext::bl_setup_preferences(
             &serde_json::from_str(preferences).map_err(|e| format!("preferences: {e}"))?,
         );
         self.renderer.ext_send(

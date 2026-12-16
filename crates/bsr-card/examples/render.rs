@@ -1,6 +1,4 @@
-//! cargo run -p bsr-card --example render -- <kind> <card.json> <fonts dir> <out.png> [width] [url=file ...]
-//! `kind`: replay (a score's API answer), map, playlist, live or home. Each picture the card asks for is read from the
-//! file given for its URL, else drawn without; prints the render and encode times.
+//! A card to a PNG, each picture read from the file given for its URL; prints the draw and encode times.
 
 use std::time::Instant;
 

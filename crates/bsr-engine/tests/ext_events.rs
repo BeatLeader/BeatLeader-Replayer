@@ -35,7 +35,7 @@ fn ext_events_catalog() {
         let replay = bsor::decode(&rb).expect("bsor");
         let level = Level::new(&map, &replay, &Options::default());
         let id = e["beatleaderScoreId"].as_u64().unwrap_or(0);
-        let timeline = bsr_engine::objects::shockwave::Timeline {
+        let timeline = bsr_engine::objects::timeline::Timeline {
             times: &level.replay.times,
             dts: None,
             freezes: &[],

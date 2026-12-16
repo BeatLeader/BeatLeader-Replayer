@@ -9,6 +9,7 @@ pub(crate) mod materials;
 mod meshes;
 mod prefab;
 mod programs;
+mod terrain;
 #[cfg(test)]
 mod tests;
 mod textures;

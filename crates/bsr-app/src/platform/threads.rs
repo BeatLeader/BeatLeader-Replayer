@@ -6,14 +6,16 @@ pub(crate) struct ThreadGroup {
     pub(crate) cpu_ms: f64,
 }
 
-/// Summed by name, the costliest first; the net pool's workers count as one name.
+/// Summed by name, the costliest first; the net pool's workers count as one name, the blocking pool's too.
 pub(crate) fn group_threads(threads: Vec<(String, f64)>) -> Vec<ThreadGroup> {
     let mut out: Vec<ThreadGroup> = Vec::new();
     for (name, ms) in threads {
         let name = if name.is_empty() {
             "(none)".to_owned()
-        } else if is_net_worker(&name) {
+        } else if is_numbered(&name, "net ") {
             "net pool".to_owned()
+        } else if is_numbered(&name, "blocking-") {
+            "blocking pool".to_owned()
         } else {
             name
         };
@@ -33,7 +35,7 @@ pub(crate) fn group_threads(threads: Vec<(String, f64)>) -> Vec<ThreadGroup> {
     out
 }
 
-fn is_net_worker(name: &str) -> bool {
-    name.strip_prefix("net ")
+fn is_numbered(name: &str, prefix: &str) -> bool {
+    name.strip_prefix(prefix)
         .is_some_and(|number| number.chars().all(|c| c.is_ascii_digit()))
 }

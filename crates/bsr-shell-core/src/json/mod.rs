@@ -1,5 +1,5 @@
-//! Hand-rolled: serde_json's default parse can be an ulp off, and its float_roundtrip feature would change the
-//! engine's map parsing through feature unification.
+//! Hand-rolled: serde_json's default parse can be an ulp off, its float_roundtrip feature would change the engine's
+//! map parsing through feature unification, and either adds 15-25 KB gzip to each shell wasm package.
 
 mod build;
 mod parse;

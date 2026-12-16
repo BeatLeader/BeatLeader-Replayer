@@ -29,6 +29,9 @@ pub const CUBEMAP: i32 = 89;
 pub const RENDER_TEXTURE: i32 = 84;
 pub const TEXTURE_2D_ARRAY: i32 = 187;
 pub const CUSTOM_RENDER_TEXTURE: i32 = 86;
+pub const TERRAIN_COLLIDER: i32 = 154;
+pub const TERRAIN_DATA: i32 = 156;
+pub const TERRAIN: i32 = 218;
 
 pub fn name(id: i32) -> &'static str {
     match id {
@@ -68,12 +71,15 @@ pub fn name(id: i32) -> &'static str {
         136 => "CapsuleCollider",
         137 => "SkinnedMeshRenderer",
         142 => "AssetBundle",
+        154 => "TerrainCollider",
+        156 => "TerrainData",
         198 => "ParticleSystem",
         199 => "ParticleSystemRenderer",
         205 => "LODGroup",
         212 => "SpriteRenderer",
         213 => "Sprite",
         215 => "ReflectionProbe",
+        218 => "Terrain",
         221 => "AnimatorOverrideController",
         222 => "CanvasRenderer",
         223 => "Canvas",
@@ -84,7 +90,7 @@ pub fn name(id: i32) -> &'static str {
         329 => "VideoClip",
         330 => "ParticleSystemForceField",
         331 => "SpriteMask",
-        1953259897 => "TerrainData",
+        1953259897 => "TerrainLayer",
         86 => "CustomRenderTexture",
         187 => "Texture2DArray",
         _ => "?",

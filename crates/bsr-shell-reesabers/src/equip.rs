@@ -3,7 +3,8 @@
 use bsr_shell_core::json::{self, Json};
 use bsr_shell_core::number::js_number;
 
-use crate::setup::{Group, Preferences, Setup};
+use crate::preferences::Preferences;
+use crate::setup::{Group, Setup};
 use crate::tables::{Category, SetupList, LISTS, MAX_GROUPS};
 
 #[derive(Clone, Debug, Default, PartialEq)]

@@ -1,7 +1,7 @@
 use std::path::Path;
 use std::sync::mpsc::{Receiver, SyncSender};
 
-use crate::video::decode::{Command, Container, Event, Fragments, Segment};
+use crate::video::decode::{Container, Event, Fragments, Seek, Segment};
 use crate::video::frame::Frame;
 
 /// Linux guarantees no system decoder (FFmpeg, VA-API, GStreamer are optional).
@@ -18,7 +18,7 @@ impl VideoDecoder {
     pub(crate) fn decode_file(
         &mut self,
         _path: &Path,
-        _commands: Receiver<Command>,
+        _commands: Receiver<Seek>,
         _events: &SyncSender<Event>,
     ) {
         match *self {}
@@ -28,7 +28,7 @@ impl VideoDecoder {
         &mut self,
         _bytes: Vec<u8>,
         _container: Container,
-        _commands: Receiver<Command>,
+        _commands: Receiver<Seek>,
         _events: &SyncSender<Event>,
     ) {
         match *self {}
@@ -52,12 +52,7 @@ impl Fragments for VideoDecoder {
         match *self {}
     }
 
-    fn whole(
-        &mut self,
-        _bytes: Vec<u8>,
-        _commands: Receiver<Command>,
-        _events: &SyncSender<Event>,
-    ) {
+    fn whole(&mut self, _bytes: Vec<u8>, _commands: Receiver<Seek>, _events: &SyncSender<Event>) {
         match *self {}
     }
 }

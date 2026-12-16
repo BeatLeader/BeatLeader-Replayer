@@ -231,8 +231,8 @@ impl ObjectRenderer {
         let hidden_kinds = self.hidden_objects;
         if hidden_kinds & hidden::BOMBS == 0 {
             // BombNoteHD's own _SimpleColor: no property block
-            let c = self.viewer.bomb_color.unwrap_or([BOMB_SIMPLE_COLOR; 3]);
-            let color = linear([c[0], c[1], c[2], 1.0]);
+            let bomb_rgb = self.viewer.bomb_color.unwrap_or([BOMB_SIMPLE_COLOR; 3]);
+            let color = linear([bomb_rgb[0], bomb_rgb[1], bomb_rgb[2], 1.0]);
             let start = self.instances.len() as u32;
             self.instances
                 .extend(self.debris_pieces.iter().map(|piece| {
@@ -273,23 +273,26 @@ impl ObjectRenderer {
             ];
             let start = self.instances.len() as u32;
             let mut count = 0u32;
-            for s in sparks.iter().filter(|s| hidden_kinds & s.hidden_bit == 0) {
-                let k = count as usize % cut_sparks::SPARKS_PER_INSTANCE;
-                if k == 0 {
+            for spark in sparks
+                .iter()
+                .filter(|spark| hidden_kinds & spark.hidden_bit == 0)
+            {
+                let lane = count as usize % cut_sparks::SPARKS_PER_INSTANCE;
+                if lane == 0 {
                     let mut slot = Instance::zeroed();
                     slot.p[8] = params;
                     self.instances.push(slot);
                 }
-                let [r, g, b, a] = s.color.map(f32::from);
+                let [r, g, b, a] = spark.color.map(f32::from);
                 let slot = self.instances.last_mut().expect("slot");
                 let rgb = r + 256.0 * g + 65536.0 * b;
-                let pos = [s.position.x, s.position.y, s.position.z, rgb];
-                let vel = [s.velocity.x, s.velocity.y, s.velocity.z, a];
-                for (v, value) in [(2 * k, pos), (2 * k + 1, vel)] {
-                    if v < 4 {
-                        slot.model[v] = value;
+                let pos = [spark.position.x, spark.position.y, spark.position.z, rgb];
+                let vel = [spark.velocity.x, spark.velocity.y, spark.velocity.z, a];
+                for (row, value) in [(2 * lane, pos), (2 * lane + 1, vel)] {
+                    if row < 4 {
+                        slot.model[row] = value;
                     } else {
-                        slot.p[v - 4] = value;
+                        slot.p[row - 4] = value;
                     }
                 }
                 count += 1;

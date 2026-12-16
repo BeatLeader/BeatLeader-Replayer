@@ -1,7 +1,7 @@
 //! HTTP, the disk cache and local file reads on a pool of worker threads; replies come back through [`Net::poll`].
 //! Immutable URLs are cached on disk by URL (plays offline); mutable API answers stay in memory for 5 minutes.
 
-use std::collections::HashMap;
+use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::mpsc::{channel, Receiver, Sender};
@@ -20,6 +20,7 @@ pub use stream::{Opener, Stream};
 pub(crate) use transport::AgentTransport;
 
 use crate::account::HttpRequest;
+use crate::background::Task;
 use fetch::{cache_name, run, write_atomic};
 use shared::Shared;
 
@@ -99,10 +100,12 @@ impl Reply {
 }
 
 pub struct Net {
+    /// None once finished: the workers end when the queue is empty.
     tx: Option<Sender<Job>>,
     rx: Receiver<Reply>,
     next: u64,
-    workers: Vec<std::thread::JoinHandle<()>>,
+    /// The API calls not answered yet.
+    calls: HashSet<u64>,
     /// Replies per source.
     pub counts: HashMap<&'static str, u32>,
     shared: Arc<Shared>,
@@ -118,30 +121,40 @@ impl Net {
         let (tx, jobs) = channel::<Job>();
         let jobs = Arc::new(Mutex::new(jobs));
         let (done, rx) = channel::<Reply>();
-        let workers = (0..WORKERS)
-            .map(|k| {
-                let (jobs, done, shared) = (jobs.clone(), done.clone(), shared.clone());
-                std::thread::Builder::new()
-                    .name(format!("net {k}"))
-                    .spawn(move || loop {
-                        let job = match jobs.lock().unwrap().recv() {
-                            Ok(j) => j,
-                            Err(_) => return,
-                        };
-                        if done.send(Reply::of(&shared, job)).is_err() {
-                            return;
-                        }
-                    })
-                    .expect("a network thread")
-            })
-            .collect();
+        for k in 0..WORKERS {
+            let (jobs, done, shared) = (jobs.clone(), done.clone(), shared.clone());
+            std::thread::Builder::new()
+                .name(format!("net {k}"))
+                .spawn(move || loop {
+                    let job = match jobs.lock().unwrap().recv() {
+                        Ok(j) => j,
+                        Err(_) => return,
+                    };
+                    if done.send(Reply::of(&shared, job)).is_err() {
+                        return;
+                    }
+                })
+                .expect("a network thread");
+        }
         Net {
             tx: Some(tx),
             rx,
             next: 1,
-            workers,
+            calls: HashSet::new(),
             counts: HashMap::new(),
             shared,
+        }
+    }
+
+    /// At exit: the API calls sent and not answered yet are waited for (a change made just before closing reaches
+    /// the server); downloads still running are left.
+    pub(crate) fn finish(&mut self) {
+        self.tx = None;
+        while !self.calls.is_empty() {
+            let Ok(reply) = self.rx.recv() else {
+                return;
+            };
+            self.calls.remove(&reply.id);
         }
     }
 
@@ -167,9 +180,8 @@ impl Net {
     }
 
     /// A GET outside the worker pool, so low-priority pictures never delay a load's requests.
-    pub fn get_aside(&self, url: &str, cache: Cache) -> Receiver<Reply> {
+    pub(crate) fn get_aside(&self, url: &str, cache: Cache) -> Task<Reply> {
         static NEXT: AtomicU64 = AtomicU64::new(ASIDE_FIRST_ID);
-        let (tx, rx) = channel();
         let shared = self.shared.clone();
         let job = Job {
             id: NEXT.fetch_add(1, Ordering::Relaxed),
@@ -178,12 +190,7 @@ impl Net {
             gunzip: false,
             call: None,
         };
-        let _ = std::thread::Builder::new()
-            .name("net aside".into())
-            .spawn(move || {
-                let _ = tx.send(Reply::of(&shared, job));
-            });
-        rx
+        Task::spawn(move || Reply::of(&shared, job))
     }
 
     pub fn is_cached(&self, url: &str) -> bool {
@@ -225,7 +232,9 @@ impl Net {
     /// An API call, never cached; BeatLeader's login endpoints get the access token.
     pub(crate) fn call(&mut self, request: HttpRequest) -> u64 {
         let target = Target::Url(request.url.clone());
-        self.send(target, Cache::None, false, Some(request))
+        let id = self.send(target, Cache::None, false, Some(request));
+        self.calls.insert(id);
+        id
     }
 
     /// The API answers kept in memory: they were another login's.
@@ -242,13 +251,15 @@ impl Net {
     ) -> u64 {
         let id = self.next;
         self.next += 1;
-        let _ = self.tx.as_ref().unwrap().send(Job {
-            id,
-            target,
-            cache,
-            gunzip,
-            call,
-        });
+        if let Some(tx) = &self.tx {
+            let _ = tx.send(Job {
+                id,
+                target,
+                cache,
+                gunzip,
+                call,
+            });
+        }
         id
     }
 
@@ -256,16 +267,8 @@ impl Net {
         let replies: Vec<Reply> = self.rx.try_iter().collect();
         for r in &replies {
             *self.counts.entry(r.from).or_default() += 1;
+            self.calls.remove(&r.id);
         }
         replies
-    }
-}
-
-impl Drop for Net {
-    fn drop(&mut self) {
-        self.tx = None;
-        for w in self.workers.drain(..) {
-            let _ = w.join();
-        }
     }
 }

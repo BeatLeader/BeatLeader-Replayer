@@ -23,6 +23,10 @@ type Tables = Pick<
   | "NOTES_COLOR"
   | "TWEAK_INPUTS"
   | "VISIBILITY_FLAGS"
+  | "VISIBILITY_MODES"
+  | "VISIBILITY_ADVANCED"
+  | "SIMPLE_MODE_FLAGS"
+  | "VISIBILITY_LAYERS"
   | "SOURCES"
   | "SCOPES"
   | "SAVING"
@@ -32,6 +36,7 @@ type Tables = Pick<
   | "FILE_CACHE"
   | "EFFECTS"
   | "EFFECT_MODES"
+  | "EFFECT_CUSTOM"
   | "EFFECTS_NOT_DRAWN"
   | "LOCAL_HINT"
   | "LOCAL_URL_INVALID"
@@ -52,6 +57,10 @@ export const {
   NOTES_COLOR,
   TWEAK_INPUTS,
   VISIBILITY_FLAGS,
+  VISIBILITY_MODES,
+  VISIBILITY_ADVANCED,
+  SIMPLE_MODE_FLAGS,
+  VISIBILITY_LAYERS,
   SOURCES,
   SCOPES,
   SAVING,
@@ -61,6 +70,7 @@ export const {
   FILE_CACHE,
   EFFECTS,
   EFFECT_MODES,
+  EFFECT_CUSTOM,
   EFFECTS_NOT_DRAWN,
   LOCAL_HINT,
   LOCAL_URL_INVALID,
@@ -173,6 +183,8 @@ export const copyOtherHand: SetupModule["copyOtherHand"] = (setup, key) =>
   JSON.parse(wasm.copy_other_hand(json(setup), key));
 export const copyHand: SetupModule["copyHand"] = (setup, key) =>
   JSON.parse(wasm.copy_hand(json(setup), key));
+export const effectTitle: SetupModule["effectTitle"] = (key, mode) =>
+  wasm.effect_title(key, mode);
 
 export const readLocal: SetupModule["readLocal"] = (bytes, fileName, url) =>
   JSON.parse(wasm.read_local(bytes, fileName, url ?? undefined));

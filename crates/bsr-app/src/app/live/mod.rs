@@ -138,7 +138,7 @@ pub(crate) struct LiveView {
     pub(super) dev_origin: Option<String>,
     /// The login the socket last presented (account::generation), and a token on its way for `auth`.
     login_seen: u64,
-    auth_token: Option<std::sync::mpsc::Receiver<Option<String>>>,
+    auth_token: Option<crate::background::Task<Option<String>>>,
     /// Pictures by URL: the channel's avatar, emotes, covers.
     pub(super) images: HashMap<String, Option<Arc<Vec<u8>>>>,
     image_requests: Vec<(u64, String)>,
@@ -346,19 +346,18 @@ impl App {
         let generation = crate::account::generation();
         if generation != live.login_seen {
             live.login_seen = generation;
-            live.auth_token = crate::account::signed_in().then(|| {
-                let (tx, rx) = std::sync::mpsc::channel();
-                std::thread::spawn(move || {
-                    let _ = tx.send(crate::account::access_token());
-                });
-                rx
-            });
+            live.auth_token = crate::account::signed_in()
+                .then(|| crate::background::Task::spawn(crate::account::access_token));
         }
-        let Some(token) = live.auth_token.as_ref().and_then(|rx| rx.try_recv().ok()) else {
+        let Some(done) = live
+            .auth_token
+            .as_mut()
+            .and_then(crate::background::Task::poll)
+        else {
             return;
         };
         live.auth_token = None;
-        if let Some(token) = token {
+        if let Some(token) = done.flatten() {
             self.live_send_auth(token);
         }
     }

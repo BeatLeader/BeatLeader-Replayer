@@ -21,7 +21,7 @@ pub use resources::*;
 pub const MAGIC: &[u8; 8] = b"BSRVIVPK";
 
 /// a reader refuses other versions rather than misread them
-pub const VERSION: u32 = 20;
+pub const VERSION: u32 = 21;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Blob {
@@ -386,12 +386,12 @@ mod tests {
         assert_eq!(c.target, AnimTarget::RendererEnabled);
         let k = p.floats(c.keys);
         assert_eq!((eval_curve(&k, 10.0), eval_curve(&k, 151.0)), (1.0, 0.0));
-        assert_eq!(VERSION, 20);
+        assert_eq!(VERSION, 21);
         let mut old = bytes;
         old[8..12].copy_from_slice(&19u32.to_le_bytes());
         assert_eq!(
             Pack::from_vec(old).err().unwrap(),
-            "Vivify pack version 19, the viewer reads 20"
+            "Vivify pack version 19, the viewer reads 21"
         );
     }
 

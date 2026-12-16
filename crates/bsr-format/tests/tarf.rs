@@ -268,11 +268,7 @@ fn record(kind: u8, payload: &[u8], deflate: bool) -> Vec<u8> {
     let mut head = vec![kind, u8::from(deflate), 0, 0];
     head.extend_from_slice(&(body.len() as u32).to_le_bytes());
     head.extend_from_slice(&(payload.len() as u32).to_le_bytes());
-    head.extend_from_slice(
-        &crc::Crc::<u32>::new(&crc::CRC_32_ISO_HDLC)
-            .checksum(payload)
-            .to_le_bytes(),
-    );
+    head.extend_from_slice(&bsr_format::zip::crc32_update(0, payload).to_le_bytes());
     [head, body].concat()
 }
 

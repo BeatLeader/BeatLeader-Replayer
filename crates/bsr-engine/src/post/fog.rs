@@ -97,7 +97,12 @@ impl Blur<'_> {
         // downsampleOnFirstPass: level 0 is half the source
         let b0 = (size >> 1).max(1);
         let (n, sample_scale) = pyramid(b0, b0, radius);
-        let (mut targets, down, up) = pyramid_targets(
+        let PyramidTargets {
+            mut targets,
+            compute: computed,
+            down,
+            up,
+        } = pyramid_targets(
             device,
             ["fog down", "fog up"],
             b0,
@@ -196,11 +201,11 @@ impl Blur<'_> {
             } else {
                 (&targets[bloom], &targets[global])
             };
-            let compute = dst != published_idx && is_level(&targets[dst]);
+            let compute = dst != published_idx && computed[dst];
             let g = if compute {
-                level_group(device, pp, &buf, i as u64, a, b, c, &targets[dst])
+                level_group(device, pp, &buf, i as u64, [a, b, c], &targets[dst])
             } else {
-                group(device, pp, &buf, i as u64, a, b, c, noise)
+                group(device, pp, &buf, i as u64, [a, b, c], noise)
             };
             if kind != PASS_DOWN4 {
                 up_slots.push(i as u64);

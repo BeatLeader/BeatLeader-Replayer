@@ -1,10 +1,7 @@
-//! What the game does not draw: the HUD, debug views and the JS player's trail styles, each where
-//! Unity sorts the game's own (sorting order before queue). The HUD as the game's HUD canvases
-//! (sorting orders -3 and -2): before the transparent queues. The trail styles as SlashTrail (queue
-//! 3005). The flying scores (TextMesh Pro at order 1) and debug views after the game's draws and
-//! an extension's transparent ones below order 1 (ReeSabers' notes at 0), before those of 1 and
-//! above (its sabers at 20). Its alpha clears the
-//! bloom mask under it. Colors are sRGB, linearized in the shader.
+//! What the game does not draw (the HUD, debug views, the JS player's trail styles), sorted as
+//! Unity sorts the game's: the HUD canvases (orders -3, -2) before the transparent queues, trails
+//! as SlashTrail (3005), flying scores (order 1) between an extension's orders below 1 and from 1.
+//! Its alpha clears the bloom mask under it; colors are sRGB, linearized in the shader.
 
 use bytemuck::{Pod, Zeroable};
 use glam::{Mat4, Vec3};
@@ -204,7 +201,7 @@ impl Overlay {
     }
 
     /// At the first transparent queue.
-    pub fn encode_hud<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+    pub(crate) fn encode_hud<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
         let (true, Some(gpu)) = (self.active, &self.gpu) else {
             return;
         };
@@ -215,7 +212,7 @@ impl Overlay {
     }
 
     /// After the game's draws of queue 3005.
-    pub fn encode_trails<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+    pub(crate) fn encode_trails<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
         let (true, Some(gpu)) = (self.active, &self.gpu) else {
             return;
         };

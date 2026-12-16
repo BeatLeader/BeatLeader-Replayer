@@ -22,6 +22,7 @@ mod diagnostics;
 mod draws;
 mod frame;
 mod geometry;
+mod halos;
 mod instances;
 mod layout;
 mod lights;
@@ -29,7 +30,6 @@ mod load;
 mod particles;
 mod pipelines;
 mod probes;
-mod readback;
 mod render_textures;
 mod reports;
 mod resources;
@@ -40,28 +40,32 @@ mod skinning;
 mod skins;
 #[cfg(test)]
 mod tests;
+mod texel_readback;
 mod uniforms;
 pub mod video;
 
-use crate::readback::Readback;
+use crate::readback::{ReadState, Readback};
 pub use anim::ANIM_COLOR_AB;
 use anim::{euler, euler_of};
 pub use audio_link::audio_link_theme;
 use audio_link::{make_audio_link, AUDIO_LINK_TEXTURE};
 use blits::{BlitDraw, BlitPool, BlitStep, Chain, FLIP_WGSL};
 use cameras::{depth_copy_pipeline, GameTargets, LayerCamera, DEPTH_TEXTURES};
-pub use cameras::{GameCamera, GameLayers, GAME_LAYERS};
+pub use cameras::{GameLayers, GAME_LAYERS};
 pub(crate) use device_errors::{one_line, scoped};
 use draws::{Draw, MIRROR_BIT};
 use frame::FrameInputs;
 use geometry::{GeometryOutput, GeometryPrepass, TessellationCheck, GEO_IDLE};
 use instances::Instance;
+pub use instances::SpawnFrames;
 use layout::{attr_offset, depth_samplers, is_depth_texture, STRIDE};
 pub use layout::{
     compute_entries, program_entries, program_entries_full, program_fits, program_varyings,
     AB_FULL_LAYOUT, PROGRAM_LAYOUT_AB, PROGRAM_TEXTURE_LIMIT,
 };
-use lights::{f16_bits, f16_value, make_falloff, Ambient, Lighting, VertexLights, ADD_FACE};
+use lights::{
+    f16_bits, f16_value, make_falloff, Ambient, Lighting, ObjectLights, VertexLights, ADD_FACE,
+};
 use load::skybox_materials;
 #[cfg(feature = "vivify")]
 pub use load::{attach, convert_map};
@@ -71,7 +75,6 @@ use pipelines::{
     state_key, Background, PipeKey, PipelineEvents, TargetKind, BEFORE_START, STATE_KEY,
 };
 use probes::{GpuProbe, PROBE_DEPTH};
-use readback::{half_le, read_texels};
 use render_textures::NamedTexture;
 use reports::clock_ms;
 use resources::{
@@ -86,6 +89,7 @@ pub use skins::{
     custom_trail_rows, CustomKind, CustomNotes, CustomTrail, CustomWalls, ObjectSkins,
     SkinnedObject, SkinnedTrail, WallValues, MAX_LAYER_CAMERAS,
 };
+use texel_readback::{half_le, read_texels};
 use uniforms::{
     d3d_projection, fill_plan, gl_ortho, gl_perspective, write_values, Arena, BlockPlan,
     FrameValues, Override, PropIndex, Region, SpecBoxes, SPEC_DEFAULT,
@@ -218,15 +222,21 @@ pub struct VivifyRenderer {
     pub env_depth: bool,
     /// The main camera's culling mask: its draws of nodes on other layers stay out of the main and
     /// side views.
-    pub main_layers: u32,
+    pub(crate) main_layers: u32,
     depth_copy: Option<(wgpu::RenderPipeline, wgpu::BindGroupLayout)>,
     depth_sampler: wgpu::Sampler,
     vertex_lights: VertexLights,
+    /// per draw, as the main camera sees the lights
+    object_lights: Vec<ObjectLights>,
     material_masks: Vec<u32>,
-    light_spans: Option<(Vec<(f32, f32)>, Vec<(f32, f32)>)>,
+    /// per material, its VERTEXLIGHT_ON switch bit
+    vertex_bits: Vec<u32>,
+    light_spans: Option<Vec<(f32, f32)>>,
     light_notes: Vec<String>,
-    light_tally: [usize; 3],
+    /// prefab instances built (unlit, maybe lit by vertex lights)
+    light_tally: [usize; 2],
     building_span: (f32, f32),
+    spawn_frames: Option<SpawnFrames>,
     background: Option<Background>,
     pipe_events: PipelineEvents,
     cameras: Vec<(usize, usize)>,
@@ -289,4 +299,5 @@ pub struct VivifyRenderer {
     game_targets: HashMap<[u32; 2], GameTargets>,
     game_copy: HashMap<(wgpu::TextureFormat, bool), (wgpu::RenderPipeline, wgpu::BindGroupLayout)>,
     mirror_keys: Vec<(PipeKey, f32)>,
+    halos: halos::Halos,
 }

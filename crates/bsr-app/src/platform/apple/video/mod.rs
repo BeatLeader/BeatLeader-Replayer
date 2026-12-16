@@ -14,7 +14,7 @@ use crate::video::container::mp4::{
     progressive_track, FragmentIndex, ProgressiveTrack, SampleEntry,
 };
 use crate::video::container::{webm, CodedSample};
-use crate::video::decode::{send_frame, Command, Container, Event, Fragments, Segment};
+use crate::video::decode::{next_seek, send_frame, Container, Event, Fragments, Seek, Segment};
 use crate::video::stream::decode_stream;
 
 pub(crate) const NO_VIDEO_DECODER: Option<&str> = None;
@@ -37,7 +37,7 @@ impl VideoDecoder {
     pub(crate) fn decode_file(
         &mut self,
         path: &Path,
-        commands: Receiver<Command>,
+        commands: Receiver<Seek>,
         events: &SyncSender<Event>,
     ) {
         match std::fs::read(path) {
@@ -57,7 +57,7 @@ impl VideoDecoder {
         &mut self,
         bytes: Vec<u8>,
         container: Container,
-        commands: Receiver<Command>,
+        commands: Receiver<Seek>,
         events: &SyncSender<Event>,
     ) {
         match container {
@@ -135,12 +135,12 @@ impl Fragments for VideoDecoder {
         Ok(SampleRun::new(session, bytes, own_samples))
     }
 
-    fn whole(&mut self, bytes: Vec<u8>, commands: Receiver<Command>, events: &SyncSender<Event>) {
+    fn whole(&mut self, bytes: Vec<u8>, commands: Receiver<Seek>, events: &SyncSender<Event>) {
         decode_progressive_mp4(bytes, commands, events);
     }
 }
 
-fn decode_webm(bytes: Vec<u8>, commands: Receiver<Command>, events: &SyncSender<Event>) {
+fn decode_webm(bytes: Vec<u8>, commands: Receiver<Seek>, events: &SyncSender<Event>) {
     let track = match webm::demux(&bytes) {
         Ok(track) => track,
         Err(e) => {
@@ -165,7 +165,7 @@ fn decode_webm(bytes: Vec<u8>, commands: Receiver<Command>, events: &SyncSender<
 }
 
 /// From its sample table.
-fn decode_progressive_mp4(bytes: Vec<u8>, commands: Receiver<Command>, events: &SyncSender<Event>) {
+fn decode_progressive_mp4(bytes: Vec<u8>, commands: Receiver<Seek>, events: &SyncSender<Event>) {
     let Some(ProgressiveTrack {
         entry,
         samples,
@@ -206,7 +206,7 @@ fn run_track(
     track: &Track,
     data: Vec<u8>,
     samples: Vec<CodedSample>,
-    commands: Receiver<Command>,
+    commands: Receiver<Seek>,
     events: &SyncSender<Event>,
 ) {
     let session = match Session::new(codec, track.width, track.height) {
@@ -232,28 +232,27 @@ fn run_track(
     }
     let (mut generation, mut skip, mut ended) = (0u32, None::<f64>, false);
     loop {
-        let mut command = if ended {
-            match commands.recv() {
-                Ok(command) => Some(command),
-                Err(_) => return,
-            }
+        let queued = if ended {
+            commands.recv().map(Some).map_err(|_| ())
         } else {
-            commands.try_recv().ok()
+            next_seek(&commands)
         };
-        while let Some(next) = command {
-            match next {
-                Command::Stop => return,
-                Command::Seek {
-                    time,
-                    generation: seek_generation,
-                } => {
-                    run.seek(time);
-                    generation = seek_generation;
-                    skip = Some(time);
-                    ended = false;
-                }
-            }
-            command = commands.try_recv().ok();
+        let Ok(mut seek) = queued else {
+            return;
+        };
+        while let Some(Seek {
+            time,
+            generation: seek_generation,
+        }) = seek
+        {
+            run.seek(time);
+            generation = seek_generation;
+            skip = Some(time);
+            ended = false;
+            let Ok(next) = next_seek(&commands) else {
+                return;
+            };
+            seek = next;
         }
         if ended {
             continue;
@@ -261,8 +260,8 @@ fn run_track(
         match run.next(&mut skip) {
             Ok(Some(frame)) => {
                 match send_frame(events, &commands, Event::Frame { generation, frame }) {
-                    Err(()) | Ok(Some(Command::Stop)) => return,
-                    Ok(Some(Command::Seek {
+                    Err(()) => return,
+                    Ok(Some(Seek {
                         time,
                         generation: seek_generation,
                     })) => {

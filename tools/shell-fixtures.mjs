@@ -106,7 +106,7 @@ const outputs = [
 if (process.argv.includes('--check')) {
 	let stale = false;
 	for (const [file, text] of outputs) {
-		const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+		const old = fs.existsSync(file) ? fs.readFileSync(file, 'utf8').replace(/\r\n/g, '\n') : '';
 		if (old !== text) {
 			console.log(`shell-fixtures: ${path.basename(file)} differs from what the JS computes now: run node tools/shell-fixtures.mjs`);
 			stale = true;

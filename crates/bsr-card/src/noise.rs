@@ -1,14 +1,13 @@
-//! SVG's `feTurbulence type="fractalNoise"` with seed 0 and stitched tiles, as Skia draws it for Chrome: the SVG 1.1
-//! reference code evaluated per device pixel, with the base frequency and the tile in device px.
+//! Fractal noise with seed 0 and stitched tiles: SVG 1.1's `feTurbulence` reference code evaluated per device pixel,
+//! with the base frequency and the tile in device px.
 
 const BLOCK: usize = 0x100;
 const BLOCK_MASK: i32 = 0xff;
 const PERLIN_N: i32 = 0x1000;
 
-/// Skia samples the pixel's centre shifted by (1, 1), WebKit's 1-based noise coordinates.
 const SAMPLE_OFFSET: f32 = 1.5;
 
-pub struct Turbulence {
+pub(crate) struct Turbulence {
     lattice: [u8; BLOCK],
     gradients: [[[f32; 2]; BLOCK]; 4],
     frequency: [f32; 2],
@@ -37,7 +36,7 @@ fn smooth(t: f32) -> f32 {
 
 impl Turbulence {
     /// `frequency` per CSS px over a `tile` of device px, `scale` device px per CSS px.
-    pub fn new(frequency: f32, octaves: u32, tile: [f32; 2], scale: f32) -> Turbulence {
+    pub(crate) fn new(frequency: f32, octaves: u32, tile: [f32; 2], scale: f32) -> Turbulence {
         // seed 0, clamped to 1 as the specification's setup_seed does
         let mut seed = 1;
         let mut lattice = [0; BLOCK];
@@ -121,7 +120,7 @@ impl Turbulence {
     }
 
     /// RGBA, 0 to 1, of the device pixel (x, y).
-    pub fn at(&self, x: usize, y: usize) -> [f32; 4] {
+    pub(crate) fn at(&self, x: usize, y: usize) -> [f32; 4] {
         let mut point = [
             (x as f32 + SAMPLE_OFFSET) * self.frequency[0],
             (y as f32 + SAMPLE_OFFSET) * self.frequency[1],

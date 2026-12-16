@@ -21,8 +21,7 @@ use cli::Options;
 use pcref::Pair;
 
 fn main() {
-    let args: Vec<String> = std::env::args().collect();
-    let options = Options::parse(&args);
+    let options = Options::from_args(std::env::args());
     std::fs::create_dir_all(&options.out).expect("out dir");
     if let Some(pairs) = &options.path_map {
         pcref::PATH_MAP.set(pairs.clone()).expect("path map");
@@ -30,7 +29,7 @@ fn main() {
     let pair = Pair::load(&options);
     let pack_bytes = pair.environment_pack(&options);
 
-    let chroma = options.chroma;
+    let chroma = options.chroma();
     if chroma != bsr_game::ChromaSettings::default() {
         let m = bsr_game::level::Mods::of(&pair.map, &chroma);
         println!(
@@ -66,7 +65,7 @@ fn main() {
         show.set_level(game.level());
     }
     if options.diagnostics.fx {
-        diagnostics::fx(
+        diagnostics::show::fx(
             &mut show,
             &pack,
             pair.shots(),
@@ -75,7 +74,7 @@ fn main() {
         return;
     }
     if options.diagnostics.debris_scan {
-        diagnostics::debris_scan(
+        diagnostics::debris::debris_scan(
             &game,
             &pair,
             &pack.meta.env,
@@ -86,7 +85,7 @@ fn main() {
         return;
     }
     if options.diagnostics.sparkles_scan || options.diagnostics.sparkles_pairs {
-        diagnostics::sparkles_scan(
+        diagnostics::sparkles::sparkles_scan(
             &game,
             &pair,
             &run_frames,
@@ -158,11 +157,18 @@ fn main() {
     );
     #[cfg(feature = "vivify")]
     vivify::attach(&mut renderer, &gpu, &options, &pair);
+    #[cfg(feature = "vivify")]
+    if let Some(v) = renderer.vivify.as_mut() {
+        v.set_spawn_frames(vivify::spawn_frames(&frame_times));
+    }
     ext::attach(&mut renderer, &gpu, &options, &game, &pair.replay, colors);
     #[cfg(feature = "vivify")]
     let vivify_shots = vivify::VivifyShots {
         log_seen: renderer.vivify.as_ref().map_or(0, |v| v.log.len()),
-        ab_glsl: vivify::ab_renderer(&renderer, &gpu, &options, &pair),
+        ab_glsl: vivify::ab_renderer(&renderer, &gpu, &options, &pair).map(|mut v| {
+            v.set_spawn_frames(vivify::spawn_frames(&frame_times));
+            v
+        }),
         audio_link: None,
     };
     println!(
@@ -170,14 +176,14 @@ fn main() {
         t0.elapsed().as_secs_f64() * 1000.0,
         renderer.env_stats().unwrap_or(stats)
     );
-    diagnostics::chroma_report(&show, options.diagnostics.chroma);
+    diagnostics::show::chroma_report(&show, options.diagnostics.chroma);
     let song = song::Song::load(&pair, options.no_spectrum);
     renderer.set_fire_events(show.fire_color_events(), song.length);
     setup::video_cover(&mut renderer, &gpu, &options, &pair);
     let mut frame = FrameState::default();
     let mut lights = LightFrame::default();
     if let Some(end) = options.diagnostics.track_sweep {
-        diagnostics::track_sweep(&mut game, &mut show, &mut frame, &mut lights, end);
+        diagnostics::show::track_sweep(&mut game, &mut show, &mut frame, &mut lights, end);
     }
     // BSQBenchmark Capture.Shoot: captureSettle + 1 frames per pose at Time.timeScale 0, so the cut
     // debris hold still

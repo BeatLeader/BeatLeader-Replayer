@@ -54,6 +54,14 @@ fn main() {
                 "      pass light_mode {:?} keywords {:?} state {:?}",
                 pass.light_mode, pass.keywords, pass.state
             );
+            println!(
+                "        switches {:?} variants {:?}",
+                m.switches,
+                pass.variants
+                    .iter()
+                    .map(|v| (v.on.clone(), v.program))
+                    .collect::<Vec<_>>()
+            );
             let mut names: Vec<String> = prog
                 .reflection
                 .blocks

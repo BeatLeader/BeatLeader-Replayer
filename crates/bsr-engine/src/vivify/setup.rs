@@ -141,11 +141,14 @@ impl VivifyRenderer {
                 ..Default::default()
             }),
             vertex_lights: VertexLights::default(),
+            object_lights: Vec::new(),
             material_masks: Vec::new(),
+            vertex_bits: Vec::new(),
             light_spans: None,
             light_notes: Vec::new(),
-            light_tally: [0; 3],
+            light_tally: [0; 2],
             building_span: (f32::NEG_INFINITY, f32::INFINITY),
+            spawn_frames: None,
             background: None,
             pipe_events: PipelineEvents::default(),
             cameras: Vec::new(),
@@ -202,6 +205,7 @@ impl VivifyRenderer {
             game_targets: HashMap::new(),
             game_copy: HashMap::new(),
             mirror_keys: Vec::new(),
+            halos: Default::default(),
         }
     }
 }
@@ -261,39 +265,34 @@ fn default_resources(device: &wgpu::Device, queue: &wgpu::Queue) -> (Defaults, w
         });
         queue.submit(Some(enc.finish()));
     }
+    // builtintex::GenerateBuiltinTextures in a linear color space player: white, black, red
+    // and grey are sRGB, so grey samples as 0.212 (unity_ColorSpaceDouble detail math)
+    let (unorm, srgb) = (
+        wgpu::TextureFormat::Rgba8Unorm,
+        wgpu::TextureFormat::Rgba8UnormSrgb,
+    );
+    let d2 = |rgba, format| {
+        texture_1x1(
+            device,
+            queue,
+            rgba,
+            format,
+            TextureDimension::D2,
+            &default_sampler,
+        )
+    };
     let defaults = Defaults {
-        white: texture_1x1(
-            device,
-            queue,
-            [255; 4],
-            TextureDimension::D2,
-            &default_sampler,
-        ),
-        black: texture_1x1(
-            device,
-            queue,
-            [0, 0, 0, 0],
-            TextureDimension::D2,
-            &default_sampler,
-        ),
-        gray: texture_1x1(
-            device,
-            queue,
-            [128; 4],
-            TextureDimension::D2,
-            &default_sampler,
-        ),
-        bump: texture_1x1(
-            device,
-            queue,
-            [128, 128, 255, 128],
-            TextureDimension::D2,
-            &default_sampler,
-        ),
+        white: d2([255; 4], srgb),
+        black: d2([0; 4], srgb),
+        red: d2([255, 0, 0, 0], srgb),
+        gray: d2([127; 4], srgb),
+        linear_gray: d2([127; 4], unorm),
+        bump: d2([127, 127, 255, 255], unorm),
         cube: texture_1x1(
             device,
             queue,
             [0, 0, 0, 0],
+            unorm,
             TextureDimension::Cube,
             &default_sampler,
         ),
@@ -301,6 +300,7 @@ fn default_resources(device: &wgpu::Device, queue: &wgpu::Queue) -> (Defaults, w
             device,
             queue,
             [255; 4],
+            unorm,
             TextureDimension::D3,
             &default_sampler,
         ),
@@ -308,6 +308,7 @@ fn default_resources(device: &wgpu::Device, queue: &wgpu::Queue) -> (Defaults, w
             device,
             queue,
             [255; 4],
+            unorm,
             TextureDimension::D2Array,
             &default_sampler,
         ),

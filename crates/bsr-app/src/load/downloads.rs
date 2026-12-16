@@ -9,6 +9,7 @@ use bsr_shell_core::sources;
 
 use super::{Loader, Song, ZipError};
 use crate::audio::SongPiece;
+use crate::background::Task;
 use crate::local_maps::by_hash::Found;
 use crate::net::{Net, Stream};
 
@@ -30,14 +31,14 @@ pub(super) struct ZipDownload {
 
 /// The running CustomLevels search: its answer, the hash, the mirror's folder to download from otherwise.
 pub(super) struct LocalFind {
-    pub(super) rx: Receiver<Found>,
+    pub(super) task: Task<Found>,
     pub(super) hash: String,
     pub(super) folder: MapFolder,
 }
 
 /// The second CustomLevels search once the downloads failed, with the downloads' failure.
 pub(super) struct LocalRetry {
-    pub(super) rx: Receiver<Found>,
+    pub(super) task: Task<Found>,
     pub(super) failure: String,
 }
 
@@ -101,10 +102,13 @@ impl Loader {
 
     /// A map found in CustomLevels loads as a local map; else (or when it doesn't load) the downloads.
     fn poll_local_find(&mut self, player: &mut Player, net: &mut Net) {
-        let Some(found) = self.local_find.as_ref().and_then(|f| f.rx.try_recv().ok()) else {
+        let Some(done) = self.local_find.as_mut().and_then(|f| f.task.poll()) else {
             return;
         };
         let LocalFind { hash, folder, .. } = self.local_find.take().unwrap();
+        let Some(found) = done else {
+            return;
+        };
         log_search(&hash, false, &found);
         let loaded = match &found.dir {
             Some(dir) => match self.load_local(player, dir, true) {
@@ -131,10 +135,13 @@ impl Loader {
     }
 
     fn poll_local_retry(&mut self, player: &mut Player) {
-        let Some(found) = self.local_retry.as_ref().and_then(|f| f.rx.try_recv().ok()) else {
+        let Some(done) = self.local_retry.as_mut().and_then(|f| f.task.poll()) else {
             return;
         };
         let LocalRetry { failure, .. } = self.local_retry.take().unwrap();
+        let Some(found) = done else {
+            return;
+        };
         let hash = self.map_lookup.clone().unwrap_or_default();
         log_search(&hash, true, &found);
         match &found.dir {

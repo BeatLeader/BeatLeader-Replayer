@@ -205,10 +205,8 @@ impl ExtRenderer {
     }
 }
 
-/// bsr_ext::FrameInput::history's song times, newest first: the frames before the first frame at
-/// or after `now`, spaced back from `now` as they are from it. A step over MAX_STEP is no game
-/// frame but a skip (an intro or outro skip moves the song time within one frame): it spaces as
-/// the step beside it.
+/// FrameInput::history's song times, newest first; a skip (a step over MAX_STEP) spaces as its
+/// neighbour.
 pub(crate) fn history_times(times: &[f32], now: f32) -> Vec<f32> {
     let mut out = Vec::with_capacity(ext::HISTORY_FRAMES);
     if times.is_empty() {

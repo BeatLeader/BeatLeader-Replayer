@@ -6,7 +6,6 @@ mod device;
 mod null;
 
 use std::path::PathBuf;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub(super) use self::device::open_device;
@@ -14,9 +13,10 @@ pub(super) use self::null::{start_null, NULL_RATE};
 use super::wav::WavWriter;
 
 pub(super) enum Output {
+    /// The thread ends, its recording finished, once `owner` is gone.
     Null {
-        stop: Arc<AtomicBool>,
-        thread: Option<std::thread::JoinHandle<Option<WavWriter>>>,
+        owner: Arc<()>,
+        thread: std::thread::JoinHandle<Option<PathBuf>>,
     },
     Device {
         stream: cpal::Stream,
@@ -28,16 +28,19 @@ impl Output {
     /// Stops the output; returns the recording's file.
     pub(super) fn finish(self) -> Option<PathBuf> {
         match self {
-            Output::Null { stop, mut thread } => {
-                stop.store(true, Ordering::Relaxed);
-                let recording = thread.take()?.join().ok()??;
-                recording.finish().ok()
+            Output::Null { owner, thread } => {
+                drop(owner);
+                thread.join().ok()?
             }
             Output::Device { stream, recording } => {
                 drop(stream);
-                let recording = recording.lock().ok()?.take()?;
-                recording.finish().ok()
+                finish_recording(&recording)
             }
         }
     }
+}
+
+/// A device recording finished once its stream is gone.
+fn finish_recording(recording: &Mutex<Option<WavWriter>>) -> Option<PathBuf> {
+    recording.lock().ok()?.take()?.finish().ok()
 }

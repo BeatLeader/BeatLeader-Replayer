@@ -192,7 +192,7 @@ impl VivifyRenderer {
             vertex_buffer: vb,
             index_buffer: ib,
             submeshes: vec![(0, indices.len() as u32, 0)],
-            radius: 0.0,
+            bounds: (Vec3::ZERO, Vec3::ZERO),
             index_count: indices.len() as u32,
         });
         let mesh = self.meshes.len() - 1;
@@ -206,6 +206,7 @@ impl VivifyRenderer {
         self.instances.push(Instance {
             nodes: vec![node],
             start: 0.0,
+            lead: None,
             parent: Mat4::IDENTITY,
             mpb: Vec::new(),
             values: Vec::new(),
@@ -221,6 +222,7 @@ impl VivifyRenderer {
             moving: Vec::new(),
             camera_values: Vec::new(),
             renderer_enabled: Vec::new(),
+            light_values: Vec::new(),
         });
         let (passes, queue) = (
             self.pack.tables.materials[material].passes.clone(),

@@ -45,6 +45,13 @@ pub struct FileView {
 type Cover = Option<(String, Option<Arc<Vec<u8>>>)>;
 
 #[derive(Clone, Debug)]
+pub struct LocalOrigin {
+    /// "on this device", "from example.com".
+    pub text: String,
+    pub from_url: bool,
+}
+
+#[derive(Clone, Debug)]
 pub struct RecordView {
     pub id: f64,
     pub name: String,
@@ -52,8 +59,7 @@ pub struct RecordView {
     pub files: Vec<FileView>,
     /// The cover's URL and bytes once in.
     pub cover: Cover,
-    /// A local preset's origin ("on this device", "from example.com") and whether it's a URL's.
-    pub local: Option<(String, bool)>,
+    pub local: Option<LocalOrigin>,
 }
 
 #[derive(Clone, Debug)]
@@ -160,13 +166,9 @@ impl App {
             author: text_of(record.get("author")),
             files: files_of(record),
             cover,
-            local: rs::local_origin(record).map(|origin| {
-                let link = record
-                    .get("files")
-                    .and_then(Json::as_array)
-                    .and_then(|files| files.first())
-                    .is_some_and(|file| file.get("link").is_some());
-                (origin, link)
+            local: rs::local_origin(record).map(|text| LocalOrigin {
+                text,
+                from_url: rs::local_link(record).is_some(),
             }),
         }
     }

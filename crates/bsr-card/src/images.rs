@@ -3,14 +3,14 @@ use image::RgbaImage;
 use crate::raster::to_byte;
 
 /// The first frame of a PNG, JPEG, GIF or WebP.
-pub fn decode(bytes: &[u8]) -> Option<RgbaImage> {
+pub(crate) fn decode(bytes: &[u8]) -> Option<RgbaImage> {
     image::load_from_memory(bytes)
         .ok()
         .map(|image| image.into_rgba8())
 }
 
 /// Premultiplied, so that resampling doesn't darken transparent edges.
-pub fn premultiply(rgba: &mut [u8]) {
+pub(crate) fn premultiply(rgba: &mut [u8]) {
     for pixel in rgba.as_chunks_mut::<4>().0 {
         let alpha = u16::from(pixel[3]);
         for channel in &mut pixel[..3] {
@@ -19,10 +19,10 @@ pub fn premultiply(rgba: &mut [u8]) {
     }
 }
 
-pub type Matrix = [[f32; 3]; 3];
+pub(crate) type Matrix = [[f32; 3]; 3];
 
-/// CSS `saturate()` (the SVG feColorMatrix's), on sRGB values.
-pub fn saturate(amount: f32) -> Matrix {
+/// The saturation matrix, on sRGB values.
+pub(crate) fn saturate(amount: f32) -> Matrix {
     let s = amount;
     [
         [0.213 + 0.787 * s, 0.715 - 0.715 * s, 0.072 - 0.072 * s],
@@ -31,8 +31,8 @@ pub fn saturate(amount: f32) -> Matrix {
     ]
 }
 
-/// CSS `hue-rotate()`, on sRGB values.
-pub fn hue_rotate(degrees: f32) -> Matrix {
+/// The hue rotation matrix, on sRGB values.
+pub(crate) fn hue_rotate(degrees: f32) -> Matrix {
     let (sin, cos) = degrees.to_radians().sin_cos();
     [
         [
@@ -53,13 +53,13 @@ pub fn hue_rotate(degrees: f32) -> Matrix {
     ]
 }
 
-/// The colour times the matrix, clamped as each CSS filter function clamps.
-pub fn apply(matrix: &Matrix, rgb: [f32; 3]) -> [f32; 3] {
+/// The colour times the matrix, clamped.
+pub(crate) fn apply(matrix: &Matrix, rgb: [f32; 3]) -> [f32; 3] {
     matrix.map(|row| (row[0] * rgb[0] + row[1] * rgb[1] + row[2] * rgb[2]).clamp(0.0, 1.0))
 }
 
-/// The avatar effect's CSS `filter: hue-rotate() saturate()`, on straight (not premultiplied) colours.
-pub fn hue_and_saturation(image: &mut RgbaImage, hue_degrees: f32, saturation: f32) {
+/// The avatar effect's hue rotation and saturation, on straight (not premultiplied) colours.
+pub(crate) fn hue_and_saturation(image: &mut RgbaImage, hue_degrees: f32, saturation: f32) {
     if hue_degrees == 0.0 && saturation == 1.0 {
         return;
     }

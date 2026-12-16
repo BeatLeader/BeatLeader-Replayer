@@ -6,7 +6,7 @@ use skrifa::{FontRef, GlyphId, MetadataProvider};
 use tiny_skia::PathBuilder;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Family {
+pub(crate) enum Family {
     /// Names, titles and chips: Noto Sans 800.
     Text,
     /// The tab and the LIVE pill: Noto Sans 900.
@@ -44,7 +44,7 @@ impl Role {
         }
     }
 
-    /// Noto Sans JP comes in 700 and 800 (as the design loads it): CSS takes 800 for 800 and 900, 700 for 600 and 700.
+    /// Noto Sans JP comes in 700 and 800: 800 for 800 and 900, 700 for 600 and 700.
     fn japanese(family: Family) -> Role {
         match family {
             Family::Text | Family::Tab => Role::Japanese,
@@ -53,15 +53,13 @@ impl Role {
     }
 }
 
-pub struct FontFile {
-    pub name: &'static str,
+struct FontFile {
+    name: &'static str,
     role: Role,
 }
 
-/// Served from web/assets/fonts/card/ (OFL): Google Fonts' variable fonts at the design's weights, Noto Sans Symbols 2
-/// for symbols Noto Sans JP lacks, Noto Emoji (monochrome) and Noto Sans CJK for JP's other gaps (Hangul, simplified
-/// Chinese), standing in for Chrome's system fallback. Each is loaded only for text that needs it.
-pub const FONT_FILES: [FontFile; 10] = [
+/// The fonts (OFL) in web/assets/fonts/card/; Symbols 2, Noto Emoji and Noto Sans CJK are the fallbacks.
+const FONT_FILES: [FontFile; 10] = [
     FontFile {
         name: "NotoSans-ExtraBold.ttf",
         role: Role::Text,
@@ -183,7 +181,7 @@ impl FontSet {
 
     /// The font files to add before drawing these texts in their families. Ask again after adding them until none is
     /// missing: which fallback a character needs shows only once the fonts before it are in.
-    pub fn missing<'t>(
+    pub(crate) fn missing<'t>(
         &self,
         texts: impl IntoIterator<Item = (&'t str, Family)>,
     ) -> Vec<&'static str> {
@@ -241,7 +239,7 @@ impl FontSet {
         None
     }
 
-    /// Indices into `fonts` in CSS fallback order: the family's font, Noto Sans JP, then the system fallback's stand-ins.
+    /// Indices into `fonts` in fallback order: the family's font, Noto Sans JP, then the fallbacks.
     fn chain(&self, family: Family) -> Vec<usize> {
         let (primary, japanese) = (Role::primary(family), Role::japanese(family));
         let order = |role: Role| match role {
@@ -259,8 +257,7 @@ impl FontSet {
         chain
     }
 
-    /// The first font of the chain with the character, but emoji come from the emoji font before the symbol font, as
-    /// Chrome takes them.
+    /// The first font of the chain with the character, but emoji come from the emoji font before the symbol font.
     fn font_for(&self, chain: &[usize], ch: char) -> Option<usize> {
         let mut covering = chain.iter().copied().filter(|&i| self.fonts[i].covers(ch));
         let first = covering.next()?;
@@ -272,9 +269,9 @@ impl FontSet {
         Some(first)
     }
 
-    /// The baseline in a line box `line_height` tall of text at `size`, both CSS px: Blink's, from the family's own
+    /// The baseline in a line box `line_height` tall of text at `size`, both CSS px, from the family's own
     /// font with its ascent and descent rounded to whole px.
-    pub fn baseline(&self, family: Family, size: f32, line_height: f32) -> f32 {
+    pub(crate) fn baseline(&self, family: Family, size: f32, line_height: f32) -> f32 {
         let (ascent, descent) = self.chain(family).first().map_or((1.069, 0.293), |&i| {
             (self.fonts[i].ascent, self.fonts[i].descent)
         });
@@ -283,7 +280,7 @@ impl FontSet {
     }
 
     /// Glyphs at 1 px; characters no font covers are left out.
-    pub fn shape(&self, text: &str, family: Family) -> Shaped {
+    pub(crate) fn shape(&self, text: &str, family: Family) -> Shaped {
         let chain = self.chain(family);
         let mut shaped = Shaped::default();
         let mut run = String::new();
@@ -310,8 +307,7 @@ impl FontSet {
     }
 }
 
-/// Joiners, variation selectors and combining marks stay with their base; spaces come from the first font with them, as
-/// Chrome shapes with the primary font before the fallbacks.
+/// Joiners, variation selectors and combining marks stay with their base; spaces come from the first font with them.
 fn continues_run(ch: char) -> bool {
     matches!(ch, '\u{200d}' | '\u{fe00}'..='\u{fe0f}' | '\u{0300}'..='\u{036f}')
 }
@@ -350,10 +346,10 @@ fn is_hangul(ch: char) -> bool {
 }
 
 #[derive(Default)]
-pub struct Shaped {
+pub(crate) struct Shaped {
     glyphs: Vec<PlacedGlyph>,
     /// In ems.
-    pub width: f32,
+    pub(crate) width: f32,
 }
 
 struct PlacedGlyph {
@@ -383,12 +379,12 @@ impl Shaped {
         }
     }
 
-    pub fn is_empty(&self) -> bool {
+    pub(crate) fn is_empty(&self) -> bool {
         self.glyphs.is_empty()
     }
 
-    /// CSS `letter-spacing`: `em` after every glyph, the last one included (as Chrome does).
-    pub fn spaced(mut self, em: f32) -> Shaped {
+    /// Letter spacing: `em` after every glyph, the last one included.
+    pub(crate) fn spaced(mut self, em: f32) -> Shaped {
         for (i, glyph) in self.glyphs.iter_mut().enumerate() {
             glyph.x += i as f32 * em;
         }
@@ -397,7 +393,7 @@ impl Shaped {
     }
 
     /// Appends the outlines at `size` px with the pen at (`x`, `baseline`).
-    pub fn append_to(
+    pub(crate) fn append_to(
         &self,
         fonts: &FontSet,
         path: &mut PathBuilder,

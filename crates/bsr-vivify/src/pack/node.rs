@@ -24,6 +24,9 @@ pub struct Light {
     pub shadow_normal_bias: f32,
     pub shadow_near_plane: f32,
     pub shadow_custom_resolution: i64,
+    pub draw_halo: bool,
+    /// m_AreaSize: a rectangle's or disc's halo size
+    pub area_size: [f32; 2],
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -105,10 +108,14 @@ pub struct Node {
     /// what World-type particle collisions hit
     #[serde(default)]
     pub colliders: Vec<Collider>,
+    /// A Terrain's surface: drawn at its parent's world position, never rotated or scaled.
+    #[serde(default)]
+    pub position_only: bool,
 }
 
 /// `class` 64 MeshCollider (a convex one is used as its triangles), 65 Box, 135 Sphere, 136 Capsule
-/// (`direction` 0 x / 1 y / 2 z); a trigger never stops particles (PhysX skips it).
+/// (`direction` 0 x / 1 y / 2 z), 154 TerrainCollider (`heightfield`); a trigger never stops
+/// particles (PhysX skips it).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Collider {
     pub class: i32,
@@ -121,6 +128,17 @@ pub struct Collider {
     pub height: f32,
     pub direction: i64,
     pub mesh: Option<ColliderMesh>,
+    #[serde(default)]
+    pub heightfield: Option<Heightfield>,
+}
+
+/// A TerrainData's heights (f32 LE, local units, `heights[z * resolution + x]`), the samples
+/// `spacing[0]` (x) and `spacing[1]` (z) apart; each cell split from (x, z) to (x + 1, z + 1).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Heightfield {
+    pub resolution: u32,
+    pub spacing: [f32; 2],
+    pub heights: Blob,
 }
 
 /// positions (f32 x 3 LE), triangle-list triangles (u32 x 3 LE, base vertex added)

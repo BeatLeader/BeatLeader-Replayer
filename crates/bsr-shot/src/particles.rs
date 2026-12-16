@@ -112,15 +112,17 @@ pub fn particle_handoff(
     (clock, seeds)
 }
 
-/// BombExplosionEffect/DebrisPS's entry in a freeze dump.
-pub fn bomb_debris_entry(dump: &Value) -> Option<&Value> {
+pub const BOMB_DEBRIS_PATH: &str = "BombExplosionEffect/DebrisPS";
+
+/// A ParticleSystem's entry in a freeze dump, by the end of its path.
+pub fn particle_system_entry<'a>(dump: &'a Value, path_end: &str) -> Option<&'a Value> {
     dump["components"]["ParticleSystem"]
         .as_array()?
         .iter()
-        .find(|e| {
-            e["path"]
+        .find(|entry| {
+            entry["path"]
                 .as_str()
-                .is_some_and(|p| p.ends_with("BombExplosionEffect/DebrisPS"))
+                .is_some_and(|path| path.ends_with(path_end))
         })
 }
 
@@ -128,7 +130,8 @@ pub fn bomb_debris_entry(dump: &Value) -> Option<&Value> {
 /// once a session.
 pub fn bomb_debris_seed(freezes: &[(f64, Value)]) -> Option<u32> {
     freezes.iter().find_map(|(_, dump)| {
-        let seed = bomb_debris_entry(dump)?["particles"]["randomSeed"].as_u64()?;
+        let seed =
+            particle_system_entry(dump, BOMB_DEBRIS_PATH)?["particles"]["randomSeed"].as_u64()?;
         Some(seed as u32)
     })
 }

@@ -73,6 +73,7 @@ mod report;
 mod script;
 pub(crate) mod setting_keys;
 mod settings;
+mod shell_json;
 mod shots;
 mod skip;
 pub(crate) mod speed;
@@ -140,10 +141,10 @@ enum EnvStage {
     Stepping,
 }
 
-/// The preview's spectrogram, drawn on a thread for the map of `serial`.
+/// The preview's spectrogram, drawn off the UI thread for the map of `serial`.
 struct Spectrogram {
     serial: u32,
-    pending: Option<Receiver<Arc<Vec<u8>>>>,
+    pending: Option<crate::background::Task<Arc<Vec<u8>>>>,
     picture: Option<Arc<Vec<u8>>>,
 }
 

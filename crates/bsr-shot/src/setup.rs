@@ -87,12 +87,15 @@ pub fn environment_parts(renderer: &mut Renderer, options: &Options) {
     if options.list_parts {
         println!("parts {}", renderer.env_parts_json());
     }
+    let parts: Value = serde_json::from_str(&renderer.env_parts_json()).unwrap_or_default();
     for k in &options.hide_parts {
+        let known = parts
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|p| p["key"] == *k);
         assert!(
-            renderer
-                .env_parts_json()
-                .contains(&format!("\"key\":\"{k}\""))
-                || k == "chroma",
+            known || k == "chroma",
             "--hide-parts: no part {k} in this environment"
         );
     }
@@ -250,6 +253,8 @@ pub fn objects(
         Ok(st) => println!("objects: {st:?}"),
         Err(e) => println!("objects: {e}"),
     }
+    let freezes = std::cell::OnceCell::new();
+    let probe_freezes = || freezes.get_or_init(|| crate::clocks::probe_freezes(&pair.run_dir));
     let frames = run_frames.times;
     if !frames.is_empty() {
         let dts = frame_dts(run_frames.gameclock, frames, run_frames.crossing_dts);
@@ -266,16 +271,13 @@ pub fn objects(
             .filter(|_| !options.no_fixed_steps)
             .and_then(bsr_game::lights::FixedSteps::from_gameclock)
             .map(|mut steps| {
-                steps.interp = crate::clocks::rigidbody_interpolation(
-                    run_frames.gameclock,
-                    &crate::clocks::probe_freezes(&pair.run_dir),
-                );
+                steps.interp =
+                    crate::clocks::rigidbody_interpolation(run_frames.gameclock, probe_freezes());
                 steps
             });
     }
     if !options.no_particle_dump {
-        renderer.objects.capture_debris_seed =
-            crate::particles::bomb_debris_seed(&crate::clocks::probe_freezes(&pair.run_dir));
+        renderer.objects.capture_debris_seed = crate::particles::bomb_debris_seed(probe_freezes());
     }
     renderer.objects.set_level(game.level());
     if !options.no_debris {
@@ -283,8 +285,8 @@ pub fn objects(
             .objects
             .set_cut_infos(game.level(), &pair.replay.notes);
     }
-    // the main camera culls NoteDebris under reduceDebris; BSQBenchmark disables the NoteDebris
-    // renderers unless captureEffects=1
+    // the main camera culls NoteDebris under reduceDebris; BSQBenchmark disables the cut effects'
+    // renderers (NoteDebris, NoteCutParticlesEffect, BombExplosionEffect) unless captureEffects=1
     let player = std::fs::read(pair.dir.join("PlayerData.dat"))
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
@@ -292,7 +294,9 @@ pub fn objects(
         p["localPlayers"][0]["playerSpecificSettings"]["reduceDebris"] == Value::Bool(false)
     });
     if pair.run["tweaks"]["captureEffects"].as_str() != Some("1") {
-        renderer.objects.hide_group("debris");
+        for g in ["debris", "sparkles", "bombdebris"] {
+            renderer.objects.hide_group(g);
+        }
     }
     // the captures hide the saber trails (BSQBenchmark Capture.HideTrails)
     renderer.objects.show_trails = options.trails;

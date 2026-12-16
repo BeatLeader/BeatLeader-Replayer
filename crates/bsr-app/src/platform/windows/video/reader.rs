@@ -22,7 +22,7 @@ use super::device::HardwareDevice;
 use crate::platform::video_frames::{
     copy_rows, first_output, first_row_alpha, take_buffer, thread_pool,
 };
-use crate::video::decode::{send_frame, Command, Container, Event};
+use crate::video::decode::{next_seek, send_frame, Container, Event, Seek};
 use crate::video::frame::{Frame, Pool};
 use crate::video::{FORCE_BGRA, STATS};
 
@@ -269,11 +269,11 @@ impl Reader {
         Ok(out)
     }
 
-    /// The decode loop, until Stop or the element is gone.
+    /// The decode loop, until the element is gone.
     ///
     /// # Safety
     /// On the reader's thread.
-    pub(super) unsafe fn run(self, commands: Receiver<Command>, events: SyncSender<Event>) {
+    pub(super) unsafe fn run(self, commands: Receiver<Seek>, events: SyncSender<Event>) {
         if events
             .send(Event::Opened {
                 width: self.width,
@@ -287,33 +287,32 @@ impl Reader {
         }
         let (mut generation, mut skip, mut ended) = (0u32, None::<f64>, false);
         loop {
-            // the commands first (a stop, the latest seek)
-            let mut command = if ended {
-                match commands.recv() {
-                    Ok(command) => Some(command),
-                    Err(_) => return,
-                }
+            // the seeks first
+            let queued = if ended {
+                commands.recv().map(Some).map_err(|_| ())
             } else {
-                commands.try_recv().ok()
+                next_seek(&commands)
             };
-            while let Some(next) = command {
-                match next {
-                    Command::Stop => return,
-                    Command::Seek {
-                        time,
-                        generation: seek_generation,
-                    } => {
-                        // SAFETY: on the reader's thread
-                        if let Err(e) = unsafe { self.seek(time) } {
-                            let _ = events.send(Event::Failed(format!("seek: {e}")));
-                            return;
-                        }
-                        generation = seek_generation;
-                        skip = Some(time);
-                        ended = false;
-                    }
+            let Ok(mut seek) = queued else {
+                return;
+            };
+            while let Some(Seek {
+                time,
+                generation: seek_generation,
+            }) = seek
+            {
+                // SAFETY: on the reader's thread
+                if let Err(e) = unsafe { self.seek(time) } {
+                    let _ = events.send(Event::Failed(format!("seek: {e}")));
+                    return;
                 }
-                command = commands.try_recv().ok();
+                generation = seek_generation;
+                skip = Some(time);
+                ended = false;
+                let Ok(next) = next_seek(&commands) else {
+                    return;
+                };
+                seek = next;
             }
             if ended {
                 continue;
@@ -368,8 +367,8 @@ impl Reader {
                 }
             };
             match send_frame(&events, &commands, Event::Frame { generation, frame }) {
-                Err(()) | Ok(Some(Command::Stop)) => return,
-                Ok(Some(Command::Seek {
+                Err(()) => return,
+                Ok(Some(Seek {
                     time,
                     generation: seek_generation,
                 })) => {

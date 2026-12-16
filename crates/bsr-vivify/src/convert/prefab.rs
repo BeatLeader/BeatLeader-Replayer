@@ -355,6 +355,7 @@ impl<'a> Builder<'a> {
                     height: v.get("m_Height").map_or(2.0, |x| x.as_f64() as f32),
                     direction: v.get("m_Direction").map_or(1, |x| x.as_i64()),
                     mesh,
+                    heightfield: None,
                 });
             }
             nodes.push(Node {
@@ -375,8 +376,10 @@ impl<'a> Builder<'a> {
                 probe,
                 force_field,
                 colliders,
+                position_only: false,
             });
         }
+        self.terrains(&pf, &mut nodes);
         let win = self.win;
         let node_of = |r: ObjRef| {
             pf.nodes

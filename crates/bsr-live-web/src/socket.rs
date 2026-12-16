@@ -1,5 +1,3 @@
-use std::cell::RefCell;
-
 use bsr_shell_core::json::Json;
 use bsr_shell_live::socket::{Event, LiveSocket, Output};
 use wasm_bindgen::prelude::*;
@@ -7,22 +5,9 @@ use wasm_bindgen::prelude::*;
 use crate::protocol::{clock_best, mirror_state, take_out};
 use crate::{object, optional_number, parse, text};
 
-thread_local! {
-    static RANDOMS: RefCell<Vec<Option<js_sys::Function>>> = const { RefCell::new(Vec::new()) };
-}
-
-fn random_of(slot: usize) -> f64 {
-    let random = RANDOMS.with_borrow(|r| r.get(slot).cloned().flatten());
-    random
-        .and_then(|random| random.call0(&JsValue::NULL).ok())
-        .and_then(|v| v.as_f64())
-        .unwrap_or(0.0)
-}
-
 #[wasm_bindgen]
 pub struct LiveSocketCore {
     socket: LiveSocket,
-    slot: usize,
 }
 
 fn event_json(e: Event) -> Json {
@@ -106,24 +91,22 @@ impl LiveSocketCore {
         now: f64,
         random: js_sys::Function,
     ) -> LiveSocketCore {
-        let slot = RANDOMS.with_borrow_mut(|r| {
-            let slot = r.iter().position(Option::is_none).unwrap_or(r.len());
-            if slot == r.len() {
-                r.push(None);
-            }
-            r[slot] = Some(random);
-            slot
-        });
         let mut socket = LiveSocket::new(
             url,
             player_id,
             stream,
             now,
-            Box::new(move || random_of(slot)),
+            Box::new(move || {
+                random
+                    .call0(&JsValue::NULL)
+                    .ok()
+                    .and_then(|v| v.as_f64())
+                    .unwrap_or(0.0)
+            }),
         );
         // the page's state handlers send their commands before the join's getReplay
         socket.defer_state_fetch();
-        LiveSocketCore { socket, slot }
+        LiveSocketCore { socket }
     }
 
     /// Fires the earliest timer due by `now`, one per call as the JS client's own timers.
@@ -273,11 +256,5 @@ impl LiveSocketCore {
 
     pub fn mirror_all(&self) -> Vec<u8> {
         self.socket.mirror.all().to_vec()
-    }
-}
-
-impl Drop for LiveSocketCore {
-    fn drop(&mut self) {
-        RANDOMS.with_borrow_mut(|r| r[self.slot] = None);
     }
 }

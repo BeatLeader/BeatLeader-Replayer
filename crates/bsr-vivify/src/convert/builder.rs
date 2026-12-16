@@ -78,6 +78,8 @@ pub(crate) struct Builder<'a> {
         String,
     )>,
     pub(super) override_copies: Vec<(usize, usize)>,
+    pub(super) heightmaps: HashMap<ObjRef, Option<Rc<crate::assets::Heightmap>>>,
+    pub(super) terrain_meshes: HashMap<(ObjRef, u32, [u32; 3]), Option<usize>>,
 }
 
 pub fn engine_switches(win: &AssetBundle, prefabs: &[String]) -> Vec<String> {
@@ -169,6 +171,8 @@ impl<'a> Builder<'a> {
             pixel_lights: false,
             caster_pending: Vec::new(),
             override_copies: Vec::new(),
+            heightmaps: HashMap::new(),
+            terrain_meshes: HashMap::new(),
         }
     }
 }

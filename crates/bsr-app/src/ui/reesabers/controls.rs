@@ -91,6 +91,63 @@ pub(super) fn icon_button_turned(
     enabled && widgets::activated(&resp)
 }
 
+/// A "not drawn" badge at `at` (its left centre), with its tooltip.
+pub(super) fn badge(ui: &egui::Ui, at: egui::Pos2, tip: &str, id: &str) {
+    let badge_font = font(10.5, Weight::Semibold);
+    let width = text_width(ui, "not drawn", &badge_font) + 12.0;
+    let r = Rect::from_min_size(pos2(at.x, at.y - 8.0), vec2(width, 16.0));
+    ui.painter().rect_filled(r, 8.0, rgba(255, 255, 255, 0.08));
+    ui.painter().text(
+        r.center(),
+        Align2::CENTER_CENTER,
+        "not drawn",
+        badge_font,
+        style::DIM,
+    );
+    let _ = ui
+        .interact(r, Id::unique(("ree-badge", id)), Sense::hover())
+        .on_hover_text(tip);
+}
+
+/// A list head's accent button (icon and label) in `r`; clicked.
+#[allow(clippy::too_many_arguments)]
+pub(super) fn head_button(
+    ui: &egui::Ui,
+    icons: &mut Icons,
+    r: Rect,
+    icon: Icon,
+    label: &str,
+    tip: &str,
+    id: &str,
+    enabled: bool,
+) -> bool {
+    let resp = ui
+        .interact(r, Id::unique(("ree-head", id)), Sense::CLICK)
+        .on_hover_text(tip);
+    let color = if !enabled {
+        style::FAINT
+    } else if resp.hovered() {
+        style::ACCENT_HOVER
+    } else {
+        style::ACCENT
+    };
+    icons.paint(
+        ui,
+        icon,
+        Rect::from_min_size(pos2(r.left(), r.center().y - 6.0), vec2(12.0, 12.0)),
+        color,
+    );
+    ui.painter().text(
+        pos2(r.left() + 16.0, r.center().y),
+        Align2::LEFT_CENTER,
+        label,
+        font(12.0, Weight::Semibold),
+        color,
+    );
+    widgets::probe(ui, || format!("ree:{id}"), r, Some(enabled));
+    enabled && resp.clicked()
+}
+
 pub(super) fn link(ui: &egui::Ui, at: egui::Pos2, label: &str, id: &str) -> (f32, bool) {
     let f = font(12.0, Weight::Semibold);
     let w = text_width(ui, label, &f);
@@ -111,44 +168,46 @@ pub(super) fn link(ui: &egui::Ui, at: egui::Pos2, label: &str, id: &str) -> (f32
     (w, resp.clicked())
 }
 
-/// A labelled row with a dropdown on its right; the option picked.
-#[allow(clippy::too_many_arguments)]
+pub(super) struct SelectRow<'a> {
+    pub label: &'a str,
+    pub tip: &'a str,
+    pub id: &'a str,
+    pub options: &'a [String],
+    pub current: usize,
+}
+
 pub(super) fn select_row(
     ui: &egui::Ui,
     open: &mut Option<String>,
     y: &mut f32,
     x: f32,
     w: f32,
-    label: &str,
-    tip: &str,
-    id: &str,
-    options: &[String],
-    current: usize,
+    row: SelectRow,
 ) -> Option<usize> {
-    let sel_w = (w * 0.5).min(220.0);
+    let select_width = (w * 0.5).min(220.0);
     let r = Rect::from_min_size(pos2(x, *y), vec2(w, 32.0));
-    widgets::row(ui, r, label);
-    if !tip.is_empty() {
+    widgets::row(ui, r, row.label);
+    if !row.tip.is_empty() {
         let _ = ui
             .interact(
-                Rect::from_min_size(r.min, vec2(w - sel_w - 14.0, 32.0)),
-                Id::unique(("ree-row-tip", id)),
+                Rect::from_min_size(r.min, vec2(w - select_width - 14.0, 32.0)),
+                Id::unique(("ree-row-tip", row.id)),
                 Sense::hover(),
             )
-            .on_hover_text(tip);
+            .on_hover_text(row.tip);
     }
-    let sr = Rect::from_min_size(
-        pos2(r.right() - 10.0 - sel_w, r.center().y - 13.0),
-        vec2(sel_w, 26.0),
+    let select = Rect::from_min_size(
+        pos2(r.right() - 10.0 - select_width, r.center().y - 13.0),
+        vec2(select_width, 26.0),
     );
     *y += 34.0;
     dropdown(
         open,
         ui,
-        sr,
-        &format!("ree:{id}"),
-        options,
-        Some(current),
+        select,
+        &format!("ree:{}", row.id),
+        row.options,
+        Some(row.current),
         true,
     )
 }

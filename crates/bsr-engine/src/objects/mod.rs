@@ -34,6 +34,7 @@ pub mod colors;
 pub mod cut_sparks;
 pub mod noise;
 pub mod shockwave;
+pub mod timeline;
 
 use crate::vivify::CustomKind;
 use asset::{Dimension, ObjectAssets, TextureRecord, VERTEX_STRIDE};
@@ -283,7 +284,7 @@ pub struct ObjectRenderer {
     pub mirror_layers: u32,
     /// The main camera's culling mask (CameraUtils' for the eye): where a base game effect the
     /// module moved to another layer draws.
-    pub camera_layers: u32,
+    pub(crate) camera_layers: u32,
     /// False: hidden, as the pcref captures do.
     pub show_trails: bool,
     /// A Vivify map that sets the saber trails draws them anyway.
@@ -311,7 +312,7 @@ pub struct ObjectRenderer {
     pub ext_on: bool,
     pub ext_frame: Option<bsr_ext::FrameInput>,
     /// The level's replay time_scale, for the module's game seconds.
-    pub ext_time_scale: f32,
+    pub(crate) ext_time_scale: f32,
     /// bsr_game::lights::light_layers
     pub ext_light_layers: [[f32; 4]; 4],
     /// By delivery (crate::ext::note_events).
@@ -442,15 +443,5 @@ impl ObjectRenderer {
     }
     pub fn debris_states(&self) -> &[DebrisState] {
         &self.debris_states
-    }
-
-    /// Per [`cut_sparks::SPARK_SYSTEMS`], the last `update`'s sparkles.
-    pub fn spark_states(&self) -> &[Vec<cut_sparks::Spark>; 3] {
-        &self.spark_states
-    }
-
-    /// The last `update`'s DebrisPS meshes.
-    pub fn debris_pieces(&self) -> &[cut_sparks::DebrisPiece] {
-        &self.debris_pieces
     }
 }

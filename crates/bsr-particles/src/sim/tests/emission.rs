@@ -19,6 +19,33 @@ fn huge_burst_into_a_small_cap() {
     assert!(s.over_limit.is_none());
 }
 
+/// An Animator raising rateOverTime from 0: a birth where the rate's integral passes each count.
+#[test]
+fn rate_profile_from_zero() {
+    let mut s = Sim::new(
+        &tag(0.0, 0.0, 1000.0, 100.0, 5.0),
+        1,
+        Rc::new(GameStreams::default()),
+    );
+    assert!(!s.emits);
+    // 0 up to 1 s, 10/s from 1.1 s
+    let rates: Vec<f64> = (0..=40).map(|i| if i <= 10 { 0.0 } else { 10.0 }).collect();
+    s.set_rate_profile(0.0, 0.1, &rates);
+    assert!(s.emits);
+    let mut out = Vec::new();
+    s.alive(2.0, &mut out);
+    let mut births: Vec<f64> = out.iter().map(|a| a.birth).collect();
+    births.sort_by(f64::total_cmp);
+    assert_eq!(births.len(), 9, "{births:?}");
+    for (k, b) in births.iter().enumerate() {
+        assert!((b - (1.15 + 0.1 * k as f64)).abs() < 1e-9, "{births:?}");
+    }
+    // past the samples the last rate holds
+    out.clear();
+    s.alive(10.0, &mut out);
+    assert!(out.iter().any(|a| (a.birth - 9.95).abs() < 1e-9));
+}
+
 #[test]
 fn over_the_viewer_limits() {
     // a cap-bound schedule whose 10^6 slots refill every second

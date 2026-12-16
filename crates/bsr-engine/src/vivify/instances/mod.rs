@@ -1,11 +1,16 @@
 use super::*;
 
 mod pools;
+mod spawn;
 mod tracks;
+
+pub use spawn::SpawnFrames;
 
 pub(super) struct Instance {
     pub(super) nodes: Vec<bsr_vivify::pack::Node>,
     pub(super) start: f32,
+    /// An event's spawn frame's deltaTime: its Animators and synced systems run that far ahead.
+    pub(super) lead: Option<f32>,
     /// an AssignObjectPrefab object's transform and MaterialPropertyBlock (below the Animators'
     /// values)
     pub(super) parent: Mat4,
@@ -23,6 +28,14 @@ pub(super) struct Instance {
     pub(super) moving: Vec<bool>,
     pub(super) camera_values: Vec<[Option<f32>; 4]>,
     pub(super) renderer_enabled: Vec<Option<bool>>,
+    pub(super) light_values: Vec<anim::LightValues>,
+}
+
+impl Instance {
+    /// A node's light with the Animators' values.
+    pub(super) fn light(&self, ni: usize, li: usize) -> bsr_vivify::pack::Light {
+        anim::light_with(&self.nodes[ni].lights[li], self.light_values.get(ni))
+    }
 }
 
 type SlotMaterials = HashMap<(usize, usize), Vec<usize>>;
@@ -42,19 +55,27 @@ impl VivifyRenderer {
         let ev = self.show.prefabs[ei].clone();
         self.building_span = (ev.time, ev.destroyed.unwrap_or(f32::INFINITY));
         let ii = self.build_instance_of(device, &ev.asset, ev.time, Some(&ev.transform));
-        match self.vertex_light_reachable() {
-            (false, _) => self.light_tally[0] += 1,
-            (true, false) => self.light_tally[1] += 1,
-            (true, true) => self.light_tally[2] += 1,
-        }
+        let lit = self.vertex_light_reachable();
+        self.light_tally[lit as usize] += 1;
         self.building_span = (f32::NEG_INFINITY, f32::INFINITY);
-        let writes = self.show.animator_writes(ei, anim::PARAM_DT);
-        if !writes.is_empty() {
-            let horizon = ev
-                .destroyed
-                .map_or(bsr_vivify::runtime::animator::MAX_HORIZON, |d| d - ev.time);
-            self.plan_animators(ii, &writes, horizon);
+        debug_assert_eq!(ii, ei, "event instances come first");
+        self.update_spawn_leads(None);
+        if self.instances[ii].lead.is_none() {
+            self.plan_event(ei);
         }
+    }
+
+    /// The SetAnimatorProperty writes on the Animators' clock (the spawn lead ahead of the song).
+    pub(super) fn plan_event(&mut self, ei: usize) {
+        let writes = self.show.animator_writes(ei, anim::PARAM_DT);
+        if writes.is_empty() {
+            return;
+        }
+        let ev = &self.show.prefabs[ei];
+        let horizon = ev
+            .destroyed
+            .map_or(bsr_vivify::runtime::animator::MAX_HORIZON, |d| d - ev.time);
+        self.plan_animators(ei, &writes, horizon);
     }
 
     pub(super) fn build_instance_of(
@@ -68,6 +89,7 @@ impl VivifyRenderer {
             self.instances.push(Instance {
                 nodes: Vec::new(),
                 start,
+                lead: None,
                 parent: Mat4::IDENTITY,
                 mpb: Vec::new(),
                 values: Vec::new(),
@@ -83,6 +105,7 @@ impl VivifyRenderer {
                 moving: Vec::new(),
                 camera_values: Vec::new(),
                 renderer_enabled: Vec::new(),
+                light_values: Vec::new(),
             });
             return self.instances.len() - 1;
         };
@@ -133,6 +156,7 @@ impl VivifyRenderer {
             active: nodes.iter().map(|n| n.active).collect(),
             nodes,
             start,
+            lead: None,
             parent: Mat4::IDENTITY,
             mpb: Vec::new(),
             values: Vec::new(),
@@ -147,6 +171,7 @@ impl VivifyRenderer {
             moving: Vec::new(),
             camera_values: Vec::new(),
             renderer_enabled: Vec::new(),
+            light_values: Vec::new(),
         });
         self.plan_animators(instance, &[], bsr_vivify::runtime::animator::MAX_HORIZON);
         self.register_cameras_and_probes(device, instance);
@@ -318,11 +343,7 @@ impl VivifyRenderer {
             self.pack.tables.materials[mat].queue,
         );
         for (pi, pass) in passes.into_iter().enumerate() {
-            let vl = if pass.variants.is_empty() {
-                (false, false)
-            } else {
-                self.vertex_light_reachable()
-            };
+            let vl = !pass.variants.is_empty() && self.vertex_light_reachable();
             for (program, variant) in self.pass_programs(mat, &pass, vl) {
                 if self.programs.get(program).is_none_or(|p| p.is_none()) {
                     self.log.push(format!(

@@ -1,5 +1,4 @@
-//! web/assets/characteristics/*.svg as alpha masks (OUT_DIR/characteristics.rs), fitted and centred in squares, and the
-//! BeatLeader Replays logo, the cards' icons and BLReplay.svg's arrows as path segments (OUT_DIR/logo.rs).
+//! The characteristics' SVGs as alpha masks, and the logos and icons as path segments, in OUT_DIR.
 
 use std::path::{Path, PathBuf};
 
@@ -8,7 +7,7 @@ use resvg::usvg::{Group, Node, Options, Tree};
 
 const ICON_PX: u32 = 96;
 
-/// beatleader-website public/assets/replays.svg (viewBox 0 0 268.68 253.86): the ring, then the two chevrons.
+/// The Replays logo (viewBox 0 0 268.68 253.86): its ring, then its two chevrons.
 const LOGO_RING: &str =
     "M202.46,53.79a6,6,0,0,1,6,6V194.11a6,6,0,0,1-6,6H68.09a6,6,0,0,1-6-6V59.75a6,6,0,0,1,6-6H202.46m0-13H68.09a19,19,0,0,0-19,19V194.11a19,19,0,0,0,19,19H202.46a19,19,0,0,0,19-19V59.75a19,19,0,0,0-19-19Z";
 const LOGO_CHEVRONS: [&str; 2] = [
@@ -16,8 +15,7 @@ const LOGO_CHEVRONS: [&str; 2] = [
     "M166.82,83.84H165c-2.75,0-5.16,1-5.86,2.42l-18.91,38.5a7,7,0,0,0,0,6.34l18.91,38.5c.7,1.43,3.11,2.42,5.86,2.42h2.81c3.48,0,6.29-1.86,6.29-4.16V88.65C174.1,86,170.84,83.84,166.82,83.84Z",
 ];
 
-/// The cards' icons (beatleader-server docs/preview-v2-kit.js) as (name, viewBox, SVG content); the map icon is the
-/// website's Maps navigation icon.
+/// The cards' icons as (name, viewBox, SVG content).
 const ICON_SHAPES: [(&str, &str, &str); 5] = [
     ("PLAY", "0 0 16 16", r#"<path d="M4 2.2v11.6L13.6 8z"/>"#),
     (
@@ -42,7 +40,7 @@ const ICON_SHAPES: [(&str, &str, &str); 5] = [
     ),
 ];
 
-/// BLReplay.svg's arrows (the new Replays logo, viewBox 0 0 1080 1080).
+/// The BLReplay logo's arrows (viewBox 0 0 1080 1080).
 const BLREPLAY_ARROWS: &str = "M721.13 272.776c12.15 0 22 9.849 22 22v490.448c0 12.151-9.85 22-22 22h-31.663a22 22 0 0 1-19.826-12.464L551.7 549.535a22 22 0 0 1 0-19.07L669.641 285.24a22 22 0 0 1 19.826-12.464zm-262.656 0c12.15 0 22 9.849 22 22v490.448c0 12.151-9.85 22-22 22h-31.663a22 22 0 0 1-19.826-12.464L289.044 549.535a22 22 0 0 1 0-19.07L406.985 285.24a22 22 0 0 1 19.826-12.464z";
 
 fn main() {
@@ -55,7 +53,7 @@ fn main() {
         .map(|entry| entry.path())
         .filter(|path| {
             path.extension()
-                .is_some_and(|x| x.eq_ignore_ascii_case("svg"))
+                .is_some_and(|extension| extension.eq_ignore_ascii_case("svg"))
         })
         .collect();
     files.sort();
@@ -95,7 +93,7 @@ fn shape_segments() -> String {
     let logo = |paths: &[&str]| {
         paths
             .iter()
-            .map(|d| format!(r#"<path d="{d}"/>"#))
+            .map(|data| format!(r#"<path d="{data}"/>"#))
             .collect::<String>()
     };
     let mut code = segments("LOGO_RING", "0 0 268.68 253.86", &logo(&[LOGO_RING]));

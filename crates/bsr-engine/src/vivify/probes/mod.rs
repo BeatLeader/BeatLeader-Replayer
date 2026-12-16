@@ -173,11 +173,13 @@ impl VivifyRenderer {
                 probe: None,
                 force_field: None,
                 colliders: Vec::new(),
+                position_only: false,
             };
             let ii = self.instances.len();
             self.instances.push(Instance {
                 nodes: vec![node],
                 start: 0.0,
+                lead: None,
                 parent: Mat4::IDENTITY,
                 mpb: Vec::new(),
                 values: Vec::new(),
@@ -193,6 +195,7 @@ impl VivifyRenderer {
                 moving: vec![false],
                 camera_values: Vec::new(),
                 renderer_enabled: Vec::new(),
+                light_values: Vec::new(),
             });
             let (passes, queue) = (
                 self.pack.tables.materials[mat].passes.clone(),
@@ -200,10 +203,7 @@ impl VivifyRenderer {
             );
             let mut draws = Vec::new();
             for (pi, pass) in passes.into_iter().enumerate() {
-                let Some((program, _)) = self
-                    .pass_programs(mat, &pass, (false, false))
-                    .into_iter()
-                    .next()
+                let Some((program, _)) = self.pass_programs(mat, &pass, false).into_iter().next()
                 else {
                     continue;
                 };

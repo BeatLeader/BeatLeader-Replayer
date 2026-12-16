@@ -6,7 +6,6 @@ use std::fmt;
 
 use bsr_shell_core::json::Json;
 use bsr_shell_core::number::{js_number, js_round, to_int32};
-use crc::{Crc, CRC_32_ISO_HDLC};
 use miniz_oxide::inflate::stream::{inflate, InflateState};
 use miniz_oxide::{DataFormat, MZError, MZFlush, MZStatus};
 
@@ -41,7 +40,6 @@ const DEFLATED: u8 = 1;
 const FRAME_VALUES: usize = 23;
 const DIFFICULTIES: [&str; 6] = ["", "Easy", "Normal", "Hard", "Expert", "ExpertPlus"];
 const CUSTOM_DATA: &str = "bsor.custom-data/";
-const CRC32: Crc<u32> = Crc::<u32>::new(&CRC_32_ISO_HDLC);
 const INFLATE_CHUNK: usize = 1 << 16;
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -258,7 +256,7 @@ pub fn parse(bytes: &[u8]) -> Result<Tarf, TarfError> {
             }
             other => return Err(TarfError::Codec(other)),
         };
-        if payload.len() != decoded || CRC32.checksum(payload) != checksum {
+        if payload.len() != decoded || crate::zip::crc32_update(0, payload) != checksum {
             return Err(TarfError::Checksum(at));
         }
         if header.is_none() && kind != HEADER {

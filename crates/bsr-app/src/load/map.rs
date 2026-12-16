@@ -180,7 +180,7 @@ impl Loader {
             self.status = "local map".into();
             self.mark("customLevelsSearch");
             self.local_find = Some(LocalFind {
-                rx: crate::local_maps::by_hash::spawn_find(
+                task: crate::local_maps::by_hash::spawn_find(
                     root,
                     sources::normalize_hash(hash),
                     self.hash_cache.clone(),
@@ -257,7 +257,7 @@ impl Loader {
                 self.local_retried = true;
                 self.mark("customLevelsRetry");
                 self.local_retry = Some(LocalRetry {
-                    rx: crate::local_maps::by_hash::spawn_find(root, id, self.hash_cache.clone()),
+                    task: crate::local_maps::by_hash::spawn_find(root, id, self.hash_cache.clone()),
                     failure,
                 });
             }

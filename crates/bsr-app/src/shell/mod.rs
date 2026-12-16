@@ -175,13 +175,18 @@ pub(crate) fn run_window(launch: Launch) -> Result<(), String> {
     event_loop.set_control_flow(winit::event_loop::ControlFlow::Poll);
     platform::install_launch_handlers();
     let mut shell = Shell::new(launch);
-    event_loop.run_app(&mut shell).map_err(|e| e.to_string())?;
-    platform::event_loop_ended();
-    if let Some(error) = shell.error.take() {
-        return Err(error);
+    let ran = event_loop.run_app(&mut shell).map_err(|e| e.to_string());
+    if ran.is_ok() {
+        platform::event_loop_ended();
     }
+    let error = ran.err().or_else(|| shell.error.take());
     if let Some(app) = &mut shell.app {
-        report::finish(app, &shell.launch);
+        if error.is_none() {
+            report::finish(app, &shell.launch);
+        } else {
+            app.audio.finish();
+        }
+        app.net.finish();
     }
-    Ok(())
+    error.map_or(Ok(()), Err)
 }

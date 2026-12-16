@@ -3,10 +3,11 @@
 //! ({<root path, lower case>: {folderHashes, hashFolders}}).
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver};
 
 use bsr_shell_core::json::Json;
 use bsr_shell_library::customlevels::{normalize_replay_hash, search_order, step, HashCache, Step};
+
+use crate::background::Task;
 
 #[derive(Clone, Debug, Default)]
 pub struct Found {
@@ -19,14 +20,8 @@ pub struct Found {
 }
 
 /// `cache_file` None: in memory only (--no-save).
-pub fn spawn_find(root: PathBuf, hash: String, cache_file: Option<PathBuf>) -> Receiver<Found> {
-    let (tx, rx) = channel();
-    let _ = std::thread::Builder::new()
-        .name("customlevels".into())
-        .spawn(move || {
-            let _ = tx.send(find(&root, &hash, cache_file.as_deref()));
-        });
-    rx
+pub(crate) fn spawn_find(root: PathBuf, hash: String, cache_file: Option<PathBuf>) -> Task<Found> {
+    Task::spawn(move || find(&root, &hash, cache_file.as_deref()))
 }
 
 fn cache_key(root: &Path) -> String {

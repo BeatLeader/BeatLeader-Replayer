@@ -1,8 +1,6 @@
 use super::*;
 
-// UnityPlayer.dll (1.44.0 / 1.44.1, PDB 1F32F94F58E7402798BD72478D615C40 1) run under an emulator: CalculateObliqueMatrix
-// on SetPerspective's matrix ([p00, p11, near, far, plane, its row 2, the reversed-Z D3D device z row]) and
-// InvertMatrix4x4_Full ([16 in, 16 out], column-major).
+// UnityPlayer.dll 1.44's CalculateObliqueMatrix and InvertMatrix4x4_Full results, as f32 bits.
 
 const OBLIQUE: [[u32; 16]; 16] = [
     [

@@ -15,10 +15,9 @@ fn fixture() -> Json {
     .unwrap()
 }
 
-/// shared/data.json's environment packs (the app embeds the same file).
+/// The app's environment packs (shared/data.json).
 fn known_pack(p: &str) -> bool {
-    static DATA: &str = include_str!("../../../../../shared/data.json");
-    DATA.contains(&format!("\"{p}\": \""))
+    crate::data::Data::new(None, Default::default()).has_pack(p)
 }
 
 /// A load as query.js loadOf returns it.

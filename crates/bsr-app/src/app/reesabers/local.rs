@@ -1,6 +1,4 @@
-//! Local presets: a .reesaber or .json file picked on this device, or one a URL serves, in the viewer's own setup
-//! only. Their records are kept in state.json, a file's bytes beside the settings (reesabers-local/<n>.bin); a URL's
-//! preset is fetched again. Nothing is kept with --no-save.
+//! Local presets: records in state.json, a file's bytes in reesabers-local/<n>.bin, a URL's fetched again.
 
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -26,16 +24,6 @@ fn file_name(path: &Path) -> String {
     path.file_name()
         .map(|n| n.to_string_lossy().into_owned())
         .unwrap_or_default()
-}
-
-/// A record's file link (a URL preset's).
-fn link_of(record: &Json) -> Option<&str> {
-    record
-        .get("files")?
-        .as_array()?
-        .first()?
-        .get("link")?
-        .as_str()
 }
 
 fn failure_of(failure: &crate::net::Failure) -> UrlFailure<'_> {
@@ -173,7 +161,7 @@ impl App {
         }
         self.reesabers_local_say(added.message, false);
         self.reesabers.local_added += 1;
-        let kept = match link_of(&record) {
+        let kept = match rs::local_link(&record) {
             Some(_) => Ok(()),
             None => self.reesabers_keep_local_bytes(id, bytes),
         };
@@ -251,7 +239,7 @@ impl App {
     pub(super) fn reesabers_local_file_reply(&mut self, id: f64, reply: &Reply) {
         let r = &mut self.reesabers;
         let record = r.records.iter().find(|(k, _)| *k == id).map(|(_, x)| x);
-        let link = record.and_then(link_of).map(str::to_owned);
+        let link = record.and_then(rs::local_link).map(str::to_owned);
         let result = match (&reply.result, &link) {
             (Ok(bytes), Some(url)) if bytes.len() > rs::MAX_LOCAL_BYTES => {
                 Err(rs::local_url_error(url, UrlFailure::TooBig))

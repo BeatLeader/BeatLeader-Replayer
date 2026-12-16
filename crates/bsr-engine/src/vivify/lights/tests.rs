@@ -74,18 +74,34 @@ fn trilight_probe() {
     }
 }
 
+/// ShadeSH9 of the shader constants.
+fn shade_sh9(sh: &[[f32; 4]; 7], n: Vec3, ch: usize) -> f32 {
+    let (a, b) = (sh[ch], sh[3 + ch]);
+    a[0] * n.x
+        + a[1] * n.y
+        + a[2] * n.z
+        + a[3]
+        + b[0] * n.x * n.y
+        + b[1] * n.y * n.z
+        + b[2] * n.z * n.z
+        + b[3] * n.x * n.z
+        + sh[6][ch] * (n.x * n.x - n.y * n.y)
+}
+
 #[test]
-fn light_spans_cover() {
-    let inf = f32::INFINITY;
-    assert!(spans_cover(&[(0.0, 10.0), (10.0, inf)], 2.0, 30.0));
-    assert!(spans_cover(&[(0.0, 5.0), (4.0, 12.0)], 1.0, 12.0));
-    assert!(!spans_cover(&[(0.0, 5.0), (6.0, 12.0)], 1.0, 12.0));
-    assert!(!spans_cover(&[(3.0, inf)], 2.0, 30.0));
-    assert!(spans_cover(&[(-0.5, inf)], 0.0, inf));
-    assert!(!spans_cover(
-        &[(f32::NEG_INFINITY, inf)],
-        f32::NEG_INFINITY,
-        inf
-    ));
-    assert!(!spans_cover(&[], 0.0, 1.0));
+fn sh_light_in_its_direction() {
+    for d in [
+        Vec3::Y,
+        Vec3::NEG_Z,
+        Vec3::new(0.48, 0.6, 0.64),
+        Vec3::new(-0.36, -0.48, 0.8),
+    ] {
+        let mut sh = [[0.0; 4]; 7];
+        per_object::add_sh(&mut sh, d, [0.5, 1.0, 2.0, 1.0]);
+        for (ch, c) in [0.5f32, 1.0, 2.0].into_iter().enumerate() {
+            let v = shade_sh9(&sh, d, ch);
+            assert!((v - c).abs() < 1e-5, "{d:?} {ch}: {v}");
+        }
+        assert!(shade_sh9(&sh, -d, 1) < 0.1);
+    }
 }

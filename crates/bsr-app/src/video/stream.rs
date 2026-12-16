@@ -2,7 +2,7 @@ use std::sync::mpsc::{Receiver, SyncSender};
 use std::time::Instant;
 
 use super::container::mp4::FragmentIndex;
-use super::decode::{send_frame, Command, Event, Fragments, Segment};
+use super::decode::{next_seek, send_frame, Event, Fragments, Seek, Segment};
 use super::STATS;
 use crate::net::Stream;
 
@@ -24,7 +24,7 @@ struct RangeRequest {
 pub(crate) fn decode_stream<F: Fragments>(
     downloads: Receiver<Stream>,
     opener: Option<crate::net::Opener>,
-    commands: Receiver<Command>,
+    commands: Receiver<Seek>,
     events: &SyncSender<Event>,
     decoder: &mut F,
 ) {
@@ -112,7 +112,7 @@ pub(crate) fn decode_stream<F: Fragments>(
         }
         if index.progressive {
             if !done {
-                if let Ok(Command::Stop) = commands.try_recv() {
+                if next_seek(&commands).is_err() {
                     return;
                 }
                 continue;
@@ -120,26 +120,28 @@ pub(crate) fn decode_stream<F: Fragments>(
             decoder.whole(std::mem::take(&mut buffer), commands, events);
             return;
         }
-        // the commands: a stop, the latest seek
-        let mut command = if ended && current.is_none() && done {
-            commands.recv().ok().or(Some(Command::Stop))
+        // the seeks
+        let queued = if ended && current.is_none() && done {
+            commands.recv().map(Some).map_err(|_| ())
         } else {
-            commands.try_recv().ok()
+            next_seek(&commands)
         };
-        while let Some(next) = command {
-            match next {
-                Command::Stop => return,
-                Command::Seek {
-                    time,
-                    generation: seek_generation,
-                } => {
-                    generation = seek_generation;
-                    target = Some(time);
-                    current = None;
-                    ended = false;
-                }
-            }
-            command = commands.try_recv().ok();
+        let Ok(mut seek) = queued else {
+            return;
+        };
+        while let Some(Seek {
+            time,
+            generation: seek_generation,
+        }) = seek
+        {
+            generation = seek_generation;
+            target = Some(time);
+            current = None;
+            ended = false;
+            let Ok(next) = next_seek(&commands) else {
+                return;
+            };
+            seek = next;
         }
         if let (Some(t), Some(opener)) = (target, opener.as_ref()) {
             let have = index.fragments.iter().any(|f| t < f.end)
@@ -284,8 +286,8 @@ pub(crate) fn decode_stream<F: Fragments>(
             Ok(Some(mut frame)) => {
                 frame.ts += start;
                 match send_frame(events, &commands, Event::Frame { generation, frame }) {
-                    Err(()) | Ok(Some(Command::Stop)) => return,
-                    Ok(Some(Command::Seek {
+                    Err(()) => return,
+                    Ok(Some(Seek {
                         time,
                         generation: seek_generation,
                     })) => {

@@ -1,17 +1,10 @@
-use bsr_shell_core::json::{Json, Object};
+use bsr_shell_core::json::Json;
 use bsr_shell_reesabers::{self as reesabers, Source, UrlFailure};
 use wasm_bindgen::prelude::*;
 
 use crate::links::{link_of, records_of};
+use crate::setup::added_json;
 use crate::{object, parse, setup};
-
-fn added_json(added: &reesabers::Added) -> Object {
-    object([
-        ("setup", added.setup.to_json()),
-        ("showMine", Json::Bool(added.show_mine)),
-        ("message", Json::str(&added.message)),
-    ])
-}
 
 /// JSON {record} or {error}: a picked file's or a URL's bytes as a local preset.
 #[wasm_bindgen]
@@ -101,32 +94,4 @@ pub fn local_notice(setup_document: &str, records: &str) -> Option<String> {
 #[wasm_bindgen]
 pub fn local_ids(setup_document: &str) -> Vec<f64> {
     setup(setup_document).local_ids()
-}
-
-/// JSON {setup} or {} (no other hand, or it's empty).
-#[wasm_bindgen]
-pub fn copy_other_hand(setup_document: &str, key: &str) -> String {
-    Json::Obj(
-        reesabers::copy_other_hand(&setup(setup_document), key)
-            .map_or_else(Object::new, |next| object([("setup", next.to_json())])),
-    )
-    .stringify()
-}
-
-/// JSON {label, title, question, enabled} or null.
-#[wasm_bindgen]
-pub fn copy_hand(setup_document: &str, key: &str) -> String {
-    reesabers::copy_hand(&setup(setup_document), key)
-        .map_or(Json::Null, |copy| {
-            Json::Obj(object([
-                ("label", Json::str(&copy.label)),
-                ("title", Json::str(&copy.title)),
-                (
-                    "question",
-                    copy.question.as_deref().map_or(Json::Null, Json::str),
-                ),
-                ("enabled", Json::Bool(copy.enabled)),
-            ]))
-        })
-        .stringify()
 }

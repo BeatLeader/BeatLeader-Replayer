@@ -14,6 +14,7 @@ use super::{renderer_enabled_own, Override, VivifyRenderer};
 mod pose;
 
 use pose::{apply_clip, apply_human, blend, Pose};
+pub(super) use pose::{light_with, LightValues};
 
 /// SetAnimatorProperty's coroutine writes once per frame.
 pub(super) const PARAM_DT: f32 = 1.0 / 90.0;
@@ -25,7 +26,7 @@ impl VivifyRenderer {
         writes: &[bsr_game::vivify::AnimatorWrites],
         horizon: f32,
     ) {
-        let start = self.instances[ii].start;
+        let start = self.instances[ii].start - self.instances[ii].lead.unwrap_or(0.0);
         let inputs: Vec<ParamInput> = writes
             .iter()
             .map(|w| ParamInput {
@@ -82,8 +83,9 @@ impl VivifyRenderer {
     }
 
     /// Unity applies these Animator ParticleSystem curves: rateOverTime as an emission gate (on
-    /// from half the own rate), simulationSpeed (written after the sync controllers' Update: it
-    /// wins) and ForceModule x / y / z.
+    /// from half the own rate) while it stays within the own rate, else as the rate itself,
+    /// simulationSpeed (written after the sync controllers' Update: it wins) and ForceModule x / y /
+    /// z.
     fn particle_gates(&mut self, ii: usize, horizon: f32) {
         const RATE: &str = "EmissionModule.rateOverTime.scalar";
         const SPEED: &str = "simulationSpeed";
@@ -99,6 +101,7 @@ impl VivifyRenderer {
         let mut gates: Vec<(u32, Vec<(f64, bool)>)> = Vec::new();
         let mut speeds: Vec<(u32, Vec<f64>)> = Vec::new();
         let mut forces: Vec<(u32, usize, Vec<f64>)> = Vec::new();
+        let mut rates: Vec<(u32, Vec<f64>)> = Vec::new();
         let tables = &self.pack.tables;
         for (ai, (_, ci, paths)) in inst.animators.iter().enumerate() {
             let (Some(ctrl), Some(Some(plan))) =
@@ -140,9 +143,6 @@ impl VivifyRenderer {
                             .and_then(|t| t["simulationSpeed"].as_f64())
                             .unwrap_or(1.0),
                     };
-                    if prop == RATE && base <= 0.0 {
-                        continue;
-                    }
                     // built before the renderer's clip_keys
                     let keys: HashMap<usize, Vec<f32>> = ctrl
                         .layers
@@ -170,6 +170,14 @@ impl VivifyRenderer {
                         forces.push((node, a, values));
                         continue;
                     }
+                    // a gate can only switch the own rate on and off
+                    let peak = values.iter().copied().fold(0.0, f64::max);
+                    if base <= 0.0 || peak > base * (1.0 + 1e-6) {
+                        if peak > 0.0 {
+                            rates.push((node, values));
+                        }
+                        continue;
+                    }
                     let mut on = true;
                     let mut events = Vec::new();
                     for (s, v) in values.iter().enumerate() {
@@ -185,7 +193,7 @@ impl VivifyRenderer {
                 }
             }
         }
-        if gates.is_empty() && speeds.is_empty() && forces.is_empty() {
+        if gates.is_empty() && speeds.is_empty() && forces.is_empty() && rates.is_empty() {
             return;
         }
         let mut force_nodes: Vec<(u32, Vec<[f64; 3]>)> = Vec::new();
@@ -219,6 +227,9 @@ impl VivifyRenderer {
         for (node, events) in gates {
             scene.set_emission_gate_local(node, &events);
         }
+        for (node, values) in rates {
+            scene.set_rate_profile_local(node, 1.0 / 30.0, &values);
+        }
         for (node, values) in speeds {
             scene.set_speed_profile(node, 1.0 / 60.0, &values);
         }
@@ -250,8 +261,9 @@ impl VivifyRenderer {
             human_set: false,
             camera_values: vec![[None; 4]; n],
             renderer_enabled: vec![None; n],
+            light_values: vec![Default::default(); n],
         };
-        let elapsed = t - inst.start;
+        let elapsed = t - inst.start + inst.lead.unwrap_or(0.0);
         for (ai, (anode, ci, paths)) in inst.animators.iter().enumerate() {
             let Some(ctrl) = self.pack.tables.controllers.get(*ci) else {
                 continue;
@@ -332,7 +344,11 @@ impl VivifyRenderer {
                 Some(pi) => (world[pi] * m, active[pi] && pose.active[i]),
                 None => (parent * m, pose.active[i]),
             };
-            world[i] = w;
+            world[i] = if n.position_only {
+                glam::Mat4::from_translation(w.w_axis.truncate())
+            } else {
+                w
+            };
             active[i] = a;
         }
     }
@@ -433,6 +449,7 @@ impl VivifyRenderer {
             inst.slots = pose.slots;
             inst.camera_values = pose.camera_values;
             inst.renderer_enabled = pose.renderer_enabled;
+            inst.light_values = pose.light_values;
         }
     }
 }

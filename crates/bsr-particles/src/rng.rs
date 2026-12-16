@@ -124,14 +124,19 @@ pub fn uniform(w: u32) -> f64 {
     (w & 0x7f_ffff) as f64 / 8_388_607.0
 }
 
-/// GenerateRandom(randomSeed + c): output n of a fresh RandN.
-pub fn generate_random(rs: u32, c: u32, n: u32) -> f64 {
-    let mut s = init_state(rs.wrapping_add(c));
+/// Output n of a fresh RandN.
+pub(crate) fn random_word(seed: u32, n: u32) -> u32 {
+    let mut s = init_state(seed);
     let mut w = 0;
     for _ in 0..=n {
         w = xorshift(&mut s);
     }
-    uniform(w)
+    w
+}
+
+/// GenerateRandom(randomSeed + c).
+pub fn generate_random(rs: u32, c: u32, n: u32) -> f64 {
+    uniform(random_word(rs.wrapping_add(c), n))
 }
 
 struct LaneStream {

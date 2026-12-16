@@ -63,13 +63,13 @@ struct Rig {
     env: Option<String>,
 }
 
-impl Drop for Rig {
-    fn drop(&mut self) {
+impl Rig {
+    /// The device destroyed at once, not left to its deferred release: with many players in one process a later
+    /// device creation crashed (D3D12).
+    fn close(self) {
         self.p.gpu().device.destroy();
     }
-}
 
-impl Rig {
     fn new(objects: &[u8]) -> Option<Rig> {
         let gpu =
             pollster::block_on(bsr_engine::Gpu::new(bsr_engine::gpu::instance(), None)).ok()?;
@@ -319,6 +319,7 @@ fn staged_loads_of_other_maps_equal_fresh_loads() {
     }
     assert!(a.p.stage_commit().expect("commit").is_none());
     let Some((mut playing, _)) = fresh(&objects, &zip0, &bsor0, &PLAYING) else {
+        a.close();
         return;
     };
     let mut tp = PLAYING.times[1];
@@ -442,9 +443,14 @@ fn staged_loads_of_other_maps_equal_fresh_loads() {
         );
         a.env(&sa);
         let Some((mut b, sb)) = fresh(&objects, &zip, &bsor, l) else {
+            a.close();
+            playing.close();
             return;
         };
         let Some((mut c, _)) = fresh(&objects, &zip, &bsor, l) else {
+            a.close();
+            playing.close();
+            b.close();
             return;
         };
         if sa != sb {
@@ -476,6 +482,7 @@ fn staged_loads_of_other_maps_equal_fresh_loads() {
                 bad.push(format!("{what} at {t}: {n} channel values differ (max {max}); two fresh players {n0} (max {max0})"));
             }
         }
+        c.close();
         eprintln!("{what}: {}", lines.join("; "));
         let errors = b.errors.lock().unwrap();
         assert!(
@@ -485,7 +492,7 @@ fn staged_loads_of_other_maps_equal_fresh_loads() {
             errors[0]
         );
         drop(errors);
-        playing = b;
+        std::mem::replace(&mut playing, b).close();
         tp = l.times[0];
     }
     let errors = a.errors.lock().unwrap();
@@ -496,6 +503,8 @@ fn staged_loads_of_other_maps_equal_fresh_loads() {
         errors[0]
     );
     drop(errors);
+    a.close();
+    playing.close();
     assert!(
         bad.is_empty(),
         "{} differences:\n{}",

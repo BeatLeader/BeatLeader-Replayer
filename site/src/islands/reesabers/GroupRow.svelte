@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "#lib/Icon.svelte";
+  import { isLocalId } from "../../app/reesabers/ids.ts";
   import type { Group } from "../../app/reesabers/types.ts";
   import type { ReeSabers } from "../../app/reesabers/reesabers.svelte.ts";
   import GroupSettings from "./GroupSettings.svelte";
@@ -20,7 +21,7 @@
   );
   const id = $derived(`${listKey}:${index}`);
   const open = $derived(ree.openGroup === id);
-  const local = $derived(group.presetId < 0);
+  const local = $derived(isLocalId(group.presetId));
   const sub = $derived(
     local && !preset
       ? "Not on this device any more"

@@ -6,9 +6,11 @@ version.workspace = true
 license.workspace = true
 
 [dependencies]
+# the binary's command line (MIT OR Apache-2.0)
+clap = { version = "4.5", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 flate2 = "1.1"
 bsr-pack = { path = "../bsr-pack" }
-serde_json = "1.0"
+serde_json.workspace = true
 glam = { workspace = true }
 image = { workspace = true, features = ["jpeg"] }
 

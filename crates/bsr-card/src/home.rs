@@ -1,19 +1,20 @@
-//! The web player's own card (beatleader-server docs/home-preview-v2.html), for links without a replay: the BLReplay
-//! logo where a replay has the avatar, the name and a tagline beside it, what it plays along the bottom, an environment
-//! shot behind.
+//! The player's own card: the BLReplay logo with the name and a tagline, what it plays along the bottom.
 
 use serde::Deserialize;
 use tiny_skia::{
-    Color, FillRule, GradientStop, LinearGradient, Mask, Paint, Path, Pixmap, Point, Rect,
-    SpreadMode, Transform,
+    Color, FillRule, GradientStop, LinearGradient, Mask, Paint, Path, Pixmap, Point, SpreadMode,
+    Transform,
 };
 
+use crate::colors::{DEFAULT_LEFT_COLOR, DEFAULT_RIGHT_COLOR};
 use crate::fonts::{Family, FontSet};
-use crate::layout::{self as l, Area, Colors, View};
-use crate::paint::{self, baseline_px, Chip, ChipFill, ChipIcon, ChipStyle, Tab, TabIcon, Text};
+use crate::layout::{self, Area, Colors, View};
+use crate::paint::{
+    self, baseline_px, Chip, ChipFill, ChipIcon, ChipRows, ChipStyle, Tab, TabIcon, Text,
+};
+use crate::preview::Images;
 use crate::raster::{self, to_byte, Bilinear};
-use crate::render::{draw_body, Images};
-use crate::score::{DEFAULT_LEFT_COLOR, DEFAULT_RIGHT_COLOR};
+use crate::render::draw_body;
 use crate::shapes::{self, Icon};
 use crate::text::{self, Line};
 
@@ -22,13 +23,13 @@ use crate::text::{self, Line};
 pub struct HomeCard {
     /// One of the start page's environment shots.
     #[serde(default)]
-    pub cover: Option<String>,
+    cover: Option<String>,
 }
 
-const TAB: &str = "BeatLeader";
+const TAB_LABEL: &str = "BeatLeader";
 
-/// BLReplay.svg's 1080 unit box: the page scales it so the ring's outer edge lands where the old logo's ring was in a
-/// 132 px mark centred at (137.5, 120).
+/// BLReplay.svg's 1080 unit box, scaled so that the ring's outer edge lands where the old logo's ring was in a 132 px
+/// mark centred at (137.5, 120).
 const MARK_UNIT: f32 = 172.37 / 953.35 * 132.0 / 182.0;
 const MARK_LEFT: f32 = 137.5 - 66.0 + (135.275 - 540.0 * 172.37 / 953.35 - 44.0) * 132.0 / 182.0;
 const MARK_TOP: f32 = 120.0 - 66.0 + (126.95 - 540.0 * 172.37 / 953.35 - 36.0) * 132.0 / 182.0;
@@ -39,7 +40,7 @@ const RING_STOPS: [(f32, [u8; 3]); 3] = [
     (0.5, [0xCB, 0x2A, 0xC8]),
     (1.0, [0x8B, 0x2A, 0xFF]),
 ];
-/// Two chained drop-shadow() filters: (y, blur, alpha), the second cast by the logo and the first; drawn at half the
+/// Two chained shadows: (y, blur, alpha), the second cast by the logo and the first; drawn at half the
 /// card's resolution.
 const MARK_SHADOWS: [(f32, f32, f32); 2] = [(1.0, 2.0, 0.7 * 0.6), (5.0, 8.0, 0.7)];
 const SHADOW_DIVISOR: f32 = 2.0;
@@ -54,8 +55,8 @@ const HERO_GAP: f32 = 4.0;
 const TITLE: &str = "Replayer";
 const TITLE_SIZES: (f32, f32) = (66.0, 40.0);
 const TAGLINE: &str = "Watch Beat Saber replays, maps and live streams in your browser";
-const TAGLINE_TEXT: f32 = 12.5;
-const TAGLINE_LINE: f32 = 1.3;
+const TAGLINE_TEXT_SIZE: f32 = 12.5;
+const TAGLINE_LINE_HEIGHT: f32 = 1.3;
 const TAGLINE_OPACITY: f32 = 0.85;
 
 const FEATURES: Area = Area {
@@ -69,7 +70,7 @@ const FEATURE: ChipStyle = ChipStyle {
     height: 26.0,
     pad: 11.0,
     radius: 8.0,
-    text: 12.5,
+    text_size: 12.5,
     gap: 6.0,
     icon: 12.0,
 };
@@ -81,14 +82,14 @@ const FEATURE_LIST: [(Icon, &str); 4] = [
 ];
 
 impl HomeCard {
-    pub fn image_urls(&self) -> Vec<&str> {
+    pub(crate) fn image_urls(&self) -> Vec<&str> {
         self.cover.as_deref().into_iter().collect()
     }
 
-    pub fn texts(&self) -> Vec<(String, Family)> {
+    pub(crate) fn texts(&self) -> Vec<(String, Family)> {
         let features = FEATURE_LIST.map(|(_, label)| label).join(" ");
         vec![
-            (TAB.to_owned(), Family::Tab),
+            (TAB_LABEL.to_owned(), Family::Tab),
             (TITLE.to_owned(), Family::Numbers),
             (TAGLINE.to_owned(), Family::Bold),
             (features, Family::Text),
@@ -96,13 +97,13 @@ impl HomeCard {
     }
 
     pub(crate) fn draw(&self, canvas: &mut Pixmap, view: &View, fonts: &FontSet, images: &Images) {
-        let tab = Tab::new(fonts, TabIcon::None, TAB, false);
+        let tab = Tab::new(fonts, TabIcon::None, TAB_LABEL, false);
         draw_body(
             canvas,
             view,
             fonts,
             images.get(self.cover.as_deref()),
-            &Colors::kit((DEFAULT_LEFT_COLOR, DEFAULT_RIGHT_COLOR)),
+            &Colors::sabers((DEFAULT_LEFT_COLOR, DEFAULT_RIGHT_COLOR)),
             &tab,
             None,
         );
@@ -121,17 +122,12 @@ impl HomeCard {
                 )
             })
             .collect();
-        paint::draw_chip_rows(
+        ChipRows::new(&chips, FEATURES.width, FEATURES_GAP).draw(
             canvas,
             view,
             fonts,
-            &chips,
-            (
-                FEATURES.left,
-                FEATURES.top + (FEATURES.height - FEATURE.height) / 2.0,
-                FEATURES.width,
-            ),
-            FEATURES_GAP,
+            FEATURES.left,
+            FEATURES.top + (FEATURES.height - FEATURE.height) / 2.0,
         );
     }
 }
@@ -154,7 +150,9 @@ fn draw_mark(canvas: &mut Pixmap, view: &View) {
     drop_shadows(canvas, view, &[&ring, &arrows]);
     let stops = RING_STOPS
         .iter()
-        .map(|&(at, [r, g, b])| GradientStop::new(at, Color::from_rgba8(r, g, b, 255)))
+        .map(|&(at, [red, green, blue])| {
+            GradientStop::new(at, Color::from_rgba8(red, green, blue, 255))
+        })
         .collect();
     let [start, end] = RING_GRADIENT.map(|(x, y)| Point::from_xy(x, y));
     if let Some(shader) = LinearGradient::new(start, end, stops, SpreadMode::Pad, transform) {
@@ -176,15 +174,7 @@ fn draw_mark(canvas: &mut Pixmap, view: &View) {
 
 /// MARK_SHADOWS under `shapes` (device px) on the opaque canvas.
 fn drop_shadows(canvas: &mut Pixmap, view: &View, shapes: &[&Path]) {
-    let Some(bounds) = shapes.iter().map(|path| path.bounds()).reduce(|a, b| {
-        Rect::from_ltrb(
-            a.left().min(b.left()),
-            a.top().min(b.top()),
-            a.right().max(b.right()),
-            a.bottom().max(b.bottom()),
-        )
-        .unwrap_or(a)
-    }) else {
+    let Some(bounds) = paint::bounds_of(shapes.iter().copied()) else {
         return;
     };
     let margin = MARK_SHADOWS
@@ -213,7 +203,7 @@ fn drop_shadows(canvas: &mut Pixmap, view: &View, shapes: &[&Path]) {
     let mut keep = vec![1.0f32; cast.len()];
     for &(y, blur, alpha) in &MARK_SHADOWS {
         let mut soft: Vec<u8> = cast.iter().map(|&a| to_byte(a * 255.0)).collect();
-        // drop-shadow()'s blur length is the deviation itself (box and text shadows take half)
+        // `blur` is the deviation itself here (box and text shadows take half)
         raster::blur(&mut soft, width, 1, view.px(blur) / SHADOW_DIVISOR);
         let shadow = shifted(&soft, width, view.px(y) / SHADOW_DIVISOR, alpha);
         for ((cast, keep), &shadow) in cast.iter_mut().zip(&mut keep).zip(&shadow) {
@@ -268,13 +258,13 @@ fn draw_hero(canvas: &mut Pixmap, view: &View, fonts: &FontSet) {
     let shaped = fonts.shape(TITLE, Family::Numbers);
     let (size, _) = text::fit_size(shaped.width, HERO.width, TITLE_SIZES);
     let title = Line { shaped, size };
-    let tagline = text::clamped(fonts, TAGLINE, Family::Bold, TAGLINE_TEXT, HERO.width).lines;
-    let line = TAGLINE_LINE * TAGLINE_TEXT;
+    let tagline = text::clamped(fonts, TAGLINE, Family::Bold, TAGLINE_TEXT_SIZE, HERO.width).lines;
+    let line = TAGLINE_LINE_HEIGHT * TAGLINE_TEXT_SIZE;
     let total = size + HERO_GAP + line * tagline.len() as f32;
     let top = HERO.top + (HERO.height - total) / 2.0;
     let center = HERO.center_x();
 
-    let mut text = Text::new(fonts, view, &l::TEXT_SHADOWS);
+    let mut text = Text::new(fonts, view, &layout::TEXT_SHADOWS);
     text.push(
         &title,
         center - title.width() / 2.0,
@@ -285,19 +275,27 @@ fn draw_hero(canvas: &mut Pixmap, view: &View, fonts: &FontSet) {
             size,
             top,
             size,
-            l::NUMBER_NUDGE_EM,
+            layout::NUMBER_NUDGE_EM,
         ),
         1.0,
     );
     text.draw(canvas);
-    // Chrome paints each line's shadows just before the line.
+    // each line's shadows just before the line
     for (i, row) in tagline.iter().enumerate() {
-        let mut text = Text::new(fonts, view, &l::TEXT_SHADOWS);
+        let mut text = Text::new(fonts, view, &layout::TEXT_SHADOWS);
         let row_top = top + size + HERO_GAP + i as f32 * line;
         text.push(
             row,
             center - row.width() / 2.0,
-            baseline_px(fonts, view, Family::Bold, TAGLINE_TEXT, row_top, line, 0.0),
+            baseline_px(
+                fonts,
+                view,
+                Family::Bold,
+                TAGLINE_TEXT_SIZE,
+                row_top,
+                line,
+                0.0,
+            ),
             TAGLINE_OPACITY,
         );
         text.draw(canvas);

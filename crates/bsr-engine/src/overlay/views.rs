@@ -57,7 +57,7 @@ impl Overlay {
     }
 
     /// As [`Overlay::encode_hud`].
-    pub fn encode_mirror_hud<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+    pub(crate) fn encode_mirror_hud<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
         let (true, true, Some(gpu)) = (self.active, self.mirror, &self.gpu) else {
             return;
         };

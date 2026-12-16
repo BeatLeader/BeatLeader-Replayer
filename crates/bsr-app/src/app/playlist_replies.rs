@@ -1,6 +1,5 @@
 //! BeatLeader's playlist answers: a playlist, its /replays and /scores entries, a map's boards.
 
-use bsr_shell_core::json::Json;
 use bsr_shell_library::playlist::picker::ReplayRef;
 use bsr_shell_library::playlist::ReplayType;
 use serde::{Deserialize, Deserializer};
@@ -31,11 +30,6 @@ fn non_null_text<'de, D: Deserializer<'de>>(d: D) -> Result<Option<String>, D::E
 
 fn integer<'de, D: Deserializer<'de>>(d: D) -> Result<i64, D::Error> {
     Ok(Value::deserialize(d)?.as_i64().unwrap_or(0))
-}
-
-/// The page's JSON values, as the shell's code reads them.
-pub(super) fn shell_json(value: &Value) -> Json {
-    bsr_shell_core::json::parse(&value.to_string()).unwrap_or(Json::Null)
 }
 
 #[derive(Clone, Default, Deserialize)]

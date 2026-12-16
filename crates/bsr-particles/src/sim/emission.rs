@@ -25,7 +25,107 @@ impl Ord for OrdF64 {
     }
 }
 
+/// An Animator-driven rateOverTime: the rate's integral from `origin`, every `step` seconds (the
+/// last rate holds past the end).
+#[derive(Clone)]
+pub(super) struct RateProfile {
+    origin: f64,
+    step: f64,
+    prefix: Vec<f64>,
+}
+
+impl RateProfile {
+    fn count(&self, t: f64) -> f64 {
+        let x = (t - self.origin) / self.step;
+        if !(x > 0.0) {
+            return 0.0;
+        }
+        let n = self.prefix.len() - 1;
+        let j = x.floor() as usize;
+        if j >= n {
+            let last = if n > 0 {
+                self.prefix[n] - self.prefix[n - 1]
+            } else {
+                0.0
+            };
+            return self.prefix[n] + last * (x - n as f64);
+        }
+        self.prefix[j] + (self.prefix[j + 1] - self.prefix[j]) * (x - j as f64)
+    }
+
+    /// The first time the integral reaches `c`.
+    fn time_of(&self, c: f64) -> f64 {
+        if c <= 0.0 {
+            return self.origin;
+        }
+        let n = self.prefix.len() - 1;
+        if c > self.prefix[n] {
+            let last = if n > 0 {
+                self.prefix[n] - self.prefix[n - 1]
+            } else {
+                0.0
+            };
+            if last <= 0.0 {
+                return f64::INFINITY;
+            }
+            return self.origin + (n as f64 + (c - self.prefix[n]) / last) * self.step;
+        }
+        let j = self.prefix.partition_point(|&p| p < c).max(1);
+        let (p0, p1) = (self.prefix[j - 1], self.prefix[j]);
+        let f = if p1 > p0 { (c - p0) / (p1 - p0) } else { 1.0 };
+        self.origin + ((j - 1) as f64 + f) * self.step
+    }
+}
+
 impl Sim {
+    /// `rates[i]` at `origin + i * step`, in place of the constant rate.
+    pub fn set_rate_profile(&mut self, origin: f64, step: f64, rates: &[f64]) {
+        if rates.is_empty() || !(step > 0.0) {
+            return;
+        }
+        let mut prefix = Vec::with_capacity(rates.len());
+        let mut integral = 0.0;
+        for (i, &r) in rates.iter().enumerate() {
+            if i > 0 {
+                integral += 0.5 * (rates[i - 1].max(0.0) + r.max(0.0)) * step;
+            }
+            prefix.push(integral);
+        }
+        if self.gate.is_none() {
+            self.gate = Some(self.segments());
+        }
+        self.rate_const = rates.iter().copied().fold(0.0, f64::max);
+        self.emits = self.rate_const > 0.0 || self.burst_per_loop > 0;
+        self.cap_binds = self.emits
+            && (self.rate_const * self.life_max + self.burst_per_loop as f64
+                > self.max_particles as f64
+                || self.life_max > self.duration * 50.0);
+        self.rate_profile = Some(RateProfile {
+            origin,
+            step,
+            prefix,
+        });
+        self.schedule = None;
+        self.schedule_until = -1.0;
+        self.clear_cache();
+    }
+
+    /// The k-th rate emission of a segment: the accumulator passing k + 1.
+    fn rate_birth(&self, segment: Segment, k: i64) -> f64 {
+        match &self.rate_profile {
+            Some(p) => p.time_of(p.count(segment.0) + (k + 1) as f64),
+            None => segment.0 + (k + 1) as f64 / self.rate_const,
+        }
+    }
+
+    /// The segment's accumulator at `t`.
+    fn rate_count(&self, segment: Segment, t: f64) -> f64 {
+        match &self.rate_profile {
+            Some(p) => p.count(t) - p.count(segment.0),
+            None => (t - segment.0) * self.rate_const,
+        }
+    }
+
     /// Unity: one rate accumulator from the segment start, across loop boundaries.
     pub(super) fn births(
         &self,
@@ -37,10 +137,7 @@ impl Sim {
     ) {
         if let Some((k0, k1)) = self.rate_grid(segment, from, to) {
             for k in k0..=k1 {
-                emit(
-                    segment.2 + k as u64,
-                    segment.0 + (k + 1) as f64 / self.rate_const,
-                );
+                emit(segment.2 + k as u64, self.rate_birth(segment, k));
             }
         }
         self.burst_births(segment, from, to, burst_cap, emit);
@@ -58,12 +155,11 @@ impl Sim {
 
     pub(super) fn rate_grid(&self, segment: Segment, from: f64, to: f64) -> Option<(i64, i64)> {
         let (a, b) = self.birth_window(segment, from, to)?;
-        let r = self.rate_const;
-        if r <= 0.0 {
+        if self.rate_const <= 0.0 {
             return None;
         }
-        let k0 = ((a - segment.0) * r - 1.0 - 1e-7).ceil().max(0.0) as i64;
-        let k1 = ((b - segment.0) * r - 1.0 + 1e-7).floor() as i64;
+        let k0 = (self.rate_count(segment, a) - 1.0 - 1e-7).ceil().max(0.0) as i64;
+        let k1 = (self.rate_count(segment, b) - 1.0 + 1e-7).floor() as i64;
         (k0 <= k1).then_some((k0, k1))
     }
 
@@ -135,7 +231,11 @@ impl Sim {
             1.0
         };
         let per_loop: u64 = self.bursts.iter().map(|e| e.count.min(burst_cap)).sum();
-        self.rate_const * (b - a) + 1.0 + loops * per_loop as f64
+        let rate = match &self.rate_profile {
+            Some(p) => p.count(b) - p.count(a),
+            None => self.rate_const * (b - a),
+        };
+        rate + 1.0 + loops * per_loop as f64
     }
 
     pub(super) fn burst_bound(&self, segment: Segment, from: f64, to: f64, burst_cap: u64) -> f64 {
@@ -305,14 +405,13 @@ impl Sim {
             burst_instants.sort_by(|x, y| x.0.total_cmp(&y.0).then(x.1.cmp(&y.1)));
             // a full cap rejects every emission before the earliest death without a draw: jump
             // there
-            let r = self.rate_const;
             let (mut rate_index, rate_index_end) =
                 self.rate_grid(segment, from, until).unwrap_or((0, -1));
             let mut burst_at = 0;
             loop {
                 let rate = (rate_index <= rate_index_end).then(|| {
                     (
-                        segment.0 + (rate_index + 1) as f64 / r,
+                        self.rate_birth(segment, rate_index),
                         segment.2 + rate_index as u64,
                     )
                 });
@@ -343,7 +442,8 @@ impl Sim {
                     if d > until {
                         break;
                     }
-                    rate_index = rate_index.max(((d - 1e-9 - segment.0) * r - 2.0).floor() as i64);
+                    rate_index =
+                        rate_index.max((self.rate_count(segment, d - 1e-9) - 2.0).floor() as i64);
                     while burst_instants.get(burst_at).is_some_and(|b| b.0 + 1e-9 < d) {
                         burst_at += 1;
                     }

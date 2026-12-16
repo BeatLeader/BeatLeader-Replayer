@@ -100,32 +100,16 @@ pub(in crate::vivify) fn make_falloff(
 }
 
 impl VivifyRenderer {
-    /// Unity's per-object light culling, approximated by bounding spheres.
+    /// A ForwardAdd draw takes the per-pixel lights of its renderer's ForwardBase draw.
     pub(in crate::vivify) fn update_add_lights(&mut self) {
         self.add_lit.clear();
-        let n = self.vertex_lights.pixel_count;
-        if n == 0 || self.add_draws.is_empty() {
+        if self.vertex_lights.pixel_count == 0 || self.add_draws.is_empty() {
             return;
         }
         for &di in &self.add_draws {
-            let d = &self.draws[di];
-            let Some(w) = self.instances[d.instance].world.get(d.node) else {
-                continue;
-            };
-            let center = w.w_axis.truncate();
-            let scale = w
-                .x_axis
-                .truncate()
-                .length()
-                .max(w.y_axis.truncate().length())
-                .max(w.z_axis.truncate().length());
-            let r = self.meshes.get(d.mesh).map_or(0.0, |m| m.radius) * scale;
-            let lit: Vec<u8> = (0..n)
-                .filter(|&k| {
-                    let p = self.vertex_lights.pixel[k];
-                    (Vec3::new(p[0], p[1], p[2]) - center).length() < p[3] + r
-                })
-                .map(|k| k as u8)
+            let mask = self.object_lights.get(di).map_or(0, |o| o.pixel);
+            let lit: Vec<u8> = (0..self.vertex_lights.pixel_count as u8)
+                .filter(|&k| mask & (1 << k) != 0)
                 .collect();
             if !lit.is_empty() {
                 self.add_lit.insert(di, lit);

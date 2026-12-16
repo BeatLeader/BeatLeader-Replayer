@@ -46,8 +46,13 @@ fn main() {
                     keys.len() / 5,
                     keys.first().copied().unwrap_or(0.0)
                 );
-                if args.iter().any(|a| a == "--keys") {
-                    for k in keys.chunks(5).take(4) {
+                if args.iter().any(|a| a.starts_with("--keys")) {
+                    let n = if args.iter().any(|a| a == "--keys-all") {
+                        usize::MAX
+                    } else {
+                        4
+                    };
+                    for k in keys.chunks(5).take(n) {
                         println!("         key {k:?}");
                     }
                 }

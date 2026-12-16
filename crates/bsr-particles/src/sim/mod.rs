@@ -152,6 +152,7 @@ pub struct Sim {
     pub shape: Option<Shape>,
     initial: InitialSettings,
     gate: Option<Vec<Segment>>,
+    rate_profile: Option<emission::RateProfile>,
     schedule: Option<Schedule>,
     schedule_until: f64,
     pub over_limit: Option<String>,

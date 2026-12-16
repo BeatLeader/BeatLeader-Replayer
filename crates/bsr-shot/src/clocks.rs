@@ -209,11 +209,7 @@ pub fn lights_pcref_clocks(
     (steps, time_helper)
 }
 
-/// Per freeze, Unity's Rigidbody interpolation factor (Time.time - Time.fixedTime) / fixedDeltaTime
-/// at the crossing: after each frame's fixed loop 0 <= time - fixedTime < fixedDeltaTime, so the
-/// FrameDetail frames before the crossing (their deltaTimes back from the dumped Time.time, their
-/// steps from the cuts) bound fixedTime's origin; the middle of that range. TimeHelper's own factor
-/// is this plus a per-session offset.
+/// Per freeze, Unity's Rigidbody interpolation factor (Time.time - fixedTime) / fixedDeltaTime.
 pub fn rigidbody_interpolation(clock: Option<&Value>, freezes: &[(f64, Value)]) -> Vec<(f32, f32)> {
     let Some(clock) = clock else {
         return Vec::new();
@@ -221,7 +217,7 @@ pub fn rigidbody_interpolation(clock: Option<&Value>, freezes: &[(f64, Value)]) 
     let Some(steps) = bsr_game::lights::FixedSteps::from_gameclock(clock) else {
         return Vec::new();
     };
-    let fdt = f64::from(steps.dt);
+    let fixed_dt = f64::from(steps.dt);
     let steps_through = |song: f64| steps.cuts.partition_point(|&c| c < song as f32) as f64;
     let detail: std::collections::HashMap<u64, f64> = clock["detail"]
         .as_array()
@@ -256,13 +252,14 @@ pub fn rigidbody_interpolation(clock: Option<&Value>, freezes: &[(f64, Value)]) 
             .get(&frames[k].to_bits())
             .filter(|_| frames[k] > after)
         {
-            let u = t - steps_through(frames[k]) * fdt;
+            // after a frame's fixed loop 0 <= Time.time - fixedTime < fixedDeltaTime
+            let unstepped = t - steps_through(frames[k]) * fixed_dt;
             // a resumption's hitch (a catch-up of many steps) breaks the walk
-            if lo.max(u - fdt) > hi.min(u) {
+            if lo.max(unstepped - fixed_dt) > hi.min(unstepped) {
                 break;
             }
-            lo = lo.max(u - fdt);
-            hi = hi.min(u);
+            lo = lo.max(unstepped - fixed_dt);
+            hi = hi.min(unstepped);
             t -= dt;
             used += 1;
             if k == 0 {
@@ -276,7 +273,7 @@ pub fn rigidbody_interpolation(clock: Option<&Value>, freezes: &[(f64, Value)]) 
         let origin = (lo + hi) * 0.5;
         out.push((
             *capture as f32,
-            ((time - origin - steps_through(*capture) * fdt) / fdt) as f32,
+            ((time - origin - steps_through(*capture) * fixed_dt) / fixed_dt) as f32,
         ));
     }
     out

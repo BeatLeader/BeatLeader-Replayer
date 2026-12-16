@@ -8,19 +8,19 @@ license.workspace = true
 # Pure Rust, no threads, no filesystem: runs in wasm32-unknown-unknown and in the native tests.
 [dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = { version = "1.0.154", features = ["raw_value"] }
+serde_json = { workspace = true, features = ["raw_value"] }
 miniz_oxide = { version = "0.9.1", default-features = false, features = ["with-alloc"] }
+# zip entries' and TARF records' CRC-32/ISO-HDLC (MIT OR Apache-2.0)
+crc = "3.4"
 # ta: JSON, numbers and texts as JavaScript holds them (the page's TA adapters wrote them so)
 bsr-shell-core = { path = "../bsr-shell-core", optional = true }
-# ta: TARF's record checksums (CRC-32/ISO-HDLC; MIT OR Apache-2.0)
-crc = { version = "3.4", optional = true }
 
 [features]
-ta = ["dep:bsr-shell-core", "dep:crc"]
+ta = ["dep:bsr-shell-core"]
 
 [dev-dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json.workspace = true
 # the tests cover the ta feature
 bsr-format = { path = ".", features = ["ta"] }
 # the frozen fixtures' bytes and digests (MIT OR Apache-2.0)

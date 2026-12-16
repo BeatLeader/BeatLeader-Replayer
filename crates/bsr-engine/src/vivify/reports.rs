@@ -250,7 +250,66 @@ impl VivifyRenderer {
         ));
         self.report_depth_and_shadows(&mut s);
         self.report_grabs_cameras_probes(&mut s);
+        self.report_object_lights(&mut s);
         s
+    }
+
+    fn report_object_lights(&self, s: &mut String) {
+        for (ii, inst) in self.instances.iter().enumerate() {
+            if !self.active.get(ii).copied().unwrap_or(false) {
+                continue;
+            }
+            for (ni, n) in inst.nodes.iter().enumerate() {
+                for li in 0..n.lights.len() {
+                    let l = inst.light(ni, li);
+                    let p = inst.world[ni].w_axis.truncate();
+                    s.push_str(&format!(
+                        "light {:?} kind {} at {:.1?} range {:.1} color {:.3?} intensity {:.3} mode {} mask {:x} active {} linear {:.4?}\n",
+                        n.name,
+                        l.kind,
+                        p.to_array(),
+                        l.range,
+                        l.color,
+                        l.intensity,
+                        l.render_mode,
+                        l.culling_mask,
+                        inst.active.get(ni).copied().unwrap_or(false),
+                        lights::linear_light_color(&l)
+                    ));
+                }
+            }
+        }
+        for (di, d) in self.draws.iter().enumerate() {
+            if !self.visible.get(di).copied().unwrap_or(false) || d.caster {
+                continue;
+            }
+            let Some(o) = self.object_lights.get(di) else {
+                continue;
+            };
+            let v = &o.vertex;
+            let vertex: Vec<String> = (0..v.count)
+                .map(|j| {
+                    format!(
+                        "({:.1},{:.1},{:.1}) r {:.1} c {:.4?}",
+                        v.x[j],
+                        v.y[j],
+                        v.z[j],
+                        5.0 / v.atten[j].max(1e-12).sqrt(),
+                        &v.colors[j][..3]
+                    )
+                })
+                .collect();
+            // the SH lights' value along +y and their constant band, over the ambient
+            let l0: Vec<f32> = (0..3).map(|c| o.sh[c][3]).collect();
+            let up: Vec<f32> = (0..3).map(|c| o.sh[c][3] + o.sh[c][1]).collect();
+            let inst = &self.instances[d.instance];
+            s.push_str(&format!(
+                "object lights draw {di} node {:?} material {:?}: pixel {:#x}, vertex {vertex:?}, sh l0 {l0:.4?} up {up:.4?}\n",
+                inst.nodes[d.node].name,
+                self.pack.tables.materials[d.material].name,
+                o.pixel
+            ));
+        }
     }
 
     fn report_instances(&self, s: &mut String) {

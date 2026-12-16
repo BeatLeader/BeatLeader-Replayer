@@ -10,6 +10,7 @@ use bsr_shell_core::json::Json;
 use serde_json::json;
 
 use super::App;
+use crate::background::Task;
 use crate::load::{PreviewMap, Source};
 use crate::local_maps::listing::{self, Listing, MapCard, Pick};
 
@@ -42,6 +43,7 @@ impl FolderOrigin {
 }
 
 type Covers = Arc<HashMap<PathBuf, Option<Arc<Vec<u8>>>>>;
+type Reading = Task<Result<Vec<MapCard>, String>>;
 
 #[derive(Default)]
 pub(super) struct MyMaps {
@@ -50,7 +52,7 @@ pub(super) struct MyMaps {
     from: FolderOrigin,
     resolved: bool,
     lists: [Option<Listing>; 2],
-    reads: [Option<Receiver<Result<Vec<MapCard>, String>>>; 2],
+    reads: [Option<Reading>; 2],
     covers: Covers,
     cover_requests: Vec<(u64, PathBuf)>,
     /// The open folder dialog.
@@ -211,13 +213,13 @@ impl App {
 
     pub(super) fn pump_my_maps(&mut self) {
         for kind in [LEVELS, WIP] {
-            let Some(read) = &self.my_maps.reads[kind] else {
-                continue;
-            };
-            let Ok(result) = read.try_recv() else {
+            let Some(done) = self.my_maps.reads[kind].as_mut().and_then(Task::poll) else {
                 continue;
             };
             self.my_maps.reads[kind] = None;
+            let Some(result) = done else {
+                continue;
+            };
             let maps = result.as_ref().map_or(0, Vec::len);
             self.my_maps.lists[kind] = Some(match result {
                 Ok(cards) => Listing::Ready(Arc::new(cards)),

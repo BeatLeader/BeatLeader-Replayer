@@ -1,0 +1,7 @@
+#!/bin/sh
+lint_staged=site/node_modules/.bin/lint-staged
+if [ ! -x "$lint_staged" ]; then
+  echo "pre-commit: run npm ci in site/ to install the formatters" >&2
+  exit 1
+fi
+exec "$lint_staged"

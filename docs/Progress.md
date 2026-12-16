@@ -2,6 +2,166 @@
 
 Read docs/Plan.md first. Keep this file current: it is the state that survives a frozen session.
 
+## Terrain map vs the game: light clips, clocks, per-object lights, halos, default textures, caster bias, Sobel normals (2026-12-16, coordinator)
+
+- Why: the user asked to capture score 27275702's map in the game and fix what the comparison shows. Capture (the
+  user's OK): pair D:\bsq-perf\pcref\webparity\cmp\terrain1-jycrow-20261215-205801, run
+  D:\bsq-perf\pcref\runs\20261215-205802-wp-terrain1-jycrow; 15 shots, t5 / t40 / t75 x fwd, down 25, back, left,
+  high. Ours: bsr-shot (built with `--features vivify`) on the box (RTX 3090, D3D12), bsrr\terrain\bsrshot.ps1 at the
+  box lock.
+- Mean |d| over the 15 shots (8-bit): 27.59 -> 4.03 (light clips, emission rate curves) -> 3.57 (cut sparks hidden)
+  -> 3.45 (spawn lead) -> 3.36 (per-object lights) -> 2.79 (halos) -> 1.06 (default textures) -> 0.67 (caster depth
+  bias) -> 0.59 (Sobel normals). Last run per shot: t5 0.21 0.45 0.27 0.29 0.63; t40 1.52 0.52 0.35 0.51 1.62; t75
+  0.89 0.08 0.20 0.50 0.76.
+- **Light clips** (bsr-vivify pack/animation.rs `AnimTarget::Light`, `LIGHT_PROPERTIES`, convert/animation/clip.rs;
+  engine anim/pose.rs `light_values`, instances `Instance::light`): class 108 bindings (customType 25, attribute =
+  CRC32 of m_Intensity, m_Color.r/g/b/a, m_Range, m_SpotAngle, m_Enabled). Write Defaults blends fall back to the
+  light's serialized values. The map's sun, moon and flash lights are clip-driven: the main cause of the pink / teal
+  terrain and the lit t75 ground.
+- **Emission rate curves above the own rate** (bsr-particles sim/emission.rs `RateProfile`, scene/controls.rs
+  `set_rate_profile_local`; engine anim/mod.rs `particle_gates`): when a system's own rate is 0 or its Animator curve
+  goes above it, births follow the curve's integral (sampled at 1/30 s; a birth where the count crosses k + 1). Curves
+  within [0, own rate] keep the gate. The Clouds (own rate 0) emit now; the Rain follows its curve.
+- **Cut effects** (bsr-shot setup.rs): BSQBenchmark disables the cut effects' renderers unless the tweak
+  captureEffects=1, so bsr-shot hides "debris", "sparkles" and "bombdebris" then.
+- **Spawn lead** (engine vivify/instances/spawn.rs): InstantiatePrefab activates the prefab in the frame that delivers
+  its event; its Animators and ParticleSystems run that frame's Time.deltaTime x their own speed (Animator 1,
+  particles main.simulationSpeed) before Vivify's sync controllers' first Update, and stay that far ahead of the
+  song. Freeze dumps: terrain1 Clouds +0.0167 at 5 / 40 / 75 s; 512ea +0.0085 / +0.0061 and 43a1f +0.0122 = the
+  gameclock's delta at song 0. bsr-shot passes the run's frame times; the player uses the replay's frames (the first
+  frame's song time, then the steps / time scale), clamped to maximumDeltaTime 1/3 s.
+- **Per-object forward lights** (engine vivify/lights/per_object.rs; UnityPlayer 1.44.1 + PDB,
+  FindForwardLightsForObject):
+  - Candidates: valid realtime lights in the camera's culling mask whose sphere touches the frustum. Each draw's world
+    box: mesh bounds x world, skinned bounds, the live particles' box padded by half their size. Point = sphere vs
+    box, spot = box then the cone planes, directional unbounded.
+  - Key = (0.3, 0.59, 0.11) . colour x intensity; directional x 16 with shadows; local / (1 + d² x 25 / r²); +-1000
+    for Important / NotImportant; stable descending sort.
+  - Split: the main directional is skipped; pixelLightCount is 0, so non-directional lights fill the 4 vertex slots
+    (the 4th fades by the key gap) and the rest, with the other directionals, go to SH (4/17, 8/17, 15/17, 15/68).
+  - VERTEXLIGHT_ON per draw (on iff it got a vertex light); particle draws use the variants too; UnityLighting blocks
+    are per draw.
+- **Halos** (engine vivify/halos.rs; pack `Light.draw_halo`, `area_size`, still VERSION 21): Unity's SetupHalo /
+  RenderHalos.
+  - Colour bytes = LinearToGamma(G2L(c x intensity)) x LinearToGamma(haloStrength); alpha = a x intensity x
+    L2G(strength). Size = range x strength (area lights: max(areaSize) x strength); haloStrength from RenderSettings
+    (0.5).
+  - Culled when view z > -size; faded in bytes when z > -2 size.
+  - Geometry: an 8-triangle fan, the centre lifted by size x 0.333 toward the camera, a 64 px (1 - r²) falloff.
+  - Hidden/Internal-Halo state: OneMinusDstColor One, colour mask RGB, depth test without write. Drawn after the
+    opaque queues (at the start of 2501).
+  - The t40 "curtain" in the game is the flash lights' halos. Map content: no setting.
+- **Default textures** (engine vivify/setup.rs, resources.rs, bindings.rs): GenerateBuiltinTextures in a linear
+  colour space player makes white, black, red and grey sRGB (grey 0x7f samples 0.212); linearGrey, bump and the rest
+  are UNORM. "red" and "linearGray" were added. terrainMat's unassigned _DetailTex ("gray") enters `0.52 + 0.48 x
+  unity_ColorSpaceDouble x detail`: 1.627 with a linear grey, 0.996 in the game. That made the terrain 1.44x too
+  bright. Other Vivify maps with unassigned grey textures change toward the game.
+- **Shadow caster depth bias** (engine vivify/shadows/mod.rs `CASTER_DEPTH_BIAS`, pipelines/create.rs):
+  - RenderShadowMaps draws the casters under SetGlobalDepthBias(1, 1).
+  - D3D11 SetupDeferredRasterState: DepthBias = (int)(units + global), SlopeScaledDepthBias = factor + global slope,
+    both negated for reversed Z.
+  - This removed the acne contour bands on the terrain (main light at 8-16° elevation). Shot 2's terrain is now 1.035x
+    the game.
+- **Terrain normals** (bsr-vivify assets/terrain.rs `Heightmap::normal`): Unity's
+  CalculateNormalSobelRespectingNeighbors (non-instanced terrains, D:\bsr-terrain\native\notes.md):
+  - gx and gz are 3x3 Sobel sums of the heights divided by the sample spacing; n = (-gx, 8, -gz) / sqrt(gx² + 64 + gz²).
+  - Samples past a border repeat it, which halves the slope there.
+  - Connected neighbour terrains are not modelled.
+  - This replaced an unsmoothed central difference. Every terrain shot improved (shot 3 0.46 -> 0.27, shot 4 0.45 ->
+    0.29).
+- Ruled out with data:
+  - ParticleSystemRenderer's applyActiveColorSpace version rule (forced off for serialized version <= 5); this
+    bundle's renderers are version 6.
+  - Particle vertex colours are linearized in the game too (GammaToLinear per byte after the ColorModule).
+  - No particle system casts shadows.
+  - Fog (the bundle has no FOG variants).
+- **Open**:
+  - The t40 cloud layer (Particles/Clouds, cloud_m1): the top of shot 6 (forward) is 0.75-0.94x the game's, while
+    shots 8 and 9 are about 1.00, so it is the random layout and not a bias. Our Clouds take hashed draws (the rate
+    profile's max 100/s is above the game sequence's 30/s). The 65 dumped particles (3 freezes) match ours in
+    count, alpha by age, colour, size and start radius (uniform by area: KS 0.13, 5% critical 0.17).
+  - Cone shape with randomDirectionAmount 1 (finding, not ported): every game direction stays inside the cone. The
+    lean is <= 49.5° of 50°, and tan(lean) / tan(angle) is uniform by area (KS 0.10), with the azimuth independent of
+    the position. So the direction looks like the cone direction of a second random base point. Ours blends to a
+    uniform unit vector. It is invisible here (0.25 m/s, at most 2.5 m of drift); partial amounts are unknown.
+  - The terrain is about 3% brighter than the game's, more in dark pixels and from the high pose (shot 10 +6-12%).
+    Every brightness bin is above 1, so it is not shadow coverage alone. The freeze dumps hold no Light transforms, so
+    the main light's angle couldn't be checked; at a 15° sun, 0.5° would explain 3%.
+  - Pixel-light cross-fade.
+  - Secondary cameras and probes use the main camera's per-object lights.
+  - Halos aren't drawn in Vivify cameras, side views or mirrors.
+  - An undeclared texture default stays black (unverified).
+  - The terrain keeps the static per-patch LOD: Unity's quadtree LOD (D:\bsr-terrain\native\notes.md) isn't ported.
+- The user's "remaining items" (the built-in terrain material, holes, trees, details): this map uses none of them, and
+  the survey of 183 Vivify maps (D:\bsr-terrain\survey) found none that does. Synthetic Unity 2019.4 bundles would
+  need the user's OK.
+- Tests:
+  - spawn `recorded_then_typical_then_song_step`: its replay expectation was off by one frame and was fixed before
+    landing.
+  - Lights `sh_light_in_its_direction`; halos `falloff_edges` and `halo_setup_and_fade`; bsr-particles
+    `rate_profile_from_zero`; bsr-vivify `light_bindings_are_named`, `normals_lean_away_from_the_slope` (with the
+    border) and `normals_weigh_the_neighbouring_rows`.
+  - CPU tests run on the PC. The bsr-engine GPU tests (overlay, post, side_views, vivify::cameras) ran on the box: 10
+    passed, 1 ignored.
+  - fmt and clippy are clean (no new warnings).
+- Landed with apply_copy (base D:\bsr-terrain\base2 -> copy D:\bsr-terrain\w2): 53 files; live differed from base in
+  none of them. b6 was told. bsr-shot main.rs / setup.rs also hold round 5's clap edits (hunk-stage when committing
+  separately). New examples: bsr-vivify owners (animation bindings per owner), borrowtree (the game's built-in
+  shaders), texstat and terrain_at; bsr-format bsor_frames. The Sobel normals landed afterwards as one file
+  (bsr-vivify assets/terrain.rs; live matched base2 for it).
+- Slips (all read-only; nothing written wrongly):
+  - Stream redirects or merges:
+    - About 9 `2>/dev/null` / `2>NUL`; one `ls` hung.
+    - About 8 `2>&1` into `tail` / `awk` / `tr` / `head`. The `head` one cut a build (rebuilt).
+  - `python -c` about 4 times, and `python -I -X utf8 - < /dev/null` once.
+  - Git Bash grep about 10 times.
+  - `sed -n` once, to read a script.
+  - The Grep tool on the BeatSaber-Web-Replays working tree, and a `cd` into that submodule.
+  - Workers: the survey agent's `python -I -c "pass"`, `2>/dev/null` and `2>&1 | tail`; the native worker's
+    `python -c` + `2>NUL` (didn't run).
+  - A Write to diag-args.txt without reading it first (diag15 ran with the old flags; harmless).
+  - Two box runs used bsr-shot built without `--features vivify` (shot1, shot9).
+
+## Unity Terrain in Vivify prefabs (2026-12-15, coordinator)
+
+- Why: replayx score 27275702 (Jyc Row - Before the Infinite Eclipse; BigMirror with `Environment` and `GameCore`
+  hidden, everything else from Vivify prefabs) had no ground. particles.prefab's "Terrain" (Terrain 218 +
+  TerrainCollider 154 -> TerrainData 156, a 513 x 513 heightmap) wasn't converted.
+- **Heightmap** (bsr-vivify assets/terrain.rs): m_Heightmap int16 heights / 32766 x m_Scale.y, stored z-major (index
+  z * res + x). Checked against the Fire particle systems standing on the ground: z-major puts the ground 0.4 m from
+  them, x-major 33 / 14 m.
+- **Mesh** (`Heightmap::mesh`): a static LOD per 16-quad patch, the largest step (1..16) whose max vertical error is
+  <= m_HeightmapPixelError x distance(head (0, 1.7, 0), patch box) / 1000 px per tangent (convert/terrain.rs
+  `PIXELS_PER_TANGENT`). Edge vertices follow the coarser neighbour's line (no cracks). Quad diagonal (x, z) ->
+  (x + 1, z + 1); normals by central differences of the full-resolution heights; UV0 = (x, z) / (res - 1).
+- **Scene** (convert/terrain.rs): each Terrain / TerrainCollider node gets a child "<name> (terrain)" with
+  `position_only`: the engine's `worlds()` keeps only the parent's world translation, since Unity terrains ignore
+  rotation and scale. Renderer kind "terrain": material = m_MaterialTemplate, enabled = m_Enabled && m_DrawHeightmap,
+  shadows = m_ShadowCastingMode. Collider 154 carries a `heightfield` (resolution, spacing, local heights).
+- **Collisions** (bsr-particles `Geom::Heights`): a sweep tests the heightfield's triangles (same diagonal) in the cells
+  under its box, built per query; clearance counts the field's box. The Rain's collision sub-emitters splash on the
+  ground.
+- Pack VERSION 20 -> 21 (`Node.position_only`, `Collider.heightfield`): pkg and pkg-vivify deploy together.
+- Not modelled (logged at conversion): Unity's built-in terrain material (a terrain without m_MaterialTemplate isn't
+  drawn), holes, trees and details. Unverified: Unity's LOD constant, quad diagonal and normals (a game capture needs
+  the user's OK).
+- Cost: this map's pack is 29.6 MB, of which the terrain is 121,152 vertices = 24 MB (184 B a vertex); conversion
+  851 ms. 500 px per tangent would give ~42k vertices (~8 MB): the user's call.
+- Tests: bsr-vivify `coarse_patches_meet_fine_ones_without_cracks`, `normals_lean_away_from_the_slope`; bsr-particles
+  `heightfield_sweeps_as_its_triangles` (1,200 sweeps against the same triangles as a mesh, 1e-9). fmt / clippy clean.
+- Landed with apply_copy (base D:\bsr-terrain\base -> copy D:\bsr-terrain\w): 18 files; live differed from base in
+  none of them. Examples: bsr-vivify `terrain` (heightmap stats, mesh size per tolerance), `scene` prints
+  position_only nodes.
+- Proof (box, RTX 3090, D3D12; bsr-native release with crt-static built on the PC from the copy, run from
+  bsrr\terrain at the box lock): 8 shots at 1920 x 1080 (head pose at 2 / 30 / 60 / 100 s; down, back, left and a
+  high pose at 30 s), all exit 0. The ground is drawn around the player, as hills and mountains up to the horizon,
+  with the map's terrainMat. bsr-native applies no Chroma environment, so the first set still shows BigMirror's
+  pieces; with `--no-env` (bsrr\terrain\noenv), the map's look is a terrain valley with the sun and moon prefabs.
+  Not compared with the game: the teal patches with dark centres come from the map's own terrain shader, unchecked.
+- Slips (all read-only; nothing written wrongly): one build in b6's D:\bsr-targets\coord-live (told b6); `2>&1` three
+  times (two `| tail`, one ssh `dir`); Git Bash grep twice (a struct-literal search, `rustc -vV | grep host`);
+  `python -c` four times (a failed test append, two no-op calls, an Info.dat read).
+
 ## Fog chains: the levels up to 64 px as compute dispatches (2026-12-13, lane fg, merged)
 
 - Why: Chrome spends ~95-120 us of GPU-process CPU per render pass (the Redmi below), and the two fog chains were 28

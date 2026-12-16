@@ -210,7 +210,9 @@ export class Settings {
 
   importText(text: string) {
     const answer: { alert?: string; difference?: Difference; error?: string } =
-      JSON.parse(this.#layers.import_text(this.#effective(), text, wide(), phone()));
+      JSON.parse(
+        this.#layers.import_text(this.#effective(), text, wide(), phone()),
+      );
     if (answer.error !== undefined) throw new Error(answer.error);
     if (answer.difference) {
       this.#apply(answer.difference);

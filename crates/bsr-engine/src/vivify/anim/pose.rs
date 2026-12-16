@@ -11,6 +11,38 @@ pub(super) struct Pose {
     pub(super) human_set: bool,
     pub(super) camera_values: Vec<[Option<f32>; 4]>,
     pub(super) renderer_enabled: Vec<Option<bool>>,
+    pub(super) light_values: Vec<LightValues>,
+}
+
+pub(in crate::vivify) type LightValues = [Option<f32>; pack::LIGHT_PROPERTIES.len()];
+
+/// The serialized values in [`pack::LIGHT_PROPERTIES`] order.
+fn light_own(l: &pack::Light) -> [f32; pack::LIGHT_PROPERTIES.len()] {
+    let c = l.color;
+    [
+        l.intensity,
+        c[0],
+        c[1],
+        c[2],
+        c[3],
+        l.range,
+        l.spot_angle,
+        l.enabled as i32 as f32,
+    ]
+}
+
+/// The light with its animated values.
+pub(in crate::vivify) fn light_with(l: &pack::Light, v: Option<&LightValues>) -> pack::Light {
+    let mut out = l.clone();
+    let Some(v) = v else { return out };
+    let own = light_own(l);
+    let at = |k: usize| v[k].unwrap_or(own[k]);
+    out.intensity = at(0);
+    out.color = [at(1), at(2), at(3), at(4)];
+    out.range = at(5);
+    out.spot_angle = at(6);
+    out.enabled = at(7) > 0.5;
+    out
 }
 
 impl Pose {
@@ -84,6 +116,11 @@ pub(super) fn apply_clip(
             }
             // a bool property: on above 0.5, as m_IsActive
             AnimTarget::RendererEnabled => pose.renderer_enabled[node] = Some(v > 0.5),
+            AnimTarget::Light(name) => {
+                if let Some(k) = pack::LIGHT_PROPERTIES.iter().position(|p| p == name) {
+                    pose.light_values[node][k] = Some(v);
+                }
+            }
             _ => {}
         }
     }
@@ -226,6 +263,19 @@ pub(super) fn blend(
                 .map(|(p, w)| p.renderer_enabled[i].unwrap_or(own) as i32 as f32 * w)
                 .sum();
             out.renderer_enabled[i] = Some(on > 0.5);
+        }
+        if let Some(l) = nodes[i].lights.first() {
+            let own = light_own(l);
+            for k in 0..own.len() {
+                if poses.iter().any(|(p, _)| p.light_values[i][k].is_some()) {
+                    out.light_values[i][k] = Some(
+                        poses
+                            .iter()
+                            .map(|(p, w)| p.light_values[i][k].unwrap_or(own[k]) * w)
+                            .sum(),
+                    );
+                }
+            }
         }
         if let Some(c) = &nodes[i].camera {
             let own = [c.ortho_size, c.fov, c.near, c.far];

@@ -14,6 +14,7 @@ use serde_json::json;
 use super::text_of;
 use crate::account::{Body, HttpRequest, Method};
 use crate::app::setting_keys as keys;
+use crate::app::shell_json::shell_json;
 use crate::app::App;
 use crate::net::{json, Reply};
 const MAX_BYTES: usize = 64 * 1024;
@@ -112,10 +113,6 @@ fn refusal(reply: &Reply) -> String {
             }
         }
     }
-}
-
-fn shell_json(value: &serde_json::Value) -> Json {
-    bsr_shell_core::json::parse(&value.to_string()).unwrap_or(Json::Null)
 }
 
 impl App {

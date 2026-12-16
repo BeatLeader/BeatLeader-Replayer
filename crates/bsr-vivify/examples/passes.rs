@@ -37,7 +37,12 @@ fn main() {
                 if args.iter().any(|a| a == "--state") {
                     println!("      state {}", p.state.summary(3, 30));
                 }
-                for var in p.variants.iter().take(24) {
+                let shown = if args.iter().any(|a| a == "--all") {
+                    usize::MAX
+                } else {
+                    24
+                };
+                for var in p.variants.iter().take(shown) {
                     println!(
                         "      {} gpu {} tier {} blob {} keywords {:?}",
                         var.stage, var.gpu_type, var.tier, var.blob_index, var.keywords

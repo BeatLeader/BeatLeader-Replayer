@@ -4,7 +4,8 @@ pub(super) struct GpuMesh {
     pub(super) vertex_buffer: wgpu::Buffer,
     pub(super) index_buffer: wgpu::Buffer,
     pub(super) submeshes: Vec<(u32, u32, i32)>,
-    pub(super) radius: f32,
+    /// the vertices' local box (center, extent)
+    pub(super) bounds: (Vec3, Vec3),
     pub(super) index_count: u32,
 }
 
@@ -28,7 +29,9 @@ pub(super) struct GpuProgram {
 pub(super) struct Defaults {
     pub(super) white: GpuTexture,
     pub(super) black: GpuTexture,
+    pub(super) red: GpuTexture,
     pub(super) gray: GpuTexture,
+    pub(super) linear_gray: GpuTexture,
     pub(super) bump: GpuTexture,
     pub(super) cube: GpuTexture,
     pub(super) d3: GpuTexture,
@@ -41,6 +44,7 @@ pub(super) fn texture_1x1(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     rgba: [u8; 4],
+    format: wgpu::TextureFormat,
     dim: TextureDimension,
     sampler: &wgpu::Sampler,
 ) -> GpuTexture {
@@ -76,7 +80,7 @@ pub(super) fn texture_1x1(
         mip_level_count: 1,
         sample_count: 1,
         dimension,
-        format: wgpu::TextureFormat::Rgba8Unorm,
+        format,
         usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
         view_formats: &[],
     });
@@ -125,15 +129,20 @@ pub(super) fn upload_mesh(
     } else {
         indices.to_vec()
     };
-    let radius = v
-        .chunks_exact(STRIDE as usize)
-        .map(|c| {
-            let f =
-                |k: usize| f32::from_le_bytes([c[4 * k], c[4 * k + 1], c[4 * k + 2], c[4 * k + 3]]);
-            (f(0) * f(0) + f(1) * f(1) + f(2) * f(2)).sqrt()
-        })
-        .filter(|r| r.is_finite())
-        .fold(0.0f32, f32::max);
+    let (mut lo, mut hi) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+    for c in v.chunks_exact(STRIDE as usize) {
+        let f = |k: usize| f32::from_le_bytes([c[4 * k], c[4 * k + 1], c[4 * k + 2], c[4 * k + 3]]);
+        let p = Vec3::new(f(0), f(1), f(2));
+        if p.is_finite() {
+            lo = lo.min(p);
+            hi = hi.max(p);
+        }
+    }
+    let bounds = if lo.cmple(hi).all() {
+        ((lo + hi) * 0.5, (hi - lo) * 0.5)
+    } else {
+        (Vec3::ZERO, Vec3::ZERO)
+    };
     // STORAGE: a geometry program's vertex module pulls them
     GpuMesh {
         vertex_buffer: crate::shared_assets::buffer(
@@ -151,7 +160,7 @@ pub(super) fn upload_mesh(
             wgpu::BufferUsages::INDEX | wgpu::BufferUsages::STORAGE,
         ),
         submeshes,
-        radius,
+        bounds,
         index_count: (indices.len() / 4) as u32,
     }
 }

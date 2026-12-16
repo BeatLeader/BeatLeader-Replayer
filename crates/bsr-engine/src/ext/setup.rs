@@ -28,13 +28,13 @@ pub fn group_settings(g: &serde_json::Value) -> ext::GroupSettings {
     };
     let c = &g["colorSettings"];
     let color = ext::ColorSettings {
-        ty: enum4(&c["type"]),
+        ty: effect_mode(&c["type"]),
         hue: num(&c["hue"], -1.0, 1.0, 0.0),
         saturation: num(&c["saturation"], 0.0, 10.0, 1.0),
         value: num(&c["value"], 0.0, 10.0, 1.0),
         hue_shift_per_second: num(&c["hueShiftPerSecond"], -10.0, 10.0, 0.0),
         fake_glow_multiplier: num(&c["fakeGlowMultiplier"], 0.0, 10.0, 1.0),
-        color_source: enum4(&c["colorSource"]),
+        color_source: effect_mode(&c["colorSource"]),
     };
     let t = &g["tweaks"];
     let tweak = |k: &str| num(&t[k], 0.0, 10.0, 1.0);
@@ -55,8 +55,8 @@ pub fn group_settings(g: &serde_json::Value) -> ext::GroupSettings {
     }
 }
 
-fn enum4(v: &serde_json::Value) -> u8 {
-    v.as_u64().filter(|&x| x <= 3).unwrap_or(0) as u8
+fn effect_mode(value: &serde_json::Value) -> u8 {
+    value.as_u64().filter(|&x| x <= 3).unwrap_or(0) as u8
 }
 
 /// VisibilitySettings' JSON; a missing value is Everything's.
@@ -83,7 +83,7 @@ fn visibility(v: &serde_json::Value) -> ext::Visibility {
 }
 
 /// PreferencesConfig's names of the VanillaEffects, in [`ext::vanilla_effect`] order.
-pub const VANILLA_EFFECT_NAMES: [&str; ext::vanilla_effect::COUNT] = [
+const VANILLA_EFFECT_NAMES: [&str; ext::vanilla_effect::COUNT] = [
     "CutSparks",
     "ArcSparks",
     "BombExplosion",
@@ -93,28 +93,24 @@ pub const VANILLA_EFFECT_NAMES: [&str; ext::vanilla_effect::COUNT] = [
     "BurnMarks",
 ];
 
-/// The player's preferences from a ReeSabers.json (PreferencesConfig): `Vanilla<effect>Mode` and
-/// `Vanilla<effect>Visibility`. A missing key is the mod's default; a mode it doesn't know
-/// resolves as Auto.
-pub fn preferences(doc: &serde_json::Value) -> ext::Preferences {
+/// A ReeSabers.json's PreferencesConfig; a missing key is the mod's default, an unknown mode Auto.
+pub fn reesabers_json_preferences(doc: &serde_json::Value) -> ext::Preferences {
     let mut p = ext::Preferences::default();
     for (s, name) in p.effects.iter_mut().zip(VANILLA_EFFECT_NAMES) {
-        s.mode = enum4(&doc[format!("Vanilla{name}Mode")]);
+        s.mode = effect_mode(&doc[format!("Vanilla{name}Mode")]);
         s.visibility = visibility(&doc[format!("Vanilla{name}Visibility")]);
     }
     p
 }
 
-/// The preferences BeatLeader keeps with a setup (`setup.preferences`): per effect under
-/// `effects.<camelCase name>`, `mode` and Custom's `visibility`. Null, or a missing effect, is the
-/// mod's default (Auto, Everything).
-pub fn setup_preferences(preferences: &serde_json::Value) -> ext::Preferences {
+/// BeatLeader's `setup.preferences` (`effects.<camelCase name>`); null or missing: the defaults.
+pub fn bl_setup_preferences(preferences: &serde_json::Value) -> ext::Preferences {
     let mut p = ext::Preferences::default();
     let effects = &preferences["effects"];
     for (s, name) in p.effects.iter_mut().zip(VANILLA_EFFECT_NAMES) {
         let key = name[..1].to_ascii_lowercase() + &name[1..];
         let effect = &effects[key.as_str()];
-        s.mode = enum4(&effect["mode"]);
+        s.mode = effect_mode(&effect["mode"]);
         s.visibility = visibility(&effect["visibility"]);
     }
     p

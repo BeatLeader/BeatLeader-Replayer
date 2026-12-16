@@ -236,6 +236,82 @@ mod tests {
     }
 
     #[test]
+    fn heightfield_sweeps_as_its_triangles() {
+        let (res, sp) = (5usize, [1.5, 2.0]);
+        let heights: Vec<f64> = (0..res * res)
+            .map(|k| ((k % res) as f64 * 0.7).sin() + (k / res) as f64 * 0.3)
+            .collect();
+        let at = |i: usize, j: usize| [i as f64 * sp[0], heights[j * res + i], j as f64 * sp[1]];
+        let mut tris = Vec::new();
+        for j in 0..res - 1 {
+            for i in 0..res - 1 {
+                let (a, b, c, d) = (at(i, j), at(i + 1, j), at(i, j + 1), at(i + 1, j + 1));
+                tris.push([a, c, d]);
+                tris.push([a, d, b]);
+            }
+        }
+        let world = |geom: Geom| {
+            CollisionWorld::new(&[ColliderInstance {
+                geom: Rc::new(geom),
+                world: Affine([
+                    [1.0, 0.0, 0.0, 3.0],
+                    [0.0, 1.0, 0.0, -1.0],
+                    [0.0, 0.0, 1.0, 2.0],
+                ]),
+                layer: 0,
+                id: 1,
+            }])
+        };
+        let field = world(Geom::Heights {
+            resolution: res,
+            spacing: sp,
+            heights: heights.clone(),
+        });
+        let mesh = world(Geom::Tris(tris));
+        let mut hits = 0;
+        for k in 0..400 {
+            let (x, z) = (2.0 + (k % 20) as f64 * 0.4, 1.0 + (k / 20) as f64 * 0.5);
+            for d in [[0.0, -1.0, 0.0], [0.6, -0.8, 0.0], [0.0, -0.6, -0.8]] {
+                let o = [x, 2.5, z];
+                let (a, b) = (
+                    field.sweep(&o, &d, 6.0, 0.05, u32::MAX),
+                    mesh.sweep(&o, &d, 6.0, 0.05, u32::MAX),
+                );
+                // on a shared edge the two triangles' normals differ in the last bits
+                let near = |x: &Vector3, y: &Vector3| (0..3).all(|k| (x[k] - y[k]).abs() < 1e-9);
+                let same = match (a, b) {
+                    (Sweep::Miss, Sweep::Miss) => true,
+                    (
+                        Sweep::Hit {
+                            distance: t,
+                            normal: n,
+                        },
+                        Sweep::Hit {
+                            distance: u,
+                            normal: m,
+                        },
+                    ) => (t - u).abs() < 1e-9 && near(&n, &m),
+                    (
+                        Sweep::Overlap {
+                            depth: t,
+                            normal: n,
+                        },
+                        Sweep::Overlap {
+                            depth: u,
+                            normal: m,
+                        },
+                    ) => (t - u).abs() < 1e-9 && near(&n, &m),
+                    _ => false,
+                };
+                assert!(same, "from {o:?} along {d:?}: {a:?} vs {b:?}");
+                hits += matches!(a, Sweep::Hit { .. }) as usize;
+                assert!(field.clearance(&o, u32::MAX) <= mesh.clearance(&o, u32::MAX) + 1e-12);
+            }
+        }
+        assert!(hits > 600, "{hits}");
+    }
+
+    #[test]
     fn box_faces_point_out() {
         let Geom::Tris(t) = Geom::boxed([0.0, 1.0, 0.0], [2.0, 2.0, 2.0]) else {
             panic!()

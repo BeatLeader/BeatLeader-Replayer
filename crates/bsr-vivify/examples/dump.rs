@@ -40,6 +40,16 @@ fn main() {
             f.types.len(),
             f.objects.len()
         );
+        if args.iter().any(|a| a == "--types") {
+            for t in &f.types {
+                let v = t.nodes.first().map(|n| n.version);
+                println!(
+                    "    type {} ({}) version {v:?}",
+                    class::name(t.class_id),
+                    t.class_id
+                );
+            }
+        }
     }
     let mut counts: BTreeMap<String, usize> = BTreeMap::new();
     let mut failures = 0;

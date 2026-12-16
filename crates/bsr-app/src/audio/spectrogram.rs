@@ -1,8 +1,9 @@
 //! The map preview's song spectrogram (web/spectrum-worker.js): channel 0, halved to ~22 kHz, 40 Hz to 11 kHz log
 //! rows, 60 dB under the peak. Keeps the JS's Float32Array stores (f32 values, f64 sums).
 
-use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
+
+use crate::background::Task;
 
 pub(crate) const COLUMNS: usize = 2048;
 pub(crate) const ROWS: usize = 128;
@@ -153,14 +154,7 @@ fn spectrogram(pcm: &[f32], rate: f64) -> Vec<u8> {
     rgba
 }
 
-/// The spectrogram on its own thread.
-pub(crate) fn spawn(pcm: Vec<f32>, rate: f64) -> Receiver<Arc<Vec<u8>>> {
-    let (sender, receiver) = channel();
-    std::thread::Builder::new()
-        .name("spectrum".into())
-        .spawn(move || {
-            let _ = sender.send(Arc::new(spectrogram(&pcm, rate)));
-        })
-        .ok();
-    receiver
+/// The spectrogram off the UI thread.
+pub(crate) fn spawn(pcm: Vec<f32>, rate: f64) -> Task<Arc<Vec<u8>>> {
+    Task::spawn(move || Arc::new(spectrogram(&pcm, rate)))
 }

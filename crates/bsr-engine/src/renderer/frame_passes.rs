@@ -64,33 +64,7 @@ impl Renderer {
                         );
                         self.objects.encode_mirror_queues(&mut pass, lo..hi);
                     }
-                    let last_segment = k + 1 == MAIN_SEGMENTS.len();
-                    let ext = self.ext.as_ref().filter(|_| !self.frame_groups.is_empty());
-                    if let Some(x) = ext {
-                        x.encode_scene(
-                            &mut pass,
-                            ext_queues(lo, hi),
-                            if last_segment {
-                                BEFORE_FLYING_SCORES
-                            } else {
-                                ALL_SORTING_ORDERS
-                            },
-                            bsr_ext::ViewKind::Mirror,
-                            &self.frame_groups[SLOT_MIRROR][VARIANT_OBJECTS],
-                        );
-                    }
-                    if last_segment {
-                        self.overlay.encode_mirror(&mut pass);
-                        if let Some(x) = ext {
-                            x.encode_scene(
-                                &mut pass,
-                                ext_queues(lo, hi),
-                                AFTER_FLYING_SCORES,
-                                bsr_ext::ViewKind::Mirror,
-                                &self.frame_groups[SLOT_MIRROR][VARIANT_OBJECTS],
-                            );
-                        }
-                    }
+                    self.encode_ext_segment(&mut pass, k, true);
                 }
             } else if env.mirror_plane().is_some() {
                 // a skipped reflection shows black (RenderMirrorTexture returns null)

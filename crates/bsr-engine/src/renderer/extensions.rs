@@ -1,11 +1,9 @@
 use super::*;
 
-/// Unity sorts transparent renderers by sorting order before queue. FlyingScoreEffect's text
-/// (TextMeshPro) is at 1: after the game's other transparents and ReeSabers' notes (0), before its
-/// sabers (20).
+/// FlyingScoreEffect's text sorting order: after ReeSabers' notes (0), before its sabers (20).
 const FLYING_SCORE_ORDER: i32 = 1;
-pub(super) const BEFORE_FLYING_SCORES: std::ops::Range<i32> = i32::MIN..FLYING_SCORE_ORDER;
-pub(super) const AFTER_FLYING_SCORES: std::ops::Range<i32> = FLYING_SCORE_ORDER..i32::MAX;
+const BEFORE_FLYING_SCORES: std::ops::Range<i32> = i32::MIN..FLYING_SCORE_ORDER;
+const AFTER_FLYING_SCORES: std::ops::Range<i32> = FLYING_SCORE_ORDER..i32::MAX;
 pub(super) const ALL_SORTING_ORDERS: std::ops::Range<i32> = i32::MIN..i32::MAX;
 
 /// ReeSabers' transparent renderers sort after the game's in the game's captures, whatever their
@@ -50,7 +48,9 @@ impl Renderer {
         queue: &wgpu::Queue,
         bridge: Option<Box<dyn crate::ext::ExtBridge>>,
     ) -> Result<String, String> {
-        self.ext = None;
+        if let Some(mut ext) = self.ext.take() {
+            ext.close();
+        }
         self.objects.ext_on = false;
         self.objects.ext_hide = Default::default();
         if let Some(t) = self.targets.as_mut() {
@@ -104,6 +104,141 @@ impl Renderer {
         x.time_scale = self.objects.ext_time_scale;
         x.advance(device, queue, input, &self.objects.ext_events);
         self.objects.ext_hide = x.hide();
+    }
+
+    /// The extension module's frame in a render: the main, mirror, prefab camera and side views;
+    /// returns the prefab cameras' (id, view index).
+    pub(super) fn advance_ext(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        frames: &[FrameUniforms; 4],
+        mirror: bool,
+        game_cameras: bool,
+    ) -> Vec<((usize, usize), usize)> {
+        let mut ext_cameras = Vec::new();
+        let (Some(x), Some(mut input)) = (self.ext.as_mut(), self.objects.ext_frame.take()) else {
+            return ext_cameras;
+        };
+        input.game = self.ext_game;
+        input.main_effect = self.post_process;
+        let eye = self.ext_eye;
+        let view_of = |kind, f: &FrameUniforms, layers| bsr_ext::View {
+            kind,
+            index: 0,
+            view: f.view,
+            view_proj: f.view_proj,
+            position: [f.camera_pos[0], f.camera_pos[1], f.camera_pos[2]],
+            size: [f.screen[0] as u32, f.screen[1] as u32],
+            layers,
+            eye,
+        };
+        let camera = self.objects.camera_layers;
+        input
+            .views
+            .push(view_of(bsr_ext::ViewKind::Main, &frames[SLOT_MAIN], camera));
+        // the mirror's layers decide what of the module it shows (CameraUtils' SetupMirrorCamera)
+        if mirror {
+            input.views.push(view_of(
+                bsr_ext::ViewKind::Mirror,
+                &frames[SLOT_MIRROR],
+                bsr_ext::layer::mirror(self.mirror_quality.reflect_layers(), camera),
+            ));
+        }
+        // a prefab camera's own culling mask (CameraUtils leaves it alone, reducedDebris too)
+        let cameras = match &self.vivify {
+            Some(v) if game_cameras => v.game_cameras(),
+            _ => Vec::new(),
+        };
+        let room = bsr_ext::MAX_VIEWS.saturating_sub(input.views.len());
+        for c in cameras.iter().take(room) {
+            ext_cameras.push((c.id, input.views.len()));
+            input.views.push(bsr_ext::View {
+                kind: bsr_ext::ViewKind::Camera,
+                index: 0,
+                view: c.view.to_cols_array_2d(),
+                view_proj: c.view_proj.to_cols_array_2d(),
+                position: c.position.to_array(),
+                size: c.size,
+                layers: c.culling_mask,
+                eye,
+            });
+        }
+        // each side view a camera of its own (the blur blades' per-camera reduction), with the
+        // main view's layers
+        self.ext_side = [None; crate::side_views::VIEW_COUNT];
+        let [w, h] = self.side_canvas;
+        for index in self.side_views.order() {
+            let Some(cam) = self.side_views.camera(index, w, h) else {
+                continue;
+            };
+            if input.views.len() >= bsr_ext::MAX_VIEWS {
+                break;
+            }
+            self.ext_side[index] = Some(input.views.len());
+            input.views.push(bsr_ext::View {
+                kind: bsr_ext::ViewKind::Side,
+                index: 0,
+                view: cam.view.to_cols_array_2d(),
+                view_proj: (cam.proj * cam.view).to_cols_array_2d(),
+                position: cam.position.to_array(),
+                size: [cam.rect[2], cam.rect[3]],
+                layers: camera,
+                eye,
+            });
+        }
+        // its work at once: the prefab cameras draw it before the frame's encoder
+        x.time_scale = self.objects.ext_time_scale;
+        x.advance(device, queue, input, &self.objects.ext_events);
+        self.objects.ext_hide = x.hide();
+        ext_cameras
+    }
+
+    /// The extension module's draws of segment `k`; the last one ends with the flying scores
+    /// between the sorting orders below and above them.
+    pub(super) fn encode_ext_segment<'p>(
+        &'p self,
+        pass: &mut wgpu::RenderPass<'p>,
+        k: usize,
+        mirror: bool,
+    ) {
+        let (lo, hi) = MAIN_SEGMENTS[k];
+        let (kind, slot) = if mirror {
+            (bsr_ext::ViewKind::Mirror, SLOT_MIRROR)
+        } else {
+            (bsr_ext::ViewKind::Main, SLOT_MAIN)
+        };
+        let last_segment = k + 1 == MAIN_SEGMENTS.len();
+        let ext = self.ext.as_ref().filter(|_| !self.frame_groups.is_empty());
+        if let Some(x) = ext {
+            x.encode_scene(
+                pass,
+                ext_queues(lo, hi),
+                if last_segment {
+                    BEFORE_FLYING_SCORES
+                } else {
+                    ALL_SORTING_ORDERS
+                },
+                kind,
+                &self.frame_groups[slot][VARIANT_OBJECTS],
+            );
+        }
+        if last_segment {
+            if mirror {
+                self.overlay.encode_mirror(pass);
+            } else {
+                self.overlay.encode(pass);
+            }
+            if let Some(x) = ext {
+                x.encode_scene(
+                    pass,
+                    ext_queues(lo, hi),
+                    AFTER_FLYING_SCORES,
+                    kind,
+                    &self.frame_groups[slot][VARIANT_OBJECTS],
+                );
+            }
+        }
     }
 
     pub fn ext_send(

@@ -122,6 +122,36 @@ fn main() {
             c.name, c.start, c.stop, c.looped, kinds, c.pptr
         );
     }
+    for (prefab, nodes) in &t.prefabs {
+        for n in nodes.iter().filter(|n| n.position_only) {
+            for r in &n.renderers {
+                let mesh = match &r.mesh {
+                    Some(bsr_vivify::pack::MeshRef::Bundle(i)) => {
+                        let m = &t.meshes[*i];
+                        format!(
+                            "{} vertices, {} KB",
+                            m.vertex_count,
+                            (m.vertices.len + m.indices.len) / 1024
+                        )
+                    }
+                    m => format!("{m:?}"),
+                };
+                println!(
+                    "  {prefab} {:?} under {:?}: {} {mesh}, materials {:?}, enabled {}, shadows {}",
+                    n.name, n.parent, r.kind, r.materials, r.enabled, r.cast_shadows
+                );
+            }
+            for c in &n.colliders {
+                println!(
+                    "  {prefab} {:?}: collider class {} enabled {} heightfield {:?}",
+                    n.name,
+                    c.class,
+                    c.enabled,
+                    c.heightfield.as_ref().map(|f| (f.resolution, f.spacing))
+                );
+            }
+        }
+    }
     for l in t.log.iter().take(60) {
         println!("  log: {l}");
     }

@@ -140,13 +140,18 @@ impl VivifyRenderer {
     }
 
     pub fn audio_link_read(&mut self) -> Option<Vec<f32>> {
-        let words = self.audio_link_read.as_ref()?.poll()?;
+        let state = self.audio_link_read.as_ref()?.poll();
+        if let ReadState::Pending = state {
+            return None;
+        }
         self.audio_link_read = None;
-        Some(words.map_or_else(Vec::new, |w| {
-            w.iter()
+        Some(match state {
+            ReadState::Done(w) => w
+                .iter()
                 .flat_map(|&v| [f16_value(v as u16), f16_value((v >> 16) as u16)])
-                .collect()
-        }))
+                .collect(),
+            _ => Vec::new(),
+        })
     }
 
     pub(super) fn upload_audio_theme(&mut self, queue: &wgpu::Queue) {

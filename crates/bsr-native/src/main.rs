@@ -3,23 +3,14 @@
 //! [--freeze-frames N]] [--default-limits]
 
 mod bench;
+mod cli;
 mod scene;
 
 use bsr_engine::{gpu, Gpu, Renderer};
+use cli::Options;
 use glam::{EulerRot, Quat, Vec3};
 use scene::{load_replay, object_colors};
 use std::path::{Path, PathBuf};
-
-fn arg(args: &[String], name: &str) -> Option<String> {
-    args.iter()
-        .position(|a| a == name)
-        .and_then(|i| args.get(i + 1))
-        .cloned()
-}
-
-fn flag(args: &[String], name: &str) -> bool {
-    args.iter().any(|a| a == name)
-}
 
 fn read_maybe_gz(path: &Path) -> Vec<u8> {
     let bytes = std::fs::read(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
@@ -49,25 +40,19 @@ fn empty_pack() -> Vec<u8> {
 }
 
 fn main() {
-    let args: Vec<String> = std::env::args().collect();
-    let out = arg(&args, "--out").unwrap_or_else(|| "frame.png".into());
-    let width: u32 = arg(&args, "--w").map_or(1280, |v| v.parse().expect("--w"));
-    let height: u32 = arg(&args, "--h").map_or(720, |v| v.parse().expect("--h"));
-    let time: f32 = arg(&args, "--time").map_or(0.5, |v| v.parse().expect("--time"));
-    let freeze_frames: Option<u32> =
-        arg(&args, "--freeze-frames").map(|v| v.parse().expect("--freeze-frames"));
+    let options = Options::from_args(std::env::args());
+    let (out, width, height, time) = (&options.out, options.width, options.height, options.time);
 
-    let scene = match (arg(&args, "--replay"), arg(&args, "--map")) {
-        (Some(r), Some(m)) => Some(load_replay(
-            Path::new(&r),
-            Path::new(&m),
-            freeze_frames.map(|n| (time, n)),
+    let scene = match (&options.replay, &options.map) {
+        (Some(replay), Some(map)) => Some(load_replay(
+            replay,
+            map,
+            options.freeze_frames.map(|n| (time, n)),
         )),
-        (None, None) => None,
-        _ => panic!("--replay and --map go together"),
+        _ => None,
     };
 
-    let limits = if flag(&args, "--default-limits") {
+    let limits = if options.default_limits {
         gpu::LimitsChoice::SpecDefault
     } else {
         gpu::LimitsChoice::Adapter
@@ -76,10 +61,9 @@ fn main() {
     println!("adapter: {:?}, limits {limits:?}", gpu.adapter.get_info());
     let format = wgpu::TextureFormat::Rgba8UnormSrgb;
     let mut renderer = Renderer::new(&gpu.device, &gpu.queue, format);
-    renderer.debug_probe_bake =
-        arg(&args, "--probe-bake").map(|v| v.parse().expect("--probe-bake"));
-    let no_env = flag(&args, "--no-env");
-    let pack_path = arg(&args, "--pack").map(PathBuf::from).or_else(|| {
+    renderer.debug_probe_bake = options.probe_bake;
+    let no_env = options.no_env;
+    let pack_path = options.pack.clone().or_else(|| {
         if no_env {
             return Some(PathBuf::from("<empty>"));
         }
@@ -122,12 +106,11 @@ fn main() {
     }
 
     if let Some(mut scene) = scene {
-        let objects =
-            PathBuf::from(arg(&args, "--objects").unwrap_or_else(|| "web/objects.bsobj.gz".into()));
+        let objects = &options.objects;
         let t0 = std::time::Instant::now();
         let stats = renderer
             .objects
-            .load_assets(&gpu.device, &gpu.queue, &read_maybe_gz(&objects))
+            .load_assets(&gpu.device, &gpu.queue, &read_maybe_gz(objects))
             .expect("objects asset");
         println!(
             "loaded {} in {:.1} ms: {stats:?}",
@@ -138,27 +121,26 @@ fn main() {
         renderer.objects.set_level(scene.game.level());
         let level_ms = t0.elapsed().as_secs_f64() * 1000.0;
         let t0 = std::time::Instant::now();
-        if !flag(&args, "--no-debris") {
+        if !options.no_debris {
             renderer
                 .objects
                 .set_cut_infos(scene.game.level(), &scene.notes);
         }
-        renderer.objects.show_trails = !flag(&args, "--no-trails");
-        if !flag(&args, "--no-vivify") {
-            let zip = std::fs::read(arg(&args, "--map").unwrap()).expect("map zip");
+        renderer.objects.show_trails = !options.no_trails;
+        if !options.no_vivify {
+            let zip = std::fs::read(options.map.as_ref().unwrap()).expect("map zip");
             let files =
                 bsr_format::MapFiles::from_entries(bsr_format::zip::read_zip(&zip).expect("zip"));
             let t0 = std::time::Instant::now();
-            let prime_all = flag(&args, "--vivify-prime-all");
             if let Some(v) = bsr_engine::vivify::attach(
                 &gpu.device,
                 &gpu.queue,
                 &renderer,
                 &files,
                 &scene.map,
-                arg(&args, "--vivify-shaders").as_deref(),
+                options.vivify_shaders.as_deref(),
                 Some(scene.game_version.as_str()).filter(|v: &&str| !v.is_empty()),
-                prime_all,
+                options.vivify_prime_all,
             ) {
                 println!(
                     "vivify: {} ({:.0} ms, load {})",
@@ -174,16 +156,10 @@ fn main() {
         }
         println!("objects set_level {level_ms:.1} ms (spawn flashes + trails), set_cut_infos {:.1} ms (debris)", t0.elapsed().as_secs_f64() * 1000.0);
         let mut frame = bsr_game::FrameState::default();
-        if let Some(fps) =
-            arg(&args, "--effects-bench").map(|v| v.parse::<f64>().expect("--effects-bench <fps>"))
-        {
+        if let Some(fps) = options.effects_bench {
             bench::effects(&scene, fps);
         }
-        if let Some(fps) =
-            arg(&args, "--vivify-bench").map(|v| v.parse::<f64>().expect("--vivify-bench <fps>"))
-        {
-            let sweeps: usize =
-                arg(&args, "--sweeps").map_or(2, |v| v.parse().expect("--sweeps <n>"));
+        if let Some(fps) = options.vivify_bench {
             bench::vivify(
                 &mut scene,
                 &mut renderer,
@@ -191,10 +167,10 @@ fn main() {
                 format,
                 &mut frame,
                 fps,
-                sweeps,
+                options.sweeps,
             );
         }
-        if let Some(fps) = arg(&args, "--bench").map(|v| v.parse::<f64>().expect("--bench <fps>")) {
+        if let Some(fps) = options.bench {
             bench::frames(&mut scene, &mut renderer, &gpu, &mut frame, fps);
         }
         let t0 = std::time::Instant::now();
@@ -206,23 +182,19 @@ fn main() {
             .update(&gpu.device, &gpu.queue, scene.game.level(), &frame);
         let update_us = t0.elapsed().as_secs_f64() * 1e6;
         if let Some(v) = renderer.vivify.as_mut() {
-            v.set_tracks(scene.game.level(), scene.game.track_frame(), time as f32);
+            v.set_tracks(scene.game.level(), scene.game.track_frame(), time);
         }
         println!(
             "song time {time}: game.frame {game_us:.0} us, objects.update {update_us:.0} us, {:?}",
             renderer.objects.stats
         );
         println!("head {:?}", frame.head);
-        match arg(&args, "--pose") {
-            Some(p) => {
-                let v: Vec<f32> = p
-                    .split(',')
-                    .map(|x| x.trim().parse().expect("--pose x,y,z,yaw,pitch"))
-                    .collect();
-                renderer.camera.position = Vec3::new(v[0], v[1], v[2]);
+        match options.pose {
+            Some([x, y, z, yaw, pitch]) => {
+                renderer.camera.position = Vec3::new(x, y, z);
                 // Unity Euler(pitch, yaw, 0): Ry · Rx
                 renderer.camera.rotation =
-                    Quat::from_euler(EulerRot::YXZ, v[3].to_radians(), v[4].to_radians(), 0.0);
+                    Quat::from_euler(EulerRot::YXZ, yaw.to_radians(), pitch.to_radians(), 0.0);
             }
             None => {
                 renderer.camera.position = frame.head.position;
@@ -230,8 +202,8 @@ fn main() {
             }
         }
     }
-    if let Some(fov) = arg(&args, "--fov") {
-        renderer.camera.fov_y = fov.parse().expect("--fov");
+    if let Some(fov) = options.fov {
+        renderer.camera.fov_y = fov;
     }
 
     let texture = gpu.device.create_texture(&wgpu::TextureDescriptor {
@@ -283,9 +255,11 @@ fn main() {
         let start = (y * row) as usize;
         pixels.extend_from_slice(&data[start..start + (width * 4) as usize]);
     }
-    if flag(&args, "--alpha-out") {
+    if options.alpha_out {
         let mask: Vec<u8> = pixels
-            .chunks_exact(4)
+            .as_chunks::<4>()
+            .0
+            .iter()
             .flat_map(|p| [p[3], p[3], p[3], 255])
             .collect();
         let path = out.replace(".png", ".alpha.png");
@@ -297,13 +271,6 @@ fn main() {
     for a in pixels.iter_mut().skip(3).step_by(4) {
         *a = 255;
     }
-    image::save_buffer(
-        &out,
-        &pixels,
-        width,
-        height,
-        image::ExtendedColorType::Rgba8,
-    )
-    .expect("png");
+    image::save_buffer(out, &pixels, width, height, image::ExtendedColorType::Rgba8).expect("png");
     println!("wrote {out}");
 }

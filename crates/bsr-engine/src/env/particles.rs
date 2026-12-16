@@ -14,6 +14,16 @@ use super::*;
 /// minStorageBufferOffsetAlignment
 pub const HEAD_ALIGN: u64 = 256;
 
+/// Unity sorts transparents by sorting order before the render queue: an m_SortingOrder > 0 (the
+/// smoke) draws after every order-0 transparent.
+pub(crate) fn sorting_queue(queue: i32, sorting_order: i64) -> i32 {
+    if sorting_order > 0 {
+        queue + 100_000 * sorting_order.min(10) as i32
+    } else {
+        queue
+    }
+}
+
 /// custom_particles.wgsl `psys_*`
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
@@ -330,13 +340,7 @@ impl EnvScene {
                 &params,
                 &textures,
             );
-            // Unity sorts transparents by sorting order before the render queue: m_SortingOrder > 0
-            // (the smoke) draws after every order-0 transparent
-            let render_queue = if r.sorting_order > 0 {
-                render_queue + 100_000 * r.sorting_order.min(10) as i32
-            } else {
-                render_queue
-            };
+            let render_queue = sorting_queue(render_queue, r.sorting_order);
             // the High preset's layers register the reflection's pipeline; the build takes the
             // current preset's
             let reflected = MirrorQuality::High.reflects(r.layer);

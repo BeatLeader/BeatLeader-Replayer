@@ -1,5 +1,5 @@
 /// MaterialPropertyBlock.GetColor of a color SetColor stored linear.
-pub(super) fn linear_to_gamma(l: f32) -> f32 {
+pub fn linear_to_gamma(l: f32) -> f32 {
     if l <= 0.04045 / 12.92 {
         l * 12.92
     } else if l < 1.0 {

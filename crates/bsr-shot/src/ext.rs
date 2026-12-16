@@ -105,7 +105,9 @@ pub fn attach(
             renderer.ext_send(
                 &gpu.device,
                 &gpu.queue,
-                &bsr_ext::Message::Preferences(bsr_engine::ext::preferences(&doc["preferences"])),
+                &bsr_ext::Message::Preferences(bsr_engine::ext::reesabers_json_preferences(
+                    &doc["preferences"],
+                )),
             );
         }
         for g in bsr_engine::ext::setup_groups(&doc) {

@@ -1,135 +1,99 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_core::number::js_number;
-use bsr_shell_reesabers::{self as rs, Group, Input, Visibility};
+use bsr_shell_reesabers::{self as rs, Group, Input, Visibility, VisibilityMode};
 use egui::{pos2, vec2, Align2, Id, Rect, Sense};
 
-use super::controls::{button, select_row, toggle, two_places};
+use super::controls::{button, select_row, toggle, two_places, SelectRow};
 use super::ReeUi;
-use crate::app::reesabers::{ReeAction, ReeView};
+use crate::app::reesabers::{FileView, ReeAction, ReeView};
 use crate::ui::icons::{Icon, Icons};
 use crate::ui::style::{self, font, Weight};
 use crate::ui::widgets::{self, range};
 use crate::ui::Action;
 
-const VISIBILITY_ADVANCED: u8 = 1;
-// hmd / desktop / reflections pick the layer in Simple mode only
-const SIMPLE_MODE_LAYER_FLAGS: [&str; 3] = ["hmd", "desktop", "reflections"];
-/// CameraUtils VisibilityLayer: the layers a visibility override can name.
-const LAYERS: [&str; 32] = [
-    "Default",
-    "TransparentFX",
-    "Ignore raycast",
-    "Third person",
-    "Water",
-    "UI",
-    "First person",
-    "HMD only",
-    "Note",
-    "Note debris",
-    "Avatar",
-    "Obstacle",
-    "Saber",
-    "Neon light",
-    "Environment",
-    "Grab pass texture",
-    "Cut effect particles",
-    "Screen displacement",
-    "Desktop only",
-    "Non-reflected particles",
-    "Environment physics",
-    "Always visible",
-    "Event",
-    "Desktop only and reflected",
-    "HMD only and reflected",
-    "Fix MR alpha",
-    "Always visible and reflected",
-    "Don't show in external MR camera",
-    "Players place",
-    "Skybox",
-    "MR foreground clip plane",
-    "Reserved",
-];
-
-/// An edit of a visibility as the action that saves it.
 type VisibilityWrite<'a> = &'a dyn Fn(&dyn Fn(&mut Visibility)) -> Action;
 
-/// A group's or an effect's visibility rows: `what` says what the mode does, `write` makes an edit's action.
-#[allow(clippy::too_many_arguments)]
+pub(super) struct VisibilityRows<'a> {
+    pub visibility: &'a Visibility,
+    /// What the mode does.
+    pub what: &'a str,
+    pub id: &'a dyn Fn(&str) -> String,
+    /// An edit of the visibility as the action that saves it.
+    pub write: VisibilityWrite<'a>,
+}
+
 pub(super) fn visibility_rows(
     ui: &egui::Ui,
     open: &mut Option<String>,
     y: &mut f32,
     x: f32,
     w: f32,
-    visibility: &Visibility,
-    what: &str,
-    id: &dyn Fn(&str) -> String,
-    write: VisibilityWrite,
+    rows: VisibilityRows,
     actions: &mut Vec<Action>,
 ) {
-    let modes = vec!["Simple".to_owned(), "Advanced".to_owned()];
-    if let Some(k) = select_row(
+    let VisibilityRows {
+        visibility,
+        what,
+        id,
+        write,
+    } = rows;
+    let modes: Vec<String> = VisibilityMode::ALL
+        .iter()
+        .map(|mode| mode.name().to_owned())
+        .collect();
+    let picked = select_row(
         ui,
         open,
         y,
         x,
         w,
-        "Mode",
-        what,
-        &id("mode"),
-        &modes,
-        visibility.mode as usize,
-    ) {
-        actions.push(write(&|v| v.mode = k as u8));
+        SelectRow {
+            label: "Mode",
+            tip: what,
+            id: &id("mode"),
+            options: &modes,
+            current: visibility.mode as usize,
+        },
+    );
+    if let Some(mode) = picked.and_then(VisibilityMode::from_index) {
+        actions.push(write(&|visibility| visibility.mode = mode));
     }
-    if visibility.mode == VISIBILITY_ADVANCED {
+    if visibility.mode == VisibilityMode::Advanced {
         let layers: Vec<String> = std::iter::once("Saber (default)".to_owned())
-            .chain(LAYERS.iter().enumerate().map(|(n, l)| format!("{n} {l}")))
+            .chain(
+                rs::VISIBILITY_LAYERS
+                    .iter()
+                    .enumerate()
+                    .map(|(n, layer)| format!("{n} {layer}")),
+            )
             .collect();
-        let cur = visibility.layer_override.map_or(0, |l| l as usize + 1);
-        if let Some(k) = select_row(
+        let current = visibility
+            .layer_override
+            .map_or(0, |layer| layer as usize + 1);
+        let picked = select_row(
             ui,
             open,
             y,
             x,
             w,
-            "Layer",
-            "The layer it is drawn on.",
-            &id("layer"),
-            &layers,
-            cur,
-        ) {
-            actions.push(write(&|v| {
-                v.layer_override = if k == 0 { None } else { Some((k - 1) as u8) }
+            SelectRow {
+                label: "Layer",
+                tip: "The layer it is drawn on.",
+                id: &id("layer"),
+                options: &layers,
+                current,
+            },
+        );
+        if let Some(k) = picked {
+            actions.push(write(&|visibility| {
+                visibility.layer_override = if k == 0 { None } else { Some((k - 1) as u8) }
             }));
         }
     }
-    for (flag, label) in rs::VISIBILITY_FLAGS {
-        if visibility.mode == VISIBILITY_ADVANCED && SIMPLE_MODE_LAYER_FLAGS.contains(&flag) {
-            continue;
-        }
-        let on = match flag {
-            "hmd" => visibility.hmd,
-            "desktop" => visibility.desktop,
-            "reflections" => visibility.reflections,
-            "inGame" => visibility.in_game,
-            "inMenu" => visibility.in_menu,
-            "inVR" => visibility.in_vr,
-            _ => visibility.in_fpfc,
-        };
-        if toggle(ui, y, x, w, label, on, &id(flag), "") {
-            actions.push(write(&|v| {
-                let slot = match flag {
-                    "hmd" => &mut v.hmd,
-                    "desktop" => &mut v.desktop,
-                    "reflections" => &mut v.reflections,
-                    "inGame" => &mut v.in_game,
-                    "inMenu" => &mut v.in_menu,
-                    "inVR" => &mut v.in_vr,
-                    _ => &mut v.in_fpfc,
-                };
-                *slot = !on;
-            }));
+    for flag in visibility.shown_flags() {
+        let on = visibility.flag(flag);
+        if toggle(ui, y, x, w, flag.label(), on, &id(flag.key()), "") {
+            actions.push(write(&|visibility| *visibility.flag_mut(flag) = !on));
         }
     }
 }
@@ -149,34 +113,38 @@ impl ReeUi {
         i: usize,
         actions: &mut Vec<Action>,
     ) {
-        let g = v.mine.list(key)[i].clone();
-        let write = |f: &dyn Fn(&mut Group)| {
+        let group = v.mine.list(key)[i].clone();
+        let write = |edit: &dyn Fn(&mut Group)| {
             let mut next = v.mine.clone();
-            if let Some(g) = rs::list_index(key).and_then(|l| next.lists[l].get_mut(i)) {
-                f(g);
+            if let Some(group) = rs::list_index(key).and_then(|list| next.lists[list].get_mut(i)) {
+                edit(group);
             }
             Action::Ree(ReeAction::Mine(next))
         };
-        let sub = |ui: &egui::Ui, y: &mut f32, t: &str| {
+        let sub = |ui: &egui::Ui, y: &mut f32, title: &str| {
             *y += 4.0;
             ui.painter().text(
                 pos2(x + 2.0, *y),
                 Align2::LEFT_TOP,
-                t,
+                title,
                 font(11.5, Weight::Semibold),
                 style::DIM,
             );
             *y += 18.0;
         };
-        let id = |k: &str| format!("{key}:{i}:{k}");
-        let files: Vec<&crate::app::reesabers::FileView> = v
-            .record(g.preset_id)
-            .map(|p| {
-                let cat = rs::list_of(key).map(rs::SetupList::category);
-                p.files
+        let id = |name: &str| format!("{key}:{i}:{name}");
+        let files: Vec<&FileView> = v
+            .record(group.preset_id)
+            .map(|record| {
+                let category = rs::list_of(key).map(rs::SetupList::category);
+                record
+                    .files
                     .iter()
-                    .filter(|f| {
-                        cat.is_some_and(|c| f.root_type.is_some_and(|r| c.roots.contains(&r)))
+                    .filter(|file| {
+                        category.is_some_and(|category| {
+                            file.root_type
+                                .is_some_and(|root| category.roots.contains(&root))
+                        })
                     })
                     .collect()
             })
@@ -184,98 +152,111 @@ impl ReeUi {
         if files.len() > 1 {
             let options: Vec<String> = files
                 .iter()
-                .map(|f| {
+                .map(|file| {
                     format!(
                         "{} ({})",
-                        f.name,
-                        f.root_type
-                            .and_then(|r| rs::ROOT_NAMES.get(r as usize))
+                        file.name,
+                        file.root_type
+                            .and_then(|root| rs::ROOT_NAMES.get(root as usize))
                             .copied()
                             .unwrap_or("?")
                     )
                 })
                 .collect();
-            let cur = files.iter().position(|f| f.id == g.file_id).unwrap_or(0);
-            if let Some(k) = select_row(
+            let current = files
+                .iter()
+                .position(|file| file.id == group.file_id)
+                .unwrap_or(0);
+            let picked = select_row(
                 ui,
                 open,
                 y,
                 x,
                 w,
-                "File",
-                "Which of the preset's files this group uses.",
-                &id("file"),
-                &options,
-                cur,
-            ) {
-                let fid = files[k].id;
-                actions.push(write(&|g| g.file_id = fid));
+                SelectRow {
+                    label: "File",
+                    tip: "Which of the preset's files this group uses.",
+                    id: &id("file"),
+                    options: &options,
+                    current,
+                },
+            );
+            if let Some(k) = picked {
+                let file_id = files[k].id;
+                actions.push(write(&|group| group.file_id = file_id));
             }
         }
         sub(ui, y, "Color");
-        let types: Vec<String> = rs::COLOR_TYPES.iter().map(|t| (*t).to_owned()).collect();
-        if let Some(k) = select_row(
+        let types: Vec<String> = rs::COLOR_TYPES
+            .iter()
+            .map(|name| (*name).to_owned())
+            .collect();
+        let picked = select_row(
             ui,
             open,
             y,
             x,
             w,
-            "Color mode",
-            "Original keeps the preset's colors; Notes color takes the notes' colors.",
-            &id("type"),
-            &types,
-            g.color.kind as usize,
-        ) {
-            actions.push(write(&|g| g.color.kind = k as u8));
+            SelectRow {
+                label: "Color mode",
+                tip: "Original keeps the preset's colors; Notes color takes the notes' colors.",
+                id: &id("type"),
+                options: &types,
+                current: group.color.kind as usize,
+            },
+        );
+        if let Some(k) = picked {
+            actions.push(write(&|group| group.color.kind = k as u8));
         }
-        for spec in rs::COLOR_INPUTS
-            .iter()
-            .filter(|s| s.types.is_none_or(|t| t.contains(&g.color.kind)))
-        {
-            let value = match spec.key {
-                "fakeGlowMultiplier" => g.color.fake_glow_multiplier,
-                "hue" => g.color.hue,
-                "saturation" => g.color.saturation,
-                "value" => g.color.value,
-                _ => g.color.hue_shift_per_second,
+        for input in rs::COLOR_INPUTS.iter().filter(|input| {
+            input
+                .types
+                .is_none_or(|types| types.contains(&group.color.kind))
+        }) {
+            let Some(value) = group.color.input(input.key) else {
+                continue;
             };
-            if let Some(nv) = self.number(ui, y, x, w, spec, value, &id(spec.key)) {
-                let k = spec.key;
-                actions.push(write(&|g| match k {
-                    "fakeGlowMultiplier" => g.color.fake_glow_multiplier = nv,
-                    "hue" => g.color.hue = nv,
-                    "saturation" => g.color.saturation = nv,
-                    "value" => g.color.value = nv,
-                    _ => g.color.hue_shift_per_second = nv,
+            if let Some(typed) = self.number(ui, y, x, w, input, value, &id(input.key)) {
+                actions.push(write(&|group| {
+                    if let Some(slot) = group.color.input_mut(input.key) {
+                        *slot = typed;
+                    }
                 }));
             }
         }
-        if g.color.kind == rs::NOTES_COLOR {
-            let sources: Vec<String> = rs::COLOR_SOURCES.iter().map(|t| (*t).to_owned()).collect();
-            if let Some(k) = select_row(
+        if group.color.kind == rs::NOTES_COLOR {
+            let sources: Vec<String> = rs::COLOR_SOURCES
+                .iter()
+                .map(|name| (*name).to_owned())
+                .collect();
+            let picked = select_row(
                 ui,
                 open,
                 y,
                 x,
                 w,
-                "Color from",
-                "Which hand's notes color the group takes.",
-                &id("source"),
-                &sources,
-                g.color.color_source as usize,
-            ) {
-                actions.push(write(&|g| g.color.color_source = k as u8));
+                SelectRow {
+                    label: "Color from",
+                    tip: "Which hand's notes color the group takes.",
+                    id: &id("source"),
+                    options: &sources,
+                    current: group.color.color_source as usize,
+                },
+            );
+            if let Some(k) = picked {
+                actions.push(write(&|group| group.color.color_source = k as u8));
             }
         }
         sub(ui, y, "Tweaks");
-        for (k, spec) in rs::TWEAK_INPUTS.iter().enumerate() {
-            if let Some(nv) = self.number(ui, y, x, w, spec, g.tweaks.0[k], &id(spec.key)) {
-                actions.push(write(&|g| g.tweaks.0[k] = nv));
+        for (k, input) in rs::TWEAK_INPUTS.iter().enumerate() {
+            if let Some(typed) = self.number(ui, y, x, w, input, group.tweaks.0[k], &id(input.key))
+            {
+                actions.push(write(&|group| group.tweaks.0[k] = typed));
             }
         }
-        if toggle(ui, y, x, w, "Ignore smoothing", g.ignore_smoothing, &id("smoothing"), "In the game the group follows the hand without the mod's saber smoothing. The viewer has no smoothing, so it changes nothing here.") {
-            let on = !g.ignore_smoothing;
-            actions.push(write(&|g| g.ignore_smoothing = on));
+        if toggle(ui, y, x, w, "Ignore smoothing", group.ignore_smoothing, &id("smoothing"), "In the game the group follows the hand without the mod's saber smoothing. The viewer has no smoothing, so it changes nothing here.") {
+            let on = !group.ignore_smoothing;
+            actions.push(write(&|group| group.ignore_smoothing = on));
         }
         sub(ui, y, "Visibility");
         visibility_rows(
@@ -284,10 +265,13 @@ impl ReeUi {
             y,
             x,
             w,
-            &g.visibility,
-            "Simple: where the group shows; Advanced: the one Unity layer it is drawn on.",
-            &id,
-            &|edit| write(&|g| edit(&mut g.visibility)),
+            VisibilityRows {
+                visibility: &group.visibility,
+                what:
+                    "Simple: where the group shows; Advanced: the one Unity layer it is drawn on.",
+                id: &id,
+                write: &|edit| write(&|group| edit(&mut group.visibility)),
+            },
             actions,
         );
         *y += 4.0;
@@ -302,14 +286,14 @@ impl ReeUi {
             true,
         );
         if reset {
-            let (p, f) = (g.preset_id, g.file_id);
-            if let Some(fresh) = Group::new(&Json::Num(p), &Json::Num(f)) {
-                actions.push(write(&|g| *g = fresh.clone()));
+            let (preset_id, file_id) = (group.preset_id, group.file_id);
+            if let Some(fresh) = Group::new(&Json::Num(preset_id), &Json::Num(file_id)) {
+                actions.push(write(&|group| *group = fresh.clone()));
             }
         }
         let mirrored = rs::mirror_group(&v.mine, key, i);
         if !matches!(mirrored, Ok(None)) {
-            let (br, copy) = button(
+            let (mirror_rect, copy) = button(
                 ui,
                 icons,
                 r.right() + 6.0,
@@ -320,7 +304,11 @@ impl ReeUi {
                 mirrored.is_ok(),
             );
             let _ = ui
-                .interact(br, Id::unique(("ree-mirror-tip", key, i)), Sense::hover())
+                .interact(
+                    mirror_rect,
+                    Id::unique(("ree-mirror-tip", key, i)),
+                    Sense::hover(),
+                )
                 .on_hover_text(match &mirrored {
                     Err(full) => full.clone(),
                     Ok(_) => "Put this group on the other hand too.".to_owned(),
@@ -339,46 +327,49 @@ impl ReeUi {
         y: &mut f32,
         x: f32,
         w: f32,
-        spec: &Input,
+        input: &Input,
         value: f64,
         id: &str,
     ) -> Option<f64> {
-        let k = if spec.percent { 100.0 } else { 1.0 };
-        let [lo, hi] = spec.field;
+        let scale = if input.percent { 100.0 } else { 1.0 };
+        let [low, high] = input.field;
         let r = Rect::from_min_size(pos2(x, *y), vec2(w, 32.0));
-        widgets::row(ui, r, spec.label);
+        widgets::row(ui, r, input.label);
         *y += 34.0;
-        let fw = 58.0;
-        let unit = if spec.percent { 14.0 } else { 0.0 };
-        let fr = Rect::from_min_size(
-            pos2(r.right() - 10.0 - unit - fw, r.center().y - 12.0),
-            vec2(fw, 24.0),
+        let field_width = 58.0;
+        let unit = if input.percent { 14.0 } else { 0.0 };
+        let field = Rect::from_min_size(
+            pos2(r.right() - 10.0 - unit - field_width, r.center().y - 12.0),
+            vec2(field_width, 24.0),
         );
-        let sw = (w * 0.42).min(200.0);
-        let sr = Rect::from_min_size(
-            pos2(fr.left() - 10.0 - sw, r.center().y - 12.0),
-            vec2(sw, 24.0),
+        let slider_width = (w * 0.42).min(200.0);
+        let slider = Rect::from_min_size(
+            pos2(field.left() - 10.0 - slider_width, r.center().y - 12.0),
+            vec2(slider_width, 24.0),
         );
-        let (smin, smax) = (spec.slider[0].min(value) * k, spec.slider[1].max(value) * k);
-        let step = if spec.percent { 1.0 } else { 0.01 };
-        widgets::probe(ui, || format!("ree:range:{id}"), sr, None);
+        let (slider_min, slider_max) = (
+            input.slider[0].min(value) * scale,
+            input.slider[1].max(value) * scale,
+        );
+        let step = if input.percent { 1.0 } else { 0.01 };
+        widgets::probe(ui, || format!("ree:range:{id}"), slider, None);
         let mut out = range(
             ui,
-            sr,
+            slider,
             Id::unique(("ree-range", id)),
-            value * k,
-            smin,
-            smax,
+            value * scale,
+            slider_min,
+            slider_max,
             step,
         )
-        .map(|nv| (nv / k).clamp(lo, hi));
-        let fid = Id::unique(("ree-num", id));
-        let shown = if spec.percent {
-            js_number((value * k + 0.5).floor())
+        .map(|dragged| (dragged / scale).clamp(low, high));
+        let field_id = Id::unique(("ree-num", id));
+        let shown = if input.percent {
+            js_number((value * scale + 0.5).floor())
         } else {
             two_places(value)
         };
-        let focused = ui.memory(|m| m.has_focus(fid));
+        let focused = ui.memory(|memory| memory.has_focus(field_id));
         let mut text = if focused {
             self.typed_numbers
                 .get(id)
@@ -387,26 +378,26 @@ impl ReeUi {
         } else {
             shown
         };
-        let te = egui::TextEdit::singleline(&mut text)
-            .id(fid)
+        let edit = egui::TextEdit::singleline(&mut text)
+            .id(field_id)
             .font(font(12.5, Weight::Regular))
             .text_color(style::TEXT)
             .margin(vec2(6.0, 4.0))
             .align(Align2::RIGHT_CENTER);
-        let resp = ui.put(fr, te);
-        widgets::probe(ui, || format!("ree:number:{id}"), fr, None);
+        let resp = ui.put(field, edit);
+        widgets::probe(ui, || format!("ree:number:{id}"), field, None);
         self.typed_numbers.insert(id.to_owned(), text.clone());
         if resp.lost_focus() {
             self.typed_numbers.remove(id);
             let n = bsr_shell_hud::hsvedit::to_number(Some(&Json::Str(text)));
             if n.is_finite() {
-                let nv = (n / k).clamp(lo, hi);
-                if nv != value {
-                    out = Some(nv);
+                let typed = (n / scale).clamp(low, high);
+                if typed != value {
+                    out = Some(typed);
                 }
             }
         }
-        if spec.percent {
+        if input.percent {
             ui.painter().text(
                 pos2(r.right() - 10.0, r.center().y),
                 Align2::RIGHT_CENTER,

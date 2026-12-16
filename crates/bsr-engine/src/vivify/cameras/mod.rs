@@ -8,7 +8,7 @@ mod tests;
 
 pub(super) use depth::{depth_copy_pass, depth_copy_pipeline, DEPTH_TEXTURES};
 pub(super) use game::GameTargets;
-pub use game::{GameCamera, GameLayers, GAME_LAYERS};
+pub use game::{GameLayers, GAME_LAYERS};
 pub(super) use layers::LayerCamera;
 
 impl VivifyRenderer {

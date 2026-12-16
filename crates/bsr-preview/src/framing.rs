@@ -11,12 +11,12 @@ const FLOOR: u8 = 7;
 const RELATIVE: f32 = 0.15;
 /// Stray particles: the fraction of pixels left out at each end of a range.
 const TRIM: f32 = 0.003;
-const MIN_COVERAGE: f32 = 0.02;
-const MAX_COVERAGE: f32 = 40.0;
+pub(crate) const MIN_COVERAGE: f32 = 0.02;
+pub(crate) const MAX_COVERAGE: f32 = 40.0;
 /// How far the probes look for a subject that isn't at the start.
 const SEARCH_COVERAGE: f32 = 384.0;
 const MAX_ROUNDS: usize = 6;
-const PADDING: f32 = 1.4;
+pub(crate) const PADDING: f32 = 1.4;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum View {
@@ -185,7 +185,7 @@ pub fn measure(
     coverage: f32,
     mut look: impl FnMut(Vec3, f32) -> (Vec<[f32; 2]>, Vec<[f32; 2]>),
 ) -> Option<(Sweep, Vec<[f32; 2]>)> {
-    let (mut center, mut coverage) = (start, coverage);
+    let (center, mut coverage) = (start, coverage);
     let mut seen = look(center, coverage);
     // nothing at the start (a platform's planets tens of meters out): wider windows until it shows
     while seen.0.is_empty() || seen.1.is_empty() {
@@ -195,46 +195,73 @@ pub fn measure(
         coverage = (coverage * 4.0).min(SEARCH_COVERAGE);
         seen = look(center, coverage);
     }
-    let max = if coverage > MAX_COVERAGE {
+    let max_coverage = if coverage > MAX_COVERAGE {
         SEARCH_COVERAGE
     } else {
         MAX_COVERAGE
     };
-    for round in 0..MAX_ROUNDS {
-        let (top, front) = if round == 0 {
-            std::mem::take(&mut seen)
-        } else {
-            look(center, coverage)
-        };
-        let (Some(x), Some(z), Some(y)) = (range(&top, 0), range(&top, 1), range(&front, 1)) else {
-            return None;
-        };
+    let seen = close_in(
+        center,
+        coverage,
+        max_coverage,
+        MAX_ROUNDS,
+        |round, center, coverage| {
+            let (top, front) = if round == 0 {
+                std::mem::take(&mut seen)
+            } else {
+                look(center, coverage)
+            };
+            let (Some(x), Some(z), Some(y)) = (range(&top, 0), range(&top, 1), range(&front, 1))
+            else {
+                return None;
+            };
+            Some(((top, x, z, y), [Some(x), Some(y), Some(z)]))
+        },
+    );
+    seen.map(|(top, x, z, y)| {
+        let axis = [(x[0] + x[1]) * 0.5, (z[0] + z[1]) * 0.5];
+        (
+            Sweep {
+                axis: Vec3::new(axis[0], (y[0] + y[1]) * 0.5, axis[1]),
+                radius: radius(&top, axis),
+                y,
+            },
+            top,
+        )
+    })
+}
+
+/// A look's ranges along x, y and z; None for an axis its view doesn't show.
+pub(crate) type Ranges = [Option<[f32; 2]>; 3];
+
+/// Looks through `rounds` probe windows, growing one while the subject touches its edge and
+/// closing in while it fills little of it; what the last look saw, None when a look sees nothing.
+pub(crate) fn close_in<T>(
+    mut center: Vec3,
+    mut coverage: f32,
+    max_coverage: f32,
+    rounds: usize,
+    mut look: impl FnMut(usize, Vec3, f32) -> Option<(T, Ranges)>,
+) -> Option<T> {
+    for round in 0..rounds {
+        let (seen, [x, y, z]) = look(round, center, coverage)?;
         let px = coverage / PROBE_SIZE as f32;
         let inner = coverage * 0.5 - 2.0 * px;
-        let outside = |r: [f32; 2], c: f32| r[0] < c - inner || r[1] > c + inner;
+        let outside =
+            |r: Option<[f32; 2]>, c: f32| r.is_some_and(|r| r[0] < c - inner || r[1] > c + inner);
         let touches = outside(x, center.x) || outside(z, center.z) || outside(y, center.y);
-        let mid = Vec3::new(
-            (x[0] + x[1]) * 0.5,
-            (y[0] + y[1]) * 0.5,
-            (z[0] + z[1]) * 0.5,
-        );
-        let extent = (x[1] - x[0]).max(y[1] - y[0]).max(z[1] - z[0]) + 4.0 * px;
-        let fitted = (extent * PADDING).clamp(MIN_COVERAGE, max);
-        let last = round + 1 == MAX_ROUNDS;
-        if touches && coverage < max && !last {
-            (center, coverage) = (mid, (coverage * 2.0).min(max));
+        let mid = |r: Option<[f32; 2]>, c: f32| r.map_or(c, |r| (r[0] + r[1]) * 0.5);
+        let window = Vec3::new(mid(x, center.x), mid(y, center.y), mid(z, center.z));
+        let span = |r: Option<[f32; 2]>| r.map_or(f32::NEG_INFINITY, |r| r[1] - r[0]);
+        let extent = span(x).max(span(y)).max(span(z)) + 4.0 * px;
+        let fitted = (extent * PADDING).clamp(MIN_COVERAGE, max_coverage);
+        let last = round + 1 == rounds;
+        if touches && coverage < max_coverage && !last {
+            (center, coverage) = (window, (coverage * 2.0).min(max_coverage));
         } else if !touches && fitted * 1.25 < coverage && !last {
-            (center, coverage) = (mid, fitted);
+            (center, coverage) = (window, fitted);
         } else {
-            let axis = [(x[0] + x[1]) * 0.5, (z[0] + z[1]) * 0.5];
-            return Some((
-                Sweep {
-                    axis: Vec3::new(axis[0], mid.y, axis[1]),
-                    radius: radius(&top, axis),
-                    y,
-                },
-                top,
-            ));
+            return Some(seen);
         }
     }
     None
@@ -357,18 +384,17 @@ pub fn fit(sweep: &Sweep, elevation: f32, fov_y: f32, aspect: f32, margin: f32) 
 }
 
 /// The camera looking along `rotation` that centers the points and fills the view up to the margin;
-/// `size` is about their radius around `target`.
+/// `radius` is about theirs around `target`.
 pub fn fit_points(
     rim: &[Vec3],
     target: Vec3,
-    size: f32,
+    radius: f32,
     rotation: Quat,
     fov_y: f32,
     aspect: f32,
     margin: f32,
 ) -> Camera {
     let (forward, right, up) = (rotation * Vec3::Z, rotation * Vec3::X, rotation * Vec3::Y);
-    let r = size;
     let ty = (fov_y.to_radians() * 0.5).tan();
     let tx = ty * aspect;
     let bounds = |position: Vec3| -> Option<[f32; 4]> {
@@ -398,7 +424,7 @@ pub fn fit_points(
             None => (position, f32::MAX),
         }
     };
-    let (mut near, mut far) = (r * 0.5, 1000.0f32);
+    let (mut near, mut far) = (radius * 0.5, 1000.0f32);
     for _ in 0..48 {
         let mid = (near * far).sqrt();
         if place(mid).1 <= 1.0 - margin {
@@ -413,7 +439,7 @@ pub fn fit_points(
         rotation,
         fov_y,
         near: 0.01,
-        far: (far + r) * 4.0 + 10.0,
+        far: (far + radius) * 4.0 + 10.0,
     }
 }
 

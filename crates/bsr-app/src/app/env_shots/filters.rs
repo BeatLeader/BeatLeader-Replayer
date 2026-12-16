@@ -1,4 +1,4 @@
-//! The CSS filters of the start page's and the loading screen's backgrounds, on encoded values.
+//! The filters of the start page's and the loading screen's backgrounds, on encoded values.
 
 use std::sync::Arc;
 
@@ -17,7 +17,7 @@ const GLASS_BLUR: f32 = 18.0;
 const GLASS_SATURATE: f32 = 1.5;
 const LOAD_BRIGHTNESS: f32 = 0.7;
 
-/// The decoded WebP with its kind's CSS filters baked in.
+/// The decoded WebP with its kind's filters baked in.
 pub(super) fn make_picture(
     key: u64,
     src: &str,
@@ -45,7 +45,7 @@ pub(super) fn make_picture(
             None
         }
         Kind::Start => {
-            // CSS px per picture px: object-fit cover of the window plus 24 px on each side.
+            // CSS px per picture px: covering the window plus 24 px on each side.
             let scale = ((width + 2.0 * START_INSET) / image_width as f32)
                 .max((height + 2.0 * START_INSET) / image_height as f32);
             gaussian(&mut px, image_width, image_height, START_BLUR / scale);
@@ -125,7 +125,7 @@ fn to_image(px: &[f32], width: usize, height: usize) -> egui::ColorImage {
     egui::ColorImage::from_rgba_unmultiplied([width, height], &bytes)
 }
 
-/// CSS saturate(s) (the feColorMatrix saturate matrix), clamped.
+/// Saturation by `s`, clamped.
 fn saturate(p: &mut [f32], s: f32) {
     let (r, g, b) = (p[0], p[1], p[2]);
     p[0] = ((0.213 + 0.787 * s) * r + (0.715 - 0.715 * s) * g + (0.072 - 0.072 * s) * b)
@@ -136,7 +136,7 @@ fn saturate(p: &mut [f32], s: f32) {
         .clamp(0.0, 255.0);
 }
 
-/// Three box blurs per axis on RGB, as Skia blurs a large sigma; edges clamped.
+/// Three box blurs per axis on RGB; edges clamped.
 fn gaussian(px: &mut [f32], width: usize, height: usize, sigma: f32) {
     if sigma < 0.3 {
         return;

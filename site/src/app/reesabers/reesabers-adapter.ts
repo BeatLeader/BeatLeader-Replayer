@@ -7,6 +7,7 @@ import {
 } from "./ext.ts";
 import { getApiUrl, net } from "../net/net.ts";
 import type { Player } from "../pkg/bsr_web.js";
+import { isLocalId, isPortalId } from "./ids.ts";
 import type { PresetFile, PresetRecord } from "./types.ts";
 
 let setups: typeof import("./reesabers-setup.ts") | null = null;
@@ -57,7 +58,8 @@ export class ReeSabersAdapter {
   ): Promise<PresetRecord> {
     const known = presets && presets.get(presetId);
     if (known) return known;
-    if (presetId < 0) throw new Error((await loadSetups()).localMissing(null));
+    if (isLocalId(presetId))
+      throw new Error((await loadSetups()).localMissing(null));
     if (this.missing.has(presetId)) throw new Error(this.missing.get(presetId));
     let viewer = this.viewers.get(presetId);
     if (!viewer) {
@@ -84,7 +86,7 @@ export class ReeSabersAdapter {
     let bytes = this.files.get(file.id);
     if (!bytes) {
       const p =
-        file.id < 0 && this.localBytes
+        isLocalId(file.id) && this.localBytes
           ? this.localBytes(file)
           : fetch(net(file.link!)).then(async (response) => {
               if (!response.ok)
@@ -140,7 +142,7 @@ export class ReeSabersAdapter {
     );
     const records = new Map(presets || []);
     for (const id of ids)
-      if (id > 0 && !records.has(id))
+      if (isPortalId(id) && !records.has(id))
         await this.viewer(id, null).then(
           (r) => records.set(id, r),
           () => {},

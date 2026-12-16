@@ -1,11 +1,10 @@
-//! Safari 26's WGSL front end rejects two f32 literal forms that Safari 27 accepts: digits only above i64::MAX
-//! (`100000000000000000000f`) and a value that rounds to an f64 above f32::MAX (`3.4028235e38f`). An unsuffixed
-//! literal used as f32 fails the same way ("cannot be represented as 'f32'").
+//! Safari 26's WGSL front end rejects f32 literals Safari 27 accepts: digits only above i64::MAX
+//! (`100000000000000000000f`) and values rounding to an f64 above f32::MAX (`3.4028235e38f`).
 
 use std::ops::Range;
 
-/// `value` (finite) with the `f` suffix: its shortest form, or its exact value's exponent form where the shortest
-/// one rounds above f32::MAX.
+/// `value` (finite) with the `f` suffix: its shortest form, or its exact value's exponent form
+/// where the shortest one rounds above f32::MAX.
 pub fn f32_literal(value: f32) -> String {
     debug_assert!(value.is_finite());
     let shortest = format!("{value:?}");
@@ -73,19 +72,20 @@ fn literals(wgsl: &str) -> impl Iterator<Item = Literal<'_>> {
     let mut i = 0;
     std::iter::from_fn(move || {
         while i < bytes.len() {
-            let c = bytes[i];
+            let byte = bytes[i];
             let next = bytes.get(i + 1).copied();
-            if c == b'/' && next == Some(b'/') {
+            if byte == b'/' && next == Some(b'/') {
                 while i < bytes.len() && bytes[i] != b'\n' {
                     i += 1;
                 }
-            } else if c == b'/' && next == Some(b'*') {
+            } else if byte == b'/' && next == Some(b'*') {
                 i = block_comment_end(bytes, i);
-            } else if c.is_ascii_alphabetic() || c == b'_' {
+            } else if byte.is_ascii_alphabetic() || byte == b'_' {
                 while i < bytes.len() && (bytes[i].is_ascii_alphanumeric() || bytes[i] == b'_') {
                     i += 1;
                 }
-            } else if c.is_ascii_digit() || (c == b'.' && next.is_some_and(|n| n.is_ascii_digit()))
+            } else if byte.is_ascii_digit()
+                || (byte == b'.' && next.is_some_and(|n| n.is_ascii_digit()))
             {
                 let literal = literal_at(wgsl, i);
                 i = literal.text.end;
@@ -188,7 +188,6 @@ mod tests {
 
     #[test]
     fn safari26_verdicts() {
-        // compiled on an iPad, Safari 26.6.3
         let rejected_forms = [
             "100000000000000000000f",
             "9223372036854775808f",

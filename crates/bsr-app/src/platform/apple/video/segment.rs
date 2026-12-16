@@ -55,7 +55,9 @@ impl Segment for SampleRun {
             .iter()
             .rposition(|s| s.keyframe && s.pts <= t + 1e-4)
             .unwrap_or(0);
-        self.ready.clear();
+        for frame in self.ready.drain(..) {
+            frame.recycle();
+        }
     }
 
     fn next(&mut self, skip: &mut Option<f64>) -> Result<Option<Frame>, String> {
@@ -66,6 +68,7 @@ impl Segment for SampleRun {
                 let frame = self.ready.remove(0);
                 if let Some(s) = *skip {
                     if frame.ts + frame.dur <= s + 1e-4 {
+                        frame.recycle();
                         continue;
                     }
                     *skip = None;

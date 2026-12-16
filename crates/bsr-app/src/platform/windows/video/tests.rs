@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use super::reader::{Reader, ReaderSource};
 use super::VideoDecoder;
-use crate::video::decode::{Command, Container, Event};
+use crate::video::decode::{Container, Event, Seek};
 use crate::video::stream::decode_stream;
 use crate::video::{FORCE_BGRA, STATS};
 
@@ -22,7 +22,7 @@ fn test_video() -> PathBuf {
 fn decode_with(
     hardware: bool,
     input: TestInput,
-    commands: Receiver<Command>,
+    commands: Receiver<Seek>,
     events: std::sync::mpsc::SyncSender<Event>,
 ) {
     let streaming = matches!(input, TestInput::Stream(_));
@@ -127,7 +127,7 @@ fn decodes_a_file() {
                         }
                         if frames == 3 && !seeked {
                             seeked = true;
-                            let _ = commands.send(Command::Seek {
+                            let _ = commands.send(Seek {
                                 time: 60.0,
                                 generation: 1,
                             });
@@ -144,7 +144,7 @@ fn decodes_a_file() {
                     Err(_) => {}
                 }
             }
-            let _ = commands.send(Command::Stop);
+            drop(commands);
             println!(
                 "hw {hardware} bytes {kind}: {} frames in {:?}: {}",
                 frames,

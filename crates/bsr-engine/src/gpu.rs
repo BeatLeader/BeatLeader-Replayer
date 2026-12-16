@@ -59,11 +59,8 @@ pub fn texel_features(device: &wgpu::Device) -> bsr_pack::TexelFeatures {
 
 thread_local! { static STAGED: std::cell::Cell<u64> = const { std::cell::Cell::new(0) }; }
 
-/// Counts bytes passed to `Queue::write_texture` / `write_buffer`; every 16 MiB an empty submit.
-/// Queue writes stay staged until the next submit (WebKit: in the GPU process's own memory), and a
-/// load writes hundreds of MB in one task without a frame: on an iPad, Safari's GPU process then
-/// outgrew its 300 MB jetsam limit and the device was lost.
-pub fn staged(queue: &wgpu::Queue, bytes: usize) {
+/// An empty submit every 16 MiB of queue writes: WebKit's GPU process keeps them until a submit.
+pub(crate) fn staged(queue: &wgpu::Queue, bytes: usize) {
     let total = STAGED.get() + bytes as u64;
     if total < 16 << 20 {
         STAGED.set(total);
@@ -73,9 +70,9 @@ pub fn staged(queue: &wgpu::Queue, bytes: usize) {
     queue.submit(std::iter::empty());
 }
 
-/// `wgpu::util::DeviceExt::create_buffer_init` through the queue: WebKit's GPU process hands an empty range to a
-/// buffer mapped at creation when it can't back it (memory pressure).
-pub fn create_buffer_init(
+/// `DeviceExt::create_buffer_init` through the queue: WebKit's GPU process hands an empty range to
+/// a buffer mapped at creation when it can't back it (memory pressure).
+pub(crate) fn create_buffer_init(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     desc: &wgpu::util::BufferInitDescriptor<'_>,
@@ -151,8 +148,8 @@ impl Gpu {
             .request_device(&wgpu::DeviceDescriptor {
                 label: Some("bsr device"),
                 // Optional, each with a fallback: D32 depth like the game's D3D11 target (else
-                // Depth24PlusStencil8), BC blocks (else RGBA8, or the packs' ASTC builds), filterable
-                // f32 (else f16), RG11B10 like the game's bloom targets (else f16).
+                // Depth24PlusStencil8), BC blocks (else RGBA8, or the packs' ASTC builds),
+                // filterable f32 (else f16), RG11B10 like the game's bloom targets (else f16).
                 required_features: adapter.features()
                     & (wgpu::Features::DEPTH32FLOAT_STENCIL8
                         | wgpu::Features::TEXTURE_COMPRESSION_BC

@@ -112,7 +112,7 @@ impl ExtRenderer {
 
     /// The draws of the last frame's view `index` (its position in the frame's views) in `queues`,
     /// the transparent ones of the sorting orders `orders` only.
-    pub fn encode_view<'p>(
+    pub(crate) fn encode_view<'p>(
         &'p self,
         pass: &mut wgpu::RenderPass<'p>,
         queues: Range<i32>,

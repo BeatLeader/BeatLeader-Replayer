@@ -7,6 +7,7 @@ use bsr_shell_library::cards::{self, BadgeClass, Facts, PlayerLine};
 use egui::Color32;
 use serde_json::Value;
 
+use super::shell_json::shell_json;
 use super::App;
 use crate::net::{Cache, Reply};
 use crate::ui::cards::{
@@ -45,16 +46,14 @@ fn css_color(css: &str) -> Color32 {
 
 /// toLocaleDateString(undefined, {year: 'numeric', month: 'short', day: 'numeric'}) as en-US writes it, in UTC.
 fn date_text(unix: i64) -> String {
-    let (y, m, d) = crate::applog::civil_from_days(unix.div_euclid(86_400));
+    let Ok(at) = time::UtcDateTime::from_unix_timestamp(unix) else {
+        return "Invalid Date".into();
+    };
+    let (y, m, d) = at.to_calendar_date();
     const MONTHS: [&str; 12] = [
         "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec",
     ];
-    format!("{} {d}, {y}", MONTHS[(m - 1) as usize])
-}
-
-/// A serde value as the shell's JSON.
-fn shell_json(value: &Value) -> Json {
-    bsr_shell_core::json::parse(&value.to_string()).unwrap_or(Json::Null)
+    format!("{} {d}, {y}", MONTHS[usize::from(u8::from(m)) - 1])
 }
 
 fn text(v: &Value) -> String {

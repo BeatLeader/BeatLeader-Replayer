@@ -1,12 +1,12 @@
 use super::*;
 
 impl VivifyRenderer {
-    /// VERTEXLIGHT_ON variants the lights rule out get no draw.
+    /// VERTEXLIGHT_ON variants get draws only when vertex lights can reach.
     pub(in crate::vivify) fn pass_programs(
         &self,
         material: usize,
         pass: &pack::PassEntry,
-        vertex_lights: (bool, bool),
+        vertex_lights: bool,
     ) -> Vec<(usize, Option<(u32, Vec<u32>)>)> {
         if pass.variants.is_empty() {
             return vec![(pass.program, None)];
@@ -24,14 +24,11 @@ impl VivifyRenderer {
             .flat_map(|v| v.on.iter())
             .fold(0, |m, k| m | bit(k));
         let mut out: Vec<(usize, Option<(u32, Vec<u32>)>)> = Vec::new();
-        let (can, always) = vertex_lights;
-        for v in pass.variants.iter().filter(|v| {
-            if v.on.iter().any(|k| k == "VERTEXLIGHT_ON") {
-                can
-            } else {
-                !always
-            }
-        }) {
+        for v in pass
+            .variants
+            .iter()
+            .filter(|v| vertex_lights || !v.on.iter().any(|k| k == "VERTEXLIGHT_ON"))
+        {
             let on = v.on.iter().fold(0, |m, k| m | bit(k));
             match out.iter_mut().find(|(p, _)| *p == v.program) {
                 Some((_, Some((_, masks)))) => masks.push(on),

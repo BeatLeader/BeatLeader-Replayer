@@ -190,7 +190,12 @@ impl App {
                 saber_width,
                 game_trail,
                 cut_sparks,
-            } => p.set_switches(debris, f(saber_width), game_trail, cut_sparks),
+            } => p.set_switches(bsr_player::Switches {
+                debris,
+                saber_width: f(saber_width),
+                game_trail,
+                cut_sparks,
+            }),
             Call::SetGameTrail { length, cover } => p.set_game_trail(f(length), f(cover)),
             Call::SetTrailStyle {
                 kind,

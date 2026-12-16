@@ -4,6 +4,7 @@ impl VivifyRenderer {
     /// TransformController, ParentObject.
     pub fn set_tracks(&mut self, level: &bsr_game::Level, tf: &bsr_game::heck::TrackFrame, t: f32) {
         self.show.set_level_providers(t, level);
+        self.update_spawn_leads(Some(&level.replay));
         let Some(heck) = level.heck.as_deref() else {
             return;
         };

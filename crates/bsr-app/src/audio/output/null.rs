@@ -1,4 +1,3 @@
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -19,8 +18,8 @@ pub(in crate::audio) fn start_null(
     epoch: Instant,
     recording: Option<WavWriter>,
 ) -> Output {
-    let stop = Arc::new(AtomicBool::new(false));
-    let stopped = stop.clone();
+    let owner = Arc::new(());
+    let alive = Arc::downgrade(&owner);
     let thread = std::thread::Builder::new()
         .name("audio (null)".into())
         .spawn(move || {
@@ -29,7 +28,7 @@ pub(in crate::audio) fn start_null(
             let mut tap = Vec::with_capacity(NULL_FRAMES * 2);
             let period = Duration::from_secs_f64(NULL_FRAMES as f64 / NULL_RATE as f64);
             let mut next = Instant::now();
-            while !stopped.load(Ordering::Relaxed) {
+            while alive.strong_count() > 0 {
                 let playback = next.duration_since(epoch).as_secs_f64();
                 tap.clear();
                 mixer.render(&mut out, 2, playback, recording.as_ref().map(|_| &mut tap));
@@ -44,11 +43,8 @@ pub(in crate::audio) fn start_null(
                     next = now;
                 }
             }
-            recording
+            recording?.finish().ok()
         })
         .expect("the audio thread");
-    Output::Null {
-        stop,
-        thread: Some(thread),
-    }
+    Output::Null { owner, thread }
 }

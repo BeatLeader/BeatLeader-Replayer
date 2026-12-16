@@ -1,12 +1,12 @@
 //! The system's file types and link scheme for this app: the Files tab's "Files and links" and the start page's card.
 
-use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
 use bsr_shell_core::json::Json;
 use serde_json::json;
 
 use super::App;
+use crate::background::Task;
 use crate::integration::file_associations::State;
 use crate::ui::Icon;
 
@@ -30,12 +30,15 @@ impl AssocWork {
     }
 }
 
+/// The work, its result (none for State), the state after it.
+type Outcome = (AssocWork, Option<Result<String, String>>, State);
+
 #[derive(Default)]
 pub(super) struct AssocUi {
     /// The card shows: an interactive start, never answered, nothing set up.
     ask: bool,
     state: Option<Arc<State>>,
-    work: Option<Receiver<(AssocWork, Option<Result<String, String>>, State)>>,
+    work: Option<Task<Outcome>>,
     busy: bool,
     message: String,
     /// Linux: .bplist's default too.
@@ -112,44 +115,38 @@ impl App {
         }
     }
 
-    /// On a thread: the registry, xdg-mime and the MIME database's update take a while.
+    /// Off the UI thread: the registry, xdg-mime and the MIME database's update take a while.
     fn assoc_work(&mut self, work: AssocWork) {
         if self.assoc.busy {
             return;
         }
         self.assoc.busy = true;
         let (instance, bplist) = (self.opts.instance_name.clone(), self.assoc.bplist);
-        let (sender, receiver) = std::sync::mpsc::channel();
-        self.assoc.work = Some(receiver);
-        let _ = std::thread::Builder::new()
-            .name("assoc".into())
-            .spawn(move || {
-                let result = match work {
-                    AssocWork::SetUp => Some(crate::integration::file_associations::set_up(
-                        instance.as_deref(),
-                        bplist,
-                    )),
-                    AssocWork::Remove => Some(crate::integration::file_associations::remove()),
-                    AssocWork::State => None,
-                };
-                let _ = sender.send((
-                    work,
-                    result,
-                    crate::integration::file_associations::state(instance.as_deref()),
-                ));
-            });
+        self.assoc.work = Some(Task::spawn(move || {
+            let result = match work {
+                AssocWork::SetUp => Some(crate::integration::file_associations::set_up(
+                    instance.as_deref(),
+                    bplist,
+                )),
+                AssocWork::Remove => Some(crate::integration::file_associations::remove()),
+                AssocWork::State => None,
+            };
+            (
+                work,
+                result,
+                crate::integration::file_associations::state(instance.as_deref()),
+            )
+        }));
     }
 
     pub(super) fn assoc_tick(&mut self) {
-        let Some((work, result, state)) = self
-            .assoc
-            .work
-            .as_ref()
-            .and_then(|receiver| receiver.try_recv().ok())
-        else {
+        let Some(done) = self.assoc.work.as_mut().and_then(Task::poll) else {
             return;
         };
         self.assoc.work = None;
+        let Some((work, result, state)) = done else {
+            return;
+        };
         self.assoc.busy = false;
         if let Some(result) = result {
             let rows: Vec<serde_json::Value> = state

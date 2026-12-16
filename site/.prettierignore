@@ -3,3 +3,4 @@ src/app/pkg*/
 .wrangler/
 build/
 package-lock.json
+src/lib/server/pkg-card/

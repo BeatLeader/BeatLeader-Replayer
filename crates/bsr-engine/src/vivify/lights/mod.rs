@@ -1,11 +1,15 @@
 use super::*;
 
 mod forward_add;
+mod per_object;
 #[cfg(test)]
 mod tests;
 mod vertex;
 
 pub(super) use forward_add::{f16_bits, f16_value, make_falloff, ADD_FACE};
+pub(super) use per_object::ObjectLights;
+use vertex::light_importance;
+pub(super) use vertex::linear_light_color;
 
 pub(super) struct Lighting {
     pub(super) light: Option<([f32; 4], [f32; 4])>,
@@ -27,6 +31,8 @@ pub(super) struct VertexLights {
     pub(super) colors: [[f32; 4]; 4],
     pub(super) pixel_count: usize,
     pub(super) pixel: [[f32; 8]; 4],
+    /// (instance, node, light) of each `pixel` entry
+    pub(super) pixel_ids: [(usize, usize, usize); 4],
 }
 
 /// UpdateFinalAmbientProbe's Trilight SH (a 2 x 2 texel cubemap on SH L2, cosine-convolved) as
@@ -39,17 +45,6 @@ pub(super) fn trilight_sh(sky: f32, equator: f32, ground: f32) -> (f32, f32, f32
     (c0 + 0.5 * c2, c1, -0.5 * c2, -0.5 * c2)
 }
 
-pub(super) fn spans_cover(spans: &[(f32, f32)], a: f32, b: f32) -> bool {
-    let mut covered = a;
-    for &(s, e) in spans {
-        if covered >= b || s > covered {
-            break;
-        }
-        covered = covered.max(e);
-    }
-    a.is_finite() && covered >= b
-}
-
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
 pub(super) struct Ambient {
     pub(super) sh: [[f32; 4]; 7],
@@ -59,24 +54,19 @@ pub(super) struct Ambient {
 }
 
 impl VivifyRenderer {
-    /// The brightest active directional light (not ForceVertex), linearized
-    /// (lightsUseLinearIntensity false).
+    /// The main directional light, linearized (lightsUseLinearIntensity false).
     pub(super) fn main_light(&self) -> Option<([f32; 4], [f32; 4])> {
         let (ii, ni, li) = self.main_light_node()?;
         let inst = &self.instances[ii];
-        let l = &inst.nodes[ni].lights[li];
-        let c = l.color;
+        let l = inst.light(ni, li);
         let fwd = inst.world[ni]
             .transform_vector3(Vec3::Z)
             .normalize_or_zero();
-        let k = l.intensity;
-        let g = crate::env::gamma_to_linear;
-        Some((
-            [-fwd.x, -fwd.y, -fwd.z, 0.0],
-            [g(c[0] * k), g(c[1] * k), g(c[2] * k), 1.0],
-        ))
+        Some(([-fwd.x, -fwd.y, -fwd.z, 0.0], linear_light_color(&l)))
     }
 
+    /// The first directional light (not ForceVertex) of the largest importance, x16 for one
+    /// casting shadows.
     pub(super) fn main_light_node(&self) -> Option<(usize, usize, usize)> {
         let mut best: Option<(f32, (usize, usize, usize))> = None;
         for (ii, inst) in self.instances.iter().enumerate() {
@@ -87,14 +77,11 @@ impl VivifyRenderer {
                 if n.lights.is_empty() || !inst.active.get(ni).copied().unwrap_or(false) {
                     continue;
                 }
-                for (li, l) in n
-                    .lights
-                    .iter()
-                    .enumerate()
-                    .filter(|(_, l)| l.enabled && l.kind == 1 && l.render_mode != 2)
+                for (li, l) in (0..n.lights.len())
+                    .map(|li| (li, inst.light(ni, li)))
+                    .filter(|(_, l)| l.kind == 1 && l.render_mode != 2 && self.realtime_light(l))
                 {
-                    let c = l.color;
-                    let brightness = l.intensity * (0.299 * c[0] + 0.587 * c[1] + 0.114 * c[2]);
+                    let brightness = light_importance(&l) * if l.shadows != 0 { 16.0 } else { 1.0 };
                     if best.as_ref().is_some_and(|b| b.0 >= brightness) {
                         continue;
                     }

@@ -82,6 +82,13 @@ fn camera_property(attr: u32) -> Option<&'static str> {
         .find(|n| crate::crc32(n.as_bytes()) == attr)
 }
 
+fn light_property(attr: u32) -> Option<&'static str> {
+    crate::pack::LIGHT_PROPERTIES
+        .iter()
+        .copied()
+        .find(|n| crate::crc32(n.as_bytes()) == attr)
+}
+
 /// CRC-32 of "m_IsActive"
 const IS_ACTIVE: u32 = 2_086_281_974;
 
@@ -270,6 +277,10 @@ impl Builder<'_> {
                         Some(n) => (AnimTarget::Camera(n.to_string()), 0),
                         None => (AnimTarget::Other(format!("Camera property {attr}")), 0),
                     },
+                    108 if !pptr => match light_property(attr) {
+                        Some(n) => (AnimTarget::Light(n.to_string()), 0),
+                        None => (AnimTarget::Other(format!("Light property {attr}")), 0),
+                    },
                     _ if custom == 21 && pptr => (AnimTarget::MaterialSlot, attr as u8),
                     _ if custom == 22 => {
                         let win = self.win;
@@ -350,5 +361,15 @@ mod tests {
             Some("field of view")
         );
         assert_eq!(super::camera_property(1), None);
+    }
+
+    #[test]
+    fn light_bindings_are_named() {
+        assert_eq!(
+            super::light_property(crate::crc32(b"m_Intensity")),
+            Some("m_Intensity")
+        );
+        assert_eq!(super::light_property(super::M_ENABLED), Some("m_Enabled"));
+        assert_eq!(super::light_property(1), None);
     }
 }

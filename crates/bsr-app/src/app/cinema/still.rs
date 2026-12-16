@@ -1,12 +1,12 @@
 //! The YouTube thumbnail shown before the video's first frame.
 
-use std::sync::mpsc::{Receiver, TryRecvError};
 use std::sync::Arc;
 
 use bsr_shell_play::cinema::Still;
 use serde_json::json;
 
 use crate::app::App;
+use crate::background::Task;
 use crate::net::uri::encode_component;
 use crate::net::{Cache, Reply};
 
@@ -21,7 +21,7 @@ pub(super) enum StillState {
     #[default]
     Off,
     Loading(usize, u64),
-    Decoding(usize, Receiver<Decoded>),
+    Decoding(usize, Task<Decoded>),
     None,
     /// `aspect`: the video's, as the thumbnail tells it.
     Image {
@@ -53,19 +53,13 @@ fn cover_crop(width: u32, height: u32, aspect: f64) -> (u32, u32, u32, u32) {
     )
 }
 
-fn decode(bytes: Vec<u8>) -> Receiver<Decoded> {
-    let (sender, receiver) = std::sync::mpsc::channel();
-    let _ = std::thread::Builder::new()
-        .name("cinema still".into())
-        .spawn(move || {
-            let image = image::load_from_memory(&bytes).ok().map(|i| i.to_rgba8());
-            let _ = sender.send(
-                image
-                    .map(|i| (i.width(), i.height(), i.into_raw()))
-                    .map(|(w, h, v)| (Arc::new(v), w, h)),
-            );
-        });
-    receiver
+fn decode(bytes: Vec<u8>) -> Task<Decoded> {
+    Task::spawn(move || {
+        let image = image::load_from_memory(&bytes).ok().map(|i| i.to_rgba8());
+        image
+            .map(|i| (i.width(), i.height(), i.into_raw()))
+            .map(|(w, h, v)| (Arc::new(v), w, h))
+    })
 }
 
 impl App {
@@ -104,12 +98,15 @@ impl App {
     }
 
     pub(super) fn cinema_still_decoded(&mut self) {
-        let StillState::Decoding(i, receiver) = &self.cinema.still else {
+        let StillState::Decoding(i, task) = &mut self.cinema.still else {
             return;
         };
         let i = *i;
-        match receiver.try_recv() {
-            Ok(Some((rgba, width, height))) if width > 120 && height > 0 => {
+        let Some(decoded) = task.poll() else {
+            return;
+        };
+        match decoded.flatten() {
+            Some((rgba, width, height)) if width > 120 && height > 0 => {
                 let aspect = if STILL_NAMES[i] == "oar2.jpg" {
                     width as f64 / height as f64
                 } else {
@@ -126,8 +123,7 @@ impl App {
                     aspect,
                 };
             }
-            Ok(_) | Err(TryRecvError::Disconnected) => self.cinema_still_next(i + 1),
-            Err(TryRecvError::Empty) => {}
+            _ => self.cinema_still_next(i + 1),
         }
     }
 

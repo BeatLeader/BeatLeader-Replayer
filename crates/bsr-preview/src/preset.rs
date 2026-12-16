@@ -1,4 +1,6 @@
-use bsr_format::zip::{crc32_update, read_zip, read_zip_entry};
+use bsr_format::zip::{read_zip, read_zip_entry, stored_zip};
+use serde::de::{Deserialize, Deserializer, MapAccess, Visitor};
+use serde_json::value::RawValue;
 
 /// Models/RootType.cs, by ordinal.
 pub const ROOT_NAMES: [&str; 14] = [
@@ -128,30 +130,40 @@ pub fn on_saber_anchor(file: &PresetFile) -> Result<Vec<u8>, String> {
 }
 
 fn retarget(json: &[u8], main: i64) -> Result<Vec<u8>, String> {
-    let start = if json.starts_with("\u{feff}".as_bytes()) {
-        3
-    } else {
-        0
-    };
-    let doc = Scan { s: json, i: start }
-        .document()
+    let text = std::str::from_utf8(json).map_err(|e| format!("{PRESET_JSON}: {e}"))?;
+    let doc: &RawValue = serde_json::from_str(text.strip_prefix('\u{feff}').unwrap_or(text))
         .map_err(|e| format!("{PRESET_JSON}: {e}"))?;
-    let mut spans = Vec::new();
-    if let Some(t) = doc.member("RootSettings").and_then(|r| r.member("Type")) {
-        spans.push(t.span.clone());
+    let doc = Members::of(doc);
+    let mut types = Vec::new();
+    if let Some(t) = doc
+        .member("RootSettings")
+        .and_then(|r| Members::of(r).member("Type"))
+    {
+        types.push(t);
     }
-    if let Some(Node::Array(roots)) = doc.member("Roots").map(|r| &r.node) {
-        for t in roots.iter().filter_map(|r| r.member("Type")) {
-            let text = std::str::from_utf8(&json[t.span.clone()]).unwrap_or("");
-            if serde_json::from_str(text)
-                .ok()
-                .and_then(|v| root_type(&v).ok())
-                == Some(main)
-            {
-                spans.push(t.span.clone());
-            }
+    let roots = doc
+        .member("Roots")
+        .and_then(|r| serde_json::from_str::<Vec<&RawValue>>(r.get()).ok());
+    for t in roots
+        .into_iter()
+        .flatten()
+        .filter_map(|r| Members::of(r).member("Type"))
+    {
+        if serde_json::from_str(t.get())
+            .ok()
+            .and_then(|v| root_type(&v).ok())
+            == Some(main)
+        {
+            types.push(t);
         }
     }
+    let mut spans: Vec<_> = types
+        .iter()
+        .map(|t| {
+            let start = t.get().as_ptr() as usize - json.as_ptr() as usize;
+            start..start + t.get().len()
+        })
+        .collect();
     spans.sort_by_key(|s| s.start);
     let mut out = Vec::with_capacity(json.len());
     let mut at = 0;
@@ -164,208 +176,42 @@ fn retarget(json: &[u8], main: i64) -> Result<Vec<u8>, String> {
     Ok(out)
 }
 
-fn stored_zip<'a>(entries: impl Iterator<Item = (&'a str, &'a [u8])>) -> Vec<u8> {
-    const UTF8: u16 = 1 << 11;
-    const DATE_1980: u16 = (1 << 5) | 1;
-    let mut out = Vec::new();
-    let mut central = Vec::new();
-    let mut count = 0u16;
-    for (name, data) in entries {
-        let crc = crc32_update(0, data);
-        let offset = out.len() as u32;
-        let size = data.len() as u32;
-        let common = |b: &mut Vec<u8>| {
-            for v in [20u16, UTF8, 0, 0, DATE_1980] {
-                b.extend_from_slice(&v.to_le_bytes());
-            }
-            for v in [crc, size, size] {
-                b.extend_from_slice(&v.to_le_bytes());
-            }
-            b.extend_from_slice(&(name.len() as u16).to_le_bytes());
-            b.extend_from_slice(&0u16.to_le_bytes());
-        };
-        out.extend_from_slice(&0x0403_4b50u32.to_le_bytes());
-        common(&mut out);
-        out.extend_from_slice(name.as_bytes());
-        out.extend_from_slice(data);
-        central.extend_from_slice(&0x0201_4b50u32.to_le_bytes());
-        central.extend_from_slice(&20u16.to_le_bytes());
-        common(&mut central);
-        for v in [0u16, 0, 0] {
-            central.extend_from_slice(&v.to_le_bytes());
-        }
-        central.extend_from_slice(&0u32.to_le_bytes());
-        central.extend_from_slice(&offset.to_le_bytes());
-        central.extend_from_slice(name.as_bytes());
-        count += 1;
+/// An object's members in the order written, each value as its text (none when not an object).
+struct Members<'a>(Vec<(String, &'a RawValue)>);
+
+impl<'a> Members<'a> {
+    fn of(value: &'a RawValue) -> Members<'a> {
+        serde_json::from_str(value.get()).unwrap_or(Members(Vec::new()))
     }
-    let central_at = out.len() as u32;
-    out.extend_from_slice(&central);
-    out.extend_from_slice(&0x0605_4b50u32.to_le_bytes());
-    for v in [0u16, 0, count, count] {
-        out.extend_from_slice(&v.to_le_bytes());
-    }
-    out.extend_from_slice(&(central.len() as u32).to_le_bytes());
-    out.extend_from_slice(&central_at.to_le_bytes());
-    out.extend_from_slice(&0u16.to_le_bytes());
-    out
-}
 
-struct Spanned {
-    span: std::ops::Range<usize>,
-    node: Node,
-}
-
-enum Node {
-    Object(Vec<(String, Spanned)>),
-    Array(Vec<Spanned>),
-    Scalar,
-}
-
-impl Spanned {
     /// Newtonsoft matches member names regardless of case.
-    fn member(&self, key: &str) -> Option<&Spanned> {
-        match &self.node {
-            Node::Object(m) => m
-                .iter()
-                .find(|(k, _)| k.eq_ignore_ascii_case(key))
-                .map(|(_, v)| v),
-            _ => None,
-        }
+    fn member(&self, key: &str) -> Option<&'a RawValue> {
+        self.0
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(key))
+            .map(|&(_, value)| value)
     }
 }
 
-struct Scan<'a> {
-    s: &'a [u8],
-    i: usize,
-}
+impl<'de> Deserialize<'de> for Members<'de> {
+    fn deserialize<D: Deserializer<'de>>(deserializer: D) -> Result<Self, D::Error> {
+        struct Object;
+        impl<'de> Visitor<'de> for Object {
+            type Value = Members<'de>;
 
-impl Scan<'_> {
-    fn document(mut self) -> Result<Spanned, String> {
-        let v = self.value(0)?;
-        self.ws();
-        if self.i != self.s.len() {
-            return Err(format!("trailing bytes at {}", self.i));
-        }
-        Ok(v)
-    }
+            fn expecting(&self, f: &mut std::fmt::Formatter) -> std::fmt::Result {
+                f.write_str("an object")
+            }
 
-    fn ws(&mut self) {
-        while self.i < self.s.len() && matches!(self.s[self.i], b' ' | b'\t' | b'\n' | b'\r') {
-            self.i += 1;
-        }
-    }
-
-    fn peek(&self) -> Option<u8> {
-        self.s.get(self.i).copied()
-    }
-
-    fn expect(&mut self, c: u8) -> Result<(), String> {
-        self.ws();
-        if self.peek() != Some(c) {
-            return Err(format!("expected '{}' at {}", c as char, self.i));
-        }
-        self.i += 1;
-        Ok(())
-    }
-
-    fn value(&mut self, depth: u32) -> Result<Spanned, String> {
-        if depth > 256 {
-            return Err("nested too deep".into());
-        }
-        self.ws();
-        let start = self.i;
-        let node = match self.peek() {
-            Some(b'{') => {
-                self.i += 1;
+            fn visit_map<A: MapAccess<'de>>(self, mut map: A) -> Result<Members<'de>, A::Error> {
                 let mut members = Vec::new();
-                self.ws();
-                if self.peek() == Some(b'}') {
-                    self.i += 1;
-                } else {
-                    loop {
-                        self.ws();
-                        let k = self.string()?;
-                        let key =
-                            String::from_utf8_lossy(&self.s[k.start + 1..k.end - 1]).into_owned();
-                        self.expect(b':')?;
-                        members.push((key, self.value(depth + 1)?));
-                        self.ws();
-                        match self.peek() {
-                            Some(b',') => self.i += 1,
-                            Some(b'}') => {
-                                self.i += 1;
-                                break;
-                            }
-                            _ => return Err(format!("expected ',' or '}}' at {}", self.i)),
-                        }
-                    }
+                while let Some(member) = map.next_entry()? {
+                    members.push(member);
                 }
-                Node::Object(members)
-            }
-            Some(b'[') => {
-                self.i += 1;
-                let mut items = Vec::new();
-                self.ws();
-                if self.peek() == Some(b']') {
-                    self.i += 1;
-                } else {
-                    loop {
-                        items.push(self.value(depth + 1)?);
-                        self.ws();
-                        match self.peek() {
-                            Some(b',') => self.i += 1,
-                            Some(b']') => {
-                                self.i += 1;
-                                break;
-                            }
-                            _ => return Err(format!("expected ',' or ']' at {}", self.i)),
-                        }
-                    }
-                }
-                Node::Array(items)
-            }
-            Some(b'"') => {
-                self.string()?;
-                Node::Scalar
-            }
-            Some(_) => {
-                while self.i < self.s.len()
-                    && !matches!(
-                        self.s[self.i],
-                        b',' | b']' | b'}' | b' ' | b'\t' | b'\n' | b'\r'
-                    )
-                {
-                    self.i += 1;
-                }
-                if self.i == start {
-                    return Err(format!("expected a value at {start}"));
-                }
-                Node::Scalar
-            }
-            None => return Err("unexpected end".into()),
-        };
-        Ok(Spanned {
-            span: start..self.i,
-            node,
-        })
-    }
-
-    fn string(&mut self) -> Result<std::ops::Range<usize>, String> {
-        let start = self.i;
-        if self.peek() != Some(b'"') {
-            return Err(format!("expected a string at {start}"));
-        }
-        self.i += 1;
-        while let Some(c) = self.peek() {
-            self.i += 1;
-            match c {
-                b'\\' => self.i += 1,
-                b'"' => return Ok(start..self.i),
-                _ => {}
+                Ok(Members(members))
             }
         }
-        Err("unterminated string".into())
+        deserializer.deserialize_map(Object)
     }
 }
 
@@ -383,24 +229,6 @@ mod tests {
         );
         let file = read(out).unwrap();
         assert_eq!((file.main, file.filled), (SABER, vec![SABER]));
-    }
-
-    #[test]
-    fn stored_zip_reads_back() {
-        let zip = stored_zip(
-            [
-                ("preset.json", &b"{}"[..]),
-                ("geometry/a.glb", &[1u8, 2, 3][..]),
-            ]
-            .into_iter(),
-        );
-        let entries = read_zip(&zip).unwrap();
-        assert_eq!(entries.len(), 2);
-        assert!(entries.iter().all(|e| e.crc_ok));
-        assert_eq!(
-            (entries[1].name.as_str(), entries[1].data.as_slice()),
-            ("geometry/a.glb", &[1u8, 2, 3][..])
-        );
     }
 
     #[test]

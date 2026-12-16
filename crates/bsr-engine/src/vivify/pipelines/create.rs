@@ -143,18 +143,23 @@ impl VivifyRenderer {
         s: &RenderStateDesc,
         stencil: wgpu::StencilState,
     ) -> (wgpu::TextureFormat, Option<wgpu::DepthStencilState>) {
-        let depth_state =
-            |format: wgpu::TextureFormat, stencil: wgpu::StencilState| wgpu::DepthStencilState {
+        // D3D11 SetupDeferredRasterState: (int)(units + global), factor + global slope, both
+        // negated for reversed Z
+        let biased =
+            |format: wgpu::TextureFormat,
+             stencil: wgpu::StencilState,
+             (global, global_slope): (f32, f32)| wgpu::DepthStencilState {
                 format,
                 depth_write_enabled: Some(s.zwrite),
                 depth_compare: Some(ztest(s.ztest)),
                 stencil,
                 bias: wgpu::DepthBiasState {
-                    constant: -(s.offset.1 as i32),
-                    slope_scale: -s.offset.0,
+                    constant: -(((s.offset.1 as i32) as f32 + global) as i32),
+                    slope_scale: -(s.offset.0 + global_slope),
                     clamp: 0.0,
                 },
             };
+        let depth_state = |format, stencil| biased(format, stencil, (0.0, 0.0));
         match target {
             TargetKind::Main => (
                 self.scene_format,
@@ -186,11 +191,13 @@ impl VivifyRenderer {
                 self.scene_format,
                 Some(depth_state(df, wgpu::StencilState::default())),
             ),
+            // RenderShadowMaps draws the casters under SetGlobalDepthBias(1, 1)
             TargetKind::Shadow => (
                 self.scene_format,
-                Some(depth_state(
+                Some(biased(
                     shadows::SHADOW_FORMAT,
                     wgpu::StencilState::default(),
+                    shadows::CASTER_DEPTH_BIAS,
                 )),
             ),
             TargetKind::Probe(f) => (f, Some(depth_state(PROBE_DEPTH, stencil.clone()))),

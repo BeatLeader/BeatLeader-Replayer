@@ -13,6 +13,9 @@ use glam::{Mat4, Vec3, Vec4};
 /// Unity's ShadowAuto on D3D11.
 pub(super) const SHADOW_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth16Unorm;
 
+/// The casters' (depth bias, slope-scaled depth bias) on top of the pass's Offset.
+pub(super) const CASTER_DEPTH_BIAS: (f32, f32) = (1.0, 1.0);
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) struct Quality {
     /// ShadowQuality: 0 disable, 1 hard only, 2 all
@@ -421,6 +424,8 @@ mod tests {
             shadow_normal_bias: 0.4,
             shadow_near_plane: 0.2,
             shadow_custom_resolution: -1,
+            draw_halo: false,
+            area_size: [1.0; 2],
         };
         let eye = Vec3::new(0.0, 1.7, 0.0);
         let view_lh = Mat4::from_translation(-eye);

@@ -96,7 +96,9 @@ impl VivifyRenderer {
                     .unwrap_or("");
                 match d {
                     "black" => &self.defaults.black,
+                    "red" => &self.defaults.red,
                     "gray" | "grey" => &self.defaults.gray,
+                    "linearGray" | "linearGrey" => &self.defaults.linear_gray,
                     "bump" => &self.defaults.bump,
                     "white" => &self.defaults.white,
                     // undeclared samplers (unity_SpecCube0 is a cube, _CameraDepthTexture etc.):

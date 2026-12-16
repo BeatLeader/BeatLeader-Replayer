@@ -132,7 +132,7 @@ impl Pair {
         let scenes = read_json(&options.envs.join("scenes.json"));
         let stem = scenes[&scene].as_str().unwrap_or("weave").to_string();
         let file = format!("{stem}.bsenv.gz");
-        let astc_build = options.astc_envs.join(&file);
+        let astc_build = options.astc_envs().join(&file);
         let path = if options.textures == crate::cli::TexturePath::Astc && astc_build.exists() {
             astc_build
         } else {

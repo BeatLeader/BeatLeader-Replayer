@@ -1,4 +1,5 @@
 use super::*;
+use crate::readback::{ReadState, Readback};
 
 /// LightManager sets the light's world euler to (pitch, 180, 0) at the menu placement's identity
 /// rotation; it then turns with the screen.
@@ -30,7 +31,7 @@ pub(super) struct LightGpu {
     pub(super) groups: Vec<Option<wgpu::BindGroup>>,
     /// None while `reading` holds it.
     pub(super) readback: Option<wgpu::Buffer>,
-    pub(super) reading: Option<crate::readback::Readback>,
+    pub(super) reading: Option<Readback>,
 }
 
 impl Cinema {
@@ -46,12 +47,19 @@ impl Cinema {
             self.light_gpu = Some(Self::create_light(device));
         }
         let lg = self.light_gpu.as_mut().unwrap();
-        if let Some(result) = lg.reading.as_ref().and_then(|r| r.poll()) {
-            if let Some(&texel) = result.as_ref().and_then(|words| words.first()) {
+        let state = lg
+            .reading
+            .as_ref()
+            .map_or(ReadState::Pending, Readback::poll);
+        if !matches!(state, ReadState::Pending) {
+            if let Some(&texel) = match &state {
+                ReadState::Done(words) => words.first(),
+                _ => None,
+            } {
                 let [r, g, b, _] = texel.to_le_bytes();
                 self.light_rgb = Some([r, g, b]);
             }
-            lg.readback = lg.reading.take().map(|r| r.buf);
+            lg.readback = lg.reading.take().map(|r| r.buffer);
         }
         let fresh = std::mem::take(&mut self.new_frame);
         if !fresh || lg.readback.is_none() {
@@ -118,7 +126,7 @@ impl Cinema {
             },
         );
         queue.submit(Some(enc.finish()));
-        lg.reading = Some(crate::readback::Readback::start(readback));
+        lg.reading = Some(Readback::start(readback));
     }
 
     pub(super) fn create_light(device: &wgpu::Device) -> LightGpu {

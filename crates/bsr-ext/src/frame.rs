@@ -200,7 +200,6 @@ wire_struct!(View {
 pub const MAX_VIEWS: usize = 32;
 
 impl View {
-    /// Its bit in a draw's `views`.
     pub fn bit(&self) -> u32 {
         1 << self.index
     }
@@ -272,8 +271,7 @@ pub struct FrameInput {
     /// Unity's Time.deltaTime: the frame's song step in game seconds; a pcref crossing frame
     /// keeps its whole deltaTime, frozen ones 0.
     pub dt: f32,
-    /// ModulesCore.State.TargetFps, the host's: the PC game sets the display's refresh rate
-    /// (RoundToInt, clamped 60..244); 60 until the host knows it.
+    /// ModulesCore.State.TargetFps: the display's refresh rate (RoundToInt, 60..244), else 60.
     pub target_fps: i32,
     /// History-based effects start over.
     pub seek: bool,

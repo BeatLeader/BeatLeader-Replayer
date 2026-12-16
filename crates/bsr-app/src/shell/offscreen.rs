@@ -21,6 +21,8 @@ pub(crate) fn run_offscreen(launch: Launch) -> Result<(), String> {
             "{}",
             Json::Obj(app.settings.effective().to_vec()).stringify()
         );
+        app.audio.finish();
+        app.net.finish();
         return Ok(());
     }
     let started = Instant::now();
@@ -34,5 +36,6 @@ pub(crate) fn run_offscreen(launch: Launch) -> Result<(), String> {
         }
     }
     report::finish(&mut app, &launch);
+    app.net.finish();
     Ok(())
 }

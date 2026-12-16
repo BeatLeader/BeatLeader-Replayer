@@ -3,27 +3,27 @@ use crate::fonts::{is_cjk, Family, FontSet, Shaped};
 const ELLIPSIS: char = '\u{2026}';
 
 /// Shaped text at `size` CSS px.
-pub struct Line {
-    pub shaped: Shaped,
-    pub size: f32,
+pub(crate) struct Line {
+    pub(crate) shaped: Shaped,
+    pub(crate) size: f32,
 }
 
 impl Line {
-    pub fn new(fonts: &FontSet, text: &str, family: Family, size: f32) -> Line {
+    pub(crate) fn new(fonts: &FontSet, text: &str, family: Family, size: f32) -> Line {
         Line {
             shaped: fonts.shape(text, family),
             size,
         }
     }
 
-    pub fn width(&self) -> f32 {
+    pub(crate) fn width(&self) -> f32 {
         self.shaped.width * self.size
     }
 }
 
-/// The page's fit(): the largest of `max`, `max - 0.5`, ... `min` CSS px at which `width_em` ems fit `max_width` (its
-/// scrollWidth, rounded to whole px, at most `max_width + 0.5`); `min` and false when none does.
-pub fn fit_size(width_em: f32, max_width: f32, (max, min): (f32, f32)) -> (f32, bool) {
+/// The largest of `max`, `max - 0.5`, ... `min` CSS px at which `width_em` ems fit `max_width` (widths round to whole
+/// px: at most `max_width + 0.5`); `min` and false when none does.
+pub(crate) fn fit_size(width_em: f32, max_width: f32, (max, min): (f32, f32)) -> (f32, bool) {
     let mut size = max;
     while size >= min {
         if width_em * size < max_width + 0.5 {
@@ -34,8 +34,14 @@ pub fn fit_size(width_em: f32, max_width: f32, (max, min): (f32, f32)) -> (f32, 
     (min, false)
 }
 
-/// One line, cut with an ellipsis if it overflows `max_width` (CSS `text-overflow: ellipsis`).
-pub fn ellipsized(fonts: &FontSet, text: &str, family: Family, size: f32, max_width: f32) -> Line {
+/// One line, cut with an ellipsis if it overflows `max_width`.
+pub(crate) fn ellipsized(
+    fonts: &FontSet,
+    text: &str,
+    family: Family,
+    size: f32,
+    max_width: f32,
+) -> Line {
     let whole = Line::new(fonts, text, family, size);
     if whole.width() <= max_width {
         return whole;
@@ -65,16 +71,16 @@ fn with_ellipsis(fonts: &FontSet, text: &str, family: Family, size: f32, max_wid
     Line::new(fonts, &cut(low), family, size)
 }
 
-/// At most two lines of `-webkit-line-clamp: 2`.
-pub struct Clamped {
-    pub lines: Vec<Line>,
-    /// The width (CSS px) of the ellipsis ending the last line: Chrome aligns the line without it.
-    pub ellipsis: f32,
+/// Text in at most two lines.
+pub(crate) struct Clamped {
+    pub(crate) lines: Vec<Line>,
+    /// The width (CSS px) of the ellipsis ending the last line; the line is aligned without it.
+    pub(crate) ellipsis: f32,
 }
 
 impl Clamped {
     /// The width line `i` is aligned by.
-    pub fn align_width(&self, i: usize) -> f32 {
+    pub(crate) fn align_width(&self, i: usize) -> f32 {
         let width = self.lines[i].width();
         if i + 1 == self.lines.len() {
             width - self.ellipsis
@@ -84,9 +90,15 @@ impl Clamped {
     }
 }
 
-/// Wrapped into at most two lines (`-webkit-line-clamp: 2`): each breaks after its last word that fits, and the second
+/// Wrapped into at most two lines: each breaks after its last word that fits, and the second
 /// ends with an ellipsis when text is left over.
-pub fn clamped(fonts: &FontSet, text: &str, family: Family, size: f32, max_width: f32) -> Clamped {
+pub(crate) fn clamped(
+    fonts: &FontSet,
+    text: &str,
+    family: Family,
+    size: f32,
+    max_width: f32,
+) -> Clamped {
     let text = text.trim();
     let (first, rest) = wrap(fonts, text, family, size, max_width);
     let first = Line::new(fonts, first, family, size);

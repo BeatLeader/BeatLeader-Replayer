@@ -34,7 +34,7 @@ pub(super) fn stage_trail(staging: &mut Vec<[f32; 8]>, rows: &[TrailVertex]) -> 
 }
 
 impl ObjectRenderer {
-    pub fn trail_kind(&self) -> Kind {
+    pub(crate) fn trail_kind(&self) -> Kind {
         if self.post_process_enabled {
             Kind::SaberTrail
         } else {

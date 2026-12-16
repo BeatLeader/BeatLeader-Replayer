@@ -4,7 +4,7 @@ use std::time::Instant;
 
 use cpal::traits::{DeviceTrait, HostTrait, StreamTrait};
 
-use super::Output;
+use super::{finish_recording, Output};
 use crate::audio::mixer::Mixer;
 use crate::audio::wav::WavWriter;
 
@@ -93,7 +93,13 @@ pub(in crate::audio) fn open_device(
             |e: cpal::Error| eprintln!("audio output: {e}"),
             None,
         )
-        .map_err(|e| e.to_string())?;
-    stream.play().map_err(|e| e.to_string())?;
-    Ok((Output::Device { stream, recording }, rate, channels))
+        .map_err(|e| e.to_string())
+        .and_then(|stream| stream.play().map(|()| stream).map_err(|e| e.to_string()));
+    match stream {
+        Ok(stream) => Ok((Output::Device { stream, recording }, rate, channels)),
+        Err(e) => {
+            finish_recording(&recording);
+            Err(e)
+        }
+    }
 }

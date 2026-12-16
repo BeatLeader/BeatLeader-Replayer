@@ -5,7 +5,7 @@ use crate::setup::{Group, Setup};
 use crate::tables::{list_index, list_of, SetupList, MAX_GROUPS};
 
 /// The list of the other hand (None: the category has one list).
-pub fn other_hand(key: &str) -> Option<&'static SetupList> {
+fn other_hand(key: &str) -> Option<&'static SetupList> {
     let list = list_of(key)?;
     let other = list.category().lists.iter().find(|other| **other != key)?;
     list_of(other)

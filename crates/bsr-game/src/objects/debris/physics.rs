@@ -248,48 +248,49 @@ pub(super) fn spawn(c: &CutRecord, fixed_random: Option<f32>) -> Pair {
 
 #[derive(Clone, Copy, Debug)]
 pub(super) struct Body {
-    pub(super) p: Vec3,
-    pub(super) q: Quat,
+    pub(super) position: Vec3,
+    pub(super) rotation: Quat,
 }
 
 pub(super) struct Sim {
     pub(super) body: Body,
-    pub(super) v: Vec3,
-    pub(super) w_deg: Vec3,
+    velocity: Vec3,
+    angular_deg: Vec3,
     pub(super) simple_first: bool,
-    pub(super) rigid_first: bool,
+    rigid_first: bool,
     pub(super) rigid: bool,
     pub(super) prev: Body,
     /// The Rigidbody's angular velocity (rad/s, world) from the hand-over.
-    w: Vec3,
+    angular_velocity: Vec3,
     sphere: RigidSphere,
 }
 
 impl Sim {
-    pub(super) fn new(h: &Half) -> Sim {
+    pub(super) fn new(half: &Half) -> Sim {
         let body = Body {
-            p: h.position,
-            q: h.rotation,
+            position: half.position,
+            rotation: half.rotation,
         };
         Sim {
             body,
-            v: h.velocity,
-            w_deg: h.angular_deg,
+            velocity: half.velocity,
+            angular_deg: half.angular_deg,
             simple_first: true,
             rigid_first: true,
             rigid: false,
             prev: body,
-            w: Vec3::ZERO,
-            sphere: RigidSphere::new(SPHERE_RADIUS * h.scale.abs().max_element()),
+            angular_velocity: Vec3::ZERO,
+            sphere: RigidSphere::new(SPHERE_RADIUS * half.scale.abs().max_element()),
         }
     }
 
     /// NoteDebrisSimplePhysics.LateUpdate.
     pub(super) fn simple_step(&mut self, dt: f32) {
-        self.body.p += self.v * dt;
-        let w = self.w_deg * dt;
-        self.body.q = (self.body.q * euler_deg(w.x, w.y, w.z)).normalize();
-        self.v += GRAVITY * dt;
+        self.body.position += self.velocity * dt;
+        let euler = self.angular_deg * dt;
+        self.body.rotation =
+            (self.body.rotation * euler_deg(euler.x, euler.y, euler.z)).normalize();
+        self.velocity += GRAVITY * dt;
     }
 
     /// NoteDebrisRigidbodyPhysics.FixedUpdate: the first one after the Init does nothing, the
@@ -306,7 +307,7 @@ impl Sim {
                 self.simple_step(FIXED_DT);
             }
             self.rigid = true;
-            self.w = self.w_deg * DEG_TO_RAD;
+            self.angular_velocity = self.angular_deg * DEG_TO_RAD;
             // isKinematic off and the velocities set with autowake
             self.sphere.wake_up();
         }
@@ -318,10 +319,10 @@ impl Sim {
         Actor {
             id,
             dynamic: self.rigid,
-            p: &mut self.body.p,
-            q: &mut self.body.q,
-            v: &mut self.v,
-            w: &mut self.w,
+            position: &mut self.body.position,
+            rotation: &mut self.body.rotation,
+            velocity: &mut self.velocity,
+            angular_velocity: &mut self.angular_velocity,
             rigid: &mut self.sphere,
         }
     }

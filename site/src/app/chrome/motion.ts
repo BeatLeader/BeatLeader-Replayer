@@ -1,4 +1,5 @@
 // The root's class picks ui.css's motion; applied when this module evaluates, before anything can animate.
+import { storedSetting } from "../settings/stored.ts";
 
 const REDUCE =
   typeof matchMedia === "function"
@@ -23,12 +24,4 @@ export function followMotion(setting: () => unknown): void {
   REDUCE?.addEventListener("change", () => applyMotion(setting()));
 }
 
-applyMotion(
-  (() => {
-    try {
-      return (JSON.parse(localStorage.getItem("settings")!) || {}).uiAnimations;
-    } catch {
-      return undefined;
-    }
-  })(),
-);
+applyMotion(storedSetting("uiAnimations"));

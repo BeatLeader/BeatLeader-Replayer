@@ -113,10 +113,18 @@ mod tests {
     }
 
     fn prefabs_pack(prefabs: &str) -> Vec<u8> {
-        let head = format!(
-            "{{\"sections\":{{\"prefabs\":{{\"offset\":0,\"len\":{}}}}}}}",
-            prefabs.len()
-        );
+        #[derive(Serialize)]
+        struct Head {
+            sections: BTreeMap<&'static str, Blob>,
+        }
+        let blob = Blob {
+            offset: 0,
+            len: prefabs.len() as u64,
+        };
+        let head = serde_json::to_string(&Head {
+            sections: BTreeMap::from([("prefabs", blob)]),
+        })
+        .unwrap();
         let mut b = MAGIC.to_vec();
         b.extend_from_slice(&VERSION.to_le_bytes());
         b.extend_from_slice(&(head.len() as u32).to_le_bytes());

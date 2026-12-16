@@ -1,18 +1,19 @@
 //! The environments' screenshots behind the start page and the loading screen, fetched outside the request pool one
-//! at a time. The CSS filters are baked into the decoded pixels on a worker thread, on the encoded values as Chrome
-//! filters them.
+//! at a time. The CSS filters are baked into the decoded pixels on a worker thread, on the encoded values.
 
 mod filters;
 mod pictures;
 
 use std::collections::{HashMap, VecDeque};
-use std::sync::mpsc::Receiver;
 use std::sync::Arc;
 
-use bsr_shell_core::json as sj;
+use indexmap::IndexMap;
+use serde::de::IgnoredAny;
+use serde::Deserialize;
 use serde_json::json;
 
 use super::App;
+use crate::background::Task;
 use crate::net::{Cache, Reply};
 
 pub use filters::{card_base, START_BACK, START_OVERLAY};
@@ -106,13 +107,15 @@ struct PickWait {
     env: Option<String>,
 }
 
+type Decoding = Task<Result<Picture, String>>;
+
 #[derive(Default)]
 pub struct EnvShots {
     /// The window's size in points and pixels per point; None: no UI, nothing is fetched.
     pub metrics: Option<(f32, f32, f32)>,
     /// Every random pick takes the first one.
     pub first: bool,
-    manifest_request: Option<Receiver<Reply>>,
+    manifest_request: Option<Task<Reply>>,
     manifest_asked: bool,
     manifest: Option<Vec<(String, Vec<Shot>)>>,
     picks: Vec<PickWait>,
@@ -128,33 +131,57 @@ pub struct EnvShots {
     waiters: Vec<Waiter>,
     // One picture at a time: the queue, its GET, its decode, the decoded ones.
     queue: VecDeque<(String, Kind)>,
-    fetching: Option<(String, Kind, Receiver<Reply>)>,
-    decoding: Option<(String, Kind, Receiver<Result<Picture, String>>)>,
+    fetching: Option<(String, Kind, Task<Reply>)>,
+    decoding: Option<(String, Kind, Decoding)>,
     done: VecDeque<((String, Kind), Arc<Picture>)>,
     failed: HashMap<(String, Kind), String>,
     next_key: u64,
 }
 
+#[derive(Deserialize)]
+struct Manifest {
+    shots: IndexMap<String, List>,
+}
+
+/// An environment's shots; anything but a list counts as none.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum List {
+    Shots(Vec<Entry>),
+    Other(IgnoredAny),
+}
+
+/// An entry without both names is skipped.
+#[derive(Deserialize)]
+#[serde(untagged)]
+enum Entry {
+    Shot { large: String, small: String },
+    Other(IgnoredAny),
+}
+
 /// [(env, [shot, ...])] in the file's order, environments without a picture dropped.
 fn parse_manifest(bytes: &[u8]) -> Option<Vec<(String, Vec<Shot>)>> {
-    let manifest = sj::parse(std::str::from_utf8(bytes).ok()?).ok()?;
-    let shots = manifest.get("shots")?.as_object()?;
-    let out: Vec<(String, Vec<Shot>)> = shots
-        .iter()
+    let manifest: Manifest = serde_json::from_slice(bytes).ok()?;
+    let out = manifest
+        .shots
+        .into_iter()
         .map(|(env, list)| {
-            let shots = list
-                .as_array()
-                .unwrap_or(&[])
-                .iter()
-                .filter_map(|s| {
-                    Some(Shot {
+            let entries = match list {
+                List::Shots(entries) => entries,
+                List::Other(_) => Vec::new(),
+            };
+            let shots: Vec<Shot> = entries
+                .into_iter()
+                .filter_map(|entry| match entry {
+                    Entry::Shot { large, small } => Some(Shot {
                         env: env.clone(),
-                        large: s.get("large")?.as_str()?.to_owned(),
-                        small: s.get("small")?.as_str()?.to_owned(),
-                    })
+                        large,
+                        small,
+                    }),
+                    Entry::Other(_) => None,
                 })
-                .collect::<Vec<_>>();
-            (env.clone(), shots)
+                .collect();
+            (env, shots)
         })
         .filter(|(_, shots)| !shots.is_empty())
         .collect();
@@ -265,9 +292,14 @@ impl App {
                 self.env_pick(false, token, None);
             }
         }
-        if let Some(receiver) = &self.env_shots.manifest_request {
-            if let Ok(reply) = receiver.try_recv() {
-                self.env_shots.manifest_request = None;
+        if let Some(done) = self
+            .env_shots
+            .manifest_request
+            .as_mut()
+            .and_then(Task::poll)
+        {
+            self.env_shots.manifest_request = None;
+            if let Some(reply) = done {
                 self.log_request(&reply, Some("manifest"));
                 self.env_shots.manifest = Some(
                     reply

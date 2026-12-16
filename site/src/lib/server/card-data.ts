@@ -1,6 +1,4 @@
-// What /preview.png draws for a query, and the map, live and home cards' fields (crates/bsr-card's MapCard, LiveCard,
-// HomeCard) from BeatLeader's and BeatSaver's answers. The kinds go in the order of BeatLeader's preview page
-// (PreviewController.GetPrerender): a playlist, a score, a live stream, a map, else the player itself.
+// /preview.png's queries, and the map, live and home cards' fields from BeatLeader's and BeatSaver's answers.
 
 export type CardQuery =
   | { kind: "playlist"; playlist: string; scoreId?: string; link?: string }
@@ -27,7 +25,6 @@ const MAX_LINK = 2048;
 
 const DIFFICULTIES = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"];
 
-// the page's normalize_difficulty
 export function normalizeDifficulty(name: string): string | undefined {
   const lower = name.trim().toLowerCase();
   if (lower === "expert+" || lower === "e+") return "ExpertPlus";
@@ -51,7 +48,7 @@ function zipHash(link: string): string | undefined {
   }
 }
 
-// null: a value its kind can't take
+// null: a value its kind can't take. The kinds in BeatLeader's preview order: playlist, score, live, map, home.
 export function cardQuery(params: URLSearchParams): CardQuery | null {
   const get = (name: string) => params.get(name)?.trim() || undefined;
   const scoreId = get("scoreId");
@@ -213,7 +210,7 @@ export function mapFromBeatSaver(answer: BeatSaverMap): MapFacts | null {
   };
 }
 
-// The page's pick_difficulty: the asked mode and difficulty, else Standard's (or the first mode's) hardest
+// The asked mode and difficulty, else Standard's (or the first mode's) hardest
 function pick(
   difficulties: Difficulty[],
   difficulty?: string,
@@ -236,13 +233,33 @@ function pick(
   const order = (d: Difficulty) =>
     Math.max(d.rank, 0) * 10 +
     DIFFICULTIES.indexOf(normalizeDifficulty(d.name) ?? "");
-  // the page's reduce keeps the later one on ties
+  // the later one wins a tie
   return difficulties
     .filter((d) => d.mode === shown)
     .reduce((best, d) => (order(d) >= order(best) ? d : best));
 }
 
-export function mapCard(facts: MapFacts, difficulty?: string, mode?: string) {
+// The JSON bsr-card's MapCard reads
+export interface MapCard {
+  cover: string | null;
+  songName: string;
+  subName: string;
+  author: string;
+  mapper: string;
+  bpm: number;
+  duration: number;
+  njs: number;
+  difficulty: string;
+  difficulties: string[];
+  stars: number | null;
+  otherModes: number;
+}
+
+export function mapCard(
+  facts: MapFacts,
+  difficulty?: string,
+  mode?: string,
+): MapCard | null {
   const shown = pick(facts.difficulties, difficulty, mode);
   if (!shown) return null;
   const modes = new Set(facts.difficulties.map((d) => d.mode));
@@ -264,7 +281,7 @@ export function mapCard(facts: MapFacts, difficulty?: string, mode?: string) {
   };
 }
 
-// The stream server's channel snapshot (BeatLeader-Replay-Sockets, /stream/player/{id}/snapshot)
+// The stream server's /stream/player/{id}/snapshot
 export interface LiveSnapshot {
   playerId: string;
   online: boolean;
@@ -292,14 +309,46 @@ export interface PlayerAnswer {
 
 const ASSETS_CDN = "https://cdn.assets.beatleader.com";
 
-// the stream protocol's coarse menu statuses (PROTOCOL.md 1.4)
+// the stream's coarse menu statuses
 const MENU_STATUS: Record<string, string> = {
   SoloSongSelection: "Picking a song",
   MultiplayerLobby: "In a multiplayer lobby",
   Campaign: "Playing the campaign",
 };
 
-export function liveCard(snapshot: LiveSnapshot, player: PlayerAnswer) {
+export type LiveState = "playing" | "menu" | "offline";
+
+export interface LiveSong {
+  name: string;
+  author: string;
+  mapper: string;
+  key: string;
+  difficulty: string;
+  stars: number | null;
+}
+
+// The JSON bsr-card's LiveCard reads
+export interface LiveCard {
+  state: LiveState;
+  viewers: number;
+  playerName: string;
+  avatar: string | null;
+  effect: string | null;
+  hue: number;
+  saturation: number;
+  left: string | null;
+  right: string | null;
+  cover: string | null;
+  song: LiveSong | null;
+  status: string;
+  lastSong: string;
+  about: string;
+}
+
+export function liveCard(
+  snapshot: LiveSnapshot,
+  player: PlayerAnswer,
+): LiveCard {
   const settings = player.profileSettings ?? {};
   const song = snapshot.map?.song ?? null;
   const difficulty = snapshot.map?.difficulty ?? null;
@@ -342,8 +391,17 @@ export interface EnvShots {
   shots: Record<string, { small: string }[]>;
 }
 
+// The JSON bsr-card's HomeCard reads
+export interface HomeCard {
+  cover: string | null;
+}
+
 // One of the start page's environment shots, `random` in [0, 1)
-export function homeCard(shots: EnvShots, origin: string, random: number) {
+export function homeCard(
+  shots: EnvShots,
+  origin: string,
+  random: number,
+): HomeCard {
   const all = Object.values(shots.shots).flat();
   const shot = all[Math.floor(random * all.length)];
   return { cover: shot ? `${origin}/assets/env-shots/${shot.small}` : null };

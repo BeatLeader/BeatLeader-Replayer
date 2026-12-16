@@ -4,7 +4,6 @@
 //! custom_models.
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver, TryRecvError};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -15,6 +14,7 @@ use bsr_shell_play::custom_models::{
 use serde_json::json;
 
 use super::App;
+use crate::background::Task;
 use crate::net::{Cache, Reply};
 use crate::platform::FileDialog;
 
@@ -100,7 +100,7 @@ struct Converted {
 
 enum Job {
     Converting {
-        rx: Receiver<Result<Converted, String>>,
+        task: Task<Result<Converted, String>>,
         since: Instant,
         origin: Origin,
     },
@@ -173,52 +173,42 @@ fn url_name(url: &url::Url) -> Option<String> {
     (!name.is_empty()).then(|| name.into_owned())
 }
 
-/// Reads (a path) and converts on a thread of its own.
+/// Reads (a path) and converts off the UI thread.
 fn convert_on_thread(
     kind: ModelKind,
     name: String,
     file: Result<PathBuf, Vec<u8>>,
     keep_original: bool,
-) -> Receiver<Result<Converted, String>> {
-    let (tx, rx) = channel();
-    let spawned = std::thread::Builder::new()
-        .name("custom-model".into())
-        .spawn(move || {
-            let read = || -> Result<Vec<u8>, String> {
-                match file {
-                    Ok(path) => {
-                        let too_big = std::fs::metadata(&path).is_ok_and(|m| m.len() > MAX_BYTES);
-                        if too_big {
-                            return Err(error_text(kind, ModelError::TooBig));
-                        }
-                        std::fs::read(&path).map_err(|e| format!("{name}: {e}"))
+) -> Task<Result<Converted, String>> {
+    Task::spawn(move || {
+        let read = || -> Result<Vec<u8>, String> {
+            match file {
+                Ok(path) => {
+                    let too_big = std::fs::metadata(&path).is_ok_and(|m| m.len() > MAX_BYTES);
+                    if too_big {
+                        return Err(error_text(kind, ModelError::TooBig));
                     }
-                    Err(bytes) => Ok(bytes),
+                    std::fs::read(&path).map_err(|e| format!("{name}: {e}"))
                 }
-            };
-            let result = read().and_then(|bytes| {
-                if bytes.is_empty() || bytes.len() as u64 > MAX_BYTES {
-                    return Err(error_text(kind, ModelError::Unconvertible));
-                }
-                let t = Instant::now();
-                let now = move || t.elapsed().as_secs_f64() * 1000.0;
-                let pack = bsr_vivify::custom::convert(converter(kind), &bytes, &now)?;
-                Ok(Converted {
-                    record: Arc::new(Record {
-                        name,
-                        pack: Arc::new(pack),
-                    }),
-                    original: if keep_original { bytes } else { Vec::new() },
-                })
-            });
-            let _ = tx.send(result);
-        });
-    if spawned.is_err() {
-        let (tx, rx) = channel();
-        let _ = tx.send(Err(error_text(kind, ModelError::ConverterFailed)));
-        return rx;
-    }
-    rx
+                Err(bytes) => Ok(bytes),
+            }
+        };
+        read().and_then(|bytes| {
+            if bytes.is_empty() || bytes.len() as u64 > MAX_BYTES {
+                return Err(error_text(kind, ModelError::Unconvertible));
+            }
+            let t = Instant::now();
+            let now = move || t.elapsed().as_secs_f64() * 1000.0;
+            let pack = bsr_vivify::custom::convert(converter(kind), &bytes, &now)?;
+            Ok(Converted {
+                record: Arc::new(Record {
+                    name,
+                    pack: Arc::new(pack),
+                }),
+                original: if keep_original { bytes } else { Vec::new() },
+            })
+        })
+    })
 }
 
 impl App {
@@ -280,9 +270,9 @@ impl App {
         }
         match self.custom_stored(kind) {
             Some((name, path)) => {
-                let rx = convert_on_thread(kind, name, Ok(path), false);
+                let task = convert_on_thread(kind, name, Ok(path), false);
                 self.custom.models[kind as usize].job = Some(Job::Converting {
-                    rx,
+                    task,
                     since: Instant::now(),
                     origin: Origin::Saved,
                 });
@@ -331,9 +321,9 @@ impl App {
                     .ok()
                     .and_then(|u| url_name(&u))
                     .unwrap_or_else(|| kind.unnamed());
-                let rx = convert_on_thread(kind, name, Err(bytes.clone()), false);
+                let task = convert_on_thread(kind, name, Err(bytes.clone()), false);
                 self.custom.models[kind as usize].job = Some(Job::Converting {
-                    rx,
+                    task,
                     since: Instant::now(),
                     origin: Origin::Url(url),
                 });
@@ -356,7 +346,7 @@ impl App {
         let m = &mut self.custom.models[kind as usize];
         m.status.converting(&name);
         m.job = Some(Job::Converting {
-            rx: convert_on_thread(kind, name, Ok(path.to_owned()), true),
+            task: convert_on_thread(kind, name, Ok(path.to_owned()), true),
             since: Instant::now(),
             origin: Origin::Upload,
         });
@@ -386,8 +376,12 @@ impl App {
             return;
         };
         match job {
-            Job::Converting { rx, since, origin } => match rx.try_recv() {
-                Ok(Ok(converted)) => {
+            Job::Converting {
+                mut task,
+                since,
+                origin,
+            } => match task.poll() {
+                Some(Some(Ok(converted))) => {
                     let record = converted.record;
                     let mut original = None;
                     match origin {
@@ -399,15 +393,18 @@ impl App {
                     }
                     self.custom_install(kind, record, original);
                 }
-                Ok(Err(e)) => self.custom_failed(kind, e),
-                Err(TryRecvError::Empty) if since.elapsed() > CONVERT_TIMEOUT => {
+                Some(Some(Err(e))) => self.custom_failed(kind, e),
+                None if since.elapsed() > CONVERT_TIMEOUT => {
                     self.custom_failed(kind, error_text(kind, ModelError::ConversionTimeout))
                 }
-                Err(TryRecvError::Empty) => {
-                    self.custom.models[kind as usize].job =
-                        Some(Job::Converting { rx, since, origin })
+                None => {
+                    self.custom.models[kind as usize].job = Some(Job::Converting {
+                        task,
+                        since,
+                        origin,
+                    })
                 }
-                Err(TryRecvError::Disconnected) => {
+                Some(None) => {
                     self.custom_failed(kind, error_text(kind, ModelError::ConverterFailed))
                 }
             },

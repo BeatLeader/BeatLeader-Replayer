@@ -13,7 +13,8 @@ use serde_json::json;
 
 use super::playlist::{playlist_url, LOCAL_ID};
 use super::playlist_entries::{Fetch, PlaylistRequest};
-use super::playlist_replies::{shell_json, PlaylistInfo};
+use super::playlist_replies::PlaylistInfo;
+use super::shell_json::shell_json;
 use super::App;
 use crate::account::{Body, HttpRequest, Method};
 use crate::net::{Cache, Reply};

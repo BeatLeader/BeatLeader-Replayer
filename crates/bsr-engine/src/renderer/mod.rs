@@ -33,10 +33,7 @@ mod tests;
 mod warm_up;
 
 use bundles::Bundles;
-use extensions::{
-    debris_layers, ext_camera_layers, ext_queues, AFTER_FLYING_SCORES, ALL_SORTING_ORDERS,
-    BEFORE_FLYING_SCORES,
-};
+use extensions::{debris_layers, ext_camera_layers, ext_queues, ALL_SORTING_ORDERS};
 use layouts::{env_variants, frame_variant, VARIANT_OBJECTS};
 pub use layouts::{frame_entries, material_entries, FRAME_VARIANTS};
 use pipelines::stencil_ref_pipeline;

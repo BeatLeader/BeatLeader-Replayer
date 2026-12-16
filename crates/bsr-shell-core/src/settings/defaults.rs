@@ -118,8 +118,8 @@ pub fn highlight_defaults() -> Object {
 pub struct Device {
     /// Wider than 600 CSS px: the Back side view.
     pub wide: bool,
-    /// A phone (touch, shorter side under 600 CSS px): plain panels instead of the glass blur, the medium mirror, no
-    /// screen displacement (its grab splits the main pass: a tile GPU stores and reloads the multisampled targets).
+    /// A phone: touch, shorter side under 600 CSS px. No screen displacement: a tile GPU stores and reloads the
+    /// multisampled targets around its grab.
     pub phone: bool,
 }
 
@@ -178,7 +178,7 @@ pub fn game_settings() -> Object {
     }
 }
 
-/// In the page's order: a saved file is its JSON text.
+// In the saved order: a saved file is its JSON text.
 pub fn defaults(device: Device) -> Object {
     let mut defaults = object! {
         "noteJumpType": "replay",
@@ -358,10 +358,16 @@ mod tests {
         });
         assert_eq!(obj_get(&phone, "uiGlass"), Some(&Json::Bool(false)));
         assert_eq!(obj_get(&phone, "mirrorQuality"), Some(&Json::str("medium")));
-        assert_eq!(obj_get(&phone, "screenDisplacementEffects"), Some(&Json::Bool(false)));
+        assert_eq!(
+            obj_get(&phone, "screenDisplacementEffects"),
+            Some(&Json::Bool(false))
+        );
         let desktop = defaults(Device::DESKTOP);
         assert_eq!(obj_get(&desktop, "uiGlass"), Some(&Json::Bool(true)));
         assert_eq!(obj_get(&desktop, "mirrorQuality"), Some(&Json::str("high")));
-        assert_eq!(obj_get(&desktop, "screenDisplacementEffects"), Some(&Json::Bool(true)));
+        assert_eq!(
+            obj_get(&desktop, "screenDisplacementEffects"),
+            Some(&Json::Bool(true))
+        );
     }
 }

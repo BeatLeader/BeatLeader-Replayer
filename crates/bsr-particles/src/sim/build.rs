@@ -384,6 +384,7 @@ impl Sim {
             shape: Shape::parse(&m["ShapeModule"]),
             initial: init,
             gate: None,
+            rate_profile: None,
             schedule: None,
             schedule_until: -1.0,
             over_limit: None,

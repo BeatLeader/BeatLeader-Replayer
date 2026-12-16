@@ -7,6 +7,15 @@ use bsr_game::lights::strobe_filter::EffectsFilter;
 use bsr_game::lights::GraphicsQuality;
 use bsr_game::ViewOptions;
 
+/// The viewer's switches; a non-finite or negative `saber_width` is 1.
+#[derive(Clone, Copy, Debug)]
+pub struct Switches {
+    pub debris: bool,
+    pub saber_width: f32,
+    pub game_trail: bool,
+    pub cut_sparks: bool,
+}
+
 #[derive(Clone, Copy, Default)]
 pub(crate) struct HiddenGroups {
     pub(crate) spawn_effect: bool,
@@ -109,13 +118,13 @@ impl Player {
         Ok(())
     }
 
-    pub fn set_switches(
-        &mut self,
-        debris: bool,
-        saber_width: f32,
-        game_trail: bool,
-        cut_sparks: bool,
-    ) {
+    pub fn set_switches(&mut self, switches: Switches) {
+        let Switches {
+            debris,
+            saber_width,
+            game_trail,
+            cut_sparks,
+        } = switches;
         self.renderer.objects.viewer.debris = debris;
         self.renderer.objects.viewer.cut_sparks = cut_sparks;
         self.renderer.objects.viewer.saber_width = if saber_width.is_finite() && saber_width >= 0.0

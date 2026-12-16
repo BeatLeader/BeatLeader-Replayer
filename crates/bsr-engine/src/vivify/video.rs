@@ -181,6 +181,7 @@ mod tests {
             probe: None,
             force_field: None,
             colliders: Vec::new(),
+            position_only: false,
         }
     }
 

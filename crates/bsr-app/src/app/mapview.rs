@@ -2,7 +2,6 @@
 //! the preview (map_switch) and the Notes choice have their own modules.
 
 use std::path::Path;
-use std::sync::mpsc::Receiver;
 
 use bsr_shell_core::json::Json;
 use bsr_shell_play::mapview::{self, Wheel};
@@ -10,6 +9,7 @@ use serde_json::json;
 
 use super::App;
 use crate::app::setting_keys as keys;
+use crate::background::Task;
 use crate::load::PreviewMap;
 use crate::ui::Icon;
 
@@ -19,11 +19,11 @@ pub(super) struct MapView {
     pub(super) map: PreviewMap,
 }
 
-/// A local folder's or zip's SongCore hash, computed on a thread for the load of `serial`.
+/// A local folder's or zip's SongCore hash, computed off the UI thread for the load of `serial`.
 pub(super) struct LocalHash {
     serial: u32,
     hash: Option<String>,
-    receiver: Option<Receiver<Option<String>>>,
+    task: Option<Task<Option<String>>>,
 }
 
 pub(super) fn folder_hash(dir: &Path) -> Option<String> {
@@ -102,32 +102,33 @@ impl App {
         };
         match &mut self.local_hash {
             Some(local) if local.serial == serial => {
-                let Some(hash) = local.receiver.as_ref().and_then(|r| r.try_recv().ok()) else {
+                let Some(done) = local.task.as_mut().and_then(Task::poll) else {
+                    return;
+                };
+                local.task = None;
+                let Some(hash) = done else {
                     return;
                 };
                 local.hash = hash.clone();
-                local.receiver = None;
                 self.event("localHash", json!({"hash": hash}));
                 if hash.is_some() {
                     self.leaderboard_want(1);
                 }
             }
             _ => {
-                let (sender, receiver) = std::sync::mpsc::channel();
-                let thread = std::thread::Builder::new().name("map hash".into());
-                if let Some(local) = &l.loader.local {
+                let task = if let Some(local) = &l.loader.local {
                     let dir = local.dir.clone();
-                    let _ = thread.spawn(move || sender.send(folder_hash(&dir)));
+                    Task::spawn(move || folder_hash(&dir))
                 } else if let Some(zip) = &l.loader.zip {
                     let zip = zip.clone();
-                    let _ = thread.spawn(move || sender.send(zip_hash(&zip)));
+                    Task::spawn(move || zip_hash(&zip))
                 } else {
                     return;
-                }
+                };
                 self.local_hash = Some(LocalHash {
                     serial,
                     hash: None,
-                    receiver: Some(receiver),
+                    task: Some(task),
                 });
             }
         }

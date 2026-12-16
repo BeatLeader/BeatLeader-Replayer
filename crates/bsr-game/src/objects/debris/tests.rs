@@ -1,6 +1,10 @@
-use super::contacts::{Actor, RigidSphere, SPHERE_RADIUS};
-use super::physics::CENTROID_MESH;
+use bsr_format::bsor::NoteEventType;
+
+use super::contacts::{Actor, RigidSphere, World, SPHERE_RADIUS};
+use super::cuts::run_delivery;
+use super::physics::{spawn, CENTROID_MESH};
 use super::*;
+use crate::objects::notes::{LookState, NoteState};
 
 #[test]
 fn cutout_curve_is_t_squared() {
@@ -150,19 +154,19 @@ fn drop_on_platform(from: Vec3, v0: Vec3, steps: u32) -> (Vec3, Vec<Vec3>) {
 fn actor<'a>(
     id: u32,
     dynamic: bool,
-    p: &'a mut Vec3,
-    q: &'a mut Quat,
-    v: &'a mut Vec3,
-    w: &'a mut Vec3,
+    position: &'a mut Vec3,
+    rotation: &'a mut Quat,
+    velocity: &'a mut Vec3,
+    angular_velocity: &'a mut Vec3,
     rigid: &'a mut RigidSphere,
 ) -> Actor<'a> {
     Actor {
         id,
         dynamic,
-        p,
-        q,
-        v,
-        w,
+        position,
+        rotation,
+        velocity,
+        angular_velocity,
         rigid,
     }
 }

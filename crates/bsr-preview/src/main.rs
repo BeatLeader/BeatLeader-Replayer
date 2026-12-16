@@ -2,6 +2,7 @@
 //! it can't show (an unknown root type, or not a Saber for `--swing`).
 
 mod animation;
+mod frames;
 mod framing;
 mod options;
 mod preset;
@@ -12,9 +13,13 @@ mod swing;
 use bsr_engine::backdrop::Backdrop;
 use bsr_engine::objects::colors::ObjectColors;
 use bsr_engine::{gpu, Camera, Gpu, Renderer};
+use frames::{
+    print_module_notes, render_frames, step, write_frames, write_rgb_png, write_rgba_png,
+    FrameTarget,
+};
 use framing::{Sweep, View};
-use options::{parse, Center, Options, USAGE};
-use readback::{color_target, downsample, read_rgba, settle};
+use options::{Center, Mode, Options};
+use readback::{color_target, read_rgba, settle};
 use scene::{Kind, Scene};
 use std::path::Path;
 use std::process::ExitCode;
@@ -42,11 +47,11 @@ impl From<String> for Failure {
 
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().collect();
-    let options = match parse(&args) {
+    let options = match options::parse(&args) {
         Ok(o) => o,
         Err(e) => {
-            eprintln!("bsr-preview: {e}\n{USAGE}");
-            return ExitCode::from(2);
+            let _ = e.print();
+            return ExitCode::from(e.exit_code() as u8);
         }
     };
     match run(&options) {
@@ -66,7 +71,7 @@ fn run(o: &Options) -> Result<(), Failure> {
     let start = Instant::now();
     let bytes = std::fs::read(&o.preset).map_err(|e| format!("{}: {e}", o.preset.display()))?;
     let file = preset::read(bytes).map_err(Failure::Unsupported)?;
-    if o.swing && file.main != preset::SABER {
+    if o.mode == Mode::Swing && file.main != preset::SABER {
         return Err(Failure::Unsupported(format!(
             "--swing: a Saber preset only, not {}",
             preset::root_name(file.main)
@@ -106,8 +111,8 @@ fn run(o: &Options) -> Result<(), Failure> {
     let colors = ObjectColors::default();
     let scheme = [colors.saber_a, colors.saber_b];
     let frame_dt = o.delay as f32 / 100.0;
-    let step = frame_dt / o.substeps as f32;
-    let mut scene = Scene::new(kind, o.hand, scheme, step)?;
+    let step_dt = frame_dt / o.substeps as f32;
+    let mut scene = Scene::new(kind, o.hand, scheme, step_dt)?;
     match (&scene.level, objects) {
         (Some(level), true) => renderer.objects.set_level(level),
         (Some(_), false) => eprintln!("bsr-preview: warning: no --objects: the game's note parts don't show beside the preset's"),
@@ -124,7 +129,7 @@ fn run(o: &Options) -> Result<(), Failure> {
     if let Some(x) = renderer.ext.as_mut() {
         x.sync_pipelines = true;
         // PresetRenderer: TargetFps = RoundToInt(1 / Time.captureDeltaTime)
-        x.target_fps = (1.0 / step).round_ties_even() as i32;
+        x.target_fps = (1.0 / step_dt).round_ties_even() as i32;
     }
     renderer.ext_eye = bsr_ext::Eye::Desktop;
     renderer.ext_game = bsr_ext::GameState {
@@ -168,7 +173,7 @@ fn run(o: &Options) -> Result<(), Failure> {
     );
     module_failure(&renderer)?;
     let module_ms = ms(t);
-    if o.swing {
+    if o.mode == Mode::Swing {
         return swing::run(
             o,
             swing::Ready {
@@ -183,16 +188,13 @@ fn run(o: &Options) -> Result<(), Failure> {
         );
     }
 
-    let (w, h) = (o.width * o.supersample, o.height * o.supersample);
-    let target = color_target(device, w, h, format);
-    let view = target.create_view(&Default::default());
+    let target = FrameTarget::new(device, o, format);
     let substeps = o.substeps;
 
     let t = Instant::now();
     let still = (STILL_SECONDS / frame_dt).round().max(1.0) as u32 * substeps;
     for k in (0..=still).step_by(substeps as usize) {
-        renderer.objects.ext_frame = Some(scene.input(k, LIGHT_LAYERS));
-        renderer.ext_advance(device, queue, w, h);
+        step(&mut renderer, &gpu, &scene, objects, k, &target, false);
     }
     settle(&gpu);
     module_failure(&renderer)?;
@@ -312,8 +314,7 @@ fn run(o: &Options) -> Result<(), Failure> {
     let mut sweep = rest;
     for k in (still + substeps..first).step_by(substeps as usize) {
         renderer.camera = scene.orbit(camera, k);
-        renderer.objects.ext_frame = Some(scene.input(k, LIGHT_LAYERS));
-        renderer.ext_advance(device, queue, w, h);
+        step(&mut renderer, &gpu, &scene, objects, k, &target, false);
         if turning.contains(&k) {
             probes += 2 * sweep.widen(&rest, |center, coverage| {
                 probe_pair(
@@ -342,69 +343,32 @@ fn run(o: &Options) -> Result<(), Failure> {
     renderer.set_backdrop(Some(backdrop(o, &gpu)?));
 
     let t = Instant::now();
-    let mut frames = Vec::with_capacity(o.frames as usize);
-    let mut frame_ms = Vec::with_capacity(o.frames as usize);
-    if o.still {
+    let still_frame = o.mode == Mode::Still;
+    let (frames, frame_ms) = if still_frame {
         // frame 0's placement at rest again: the jump back in time starts the module's trails,
         // particles and physics over
         for k in (0..still).step_by(substeps as usize) {
-            renderer.objects.ext_frame = Some(scene.input(k, LIGHT_LAYERS));
-            renderer.ext_advance(device, queue, w, h);
+            step(&mut renderer, &gpu, &scene, objects, k, &target, false);
         }
         renderer.camera = scene.orbit(camera, still);
-        draw_step(&mut renderer, &gpu, &scene, objects, still, &view, w, h);
-        let rgba = read_rgba(&gpu, &target, w, h);
-        frames.push(if o.supersample > 1 {
-            downsample(&rgba, w, h, o.supersample)
-        } else {
-            rgba
-        });
-        frame_ms.push(ms(t));
-    }
-    for i in (0..o.frames).filter(|_| !o.still) {
-        let tf = Instant::now();
-        for s in 1..=substeps {
-            let k = first - substeps + i * substeps + s;
+        step(&mut renderer, &gpu, &scene, objects, still, &target, true);
+        (vec![target.read(&gpu)], vec![ms(t)])
+    } else {
+        render_frames(o, first - substeps, &gpu, &target, |k, draw| {
             renderer.camera = scene.orbit(camera, k);
-            if s < substeps {
-                renderer.objects.ext_frame = Some(scene.input(k, LIGHT_LAYERS));
-                renderer.ext_advance(device, queue, w, h);
-            } else {
-                draw_step(&mut renderer, &gpu, &scene, objects, k, &view, w, h);
-            }
-        }
-        let rgba = read_rgba(&gpu, &target, w, h);
-        frames.push(if o.supersample > 1 {
-            downsample(&rgba, w, h, o.supersample)
-        } else {
-            rgba
-        });
-        frame_ms.push(ms(tf));
-    }
+            step(&mut renderer, &gpu, &scene, objects, k, &target, draw);
+        })
+    };
     module_failure(&renderer)?;
-    if kind == Kind::Hand && !renderer.objects.ext_hide.sabers[o.hand] {
-        eprintln!(
-            "bsr-preview: warning: the module draws nothing on the saber's anchor for this preset"
-        );
-    }
-    if let Some(x) = &renderer.ext {
-        for e in &x.errors {
-            eprintln!("bsr-preview: module: {e}");
-        }
-    }
+    print_module_notes(&renderer, o.hand, kind == Kind::Hand);
     let frames_ms = ms(t);
 
     let t = Instant::now();
     if let Some(dir) = &o.png_dir {
-        std::fs::create_dir_all(dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        for (i, f) in frames.iter().enumerate() {
-            let p = dir.join(format!("frame-{i:03}.png"));
-            image::save_buffer(&p, f, o.width, o.height, image::ExtendedColorType::Rgba8)
-                .map_err(|e| format!("{}: {e}", p.display()))?;
-        }
+        write_frames(dir, &frames, o.width, o.height, write_rgba_png)?;
     }
-    let bytes = if o.still {
-        write_png(&o.out, &frames[0], o.width, o.height)?
+    let bytes = if still_frame {
+        write_rgb_png(&o.out, &frames[0], o.width, o.height)?
     } else {
         animation::encode(&o.out, &frames, o.width, o.height, o.delay, o.dither)?
     };
@@ -417,7 +381,7 @@ fn run(o: &Options) -> Result<(), Failure> {
         "empty": empty,
         "adapter": adapter.name,
         "backend": format!("{:?}", adapter.backend),
-        "still": o.still,
+        "still": still_frame,
         "frames": frames.len(),
         "bytes": bytes,
         "sweep": { "axis": sweep.axis.to_array().map(round), "radius": round(sweep.radius), "y": sweep.y.map(round), "rest": { "radius": round(rest.radius), "y": rest.y.map(round) }, "probes": probes },
@@ -494,20 +458,6 @@ fn probe_pair(
         pick(&read_rgba(gpu, probe, size, size), center, v, coverage)
     };
     (shoot(View::Top), shoot(View::Front))
-}
-
-fn write_png(path: &Path, rgba: &[u8], w: u32, h: u32) -> Result<u64, String> {
-    let rgb: Vec<u8> = rgba
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .flat_map(|p| [p[0], p[1], p[2]])
-        .collect();
-    image::save_buffer(path, &rgb, w, h, image::ExtendedColorType::Rgb8)
-        .map_err(|e| format!("{}: {e}", path.display()))?;
-    std::fs::metadata(path)
-        .map(|m| m.len())
-        .map_err(|e| format!("{}: {e}", path.display()))
 }
 
 fn ms(t: Instant) -> u64 {

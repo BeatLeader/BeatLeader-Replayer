@@ -1,3 +1,4 @@
+use bsr_shell_core::json::Json;
 use wasm_bindgen::prelude::*;
 use web_sys::HtmlCanvasElement;
 
@@ -190,7 +191,11 @@ impl Compositor {
     }
     pub fn asset_stats(&self) -> String {
         let assets = self.assets.borrow();
-        format!("{{\"hits\":{},\"misses\":{}}}", assets.hits, assets.misses)
+        Json::object([
+            ("hits", Json::Num(assets.hits as f64)),
+            ("misses", Json::Num(assets.misses as f64)),
+        ])
+        .stringify()
     }
     pub fn gpu_device(&self) -> JsValue {
         self.host

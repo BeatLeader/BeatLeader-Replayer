@@ -1,5 +1,6 @@
-//! Local presets: a .reesaber or .json file picked on this device, or one a URL serves. They go in the viewer's own
-//! setup under negative ids and never reach the profile or a link.
+//! Local presets: a .reesaber or .json file from this device or a URL, under negative ids, never in a profile or link.
+
+mod header;
 
 use bsr_format::zip::{crc32_update, read_zip_entry};
 use bsr_shell_core::json::{js_text, Json};
@@ -10,225 +11,13 @@ use crate::link::{Link, Source};
 use crate::setup::Setup;
 use crate::tables::{category_of_root, list_of, Category, MAX_GROUPS, ROOT_NAMES};
 use crate::values::{is_local, is_object};
+use header::{read_header, SABER};
 
 /// A local preset's largest file (the custom models' limit).
 pub const MAX_LOCAL_BYTES: usize = 64 << 20;
 const PRESET_JSON_LIMIT: usize = 16 << 20;
 /// PresetArchive's ZipSignature.
 const ZIP_SIGNATURE: &[u8] = b"PK\x03\x04";
-/// RootType.Saber: PeekHeader's default.
-const SABER: i32 = 0;
-
-#[derive(Debug, PartialEq)]
-enum Token {
-    StartObject,
-    EndObject,
-    StartArray,
-    EndArray,
-    Name(String),
-    /// None: past Int32 (Convert.ToInt32 throws).
-    Integer(Option<i32>),
-    /// A string, float, boolean or null.
-    Primitive,
-}
-
-/// Newtonsoft's JsonTextReader as far as PeekHeader reads: an error is its exception.
-struct Reader<'a> {
-    text: &'a [u8],
-    at: usize,
-    in_object: Vec<bool>,
-}
-
-impl Reader<'_> {
-    fn skip_space(&mut self) -> Result<(), ()> {
-        loop {
-            match self.text.get(self.at) {
-                Some(b' ' | b'\t' | b'\r' | b'\n' | b',') => self.at += 1,
-                Some(b'/') => match self.text.get(self.at + 1) {
-                    Some(b'/') => {
-                        while self.text.get(self.at).is_some_and(|&b| b != b'\n') {
-                            self.at += 1;
-                        }
-                    }
-                    Some(b'*') => {
-                        let end = self.text[self.at + 2..]
-                            .windows(2)
-                            .position(|w| w == b"*/")
-                            .ok_or(())?;
-                        self.at += 2 + end + 2;
-                    }
-                    _ => return Err(()),
-                },
-                _ => return Ok(()),
-            }
-        }
-    }
-
-    fn string(&mut self, quote: u8) -> Result<String, ()> {
-        let mut out = Vec::new();
-        self.at += 1;
-        loop {
-            let b = *self.text.get(self.at).ok_or(())?;
-            self.at += 1;
-            match b {
-                b'\\' => {
-                    let e = *self.text.get(self.at).ok_or(())?;
-                    self.at += 1;
-                    match e {
-                        b'u' => {
-                            let hex = self.text.get(self.at..self.at + 4).ok_or(())?;
-                            let code =
-                                u32::from_str_radix(std::str::from_utf8(hex).map_err(drop)?, 16)
-                                    .map_err(drop)?;
-                            self.at += 4;
-                            let c = char::from_u32(code).unwrap_or('\u{fffd}');
-                            out.extend_from_slice(c.encode_utf8(&mut [0; 4]).as_bytes());
-                        }
-                        b'b' => out.push(8),
-                        b'f' => out.push(12),
-                        b'n' => out.push(b'\n'),
-                        b'r' => out.push(b'\r'),
-                        b't' => out.push(b'\t'),
-                        other => out.push(other),
-                    }
-                }
-                b if b == quote => return Ok(String::from_utf8_lossy(&out).into_owned()),
-                b => out.push(b),
-            }
-        }
-    }
-
-    fn next(&mut self) -> Result<Option<Token>, ()> {
-        self.skip_space()?;
-        let Some(&b) = self.text.get(self.at) else {
-            return Ok(None);
-        };
-        let token = match b {
-            b'{' | b'[' => {
-                self.at += 1;
-                self.in_object.push(b == b'{');
-                if b == b'{' {
-                    Token::StartObject
-                } else {
-                    Token::StartArray
-                }
-            }
-            b'}' | b']' => {
-                self.at += 1;
-                self.in_object.pop().ok_or(())?;
-                if b == b'}' {
-                    Token::EndObject
-                } else {
-                    Token::EndArray
-                }
-            }
-            b'"' | b'\'' => {
-                let text = self.string(b)?;
-                self.skip_space()?;
-                if self.in_object.last() == Some(&true) && self.text.get(self.at) == Some(&b':') {
-                    self.at += 1;
-                    Token::Name(text)
-                } else {
-                    Token::Primitive
-                }
-            }
-            b'-' | b'0'..=b'9' => {
-                let start = self.at;
-                while self
-                    .text
-                    .get(self.at)
-                    .is_some_and(|b| matches!(b, b'-' | b'+' | b'.' | b'e' | b'E' | b'0'..=b'9'))
-                {
-                    self.at += 1;
-                }
-                let number = std::str::from_utf8(&self.text[start..self.at]).map_err(drop)?;
-                if number.contains(['.', 'e', 'E']) {
-                    number.parse::<f64>().map_err(drop)?;
-                    Token::Primitive
-                } else {
-                    let digits = number.strip_prefix('-').unwrap_or(number);
-                    if digits.is_empty() || !digits.bytes().all(|b| b.is_ascii_digit()) {
-                        return Err(());
-                    }
-                    Token::Integer(number.parse::<i32>().ok())
-                }
-            }
-            b't' | b'f' | b'n' => {
-                let word = [&b"true"[..], b"false", b"null"]
-                    .into_iter()
-                    .find(|word| self.text[self.at..].starts_with(word))
-                    .ok_or(())?;
-                self.at += word.len();
-                Token::Primitive
-            }
-            _ => return Err(()),
-        };
-        Ok(Some(token))
-    }
-
-    /// JsonReader.Skip on the token just read.
-    fn skip(&mut self, token: &Token) -> Result<(), ()> {
-        if !matches!(token, Token::StartObject | Token::StartArray) {
-            return Ok(());
-        }
-        let depth = self.in_object.len();
-        while self.in_object.len() >= depth {
-            self.next()?.ok_or(())?;
-        }
-        Ok(())
-    }
-}
-
-/// PresetArchive.ReadHeaderFromHead's RootType.
-fn read_header(text: &[u8]) -> Result<i32, ()> {
-    let text = text.strip_prefix(b"\xef\xbb\xbf").unwrap_or(text);
-    let mut r = Reader {
-        text,
-        at: 0,
-        in_object: Vec::new(),
-    };
-    if r.next()? != Some(Token::StartObject) {
-        return Ok(SABER);
-    }
-    loop {
-        let Some(Token::Name(name)) = r.next()? else {
-            return Ok(SABER);
-        };
-        if name == "ModVersion" {
-            // ReadAsString takes no object or array
-            match r.next()? {
-                Some(Token::StartObject | Token::StartArray) => return Err(()),
-                Some(_) => continue,
-                None => return Ok(SABER),
-            }
-        }
-        let Some(value) = r.next()? else {
-            return Ok(SABER);
-        };
-        if name == "RootSettings" && value == Token::StartObject {
-            return read_root_type(&mut r);
-        }
-        if matches!(value, Token::StartObject | Token::StartArray) {
-            return Ok(SABER);
-        }
-    }
-}
-
-/// PresetArchive.ReadRootType: the first integer `Type`.
-fn read_root_type(r: &mut Reader) -> Result<i32, ()> {
-    loop {
-        let Some(Token::Name(name)) = r.next()? else {
-            return Ok(SABER);
-        };
-        let Some(value) = r.next()? else {
-            return Ok(SABER);
-        };
-        if let (true, Token::Integer(root)) = (name == "Type", &value) {
-            return root.ok_or(());
-        }
-        r.skip(&value)?;
-    }
-}
 
 /// PresetArchive.PeekHeader's root type as PresetsStorage takes it (an exception is the default, Saber).
 pub fn peek_root_type(bytes: &[u8]) -> i32 {
@@ -319,17 +108,21 @@ pub fn read_local(bytes: &[u8], file_name: &str, url: Option<&str>) -> Result<Js
     Ok(local_record(id, file_name, root_type, url))
 }
 
+fn first_file(record: &Json) -> Option<&Json> {
+    record.get("files")?.as_array()?.first()
+}
+
+pub fn local_link(record: &Json) -> Option<&str> {
+    first_file(record)?.get("link")?.as_str()
+}
+
 /// A stored local preset's record, if it still is one.
 pub fn local_record_of(record: &Json) -> Option<Json> {
     let id = record
         .get("id")
         .and_then(Json::as_f64)
         .filter(|&id| is_local(id))?;
-    let file = record
-        .get("files")?
-        .as_array()?
-        .first()
-        .filter(|file| is_object(file))?;
+    let file = first_file(record).filter(|file| is_object(file))?;
     let root = file.get("rootType").and_then(Json::as_f64)?;
     let category = category_of_root(Some(&Json::Num(root)))?;
     let file_name = file.get("name").and_then(Json::as_str)?;
@@ -344,14 +137,11 @@ pub fn local_origin(record: &Json) -> Option<String> {
         .get("id")
         .and_then(Json::as_f64)
         .filter(|&id| is_local(id))?;
-    let link = record
-        .get("files")
-        .and_then(Json::as_array)
-        .and_then(|files| files.first())
-        .and_then(|file| file.get("link"))
-        .and_then(Json::as_str);
     Some(
-        match link.and_then(WebUrl::parse).and_then(|url| url.host()) {
+        match local_link(record)
+            .and_then(WebUrl::parse)
+            .and_then(|url| url.host())
+        {
             Some(host) => format!("from {host}"),
             None => "on this device".to_owned(),
         },
@@ -365,10 +155,7 @@ pub fn add_local(
     source: Source,
     link: Option<&Link>,
 ) -> Result<Added, String> {
-    let file = record
-        .get("files")
-        .and_then(Json::as_array)
-        .and_then(|files| files.first());
+    let file = first_file(record);
     let file_id = file.and_then(|file| file.get("id")).and_then(Json::as_f64);
     let category = category_of_root(file.and_then(|file| file.get("rootType")));
     let (Some(file_id), Some(category)) = (file_id, category) else {

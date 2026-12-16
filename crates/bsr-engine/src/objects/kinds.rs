@@ -85,8 +85,9 @@ impl Kind {
             Kind::WallFakeGlow => 3501,
             Kind::SaberFakeGlow => 3510,
             Kind::SaberTrailLW => 3600,
-            // as env/particles.rs keys a sorting order
-            Kind::NoteSparkles | Kind::BombSparkles => 3000 + 100_000 * 2,
+            Kind::NoteSparkles | Kind::BombSparkles => {
+                crate::env::particles::sorting_queue(3000, 2)
+            }
         }
     }
 }
@@ -127,10 +128,8 @@ pub(super) const ALL_KINDS: [Kind; 33] = [
     Kind::BombSparkles,
 ];
 
-/// ObstacleCore (layer 27) and the ShockwaveEffect (17) are not reflected, the fake glow is off
-/// with post-processing, the DepthWrite box draws no color. Sparkle.mat is Cull Back and Unity
-/// builds each billboard facing the camera that renders it, so under the reflection's
-/// GL.invertCulling none is drawn, on whatever layer ReeSabers puts them (hv-cutrefl).
+/// Not reflected: ObstacleCore (layer 27), ShockwaveEffect (17), the post-off fake glow, the
+/// DepthWrite box, and the camera-facing Sparkle.mat billboards (Cull Back under invertCulling).
 pub(super) fn mirrored(kind: Kind) -> bool {
     !matches!(
         kind,

@@ -10,7 +10,6 @@ const LOG_NAME: &str = "bsr-app.log";
 const OLD_LOG_NAME: &str = "bsr-app.old.log";
 /// A log over this size at start is moved to OLD_LOG_NAME.
 const ROTATE_AT: u64 = 4 << 20;
-const SECONDS_PER_DAY: i64 = 86400;
 
 #[derive(Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Stream {
@@ -91,35 +90,21 @@ pub(crate) fn line(stream: Stream, args: std::fmt::Arguments<'_>) {
     }
 }
 
-/// (year, month, day) of a day count since 1970-01-01: H. Hinnant's civil_from_days.
-pub(crate) fn civil_from_days(days: i64) -> (i64, i64, i64) {
-    let z = days + 719_468;
-    let era = z.div_euclid(146_097);
-    let doe = z - era * 146_097;
-    let yoe = (doe - doe / 1460 + doe / 36524 - doe / 146_096) / 365;
-    let doy = doe - (365 * yoe + yoe / 4 - yoe / 100);
-    let mp = (5 * doy + 2) / 153;
-    let day = doy - (153 * mp + 2) / 5 + 1;
-    let month = if mp < 10 { mp + 3 } else { mp - 9 };
-    (yoe + era * 400 + i64::from(month <= 2), month, day)
-}
-
 /// 2026-11-21T23:50:01.123Z
 fn utc_now() -> String {
     let since_epoch = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap_or_default();
-    let seconds = since_epoch.as_secs() as i64;
-    let (days, of_day) = (
-        seconds.div_euclid(SECONDS_PER_DAY),
-        seconds.rem_euclid(SECONDS_PER_DAY),
-    );
-    let (year, month, day) = civil_from_days(days);
+    let at = time::UtcDateTime::from_unix_timestamp(since_epoch.as_secs() as i64)
+        .unwrap_or(time::UtcDateTime::UNIX_EPOCH);
     format!(
-        "{year:04}-{month:02}-{day:02}T{:02}:{:02}:{:02}.{:03}Z",
-        of_day / 3600,
-        of_day / 60 % 60,
-        of_day % 60,
+        "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}.{:03}Z",
+        at.year(),
+        u8::from(at.month()),
+        at.day(),
+        at.hour(),
+        at.minute(),
+        at.second(),
         since_epoch.subsec_millis()
     )
 }

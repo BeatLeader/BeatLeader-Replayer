@@ -17,7 +17,7 @@ fn small_float_values(mbits: u32) -> Vec<f32> {
 fn rz11_values_are_f16_values() {
     let f16: std::collections::HashSet<u32> = (0..=u16::MAX)
         .filter(|h| (h >> 10) & 0x1f != 31)
-        .map(|h| readback::half_to_f32(h).to_bits())
+        .map(|h| bloom_readback::half_to_f32(h).to_bits())
         .collect();
     for mbits in [6, 5] {
         let values = small_float_values(mbits);
@@ -120,7 +120,7 @@ fn light_texture(
         for &p in packed {
             let [r, g, b] = decode_r11g11b10(p);
             for h in [half(r), half(g), half(b), 0x3c00] {
-                assert!(readback::half_to_f32(h) == [r, g, b, 1.0][out.len() / 2 % 4]);
+                assert!(bloom_readback::half_to_f32(h) == [r, g, b, 1.0][out.len() / 2 % 4]);
                 out.extend_from_slice(&h.to_le_bytes());
             }
         }
@@ -139,9 +139,8 @@ fn light_texture(
     tex.create_view(&Default::default())
 }
 
-/// The fog chains with their small levels as compute dispatches publish the render passes' texels
-/// bit for bit (RG11B10 targets, and the rgba16float fallback where RG11B10 isn't renderable), on
-/// every native backend with an adapter.
+/// The fog chains' small levels as compute dispatches publish the render passes' texels bit for
+/// bit (RG11B10, and the rgba16float fallback), on every native backend with an adapter.
 #[test]
 fn fog_chain_compute_levels_match_render_passes() {
     let backends = [
@@ -182,7 +181,7 @@ fn fog_chain_compute_levels_match_render_passes() {
         );
         let pp = PostPipelines::new(device, format, wgpu::TextureFormat::Rgba8UnormSrgb);
         let (noise, _) = blue_noise(device, queue);
-        // the main chain (HD, tent) and the mirror's (LD, box); passes per threshold: (render, compute)
+        // the main chain (HD, tent), the mirror's (LD, box); per threshold (render, compute) passes
         let cases = [
             (512, false, [(15, 0), (4, 11), (1, 14)]),
             (256, true, [(13, 0), (2, 11), (1, 12)]),

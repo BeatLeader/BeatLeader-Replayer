@@ -65,6 +65,14 @@ pub fn ab_renderer(
     }
 }
 
+/// The game run's frames time the prefabs' spawn frames (without them, the replay's).
+pub fn spawn_frames(frames: &bsr_particles::FrameTimes) -> Option<bsr_engine::vivify::SpawnFrames> {
+    (!frames.times.is_empty()).then(|| bsr_engine::vivify::SpawnFrames {
+        times: frames.times.iter().map(|&t| t as f32).collect(),
+        delta_times: frames.delta_times.iter().map(|&d| d as f32).collect(),
+    })
+}
+
 /// As the game stepped them (the page steps at 90 Hz).
 pub fn set_particle_path_frame(options: &Options, frames64: &[f64], time_scale: f32) {
     let mut steps: Vec<f64> = frames64

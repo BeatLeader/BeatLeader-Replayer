@@ -1,5 +1,5 @@
 use bsr_shell_core::json::{Json, Object};
-use bsr_shell_reesabers::{self as reesabers, Group, SlotInfo, Source};
+use bsr_shell_reesabers::{self as reesabers, EffectMode, Group, SlotInfo, Source};
 use std::cell::RefCell;
 use wasm_bindgen::prelude::*;
 
@@ -64,6 +64,51 @@ pub fn mirror_group(setup_document: &str, key: &str, index: usize) -> String {
     .stringify()
 }
 
+/// JSON {setup} or {} (no other hand, or it's empty).
+#[wasm_bindgen]
+pub fn copy_other_hand(setup_document: &str, key: &str) -> String {
+    Json::Obj(
+        reesabers::copy_other_hand(&setup(setup_document), key)
+            .map_or_else(Object::new, |next| object([("setup", next.to_json())])),
+    )
+    .stringify()
+}
+
+/// JSON {label, title, question, enabled} or null.
+#[wasm_bindgen]
+pub fn copy_hand(setup_document: &str, key: &str) -> String {
+    reesabers::copy_hand(&setup(setup_document), key)
+        .map_or(Json::Null, |copy| {
+            Json::Obj(object([
+                ("label", Json::str(&copy.label)),
+                ("title", Json::str(&copy.title)),
+                (
+                    "question",
+                    copy.question.as_deref().map_or(Json::Null, Json::str),
+                ),
+                ("enabled", Json::Bool(copy.enabled)),
+            ]))
+        })
+        .stringify()
+}
+
+#[wasm_bindgen]
+pub fn effect_title(key: &str, mode: usize) -> String {
+    let mode = EffectMode::from_index(mode).unwrap_or_default();
+    reesabers::EFFECTS
+        .iter()
+        .find(|effect| effect.key == key)
+        .map_or_else(String::new, |effect| reesabers::effect_title(effect, mode))
+}
+
+pub(crate) fn added_json(added: &reesabers::Added) -> Object {
+    object([
+        ("setup", added.setup.to_json()),
+        ("showMine", Json::Bool(added.show_mine)),
+        ("message", Json::str(&added.message)),
+    ])
+}
+
 #[wasm_bindgen]
 pub fn add_file(
     setup_document: &str,
@@ -91,12 +136,7 @@ pub fn add_file(
         source,
         link.as_ref(),
     );
-    Json::Obj(object([
-        ("setup", added.setup.to_json()),
-        ("showMine", Json::Bool(added.show_mine)),
-        ("message", Json::str(&added.message)),
-    ]))
-    .stringify()
+    Json::Obj(added_json(&added)).stringify()
 }
 
 pub(crate) fn slots_of(slots: &Json) -> Vec<SlotInfo> {

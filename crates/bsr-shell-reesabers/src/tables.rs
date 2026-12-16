@@ -316,7 +316,7 @@ pub struct Effect {
     pub drawn: bool,
 }
 
-pub const EFFECT_COUNT: usize = 7;
+pub(crate) const EFFECT_COUNT: usize = 7;
 
 pub static EFFECTS: [Effect; EFFECT_COUNT] = [
     Effect {
@@ -387,6 +387,8 @@ pub fn effects_of(category: &str) -> impl Iterator<Item = &'static Effect> + '_ 
         .filter(move |effect| effect.category == category)
 }
 
+pub const VISIBILITY_MODES: [&str; 2] = ["Simple", "Advanced"];
+
 pub const VISIBILITY_FLAGS: [(&str, &str); 7] = [
     ("hmd", "Headset view"),
     ("desktop", "Desktop view"),
@@ -395,6 +397,42 @@ pub const VISIBILITY_FLAGS: [(&str, &str); 7] = [
     ("inMenu", "In the menu"),
     ("inVR", "In VR"),
     ("inFPFC", "In FPFC"),
+];
+
+/// CameraUtils VisibilityLayer: the layers a visibility override can name.
+pub const VISIBILITY_LAYERS: [&str; 32] = [
+    "Default",
+    "TransparentFX",
+    "Ignore raycast",
+    "Third person",
+    "Water",
+    "UI",
+    "First person",
+    "HMD only",
+    "Note",
+    "Note debris",
+    "Avatar",
+    "Obstacle",
+    "Saber",
+    "Neon light",
+    "Environment",
+    "Grab pass texture",
+    "Cut effect particles",
+    "Screen displacement",
+    "Desktop only",
+    "Non-reflected particles",
+    "Environment physics",
+    "Always visible",
+    "Event",
+    "Desktop only and reflected",
+    "HMD only and reflected",
+    "Fix MR alpha",
+    "Always visible and reflected",
+    "Don't show in external MR camera",
+    "Players place",
+    "Skybox",
+    "MR foreground clip plane",
+    "Reserved",
 ];
 
 pub fn list_index(key: &str) -> Option<usize> {

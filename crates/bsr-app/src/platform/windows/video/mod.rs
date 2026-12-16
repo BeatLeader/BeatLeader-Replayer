@@ -13,7 +13,7 @@ use windows::Win32::System::Com::{CoInitializeEx, CoUninitialize, COINIT_MULTITH
 
 use self::device::HardwareDevice;
 use self::reader::{Reader, ReaderSource};
-use crate::video::decode::{Command, Container, Event, Fragments, Segment};
+use crate::video::decode::{Container, Event, Fragments, Seek, Segment};
 use crate::video::frame::Frame;
 
 pub(crate) const NO_VIDEO_DECODER: Option<&str> = None;
@@ -54,7 +54,7 @@ impl VideoDecoder {
     pub(crate) fn decode_file(
         &mut self,
         path: &Path,
-        commands: Receiver<Command>,
+        commands: Receiver<Seek>,
         events: &SyncSender<Event>,
     ) {
         self.open_and_run(&ReaderSource::File(path), commands, events);
@@ -64,7 +64,7 @@ impl VideoDecoder {
         &mut self,
         bytes: Vec<u8>,
         container: Container,
-        commands: Receiver<Command>,
+        commands: Receiver<Seek>,
         events: &SyncSender<Event>,
     ) {
         self.open_and_run(&ReaderSource::Memory(&bytes, container), commands, events);
@@ -73,7 +73,7 @@ impl VideoDecoder {
     fn open_and_run(
         &self,
         source: &ReaderSource,
-        commands: Receiver<Command>,
+        commands: Receiver<Seek>,
         events: &SyncSender<Event>,
     ) {
         let mut last_error = None;
@@ -136,7 +136,7 @@ impl Fragments for VideoDecoder {
         .map_err(|e| format!("fragment {k}: {e}"))
     }
 
-    fn whole(&mut self, bytes: Vec<u8>, commands: Receiver<Command>, events: &SyncSender<Event>) {
+    fn whole(&mut self, bytes: Vec<u8>, commands: Receiver<Seek>, events: &SyncSender<Event>) {
         let source = ReaderSource::Memory(&bytes, Container::Mp4);
         // SAFETY: as above
         match self

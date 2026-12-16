@@ -12,7 +12,7 @@ bsr-pack = { path = "../bsr-pack" }
 glam.workspace = true
 # raw_value: Heck / Noodle customData read lazily from the JSON text (heck/json.rs)
 serde = "1.0.229"
-serde_json = { version = "1.0.154", features = ["raw_value"] }
+serde_json = { workspace = true, features = ["raw_value"] }
 # Chroma LookupMethod.Regex
 regex = { version = "1.9", default-features = false, features = ["std", "unicode-perl"] }
 # Look-around / backreferences the regex crate rejects (the game's LookupID.dll uses Boost.Regex). Pinned: 0.12 delegates
@@ -21,6 +21,6 @@ fancy-regex = { version = "=0.12.0", default-features = false, features = ["std"
 
 [dev-dependencies]
 serde = { version = "1.0.229", features = ["derive"] }
-serde_json = "1.0.154"
+serde_json.workspace = true
 flate2 = "1.1"
 lewton = "0.10"

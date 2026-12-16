@@ -43,7 +43,7 @@ pub fn light_options(
             screen_displacement: !options.no_screen_displacement,
             smoke: !options.no_smoke,
         },
-        chroma: options.chroma,
+        chroma: options.chroma(),
         ..light_options
     }
 }

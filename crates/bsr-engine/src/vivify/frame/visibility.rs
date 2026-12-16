@@ -132,7 +132,20 @@ impl VivifyRenderer {
             {
                 state &= !self.shadow_bits.get(d.material).copied().unwrap_or(0);
             }
-            if !masks.contains(&(state & keys)) {
+            // VERTEXLIGHT_ON is per renderer: on while vertex lights reach it (either, predicted)
+            let vb = self.vertex_bits.get(d.material).copied().unwrap_or(0);
+            let mut alt = None;
+            if vb != 0 && exact {
+                let on = self
+                    .object_lights
+                    .get(di)
+                    .is_some_and(|o| o.vertex.count > 0);
+                state = (state & !vb) | if on { vb } else { 0 };
+            } else if state & vb != 0 {
+                alt = Some(state & !vb);
+            }
+            if !masks.contains(&(state & keys)) && !alt.is_some_and(|a| masks.contains(&(a & keys)))
+            {
                 return false;
             }
         }

@@ -2,18 +2,18 @@
 //! cannot stream (a stored entry with a descriptor, a bad local header, data before the first header) switches to
 //! buffering, and [`ZipStream::finish`] reads the rest through the central directory.
 
-mod crc;
 mod stream;
 #[cfg(test)]
 mod tests;
+mod write;
 
 use std::fmt;
 
 use miniz_oxide::inflate::stream::{inflate, InflateState};
 use miniz_oxide::{DataFormat, MZError, MZFlush, MZStatus};
 
-pub use crc::crc32_update;
 pub use stream::ZipStream;
+pub use write::stored_zip;
 
 const LOCAL_HEADER_SIG: u32 = 0x0403_4b50;
 const CENTRAL_HEADER_SIG: u32 = 0x0201_4b50;
@@ -71,6 +71,21 @@ impl fmt::Display for ZipError {
 }
 
 impl std::error::Error for ZipError {}
+
+// wasm keeps the 1 KB table: slice-by-16's 16 KB would ship in every module
+#[cfg(target_arch = "wasm32")]
+type CrcTable = crc::Table<1>;
+#[cfg(not(target_arch = "wasm32"))]
+type CrcTable = crc::Table<16>;
+
+static CRC32: crc::Crc<u32, CrcTable> = crc::Crc::<u32, CrcTable>::new(&crc::CRC_32_ISO_HDLC);
+
+/// The CRC-32 of `data` continuing `crc` (0 to start).
+pub fn crc32_update(crc: u32, data: &[u8]) -> u32 {
+    let mut digest = CRC32.digest_with_initial((!crc).reverse_bits());
+    digest.update(data);
+    digest.finalize()
+}
 
 fn u16_at(b: &[u8], at: usize) -> u16 {
     u16::from_le_bytes([b[at], b[at + 1]])

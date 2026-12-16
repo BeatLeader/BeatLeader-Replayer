@@ -162,17 +162,18 @@ impl Renderer {
             .filter(|(p, up)| (eye - *p).dot(*up) > 0.0001);
         if let Some((p, up)) = mirror {
             // the bloom pre-pass keeps the plain projection with the reflected view
-            let m = MirrorCamera::new(view, proj, self.camera.near, self.camera.far, p, up);
-            let view_m = m.view;
-            let eye_m = m.reflection.transform_point3(eye);
+            let mirror_camera =
+                MirrorCamera::new(view, proj, self.camera.near, self.camera.far, p, up);
+            let view_m = mirror_camera.view;
+            let eye_m = mirror_camera.reflection.transform_point3(eye);
             frames[SLOT_MIRROR] = frame(
-                m.proj * view_m,
+                mirror_camera.proj * view_m,
                 view_m,
                 eye_m,
                 [mirror_size, mirror_size],
                 false,
                 noise_px(mirror_size, mirror_size),
-                Some(m.plane),
+                Some(mirror_camera.plane),
                 eye_m,
             );
             frames[SLOT_MIRROR_PREPASS] = frame(
@@ -222,81 +223,7 @@ impl Renderer {
                 self.soft_on = true;
             }
         }
-        let mut ext_cameras: Vec<((usize, usize), usize)> = Vec::new();
-        if let (Some(x), Some(mut input)) = (self.ext.as_mut(), self.objects.ext_frame.take()) {
-            input.game = self.ext_game;
-            input.main_effect = self.post_process;
-            let eye = self.ext_eye;
-            let view_of = |kind, f: &FrameUniforms, layers| bsr_ext::View {
-                kind,
-                index: 0,
-                view: f.view,
-                view_proj: f.view_proj,
-                position: [f.camera_pos[0], f.camera_pos[1], f.camera_pos[2]],
-                size: [f.screen[0] as u32, f.screen[1] as u32],
-                layers,
-                eye,
-            };
-            let camera = self.objects.camera_layers;
-            input
-                .views
-                .push(view_of(bsr_ext::ViewKind::Main, &frames[SLOT_MAIN], camera));
-            // the mirror's layers decide what of the module it shows (CameraUtils'
-            // SetupMirrorCamera)
-            if mirror.is_some() {
-                input.views.push(view_of(
-                    bsr_ext::ViewKind::Mirror,
-                    &frames[SLOT_MIRROR],
-                    bsr_ext::layer::mirror(self.mirror_quality.reflect_layers(), camera),
-                ));
-            }
-            // a prefab camera's own culling mask (CameraUtils leaves it alone, reducedDebris too)
-            let cameras = match &self.vivify {
-                Some(v) if game_cameras => v.game_cameras(),
-                _ => Vec::new(),
-            };
-            let room = bsr_ext::MAX_VIEWS.saturating_sub(input.views.len());
-            for c in cameras.iter().take(room) {
-                ext_cameras.push((c.id, input.views.len()));
-                input.views.push(bsr_ext::View {
-                    kind: bsr_ext::ViewKind::Camera,
-                    index: 0,
-                    view: c.view.to_cols_array_2d(),
-                    view_proj: c.view_proj.to_cols_array_2d(),
-                    position: c.position.to_array(),
-                    size: c.size,
-                    layers: c.culling_mask,
-                    eye,
-                });
-            }
-            // each side view a camera of its own (the blur blades' per-camera reduction), with
-            // the main view's layers
-            self.ext_side = [None; crate::side_views::VIEW_COUNT];
-            let [w, h] = self.side_canvas;
-            for index in self.side_views.order() {
-                let Some(cam) = self.side_views.camera(index, w, h) else {
-                    continue;
-                };
-                if input.views.len() >= bsr_ext::MAX_VIEWS {
-                    break;
-                }
-                self.ext_side[index] = Some(input.views.len());
-                input.views.push(bsr_ext::View {
-                    kind: bsr_ext::ViewKind::Side,
-                    index: 0,
-                    view: cam.view.to_cols_array_2d(),
-                    view_proj: (cam.proj * cam.view).to_cols_array_2d(),
-                    position: cam.position.to_array(),
-                    size: [cam.rect[2], cam.rect[3]],
-                    layers: camera,
-                    eye,
-                });
-            }
-            // its work at once: the prefab cameras draw it before the frame's encoder
-            x.time_scale = self.objects.ext_time_scale;
-            x.advance(device, queue, input, &self.objects.ext_events);
-            self.objects.ext_hide = x.hide();
-        }
+        let ext_cameras = self.advance_ext(device, queue, &frames, mirror.is_some(), game_cameras);
         // _Color = tintColor through SetColor (rgb sRGB -> linear)
         if let Some(bg) = &self.background {
             let t = self.background_tint.unwrap_or(bg.tint);
@@ -550,6 +477,9 @@ impl Renderer {
                     let (lo, hi) = MAIN_SEGMENTS[k];
                     if !env_done {
                         if lo == TRANSPARENT_QUEUE {
+                            for v in channels.iter().filter_map(|v| v.as_ref()) {
+                                v.encode_halos(&mut pass);
+                            }
                             self.overlay.encode_hud(&mut pass);
                         }
                         self.segment(&mut pass, k);
@@ -585,33 +515,7 @@ impl Renderer {
                         ending = 2;
                         break;
                     }
-                    let last_segment = k + 1 == MAIN_SEGMENTS.len();
-                    let ext = self.ext.as_ref().filter(|_| !self.frame_groups.is_empty());
-                    if let Some(x) = ext {
-                        x.encode_scene(
-                            &mut pass,
-                            ext_queues(lo, hi),
-                            if last_segment {
-                                BEFORE_FLYING_SCORES
-                            } else {
-                                ALL_SORTING_ORDERS
-                            },
-                            bsr_ext::ViewKind::Main,
-                            &self.frame_groups[SLOT_MAIN][VARIANT_OBJECTS],
-                        );
-                    }
-                    if last_segment {
-                        self.overlay.encode(&mut pass);
-                        if let Some(x) = ext {
-                            x.encode_scene(
-                                &mut pass,
-                                ext_queues(lo, hi),
-                                AFTER_FLYING_SCORES,
-                                bsr_ext::ViewKind::Main,
-                                &self.frame_groups[SLOT_MAIN][VARIANT_OBJECTS],
-                            );
-                        }
-                    }
+                    self.encode_ext_segment(&mut pass, k, false);
                     k += 1;
                     env_done = false;
                 }

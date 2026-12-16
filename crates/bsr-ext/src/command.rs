@@ -54,9 +54,8 @@ pub struct Draw {
     pub views: u32,
     /// Unity render queue: drawn after the environment's draws of that queue, in the order given.
     pub queue: i32,
-    /// Unity sorting order (the renderer's SortingGroup's): a transparent draw (queue above 2500) sorts by it before
-    /// its queue, against the viewer's own at 0 (the game's renderers), 1 (the flying scores' texts) and -3 / -2 (the
-    /// HUD's canvases).
+    /// Unity sorting order: transparent draws sort by it before the queue (the game's renderers at
+    /// 0, flying scores 1, HUD canvases -3 / -2).
     pub sorting_order: i32,
     pub pipeline: u32,
     /// From group 1 (scene) or group 0 (offscreen).

@@ -432,7 +432,7 @@ eq(
 }
 
 // local presets, copy from the other hand and the effects through the package (bsr-shell-reesabers tests them; these
-// the values crossing the binding)
+// check the values crossing the binding)
 {
 	const read = rs.readLocal(new TextEncoder().encode('{"Version":1}'), 'Mine.json', null);
 	const record = read.record;
@@ -447,8 +447,16 @@ eq(
 	eq('url failures', [rs.localUrlError('https://x.org/a', 404), rs.localUrlError('https://x.org/a', null), rs.localUrlError('https://x.org/a', null, true)], ['https://x.org/a didn\'t load: the site answered 404.', "https://x.org/a didn't load: the site can't be reached, or it doesn't let other sites read its files (CORS).", 'https://x.org/a is larger than 64 MiB.']);
 	const left = rs.normalizeSetup({equipped: {leftSabers: [{presetId: 1, fileId: 2, colorSettings: {type: 3, colorSource: 0}}]}});
 	eq('copy from the other hand', [rs.copyHand(left, 'rightSabers'), JSON.stringify(rs.copyOtherHand(left, 'rightSabers').setup.equipped.rightSabers) === JSON.stringify(left.equipped.leftSabers), rs.copyOtherHand(left, 'leftSabers').setup ?? null], [{label: 'Copy from left', title: 'Replace the Right saber groups with copies of the Left saber ones, settings included.', question: null, enabled: true}, true, null]);
+	const notes = rs.normalizeSetup({equipped: {leftNotes: [{presetId: 7, fileId: 8, colorSettings: {type: 1, hue: 0.25}, visibility: {mode: 1, layerOverride: 8, inMenu: false}}], rightNotes: [{presetId: 9, fileId: 10}]}});
+	const hands = fs.readFileSync(path.join(HERE, '..', 'crates', 'bsr-shell-reesabers', 'tests', 'hands.rs'), 'utf8');
+	const appCopy = hands.match(/const COPIED_NOTES: &str = r#"(.*)"#;/)?.[1];
+	eq('copy notes stores what the app stores', [rs.copyHand(notes, 'rightNotes').label, JSON.stringify(rs.copyOtherHand(notes, 'rightNotes').setup)], ['Copy from left', appCopy]);
+	eq('every two-hand list copies', rs.CATEGORIES.filter(c => c.lists.length === 2).map(c => [rs.copyHand(emptySetup(), c.lists[0])?.label, rs.copyHand(emptySetup(), c.lists[1])?.label]), rs.CATEGORIES.filter(c => c.lists.length === 2).map(() => ['Copy from right', 'Copy from left']));
 	const effects = rs.normalizeSetup({preferences: {effects: {cutSparks: {mode: 2}}}}).preferences.effects;
 	eq('effects', [rs.EFFECTS.map(e => e.key), effects.cutSparks.mode, effects.burnMarks.mode, rs.EFFECT_MODES.map(([n]) => n)], [['cutSparks', 'arcSparks', 'bombExplosion', 'saberClash', 'wallSparks', 'floorSparks', 'burnMarks'], 2, 0, ['Auto', 'Show', 'Hide', 'Custom']]);
+	const sparks = rs.EFFECTS[0].description;
+	eq('effect titles', [rs.effectTitle('cutSparks', 0), rs.effectTitle('cutSparks', rs.EFFECT_CUSTOM), rs.effectTitle('nothing', 0)], [`${sparks}. Shown: no preset can replace this effect yet.`, `${sparks}.`, '']);
+	eq('visibility tables', [rs.VISIBILITY_MODES, rs.VISIBILITY_ADVANCED, rs.SIMPLE_MODE_FLAGS, rs.VISIBILITY_LAYERS.length, rs.VISIBILITY_LAYERS[12], rs.EFFECT_CUSTOM], [['Simple', 'Advanced'], 1, ['hmd', 'desktop', 'reflections'], 32, 'Saber', 3]);
 }
 
 console.log(`${passed} passed, ${failed} failed`);

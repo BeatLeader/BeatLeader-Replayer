@@ -2,10 +2,11 @@
 //! viewer's picked folder.
 
 use std::path::{Path, PathBuf};
-use std::sync::mpsc::{channel, Receiver};
 use std::sync::Arc;
 
 use bsr_shell_library::mapsfolder::{self, FolderKind, MapInfo};
+
+use crate::background::Task;
 
 #[derive(Clone, Debug)]
 pub struct MapCard {
@@ -130,14 +131,8 @@ fn read_levels(dir: &Path) -> Result<Vec<MapCard>, String> {
     Ok(out)
 }
 
-pub fn spawn_read(dir: PathBuf) -> Receiver<Result<Vec<MapCard>, String>> {
-    let (tx, rx) = channel();
-    let _ = std::thread::Builder::new()
-        .name("my maps".into())
-        .spawn(move || {
-            let _ = tx.send(read_levels(&dir));
-        });
-    rx
+pub(crate) fn spawn_read(dir: PathBuf) -> Task<Result<Vec<MapCard>, String>> {
+    Task::spawn(move || read_levels(&dir))
 }
 
 pub fn matches(card: &MapCard, query: &str) -> bool {

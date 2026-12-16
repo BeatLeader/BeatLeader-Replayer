@@ -102,7 +102,12 @@ impl ExtRenderer {
             return;
         }
         self.samples = samples;
-        let scene = |bytes: &Vec<u8>| matches!(ext::decode_commands(bytes).ok().and_then(|mut c| c.pop()), Some(Command::RenderPipeline(d)) if d.target == Target::Scene);
+        let scene = |bytes: &Vec<u8>| {
+            matches!(
+                ext::decode_commands(bytes).ok().and_then(|mut c| c.pop()),
+                Some(Command::RenderPipeline(d)) if d.target == Target::Scene
+            )
+        };
         let mut ids: Vec<u32> = self
             .pipeline_commands
             .iter()

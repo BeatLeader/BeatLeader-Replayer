@@ -1,67 +1,138 @@
 use bsr_engine::side_views::SideView;
+use clap::{Arg, Args, Parser, ValueEnum};
+use std::convert::Infallible;
+use std::num::{ParseFloatError, ParseIntError};
 use std::path::{Path, PathBuf};
+use std::str::FromStr;
 
+// one value each: clap's derive reads a field typed `Vec<T>` as a repeated switch and
+// `Option<Option<T>>` as a switch with an optional value
+type ShotNumbers = Vec<usize>;
+type PathMap = Vec<(String, String)>;
+type ForcedEffects = Vec<ForcedFx>;
+type Ambient = Option<[f32; 3]>;
+type PropertyOverrides = Vec<(String, [f32; 4])>;
+
+#[derive(Debug, Parser)]
+#[command(args_override_self = true, mut_args = values_as_given)]
 pub struct Options {
+    #[arg(long, value_parser = PathBuf::from_str)]
     pub pair: PathBuf,
+    #[arg(long, value_parser = PathBuf::from_str, default_value = "web/envs")]
     pub envs: PathBuf,
     /// The packs' ASTC builds, for `--textures astc`.
-    pub astc_envs: PathBuf,
+    #[arg(long, value_parser = PathBuf::from_str)]
+    astc_envs: Option<PathBuf>,
+    #[arg(long, value_enum, default_value_t = TexturePath::Bc)]
     pub textures: TexturePath,
+    #[arg(long, value_parser = PathBuf::from_str, default_value = "shots")]
     pub out: PathBuf,
-    pub shots: Option<Vec<usize>>,
+    #[arg(long, value_parser = shot_numbers)]
+    pub shots: Option<ShotNumbers>,
+    #[arg(long, default_value_t = 1)]
     pub repeat: usize,
-    pub path_map: Option<Vec<(String, String)>>,
+    #[arg(long, value_parser = path_map)]
+    pub path_map: Option<PathMap>,
+    #[arg(long = "frames")]
     pub frames_file: Option<String>,
+    #[arg(long = "tex-override", value_delimiter = ',')]
     pub texture_overrides: Vec<String>,
-    pub chroma: bsr_game::ChromaSettings,
+    #[arg(long)]
+    no_chroma_events: bool,
+    #[arg(long)]
+    no_chroma_environment: bool,
+    #[arg(long)]
+    no_chroma_note_colors: bool,
+    #[arg(long)]
     pub no_freeze_rule: bool,
+    #[arg(long)]
     pub no_fixed_steps: bool,
+    #[arg(long)]
     pub no_bloom: bool,
+    #[arg(long)]
     pub no_screen_displacement: bool,
+    #[arg(long)]
     pub no_smoke: bool,
+    #[arg(long)]
     pub no_effects: bool,
+    #[arg(long = "arc-visibility", value_parser = arc_intensity, default_value = "standard")]
     pub arc_intensity: f32,
+    #[arg(long)]
     pub strobe_filter: bool,
+    #[arg(long)]
     pub no_arc_clock: bool,
+    #[arg(long)]
     pub no_lane_rotation: bool,
+    #[arg(long)]
     pub default_limits: bool,
+    #[arg(long)]
     pub vulkan: bool,
+    #[arg(long)]
     pub shader_clock: Option<f32>,
+    #[arg(long, value_parser = u32::from_str)]
     pub engine_ab: Option<u32>,
+    #[arg(long)]
     pub no_bundles: bool,
+    #[arg(long = "aa", value_parser = anti_aliasing)]
     pub anti_aliasing: Option<u32>,
+    #[arg(long, value_parser = mirror_quality)]
     pub mirror_quality: Option<u32>,
+    #[arg(long, value_delimiter = ',')]
     pub hide_parts: Vec<String>,
+    #[arg(long, value_delimiter = ',', value_parser = side_view)]
     pub side_views: Vec<(usize, SideView)>,
+    #[arg(long, value_parser = side_view_index)]
     pub side_fullscreen: Option<usize>,
+    #[arg(long = "hide", value_delimiter = ',')]
     pub hide_nodes: Vec<String>,
+    #[arg(long = "node-pos", value_delimiter = ';', value_parser = node_position)]
     pub node_positions: Vec<(String, Vec<f32>)>,
+    #[arg(long)]
     pub list_parts: bool,
+    #[arg(long)]
     pub no_anim_clock: bool,
+    #[arg(long = "no-coll")]
     pub no_collisions: bool,
+    #[arg(long)]
     pub no_particle_dump: bool,
+    #[arg(long)]
     pub no_objects: bool,
+    #[arg(long)]
     pub no_debris: bool,
+    #[arg(long)]
     pub trails: bool,
+    #[arg(long)]
     pub trail_intensity: Option<f32>,
+    #[arg(long, value_parser = u32::from_str, default_value_t = 0)]
     pub objects_ab: u32,
+    #[arg(long, value_delimiter = ',')]
     pub hide_objects: Vec<String>,
     /// The viewer's hidden object kinds (`objects::hidden` bits), as its settings set them.
+    #[arg(long, value_parser = u32::from_str, default_value_t = 0)]
     pub hidden_objects: u32,
+    #[arg(long)]
     pub no_spectrum: bool,
+    #[arg(long)]
     pub no_cover: bool,
+    #[arg(long)]
     pub no_freeze: bool,
+    #[arg(long = "no-ref-pin")]
     pub no_reference_pin: bool,
+    #[arg(long)]
     pub no_frame_tracks: bool,
-    pub force_fx: Option<Vec<ForcedFx>>,
+    #[arg(long, value_parser = forced_effects)]
+    pub force_fx: Option<ForcedEffects>,
+    #[command(flatten)]
     pub ext: ExtOptions,
+    #[command(flatten)]
     pub vivify: VivifyOptions,
+    #[command(flatten)]
     pub diagnostics: Diagnostics,
 }
 
 /// How the environment's textures reach the GPU: the device's features left out decide it, as on a
 /// device without them.
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq, ValueEnum)]
 pub enum TexturePath {
     /// BC blocks as exported (desktops).
     Bc,
@@ -83,420 +154,338 @@ impl TexturePath {
     }
 }
 
+#[derive(Clone, Debug)]
 pub struct ForcedFx {
     pub kind: String,
     pub group: Option<i32>,
     pub value: f32,
 }
 
+#[derive(Args, Debug)]
 pub struct ExtOptions {
+    #[arg(long = "ext")]
     pub library: Option<String>,
+    #[arg(long = "ext-setup")]
     pub setup: Option<String>,
+    #[arg(long = "ext-preset")]
     pub preset: Option<String>,
+    #[arg(long = "ext-no-lag")]
     pub no_lag: bool,
+    #[arg(long = "ext-warmup", default_value_t = 1.0)]
     pub warmup: f64,
+    #[arg(long = "ext-song-dt")]
     pub song_dt: bool,
 }
 
+#[derive(Args, Debug)]
 #[cfg_attr(not(feature = "vivify"), allow(dead_code))]
 pub struct VivifyOptions {
+    #[arg(long = "vivify-full-layout")]
     pub full_layout: bool,
+    #[arg(long = "vivify-max-textures", value_parser = u32::from_str)]
     pub max_textures: Option<u32>,
+    #[arg(long = "vivify-anim-colors", value_parser = animation_colors)]
     pub anim_colors: Option<u32>,
-    pub ambient: Option<Option<[f32; 3]>>,
-    pub mpb: Option<Vec<(String, [f32; 4])>>,
+    #[arg(long = "vivify-ambient", value_parser = ambient)]
+    pub ambient: Option<Ambient>,
+    #[arg(long = "vivify-mpb", value_parser = property_overrides)]
+    pub mpb: Option<PropertyOverrides>,
+    #[arg(long = "vivify-no-probes")]
     pub no_probes: bool,
+    #[arg(long = "vivify-no-shadows")]
     pub no_shadows: bool,
+    #[arg(long = "vivify-no-stencil")]
     pub no_stencil: bool,
+    #[arg(long = "vivify-hide-materials", value_delimiter = ',')]
     pub hide_materials: Vec<String>,
+    #[arg(long = "vivify-split", id = "vivify_split")]
     pub split: bool,
+    #[arg(long = "vivify-split-nowait")]
     pub split_nowait: bool,
+    #[arg(long = "no-vivify")]
     pub off: bool,
+    #[arg(long = "vivify-game-version")]
     pub game_version: Option<String>,
+    #[cfg(feature = "vivify")]
+    #[arg(long = "vivify-harness-play", value_parser = harness_play)]
     pub harness_play: Option<(u32, u32, f32)>,
+    #[cfg(feature = "vivify")]
+    #[arg(long = "vivify-path-hz")]
     pub path_hz: Option<f64>,
+    #[cfg(not(feature = "vivify"))]
+    #[arg(long = "vivify-harness-play", hide = true)]
+    _ignored_harness_play: Option<String>,
+    #[cfg(not(feature = "vivify"))]
+    #[arg(long = "vivify-path-hz", hide = true)]
+    _ignored_path_hz: Option<String>,
+    #[arg(long = "vivify-shaders")]
     pub shaders: Option<String>,
+    #[arg(long = "vivify-prime-all")]
     pub prime_all: bool,
+    #[arg(long = "vivify-ab")]
     pub ab: bool,
+    #[arg(long = "vivify-no-game-seeds")]
     pub no_game_seeds: bool,
+    #[arg(long = "vivify-no-audio-dump")]
     pub no_audio_dump: bool,
+    #[arg(long = "vivify-audio-ours")]
     pub audio_ours: bool,
+    #[arg(long)]
     pub audio_link_cmp: bool,
+    #[arg(long)]
     pub audio_link_reversed: bool,
+    #[arg(long)]
     pub audio_link_replay_frames: bool,
+    #[arg(long)]
     pub audio_link_dump: bool,
+    #[arg(long = "vivify-no-collisions", id = "vivify_no_collisions")]
     pub no_collisions: bool,
+    #[arg(long = "vivify-no-history")]
     pub no_history: bool,
+    #[arg(long = "vivify-dump-before")]
     pub dump_before: Option<String>,
+    #[arg(long = "vivify-particle-states", id = "vivify_particle_states")]
     pub particle_states: Option<String>,
+    #[arg(long = "vivify-frame")]
     pub frame_report: bool,
+    #[arg(long = "vivify-digest")]
     pub digest: bool,
+    #[arg(long = "vivify-cost")]
     pub cost: bool,
+    #[arg(long = "vivify-probe-dump")]
     pub probe_dump: Option<String>,
+    #[arg(long = "vivify-dump-rt")]
     pub dump_render_textures: Option<String>,
+    #[arg(long = "vivify-dump-rt-raw")]
     pub dump_render_textures_raw: Option<String>,
+    #[arg(long = "vivify-uniforms")]
     pub uniforms: Option<String>,
 }
 
+#[derive(Args, Debug)]
 pub struct Diagnostics {
+    #[arg(long)]
     pub fx: bool,
+    #[arg(long)]
     pub fx_scan: Option<String>,
+    #[arg(long)]
     pub debris_scan: bool,
+    #[arg(long)]
     pub sparkles_scan: bool,
+    #[arg(long)]
     pub sparkles_pairs: bool,
+    #[arg(long)]
     pub track_sweep: Option<f64>,
+    #[arg(long)]
     pub chroma: bool,
+    #[arg(long)]
     pub spectrum: bool,
+    #[arg(long)]
     pub particles: bool,
+    #[arg(long)]
     pub particle_states: Option<String>,
+    #[arg(long, value_parser = render_bench)]
     pub render_bench: Option<usize>,
+    #[arg(long)]
     pub fire: bool,
+    #[arg(long)]
     pub debris: bool,
+    #[arg(long)]
     pub tiles: bool,
+    #[arg(long)]
     pub arcs: bool,
+    #[arg(long)]
     pub walls: bool,
+    #[arg(long)]
     pub transforms: bool,
+    #[arg(long)]
     pub time_tracks: bool,
+    #[arg(long)]
     pub mirror: bool,
+    #[arg(long)]
     pub tubes: bool,
+    #[arg(long = "coll")]
     pub collisions: bool,
+    #[arg(long = "refl")]
     pub reflections: bool,
+    #[arg(long)]
     pub tube_name: Option<String>,
+    #[arg(long)]
     pub units: Option<String>,
+    #[arg(long)]
     pub node: Option<String>,
+    #[arg(long)]
     pub ids: bool,
+    #[arg(long, value_delimiter = ',')]
     pub split: Option<Vec<String>>,
+    #[arg(long)]
     pub dump_fog: bool,
+    #[arg(long)]
     pub no_png: bool,
 }
 
-struct Args<'a>(&'a [String]);
-
-impl Args<'_> {
-    fn value(&self, name: &str) -> Option<String> {
-        self.0
-            .iter()
-            .position(|a| a == name)
-            .and_then(|i| self.0.get(i + 1))
-            .cloned()
-    }
-
-    fn flag(&self, name: &str) -> bool {
-        self.0.iter().any(|a| a == name)
-    }
-
-    fn list(&self, name: &str) -> Vec<String> {
-        self.value(name)
-            .into_iter()
-            .flat_map(|s| s.split(',').map(str::to_string).collect::<Vec<_>>())
-            .collect()
-    }
-}
-
 impl Options {
-    pub fn parse(args: &[String]) -> Options {
-        let a = Args(args);
-        let envs = PathBuf::from(a.value("--envs").unwrap_or_else(|| "web/envs".into()));
-        Options {
-            pair: PathBuf::from(a.value("--pair").expect("--pair <cmp dir>")),
-            astc_envs: a.value("--astc-envs").map_or_else(
-                || envs.parent().unwrap_or(Path::new(".")).join("envs-astc"),
-                PathBuf::from,
-            ),
-            envs,
-            textures: match a.value("--textures").as_deref() {
-                None | Some("bc") => TexturePath::Bc,
-                Some("astc") => TexturePath::Astc,
-                Some("rgba") => TexturePath::Rgba,
-                Some(v) => panic!("--textures bc|astc|rgba, not {v}"),
-            },
-            out: PathBuf::from(a.value("--out").unwrap_or_else(|| "shots".into())),
-            shots: a
-                .value("--shots")
-                .map(|s| s.split(',').filter_map(|x| x.parse().ok()).collect()),
-            repeat: a.value("--repeat").map_or(1, |v| v.parse().unwrap()),
-            path_map: a.value("--path-map").map(|spec| {
-                spec.split(';')
-                    .filter(|s| !s.is_empty())
-                    .map(|s| {
-                        s.split_once('=')
-                            .map(|(f, t)| (f.to_string(), t.to_string()))
-                            .expect("--path-map <from>=<to>[;...]")
-                    })
-                    .collect()
-            }),
-            frames_file: a.value("--frames"),
-            texture_overrides: a.list("--tex-override"),
-            chroma: bsr_game::ChromaSettings {
-                events_disabled: a.flag("--no-chroma-events"),
-                environment_disabled: a.flag("--no-chroma-environment"),
-                note_colors_disabled: a.flag("--no-chroma-note-colors"),
-            },
-            no_freeze_rule: a.flag("--no-freeze-rule"),
-            no_fixed_steps: a.flag("--no-fixed-steps"),
-            no_bloom: a.flag("--no-bloom"),
-            no_screen_displacement: a.flag("--no-screen-displacement"),
-            no_smoke: a.flag("--no-smoke"),
-            no_effects: a.flag("--no-effects"),
-            arc_intensity: a
-                .value("--arc-visibility")
-                .map_or(1.0, |v| match v.as_str() {
-                    "none" => 0.0,
-                    "low" => 0.5,
-                    "standard" => 1.0,
-                    "high" => 1.5,
-                    _ => panic!("--arc-visibility none|low|standard|high"),
-                }),
-            strobe_filter: a.flag("--strobe-filter"),
-            no_arc_clock: a.flag("--no-arc-clock"),
-            no_lane_rotation: a.flag("--no-lane-rotation"),
-            default_limits: a.flag("--default-limits"),
-            vulkan: a.flag("--vulkan"),
-            shader_clock: a
-                .value("--shader-clock")
-                .map(|v| v.parse().expect("--shader-clock")),
-            engine_ab: a
-                .value("--engine-ab")
-                .map(|bits| bits.parse().expect("--engine-ab <bits>")),
-            no_bundles: a.flag("--no-bundles"),
-            anti_aliasing: a.value("--aa").map(|aa| {
-                let level: u32 = aa.parse().expect("--aa <0|4>");
-                assert!(level == 0 || level == 4, "--aa <0|4>");
-                level
-            }),
-            mirror_quality: a.value("--mirror-quality").map(|q| {
-                ["off", "medium", "high"]
-                    .iter()
-                    .position(|n| *n == q)
-                    .expect("--mirror-quality off|medium|high") as u32
-            }),
-            hide_parts: a.list("--hide-parts"),
-            side_views: a
-                .list("--side-views")
-                .into_iter()
-                .map(|v| {
-                    let (i, d) = match v.as_str() {
-                        "back" => (0, SideView::BACK),
-                        "right" => (1, SideView::RIGHT),
-                        "top" => (2, SideView::TOP),
-                        _ => panic!("--side-views: unknown view {v}"),
-                    };
-                    (i, SideView { enabled: true, ..d })
-                })
-                .collect(),
-            side_fullscreen: a.value("--side-fullscreen").map(|v| {
-                ["back", "right", "top"]
-                    .iter()
-                    .position(|n| *n == v)
-                    .expect("--side-fullscreen back|right|top")
-            }),
-            hide_nodes: a.list("--hide"),
-            node_positions: a
-                .value("--node-pos")
-                .into_iter()
-                .flat_map(|s| s.split(';').map(str::to_string).collect::<Vec<_>>())
-                .map(|spec| {
-                    let (name, v) = spec.split_once('=').expect("--node-pos <name>=x,y,z");
-                    let position: Vec<f32> = v
-                        .split(',')
-                        .map(|x| x.parse().expect("--node-pos x,y,z"))
-                        .collect();
-                    (name.to_string(), position)
-                })
-                .collect(),
-            list_parts: a.flag("--list-parts"),
-            no_anim_clock: a.flag("--no-anim-clock"),
-            no_collisions: a.flag("--no-coll"),
-            no_particle_dump: a.flag("--no-particle-dump"),
-            no_objects: a.flag("--no-objects"),
-            no_debris: a.flag("--no-debris"),
-            trails: a.flag("--trails"),
-            trail_intensity: a
-                .value("--trail-intensity")
-                .map(|v| v.parse().expect("--trail-intensity <x>")),
-            objects_ab: a
-                .value("--objects-ab")
-                .map_or(0, |v| v.parse().expect("--objects-ab <bits>")),
-            hide_objects: a.list("--hide-objects"),
-            hidden_objects: a
-                .value("--hidden-objects")
-                .map_or(0, |v| v.parse().expect("--hidden-objects <bits>")),
-            no_spectrum: a.flag("--no-spectrum"),
-            no_cover: a.flag("--no-cover"),
-            no_freeze: a.flag("--no-freeze"),
-            no_reference_pin: a.flag("--no-ref-pin"),
-            no_frame_tracks: a.flag("--no-frame-tracks"),
-            force_fx: a.value("--force-fx").map(|force| {
-                force
-                    .split(',')
-                    .filter_map(|spec| {
-                        let (kind, v) = spec.split_once('=')?;
-                        let value: f32 = v.parse().expect("--force-fx <kind>=<value>");
-                        let (kind, group) = kind
-                            .split_once('@')
-                            .map_or((kind, None), |(k, g)| (k, g.parse::<i32>().ok()));
-                        Some(ForcedFx {
-                            kind: kind.to_string(),
-                            group,
-                            value,
-                        })
-                    })
-                    .collect()
-            }),
-            ext: ExtOptions {
-                library: a.value("--ext"),
-                setup: a.value("--ext-setup"),
-                preset: a.value("--ext-preset"),
-                no_lag: a.flag("--ext-no-lag"),
-                warmup: a
-                    .value("--ext-warmup")
-                    .map_or(1.0, |v| v.parse().expect("--ext-warmup <seconds>")),
-                song_dt: a.flag("--ext-song-dt"),
-            },
-            vivify: VivifyOptions::parse(&a),
-            diagnostics: Diagnostics {
-                fx: a.flag("--fx"),
-                fx_scan: a.value("--fx-scan"),
-                debris_scan: a.flag("--debris-scan"),
-                sparkles_scan: a.flag("--sparkles-scan"),
-                sparkles_pairs: a.flag("--sparkles-pairs"),
-                track_sweep: a
-                    .value("--track-sweep")
-                    .map(|v| v.parse::<f64>().expect("--track-sweep <end seconds>")),
-                chroma: a.flag("--chroma"),
-                spectrum: a.flag("--spectrum"),
-                particles: a.flag("--particles"),
-                particle_states: a.value("--particle-states"),
-                render_bench: a
-                    .value("--render-bench")
-                    .map(|v| v.parse::<usize>().expect("--render-bench <n>").max(1)),
-                fire: a.flag("--fire"),
-                debris: a.flag("--debris"),
-                tiles: a.flag("--tiles"),
-                arcs: a.flag("--arcs"),
-                walls: a.flag("--walls"),
-                transforms: a.flag("--transforms"),
-                time_tracks: a.flag("--time-tracks"),
-                mirror: a.flag("--mirror"),
-                tubes: a.flag("--tubes"),
-                collisions: a.flag("--coll"),
-                reflections: a.flag("--refl"),
-                tube_name: a.value("--tube-name"),
-                units: a.value("--units"),
-                node: a.value("--node"),
-                ids: a.flag("--ids"),
-                split: a
-                    .value("--split")
-                    .map(|spec| spec.split(',').map(str::to_string).collect()),
-                dump_fog: a.flag("--dump-fog"),
-                no_png: a.flag("--no-png"),
-            },
+    pub fn from_args(args: impl IntoIterator<Item = String>) -> Options {
+        Options::try_parse_from(args).unwrap_or_else(|error| {
+            if error.use_stderr() {
+                // bad arguments end the run like every other failure of the tool: a panic
+                panic!("{error}");
+            }
+            error.exit()
+        })
+    }
+
+    pub fn astc_envs(&self) -> PathBuf {
+        self.astc_envs.clone().unwrap_or_else(|| {
+            self.envs
+                .parent()
+                .unwrap_or(Path::new("."))
+                .join("envs-astc")
+        })
+    }
+
+    pub fn chroma(&self) -> bsr_game::ChromaSettings {
+        bsr_game::ChromaSettings {
+            events_disabled: self.no_chroma_events,
+            environment_disabled: self.no_chroma_environment,
+            note_colors_disabled: self.no_chroma_note_colors,
         }
     }
 }
 
-impl VivifyOptions {
-    fn parse(a: &Args) -> VivifyOptions {
-        VivifyOptions {
-            full_layout: a.flag("--vivify-full-layout"),
-            max_textures: a
-                .value("--vivify-max-textures")
-                .map(|n| n.parse().expect("--vivify-max-textures <n>")),
-            anim_colors: a
-                .value("--vivify-anim-colors")
-                .map(|mode| match mode.as_str() {
-                    "raw" => 1,
-                    "hdr" => 2,
-                    "nonhdr" => 3,
-                    _ => 0,
-                }),
-            ambient: a.value("--vivify-ambient").map(|spec| {
-                let c: Vec<f32> = spec.split(',').filter_map(|x| x.parse().ok()).collect();
-                (c.len() == 3).then(|| [c[0], c[1], c[2]])
-            }),
-            mpb: a.value("--vivify-mpb").map(|spec| {
-                spec.split(';')
-                    .filter_map(|e| {
-                        let (n, vals) = e.split_once('=')?;
-                        let mut f = [0.0f32; 4];
-                        for (k, x) in vals.split(',').take(4).enumerate() {
-                            f[k] = x.parse().ok()?;
-                        }
-                        Some((n.to_string(), f))
-                    })
-                    .collect()
-            }),
-            no_probes: a.flag("--vivify-no-probes"),
-            no_shadows: a.flag("--vivify-no-shadows"),
-            no_stencil: a.flag("--vivify-no-stencil"),
-            hide_materials: a
-                .value("--vivify-hide-materials")
-                .map(|s| s.split(',').map(str::to_string).collect())
-                .unwrap_or_default(),
-            split: a.flag("--vivify-split"),
-            split_nowait: a.flag("--vivify-split-nowait"),
-            off: a.flag("--no-vivify"),
-            game_version: a.value("--vivify-game-version"),
-            harness_play: harness_play(a),
-            path_hz: vivify_path_hz(a),
-            shaders: a.value("--vivify-shaders"),
-            prime_all: a.flag("--vivify-prime-all"),
-            ab: a.flag("--vivify-ab"),
-            no_game_seeds: a.flag("--vivify-no-game-seeds"),
-            no_audio_dump: a.flag("--vivify-no-audio-dump"),
-            audio_ours: a.flag("--vivify-audio-ours"),
-            audio_link_cmp: a.flag("--audio-link-cmp"),
-            audio_link_reversed: a.flag("--audio-link-reversed"),
-            audio_link_replay_frames: a.flag("--audio-link-replay-frames"),
-            audio_link_dump: a.flag("--audio-link-dump"),
-            no_collisions: a.flag("--vivify-no-collisions"),
-            no_history: a.flag("--vivify-no-history"),
-            dump_before: a.value("--vivify-dump-before"),
-            particle_states: a.value("--vivify-particle-states"),
-            frame_report: a.flag("--vivify-frame"),
-            digest: a.flag("--vivify-digest"),
-            cost: a.flag("--vivify-cost"),
-            probe_dump: a.value("--vivify-probe-dump"),
-            dump_render_textures: a.value("--vivify-dump-rt"),
-            dump_render_textures_raw: a.value("--vivify-dump-rt-raw"),
-            uniforms: a.value("--vivify-uniforms"),
-        }
+/// A value is the argument after its switch, whatever it starts with (`--shader-clock -1`).
+fn values_as_given(arg: Arg) -> Arg {
+    let takes_value = arg.get_action().takes_values();
+    arg.allow_hyphen_values(takes_value)
+}
+
+fn shot_numbers(list: &str) -> Result<ShotNumbers, Infallible> {
+    Ok(list.split(',').filter_map(|x| x.parse().ok()).collect())
+}
+
+fn path_map(spec: &str) -> Result<PathMap, &'static str> {
+    spec.split(';')
+        .filter(|pair| !pair.is_empty())
+        .map(|pair| {
+            pair.split_once('=')
+                .map(|(from, to)| (from.to_string(), to.to_string()))
+                .ok_or("<from>=<to>[;...]")
+        })
+        .collect()
+}
+
+fn arc_intensity(visibility: &str) -> Result<f32, &'static str> {
+    match visibility {
+        "none" => Ok(0.0),
+        "low" => Ok(0.5),
+        "standard" => Ok(1.0),
+        "high" => Ok(1.5),
+        _ => Err("none|low|standard|high"),
     }
+}
+
+fn anti_aliasing(level: &str) -> Result<u32, &'static str> {
+    match level.parse() {
+        Ok(level @ (0 | 4)) => Ok(level),
+        _ => Err("0|4"),
+    }
+}
+
+fn mirror_quality(quality: &str) -> Result<u32, &'static str> {
+    match quality {
+        "off" => Ok(0),
+        "medium" => Ok(1),
+        "high" => Ok(2),
+        _ => Err("off|medium|high"),
+    }
+}
+
+fn side_view_index(name: &str) -> Result<usize, &'static str> {
+    match name {
+        "back" => Ok(0),
+        "right" => Ok(1),
+        "top" => Ok(2),
+        _ => Err("back|right|top"),
+    }
+}
+
+fn side_view(name: &str) -> Result<(usize, SideView), &'static str> {
+    let index = side_view_index(name)?;
+    let defaults = [SideView::BACK, SideView::RIGHT, SideView::TOP][index];
+    Ok((
+        index,
+        SideView {
+            enabled: true,
+            ..defaults
+        },
+    ))
+}
+
+fn node_position(spec: &str) -> Result<(String, Vec<f32>), &'static str> {
+    let (name, position) = spec.split_once('=').ok_or("<name>=x,y,z")?;
+    let position = position
+        .split(',')
+        .map(|x| x.parse().map_err(|_| "<name>=x,y,z"))
+        .collect::<Result<_, _>>()?;
+    Ok((name.to_string(), position))
+}
+
+fn forced_effects(list: &str) -> Result<ForcedEffects, ParseFloatError> {
+    let mut effects = Vec::new();
+    for spec in list.split(',') {
+        let Some((kind, value)) = spec.split_once('=') else {
+            continue;
+        };
+        let value = value.parse()?;
+        let (kind, group) = kind
+            .split_once('@')
+            .map_or((kind, None), |(kind, group)| (kind, group.parse().ok()));
+        effects.push(ForcedFx {
+            kind: kind.to_string(),
+            group,
+            value,
+        });
+    }
+    Ok(effects)
+}
+
+fn render_bench(frames: &str) -> Result<usize, ParseIntError> {
+    Ok(frames.parse::<usize>()?.max(1))
+}
+
+fn animation_colors(mode: &str) -> Result<u32, Infallible> {
+    Ok(match mode {
+        "raw" => 1,
+        "hdr" => 2,
+        "nonhdr" => 3,
+        _ => 0,
+    })
+}
+
+fn ambient(rgb: &str) -> Result<Ambient, Infallible> {
+    let channels: Vec<f32> = rgb.split(',').filter_map(|x| x.parse().ok()).collect();
+    Ok(channels.try_into().ok())
+}
+
+fn property_overrides(list: &str) -> Result<PropertyOverrides, Infallible> {
+    Ok(list
+        .split(';')
+        .filter_map(|entry| {
+            let (name, values) = entry.split_once('=')?;
+            let mut vector = [0.0f32; 4];
+            for (k, x) in values.split(',').take(4).enumerate() {
+                vector[k] = x.parse().ok()?;
+            }
+            Some((name.to_string(), vector))
+        })
+        .collect())
 }
 
 /// The pcref harness plays between freezes in its desktop window; Vivify sizes its declared
 /// textures from the first frame's source.
 #[cfg(feature = "vivify")]
-fn harness_play(a: &Args) -> Option<(u32, u32, f32)> {
-    let s =
-        a.0.windows(2)
-            .find(|w| w[0] == "--vivify-harness-play")
-            .map(|w| w[1].clone())?;
-    let (size, fov) = s
-        .split_once(':')
-        .map_or((s.as_str(), "90"), |(a, b)| (a, b));
-    let (w, h) = size
-        .split_once('x')
-        .expect("--vivify-harness-play WxH[:fov]");
-    Some((
-        w.parse().expect("width"),
-        h.parse().expect("height"),
-        fov.parse().expect("fov"),
-    ))
-}
-
-#[cfg(not(feature = "vivify"))]
-fn harness_play(_: &Args) -> Option<(u32, u32, f32)> {
-    None
-}
-
-#[cfg(feature = "vivify")]
-fn vivify_path_hz(a: &Args) -> Option<f64> {
-    a.value("--vivify-path-hz")
-        .map(|hz| hz.parse::<f64>().expect("--vivify-path-hz <hz>"))
-}
-
-#[cfg(not(feature = "vivify"))]
-fn vivify_path_hz(_: &Args) -> Option<f64> {
-    None
+fn harness_play(spec: &str) -> Result<(u32, u32, f32), Box<dyn std::error::Error + Send + Sync>> {
+    let (size, fov) = spec.split_once(':').unwrap_or((spec, "90"));
+    let (width, height) = size.split_once('x').ok_or("WxH[:fov]")?;
+    Ok((width.parse()?, height.parse()?, fov.parse()?))
 }

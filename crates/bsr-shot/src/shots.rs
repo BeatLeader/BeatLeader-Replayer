@@ -165,15 +165,15 @@ impl Shots<'_> {
             self.ext_clock.at =
                 Some((t, n + (ext.frames_sent() - total) as u32, ext.frames_sent()));
         }
-        diagnostics::after_render(self);
+        diagnostics::renders::after_render(self);
         let pixels = read_rgba(self.gpu, &capture.texture, w, h);
         if let Some(groups) = &self.options.diagnostics.split {
-            diagnostics::split(self, &capture, shot, groups, &pixels);
+            diagnostics::renders::split(self, &capture, shot, groups, &pixels);
         }
         #[cfg(feature = "vivify")]
         self.vivify_ab(&capture);
         if self.options.diagnostics.dump_fog {
-            diagnostics::dump_fog(self, n);
+            diagnostics::renders::dump_fog(self, n);
         }
         self.compare(&capture, shot, &pixels, cpu);
     }
@@ -339,7 +339,7 @@ impl Shots<'_> {
             }
             #[cfg(feature = "vivify")]
             self.vivify_render_dumps(capture);
-            diagnostics::per_render(self, capture);
+            diagnostics::renders::per_render(self, capture);
         }
         cpu
     }

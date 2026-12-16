@@ -210,6 +210,10 @@ export interface SetupModule {
   NOTES_COLOR: number;
   TWEAK_INPUTS: Input[];
   VISIBILITY_FLAGS: [string, string][];
+  VISIBILITY_MODES: string[];
+  VISIBILITY_ADVANCED: number;
+  SIMPLE_MODE_FLAGS: string[];
+  VISIBILITY_LAYERS: string[];
   SOURCES: [Source, string][];
   SCOPES: ScopeSpec[];
   SAVING: string;
@@ -219,6 +223,7 @@ export interface SetupModule {
   FILE_CACHE: number;
   EFFECTS: Effect[];
   EFFECT_MODES: [string, string][];
+  EFFECT_CUSTOM: number;
   EFFECTS_NOT_DRAWN: string;
   LOCAL_HINT: string;
   LOCAL_URL_INVALID: string;
@@ -249,6 +254,7 @@ export interface SetupModule {
   localIds(setup: unknown): number[];
   copyOtherHand(setup: Setup, key: string): { setup?: Setup };
   copyHand(setup: Setup, key: string): CopyHand | null;
+  effectTitle(key: string, mode: number): string;
   listOf(key: string): SetupList | null;
   categoryOf(id: string): Category | null;
   categoryOfRoot(rootType: unknown): Category | null;

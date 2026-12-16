@@ -11,6 +11,13 @@ pub enum Geom {
         center: Vector3,
         radius: f64,
     },
+    /// TerrainCollider: `heights[z * resolution + x]`, the samples `spacing` apart in x and z, each
+    /// cell split from (x, z) to (x + 1, z + 1); placed by its translation only.
+    Heights {
+        resolution: usize,
+        spacing: [f64; 2],
+        heights: Vec<f64>,
+    },
 }
 
 impl Geom {
@@ -80,6 +87,76 @@ pub(super) struct Tri {
     pub(super) layer: u32,
 }
 
+impl Tri {
+    pub(super) fn new(p: [Vector3; 3], layer: u32) -> Option<Tri> {
+        let n = cross(&sub(&p[1], &p[0]), &sub(&p[2], &p[0]));
+        let l = len(&n);
+        (l > 1e-20).then(|| Tri {
+            p,
+            n: [n[0] / l, n[1] / l, n[2] / l],
+            layer,
+        })
+    }
+}
+
+/// A heightfield's cells are made into triangles only where a query reaches.
+#[derive(Clone, Debug)]
+pub(super) struct Field {
+    pub(super) geom: Rc<Geom>,
+    pub(super) origin: Vector3,
+    pub(super) layer: u32,
+    pub(super) min: Vector3,
+    pub(super) max: Vector3,
+}
+
+impl Field {
+    /// The triangles of the cells under the box (min, max).
+    pub(super) fn tris_in(&self, min: &Vector3, max: &Vector3, out: &mut Vec<Tri>) {
+        let Geom::Heights {
+            resolution: res,
+            spacing: sp,
+            heights: h,
+        } = &*self.geom
+        else {
+            return;
+        };
+        if (0..3).any(|k| self.min[k] > max[k] || self.max[k] < min[k]) {
+            return;
+        }
+        let o = &self.origin;
+        let cells = (*res - 1) as f64;
+        let range = |lo: f64, hi: f64, s: f64, at: f64| {
+            let a = ((lo - at) / s).floor().clamp(0.0, cells - 1.0) as usize;
+            let b = ((hi - at) / s).floor().clamp(0.0, cells - 1.0) as usize;
+            (a, b)
+        };
+        let (i0, i1) = range(min[0], max[0], sp[0], o[0]);
+        let (j0, j1) = range(min[2], max[2], sp[1], o[2]);
+        let p = |i: usize, j: usize| {
+            [
+                o[0] + i as f64 * sp[0],
+                o[1] + h[j * res + i],
+                o[2] + j as f64 * sp[1],
+            ]
+        };
+        for j in j0..=j1 {
+            for i in i0..=i1 {
+                let (a, b, c, d) = (p(i, j), p(i + 1, j), p(i, j + 1), p(i + 1, j + 1));
+                let (lo, hi) = [a[1], b[1], c[1], d[1]]
+                    .iter()
+                    .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, u), y| {
+                        (l.min(*y), u.max(*y))
+                    });
+                if lo > max[1] || hi < min[1] {
+                    continue;
+                }
+                out.extend(Tri::new([a, c, d], self.layer));
+                out.extend(Tri::new([a, d, b], self.layer));
+            }
+        }
+    }
+}
+
 #[derive(Clone, Debug)]
 pub(super) struct Node {
     pub(super) min: Vector3,
@@ -94,6 +171,7 @@ pub struct CollisionWorld {
     pub(super) tris: Vec<Tri>,
     pub(super) nodes: Vec<Node>,
     pub(super) spheres: Vec<(Vector3, f64, u32)>,
+    pub(super) fields: Vec<Field>,
     pub ids: Vec<u64>,
     pub(super) poses: Vec<[[u64; 4]; 3]>,
 }
@@ -130,17 +208,35 @@ impl CollisionWorld {
                         if det < 0.0 {
                             p.swap(1, 2);
                         }
-                        let n = cross(&sub(&p[1], &p[0]), &sub(&p[2], &p[0]));
-                        let l = len(&n);
-                        if !(l > 1e-20) {
-                            continue;
-                        }
-                        w.tris.push(Tri {
-                            p,
-                            n: [n[0] / l, n[1] / l, n[2] / l],
-                            layer: c.layer,
-                        });
+                        w.tris.extend(Tri::new(p, c.layer));
                     }
+                }
+                Geom::Heights {
+                    resolution,
+                    spacing,
+                    heights,
+                } => {
+                    if *resolution < 2 || heights.len() != resolution * resolution {
+                        continue;
+                    }
+                    let origin = c.world.point(&[0.0; 3]);
+                    let (lo, hi) = heights
+                        .iter()
+                        .fold((f64::INFINITY, f64::NEG_INFINITY), |(l, u), y| {
+                            (l.min(*y), u.max(*y))
+                        });
+                    let cells = (*resolution - 1) as f64;
+                    w.fields.push(Field {
+                        geom: c.geom.clone(),
+                        origin,
+                        layer: c.layer,
+                        min: [origin[0], origin[1] + lo, origin[2]],
+                        max: [
+                            origin[0] + cells * spacing[0],
+                            origin[1] + hi,
+                            origin[2] + cells * spacing[1],
+                        ],
+                    });
                 }
                 Geom::Sphere { center, radius } => {
                     // Unity scales a SphereCollider's radius by the largest axis scale
@@ -165,7 +261,7 @@ impl CollisionWorld {
     }
 
     pub fn is_empty(&self) -> bool {
-        self.tris.is_empty() && self.spheres.is_empty()
+        self.tris.is_empty() && self.spheres.is_empty() && self.fields.is_empty()
     }
 
     pub fn triangles(&self) -> usize {
@@ -255,6 +351,12 @@ impl CollisionWorld {
             if mask & (1 << layer) != 0 {
                 best = best.min(len(&sub(p, c)) - r);
             }
+        }
+        // a heightfield: the distance to its box
+        for f in self.fields.iter().filter(|f| mask & (1 << f.layer) != 0) {
+            let d: Vector3 =
+                std::array::from_fn(|k| (f.min[k] - p[k]).max(p[k] - f.max[k]).max(0.0));
+            best = best.min(len(&d));
         }
         if self.nodes.is_empty() {
             return best;

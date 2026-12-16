@@ -281,7 +281,7 @@ impl VivifyRenderer {
         size: [u32; 2],
     ) {
         let fv = FrameValues::new(inp);
-        let lighting = Lighting {
+        let mut lighting = Lighting {
             light: self.light,
             ambient: self.ambient,
             vertex: self.vertex_lights,
@@ -296,6 +296,7 @@ impl VivifyRenderer {
             if self.add_draws.contains(&di) {
                 continue;
             }
+            self.light_object(di, &mut lighting);
             let d = &self.draws[di];
             let inst = &self.instances[d.instance];
             // a particle renderer's geometry is world space; a skinned mesh's in its root bone's

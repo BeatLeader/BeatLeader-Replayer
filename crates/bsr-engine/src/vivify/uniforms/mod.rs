@@ -174,6 +174,9 @@ impl ValueSource {
                 | ValueSource::ModelViewProj
                 | ValueSource::WorldTransform
                 | ValueSource::SpecBox(_)
+                | ValueSource::Sh(_)
+                | ValueSource::Vertex4(_)
+                | ValueSource::LightColors
         )
     }
 }

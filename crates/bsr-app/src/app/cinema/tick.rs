@@ -8,7 +8,7 @@ use super::config::ConfigSearch;
 use super::{CinemaState, Reopen};
 use crate::app::setting_keys as keys;
 use crate::app::App;
-use crate::video::Input;
+use crate::video::{Frame, Input};
 
 /// Settings that set the video up again.
 const SETUP_KEYS: [&str; 4] = [
@@ -143,15 +143,21 @@ impl App {
 
     /// The newest frame, while the screen is due.
     fn cinema_copy_frame(&mut self, dt: f64, now: f64) {
-        let frame = self.cinema.video.as_mut().and_then(|v| v.tick(dt));
-        let due = self
+        let Some(frame) = self.cinema.video.as_mut().and_then(|v| v.tick(dt)) else {
+            return;
+        };
+        if self
             .cinema
             .sync
             .as_ref()
-            .is_some_and(|s| s.aspect.is_some());
-        let (Some(frame), true) = (frame, due) else {
-            return;
-        };
+            .is_some_and(|s| s.aspect.is_some())
+        {
+            self.cinema_upload(&frame, now);
+        }
+        frame.recycle();
+    }
+
+    fn cinema_upload(&mut self, frame: &Frame, now: f64) {
         let started = std::time::Instant::now();
         let (gpu, renderer) = self.player.parts_mut();
         let Some(texture) = renderer

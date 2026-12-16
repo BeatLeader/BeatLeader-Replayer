@@ -4,7 +4,6 @@
     ReeSabers,
     Scope,
   } from "../../app/reesabers/reesabers.svelte.ts";
-  import type { Effect } from "../../app/reesabers/types.ts";
   import GroupRow from "./GroupRow.svelte";
   import VisibilityRows from "./VisibilityRows.svelte";
 
@@ -16,8 +15,6 @@
   // The viewer's own setup: the scope's categories, each list's stacked groups and the base game effects, the
   // presets loaded from this device or a link.
   let { ree, scope }: Props = $props();
-
-  const CUSTOM = 3;
 
   const rs = $derived(ree.rs!);
   const mine = $derived(ree.mine());
@@ -38,11 +35,6 @@
   function copyFromOtherHand(key: string, question: string | null) {
     if (question && !window.confirm(question)) return;
     ree.copyOtherHand(key);
-  }
-
-  function effectTitle(effect: Effect, mode: number): string {
-    const said = rs.EFFECT_MODES[mode]?.[1];
-    return said ? `${effect.description}. ${said}` : `${effect.description}.`;
   }
 
   async function loadUrl(e: SubmitEvent) {
@@ -80,7 +72,7 @@
         {@const list = rs.listOf(key)!}
         {@const groups = mine.equipped[key]}
         {@const full = groups.length >= rs.MAX_GROUPS}
-        {@const copy = cat.id === "sabers" ? rs.copyHand(mine, key) : null}
+        {@const copy = rs.copyHand(mine, key)}
         <div class="rsList">
           <div class="rsListHead">
             <span class="rsListName">{list.name}</span><span
@@ -121,7 +113,7 @@
           {#each effects as effect}
             {@const setting = mine.preferences?.effects[effect.key]}
             {@const mode = setting ? setting.mode : 0}
-            <div class="row" title={effectTitle(effect, mode)}>
+            <div class="row" title={rs.effectTitle(effect.key, mode)}>
               <span class="rowLabel">
                 {effect.name}{#if !effect.drawn}<span
                     class="rsBadge"
@@ -146,7 +138,7 @@
                   </option>{/each}
               </select>
             </div>
-            {#if setting && mode === CUSTOM}
+            {#if setting && mode === rs.EFFECT_CUSTOM}
               <div class="rsSettings">
                 <VisibilityRows
                   {rs}

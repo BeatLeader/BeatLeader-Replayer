@@ -6,6 +6,7 @@ use bsr_shell_core::json::Json;
 use serde_json::Value;
 
 use super::player_state::{self, ChromaCapability, EnvPart, ReplayStatus};
+use super::shell_json::shell_json;
 use super::{App, Load, UI_ZOOM_KEY};
 use crate::ui::{SongInfo, View};
 
@@ -319,12 +320,12 @@ impl App {
             .spectrogram
             .as_mut()
             .filter(|s| s.serial == self.serial)?;
-        if let Some(picture) = spectrogram
+        if let Some(done) = spectrogram
             .pending
-            .as_ref()
-            .and_then(|rx| rx.try_recv().ok())
+            .as_mut()
+            .and_then(crate::background::Task::poll)
         {
-            spectrogram.picture = Some(picture);
+            spectrogram.picture = done;
             spectrogram.pending = None;
         }
         spectrogram.picture.clone()
@@ -332,11 +333,8 @@ impl App {
 
     /// The score's accuracy and pp, else the profile's rank.
     fn player_sub_line(&self, load: &Load) -> String {
-        let shell = |v: &serde_json::Value| {
-            bsr_shell_core::json::parse(&v.to_string()).unwrap_or(Json::Null)
-        };
-        let score = load.loader.score.as_ref().map(shell);
-        let player = self.card.player.as_ref().map(shell);
+        let score = load.loader.score.as_ref().map(shell_json);
+        let player = self.card.player.as_ref().map(shell_json);
         bsr_shell_library::cards::Facts {
             score: score.as_ref(),
             player: player.as_ref(),

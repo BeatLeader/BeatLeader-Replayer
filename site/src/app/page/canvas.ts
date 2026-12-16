@@ -49,8 +49,7 @@ export function halveCanvasBudget() {
   if (px > floor) canvasBudget = Math.max(floor, Math.floor(px / 2));
 }
 
-// A GPU that can't keep up halves the canvas budget (4x MSAA at 4K exhausted an 8 GB laptop GPU; a Mali-G52 phone drew
-// its 2 MP canvas at 10 fps).
+// A GPU that can't keep up halves the canvas budget.
 const SLOW_FRAME_MS = 40;
 const SLOW_FOR_MS = 3000;
 // a smaller canvas takes a few seconds to bring the frames back

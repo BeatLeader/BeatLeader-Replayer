@@ -1,14 +1,15 @@
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, SyncSender, TrySendError};
+use std::sync::mpsc::{Receiver, RecvTimeoutError, SyncSender, TryRecvError, TrySendError};
 
 use super::container::mp4::FragmentIndex;
 use super::frame::Frame;
 use super::stream::decode_stream;
 use crate::platform::VideoDecoder;
 
-pub(crate) enum Command {
-    Seek { time: f64, generation: u32 },
-    Stop,
+/// The element's seek: frames from `time` on, sent as `generation`.
+pub(crate) struct Seek {
+    pub(crate) time: f64,
+    pub(crate) generation: u32,
 }
 
 pub(crate) enum Event {
@@ -70,7 +71,7 @@ pub(crate) trait Fragments {
         data: &[u8],
         k: usize,
     ) -> Result<Self::Segment, String>;
-    fn whole(&mut self, bytes: Vec<u8>, commands: Receiver<Command>, events: &SyncSender<Event>);
+    fn whole(&mut self, bytes: Vec<u8>, commands: Receiver<Seek>, events: &SyncSender<Event>);
 }
 
 /// A fragment (or a whole track) being decoded, its frames on its own timeline.
@@ -83,30 +84,46 @@ pub(crate) trait Segment {
     fn next(&mut self, skip: &mut Option<f64>) -> Result<Option<Frame>, String>;
 }
 
-/// A frame to the element, waiting while its channel is full; a command meanwhile drops the frame and is returned.
+/// A frame to the element, waiting while its channel is full; a seek meanwhile drops the frame and is returned.
 /// Err: the element is gone.
 pub(crate) fn send_frame(
     events: &SyncSender<Event>,
-    commands: &Receiver<Command>,
+    commands: &Receiver<Seek>,
     mut event: Event,
-) -> Result<Option<Command>, ()> {
+) -> Result<Option<Seek>, ()> {
     loop {
         match events.try_send(event) {
             Ok(()) => return Ok(None),
             Err(TrySendError::Disconnected(_)) => return Err(()),
             Err(TrySendError::Full(unsent)) => {
                 event = unsent;
-                if let Ok(command) = commands.recv_timeout(std::time::Duration::from_millis(4)) {
-                    return Ok(Some(command));
+                match commands.recv_timeout(std::time::Duration::from_millis(4)) {
+                    Ok(seek) => {
+                        if let Event::Frame { frame, .. } = event {
+                            frame.recycle();
+                        }
+                        return Ok(Some(seek));
+                    }
+                    Err(RecvTimeoutError::Timeout) => {}
+                    Err(RecvTimeoutError::Disconnected) => return Err(()),
                 }
             }
         }
     }
 }
 
-/// The decode thread: the platform's decoder on the input until Stop or the element is gone; a panic is reported to
-/// the element.
-pub(super) fn decode(input: Input, commands: Receiver<Command>, events: SyncSender<Event>) {
+/// The element's next seek, if one waits; Err: the element is gone.
+pub(crate) fn next_seek(commands: &Receiver<Seek>) -> Result<Option<Seek>, ()> {
+    match commands.try_recv() {
+        Ok(seek) => Ok(Some(seek)),
+        Err(TryRecvError::Empty) => Ok(None),
+        Err(TryRecvError::Disconnected) => Err(()),
+    }
+}
+
+/// The decode thread: the platform's decoder on the input until the element is gone; a panic is reported to the
+/// element.
+pub(super) fn decode(input: Input, commands: Receiver<Seek>, events: SyncSender<Event>) {
     let failures = events.clone();
     let decoded = std::panic::catch_unwind(std::panic::AssertUnwindSafe(move || {
         let mut decoder = match VideoDecoder::start(matches!(input, Input::Stream(..))) {

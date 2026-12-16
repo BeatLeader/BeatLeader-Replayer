@@ -206,9 +206,8 @@ pub struct VanillaSetting {
 }
 wire_struct!(VanillaSetting { mode, visibility });
 
-/// The player's PreferencesConfig (ReeSabers.json) as far as the module reads it: per
-/// [`crate::vanilla_effect`], its setting. Neither a setup nor a replay carries it; the default is
-/// the mod's (Auto, Everything).
+/// ReeSabers.json's PreferencesConfig per [`crate::vanilla_effect`]; defaults to the mod's (Auto,
+/// Everything).
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct Preferences {
     pub effects: [VanillaSetting; crate::vanilla_effect::COUNT],

@@ -232,6 +232,19 @@ impl VivifyLoad {
                     .map_or(0, |i| 1u32 << i)
             })
             .collect();
+        self.renderer.vertex_bits = self
+            .renderer
+            .pack
+            .tables
+            .materials
+            .iter()
+            .map(|m| {
+                m.switches
+                    .iter()
+                    .position(|k| k == "VERTEXLIGHT_ON")
+                    .map_or(0, |i| 1u32 << i)
+            })
+            .collect();
         self.renderer.shadows_used = self.renderer.shadow_bits.iter().any(|&b| b != 0);
         self.renderer.depth_used |= self.renderer.shadows_used;
         if self
@@ -591,7 +604,7 @@ impl VivifyLoad {
             "wgsl": self.key_stats.get("wgsl").cloned().unwrap_or_default(),
             "variantKeys": self.key_stats.get("variantKeys").cloned().unwrap_or_default(),
             "primeSlowest": self.prime_slowest.iter().map(|(ms, kind, shader, bytes)| format!("{ms:.0} ms {kind} {shader} ({bytes} B)")).collect::<Vec<_>>(),
-            "vertexLights": {"prefabs": r.light_notes.clone(), "instances": {"unlit": r.light_tally[0], "maybe": r.light_tally[1], "lit": r.light_tally[2]}},
+            "vertexLights": {"prefabs": r.light_notes.clone(), "instances": {"unlit": r.light_tally[0], "lit": r.light_tally[1]}},
             "firstUse": first_use,
         });
         let pipelines = r.pipelines.len();

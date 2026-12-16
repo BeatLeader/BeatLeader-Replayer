@@ -1,18 +1,20 @@
-//! The page kit's tables and formats (beatleader-server docs/preview-v2-kit.js).
+//! The cards' difficulty and mode names, and how they write numbers.
 
-use crate::score::Rgb;
+use bsr_shell_core::number::{js_number, js_round, js_to_fixed};
 
-pub struct Difficulty {
-    pub name: String,
-    pub short: String,
-    pub color: Rgb,
+use crate::colors::Rgb;
+
+pub(crate) struct Difficulty {
+    pub(crate) name: String,
+    pub(crate) short: String,
+    pub(crate) color: Rgb,
 }
 
 /// Easy to Expert+, the order the chips list them in.
-pub const ORDER: [&str; 5] = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"];
+pub(crate) const DIFFICULTY_ORDER: [&str; 5] = ["Easy", "Normal", "Hard", "Expert", "ExpertPlus"];
 
 /// By its game name (ExpertPlus); another is shown as it is, in grey.
-pub fn difficulty(key: &str) -> Difficulty {
+pub(crate) fn difficulty(key: &str) -> Difficulty {
     let (name, short, color) = match key {
         "Easy" => ("Easy", "E", Rgb(0x00, 0x9F, 0x48)),
         "Normal" => ("Normal", "N", Rgb(0x1C, 0x9C, 0xFF)),
@@ -29,7 +31,7 @@ pub fn difficulty(key: &str) -> Difficulty {
 }
 
 /// A characteristic's short name in front of a badge (nothing for Standard).
-pub fn mode_prefix(mode: Option<&str>) -> String {
+pub(crate) fn mode_prefix(mode: Option<&str>) -> String {
     match mode {
         None | Some("Standard") | Some("") => String::new(),
         Some(mode) => {
@@ -48,34 +50,27 @@ pub fn mode_prefix(mode: Option<&str>) -> String {
     }
 }
 
-/// JavaScript's String(number) for the numbers cards show (integers without a point).
-pub fn js_number(value: f64) -> String {
-    format!("{value}")
+/// m:ss.
+pub(crate) fn duration(seconds: f64) -> String {
+    let minutes = js_number((seconds / 60.0).floor());
+    let rest = js_number(js_round(seconds % 60.0));
+    format!("{minutes}:{rest:0>2}")
 }
 
-/// The page's duration(): m:ss.
-pub fn duration(seconds: f64) -> String {
-    format!(
-        "{}:{:02}",
-        (seconds / 60.0).floor(),
-        js_round(seconds % 60.0)
-    )
+/// Rounded half up to hundredths, with two decimals.
+pub(crate) fn fixed2(value: f64) -> String {
+    js_to_fixed(js_round(value * 100.0) / 100.0, 2)
 }
 
-/// JavaScript's Math.round: halves up.
-pub fn js_round(value: f64) -> f64 {
-    (value + 0.5).floor()
-}
-
-/// `toLocaleString('en-US')` of a whole number: thousands separated by commas.
-pub fn grouped(value: u64) -> String {
+/// A whole number with its thousands separated by commas.
+pub(crate) fn grouped(value: u64) -> String {
     let digits = value.to_string();
     let mut out = String::new();
-    for (i, ch) in digits.chars().enumerate() {
+    for (i, digit) in digits.chars().enumerate() {
         if i > 0 && (digits.len() - i).is_multiple_of(3) {
             out.push(',');
         }
-        out.push(ch);
+        out.push(digit);
     }
     out
 }
@@ -96,5 +91,16 @@ mod tests {
         assert_eq!(mode_prefix(Some("OneSaber")), "1S ");
         assert_eq!(mode_prefix(Some("Standard")), "");
         assert_eq!(mode_prefix(Some("ReBeat_Standard")), "ReB ");
+    }
+
+    #[test]
+    fn rounds_as_javascript() {
+        assert_eq!(duration(0.49999999999999994), "0:00");
+        assert_eq!(duration(59.5), "0:60");
+        assert_eq!(duration(-0.4), "-1:00");
+        assert_eq!(fixed2(13.31), "13.31");
+        assert_eq!(fixed2(0.905), "0.91");
+        assert_eq!(fixed2(-0.125), "-0.12");
+        assert_eq!(fixed2(-0.0001), "0.00");
     }
 }

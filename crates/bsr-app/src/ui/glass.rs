@@ -1,7 +1,7 @@
-//! ui.css's `backdrop-filter: blur(18px) saturate(150%)` behind the panels, the bar, the cards and the popovers. As
-//! Chrome draws it: the backdrop (the scene's encoded bytes) inside the element's box only, a Gaussian of 18 CSS px with
-//! the edges mirrored at the box (nothing outside bleeds in), saturated by Filter Effects' matrix on the encoded values,
-//! clipped to the rounded box and faded with the element's opacity, under the panel's own fill.
+//! The frosted glass behind the panels, the bar, the cards and the popovers: the backdrop (the scene's encoded bytes)
+//! inside the element's box only, a Gaussian of 18 CSS px with the edges mirrored at the box (nothing outside bleeds
+//! in), saturated to 150 % on the encoded values, clipped to the rounded box and faded with the element's opacity,
+//! under the panel's own fill.
 //!
 //! Each glass rect is an egui-wgpu paint callback added before the panel's fill. The first callback's `finish_prepare`
 //! blurs every rect's region at half size: a 2 x 2 downsample, then Kawase passes whose variances add up to the
@@ -202,7 +202,7 @@ struct CV { @builtin(position) p: vec4f, @location(0) @interpolate(flat) i: u32 
     let a = clamp(0.5 - d, 0.0, 1.0) * q.misc.y;
     let hp = clamp(v.p.xy * 0.5, q.half.xy + 0.5, q.half.zw - 0.5);
     let s = textureSampleLevel(blurred, bsamp, hp * g.inv_half, 0.0).rgb;
-    // saturate(): Filter Effects' matrix, on the encoded values.
+    // saturation on the encoded values
     let k = g.saturate;
     let m = mat3x3f(
         vec3f(0.213 + 0.787 * k, 0.213 - 0.213 * k, 0.213 - 0.213 * k),

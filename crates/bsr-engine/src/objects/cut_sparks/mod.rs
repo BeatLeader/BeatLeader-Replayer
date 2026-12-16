@@ -1,20 +1,23 @@
-//! The cut sparkles: NoteCutParticlesEffect's DirectionSparkles and ExplosionSparkles
-//! (NoteCutCoreEffectsSpawner.SpawnNoteCutEffect, allIsOK note cuts) and BombExplosionEffect's
-//! ExplosionSparkles and DebrisPS (every bomb cut), emitted on the effect timeline's frames
-//! ([`bsr_particles::emitted`]). The prefab's ExplosionCore and ExplosionPrePassBloom are inactive.
+//! NoteCutParticlesEffect's and BombExplosionEffect's sparkles and DebrisPS on the effect frames.
 
 use bsr_format::bsor::{NoteEvent, NoteEventType};
 use bsr_game::level::time_rows::GameplayType;
 use bsr_game::objects::debris::{CutRecord, NoteDebrisSpawner};
-use bsr_particles::emitted::{
-    Emit, EmitShape, EmittedSystem, LimitVelocity, Noise, Particle, SystemSettings,
-};
-use bsr_particles::{Curve, CurveKey};
+use bsr_particles::emitted::{Emit, EmittedSystem, Particle};
 use glam::{EulerRot, Quat, Vec3};
 
 use super::colors::ObjectColors;
 use super::hidden;
-use super::shockwave::{is_bomb, queue_times, Timeline, GAMEPLAY_CORE_OFFSET, LATE_CUT};
+use super::timeline::{is_bomb, queue_times, Timeline, LATE_CUT};
+use bsr_game::objects::GAMEPLAY_CORE_OFFSET;
+
+mod grid;
+mod settings;
+#[cfg(test)]
+mod tests;
+
+use grid::{emit_frame, Grid};
+use settings::bomb_debris_settings;
 
 /// NoteCutCoreEffectsSpawner's counts: (sparkles, explosion) per gameplay type.
 const NORMAL_COUNTS: (u32, u32) = (150, 50);
@@ -27,13 +30,13 @@ const BOMB_DEBRIS_COUNT: u32 = 40;
 const BOMB_DEBRIS_SHAPE_PITCH_DEGREES: f32 = -30.0;
 /// DebrisPS's seed: SetParticleSystemSeed (_useRandom) takes Environment.TickCount, a new one each
 /// session; the viewer's is fixed.
-pub const BOMB_DEBRIS_SEED: u32 = 0;
+const BOMB_DEBRIS_SEED: u32 = 0;
 /// NoteCutParticlesEffect: the sparkles start this far behind the cut along the saber.
 const SPARKLES_BACK: f32 = 0.2;
 const SPARKLES_ROLL_DEGREES: f32 = 40.0;
 const EFFECT_ALPHA: f32 = 0.5;
 /// cut_sparkles.wgsl's packing.
-pub const SPARKS_PER_INSTANCE: usize = 6;
+pub(crate) const SPARKS_PER_INSTANCE: usize = 6;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum SparkSystem {
@@ -45,7 +48,7 @@ pub enum SparkSystem {
     Bomb,
 }
 
-pub const SPARK_SYSTEMS: [SparkSystem; 3] = [
+pub(crate) const SPARK_SYSTEMS: [SparkSystem; 3] = [
     SparkSystem::Direction,
     SparkSystem::Explosion,
     SparkSystem::Bomb,
@@ -53,7 +56,7 @@ pub const SPARK_SYSTEMS: [SparkSystem; 3] = [
 
 /// The ParticleSystemRenderer's stretched billboard.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Stretch {
+pub(crate) struct Stretch {
     pub size: f32,
     pub length_scale: f32,
     pub velocity_scale: f32,
@@ -64,7 +67,7 @@ impl SparkSystem {
         self as usize
     }
 
-    pub fn stretch(self) -> Stretch {
+    pub(crate) fn stretch(self) -> Stretch {
         match self {
             SparkSystem::Direction => Stretch {
                 size: 0.015,
@@ -86,159 +89,27 @@ impl SparkSystem {
 
     /// Unity world of a simulation-space position: the note systems simulate in GameplayCore's
     /// space.
-    pub fn world(self, p: [f32; 3]) -> Vec3 {
+    pub(crate) fn world(self, position: [f32; 3]) -> Vec3 {
         match self {
-            SparkSystem::Bomb => Vec3::from_array(p),
-            _ => Vec3::from_array(p) + Vec3::from_array(GAMEPLAY_CORE_OFFSET),
+            SparkSystem::Bomb => Vec3::from_array(position),
+            _ => Vec3::from_array(position) + Vec3::from_array(GAMEPLAY_CORE_OFFSET),
         }
-    }
-
-    fn settings(self) -> SystemSettings {
-        let sparkle_noise = |strength| Noise {
-            strength,
-            position_amount: 1.0,
-            scroll_speed: 0.1,
-            frequency: 1.0,
-            octaves: 1,
-            octave_multiplier: 0.5,
-            octave_scale: 2.0,
-            quality: 1,
-        };
-        let stretch = self.stretch();
-        match self {
-            SparkSystem::Direction => SystemSettings {
-                max_particles: 500,
-                start_lifetime: [0.4, 1.2],
-                start_speed: [5.0, 15.0],
-                start_size: [stretch.size; 2],
-                gravity: 0.0,
-                size_over_lifetime: None,
-                rotation_over_lifetime: None,
-                start_color: [128, 192, 255, 255],
-                shape: EmitShape::BurstArc {
-                    radius: 0.5,
-                    radius_thickness: 1.0,
-                    arc_degrees: 130.0,
-                },
-                align_to_direction: true,
-                random_direction: 0.05,
-                color_over_lifetime: vec![(0, 0.0), (1966, 1.0), (65535, 0.0)],
-                color_by_speed: None,
-                limit_velocity: Some(LimitVelocity {
-                    magnitude: 1.0,
-                    dampen: 0.3,
-                    drag: 0.0,
-                }),
-                noise: Some(sparkle_noise(1.0)),
-                seed: 0,
-            },
-            SparkSystem::Explosion => SystemSettings {
-                max_particles: 500,
-                start_lifetime: [0.3, 0.6],
-                start_speed: [8.0, 10.0],
-                start_size: [stretch.size; 2],
-                gravity: 0.0,
-                size_over_lifetime: None,
-                rotation_over_lifetime: None,
-                start_color: [128, 192, 255, 255],
-                shape: EmitShape::Sphere {
-                    radius: 0.25,
-                    radius_thickness: 1.0,
-                },
-                align_to_direction: true,
-                random_direction: 0.0,
-                color_over_lifetime: vec![(2699, 0.0), (4433, 1.0), (65535, 0.0)],
-                color_by_speed: None,
-                limit_velocity: Some(LimitVelocity {
-                    magnitude: 1.0,
-                    dampen: 0.5,
-                    drag: 1.0,
-                }),
-                noise: None,
-                seed: 0,
-            },
-            SparkSystem::Bomb => SystemSettings {
-                max_particles: 200,
-                start_lifetime: [0.5, 0.7],
-                start_speed: [5.0, 7.0],
-                start_size: [stretch.size; 2],
-                gravity: 0.0,
-                size_over_lifetime: None,
-                rotation_over_lifetime: None,
-                start_color: [255; 4],
-                shape: EmitShape::Sphere {
-                    radius: 0.5,
-                    radius_thickness: 1.0,
-                },
-                align_to_direction: true,
-                random_direction: 0.0,
-                color_over_lifetime: vec![(0, 0.0), (2699, 1.0), (65535, 0.0)],
-                color_by_speed: Some((vec![(0, 0.0), (65535, 1.0)], [0.0, 10.0])),
-                limit_velocity: Some(LimitVelocity {
-                    magnitude: 0.0,
-                    dampen: 0.12,
-                    drag: 0.0,
-                }),
-                noise: Some(sparkle_noise(0.7)),
-                seed: 0,
-            },
-        }
-    }
-}
-
-/// BombExplosionEffect._debrisPS (world space): BombDebris meshes with the BombNoteHD material.
-fn bomb_debris_settings(seed: u32) -> SystemSettings {
-    let falling = |time: f64, value: f64| CurveKey {
-        time,
-        value,
-        in_slope: Some(-1.0),
-        out_slope: Some(-1.0),
-    };
-    SystemSettings {
-        max_particles: 100,
-        start_lifetime: [1.0, 2.0],
-        start_speed: [6.0, 12.0],
-        start_size: [0.3, 1.0],
-        // Physics.gravity.y (DynamicsManager m_Gravity) · gravityModifier 1
-        gravity: -9.81,
-        size_over_lifetime: Some(Curve {
-            keys: vec![falling(0.0, 1.0), falling(1.0, 0.0)],
-        }),
-        // RotationModule, separate axes: x between π and π/2 rad/s
-        rotation_over_lifetime: Some([
-            [std::f32::consts::PI, std::f32::consts::FRAC_PI_2],
-            [0.0; 2],
-            [0.0; 2],
-        ]),
-        start_color: [255; 4],
-        shape: EmitShape::Cone {
-            radius: 0.02,
-            angle_degrees: 70.0,
-        },
-        align_to_direction: true,
-        random_direction: 0.0,
-        color_over_lifetime: vec![(0, 1.0), (65535, 1.0)],
-        color_by_speed: None,
-        limit_velocity: None,
-        noise: None,
-        seed,
     }
 }
 
 /// A drawn DebrisPS mesh.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct DebrisPiece {
+pub(crate) struct DebrisPiece {
     /// Unity world.
     pub position: Vec3,
-    /// World: the mesh turns by the negated rotation3D (Unity's Euler order) whatever the renderer's
-    /// View alignment, as the game's frames from two camera yaws show (z stays 0 in this system).
+    /// World: the negated rotation3D in Unity's Euler order, whatever the View alignment.
     pub rotation: Quat,
     pub size: f32,
 }
 
 /// A drawn sparkle.
 #[derive(Clone, Copy, Debug, PartialEq)]
-pub struct Spark {
+pub(crate) struct Spark {
     /// Unity world.
     pub position: Vec3,
     /// With the noise's.
@@ -269,74 +140,6 @@ fn sparkles_rotation(cut_normal: Vec3, saber_dir: Vec3) -> [[f32; 3]; 3] {
         (y * c - x * s).to_array(),
         z.to_array(),
     ]
-}
-
-/// TimeManager.maximumDeltaTime (BS 1.44.1, globalgamemanagers). maximumParticleDeltaTime is 0.3 too,
-/// so at simulation speed 1 ParticleSystem::Update1b never splits a frame of these systems.
-const MAXIMUM_DELTA_TIME: f32 = 0.3;
-
-/// The effect timeline's frames as Time.deltaTime.
-fn grid_dts(timeline: &Timeline<'_>, time_scale: f32) -> Vec<f32> {
-    let t = timeline.times;
-    (0..t.len())
-        .map(|k| {
-            let recorded = timeline.dts.and_then(|d| d.get(k).copied());
-            match recorded.filter(|d| d.is_finite()) {
-                Some(dt) => dt,
-                None if k > 0 => ((t[k] - t[k - 1]) / time_scale).clamp(0.0, MAXIMUM_DELTA_TIME),
-                None => 0.0,
-            }
-        })
-        .collect()
-}
-
-/// The particle systems' frames: the timeline's, each followed by the run's repeated frames (the
-/// song time held while Time.deltaTime ran on, as when the audio clock resumes after a freeze).
-#[derive(Clone, Debug, Default)]
-struct Grid {
-    times: Vec<f32>,
-    dts: Vec<f32>,
-    /// Each timeline frame's index in the grid.
-    of_frame: Vec<usize>,
-}
-
-impl Grid {
-    /// `repeats`: (the timeline frame they follow, Time.deltaTime), ascending.
-    fn new(timeline: &Timeline<'_>, repeats: &[(usize, f32)], time_scale: f32) -> Grid {
-        let dts = grid_dts(timeline, time_scale);
-        let mut grid = Grid::default();
-        let mut next = repeats.iter().peekable();
-        for (k, (&t, &dt)) in timeline.times.iter().zip(&dts).enumerate() {
-            grid.of_frame.push(grid.times.len());
-            grid.times.push(t);
-            grid.dts.push(dt);
-            while let Some(&&(_, dt)) = next.peek().filter(|r| r.0 <= k) {
-                grid.times.push(t);
-                grid.dts.push(dt);
-                next.next();
-            }
-        }
-        grid
-    }
-
-    /// The grid frame of timeline frame `frame` delivered to the replayer: its Tick runs in the frame
-    /// after the one that reached the song time, a repeated one where the run held it.
-    fn delivery_frame(&self, frame: usize, after_update: bool) -> usize {
-        match frame {
-            _ if frame >= self.of_frame.len() => self.times.len(),
-            0 => 0,
-            _ if after_update => self.of_frame[frame],
-            _ => self.of_frame[frame - 1] + 1,
-        }
-    }
-}
-
-/// (grid frame, after the frame's update) of an event the replayer delivers at `at`, its handler
-/// seeing `seen`: a capture crossing hands it to the first frozen frame.
-fn emit_frame(timeline: &Timeline<'_>, grid: &Grid, at: f32, seen: f32) -> (usize, bool) {
-    let frame = timeline.times.partition_point(|&t| t < at);
-    let after = timeline.run_clock && at == seen && timeline.is_freeze_crossing(at);
-    (grid.delivery_frame(frame, after), after)
 }
 
 pub struct CutSparks {
@@ -388,7 +191,7 @@ impl CutSparks {
         sparks
     }
 
-    /// SpawnExplosion: the debris first, then the sparkles.
+    /// SpawnExplosion: the debris, then the sparkles (ExplosionCore and its PrePassBloom are off).
     fn push_bomb_emit(&mut self, e: Emit) {
         let shape = Quat::from_rotation_x(BOMB_DEBRIS_SHAPE_PITCH_DEGREES.to_radians());
         self.bomb_debris.push_emit(Emit {
@@ -425,11 +228,6 @@ impl CutSparks {
         }
     }
 
-    /// The systems' frames.
-    pub fn frames(&self) -> usize {
-        self.grid.times.len()
-    }
-
     /// The systems' frames' song times.
     pub fn frame_times(&self) -> &[f32] {
         &self.grid.times
@@ -442,7 +240,7 @@ impl CutSparks {
 
     /// The frame on show at `now` and the time since it in game seconds; a held song time shows
     /// its first frame (a capture's crossing, before the run resumed).
-    pub fn frame_at(&self, now: f32) -> Option<(usize, f32)> {
+    pub(crate) fn frame_at(&self, now: f32) -> Option<(usize, f32)> {
         let k = self.times.partition_point(|&t| t <= now).checked_sub(1)?;
         Some((
             self.grid.of_frame[k],
@@ -509,7 +307,7 @@ impl CutSparks {
     }
 
     /// The emits from scratch at the next frame (another color scheme).
-    pub fn set_colors(&mut self, colors: ObjectColors) {
+    pub(crate) fn set_colors(&mut self, colors: ObjectColors) {
         if colors == self.colors {
             return;
         }
@@ -522,7 +320,7 @@ impl CutSparks {
 
     /// The effect timeline grew (the replay's frames stream in): the emits before its old last
     /// frame stand.
-    pub fn frames_appended(
+    pub(crate) fn frames_appended(
         &mut self,
         level: &bsr_game::Level,
         notes: &[NoteEvent],
@@ -558,7 +356,7 @@ impl CutSparks {
     }
 
     /// Every system's sparkles and the DebrisPS meshes at `now`.
-    pub fn frame(
+    pub(crate) fn frame(
         &mut self,
         level: &bsr_game::Level,
         notes: &[NoteEvent],
@@ -652,62 +450,4 @@ fn bomb_emits(
     }
     out.sort_by_key(|e| (e.frame, e.after_update));
     out
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn rotation_is_look_rotation_rolled() {
-        let m = sparkles_rotation(Vec3::new(0.0, 0.0, 2.0), Vec3::Y);
-        let (s, c) = 40f32.to_radians().sin_cos();
-        for (a, b) in m[0].iter().zip([c, s, 0.0]) {
-            assert!((a - b).abs() < 1e-6);
-        }
-        for (a, b) in m[1].iter().zip([-s, c, 0.0]) {
-            assert!((a - b).abs() < 1e-6);
-        }
-        assert_eq!(m[2], [0.0, 0.0, 1.0]);
-    }
-
-    #[test]
-    fn color32_rounds_half_to_even() {
-        assert_eq!(color32([1.0, 0.0, 2.0, 0.5]), [255, 0, 255, 128]);
-        assert_eq!(color32([0.5 / 255.0, 1.5 / 255.0, -1.0, 0.0]), [0, 2, 0, 0]);
-    }
-
-    #[test]
-    fn grid_dts_fall_back_to_the_song_time() {
-        let times = [0.0, 0.5, 1.0, 1.0, 2.0];
-        let dts = [f32::NAN, 0.25, f32::NAN, f32::NAN, f32::NAN];
-        let tl = Timeline {
-            times: &times,
-            dts: Some(&dts),
-            freezes: &[],
-            run_clock: true,
-        };
-        // Time.deltaTime stops at maximumDeltaTime
-        assert_eq!(grid_dts(&tl, 2.0), vec![0.0, 0.25, 0.25, 0.0, 0.3]);
-    }
-
-    #[test]
-    fn repeated_frames_follow_theirs_and_take_the_next_delivery() {
-        let times = [0.0, 0.5, 1.0];
-        let dts = [0.1, 0.2, 0.3];
-        let tl = Timeline {
-            times: &times,
-            dts: Some(&dts),
-            freezes: &[],
-            run_clock: true,
-        };
-        let grid = Grid::new(&tl, &[(1, 0.05), (1, 0.06)], 1.0);
-        assert_eq!(grid.times, vec![0.0, 0.5, 0.5, 0.5, 1.0]);
-        assert_eq!(grid.dts, vec![0.1, 0.2, 0.05, 0.06, 0.3]);
-        assert_eq!(grid.of_frame, vec![0, 1, 4]);
-        // seen at 0.5 (frame 1): the replayer's Tick in the first repeated frame
-        assert_eq!(emit_frame(&tl, &grid, 1.0, 0.5), (2, false));
-        assert_eq!(emit_frame(&tl, &grid, 0.5, 0.0), (1, false));
-        assert_eq!(emit_frame(&tl, &grid, 2.0, 2.0), (5, false));
-    }
 }

@@ -28,12 +28,11 @@ use convert::{
 pub use events::{delivery, game_state, note_events, redeliver, replay_info, ExtEvent};
 pub(crate) use frames::history_times;
 pub use setup::{
-    group_settings, preferences, setup_groups, setup_preferences, SetupGroup, SETUP_LISTS,
-    VANILLA_EFFECT_NAMES,
+    bl_setup_preferences, group_settings, reesabers_json_preferences, setup_groups, SetupGroup,
+    SETUP_LISTS,
 };
-pub use target_fps::{
-    interquartile_rate, TargetFpsProbe, DEFAULT_TARGET_FPS, MAX_TARGET_FPS, MIN_TARGET_FPS,
-};
+use target_fps::DEFAULT_TARGET_FPS;
+pub use target_fps::{interquartile_rate, TargetFpsProbe};
 
 mod compile;
 use compile::{Built, Compiler, Key};
@@ -49,13 +48,9 @@ const IN_PLACE_CHUNK: usize = 4 << 20;
 const IN_PLACE_WINDOW: usize = 1 << 20;
 
 /// Unity's first transparent queue.
-pub const TRANSPARENT_QUEUE: i32 = 2501;
+pub(crate) const TRANSPARENT_QUEUE: i32 = 2501;
 
-/// A draw's place among the scene's queues. Unity sorts sorting orders before queues, in the
-/// opaque pass too (ReeSabers' notes at 0, sabers at 20; the game's renderers at 0): a transparent
-/// draw sorts by its order and keeps the order given within one, whatever its queue; an opaque one
-/// above the game's order comes after all of the game's opaque draws (a platform's ZWrite-off blades
-/// at 2001 over the BloomSkyboxQuad at 2100).
+/// A draw's place among the queues: Unity sorts sorting orders first, in the opaque pass too.
 fn sort_key(d: &ext::Draw) -> (i32, i32) {
     if d.queue >= TRANSPARENT_QUEUE {
         (TRANSPARENT_QUEUE, d.sorting_order)
@@ -169,7 +164,7 @@ pub struct ExtRenderer {
     pub next_clock: Option<f64>,
     /// The replay's speed modifier or practice speed: game seconds = song seconds / time_scale
     /// (Time.timeScale stays 1).
-    pub time_scale: f32,
+    pub(crate) time_scale: f32,
     /// [`ext::FrameInput::target_fps`]: the host's, PluginState's 60 until set.
     pub target_fps: i32,
     /// BeatLeader's replayer poses the sabers in its Tick (SceneKernel.Update, order -9997) at
@@ -278,18 +273,23 @@ impl ExtRenderer {
                 version: ext::VERSION,
             },
         );
-        if let Some(e) = r.failed.take() {
-            return Err(e);
-        }
-        match r.version {
-            Some(ext::VERSION) => Ok(r),
-            Some(v) => Err(format!(
+        let refused = match (r.failed.take(), r.version) {
+            (Some(e), _) => e,
+            (None, Some(ext::VERSION)) => return Ok(r),
+            (None, Some(v)) => format!(
                 "module {:?} speaks protocol {v}, the viewer {}",
                 r.name,
                 ext::VERSION
-            )),
-            None => Err("the module didn't answer with its version".into()),
-        }
+            ),
+            (None, None) => "the module didn't answer with its version".into(),
+        };
+        r.close();
+        Err(refused)
+    }
+
+    /// Before the renderer goes: its pipeline builds still pending are cancelled.
+    pub fn close(&mut self) {
+        self.compiler.cancel_all();
     }
 
     pub fn active(&self) -> bool {

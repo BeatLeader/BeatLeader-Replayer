@@ -1,4 +1,5 @@
 mod background;
+mod colors;
 mod fonts;
 mod home;
 mod images;
@@ -10,19 +11,19 @@ mod noise;
 mod overlay;
 mod paint;
 mod playlist;
+mod preview;
 mod raster;
 mod render;
 mod replay;
-mod score;
 mod shapes;
+mod slots;
 mod text;
 
-pub use fonts::{Family, FontError, FontSet, FONT_FILES};
+pub use fonts::{FontError, FontSet};
 pub use home::HomeCard;
-pub use live::{LiveCard, LiveSong};
+pub use live::LiveCard;
 pub use map::MapCard;
-pub use playlist::{PlaylistCard, PlaylistRow};
-pub use render::{
-    draw, encode_png, render, Images, Preview, PreviewError, RenderError, MAX_WIDTH, MIN_WIDTH,
-};
-pub use score::{AvatarEffect, Card, Rgb};
+pub use playlist::PlaylistCard;
+pub use preview::{Images, Preview, PreviewError};
+pub use render::{draw, encode_png, render, RenderError};
+pub use replay::ReplayCard;

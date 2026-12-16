@@ -1,7 +1,7 @@
 /* Hidden panels, popovers, cards, the context menu and the playlist panel are `display: none`: an opacity-0 layer with
-   a backdrop blur is still painted and rastered (~100 ms of GPU raster per load for two of them), a visibility-hidden one
-   still styled and laid out. They enter and leave by transitions from @starting-style with `display` transitioning
-   (allow-discrete), so a closing element stays drawn until its exit ends; a toggle mid-way reverses from where it is. */
+   a backdrop blur is still painted and rastered, a visibility-hidden one still styled and laid out. They enter and
+   leave by transitions from @starting-style with `display` transitioning (allow-discrete), so a closing element stays
+   drawn until its exit ends; a toggle mid-way reverses from where it is. */
 
 :root {
   --bar-row: 52px;
@@ -54,7 +54,7 @@
 }
 
 /* uiGlass off (phones by default): see-through fills without the backdrop blur, which the compositor redraws over the
-   changing canvas every frame (~12 ms a frame on a Mali-G52 phone) */
+   changing canvas every frame */
 html.plainGlass {
   --blur: none;
   --panel-blur: none;
@@ -3466,7 +3466,7 @@ html.motion-soft #details .chip:focus-within > .card > .cardInner {
     transform 200ms var(--ease);
   pointer-events: none;
 }
-/* visibility hidden once faded: an opacity-0 layer is still rastered (~100 ms of GPU raster while the page loads) */
+/* visibility hidden once faded: an opacity-0 layer is still rastered */
 .hotkey-notification.hidden {
   opacity: 0;
   transform: translateX(-50%) translateY(20px);

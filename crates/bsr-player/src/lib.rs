@@ -17,6 +17,7 @@ mod vivify;
 
 pub use hooks::Hooks;
 pub use hud::msdf_alpha;
+pub use options::Switches;
 pub use session::map_environment;
 
 use audio::AudioLinkState;

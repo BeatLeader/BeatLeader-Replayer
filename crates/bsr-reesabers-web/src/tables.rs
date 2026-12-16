@@ -1,9 +1,10 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_reesabers::{
-    self as reesabers, Category, Input, Scope, Sort, CATEGORIES, COLOR_INPUTS, COLOR_SOURCES,
-    COLOR_TYPES, EFFECTS, EFFECTS_NOT_DRAWN, EFFECT_MODES, FILE_CACHE, LISTS, LOCAL_HINT,
-    LOCAL_URL_INVALID, MAX_GROUPS, MAX_LOCAL_BYTES, NOTES_COLOR, ROOT_NAMES, SOURCES, TAGS,
-    TWEAK_INPUTS, UNREADABLE_LINK, VISIBILITY_FLAGS,
+    self as reesabers, Category, EffectMode, Input, Scope, Sort, VisibilityFlag, VisibilityMode,
+    CATEGORIES, COLOR_INPUTS, COLOR_SOURCES, COLOR_TYPES, EFFECTS, EFFECTS_NOT_DRAWN, EFFECT_MODES,
+    FILE_CACHE, LISTS, LOCAL_HINT, LOCAL_URL_INVALID, MAX_GROUPS, MAX_LOCAL_BYTES, NOTES_COLOR,
+    ROOT_NAMES, SOURCES, TAGS, TWEAK_INPUTS, UNREADABLE_LINK, VISIBILITY_FLAGS, VISIBILITY_LAYERS,
+    VISIBILITY_MODES,
 };
 use wasm_bindgen::prelude::*;
 
@@ -92,6 +93,11 @@ pub fn tables() -> String {
     let modes = EFFECT_MODES
         .iter()
         .map(|&(name, description)| texts(&[name, description]));
+    let simple_mode_flags: Vec<&str> = VisibilityFlag::ALL
+        .into_iter()
+        .filter(|flag| flag.simple_mode_only())
+        .map(VisibilityFlag::key)
+        .collect();
     Json::Obj(object([
         ("MAX_GROUPS", Json::Num(MAX_GROUPS as f64)),
         ("UNREADABLE_LINK", Json::str(UNREADABLE_LINK)),
@@ -118,6 +124,13 @@ pub fn tables() -> String {
             Json::Arr(TWEAK_INPUTS.iter().map(input_json).collect()),
         ),
         ("VISIBILITY_FLAGS", Json::Arr(flags.collect())),
+        ("VISIBILITY_MODES", texts(&VISIBILITY_MODES)),
+        (
+            "VISIBILITY_ADVANCED",
+            Json::Num(f64::from(VisibilityMode::Advanced as u8)),
+        ),
+        ("SIMPLE_MODE_FLAGS", texts(&simple_mode_flags)),
+        ("VISIBILITY_LAYERS", texts(&VISIBILITY_LAYERS)),
         ("SOURCES", Json::Arr(sources.collect())),
         ("SCOPES", Json::Arr(scopes.to_vec())),
         ("SAVING", Json::str(reesabers::SAVING)),
@@ -127,6 +140,10 @@ pub fn tables() -> String {
         ("FILE_CACHE", Json::Num(FILE_CACHE as f64)),
         ("EFFECTS", Json::Arr(effects.collect())),
         ("EFFECT_MODES", Json::Arr(modes.collect())),
+        (
+            "EFFECT_CUSTOM",
+            Json::Num(f64::from(EffectMode::Custom as u8)),
+        ),
         ("EFFECTS_NOT_DRAWN", Json::str(EFFECTS_NOT_DRAWN)),
         ("LOCAL_HINT", Json::str(LOCAL_HINT)),
         ("LOCAL_URL_INVALID", Json::str(LOCAL_URL_INVALID)),

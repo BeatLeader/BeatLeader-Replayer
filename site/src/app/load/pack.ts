@@ -80,8 +80,8 @@ export function inflate(url: string | Promise<string>): InflateStream {
   const id = nextId++;
   const stream = new InflateStream();
   streams.set(id, stream);
-  const request = (u: string) => {
-    stream.url = new URL(u, location.href).href;
+  const request = (url: string) => {
+    stream.url = new URL(url, location.href).href;
     stream.startedAt = performance.now();
     ensureWorker().postMessage({ id, url: stream.url } satisfies PackRequest);
   };
@@ -112,16 +112,16 @@ export async function inflateAll(
 
 const packs = new Map<string, InflateStream>();
 
-let astcDevice: Promise<boolean> | null = null;
+let astcSupported: Promise<boolean> | null = null;
 
 function loadsAstc(): Promise<boolean> {
-  astcDevice ??= (async () => {
+  astcSupported ??= (async () => {
     const adapter = await navigator.gpu
       ?.requestAdapter({ powerPreference: "high-performance" })
       .catch(() => null);
     return !!adapter && loadsAstcBuilds(adapter.features);
   })();
-  return astcDevice;
+  return astcSupported;
 }
 
 // the classic stage is not game-derived: it ships with the page

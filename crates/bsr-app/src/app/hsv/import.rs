@@ -7,6 +7,7 @@ use serde::Deserialize;
 use serde_json::Value;
 
 use super::{text_of, SharedConfig, LOCAL_PREFIX};
+use crate::app::shell_json::shell_json;
 use crate::app::App;
 use crate::net::uri::decode_component;
 use crate::net::{json, Cache, Reply};
@@ -36,10 +37,6 @@ struct ConfigReply {
     name: String,
     #[serde(deserialize_with = "json::present")]
     config: Option<Value>,
-}
-
-fn to_shell_json(value: &Value) -> Json {
-    bsr_shell_core::json::parse(&value.to_string()).unwrap_or(Json::Null)
 }
 
 fn beatleader_config_url(id: &str) -> String {
@@ -286,7 +283,7 @@ impl App {
         let config = data
             .config
             .as_ref()
-            .map(|c| bsr_shell_hud::hsv::load_config(&to_shell_json(c)))
+            .map(|c| bsr_shell_hud::hsv::load_config(&shell_json(c)))
             .filter(|r| r.usable)
             .and_then(|r| r.config);
         if config.is_none() {
@@ -304,7 +301,7 @@ impl App {
                 self.hsv.shared = Some(SharedConfig {
                     id: id.clone(),
                     name: name.clone(),
-                    config: data.config.as_ref().map_or(Json::Null, to_shell_json),
+                    config: data.config.as_ref().map_or(Json::Null, shell_json),
                 });
                 self.hsv_message(
                     &format!("Shared config \"{name}\" plays on this page (import it to keep it)."),

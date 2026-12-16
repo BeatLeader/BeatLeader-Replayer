@@ -245,15 +245,15 @@ impl ObjectRenderer {
         clock: Option<&'a FrameClock>,
         freezes: &'a [f32],
         level: &'a bsr_game::Level,
-    ) -> shockwave::Timeline<'a> {
+    ) -> timeline::Timeline<'a> {
         match clock {
-            Some(c) => shockwave::Timeline {
+            Some(c) => timeline::Timeline {
                 times: &c.times,
                 dts: Some(&c.dts),
                 freezes,
                 run_clock: true,
             },
-            None => shockwave::Timeline {
+            None => timeline::Timeline {
                 times: &level.replay.times,
                 dts: None,
                 freezes: &[],
@@ -326,7 +326,7 @@ impl ObjectRenderer {
     }
 
     /// The loaded environment's pack name: its PlayersPlace colliders catch the debris.
-    pub fn set_debris_environment(&mut self, name: &str) {
+    pub(crate) fn set_debris_environment(&mut self, name: &str) {
         self.debris_environment = name.to_string();
         if let Some(d) = &mut self.debris {
             d.set_environment(name);

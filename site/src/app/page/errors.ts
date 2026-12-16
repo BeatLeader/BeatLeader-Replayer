@@ -38,9 +38,12 @@ export function failPreview(message: string, back: () => void) {
 }
 
 // An engine panic leaves its message in globalThis.__bsrPanic before the trap reaches the page; the player is unusable after it.
+const panicMessage = (): string | undefined =>
+  (globalThis as { __bsrPanic?: string }).__bsrPanic;
+
 let crashShown = false;
 export function crashed(): boolean {
-  const panic = (globalThis as { __bsrPanic?: string }).__bsrPanic;
+  const panic = panicMessage();
   if (!panic && fault === null) return false;
   if (crashShown) return true;
   crashShown = true;
@@ -89,7 +92,7 @@ function crashBox(heading: string, message: string) {
 
 function trapped(error: unknown) {
   if (!(error instanceof WebAssembly.RuntimeError)) return;
-  if (!(globalThis as { __bsrPanic?: string }).__bsrPanic) noteFault(error);
+  if (!panicMessage()) noteFault(error);
   crashed();
 }
 window.addEventListener("error", (e) => trapped(e.error));
@@ -125,11 +128,7 @@ export function deviceLostNow(reason: string) {
 
 // A panicked call leaves the player borrowed: every later call would throw "recursive use of an object detected".
 export function playerDead(): boolean {
-  return (
-    deviceLost !== null ||
-    fault !== null ||
-    !!(globalThis as { __bsrPanic?: string }).__bsrPanic
-  );
+  return deviceLost !== null || fault !== null || !!panicMessage();
 }
 
 export function guardPlayer(player: Player): Player {
@@ -143,8 +142,7 @@ export function guardPlayer(player: Player): Player {
           return v.apply(target, args);
         } catch (error) {
           if (typeof error === "string") throw error;
-          if (!(globalThis as { __bsrPanic?: string }).__bsrPanic)
-            noteFault(error);
+          if (!panicMessage()) noteFault(error);
           crashed();
           throw error;
         }

@@ -1,7 +1,9 @@
 mod browser;
 mod controls;
 mod covers;
+mod effects;
 mod group_settings;
+mod local;
 mod profile;
 mod setup;
 
@@ -16,7 +18,7 @@ use crate::app::reesabers::{ReeAction, ReeView, Scope};
 use crate::ui::icons::Icons;
 use crate::ui::settings::SubTab;
 use crate::ui::style::{self, font, Weight};
-use crate::ui::widgets::{self, hint, section, text_width};
+use crate::ui::widgets::{self, hint, section, text_width, Segments};
 use crate::ui::Action;
 use controls::link;
 
@@ -186,26 +188,27 @@ impl ReeUi {
             vec2(seg_w, 28.0),
         );
         let locked = v.link.is_some();
-        let (c, on_off) = ui
+        let segmented = ui
             .scope(|ui| {
                 if locked {
                     ui.multiply_opacity(0.55);
                 }
-                let (_, c, on_off) = widgets::segmented_off(
+                widgets::segmented_off(
                     ui,
                     sr.min,
                     Id::unique("ree-source"),
-                    &labels,
-                    chosen,
-                    false,
-                    12.0,
-                    f32::INFINITY,
-                    &off,
-                );
-                (c, on_off)
+                    Segments {
+                        labels: &labels,
+                        chosen,
+                        accent: false,
+                        size: 12.0,
+                        max_w: f32::INFINITY,
+                        off: &off,
+                    },
+                )
             })
             .inner;
-        if !on_off {
+        if !segmented.on_off {
             let _ = row
                 .on_hover_text("Whose ReeSabers setup shows: the replay player's, yours, or none.");
         }
@@ -215,7 +218,7 @@ impl ReeUi {
             sr,
             Some(!locked),
         );
-        if let (false, Some(i)) = (locked, c) {
+        if let (false, Some(i)) = (locked, segmented.clicked) {
             actions.push(Action::Ree(ReeAction::Source(rs::SOURCES[i].0)));
         }
         *y += 38.0;

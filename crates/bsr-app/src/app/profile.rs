@@ -1,6 +1,7 @@
 use bsr_shell_core::json::Json;
 use serde_json::Value;
 
+use super::shell_json::shell_json;
 use super::App;
 use crate::load::Recorded;
 
@@ -17,7 +18,7 @@ impl App {
         let profile_settings = player
             .and_then(|p| p.get("profileSettings"))
             .filter(|v| !v.is_null())
-            .map(|v| bsr_shell_core::json::parse(&v.to_string()).unwrap_or(Json::Null));
+            .map(shell_json);
         if player.is_none() || profile_settings.is_some() {
             let calls = self
                 .applier

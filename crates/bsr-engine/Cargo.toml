@@ -13,7 +13,7 @@ bsr-particles = { path = "../bsr-particles" }
 bsr-ext = { path = "../bsr-ext" }
 # the pack format only: the web player's converter is the lazily loaded bsr-vivify-web module
 bsr-vivify = { path = "../bsr-vivify", default-features = false }
-serde_json = "1.0"
+serde_json.workspace = true
 bytemuck.workspace = true
 glam.workspace = true
 log.workspace = true

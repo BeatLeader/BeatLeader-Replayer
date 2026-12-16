@@ -28,6 +28,12 @@ pub(super) fn light(v: &Value) -> crate::pack::Light {
         shadow_custom_resolution: v.get("m_Shadows").map_or(-1, |s| {
             s.get("m_CustomResolution").map_or(-1, |x| x.as_i64())
         }),
+        draw_halo: v.get("m_DrawHalo").is_some_and(|x| x.as_i64() != 0),
+        area_size: {
+            let a = v.get("m_AreaSize");
+            let f = |k: &str| a.and_then(|a| a.get(k)).map_or(1.0, |x| x.as_f64() as f32);
+            [f("x"), f("y")]
+        },
     }
 }
 

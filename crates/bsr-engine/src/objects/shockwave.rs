@@ -1,20 +1,20 @@
-//! The note-cut ShockwaveEffect. NoteCutCoreEffectsSpawner skips cuts more than 0.5 s late; notes
-//! spawn it only for allIsOK cuts, bombs always, at BeatLeader's zero cut point. SpawnShockwave
-//! accepts a spawn only 0.06 s of Time.timeSinceLevelLoad after the previous accepted one. One
-//! particle (maxParticles 1, PauseUntilReplaced) in GameplayCore's space; the HorizontalBillboard
-//! quad's side is size·√½ (measured).
+//! The note-cut ShockwaveEffect: one particle (maxParticles 1, PauseUntilReplaced).
 
 use bsr_format::bsor::{NoteEvent, NoteEventType};
+use bsr_game::objects::beat_effects::eval_curve;
+use bsr_game::objects::GAMEPLAY_CORE_OFFSET;
 use glam::Vec3;
+
+use super::timeline::{is_bomb, queue_times, Timeline, LATE_CUT};
 
 /// NoteCutEffectSpawner._shockWaveYPos (the scene's 0.2 overrides the initializer's 0.1).
 const SHOCKWAVE_Y: f32 = 0.2;
-pub(crate) use bsr_game::objects::GAMEPLAY_CORE_OFFSET;
+/// SpawnShockwave's minimum Time.timeSinceLevelLoad since the last accepted spawn.
 const MIN_SPAWN_INTERVAL: f32 = 0.06;
-pub(crate) const LATE_CUT: f32 = 0.5;
 // ShockwavePS main module
 const LIFETIME: f32 = 0.9;
 const START_SIZE: f32 = 30.0;
+/// The HorizontalBillboard quad's side per size.
 const SIDE_PER_SIZE: f32 = std::f32::consts::FRAC_1_SQRT_2;
 /// (time, value, in slope, out slope)
 const SIZE_CURVE: [[f32; 4]; 4] = [
@@ -26,8 +26,6 @@ const SIZE_CURVE: [[f32; 4]; 4] = [
 /// Blend: white color keys at these u16 times, alpha keys (u16 time, alpha).
 const COLOR_KEY_TIMES: [u32; 2] = [0, 65535];
 const ALPHA_KEYS: [(u32, f32); 4] = [(0, 0.0), (3662, 1.0), (37008, 0.203_120_95), (65342, 0.0)];
-/// The throttle is decided long before.
-const LEVEL_SCAN_MAX: usize = 2000;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct Spawn {
@@ -50,153 +48,6 @@ pub struct Ring {
     pub alpha: f32,
     pub event: u32,
     pub bomb: bool,
-}
-
-/// A pcref run's own, or the replay's recorded frames.
-#[derive(Clone, Copy)]
-pub struct Timeline<'a> {
-    pub times: &'a [f32],
-    /// FrameDetail deltaTimes (NaN: not recorded).
-    pub dts: Option<&'a [f32]>,
-    /// The harness's capture crossings, ascending.
-    pub freezes: &'a [f32],
-    pub run_clock: bool,
-}
-
-fn lower_bound(a: &[f32], t: f32) -> usize {
-    a.partition_point(|&x| x < t)
-}
-
-fn index_of_frame(a: &[f32], t: f32) -> Option<usize> {
-    let k = lower_bound(a, t);
-    (k < a.len() && a[k] == t).then_some(k)
-}
-
-impl Timeline<'_> {
-    pub fn is_freeze_crossing(&self, ft: f32) -> bool {
-        self.freezes.iter().any(|&f| (f - ft).abs() < 1e-6)
-    }
-
-    /// (at, seen) of an event leaving BeatLeader's replayer queue at `t`.
-    pub fn delivery(&self, t: f32) -> (f32, f32) {
-        let f = self.times;
-        if f.is_empty() {
-            return (t, t);
-        }
-        let k = lower_bound(f, t);
-        if k >= f.len() || (!self.run_clock && k == 0) {
-            return (t, t);
-        }
-        let seen = f[k];
-        let index = if k + 1 >= f.len() || self.is_freeze_crossing(f[k]) {
-            k
-        } else {
-            k + 1
-        };
-        (f[index], seen)
-    }
-
-    /// Time.timeSinceLevelLoad
-    fn level_elapsed(&self, a: f32, b: f32, ts: f32) -> f32 {
-        let plain = (b - a) / ts;
-        let Some(dts) = self.dts else { return plain };
-        let f = self.times;
-        let (Some(i), Some(j)) = (index_of_frame(f, a), index_of_frame(f, b)) else {
-            return plain;
-        };
-        if j < i || j - i > LEVEL_SCAN_MAX {
-            return plain;
-        }
-        (i + 1..=j)
-            .map(|k| {
-                if dts[k].is_finite() {
-                    dts[k]
-                } else {
-                    (f[k] - f[k - 1]) / ts
-                }
-            })
-            .sum()
-    }
-
-    /// The real seconds a Time.deltaTime integrator saw; at a capture (`freeze`: the crossing
-    /// frame's song time) the FrameDetail deltaTimes through the crossing frame.
-    fn real_elapsed(&self, f0: f32, t: f32, ts: f32, freeze: Option<f32>) -> f32 {
-        let plain = (t - f0) / ts;
-        let (Some(dts), Some(fz)) = (self.dts, freeze) else {
-            return plain;
-        };
-        if (t - fz).abs() >= 1e-3 || f0 >= fz {
-            return plain;
-        }
-        let f = self.times;
-        let Some(end) = index_of_frame(f, fz).filter(|&e| e >= 1 && dts[e].is_finite()) else {
-            return plain;
-        };
-        let excess = dts[end] - (f[end] - f[end - 1]) / ts;
-        let Some(start) = index_of_frame(f, f0) else {
-            return plain + excess;
-        };
-        let mut sum = 0.0;
-        for k in start + 1..=end {
-            if !dts[k].is_finite() {
-                return plain + excess;
-            }
-            sum += dts[k];
-        }
-        sum
-    }
-}
-
-/// The replay loader's rule (old replays carry bombs as ids ending in 9 / 99, or −1).
-pub(crate) fn is_bomb(n: &NoteEvent) -> bool {
-    matches!(n.event_type, NoteEventType::Bomb)
-        || n.note_id == -1
-        || (n.note_id > 0 && n.note_id < 100_000 && (n.note_id % 100 == 99 || n.note_id % 10 == 9))
-}
-
-/// NoteEvent.CutTime (spawnTime − timeDeviation for cuts) as a running maximum: the queue stops at
-/// the first event not reached.
-pub(crate) fn queue_times(notes: &[NoteEvent]) -> Vec<f32> {
-    let mut run = f32::NEG_INFINITY;
-    notes
-        .iter()
-        .map(|n| {
-            let deviation = match (&n.event_type, &n.cut) {
-                (NoteEventType::Good | NoteEventType::Bad, Some(c)) => c.time_deviation,
-                _ => 0.0,
-            };
-            let cut = if n.spawn_time.is_finite() && deviation.is_finite() {
-                n.spawn_time - deviation
-            } else {
-                n.event_time
-            };
-            run = run.max(cut);
-            run
-        })
-        .collect()
-}
-
-/// AnimationCurve.Evaluate (non-weighted Hermite keys, clamped).
-fn eval_curve(keys: &[[f32; 4]], t: f32) -> f32 {
-    if t <= keys[0][0] {
-        return keys[0][1];
-    }
-    let last = keys[keys.len() - 1];
-    if t >= last[0] {
-        return last[1];
-    }
-    let mut i = 1;
-    while keys[i][0] < t {
-        i += 1;
-    }
-    let (k0, k1) = (keys[i - 1], keys[i]);
-    let dt = k1[0] - k0[0];
-    let u = (t - k0[0]) / dt;
-    let (u2, u3) = (u * u, u * u * u);
-    (2.0 * u3 - 3.0 * u2 + 1.0) * k0[1]
-        + (u3 - 2.0 * u2 + u) * k0[3] * dt
-        + (-2.0 * u3 + 3.0 * u2) * k1[1]
-        + (u3 - u2) * k1[2] * dt
 }
 
 /// A key at every color or alpha key time, the gradient's alpha there as a byte, and 1 / (key gap).
@@ -266,6 +117,7 @@ pub struct Shockwaves {
 }
 
 impl Shockwaves {
+    /// Notes spawn one for allIsOK cuts, bombs always (at BeatLeader's zero cut point).
     pub fn new(notes: &[NoteEvent], timeline: &Timeline<'_>, time_scale: f32) -> Shockwaves {
         let ts = time_scale.max(1e-3);
         let queue = queue_times(notes);

@@ -17,7 +17,7 @@ pub fn failed_allocation() -> usize {
     FAILED_ALLOCATION.load(Ordering::Relaxed)
 }
 
-fn noted(p: *mut u8, size: usize) -> *mut u8 {
+fn note_failed_allocation(p: *mut u8, size: usize) -> *mut u8 {
     if p.is_null() {
         FAILED_ALLOCATION.store(size, Ordering::Relaxed);
     }
@@ -48,7 +48,7 @@ unsafe impl GlobalAlloc for GrowingAlloc {
         if memory_size(0) != before {
             grow_ahead(before);
         }
-        noted(p, layout.size())
+        note_failed_allocation(p, layout.size())
     }
 
     unsafe fn alloc_zeroed(&self, layout: Layout) -> *mut u8 {
@@ -57,7 +57,7 @@ unsafe impl GlobalAlloc for GrowingAlloc {
         if memory_size(0) != before {
             grow_ahead(before);
         }
-        noted(p, layout.size())
+        note_failed_allocation(p, layout.size())
     }
 
     unsafe fn realloc(&self, ptr: *mut u8, layout: Layout, new_size: usize) -> *mut u8 {
@@ -66,7 +66,7 @@ unsafe impl GlobalAlloc for GrowingAlloc {
         if memory_size(0) != before {
             grow_ahead(before);
         }
-        noted(p, new_size)
+        note_failed_allocation(p, new_size)
     }
 
     unsafe fn dealloc(&self, ptr: *mut u8, layout: Layout) {

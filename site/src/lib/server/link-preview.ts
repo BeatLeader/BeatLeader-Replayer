@@ -1,5 +1,4 @@
-// A crawler unfurling a shared link gets BeatLeader's preview page for the same query (title, image, card type), as
-// the BeatLeader viewer's links do.
+// A crawler unfurling a link gets BeatLeader's preview page for the same query.
 const PREVIEW_PAGE = "https://api.beatleader.com/preview/prerender/replay";
 
 // Crawler names only: a broader word (Steam, Teams, Line, Discord) is also in some in-app browser's user agent, and
@@ -16,13 +15,11 @@ export const CARD_PATH = "/preview.png";
 export const CARD_WIDTH = 1200;
 export const CARD_HEIGHT = 628;
 
-// BeatLeader's cards of a score and a playlist, and the player's own card (its query, if any, names a map or a live
-// channel): this Worker draws them all.
+// BeatLeader's score and playlist cards and the player's own card: this Worker draws them all.
 const CARD_IMAGE =
   /(<meta (?:property|name)="(?:og:image|twitter:image)" content=")https:\/\/(?:api\.beatleader\.com\/preview\/replay\.png(?=\?scoreId=\d+")|api\.beatleader\.com\/preview\/playlist\.png(?=\?playlist=)|replay\.beatleader\.com\/preview\.png(?=[?"]))/g;
 
-// The preview's links to the player (og:url, twitter:player) name BeatLeader's viewer, and its image is a card:
-// they lead back here instead.
+// The preview's player links (og:url, twitter:player) and card image lead here instead of to BeatLeader's viewer.
 export function retarget(html: string, origin: string): string {
   let card = false;
   const retargeted = html

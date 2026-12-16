@@ -23,6 +23,7 @@ mod account;
 mod app;
 mod applog;
 mod audio;
+mod background;
 mod bytes;
 mod cli;
 mod data;

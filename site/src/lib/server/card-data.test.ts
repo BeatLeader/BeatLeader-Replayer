@@ -87,7 +87,7 @@ const difficulty = (
   status: number,
 ) => ({ difficulty: { difficultyName, modeName, value, njs, stars, status } });
 
-// api.beatleader.com/leaderboards/hash/7ace8eee… (Dec 10 2026), trimmed
+// api.beatleader.com/leaderboards/hash/7ace8eee…, trimmed
 const VIYELLA: LeaderboardsByHash = {
   song: {
     id: "1949e",

@@ -1,6 +1,5 @@
 //! One picture at a time: its GET, its decode, then its waiters.
 
-use std::sync::mpsc::TryRecvError;
 use std::sync::Arc;
 
 use serde_json::json;
@@ -8,6 +7,7 @@ use serde_json::json;
 use super::filters::make_picture;
 use super::{Kind, Picture};
 use crate::app::App;
+use crate::background::Task;
 use crate::net::Cache;
 
 /// Decoded pictures kept: the start page's, the two layers', one more.
@@ -24,9 +24,9 @@ impl App {
             return self.env_poll_fetch();
         }
         if let Some((src, kind)) = self.env_shots.queue.pop_front() {
-            let receiver = self.net.get_aside(&src, Cache::Immutable);
+            let task = self.net.get_aside(&src, Cache::Immutable);
             self.event("envShots", json!({"get": src}));
-            self.env_shots.fetching = Some((src, kind, receiver));
+            self.env_shots.fetching = Some((src, kind, task));
         }
     }
 
@@ -62,19 +62,17 @@ impl App {
     }
 
     fn env_poll_decode(&mut self) {
-        let Some((src, kind, receiver)) = &self.env_shots.decoding else {
+        let Some((src, kind, task)) = &mut self.env_shots.decoding else {
             return;
         };
         let key = (src.clone(), *kind);
-        let result = match receiver.try_recv() {
-            Ok(result) => result,
-            Err(TryRecvError::Empty) => return,
-            Err(TryRecvError::Disconnected) => {
-                self.env_shots.decoding = None;
-                return;
-            }
+        let Some(done) = task.poll() else {
+            return;
         };
         self.env_shots.decoding = None;
+        let Some(result) = done else {
+            return;
+        };
         match result {
             Ok(picture) => {
                 self.event("envShots", json!({"decoded": key.0, "size": picture.image.size, "card": picture.card.as_ref().map(|c| c.size)}));
@@ -91,14 +89,17 @@ impl App {
     }
 
     fn env_poll_fetch(&mut self) {
-        let Some((src, kind, receiver)) = &self.env_shots.fetching else {
+        let Some((src, kind, task)) = &mut self.env_shots.fetching else {
             return;
         };
-        let Ok(reply) = receiver.try_recv() else {
+        let Some(done) = task.poll() else {
             return;
         };
         let (src, kind) = (src.clone(), *kind);
         self.env_shots.fetching = None;
+        let Some(reply) = done else {
+            return;
+        };
         self.log_request(&reply, Some("picture"));
         let bytes = match reply.result {
             Ok(bytes) => bytes,
@@ -126,21 +127,9 @@ impl App {
                     .map(|(name, _)| name.clone())
             })
             .unwrap_or_default();
-        let (sender, receiver) = std::sync::mpsc::channel();
-        let thread_src = src.clone();
-        let _ = std::thread::Builder::new()
-            .name("env picture".into())
-            .spawn(move || {
-                let _ = sender.send(make_picture(
-                    key,
-                    &thread_src,
-                    env,
-                    &bytes,
-                    kind,
-                    width,
-                    height,
-                ));
-            });
-        self.env_shots.decoding = Some((src, kind, receiver));
+        let job_src = src.clone();
+        let task =
+            Task::spawn(move || make_picture(key, &job_src, env, &bytes, kind, width, height));
+        self.env_shots.decoding = Some((src, kind, task));
     }
 }

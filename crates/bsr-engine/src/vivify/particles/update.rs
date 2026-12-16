@@ -23,6 +23,7 @@ impl VivifyRenderer {
         expander.begin();
         for s in self.particle_slots.iter_mut() {
             s.range = (0, 0);
+            s.bounds = None;
         }
         let mesh_ranges = register_meshes(expander, &self.particle_slots, &self.pack);
         let mut recs: Vec<[f32; 4]> = Vec::new();
@@ -56,6 +57,7 @@ impl VivifyRenderer {
             for &k in &mine {
                 let s = &self.particle_slots[k];
                 let sys = &scene.systems[s.system];
+                let mut bounds = None;
                 let range = if s.trail {
                     let Some(&(first, count)) = scene.trail_ranges.get(s.system) else {
                         continue;
@@ -74,6 +76,7 @@ impl VivifyRenderer {
                     let data_at = sys
                         .stream_data
                         .then(|| sys.stride - bsr_particles::scene::EXTRA_VEC4S);
+                    bounds = particle_bounds(&recs, first, count, sys.stride, sys.render.mode == 4);
                     expander.push(
                         &recs,
                         first,
@@ -87,6 +90,7 @@ impl VivifyRenderer {
                     )
                 };
                 self.particle_slots[k].range = range;
+                self.particle_slots[k].bounds = bounds;
             }
             self.particle_cost.0 += t1 - t0;
             self.particle_cost.1 += clock_ms() - t1;
@@ -189,39 +193,54 @@ impl VivifyRenderer {
             let on = s.play_on_awake
                 && inst.active.get(s.node).copied().unwrap_or(false)
                 && local_t >= 0.0;
-            // Vivify syncs only the systems active at the spawn; one under a node the Animator
-            // switches on later plays from that moment
-            let keys = |ci: usize, k: usize| self.clip_keys[ci][k].as_slice();
-            let since = if on {
-                clip::activation(
-                    &inst.nodes,
-                    &inst.animators,
-                    &self.pack.tables,
-                    &keys,
-                    s.node,
-                    local_t as f32,
-                ) as f64
-            } else {
-                0.0
-            };
-            // a synced system runs at the song's rate (ParticleSystemSyncController sets
-            // simulationSpeed), a late-activated one at its own main.simulationSpeed
-            let speed = if since > 0.0 {
-                inst.nodes[s.node]
-                    .particle
-                    .as_ref()
-                    .and_then(|p| p.tag["simulationSpeed"].as_f64())
-                    .unwrap_or(1.0)
-            } else {
-                1.0
-            };
-            let clock = scene
-                .speed_clock(s.node as u32, local_t, since)
-                .unwrap_or((local_t - since) * speed);
+            let (clock, since) = self.particle_clock(scene, ii, s.node, local_t, on);
             scene.set_control_time(s.node as u32, on.then_some(clock));
             scene.set_force_origin(s.node as u32, since);
         }
         mine
+    }
+
+    /// A system's clock at `local_t` song seconds after its prefab's event, and the Animator time
+    /// that activated it (0: active at the spawn).
+    pub(super) fn particle_clock(
+        &self,
+        scene: &bsr_particles::ParticleScene,
+        ii: usize,
+        node: usize,
+        local_t: f64,
+        on: bool,
+    ) -> (f64, f64) {
+        let inst = &self.instances[ii];
+        let lead = inst.lead.unwrap_or(0.0) as f64;
+        let anim_t = local_t + lead;
+        // Vivify syncs only the systems active at the spawn; one under a node the Animator
+        // switches on later plays from that moment
+        let keys = |ci: usize, k: usize| self.clip_keys[ci][k].as_slice();
+        let since = if on {
+            clip::activation(
+                &inst.nodes,
+                &inst.animators,
+                &self.pack.tables,
+                &keys,
+                node,
+                anim_t as f32,
+            ) as f64
+        } else {
+            0.0
+        };
+        let own = inst.nodes[node]
+            .particle
+            .as_ref()
+            .and_then(|p| p.tag["simulationSpeed"].as_f64())
+            .unwrap_or(1.0);
+        // a synced system runs at the song's rate (ParticleSystemSyncController sets
+        // simulationSpeed) after the spawn frame at its own, a late-activated one at its own
+        let clock = match scene.speed_clock(node as u32, anim_t, since) {
+            Some(c) => c,
+            None if since > 0.0 => (anim_t - since) * own,
+            None => local_t + lead * own,
+        };
+        (clock, since)
     }
 
     fn simulate_particles(
@@ -269,6 +288,38 @@ impl VivifyRenderer {
             self.log.push(w);
         }
     }
+}
+
+/// Records: (center, packed colour), then a billboard's (width, height, ..) or a mesh's three
+/// scaled axes.
+fn particle_bounds(
+    recs: &[[f32; 4]],
+    first: u32,
+    count: u32,
+    stride: u32,
+    mesh: bool,
+) -> Option<(Vec3, Vec3)> {
+    let (mut lo, mut hi) = (Vec3::INFINITY, Vec3::NEG_INFINITY);
+    for k in 0..count {
+        let s = (first + k * stride) as usize;
+        let Some(r) = recs.get(s..s + stride as usize) else {
+            break;
+        };
+        let at = |i: usize| r.get(i).map_or(Vec3::ZERO, |v| Vec3::new(v[0], v[1], v[2]));
+        let half = if mesh {
+            0.5 * (at(1).abs() + at(2).abs() + at(3).abs())
+        } else {
+            Vec3::splat(0.5 * r[1][0].abs().max(r[1][1].abs()) * std::f32::consts::SQRT_2)
+        };
+        let c = at(0);
+        if c.is_finite() && half.is_finite() {
+            lo = lo.min(c - half);
+            hi = hi.max(c + half);
+        }
+    }
+    lo.cmple(hi)
+        .all()
+        .then(|| ((lo + hi) * 0.5, (hi - lo) * 0.5))
 }
 
 fn register_meshes(

@@ -1,13 +1,12 @@
-//! [`bsr_ext::FrameInput::target_fps`] where the host can't read the display's refresh rate: the
-//! ReeSabers editor's CalculateTargetFramerate (its WebGL build samples the requestAnimationFrame
-//! cadence), once, with the PC game's clamp (FramerateManager: 60..244; the editor's 240).
+//! FrameInput::target_fps without the display's rate: the editor's CalculateTargetFramerate, once.
 
 const WAIT: f64 = 2.0;
 const FRAMES: usize = 30;
 /// PluginState.TargetFps before a host sets it.
-pub const DEFAULT_TARGET_FPS: i32 = 60;
-pub const MIN_TARGET_FPS: i32 = 60;
-pub const MAX_TARGET_FPS: i32 = 244;
+pub(super) const DEFAULT_TARGET_FPS: i32 = 60;
+/// FramerateManager's clamp (the editor's ends at 240).
+const MIN_TARGET_FPS: i32 = 60;
+const MAX_TARGET_FPS: i32 = 244;
 
 #[derive(Clone, Debug, Default)]
 pub struct TargetFpsProbe {

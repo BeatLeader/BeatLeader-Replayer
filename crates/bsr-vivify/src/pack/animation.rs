@@ -86,6 +86,7 @@ pub enum AnimTarget {
     Particle(String),
     Camera(String),
     RendererEnabled,
+    Light(String),
 }
 
 pub const CAMERA_PROPERTIES: [&str; 4] = [
@@ -93,6 +94,18 @@ pub const CAMERA_PROPERTIES: [&str; 4] = [
     "field of view",
     "near clip plane",
     "far clip plane",
+];
+
+/// Light bindings (colour in gamma, as serialized); "m_Enabled" is the Behaviour's.
+pub const LIGHT_PROPERTIES: [&str; 8] = [
+    "m_Intensity",
+    "m_Color.r",
+    "m_Color.g",
+    "m_Color.b",
+    "m_Color.a",
+    "m_Range",
+    "m_SpotAngle",
+    "m_Enabled",
 ];
 
 /// Unity's streamed clips: piecewise cubics `((a d + b) d + c) d + e` (d = time - the key's time);

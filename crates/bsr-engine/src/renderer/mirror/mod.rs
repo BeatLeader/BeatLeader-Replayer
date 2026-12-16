@@ -1,9 +1,6 @@
-//! MirrorRendererSO.RenderMirror's camera: worldToCameraMatrix × CalculateReflectionMatrix, and
-//! the projection whose near plane is the reflection plane (Camera.CalculateObliqueMatrix), as
-//! the reversed-Z D3D11 target gets it. The C# steps round as Mono runs them (double inside an
-//! expression, float32 at stores); the native steps are UnityPlayer.dll's float32 sequences (the
-//! 1.44 build, read from its disassembly).
+//! MirrorRendererSO.RenderMirror's camera; C# steps round as Mono, native ones as UnityPlayer.dll.
 
+use bsr_game::unity_math::d;
 use glam::{Mat4, Vec3, Vec4};
 
 /// Unity's Matrix4x4 as rows: `m[r][c]` = mRC.
@@ -33,10 +30,10 @@ impl MirrorCamera {
         let plane = plane(pos, normal);
         let reflection = reflection_matrix(plane);
         // Unity's worldToCameraMatrix is ours with the z row negated
-        let w2c = mul(&flip_z(&rows(view)), &reflection);
-        let clip = camera_space_plane(&w2c, pos, normal);
-        let gl = gl_perspective(proj.x_axis.x, proj.y_axis.y, near, far);
-        let z = device_z_row(&calculate_oblique(&gl, clip));
+        let world_to_camera = mul(&flip_z(&rows(view)), &reflection);
+        let clip = camera_space_plane(&world_to_camera, pos, normal);
+        let gl_projection = gl_perspective(proj.x_axis.x, proj.y_axis.y, near, far);
+        let z = device_z_row(&calculate_oblique(&gl_projection, clip));
         // GetGPUProjectionMatrix's z row, the view's z negated
         let mut p = proj;
         p.x_axis.z = z[0];
@@ -44,7 +41,7 @@ impl MirrorCamera {
         p.z_axis.z = -z[2];
         p.w_axis.z = z[3];
         MirrorCamera {
-            view: from_rows(&flip_z(&w2c)),
+            view: from_rows(&flip_z(&world_to_camera)),
             proj: p,
             reflection: from_rows(&reflection),
             plane: Vec4::from_array(plane),
@@ -64,10 +61,6 @@ fn flip_z(m: &Rows) -> Rows {
     let mut o = *m;
     o[2] = o[2].map(|x| -x);
     o
-}
-
-fn d(x: f32) -> f64 {
-    x as f64
 }
 
 /// Vector3.Dot
@@ -260,9 +253,8 @@ fn sign(x: f32) -> f32 {
     ((x > 0.0) as i32 - (x < 0.0) as i32) as f32
 }
 
-/// CameraScripting::CalculateObliqueMatrix (Lengyel): q = inverse(P)·(sgn c.x, sgn c.y, 1, 1),
-/// row 2 = c·(2 / dot(c, q)) − row 3. The camera's matrix has no oblique terms (m20 = m21 = 0),
-/// so it is used as is; a singular inverse is all zeros.
+/// CameraScripting::CalculateObliqueMatrix (Lengyel): row 2 = c·(2 / dot(c, q)) − row 3 with
+/// q = inverse(P)·(sgn c.x, sgn c.y, 1, 1); a singular inverse is all zeros.
 fn calculate_oblique(m: &[f32; 16], c: [f32; 4]) -> [f32; 16] {
     let inv = invert_full(m).unwrap_or([0.0; 16]);
     let (sx, sy) = (sign(c[0]), sign(c[1]));

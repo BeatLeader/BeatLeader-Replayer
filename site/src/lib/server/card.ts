@@ -1,6 +1,4 @@
-// The link preview cards (/preview.png?<a link's query>; link-preview.ts points the crawlers' previews at them):
-// crates/bsr-card draws them from BeatLeader's and BeatSaver's answers and the pictures they ask for, with the fonts of
-// web/assets/fonts/card/. A link whose map, playlist or stream isn't found gets the home card.
+// /preview.png: bsr-card's link preview cards; a link whose map, playlist or stream isn't found gets the home card.
 import { env } from "cloudflare:workers";
 import cardModule from "./pkg-card/bsr_card_web_bg.wasm";
 import {
@@ -33,8 +31,11 @@ const FONTS = "/assets/fonts/card/";
 const ENV_SHOTS = "/assets/env-shots/manifest.json";
 const TIMEOUT_MS = 8000;
 const MAX_IMAGE_BYTES = 16 << 20;
+const MAX_FONT_ROUNDS = 4;
 
-const MAX_AGE: Record<CardQuery["kind"], number> = {
+type Kind = CardQuery["kind"];
+
+const MAX_AGE: Record<Kind, number> = {
   replay: 86400,
   map: 86400,
   playlist: 3600,
@@ -43,9 +44,6 @@ const MAX_AGE: Record<CardQuery["kind"], number> = {
 };
 // a link that got the home card instead: its map, playlist or stream may show up soon
 const FALLBACK_MAX_AGE = 600;
-
-// bsr-card's kinds: replay (a score's API answer); map, playlist, live and home (their cards' fields)
-type Kind = CardQuery["kind"];
 
 interface Needs {
   images: string[];
@@ -73,7 +71,7 @@ async function loadFonts(
   json: string,
   origin: string,
 ): Promise<void> {
-  for (let round = 0; round < 4; round++) {
+  for (let round = 0; round < MAX_FONT_ROUNDS; round++) {
     const { fonts } = JSON.parse(cardNeeds(kind, json)) as Needs;
     if (!fonts.length) return;
     await Promise.all(fonts.map((name) => loadFont(name, origin)));
@@ -97,7 +95,6 @@ async function image(
   }
 }
 
-// The card as a PNG, CARD_WIDTH px wide
 async function render(
   kind: Kind,
   json: string,
@@ -122,7 +119,7 @@ async function render(
 }
 
 // null: not found, or not public; throws when there's no answer
-async function answer(url: string): Promise<string | null> {
+async function fetchText(url: string): Promise<string | null> {
   const response = await fetch(url, {
     signal: AbortSignal.timeout(TIMEOUT_MS),
   });
@@ -131,8 +128,8 @@ async function answer(url: string): Promise<string | null> {
   return response.text();
 }
 
-async function parsed<T>(url: string): Promise<T | null> {
-  const text = await answer(url);
+async function fetchJson<T>(url: string): Promise<T | null> {
+  const text = await fetchText(url);
   return text === null ? null : (JSON.parse(text) as T);
 }
 
@@ -142,18 +139,18 @@ async function mapJson(
   let beatSaver: BeatSaverMap | null = null;
   let hash = query.hash;
   if (!hash) {
-    beatSaver = await parsed<BeatSaverMap>(`${BEATSAVER}id/${query.key}`);
+    beatSaver = await fetchJson<BeatSaverMap>(`${BEATSAVER}id/${query.key}`);
     hash = beatSaver?.versions[0]?.hash.toLowerCase();
     if (!hash) return null;
   }
-  const beatLeader = await parsed<LeaderboardsByHash>(
+  const beatLeader = await fetchJson<LeaderboardsByHash>(
     `${API}leaderboards/hash/${hash}`,
   );
   const known =
     beatLeader &&
     mapCard(mapFromBeatLeader(beatLeader), query.difficulty, query.mode);
   if (known) return JSON.stringify(known);
-  beatSaver ??= await parsed<BeatSaverMap>(`${BEATSAVER}hash/${hash}`);
+  beatSaver ??= await fetchJson<BeatSaverMap>(`${BEATSAVER}hash/${hash}`);
   const facts = beatSaver && mapFromBeatSaver(beatSaver);
   const card = facts && mapCard(facts, query.difficulty, query.mode);
   return card ? JSON.stringify(card) : null;
@@ -162,11 +159,11 @@ async function mapJson(
 async function liveJson(
   query: Extract<CardQuery, { kind: "live" }>,
 ): Promise<string | null> {
-  const snapshot = await parsed<LiveSnapshot>(
+  const snapshot = await fetchJson<LiveSnapshot>(
     `${STREAM}${encodeURIComponent(query.player)}/snapshot`,
   );
   if (!snapshot) return null;
-  const player = await parsed<PlayerAnswer>(
+  const player = await fetchJson<PlayerAnswer>(
     `${API}player/${encodeURIComponent(snapshot.playerId)}?stats=false`,
   );
   return player && JSON.stringify(liveCard(snapshot, player));
@@ -185,9 +182,9 @@ async function cardJson(
 ): Promise<string | null> {
   switch (query.kind) {
     case "replay":
-      return answer(`${API}score/${query.scoreId}`);
+      return fetchText(`${API}score/${query.scoreId}`);
     case "playlist":
-      return answer(`${API}preview/playlist.json${cardSearch(query)}`);
+      return fetchText(`${API}preview/playlist.json${cardSearch(query)}`);
     case "live":
       return liveJson(query);
     case "map":

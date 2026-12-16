@@ -12,7 +12,7 @@ pub struct ExtEvent {
 /// The frame after the first frame at or past `queue` (ReplayBeatmapEventsProcessor ticks before
 /// the song time moves); a freeze's crossing frame defers to the first frozen frame. On a pcref
 /// clock an event before its first frame or in a gap over MAX_STEP is raised at `queue` itself.
-pub fn delivery(timeline: &crate::objects::shockwave::Timeline<'_>, queue: f32) -> (f32, bool) {
+pub fn delivery(timeline: &crate::objects::timeline::Timeline<'_>, queue: f32) -> (f32, bool) {
     let f = timeline.times;
     let k = f.partition_point(|&x| x < queue);
     let unheld = timeline.run_clock
@@ -33,7 +33,7 @@ pub fn delivery(timeline: &crate::objects::shockwave::Timeline<'_>, queue: f32) 
 pub fn note_events(
     level: &bsr_game::Level,
     notes: &[bsr_format::bsor::NoteEvent],
-    timeline: &crate::objects::shockwave::Timeline<'_>,
+    timeline: &crate::objects::timeline::Timeline<'_>,
 ) -> Vec<ExtEvent> {
     use bsr_format::beatmap::ColorType;
     use bsr_format::bsor::NoteEventType;
@@ -117,7 +117,7 @@ pub fn note_events(
     out
 }
 
-pub fn redeliver(events: &mut [ExtEvent], timeline: &crate::objects::shockwave::Timeline<'_>) {
+pub fn redeliver(events: &mut [ExtEvent], timeline: &crate::objects::timeline::Timeline<'_>) {
     for e in events.iter_mut() {
         (e.at, e.after_crossing) = delivery(timeline, e.queue);
     }

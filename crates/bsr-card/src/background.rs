@@ -1,7 +1,4 @@
-//! The card's body: the panel (the cover softened, the saber colours' glows, the overlay and a vertical shade), the
-//! carve's floor shade along the panel's edge, and around them the frame of frosted glass (the cover blurred, the
-//! overlay, the tint, the saber gradient, the difficulty's glow and grain). The blurred covers and the floor shade are
-//! kept at lower resolutions.
+//! The card's body: the panel, the carve's floor shade along its edge, and the frosted-glass frame around them.
 
 use std::sync::OnceLock;
 
@@ -9,14 +6,13 @@ use image::RgbaImage;
 use tiny_skia::{Mask, Pixmap};
 
 use crate::images;
-use crate::layout::{self as l, Colors, Filter, View};
+use crate::layout::{self, Colors, Filter, View};
 use crate::noise::Turbulence;
 use crate::overlay::Overlay;
 use crate::raster::{self, to_byte, Bilinear, Region};
-use crate::score::Rgb;
 
-/// A cover drawn as the page's `.cover` with its CSS filter, at 1/`divisor` of the card's resolution and with a margin.
-/// A cover with transparency keeps its alpha: blurred premultiplied, filtered unpremultiplied, stored premultiplied.
+/// A cover with its filter, at 1/`divisor` of the card's resolution and with a margin. A cover with transparency
+/// keeps its alpha: blurred premultiplied, filtered unpremultiplied, stored premultiplied.
 struct Field {
     width: usize,
     channels: usize,
@@ -31,7 +27,7 @@ impl Field {
         let margin = (3.0 * view.px(filter.blur)).ceil();
         let width = ((view.width as f32 + 2.0 * margin) / scale).ceil() as usize;
         let height = ((view.height as f32 + 2.0 * margin) / scale).ceil() as usize;
-        let area = l::COVER_BOX;
+        let area = layout::COVER_BOX;
         let (image_width, image_height) = (cover.width() as f32, cover.height() as f32);
         let css_per_pixel = (area.width / image_width).max(area.height / image_height);
         let to_image = |device: f32, center: f32, size: f32| {
@@ -39,7 +35,7 @@ impl Field {
         };
         let region = Region {
             x: to_image(-margin, area.center_x(), image_width),
-            y: to_image(-margin, area.top + area.height / 2.0, image_height),
+            y: to_image(-margin, area.center_y(), image_height),
             width: width as f32 * scale / view.scale / css_per_pixel,
             height: height as f32 * scale / view.scale / css_per_pixel,
         };
@@ -99,11 +95,11 @@ impl Field {
         }
     }
 
-    /// Row `y` of the card, interpolated between the field's rows.
     fn row_len(&self) -> usize {
         self.width * self.channels
     }
 
+    /// Row `y` of the card, interpolated between the field's rows.
     fn row(&self, y: usize, out: &mut [f32]) {
         let (low, high, t) = self.rows.pairs[y];
         let len = self.row_len();
@@ -116,9 +112,11 @@ impl Field {
     /// The filtered cover over `under`.
     fn sample(&self, row: &[f32], x: usize, under: [f32; 3]) -> [f32; 3] {
         let (low, high, t) = self.columns.pairs[x];
-        let n = self.channels;
-        let at = |c: usize| row[low * n + c] + (row[high * n + c] - row[low * n + c]) * t;
-        if n == 3 {
+        let channels = self.channels;
+        let at = |c: usize| {
+            row[low * channels + c] + (row[high * channels + c] - row[low * channels + c]) * t
+        };
+        if channels == 3 {
             return std::array::from_fn(at);
         }
         let keep = 1.0 - at(3);
@@ -126,8 +124,7 @@ impl Field {
     }
 }
 
-/// The carve's floor (the page's #carve filter): the frame's ring grown by FLOOR_DEPTH and blurred, minus the ring
-/// blurred by WALL_WIDTH, at half the card's resolution. 0 to 255, before FLOOR_SHADE.
+/// The carve's floor at half the card's resolution, 0 to 255 before FLOOR_SHADE.
 struct Floor {
     width: usize,
     data: Vec<u8>,
@@ -154,14 +151,14 @@ impl Floor {
             }
         }
         let mut near = ring.clone();
-        raster::blur(&mut near, half_width, 1, view.px(l::WALL_WIDTH) / 2.0);
+        raster::blur(&mut near, half_width, 1, view.px(layout::WALL_WIDTH) / 2.0);
         let mut far = ring;
         raster::dilate(
             &mut far,
             half_width,
-            (view.px(l::FLOOR_DEPTH) / 2.0).round() as usize,
+            (view.px(layout::FLOOR_DEPTH) / 2.0).round() as usize,
         );
-        raster::blur(&mut far, half_width, 1, view.px(l::FLOOR_BLUR) / 2.0);
+        raster::blur(&mut far, half_width, 1, view.px(layout::FLOOR_BLUR) / 2.0);
         for (far, near) in far.iter_mut().zip(near) {
             *far = far.saturating_sub(near);
         }
@@ -187,21 +184,12 @@ impl Floor {
     }
 }
 
-fn unit(color: Rgb) -> [f32; 3] {
-    [color.0, color.1, color.2].map(|c| f32::from(c) / 255.0)
-}
-
-fn unit_bytes(color: [u8; 3]) -> [f32; 3] {
-    color.map(|c| f32::from(c) / 255.0)
-}
-
 fn over(color: &mut [f32; 3], top: [f32; 3], alpha: f32) {
     for (c, top) in color.iter_mut().zip(top) {
         *c += (top - *c) * alpha;
     }
 }
 
-/// sRGB-encoded linear values, as Chrome converts the grain filter's linearRGB result.
 fn srgb_encode(linear: f32) -> f32 {
     const STEPS: usize = 4096;
     static TABLE: OnceLock<Vec<f32>> = OnceLock::new();
@@ -268,7 +256,7 @@ impl Glow {
 
 /// The panel's vertical shade's alpha at `t` of the card's height.
 fn shade_alpha(t: f32) -> f32 {
-    let stops = l::SHADE_STOPS;
+    let stops = layout::SHADE_STOPS;
     for pair in stops.windows(2) {
         let ((t0, a0), (t1, a1)) = (pair[0], pair[1]);
         if t <= t1 {
@@ -278,7 +266,7 @@ fn shade_alpha(t: f32) -> f32 {
     stops[stops.len() - 1].1
 }
 
-pub fn draw(
+pub(crate) fn draw(
     canvas: &mut Pixmap,
     view: &View,
     cover: Option<&RgbaImage>,
@@ -286,67 +274,67 @@ pub fn draw(
     panel: &Mask,
     overlay: Option<&Overlay>,
 ) {
-    let panel_field = cover.map(|cover| Field::new(cover, view, &l::PANEL_FILTER, 2));
-    let frame_field = cover.map(|cover| Field::new(cover, view, &l::FRAME_FILTER, 4));
+    let panel_field = cover.map(|cover| Field::new(cover, view, &layout::PANEL_FILTER, 2));
+    let frame_field = cover.map(|cover| Field::new(cover, view, &layout::FRAME_FILTER, 4));
     let floor = Floor::new(view, panel);
     let grain = Turbulence::new(
-        l::GRAIN_FREQUENCY,
-        l::GRAIN_OCTAVES,
-        [view.px(l::WIDTH), view.px(l::HEIGHT)],
+        layout::GRAIN_FREQUENCY,
+        layout::GRAIN_OCTAVES,
+        [view.px(layout::WIDTH), view.px(layout::HEIGHT)],
         view.scale,
     );
-    let (left, right) = (unit(colors.sabers.0), unit(colors.sabers.1));
-    let background = unit_bytes(l::BACKGROUND);
-    let (tint, shade_color) = (unit_bytes(l::TINT), unit_bytes(l::SHADE_COLOR));
+    let (left, right) = (colors.sabers.0.to_unit(), colors.sabers.1.to_unit());
+    let background = layout::BACKGROUND.to_unit();
+    let (tint, shade_color) = (layout::TINT.to_unit(), layout::SHADE_COLOR.to_unit());
     let px = |css: f32| view.px(css);
 
-    let [from, to] = l::LOGO_GRADIENT;
+    let [from, to] = layout::LOGO_GRADIENT;
     let logo_ramp = Ramp::new(
         (px(from.0), px(from.1)),
         (px(to.0 - from.0), px(to.1 - from.1)),
     );
     let radii = (
-        1.0 / px(l::GLOW_RADII.0 * l::WIDTH),
-        1.0 / px(l::GLOW_RADII.1 * l::HEIGHT),
+        1.0 / px(layout::GLOW_RADII.0 * layout::WIDTH),
+        1.0 / px(layout::GLOW_RADII.1 * layout::HEIGHT),
     );
-    // CSS backgrounds: the first listed on top
+    // the first glow on top
     let glows = [
         Glow {
-            center: (px(l::WIDTH), 0.0),
+            center: (px(layout::WIDTH), 0.0),
             inverse_radii: radii,
-            end: l::GLOW_END,
+            end: layout::GLOW_END,
             color: right,
-            alpha: l::GLOW * l::GLOW_RIGHT,
+            alpha: layout::GLOW * layout::GLOW_RIGHT,
         },
         Glow {
-            center: (0.0, px(l::HEIGHT)),
+            center: (0.0, px(layout::HEIGHT)),
             inverse_radii: radii,
-            end: l::GLOW_END,
+            end: layout::GLOW_END,
             color: left,
-            alpha: l::GLOW,
+            alpha: layout::GLOW,
         },
     ];
-    let diff_glow = colors.diff.map(|color| Glow {
-        center: (px(l::WIDTH), 0.0),
+    let difficulty_glow = colors.difficulty.map(|color| Glow {
+        center: (px(layout::WIDTH), 0.0),
         inverse_radii: (
-            1.0 / px(l::DIFF_GLOW_RADII * l::WIDTH),
-            1.0 / px(l::DIFF_GLOW_RADII * l::HEIGHT),
+            1.0 / px(layout::DIFFICULTY_GLOW_RADII * layout::WIDTH),
+            1.0 / px(layout::DIFFICULTY_GLOW_RADII * layout::HEIGHT),
         ),
         end: 1.0,
-        color: unit(color),
-        alpha: l::DIFF_GLOW,
+        color: color.to_unit(),
+        alpha: layout::DIFFICULTY_GLOW,
     });
-    // CSS linear-gradient(angle): along (sin, -cos), its length the box's extent in that direction
+    // along (sin, -cos), its length the box's extent in that direction
     let (sin, cos) = colors.saber_angle_deg.to_radians().sin_cos();
-    let length = px(l::WIDTH * sin.abs() + l::HEIGHT * cos.abs());
+    let length = px(layout::WIDTH * sin.abs() + layout::HEIGHT * cos.abs());
     let saber_ramp = Ramp::new(
         (
-            px(l::WIDTH / 2.0) - sin * length / 2.0,
-            px(l::HEIGHT / 2.0) + cos * length / 2.0,
+            px(layout::WIDTH / 2.0) - sin * length / 2.0,
+            px(layout::HEIGHT / 2.0) + cos * length / 2.0,
         ),
         (sin * length, -cos * length),
     );
-    let (clear_from, clear_to) = l::SABER_CLEAR;
+    let (clear_from, clear_to) = layout::SABER_CLEAR;
 
     let (width, height) = (view.width as usize, view.height as usize);
     let mut panel_row = vec![0.0; panel_field.as_ref().map_or(0, Field::row_len)];
@@ -366,7 +354,7 @@ pub fn draw(
             field.row(y, &mut frame_row);
         }
         floor.row(y, &mut floor_row);
-        let shade = shade_alpha(yc / px(l::HEIGHT));
+        let shade = shade_alpha(yc / px(layout::HEIGHT));
         let out = &mut pixels[y * width * 4..(y + 1) * width * 4];
         for x in 0..width {
             let xc = x as f32 + 0.5;
@@ -392,7 +380,7 @@ pub fn draw(
                 over(&mut color, logo_color, logo_panel * logo_coverage);
             }
             over(&mut color, shade_color, shade);
-            let floor_alpha = l::FLOOR_SHADE * floor.sample(&floor_row, x) * (1.0 - ring);
+            let floor_alpha = layout::FLOOR_SHADE * floor.sample(&floor_row, x) * (1.0 - ring);
             color = color.map(|c| c * (1.0 - floor_alpha));
 
             if ring > 0.0 {
@@ -402,23 +390,27 @@ pub fn draw(
                 if logo_coverage > 0.0 {
                     over(&mut glass, logo_color, logo_frame * logo_coverage);
                 }
-                over(&mut glass, tint, l::FROST);
+                over(&mut glass, tint, layout::FROST);
                 let t = saber_ramp.at(xc, yc);
                 if t < clear_from {
-                    over(&mut glass, left, l::SABER * (1.0 - t.max(0.0) / clear_from));
+                    over(
+                        &mut glass,
+                        left,
+                        layout::SABER * (1.0 - t.max(0.0) / clear_from),
+                    );
                 } else if t > clear_to {
                     over(
                         &mut glass,
                         right,
-                        l::SABER * ((t.min(1.0) - clear_to) / (1.0 - clear_to)),
+                        layout::SABER * ((t.min(1.0) - clear_to) / (1.0 - clear_to)),
                     );
                 }
-                if let Some(glow) = &diff_glow {
+                if let Some(glow) = &difficulty_glow {
                     glow.apply(&mut glass, xc, yc);
                 }
                 let [r, g, b, a] = grain.at(x, y);
                 let grey = srgb_encode(0.213 * r + 0.715 * g + 0.072 * b);
-                let amount = l::GRAIN * a;
+                let amount = layout::GRAIN * a;
                 for c in &mut glass {
                     let overlay = if *c <= 0.5 {
                         2.0 * *c * grey

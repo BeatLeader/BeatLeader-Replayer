@@ -297,6 +297,7 @@ impl VivifyRenderer {
             lighting.shadow[0] = bias.get(k).copied().unwrap_or([0.0; 4]);
             let fv = FrameValues::new(inp);
             for &di in sel {
+                self.light_object(di, &mut lighting);
                 let d = &self.draws[di];
                 let inst = &self.instances[d.instance];
                 let object = match (d.particle, d.skin) {

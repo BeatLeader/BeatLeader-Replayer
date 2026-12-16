@@ -167,8 +167,10 @@ impl VivifyRenderer {
         let Some(read) = o.sizing.as_ref() else {
             return true;
         };
-        let Some(words) = read.poll() else {
-            return false;
+        let words = match read.poll() {
+            ReadState::Pending => return false,
+            ReadState::Done(words) => Some(words),
+            ReadState::Failed => None,
         };
         o.sizing = None;
         let material = self.pack.tables.materials[self.draws[di].material]
@@ -212,12 +214,12 @@ impl VivifyRenderer {
                     None => c.state = 0,
                 },
                 2 => {
-                    let result = c.read.as_ref().map_or(Some(None), |r| r.poll());
-                    if let Some(words) = result {
-                        if let Some(w) = words {
+                    let result = c.read.as_ref().map_or(ReadState::Failed, Readback::poll);
+                    if !matches!(result, ReadState::Pending) {
+                        if let ReadState::Done(w) = result {
                             grow = c.draws.iter().zip(&w).map(|(&di, &n)| (di, n)).collect();
                         }
-                        c.staging = c.read.take().map(|r| r.buf);
+                        c.staging = c.read.take().map(|r| r.buffer);
                         c.state = 0;
                     }
                 }

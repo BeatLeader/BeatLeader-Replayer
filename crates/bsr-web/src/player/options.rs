@@ -54,8 +54,12 @@ impl Player {
         game_trail: bool,
         cut_sparks: bool,
     ) {
-        self.core
-            .set_switches(debris, saber_width, game_trail, cut_sparks)
+        self.core.set_switches(bsr_player::Switches {
+            debris,
+            saber_width,
+            game_trail,
+            cut_sparks,
+        })
     }
 
     /// `paints`: per category (miss, bad cut, 115) its outline, arrow / dot and tint paint as [stop count (0 = off),

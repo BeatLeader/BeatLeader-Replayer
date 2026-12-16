@@ -1,64 +1,76 @@
+const PENDING: u32 = 0;
+const DONE: u32 = 1;
+#[cfg(not(target_arch = "wasm32"))]
+const FAILED: u32 = 2;
+
+pub(crate) enum ReadState {
+    Pending,
+    Failed,
+    Done(Vec<u32>),
+}
+
 /// wgpu's web map_async callback never came back in the page: the browser maps through a page
 /// script.
 pub(crate) struct Readback {
-    pub(crate) buf: wgpu::Buffer,
+    pub(crate) buffer: wgpu::Buffer,
     #[cfg(not(target_arch = "wasm32"))]
     done: std::sync::Arc<std::sync::atomic::AtomicU32>,
 }
 
 impl Readback {
-    pub(crate) fn start(buf: wgpu::Buffer) -> Readback {
+    pub(crate) fn start(buffer: wgpu::Buffer) -> Readback {
         #[cfg(not(target_arch = "wasm32"))]
         {
-            let done = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(0));
+            let done = std::sync::Arc::new(std::sync::atomic::AtomicU32::new(PENDING));
             let flag = done.clone();
-            buf.slice(..).map_async(wgpu::MapMode::Read, move |r| {
+            buffer.slice(..).map_async(wgpu::MapMode::Read, move |r| {
                 flag.store(
-                    if r.is_ok() { 1 } else { 2 },
+                    if r.is_ok() { DONE } else { FAILED },
                     std::sync::atomic::Ordering::Release,
                 )
             });
-            Readback { buf, done }
+            Readback { buffer, done }
         }
         #[cfg(target_arch = "wasm32")]
         {
-            if let Some(b) = buf.as_webgpu() {
+            if let Some(b) = buffer.as_webgpu() {
                 web_read::bsr_read_start(b.as_ref());
             }
-            Readback { buf }
+            Readback { buffer }
         }
     }
 
-    /// None: still on its way; Some(None): failed; Some(Some(words)).
-    pub(crate) fn poll(&self) -> Option<Option<Vec<u32>>> {
+    pub(crate) fn poll(&self) -> ReadState {
         #[cfg(not(target_arch = "wasm32"))]
         {
             match self.done.load(std::sync::atomic::Ordering::Acquire) {
-                0 => None,
-                1 => {
+                PENDING => ReadState::Pending,
+                DONE => {
                     let words = self
-                        .buf
+                        .buffer
                         .slice(..)
                         .get_mapped_range()
                         .ok()
                         .map(|v| bytemuck::cast_slice::<u8, u32>(&v).to_vec());
-                    self.buf.unmap();
-                    Some(words)
+                    self.buffer.unmap();
+                    words.map_or(ReadState::Failed, ReadState::Done)
                 }
-                _ => Some(None),
+                _ => ReadState::Failed,
             }
         }
         #[cfg(target_arch = "wasm32")]
         {
-            let b = self.buf.as_webgpu()?;
+            let Some(b) = self.buffer.as_webgpu() else {
+                return ReadState::Pending;
+            };
             match web_read::bsr_read_state(b.as_ref()) {
-                0 => None,
-                1 => Some(Some(
-                    (0..(self.buf.size() / 4) as u32)
+                PENDING => ReadState::Pending,
+                DONE => ReadState::Done(
+                    (0..(self.buffer.size() / 4) as u32)
                         .map(|i| web_read::bsr_read_word(b.as_ref(), i))
                         .collect(),
-                )),
-                _ => Some(None),
+                ),
+                _ => ReadState::Failed,
             }
         }
     }

@@ -187,3 +187,18 @@ fn prefixed_archive_falls_back_to_directory() {
     assert!(s.is_buffering());
     assert_eq!(s.finish().unwrap(), whole);
 }
+
+#[test]
+fn stored_zip_reads_back() {
+    let zip = stored_zip([
+        ("preset.json", &b"{}"[..]),
+        ("geometry/a.glb", &[1u8, 2, 3][..]),
+    ]);
+    let entries = read_zip(&zip).unwrap();
+    assert_eq!(entries.len(), 2);
+    assert!(entries.iter().all(|e| e.crc_ok));
+    assert_eq!(
+        (entries[1].name.as_str(), entries[1].data.as_slice()),
+        ("geometry/a.glb", &[1u8, 2, 3][..])
+    );
+}

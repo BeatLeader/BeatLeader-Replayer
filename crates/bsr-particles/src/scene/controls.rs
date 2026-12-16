@@ -171,6 +171,18 @@ impl ParticleScene {
         }
     }
 
+    /// An Animator driving EmissionModule.rateOverTime to other values than its own: `rates[i]` at
+    /// `i * step`, in the system's own time.
+    pub fn set_rate_profile_local(&mut self, node: u32, step: f64, rates: &[f64]) {
+        for i in self.systems_by_node.get(&node).cloned().unwrap_or_default() {
+            let prewarm = self.systems[i].sim.prewarm_span;
+            self.systems[i].sim.set_rate_profile(prewarm, step, rates);
+        }
+        for i in 0..self.systems.len() {
+            self.systems[i].capacity = self.capacity_of(i).clamp(1, super::MAX_CAPACITY);
+        }
+    }
+
     /// An Animator-driven main.simulationSpeed: `speeds[i]` at `i * step`.
     pub fn set_speed_profile(&mut self, node: u32, step: f64, speeds: &[f64]) {
         let mut prefix = Vec::with_capacity(speeds.len());

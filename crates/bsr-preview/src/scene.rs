@@ -10,10 +10,9 @@ const HAND_POSITION: Vec3 = Vec3::new(0.25, 1.1, 0.35);
 const HAND_YAW: f32 = 48.94;
 const HAND_PITCH: f32 = 17.85;
 const HEADSET_YAW: f32 = 145.0;
-/// ReeSabers' editor swing (SaberPreviewController, the web editor's SwingPreviewDriver): the saber
-/// 0.2 m out from a pivot that turns about x on a sine; each pass through level counts as a perfect
-/// cut. The editor's is 230 degrees end to end, the portal's 120.
+/// SaberPreviewController's swing: the saber 0.2 m out from a pivot turning about x on a sine.
 const SWING_ARM: f32 = 0.2;
+const SABER_LENGTH: f32 = 1.0;
 const SWING_AMPLITUDE: f64 = 60.0;
 /// The right hand's pivot, at the wrist.
 const SWING_PIVOT: Vec3 = Vec3::new(0.25, 1.3, 0.1);
@@ -145,14 +144,12 @@ pub struct Swing {
 }
 
 impl Swing {
+    pub const AMPLITUDE: f32 = SWING_AMPLITUDE.to_radians() as f32;
+
     /// About x: blade up at `zero`, down half a period later, held still through `hold`.
     pub fn angle(&self, k: u32) -> f32 {
         let phase = (k.max(self.hold) as f64 - self.zero as f64) / self.period as f64;
         (-SWING_AMPLITUDE.to_radians() * (std::f64::consts::TAU * phase).cos()) as f32
-    }
-
-    pub fn amplitude(&self) -> f32 {
-        SWING_AMPLITUDE.to_radians() as f32
     }
 }
 
@@ -213,7 +210,7 @@ impl Scene {
         let side = if self.hand == 0 { -1.0 } else { 1.0 };
         let swing = Swing {
             pivot: SWING_PIVOT * Vec3::new(side, 1.0, 1.0),
-            reach: SWING_ARM + 1.0,
+            reach: SWING_ARM + SABER_LENGTH,
             period,
             zero,
             hold,

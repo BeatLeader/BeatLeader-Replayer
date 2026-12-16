@@ -47,7 +47,7 @@ pub struct LiveSocket {
     url: String,
     pub player_id: String,
     stream: bool,
-    random: Box<dyn FnMut() -> f64 + Send>,
+    random: Box<dyn FnMut() -> f64>,
     pub mirror: RecordingMirror,
     pub clock: ClockOffset,
     budget: CommandBudget,
@@ -95,7 +95,7 @@ impl LiveSocket {
         player_id: &str,
         stream: bool,
         now: f64,
-        random: Box<dyn FnMut() -> f64 + Send>,
+        random: Box<dyn FnMut() -> f64>,
     ) -> LiveSocket {
         LiveSocket {
             url: url.to_owned(),

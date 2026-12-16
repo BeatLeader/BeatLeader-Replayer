@@ -17,6 +17,8 @@ pub(super) struct ParticleSlot {
     pub(super) range: (u32, u32),
     /// the TrailModule trails, drawn with the renderer's second material
     pub(super) trail: bool,
+    /// the live particles' world box (center, extent), padded by half their size
+    pub(super) bounds: Option<(Vec3, Vec3)>,
 }
 
 pub(super) fn particle_renderer_enabled(n: &bsr_vivify::pack::Node) -> bool {
@@ -94,6 +96,17 @@ fn collider_shape(
             radius: c.radius as f64,
         }),
         136 => Err("CapsuleCollider not modelled"),
+        154 => {
+            let f = c
+                .heightfield
+                .as_ref()
+                .ok_or("a TerrainCollider without terrain data")?;
+            Ok(Geom::Heights {
+                resolution: f.resolution as usize,
+                spacing: [f.spacing[0] as f64, f.spacing[1] as f64],
+                heights: pack.floats(f.heights).iter().map(|&h| h as f64).collect(),
+            })
+        }
         _ => Err("an unknown collider class"),
     }
 }
@@ -108,6 +121,7 @@ impl VivifyRenderer {
         let key = match (&c.mesh, c.class) {
             (Some(ColliderMesh::Data { positions, .. }), 64) => (64, positions.offset),
             (Some(ColliderMesh::Builtin(b)), 64) => (-64, *b as u64),
+            (_, 154) => (154, c.heightfield.as_ref().map_or(0, |f| f.heights.offset)),
             _ => (
                 c.class as i64,
                 c.center
@@ -220,6 +234,7 @@ impl VivifyRenderer {
                     mesh: if trail { None } else { mesh.clone() },
                     range: (0, 0),
                     trail,
+                    bounds: None,
                 });
                 self.push_particle_draws(device, instance, ni, slot, trail, mats);
             }
@@ -239,45 +254,48 @@ impl VivifyRenderer {
         for mat in mats {
             let m = &self.pack.tables.materials[mat];
             for (pi, pass) in m.passes.clone().into_iter().enumerate() {
-                if self.programs.get(pass.program).is_none_or(|p| p.is_none()) {
-                    continue;
+                let vl = !pass.variants.is_empty() && self.vertex_light_reachable();
+                for (program, variant) in self.pass_programs(mat, &pass, vl) {
+                    if self.programs.get(program).is_none_or(|p| p.is_none()) {
+                        continue;
+                    }
+                    // a geometry program on a particle system draws nothing
+                    if self.pack.tables.programs[program]
+                        .reflection
+                        .geometry
+                        .is_some()
+                    {
+                        continue;
+                    }
+                    let (blocks, group) = self.make_draw(device, program, mat, None);
+                    let queue = self.pack.tables.materials[mat].queue;
+                    let sk = state_key(&pass.state);
+                    let screen = self.uses_screen(program);
+                    self.draws.push(Draw {
+                        instance,
+                        node: ni,
+                        renderer: usize::MAX,
+                        mesh: 0,
+                        submesh: 0,
+                        slot: trail as usize,
+                        material: mat,
+                        program,
+                        state: pass.state.clone(),
+                        state_key: sk,
+                        queue,
+                        blocks,
+                        group,
+                        particle: Some(slot),
+                        pipe: None,
+                        pass: pi,
+                        screen,
+                        skin: None,
+                        caster: false,
+                        variant,
+                        probe: None,
+                        mirror: false,
+                    });
                 }
-                // a geometry program on a particle system draws nothing
-                if self.pack.tables.programs[pass.program]
-                    .reflection
-                    .geometry
-                    .is_some()
-                {
-                    continue;
-                }
-                let (blocks, group) = self.make_draw(device, pass.program, mat, None);
-                let queue = self.pack.tables.materials[mat].queue;
-                let sk = state_key(&pass.state);
-                let screen = self.uses_screen(pass.program);
-                self.draws.push(Draw {
-                    instance,
-                    node: ni,
-                    renderer: usize::MAX,
-                    mesh: 0,
-                    submesh: 0,
-                    slot: trail as usize,
-                    material: mat,
-                    program: pass.program,
-                    state: pass.state,
-                    state_key: sk,
-                    queue,
-                    blocks,
-                    group,
-                    particle: Some(slot),
-                    pipe: None,
-                    pass: pi,
-                    screen,
-                    skin: None,
-                    caster: false,
-                    variant: None,
-                    probe: None,
-                    mirror: false,
-                });
             }
         }
     }
@@ -304,8 +322,7 @@ impl VivifyRenderer {
             let Some(mut scene) = self.instances[ii].particles.take() else {
                 continue;
             };
-            let inst = &self.instances[ii];
-            let local_t = (t - inst.start) as f64;
+            let local_t = (t - self.instances[ii].start) as f64;
             let mut seen = Vec::new();
             for s in self.particle_slots.iter().filter(|s| s.instance == ii) {
                 if seen.contains(&s.system) {
@@ -321,27 +338,7 @@ impl VivifyRenderer {
                     continue;
                 };
                 used[d] = true;
-                let keys = |ci: usize, k: usize| self.clip_keys[ci][k].as_slice();
-                let since = clip::activation(
-                    &inst.nodes,
-                    &inst.animators,
-                    &self.pack.tables,
-                    &keys,
-                    s.node,
-                    local_t as f32,
-                ) as f64;
-                let speed = if since > 0.0 {
-                    inst.nodes[s.node]
-                        .particle
-                        .as_ref()
-                        .and_then(|p| p.tag["simulationSpeed"].as_f64())
-                        .unwrap_or(1.0)
-                } else {
-                    1.0
-                };
-                let clock = scene
-                    .speed_clock(s.node as u32, local_t, since)
-                    .unwrap_or((local_t - since) * speed);
+                let (clock, _) = self.particle_clock(&scene, ii, s.node, local_t, true);
                 log.push(format!(
                     "instance {ii} clock {clock:.4} {}",
                     scene.anchor_dump(s.system, Some((dumps[d].1, clock, &dumps[d].2)))

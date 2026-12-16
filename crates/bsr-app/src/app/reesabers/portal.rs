@@ -9,13 +9,10 @@ use serde_json::Value;
 
 use super::view::{files_of, text_of, CardView};
 use super::{PlayerState, Scope};
+use crate::app::shell_json::shell_json;
 use crate::app::{image_host_allowed, App};
 use crate::net::uri::encode_component;
 use crate::net::{Cache, Reply, Target};
-
-fn to_json(v: &Value) -> Json {
-    bsr_shell_core::json::parse(&v.to_string()).unwrap_or(Json::Null)
-}
 
 /// The answer's HTTP status (a reply from the memory cache: an earlier 200's) and its text.
 fn answer_of(reply: &Reply) -> (Option<u16>, String) {
@@ -217,7 +214,7 @@ impl App {
         match &reply.result {
             Ok(bytes) => match serde_json::from_slice::<Value>(bytes)
                 .ok()
-                .map(|v| to_json(&v))
+                .map(|v| shell_json(&v))
                 .filter(|j| rs::normalize_record(j).is_some())
             {
                 Some(record) => self.reesabers_remember(&record, None),

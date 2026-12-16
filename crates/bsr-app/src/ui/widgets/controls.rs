@@ -281,23 +281,48 @@ pub(in crate::ui) fn segmented_wrap(
     size: f32,
     max_w: f32,
 ) -> (Rect, Option<usize>) {
-    let (rect, clicked, _) = segmented_off(ui, pos, id, labels, chosen, accent, size, max_w, &[]);
-    (rect, clicked)
+    let segmented = segmented_off(
+        ui,
+        pos,
+        id,
+        Segments {
+            labels,
+            chosen,
+            accent,
+            size,
+            max_w,
+            off: &[],
+        },
+    );
+    (segmented.rect, segmented.clicked)
 }
 
-/// `off[i]`: why label i can't be picked (its hover text). The bool: the pointer is on such a label.
-#[allow(clippy::too_many_arguments)]
-pub(in crate::ui) fn segmented_off(
-    ui: &Ui,
-    pos: Pos2,
-    id: Id,
-    labels: &[&str],
-    chosen: usize,
-    accent: bool,
-    size: f32,
-    max_w: f32,
-    off: &[Option<&str>],
-) -> (Rect, Option<usize>, bool) {
+pub(in crate::ui) struct Segments<'a> {
+    pub labels: &'a [&'a str],
+    pub chosen: usize,
+    pub accent: bool,
+    pub size: f32,
+    pub max_w: f32,
+    /// `off[i]`: why label i can't be picked (its hover text).
+    pub off: &'a [Option<&'a str>],
+}
+
+pub(in crate::ui) struct Segmented {
+    pub rect: Rect,
+    pub clicked: Option<usize>,
+    /// The pointer is on a label that can't be picked.
+    pub on_off: bool,
+}
+
+pub(in crate::ui) fn segmented_off(ui: &Ui, pos: Pos2, id: Id, segments: Segments) -> Segmented {
+    let Segments {
+        labels,
+        chosen,
+        accent,
+        size,
+        max_w,
+        off,
+    } = segments;
     let f = font(size, Weight::Semibold);
     let pad = if size < 13.0 {
         vec2(12.0, 4.0)
@@ -381,7 +406,11 @@ pub(in crate::ui) fn segmented_off(
             clicked = Some(i);
         }
     }
-    (total, clicked, on_off)
+    Segmented {
+        rect: total,
+        clicked,
+        on_off,
+    }
 }
 
 pub(in crate::ui) fn activated(r: &Response) -> bool {

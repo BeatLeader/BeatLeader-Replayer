@@ -1,6 +1,6 @@
 use super::frames::{calls_ready, history_times, index_views};
 use super::*;
-use crate::objects::shockwave::Timeline;
+use crate::objects::timeline::Timeline;
 
 #[test]
 fn deliveries_follow_the_replayer() {
@@ -108,7 +108,7 @@ fn preferences_read_reesabers_json() {
             "VanillaBurnMarksMode": 3, "VanillaBurnMarksVisibility": {"mode": 1, "layerOverride": 7}}"#,
     )
     .unwrap();
-    let p = preferences(&doc);
+    let p = reesabers_json_preferences(&doc);
     let s = |bit| p.effects[ext::vanilla_effect::index(bit)];
     use ext::vanilla_effect::*;
     use ext::vanilla_mode::*;
@@ -137,7 +137,7 @@ fn preferences_read_reesabers_json() {
         }
     );
     assert_eq!(
-        preferences(&serde_json::Value::Null),
+        reesabers_json_preferences(&serde_json::Value::Null),
         ext::Preferences::default()
     );
 }
@@ -152,7 +152,7 @@ fn preferences_read_beatleaders_setup() {
             "saberClash": null, "burnMarks": {"mode": 1}}}"#,
     )
     .unwrap();
-    let p = setup_preferences(&doc);
+    let p = bl_setup_preferences(&doc);
     let s = |bit| p.effects[ext::vanilla_effect::index(bit)];
     use ext::vanilla_effect::*;
     use ext::vanilla_mode::*;
@@ -181,7 +181,7 @@ fn preferences_read_beatleaders_setup() {
         serde_json::json!({}),
         serde_json::json!({"effects": null}),
     ] {
-        assert_eq!(setup_preferences(&doc), ext::Preferences::default());
+        assert_eq!(bl_setup_preferences(&doc), ext::Preferences::default());
     }
 }
 
@@ -220,7 +220,7 @@ fn history_spaces_a_skip_as_one_frame() {
         );
         assert!(now - got[7] < 8.5 * 0.011, "{now}: {got:?}");
     }
-    // the frame after the skip: its previous frames a frame step apart, as the frames before the skip
+    // the frame after the skip: its previous frames a frame step apart, as before the skip
     let got = history_times(&times, 350.326);
     for (k, t) in got.iter().enumerate() {
         assert!(

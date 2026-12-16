@@ -1,6 +1,6 @@
 use std::sync::{Arc, Mutex};
 
-/// A decoded RGBA frame (times in s). Dropped, its buffer goes back to its decoder's pool.
+/// A decoded RGBA frame (times in s).
 pub(crate) struct Frame {
     pub(crate) ts: f64,
     pub(crate) dur: f64,
@@ -10,10 +10,11 @@ pub(crate) struct Frame {
     pub(crate) pool: Option<Pool>,
 }
 
-impl Drop for Frame {
-    fn drop(&mut self) {
-        if let Some(pool) = self.pool.take() {
-            pool.give(std::mem::take(&mut self.rgba));
+impl Frame {
+    /// Its buffer back to its decoder's pool, once shown or passed over.
+    pub(crate) fn recycle(self) {
+        if let Some(pool) = self.pool {
+            pool.give(self.rgba);
         }
     }
 }

@@ -1,18 +1,19 @@
 use bsr_shell_core::json::{object, Json, Object};
 
 use crate::link::PresetEntry;
+use crate::preferences::Preferences;
 use crate::tables::{
-    category_of_root, list_index, list_of, SetupList, CATEGORIES, EFFECTS, EFFECT_COUNT, LISTS,
-    LIST_COUNT, MAX_GROUPS, NOTES_COLOR, TWEAKS, TWEAK_MAX,
+    category_of_root, list_index, list_of, SetupList, CATEGORIES, LISTS, LIST_COUNT, MAX_GROUPS,
+    NOTES_COLOR, TWEAKS, TWEAK_MAX,
 };
 use crate::values::{
-    bool_or, clamped, enum_value, field, group_id_of, id_of, is_integer, is_local, is_object,
-    number_or, strict_id,
+    clamped, enum_value, field, group_id_of, id_of, is_local, is_object, number_or, strict_id,
 };
+use crate::visibility::Visibility;
 
 pub const VERSION: f64 = 1.0;
 
-fn changed(now: Object, identity: Object) -> Object {
+pub(crate) fn changed(now: Object, identity: Object) -> Object {
     now.into_iter()
         .zip(identity)
         .filter(|((_, value), (_, identity_value))| value != identity_value)
@@ -72,6 +73,21 @@ impl ColorSettings {
     pub fn to_json(&self) -> Json {
         Json::Obj(self.entries())
     }
+
+    pub fn input_mut(&mut self, key: &str) -> Option<&mut f64> {
+        match key {
+            "fakeGlowMultiplier" => Some(&mut self.fake_glow_multiplier),
+            "hue" => Some(&mut self.hue),
+            "saturation" => Some(&mut self.saturation),
+            "value" => Some(&mut self.value),
+            "hueShiftPerSecond" => Some(&mut self.hue_shift_per_second),
+            _ => None,
+        }
+    }
+
+    pub fn input(&self, key: &str) -> Option<f64> {
+        self.clone().input_mut(key).copied()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -91,78 +107,6 @@ impl Tweaks {
             .zip(self.0)
             .map(|((key, _), value)| ((*key).to_owned(), Json::Num(value)))
             .collect()
-    }
-
-    pub fn to_json(&self) -> Json {
-        Json::Obj(self.entries())
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Visibility {
-    /// 0 Simple, 1 Advanced.
-    pub mode: u8,
-    pub hmd: bool,
-    pub desktop: bool,
-    pub reflections: bool,
-    /// None: the mod's default (Saber).
-    pub layer_override: Option<u8>,
-    pub in_game: bool,
-    pub in_menu: bool,
-    pub in_vr: bool,
-    pub in_fpfc: bool,
-}
-
-impl Visibility {
-    pub const EVERYTHING: Visibility = Visibility {
-        mode: 0,
-        hmd: true,
-        desktop: true,
-        reflections: true,
-        layer_override: None,
-        in_game: true,
-        in_menu: true,
-        in_vr: true,
-        in_fpfc: true,
-    };
-
-    pub fn normalize(visibility: Option<&Json>) -> Visibility {
-        let Some(visibility) = visibility.filter(|visibility| is_object(visibility)) else {
-            return Visibility::EVERYTHING;
-        };
-        let defaults = Visibility::EVERYTHING;
-        let visibility = Some(visibility);
-        let layer = number_or(field(visibility, "layerOverride"), f64::NAN);
-        Visibility {
-            mode: u8::from(field(visibility, "mode") == Some(&Json::Num(1.0))),
-            hmd: bool_or(field(visibility, "hmd"), defaults.hmd),
-            desktop: bool_or(field(visibility, "desktop"), defaults.desktop),
-            reflections: bool_or(field(visibility, "reflections"), defaults.reflections),
-            layer_override: (is_integer(layer) && (0.0..=31.0).contains(&layer))
-                .then_some(layer as u8),
-            in_game: bool_or(field(visibility, "inGame"), defaults.in_game),
-            in_menu: bool_or(field(visibility, "inMenu"), defaults.in_menu),
-            in_vr: bool_or(field(visibility, "inVR"), defaults.in_vr),
-            in_fpfc: bool_or(field(visibility, "inFPFC"), defaults.in_fpfc),
-        }
-    }
-
-    fn entries(&self) -> Object {
-        object([
-            ("mode", Json::Num(f64::from(self.mode))),
-            ("hmd", Json::Bool(self.hmd)),
-            ("desktop", Json::Bool(self.desktop)),
-            ("reflections", Json::Bool(self.reflections)),
-            (
-                "layerOverride",
-                self.layer_override
-                    .map_or(Json::Null, |layer| Json::Num(f64::from(layer))),
-            ),
-            ("inGame", Json::Bool(self.in_game)),
-            ("inMenu", Json::Bool(self.in_menu)),
-            ("inVR", Json::Bool(self.in_vr)),
-            ("inFPFC", Json::Bool(self.in_fpfc)),
-        ])
     }
 
     pub fn to_json(&self) -> Json {
@@ -258,119 +202,6 @@ impl Group {
             out.push(("ignoreSmoothing".to_owned(), Json::Bool(true)));
         }
         Json::Obj(out)
-    }
-}
-
-/// A base game effect's VanillaVisibilityMode ([`crate::EFFECT_MODES`] index) and Custom's visibility.
-#[derive(Clone, Debug, PartialEq)]
-pub struct EffectSetting {
-    pub mode: u8,
-    pub visibility: Visibility,
-}
-
-impl EffectSetting {
-    pub const AUTO: EffectSetting = EffectSetting {
-        mode: 0,
-        visibility: Visibility::EVERYTHING,
-    };
-    pub const HIDE: u8 = 2;
-    pub const CUSTOM: u8 = 3;
-
-    /// BeatLeader stores a missing or null effect as Auto with Everything.
-    pub fn normalize(setting: Option<&Json>) -> EffectSetting {
-        let setting = setting.filter(|setting| is_object(setting));
-        EffectSetting {
-            mode: enum_value(field(setting, "mode")),
-            visibility: Visibility::normalize(field(setting, "visibility")),
-        }
-    }
-
-    fn entries(&self) -> Object {
-        object([
-            ("mode", Json::Num(f64::from(self.mode))),
-            ("visibility", self.visibility.to_json()),
-        ])
-    }
-
-    /// The mod's Resolve with nothing replacing the effect: Auto and Show leave it as the game has it.
-    pub fn changes_it(&self) -> bool {
-        self.mode == EffectSetting::HIDE
-            || (self.mode == EffectSetting::CUSTOM && self.visibility != Visibility::EVERYTHING)
-    }
-}
-
-/// The player's preferences for the base game effects ([`crate::EFFECTS`] order), BeatLeader's
-/// `setup.preferences`.
-#[derive(Clone, Debug, PartialEq)]
-pub struct Preferences {
-    pub effects: [EffectSetting; EFFECT_COUNT],
-}
-
-impl Default for Preferences {
-    fn default() -> Preferences {
-        Preferences {
-            effects: [const { EffectSetting::AUTO }; EFFECT_COUNT],
-        }
-    }
-}
-
-impl Preferences {
-    pub fn normalize(preferences: &Json) -> Preferences {
-        let effects = Some(preferences)
-            .filter(|preferences| is_object(preferences))
-            .and_then(|preferences| preferences.get("effects"))
-            .filter(|effects| is_object(effects));
-        Preferences {
-            effects: std::array::from_fn(|i| {
-                EffectSetting::normalize(field(effects, EFFECTS[i].key))
-            }),
-        }
-    }
-
-    pub fn effect(&self, key: &str) -> Option<&EffectSetting> {
-        let i = EFFECTS.iter().position(|effect| effect.key == key)?;
-        Some(&self.effects[i])
-    }
-
-    pub fn to_json(&self) -> Json {
-        let effects = EFFECTS
-            .iter()
-            .zip(&self.effects)
-            .map(|(effect, setting)| (effect.key.to_owned(), Json::Obj(setting.entries())))
-            .collect();
-        Json::Obj(object([("effects", Json::Obj(effects))]))
-    }
-
-    /// The effects that differ from Auto with Everything, with only their changed values; None when none does.
-    pub(crate) fn compact(&self) -> Option<Json> {
-        let effects: Object = EFFECTS
-            .iter()
-            .zip(&self.effects)
-            .filter(|(_, setting)| **setting != EffectSetting::AUTO)
-            .map(|(effect, setting)| {
-                let mut out = Object::new();
-                if setting.mode != EffectSetting::AUTO.mode {
-                    out.push(("mode".to_owned(), Json::Num(f64::from(setting.mode))));
-                }
-                let visibility = changed(
-                    setting.visibility.entries(),
-                    Visibility::EVERYTHING.entries(),
-                );
-                if !visibility.is_empty() {
-                    out.push(("visibility".to_owned(), Json::Obj(visibility)));
-                }
-                (effect.key.to_owned(), Json::Obj(out))
-            })
-            .collect();
-        (!effects.is_empty()).then(|| Json::Obj(object([("effects", Json::Obj(effects))])))
-    }
-
-    /// An effect the viewer draws looks other than the game's default: the module has to run for it.
-    pub fn change_drawing(&self) -> bool {
-        EFFECTS
-            .iter()
-            .zip(&self.effects)
-            .any(|(effect, setting)| effect.drawn && setting.changes_it())
     }
 }
 

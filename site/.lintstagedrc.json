@@ -1,0 +1,3 @@
+{
+  "*": "prettier --plugin prettier-plugin-svelte --write --ignore-unknown"
+}

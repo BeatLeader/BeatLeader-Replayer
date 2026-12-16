@@ -1,63 +1,24 @@
+//! The replay card from `api.beatleader.com/score/<id>`'s answer.
+
 use serde::Deserialize;
 
+use super::{AvatarEffect, ReplayCard};
+use crate::colors::{Rgb, DEFAULT_LEFT_COLOR, DEFAULT_RIGHT_COLOR};
 use crate::kit;
+use crate::preview::null_as_default;
 
-pub const ASSETS_CDN: &str = "https://cdn.assets.beatleader.com";
+const ASSETS_CDN: &str = "https://cdn.assets.beatleader.com";
 
-pub(crate) const DEFAULT_LEFT_COLOR: Rgb = Rgb(250, 20, 255);
-pub(crate) const DEFAULT_RIGHT_COLOR: Rgb = Rgb(128, 0, 255);
+const CONTEXT_GENERAL: u32 = 1 << 1;
+const CONTEXT_SPEEDRUN: u32 = 1 << 6;
+const CONTEXT_FUNNY: u32 = 1 << 8;
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub struct Rgb(pub u8, pub u8, pub u8);
-
-impl Rgb {
-    pub(crate) fn parse_hex(text: &str) -> Option<Rgb> {
-        let hex = text.strip_prefix('#')?;
-        if hex.len() != 6 && hex.len() != 8 {
-            return None;
-        }
-        let channel = |i: usize| u8::from_str_radix(hex.get(i..i + 2)?, 16).ok();
-        Some(Rgb(channel(0)?, channel(2)?, channel(4)?))
-    }
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct Card {
-    pub player_name: String,
-    pub song_name: String,
-    pub accuracy: f64,
-    pub rank: u32,
-    pub pp: f64,
-    /// The difficulty as labelled: Expert+ for ExpertPlus.
-    pub difficulty: String,
-    /// White for one the page doesn't know.
-    pub difficulty_color: Rgb,
-    pub stars: Option<f64>,
-    pub characteristic: String,
-    pub full_combo: bool,
-    pub modifiers: Vec<String>,
-    pub context: Option<&'static str>,
-    pub cover_url: Option<String>,
-    pub avatar_url: Option<String>,
-    pub effect: Option<AvatarEffect>,
-    pub left_color: Rgb,
-    pub right_color: Rgb,
-}
-
-#[derive(Clone, Debug, PartialEq)]
-pub struct AvatarEffect {
-    pub url: String,
-    pub hue_degrees: f32,
-    pub saturation: f32,
-}
-
-impl Card {
-    /// From the answer of `api.beatleader.com/score/<id>`.
-    pub fn from_score_json(json: &str) -> serde_json::Result<Card> {
-        Ok(Card::from_score(serde_json::from_str(json)?))
+impl ReplayCard {
+    pub(crate) fn from_score_json(json: &str) -> serde_json::Result<ReplayCard> {
+        Ok(ReplayCard::from_score(serde_json::from_str(json)?))
     }
 
-    fn from_score(score: ScoreAnswer) -> Card {
+    fn from_score(score: ScoreAnswer) -> ReplayCard {
         let mut stats = Stats {
             accuracy: score.accuracy,
             rank: score.rank,
@@ -82,17 +43,10 @@ impl Card {
             .filter(|modifier| !modifier.is_empty())
             .map(str::to_owned)
             .collect();
-        let difficulty_name = score.difficulty.difficulty_name.as_str();
-        let difficulty_color = if kit::ORDER.contains(&difficulty_name) {
-            kit::difficulty(difficulty_name).color
-        } else {
-            Rgb(255, 255, 255)
-        };
+        let difficulty = kit::difficulty(&score.difficulty.difficulty_name);
+        let known = kit::DIFFICULTY_ORDER.contains(&score.difficulty.difficulty_name.as_str());
 
         let settings = score.player.profile_settings.unwrap_or_default();
-        let saber_color = |color: &Option<String>, default| {
-            color.as_deref().and_then(Rgb::parse_hex).unwrap_or(default)
-        };
         let effect = settings
             .effect_name
             .as_deref()
@@ -103,14 +57,14 @@ impl Card {
                 saturation: settings.saturation.unwrap_or(1.0),
             });
 
-        Card {
+        ReplayCard {
             player_name: score.player.name,
             song_name: score.song.name,
             accuracy: stats.accuracy,
             rank: stats.rank,
             pp: stats.pp,
-            difficulty: difficulty(difficulty_name),
-            difficulty_color,
+            difficulty: difficulty.name,
+            difficulty_color: if known { difficulty.color } else { Rgb::WHITE },
             stars: score
                 .difficulty
                 .status
@@ -124,8 +78,8 @@ impl Card {
             cover_url: score.song.cover.filter(|url| !url.is_empty()),
             avatar_url: score.player.avatar.filter(|url| !url.is_empty()),
             effect,
-            left_color: saber_color(&settings.left_saber_color, DEFAULT_LEFT_COLOR),
-            right_color: saber_color(&settings.right_saber_color, DEFAULT_RIGHT_COLOR),
+            left_color: Rgb::parse_or(settings.left_saber_color.as_deref(), DEFAULT_LEFT_COLOR),
+            right_color: Rgb::parse_or(settings.right_saber_color.as_deref(), DEFAULT_RIGHT_COLOR),
         }
     }
 }
@@ -137,8 +91,7 @@ struct Stats {
     modifiers: String,
 }
 
-/// BeatLeader's preview (the user's rule 12-11): none for a score in the General context, else the context with the
-/// best rank.
+/// None for a score in the General context, else the context with the best rank.
 fn shown_context(
     extensions: &[ContextExtension],
     valid_contexts: u32,
@@ -155,10 +108,6 @@ fn shown_context(
         })
         .min_by_key(|extension| extension.rank)
 }
-
-const CONTEXT_GENERAL: u32 = 1 << 1;
-const CONTEXT_SPEEDRUN: u32 = 1 << 6;
-const CONTEXT_FUNNY: u32 = 1 << 8;
 
 fn context_name(context: u32) -> Option<&'static str> {
     Some(match context {
@@ -177,14 +126,6 @@ fn context_name(context: u32) -> Option<&'static str> {
         0x4000 => "SF",
         _ => return None,
     })
-}
-
-fn difficulty(name: &str) -> String {
-    match name {
-        "ExpertPlus" => "Expert+",
-        other => other,
-    }
-    .to_owned()
 }
 
 #[derive(Deserialize)]
@@ -282,14 +223,6 @@ struct ProfileSettings {
     right_saber_color: Option<String>,
 }
 
-pub(crate) fn null_as_default<'de, D, T>(deserializer: D) -> Result<T, D::Error>
-where
-    D: serde::Deserializer<'de>,
-    T: Default + Deserialize<'de>,
-{
-    Ok(Option::<T>::deserialize(deserializer)?.unwrap_or_default())
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -312,7 +245,7 @@ mod tests {
 
     #[test]
     fn outside_general_the_best_context_replaces_the_stats() {
-        let card = Card::from_score_json(&answer(
+        let card = ReplayCard::from_score_json(&answer(
             r#"[{"context":4096,"rank":30,"accuracy":0.9,"pp":447.61,"modifiers":"SS"},
                 {"context":64,"rank":1,"accuracy":0.5,"pp":1,"modifiers":""},
                 {"context":8,"rank":0,"accuracy":0.5,"pp":1,"modifiers":""}]"#,
@@ -339,7 +272,7 @@ mod tests {
 
     #[test]
     fn a_general_score_keeps_its_rank_even_when_a_context_ranks_it_better() {
-        let card = Card::from_score_json(&answer(
+        let card = ReplayCard::from_score_json(&answer(
             r#"[{"context":8,"rank":1,"accuracy":0.958,"pp":734.04,"modifiers":"SF"}]"#,
             126,
             GENERAL | NO_PAUSE,
@@ -355,9 +288,19 @@ mod tests {
         let json = answer("null", 8, NO_PAUSE)
             .replace(r#""status":3"#, r#""status":0"#)
             .replace(r#""pp":447.61"#, r#""pp":0"#);
-        let card = Card::from_score_json(&json).unwrap();
+        let card = ReplayCard::from_score_json(&json).unwrap();
         assert_eq!(card.stars, None);
         assert_eq!(card.context, None);
         assert_eq!(card.rank, 8);
+    }
+
+    #[test]
+    fn an_unknown_difficulty_is_white_with_its_own_name() {
+        let json = answer("[]", 8, GENERAL).replace("ExpertPlus", "Insane");
+        let card = ReplayCard::from_score_json(&json).unwrap();
+        assert_eq!(
+            (card.difficulty.as_str(), card.difficulty_color),
+            ("Insane", Rgb::WHITE)
+        );
     }
 }

@@ -3,7 +3,7 @@
 
 use std::path::Path;
 
-#[derive(Clone, Copy)]
+#[derive(Clone, Copy, Debug, clap::ValueEnum)]
 pub enum Dither {
     None,
     Ordered,

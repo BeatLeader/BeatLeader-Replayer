@@ -158,3 +158,20 @@ fn refuses_and_trims() {
     assert_eq!(wav.frames(), 1);
     assert_eq!(frames, vec![[1000.0 / 32768.0, 2000.0 / 32768.0]]);
 }
+
+#[test]
+fn recording_reads_back() {
+    // Beside the test binary, in the target folder.
+    let path = std::env::current_exe()
+        .unwrap()
+        .with_file_name(format!("bsr-recording-test-{}.wav", std::process::id()));
+    let mut writer = super::WavWriter::create(path, 48000).unwrap();
+    writer.write(&[0.25, -0.5, 1.5, 0.0]);
+    writer.write(&[-1.0, 0.125]);
+    let path = writer.finish().unwrap();
+    let bytes = std::fs::read(&path).unwrap();
+    let _ = std::fs::remove_file(&path);
+    let (wav, frames) = all_frames(&bytes);
+    assert_eq!((wav.rate, wav.channels), (48000, 2));
+    assert_eq!(frames, vec![[0.25, -0.5], [1.5, 0.0], [-1.0, 0.125]]);
+}

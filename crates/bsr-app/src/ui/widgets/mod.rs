@@ -6,7 +6,7 @@ mod text;
 
 pub(super) use controls::{
     activated, bar_button, colour_button_keyed, colour_input, glass, pill, pill_bold, play_button,
-    range, round_to_step, segmented, segmented_off, segmented_wrap, switch,
+    range, round_to_step, segmented, segmented_off, segmented_wrap, switch, Segments,
 };
 pub(super) use dropdown::{dropdown, OPEN_DROPDOWN_RECTS};
 pub(super) use motion::{anim, ease, motion, set_motion, Motion};

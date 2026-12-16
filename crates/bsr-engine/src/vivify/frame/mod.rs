@@ -30,7 +30,7 @@ impl VivifyRenderer {
     /// ([`Self::game_cameras`] are this frame's), then [`Self::finish_samples`].
     /// `shader_clock`: Beat Saber's `_Time.y + _TimeHelperOffset.y`.
     #[allow(clippy::too_many_arguments)]
-    pub fn prepare_samples(
+    pub(crate) fn prepare_samples(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -110,7 +110,6 @@ impl VivifyRenderer {
         self.ambient = self.ambient_at(time);
         self.vertex_lights = self.vertex_lights_at(time);
         self.update_switches(time);
-        self.update_add_lights();
         lap(&mut cost, "light");
         self.update_particles(device, queue, time, view, eye, fy / aspect);
         let instances = self
@@ -128,6 +127,10 @@ impl VivifyRenderer {
         lap(&mut cost, "particles");
         self.update_skins(device, queue);
         lap(&mut cost, "skin");
+        // after the particles: their bounds
+        self.update_object_lights(&inp);
+        self.update_add_lights();
+        lap(&mut cost, "object lights");
         cost.push(("particles.sim", self.particle_cost.0));
         cost.push(("particles.expand", self.particle_cost.1));
         self.update_visibility(time, dt);
@@ -145,7 +148,7 @@ impl VivifyRenderer {
 
     /// After [`Self::prepare_samples`]: the cameras (`game`: the game's layers for those seeing
     /// them), probes and shadows, then the main view's draws.
-    pub fn finish_samples(
+    pub(crate) fn finish_samples(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -171,6 +174,7 @@ impl VivifyRenderer {
         lap(&mut cost, "probes");
         self.render_shadows(device, queue, &inp, time, height);
         lap(&mut cost, "shadows");
+        self.prepare_halos(device, queue, &inp, time);
         let sel: Vec<usize> = (0..self.draws.len())
             .filter(|&di| self.visible[di])
             .collect();

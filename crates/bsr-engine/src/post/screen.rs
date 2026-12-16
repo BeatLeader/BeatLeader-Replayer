@@ -27,7 +27,7 @@ impl ScreenChain {
         noise_size: u32,
     ) -> ScreenChain {
         let format = pp.bloom_format;
-        // The game's 928 on the long side: a portrait canvas (never the game's) would get a level 0 taller than itself.
+        // the game's 928 on the long side: a portrait canvas would get a level 0 taller than itself
         let across = |side: u32, long: u32| {
             ((928.0 * side as f64) / long.max(1) as f64)
                 .floor()
@@ -39,8 +39,12 @@ impl ScreenChain {
             (928, across(height, width))
         };
         let (n, sample_scale) = pyramid(b0w, b0h, 5.0);
-        let (mut targets, down, up) =
-            pyramid_targets(device, ["bloom down", "bloom up"], b0w, b0h, n, format, 0);
+        let PyramidTargets {
+            mut targets,
+            down,
+            up,
+            ..
+        } = pyramid_targets(device, ["bloom down", "bloom up"], b0w, b0h, n, format, 0);
         // RenderBloom's dest, level-0 sized
         let published = targets.len();
         targets.push(target(device, "bloom texture", b0w, b0h, format));
@@ -106,7 +110,7 @@ impl ScreenChain {
             } else {
                 noise
             };
-            let g = group(device, pp, &buf, i as u64, a, b, noise, noise);
+            let g = group(device, pp, &buf, i as u64, [a, b, noise], noise);
             steps.push(Step {
                 kind,
                 group: g,
@@ -119,9 +123,7 @@ impl ScreenChain {
             pp,
             &buf,
             composite_slot,
-            scene,
-            &targets[published],
-            &targets[published],
+            [scene, &targets[published], &targets[published]],
             noise,
         );
         steps.push(Step {
@@ -130,7 +132,14 @@ impl ScreenChain {
             target: usize::MAX,
             compute: false,
         });
-        let no_post_group = group(device, pp, &buf, composite_slot, scene, noise, noise, noise);
+        let no_post_group = group(
+            device,
+            pp,
+            &buf,
+            composite_slot,
+            [scene, noise, noise],
+            noise,
+        );
         let no_post = Chain {
             targets: Vec::new(),
             steps: vec![Step {

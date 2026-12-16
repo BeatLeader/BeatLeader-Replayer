@@ -42,7 +42,7 @@ pub trait GameLayers {
 
 /// A prefab camera rendering the game's layers this frame.
 #[derive(Clone, Copy, Debug)]
-pub struct GameCamera {
+pub(crate) struct GameCamera {
     /// (instance, node)
     pub id: (usize, usize),
     pub view: Mat4,
@@ -169,7 +169,7 @@ impl VivifyRenderer {
 
     /// The prefab cameras [`Self::finish_samples`] renders with the game's layers, in order; after
     /// [`Self::prepare_samples`].
-    pub fn game_cameras(&self) -> Vec<GameCamera> {
+    pub(crate) fn game_cameras(&self) -> Vec<GameCamera> {
         self.cameras_now()
             .into_iter()
             .filter(|&(ii, ni)| self.camera_takes_game(ii, ni))

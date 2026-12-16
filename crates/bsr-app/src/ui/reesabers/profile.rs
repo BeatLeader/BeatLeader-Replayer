@@ -9,7 +9,7 @@ use crate::ui::style;
 use crate::ui::widgets::hint;
 use crate::ui::Action;
 
-/// The page's "BeatLeader profile" box, without its title and message.
+/// The "BeatLeader profile" box, without its title and message.
 #[allow(clippy::too_many_arguments)]
 pub(super) fn profile_box(
     ui: &egui::Ui,
@@ -51,6 +51,11 @@ pub(super) fn profile_box(
     let text = rs::profile_line(profile.setup.as_ref(), supporter);
     *y += hint(ui, pos2(x, *y), w, &text, style::FAINT) + 6.0;
     let has_setup = matches!(profile.setup, Some(ProfileLoad::Setup(_)));
+    let save_tip = match local_notice {
+        _ if !supporter => "For supporters.",
+        Some(notice) => notice,
+        None => "Save your setup to your BeatLeader profile.",
+    };
     let buttons = [
         (
             Icon::FileExport,
@@ -58,6 +63,7 @@ pub(super) fn profile_box(
             "saveProfile",
             supporter && local_notice.is_none(),
             ReeAction::SaveProfile,
+            Some(save_tip),
         ),
         (
             Icon::FileImport,
@@ -65,6 +71,7 @@ pub(super) fn profile_box(
             "loadProfile",
             has_setup,
             ReeAction::LoadProfile,
+            None,
         ),
         (
             Icon::TrashCan,
@@ -72,25 +79,21 @@ pub(super) fn profile_box(
             "removeProfile",
             has_setup,
             ReeAction::RemoveProfile,
+            None,
         ),
     ];
-    let mut bx = x;
-    for (icon, label, id, enabled, action) in buttons {
-        let (rect, clicked) = button(ui, icons, bx, *y, Some(icon), label, id, enabled);
-        if id == "saveProfile" {
-            let tip = match local_notice {
-                _ if !supporter => "For supporters.",
-                Some(notice) => notice,
-                None => "Save your setup to your BeatLeader profile.",
-            };
+    let mut button_x = x;
+    for (icon, label, id, enabled, action, tip) in buttons {
+        let (rect, clicked) = button(ui, icons, button_x, *y, Some(icon), label, id, enabled);
+        if let Some(tip) = tip {
             let _ = ui
-                .interact(rect, Id::unique("ree-save-profile-tip"), Sense::hover())
+                .interact(rect, Id::unique(("ree-profile-tip", id)), Sense::hover())
                 .on_hover_text(tip);
         }
         if clicked {
             actions.push(Action::Ree(action));
         }
-        bx = rect.right() + 8.0;
+        button_x = rect.right() + 8.0;
     }
     *y += 38.0;
 }

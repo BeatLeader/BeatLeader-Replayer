@@ -1,6 +1,6 @@
 use tiny_skia::{Path, PathBuilder, Rect, Transform};
 
-use crate::layout as l;
+use crate::layout;
 
 /// A path command, in the coordinates of the SVG it came from.
 enum Segment {
@@ -10,13 +10,12 @@ enum Segment {
     Close,
 }
 
-// The BeatLeader Replays logo (beatleader-website public/assets/replays.svg): its ring and two rewind chevrons; the
-// cards' icons and BLReplay.svg's arrows, the arcs as curves (build.rs).
+// The Replays logo's ring and chevrons, the cards' icons and BLReplay.svg's arrows (build.rs).
 include!(concat!(env!("OUT_DIR"), "/logo.rs"));
 
-/// The cards' icons (the page's icon()), in their view boxes.
+/// The cards' icons, in their view boxes.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum Icon {
+pub(crate) enum Icon {
     Play,
     List,
     Eye,
@@ -55,8 +54,8 @@ fn build(parts: &[&[Segment]], transform: Transform) -> Option<Path> {
     path.finish()?.transform(transform)
 }
 
-/// The icon in a `size` square at (x, y), as an SVG with its view box draws it (`xMidYMid meet`).
-pub fn icon(icon: Icon, x: f32, y: f32, size: f32) -> Option<Path> {
+/// The icon fitted and centred in a `size` square at (x, y).
+pub(crate) fn icon(icon: Icon, x: f32, y: f32, size: f32) -> Option<Path> {
     let (segments, [_, _, width, height]) = icon.shape();
     let scale = (size / width).min(size / height);
     let transform = Transform::from_translate(
@@ -68,18 +67,18 @@ pub fn icon(icon: Icon, x: f32, y: f32, size: f32) -> Option<Path> {
 }
 
 /// The logo's two chevrons, in the logo's units moved by `transform`.
-pub fn chevrons(transform: Transform) -> Option<Path> {
+pub(crate) fn chevrons(transform: Transform) -> Option<Path> {
     build(&[LOGO_CHEVRONS], transform)
 }
 
 /// The whole logo (ring and chevrons), in the logo's units moved by `transform`.
-pub fn logo_shapes(transform: Transform) -> Option<Path> {
+pub(crate) fn logo_shapes(transform: Transform) -> Option<Path> {
     build(&[LOGO_RING, LOGO_CHEVRONS], transform)
 }
 
 /// BLReplay.svg's ring (its 1080 units moved by `transform`): the rounded square 105..975 (radius 87) stroked 83.35
 /// wide with round joins, i.e. the band between the square grown and shrunk by half the stroke.
-pub fn blreplay_ring(transform: Transform) -> Option<Path> {
+pub(crate) fn blreplay_ring(transform: Transform) -> Option<Path> {
     const HALF: f32 = 83.35 / 2.0;
     let outer = Rect::from_ltrb(105.0 - HALF, 105.0 - HALF, 975.0 + HALF, 975.0 + HALF)?;
     let inner = Rect::from_ltrb(105.0 + HALF, 105.0 + HALF, 975.0 - HALF, 975.0 - HALF)?;
@@ -93,14 +92,14 @@ pub fn blreplay_ring(transform: Transform) -> Option<Path> {
 }
 
 /// BLReplay.svg's two arrows, its 1080 units moved by `transform`.
-pub fn blreplay_arrows(transform: Transform) -> Option<Path> {
+pub(crate) fn blreplay_arrows(transform: Transform) -> Option<Path> {
     build(&[BLREPLAY_ARROWS], transform)
 }
 
 /// Cubic Bezier handle length of a quarter circle, per unit radius.
 const KAPPA: f32 = 0.552_284_8;
 
-pub fn rounded_rect(rect: Rect, radius: f32) -> Option<Path> {
+pub(crate) fn rounded_rect(rect: Rect, radius: f32) -> Option<Path> {
     let mut path = PathBuilder::new();
     append_rounded_rect(&mut path, rect, radius);
     path.finish()
@@ -163,13 +162,17 @@ fn quarter(path: &mut PathBuilder, from: (f32, f32), to: (f32, f32), turn: Turn)
     path.cubic_to(first.0, first.1, second.0, second.1, to.0, to.1);
 }
 
-/// The panel (the page's panelPath()) in CSS px: a rounded rectangle inside the frame with the difficulty tab,
+/// The panel in CSS px: a rounded rectangle inside the frame with the difficulty tab,
 /// `tab_width` x `tab_height`, notched out of its top right corner.
-pub fn panel(height: f32, tab_width: f32, tab_height: f32) -> Option<Path> {
-    let (frame, radius, corner, fillet) =
-        (l::FRAME, l::PANEL_RADIUS, l::NOTCH_RADIUS, l::NOTCH_FILLET);
-    let (left, top, right, bottom) = (frame, frame, l::WIDTH - frame, height - frame);
-    let (tab_left, tab_bottom) = (l::WIDTH - tab_width, tab_height);
+pub(crate) fn panel(height: f32, tab_width: f32, tab_height: f32) -> Option<Path> {
+    let (frame, radius, corner, fillet) = (
+        layout::FRAME,
+        layout::PANEL_RADIUS,
+        layout::NOTCH_RADIUS,
+        layout::NOTCH_FILLET,
+    );
+    let (left, top, right, bottom) = (frame, frame, layout::WIDTH - frame, height - frame);
+    let (tab_left, tab_bottom) = (layout::WIDTH - tab_width, tab_height);
     let mut path = PathBuilder::new();
     path.move_to(left, top + radius);
     quarter(
@@ -218,16 +221,16 @@ pub fn panel(height: f32, tab_width: f32, tab_height: f32) -> Option<Path> {
 }
 
 /// The logo in CSS px, posed on the card.
-pub fn logo() -> Option<Path> {
-    let pose = Transform::from_translate(l::LOGO_POSITION.0, l::LOGO_POSITION.1)
-        .pre_rotate(l::LOGO_ANGLE_DEG)
-        .pre_scale(l::LOGO_SCALE, l::LOGO_SCALE)
-        .pre_translate(-l::LOGO_CENTER.0, -l::LOGO_CENTER.1);
+pub(crate) fn logo() -> Option<Path> {
+    let pose = Transform::from_translate(layout::LOGO_POSITION.0, layout::LOGO_POSITION.1)
+        .pre_rotate(layout::LOGO_ANGLE_DEG)
+        .pre_scale(layout::LOGO_SCALE, layout::LOGO_SCALE)
+        .pre_translate(-layout::LOGO_CENTER.0, -layout::LOGO_CENTER.1);
     logo_shapes(pose)
 }
 
-/// The page's star icon (viewBox 24) in a `size` square at (x, y).
-pub fn star(x: f32, y: f32, size: f32) -> Option<Path> {
+/// The star icon (viewBox 24) in a `size` square at (x, y).
+pub(crate) fn star(x: f32, y: f32, size: f32) -> Option<Path> {
     const POINTS: [(f32, f32); 10] = [
         (12.0, 1.6),
         (15.1, 8.2),
@@ -254,8 +257,8 @@ pub fn star(x: f32, y: f32, size: f32) -> Option<Path> {
     path.finish()
 }
 
-/// The page's podium icon (viewBox 16), the context chip's, in a `size` square at (x, y).
-pub fn podium(x: f32, y: f32, size: f32) -> Option<Path> {
+/// The context chip's podium icon (viewBox 16) in a `size` square at (x, y).
+pub(crate) fn podium(x: f32, y: f32, size: f32) -> Option<Path> {
     const BARS: [(f32, f32, f32, f32); 3] = [
         (6.0, 2.0, 4.0, 12.0),
         (1.0, 7.0, 4.0, 7.0),
@@ -281,12 +284,12 @@ mod tests {
     #[test]
     fn logo_crosses_the_card() {
         let bounds = logo().unwrap().bounds();
-        assert!(bounds.left() < 0.0 && bounds.right() > l::WIDTH);
+        assert!(bounds.left() < 0.0 && bounds.right() > layout::WIDTH);
     }
 
     #[test]
     fn panel_leaves_the_frame_and_the_notch() {
-        let bounds = panel(l::HEIGHT, 120.0, 27.0).unwrap().bounds();
+        let bounds = panel(layout::HEIGHT, 120.0, 27.0).unwrap().bounds();
         assert_eq!(
             (bounds.left(), bounds.top(), bounds.right(), bounds.bottom()),
             (6.0, 6.0, 506.0, 262.0)

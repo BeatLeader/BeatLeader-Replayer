@@ -27,7 +27,7 @@ use module::{Calls, Job};
 
 pub use bsr_shell_reesabers::{page_count, BrowseQuery, Scope, Sort};
 pub use profile::{ProfileUser, ProfileView};
-pub use view::{CardView, FileView, ReeAction, ReeView};
+pub use view::{CardView, FileView, LocalOrigin, ReeAction, ReeView};
 
 const APPLY_DELAY: Duration = Duration::from_millis(120);
 

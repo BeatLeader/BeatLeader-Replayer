@@ -126,8 +126,11 @@ impl App {
             video.seek(frame.time);
             self.vivify_videos.seeks += 1;
         }
-        if let Some(newest) = video.tick(dt) {
-            self.vivify_videos.pending.insert(clip, newest);
+        if let Some(passed) = video
+            .tick(dt)
+            .and_then(|newest| self.vivify_videos.pending.insert(clip, newest))
+        {
+            passed.recycle();
         }
         true
     }
@@ -145,6 +148,7 @@ impl App {
         if all {
             self.vivify_videos.copies += 1;
             self.vivify_videos.copy_ms += started.elapsed().as_secs_f64() * 1000.0;
+            frame.recycle();
         } else {
             self.vivify_videos.pending.insert(clip, frame);
         }

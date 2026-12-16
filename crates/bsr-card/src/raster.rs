@@ -1,18 +1,16 @@
-//! Resampling, blurring and dilating of 8-bit pixel rows (`image`'s generic versions took 5-20 ms per card on these
-//! sizes), and soft masks for shadows.
+//! Resampling, blurring and dilating of 8-bit pixels (`image`'s generic ones are several times slower), and soft masks.
 
 use tiny_skia::{FillRule, Mask, Path, Rect, Transform};
 
 /// Rounded and clamped: float to int `as` casts saturate, and `f32::round` is a libm call on wasm and baseline x86.
 #[inline]
-pub fn to_byte(value: f32) -> u8 {
+pub(crate) fn to_byte(value: f32) -> u8 {
     (value + 0.5) as u8
 }
 
-/// Chrome on Windows passes glyph masks through Skia's mask gamma with DirectWrite's default rendering parameters
-/// (gamma 1.8, grayscale enhanced contrast 1): SkTMaskGamma_build_correcting_lut for the 3-bit luminance bucket of the
-/// text colour. Plain coverage^(1/1.8) for white; drawn paths and icons don't get it.
-pub fn glyph_gamma(color: [f32; 3]) -> [u8; 256] {
+/// The glyph mask gamma (1.8, contrast 1) for the text colour's 3-bit luminance bucket; drawn paths and icons don't
+/// get it.
+pub(crate) fn glyph_gamma(color: [f32; 3]) -> [u8; 256] {
     const GAMMA: f32 = 1.8;
     const CONTRAST: f32 = 1.0;
     let to_luma = |value: f32| value.powf(GAMMA);
@@ -38,14 +36,14 @@ pub fn glyph_gamma(color: [f32; 3]) -> [u8; 256] {
 }
 
 /// A path's coverage over its whole device px bounds within the canvas.
-pub struct Coverage {
-    pub mask: Mask,
-    pub left: usize,
-    pub top: usize,
+pub(crate) struct Coverage {
+    pub(crate) mask: Mask,
+    pub(crate) left: usize,
+    pub(crate) top: usize,
 }
 
 impl Coverage {
-    pub fn new(path: &Path, width: u32, height: u32) -> Option<Coverage> {
+    pub(crate) fn new(path: &Path, width: u32, height: u32) -> Option<Coverage> {
         let bounds = path.bounds();
         let left = bounds.left().floor().max(0.0);
         let top = bounds.top().floor().max(0.0);
@@ -71,16 +69,16 @@ impl Coverage {
 
 /// A source region in pixels.
 #[derive(Clone, Copy)]
-pub struct Region {
-    pub x: f32,
-    pub y: f32,
-    pub width: f32,
-    pub height: f32,
+pub(crate) struct Region {
+    pub(crate) x: f32,
+    pub(crate) y: f32,
+    pub(crate) width: f32,
+    pub(crate) height: f32,
 }
 
 impl Region {
-    /// The centred region with the aspect ratio of `width` x `height` (CSS `object-fit: cover`).
-    pub fn cover(source_width: u32, source_height: u32, width: u32, height: u32) -> Region {
+    /// The centred region with the aspect ratio of `width` x `height`.
+    pub(crate) fn cover(source_width: u32, source_height: u32, width: u32, height: u32) -> Region {
         let (source_width, source_height) = (source_width as f32, source_height as f32);
         let aspect = width as f32 / height as f32;
         let (crop_width, crop_height) = if source_width / source_height > aspect {
@@ -158,7 +156,7 @@ impl Taps {
 }
 
 /// `region` of an image with `channels` bytes per pixel, resampled to `width` x `height`.
-pub fn resample(
+pub(crate) fn resample(
     source: &[u8],
     source_width: usize,
     channels: usize,
@@ -206,7 +204,7 @@ pub fn resample(
 }
 
 /// Three box blurs approximating a Gaussian of `sigma` (Kovesi, "Fast Almost-Gaussian Filtering"), edges extended.
-pub fn blur(data: &mut [u8], width: usize, channels: usize, sigma: f32) {
+pub(crate) fn blur(data: &mut [u8], width: usize, channels: usize, sigma: f32) {
     let height = data.len() / (width * channels).max(1);
     if width == 0 || height == 0 || sigma <= 0.0 {
         return;
@@ -312,9 +310,9 @@ fn box_radii(sigma: f32) -> [usize; 3] {
     })
 }
 
-/// CSS `feMorphology operator="dilate"`: the largest value in a square `2 * radius + 1` wide, edges extended (van
+/// Dilation: the largest value in a square `2 * radius + 1` wide, edges extended (van
 /// Herk / Gil-Werman, three comparisons a pixel whatever the radius).
-pub fn dilate(data: &mut [u8], width: usize, radius: usize) {
+pub(crate) fn dilate(data: &mut [u8], width: usize, radius: usize) {
     let height = data.len() / width.max(1);
     if width == 0 || height == 0 || radius == 0 {
         return;
@@ -385,12 +383,12 @@ fn max_window(
 
 /// Bilinear sampling positions along one axis of an image `scale` times smaller, whose first pixel starts at `offset`;
 /// edges extended.
-pub struct Bilinear {
-    pub pairs: Vec<(usize, usize, f32)>,
+pub(crate) struct Bilinear {
+    pub(crate) pairs: Vec<(usize, usize, f32)>,
 }
 
 impl Bilinear {
-    pub fn new(len: usize, source_len: usize, scale: f32, offset: f32) -> Bilinear {
+    pub(crate) fn new(len: usize, source_len: usize, scale: f32, offset: f32) -> Bilinear {
         let last = source_len.saturating_sub(1);
         let pairs = (0..len)
             .map(|i| {
@@ -405,7 +403,7 @@ impl Bilinear {
 
 /// A blurred copy of shapes (a shadow), covering their bounds and three deviations around them at 1/`divisor` of the
 /// canvas's resolution.
-pub struct Soft {
+pub(crate) struct Soft {
     data: Vec<u8>,
     width: usize,
     height: usize,
@@ -416,7 +414,7 @@ pub struct Soft {
 }
 
 impl Soft {
-    pub fn new(bounds: Rect, sigma: f32, divisor: usize) -> Soft {
+    pub(crate) fn new(bounds: Rect, sigma: f32, divisor: usize) -> Soft {
         let divisor = divisor.max(1) as f32;
         let margin = 3.0 * sigma + divisor;
         let left = (bounds.left() - margin).floor();
@@ -434,7 +432,7 @@ impl Soft {
     }
 
     /// Adds the path's coverage times `weight`.
-    pub fn add(&mut self, path: &Path, weight: f32) {
+    pub(crate) fn add(&mut self, path: &Path, weight: f32) {
         let Some(mut mask) = Mask::new(self.width as u32, self.height as u32) else {
             return;
         };
@@ -447,12 +445,12 @@ impl Soft {
     }
 
     /// `sigma` in device px.
-    pub fn blur(&mut self, sigma: f32) {
+    pub(crate) fn blur(&mut self, sigma: f32) {
         blur(&mut self.data, self.width, 1, sigma / self.divisor);
     }
 
     /// Darkens a premultiplied, opaque canvas by the copy moved down by `y` device px, times `alpha` and `keep(x, y)`.
-    pub fn shade(
+    pub(crate) fn shade(
         &self,
         canvas: &mut [u8],
         canvas_width: usize,
@@ -497,23 +495,23 @@ impl Soft {
 }
 
 #[derive(Clone, Copy)]
-pub enum Blend {
+pub(crate) enum Blend {
     Over,
     /// Added and clamped (tiny-skia's `BlendMode::Plus`).
     Plus,
 }
 
 /// Premultiplied RGBA pixels placed on the canvas at whole pixels.
-pub struct Layer {
-    pub data: Vec<u8>,
-    pub width: usize,
-    pub left: i32,
-    pub top: i32,
+pub(crate) struct Layer {
+    pub(crate) data: Vec<u8>,
+    pub(crate) width: usize,
+    pub(crate) left: i32,
+    pub(crate) top: i32,
 }
 
 impl Layer {
     /// Onto a premultiplied RGBA canvas, each layer pixel scaled by `coverage(x, y)`.
-    pub fn draw(
+    pub(crate) fn draw(
         &self,
         canvas: &mut [u8],
         canvas_width: usize,
