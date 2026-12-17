@@ -1,5 +1,5 @@
 #!/bin/sh
-# (Native 14) The x86_64 AppImage of bsr-app (docs/Native.md 22): an AppDir with AppRun, the program (stripped copy),
+# The x86_64 AppImage of bsr-app: an AppDir with AppRun, the program (stripped copy),
 # the .desktop file, the icon (web/assets/img: 196 px at the root and .DirIcon, 128 px in hicolor), the .bsor MIME type
 # and the third-party notices, packed by appimagetool with a given (pinned) type2 runtime. Builds into a new folder;
 # removes nothing.

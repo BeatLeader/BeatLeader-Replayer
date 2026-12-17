@@ -1,7 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- (Links 1) The macOS bundle's Info.plist (docs/Native.md 13, 21, 24), in the repo from Native 13's scratch copy:
-     the beatleader-replays: link scheme (CFBundleURLTypes: the get-URL Apple event, platform.rs), the file types
+<!-- The macOS bundle's Info.plist: the beatleader-replays: link scheme (CFBundleURLTypes: the get-URL Apple event, platform.rs), the file types
      (.bsor / .bsortemp and .bsorlist owned: exported UTIs; .bplist and the map .zip as an alternate viewer: BSManager and
      the mod managers hold .bplist). LaunchServices registers them when the bundle is first seen; nothing is set up. -->
 <plist version="1.0">

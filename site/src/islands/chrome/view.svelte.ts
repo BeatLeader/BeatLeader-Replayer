@@ -8,6 +8,7 @@ import type { ChipId } from "./details/info-types.ts";
 import type { Info } from "./details/info.svelte.ts";
 import type { MapLeaderboard } from "./map-view/leaderboard.svelte.ts";
 import type { Camera } from "../../app/settings/camera.ts";
+import type { ClipTool } from "../clip/clip.svelte.ts";
 import type { MapTools } from "./map-view/map-tools.ts";
 import type { Overlay } from "./overlay/overlay.svelte.ts";
 import type { PreviewUi } from "./preview/preview.svelte.ts";
@@ -76,6 +77,7 @@ export class ChromeView {
   leaderboard = $state<MapLeaderboard | null>(null);
   mapTools = $state<MapTools | null>(null);
   camera = $state<Camera | null>(null);
+  clip = $state<ClipTool | null>(null);
   overlay: Overlay | null = null;
   readonly introView: IntroSkipView = $state({ kind: "" });
   readonly randomView: RandomReplayView = $state({

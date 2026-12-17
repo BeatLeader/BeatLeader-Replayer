@@ -93,7 +93,7 @@ fn copied(v: V) -> vec4<f32> {
 @fragment fn fs(v: V) -> @location(0) vec4<f32> {
     return copied(v);
 }
-// (Vivify 21) into a float stand-in of a signed normalized RenderTexture: the format's range
+// into a float stand-in of a signed normalized RenderTexture: the format's range
 @fragment fn fs_snorm(v: V) -> @location(0) vec4<f32> {
     return clamp(copied(v), vec4<f32>(-1.0), vec4<f32>(1.0));
 }

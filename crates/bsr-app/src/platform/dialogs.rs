@@ -24,6 +24,23 @@ pub(crate) enum FileDialog {
     ReesaberPreset,
 }
 
+/// What a folder dialog chooses.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FolderPick {
+    Maps,
+    Videos,
+}
+
+impl FolderPick {
+    #[cfg_attr(target_os = "ios", allow(dead_code))]
+    pub(crate) fn title(self) -> &'static str {
+        match self {
+            FolderPick::Maps => "A map's folder, CustomLevels or CustomWIPLevels",
+            FolderPick::Videos => "The folder for rendered videos",
+        }
+    }
+}
+
 /// --dialog-proof: no dialog is shown; each one is configured as for real, logged as a "dialogProof" event and
 /// answered with the next queued answer (none left: a cancel).
 pub(crate) static DIALOG_PROOF: Mutex<Option<VecDeque<Vec<PathBuf>>>> = Mutex::new(None);

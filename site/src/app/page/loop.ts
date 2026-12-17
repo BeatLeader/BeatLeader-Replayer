@@ -3,6 +3,7 @@ import { IS_SAFARI } from "../audio/browser.ts";
 import { fitCanvas, gpuBoundCheck, halveCanvasBudget } from "./canvas.ts";
 import { fail, gpuStatus, playerDead } from "./errors.ts";
 import { buffered, status, tryCommit } from "./loads.ts";
+import { noFrames, renderFrame } from "./no-frames.ts";
 import {
   benchFps,
   bsr,
@@ -21,10 +22,17 @@ import {
 // waits (at most GPU_WAIT_MAX_MS) until at most GPU_FRAMES_AHEAD earlier ones are still on the GPU.
 const GPU_FRAMES_AHEAD = 1;
 const GPU_WAIT_MAX_MS = 250;
+// the render's frame (src/app/render/in-frame.ts) until its render draws the frames itself
+const FRAME_TIMER_MS = 50;
+
+const schedule = (loop: FrameRequestCallback) =>
+  renderFrame
+    ? setTimeout(() => loop(performance.now()), FRAME_TIMER_MS)
+    : requestAnimationFrame(loop);
 
 export function startLoop() {
   setInterval(() => {
-    if (!document.hidden) return;
+    if (!noFrames()) return;
     if (page.pending) tryCommit();
     if (page.load && !page.load.ready) page.load.maybeStart();
   }, 100);
@@ -78,7 +86,7 @@ export function startLoop() {
     ) {
       if (!gpuWaitFrom) gpuWaitFrom = now;
       if (now - gpuWaitFrom < GPU_WAIT_MAX_MS) {
-        requestAnimationFrame(loop);
+        schedule(loop);
         return;
       }
     }
@@ -91,16 +99,20 @@ export function startLoop() {
       drawInterval = interval;
     }
     if (interval && now < nextDraw - 0.5) {
-      requestAnimationFrame(loop);
+      schedule(loop);
       return;
     }
     nextDraw = interval
       ? nextDraw +
         Math.max(1, Math.floor((now - nextDraw) / interval) + 1) * interval
       : now;
-    if (overlay.mode === "closed" || (!page.load && page.startPage.visible)) {
+    if (
+      page.rendering ||
+      overlay.mode === "closed" ||
+      (!page.load && page.startPage.visible)
+    ) {
       last = now;
-      requestAnimationFrame(loop);
+      schedule(loop);
       return;
     }
     const loopStart = performance.now();
@@ -273,6 +285,7 @@ export function startLoop() {
       playing: isPlaying,
       buffered: session ? buffered(load!, total) : null,
     });
+    page.clip.update();
     if (mapTools.bookmarks.on && total !== mapTools.bookmarks.laidOutFor)
       mapTools.bookmarks.layout();
     if (load && load.session) page.gameView.update(time, now);
@@ -305,7 +318,7 @@ export function startLoop() {
         : "";
       page.view.diagnostics = `${bsr.env || ""}${title ? " · " + title : ""} · frame cpu ${cpu.toFixed(3)} ms`;
     }
-    requestAnimationFrame(loop);
+    schedule(loop);
   };
-  requestAnimationFrame(loop);
+  schedule(loop);
 }

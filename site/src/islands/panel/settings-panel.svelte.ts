@@ -119,10 +119,16 @@ export class SettingsPanel {
     const { settings } = this.#use();
     this.#container = host.closest("#settingsContainer");
     this.#safari = isSafari();
+    if (this.#hasPane("rendering"))
+      this.hiddenTabs.rendering = !this.views.render;
     const tab = settings.get("settingsTab");
     if (typeof tab === "string" && isLoadTab(tab))
       this.#pendingLoadTabs[tab] = true;
-    else if (typeof tab === "string" && this.tabs.some((t) => t.id === tab))
+    else if (
+      typeof tab === "string" &&
+      this.tabs.some((t) => t.id === tab) &&
+      !this.hiddenTabs[tab]
+    )
       this.showTab(tab);
     settings.onChange((_, key) => {
       this.#version++;

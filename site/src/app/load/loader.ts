@@ -74,6 +74,9 @@ export class Loader {
   difficulty?: string;
   score?: ScoreJson;
   tarf?: Tarf;
+  // what opens the replay again (the Rendering tab's queue): the page query's switches naming it, else its files
+  opened?: Record<string, string>;
+  files?: File[];
   live?: { recordingId?: unknown; menu?: boolean; ended?: boolean };
   localWatch?: LocalWatchTarget;
   localMap?: boolean;
@@ -142,6 +145,7 @@ export class Loader {
     { countWatch = true }: { countWatch?: boolean } = {},
   ): Promise<void> {
     this.hooks.status(`score ${scoreId}`);
+    this.opened = { scoreId };
     const data = await fetchScore(scoreId, this.signal);
     if (this.signal.aborted) return;
     this.mark("score");
@@ -265,6 +269,7 @@ export class Loader {
   }
 
   loadLink(link: string): Promise<void> | void {
+    this.opened = { link };
     if (/\.tarf(?:[?#]|$)/i.test(link)) return tarfLoad.loadTarfUrl(this, link);
     this.player.reset("", "");
     replayStream.streamReplay(
@@ -281,6 +286,7 @@ export class Loader {
   }
 
   loadUrls(mapUrl: string, bsorUrl: string) {
+    this.opened = { map: mapUrl, bsor: bsorUrl };
     this.player.reset("", "");
     replayStream.streamReplay(this, bsorUrl, null);
     this.mapRequested = true;
@@ -288,6 +294,7 @@ export class Loader {
   }
 
   async loadFiles(bsorFile: File, zipFile?: File | null): Promise<void> {
+    this.files = zipFile ? [bsorFile, zipFile] : [bsorFile];
     const bytes = new Uint8Array(await bsorFile.arrayBuffer());
     if (
       bytes[0] === 84 &&
@@ -321,6 +328,7 @@ export class Loader {
   }
 
   loadTarfUrl(url: string, mapUrl: string | null = null): Promise<void> {
+    this.opened = mapUrl ? { tarfPath: url, map: mapUrl } : { tarfPath: url };
     return tarfLoad.loadTarfUrl(this, url, mapUrl);
   }
 

@@ -213,8 +213,10 @@ impl App {
 
     pub(super) fn maybe_start(&mut self) {
         let held = self.opts.held.is_some();
+        let render_waits = self.render_waits();
         let Some(load) = &mut self.load else { return };
         if load.ready
+            || render_waits
             || load.loader.session.is_none()
             || !load.env_done
             || !load.song_ready

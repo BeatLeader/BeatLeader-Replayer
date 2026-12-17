@@ -16,9 +16,11 @@ import {
 } from "./page/errors.ts";
 import { startLive } from "./page/live-view.ts";
 import { newLoad } from "./page/loads.ts";
+import { renderFrame } from "./page/no-frames.ts";
 import { startLoop } from "./page/loop.ts";
 import { openMapScore } from "./page/map-view.ts";
 import { openPreview } from "./page/navigation.ts";
+import type { RenderOptions } from "./render/render.ts";
 import {
   bsr,
   CAPTURE_FROZEN_FRAMES,
@@ -79,7 +81,9 @@ function openFirst(configPath: string | null, configError: string | null) {
   } else if (target && target.kind === "score") {
     newLoad(
       (loader) =>
-        loader.loadScore(target.scoreId, { countWatch: !gameSettings }),
+        loader.loadScore(target.scoreId, {
+          countWatch: !gameSettings && !renderFrame,
+        }),
       { startTime },
     );
   } else if (target && target.kind === "link") {
@@ -91,7 +95,10 @@ function openFirst(configPath: string | null, configError: string | null) {
     );
   } else if (target && target.kind === "playerScore") {
     newLoad(
-      (loader) => loader.loadPlayerScore(target, { countWatch: !gameSettings }),
+      (loader) =>
+        loader.loadPlayerScore(target, {
+          countWatch: !gameSettings && !renderFrame,
+        }),
       { startTime },
     );
   } else if (target && target.kind === "preview") {
@@ -174,9 +181,17 @@ async function main() {
   if (held !== null && benchFps === null)
     player.set_capture_freeze(CAPTURE_FROZEN_FRAMES);
   bsr.adapter = player.adapter_info();
+  bsr.renderVideo = async (options?: RenderOptions) =>
+    (await import("./render/render.ts")).renderVideo(options);
   setUp(player);
   // what setUp's callbacks on settled promises start comes before the embed's start
   await Promise.resolve();
+  if (renderFrame) {
+    startLoop();
+    const { serveFrame } = await import("./render/in-frame.ts");
+    serveFrame(() => openFirst(null, null));
+    return;
+  }
 
   const control = startEmbed(initialConfig);
   await control.queue;

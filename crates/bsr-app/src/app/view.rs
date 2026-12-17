@@ -97,6 +97,8 @@ impl App {
             self.own_replay(),
         );
         let account = self.account_view();
+        let render = self.render_view();
+        let clip = self.clip_view();
         let diag = self.diag_line();
         let (vsync, present) = (self.vsync(), self.present_text.clone());
         self.assoc_tick();
@@ -139,6 +141,8 @@ impl App {
             custom_models,
             environment,
             account,
+            render,
+            clip,
             ..Default::default()
         };
         if self.load.is_none() {

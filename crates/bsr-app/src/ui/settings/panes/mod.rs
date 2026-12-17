@@ -215,6 +215,12 @@ pub(in crate::ui) fn panes() -> &'static [Pane] {
             icon: Some(Icon::User),
             items: Vec::new(),
         });
+        panes.push(Pane {
+            tab: Tab::Rendering,
+            label: "Rendering",
+            icon: Some(Icon::Clapperboard),
+            items: Vec::new(),
+        });
         panes
     })
 }

@@ -76,6 +76,18 @@ pub(super) struct Switches {
     pub(super) audio: Option<OutputKind>,
     #[arg(long)]
     pub(super) mix_out: Option<PathBuf>,
+    #[arg(long)]
+    pub(super) render: Option<String>,
+    #[arg(long, value_parser = parse_render_fps)]
+    pub(super) render_fps: Option<u32>,
+    #[arg(long, value_parser = parse_render_bitrate)]
+    pub(super) render_bitrate: Option<u32>,
+    #[arg(long, value_parser = parse_clip)]
+    pub(super) clip: Option<(f64, f64)>,
+    #[arg(long, value_parser = parse_crop)]
+    pub(super) crop: Option<[f64; 4]>,
+    #[arg(long, value_parser = parse_clip_size)]
+    pub(super) clip_size: Option<(u32, u32)>,
     #[arg(long, value_parser = parse_master)]
     pub(super) master: Option<f32>,
     #[arg(long = "t", value_parser = parse_held)]
@@ -179,6 +191,7 @@ impl Switches {
             || self.report.is_some()
             || self.bench.is_some()
             || self.mix_out.is_some()
+            || self.render.is_some()
             || self.clock_log.is_some()
             || self.dump_settings
     }
@@ -273,6 +286,44 @@ fn parse_size(value: &str) -> Result<(u32, u32), &'static str> {
     parse_pair(value, 'x', "--size WxH", "--size")
 }
 
+/// Song seconds.
+fn parse_clip(value: &str) -> Result<(f64, f64), &'static str> {
+    let (from, until): (f64, f64) = parse_pair(value, ',', "--clip FROM,UNTIL", "--clip")?;
+    if from >= 0.0 && until > from && until.is_finite() {
+        Ok((from, until))
+    } else {
+        Err("--clip: 0 <= FROM < UNTIL")
+    }
+}
+
+/// Fractions of the view's width and height.
+fn parse_crop(value: &str) -> Result<[f64; 4], &'static str> {
+    const ERROR: &str = "--crop X0,Y0,X1,Y1: fractions of the view, X0 < X1, Y0 < Y1";
+    let numbers = value
+        .split(',')
+        .map(|n| n.trim().parse::<f64>().map_err(|_| ERROR))
+        .collect::<Result<Vec<_>, _>>()?;
+    let [x0, y0, x1, y1] = numbers[..] else {
+        return Err(ERROR);
+    };
+    if (0.0..x1).contains(&x0) && x1 <= 1.0 && (0.0..y1).contains(&y0) && y1 <= 1.0 {
+        Ok([x0, y0, x1, y1])
+    } else {
+        Err(ERROR)
+    }
+}
+
+/// A GIF's sides are 16-bit.
+fn parse_clip_size(value: &str) -> Result<(u32, u32), &'static str> {
+    let (width, height) = parse_pair(value, 'x', "--clip-size WxH", "--clip-size")?;
+    let side = 1..=u16::MAX as u32;
+    if side.contains(&width) && side.contains(&height) {
+        Ok((width, height))
+    } else {
+        Err("--clip-size: 1-65535 a side")
+    }
+}
+
 fn parse_setting(value: &str) -> Result<(String, Json), &'static str> {
     let (key, json) = value.split_once('=').ok_or("--set key=<json>")?;
     Ok((
@@ -327,4 +378,20 @@ fn parse_net_throttle(value: &str) -> Result<f64, &'static str> {
 
 fn parse_panic_at(value: &str) -> Result<f64, &'static str> {
     parse_number(value, "--panic-at")
+}
+
+fn parse_render_fps(value: &str) -> Result<u32, &'static str> {
+    parse_number(value, "--render-fps")
+        .ok()
+        .filter(|fps| (1..=240).contains(fps))
+        .ok_or("--render-fps: 1-240")
+}
+
+/// kbps.
+fn parse_render_bitrate(value: &str) -> Result<u32, &'static str> {
+    parse_number::<u32>(value, "--render-bitrate")
+        .ok()
+        .filter(|kbps| (100..=1_000_000).contains(kbps))
+        .map(|kbps| kbps * 1000)
+        .ok_or("--render-bitrate: 100-1000000 kbps")
 }

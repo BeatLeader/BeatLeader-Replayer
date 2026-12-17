@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- (iOS 1) The iOS / iPadOS bundle's Info.plist (docs/Native.md 25), processed by BeatLeaderReplays.xcodeproj (the
+<!-- The iOS / iPadOS bundle's Info.plist, processed by BeatLeaderReplays.xcodeproj (the
      $(...) values are its build settings; Xcode adds UIDeviceFamily, MinimumOSVersion, the platform keys).
      - UIApplicationSceneManifest: the scene life cycle (apps built with the iOS 27 SDK must adopt it, TN3187); winit 0.30
        has no scenes, so the app's own scene delegate (BsrSceneDelegate, platform_ios.rs) connects winit's window to the

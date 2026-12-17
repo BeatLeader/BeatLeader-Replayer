@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- (TestFlight 1) xcodebuild -exportArchive's options for TestFlight / the App Store (docs/Native.md 27); the keys as
+<!-- xcodebuild -exportArchive's options for TestFlight / the App Store; the keys as
      `xcodebuild -help` (Xcode 27.2) lists them under "Available keys for -exportOptionsPlist".
      - method app-store-connect, destination upload: Xcode signs the archive for distribution (automatic signing: it
        makes the Apple Distribution certificate and the App Store profile when missing) and uploads it to App Store

@@ -107,6 +107,10 @@ pub struct View {
     pub reesabers: Option<std::sync::Arc<crate::app::reesabers::ReeView>>,
     pub custom_models: Vec<crate::app::custom_models::CustomModelView>,
     pub account: crate::app::account::AccountView,
+    /// The Rendering tab.
+    pub render: crate::app::render_queue::RenderView,
+    /// The Clip tool's GIF.
+    pub clip: crate::app::clip::ClipView,
     /// ?live=: the pill, the channel's card, the chat.
     pub live: Option<crate::app::live::LiveUi>,
 }

@@ -9,9 +9,7 @@ use objc2_app_kit::{NSModalResponse, NSModalResponseOK, NSOpenPanel, NSSavePanel
 use objc2_foundation::{NSArray, NSString, NSURL};
 use objc2_uniform_type_identifiers::UTType;
 
-use crate::platform::dialogs::{dialog_proof, panel_spec, FileDialog};
-
-const MAPS_FOLDER_MESSAGE: &str = "A map's folder, CustomLevels or CustomWIPLevels";
+use crate::platform::dialogs::{dialog_proof, panel_spec, FileDialog, FolderPick};
 
 /// Modeless (beginWithCompletionHandler) on the main thread, the caller's.
 pub(crate) fn file_dialog(kind: FileDialog, name: String) -> Receiver<Vec<PathBuf>> {
@@ -20,9 +18,9 @@ pub(crate) fn file_dialog(kind: FileDialog, name: String) -> Receiver<Vec<PathBu
     rx
 }
 
-pub(crate) fn pick_folder() -> Receiver<Option<PathBuf>> {
+pub(crate) fn pick_folder(pick: FolderPick) -> Receiver<Option<PathBuf>> {
     let (tx, rx) = channel();
-    folder_panel(tx);
+    folder_panel(pick, tx);
     rx
 }
 
@@ -131,7 +129,7 @@ fn file_panel(kind: FileDialog, name: &str, tx: Sender<Vec<PathBuf>>) {
     panel.beginWithCompletionHandler(&handler);
 }
 
-fn folder_panel(tx: Sender<Option<PathBuf>>) {
+fn folder_panel(pick: FolderPick, tx: Sender<Option<PathBuf>>) {
     let Some(mtm) = MainThreadMarker::new() else {
         let _ = tx.send(None);
         return;
@@ -140,9 +138,15 @@ fn folder_panel(tx: Sender<Option<PathBuf>>) {
     panel.setCanChooseDirectories(true);
     panel.setCanChooseFiles(false);
     panel.setAllowsMultipleSelection(false);
-    panel.setMessage(Some(&NSString::from_str(MAPS_FOLDER_MESSAGE)));
+    panel.setMessage(Some(&NSString::from_str(pick.title())));
     if let Some(answer) = dialog_proof() {
-        log_panel("folder", "MapsFolder", &panel, Some(&panel), &answer);
+        log_panel(
+            "folder",
+            &format!("{pick:?}Folder"),
+            &panel,
+            Some(&panel),
+            &answer,
+        );
         let _ = tx.send(url_paths(&file_urls(&answer)).into_iter().next());
         return;
     }

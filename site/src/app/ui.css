@@ -1491,6 +1491,267 @@ html.overlay .overlayOnly {
   background: rgba(255, 255, 255, 0.1);
   color: var(--text);
 }
+/* the Rendering tab's queue (the settings panel island's RenderQueue) */
+.renderJob {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  padding: 4px 10px;
+}
+.renderJobText {
+  flex: 1 1 auto;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.renderJobTitle,
+.renderJobStatus {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.renderJobTitle {
+  color: var(--text);
+}
+.renderJobStatus {
+  color: var(--dim);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.renderJobStatus.error {
+  color: #ff8a8a;
+}
+.renderJobBar,
+.clipProgress {
+  display: block;
+  height: 3px;
+  border-radius: 1.5px;
+  background: rgba(255, 255, 255, 0.1);
+}
+.renderJobBar {
+  margin-top: 2px;
+}
+.renderJobBar > span,
+.clipProgress > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+}
+.segmented.renderChoice {
+  flex: none;
+  margin: 0;
+}
+.segmented.renderChoice button {
+  padding: 5px 10px;
+  font-size: 12px;
+}
+.segmented.renderChoice button:hover:not(.active) {
+  background: rgba(255, 255, 255, 0.08);
+  color: var(--text);
+}
+.hint.renderHint {
+  font-size: 12px;
+  color: var(--dim);
+}
+/* a queued video's frame (src/app/render/job-frame.ts): the page's size, for the same settings, never seen */
+iframe.renderFrame {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  border: 0;
+  opacity: 0;
+  pointer-events: none;
+  z-index: -1;
+}
+
+/* the Clip tool (src/islands/clip): the rectangle over the view, its bar, and its range on the timeline */
+#clipButton[hidden] {
+  display: none;
+}
+.clipLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 30;
+  cursor: crosshair;
+  touch-action: none;
+}
+.clipLayer.settled,
+.clipLayer.settled .clipRect {
+  cursor: default;
+}
+.clipRect {
+  position: absolute;
+  box-sizing: border-box;
+  border: 1.5px solid #fff;
+  box-shadow: 0 0 0 200vmax rgba(0, 0, 0, 0.5);
+  cursor: move;
+}
+.clipHandle {
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  margin: -6px 0 0 -6px;
+  box-sizing: border-box;
+  border: 2px solid var(--accent);
+  border-radius: 3px;
+  background: #fff;
+}
+.clipLayer.settled .clipHandle {
+  display: none;
+}
+.clipHandle.n,
+.clipHandle.s {
+  left: 50%;
+  cursor: ns-resize;
+}
+.clipHandle.e,
+.clipHandle.w {
+  top: 50%;
+  cursor: ew-resize;
+}
+.clipHandle.n,
+.clipHandle.ne,
+.clipHandle.nw {
+  top: 0;
+}
+.clipHandle.s,
+.clipHandle.se,
+.clipHandle.sw {
+  top: 100%;
+}
+.clipHandle.w,
+.clipHandle.nw,
+.clipHandle.sw {
+  left: 0;
+}
+.clipHandle.e,
+.clipHandle.ne,
+.clipHandle.se {
+  left: 100%;
+}
+.clipHandle.nw,
+.clipHandle.se {
+  cursor: nwse-resize;
+}
+.clipHandle.ne,
+.clipHandle.sw {
+  cursor: nesw-resize;
+}
+.clipDims {
+  position: absolute;
+  right: 4px;
+  bottom: 4px;
+  padding: 2px 6px;
+  border-radius: 6px;
+  background: rgba(0, 0, 0, 0.6);
+  color: #fff;
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+.clipBar {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  left: 50%;
+  z-index: 31;
+  transform: translateX(-50%);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: max-content;
+  max-width: calc(100% - 24px);
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  color: var(--text);
+  font-size: 13px;
+}
+.clipRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.clipTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+}
+.clipInfo {
+  flex: 1 1 auto;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.clipActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.clipHint,
+.clipError {
+  max-width: 360px;
+  margin: 0;
+  font-size: 12px;
+}
+.clipHint {
+  color: var(--dim);
+}
+.clipError {
+  color: #ff8a8a;
+}
+.clipPreview {
+  display: block;
+  max-width: min(420px, 80vw);
+  max-height: 40vh;
+  border-radius: 8px;
+}
+.clipRange {
+  position: absolute;
+  left: calc(var(--bar-pad-l) + 2px);
+  right: calc(var(--bar-pad-r) + 2px);
+  top: 0;
+  height: var(--timeline-h);
+  z-index: 4;
+  pointer-events: none;
+}
+.clipSpan {
+  position: absolute;
+  top: 4px;
+  height: 10px;
+  box-sizing: border-box;
+  border-top: 1.5px solid var(--accent);
+  border-bottom: 1.5px solid var(--accent);
+  background: rgba(232, 49, 125, 0.32);
+}
+.clipEdge {
+  position: absolute;
+  top: 0;
+  width: 10px;
+  height: 18px;
+  margin-left: -5px;
+  padding: 0;
+  box-sizing: border-box;
+  border: 2px solid #fff;
+  border-radius: 4px;
+  background: var(--accent);
+  cursor: ew-resize;
+  pointer-events: auto;
+  touch-action: none;
+}
+.clipEdge:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
 /* a tab's inner tabs (the settings panel island's SubTabs) */
 .subTabs {
   flex-wrap: wrap;

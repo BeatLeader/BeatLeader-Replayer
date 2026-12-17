@@ -283,6 +283,7 @@ impl Ui {
         self.update_pictures(&ctx, view);
         let fade = self.controls_fade(&ctx, view);
         self.follow_map_view(view);
+        self.clip_ui(ui, view, actions);
         if view.has_load && !self.open_box {
             self.over_scene(ui, screen, fade, view, s, actions);
         }
@@ -358,7 +359,8 @@ impl Ui {
         let pointer_over = ctx.is_pointer_over_egui();
         let active = self.last_activity.elapsed().as_secs_f32() < ACTIVITY_SECONDS
             || pointer_over
-            || self.any_panel();
+            || self.any_panel()
+            || self.clip.is_some();
         let show = view.has_load
             && !self.open_box
             && !self.manual_hidden

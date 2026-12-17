@@ -28,7 +28,7 @@ import { volumeLevels } from "./volume.ts";
 
 // the game's clips over the Click's level (the recorded game's hit / music balance)
 const GAME_GAIN = 1;
-const GAIN = 0.3;
+export const HIT_SOUND_GAIN = 0.3;
 const POLL_MS = 10;
 // Chrome may fire a hidden tab's timers only once a second when no audio is heard
 const LOOKAHEAD = 0.3;
@@ -74,6 +74,20 @@ export interface HitSoundsClock {
   voice(): unknown;
 }
 
+// Where sounds go: a context, the bus they join and the context time of a song time.
+export interface HitSoundOutput {
+  context: BaseAudioContext;
+  gain: AudioNode;
+  at(songTime: number): number | null;
+}
+
+interface Sound {
+  nodes: AudioNode[];
+  out: AudioNode;
+  clipName: string;
+  badName: string;
+}
+
 interface Pending {
   i: number;
   t: number;
@@ -91,6 +105,7 @@ export class HitSounds {
   readonly clock: HitSoundsClock;
   readonly gain: GainNode;
   readonly log: unknown[][] = [];
+  readonly #live: HitSoundOutput;
   #choice = "click";
   #buffer: AudioBuffer | null = null;
   #hit = SOUNDS.click.hit;
@@ -124,6 +139,11 @@ export class HitSounds {
     this.clock = clock;
     this.gain = context.createGain();
     this.gain.connect(context.destination);
+    this.#live = {
+      context,
+      gain: this.gain,
+      at: (time) => clock.contextTimeAt(time),
+    };
     const volume = () =>
       settings.get("lightshowMode") === "full-lightshow"
         ? 0
@@ -154,7 +174,7 @@ export class HitSounds {
   }
 
   setVolume(v: number) {
-    this.gain.gain.value = v * GAIN;
+    this.gain.gain.value = v * HIT_SOUND_GAIN;
   }
 
   loadGame(): Promise<GameClips | null> {
@@ -449,115 +469,52 @@ export class HitSounds {
     return [clip.buffer, clip.name];
   }
 
-  #start(i: number, h: number, when: number, ctxNow: number, late: number) {
-    const [buffer, clipName] = this.#clipOf(i);
-    if (!buffer) return;
-    const node = this.context.createBufferSource();
-    node.buffer = buffer;
-    const planned = this.#real
-      ? null
-      : this.#plan!.subarray(i * PLANNED, (i + 1) * PLANNED);
-    const nodes: AudioNode[] = [node];
-    let out: AudioNode = this.gain;
-    let stopAt: number | null = null;
-    let badName = "";
-    if (planned) {
-      const { swap_latency: swapLatency, bad_gain: badGain } = this.#ruleSet();
-      const game = this.#choice === "game";
-      const base = planned[MULTIPLIER] * this.#level;
-      const pitch = planned[PITCH];
-      const result = planned[RESULT];
-      const delivered = planned[DELIVERED];
-      node.playbackRate.value = pitch;
-      const gain = this.context.createGain();
-      gain.gain.value = base;
-      gain.connect(this.gain);
-      out = gain;
-      // a late sound starts whole
-      const noteAt = when + planned[LEAD];
-      const env = this.#envelopes[i];
-      if (game && env) {
-        // the before-cut volume per replay frame (one mixer update late), then a good cut's level from the delivery
-        let first = true;
-        for (let k = 0; k < env.t.length; k++) {
-          const c = this.clock.contextTimeAt(env.t[k]);
-          if (c === null) continue;
-          const v = base * env.v[k];
-          if (first || c + swapLatency <= when) {
-            gain.gain.setValueAtTime(v, Math.max(ctxNow, when));
-            first = false;
-          } else {
-            gain.gain.setValueAtTime(v, c + swapLatency);
-          }
-        }
-        if ((result === GOOD || result === BAD) && isFinite(delivered)) {
-          const c = this.clock.contextTimeAt(delivered);
-          if (c !== null)
-            gain.gain.setValueAtTime(base, Math.max(ctxNow, c + swapLatency));
-        }
-      } else if (result === MISS) {
-        const length = (buffer.duration - this.#hit) / pitch;
-        if (length > 0.01) {
-          try {
-            gain.gain.setValueCurveAtTime(
-              hit_miss_curve(length).map((v) => v * base),
-              Math.max(noteAt, ctxNow),
-              length,
-            );
-          } catch (e) {}
-        }
-      }
-      if (result === BAD && isFinite(delivered)) {
-        const at = this.clock.contextTimeAt(delivered);
-        if (at !== null) {
-          if (this.settings.get("badCutSound") === "game") {
-            // the hit stops, a BadCut clip starts at the sound's pitch
-            const swap = Math.max(at + swapLatency, ctxNow);
-            stopAt = Math.max(swap, when);
-            const badClip = planned[BAD_CLIP];
-            if (badClip >= 0 && this.#game) {
-              const clip = this.#game.bad[badClip];
-              const b = this.context.createBufferSource();
-              b.buffer = clip.buffer;
-              b.playbackRate.value = pitch;
-              const gain = this.context.createGain();
-              gain.gain.value = badGain;
-              b.connect(gain);
-              gain.connect(this.gain);
-              b.start(swap);
-              b.onended = () => (b.disconnect(), gain.disconnect());
-              nodes.push(b);
-              badName = clip.name;
-            }
-          } else {
-            stopAt = Math.max(at, when);
-          }
-        }
-      }
-      node.onended = () => gain.disconnect();
-    } else if (this.#level !== 1) {
-      const gain = this.context.createGain();
-      gain.gain.value = this.#level;
-      gain.connect(this.gain);
-      out = gain;
-    }
-    node.connect(out);
-    // realHitsounds: the hit a fixed lead after `when`
-    let at = when;
-    let offset = 0;
-    if (this.#real) {
-      const [delay, fileOffset] = hit_real_start(this.#hit);
-      at = when + delay;
-      offset = fileOffset;
-    }
-    node.start(at, offset);
-    // stop() only after start()
-    if (stopAt !== null) node.stop(stopAt);
-    if (!planned)
-      node.onended = () => (
-        node.disconnect(),
-        out !== this.gain && out.disconnect()
+  // The sounds from `from` to `until` (song times) on `output` at `speed`, as played from `from` after a seek: the
+  // returned function starts those due in [start, end) of the output's time (a context renders the nodes it holds).
+  async mixer(
+    output: HitSoundOutput,
+    from: number,
+    until: number,
+    speed: number,
+  ): Promise<(start: number, end: number) => number> {
+    if (this.#choice === "game" || this.settings.get("badCutSound") === "game")
+      await this.loadGame();
+    this.refreshTimes(true);
+    this.resync();
+    const times = this.#times;
+    if (!times || !this.#ready()) return () => 0;
+    const rules = this.#ruleSet();
+    const window = this.#real ? rules.real_window : rules.static_window * speed;
+    const due: [number, number, number][] = [];
+    for (
+      let i = this.#firstAfter(
+        this.#real
+          ? from + this.#soundDelay()
+          : from - window + (this.#hit / rules.pitch_max) * speed,
       );
+      i < times.length && times[i] <= until + 1;
+      i++
+    ) {
+      const h = this.#soundTime(i, speed);
+      const when = output.at(h);
+      if (when === null || h > until) continue;
+      if (when < 0 && from - h >= window) continue;
+      due.push([i, h, Math.max(0, when)]);
+    }
+    return (start, end) => {
+      let count = 0;
+      for (const [i, h, when] of due)
+        if (when >= start && when < end && this.#sound(output, i, h, when, 0))
+          count++;
+      return count;
+    };
+  }
+
+  #start(i: number, h: number, when: number, ctxNow: number, late: number) {
+    const sound = this.#sound(this.#live, i, h, when, ctxNow);
+    if (!sound) return;
+    const { nodes, out, clipName, badName } = sound;
+    const planned = this.#real ? null : i * PLANNED;
     const time = this.#times![i];
     if (when > ctxNow + MIN_AHEAD)
       this.#pending.push({
@@ -575,11 +532,130 @@ export class HitSounds {
       +ctxNow.toFixed(5),
       +late.toFixed(4),
       this.#real,
-      planned ? +planned[PITCH].toFixed(4) : 1,
-      planned ? planned[MULTIPLIER] : 1,
+      planned !== null ? +this.#plan![planned + PITCH].toFixed(4) : 1,
+      planned !== null ? this.#plan![planned + MULTIPLIER] : 1,
       clipName,
       badName,
     ]);
     if (this.log.length > LOG_SIZE) this.log.shift();
+  }
+
+  #sound(
+    output: HitSoundOutput,
+    i: number,
+    h: number,
+    when: number,
+    ctxNow: number,
+  ): Sound | null {
+    const { context } = output;
+    const [buffer, clipName] = this.#clipOf(i);
+    if (!buffer) return null;
+    const node = context.createBufferSource();
+    node.buffer = buffer;
+    const planned = this.#real
+      ? null
+      : this.#plan!.subarray(i * PLANNED, (i + 1) * PLANNED);
+    const nodes: AudioNode[] = [node];
+    let out: AudioNode = output.gain;
+    let stopAt: number | null = null;
+    let badName = "";
+    if (planned) {
+      const { swap_latency: swapLatency, bad_gain: badGain } = this.#ruleSet();
+      const game = this.#choice === "game";
+      const base = planned[MULTIPLIER] * this.#level;
+      const pitch = planned[PITCH];
+      const result = planned[RESULT];
+      const delivered = planned[DELIVERED];
+      node.playbackRate.value = pitch;
+      const gain = context.createGain();
+      gain.gain.value = base;
+      gain.connect(output.gain);
+      out = gain;
+      // a late sound starts whole
+      const noteAt = when + planned[LEAD];
+      const env = this.#envelopes[i];
+      if (game && env) {
+        // the before-cut volume per replay frame (one mixer update late), then a good cut's level from the delivery
+        let first = true;
+        for (let k = 0; k < env.t.length; k++) {
+          const c = output.at(env.t[k]);
+          if (c === null) continue;
+          const v = base * env.v[k];
+          if (first || c + swapLatency <= when) {
+            gain.gain.setValueAtTime(v, Math.max(ctxNow, when));
+            first = false;
+          } else {
+            gain.gain.setValueAtTime(v, c + swapLatency);
+          }
+        }
+        if ((result === GOOD || result === BAD) && isFinite(delivered)) {
+          const c = output.at(delivered);
+          if (c !== null)
+            gain.gain.setValueAtTime(base, Math.max(ctxNow, c + swapLatency));
+        }
+      } else if (result === MISS) {
+        const length = (buffer.duration - this.#hit) / pitch;
+        if (length > 0.01) {
+          try {
+            gain.gain.setValueCurveAtTime(
+              hit_miss_curve(length).map((v) => v * base),
+              Math.max(noteAt, ctxNow),
+              length,
+            );
+          } catch (e) {}
+        }
+      }
+      if (result === BAD && isFinite(delivered)) {
+        const at = output.at(delivered);
+        if (at !== null) {
+          if (this.settings.get("badCutSound") === "game") {
+            // the hit stops, a BadCut clip starts at the sound's pitch
+            const swap = Math.max(at + swapLatency, ctxNow);
+            stopAt = Math.max(swap, when);
+            const badClip = planned[BAD_CLIP];
+            if (badClip >= 0 && this.#game) {
+              const clip = this.#game.bad[badClip];
+              const b = context.createBufferSource();
+              b.buffer = clip.buffer;
+              b.playbackRate.value = pitch;
+              const gain = context.createGain();
+              gain.gain.value = badGain;
+              b.connect(gain);
+              gain.connect(output.gain);
+              b.start(swap);
+              b.onended = () => (b.disconnect(), gain.disconnect());
+              nodes.push(b);
+              badName = clip.name;
+            }
+          } else {
+            stopAt = Math.max(at, when);
+          }
+        }
+      }
+      node.onended = () => gain.disconnect();
+    } else if (this.#level !== 1) {
+      const gain = context.createGain();
+      gain.gain.value = this.#level;
+      gain.connect(output.gain);
+      out = gain;
+    }
+    node.connect(out);
+    // realHitsounds: the hit a fixed lead after `when`
+    let at = when;
+    let offset = 0;
+    if (this.#real) {
+      const [delay, fileOffset] = hit_real_start(this.#hit);
+      at = when + delay;
+      offset = fileOffset;
+    }
+    node.start(at, offset);
+    // stop() only after start()
+    if (stopAt !== null) node.stop(stopAt);
+    if (!planned)
+      node.onended = () => (
+        node.disconnect(),
+        out !== output.gain && out.disconnect()
+      );
+    return { nodes, out, clipName, badName };
   }
 }

@@ -22,4 +22,9 @@ impl<T> Task<T> {
         self.0 = None;
         Some(done)
     }
+
+    /// Blocks until the job is done: its result, None when it panicked or was already polled out.
+    pub(crate) fn wait(mut self) -> Option<T> {
+        future::block_on(self.0.take()?)
+    }
 }

@@ -66,6 +66,8 @@ pub(super) struct CinemaState {
     moved_env: bool,
     screen_aspect: Option<f64>,
     framed: bool,
+    /// The frame rules' last want_frames.
+    want_frames: bool,
     dead: bool,
     brightness: f64,
     last_ms: Option<f64>,
@@ -307,9 +309,18 @@ impl App {
         self.event("cinema", json!({"scene": self.cinema.scene, "placeScene": self.cinema.place_scene, "moved": self.cinema.moved_env}));
     }
 
+    /// The sync's clock (ms): a render's own, else the app's.
+    fn cinema_clock(&self) -> f64 {
+        if self.opts.render {
+            self.audio.now() * 1000.0
+        } else {
+            self.ms()
+        }
+    }
+
     fn cinema_play(&mut self, input: Input) {
         self.cinema.video = Some(VideoElement::open(input));
-        self.cinema.sync = Some(VideoSync::new(self.ms()));
+        self.cinema.sync = Some(VideoSync::new(self.cinema_clock()));
         self.cinema.framed = false;
         self.player.set_cinema_video_ready(false);
     }
@@ -362,6 +373,26 @@ impl App {
                 .last_frame()
                 .zip(self.cinema.previous_target)
                 .is_some_and(|(ts, t)| (ts - t).abs() < 0.1)
+    }
+
+    /// A render starts once the video is open, or there is none to wait for.
+    pub(super) fn cinema_render_ready(&self) -> bool {
+        if !matches!(self.cinema.config_search, ConfigSearch::Done) {
+            return false;
+        }
+        if self.cinema.dead || self.cinema.no_decoder || self.cinema.config.is_none() {
+            return true;
+        }
+        // a screen showing at the start shows its frame at once, as when a paused playback starts
+        match &self.cinema.video {
+            Some(video) => {
+                video.failed.is_some()
+                    || video.ready
+                        && (!self.cinema.want_frames
+                            || self.cinema.framed && self.cinema.brightness > 0.0)
+            }
+            None => self.cinema.retry_at.is_none(),
+        }
     }
 
     pub(super) fn cinema_report(&self) -> serde_json::Value {

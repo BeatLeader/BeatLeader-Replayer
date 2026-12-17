@@ -164,6 +164,8 @@ pub enum Action {
     ProfileColor(usize, Option<String>),
     ResetColors,
     Account(crate::app::account::AccountAction),
+    Render(crate::app::render_queue::RenderAction),
+    Clip(crate::app::clip::ClipAction),
     HsvServer(crate::app::hsv::ServerAction),
     ReloadNoVivify,
     MapsRefresh,

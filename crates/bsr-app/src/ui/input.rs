@@ -125,6 +125,9 @@ impl Ui {
         if self.select_open.take().is_some() {
             return true;
         }
+        if self.clip_escape() {
+            return true;
+        }
         if self.leaderboard_open {
             self.leaderboard_open = false;
             return true;

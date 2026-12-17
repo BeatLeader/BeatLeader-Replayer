@@ -1,0 +1,242 @@
+//! The Rendering tab: videos of replays, rendered one at a time by a process of the app's own (`--render`) while the
+//! queue runs, with the video's shape and folder kept in state.json.
+
+use std::path::PathBuf;
+use std::sync::mpsc::{Receiver, TryRecvError};
+
+use bsr_shell_core::json::Json;
+use serde_json::json;
+
+use super::render::FOLDER_KEY;
+use super::App;
+use crate::render::queue::{JobSpec, Outcome, RenderQueue, Status};
+use crate::render::{size_of_height, Quality, FRAME_RATES, HEIGHTS};
+use crate::ui::Icon;
+
+const HEIGHT_KEY: &str = "bsr.render.height";
+const FPS_KEY: &str = "bsr.render.fps";
+const QUALITY_KEY: &str = "bsr.render.quality";
+const DEFAULT_HEIGHT: u32 = 1080;
+const DEFAULT_FPS: u32 = 60;
+
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RenderAction {
+    /// What plays joins the queue.
+    Add,
+    Start,
+    Pause,
+    Remove(u64),
+    Retry(u64),
+    ClearFinished,
+    Height(u32),
+    Fps(u32),
+    Quality(Quality),
+    PickFolder,
+    OpenFolder,
+    OpenVideo(u64),
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct RenderJobView {
+    pub(crate) id: u64,
+    pub(crate) title: String,
+    pub(crate) file: String,
+    pub(crate) status: Status,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub(crate) struct RenderView {
+    pub(crate) jobs: Vec<RenderJobView>,
+    /// A job renders, or the next one starts once it ends.
+    pub(crate) running: bool,
+    pub(crate) can_add: bool,
+    pub(crate) folder: String,
+    pub(crate) height: u32,
+    pub(crate) fps: u32,
+    pub(crate) quality: Quality,
+}
+
+impl Default for RenderView {
+    fn default() -> RenderView {
+        RenderView {
+            jobs: Vec::new(),
+            running: false,
+            can_add: false,
+            folder: String::new(),
+            height: DEFAULT_HEIGHT,
+            fps: DEFAULT_FPS,
+            quality: Quality::High,
+        }
+    }
+}
+
+#[derive(Default)]
+pub(super) struct RenderQueueState {
+    queue: RenderQueue,
+    /// Pause holds the queue: jobs added later wait for Start.
+    held: bool,
+    picking: Option<Receiver<Option<PathBuf>>>,
+}
+
+impl App {
+    fn render_quality(&self) -> Quality {
+        self.store
+            .text(QUALITY_KEY)
+            .and_then(|q| Quality::of_id(&q))
+            .unwrap_or(Quality::High)
+    }
+
+    fn render_add(&mut self) {
+        let source = match self.render_source() {
+            Ok(source) => source,
+            Err(error) => {
+                self.notify(error, Some(Icon::Clapperboard));
+                return;
+            }
+        };
+        let height = self.stored_choice(HEIGHT_KEY, &HEIGHTS, DEFAULT_HEIGHT);
+        let fps = self.stored_choice(FPS_KEY, &FRAME_RATES, DEFAULT_FPS);
+        let size = size_of_height(height);
+        let spec = JobSpec {
+            title: self.render_title(),
+            source,
+            folder: self.render_folder(),
+            size,
+            fps,
+            bitrate: self.render_quality().bitrate(size.0, size.1, fps),
+            clip: None,
+            inherited: self.render_inherited(),
+        };
+        let (_, out) = self.render_queue.queue.add(spec);
+        self.event("renderAdded", json!({"out": out.display().to_string()}));
+        if !self.render_queue.held {
+            self.render_start();
+        }
+    }
+
+    fn render_start(&mut self) {
+        // The render process reads the settings file.
+        self.save_settings_now();
+        self.render_queue.held = false;
+        self.render_queue.queue.active = true;
+    }
+
+    pub(super) fn render_action(&mut self, action: RenderAction) {
+        let queue = &mut self.render_queue.queue;
+        match action {
+            RenderAction::Add => self.render_add(),
+            RenderAction::Start => self.render_start(),
+            RenderAction::Pause => {
+                self.render_queue.held = true;
+                queue.pause();
+            }
+            RenderAction::Remove(id) => queue.remove(id),
+            RenderAction::Retry(id) => {
+                queue.retry(id);
+                if !self.render_queue.held {
+                    self.render_start();
+                }
+            }
+            RenderAction::ClearFinished => queue.clear_finished(),
+            RenderAction::Height(height) if HEIGHTS.contains(&height) => {
+                self.store.set(HEIGHT_KEY, Json::Num(height as f64))
+            }
+            RenderAction::Fps(fps) if FRAME_RATES.contains(&fps) => {
+                self.store.set(FPS_KEY, Json::Num(fps as f64))
+            }
+            RenderAction::Quality(quality) => self.store.set(QUALITY_KEY, Json::str(quality.id())),
+            RenderAction::PickFolder => {
+                if self.render_queue.picking.is_none() {
+                    self.render_queue.picking = Some(crate::platform::pick_folder(
+                        crate::platform::FolderPick::Videos,
+                    ));
+                }
+            }
+            RenderAction::OpenFolder => {
+                let folder = self.render_folder();
+                match std::fs::create_dir_all(&folder) {
+                    Ok(()) => crate::platform::open_path(&folder),
+                    Err(e) => self.notify(
+                        &format!("{}: {e}", folder.display()),
+                        Some(Icon::Clapperboard),
+                    ),
+                }
+            }
+            RenderAction::OpenVideo(id) => {
+                if let Some(job) = queue.jobs.iter().find(|j| j.id == id) {
+                    if job.status == Status::Done && job.out.is_file() {
+                        crate::platform::open_path(&job.out);
+                    }
+                }
+            }
+            RenderAction::Height(_) | RenderAction::Fps(_) => {}
+        }
+    }
+
+    /// Once per frame: the chosen folder, the render process's news, the next job.
+    pub(super) fn render_queue_tick(&mut self) {
+        if let Some(picking) = &self.render_queue.picking {
+            match picking.try_recv() {
+                Ok(folder) => {
+                    self.render_queue.picking = None;
+                    if let Some(folder) = folder {
+                        self.store
+                            .set(FOLDER_KEY, Json::str(&folder.display().to_string()));
+                    }
+                }
+                Err(TryRecvError::Disconnected) => self.render_queue.picking = None,
+                Err(TryRecvError::Empty) => {}
+            }
+        }
+        for outcome in self.render_queue.queue.tick() {
+            match outcome {
+                Outcome::Done { title, out } => {
+                    self.notify(&format!("Video ready: {title}"), Some(Icon::Clapperboard));
+                    self.event(
+                        "renderDone",
+                        json!({"title": title, "out": out.display().to_string()}),
+                    );
+                }
+                Outcome::Failed { title, error } => {
+                    self.notify(
+                        &format!("The video of {title} failed: {error}"),
+                        Some(Icon::Clapperboard),
+                    );
+                    self.event("renderFailed", json!({"title": title, "error": error}));
+                }
+            }
+        }
+    }
+
+    /// The app quits: no render outlives it.
+    pub fn render_queue_shut_down(&mut self) {
+        self.render_queue.queue.shut_down();
+        self.clip_shut_down();
+    }
+
+    pub(super) fn render_view(&self) -> RenderView {
+        let queue = &self.render_queue.queue;
+        RenderView {
+            jobs: queue
+                .jobs
+                .iter()
+                .map(|job| RenderJobView {
+                    id: job.id,
+                    title: job.title.clone(),
+                    file: job
+                        .out
+                        .file_name()
+                        .map(|f| f.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    status: job.status.clone(),
+                })
+                .collect(),
+            running: queue.active,
+            can_add: self.load.as_ref().is_some_and(|l| l.live.is_none()),
+            folder: self.render_folder().display().to_string(),
+            height: self.stored_choice(HEIGHT_KEY, &HEIGHTS, DEFAULT_HEIGHT),
+            fps: self.stored_choice(FPS_KEY, &FRAME_RATES, DEFAULT_FPS),
+            quality: self.render_quality(),
+        }
+    }
+}

@@ -204,7 +204,7 @@ fn vertices(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroup
     let px = -s.d.z;
     let py = -s.d.w;
     let depth = max(dot(center - eye, fwd), 1e-3);
-    // the view's width at the particle's depth (Vivify 15: an orthographic side view's is its width, eye.w its half)
+    // the view's width at the particle's depth (an orthographic side view's is its width, eye.w its half)
     let pxw = select(2.0 * depth / P.eye.w, 2.0 * P.eye.w, P.counts.w == 1u);
     var p: vec3<f32>;
     if (mode == 0u && align == 0u) {

@@ -12,12 +12,12 @@ use windows::Win32::UI::Shell::{
     FOS_ALLOWMULTISELECT, FOS_FORCEFILESYSTEM, FOS_PICKFOLDERS, SIGDN_FILESYSPATH,
 };
 
-use crate::platform::dialogs::{answer_on_thread, dialog_proof, FileDialog};
+use crate::platform::dialogs::{answer_on_thread, dialog_proof, FileDialog, FolderPick};
 
 type Paths = windows::core::Result<Vec<PathBuf>>;
 
-pub(crate) fn pick_folder() -> Receiver<Option<PathBuf>> {
-    answer_on_thread("folder dialog", folder_dialog)
+pub(crate) fn pick_folder(pick: FolderPick) -> Receiver<Option<PathBuf>> {
+    answer_on_thread("folder dialog", move || folder_dialog(pick))
 }
 
 pub(crate) fn file_dialog(kind: FileDialog, name: String) -> Receiver<Vec<PathBuf>> {
@@ -133,7 +133,7 @@ fn run_file_dialog(kind: FileDialog, name: &str) -> Vec<PathBuf> {
     }
 }
 
-fn folder_dialog() -> Option<PathBuf> {
+fn folder_dialog(pick: FolderPick) -> Option<PathBuf> {
     // SAFETY: COM on this thread (STA, as the dialog wants), released at the end
     unsafe {
         if CoInitializeEx(None, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE).is_err() {
@@ -144,7 +144,14 @@ fn folder_dialog() -> Option<PathBuf> {
                 CoCreateInstance(&FileOpenDialog, None, CLSCTX_INPROC_SERVER)?;
             let options = dialog.GetOptions()?;
             dialog.SetOptions(options | FOS_PICKFOLDERS | FOS_FORCEFILESYSTEM)?;
-            dialog.SetTitle(w!("A map's folder, CustomLevels or CustomWIPLevels"))?;
+            let title = HSTRING::from(pick.title());
+            dialog.SetTitle(&title)?;
+            if let Some(answer) = proof(PCWSTR(title.as_ptr()), &[], false) {
+                return answer
+                    .into_iter()
+                    .next()
+                    .ok_or_else(windows::core::Error::empty);
+            }
             dialog.Show(None)?;
             let item = dialog.GetResult()?;
             let name = item.GetDisplayName(SIGDN_FILESYSPATH)?;

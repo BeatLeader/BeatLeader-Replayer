@@ -1,4 +1,5 @@
 // What Cinema drives and reads: the engine's player, the settings, the load and the page's views.
+import type { ExactVideo } from "./exact-video.ts";
 import type { VideoSource } from "./video-source.ts";
 import type { MapFiles } from "../library/custom-levels.ts";
 import type { CinemaSync } from "../pkg/bsr_web.js";
@@ -103,6 +104,15 @@ export interface State {
   dead?: boolean;
   retryTimer?: ReturnType<typeof setTimeout>;
   copyWarned?: boolean;
+}
+
+// A render's video (./exact-video.ts) and its own frame rules, on the render's clock.
+export interface RenderState {
+  sync: CinemaSync;
+  video: ExactVideo | null;
+  framed: boolean;
+  // the last frame's video time
+  target: number;
 }
 
 export interface Diagnostics {

@@ -1,4 +1,5 @@
 mod device;
+mod encoder;
 mod reader;
 #[cfg(test)]
 mod tests;
@@ -16,7 +17,10 @@ use self::reader::{Reader, ReaderSource};
 use crate::video::decode::{Container, Event, Fragments, Seek, Segment};
 use crate::video::frame::Frame;
 
+pub(crate) use self::encoder::VideoEncoder;
+
 pub(crate) const NO_VIDEO_DECODER: Option<&str> = None;
+pub(crate) const NO_VIDEO_ENCODER: Option<&str> = None;
 
 const HARDWARE_THEN_SOFTWARE: [bool; 2] = [true, false];
 

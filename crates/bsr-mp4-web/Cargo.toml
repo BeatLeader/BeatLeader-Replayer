@@ -1,0 +1,21 @@
+[package]
+name = "bsr-mp4-web"
+description = "bsr-mp4 for the browser: a wasm module the page loads with its first video render (site/src/app/render/render.ts)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+# browser-only crate: nothing to build natively
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bsr-mp4 = { path = "../bsr-mp4" }
+wasm-bindgen.workspace = true
+js-sys.workspace = true
+
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["--strip-debug"]
+
+[package.metadata.wasm-pack.profile.dev]
+wasm-opt = false

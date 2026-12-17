@@ -246,6 +246,8 @@ impl App {
             reesabers: Default::default(),
             custom: Default::default(),
             account: Default::default(),
+            render_queue: Default::default(),
+            clip: Default::default(),
             auto_load: false,
             profile_saves: Default::default(),
             live: None,

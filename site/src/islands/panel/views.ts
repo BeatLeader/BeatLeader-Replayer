@@ -5,6 +5,7 @@ import type { Colors } from "../../app/settings/colors.ts";
 import type { CustomLevels } from "../../app/library/custom-levels.ts";
 import type { Jump } from "../../app/settings/note-jump.ts";
 import type { NoteStyle } from "../../app/settings/notes.ts";
+import type { RenderQueue } from "../../app/render/queue.ts";
 import type { ViewerSettings } from "../../app/settings/viewer.ts";
 
 export interface PanelViews {
@@ -16,6 +17,8 @@ export interface PanelViews {
   notes?: NoteStyle;
   // the Environment tab's parts
   viewer?: ViewerSettings;
+  // the Rendering tab's, where the browser encodes video
+  render?: RenderQueue;
   // the map view's "My maps…"
   openLocalMaps?: () => void;
   // "Open playlist": an id or link (an error text when it names none), a .bplist / .bsorlist file

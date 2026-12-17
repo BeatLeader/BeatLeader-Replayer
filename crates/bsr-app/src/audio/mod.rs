@@ -21,7 +21,7 @@ use bsr_shell_play::songclock::{SongClock, MAX_CLOCK_LEAD};
 
 use self::decode::{decode_song, Decoded};
 use self::mixer::{Mixer, MixerCommand, Record};
-use self::output::{open_device, start_null, Output, NULL_RATE};
+use self::output::{open_device, start_null, Output, RenderOutput, NULL_RATE, RENDER_RATE};
 pub(crate) use self::song_input::{SongInput, SongPiece};
 use self::wav::WavWriter;
 
@@ -33,6 +33,8 @@ pub(crate) enum OutputKind {
     Device,
     /// No device: a thread paced by the clock (automated runs).
     Null,
+    /// A video render: the app's clock is the video's, and the mix is rendered as the render loop moves it.
+    Render,
 }
 
 pub(crate) enum SongEvent {
@@ -51,6 +53,8 @@ pub(crate) struct Audio {
     commands: Sender<MixerCommand>,
     shared: Arc<Mutex<Record>>,
     epoch: Instant,
+    /// A video render's clock (s).
+    render_clock: Option<f64>,
     /// The output device's rate and channels.
     pub(crate) rate: f64,
     pub(crate) channels: u16,
@@ -88,6 +92,11 @@ impl Audio {
                 let mixer = Mixer::new(mixer_commands, shared.clone(), NULL_RATE as f64);
                 (start_null(mixer, epoch, recording), NULL_RATE, 2)
             }
+            OutputKind::Render => {
+                let mixer = Mixer::new(mixer_commands, shared.clone(), RENDER_RATE as f64);
+                let output = Output::Render(Box::new(RenderOutput::new(mixer)));
+                (output, RENDER_RATE, 2)
+            }
             OutputKind::Device => {
                 crate::platform::prepare_audio_output();
                 let mixer_shared = shared.clone();
@@ -100,6 +109,7 @@ impl Audio {
         };
         let _ = commands.send(MixerCommand::MasterGain(master));
         Ok(Audio {
+            render_clock: (kind == OutputKind::Render).then_some(0.0),
             commands,
             shared,
             epoch,
@@ -118,9 +128,19 @@ impl Audio {
         })
     }
 
-    /// The app's clock in s (the page's performance.now() / 1000).
+    /// The app's clock in s (the page's performance.now() / 1000); a video render's own clock.
     pub(crate) fn now(&self) -> f64 {
-        self.epoch.elapsed().as_secs_f64()
+        self.render_clock
+            .unwrap_or_else(|| self.epoch.elapsed().as_secs_f64())
+    }
+
+    /// A video render: the app's clock moves to `now` (s), the mix up to it appended to `out` (stereo at
+    /// `self.rate`, before the master gain).
+    pub(crate) fn render_until(&mut self, now: f64, out: &mut Vec<f32>) {
+        if let Some(Output::Render(output)) = &mut self.output {
+            output.render_until(now, out);
+            self.render_clock = Some(now);
+        }
     }
 
     fn send(&self, command: MixerCommand) {

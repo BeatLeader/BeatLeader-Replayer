@@ -77,6 +77,8 @@ pub struct Options {
     pub bench_end: Option<f64>,
     /// The settings file is read, never written.
     pub no_save: bool,
+    /// A video render (`--render`): playback waits for the whole song and every model.
+    pub render: bool,
     /// The decoded song's channel 0 as raw f32.
     pub song_dump: Option<PathBuf>,
     /// The startup pipelines created a second time (the shader compiler's share).

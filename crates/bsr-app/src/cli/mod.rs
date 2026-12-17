@@ -1,5 +1,6 @@
 mod arguments;
 mod page_query;
+mod render;
 mod switches;
 
 use std::path::PathBuf;
@@ -13,6 +14,7 @@ use self::switches::Switches;
 use crate::app::Options;
 use crate::integration::file_associations::AssociationCommand;
 use crate::integration::requests::Request;
+use crate::render::RenderSpec;
 
 pub(crate) struct Launch {
     pub(crate) opts: Options,
@@ -53,6 +55,8 @@ pub(crate) struct Launch {
     pub(crate) assoc_command: Option<AssociationCommand>,
     /// The engine as on a device without GPU-written draw arguments (the iOS simulator), for like-for-like frames.
     pub(crate) no_indirect_draws: bool,
+    /// `--render <file.mp4>`: the replay into a video (offscreen), then the process ends.
+    pub(crate) render: Option<RenderSpec>,
 }
 
 pub(crate) fn parse() -> Result<Launch, String> {
@@ -62,6 +66,7 @@ pub(crate) fn parse() -> Result<Launch, String> {
     if let Some(error) = arguments.incomplete {
         return Err(error);
     }
+    render::check_switches(&switches)?;
     set_process_switches(&switches);
     let page = PageInput {
         text: arguments.text,
@@ -79,6 +84,9 @@ pub(crate) fn parse() -> Result<Launch, String> {
         launch.add_opened(opened);
     }
     page_query::apply(&mut launch, page)?;
+    if launch.render.is_some() {
+        launch.render_query()?;
+    }
     Ok(launch)
 }
 
@@ -196,7 +204,7 @@ impl Launch {
             assoc_card: switches.assoc_card,
             ..Options::default()
         };
-        Launch {
+        let mut launch = Launch {
             opts,
             offscreen: switches.offscreen,
             hidden: switches.hidden,
@@ -232,7 +240,12 @@ impl Launch {
             forwardable: false,
             assoc_command: switches.assoc_command(),
             no_indirect_draws: switches.no_indirect_draws,
+            render: None,
+        };
+        if let Some(out) = &switches.render {
+            launch.set_render(home_path(out), switches);
         }
+        launch
     }
 
     /// The file types' command: every argument after `--open` is a file (or a link: Linux's %U).

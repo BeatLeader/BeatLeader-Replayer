@@ -37,6 +37,7 @@ mod local_maps;
 mod net;
 mod overlay;
 mod platform;
+mod render;
 mod shell;
 mod store;
 mod ui;
@@ -100,7 +101,9 @@ fn main() {
             serde_json::json!({"event": "shaderCompiler", "dxc": launch.dxc, "vulkan": launch.vulkan})
         );
     }
-    let result = if launch.offscreen || launch.dump_settings {
+    let result = if let Some(spec) = launch.render.clone() {
+        shell::run_render(launch, spec)
+    } else if launch.offscreen || launch.dump_settings {
         shell::run_offscreen(launch)
     } else {
         shell::run_window(launch)

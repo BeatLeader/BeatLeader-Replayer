@@ -17,7 +17,7 @@ pub(super) const DEPTH_COPY_WGSL: &str = "
     let src = vec2<i32>(i32(p.x), size.y - 1 - i32(p.y));
     return vec4<f32>(textureLoad(depth, src, 0), 0.0, 0.0, 1.0);
 }
-// (Vivify 9) a depth-only RenderTexture's depth as its colour, rows as they are (the camera drew it GL-oriented)
+// a depth-only RenderTexture's depth as its colour, rows as they are (the camera drew it GL-oriented)
 @fragment fn fs_same(@builtin(position) p: vec4<f32>) -> @location(0) vec4<f32> {
     return vec4<f32>(textureLoad(depth, vec2<i32>(p.xy), 0), 0.0, 0.0, 1.0);
 }

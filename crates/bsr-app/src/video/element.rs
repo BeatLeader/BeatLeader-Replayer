@@ -1,11 +1,14 @@
 use std::collections::VecDeque;
-use std::sync::mpsc::{channel, sync_channel, Receiver, Sender};
+use std::sync::mpsc::{channel, sync_channel, Receiver, RecvTimeoutError, Sender};
+use std::time::{Duration, Instant};
 
 use super::decode::{decode, Download, Event, Input, Seek};
 use super::frame::Frame;
 
 /// Frames decoded ahead of the clock.
 pub(super) const AHEAD: usize = 3;
+/// A render's target further than this past the decoded frames seeks instead of decoding up to it.
+const FAR_AHEAD: f64 = 3.0;
 
 /// Cinema's video seen as a <video> element: play / pause / seek / rate move a media clock, frames show by their
 /// timestamps, a seek waits for the first frame covering its target, a decoder that falls behind holds the clock.
@@ -127,43 +130,122 @@ impl VideoElement {
         self.rate = rate.clamp(0.0625, 16.0);
     }
 
-    fn pull(&mut self) {
+    fn take(&mut self, event: Event) {
+        match event {
+            Event::Opened {
+                width,
+                height,
+                duration,
+                hardware,
+            } => {
+                self.width = width;
+                self.height = height;
+                self.duration = duration;
+                self.hardware = hardware;
+                self.ready = true;
+            }
+            Event::Frame { generation, frame } => {
+                self.decoded += 1;
+                if generation == self.generation {
+                    self.queue.push_back(frame);
+                } else {
+                    frame.recycle();
+                }
+            }
+            Event::End { generation } => {
+                if generation == self.generation {
+                    self.end_of_stream = true;
+                }
+            }
+            Event::Failed(why) => self.failed = Some(why),
+            Event::Refused(why) => {
+                self.refused = Some(why.clone());
+                self.failed = Some(why);
+            }
+            Event::Downloaded(download) => self.downloaded = Some(download),
+        }
+    }
+
+    pub(crate) fn pull(&mut self) {
         while self.queue.len() < AHEAD {
             match self.events.try_recv() {
-                Ok(Event::Opened {
-                    width,
-                    height,
-                    duration,
-                    hardware,
-                }) => {
-                    self.width = width;
-                    self.height = height;
-                    self.duration = duration;
-                    self.hardware = hardware;
-                    self.ready = true;
-                }
-                Ok(Event::Frame { generation, frame }) => {
-                    self.decoded += 1;
-                    if generation == self.generation {
-                        self.queue.push_back(frame);
-                    } else {
-                        frame.recycle();
-                    }
-                }
-                Ok(Event::End { generation }) => {
-                    if generation == self.generation {
-                        self.end_of_stream = true;
-                    }
-                }
-                Ok(Event::Failed(why)) => self.failed = Some(why),
-                Ok(Event::Refused(why)) => {
-                    self.refused = Some(why.clone());
-                    self.failed = Some(why);
-                }
-                Ok(Event::Downloaded(download)) => self.downloaded = Some(download),
+                Ok(event) => self.take(event),
                 Err(_) => break,
             }
         }
+    }
+
+    /// One event, waited for until `deadline`; false when none came.
+    fn wait(&mut self, deadline: Instant) -> bool {
+        let Some(left) = deadline.checked_duration_since(Instant::now()) else {
+            return false;
+        };
+        match self.events.recv_timeout(left) {
+            Ok(event) => {
+                self.take(event);
+                true
+            }
+            Err(RecvTimeoutError::Timeout) => false,
+            Err(RecvTimeoutError::Disconnected) => {
+                self.end_of_stream = true;
+                true
+            }
+        }
+    }
+
+    /// A render's step, on no clock of the element's: the frame showing at `target`, waited for however long the
+    /// decoder takes, after a seek when `target` is behind the shown frame or far past the decoded ones. None: the
+    /// shown frame stays, or none came within `patience` (then the element has failed).
+    pub(crate) fn frame_at(&mut self, target: f64, patience: Duration) -> Option<Frame> {
+        let deadline = Instant::now() + patience;
+        while !self.ready && self.failed.is_none() {
+            if !self.wait(deadline) {
+                self.failed = Some(format!("not open in {} s", patience.as_secs()));
+            }
+        }
+        let decoded = self
+            .queue
+            .back()
+            .map(|f| f.ts + f.dur)
+            .or(self.last_shown)
+            .unwrap_or(0.0);
+        let behind = self.last_shown.is_some_and(|ts| target + 1e-4 < ts);
+        if self.seeking.is_none() && (behind || target - decoded > FAR_AHEAD) {
+            self.seek(target);
+        }
+        let mut newest = None;
+        while self.failed.is_none() {
+            while self.queue.front().is_some_and(|f| f.ts <= target + 1e-4) {
+                if let Some(passed) = std::mem::replace(&mut newest, self.queue.pop_front()) {
+                    passed.recycle();
+                }
+            }
+            let covered = !self.queue.is_empty()
+                || self.end_of_stream
+                || newest
+                    .as_ref()
+                    .is_some_and(|f: &Frame| f.dur > 0.0 && f.ts + f.dur > target + 1e-4);
+            if covered {
+                break;
+            }
+            if !self.wait(deadline) {
+                self.failed = Some(format!("no frame in {} s", patience.as_secs()));
+            }
+        }
+        self.seeking = None;
+        self.time = target;
+        // the first frame shows from the start, as a loaded element's poster frame
+        if newest.is_none() && self.last_shown.is_none() {
+            newest = self.queue.pop_front();
+            if newest.is_none() && self.failed.is_none() {
+                self.failed = Some("no frame before the end".into());
+            }
+        }
+        if let Some(frame) = &newest {
+            self.last_shown = Some(frame.ts);
+            self.shown += 1;
+        }
+        newest
     }
 
     /// `dt` s of wall time passed: the clock moved, the newer frame to show now (None: the shown one stays).

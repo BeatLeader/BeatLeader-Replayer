@@ -1,4 +1,4 @@
-// (iOS 1) The app icon for Assets.xcassets/AppIcon.appiconset/icon-1024.png: web/assets/img/favicon-196x196.png scaled to
+// The app icon for Assets.xcassets/AppIcon.appiconset/icon-1024.png: web/assets/img/favicon-196x196.png scaled to
 // 1024 x 1024 over the launch screen's black (iOS icons have no alpha: a transparent pixel shows black on a device and the
 // store refuses it). A 1024 px master drawing would be sharper: the favicon is the largest image the repo has.
 //   swift make-icon.swift <favicon-196x196.png> <icon-1024.png> [size]

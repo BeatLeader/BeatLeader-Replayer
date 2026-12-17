@@ -78,6 +78,14 @@ jobs:
       - name: Build site/src/app/pkg-tarf
         run: wasm-pack build crates/bsr-tarf-web --target web --out-dir ../../site/src/app/pkg-tarf --release
 
+      # MP4 files of video renders, loaded with the first render
+      - name: Build site/src/app/pkg-mp4
+        run: wasm-pack build crates/bsr-mp4-web --target web --out-dir ../../site/src/app/pkg-mp4 --release
+
+      # GIF clips, loaded with the first clip
+      - name: Build site/src/app/pkg-gif
+        run: wasm-pack build crates/bsr-gif-web --target web --out-dir ../../site/src/app/pkg-gif --release
+
       # the Worker's link preview card (site/src/lib/server/card.ts); SIMD draws it a third faster, and its own target
       # dir keeps the flag from rebuilding the other packages
       - name: Build site/src/lib/server/pkg-card

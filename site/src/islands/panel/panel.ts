@@ -138,6 +138,7 @@ export type Special = Commented &
         | "customLevelsFolder"
         | "openPlaylist"
         | "settingsFile"
+        | "renderQueue"
       >
     | { special: "jumpDistance"; label: string; title: string; jump: string }
     | { special: "subTabs"; label: string; tabs: [sub: string, text: string][] }
@@ -150,8 +151,19 @@ export type Special = Commented &
 export type Item =
   Header | Hint | Switch | Range | Select | Color | Highlight | Group | Special;
 
+// The page's own, as the app has its own: shown where the browser encodes video (views.render).
+const RENDERING: Tab = {
+  id: "rendering",
+  label: "Rendering",
+  icon: "clapperboard",
+  hidden: true,
+  items: [{ special: "renderQueue" }],
+};
+
 // JSON's types are too wide for the unions; the app's loader checks the file's shape.
-export const panel = json as unknown as Panel;
+export const panel: Panel = {
+  tabs: [...(json as unknown as Panel).tabs, RENDERING],
+};
 
 export function unknownItem(item: never): never {
   throw new Error(

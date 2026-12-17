@@ -49,6 +49,8 @@ export interface HudUi {
   loadingText?: string;
   fps?: number;
   replayFps?: number;
+  // a video render's clock (ms); else the page's
+  now?: number;
 }
 
 class DomItem {
@@ -280,7 +282,7 @@ export class Hud {
       lightshowOnly,
       score,
       camera,
-      performance.now(),
+      ui.now ?? performance.now(),
     );
     if (quads) this.#player.set_hud(quads);
     const dom = this.#dom;

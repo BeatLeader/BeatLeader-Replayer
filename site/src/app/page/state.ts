@@ -3,6 +3,7 @@ import type { PageView } from "../../islands/page/page-view.svelte.ts";
 import type { ReplayInfo as ChromeReplayInfo } from "../../islands/chrome/details/info-types.ts";
 import type { MapLeaderboard } from "../../islands/chrome/map-view/leaderboard.svelte.ts";
 import type { MapTools } from "../../islands/chrome/map-view/map-tools.ts";
+import type { ClipTool } from "../../islands/clip/clip.svelte.ts";
 import type { Overlay } from "../../islands/chrome/overlay/overlay.svelte.ts";
 import type { PreviewUi } from "../../islands/chrome/preview/preview.svelte.ts";
 import type { Ui } from "../../islands/chrome/ui/ui.svelte.ts";
@@ -252,6 +253,7 @@ class PageState {
   previewUi!: PreviewUi;
   loadBg!: LoadingBackground;
   mapTools!: MapTools;
+  clip!: ClipTool;
   songSpectrum!: SongSpectrum;
   mapLeaderboard!: MapLeaderboard;
   showcase!: Showcase;
@@ -300,6 +302,8 @@ class PageState {
     replayAvailable: boolean | null;
   } | null = null;
   previewLookups = 0;
+  // a video render drives the frames meanwhile
+  rendering = false;
 }
 
 export const page = new PageState();

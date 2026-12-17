@@ -40,6 +40,8 @@ impl Ui {
             self.files_tab(ui, &mut y, cx, actions);
         } else if self.tab == Tab::Account {
             self.account_tab(ui, &mut y, cx, actions);
+        } else if self.tab == Tab::Rendering {
+            self.rendering_tab(ui, &mut y, cx, actions);
         } else {
             let Some(items) = tab_items(self.tab) else {
                 return;

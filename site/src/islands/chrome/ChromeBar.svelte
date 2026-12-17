@@ -1,6 +1,7 @@
 <script lang="ts">
   import Icon from "#lib/Icon.svelte";
   import { setIcons } from "#lib/icons.ts";
+  import ClipRange from "../clip/ClipRange.svelte";
   import Bookmarks from "./map-view/Bookmarks.svelte";
   import LeaderboardButton from "./map-view/LeaderboardButton.svelte";
   import PlayerChip from "./details/PlayerChip.svelte";
@@ -77,6 +78,7 @@
       bookmarks={ui.mapTools.bookmarks}
       timeline={ui.timeline.element}
     />{/if}
+  {#if ui.clip?.open}<ClipRange clip={ui.clip} />{/if}
   <div id="barRow" class:centered={ui.timeCentered} bind:this={ui.els.barRow}>
     <div id="barLeft" bind:this={ui.els.barLeft}>
       <button
@@ -184,6 +186,17 @@
             />{/if}
         </span>
       </button>
+      {#if ui.clip}<button
+          id="clipButton"
+          class="barButton"
+          class:active={ui.clip.open}
+          type="button"
+          hidden={!ui.clip.available}
+          title="Clip: a GIF of part of the replay"
+          onclick={stopped(() => ui.clip?.toggle())}
+        >
+          <Icon name="scissors" />
+        </button>{/if}
       <button
         id="settingsButton"
         class="controlsSettings barButton"

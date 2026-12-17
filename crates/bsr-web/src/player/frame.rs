@@ -27,11 +27,12 @@ impl Player {
         }
     }
 
-    pub fn frame(&mut self, time: f64) -> Result<(), JsValue> {
+    /// False when nothing was drawn.
+    pub fn frame(&mut self, time: f64) -> Result<bool, JsValue> {
         let (width, height) = (self.config.width, self.config.height);
         if !self.core.prepare(time, width, height).map_err(js_error)? {
             // an environment loading or a Vivify pipeline hold: the canvas keeps its last frame
-            return Ok(());
+            return Ok(false);
         }
         let surface = self
             .surface
@@ -42,10 +43,10 @@ impl Player {
             | wgpu::CurrentSurfaceTexture::Suboptimal(f) => f,
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
                 surface.configure(&self.core.gpu().device, &self.config);
-                return Ok(());
+                return Ok(false);
             }
             wgpu::CurrentSurfaceTexture::Timeout | wgpu::CurrentSurfaceTexture::Occluded => {
-                return Ok(())
+                return Ok(false)
             }
             wgpu::CurrentSurfaceTexture::Validation => {
                 return Err(JsValue::from_str("surface texture validation error"))
@@ -64,7 +65,7 @@ impl Player {
             frames.submitted();
         }
         self.core.finish_frame();
-        Ok(())
+        Ok(true)
     }
 
     /// Presented frames whose GPU work is not done yet.

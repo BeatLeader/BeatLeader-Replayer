@@ -34,6 +34,7 @@ mod actions;
 mod art;
 mod cards;
 mod cinema;
+pub(crate) mod clip;
 mod colors;
 pub(crate) mod custom_models;
 pub(crate) mod env_shots;
@@ -69,6 +70,8 @@ mod profile;
 mod pump;
 pub(crate) mod random_replay;
 pub(crate) mod reesabers;
+mod render;
+pub(crate) mod render_queue;
 mod report;
 mod script;
 pub(crate) mod setting_keys;
@@ -84,6 +87,7 @@ mod vivify_video;
 
 pub(crate) use colors::color_preset_options;
 pub use options::Options;
+pub(crate) use render::RenderLoad;
 
 // state.json, not settings.json: settings export / import never carries these.
 const UI_ZOOM_KEY: &str = "bsr.uiZoom";
@@ -263,6 +267,8 @@ pub struct App {
     reesabers: reesabers::ReeSabersState,
     custom: custom_models::CustomModels,
     account: account::AccountState,
+    render_queue: render_queue::RenderQueueState,
+    clip: clip::ClipState,
     /// The next load opens by itself (a countdown's, a playlist's autoplay): its watch is not counted.
     auto_load: bool,
     profile_saves: colors::ProfileSaves,

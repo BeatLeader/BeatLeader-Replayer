@@ -2,14 +2,15 @@
 import { coverBytes } from "../load/map-files.ts";
 import { yieldTask } from "../load/yield-task.ts";
 import { takePack } from "../load/pack.ts";
+import { noFrames } from "./no-frames.ts";
 import { bsr, page, type Load } from "./state.ts";
 
 const ENV_PUSH_SLICE_MS = 8;
 
-// In a hidden tab (no animation frames) the next task, so a replay opened there still loads.
+// Without animation frames (a hidden tab, the render's frame) the next task, so a replay opened there still loads.
 export function nextFrame(): Promise<void> {
   return new Promise((resolve) => {
-    if (document.hidden) return setTimeout(resolve, 0);
+    if (noFrames()) return setTimeout(resolve, 0);
     const done = new AbortController();
     const go = () => (done.abort(), resolve());
     requestAnimationFrame(go);

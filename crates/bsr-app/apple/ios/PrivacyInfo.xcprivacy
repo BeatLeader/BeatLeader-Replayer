@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
-<!-- (TestFlight 1) The app's privacy manifest (docs/Native.md 27), copied to the bundle root by the project's Resources
+<!-- The app's privacy manifest, copied to the bundle root by the project's Resources
      phase. Apple: "Privacy manifest files", "Describing data use in privacy manifests", "Describing use of required
      reason API" (developer.apple.com/documentation/bundleresources).
      - No tracking, no tracking domains.

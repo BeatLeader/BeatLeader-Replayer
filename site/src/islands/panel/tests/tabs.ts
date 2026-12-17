@@ -51,6 +51,19 @@ test("the load tabs: hidden until a load shows them, Graphics while gone, back w
   assert.ok(button("player").classList.contains("active"));
 });
 
+test("the Rendering tab: hidden, and not opened when saved, where the page has no render queue", async () => {
+  await startup(firstPaint, {
+    stored: { settingsTab: "rendering" },
+    writes: false,
+  });
+  await settle();
+  assert.equal($('.settings-tab-button[data-tab="rendering"]').hidden, true);
+  assert.ok(
+    !$('.settings-tab-pane[data-tab="rendering"]').classList.contains("active"),
+  );
+  setMain(await startup());
+});
+
 test("a saved load tab opens once a load shows it", async () => {
   const page = await startup(firstPaint, {
     stored: { settingsTab: "chroma" },

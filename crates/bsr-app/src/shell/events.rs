@@ -81,7 +81,10 @@ impl ApplicationHandler for Shell {
                 state,
                 button: MouseButton::Left,
                 ..
-            } => self.left_button(state, ui_pointer || taken),
+            } => {
+                let clip = self.ui.as_ref().is_some_and(|u| u.clip_open());
+                self.left_button(state, ui_pointer || taken || clip);
+            }
             WindowEvent::MouseWheel { delta, .. } if !ui_pointer => self.mouse_wheel(delta),
             WindowEvent::MouseInput {
                 state: ElementState::Pressed,

@@ -16,6 +16,10 @@ site/src/app/pkg-hsvedit/
 site/src/app/pkg-vorbis/
 # bsr-tarf-web's wasm module
 site/src/app/pkg-tarf/
+# bsr-mp4-web's wasm module
+site/src/app/pkg-mp4/
+# bsr-gif-web's wasm module
+site/src/app/pkg-gif/
 # bsr-card-web's wasm module (the Worker's link preview card)
 site/src/lib/server/pkg-card/
 tools/serve.pid
@@ -37,3 +41,4 @@ site/.svelte-kit/
 site/build/
 __pycache__/
 tools/serve-*.pid
+notes/

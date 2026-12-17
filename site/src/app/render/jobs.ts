@@ -1,0 +1,58 @@
+// The Rendering tab's jobs, as its panel shows them.
+import type { RenderProgress } from "./render.ts";
+import type { Quality } from "./spec.ts";
+
+export type RenderStatus =
+  | { kind: "waiting" }
+  | { kind: "loading" }
+  | { kind: "mixing" }
+  | { kind: "rendering"; done: number; total: number; speed: number }
+  | { kind: "done" }
+  | { kind: "failed"; error: string };
+
+export interface RenderJob {
+  id: number;
+  title: string;
+  // the video's file name, once it renders
+  file: string;
+  // the chosen folder's name it went to; none in the private folder, saved from there
+  folder: string | null;
+  status: RenderStatus;
+}
+
+export interface RenderQueueView {
+  jobs: RenderJob[];
+  running: boolean;
+  // the open replay can be added
+  canAdd: boolean;
+  // for videos added from now on
+  height: number;
+  fps: number;
+  quality: Quality;
+  // the chosen folder's name
+  folder: string | null;
+  canPickFolder: boolean;
+}
+
+export function statusOf(progress: RenderProgress): RenderStatus {
+  if (progress.phase === "mixing" || progress.phase === "audio")
+    return { kind: "mixing" };
+  const done = progress.phase === "finishing" ? progress.total : progress.done;
+  return {
+    kind: "rendering",
+    done,
+    total: progress.total,
+    speed: progress.speed ?? 0,
+  };
+}
+
+export function savedFromHere(job: RenderJob): boolean {
+  return job.status.kind === "done" && !job.folder;
+}
+
+// what Clear finished removes: videos to save stay
+export function isFinished(job: RenderJob): boolean {
+  return (
+    job.status.kind === "failed" || (job.status.kind === "done" && !!job.folder)
+  );
+}

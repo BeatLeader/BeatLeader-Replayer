@@ -130,6 +130,7 @@ impl Ui {
                 hover_label(ui, rect, pos, view, s, spectrum.is_some());
             }
         }
+        self.clip_range(ui, rect, view, actions);
     }
 }
 

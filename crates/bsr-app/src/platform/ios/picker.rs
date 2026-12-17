@@ -10,7 +10,7 @@ use objc2_ui_kit::{UIDocumentPickerDelegate, UIDocumentPickerViewController};
 use objc2_uniform_type_identifiers::UTType;
 
 use super::{opened_file, scene};
-use crate::platform::dialogs::{dialog_proof, panel_spec, FileDialog};
+use crate::platform::dialogs::{dialog_proof, panel_spec, FileDialog, FolderPick};
 
 const FOLDER_TYPE: &str = "public.folder";
 
@@ -103,7 +103,7 @@ pub(crate) fn file_dialog(kind: FileDialog, name: String) -> Receiver<Vec<PathBu
     rx
 }
 
-pub(crate) fn pick_folder() -> Receiver<Option<PathBuf>> {
+pub(crate) fn pick_folder(_pick: FolderPick) -> Receiver<Option<PathBuf>> {
     let (tx, rx) = channel();
     let (paths_tx, paths_rx) = channel::<Vec<PathBuf>>();
     present_picker(

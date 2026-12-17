@@ -9,6 +9,7 @@ import { embedCamera } from "./embed.ts";
 import { crashed, fail, hideError, playerDead } from "./errors.ts";
 import { videoCover } from "./environment.ts";
 import { mapViewLoad, stopLocalWatch } from "./map-view.ts";
+import { noFrames } from "./no-frames.ts";
 import { updateHiddenPill } from "./preview.ts";
 import { leaveLive } from "./live-view.ts";
 import {
@@ -231,7 +232,7 @@ export function newLoad(
       videoCover(load);
     }
     // also waits for the session's first frame on screen: the GPU process compiles new pipelines first (up to a second in Chrome)
-    const shown = load.shown || (document.hidden && page.objectsLoaded);
+    const shown = load.shown || (noFrames() && page.objectsLoaded);
     if (
       load !== page.load ||
       load.ready ||

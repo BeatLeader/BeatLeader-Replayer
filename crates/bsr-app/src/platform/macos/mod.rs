@@ -26,9 +26,9 @@ pub(crate) use super::fallbacks::make_directory_junction;
 pub(crate) use super::fallbacks::{
     add_loop_event_fields, attach_parent_console, available_memory_mb, corner_safe_insets,
     dismiss_picker, event_loop_ended, find_game_install, inject_x11_keys, is_reparse_point,
-    keyboard_height, link_after_url_switch, memory_footprint_mb, open_own_link,
+    keyboard_height, link_after_url_switch, memory_footprint_mb, open_own_link, open_path,
     post_memory_warning, prepare_audio_output, reduced_motion, request_orientation, surface_size,
-    take_audio_pause_request, type_text, window_created,
+    take_audio_pause_request, type_text, window_created, VideoEncoder, NO_VIDEO_ENCODER,
 };
 pub(crate) use super::native_tls::{tls_config, tls_stream};
 

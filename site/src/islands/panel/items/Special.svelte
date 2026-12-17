@@ -18,6 +18,7 @@
   import OpenReplayFiles from "../specials/OpenReplayFiles.svelte";
   import PhoneSpeed from "../specials/PhoneSpeed.svelte";
   import ProfileColors from "../specials/ProfileColors.svelte";
+  import RenderQueue from "../specials/RenderQueue.svelte";
   import ResetColors from "../specials/ResetColors.svelte";
   import SchemeColors from "../specials/SchemeColors.svelte";
   import SettingsFile from "../specials/SettingsFile.svelte";
@@ -76,6 +77,8 @@
   <OpenPlaylist />
 {:else if item.special === "settingsFile"}
   <SettingsFile />
+{:else if item.special === "renderQueue"}
+  <RenderQueue />
 {:else}
   {unknownItem(item)}
 {/if}

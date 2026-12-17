@@ -82,7 +82,7 @@ struct V { @builtin(position) p: vec4<f32>, @location(0) uv: vec2<f32> };
     o.uv = vec2<f32>(x, y);
     return o;
 }
-// (Vivify 7) a plain copy between two GL-oriented textures: output row r reads source row r
+// a plain copy between two GL-oriented textures: output row r reads source row r
 @vertex fn vs_copy(@builtin(vertex_index) i: u32) -> V {
     let x = f32((i << 1u) & 2u);
     let y = f32(i & 2u);

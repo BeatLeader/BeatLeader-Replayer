@@ -22,6 +22,8 @@ impl App {
     pub(super) fn pump(&mut self) {
         self.env_shots_tick();
         self.account_tick();
+        self.render_queue_tick();
+        self.clip_tick();
         self.profile_saves_tick();
         self.hsv_server_tick();
         for reply in self.net.poll() {

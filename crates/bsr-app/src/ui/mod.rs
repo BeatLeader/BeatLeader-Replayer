@@ -1,6 +1,7 @@
 mod action;
 mod bar;
 pub mod cards;
+mod clip;
 mod difficulty;
 mod dismiss;
 mod envbg;
@@ -138,6 +139,7 @@ pub struct Ui {
     live_pictures: live::Pictures,
     live_chat: live::ChatUi,
     live_seen: bool,
+    clip: Option<clip::ClipEdit>,
 }
 
 impl Ui {
@@ -263,6 +265,7 @@ impl Ui {
             live_pictures: Default::default(),
             live_chat: Default::default(),
             live_seen: false,
+            clip: None,
         })
     }
 }

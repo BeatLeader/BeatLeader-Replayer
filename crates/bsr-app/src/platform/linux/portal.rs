@@ -4,7 +4,7 @@ use std::sync::mpsc::Receiver;
 use std::sync::Mutex;
 
 use super::file_uri::{file_uri, uri_path};
-use crate::platform::dialogs::{answer_on_thread, dialog_proof, FileDialog};
+use crate::platform::dialogs::{answer_on_thread, dialog_proof, FileDialog, FolderPick};
 
 /// "x11:<XID in hex>"; empty under Wayland, where tying the dialog to the window would need xdg-foreign.
 static PARENT_WINDOW: Mutex<String> = Mutex::new(String::new());
@@ -25,9 +25,9 @@ pub(super) fn set_parent_window(window: &winit::window::Window) {
     }
 }
 
-pub(crate) fn pick_folder() -> Receiver<Option<PathBuf>> {
-    answer_on_thread("folder dialog", || {
-        portal_dialog(PortalDialog::MapsFolder, "", dialog_proof())
+pub(crate) fn pick_folder(pick: FolderPick) -> Receiver<Option<PathBuf>> {
+    answer_on_thread("folder dialog", move || {
+        portal_dialog(PortalDialog::Folder(pick), "", dialog_proof())
             .into_iter()
             .next()
     })
@@ -41,14 +41,14 @@ pub(crate) fn file_dialog(kind: FileDialog, name: String) -> Receiver<Vec<PathBu
 
 #[derive(Clone, Copy, Debug)]
 enum PortalDialog {
-    MapsFolder,
+    Folder(FolderPick),
     File(FileDialog),
 }
 
 impl PortalDialog {
     fn log_name(self) -> String {
         match self {
-            PortalDialog::MapsFolder => "MapsFolder".to_owned(),
+            PortalDialog::Folder(pick) => format!("{pick:?}Folder"),
             PortalDialog::File(kind) => format!("{kind:?}"),
         }
     }
@@ -84,10 +84,10 @@ fn portal_spec(dialog: PortalDialog, name: &str) -> PortalSpec {
     );
     let all_files = ("All files", vec!["*"]);
     let kind = match dialog {
-        PortalDialog::MapsFolder => {
+        PortalDialog::Folder(pick) => {
             return PortalSpec {
                 save: false,
-                title: "A map's folder, CustomLevels or CustomWIPLevels",
+                title: pick.title(),
                 filters: Vec::new(),
                 multiple: false,
                 directory: true,
@@ -323,7 +323,7 @@ mod tests {
         }
         let start = portal_spec(PortalDialog::File(F::StartReplays), "");
         assert!(start.multiple && start.filters[1].1.contains(&"Info.dat"));
-        assert!(portal_spec(PortalDialog::MapsFolder, "").directory);
+        assert!(portal_spec(PortalDialog::Folder(FolderPick::Maps), "").directory);
         assert_eq!(
             portal_spec(PortalDialog::File(F::ExportHsv), "Mine.json")
                 .name

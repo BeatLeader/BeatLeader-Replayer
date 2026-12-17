@@ -162,3 +162,39 @@ impl SystemGpu {
 
     pub(crate) fn window_opened(&self, _gpu: &Gpu, _lost: &Arc<Mutex<Option<String>>>) {}
 }
+
+/// Not yet here: the Rendering tab shows only where videos encode, and the Clip tool's Open GIF and Show folder do
+/// nothing.
+#[cfg_attr(windows, allow(dead_code))]
+pub(crate) fn open_path(_path: &std::path::Path) {}
+
+#[cfg_attr(windows, allow(dead_code))]
+pub(crate) const NO_VIDEO_ENCODER: Option<&str> =
+    Some("Rendering videos needs the Windows app for now.");
+
+/// No encoder on this system yet.
+#[cfg_attr(windows, allow(dead_code))]
+pub(crate) struct VideoEncoder {
+    pub(crate) hardware: bool,
+}
+
+#[cfg_attr(windows, allow(dead_code))]
+impl VideoEncoder {
+    pub(crate) fn create(_spec: &super::EncoderSpec) -> Result<VideoEncoder, String> {
+        Err(NO_VIDEO_ENCODER.unwrap_or_default().into())
+    }
+
+    pub(crate) fn video(&mut self, _nv12: &[u8], _index: u64) -> Result<(), String> {
+        Ok(())
+    }
+
+    pub(crate) fn audio(&mut self, _pcm: &[i16], _first: u64) -> Result<(), String> {
+        Ok(())
+    }
+
+    pub(crate) fn finish(self) -> Result<(), String> {
+        Ok(())
+    }
+
+    pub(crate) fn discard(self) {}
+}

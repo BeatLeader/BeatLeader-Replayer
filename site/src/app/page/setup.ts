@@ -8,6 +8,7 @@ import { MapLeaderboard } from "../../islands/chrome/map-view/leaderboard.svelte
 import { Overlay } from "../../islands/chrome/overlay/overlay.svelte.ts";
 import { PreviewUi } from "../../islands/chrome/preview/preview.svelte.ts";
 import { Ui } from "../../islands/chrome/ui/ui.svelte.ts";
+import { ClipTool } from "../../islands/clip/clip.svelte.ts";
 import { mountHitScores } from "../../islands/hitscores/mount.ts";
 import { LoadingBackground } from "../../islands/page/loading-background.svelte.ts";
 import { LazyPlaylist } from "../../islands/playlist/lazy.ts";
@@ -48,10 +49,14 @@ import {
 } from "../load/query.ts";
 import { ReeSabers } from "../reesabers/reesabers.svelte.ts";
 import { Song } from "../audio/song.ts";
+import { renderable, replayEnd, viewAspect } from "../render/frames.ts";
+import { fileName, titleOf } from "../render/names.ts";
+import { RenderQueue } from "../render/queue.ts";
 import { SongSpectrum } from "../map-view/spectrum.ts";
 import { ViewerSettings } from "../settings/viewer.ts";
 import {
   mountCinemaLayer,
+  mountClipLayer,
   mountMapSettingsBanner,
   mountSideViews,
   reactive,
@@ -452,6 +457,30 @@ export function setUp(player: Player) {
       { gesture: true },
     );
   ui.settingsPanel.views.openLocalMaps = showLocalMaps;
+  if (typeof VideoEncoder === "function") {
+    const renderQueue = new RenderQueue(reactive, ui.notify);
+    ui.settingsPanel.views.render = renderQueue;
+    bsr.renderQueue = renderQueue;
+  }
+  const clip = new ClipTool({
+    replay: renderable,
+    currentTime,
+    duration,
+    span: () => [0, replayEnd(page.load)],
+    pause: () => {
+      if (page.song.playing) page.song.pause();
+    },
+    seek,
+    aspect: viewAspect,
+    title: () => fileName(titleOf(page.load!)),
+    render: async (spec) =>
+      (await import("../render/clip.ts")).renderClip(spec),
+    changed: () => ui.updateShowControls(),
+  });
+  page.clip = clip;
+  ui.clip = clip;
+  bsr.clip = clip;
+  mountClipLayer(document.getElementById("stage")!, clip);
   settings.onChange((values, key) => {
     if (key !== null && key !== "mapHotReload") return;
     const load = page.load;

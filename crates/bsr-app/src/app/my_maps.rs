@@ -181,7 +181,9 @@ impl App {
 
     pub(super) fn pick_maps_folder(&mut self) {
         if self.my_maps.picking.is_none() {
-            self.my_maps.picking = Some(crate::platform::pick_folder());
+            self.my_maps.picking = Some(crate::platform::pick_folder(
+                crate::platform::FolderPick::Maps,
+            ));
         }
     }
 

@@ -1,6 +1,6 @@
 [package]
 name = "bsr-app"
-description = "The native app (docs/Native.md): the page's player (bsr-player) in a window with the platform's services: files, network and its cache, audio and the song clock, hit sounds, Vivify on a thread, hot reload"
+description = "The native app: the page's player (bsr-player) in a window with the platform's services: files, network and its cache, audio and the song clock, hit sounds, Vivify on a thread, hot reload"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 bsr-engine = { path = "../bsr-engine", features = ["vivify"] }
 bsr-format = { path = "../bsr-format", features = ["ta"] }
+bsr-gif = { path = "../bsr-gif", features = ["threads"] }
 bsr-pack = { path = "../bsr-pack" }
 bsr-player = { path = "../bsr-player" }
 bsr-shell-core = { path = "../bsr-shell-core" }

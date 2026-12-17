@@ -13,6 +13,7 @@ mod events;
 mod frame;
 mod keys;
 mod offscreen;
+mod render;
 mod report;
 mod requests;
 mod script;
@@ -33,6 +34,7 @@ use crate::platform;
 
 pub(crate) use self::crash::install_panic_hook;
 pub(crate) use self::offscreen::run_offscreen;
+pub(crate) use self::render::run_render;
 
 /// Explorer and the desktops start one process per selected file: a .bsor and its zip arrive apart.
 const FILE_BATCH: Duration = Duration::from_millis(400);
@@ -186,6 +188,7 @@ pub(crate) fn run_window(launch: Launch) -> Result<(), String> {
         } else {
             app.audio.finish();
         }
+        app.render_queue_shut_down();
         app.net.finish();
     }
     error.map_or(Ok(()), Err)

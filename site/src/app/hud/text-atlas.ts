@@ -1,5 +1,7 @@
 // The overlay's single glyph atlas (crates/bsr-shell-hud atlas): HUD MSDF, effect sprites, the game's SDF as 1 - alpha.
+import { noFrames } from "../page/no-frames.ts";
 import { overlay_atlas_size } from "../pkg/bsr_web.js";
+import { nextTask } from "../render/tasks.ts";
 
 export interface AtlasPlayer {
   set_hud_atlas(width: number, height: number, rgba: Uint8Array): void;
@@ -33,10 +35,12 @@ class TextAtlas {
     }
     if (this.#pending) return;
     this.#pending = true;
-    requestAnimationFrame(() => {
+    const upload = () => {
       this.#pending = false;
       this.#player.set_hud_atlas(this.#width, this.#height, this.#rgba);
-    });
+    };
+    if (noFrames()) void nextTask().then(upload);
+    else requestAnimationFrame(upload);
   }
 }
 

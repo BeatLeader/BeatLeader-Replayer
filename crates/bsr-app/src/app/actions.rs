@@ -101,6 +101,8 @@ impl App {
             A::ProfileColor(index, value) => self.profile_color(index, value),
             A::ResetColors => self.reset_colors(),
             A::Account(action) => self.account_action(action),
+            A::Render(action) => self.render_action(action),
+            A::Clip(action) => self.clip_action(action),
             A::HsvServer(action) => self.hsv_server_action(action),
             // main.rs relaunches.
             A::ReloadNoVivify | A::Reload => {}

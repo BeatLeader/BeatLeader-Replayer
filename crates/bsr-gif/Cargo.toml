@@ -1,0 +1,14 @@
+[package]
+name = "bsr-gif"
+description = "Looping GIFs of RGBA frames: each frame quantized by imagequant over the pixels that changed, the rest left as the frames before drew them"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[features]
+# imagequant on rayon's threads (native)
+threads = ["imagequant/threads"]
+
+[dependencies]
+gif = { version = "0.14", default-features = false, features = ["std", "raii_no_panic"] }
+imagequant = { version = "4.4", default-features = false }

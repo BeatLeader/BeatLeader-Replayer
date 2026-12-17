@@ -495,6 +495,21 @@ export function copyUrl(withTime: boolean, withCamera: boolean): string {
   return link;
 }
 
+// The query that opens `load` again as the page shows it (copyUrl's switches, the camera's place): null for files.
+export function reopenQuery(load: Load): string | null {
+  const opened = load.loader.opened;
+  if (!opened) return null;
+  const query = new URLSearchParams(opened);
+  const now = new URLSearchParams(location.search);
+  for (const name of ["env", "forceFpv", "whole", "mirror"]) {
+    const value = now.get(name);
+    if (value !== null) query.set(name, value);
+  }
+  const jd = page.gameView.urlParam();
+  if (jd && jd !== "-") query.set("jd", jd);
+  return `${query}&${page.cameras.positionQuery()}`;
+}
+
 // Nothing took the beatleader-replays:// link within 3 s (the window kept its focus): a notice with the app's page.
 const APP_LINK = "beatleader-replays://open";
 const APP_PAGE = "https://beatleader.com/app";

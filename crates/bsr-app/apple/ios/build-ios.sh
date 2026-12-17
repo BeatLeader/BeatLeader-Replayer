@@ -1,5 +1,5 @@
 #!/bin/sh
-# (iOS 1) The iOS / iPadOS app (docs/Native.md 25): cargo builds bsr-app's own executable for the device or the
+# The iOS / iPadOS app: cargo builds bsr-app's own executable for the device or the
 # simulator, and BeatLeaderReplays.xcodeproj packages it (Info.plist, the asset catalog, the entitlements) and signs it.
 # Xcode never runs cargo: the binary's path goes in as the build setting BSR_APP_BINARY.
 #   sh build-ios.sh sim <derived data dir>               the simulator's app (aarch64-apple-ios-sim), ad-hoc signed

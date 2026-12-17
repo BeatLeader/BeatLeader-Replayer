@@ -22,10 +22,11 @@ pub enum Tab {
     Timeline,
     Files,
     Account,
+    Rendering,
 }
 
 impl Tab {
-    const ALL: [Tab; 17] = [
+    const ALL: [Tab; 18] = [
         Tab::MapView,
         Tab::Player,
         Tab::Notes,
@@ -43,6 +44,7 @@ impl Tab {
         Tab::Timeline,
         Tab::Files,
         Tab::Account,
+        Tab::Rendering,
     ];
 
     pub fn id(self) -> &'static str {
@@ -64,6 +66,7 @@ impl Tab {
             Tab::Timeline => "timeline",
             Tab::Files => "files",
             Tab::Account => "account",
+            Tab::Rendering => "rendering",
         }
     }
 
@@ -72,7 +75,9 @@ impl Tab {
     }
 
     fn shown_without_rows(self) -> bool {
-        self.is_hand_built() || matches!(self, Tab::Walls | Tab::Files | Tab::Account)
+        self.is_hand_built()
+            || matches!(self, Tab::Walls | Tab::Files | Tab::Account)
+            || (self == Tab::Rendering && crate::platform::NO_VIDEO_ENCODER.is_none())
     }
 
     pub(in crate::ui) fn shown_on_map(self, view: &View) -> bool {

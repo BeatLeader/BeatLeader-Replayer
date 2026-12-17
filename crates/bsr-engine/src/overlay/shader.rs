@@ -102,7 +102,7 @@ fn median3(r: f32, g: f32, b: f32) -> f32 {
             // TMP_SDF's vertex scale: rsqrt(dot(pixelSize, pixelSize)) · xScale · _GradientScale, pixelSize = w /
             // (P · _ScreenParams) per axis: that is 2 x the screen pixels per unit (NDC spans 2 per screen), so
             // scale = √2 · _GradientScale · pixels per texel = 2 · _GradientScale / texels (texels: √2 x texels per pixel
-            // here). The factor 2 was missing (Cinema 3): the edge twice as soft, the gaps between the strokes filled.
+            // here). Without the factor 2 the edge is twice as soft and the gaps between the strokes fill.
             let scale = 2.0 * i.params.z / max(texels, 1e-6);
             let soft = scale / (1.0 + i.params.w * scale);
             a = a * clamp((sd + i.params.x) * soft + 0.5, 0.0, 1.0);

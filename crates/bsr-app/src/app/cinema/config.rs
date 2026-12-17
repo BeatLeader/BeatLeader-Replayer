@@ -182,7 +182,7 @@ impl App {
         // No video decoder on this platform (Linux): nothing is downloaded; the frame rules run broken, the still shows.
         if let Some(why) = crate::video::NO_DECODER {
             self.cinema.no_decoder = true;
-            self.cinema.sync = Some(VideoSync::new(self.ms()));
+            self.cinema.sync = Some(VideoSync::new(self.cinema_clock()));
             let name = self.cinema_video_name();
             eprintln!("Cinema: the {name} cannot play here: {why}");
             self.event(

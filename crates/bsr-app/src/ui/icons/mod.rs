@@ -106,6 +106,8 @@ icon_names! {
     User => "user",
     UpRight => "up-right",
     Bomb => "bomb",
+    Clapperboard => "clapperboard",
+    Scissors => "scissors",
 }
 
 #[derive(Debug)]

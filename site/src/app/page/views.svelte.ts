@@ -1,6 +1,8 @@
 // The page modules' view states made reactive for the islands; the modules stay plain TypeScript (Node tests).
 import { mount } from "svelte";
 import ICON_PATHS from "../../../../shared/icons.json" with { type: "json" };
+import ClipLayer from "../../islands/clip/ClipLayer.svelte";
+import type { ClipTool } from "../../islands/clip/clip.svelte.ts";
 import MapSettingsBannerView from "../../islands/panel/MapSettingsBanner.svelte";
 import CinemaLayer from "../../islands/stage/CinemaLayer.svelte";
 import SideViewButtons from "../../islands/stage/SideViewButtons.svelte";
@@ -25,6 +27,10 @@ export function mountMapSettingsBanner(settings: MapSettings) {
 
 export function mountCinemaLayer(stage: HTMLElement, cinema: Cinema) {
   mount(CinemaLayer, { target: stage, props: { cinema } });
+}
+
+export function mountClipLayer(stage: HTMLElement, clip: ClipTool) {
+  mount(ClipLayer, { target: stage, props: { clip, icons: ICON_PATHS } });
 }
 
 export function mountSideViews(stage: HTMLElement, viewer: ViewerSettings) {

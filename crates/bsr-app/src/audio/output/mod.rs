@@ -1,15 +1,18 @@
 //! The audio outputs: the default device through cpal (WASAPI shared mode on Windows, PulseAudio on Linux), or a null
 //! device (`--audio null`) that renders on a thread paced by the clock, as the device would, and opens nothing. Either
-//! can record the mix (before the master gain) to a WAV file (`--mix-out`).
+//! can record the mix (before the master gain) to a WAV file (`--mix-out`). A video render's output renders the mix on
+//! the render loop's clock.
 
 mod device;
 mod null;
+mod render;
 
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 
 pub(super) use self::device::open_device;
 pub(super) use self::null::{start_null, NULL_RATE};
+pub(super) use self::render::{RenderOutput, RENDER_RATE};
 use super::wav::WavWriter;
 
 pub(super) enum Output {
@@ -22,6 +25,7 @@ pub(super) enum Output {
         stream: cpal::Stream,
         recording: Arc<Mutex<Option<WavWriter>>>,
     },
+    Render(Box<RenderOutput>),
 }
 
 impl Output {
@@ -36,6 +40,7 @@ impl Output {
                 drop(stream);
                 finish_recording(&recording)
             }
+            Output::Render(_) => None,
         }
     }
 }

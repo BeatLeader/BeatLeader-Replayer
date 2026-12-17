@@ -244,7 +244,7 @@ fn uvw(a: [f32; 3], b: [f32; 3], x: f32, s: f32) -> [f32; 3] {
 /// Part of the converted programs' text: keep it byte for byte unless the output is meant to
 /// change.
 pub const WGSL: &str = r#"
-// (Vivify 14) Direct3D 11's tessellator, triangle domain (bsr_vivify::tess)
+// Direct3D 11's tessellator, triangle domain (bsr_vivify::tess)
 var<private> ts_p: array<f32, 260>;
 var<private> ts_n: array<u32, 4>;
 fn ts_q(x: f32) -> f32 {

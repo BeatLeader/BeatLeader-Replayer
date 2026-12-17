@@ -10,6 +10,9 @@ use crate::app::setting_keys as keys;
 use crate::app::App;
 use crate::video::{Frame, Input};
 
+/// A render waits this long for a video frame before the video counts as failed.
+const FRAME_PATIENCE: std::time::Duration = std::time::Duration::from_secs(30);
+
 /// Settings that set the video up again.
 const SETUP_KEYS: [&str; 4] = [
     keys::CINEMA_VIDEOS,
@@ -76,9 +79,17 @@ impl App {
             let refused = self.cinema.video.as_ref().and_then(|v| v.refused.clone());
             return self.cinema_source_failed(&why, refused.as_deref());
         }
-        self.cinema_copy_frame(dt, now);
+        // A render steps the video to each frame's time itself, on its own clock.
+        let exact = self.opts.render;
+        if exact {
+            if let Some(video) = &mut self.cinema.video {
+                video.pull();
+            }
+        } else {
+            self.cinema_copy_frame(dt, now);
+        }
         self.cinema_log_download();
-        let input = self.cinema_frame_input(&config, t, playing, now, waiting);
+        let input = self.cinema_frame_input(&config, t, playing, waiting);
         let youtube = self.cinema.youtube.is_some();
         let out = self
             .cinema
@@ -87,7 +98,9 @@ impl App {
             .unwrap()
             .frame(&config, youtube, &input);
         let sync_aspect = self.cinema.sync.as_ref().and_then(|s| s.aspect);
-        self.cinema_act(&out.acts);
+        if !exact {
+            self.cinema_act(&out.acts);
+        }
         // The screen again for a new aspect, or when the shape settings changed.
         if let Some(aspect) = out.placed.or(self
             .cinema
@@ -97,6 +110,10 @@ impl App {
             .flatten())
         {
             self.cinema_place_screen(&config, aspect);
+        }
+        self.cinema.want_frames = out.want_frames;
+        if exact && out.want_frames && !waiting {
+            self.cinema_frame_at(out.target, now);
         }
         self.cinema_show(&out, input.still_ready);
         self.cinema_time_seek(now, out.target);
@@ -154,6 +171,32 @@ impl App {
         {
             self.cinema_upload(&frame, now);
         }
+        frame.recycle();
+    }
+
+    /// A render's frame: the one at `target`, decoded first, once the screen has its texture (it is built with the
+    /// frame after the one placing it).
+    fn cinema_frame_at(&mut self, target: f64, now: f64) {
+        let Some((width, height)) = self.cinema.video.as_ref().map(|v| (v.width, v.height)) else {
+            return;
+        };
+        let (gpu, renderer) = self.player.parts_mut();
+        if renderer
+            .cinema
+            .video_texture(&gpu.device, width, height)
+            .is_none()
+        {
+            return;
+        }
+        let Some(frame) = self
+            .cinema
+            .video
+            .as_mut()
+            .and_then(|v| v.frame_at(target, FRAME_PATIENCE))
+        else {
+            return;
+        };
+        self.cinema_upload(&frame, now);
         frame.recycle();
     }
 
@@ -216,17 +259,32 @@ impl App {
         config: &Json,
         t: f64,
         playing: bool,
-        now: f64,
         waiting: bool,
     ) -> FrameIn {
         let youtube = self.cinema.youtube.is_some();
         let user_ms = self.cinema_user_offset();
         let speed = self.audio.clock.speed;
+        let now = self.cinema_clock();
+        let exact = self.opts.render;
+        let previous_target = self.cinema.previous_target.unwrap_or(0.0);
         let (duration, aspect, element) = match self.cinema.video.as_mut() {
             Some(video) => (
                 c::duration_of(config, video.duration, false),
                 video.aspect(),
-                video.element(youtube, true),
+                if exact {
+                    // at the target already: the rules ask for no seek, and the screen fades in as it plays
+                    c::Element {
+                        youtube,
+                        ready: video.ready,
+                        playing,
+                        buffered: true,
+                        preload_auto: true,
+                        time: previous_target,
+                        ..c::Element::default()
+                    }
+                } else {
+                    video.element(youtube, true)
+                },
             ),
             None => (
                 c::duration_of(config, 0.0, true),

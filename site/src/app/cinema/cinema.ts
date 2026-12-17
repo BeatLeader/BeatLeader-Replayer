@@ -10,6 +10,7 @@ import type {
   State,
   CinemaLoad,
   Capability,
+  RenderState,
   Source,
 } from "./cinema-types.ts";
 import { FrameBlit } from "./frame-blit.ts";
@@ -44,6 +45,8 @@ const SETTING_KEYS = [
   "cinemaOffsets",
 ];
 const RETRY_MS = 1500;
+// a render waits this long for its load's Cinema to open
+const OPEN_WAIT_MS = 15000;
 const retried = new Set<string>();
 
 const num = (value: unknown, fallback: number) =>
@@ -61,6 +64,8 @@ export class Cinema {
   readonly #diag: Diagnostics;
   #state: State | null = null;
   #load: CinemaLoad | null = null;
+  #opening: Promise<unknown> | null = null;
+  #render: RenderState | null = null;
   #blit: FrameBlit | null = null;
   #cinemaMap = false;
   #idleTimer: ReturnType<typeof setTimeout> | undefined;
@@ -116,8 +121,12 @@ export class Cinema {
     this.#showOffset();
   }
 
-  async open(load: CinemaLoad) {
+  open(load: CinemaLoad): Promise<unknown> {
     this.#load = load;
+    return (this.#opening = this.#open(load));
+  }
+
+  async #open(load: CinemaLoad) {
     const capability: Capability | null = JSON.parse(
       this.#player.map_cinema_capability() || "null",
     );
@@ -354,8 +363,7 @@ export class Cinema {
     this.#diag.src = source;
   }
 
-  #placeScreen(state: State) {
-    const aspect = state.sync?.aspect();
+  #placeScreen(state: State, aspect = state.sync?.aspect()) {
     if (!aspect) return;
     const settings = this.#settings;
     const screen = cinema_screen(
@@ -460,28 +468,32 @@ export class Cinema {
       source.presented === state.copied
     )
       return;
-    this.#copyFrame(state, video);
+    if (this.#copyFrame(state, video, video.videoWidth, video.videoHeight))
+      state.copied = source.presented;
   }
 
-  #copyFrame(state: State, video: HTMLVideoElement) {
+  #copyFrame(
+    state: State,
+    frame: HTMLVideoElement | VideoFrame,
+    width: number,
+    height: number,
+  ): boolean {
     try {
-      const texture = this.#player.cinema_video_texture(
-        video.videoWidth,
-        video.videoHeight,
-      );
-      if (!texture) return;
+      const texture = this.#player.cinema_video_texture(width, height);
+      if (!texture) return false;
       const device = this.#player.cinema_gpu_device();
       if (!this.#blit || this.#blit.device !== device)
         this.#blit = new FrameBlit(device);
-      this.#blit.draw(video, texture);
-      state.copied = state.source!.presented;
+      this.#blit.draw(frame, texture);
       this.#player.set_cinema_video_ready(true);
       this.#diag.copies = (this.#diag.copies || 0) + 1;
+      return true;
     } catch (error) {
       if (!state.copyWarned) {
         state.copyWarned = true;
         console.warn("Cinema: the video frame copy failed", error);
       }
+      return false;
     }
   }
 
@@ -534,6 +546,144 @@ export class Cinema {
     this.layer.notice = `Cinema video unavailable: ${reason || "the video could not be played"}`;
   }
 
+  #stillKind(state: State): CinemaStill {
+    const still = state.still;
+    return still === null
+      ? CinemaStill.Off
+      : still === "loading"
+        ? CinemaStill.Loading
+        : still === "none"
+          ? CinemaStill.Missing
+          : CinemaStill.Image;
+  }
+
+  // A render's frames (../render/frames.ts): from here the video is stepped to each one's time by ./exact-video.ts,
+  // its rules on the render's clock (`now`, ms), and the page's <video> rests.
+  async beginRender(load: CinemaLoad, now: number) {
+    const until = performance.now() + OPEN_WAIT_MS;
+    while (this.#load !== load && performance.now() < until)
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    await this.#opening;
+    const state = this.#state;
+    if (!state || state.phase !== "playing" || !state.source || state.dead)
+      return;
+    state.source.pause();
+    const render: RenderState = (this.#render = {
+      sync: new CinemaSync(
+        state.configText!,
+        state.source.kind === "youtube",
+        now,
+      ),
+      video: null,
+      framed: false,
+      target: 0,
+    });
+    try {
+      const { ExactVideo } = await import("./exact-video.ts");
+      const video = await ExactVideo.open(state.source.url);
+      if (this.#render === render) render.video = video;
+      else video.close();
+    } catch (error) {
+      this.#renderFailed(state, error);
+    }
+  }
+
+  // The video stays off for the rest of the render.
+  #renderFailed(state: State, error: unknown) {
+    console.warn("Cinema: the video cannot be rendered", error);
+    if (this.#render) this.#render.video = null;
+    this.#player.set_cinema_screen("");
+    this.#player.set_cinema_brightness(0);
+    this.#player.set_cinema_still_shown(false);
+    state.stillShown = false;
+  }
+
+  // Before the render's frame at song `time`: the video's frame for it in the engine. The frame before the render's
+  // first is drawn paused.
+  async renderFrame(
+    time: number,
+    now: number,
+    speed: number,
+    playing: boolean,
+  ) {
+    const state = this.#state;
+    const render = this.#render;
+    const video = render?.video;
+    if (!state || !render || !video || !state.source || state.dead) return;
+    const source = state.source;
+    const still = state.still;
+    const rules = (): {
+      placed: number | null;
+      wantFrames: boolean;
+      wantStill: boolean;
+      stillShown: boolean;
+      brightness: number;
+      target: number;
+    } =>
+      JSON.parse(
+        render.sync.frame(
+          time,
+          playing,
+          speed,
+          now,
+          false,
+          video.aspect,
+          this.#stillKind(state),
+          typeof still === "object" && still ? still.aspect : 0,
+          state.stillAspect ?? undefined,
+          this.#player.cinema_still_ready(),
+          render.framed,
+          render.sync.duration(video.duration || source.duration(), false),
+          this.#userOffset(),
+          true,
+          true,
+          false,
+          false,
+          true,
+          true,
+          render.target,
+        ),
+      );
+    let out = rules();
+    if (out.placed !== null) this.#placeScreen(state, out.placed);
+    render.target = out.target;
+    if (out.wantFrames) {
+      try {
+        const frame = await video.frameAt(out.target);
+        if (
+          frame &&
+          this.#copyFrame(state, frame, frame.displayWidth, frame.displayHeight)
+        )
+          render.framed = true;
+      } catch (error) {
+        video.close();
+        this.#renderFailed(state, error);
+        return;
+      }
+    }
+    // a screen showing at the start shows its frame at once, as when a paused playback starts
+    if (!playing && render.framed && out.brightness === 0) out = rules();
+    if (out.wantStill && !out.stillShown) this.#cropStill(state);
+    if (out.stillShown !== state.stillShown) {
+      state.stillShown = out.stillShown;
+      this.#player.set_cinema_still_shown(out.stillShown);
+    }
+    this.#player.set_cinema_brightness(out.brightness);
+  }
+
+  endRender() {
+    const render = this.#render;
+    this.#render = null;
+    if (!render) return;
+    render.video?.close();
+    const state = this.#state;
+    if (!state || state.phase !== "playing" || state.dead) return;
+    // the page's own frame and screen again
+    state.copied = -1;
+    this.#placeScreen(state);
+    state.sync?.reopened();
+  }
+
   frame(time: number, playing: boolean, speed: number) {
     const state = this.#state;
     if (!state || state.phase !== "playing" || !state.source) return;
@@ -550,14 +700,7 @@ export class Cinema {
       if (this.#state === state && state.source) state.source.pause();
     }, 500);
     const still = state.still;
-    const stillKind =
-      still === null
-        ? CinemaStill.Off
-        : still === "loading"
-          ? CinemaStill.Loading
-          : still === "none"
-            ? CinemaStill.Missing
-            : CinemaStill.Image;
+    const stillKind = this.#stillKind(state);
     const video = source.video;
     const duration = sync.duration(source.duration(), broken);
     const out: {

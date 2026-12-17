@@ -3,13 +3,13 @@ use windows::Win32::UI::Shell::ShellExecuteW;
 use windows::Win32::UI::WindowsAndMessaging::SW_SHOWNORMAL;
 
 /// ShellExecute's own rule: a result above 32 is success.
-fn shell_open(target: &str) -> bool {
+fn shell_open(target: &HSTRING) -> bool {
     // SAFETY: the strings live through the call
     let instance = unsafe {
         ShellExecuteW(
             None,
             w!("open"),
-            &HSTRING::from(target),
+            target,
             PCWSTR::null(),
             PCWSTR::null(),
             SW_SHOWNORMAL,
@@ -20,10 +20,15 @@ fn shell_open(target: &str) -> bool {
 
 pub(crate) fn open_url(url: &str) {
     if url.starts_with("https://") {
-        shell_open(url);
+        shell_open(&HSTRING::from(url));
     }
 }
 
+/// A file in its app, a folder in Explorer.
+pub(crate) fn open_path(path: &std::path::Path) {
+    shell_open(&HSTRING::from(path));
+}
+
 pub(super) fn open_settings(uri: &str) -> bool {
-    uri.starts_with("ms-settings:") && shell_open(uri)
+    uri.starts_with("ms-settings:") && shell_open(&HSTRING::from(uri))
 }

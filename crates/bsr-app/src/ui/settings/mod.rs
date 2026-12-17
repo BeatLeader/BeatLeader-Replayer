@@ -9,6 +9,7 @@ mod hint;
 mod nav;
 mod pane;
 mod panes;
+mod rendering;
 mod reset;
 mod rows;
 mod section;

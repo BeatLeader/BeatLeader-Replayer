@@ -34,7 +34,7 @@ export class FrameBlit {
     });
   }
 
-  draw(video: HTMLVideoElement, texture: GPUTexture) {
+  draw(video: HTMLVideoElement | VideoFrame, texture: GPUTexture) {
     const device = this.device;
     let view = this.#views.get(texture);
     if (!view)

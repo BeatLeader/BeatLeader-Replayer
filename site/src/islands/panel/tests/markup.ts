@@ -63,7 +63,7 @@ test("the server markup is the island’s, whole in .tab-container; the dev mark
     [...paint.body.firstElementChild!.children].map((el) => el.className),
     ["tab-buttons", "tab-content"],
   );
-  assert.equal(paint.querySelectorAll(".settings-tab-pane").length, 16);
+  assert.equal(paint.querySelectorAll(".settings-tab-pane").length, 17);
   assert.match(
     devPaint,
     /<svg class="icon" viewBox="0 0 24 24" aria-hidden="true"><!--[0-9a-z]+-->/,
@@ -133,6 +133,6 @@ for (const mode of ["production", "development"] as const) {
     );
     assert.ok(now.length > elements.length);
     assert.deepEqual(snapshot(), written);
-    assert.equal(written.icons, 16);
+    assert.equal(written.icons, 17);
   });
 }

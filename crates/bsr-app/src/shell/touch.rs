@@ -11,7 +11,7 @@ impl Shell {
         let over_ui = self
             .ui
             .as_ref()
-            .is_some_and(|u| u.over_ui(at.0 as f32, at.1 as f32));
+            .is_some_and(|u| u.over_ui(at.0 as f32, at.1 as f32) || u.clip_open());
         let Some(app) = &mut self.app else { return };
         let ours = self.scene_touches.iter().any(|t| t.0 == touch.id);
         if self.launch.automated && touch.phase == TouchPhase::Started {
