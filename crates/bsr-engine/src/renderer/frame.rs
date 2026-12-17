@@ -283,7 +283,7 @@ impl Renderer {
                     frame_uniforms: &self.frame_uniforms,
                     main: frames[SLOT_MAIN],
                     noise_size: self.noise_size,
-                    ext: self.ext.as_ref(),
+                    ext: self.ext.as_ref().filter(|_| !self.ext_paused),
                     ext_cameras: &ext_cameras,
                 }),
                 _ => None,
@@ -377,7 +377,9 @@ impl Renderer {
             }
             if let (None, Some(x)) = (
                 &t.ext_screen,
-                self.ext.as_ref().filter(|x| x.has_screen_pass()),
+                self.ext
+                    .as_ref()
+                    .filter(|x| !self.ext_paused && x.has_screen_pass()),
             ) {
                 t.ext_screen = Some(ExtScreen::new(
                     device,
@@ -442,7 +444,9 @@ impl Renderer {
         // Cinema's screens at their queue (3000), once
         let mut screens_done = false;
         let ext_screen = match (
-            self.ext.as_ref().filter(|x| x.has_screen_pass()),
+            self.ext
+                .as_ref()
+                .filter(|x| !self.ext_paused && x.has_screen_pass()),
             &t.ext_screen,
             self.frame_groups.is_empty(),
         ) {

@@ -47,13 +47,13 @@ pub use setup::{
 pub use shown::{effective, show_control, source_of, Origin, PlayerSetup, ShowControl, Shown};
 pub use status::{
     drawn_text, errors_line, hands_text, mine_note, player_line, summary, MineNote, PlayerLine,
-    Situation,
+    Situation, VIVIFY_OFF,
 };
 pub use tables::{
     category_of, category_of_root, effects_of, list_index, list_of, parts, Category, Effect, Input,
-    SetupList, CATEGORIES, COLOR_INPUTS, COLOR_SOURCES, COLOR_TYPES, EFFECTS, EFFECTS_NOT_DRAWN,
-    EFFECT_MODES, LISTS, MAX_GROUPS, NOTES_COLOR, ROOT_NAMES, TAGS, TWEAKS, TWEAK_INPUTS,
-    TWEAK_MAX, VISIBILITY_FLAGS, VISIBILITY_LAYERS, VISIBILITY_MODES,
+    SetupList, CATEGORIES, COLOR_INPUTS, COLOR_SOURCES, COLOR_TYPES, EFFECTS, EFFECT_MODES, LISTS,
+    MAX_GROUPS, NOTES_COLOR, ROOT_NAMES, TAGS, TWEAKS, TWEAK_INPUTS, TWEAK_MAX, VISIBILITY_FLAGS,
+    VISIBILITY_LAYERS, VISIBILITY_MODES,
 };
 pub use values::{id_of, is_local};
-pub use visibility::{Visibility, VisibilityFlag, VisibilityMode};
+pub use visibility::{Visibility, VisibilityFlag, VisibilityMode, VisibilityOf};

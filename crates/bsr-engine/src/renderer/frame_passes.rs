@@ -228,7 +228,9 @@ impl Renderer {
     pub(super) fn encode_ext_screen(&self, encoder: &mut wgpu::CommandEncoder) {
         let t = self.targets.as_ref().unwrap();
         let ext_screen = match (
-            self.ext.as_ref().filter(|x| x.has_screen_pass()),
+            self.ext
+                .as_ref()
+                .filter(|x| !self.ext_paused && x.has_screen_pass()),
             &t.ext_screen,
             self.frame_groups.is_empty(),
         ) {

@@ -113,11 +113,20 @@ impl Player {
         }
     }
 
+    /// The session's map requires Vivify: the module sits it out.
+    pub fn ext_paused(&self) -> bool {
+        self.renderer.ext_paused()
+    }
+
+    /// Nothing of the module to wait for: its builds are done, it failed, or it sits the session out (paused, it
+    /// collects no builds).
     pub fn ext_ready(&self) -> bool {
-        self.renderer
-            .ext
-            .as_ref()
-            .is_none_or(|x| x.ready() || x.failed.is_some())
+        self.renderer.ext_paused()
+            || self
+                .renderer
+                .ext
+                .as_ref()
+                .is_none_or(|x| x.ready() || x.failed.is_some())
     }
 
     pub(crate) fn ext_replay(&mut self) {

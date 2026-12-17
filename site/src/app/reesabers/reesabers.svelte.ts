@@ -131,6 +131,8 @@ export class ReeSabers {
   drawn = $state.raw<Applied | null>(null);
   applyError = $state("");
   linkError = $state("");
+  // the loaded map requires Vivify: the player leaves ReeSabers out
+  vivifyMap = $state(false);
   openGroup = $state<string | null>(null);
   message = $state({ text: "", error: false });
   // the local presets' controls: what the last load said, and a load on its way
@@ -378,6 +380,7 @@ export class ReeSabers {
       failure: this.failure,
       applyError: this.applyError,
       linkError: this.linkError,
+      vivifyMap: this.vivifyMap,
     });
   }
 

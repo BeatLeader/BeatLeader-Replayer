@@ -69,7 +69,7 @@ use lights::{
 use load::skybox_materials;
 #[cfg(feature = "vivify")]
 pub use load::{attach, convert_map};
-pub use load::{request, VivifyLoad};
+pub use load::{request, required, VivifyLoad};
 use particles::{particle_renderer_enabled, renderer_enabled_own, ParticleSlot};
 use pipelines::{
     state_key, Background, PipeKey, PipelineEvents, TargetKind, BEFORE_START, STATE_KEY,

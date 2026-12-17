@@ -378,13 +378,12 @@ pub const EFFECT_MODES: [(&str, &str); 4] = [
     ("Custom", ""),
 ];
 
-pub const EFFECTS_NOT_DRAWN: &str =
-    "The viewer doesn't draw this effect: the setting is kept and saved with your setup.";
-
+/// The category's effects the settings show: those the viewer draws (the others' settings stay in the setup and are
+/// saved with it).
 pub fn effects_of(category: &str) -> impl Iterator<Item = &'static Effect> + '_ {
     EFFECTS
         .iter()
-        .filter(move |effect| effect.category == category)
+        .filter(move |effect| effect.drawn && effect.category == category)
 }
 
 pub const VISIBILITY_MODES: [&str; 2] = ["Simple", "Advanced"];

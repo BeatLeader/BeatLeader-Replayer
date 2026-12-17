@@ -56,7 +56,9 @@
     </p>
   {/if}
   {#each scope.categories as cat}
-    {@const effects = rs.EFFECTS.filter((e) => e.category === cat.id)}
+    {@const effects = rs.EFFECTS.filter(
+      (e) => e.drawn && e.category === cat.id,
+    )}
     <div class={["rsCategory", !cat.drawn && "rsUndrawn"]}>
       <div class="rsCatHead">
         <span class="rsCatName" title={cat.drawn && cat.note ? cat.note : ""}>
@@ -114,14 +116,7 @@
             {@const setting = mine.preferences?.effects[effect.key]}
             {@const mode = setting ? setting.mode : 0}
             <div class="row" title={rs.effectTitle(effect.key, mode)}>
-              <span class="rowLabel">
-                {effect.name}{#if !effect.drawn}<span
-                    class="rsBadge"
-                    title={rs.EFFECTS_NOT_DRAWN}
-                  >
-                    not drawn
-                  </span>{/if}
-              </span>
+              <span class="rowLabel">{effect.name}</span>
               <select
                 class="settingSelect"
                 aria-label={`${effect.name} mode`}
@@ -143,6 +138,7 @@
                 <VisibilityRows
                   {rs}
                   visibility={setting.visibility}
+                  of="effect"
                   what="Simple: where the effect shows; Advanced: the one Unity layer it is drawn on."
                   edit={(change) =>
                     ree.editEffect(effect.key, (s) => change(s.visibility))}

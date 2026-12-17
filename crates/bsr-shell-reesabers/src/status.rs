@@ -136,11 +136,18 @@ pub struct Situation<'a> {
     /// Why the module stopped.
     pub failure: &'a str,
     pub apply_error: &'a str,
+    /// The map requires Vivify: the player leaves ReeSabers out.
+    pub vivify_map: bool,
 }
+
+pub const VIVIFY_OFF: &str = "ReeSabers are off on Vivify maps.";
 
 impl Scope {
     /// What draws and from where.
     pub fn status(self, now: &Situation) -> String {
+        if now.vivify_map {
+            return VIVIFY_OFF.to_owned();
+        }
         let slots: Vec<SlotInfo> = now
             .drawn
             .unwrap_or(&[])

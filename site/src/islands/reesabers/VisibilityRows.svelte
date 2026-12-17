@@ -1,22 +1,28 @@
 <script lang="ts">
   import type { Snippet } from "svelte";
-  import type { SetupModule, Visibility } from "../../app/reesabers/types.ts";
+  import type {
+    SetupModule,
+    Visibility,
+    VisibilityOf,
+  } from "../../app/reesabers/types.ts";
 
   interface Props {
     rs: SetupModule;
     visibility: Visibility;
+    of: VisibilityOf;
     // the mode's title: what the settings place
     what: string;
     edit: (change: (visibility: Visibility) => void) => void;
   }
 
-  // VisibilitySettings, a group's or a base game effect's: the mode, Advanced's layer, the flags.
-  let { rs, visibility, what, edit }: Props = $props();
+  // VisibilitySettings, a group's or a base game effect's: the mode, Advanced's layer, the flags that change what
+  // the viewer draws.
+  let { rs, visibility, of, what, edit }: Props = $props();
 
   const advanced = $derived(visibility.mode === rs.VISIBILITY_ADVANCED);
   const flags = $derived(
-    rs.VISIBILITY_FLAGS.filter(
-      ([k]) => !advanced || !rs.SIMPLE_MODE_FLAGS.includes(k),
+    rs.VISIBILITY_FLAGS.filter(([k]) =>
+      (rs.VISIBILITY_SHOWN[of][visibility.mode] ?? []).includes(k),
     ),
   );
 </script>

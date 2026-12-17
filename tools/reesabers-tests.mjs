@@ -456,7 +456,7 @@ eq(
 	eq('effects', [rs.EFFECTS.map(e => e.key), effects.cutSparks.mode, effects.burnMarks.mode, rs.EFFECT_MODES.map(([n]) => n)], [['cutSparks', 'arcSparks', 'bombExplosion', 'saberClash', 'wallSparks', 'floorSparks', 'burnMarks'], 2, 0, ['Auto', 'Show', 'Hide', 'Custom']]);
 	const sparks = rs.EFFECTS[0].description;
 	eq('effect titles', [rs.effectTitle('cutSparks', 0), rs.effectTitle('cutSparks', rs.EFFECT_CUSTOM), rs.effectTitle('nothing', 0)], [`${sparks}. Shown: no preset can replace this effect yet.`, `${sparks}.`, '']);
-	eq('visibility tables', [rs.VISIBILITY_MODES, rs.VISIBILITY_ADVANCED, rs.SIMPLE_MODE_FLAGS, rs.VISIBILITY_LAYERS.length, rs.VISIBILITY_LAYERS[12], rs.EFFECT_CUSTOM], [['Simple', 'Advanced'], 1, ['hmd', 'desktop', 'reflections'], 32, 'Saber', 3]);
+	eq('visibility tables', [rs.VISIBILITY_MODES, rs.VISIBILITY_ADVANCED, rs.VISIBILITY_SHOWN, rs.VISIBILITY_LAYERS.length, rs.VISIBILITY_LAYERS[12], rs.EFFECT_CUSTOM], [['Simple', 'Advanced'], 1, {group: [['hmd', 'desktop', 'reflections', 'inGame', 'inVR'], ['inGame', 'inVR']], effect: [['hmd', 'desktop'], []]}, 32, 'Saber', 3]);
 }
 
 console.log(`${passed} passed, ${failed} failed`);

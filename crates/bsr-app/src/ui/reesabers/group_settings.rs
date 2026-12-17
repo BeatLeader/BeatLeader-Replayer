@@ -1,6 +1,6 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_core::number::js_number;
-use bsr_shell_reesabers::{self as rs, Group, Input, Visibility, VisibilityMode};
+use bsr_shell_reesabers::{self as rs, Group, Input, Visibility, VisibilityMode, VisibilityOf};
 use egui::{pos2, vec2, Align2, Id, Rect, Sense};
 
 use super::controls::{button, select_row, toggle, two_places, SelectRow};
@@ -15,6 +15,7 @@ type VisibilityWrite<'a> = &'a dyn Fn(&dyn Fn(&mut Visibility)) -> Action;
 
 pub(super) struct VisibilityRows<'a> {
     pub visibility: &'a Visibility,
+    pub of: VisibilityOf,
     /// What the mode does.
     pub what: &'a str,
     pub id: &'a dyn Fn(&str) -> String,
@@ -33,6 +34,7 @@ pub(super) fn visibility_rows(
 ) {
     let VisibilityRows {
         visibility,
+        of,
         what,
         id,
         write,
@@ -90,7 +92,7 @@ pub(super) fn visibility_rows(
             }));
         }
     }
-    for flag in visibility.shown_flags() {
+    for flag in visibility.shown_flags(of) {
         let on = visibility.flag(flag);
         if toggle(ui, y, x, w, flag.label(), on, &id(flag.key()), "") {
             actions.push(write(&|visibility| *visibility.flag_mut(flag) = !on));
@@ -254,10 +256,6 @@ impl ReeUi {
                 actions.push(write(&|group| group.tweaks.0[k] = typed));
             }
         }
-        if toggle(ui, y, x, w, "Ignore smoothing", group.ignore_smoothing, &id("smoothing"), "In the game the group follows the hand without the mod's saber smoothing. The viewer has no smoothing, so it changes nothing here.") {
-            let on = !group.ignore_smoothing;
-            actions.push(write(&|group| group.ignore_smoothing = on));
-        }
         sub(ui, y, "Visibility");
         visibility_rows(
             ui,
@@ -267,6 +265,7 @@ impl ReeUi {
             w,
             VisibilityRows {
                 visibility: &group.visibility,
+                of: VisibilityOf::Group,
                 what:
                     "Simple: where the group shows; Advanced: the one Unity layer it is drawn on.",
                 id: &id,

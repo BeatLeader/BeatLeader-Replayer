@@ -61,16 +61,6 @@
   </select>
 {/snippet}
 
-{#snippet toggle(value: boolean, onchange: (value: boolean) => void)}
-  <label class="switch">
-    <input
-      type="checkbox"
-      checked={value}
-      onchange={(e) => onchange(e.currentTarget.checked)}
-    /><span class="slider"></span>
-  </label>
-{/snippet}
-
 <div class="rsSettings">
   {#if files.length > 1}
     {#snippet file()}
@@ -126,18 +116,11 @@
       onchange={(v) => write((x) => (x.tweaks[spec.key] = v))}
     />
   {/each}
-  {#snippet smoothing()}{@render toggle(g.ignoreSmoothing, (v) =>
-      write((x) => (x.ignoreSmoothing = v)),
-    )}{/snippet}
-  {@render row(
-    "Ignore smoothing",
-    "In the game the group follows the hand without the mod's saber smoothing. The viewer has no smoothing, so it changes nothing here.",
-    smoothing,
-  )}
   <div class="rsSubhead">Visibility</div>
   <VisibilityRows
     {rs}
     visibility={g.visibility}
+    of="group"
     what="Simple: where the group shows; Advanced: the one Unity layer it is drawn on."
     edit={(change) => write((x) => change(x.visibility))}
   />

@@ -13,6 +13,9 @@ export type Visibility = {
   layerOverride: number | null;
 } & Record<string, boolean | number | null>;
 
+// whose visibility settings: a group's or a base game effect's
+export type VisibilityOf = "group" | "effect";
+
 export interface Group {
   presetId: number;
   fileId: number;
@@ -166,6 +169,7 @@ export interface StatusState {
   failure: string;
   applyError: string;
   linkError: string;
+  vivifyMap: boolean;
 }
 
 export interface Added {
@@ -212,7 +216,8 @@ export interface SetupModule {
   VISIBILITY_FLAGS: [string, string][];
   VISIBILITY_MODES: string[];
   VISIBILITY_ADVANCED: number;
-  SIMPLE_MODE_FLAGS: string[];
+  // per mode (VISIBILITY_MODES' order): the flags shown
+  VISIBILITY_SHOWN: Record<VisibilityOf, string[][]>;
   VISIBILITY_LAYERS: string[];
   SOURCES: [Source, string][];
   SCOPES: ScopeSpec[];
@@ -224,7 +229,6 @@ export interface SetupModule {
   EFFECTS: Effect[];
   EFFECT_MODES: [string, string][];
   EFFECT_CUSTOM: number;
-  EFFECTS_NOT_DRAWN: string;
   LOCAL_HINT: string;
   LOCAL_URL_INVALID: string;
   MAX_LOCAL_BYTES: number;

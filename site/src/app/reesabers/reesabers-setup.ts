@@ -25,7 +25,7 @@ type Tables = Pick<
   | "VISIBILITY_FLAGS"
   | "VISIBILITY_MODES"
   | "VISIBILITY_ADVANCED"
-  | "SIMPLE_MODE_FLAGS"
+  | "VISIBILITY_SHOWN"
   | "VISIBILITY_LAYERS"
   | "SOURCES"
   | "SCOPES"
@@ -37,7 +37,6 @@ type Tables = Pick<
   | "EFFECTS"
   | "EFFECT_MODES"
   | "EFFECT_CUSTOM"
-  | "EFFECTS_NOT_DRAWN"
   | "LOCAL_HINT"
   | "LOCAL_URL_INVALID"
   | "MAX_LOCAL_BYTES"
@@ -59,7 +58,7 @@ export const {
   VISIBILITY_FLAGS,
   VISIBILITY_MODES,
   VISIBILITY_ADVANCED,
-  SIMPLE_MODE_FLAGS,
+  VISIBILITY_SHOWN,
   VISIBILITY_LAYERS,
   SOURCES,
   SCOPES,
@@ -71,7 +70,6 @@ export const {
   EFFECTS,
   EFFECT_MODES,
   EFFECT_CUSTOM,
-  EFFECTS_NOT_DRAWN,
   LOCAL_HINT,
   LOCAL_URL_INVALID,
   MAX_LOCAL_BYTES,
@@ -241,6 +239,7 @@ export const statusLines: SetupModule["statusLines"] = (tab, state) =>
       state.failure,
       state.applyError,
       state.linkError,
+      state.vivifyMap,
     ),
   );
 export const playerLine: SetupModule["playerLine"] = (

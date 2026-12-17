@@ -22,9 +22,14 @@ pub(super) fn skybox_materials(show: &VivifyShow) -> Vec<String> {
     v
 }
 
-/// None when the played difficulty does not require Vivify (the mod is off there).
+/// The played difficulty requires Vivify (the mod is off elsewhere).
+pub fn required(map: &bsr_format::LoadedMap) -> bool {
+    bsr_game::vivify::requires_vivify(map.difficulty.custom_data.as_deref().map(|r| r.get()))
+}
+
+/// None when the played difficulty does not require Vivify.
 pub fn request(map: &bsr_format::LoadedMap) -> Option<(VivifyShow, pack::Request)> {
-    if !bsr_game::vivify::requires_vivify(map.difficulty.custom_data.as_deref().map(|r| r.get())) {
+    if !required(map) {
         return None;
     }
     let timeline = bsr_format::timing::BpmTimeline::new(&map.beatmap, map.info.beats_per_minute);

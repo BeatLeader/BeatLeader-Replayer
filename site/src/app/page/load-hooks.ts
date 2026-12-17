@@ -287,6 +287,7 @@ export function loaderHooks({
         else player.vivify_reload();
       }
       load.vivifyMap = player.vivify_request() !== "null";
+      page.reesabers.vivifyMap = load.vivifyMap;
       const vivifyMap = load.vivifyMap && !vivifyOff;
       if (load.vivifyKept && !vivifyMap)
         page.vivify!.kept(load, () => load === page.load);

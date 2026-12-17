@@ -11,6 +11,7 @@ import type { LazyPlaylist } from "../../islands/playlist/lazy.ts";
 import type { LazyStartPage } from "../../islands/start/lazy.ts";
 import type { Cinema } from "../cinema/cinema.ts";
 import type { CustomLevels } from "../library/custom-levels.ts";
+import type { ReeSabers } from "../reesabers/reesabers.svelte.ts";
 import { gameView } from "../early.ts";
 import type { EmbedControl, Source } from "../embed/embed.ts";
 import type { LoadingBackground } from "../../islands/page/loading-background.svelte.ts";
@@ -242,6 +243,7 @@ class PageState {
   colors!: ViewerSettings["colors"];
   hitScores!: HitScores;
   hitScoresUi!: HitScoreConfigs;
+  reesabers!: ReeSabers;
   switches!: ViewerSettings;
   mapSettings!: MapSettings;
   hitSounds!: HitSounds;

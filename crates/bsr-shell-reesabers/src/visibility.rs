@@ -52,11 +52,35 @@ impl VisibilityFlag {
         VISIBILITY_FLAGS[self as usize].1
     }
 
-    pub fn simple_mode_only(self) -> bool {
-        matches!(
-            self,
-            VisibilityFlag::Hmd | VisibilityFlag::Desktop | VisibilityFlag::Reflections
-        )
+    /// Shown only where it changes what the viewer draws: replays have no menus and are all played in VR (the
+    /// player sends no FPFC); the mod reads only an effect's layer and whether it shows, and the drawn effects'
+    /// sparkles never show in mirrors.
+    pub fn shown(self, mode: VisibilityMode, of: VisibilityOf) -> bool {
+        let simple = mode == VisibilityMode::Simple;
+        match self {
+            VisibilityFlag::Hmd | VisibilityFlag::Desktop => simple,
+            VisibilityFlag::Reflections => simple && of == VisibilityOf::Group,
+            VisibilityFlag::InGame | VisibilityFlag::InVr => of == VisibilityOf::Group,
+            VisibilityFlag::InMenu | VisibilityFlag::InFpfc => false,
+        }
+    }
+}
+
+/// Whose visibility settings: a group's or a base game effect's.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum VisibilityOf {
+    Group,
+    Effect,
+}
+
+impl VisibilityOf {
+    pub const ALL: [VisibilityOf; 2] = [VisibilityOf::Group, VisibilityOf::Effect];
+
+    pub fn key(self) -> &'static str {
+        match self {
+            VisibilityOf::Group => "group",
+            VisibilityOf::Effect => "effect",
+        }
     }
 }
 
@@ -158,9 +182,9 @@ impl Visibility {
         }
     }
 
-    pub fn shown_flags(&self) -> impl Iterator<Item = VisibilityFlag> + '_ {
+    pub fn shown_flags(&self, of: VisibilityOf) -> impl Iterator<Item = VisibilityFlag> + '_ {
         VisibilityFlag::ALL
             .into_iter()
-            .filter(move |flag| self.mode != VisibilityMode::Advanced || !flag.simple_mode_only())
+            .filter(move |flag| flag.shown(self.mode, of))
     }
 }

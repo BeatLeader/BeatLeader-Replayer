@@ -220,6 +220,7 @@ impl App {
                 drawn: r.drawn.as_ref().map(|outcome| outcome.slots.as_slice()),
                 failure: &r.failure,
                 apply_error: &r.apply_error,
+                vivify_map: self.player.ext_paused(),
             };
             ScopeView {
                 status: scope.status(&situation),

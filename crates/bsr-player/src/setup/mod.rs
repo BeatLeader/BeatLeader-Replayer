@@ -294,6 +294,9 @@ impl Player {
                     }
                     let out = session_json(&session, setup.replay_end, !complete);
                     self.setup = None;
+                    // the viewer's rule: no ReeSabers on Vivify maps
+                    self.renderer
+                        .set_ext_paused(bsr_engine::vivify::required(&session.map));
                     self.session = Some(Box::new(session));
                     self.apply_chroma();
                     self.ext_replay();

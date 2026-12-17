@@ -184,9 +184,15 @@ fn status_lines_as_the_page() {
             drawn: slots.as_deref(),
             failure: text(c, "failure"),
             apply_error: text(c, "applyError"),
+            vivify_map: false,
         };
         let what = c.stringify();
         assert_eq!(scope.status(&situation), text(c, "status"), "{what}");
+        let vivify = Situation {
+            vivify_map: true,
+            ..situation
+        };
+        assert_eq!(scope.status(&vivify), VIVIFY_OFF, "{what}");
         assert_eq!(
             errors_line(
                 text(c, "linkError"),

@@ -206,6 +206,8 @@ pub struct Renderer {
     pub vivify: Option<crate::vivify::VivifyRenderer>,
     pub custom: [Option<crate::vivify::VivifyRenderer>; 3],
     pub ext: Option<crate::ext::ExtRenderer>,
+    /// The module stays loaded but sits out the session: no frames, draws or hidden parts.
+    ext_paused: bool,
     pub ext_game: bsr_ext::GameState,
     pub ext_eye: bsr_ext::Eye,
     /// Per side view, its position in the module's frame views this frame (its own camera).

@@ -1,7 +1,7 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_reesabers::{
     self as reesabers, Category, EffectMode, Input, Scope, Sort, VisibilityFlag, VisibilityMode,
-    CATEGORIES, COLOR_INPUTS, COLOR_SOURCES, COLOR_TYPES, EFFECTS, EFFECTS_NOT_DRAWN, EFFECT_MODES,
+    VisibilityOf, CATEGORIES, COLOR_INPUTS, COLOR_SOURCES, COLOR_TYPES, EFFECTS, EFFECT_MODES,
     FILE_CACHE, LISTS, LOCAL_HINT, LOCAL_URL_INVALID, MAX_GROUPS, MAX_LOCAL_BYTES, NOTES_COLOR,
     ROOT_NAMES, SOURCES, TAGS, TWEAK_INPUTS, UNREADABLE_LINK, VISIBILITY_FLAGS, VISIBILITY_LAYERS,
     VISIBILITY_MODES,
@@ -93,11 +93,18 @@ pub fn tables() -> String {
     let modes = EFFECT_MODES
         .iter()
         .map(|&(name, description)| texts(&[name, description]));
-    let simple_mode_flags: Vec<&str> = VisibilityFlag::ALL
-        .into_iter()
-        .filter(|flag| flag.simple_mode_only())
-        .map(VisibilityFlag::key)
-        .collect();
+    // per owner, per mode (VISIBILITY_MODES' order): the flags shown
+    let shown_flags = VisibilityOf::ALL.map(|of| {
+        let per_mode = VisibilityMode::ALL.map(|mode| {
+            let keys: Vec<&str> = VisibilityFlag::ALL
+                .into_iter()
+                .filter(|flag| flag.shown(mode, of))
+                .map(VisibilityFlag::key)
+                .collect();
+            texts(&keys)
+        });
+        (of.key(), Json::Arr(per_mode.to_vec()))
+    });
     Json::Obj(object([
         ("MAX_GROUPS", Json::Num(MAX_GROUPS as f64)),
         ("UNREADABLE_LINK", Json::str(UNREADABLE_LINK)),
@@ -129,7 +136,7 @@ pub fn tables() -> String {
             "VISIBILITY_ADVANCED",
             Json::Num(f64::from(VisibilityMode::Advanced as u8)),
         ),
-        ("SIMPLE_MODE_FLAGS", texts(&simple_mode_flags)),
+        ("VISIBILITY_SHOWN", Json::Obj(object(shown_flags))),
         ("VISIBILITY_LAYERS", texts(&VISIBILITY_LAYERS)),
         ("SOURCES", Json::Arr(sources.collect())),
         ("SCOPES", Json::Arr(scopes.to_vec())),
@@ -144,7 +151,6 @@ pub fn tables() -> String {
             "EFFECT_CUSTOM",
             Json::Num(f64::from(EffectMode::Custom as u8)),
         ),
-        ("EFFECTS_NOT_DRAWN", Json::str(EFFECTS_NOT_DRAWN)),
         ("LOCAL_HINT", Json::str(LOCAL_HINT)),
         ("LOCAL_URL_INVALID", Json::str(LOCAL_URL_INVALID)),
         ("MAX_LOCAL_BYTES", Json::Num(MAX_LOCAL_BYTES as f64)),

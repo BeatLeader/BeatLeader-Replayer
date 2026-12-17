@@ -148,25 +148,36 @@ fn visibility_flags_as_their_keys() {
             .collect();
         assert_eq!(off, [flag.key()]);
     }
-    let shown = |mode| {
+    assert_eq!(VISIBILITY_LAYERS.len(), 32);
+}
+
+/// Only the flags that change what the viewer draws: no menus, no FPFC replays; an effect reads its layer and whether
+/// it shows, and its sparkles never reach a mirror.
+#[test]
+fn visibility_shows_what_the_viewer_draws() {
+    let shown = |mode, of| {
         let visibility = Visibility {
             mode,
             ..Visibility::EVERYTHING
         };
         visibility
-            .shown_flags()
+            .shown_flags(of)
             .map(VisibilityFlag::key)
             .collect::<Vec<_>>()
     };
     assert_eq!(
-        shown(VisibilityMode::Simple),
-        VISIBILITY_FLAGS.map(|(key, _)| key)
+        shown(VisibilityMode::Simple, VisibilityOf::Group),
+        ["hmd", "desktop", "reflections", "inGame", "inVR"]
     );
     assert_eq!(
-        shown(VisibilityMode::Advanced),
-        ["inGame", "inMenu", "inVR", "inFPFC"]
+        shown(VisibilityMode::Advanced, VisibilityOf::Group),
+        ["inGame", "inVR"]
     );
-    assert_eq!(VISIBILITY_LAYERS.len(), 32);
+    assert_eq!(
+        shown(VisibilityMode::Simple, VisibilityOf::Effect),
+        ["hmd", "desktop"]
+    );
+    assert!(shown(VisibilityMode::Advanced, VisibilityOf::Effect).is_empty());
 }
 
 #[test]
@@ -295,13 +306,22 @@ fn preferences_alone_show_the_viewers_setup() {
 
 #[test]
 fn effects_by_category_as_the_mod() {
-    let names = |category: &str| effects_of(category).map(|e| e.name).collect::<Vec<_>>();
+    let all = |category: &str| {
+        EFFECTS
+            .iter()
+            .filter(|e| e.category == category)
+            .map(|e| e.name)
+            .collect::<Vec<_>>()
+    };
     assert_eq!(
-        names("sabers"),
+        all("sabers"),
         ["Clash", "Wall Sparks", "Floor Sparks", "Burn Marks"]
     );
-    assert_eq!(names("notes"), ["Cut Sparks", "Arc Sparks"]);
-    assert_eq!(names("bombs"), ["Explosion"]);
-    let drawn: Vec<&str> = EFFECTS.iter().filter(|e| e.drawn).map(|e| e.key).collect();
-    assert_eq!(drawn, ["cutSparks", "bombExplosion"]);
+    assert_eq!(all("notes"), ["Cut Sparks", "Arc Sparks"]);
+    assert_eq!(all("bombs"), ["Explosion"]);
+    // the settings list only the drawn ones
+    let shown = |category: &str| effects_of(category).map(|e| e.key).collect::<Vec<_>>();
+    assert!(shown("sabers").is_empty());
+    assert_eq!(shown("notes"), ["cutSparks"]);
+    assert_eq!(shown("bombs"), ["bombExplosion"]);
 }

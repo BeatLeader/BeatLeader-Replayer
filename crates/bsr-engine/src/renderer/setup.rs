@@ -260,6 +260,7 @@ impl Renderer {
             vivify: None,
             custom: [None, None, None],
             ext: None,
+            ext_paused: false,
             ext_game: Default::default(),
             ext_eye: bsr_ext::Eye::Hmd,
             ext_side: [None; crate::side_views::VIEW_COUNT],

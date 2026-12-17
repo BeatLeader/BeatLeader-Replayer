@@ -70,8 +70,28 @@ impl Renderer {
         )?;
         let name = ext.name.clone();
         self.ext = Some(ext);
-        self.objects.ext_on = true;
+        self.objects.ext_on = !self.ext_paused;
         Ok(name)
+    }
+
+    pub fn set_ext_paused(&mut self, paused: bool) {
+        self.ext_paused = paused;
+        self.objects.ext_on = self.ext.is_some() && !paused;
+        self.objects.ext_frame = None;
+        self.objects.ext_hide = match self.ext_drawn() {
+            Some(x) => x.hide(),
+            None => Default::default(),
+        };
+        self.ext_side = [None; crate::side_views::VIEW_COUNT];
+    }
+
+    pub fn ext_paused(&self) -> bool {
+        self.ext_paused
+    }
+
+    /// The module when it draws this session.
+    pub(super) fn ext_drawn(&self) -> Option<&crate::ext::ExtRenderer> {
+        self.ext.as_ref().filter(|_| !self.ext_paused)
     }
 
     /// The extension module's frame from the objects' last update without a render (bsr-shot's
@@ -209,7 +229,7 @@ impl Renderer {
             (bsr_ext::ViewKind::Main, SLOT_MAIN)
         };
         let last_segment = k + 1 == MAIN_SEGMENTS.len();
-        let ext = self.ext.as_ref().filter(|_| !self.frame_groups.is_empty());
+        let ext = self.ext_drawn().filter(|_| !self.frame_groups.is_empty());
         if let Some(x) = ext {
             x.encode_scene(
                 pass,
@@ -249,7 +269,9 @@ impl Renderer {
     ) {
         if let Some(x) = &mut self.ext {
             x.send(device, queue, message);
-            self.objects.ext_hide = x.hide();
+            if !self.ext_paused {
+                self.objects.ext_hide = x.hide();
+            }
         }
     }
 

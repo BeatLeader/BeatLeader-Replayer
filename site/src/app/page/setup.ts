@@ -126,6 +126,7 @@ export function setUp(player: Player) {
     autoSubTab: (tab, sub) => page.ui.settingsPanel.autoSubTab(tab, sub),
   });
   mountReeSabers(reesabersUi, ICON_PATHS);
+  page.reesabers = reesabersUi;
   bsr.reesabersUi = reesabersUi;
   bsr.customModels = customModels(player, settings, {
     onActiveChange: (kind) => kind !== "wall" && reesabersUi.changed(),

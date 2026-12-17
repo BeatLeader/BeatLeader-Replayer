@@ -49,6 +49,7 @@ pub fn status_lines(
     failure: &str,
     apply_error: &str,
     link_error: &str,
+    vivify_map: bool,
 ) -> String {
     let Some(scope) = Scope::ALL.into_iter().find(|scope| scope.tab() == tab) else {
         return Json::Null.stringify();
@@ -72,6 +73,7 @@ pub fn status_lines(
         drawn: drawn.as_deref(),
         failure,
         apply_error,
+        vivify_map,
     };
     Json::Obj(object([
         ("status", Json::str(&scope.status(&situation))),

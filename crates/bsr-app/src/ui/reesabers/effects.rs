@@ -1,16 +1,16 @@
-use bsr_shell_reesabers::{self as rs, EffectMode, EffectSetting, Preferences};
+use bsr_shell_reesabers::{self as rs, EffectMode, EffectSetting, Preferences, VisibilityOf};
 use egui::pos2;
 
-use super::controls::{badge, select_row, SelectRow};
+use super::controls::{select_row, SelectRow};
 use super::group_settings::{visibility_rows, VisibilityRows};
 use super::ReeUi;
 use crate::app::reesabers::{ReeAction, ReeView};
 use crate::ui::style::{self, font, Weight};
-use crate::ui::widgets::text_width;
 use crate::ui::Action;
 
 impl ReeUi {
-    /// A category's base game effects (the mod's preferences): their modes, a Custom one's visibility.
+    /// A category's base game effects the viewer draws (the mod's preferences): their modes, a Custom one's
+    /// visibility.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn effects(
         &mut self,
@@ -40,7 +40,7 @@ impl ReeUi {
             .map(|mode| mode.name().to_owned())
             .collect();
         for (i, effect) in rs::EFFECTS.iter().enumerate() {
-            if effect.category != category {
+            if !effect.drawn || effect.category != category {
                 continue;
             }
             let setting = &preferences.effects[i];
@@ -54,7 +54,6 @@ impl ReeUi {
                 );
                 Action::Ree(ReeAction::Mine(next))
             };
-            let row_y = *y;
             let id = format!("effect:{}", effect.key);
             let picked = select_row(
                 ui,
@@ -73,11 +72,6 @@ impl ReeUi {
             if let Some(mode) = picked.and_then(EffectMode::from_index) {
                 actions.push(write(&|setting| setting.mode = mode));
             }
-            if !effect.drawn {
-                let name_width = text_width(ui, effect.name, &font(13.0, Weight::Regular));
-                let at = pos2(x + 8.0 + 10.0 + name_width + 8.0, row_y + 16.0);
-                badge(ui, at, rs::EFFECTS_NOT_DRAWN, effect.key);
-            }
             if setting.mode == EffectMode::Custom {
                 visibility_rows(
                     ui,
@@ -87,6 +81,7 @@ impl ReeUi {
                     w - 16.0,
                     VisibilityRows {
                         visibility: &setting.visibility,
+                        of: VisibilityOf::Effect,
                         what: "Simple: where the effect shows; Advanced: the one Unity layer it is drawn on.",
                         id: &|key| format!("{id}:{key}"),
                         write: &|edit| write(&|setting| edit(&mut setting.visibility)),
