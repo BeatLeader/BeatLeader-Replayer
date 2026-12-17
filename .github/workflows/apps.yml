@@ -1,0 +1,225 @@
+# Builds the native app (crates/bsr-app) for Windows, macOS and Linux and uploads each platform's files as an artifact.
+# A tag v<Cargo.toml's version>[-<label>] (v0.1.0, v0.1.0-test-7) also publishes them as a GitHub Release; the label,
+# dashes as spaces, is the version label the app shows ("0.1.0 test 7"; "0.1.0 release" for a bare v0.1.0).
+# The builds are unsigned (the Mac app is signed ad-hoc: Gatekeeper asks for Open Anyway) and carry no ReeSabers module.
+name: Apps
+
+on:
+  push:
+    branches: [master]
+    tags: ["v*"]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: apps-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  version:
+    runs-on: ubuntu-latest
+    outputs:
+      label: ${{ steps.version.outputs.label }}
+      version: ${{ steps.version.outputs.version }}
+      name: ${{ steps.version.outputs.name }}
+      prerelease: ${{ steps.version.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - id: version
+        env:
+          REF_TYPE: ${{ github.ref_type }}
+          REF_NAME: ${{ github.ref_name }}
+          SHA: ${{ github.sha }}
+        run: |
+          pkg=$(sed -n 's/^version = "\(.*\)"$/\1/p' Cargo.toml | head -n 1)
+          if [ "$REF_TYPE" = tag ]; then
+            case "$REF_NAME" in
+              "v$pkg") label=release ;;
+              "v$pkg-"?*) label=$(printf '%s' "${REF_NAME#"v$pkg-"}" | tr '-' ' ') ;;
+              *) echo "::error::the tag $REF_NAME is not v$pkg or v$pkg-<label> (Cargo.toml's version is $pkg)"; exit 1 ;;
+            esac
+          else
+            label="ci ${SHA::7}"
+          fi
+          if [ "$label" = release ]; then
+            name=$pkg
+            prerelease=false
+          else
+            name="$pkg-$(printf '%s' "$label" | tr -c 'A-Za-z0-9.' '-')"
+            prerelease=true
+          fi
+          {
+            echo "label=$label"
+            echo "version=$pkg $label"
+            echo "name=$name"
+            echo "prerelease=$prerelease"
+          } >> "$GITHUB_OUTPUT"
+          echo "Beat Saber Replayer $pkg $label: files Beat-Saber-Replayer-$name-*"
+
+  windows:
+    needs: version
+    runs-on: windows-latest
+    env:
+      BSR_APP_RELEASE: ${{ needs.version.outputs.label }}
+      VERSION: ${{ needs.version.outputs.version }}
+      NAME: ${{ needs.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      # the static C runtime (nothing for testers to install); --target keeps it off build scripts and proc macros
+      - name: Build
+        env:
+          RUSTFLAGS: -C target-feature=+crt-static
+        run: cargo build --release --locked --target x86_64-pc-windows-msvc -p bsr-app
+
+      # app-only zip: one folder holding the exe; the notices go beside it
+      - name: Package
+        run: |
+          top="Beat Saber Replayer $VERSION"
+          mkdir -p "stage/$top" dist
+          cp target/x86_64-pc-windows-msvc/release/bsr-app.exe "stage/$top/Beat Saber Replayer.exe"
+          (cd stage && 7z a -tzip -mx=9 "../dist/Beat-Saber-Replayer-$NAME-windows-x64.zip" "$top")
+          python tools/notices.py "dist/Beat-Saber-Replayer-$NAME-THIRD-PARTY-NOTICES-windows.txt" \
+            crates/bsr-app/notices/windows.txt "$VERSION" x86_64-pc-windows-msvc
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Beat-Saber-Replayer-${{ needs.version.outputs.name }}-windows
+          path: dist/
+          if-no-files-found: error
+
+  macos:
+    needs: version
+    runs-on: macos-latest
+    env:
+      BSR_APP_RELEASE: ${{ needs.version.outputs.label }}
+      VERSION: ${{ needs.version.outputs.version }}
+      NAME: ${{ needs.version.outputs.name }}
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Rust toolchain
+        run: |
+          rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        run: |
+          for t in aarch64-apple-darwin x86_64-apple-darwin; do
+            cargo build --release --locked --target "$t" -p bsr-app
+          done
+          lipo -create -output target/bsr-app-universal \
+            target/aarch64-apple-darwin/release/bsr-app target/x86_64-apple-darwin/release/bsr-app
+
+      - name: Package
+        run: |
+          sh crates/bsr-app/apple/macos/build-app.sh target/bsr-app-universal bundle
+          top="Beat Saber Replayer $VERSION"
+          mkdir -p "stage/$top" dist
+          ditto "bundle/Beat Saber Replayer.app" "stage/$top/Beat Saber Replayer.app"
+          ditto -c -k --keepParent "stage/$top" "dist/Beat-Saber-Replayer-$NAME-macos-universal.zip"
+          python3 tools/notices.py "dist/Beat-Saber-Replayer-$NAME-THIRD-PARTY-NOTICES-macos.txt" \
+            crates/bsr-app/notices/macos.txt "$VERSION" aarch64-apple-darwin x86_64-apple-darwin
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Beat-Saber-Replayer-${{ needs.version.outputs.name }}-macos
+          path: dist/
+          if-no-files-found: error
+
+  linux:
+    needs: version
+    # the oldest glibc in reach (2.35): the AppImage runs on Ubuntu 22.04+, Debian 12+, Fedora 36+
+    runs-on: ubuntu-22.04
+    env:
+      BSR_APP_RELEASE: ${{ needs.version.outputs.label }}
+      VERSION: ${{ needs.version.outputs.version }}
+      NAME: ${{ needs.version.outputs.name }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: System packages
+        run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
+
+      - name: Rust toolchain
+        run: rustup toolchain install
+
+      - uses: Swatinem/rust-cache@v2
+
+      - name: Build
+        run: cargo build --release --locked -p bsr-app
+
+      # the versions the notices' runtime section names
+      - name: AppImage tools
+        run: |
+          mkdir -p appimage-tools
+          curl -fsSL -o appimage-tools/appimagetool \
+            https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage
+          curl -fsSL -o appimage-tools/runtime \
+            https://github.com/AppImage/type2-runtime/releases/download/20251108/runtime-x86_64
+          sha256sum -c - <<'EOF'
+          ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0  appimage-tools/appimagetool
+          2fca8b443c92510f1483a883f60061ad09b46b978b2631c807cd873a47ec260d  appimage-tools/runtime
+          EOF
+          chmod 755 appimage-tools/appimagetool
+
+      - name: Package
+        run: |
+          appimage="Beat-Saber-Replayer-$NAME-linux-x86_64.AppImage"
+          python3 tools/notices.py notices-linux.txt crates/bsr-app/notices/linux.txt "$VERSION" x86_64-unknown-linux-gnu \
+            --appendix crates/bsr-app/notices/appimage-runtime.txt --appimage "$appimage"
+          sh crates/bsr-app/linux/build-appimage.sh target/release/bsr-app appimage \
+            appimage-tools/appimagetool appimage-tools/runtime notices-linux.txt "$NAME"
+          mkdir -p dist
+          cp "appimage/$appimage" dist/
+          cp notices-linux.txt "dist/Beat-Saber-Replayer-$NAME-THIRD-PARTY-NOTICES-linux.txt"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Beat-Saber-Replayer-${{ needs.version.outputs.name }}-linux
+          path: dist/
+          if-no-files-found: error
+
+  release:
+    if: github.ref_type == 'tag'
+    needs: [version, windows, macos, linux]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+
+      - name: Checksums
+        working-directory: dist
+        run: sha256sum -- * > SHA256SUMS.txt
+
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.version.outputs.version }}
+          PRERELEASE: ${{ needs.version.outputs.prerelease }}
+        run: |
+          flags=()
+          if [ "$PRERELEASE" = true ]; then flags+=(--prerelease); fi
+          gh release create "$TAG" dist/* --repo "$GITHUB_REPOSITORY" --verify-tag --generate-notes \
+            --title "Beat Saber Replayer $VERSION" "${flags[@]}"

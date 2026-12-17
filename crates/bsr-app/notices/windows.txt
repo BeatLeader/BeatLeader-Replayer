@@ -1,0 +1,48 @@
+THIRD-PARTY NOTICES
+Beat Saber Replayer {version} for Windows (x64)
+
+This program contains the open-source Rust crates listed further below, under their own licences (their licence
+texts follow the list), and the assets listed here. Beat Saber Replayer itself is free software under the GNU General
+Public License, version 3 or later (GPL-3.0-or-later): https://github.com/BeatLeader/BeatSaber-Rust-Replays
+
+
+EMBEDDED ASSETS (compiled into the program)
+-------------------------------------------
+- Teko (the in-world HUD's and the loading screen's font, an MSDF atlas; the hit scores' Teko Medium SDF atlas):
+  Copyright (c) 2014, Indian Type Foundry, licensed under the SIL Open Font License 1.1 (its text is at the end of
+  this section).
+- The hit scores' sprites (missed note, bad cut note, center cut line) and the Teko Medium SDF data: taken from Beat
+  Saber's game files, as the BeatLeader web replay viewer uses them.
+- The saber trail texture, the blue-noise dither texture, the environments' default light shows and colour schemes
+  (the colour presets): taken from Beat Saber's game files, as the BeatLeader web replay viewer uses them.
+- The classic stage's models and textures: from the BeatLeader web replay player (BeatSaber-Web-Replays).
+- The country flags (255 PNG images, 80 px wide): copied from the BeatLeader web replay player (BeatSaber-Web-Replays,
+  2022). Their original source is not recorded there.
+- The hit sounds: "Click" from the BeatLeader web replay player; "Attack snap", "iOS keyboard click", "Phonk cowbell",
+  "Quiet hi-hat", "Tick", "Tongue click": community suggestions (their sources are not recorded).
+- The headset model (quest.obj) and the timeline marker images: from the BeatLeader web replay player.
+- The map type and characteristic icons, the BeatLeader logo and the BeatSaver logo: from the BeatLeader website
+  (beatleader-website, GPL-3.0).
+- The interface icons and the program icon: the project's own.
+
+
+DOWNLOADED AT RUN TIME (not part of the program)
+------------------------------------------------
+- Environments, note / saber models and game sounds (derived from Beat Saber's game data) from cdn.envs.beatleader.com.
+- Replays, scores, leaderboards, playlists, avatars from BeatLeader; maps and covers from BeatSaver and BeatLeader.
+- The start page's and the loading screen's environment pictures from replayx.beatleader.com.
+- Cinema videos through BeatLeader's YouTube proxy (ytproxy.beatleader.pro), their thumbnails from YouTube
+  (i.ytimg.com); Vivify maps' asset bundles and video clips from the maps' own files and BeatLeader's map mirror.
+
+
+SYSTEM PARTS (the system's own, used at run time, never shipped)
+----------------------------------------------------------------
+- Fonts: Segoe UI; for Chinese / Japanese / Korean text and symbols Microsoft YaHei UI, Yu Gothic UI, Malgun Gothic,
+  Segoe UI Symbol.
+- Windows' Media Foundation decodes the Cinema and Vivify videos and encodes the video renders; Direct3D 12 (or
+  Vulkan) draws; the system's media controls show what plays; the system's TLS and file dialogs; the per-user registry
+  for the file types and links (only after Set up).
+
+
+SIL OPEN FONT LICENSE 1.1 (Teko)
+--------------------------------
