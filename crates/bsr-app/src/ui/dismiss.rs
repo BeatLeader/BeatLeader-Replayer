@@ -72,6 +72,10 @@ impl Ui {
                     self.hsv.open_select = None;
                     closed.push("hsvSelect");
                 }
+                if self.render_select_open.is_some() && !inside(&dropdown_rects, o) {
+                    self.render_select_open = None;
+                    closed.push("renderSelect");
+                }
                 if self.leaderboard_open && !inside(&p.leaderboard, o) {
                     self.leaderboard_open = false;
                     closed.push("leaderboard");
@@ -96,6 +100,12 @@ impl Ui {
         {
             self.hsv.open_select = None;
             closed.push("hsvSelect");
+        }
+        if self.render_select_open.is_some()
+            && (scrolled_away(&dropdown_rects) || input.window_blurred)
+        {
+            self.render_select_open = None;
+            closed.push("renderSelect");
         }
         if input.primary_released {
             let from = self.press_at.take();

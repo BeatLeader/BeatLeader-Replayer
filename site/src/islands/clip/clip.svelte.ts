@@ -1,14 +1,19 @@
-// The Clip tool: a rectangle of the view and a range of the timeline made into a looping GIF (app/render/clip.ts).
+// The Clip tool: a rectangle of the view and a range of the timeline made into a looping WebP or GIF
+// (app/render/clip.ts).
 import { downloadFile } from "../../app/render/download.ts";
-import { storedNumber } from "../../app/render/prefs.ts";
+import { storedNumber, storedString } from "../../app/render/prefs.ts";
 import {
+  CLIP_FILES,
+  CLIP_FORMATS,
   CLIP_RATES,
   CLIP_SIZES,
   clipSize,
+  type ClipFormat,
   type ClipRect,
 } from "../../app/render/spec.ts";
 import { clamp, stamp } from "./format.ts";
 
+const FORMAT_KEY = "bsr.clip.format";
 const SIZE_KEY = "bsr.clip.size";
 const FPS_KEY = "bsr.clip.fps";
 // the range the tool opens with, around the current time
@@ -26,6 +31,7 @@ export type ClipStatus =
   | { kind: "rendering"; done: number; total: number }
   | {
       kind: "done";
+      format: ClipFormat;
       file: Blob;
       url: string;
       name: string;
@@ -38,6 +44,7 @@ export interface ClipRender {
   from: number;
   until: number;
   rect: ClipRect;
+  format: ClipFormat;
   size: number;
   fps: number;
   signal: AbortSignal;
@@ -71,6 +78,7 @@ export class ClipTool {
   from = $state(0);
   until = $state(0);
   rect = $state<ClipRect>({ ...FULL_VIEW });
+  format = $state<ClipFormat>(storedString(FORMAT_KEY, CLIP_FORMATS, "webp"));
   size = $state<number>(storedNumber(SIZE_KEY, CLIP_SIZES, 480));
   fps = $state<number>(storedNumber(FPS_KEY, CLIP_RATES, 25));
   status = $state<ClipStatus>({ kind: "idle" });
@@ -155,6 +163,11 @@ export class ClipTool {
     };
   }
 
+  setFormat(format: ClipFormat): void {
+    this.format = format;
+    localStorage.setItem(FORMAT_KEY, format);
+  }
+
   setSize(size: number): void {
     this.size = size;
     localStorage.setItem(SIZE_KEY, String(size));
@@ -171,13 +184,14 @@ export class ClipTool {
     this.aspect = this.#actions.aspect();
     const abort = new AbortController();
     this.#abort = abort;
-    const from = this.from;
+    const { from, format } = this;
     this.status = { kind: "rendering", done: 0, total: 1 };
     try {
       const { file, width, height } = await this.#actions.render({
         from,
         until: this.until,
         rect: { ...this.rect },
+        format,
         size: this.size,
         fps: this.fps,
         signal: abort.signal,
@@ -189,9 +203,10 @@ export class ClipTool {
       if (this.#abort !== abort) return;
       this.status = {
         kind: "done",
+        format,
         file,
         url: URL.createObjectURL(file),
-        name: `${this.#actions.title()} ${stamp(from)}.gif`,
+        name: `${this.#actions.title()} ${stamp(from)}.${format}`,
         width,
         height,
       };
@@ -213,7 +228,7 @@ export class ClipTool {
     this.status = { kind: "idle" };
   }
 
-  // Back to the range and the rectangle, the GIF dropped.
+  // Back to the range and the rectangle, the file dropped.
   again(): void {
     this.#clearResult();
   }
@@ -243,7 +258,9 @@ export class ClipTool {
   }
 
   #shared(status: Extract<ClipStatus, { kind: "done" }>): File {
-    return new File([status.file], status.name, { type: "image/gif" });
+    return new File([status.file], status.name, {
+      type: CLIP_FILES[status.format].type,
+    });
   }
 
   #clearResult(): void {

@@ -2,6 +2,8 @@
   import Icon from "#lib/Icon.svelte";
   import { setIcons, type IconPaths } from "#lib/icons.ts";
   import {
+    CLIP_FILES,
+    CLIP_FORMATS,
     CLIP_RATES,
     CLIP_SIZES,
     type ClipRect,
@@ -137,7 +139,7 @@
             class="settingButton primary"
             onclick={() => clip.save()}
           >
-            <Icon name="file-export" />Save GIF
+            <Icon name="file-export" />Save {CLIP_FILES[status.format].label}
           </button>
           {#if clip.canShare()}<button
               type="button"
@@ -166,7 +168,9 @@
     {:else if status.kind === "rendering"}
       <div class="clipRow">
         <span class="clipInfo">
-          Making the GIF… {Math.floor((status.done / status.total) * 100)}%
+          Making the {CLIP_FILES[clip.format].label}… {Math.floor(
+            (status.done / status.total) * 100,
+          )}%
         </span>
         <button
           type="button"
@@ -222,6 +226,15 @@
         </span>
       </div>
       <div class="clipRow">
+        <span class="segmented renderChoice" role="group" aria-label="Format">
+          {#each CLIP_FORMATS as format (format)}<button
+              type="button"
+              class={[clip.format === format && "active"]}
+              onclick={() => clip.setFormat(format)}
+            >
+              {CLIP_FILES[format].label}
+            </button>{/each}
+        </span>
         <button
           type="button"
           class="settingButton"
@@ -235,7 +248,7 @@
           class="settingButton primary"
           onclick={() => clip.make()}
         >
-          Make GIF
+          Make {CLIP_FILES[clip.format].label}
         </button>
       </div>
       {#if status.kind === "failed"}<p class="clipError">{status.error}</p>{/if}

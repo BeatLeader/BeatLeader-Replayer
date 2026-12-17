@@ -119,6 +119,16 @@ impl Player {
         self.fpv_state.snap = true;
     }
 
+    /// A render's clock (ms): the first-person camera smooths and the mods' frame rate is measured on it, not on the
+    /// wall clock that runs faster or slower than the video. None: the wall clock again.
+    pub fn set_frame_clock(&mut self, ms: Option<f64>) {
+        self.frame_clock = ms.filter(|ms| ms.is_finite());
+    }
+
+    pub(crate) fn frame_now(&self) -> f64 {
+        self.frame_clock.unwrap_or_else(crate::hooks::now_ms)
+    }
+
     pub fn camera_state(&self) -> Vec<f32> {
         let camera = &self.renderer.camera;
         let hud = self.session.as_ref().map_or(0.0, |s| s.spawn_rotation);

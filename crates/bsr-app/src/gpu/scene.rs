@@ -42,6 +42,14 @@ impl Scene {
         }
     }
 
+    /// The texture in its non-sRGB format: loads give the encoded values.
+    pub(crate) fn encoded_view(&self) -> wgpu::TextureView {
+        self.texture.create_view(&wgpu::TextureViewDescriptor {
+            format: Some(SCENE_FORMAT),
+            ..Default::default()
+        })
+    }
+
     /// Into a swapchain image: the bytes as they are at the same size, else scaled with linear filtering on the encoded
     /// bytes (as a browser scales the page's canvas).
     pub(crate) fn copy_to(&self, gpu: &Gpu, target: &wgpu::Texture) {
@@ -69,10 +77,7 @@ impl Scene {
 
     fn scaled_copy(&self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: &wgpu::Texture) {
         let blit = BLIT.get_or_init(|| Blit::new(&gpu.device));
-        let source = self.texture.create_view(&wgpu::TextureViewDescriptor {
-            format: Some(SCENE_FORMAT),
-            ..Default::default()
-        });
+        let source = self.encoded_view();
         let destination = target.create_view(&wgpu::TextureViewDescriptor {
             format: Some(SCENE_FORMAT),
             ..Default::default()

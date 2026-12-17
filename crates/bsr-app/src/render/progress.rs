@@ -14,7 +14,7 @@ pub(crate) enum Progress {
         /// Output seconds per second, on the lines after the first.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         speed: Option<f64>,
-        /// The first line's: the video's encoder (none for a GIF), the frames' size and rate.
+        /// The first line's: the video's encoder (none for a clip), the frames' size and rate.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         hardware: Option<bool>,
         #[serde(default, skip_serializing_if = "Option::is_none")]

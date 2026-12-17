@@ -35,6 +35,11 @@ impl Player {
         self.core.snap_camera()
     }
 
+    /// A render's clock (ms) for the camera's smoothing and the mods' frame rate; none: the page's own.
+    pub fn set_frame_clock(&mut self, ms: Option<f64>) {
+        self.core.set_frame_clock(ms)
+    }
+
     /// [x, y, z, qx, qy, qz, qw, vertical fov °] (Unity space), then the HUD's yaw (EnvironmentSpawnRotation, °).
     pub fn camera_state(&self) -> Vec<f32> {
         self.core.camera_state()

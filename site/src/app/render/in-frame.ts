@@ -46,7 +46,8 @@ async function run(job: FrameJob, signal: AbortSignal, open: () => void) {
     const result = await renderVideo({
       height: job.height,
       fps: job.fps,
-      quality: job.quality,
+      codec: job.codec,
+      bitrate: job.bitrate,
       to: job.to,
       name: job.name,
       signal,

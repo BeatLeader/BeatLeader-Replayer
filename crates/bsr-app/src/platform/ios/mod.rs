@@ -33,8 +33,8 @@ pub(crate) use super::apple::{
 pub(crate) use super::fallbacks::make_directory_junction;
 pub(crate) use super::fallbacks::{
     attach_parent_console, event_loop, event_loop_ended, find_game_install, inject_x11_keys,
-    is_reparse_point, link_after_url_switch, open_path, reduced_motion, relaunch, SystemGpu,
-    VideoEncoder, NO_VIDEO_ENCODER,
+    is_reparse_point, link_after_url_switch, open_path, probe_video_codecs, reduced_motion,
+    relaunch, SystemGpu, VideoEncoder, NO_VIDEO_ENCODER,
 };
 pub(crate) use super::native_tls::{tls_config, tls_stream};
 

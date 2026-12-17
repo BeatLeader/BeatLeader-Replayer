@@ -3,7 +3,7 @@ use std::process::ExitStatus;
 
 use super::file_name::free_path;
 use super::process::{News, RenderProcess};
-use super::{part_path, ClipSpec, Progress};
+use super::{part_path, ClipSpec, Progress, VideoCodec};
 
 #[derive(Clone, Debug, PartialEq)]
 pub(crate) enum Status {
@@ -38,7 +38,8 @@ pub(crate) struct JobSpec {
     pub(crate) size: (u32, u32),
     pub(crate) fps: u32,
     pub(crate) bitrate: u32,
-    /// A GIF instead of the video; `size` is then the view's it is cut from.
+    pub(crate) codec: VideoCodec,
+    /// A clip instead of the video; `size` is then the view's it is cut from.
     pub(crate) clip: Option<ClipSpec>,
     /// The app's own switches the render process repeats (settings file, data and cache folders).
     pub(crate) inherited: Vec<String>,
@@ -54,7 +55,10 @@ impl JobSpec {
         ];
         match &self.clip {
             Some(clip) => arguments.extend(clip.arguments()),
-            None => arguments.push(format!("--render-bitrate={}", self.bitrate / 1000)),
+            None => arguments.extend([
+                format!("--render-bitrate={}", self.bitrate / 1000),
+                format!("--render-codec={}", self.codec.id()),
+            ]),
         }
         arguments.push("--new-instance".to_owned());
         arguments.extend(self.inherited);
@@ -90,7 +94,7 @@ impl RenderQueue {
     /// The job's id and its file, numbered past files on disk and other jobs' files.
     pub(crate) fn add(&mut self, spec: JobSpec) -> (u64, PathBuf) {
         self.last_id += 1;
-        let extension = if spec.clip.is_some() { "gif" } else { "mp4" };
+        let extension = spec.clip.map_or("mp4", |clip| clip.format.extension());
         let out = free_path(&spec.folder, &spec.title, extension, |path| {
             self.jobs.iter().any(|j| j.out == path)
         });

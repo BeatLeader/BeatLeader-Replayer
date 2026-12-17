@@ -50,12 +50,13 @@ pub(crate) use backend::{
     event_loop, event_loop_ended, fallback_fonts, file_dialog, file_types, find_game_install,
     inject_x11_keys, install_launch_handlers, is_reparse_point, keyboard_height,
     link_after_url_switch, load_login_secret, memory_footprint_mb, open_own_link, open_path,
-    open_url, pick_folder, post_memory_warning, prepare_audio_output, process_cpu_seconds,
-    reduced_motion, relaunch, request_orientation, save_login_secret, set_clipboard_text,
-    surface_size, system_fonts, take_audio_pause_request, take_opened_files, take_opened_urls,
-    thread_cpu, tls_config, tls_stream, type_text, user_dirs, window_attributes, window_created,
-    MediaControls, SystemGpu, VideoDecoder, VideoEncoder, GPU_BACKENDS, NO_VIDEO_DECODER,
-    NO_VIDEO_ENCODER, OPENED_LINKS_VIA, REESABERS_MODULE_FILE, TRAITS, USER_AGENT_OS,
+    open_url, pick_folder, post_memory_warning, prepare_audio_output, probe_video_codecs,
+    process_cpu_seconds, reduced_motion, relaunch, request_orientation, save_login_secret,
+    set_clipboard_text, surface_size, system_fonts, take_audio_pause_request, take_opened_files,
+    take_opened_urls, thread_cpu, tls_config, tls_stream, type_text, user_dirs, window_attributes,
+    window_created, MediaControls, SystemGpu, VideoDecoder, VideoEncoder, GPU_BACKENDS,
+    NO_VIDEO_DECODER, NO_VIDEO_ENCODER, OPENED_LINKS_VIA, REESABERS_MODULE_FILE, TRAITS,
+    USER_AGENT_OS,
 };
 pub(crate) use dialogs::{FileDialog, FolderPick, DIALOG_PROOF};
 pub(crate) use threads::ThreadGroup;
@@ -71,7 +72,7 @@ impl TlsStream for std::net::TcpStream {
     }
 }
 
-/// A rendered video: H.264 + AAC in an MP4.
+/// A rendered video: `codec` + AAC in an MP4.
 #[derive(Clone, Debug)]
 #[cfg_attr(not(windows), allow(dead_code))]
 pub(crate) struct EncoderSpec {
@@ -82,6 +83,7 @@ pub(crate) struct EncoderSpec {
     pub(crate) fps: u32,
     /// The video's mean bits per second.
     pub(crate) bitrate: u32,
+    pub(crate) codec: crate::render::VideoCodec,
     pub(crate) audio_rate: u32,
     pub(crate) channels: u32,
 }

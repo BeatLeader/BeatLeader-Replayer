@@ -37,7 +37,7 @@ pub(crate) use super::fallbacks::{
     add_loop_event_fields, attach_parent_console, available_memory_mb, corner_safe_insets,
     dismiss_picker, event_loop, install_launch_handlers, is_reparse_point, keyboard_height,
     link_after_url_switch, memory_footprint_mb, open_own_link, open_path, post_memory_warning,
-    prepare_audio_output, reduced_motion, request_orientation, surface_size,
+    prepare_audio_output, probe_video_codecs, reduced_motion, request_orientation, surface_size,
     take_audio_pause_request, take_opened_files, take_opened_urls, type_text, SystemGpu,
     VideoEncoder, NO_VIDEO_ENCODER, OPENED_LINKS_VIA,
 };

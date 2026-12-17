@@ -1,0 +1,9 @@
+[package]
+name = "bsr-webp"
+description = "Looping animated WebPs of RGBA frames, written as they come: each frame a lossy VP8 key frame of the whole canvas (oxideav-webp)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+oxideav-webp = { version = "0.4", default-features = false }

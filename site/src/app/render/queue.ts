@@ -14,21 +14,38 @@ import {
   type FolderHandle,
 } from "./folders.ts";
 import {
+  bitrateOf,
+  codecOf,
   isFinished,
   statusOf,
   type RenderJob,
   type RenderQueueView,
 } from "./jobs.ts";
+import { videoCodecs } from "./codecs.ts";
+import { renderable, replayEnd } from "./frames.ts";
 import { renderInFrame } from "./job-frame.ts";
 import { fileName, freeName, titleOf } from "./names.ts";
 import { privateFolder, type VideoDestination } from "./output.ts";
 import { storedNumber, storedString } from "./prefs.ts";
-import { FRAME_RATES, HEIGHTS, QUALITIES, type Quality } from "./spec.ts";
+import {
+  BITRATE_MAX_KBPS,
+  BITRATE_MIN_KBPS,
+  FRAME_RATES,
+  HEIGHTS,
+  QUALITIES,
+  VIDEO_CODECS,
+  bitrate,
+  sizeOfHeight,
+  type Quality,
+  type VideoCodec,
+} from "./spec.ts";
 import { addStored, deleteStored, readStored } from "./stored-videos.ts";
 
 const HEIGHT_KEY = "bsr.render.height";
 const FPS_KEY = "bsr.render.fps";
 const QUALITY_KEY = "bsr.render.quality";
+const CODEC_KEY = "bsr.render.codec";
+const BITRATE_KEY = "bsr.render.bitrate";
 const ICON = "clapperboard";
 
 interface Spec {
@@ -37,7 +54,9 @@ interface Spec {
   files: File[] | null;
   height: number;
   fps: number;
-  quality: Quality;
+  codec: VideoCodec;
+  // bits per second
+  bitrate: number;
   // the finished video in the private folder (stored) or memory
   video: Blob | null;
   stored: boolean;
@@ -64,6 +83,20 @@ function unrenderable(load: Load | null): string | null {
   return null;
 }
 
+function storedKbps(): number | null {
+  const kbps = Number(localStorage.getItem(BITRATE_KEY));
+  return kbps >= BITRATE_MIN_KBPS && kbps <= BITRATE_MAX_KBPS ? kbps : null;
+}
+
+// the open replay's length as a video
+function videoSeconds(): number | null {
+  const load = renderable();
+  if (!load) return null;
+  const seconds =
+    (replayEnd(load) - (load.startTime ?? 0)) / (page.song.speed || 1);
+  return seconds > 0 ? seconds : null;
+}
+
 function errorText(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
@@ -81,6 +114,8 @@ export class RenderQueue {
   #asking: Promise<unknown> = Promise.resolve();
   // the kept folder and videos, read at the tab's first use (no storage touched before)
   #restored: Promise<void> | null = null;
+  // the height and rate the codecs were asked for
+  #probed = "";
 
   constructor(reactive: Reactive, notify: Notify) {
     this.view = reactive<RenderQueueView>({
@@ -89,7 +124,11 @@ export class RenderQueue {
       canAdd: false,
       height: storedNumber(HEIGHT_KEY, HEIGHTS, 1080),
       fps: storedNumber(FPS_KEY, FRAME_RATES, 60),
+      codec: storedString(CODEC_KEY, VIDEO_CODECS, "h264"),
+      codecs: null,
       quality: storedString(QUALITY_KEY, QUALITIES, "high"),
+      customKbps: storedKbps(),
+      seconds: null,
       folder: null,
       canPickFolder: !!folderPicker(),
     });
@@ -100,6 +139,8 @@ export class RenderQueue {
   refresh() {
     void this.#restore();
     this.view.canAdd = unrenderable(page.load) === null;
+    this.view.seconds = videoSeconds();
+    this.#probe();
   }
 
   add() {
@@ -116,7 +157,7 @@ export class RenderQueue {
       this.#notify("This replay can't be rendered.", ICON);
       return;
     }
-    const { height, fps, quality } = this.view;
+    const { height, fps } = this.view;
     this.#push(
       {
         title: titleOf(load),
@@ -129,7 +170,8 @@ export class RenderQueue {
         files,
         height,
         fps,
-        quality,
+        codec: codecOf(this.view),
+        bitrate: bitrateOf(this.view),
         video: null,
         stored: false,
       },
@@ -186,16 +228,50 @@ export class RenderQueue {
   setHeight(height: number) {
     this.view.height = height;
     localStorage.setItem(HEIGHT_KEY, String(height));
+    this.#probe();
   }
 
   setFps(fps: number) {
     this.view.fps = fps;
     localStorage.setItem(FPS_KEY, String(fps));
+    this.#probe();
   }
 
+  setCodec(codec: VideoCodec) {
+    this.view.codec = codec;
+    localStorage.setItem(CODEC_KEY, codec);
+  }
+
+  // Custom keeps its bitrate, else starts at the one chosen so far
   setQuality(quality: Quality) {
+    if (quality === "custom" && this.view.customKbps === null)
+      this.#keepKbps(Math.round(bitrateOf(this.view) / 1000));
     this.view.quality = quality;
     localStorage.setItem(QUALITY_KEY, quality);
+  }
+
+  setBitrate(kbps: number) {
+    this.#keepKbps(kbps);
+    this.setQuality("custom");
+  }
+
+  #keepKbps(kbps: number) {
+    const kept = Math.min(BITRATE_MAX_KBPS, Math.max(BITRATE_MIN_KBPS, kbps));
+    this.view.customKbps = kept;
+    localStorage.setItem(BITRATE_KEY, String(kept));
+  }
+
+  #probe() {
+    const { height: h, fps } = this.view;
+    const key = `${h}@${fps}`;
+    if (key === this.#probed) return;
+    this.#probed = key;
+    const [width, height] = sizeOfHeight(h);
+    void videoCodecs(width, height, fps, bitrate(width, height, fps, "high"))
+      .catch(() => [])
+      .then((codecs) => {
+        if (this.#probed === key) this.view.codecs = codecs;
+      });
   }
 
   async pickFolder() {
@@ -258,7 +334,8 @@ export class RenderQueue {
           files: spec.files,
           height: spec.height,
           fps: spec.fps,
-          quality: spec.quality,
+          codec: spec.codec,
+          bitrate: spec.bitrate,
           to: target.to,
           name: target.name,
         },
@@ -342,7 +419,8 @@ export class RenderQueue {
           files: null,
           height: 0,
           fps: 0,
-          quality: "high",
+          codec: "h264",
+          bitrate: 0,
           video,
           stored: true,
         },

@@ -3,7 +3,7 @@
 // the render ends.
 import type { VideoDestination } from "./output.ts";
 import type { RenderProgress, RenderResult } from "./render.ts";
-import type { Quality } from "./spec.ts";
+import type { VideoCodec } from "./spec.ts";
 
 export const FRAME_TAG = "bsrRenderFrame";
 // the frame's heartbeat comes every second (a minute apart in a long-hidden tab)
@@ -18,7 +18,9 @@ export interface FrameJob {
   files: File[] | null;
   height: number;
   fps: number;
-  quality: Quality;
+  codec: VideoCodec;
+  // bits per second
+  bitrate: number;
   to: VideoDestination;
   name: string;
 }

@@ -26,6 +26,7 @@ wasm-pack build crates/bsr-vorbis-web --target web --out-dir ../../site/src/app/
 wasm-pack build crates/bsr-tarf-web --target web --out-dir ../../site/src/app/pkg-tarf --release
 wasm-pack build crates/bsr-mp4-web --target web --out-dir ../../site/src/app/pkg-mp4 --release
 wasm-pack build crates/bsr-gif-web --target web --out-dir ../../site/src/app/pkg-gif --release
+wasm-pack build crates/bsr-webp-web --target web --out-dir ../../site/src/app/pkg-webp --release
 # the Worker's link preview card (/preview.png); the page runs without it
 RUSTFLAGS="-C target-feature=+simd128" CARGO_TARGET_DIR="$PWD/target/card" wasm-pack build crates/bsr-card-web --target web --out-dir ../../site/src/lib/server/pkg-card --release
 cargo run --release -p bsr-classic

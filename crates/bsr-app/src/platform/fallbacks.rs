@@ -172,6 +172,12 @@ pub(crate) fn open_path(_path: &std::path::Path) {}
 pub(crate) const NO_VIDEO_ENCODER: Option<&str> =
     Some("Rendering videos needs the Windows app for now.");
 
+/// The codecs this system encodes: none yet.
+#[cfg_attr(windows, allow(dead_code))]
+pub(crate) fn probe_video_codecs() -> Vec<crate::render::CodecSupport> {
+    Vec::new()
+}
+
 /// No encoder on this system yet.
 #[cfg_attr(windows, allow(dead_code))]
 pub(crate) struct VideoEncoder {

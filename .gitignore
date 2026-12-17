@@ -20,6 +20,8 @@ site/src/app/pkg-tarf/
 site/src/app/pkg-mp4/
 # bsr-gif-web's wasm module
 site/src/app/pkg-gif/
+# bsr-webp-web's wasm module
+site/src/app/pkg-webp/
 # bsr-card-web's wasm module (the Worker's link preview card)
 site/src/lib/server/pkg-card/
 tools/serve.pid

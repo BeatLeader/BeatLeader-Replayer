@@ -1,11 +1,13 @@
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense};
 
-use super::rows::PaneCtx;
-use crate::app::render_queue::{RenderAction, RenderJobView};
+use super::rows::{paint_range_value, PaneCtx};
+use crate::app::render_queue::{RenderAction, RenderJobView, RenderView};
 use crate::render::queue::Status;
-use crate::render::{Quality, FRAME_RATES, HEIGHTS};
+use crate::render::{
+    bitrate_text, estimate_text, slider_kbps, slider_position, Quality, FRAME_RATES, HEIGHTS,
+};
 use crate::ui::style::{self, font, rgba, Weight};
-use crate::ui::widgets::{self, ellipsize, hint, pill, row, segmented, text_width};
+use crate::ui::widgets::{self, ellipsize, hint, pill, range_row, row, segmented, text_width};
 use crate::ui::{Action, Ui};
 
 const ERROR: Color32 = Color32::from_rgb(0xff, 0x8a, 0x8a);
@@ -14,6 +16,12 @@ const NO_REPLAY: &str = "Open a replay to add it here.";
 const SHAPE_NOTE: &str = "For videos added from now on.";
 const SETTINGS_NOTE: &str = "Each video uses your settings as they were on render start.";
 const JOB_H: f32 = 52.0;
+/// The Bitrate slider's step: each one moves the snapped kbps.
+const BITRATE_STEP: f64 = 0.01;
+/// The widest bitrate the row shows.
+const WIDEST_BITRATE: &str = "200 Mbps";
+/// The dropdown's list is at least this wide: the box matches it, so the list stays under it.
+const DROPDOWN_LIST_W: f32 = 120.0;
 
 fn height_label(height: u32) -> String {
     if height == 2160 {
@@ -192,7 +200,73 @@ fn choice_row(
     clicked
 }
 
+/// The Bitrate slider: dragging it makes the quality Custom.
+fn bitrate_row(ui: &egui::Ui, y: &mut f32, cx: PaneCtx, render: &RenderView) -> Option<u32> {
+    let r = Rect::from_min_size(pos2(cx.left, *y), vec2(cx.width, 36.0));
+    *y += 38.0;
+    let (_, range_w) = range_row(ui, r, "Bitrate");
+    let value_w = text_width(ui, WIDEST_BITRATE, &font(12.0, Weight::Regular)).max(42.0);
+    let slider = Rect::from_min_size(
+        pos2(
+            r.right() - 10.0 - value_w - 12.0 - range_w,
+            r.center().y - 12.0,
+        ),
+        vec2(range_w, 24.0),
+    );
+    let moved = widgets::range(
+        ui,
+        slider,
+        Id::unique("render-bitrate"),
+        slider_position(render.bitrate),
+        0.0,
+        1.0,
+        BITRATE_STEP,
+    );
+    paint_range_value(ui, r, bitrate_text(render.bitrate));
+    widgets::probe(ui, || "render:bitrate".into(), slider, None);
+    let kbps = slider_kbps(moved?);
+    (render.quality != Quality::Custom || kbps.saturating_mul(1000) != render.bitrate)
+        .then_some(kbps)
+}
+
 impl Ui {
+    /// The codecs' dropdown, where more than one encodes.
+    fn codec_row(
+        &mut self,
+        ui: &egui::Ui,
+        y: &mut f32,
+        cx: PaneCtx,
+        render: &RenderView,
+    ) -> Option<RenderAction> {
+        let codecs = render.codecs.as_ref().filter(|c| c.len() > 1)?;
+        let r = Rect::from_min_size(pos2(cx.left, *y), vec2(cx.width, 36.0));
+        *y += 38.0;
+        row(ui, r, "Codec");
+        let labels: Vec<String> = codecs.iter().map(|c| c.label()).collect();
+        let f = font(12.5, Weight::Regular);
+        let w = (labels
+            .iter()
+            .map(|l| text_width(ui, l, &f))
+            .fold(0.0, f32::max)
+            + 34.0)
+            .clamp(DROPDOWN_LIST_W, 190.0);
+        let rect = Rect::from_min_size(
+            pos2(r.right() - 10.0 - w, r.center().y - 13.0),
+            vec2(w, 26.0),
+        );
+        let current = codecs.iter().position(|c| c.codec == render.codec);
+        widgets::dropdown(
+            &mut self.render_select_open,
+            ui,
+            rect,
+            "render-codec",
+            &labels,
+            current,
+            true,
+        )
+        .map(|i| RenderAction::Codec(codecs[i].codec))
+    }
+
     pub(super) fn rendering_tab(
         &mut self,
         ui: &mut egui::Ui,
@@ -202,6 +276,9 @@ impl Ui {
     ) {
         let render = &cx.view.render;
         let (x, w) = (cx.left + 10.0, cx.width - 20.0);
+        if render.codecs.is_none() {
+            actions.push(Action::Render(RenderAction::ProbeCodecs));
+        }
         let mut push = |action| actions.push(Action::Render(action));
         cx.heading(ui, y, "Queue");
         if render.jobs.is_empty() {
@@ -268,6 +345,9 @@ impl Ui {
         if let Some(i) = choice_row(ui, y, cx, "Frame rate", &rates, chosen, "fps") {
             push(RenderAction::Fps(FRAME_RATES[i]));
         }
+        if let Some(action) = self.codec_row(ui, y, cx, render) {
+            push(action);
+        }
         let qualities: Vec<&str> = Quality::ALL.iter().map(|q| q.label()).collect();
         let chosen = Quality::ALL
             .iter()
@@ -276,6 +356,18 @@ impl Ui {
         if let Some(i) = choice_row(ui, y, cx, "Quality", &qualities, chosen, "quality") {
             push(RenderAction::Quality(Quality::ALL[i]));
         }
+        if let Some(kbps) = bitrate_row(ui, y, cx, render) {
+            push(RenderAction::Bitrate(kbps));
+        }
+        let estimate = estimate_text(render.bitrate, render.seconds);
+        let estimate_h = hint(ui, pos2(x, *y), w, &estimate, style::DIM);
+        widgets::probe(
+            ui,
+            || format!("render:estimate:{estimate}"),
+            Rect::from_min_size(pos2(x, *y), vec2(w, estimate_h)),
+            None,
+        );
+        *y += estimate_h + 4.0;
         *y += hint(ui, pos2(x, *y), w, SHAPE_NOTE, style::FAINT) + 6.0;
 
         cx.heading(ui, y, "Folder");

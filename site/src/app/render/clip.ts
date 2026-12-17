@@ -1,12 +1,17 @@
-// A clip: part of the replay as a looping GIF. The frames are drawn on a clock of their own (./frames.ts) at twice the
-// clip's scale, the chosen rectangle cut out and scaled down by a 2D canvas, then quantized in ./gif-worker.ts while
-// the next frames draw.
+// A clip: part of the replay as a looping WebP or GIF. The frames are drawn on a clock of their own (./frames.ts) at
+// twice the clip's scale, the chosen rectangle cut out and scaled down by a 2D canvas, then encoded in
+// ./clip-worker.ts while the next frames draw.
 import { canvas } from "../page/canvas.ts";
 import { seek } from "../page/loads.ts";
 import { bsr, page } from "../page/state.ts";
 import { HeldPage, renderable, viewAspect } from "./frames.ts";
-import { GifEncoder } from "./gif-encoder.ts";
-import { clipSize, type ClipRect } from "./spec.ts";
+import { ClipEncoder } from "./clip-encoder.ts";
+import {
+  CLIP_FILES,
+  clipSize,
+  type ClipFormat,
+  type ClipRect,
+} from "./spec.ts";
 import { nextTask } from "./tasks.ts";
 
 // the frames are drawn this many times the clip's scale, then scaled down
@@ -20,11 +25,12 @@ export interface ClipSpec {
   from: number;
   until: number;
   rect: ClipRect;
+  format: ClipFormat;
   // the clip's longer side
   size: number;
   fps: number;
   signal?: AbortSignal;
-  // the frames in the GIF so far, of `total`
+  // the frames in the file so far, of `total`
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -67,10 +73,10 @@ export async function renderClip(spec: ClipSpec): Promise<ClipResult> {
 
   const held = new HeldPage(load, { showFps: false });
   const started = performance.now();
-  let gif: GifEncoder | null = null;
+  let clip: ClipEncoder | null = null;
   try {
-    const encoder = new GifEncoder(width, height, fps);
-    gif = encoder;
+    const encoder = new ClipEncoder(spec.format, width, height, fps);
+    clip = encoder;
     const report = () => spec.onProgress?.(encoder.encoded, total);
     seek(spec.from);
     await held.draw(viewWidth, viewHeight, spec.from);
@@ -106,7 +112,7 @@ export async function renderClip(spec: ClipSpec): Promise<ClipResult> {
     const bytes = await encoder.finish();
     report();
     const result: ClipResult = {
-      file: new Blob([bytes], { type: "image/gif" }),
+      file: new Blob([bytes], { type: CLIP_FILES[spec.format].type }),
       width,
       height,
       frames: total,
@@ -115,7 +121,7 @@ export async function renderClip(spec: ClipSpec): Promise<ClipResult> {
     bsr.clipResult = result;
     return result;
   } finally {
-    gif?.terminate();
+    clip?.terminate();
     held.restore();
   }
 }

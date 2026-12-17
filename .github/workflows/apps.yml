@@ -31,7 +31,7 @@ jobs:
       name: ${{ steps.version.outputs.name }}
       prerelease: ${{ steps.version.outputs.prerelease }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - id: version
         env:
@@ -72,7 +72,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       NAME: ${{ needs.version.outputs.name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Rust toolchain
         run: rustup toolchain install
@@ -85,17 +85,15 @@ jobs:
           RUSTFLAGS: -C target-feature=+crt-static
         run: cargo build --release --locked --target x86_64-pc-windows-msvc -p bsr-app
 
-      # app-only zip: one folder holding the exe; the notices go beside it
+      # the artifact holds the exe and its notices; the release job zips the exe
       - name: Package
         run: |
-          top="Beat Saber Replayer $VERSION"
-          mkdir -p "stage/$top" dist
-          cp target/x86_64-pc-windows-msvc/release/bsr-app.exe "stage/$top/Beat Saber Replayer.exe"
-          (cd stage && 7z a -tzip -mx=9 "../dist/Beat-Saber-Replayer-$NAME-windows-x64.zip" "$top")
+          mkdir -p dist
+          cp target/x86_64-pc-windows-msvc/release/bsr-app.exe "dist/Beat Saber Replayer.exe"
           python tools/notices.py "dist/Beat-Saber-Replayer-$NAME-THIRD-PARTY-NOTICES-windows.txt" \
             crates/bsr-app/notices/windows.txt "$VERSION" x86_64-pc-windows-msvc
 
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: Beat-Saber-Replayer-${{ needs.version.outputs.name }}-windows
           path: dist/
@@ -110,7 +108,7 @@ jobs:
       NAME: ${{ needs.version.outputs.name }}
       MACOSX_DEPLOYMENT_TARGET: "11.0"
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: Rust toolchain
         run: |
@@ -137,10 +135,17 @@ jobs:
           python3 tools/notices.py "dist/Beat-Saber-Replayer-$NAME-THIRD-PARTY-NOTICES-macos.txt" \
             crates/bsr-app/notices/macos.txt "$VERSION" aarch64-apple-darwin x86_64-apple-darwin
 
-      - uses: actions/upload-artifact@v4
+      # each file goes up as is, named after the file: a GitHub zip would drop the bundle's executable bits
+      - uses: actions/upload-artifact@v7
         with:
-          name: Beat-Saber-Replayer-${{ needs.version.outputs.name }}-macos
-          path: dist/
+          path: dist/Beat-Saber-Replayer-${{ needs.version.outputs.name }}-macos-universal.zip
+          archive: false
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v7
+        with:
+          path: dist/Beat-Saber-Replayer-${{ needs.version.outputs.name }}-THIRD-PARTY-NOTICES-macos.txt
+          archive: false
           if-no-files-found: error
 
   linux:
@@ -152,7 +157,7 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       NAME: ${{ needs.version.outputs.name }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
 
       - name: System packages
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
@@ -182,18 +187,20 @@ jobs:
       - name: Package
         run: |
           appimage="Beat-Saber-Replayer-$NAME-linux-x86_64.AppImage"
-          python3 tools/notices.py notices-linux.txt crates/bsr-app/notices/linux.txt "$VERSION" x86_64-unknown-linux-gnu \
+          notices="Beat-Saber-Replayer-$NAME-THIRD-PARTY-NOTICES-linux.txt"
+          python3 tools/notices.py "$notices" crates/bsr-app/notices/linux.txt "$VERSION" x86_64-unknown-linux-gnu \
             --appendix crates/bsr-app/notices/appimage-runtime.txt --appimage "$appimage"
           sh crates/bsr-app/linux/build-appimage.sh target/release/bsr-app appimage \
-            appimage-tools/appimagetool appimage-tools/runtime notices-linux.txt "$NAME"
+            appimage-tools/appimagetool appimage-tools/runtime "$notices" "$NAME"
+          cp "$notices" appimage/
           mkdir -p dist
-          cp "appimage/$appimage" dist/
-          cp notices-linux.txt "dist/Beat-Saber-Replayer-$NAME-THIRD-PARTY-NOTICES-linux.txt"
+          tar -czf "dist/Beat-Saber-Replayer-$NAME-linux-x86_64.tar.gz" -C appimage "$appimage" "$notices"
 
-      - uses: actions/upload-artifact@v4
+      # a zipped artifact loses the executable bit: the tarball goes up as is, named after the file
+      - uses: actions/upload-artifact@v7
         with:
-          name: Beat-Saber-Replayer-${{ needs.version.outputs.name }}-linux
-          path: dist/
+          path: dist/Beat-Saber-Replayer-${{ needs.version.outputs.name }}-linux-x86_64.tar.gz
+          archive: false
           if-no-files-found: error
 
   release:
@@ -203,10 +210,47 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
-          path: dist
-          merge-multiple: true
+          name: Beat-Saber-Replayer-${{ needs.version.outputs.name }}-windows
+          path: in/windows
+
+      # one artifact per folder: an unzipped artifact is saved under a server-given file name, and without
+      # skip-decompress any .zip is extracted
+      - uses: actions/download-artifact@v8
+        with:
+          name: Beat-Saber-Replayer-${{ needs.version.outputs.name }}-macos-universal.zip
+          path: in/macos
+          skip-decompress: true
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: Beat-Saber-Replayer-${{ needs.version.outputs.name }}-THIRD-PARTY-NOTICES-macos.txt
+          path: in/macos-notices
+          skip-decompress: true
+
+      - uses: actions/download-artifact@v8
+        with:
+          name: Beat-Saber-Replayer-${{ needs.version.outputs.name }}-linux-x86_64.tar.gz
+          path: in/linux
+          skip-decompress: true
+
+      # app-only downloads with the notices beside them: the Windows zip holds one folder with the exe, the AppImage
+      # comes out of its tarball
+      - name: Release files
+        env:
+          VERSION: ${{ needs.version.outputs.version }}
+          NAME: ${{ needs.version.outputs.name }}
+        run: |
+          top="Beat Saber Replayer $VERSION"
+          mkdir -p "stage/$top" dist
+          mv "in/windows/Beat Saber Replayer.exe" "stage/$top/"
+          (cd stage && zip -9 -r -X "../dist/Beat-Saber-Replayer-$NAME-windows-x64.zip" "$top")
+          mv "in/windows/Beat-Saber-Replayer-$NAME-THIRD-PARTY-NOTICES-windows.txt" dist/
+          mv in/macos/* "dist/Beat-Saber-Replayer-$NAME-macos-universal.zip"
+          mv in/macos-notices/* "dist/Beat-Saber-Replayer-$NAME-THIRD-PARTY-NOTICES-macos.txt"
+          tar -xzf in/linux/* -C dist
+          ls -l dist
 
       - name: Checksums
         working-directory: dist

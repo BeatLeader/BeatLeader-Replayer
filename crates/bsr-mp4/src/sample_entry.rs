@@ -1,18 +1,55 @@
 use shiguredo_mp4::{
-    bitstream::{aac, opus},
-    boxes::{Avc1Box, AvccBox, SampleEntry, UnknownBox, VisualSampleEntryFields},
+    bitstream::{
+        aac, av1,
+        h265::{self, H265ConstantFrameRate, H265NalUnitType, H265SampleEntryConfig, LengthSize},
+        opus,
+        vp9::{self, Vp9SampleEntryConfig},
+    },
+    boxes::{
+        Av01Box, Avc1Box, AvccBox, Hvc1Box, HvccBox, SampleEntry, UnknownBox,
+        VisualSampleEntryFields, Vp09Box,
+    },
     BoxSize, BoxType, Decode, Uint,
 };
 
-use crate::{Audio, Error, Result, Video};
+use crate::{Audio, Colour, Error, Result, Video};
+
+pub(crate) fn video(video: &Video) -> Result<SampleEntry> {
+    let fourcc = video.codec.split('.').next().unwrap_or_default();
+    Ok(match fourcc {
+        "avc1" | "avc3" => SampleEntry::Avc1(avc1(video)?),
+        "hvc1" | "hev1" => SampleEntry::Hvc1(hvc1(video)?),
+        "vp09" => SampleEntry::Vp09(vp09(video)?),
+        "av01" => SampleEntry::Av01(av01(video)?),
+        _ => return Err(Error::Config("video codec: avc1, hvc1, vp09 or av01")),
+    })
+}
+
+fn visual(video: &Video) -> VisualSampleEntryFields {
+    VisualSampleEntryFields {
+        data_reference_index: VisualSampleEntryFields::DEFAULT_DATA_REFERENCE_INDEX,
+        width: video.width,
+        height: video.height,
+        horizresolution: VisualSampleEntryFields::DEFAULT_HORIZRESOLUTION,
+        vertresolution: VisualSampleEntryFields::DEFAULT_VERTRESOLUTION,
+        frame_count: VisualSampleEntryFields::DEFAULT_FRAME_COUNT,
+        compressorname: VisualSampleEntryFields::NULL_COMPRESSORNAME,
+        depth: VisualSampleEntryFields::DEFAULT_DEPTH,
+    }
+}
+
+/// `config` as the payload of a box `box_type`.
+fn boxed(box_type: &[u8; 4], config: &[u8]) -> Vec<u8> {
+    let mut boxed = (8 + config.len() as u32).to_be_bytes().to_vec();
+    boxed.extend_from_slice(box_type);
+    boxed.extend_from_slice(config);
+    boxed
+}
 
 /// 8-bit 4:2:0 (as WebCodecs encodes): some encoders' High profile records lack the chroma format and bit depths the
 /// box needs.
-pub(crate) fn avc1(video: &Video) -> Result<Avc1Box> {
-    let mut boxed = (8 + video.avc_config.len() as u32).to_be_bytes().to_vec();
-    boxed.extend_from_slice(b"avcC");
-    boxed.extend_from_slice(video.avc_config);
-    let (mut avcc_box, _) = AvccBox::decode(&boxed)?;
+fn avc1(video: &Video) -> Result<Avc1Box> {
+    let (mut avcc_box, _) = AvccBox::decode(&boxed(b"avcC", video.config))?;
     let (sps_list, pps_list) = parameter_sets(
         video.keyframe,
         avcc_box.length_size_minus_one.get() as usize + 1,
@@ -32,19 +69,86 @@ pub(crate) fn avc1(video: &Video) -> Result<Avc1Box> {
         avcc_box.bit_depth_chroma_minus8.get_or_insert(Uint::new(0));
     }
     Ok(Avc1Box {
-        visual: VisualSampleEntryFields {
-            data_reference_index: VisualSampleEntryFields::DEFAULT_DATA_REFERENCE_INDEX,
+        visual: visual(video),
+        avcc_box,
+        unknown_boxes: vec![colr(video.colour)],
+    })
+}
+
+/// The encoder's record, else one of the first sample's parameter sets.
+fn hvc1(video: &Video) -> Result<Hvc1Box> {
+    let recorded = HvccBox::decode(&boxed(b"hvcC", video.config))
+        .ok()
+        .filter(|(hvcc_box, _)| hvcc_box.nalu_arrays.len() >= 3);
+    let mut entry = match recorded {
+        Some((hvcc_box, _)) => Hvc1Box {
+            visual: visual(video),
+            hvcc_box,
+            unknown_boxes: Vec::new(),
+        },
+        None => {
+            let length_size = LengthSize::FourBytes;
+            let nals = h265::parse_length_prefixed_nal_units(video.keyframe, length_size)?;
+            let of_type = |kind: H265NalUnitType| -> Vec<Vec<u8>> {
+                nals.iter()
+                    .filter(|nal| nal.nal_unit_type == kind)
+                    .map(|nal| nal.data.to_vec())
+                    .collect()
+            };
+            h265::build_hvc1_box(
+                &of_type(H265NalUnitType::Vps),
+                &of_type(H265NalUnitType::Sps),
+                &of_type(H265NalUnitType::Pps),
+                &H265SampleEntryConfig {
+                    length_size,
+                    avg_frame_rate: H265SampleEntryConfig::AVG_FRAME_RATE_UNSPECIFIED,
+                    constant_frame_rate: H265ConstantFrameRate::Unknown,
+                },
+            )?
+        }
+    };
+    entry.unknown_boxes.push(colr(video.colour));
+    Ok(entry)
+}
+
+/// vp09.PP.LL.DD: the level from the codec string, primaries, transfer and matrix from `video.colour`, the rest (the
+/// range too) from the key frame's header.
+fn vp09(video: &Video) -> Result<Vp09Box> {
+    let level = video
+        .codec
+        .split('.')
+        .nth(2)
+        .and_then(|level| level.parse().ok())
+        .unwrap_or(Vp9SampleEntryConfig::LEVEL_UNDEFINED);
+    let header = vp9::parse_frame_header(video.keyframe)?;
+    Ok(vp9::build_vp09_box(
+        &header,
+        &Vp9SampleEntryConfig {
+            level,
+            colour_primaries: video.colour.primaries,
+            transfer_characteristics: video.colour.transfer,
+            matrix_coefficients: video.colour.matrix,
             width: video.width,
             height: video.height,
-            horizresolution: VisualSampleEntryFields::DEFAULT_HORIZRESOLUTION,
-            vertresolution: VisualSampleEntryFields::DEFAULT_VERTRESOLUTION,
-            frame_count: VisualSampleEntryFields::DEFAULT_FRAME_COUNT,
-            compressorname: VisualSampleEntryFields::NULL_COMPRESSORNAME,
-            depth: VisualSampleEntryFields::DEFAULT_DEPTH,
         },
-        avcc_box,
-        unknown_boxes: vec![bt709_colr()],
-    })
+    )?)
+}
+
+/// The key frame's sequence header as the record's one config OBU.
+fn av01(video: &Video) -> Result<Av01Box> {
+    let obus = av1::parse_obus(video.keyframe, av1::Av1ObuParseContext::Sample)?;
+    let sequence_header = obus
+        .iter()
+        .find(|obu| obu.obu_type == av1::Av1ObuType::SequenceHeader)
+        .ok_or(Error::Config("the first AV1 sample has no sequence header"))?;
+    let mut entry = av1::build_av01_box_from_config_obus(
+        sequence_header.obu,
+        &av1::Av1SampleEntryConfig {
+            initial_presentation_delay_minus_one: None,
+        },
+    )?;
+    entry.unknown_boxes.push(colr(video.colour));
+    Ok(entry)
 }
 
 /// The SPS (type 7, at least 4 bytes) and PPS (type 8) NAL units of a length-prefixed sample.
@@ -69,9 +173,21 @@ fn parameter_sets(sample: &[u8], length_size: usize) -> (Vec<Vec<u8>>, Vec<Vec<u
     (sps_list, pps_list)
 }
 
-/// nclx: primaries, transfer and matrix 1 (BT.709), limited range.
-fn bt709_colr() -> UnknownBox {
-    let payload = [b'n', b'c', b'l', b'x', 0, 1, 0, 1, 0, 1, 0];
+/// nclx: primaries, transfer and matrix as u16, the full range flag in the top bit of the last byte.
+fn colr(colour: Colour) -> UnknownBox {
+    let payload = [
+        b'n',
+        b'c',
+        b'l',
+        b'x',
+        0,
+        colour.primaries,
+        0,
+        colour.transfer,
+        0,
+        colour.matrix,
+        (colour.full_range as u8) << 7,
+    ];
     let box_type = BoxType::Normal(*b"colr");
     UnknownBox {
         box_type,

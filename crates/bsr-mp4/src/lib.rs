@@ -1,4 +1,4 @@
-//! MP4 files of H.264 video and AAC or Opus audio, written in place: the caller writes each
+//! MP4 files of H.264, HEVC, VP9 or AV1 video and AAC or Opus audio, written in place: the caller writes each
 //! sample's bytes at the offset this returns, then the patches of `finish`. And an MP4's video
 //! track read back sample by sample ([`demux`]).
 
@@ -49,15 +49,38 @@ impl From<MuxError> for Error {
 
 pub type Result<T> = std::result::Result<T, Error>;
 
-/// BT.709 limited range, as the file says (`colr`): WebCodecs' encoders signal no colours of their own.
 pub struct Video<'a> {
-    /// An AVCDecoderConfigurationRecord, as WebCodecs' `decoderConfig.description` (format "avc").
-    pub avc_config: &'a [u8],
-    /// The first sample: parameter sets in it replace the record's (Firefox's records double each one's NAL header).
+    /// WebCodecs' codec string: avc1 / avc3, hvc1 / hev1, vp09 or av01.
+    pub codec: &'a str,
+    /// The encoder's `decoderConfig.description`: an AVC (format "avc") or HEVC (format "hevc") decoder
+    /// configuration record; none for VP9 and AV1.
+    pub config: &'a [u8],
+    /// The first sample: an H.264 one's parameter sets replace the record's (Firefox's records double each one's NAL
+    /// header); VP9's frame header and AV1's sequence header are read from it.
     pub keyframe: &'a [u8],
     pub width: u16,
     pub height: u16,
     pub timescale: u32,
+    /// What the encoder made, as the file says it (`colr`, `vpcC`): the stream's own flags may differ by encoder.
+    pub colour: Colour,
+}
+
+/// ISO/IEC 23091-2 code points.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct Colour {
+    pub primaries: u8,
+    pub transfer: u8,
+    pub matrix: u8,
+    pub full_range: bool,
+}
+
+impl Colour {
+    pub const BT709: Colour = Colour {
+        primaries: 1,
+        transfer: 1,
+        matrix: 1,
+        full_range: false,
+    };
 }
 
 pub enum Audio<'a> {
@@ -92,7 +115,7 @@ impl Mp4Writer {
     ) -> Result<Self> {
         let video_timescale =
             NonZeroU32::new(video.timescale).ok_or(Error::Config("the video timescale is 0"))?;
-        let video_entry = SampleEntry::Avc1(sample_entry::avc1(video)?);
+        let video_entry = sample_entry::video(video)?;
         let audio_entry = audio.map(sample_entry::audio).transpose()?;
         let muxer = Mp4FileMuxer::with_options(Mp4FileMuxerOptions {
             reserved_moov_box_size: estimate_maximum_moov_box_size(samples),
@@ -114,8 +137,8 @@ impl Mp4Writer {
         self.muxer.initial_boxes_bytes()
     }
 
-    /// Adds a video sample of `size` bytes (AVCC, length-prefixed NAL units) in decode order; returns where to write
-    /// it. `composition_offset` = presentation - decode time, non-zero with B-frames.
+    /// Adds a video sample of `size` bytes (H.264 and HEVC: length-prefixed NAL units) in decode order; returns where
+    /// to write it. `composition_offset` = presentation - decode time, non-zero with B-frames.
     pub fn video(
         &mut self,
         size: usize,

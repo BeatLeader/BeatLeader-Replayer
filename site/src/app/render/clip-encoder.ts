@@ -1,34 +1,35 @@
-// The page's side of ./gif-worker.ts.
-import type { GifAnswer, GifRequest } from "./gif-worker.ts";
+// The page's side of ./clip-worker.ts.
+import type { ClipAnswer, ClipRequest } from "./clip-worker.ts";
+import type { ClipFormat } from "./spec.ts";
 
-export class GifEncoder {
+export class ClipEncoder {
   readonly #worker: Worker;
   #failure: Error | null = null;
   #encoded = 0;
-  #gif: ArrayBuffer | null = null;
+  #file: ArrayBuffer | null = null;
   #wake: (() => void) | null = null;
 
-  constructor(width: number, height: number, fps: number) {
-    this.#worker = new Worker(new URL("./gif-worker.ts", import.meta.url), {
+  constructor(format: ClipFormat, width: number, height: number, fps: number) {
+    this.#worker = new Worker(new URL("./clip-worker.ts", import.meta.url), {
       type: "module",
     });
-    this.#worker.onmessage = (event: MessageEvent<GifAnswer>) => {
+    this.#worker.onmessage = (event: MessageEvent<ClipAnswer>) => {
       const answer = event.data;
       if (answer.kind === "frame") this.#encoded++;
-      else if (answer.kind === "done") this.#gif = answer.gif;
+      else if (answer.kind === "done") this.#file = answer.file;
       else this.#failure ??= new Error(answer.error);
       this.#wake?.();
     };
     this.#worker.onerror = (event) => {
       this.#failure ??= new Error(
-        event.message || "The GIF encoder did not load.",
+        event.message || "The clip's encoder did not load.",
       );
       this.#wake?.();
     };
-    this.#send({ kind: "start", width, height, fps });
+    this.#send({ kind: "start", format, width, height, fps });
   }
 
-  // the frames in the GIF so far
+  // the frames in the file so far
   get encoded(): number {
     return this.#encoded;
   }
@@ -49,16 +50,16 @@ export class GifEncoder {
 
   async finish(): Promise<ArrayBuffer> {
     this.#send({ kind: "finish" });
-    await this.#until(() => this.#gif !== null);
+    await this.#until(() => this.#file !== null);
     if (this.#failure) throw this.#failure;
-    return this.#gif!;
+    return this.#file!;
   }
 
   terminate() {
     this.#worker.terminate();
   }
 
-  #send(request: GifRequest, transfer: Transferable[] = []) {
+  #send(request: ClipRequest, transfer: Transferable[] = []) {
     this.#worker.postMessage(request, transfer);
   }
 

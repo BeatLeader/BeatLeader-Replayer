@@ -29,11 +29,13 @@ fn avc_config() -> Vec<u8> {
 
 fn video(config: &[u8]) -> Video<'_> {
     Video {
-        avc_config: config,
+        codec: "avc1.42c00a",
+        config,
         keyframe: &[],
         width: 64,
         height: 64,
         timescale: 60,
+        colour: Colour::BT709,
     }
 }
 
@@ -304,4 +306,29 @@ fn rejects_a_bad_opus_head() {
     let config = avc_config();
     let audio = Audio::Opus { head: b"OggS" };
     assert!(Mp4Writer::new(&video(&config), Some(&audio), &[1, 1], Duration::ZERO).is_err());
+}
+
+#[test]
+fn colr_says_the_encoders_colour() {
+    let config = avc_config();
+    let video = Video {
+        colour: Colour {
+            primaries: 1,
+            transfer: 13,
+            matrix: 1,
+            full_range: true,
+        },
+        ..video(&config)
+    };
+    let mut writer = Mp4Writer::new(&video, None, &[1], Duration::ZERO).unwrap();
+    let mut file = writer.head().to_vec();
+    let sample = [0, 0, 0, 3, 0x65, 0, 0x80];
+    let offset = writer.video(sample.len(), 1, true, 0).unwrap();
+    put(&mut file, offset, &sample);
+    let file = finished(writer, file);
+    let colr_at = file.windows(4).position(|w| w == b"colr").unwrap();
+    assert_eq!(
+        &file[colr_at + 4..colr_at + 15],
+        b"nclx\0\x01\0\x0d\0\x01\x80"
+    );
 }

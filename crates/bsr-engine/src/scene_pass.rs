@@ -1,8 +1,6 @@
-//! Full-screen passes reading the scene's encoded (sRGB) values into targets the frames are copied from.
+//! Full-screen passes reading a finished frame's encoded (sRGB) values into targets the frames are copied from.
 
-use bsr_engine::gpu::Gpu;
-
-use crate::gpu::{Scene, SCENE_FORMAT};
+use crate::gpu::Gpu;
 
 /// The scene's binding and one triangle over the target (`vs`), before each pass's fragment stages.
 const SCENE_WGSL: &str = "
@@ -13,7 +11,7 @@ const SCENE_WGSL: &str = "
 }";
 
 /// A shader module over the scene, read with textureLoad.
-pub(super) struct ScenePass {
+pub struct ScenePass {
     label: &'static str,
     module: wgpu::ShaderModule,
     layout: wgpu::BindGroupLayout,
@@ -21,7 +19,7 @@ pub(super) struct ScenePass {
 }
 
 impl ScenePass {
-    pub(super) fn new(device: &wgpu::Device, label: &'static str, fragments: &str) -> ScenePass {
+    pub fn new(device: &wgpu::Device, label: &'static str, fragments: &str) -> ScenePass {
         let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
             label: Some(label),
             source: wgpu::ShaderSource::Wgsl(format!("{SCENE_WGSL}{fragments}").into()),
@@ -53,7 +51,7 @@ impl ScenePass {
     }
 
     /// The fragment stage `entry` into a single target, no blending.
-    pub(super) fn pipeline(
+    pub fn pipeline(
         &self,
         device: &wgpu::Device,
         entry: &str,
@@ -86,25 +84,22 @@ impl ScenePass {
         })
     }
 
-    /// The scene bound for this frame's passes.
-    pub(super) fn scene_group(&self, gpu: &Gpu, scene: &Scene) -> wgpu::BindGroup {
-        let source = scene.texture.create_view(&wgpu::TextureViewDescriptor {
-            format: Some(SCENE_FORMAT),
-            ..Default::default()
-        });
-        gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+    /// The scene bound for this frame's passes: `scene` a view in the texture's non-sRGB format, so loads give the
+    /// encoded values.
+    pub fn scene_group(&self, device: &wgpu::Device, scene: &wgpu::TextureView) -> wgpu::BindGroup {
+        device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some(self.label),
             layout: &self.layout,
             entries: &[wgpu::BindGroupEntry {
                 binding: 0,
-                resource: wgpu::BindingResource::TextureView(&source),
+                resource: wgpu::BindingResource::TextureView(scene),
             }],
         })
     }
 }
 
 /// A render target the frames are drawn into before their copy.
-pub(super) fn target(
+pub fn target(
     gpu: &Gpu,
     label: &str,
     width: u32,
@@ -128,7 +123,7 @@ pub(super) fn target(
 }
 
 /// One full-screen pass of `pipeline` into `target`.
-pub(super) fn draw(
+pub fn draw(
     encoder: &mut wgpu::CommandEncoder,
     label: &str,
     pipeline: &wgpu::RenderPipeline,

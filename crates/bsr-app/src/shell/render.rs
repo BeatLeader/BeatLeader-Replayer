@@ -9,16 +9,18 @@ use crate::app::{App, RenderLoad};
 use crate::background::Task;
 use crate::cli::Launch;
 use crate::platform::EncoderSpec;
-use crate::render::{part_path, ClipSpec, CropReader, Encoder, Nv12Reader, Progress, RenderSpec};
+use crate::render::{
+    part_path, ClipFormat, ClipSpec, CropReader, Encoder, Nv12Reader, Progress, RenderSpec,
+};
 use crate::{gpu, platform};
 
 const LOAD_SLEEP: Duration = Duration::from_millis(16);
 const LONGEST_LOAD: Duration = Duration::from_secs(600);
 const PROGRESS_EVERY: Duration = Duration::from_millis(250);
-/// Frames read back and waiting for the GIF's encoder.
+/// Frames read back and waiting for the clip's encoder.
 const CLIP_QUEUE: usize = 4;
 
-/// `--render`: the launch's replay into a video (or a clip into a GIF), then the process ends.
+/// `--render`: the launch's replay into a video (or a clip into a WebP or a GIF), then the process ends.
 pub(crate) fn run_render(launch: Launch, spec: RenderSpec) -> Result<(), String> {
     let (width, height) = launch.size;
     let system_gpu = platform::SystemGpu::hold();
@@ -96,7 +98,7 @@ fn wait_for_playback(app: &mut App, width: u32, height: u32) -> Result<(), Strin
 }
 
 /// Frame k shows the song at start + k / fps and the mix's sample n plays at start + n / rate: the playback started
-/// at clock 0, and the clock only moves here.
+/// at clock 0, and the clock only moves here. The camera's smoothing runs on k / fps too.
 fn render(
     app: &mut App,
     spec: &RenderSpec,
@@ -110,11 +112,12 @@ fn render(
         height,
         fps: spec.fps,
         bitrate: spec.bitrate,
+        codec: spec.codec,
         audio_rate: app.audio.rate as u32,
         channels: app.audio.channels as u32,
     })?;
     let (start, end) = app.render_span();
-    let total = (end - start).max(0.0);
+    let total = app.video_seconds(start, end);
     first_progress(total, Some(encoder.hardware), (width, height), spec.fps).print();
     let mut reader = Nv12Reader::new(app.player.gpu(), width, height);
     let mut mix = Vec::new();
@@ -122,11 +125,14 @@ fn render(
     let started = Instant::now();
     let mut reported = started;
     let mut alive = true;
+    app.player.snap_camera();
     loop {
         mix.clear();
         app.audio
             .render_until(index as f64 / spec.fps as f64, &mut mix);
         alive &= encoder.audio(&mix);
+        app.player
+            .set_frame_clock(Some(index as f64 * 1000.0 / spec.fps as f64));
         app.frame(width, height);
         for frame in reader.push(app.player.gpu(), &app.scene) {
             alive &= encoder.video(frame);
@@ -152,7 +158,8 @@ fn render(
 }
 
 /// Frame k shows the song at `from` + k / fps (at the replay's speed), up to `until`; frames read back go to the GIF's
-/// encoder on a task of their own while the next ones draw. The mix is rendered only to move the clock.
+/// encoder on a task of their own while the next ones draw. The mix is rendered only to move the clock. The camera's
+/// smoothing runs on k / fps.
 fn render_clip(
     app: &mut App,
     spec: &RenderSpec,
@@ -162,28 +169,19 @@ fn render_clip(
 ) -> Result<(), String> {
     let error = |e: &dyn std::fmt::Display| format!("{}: {e}", part.display());
     let file = File::create(part).map_err(|e| error(&e))?;
-    let (gif_width, gif_height) = (clip.size.0 as u16, clip.size.1 as u16);
-    let mut writer = bsr_gif::GifWriter::new(
-        BufWriter::new(file),
-        gif_width,
-        gif_height,
-        &bsr_gif::Options::default(),
-    )
-    .map_err(|e| error(&e))?;
+    let mut writer =
+        ClipWriter::new(clip.format, BufWriter::new(file), clip.size).map_err(|e| error(&e))?;
     let fps = spec.fps as f64;
-    let speed = app.base_speed().max(0.01);
-    let total = (((clip.until - clip.from) / speed * fps - 1e-6).ceil() as u64).max(1);
+    let total = ((app.video_seconds(clip.from, clip.until) * fps - 1e-6).ceil() as u64).max(1);
     let total_seconds = total as f64 / fps;
     let (frames, received) = sync_channel::<Vec<u8>>(CLIP_QUEUE);
     let encoder = Task::spawn(move || -> Result<u64, String> {
         let mut count = 0;
         for rgba in received {
-            writer
-                .frame(&rgba, bsr_gif::delay(count, fps))
-                .map_err(|e| e.to_string())?;
+            writer.frame(&rgba, count, fps)?;
             count += 1;
         }
-        let mut out = writer.finish().map_err(|e| e.to_string())?;
+        let mut out = writer.finish()?;
         out.flush().map_err(|e| e.to_string())?;
         Ok(count)
     });
@@ -197,9 +195,12 @@ fn render_clip(
     let mut alive = true;
     // past a speed change on the way, never past the song's end
     let most = total * 4 + spec.fps as u64;
+    app.player.snap_camera();
     while alive && index < most {
         mix.clear();
         app.audio.render_until(index as f64 / fps, &mut mix);
+        app.player
+            .set_frame_clock(Some(index as f64 * 1000.0 / fps));
         app.frame(size.0, size.1);
         let finished = matches!(app.render_load(), RenderLoad::Finished);
         if index > 0 && (finished || app.current_time() >= clip.until - 1e-6) {
@@ -221,10 +222,61 @@ fn render_clip(
     drop(frames);
     let count = encoder
         .wait()
-        .ok_or("the GIF's encoder stopped")?
+        .ok_or("the clip's encoder stopped")?
         .map_err(|e| error(&e))?;
     if !alive || count == 0 {
-        return Err("the GIF has no frames".into());
+        return Err("the clip has no frames".into());
     }
     Ok(())
+}
+
+/// A clip's file, written as its frames come.
+enum ClipWriter {
+    Webp(bsr_webp::WebpWriter<BufWriter<File>>),
+    Gif(bsr_gif::GifWriter<BufWriter<File>>),
+}
+
+impl ClipWriter {
+    fn new(
+        format: ClipFormat,
+        out: BufWriter<File>,
+        size: (u32, u32),
+    ) -> Result<ClipWriter, String> {
+        match format {
+            ClipFormat::Webp => {
+                let options = bsr_webp::Options {
+                    threads: 0,
+                    ..Default::default()
+                };
+                bsr_webp::WebpWriter::new(out, size.0, size.1, &options)
+                    .map(ClipWriter::Webp)
+                    .map_err(|e| e.to_string())
+            }
+            ClipFormat::Gif => {
+                let (width, height) = (size.0 as u16, size.1 as u16);
+                bsr_gif::GifWriter::new(out, width, height, &bsr_gif::Options::default())
+                    .map(ClipWriter::Gif)
+                    .map_err(|e| e.to_string())
+            }
+        }
+    }
+
+    /// Frame `index` at `fps` frames per second.
+    fn frame(&mut self, rgba: &[u8], index: u64, fps: f64) -> Result<(), String> {
+        match self {
+            ClipWriter::Webp(writer) => writer
+                .frame(rgba, bsr_webp::delay(index, fps))
+                .map_err(|e| e.to_string()),
+            ClipWriter::Gif(writer) => writer
+                .frame(rgba, bsr_gif::delay(index, fps))
+                .map_err(|e| e.to_string()),
+        }
+    }
+
+    fn finish(self) -> Result<BufWriter<File>, String> {
+        match self {
+            ClipWriter::Webp(writer) => writer.finish().map_err(|e| e.to_string()),
+            ClipWriter::Gif(writer) => writer.finish().map_err(|e| e.to_string()),
+        }
+    }
 }

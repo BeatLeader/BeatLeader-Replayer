@@ -5,6 +5,7 @@ use clap::Parser;
 
 use crate::audio::OutputKind;
 use crate::integration::file_associations::AssociationCommand;
+use crate::render::VideoCodec;
 
 #[derive(Parser)]
 #[command(
@@ -82,6 +83,8 @@ pub(super) struct Switches {
     pub(super) render_fps: Option<u32>,
     #[arg(long, value_parser = parse_render_bitrate)]
     pub(super) render_bitrate: Option<u32>,
+    #[arg(long, value_parser = parse_render_codec)]
+    pub(super) render_codec: Option<VideoCodec>,
     #[arg(long, value_parser = parse_clip)]
     pub(super) clip: Option<(f64, f64)>,
     #[arg(long, value_parser = parse_crop)]
@@ -313,7 +316,7 @@ fn parse_crop(value: &str) -> Result<[f64; 4], &'static str> {
     }
 }
 
-/// A GIF's sides are 16-bit.
+/// A GIF's sides are 16-bit (a WebP's writer refuses sides over 16383).
 fn parse_clip_size(value: &str) -> Result<(u32, u32), &'static str> {
     let (width, height) = parse_pair(value, 'x', "--clip-size WxH", "--clip-size")?;
     let side = 1..=u16::MAX as u32;
@@ -394,4 +397,8 @@ fn parse_render_bitrate(value: &str) -> Result<u32, &'static str> {
         .filter(|kbps| (100..=1_000_000).contains(kbps))
         .map(|kbps| kbps * 1000)
         .ok_or("--render-bitrate: 100-1000000 kbps")
+}
+
+fn parse_render_codec(value: &str) -> Result<VideoCodec, &'static str> {
+    VideoCodec::of_id(value).ok_or("--render-codec: h264, hevc or av1")
 }

@@ -1,4 +1,4 @@
-//! The mask over the view, the rectangle and its handles, dragged; its GIF's size beside it.
+//! The mask over the view, the rectangle and its handles, dragged; its clip's size beside it.
 
 use egui::{pos2, vec2, Align2, Color32, CursorIcon, Id, Pos2, Rect, Sense, Stroke, StrokeKind};
 
@@ -99,7 +99,7 @@ pub(super) fn clip_frame(
     screen: Rect,
     edit: &mut ClipEdit,
     editable: bool,
-    gif_size: u32,
+    longer: u32,
 ) {
     if editable {
         drag(ui, screen, edit);
@@ -108,7 +108,7 @@ pub(super) fn clip_frame(
     }
     let shown = shown(screen, edit.rect);
     paint(ui, screen, shown, editable);
-    size_label(ui, screen, shown, edit, gif_size);
+    size_label(ui, screen, shown, edit, longer);
 }
 
 /// The press on what is under the pointer (a handle, the rectangle, the view), and the rectangle it moves.
@@ -200,9 +200,9 @@ fn paint(ui: &egui::Ui, screen: Rect, shown: Rect, editable: bool) {
     }
 }
 
-/// The GIF's size in the rectangle's corner, above the bar when the rectangle reaches under it.
-fn size_label(ui: &egui::Ui, screen: Rect, shown: Rect, edit: &ClipEdit, gif_size: u32) {
-    let size = clip_size(edit.crop(), aspect(screen), gif_size);
+/// The clip's size in the rectangle's corner, above the bar when the rectangle reaches under it.
+fn size_label(ui: &egui::Ui, screen: Rect, shown: Rect, edit: &ClipEdit, longer: u32) {
+    let size = clip_size(edit.crop(), aspect(screen), longer);
     let dims = format!("{}×{}", size.0, size.1);
     let f = font(11.0, Weight::Regular);
     let w = text_width(ui, &dims, &f) + 12.0;

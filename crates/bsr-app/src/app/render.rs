@@ -53,6 +53,11 @@ impl App {
         (start, fail_time.map_or(duration, |t| t.min(duration)))
     }
 
+    /// How long the video between `from` and `to` (song times) runs: each moment at the speed it plays at.
+    pub(crate) fn video_seconds(&self, from: f64, to: f64) -> f64 {
+        self.speed.rules.video_seconds(from, to)
+    }
+
     /// A render plays once the whole song is decoded, every model and the HUD are in, and Cinema's video is open in
     /// the environment it asked for.
     pub(super) fn render_waits(&self) -> bool {

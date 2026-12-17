@@ -1,16 +1,26 @@
 <svelte:options runes={true} />
 
 <script lang="ts">
+  import type { CodecChoice } from "../../../app/render/codecs.ts";
   import {
+    bitrateOf,
+    codecOf,
     isFinished,
     savedFromHere,
     type RenderJob,
   } from "../../../app/render/jobs.ts";
   import {
+    BITRATE_STEPS,
+    CODEC_LABELS,
     FRAME_RATES,
     HEIGHTS,
     QUALITIES,
     QUALITY_LABELS,
+    bitrateText,
+    kbpsAt,
+    positionOf,
+    sizeText,
+    type VideoCodec,
   } from "../../../app/render/spec.ts";
   import { usePanel } from "../context.ts";
 
@@ -25,6 +35,13 @@
     !!view && view.jobs.some((job) => job.status.kind === "waiting"),
   );
   const finished = $derived(!!view && view.jobs.some(isFinished));
+  const codec = $derived(view ? codecOf(view) : "h264");
+  const kbps = $derived(view ? bitrateOf(view) / 1000 : 0);
+  const estimate = $derived(
+    view && view.seconds !== null
+      ? `About ${sizeText(kbps * 1000, view.seconds)} for this replay.`
+      : `About ${sizeText(kbps * 1000, 60)} a minute.`,
+  );
 
   // the open replay changes with no event of the panel's
   $effect(() => {
@@ -34,6 +51,11 @@
     const timer = setInterval(() => q.refresh(), REFRESH_MS);
     return () => clearInterval(timer);
   });
+
+  function codecLabel(choice: CodecChoice): string {
+    const label = CODEC_LABELS[choice.codec];
+    return choice.hardware ? label : `${label} (software)`;
+  }
 
   function heightLabel(height: number): string {
     return height === 2160 ? "4K" : `${height}p`;
@@ -204,6 +226,23 @@
       {/each}
     </span>
   </div>
+  {#if view.codecs && view.codecs.length > 1}
+    <div class="row">
+      <span class="rowLabel">Codec</span>
+      <select
+        class="settingSelect"
+        aria-label="Codec"
+        onchange={(event) =>
+          queue.setCodec(event.currentTarget.value as VideoCodec)}
+      >
+        {#each view.codecs as choice (choice.codec)}
+          <option value={choice.codec} selected={choice.codec === codec}>
+            {codecLabel(choice)}
+          </option>
+        {/each}
+      </select>
+    </div>
+  {/if}
   <div class="row">
     <span class="rowLabel">Quality</span>
     <span class="segmented renderChoice" role="group" aria-label="Quality">
@@ -218,6 +257,22 @@
       {/each}
     </span>
   </div>
+  <div class="row range">
+    <span class="rowLabel">Bitrate</span>
+    <input
+      class="settingRange"
+      type="range"
+      aria-label="Bitrate"
+      min="0"
+      max={BITRATE_STEPS}
+      step="1"
+      value={positionOf(kbps)}
+      oninput={(event) =>
+        queue.setBitrate(kbpsAt(event.currentTarget.valueAsNumber))}
+    />
+    <output class="rowValue">{bitrateText(kbps)}</output>
+  </div>
+  <p class="hint renderHint">{estimate}</p>
   <p class="hint">For videos added from now on.</p>
 
   <h3>Folder</h3>

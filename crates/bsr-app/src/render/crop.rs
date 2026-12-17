@@ -1,9 +1,9 @@
-//! A rectangle of the scene as RGBA frames for a GIF: its encoded (sRGB) values scaled to the GIF's size on the GPU,
+//! A rectangle of the scene as RGBA frames for a clip: its encoded (sRGB) values scaled to the clip's size on the GPU,
 //! each pixel the mean of the scene's texels under it (a texel wide at least, so an enlargement is bilinear).
 
 use bsr_engine::gpu::Gpu;
+use bsr_engine::scene_pass::{self, ScenePass};
 
-use super::pass::{self, ScenePass};
 use super::readback::Ring;
 use crate::gpu::Scene;
 
@@ -74,7 +74,7 @@ impl CropReader {
         CropReader {
             pipeline: scene_pass.pipeline(device, "fs", FORMAT),
             scene_pass,
-            target: pass::target(gpu, "crop", size.0, size.1, FORMAT),
+            target: scene_pass::target(gpu, "crop", size.0, size.1, FORMAT),
             ring: Ring::new(device, "crop readback", size.0 * 4, size.1),
         }
     }
@@ -82,10 +82,12 @@ impl CropReader {
     /// Crops the scene and starts its readback; returns the frames whose readback finished, oldest first (tight
     /// RGBA rows).
     pub(crate) fn push(&mut self, gpu: &Gpu, scene: &Scene) -> Vec<Vec<u8>> {
-        let group = self.scene_pass.scene_group(gpu, scene);
+        let group = self
+            .scene_pass
+            .scene_group(&gpu.device, &scene.encoded_view());
         let (row, target, pipeline) = (self.ring.row, &self.target, &self.pipeline);
         self.ring.push(gpu, "crop", |encoder, buffer| {
-            pass::draw(encoder, "crop", pipeline, &group, target);
+            scene_pass::draw(encoder, "crop", pipeline, &group, target);
             encoder.copy_texture_to_buffer(
                 target.as_image_copy(),
                 wgpu::TexelCopyBufferInfo {

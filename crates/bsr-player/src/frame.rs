@@ -1,5 +1,5 @@
 use crate::camera::{first_person_on_track, CameraMode};
-use crate::hooks::{now_ms, Clock};
+use crate::hooks::Clock;
 use crate::lights::{
     advance_lights, LIGHT_LEAD, LIVE_LIGHT_BEGIN, LIVE_LIGHT_LEAD, LIVE_LIGHT_SLICE_MS,
     RELIGHT_SLICE_MS,
@@ -342,7 +342,7 @@ impl Player {
         } else {
             // as BeatLeader's replayer camera: smoothed in room space (ReplayerCore's local pose
             // under Noodle's player track)
-            let now = now_ms();
+            let now = self.frame_now();
             let level = session.game.level();
             let upright = (!level.rotation_mode && self.head_euler_sum.2 > 0).then(|| {
                 let n = self.head_euler_sum.2 as f64;
@@ -366,7 +366,7 @@ impl Player {
 
     pub fn render(&mut self, target: &wgpu::TextureView, width: u32, height: u32, time: f64) {
         if let (Some(fps), Some(ext)) = (
-            self.target_fps.frame(now_ms() / 1000.0),
+            self.target_fps.frame(self.frame_now() / 1000.0),
             self.renderer.ext.as_mut(),
         ) {
             ext.target_fps = fps;

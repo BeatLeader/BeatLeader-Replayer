@@ -1,6 +1,7 @@
 // The Rendering tab's jobs, as its panel shows them.
+import type { CodecChoice } from "./codecs.ts";
 import type { RenderProgress } from "./render.ts";
-import type { Quality } from "./spec.ts";
+import { videoBitrate, type Quality, type VideoCodec } from "./spec.ts";
 
 export type RenderStatus =
   | { kind: "waiting" }
@@ -28,7 +29,14 @@ export interface RenderQueueView {
   // for videos added from now on
   height: number;
   fps: number;
+  codec: VideoCodec;
+  // what this browser encodes at that height and rate; null until known
+  codecs: CodecChoice[] | null;
   quality: Quality;
+  // Custom's bitrate; null until one is set
+  customKbps: number | null;
+  // the open replay's length as a video
+  seconds: number | null;
   // the chosen folder's name
   folder: string | null;
   canPickFolder: boolean;
@@ -55,4 +63,16 @@ export function isFinished(job: RenderJob): boolean {
   return (
     job.status.kind === "failed" || (job.status.kind === "done" && !!job.folder)
   );
+}
+
+// the chosen codec while this browser encodes it, else H.264
+export function codecOf(view: RenderQueueView): VideoCodec {
+  return !view.codecs || view.codecs.some((c) => c.codec === view.codec)
+    ? view.codec
+    : "h264";
+}
+
+// bits per second
+export function bitrateOf(view: RenderQueueView): number {
+  return videoBitrate(view.height, view.fps, view.quality, view.customKbps);
 }

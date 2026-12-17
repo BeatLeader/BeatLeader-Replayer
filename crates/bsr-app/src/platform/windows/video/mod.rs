@@ -17,7 +17,7 @@ use self::reader::{Reader, ReaderSource};
 use crate::video::decode::{Container, Event, Fragments, Seek, Segment};
 use crate::video::frame::Frame;
 
-pub(crate) use self::encoder::VideoEncoder;
+pub(crate) use self::encoder::{probe_video_codecs, VideoEncoder};
 
 pub(crate) const NO_VIDEO_DECODER: Option<&str> = None;
 pub(crate) const NO_VIDEO_ENCODER: Option<&str> = None;

@@ -434,6 +434,7 @@ dependencies = [
  "bsr-shell-play",
  "bsr-shell-reesabers",
  "bsr-vivify",
+ "bsr-webp",
  "clap",
  "cpal",
  "egui",
@@ -874,6 +875,21 @@ dependencies = [
  "wasm-bindgen-futures",
  "web-sys",
  "wgpu",
+]
+
+[[package]]
+name = "bsr-webp"
+version = "0.1.0"
+dependencies = [
+ "oxideav-webp",
+]
+
+[[package]]
+name = "bsr-webp-web"
+version = "0.1.0"
+dependencies = [
+ "bsr-webp",
+ "wasm-bindgen",
 ]
 
 [[package]]
@@ -3202,6 +3218,21 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "36820e9051aca1014ddc75770aab4d68bc1e9e632f0f5627c4086bc216fb583b"
 dependencies = [
  "ttf-parser",
+]
+
+[[package]]
+name = "oxideav-vp8"
+version = "0.2.11"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "242a56e0da5e48fe04696748746f293b4589cef40f33764bb7250d73c20d5a4b"
+
+[[package]]
+name = "oxideav-webp"
+version = "0.4.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "74eab016da7632c0105e5a7da559269bdb7e53bc02a35e2a7eb7e1608328b93e"
+dependencies = [
+ "oxideav-vp8",
 ]
 
 [[package]]

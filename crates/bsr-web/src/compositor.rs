@@ -51,6 +51,7 @@ impl Compositor {
             config: self.host.config.clone(),
             pump_device: None,
             gpu_frames: None,
+            video_frames: None,
         }
     }
 

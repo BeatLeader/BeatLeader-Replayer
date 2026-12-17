@@ -5,7 +5,7 @@
 use std::time::Duration;
 
 use bsr_mp4::demux::{Demuxer, Step, VideoConfig};
-use bsr_mp4::{Audio, Video};
+use bsr_mp4::{Audio, Colour, Video};
 use js_sys::{Array, Float64Array, Uint8Array};
 use wasm_bindgen::prelude::*;
 
@@ -18,13 +18,17 @@ pub struct Mp4Writer(bsr_mp4::Mp4Writer);
 
 #[wasm_bindgen]
 impl Mp4Writer {
-    /// `keyframe` = the first sample; `audio_codec`: "aac" (`audio_config` = AudioSpecificConfig), "opus" (OpusHead) or
-    /// "" for none.
+    /// `video_codec` = the encoder's codec string, `video_config` its `decoderConfig.description` (empty for VP9 and
+    /// AV1), `keyframe` = the first sample, `colour` = [primaries, transfer, matrix, full range] as ISO/IEC 23091-2
+    /// codes from its `decoderConfig.colorSpace` (empty: BT.709 limited); `audio_codec`: "aac" (`audio_config` =
+    /// AudioSpecificConfig), "opus" (OpusHead) or "" for none.
     #[wasm_bindgen(constructor)]
     #[allow(clippy::too_many_arguments)]
     pub fn new(
-        avc_config: &[u8],
+        video_codec: &str,
+        video_config: &[u8],
         keyframe: &[u8],
+        colour: &[u8],
         width: u16,
         height: u16,
         timescale: u32,
@@ -36,11 +40,21 @@ impl Mp4Writer {
         created_ms: f64,
     ) -> Result<Mp4Writer, JsError> {
         let video = Video {
-            avc_config,
+            codec: video_codec,
+            config: video_config,
             keyframe,
             width,
             height,
             timescale,
+            colour: match *colour {
+                [primaries, transfer, matrix, full_range] => Colour {
+                    primaries,
+                    transfer,
+                    matrix,
+                    full_range: full_range != 0,
+                },
+                _ => Colour::BT709,
+            },
         };
         let audio = match audio_codec {
             "aac" => Some(Audio::Aac {

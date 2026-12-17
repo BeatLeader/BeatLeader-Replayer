@@ -10,7 +10,44 @@ await init();
 // the audio goes this far ahead of the video in the file
 const AUDIO_LEAD = 0.5;
 
+// ISO/IEC 23091-2 code points of WebCodecs' names
+const PRIMARIES: Record<string, number> = {
+  bt709: 1,
+  bt470bg: 5,
+  smpte170m: 6,
+  bt2020: 9,
+  smpte432: 12,
+};
+const TRANSFERS: Record<string, number> = {
+  bt709: 1,
+  smpte170m: 6,
+  linear: 8,
+  "iec61966-2-1": 13,
+  pq: 16,
+  hlg: 18,
+};
+const MATRICES: Record<string, number> = {
+  rgb: 0,
+  bt709: 1,
+  bt470bg: 5,
+  smpte170m: 6,
+  "bt2020-ncl": 9,
+};
+
+// what the encoder says it made (the range differs by encoder); none: BT.709 limited
+function colourOf(space: VideoColorSpaceInit | null | undefined): Uint8Array {
+  if (!space) return new Uint8Array();
+  return Uint8Array.of(
+    PRIMARIES[space.primaries ?? ""] ?? 1,
+    TRANSFERS[space.transfer ?? ""] ?? 1,
+    MATRICES[space.matrix ?? ""] ?? 1,
+    space.fullRange ? 1 : 0,
+  );
+}
+
 export interface Mp4Video {
+  // the encoder's codec string
+  codec: string;
   width: number;
   height: number;
   fps: number;
@@ -46,15 +83,18 @@ export class Mp4Muxer {
   video(chunk: EncodedVideoChunk, metadata?: EncodedVideoChunkMetadata) {
     const out = this.#out;
     const audio = this.#audio;
-    const { width, height, fps, frames } = this.#video;
+    const { codec, width, height, fps, frames } = this.#video;
     const data = new Uint8Array(chunk.byteLength);
     chunk.copyTo(data);
     if (!this.#writer) {
       const description = metadata && metadata.decoderConfig?.description;
-      if (!description) throw new Error("The encoder gave no avcC.");
+      if (!description && /^(avc|hvc|hev)/.test(codec))
+        throw new Error("The encoder gave no decoder configuration.");
       this.#writer = new Mp4Writer(
-        bytesOf(description),
+        codec,
+        description ? bytesOf(description) : new Uint8Array(),
         data,
+        colourOf(metadata?.decoderConfig?.colorSpace),
         width,
         height,
         this.#timescale,

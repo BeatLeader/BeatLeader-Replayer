@@ -73,6 +73,8 @@ pub struct Ui {
     avatar_anim: Vec<(egui::TextureHandle, f64)>,
     avatar_start: Instant,
     select_open: Option<&'static str>,
+    /// The Rendering tab's open dropdown.
+    render_select_open: Option<String>,
     places: Places,
     previous_places: Places,
     press_at: Option<egui::Pos2>,
@@ -202,6 +204,7 @@ impl Ui {
             avatar_anim: Vec::new(),
             avatar_start: Instant::now(),
             select_open: None,
+            render_select_open: None,
             places: Places::default(),
             previous_places: Places::default(),
             press_at: None,

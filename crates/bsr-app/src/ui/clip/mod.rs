@@ -1,4 +1,4 @@
-//! The Clip tool (app/clip.rs makes the GIF): a rectangle of the view dragged on a mask over the scene (frame.rs), a
+//! The Clip tool (app/clip.rs makes the file): a rectangle of the view dragged on a mask over the scene (frame.rs), a
 //! range of the song between two edges on the seek track (range.rs), and the tool's bar at the top (bar.rs).
 
 mod bar;
@@ -110,7 +110,7 @@ impl Ui {
         actions.push(Action::Clip(ClipAction::Close));
     }
 
-    /// Escape: a GIF on its way stops, else the tool closes.
+    /// Escape: a clip on its way stops, else the tool closes.
     pub(super) fn clip_escape(&mut self) -> bool {
         let Some(edit) = &mut self.clip else {
             return false;

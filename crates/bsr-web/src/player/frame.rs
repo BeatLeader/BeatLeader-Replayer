@@ -57,6 +57,9 @@ impl Player {
             ..Default::default()
         });
         self.core.render(&view, width, height, time);
+        if let Some(frames) = &mut self.video_frames {
+            frames.record(self.core.gpu(), &frame.texture, self.config.format);
+        }
         self.core.gpu().queue.present(frame);
         if let Some(device) = &self.pump_device {
             bsr_present_pump(device, PRESENT_PUMP_MS, PRESENT_PUMP_CAP_MS);

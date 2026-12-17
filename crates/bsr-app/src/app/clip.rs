@@ -1,5 +1,6 @@
-//! The Clip tool's GIFs: the rectangle of the view and the range of the song the UI chose, made by a render process of
-//! the app's own (`--render` with `--clip`) into the Rendering tab's folder; the size and frame rate kept in state.json.
+//! The Clip tool's WebPs and GIFs: the rectangle of the view and the range of the song the UI chose, made by a render
+//! process of the app's own (`--render` with `--clip`) into the Rendering tab's folder; the format, size and frame rate
+//! kept in state.json.
 
 use std::path::PathBuf;
 
@@ -8,8 +9,9 @@ use serde_json::json;
 
 use super::App;
 use crate::render::queue::{JobSpec, Outcome, RenderQueue, Status};
-use crate::render::{clip_size, ClipSpec, CLIP_RATES, CLIP_SIZES};
+use crate::render::{clip_size, ClipFormat, ClipSpec, VideoCodec, CLIP_RATES, CLIP_SIZES};
 
+const FORMAT_KEY: &str = "bsr.clip.format";
 const SIZE_KEY: &str = "bsr.clip.size";
 const FPS_KEY: &str = "bsr.clip.fps";
 const DEFAULT_SIZE: u32 = 480;
@@ -24,7 +26,7 @@ const AVAILABLE: bool = !cfg!(target_os = "ios");
 pub(crate) enum ClipAction {
     /// The tool opened: what plays pauses.
     Open,
-    /// The tool closed: a GIF on its way is stopped.
+    /// The tool closed: a clip on its way is stopped.
     Close,
     /// Song times; `crop`: fractions of the view (x0, y0, x1, y1); `aspect`: the view's width / height.
     Make {
@@ -34,11 +36,12 @@ pub(crate) enum ClipAction {
         aspect: f64,
     },
     Cancel,
-    /// The GIF made is set aside: back to the range and the rectangle.
+    /// The clip made is set aside: back to the range and the rectangle.
     Again,
+    Format(ClipFormat),
     Size(u32),
     Fps(u32),
-    OpenGif,
+    OpenFile,
     OpenFolder,
 }
 
@@ -63,6 +66,7 @@ pub(crate) struct ClipView {
     pub(crate) available: bool,
     /// The replay's start and its end (or fail).
     pub(crate) span: (f64, f64),
+    pub(crate) format: ClipFormat,
     pub(crate) size: u32,
     pub(crate) fps: u32,
     pub(crate) status: ClipStatus,
@@ -73,6 +77,7 @@ impl Default for ClipView {
         ClipView {
             available: false,
             span: (0.0, 0.0),
+            format: ClipFormat::default(),
             size: DEFAULT_SIZE,
             fps: DEFAULT_FPS,
             status: ClipStatus::Idle,
@@ -85,7 +90,7 @@ pub(super) struct ClipState {
     queue: RenderQueue,
     job: Option<u64>,
     size: (u32, u32),
-    /// The GIF made and its length in bytes.
+    /// The file made and its length in bytes.
     done: Option<(PathBuf, u64)>,
     failed: Option<String>,
 }
@@ -111,6 +116,7 @@ impl App {
             } => self.clip_make(from, until, crop, aspect),
             ClipAction::Cancel => self.clip_cancel(),
             ClipAction::Again => self.clip_reset(),
+            ClipAction::Format(format) => self.store.set(FORMAT_KEY, Json::str(format.extension())),
             ClipAction::Size(size) if CLIP_SIZES.contains(&size) => {
                 self.store.set(SIZE_KEY, Json::Num(size as f64))
             }
@@ -118,7 +124,7 @@ impl App {
                 self.store.set(FPS_KEY, Json::Num(fps as f64))
             }
             ClipAction::Size(_) | ClipAction::Fps(_) => {}
-            ClipAction::OpenGif => {
+            ClipAction::OpenFile => {
                 if let Some((path, _)) = self.clip.done.as_ref().filter(|(p, _)| p.is_file()) {
                     crate::platform::open_path(path);
                 }
@@ -129,6 +135,13 @@ impl App {
                 }
             }
         }
+    }
+
+    fn clip_format(&self) -> ClipFormat {
+        self.store
+            .text(FORMAT_KEY)
+            .and_then(|id| ClipFormat::of_extension(&id))
+            .unwrap_or_default()
     }
 
     fn clip_reset(&mut self) {
@@ -178,6 +191,7 @@ impl App {
             ((wide / aspect * k).round() as u32).max(2),
         );
         let fps = self.stored_choice(FPS_KEY, &CLIP_RATES, DEFAULT_FPS);
+        let format = self.clip_format();
         let spec = JobSpec {
             title: format!("{} {}", self.render_title(), stamp(from)),
             source,
@@ -185,11 +199,13 @@ impl App {
             size: view,
             fps,
             bitrate: 0,
+            codec: VideoCodec::H264,
             clip: Some(ClipSpec {
                 from,
                 until,
                 crop,
                 size,
+                format,
             }),
             inherited: self.render_inherited(),
         };
@@ -201,7 +217,7 @@ impl App {
         self.clip.size = size;
         self.event(
             "clipStarted",
-            json!({"from": from, "until": until, "size": [size.0, size.1], "view": [view.0, view.1], "fps": fps}),
+            json!({"from": from, "until": until, "size": [size.0, size.1], "view": [view.0, view.1], "fps": fps, "format": format.extension()}),
         );
     }
 
@@ -269,6 +285,7 @@ impl App {
                     .as_ref()
                     .is_some_and(|l| l.live.is_none() && l.loader.session.is_some()),
             span: (0.0, self.render_span().1),
+            format: self.clip_format(),
             size: self.stored_choice(SIZE_KEY, &CLIP_SIZES, DEFAULT_SIZE),
             fps: self.stored_choice(FPS_KEY, &CLIP_RATES, DEFAULT_FPS),
             status,

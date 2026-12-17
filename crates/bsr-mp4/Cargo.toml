@@ -1,6 +1,6 @@
 [package]
 name = "bsr-mp4"
-description = "MP4 files of encoded video and audio (H.264, AAC / Opus) written in place: the caller writes the bytes where they go, shiguredo_mp4's muxer makes the boxes"
+description = "MP4 files of encoded video and audio (H.264 / HEVC / VP9 / AV1, AAC / Opus) written in place: the caller writes the bytes where they go, shiguredo_mp4's muxer makes the boxes"
 edition.workspace = true
 version.workspace = true
 license.workspace = true

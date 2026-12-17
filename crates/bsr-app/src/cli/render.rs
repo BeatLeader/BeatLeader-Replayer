@@ -1,20 +1,25 @@
-//! `--render` with its frame rate and bitrate, or with `--clip`, `--crop` and `--clip-size` for a GIF: the replay
-//! offscreen into the file, then the process ends.
+//! `--render` with its frame rate, bitrate and codec, or with `--clip`, `--crop` and `--clip-size` for a WebP or a GIF:
+//! the replay offscreen into the file, then the process ends.
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 use super::switches::Switches;
 use super::Launch;
 use crate::audio::OutputKind;
-use crate::render::{ClipSpec, Quality, RenderSpec};
+use crate::render::{ClipFormat, ClipSpec, Quality, RenderSpec, VideoCodec};
 
 const DEFAULT_FPS: u32 = 60;
 const WHOLE_VIEW: [f64; 4] = [0.0, 0.0, 1.0, 1.0];
 
-/// `--clip` only with `--render`, `--crop` and `--clip-size` only with `--clip`.
+/// `--clip` only with `--render` of a .webp or a .gif, `--crop` and `--clip-size` only with `--clip`.
 pub(super) fn check_switches(switches: &Switches) -> Result<(), String> {
-    if switches.clip.is_some() && switches.render.is_none() {
-        return Err("--clip makes --render's file a GIF: give --render too".into());
+    if switches.clip.is_some() {
+        let Some(out) = &switches.render else {
+            return Err("--clip makes --render's file a WebP or a GIF: give --render too".into());
+        };
+        if ClipFormat::of_path(Path::new(out)).is_none() {
+            return Err("--clip: --render's file is a .webp or a .gif".into());
+        }
     }
     if (switches.crop.is_some() || switches.clip_size.is_some()) && switches.clip.is_none() {
         return Err("--crop and --clip-size shape a --clip".into());
@@ -33,7 +38,7 @@ fn render_spec(out: PathBuf, size: (u32, u32), switches: &Switches) -> RenderSpe
     let fps = switches.render_fps.unwrap_or(DEFAULT_FPS);
     let bitrate = switches
         .render_bitrate
-        .unwrap_or_else(|| Quality::High.bitrate(size.0, size.1, fps));
+        .unwrap_or_else(|| Quality::High.effective_bitrate(None, size.0, size.1, fps));
     let clip = switches.clip.map(|(from, until)| {
         let crop = switches.crop.unwrap_or(WHOLE_VIEW);
         let half =
@@ -48,12 +53,14 @@ fn render_spec(out: PathBuf, size: (u32, u32), switches: &Switches) -> RenderSpe
                     half(crop[3] - crop[1], size.1),
                 )
             }),
+            format: ClipFormat::of_path(&out).unwrap_or_default(),
         }
     });
     RenderSpec {
         out,
         fps,
         bitrate,
+        codec: switches.render_codec.unwrap_or(VideoCodec::H264),
         clip,
     }
 }
@@ -110,7 +117,11 @@ mod tests {
         let checked = |line: &[&str]| check_switches(&switches(line).unwrap());
         assert_eq!(
             checked(&["--clip=1,2"]).unwrap_err(),
-            "--clip makes --render's file a GIF: give --render too"
+            "--clip makes --render's file a WebP or a GIF: give --render too"
+        );
+        assert_eq!(
+            checked(&["--render=a.mp4", "--clip=1,2"]).unwrap_err(),
+            "--clip: --render's file is a .webp or a .gif"
         );
         for line in [
             &["--render=a.gif", "--crop=0,0,1,1"][..],
@@ -142,6 +153,8 @@ mod tests {
                 "--render-bitrate=fast",
                 "--render-bitrate: 100-1000000 kbps",
             ),
+            ("--render-codec=vp9", "--render-codec: h264, hevc or av1"),
+            ("--render-codec=H264", "--render-codec: h264, hevc or av1"),
             ("--clip=2,1", "--clip: 0 <= FROM < UNTIL"),
             ("--clip=-1,1", "--clip: 0 <= FROM < UNTIL"),
             ("--clip=1", "--clip FROM,UNTIL"),
@@ -171,6 +184,13 @@ mod tests {
             (s.render_fps, s.render_bitrate, s.clip),
             (Some(240), Some(100_000), Some((0.0, 0.5)))
         );
+        for codec in VideoCodec::ALL {
+            let given = format!("--render-codec={}", codec.id());
+            assert_eq!(
+                switches(&[given.as_str()]).unwrap().render_codec,
+                Some(codec)
+            );
+        }
     }
 
     #[test]
@@ -180,15 +200,21 @@ mod tests {
         assert_eq!(video.size, (1278, 720));
         assert_eq!(spec.out, PathBuf::from("out.mp4"));
         assert_eq!(spec.fps, 30);
-        assert_eq!(spec.bitrate, Quality::High.bitrate(1278, 720, 30));
+        assert_eq!(spec.bitrate, Quality::High.bitrate(1278, 720, 30).unwrap());
+        assert_eq!(spec.codec, VideoCodec::H264);
         assert!(spec.clip.is_none());
         assert!(video.offscreen && video.automated);
         let opts = &video.opts;
         assert!(opts.render && opts.no_save && opts.play);
         assert!(matches!(opts.audio, Some(OutputKind::Render)));
         assert!(opts.set.ends_with(&crate::render::page_layer()));
-        let given = launch(&["--render=out.mp4", "--render-bitrate=8000"]);
-        assert_eq!(given.render.unwrap().bitrate, 8_000_000);
+        let given = launch(&[
+            "--render=out.mp4",
+            "--render-bitrate=8000",
+            "--render-codec=av1",
+        ]);
+        let given = given.render.unwrap();
+        assert_eq!((given.bitrate, given.codec), (8_000_000, VideoCodec::Av1));
         let plain = launch(&[]);
         assert!(plain.render.is_none() && !plain.opts.render);
     }
@@ -209,12 +235,13 @@ mod tests {
                 until: 4.0,
                 crop: [0.25, 0.0, 0.75, 0.5],
                 size: (480, 270),
+                format: ClipFormat::Gif,
             }
         );
         let whole = clip(&["--render=c.gif", "--size=3x3", "--clip=0,1"]);
         assert_eq!((whole.crop, whole.size), (WHOLE_VIEW, (1, 1)));
-        let sized = clip(&["--render=c.gif", "--clip=0,1", "--clip-size=320x200"]);
-        assert_eq!(sized.size, (320, 200));
+        let sized = clip(&["--render=c.WEBP", "--clip=0,1", "--clip-size=320x200"]);
+        assert_eq!((sized.size, sized.format), ((320, 200), ClipFormat::Webp));
     }
 
     #[test]

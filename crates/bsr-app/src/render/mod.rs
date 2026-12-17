@@ -1,14 +1,13 @@
 //! Video renders. The Rendering tab's queue runs each one as a process of its own (`--render`): the app offscreen on a
 //! clock of its own, drawing frame after frame as fast as the GPU and the encoder go, never in real time. The song and
 //! the hit sounds are mixed on that clock by the app's own mixer, not recorded, and encoded beside the frames. A clip
-//! (`--clip`) is the same process making a GIF of part of the replay: a rectangle of the view, no sound.
+//! (`--clip`) is the same process making a WebP or a GIF of part of the replay: a rectangle of the view, no sound.
 
 mod crop;
 mod encode;
 mod file_name;
 mod nv12;
 mod options;
-mod pass;
 mod process;
 mod progress;
 pub(crate) mod queue;
@@ -23,7 +22,9 @@ pub(crate) use self::encode::Encoder;
 pub(crate) use self::file_name::default_folder;
 pub(crate) use self::nv12::Nv12Reader;
 pub(crate) use self::options::{
-    clip_size, size_of_height, Quality, CLIP_RATES, CLIP_SIZES, FRAME_RATES, HEIGHTS,
+    bitrate_text, clip_size, estimate_text, size_of_height, slider_kbps, slider_position,
+    ClipFormat, CodecSupport, Quality, VideoCodec, BITRATE_MAX_KBPS, BITRATE_MIN_KBPS, CLIP_RATES,
+    CLIP_SIZES, FRAME_RATES, HEIGHTS,
 };
 pub(crate) use self::progress::Progress;
 
@@ -33,10 +34,11 @@ pub(crate) struct RenderSpec {
     pub(crate) fps: u32,
     /// The video's mean bits per second.
     pub(crate) bitrate: u32,
+    pub(crate) codec: VideoCodec,
     pub(crate) clip: Option<ClipSpec>,
 }
 
-/// A GIF of part of the replay instead of the video.
+/// A WebP or a GIF of part of the replay instead of the video.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(crate) struct ClipSpec {
     /// Song times.
@@ -45,6 +47,8 @@ pub(crate) struct ClipSpec {
     /// Fractions of the view's width and height: x0, y0, x1, y1.
     pub(crate) crop: [f64; 4],
     pub(crate) size: (u32, u32),
+    /// The file's, as its extension says.
+    pub(crate) format: ClipFormat,
 }
 
 impl ClipSpec {

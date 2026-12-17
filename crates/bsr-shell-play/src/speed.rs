@@ -359,6 +359,25 @@ impl Speed {
         self.base * multiplier
     }
 
+    /// How long the song from `from` to `to` plays: each moment at its effective speed.
+    pub fn video_seconds(&self, from: f64, to: f64) -> f64 {
+        if !(to > from) {
+            return 0.0;
+        }
+        let mut seconds = to - from;
+        if self.slow_mo.on {
+            let ramp = self.slow_mo.begin.abs() / 3.0;
+            for window in &self.windows {
+                let (a, b) = (window[0].max(from), window[1].min(to));
+                if b > a {
+                    seconds +=
+                        slowed(a - window[0], b - window[0], ramp, self.slow_mo.slow) - (b - a);
+                }
+            }
+        }
+        seconds / self.base.max(0.01)
+    }
+
     pub fn update(&mut self, frame_time: f64, song_time: f64) -> SpeedUpdate {
         let effective = self.effective_speed(song_time);
         let set_speed = (self.last_effective != Some(effective)).then(|| {
@@ -373,6 +392,75 @@ impl Speed {
         SpeedUpdate {
             set_speed,
             effective: label,
+        }
+    }
+}
+
+/// The time a window's stretch from `u0` to `u1` (into it) plays for at base speed 1: the multiplier ramps from 1 to
+/// `slow` over `ramp`, then holds.
+fn slowed(u0: f64, u1: f64, ramp: f64, slow: f64) -> f64 {
+    let mut seconds = 0.0;
+    if u0 < ramp {
+        let (lo, hi) = (u0, u1.min(ramp));
+        let k = (slow - 1.0) / ramp;
+        seconds += if k.abs() < 1e-12 {
+            hi - lo
+        } else {
+            ((1.0 + k * hi).ln() - (1.0 + k * lo).ln()) / k
+        };
+    }
+    if u1 > ramp {
+        seconds += (u1 - u0.max(ramp)) / slow;
+    }
+    seconds
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn speed(base: f64, slow_mo: bool, windows: Vec<[f64; 2]>) -> Speed {
+        let mut speed = Speed::new(SlowMo {
+            on: slow_mo,
+            begin: -0.4,
+            end: 1.0,
+            on_miss: true,
+            on_bad_cut: true,
+            on_bomb: true,
+            slow: 0.2,
+        });
+        speed.base = base;
+        speed.windows = windows;
+        speed
+    }
+
+    fn integrated(speed: &Speed, from: f64, to: f64) -> f64 {
+        let steps = 400_000;
+        let h = (to - from) / steps as f64;
+        (0..steps)
+            .map(|i| h / speed.effective_speed(from + (i as f64 + 0.5) * h))
+            .sum()
+    }
+
+    #[test]
+    fn video_seconds_without_slow_windows() {
+        assert!(
+            (speed(1.5, false, vec![[10.0, 11.4]]).video_seconds(2.0, 92.0) - 60.0).abs() < 1e-9
+        );
+        assert!((speed(1.0, true, Vec::new()).video_seconds(0.0, 30.0) - 30.0).abs() < 1e-9);
+        assert_eq!(speed(1.0, false, Vec::new()).video_seconds(5.0, 5.0), 0.0);
+    }
+
+    #[test]
+    fn video_seconds_matches_the_effective_speed() {
+        let s = speed(1.2, true, vec![[10.0, 11.4], [20.0, 20.05], [39.9, 42.0]]);
+        for (from, to) in [(0.0, 40.0), (10.05, 20.02), (10.2, 10.3), (0.0, 50.0)] {
+            let (exact, sum) = (s.video_seconds(from, to), integrated(&s, from, to));
+            // the midpoint sum's error at a window's end, where the speed jumps
+            assert!(
+                (exact - sum).abs() < 5e-4,
+                "{from}..{to}: {exact} against {sum}"
+            );
         }
     }
 }

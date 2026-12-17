@@ -331,7 +331,15 @@ impl Ui {
         if view.clip.available {
             let open = self.clip.is_some();
             if self
-                .right_button(ui, row, rx, Icon::Scissors, "clip", open, "Clip a GIF")
+                .right_button(
+                    ui,
+                    row,
+                    rx,
+                    Icon::Scissors,
+                    "clip",
+                    open,
+                    "Clip a WebP or GIF",
+                )
                 .1
             {
                 self.toggle_clip(view, actions);

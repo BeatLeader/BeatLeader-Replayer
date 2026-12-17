@@ -192,7 +192,7 @@
           class:active={ui.clip.open}
           type="button"
           hidden={!ui.clip.available}
-          title="Clip: a GIF of part of the replay"
+          title="Clip: a WebP or GIF of part of the replay"
           onclick={stopped(() => ui.clip?.toggle())}
         >
           <Icon name="scissors" />

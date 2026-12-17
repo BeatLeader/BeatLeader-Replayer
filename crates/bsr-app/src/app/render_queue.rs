@@ -1,5 +1,5 @@
 //! The Rendering tab: videos of replays, rendered one at a time by a process of the app's own (`--render`) while the
-//! queue runs, with the video's shape and folder kept in state.json.
+//! queue runs, with the video's shape, codec, bitrate and folder kept in state.json.
 
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
@@ -9,13 +9,20 @@ use serde_json::json;
 
 use super::render::FOLDER_KEY;
 use super::App;
+use crate::background::Task;
 use crate::render::queue::{JobSpec, Outcome, RenderQueue, Status};
-use crate::render::{size_of_height, Quality, FRAME_RATES, HEIGHTS};
+use crate::render::{
+    size_of_height, CodecSupport, Quality, VideoCodec, BITRATE_MAX_KBPS, BITRATE_MIN_KBPS,
+    FRAME_RATES, HEIGHTS,
+};
 use crate::ui::Icon;
 
 const HEIGHT_KEY: &str = "bsr.render.height";
 const FPS_KEY: &str = "bsr.render.fps";
 const QUALITY_KEY: &str = "bsr.render.quality";
+const CODEC_KEY: &str = "bsr.render.codec";
+/// Custom's, in kbps.
+const BITRATE_KEY: &str = "bsr.render.bitrate";
 const DEFAULT_HEIGHT: u32 = 1080;
 const DEFAULT_FPS: u32 = 60;
 
@@ -31,6 +38,11 @@ pub(crate) enum RenderAction {
     Height(u32),
     Fps(u32),
     Quality(Quality),
+    /// The Bitrate slider's kbps: the quality turns Custom.
+    Bitrate(u32),
+    Codec(VideoCodec),
+    /// The codecs this system encodes, found once.
+    ProbeCodecs,
     PickFolder,
     OpenFolder,
     OpenVideo(u64),
@@ -54,6 +66,13 @@ pub(crate) struct RenderView {
     pub(crate) height: u32,
     pub(crate) fps: u32,
     pub(crate) quality: Quality,
+    pub(crate) codec: VideoCodec,
+    /// None until found.
+    pub(crate) codecs: Option<Vec<CodecSupport>>,
+    /// The video's bits per second.
+    pub(crate) bitrate: u32,
+    /// The open replay's length as a video.
+    pub(crate) seconds: Option<f64>,
 }
 
 impl Default for RenderView {
@@ -66,6 +85,10 @@ impl Default for RenderView {
             height: DEFAULT_HEIGHT,
             fps: DEFAULT_FPS,
             quality: Quality::High,
+            codec: VideoCodec::H264,
+            codecs: None,
+            bitrate: Quality::High.effective_bitrate(None, 1920, 1080, DEFAULT_FPS),
+            seconds: None,
         }
     }
 }
@@ -76,6 +99,8 @@ pub(super) struct RenderQueueState {
     /// Pause holds the queue: jobs added later wait for Start.
     held: bool,
     picking: Option<Receiver<Option<PathBuf>>>,
+    codecs: Option<Vec<CodecSupport>>,
+    probing: Option<Task<Vec<CodecSupport>>>,
 }
 
 impl App {
@@ -86,6 +111,51 @@ impl App {
             .unwrap_or(Quality::High)
     }
 
+    /// The custom bitrate in kbps, if one was set.
+    fn render_custom_kbps(&self) -> Option<u32> {
+        match self.store.get(BITRATE_KEY) {
+            Some(Json::Num(kbps)) if kbps.is_finite() => {
+                Some((*kbps as u32).clamp(BITRATE_MIN_KBPS, BITRATE_MAX_KBPS))
+            }
+            _ => None,
+        }
+    }
+
+    /// Width, height and frame rate.
+    fn render_shape(&self) -> (u32, u32, u32) {
+        let height = self.stored_choice(HEIGHT_KEY, &HEIGHTS, DEFAULT_HEIGHT);
+        let (width, height) = size_of_height(height);
+        (
+            width,
+            height,
+            self.stored_choice(FPS_KEY, &FRAME_RATES, DEFAULT_FPS),
+        )
+    }
+
+    fn render_bitrate(&self) -> u32 {
+        let (width, height, fps) = self.render_shape();
+        self.render_quality()
+            .effective_bitrate(self.render_custom_kbps(), width, height, fps)
+    }
+
+    /// The chosen codec; H.264 where it does not encode.
+    fn render_codec(&self) -> VideoCodec {
+        let chosen = self
+            .store
+            .text(CODEC_KEY)
+            .and_then(|c| VideoCodec::of_id(&c))
+            .unwrap_or(VideoCodec::H264);
+        match &self.render_queue.codecs {
+            Some(codecs) if !codecs.iter().any(|c| c.codec == chosen) => VideoCodec::H264,
+            _ => chosen,
+        }
+    }
+
+    fn set_custom_kbps(&mut self, kbps: u32) {
+        let kbps = kbps.clamp(BITRATE_MIN_KBPS, BITRATE_MAX_KBPS);
+        self.store.set(BITRATE_KEY, Json::Num(kbps as f64));
+    }
+
     fn render_add(&mut self) {
         let source = match self.render_source() {
             Ok(source) => source,
@@ -94,16 +164,15 @@ impl App {
                 return;
             }
         };
-        let height = self.stored_choice(HEIGHT_KEY, &HEIGHTS, DEFAULT_HEIGHT);
-        let fps = self.stored_choice(FPS_KEY, &FRAME_RATES, DEFAULT_FPS);
-        let size = size_of_height(height);
+        let (width, height, fps) = self.render_shape();
         let spec = JobSpec {
             title: self.render_title(),
             source,
             folder: self.render_folder(),
-            size,
+            size: (width, height),
             fps,
-            bitrate: self.render_quality().bitrate(size.0, size.1, fps),
+            bitrate: self.render_bitrate(),
+            codec: self.render_codec(),
             clip: None,
             inherited: self.render_inherited(),
         };
@@ -144,7 +213,24 @@ impl App {
             RenderAction::Fps(fps) if FRAME_RATES.contains(&fps) => {
                 self.store.set(FPS_KEY, Json::Num(fps as f64))
             }
-            RenderAction::Quality(quality) => self.store.set(QUALITY_KEY, Json::str(quality.id())),
+            RenderAction::Quality(quality) => {
+                if quality == Quality::Custom && self.render_custom_kbps().is_none() {
+                    let kbps = (self.render_bitrate() as f64 / 1000.0).round() as u32;
+                    self.set_custom_kbps(kbps);
+                }
+                self.store.set(QUALITY_KEY, Json::str(quality.id()))
+            }
+            RenderAction::Bitrate(kbps) => {
+                self.set_custom_kbps(kbps);
+                self.store.set(QUALITY_KEY, Json::str(Quality::Custom.id()))
+            }
+            RenderAction::Codec(codec) => self.store.set(CODEC_KEY, Json::str(codec.id())),
+            RenderAction::ProbeCodecs => {
+                let state = &mut self.render_queue;
+                if state.codecs.is_none() && state.probing.is_none() {
+                    state.probing = Some(Task::spawn(crate::platform::probe_video_codecs));
+                }
+            }
             RenderAction::PickFolder => {
                 if self.render_queue.picking.is_none() {
                     self.render_queue.picking = Some(crate::platform::pick_folder(
@@ -173,8 +259,18 @@ impl App {
         }
     }
 
-    /// Once per frame: the chosen folder, the render process's news, the next job.
+    /// Once per frame: the codecs found, the chosen folder, the render process's news, the next job.
     pub(super) fn render_queue_tick(&mut self) {
+        if let Some(found) = self.render_queue.probing.as_mut().and_then(Task::poll) {
+            self.render_queue.probing = None;
+            let codecs = found.unwrap_or_default();
+            let listed: Vec<_> = codecs
+                .iter()
+                .map(|c| json!({"codec": c.codec.id(), "hardware": c.hardware}))
+                .collect();
+            self.event("renderCodecs", json!({ "codecs": listed }));
+            self.render_queue.codecs = Some(codecs);
+        }
         if let Some(picking) = &self.render_queue.picking {
             match picking.try_recv() {
                 Ok(folder) => {
@@ -237,6 +333,17 @@ impl App {
             height: self.stored_choice(HEIGHT_KEY, &HEIGHTS, DEFAULT_HEIGHT),
             fps: self.stored_choice(FPS_KEY, &FRAME_RATES, DEFAULT_FPS),
             quality: self.render_quality(),
+            codec: self.render_codec(),
+            codecs: self.render_queue.codecs.clone(),
+            bitrate: self.render_bitrate(),
+            seconds: self.render_seconds(),
         }
+    }
+
+    /// The open replay's length as a video.
+    fn render_seconds(&self) -> Option<f64> {
+        self.load.as_ref().filter(|l| l.live.is_none())?;
+        let (start, end) = self.render_span();
+        Some(self.video_seconds(start, end)).filter(|s| *s > 0.0)
     }
 }

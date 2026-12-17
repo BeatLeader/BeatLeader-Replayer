@@ -1,10 +1,10 @@
-//! The tool's bar at the top: the range, the GIF's size and rate and Make; the GIF on its way; the GIF saved.
+//! The tool's bar at the top: the range, the clip's size, rate and format and Make; the clip on its way; the clip saved.
 
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense};
 
 use super::{aspect, ClipEdit, FULL};
 use crate::app::clip::{ClipAction, ClipStatus, ClipView};
-use crate::render::{CLIP_RATES, CLIP_SIZES};
+use crate::render::{ClipFormat, CLIP_RATES, CLIP_SIZES};
 use crate::ui::icons::Icon;
 use crate::ui::style::{self, font, rgba, Weight};
 use crate::ui::widgets::{self, ellipsize, glass, hint, pill, segmented, text_width};
@@ -74,7 +74,18 @@ impl Ui {
         let clip = &view.clip;
         let sizes: Vec<String> = CLIP_SIZES.iter().map(|s| format!("{s} px")).collect();
         let rates: Vec<String> = CLIP_RATES.iter().map(|f| format!("{f} fps")).collect();
-        let choices_w = segments_width(ui, &sizes) + GAP + segments_width(ui, &rates);
+        let formats: Vec<String> = ClipFormat::ALL
+            .iter()
+            .map(|f| f.label().to_owned())
+            .collect();
+        let make = format!("Make {}", clip.format.label());
+        let choices_w = (segments_width(ui, &sizes) + GAP + segments_width(ui, &rates)).max(
+            segments_width(ui, &formats)
+                + GAP
+                + button_width(ui, "Whole view")
+                + GAP
+                + button_width(ui, &make),
+        );
         let inner = match &clip.status {
             ClipStatus::Done { .. } => 380.0f32,
             ClipStatus::Loading | ClipStatus::Rendering(_) => 320.0,
@@ -123,16 +134,19 @@ impl Ui {
                 };
                 match &clip.status {
                     ClipStatus::Done { file, bytes, size } => {
-                        self.clip_saved(ui, inside, file, *bytes, *size, actions)
+                        let line = format!("{} · {}×{}", megabytes(*bytes), size.0, size.1);
+                        self.clip_saved(ui, inside, clip.format.label(), file, &line, actions)
                     }
                     ClipStatus::Loading | ClipStatus::Rendering(_) => {
-                        clip_making(ui, inside, &clip.status, actions);
+                        clip_making(ui, inside, &clip.status, clip.format.label(), actions);
                         false
                     }
                     ClipStatus::Idle | ClipStatus::Failed(_) => {
                         let choices = Choices {
                             sizes: &sizes,
                             rates: &rates,
+                            formats: &formats,
+                            make: &make,
                             error,
                             aspect: aspect(screen),
                         };
@@ -162,14 +176,14 @@ impl Ui {
         resp.clicked()
     }
 
-    /// "GIF saved", its size and name, Open GIF, Show folder and Change; true when the tool closes.
+    /// "WebP saved", its length, size and name, Open WebP, Show folder and Change; true when the tool closes.
     fn clip_saved(
         &mut self,
         ui: &egui::Ui,
         inside: Inside,
+        label: &str,
         file: &str,
-        bytes: u64,
-        size: (u32, u32),
+        line: &str,
         actions: &mut Vec<Action>,
     ) -> bool {
         let Inside {
@@ -180,15 +194,15 @@ impl Ui {
         } = inside;
         let painter = ui.painter();
         let small = font(12.0, Weight::Regular);
-        let line = format!("{} · {}×{}", megabytes(bytes), size.0, size.1);
+        let saved = format!("{label} saved");
         painter.text(
             pos2(x, y + ROW_H / 2.0),
             Align2::LEFT_CENTER,
-            "GIF saved",
+            &saved,
             font(13.0, Weight::Bold),
             style::TEXT,
         );
-        let lx = x + text_width(ui, "GIF saved", &font(13.0, Weight::Bold)) + GAP;
+        let lx = x + text_width(ui, &saved, &font(13.0, Weight::Bold)) + GAP;
         painter.text(
             pos2(lx, y + ROW_H / 2.0),
             Align2::LEFT_CENTER,
@@ -207,8 +221,9 @@ impl Ui {
         );
         y += 18.0 + GAP;
         let mut bx = x;
+        let open = format!("Open {label}");
         for (label, accent, name, action) in [
-            ("Open GIF", true, "open", ClipAction::OpenGif),
+            (open.as_str(), true, "open", ClipAction::OpenFile),
             ("Show folder", false, "folder", ClipAction::OpenFolder),
             ("Change", false, "again", ClipAction::Again),
         ] {
@@ -222,8 +237,14 @@ impl Ui {
     }
 }
 
-/// "Loading the replay…" or "Making the GIF… 42%" with Cancel, and the bar of the frames made.
-fn clip_making(ui: &egui::Ui, inside: Inside, status: &ClipStatus, actions: &mut Vec<Action>) {
+/// "Loading the replay…" or "Making the WebP… 42%" with Cancel, and the bar of the frames made.
+fn clip_making(
+    ui: &egui::Ui,
+    inside: Inside,
+    status: &ClipStatus,
+    label: &str,
+    actions: &mut Vec<Action>,
+) {
     let Inside {
         x,
         right,
@@ -233,7 +254,7 @@ fn clip_making(ui: &egui::Ui, inside: Inside, status: &ClipStatus, actions: &mut
     let painter = ui.painter();
     let (text, part) = match status {
         ClipStatus::Rendering(part) => (
-            format!("Making the GIF… {:.0}%", (part * 100.0).floor()),
+            format!("Making the {label}… {:.0}%", (part * 100.0).floor()),
             *part as f32,
         ),
         _ => ("Loading the replay…".to_owned(), 0.0),
@@ -260,17 +281,19 @@ fn clip_making(ui: &egui::Ui, inside: Inside, status: &ClipStatus, actions: &mut
     widgets::probe(ui, || "clip:progress".to_owned(), bar, None);
 }
 
-/// The size and rate labels, the failed GIF's error if any, and the view's width / height.
+/// The size, rate and format labels, Make's, the failed clip's error if any, and the view's width / height.
 struct Choices<'a> {
     sizes: &'a [String],
     rates: &'a [String],
+    formats: &'a [String],
+    make: &'a str,
     error: Option<&'a str>,
     aspect: f64,
 }
 
 impl Ui {
-    /// The range, the GIF's size and rate, Whole view and Make GIF, then the error and the hint; true when the tool
-    /// closes.
+    /// The range, the clip's size and rate, its format, Whole view and Make, then the error and the hint; true when the
+    /// tool closes.
     fn clip_choices(
         &mut self,
         ui: &egui::Ui,
@@ -348,7 +371,24 @@ impl Ui {
             actions.push(Action::Clip(ClipAction::Fps(CLIP_RATES[k])));
         }
         y += ROW_H + GAP;
-        let mut bx = x;
+        let labels: Vec<&str> = choices.formats.iter().map(String::as_str).collect();
+        let chosen = ClipFormat::ALL
+            .iter()
+            .position(|f| *f == clip.format)
+            .unwrap_or(0);
+        let (seg, clicked) = segmented(
+            ui,
+            pos2(x, y),
+            Id::unique("clip-format"),
+            &labels,
+            chosen,
+            false,
+            12.0,
+        );
+        if let Some(k) = clicked {
+            actions.push(Action::Clip(ClipAction::Format(ClipFormat::ALL[k])));
+        }
+        let mut bx = seg.right() + GAP;
         if edit.rect != FULL {
             let (bw, clicked) = button(ui, bx, y, "Whole view", false, "whole");
             if clicked {
@@ -356,7 +396,7 @@ impl Ui {
             }
             bx += bw + GAP;
         }
-        if button(ui, bx, y, "Make GIF", true, "make").1 {
+        if button(ui, bx, y, choices.make, true, "make").1 {
             actions.push(Action::Clip(ClipAction::Make {
                 from: edit.from,
                 until: edit.until,

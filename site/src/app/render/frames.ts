@@ -21,6 +21,7 @@ async function drawFrame(
   playing = true,
 ) {
   const { player, cameras, hitScores, huds } = page;
+  player.set_frame_clock(now);
   cameras.update(dt);
   await page.cinema.renderFrame(time, now, page.song.speed, playing);
   const scene = settings.get("interpolateFrames")
@@ -107,6 +108,7 @@ export class HeldPage {
 
   restore() {
     try {
+      page.player.set_frame_clock(undefined);
       page.rendering = false;
       page.cinema.endRender();
       canvas.style.objectFit = this.#fit;

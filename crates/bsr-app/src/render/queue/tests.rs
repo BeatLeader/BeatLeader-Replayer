@@ -33,6 +33,7 @@ fn spec(folder: &Path, title: &str, clip: Option<ClipSpec>) -> JobSpec {
         size: (1920, 1080),
         fps: 60,
         bitrate: 14_929_920,
+        codec: VideoCodec::Hevc,
         clip,
         inherited: vec!["--settings=s.json".to_owned()],
     }
@@ -51,6 +52,7 @@ fn jobs_carry_the_render_arguments() {
             "--size=1920x1080".to_owned(),
             "--render-fps=60".to_owned(),
             "--render-bitrate=14929".to_owned(),
+            "--render-codec=hevc".to_owned(),
             "--new-instance".to_owned(),
             "--settings=s.json".to_owned(),
             "https://replay.beatleader.com/?scoreId=1".to_owned(),
@@ -64,8 +66,15 @@ fn jobs_carry_the_render_arguments() {
         until: 64.25,
         crop: [0.25, 0.0, 0.75, 1.0],
         size: (480, 540),
+        format: crate::render::ClipFormat::Webp,
     };
-    let (_, gif) = queue.add(spec(&folder, "Song 1m01s", Some(clip)));
+    let (_, webp) = queue.add(spec(&folder, "Song 1m01s", Some(clip)));
+    assert_eq!(webp, folder.join("Song 1m01s.webp"));
+    let gif = ClipSpec {
+        format: crate::render::ClipFormat::Gif,
+        ..clip
+    };
+    let (_, gif) = queue.add(spec(&folder, "Song 1m01s", Some(gif)));
     assert_eq!(gif, folder.join("Song 1m01s.gif"));
     assert_eq!(
         queue.jobs[2].arguments[3..6],

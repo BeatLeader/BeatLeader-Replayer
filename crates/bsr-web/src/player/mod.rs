@@ -8,6 +8,7 @@ mod map;
 mod options;
 mod replay;
 mod session;
+mod video_frames;
 mod vivify;
 
 use wasm_bindgen::prelude::*;
@@ -15,6 +16,7 @@ use web_sys::HtmlCanvasElement;
 
 use crate::browser::player_hooks;
 use crate::canvas::{create_canvas, CanvasHost, GpuFrames};
+use video_frames::VideoFrames;
 
 #[wasm_bindgen]
 pub struct Player {
@@ -23,6 +25,7 @@ pub struct Player {
     pub(crate) config: wgpu::SurfaceConfiguration,
     pub(crate) pump_device: Option<JsValue>,
     pub(crate) gpu_frames: Option<GpuFrames>,
+    pub(crate) video_frames: Option<VideoFrames>,
 }
 
 #[wasm_bindgen]
@@ -47,6 +50,7 @@ impl Player {
             config,
             pump_device,
             gpu_frames,
+            video_frames: None,
         })
     }
 
