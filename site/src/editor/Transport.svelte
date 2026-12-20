@@ -57,7 +57,10 @@
     return Number.isFinite(n) ? n : null;
   }
   const beat = $derived(s.beat);
-  const optimalFraction = $derived(formatOptimalFraction(beat));
+  let shownFraction = $state("1/1");
+  $effect(() => {
+    if (!s.playing) shownFraction = formatOptimalFraction(s.beat);
+  });
   const chromeUi = $derived(s.preview.api.chromeUi?.() ?? null);
   const v = $derived(view3dOf(s));
   let cameraMenuOpen = $state(false);
@@ -198,7 +201,7 @@
         class="beatPrecision"
         title="Optimal fraction since the last whole beat (selectable)"
       >
-        ({optimalFraction})
+        ({shownFraction})
       </span>
     </span>
     · {s.bpmAt(beat).toFixed(2)} BPM
