@@ -88,7 +88,7 @@ export class View3D {
   gizmoMode: GizmoMode = $state("translate");
   gizmoSpace: GizmoSpace = $state("world");
   laneMode: LaneMode = $state("animated");
-  trackScale = $state(2);
+  trackScale = $state(4);
   trackRealistic = $state(false);
   wireframeWalls = $state(false);
   transparentPassedNotes = $state(false);
