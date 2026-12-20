@@ -240,8 +240,8 @@ impl Player {
             1.0
         };
         // ObstacleMaterialSetter: the wall cores' ObstacleCoreHD (displacement) only with the
-        // screen displacement effects (always disabled in the map editor).
-        objects.screen_displacement = screen_displacement && !self.editor.active;
+        // screen displacement effects
+        objects.screen_displacement = screen_displacement;
         self.hidden_groups.spawn_effect = hide_spawn_effect;
         self.hidden_groups.shockwaves = !(shockwaves && screen_displacement);
         self.apply_hidden();
@@ -266,7 +266,7 @@ impl Player {
         if self.hidden_groups.spawn_effect {
             objects.hide_group("beateffect");
         }
-        if self.hidden_groups.shockwaves || self.editor.active {
+        if self.hidden_groups.shockwaves {
             objects.hide_group("shockwave");
         }
         if self.preview.is_some() {

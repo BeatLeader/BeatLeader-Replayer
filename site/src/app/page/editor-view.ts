@@ -269,7 +269,6 @@ export function editorView(): EditorView {
     folder,
     begin() {
       ticking ??= setInterval(tick, 50);
-      page.player?.set_editor_active(true);
       notesBefore = noteChoice();
       return notesBefore;
     },
@@ -313,7 +312,6 @@ export function editorView(): EditorView {
       marked = null;
       const player = page.player;
       player.set_editor_playing(false);
-      player.set_editor_active(false);
       player.set_editor_marks(marks);
       player.set_editor_camera(new Float32Array(0));
       player.set_editor_track(new Float32Array(0));

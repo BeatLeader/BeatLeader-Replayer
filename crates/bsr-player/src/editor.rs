@@ -30,8 +30,6 @@ pub(crate) enum EditorGhost {
 
 #[derive(Default)]
 pub(crate) struct EditorView {
-    /// True while the map editor is open (both 3D edit and quick preview).
-    pub(crate) active: bool,
     /// True while the song is actively playing in the editor.
     pub(crate) playing: bool,
     /// Position, rotation, vertical fov (degrees).
@@ -132,16 +130,6 @@ pub(crate) fn ray_box(
 }
 
 impl Player {
-    /// Marks the map editor session active or inactive (disables distortion effects across edit & quick preview).
-    pub fn set_editor_active(&mut self, active: bool) {
-        if self.editor.active == active {
-            return;
-        }
-        self.editor.active = active;
-        self.renderer.objects.screen_displacement = !active && self.quality.screen_displacement;
-        self.apply_hidden();
-    }
-
     /// Updates whether the editor is actively playing (gates the note-pass grid pulse).
     pub fn set_editor_playing(&mut self, playing: bool) {
         self.editor.playing = playing;

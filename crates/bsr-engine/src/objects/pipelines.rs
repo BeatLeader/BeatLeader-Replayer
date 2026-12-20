@@ -695,6 +695,10 @@ impl ObjectRenderer {
         };
     }
 
+    pub fn wireframe_walls(&self) -> bool {
+        self.wireframe_wall.is_some()
+    }
+
     /// For async priming to capture their descriptors.
     pub fn prime_classic(&mut self, device: &wgpu::Device) {
         let _ = self.pipeline_source.classic_pipelines(device);

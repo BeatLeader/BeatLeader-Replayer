@@ -246,6 +246,10 @@ impl Renderer {
             if mirror {
                 self.overlay.encode_mirror(pass);
             } else {
+                if !self.objects.wireframe_walls() {
+                    self.song_view.encode(pass);
+                    self.overlay.encode_song(pass);
+                }
                 self.overlay.encode(pass);
                 self.overlay.encode_editor_draw(pass);
                 if !self.frame_groups.is_empty() {

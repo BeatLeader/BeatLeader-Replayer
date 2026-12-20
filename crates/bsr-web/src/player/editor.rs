@@ -5,11 +5,6 @@ use super::Player;
 /// The map editor's 3D view.
 #[wasm_bindgen]
 impl Player {
-    /// Marks the map editor session active or inactive (disables distortion effects in edit & quick preview).
-    pub fn set_editor_active(&mut self, active: bool) {
-        self.core.set_editor_active(active)
-    }
-
     /// Updates whether the editor is actively playing (gates the note-pass grid pulse).
     pub fn set_editor_playing(&mut self, playing: bool) {
         self.core.set_editor_playing(playing)
