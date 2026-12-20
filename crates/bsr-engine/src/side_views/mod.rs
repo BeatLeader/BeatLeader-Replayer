@@ -111,6 +111,8 @@ pub struct SideViews {
     pub far_override: [Option<f32>; VIEW_COUNT],
     /// Optional per-view [near_dist, far_dist] distance fade range for notes in ortho view.
     pub fade_range: [Option<[f32; 2]>; VIEW_COUNT],
+    /// Hide note spawn glow effects (BeatEffect sprite + tube light) in this side view.
+    pub hide_spawn_glow: [bool; VIEW_COUNT],
     /// Per-view width fraction of the viewport (default 0.25 = 1/4 width).
     pub size_scale: [f32; VIEW_COUNT],
     targets: [Option<ViewTargets>; VIEW_COUNT],
@@ -127,6 +129,7 @@ impl Default for SideViews {
             near_override: [None; VIEW_COUNT],
             far_override: [None; VIEW_COUNT],
             fade_range: [None; VIEW_COUNT],
+            hide_spawn_glow: [false; VIEW_COUNT],
             size_scale: [0.25; VIEW_COUNT],
             targets: [None, None, None],
             composite: None,

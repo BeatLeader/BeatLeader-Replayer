@@ -222,6 +222,7 @@ impl Player {
             self.renderer.side_views.near_override[0] = None;
             self.renderer.side_views.far_override[0] = None;
             self.renderer.side_views.fade_range[0] = None;
+            self.renderer.side_views.hide_spawn_glow[0] = false;
             return;
         }
         use bsr_engine::overlay::TriVertex;
@@ -398,6 +399,7 @@ impl Player {
         );
         let near_dist = (cut_z + 3.74).max(0.01);
         self.renderer.side_views.near_override[0] = Some(near_dist);
+        self.renderer.side_views.hide_spawn_glow[0] = self.editor.track.is_none();
         if grid.half_jump_duration > 0.0 {
             let njd_dz = if let Some(track) = self.editor.track {
                 let njd_beat = session

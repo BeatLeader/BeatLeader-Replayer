@@ -18,6 +18,10 @@ fn vs_main(v: MeshIn, @builtin(instance_index) ii: u32) -> VsOut {
     var o: VsOut;
     o.inst = ii;
     o.uv = v.uv;
+    if frame.ortho.w > 0.5 && frame.soft.z > 0.5 {
+        o.clip = HIDDEN;
+        return o;
+    }
     let wp = inst.model * vec4(v.position, 1.0);
     o.clip = frame.view_proj * wp;
     return o;
