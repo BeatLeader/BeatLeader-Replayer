@@ -52,6 +52,7 @@ impl Player {
     ) {
         let view = ViewOptions {
             no_jumps,
+            no_note_look: self.song_view.editor.is_some(),
             modifier_visuals,
             smoothing: if smoothing_ms > 0.0 {
                 smoothing_ms / 1000.0
@@ -265,7 +266,7 @@ impl Player {
         if self.hidden_groups.spawn_effect {
             objects.hide_group("beateffect");
         }
-        if self.hidden_groups.shockwaves {
+        if self.hidden_groups.shockwaves || self.editor.camera.is_some() {
             objects.hide_group("shockwave");
         }
         if self.preview.is_some() {

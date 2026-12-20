@@ -190,7 +190,7 @@ pub(super) fn ne_pose<V: TrackView>(
                     st((d(num2) - 0.125) * d(PI_F) * 2.0).sin(),
                 )
             };
-            if sp.rotate_towards_player {
+            if sp.rotate_towards_player && !level.view.options.no_note_look {
                 let mut world_rot = world.inverse();
                 if let Some(pr) = parent_rot {
                     world_rot *= pr.inverse();
@@ -333,8 +333,13 @@ pub(crate) fn evaluate_noodle_note<V: TrackView>(
     view: &V,
     out: &mut NoteState,
 ) -> bool {
-    song_time < level.notes[index as usize].cut_at
-        && evaluate_uncut_noodle_note(level, index, song_time, look, view, out)
+    let cut_at = level.notes[index as usize].cut_at;
+    let uncut = if level.view.options.no_note_look {
+        song_time <= cut_at + 1e-4
+    } else {
+        song_time < cut_at
+    };
+    uncut && evaluate_uncut_noodle_note(level, index, song_time, look, view, out)
 }
 
 pub(crate) fn evaluate_uncut_noodle_note<V: TrackView>(
@@ -351,7 +356,7 @@ pub(crate) fn evaluate_uncut_noodle_note<V: TrackView>(
     };
     let heck = view.heck();
     let head = world_head(level, view, level.replay.head_position(song_time));
-    let looks = n.spawn.rotate_towards_player && !o.disable_look;
+    let looks = n.spawn.rotate_towards_player && !o.disable_look && !level.view.options.no_note_look;
     if looks {
         look.advance_noodle(level, n, o, heck, view.providers(), song_time);
     }

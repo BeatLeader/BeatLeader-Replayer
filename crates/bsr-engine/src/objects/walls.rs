@@ -143,7 +143,7 @@ impl ObjectRenderer {
         let wall_bits =
             hidden_kinds & (hidden::WALLS | hidden::DECOR_WALLS | hidden::INTERACTABLE_WALLS);
         let wall_hidden = |o: &bsr_game::ObstacleState| {
-            if wall_bits == 0 {
+            if o.obstacle == u32::MAX || wall_bits == 0 {
                 return false;
             }
             let i = o.obstacle as usize;
@@ -156,7 +156,11 @@ impl ObjectRenderer {
                     })
                     != 0
         };
-        for o in frame.obstacles.iter().filter(|o| !wall_hidden(o)) {
+        for o in frame
+            .obstacles
+            .iter()
+            .filter(|o| o.obstacle != u32::MAX && !wall_hidden(o))
+        {
             if self
                 .only_walls
                 .is_some_and(|(a, b)| o.obstacle < a || o.obstacle > b)
@@ -216,7 +220,7 @@ impl ObjectRenderer {
                         core_dims[0],
                         core_dims[1],
                         core_dims[2],
-                        if drawable { 1.0 } else { 0.0 },
+                        (if drawable { 1.0 } else { 0.0 }) + (if o.selected { 2.0 } else { 0.0 }),
                     ],
                     tint,
                     add,
@@ -242,6 +246,40 @@ impl ObjectRenderer {
         let walls = start..self.instances.len() as u32;
         self.wall_range = walls.clone();
         stats.obstacles = walls.len();
+        if let Some(o) = frame.obstacles.iter().find(|o| o.obstacle == u32::MAX) {
+            let g_start = self.instances.len() as u32;
+            let (frame_color, tint, add) = o
+                .chroma_color
+                .map_or(scheme_wall, |c| wall_colors(c.to_array()));
+            let frame_dims = [o.width * INIT_WIDTH_MUL, o.height, o.length];
+            let core_dims = [o.render_width, o.height, o.length];
+            let drawable = frame_dims.iter().all(|&d| d != 0.0);
+            self.instances.push(Instance {
+                model: o.world.to_cols_array_2d(),
+                p: [
+                    frame_color,
+                    [frame_dims[0], frame_dims[1], frame_dims[2], 0.0],
+                    [
+                        core_dims[0],
+                        core_dims[1],
+                        core_dims[2],
+                        (if drawable { 1.0 } else { 0.0 }) + (if o.selected { 2.0 } else { 0.0 }),
+                    ],
+                    tint,
+                    add,
+                    [0.0; 4],
+                    [0.0; 4],
+                    [
+                        frame_dims[0] + FAKE_GLOW_OFFSET,
+                        frame_dims[1] + FAKE_GLOW_OFFSET,
+                        frame_dims[2] + FAKE_GLOW_OFFSET,
+                        FAKE_GLOW_EDGE,
+                    ],
+                    [0.0; 4],
+                ],
+            });
+            self.ghost_wall_range = g_start..self.instances.len() as u32;
+        }
         // a custom wall's InitWall: the DepthWrite renderer off, the parts it replaces or disables
         // without their mesh
         let custom = custom_walls.and_then(|s| s.custom_walls.as_ref());

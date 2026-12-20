@@ -2,7 +2,7 @@
   --red: #e0384a;
   --blue: #2f7cf6;
   --hint: #f2c14e;
-  --select: #ffe066;
+  --select: #3aa0ff;
   --key: #ffd166;
   /* the timeline canvas reads these (timeline/colors.ts) */
   --tl-grid-bar: rgba(255, 255, 255, 0.2);
@@ -150,7 +150,7 @@ html.scrubbing * {
 }
 
 :where(#editorRoot) .switch:has(> input.mixed) .slider,
-:where(#editorRoot) .mixed {
+:where(#editorRoot) .mixed:not(.popover) {
   outline: 1px dashed var(--hint);
   outline-offset: 1px;
 }
@@ -304,9 +304,28 @@ html.scrubbing * {
   font-weight: 600;
 }
 
-:where(#editorRoot) .transport .clock .settingField {
+:where(#editorRoot) .transport .clock .beatReadout {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  width: 130px;
   flex: none;
-  width: 76px;
+  font-variant-numeric: tabular-nums;
+}
+
+:where(#editorRoot) .transport .clock .beatInput {
+  flex: none;
+  width: 68px;
+}
+
+:where(#editorRoot) .transport .clock .beatPrecision {
+  flex: none;
+  width: 58px;
+  user-select: text;
+  -webkit-user-select: text;
+  cursor: text;
+  color: var(--text);
+  white-space: nowrap;
 }
 
 :where(#editorRoot) .transport label {
@@ -317,6 +336,136 @@ html.scrubbing * {
 
 :where(#editorRoot) .transport .settingRange {
   width: 110px;
+}
+
+:where(#editorRoot) .transport .popover {
+  z-index: 20;
+  bottom: calc(100% + 10px);
+}
+
+:where(#editorRoot) .transport .popover .settingRange {
+  width: auto;
+}
+
+:where(#editorRoot) .transport .cameraPopover {
+  width: 240px;
+}
+
+:where(#editorRoot) .transport .cameraAdvToggle {
+  margin-left: auto;
+  padding: 2px 8px;
+  font-size: 11px;
+}
+
+:where(#editorRoot) .transport .cameraPresets {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+
+:where(#editorRoot) .transport .cameraPresets .settingButton {
+  justify-content: center;
+}
+
+:where(#editorRoot) .transport .cameraAdvancedGrid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 6px 8px;
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--glass-border);
+}
+
+:where(#editorRoot) .transport .cameraAdvancedGrid label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+}
+
+:where(#editorRoot) .transport .cameraAdvancedGrid .settingField {
+  width: 66px;
+  padding: 2px 5px;
+}
+
+:where(#editorRoot) .transport .shortcutsPopover {
+  width: 540px;
+  max-width: calc(100vw - 24px);
+  max-height: calc(100vh - 96px);
+  overflow-y: auto;
+}
+
+:where(#editorRoot) .transport .shortcutsGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 12px 16px;
+}
+
+:where(#editorRoot) .transport .shortcutsHeading {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--faint);
+  margin-bottom: 5px;
+}
+
+:where(#editorRoot) .transport .shortcutRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 12px;
+}
+
+:where(#editorRoot) .transport .shortcutRow .kbd {
+  flex: none;
+  font-size: 11px;
+  white-space: nowrap;
+}
+
+:where(#editorRoot) .transport .shortcutAction {
+  color: var(--dim);
+  text-align: right;
+}
+
+:where(#editorRoot) .ortho-resize-frame {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  aspect-ratio: 1.333;
+  pointer-events: none;
+  z-index: 6;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  border-top-left-radius: 6px;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+:where(#editorRoot) .ortho-resize-frame.visible {
+  opacity: 1;
+}
+
+:where(#editorRoot) .ortho-resize-handle {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 14px;
+  height: 14px;
+  pointer-events: auto;
+  cursor: nwse-resize;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  transition: background 120ms ease, transform 120ms ease;
+}
+
+:where(#editorRoot) .ortho-resize-handle:hover {
+  background: var(--accent);
+  transform: scale(1.15);
 }
 
 :where(#editorRoot) .transport .end {
@@ -331,6 +480,35 @@ html.scrubbing * {
   position: relative;
   border-top: 1px solid var(--glass-border);
   background: var(--page-bg);
+}
+
+:where(#editorRoot) .timeline-overview {
+  position: relative;
+  height: 12px;
+  width: 100%;
+  background: rgba(255, 255, 255, 0.04);
+  border-bottom: 1px solid var(--glass-border);
+  cursor: pointer;
+  touch-action: none;
+}
+
+:where(#editorRoot) .timeline-overview-window {
+  position: absolute;
+  top: 1px;
+  bottom: 1px;
+  background: rgba(190, 196, 210, 0.32);
+  border-radius: 2px;
+  pointer-events: none;
+}
+
+:where(#editorRoot) .timeline-overview-cursor {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--accent);
+  pointer-events: none;
 }
 
 :where(#editorRoot) .timeline canvas {

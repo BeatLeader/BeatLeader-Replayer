@@ -45,6 +45,7 @@ export class Preview {
   }
 
   play() {
+    this.#seekUntil = 0;
     this.api.play();
   }
 

@@ -1,10 +1,11 @@
 import type { DirEntry, FileEntry } from "../library/custom-levels.ts";
+import type { ChromeView } from "../../islands/chrome/view.svelte.ts";
 import { canvas } from "./canvas.ts";
 import { newLoad, seek, userGesture } from "./loads.ts";
 import { openPreview } from "./navigation.ts";
 import { setPreviewNotes } from "./preview.ts";
 import { packChannels, type SongChannel } from "../settings/song-view.ts";
-import { bsr, currentTime, duration, page, type Load } from "./state.ts";
+import { bsr, currentTime, duration, page, settings, type Load } from "./state.ts";
 
 // `file` never rejects: an empty file when the cover did not come
 export interface ShownCover {
@@ -89,6 +90,14 @@ export interface EditorView {
   scene(): EditorScene | null;
   // [metres per beat, beats ahead, beats behind]
   track(layout: Float32Array | null): void;
+  // [kind (0 red, 1 blue, 2 bomb), x, y, direction, angle_offset]; null hides
+  ghost(spec: Float32Array | null): void;
+  // depth-tested 3D placement grid at the cut plane (0 = off, 1 = notes, 2 = walls)
+  grid(mode: number, minCol?: number, maxCol?: number): void;
+  // render walls as wireframe outlines with a transparent color fill
+  wireframeWalls(on: boolean): void;
+  // render notes that have passed the cursor beat transparently
+  transparentPassedNotes(on: boolean): void;
   // in Chroma's order
   envObjects(): EnvObject[];
   envMatch(id: string, method: string): number[] | null;
@@ -122,6 +131,9 @@ export interface EditorView {
   songSource(source: SongViewSource | null): void;
   songChannels(channels: SongChannel[]): void;
   songViewState(): Record<string, unknown>;
+  sideViewScale?(index: number, scale: number): void;
+  sideViewEnabled?(index: number): boolean;
+  chromeUi?(): ChromeView | null;
 }
 
 export interface SongViewSwitches {
@@ -254,6 +266,7 @@ export function editorView(): EditorView {
     if (queued && load && load.session && !page.pending)
       reload(queued.mode, queued.difficulty);
     if (load !== marked) applyMarks();
+    page.player?.set_editor_playing(!!page.song?.playing);
   };
 
   return {
@@ -302,9 +315,14 @@ export function editorView(): EditorView {
       marks = new Float32Array(0);
       marked = null;
       const player = page.player;
+      player.set_editor_playing(false);
       player.set_editor_marks(marks);
       player.set_editor_camera(new Float32Array(0));
       player.set_editor_track(new Float32Array(0));
+      player.set_editor_ghost(new Float32Array(0));
+      player.set_editor_grid(0, 0, 3);
+      player.set_editor_wireframe_walls(false);
+      player.set_side_view_scale(0, 0.25);
       player.set_editor_song_view(new Float32Array(0));
       player.editor_env_release();
       page.song?.muteOwn(false);
@@ -313,6 +331,7 @@ export function editorView(): EditorView {
     play() {
       const load = page.load;
       page.embeddedTransport.playing = true;
+      page.player?.set_editor_playing(true);
       if (!load) return;
       load.gesture = true;
       if (load.started) page.song.resume();
@@ -321,6 +340,7 @@ export function editorView(): EditorView {
     pause() {
       const load = page.load;
       page.embeddedTransport.playing = false;
+      page.player?.set_editor_playing(false);
       if (load) load.gesture = false;
       if (page.song.playing) page.song.pause();
     },
@@ -380,6 +400,18 @@ export function editorView(): EditorView {
     track(layout) {
       page.player.set_editor_track(layout ?? new Float32Array(0));
     },
+    ghost(spec) {
+      page.player.set_editor_ghost(spec ?? new Float32Array(0));
+    },
+    grid(mode, minCol = 0, maxCol = 3) {
+      page.player.set_editor_grid(mode, minCol, maxCol);
+    },
+    wireframeWalls(on) {
+      page.player.set_editor_wireframe_walls(on);
+    },
+    transparentPassedNotes(on) {
+      page.player.set_editor_transparent_passed_notes(on);
+    },
     envObjects: () => JSON.parse(page.player.editor_env_objects()),
     envEntries: () => JSON.parse(page.player.editor_env_entries()),
     envMatch: (id, method) =>
@@ -423,5 +455,18 @@ export function editorView(): EditorView {
       page.player.set_song_channels(...packChannels(page.player, channels));
     },
     songViewState: () => JSON.parse(page.player.song_view_state()),
+    sideViewScale(index, scale) {
+      page.player.set_side_view_scale(index, scale);
+    },
+    sideViewEnabled(index) {
+      const key =
+        index === 0
+          ? "orthographicBackEnabled"
+          : index === 1
+            ? "orthographicRightEnabled"
+            : "orthographicTopEnabled";
+      return !!settings.get(key);
+    },
+    chromeUi: () => page.ui ?? null,
   };
 }

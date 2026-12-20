@@ -82,6 +82,9 @@ impl TrailStyle {
 pub struct Overlay {
     pub lines: Vec<LineVertex>,
     pub tris: Vec<TriVertex>,
+    /// Depth-tested against notes (pre-wall mask) and drawn over walls (post-wall stencil pass).
+    pub editor_lines: Vec<LineVertex>,
+    pub editor_tris: Vec<TriVertex>,
     pub hud: Vec<HudQuad>,
     pub scores: Vec<HudQuad>,
     /// The song view's numbers and icons (after it).
@@ -115,6 +118,8 @@ impl Overlay {
     pub fn is_empty(&self) -> bool {
         self.lines.is_empty()
             && self.tris.is_empty()
+            && self.editor_lines.is_empty()
+            && self.editor_tris.is_empty()
             && self.hud.is_empty()
             && self.scores.is_empty()
             && self.song.is_empty()
@@ -166,6 +171,20 @@ impl Overlay {
             "overlay tris",
             bytemuck::cast_slice(&self.tris),
             self.tris.len(),
+        );
+        gpu.editor_lines.write(
+            device,
+            queue,
+            "overlay editor lines",
+            bytemuck::cast_slice(&self.editor_lines),
+            self.editor_lines.len(),
+        );
+        gpu.editor_tris.write(
+            device,
+            queue,
+            "overlay editor tris",
+            bytemuck::cast_slice(&self.editor_tris),
+            self.editor_tris.len(),
         );
         gpu.quads.write(
             device,
@@ -256,6 +275,52 @@ impl Overlay {
             pass.draw(0..gpu.lines.count, 0..1);
         }
         draw_quads(pass, gpu, &gpu.score_quads);
+    }
+
+    /// Pre-wall pass: marks stencil bit 0x80 where the editor grid passes depth against notes.
+    pub(crate) fn encode_editor_mask<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        let (true, Some(gpu)) = (self.active, &self.gpu) else {
+            return;
+        };
+        if gpu.editor_tris.count == 0 && gpu.editor_lines.count == 0 {
+            return;
+        }
+        pass.set_bind_group(0, &gpu.group, &[]);
+        pass.set_stencil_reference(0x80);
+        if gpu.editor_tris.count > 0 {
+            pass.set_pipeline(&gpu.editor_tri_mask);
+            pass.set_vertex_buffer(0, gpu.editor_tris.buffer.as_ref().unwrap().slice(..));
+            pass.draw(0..gpu.editor_tris.count, 0..1);
+        }
+        if gpu.editor_lines.count > 0 {
+            pass.set_pipeline(&gpu.editor_line_mask);
+            pass.set_vertex_buffer(0, gpu.editor_lines.buffer.as_ref().unwrap().slice(..));
+            pass.draw(0..gpu.editor_lines.count, 0..1);
+        }
+        pass.set_stencil_reference(0);
+    }
+
+    /// Post-wall pass: draws the editor grid over walls only where the pre-wall mask passed.
+    pub(crate) fn encode_editor_draw<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        let (true, Some(gpu)) = (self.active, &self.gpu) else {
+            return;
+        };
+        if gpu.editor_tris.count == 0 && gpu.editor_lines.count == 0 {
+            return;
+        }
+        pass.set_bind_group(0, &gpu.group, &[]);
+        pass.set_stencil_reference(0x80);
+        if gpu.editor_tris.count > 0 {
+            pass.set_pipeline(&gpu.editor_tri_draw);
+            pass.set_vertex_buffer(0, gpu.editor_tris.buffer.as_ref().unwrap().slice(..));
+            pass.draw(0..gpu.editor_tris.count, 0..1);
+        }
+        if gpu.editor_lines.count > 0 {
+            pass.set_pipeline(&gpu.editor_line_draw);
+            pass.set_vertex_buffer(0, gpu.editor_lines.buffer.as_ref().unwrap().slice(..));
+            pass.draw(0..gpu.editor_lines.count, 0..1);
+        }
+        pass.set_stencil_reference(0);
     }
 
     /// After the song view.

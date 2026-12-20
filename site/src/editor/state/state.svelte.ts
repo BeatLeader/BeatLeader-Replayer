@@ -18,6 +18,7 @@ import {
   emptyLists,
   KINDS,
   openingDifficulty,
+  SNAPS,
   type DiffInfo,
   type History,
   type InfoDoc,
@@ -72,11 +73,14 @@ export class EditorState {
   mode: Mode = $state("notes");
   tool: Tool = $state("red");
   direction = $state(1);
-  autoDirection = $state(true);
+  angleOffset = $state(0);
+  autoDirection = $state(false);
   snap = $state(4);
   pxPerBeat = $state(80);
   time = $state(0);
+  duration = $state(0);
   playing = $state(false);
+  snapAfterPlay = $state(true);
   rate = $state(1);
   #selection: Set<string> = $state.raw(new Set());
   placedKey: string | null = $state(null);
@@ -122,6 +126,10 @@ export class EditorState {
 
   constructor(host: EditorHost) {
     this.#host = host;
+    try {
+      const saved = localStorage.getItem("bsrEditor.snapAfterPlay");
+      if (saved === "0") this.snapAfterPlay = false;
+    } catch {}
     const run = (label: string, task: () => Promise<void>) =>
       this.#run(label, task);
     this.#parts = new PartialMap(this, run);
@@ -221,6 +229,27 @@ export class EditorState {
 
   snapBeat(beat: number, snap = this.snap): number {
     return Math.round(beat * snap) / snap;
+  }
+
+  stepSnap(delta: number, byFamily = false) {
+    if (byFamily) {
+      const even = [1, 2, 4, 8, 16, 32, 64];
+      const odd = [3, 6, 12, 24, 48];
+      const list = this.snap % 3 === 0 ? odd : even;
+      const idx = list.indexOf(this.snap);
+      if (idx >= 0) {
+        this.snap = list[Math.max(0, Math.min(list.length - 1, idx + delta))];
+        return;
+      }
+    }
+    const i = SNAPS.indexOf(this.snap);
+    const cur = i < 0 ? 3 : i;
+    this.snap = SNAPS[Math.max(0, Math.min(SNAPS.length - 1, cur + delta))];
+  }
+
+  hasNoteAt(b: number, x: number, y: number): boolean {
+    const same = (o: Obj) => Math.abs(o.b - b) < 1e-3 && o.x === x && o.y === y;
+    return this.lists.note.some(same) || this.lists.bomb.some(same);
   }
 
   async open(files: { name: string; bytes: Uint8Array }[]) {
@@ -575,6 +604,10 @@ export class EditorState {
     edits.moveSelected(this, deltaBeats);
   }
 
+  nudgeSelected(dx: number, dy: number) {
+    edits.nudgeSelected(this, dx, dy);
+  }
+
   copySelected() {
     edits.copySelected(this);
   }
@@ -591,8 +624,16 @@ export class EditorState {
     edits.mirrorSelected(this);
   }
 
-  setDirection(d: number) {
-    edits.setDirection(this, d);
+  setDirection(d: number, angleOffset = 0) {
+    edits.setDirection(this, d, angleOffset);
+  }
+
+  pressDotKey() {
+    if (this.direction === 8 && this.angleOffset === 0) {
+      this.setDirection(8, -45);
+    } else {
+      this.setDirection(8, 0);
+    }
   }
 
   placeNote(b: number, x: number, y: number, c: number) {
@@ -710,6 +751,10 @@ export class EditorState {
     this.#previewTimer = setTimeout(() => this.#reloadPreview(), 250);
   }
 
+  flushPreview() {
+    this.#reloadPreview();
+  }
+
   async detectTiming() {
     await this.timing.detect(this.song.wave);
   }
@@ -718,8 +763,23 @@ export class EditorState {
     this.timing.apply(bpm, firstBeat, regions);
   }
 
+  setSnapAfterPlay(on: boolean) {
+    this.snapAfterPlay = on;
+    try {
+      localStorage.setItem("bsrEditor.snapAfterPlay", on ? "1" : "0");
+    } catch {}
+  }
+
+  pause(snap = this.snapAfterPlay) {
+    const { time } = this.preview.state();
+    this.preview.pause();
+    this.playing = false;
+    this.time = time;
+    if (snap) this.seekBeat(this.snapBeat(this.beat));
+  }
+
   togglePlay() {
-    if (this.playing) this.preview.pause();
+    if (this.playing) this.pause();
     else this.preview.play();
   }
 
@@ -743,10 +803,20 @@ export class EditorState {
   }
 
   #tick = () => {
-    const { playing, time, ready, loading, lastReloadMs, error } =
+    const { playing, time, duration, ready, loading, lastReloadMs, error } =
       this.preview.state();
+    const wasPlaying = this.playing;
     if (playing || !this.preview.seekPending()) this.time = time;
+    if (duration > 0 && Number.isFinite(duration)) this.duration = duration;
     this.playing = playing;
+    if (
+      wasPlaying &&
+      !playing &&
+      this.snapAfterPlay &&
+      !this.preview.seekPending()
+    ) {
+      this.seekBeat(this.snapBeat(this.beat));
+    }
     const shown = this.previewState;
     if (
       ready !== shown.ready ||

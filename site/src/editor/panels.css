@@ -295,6 +295,7 @@
   cursor: crosshair;
 }
 
+:where(#editorRoot) .edit3d-tools,
 :where(#editorRoot) .edit3d-bar,
 :where(#editorRoot) .edit3d-camera,
 :where(#editorRoot) .edit3d-hint {
@@ -308,9 +309,44 @@
   box-shadow: var(--panel-shadow);
 }
 
+:where(#editorRoot) .edit3d-tools {
+  left: 50%;
+  top: 10px;
+  transform: translateX(-50%);
+  max-width: calc(100% - 20px);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  padding: 4px;
+}
+
+:where(#editorRoot) .edit3d-tools .segmented {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+:where(#editorRoot) .edit3d-tools .segmented button {
+  padding: 5px 9px;
+}
+
+:where(#editorRoot) .edit3d-wall-opts {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 12px;
+}
+
+:where(#editorRoot) .edit3d-wall-opts label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
 :where(#editorRoot) .edit3d-bar {
   right: 10px;
-  top: 10px;
+  bottom: 10px;
   max-width: calc(100% - 20px);
   display: flex;
   align-items: center;
@@ -353,7 +389,7 @@
 
 :where(#editorRoot) .edit3d-camera {
   right: 10px;
-  top: 62px;
+  bottom: 58px;
   width: 280px;
   padding: 8px 10px;
   display: grid;

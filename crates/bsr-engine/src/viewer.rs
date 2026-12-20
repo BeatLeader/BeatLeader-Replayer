@@ -78,7 +78,7 @@ impl Default for NoteHighlightStyle {
     fn default() -> NoteHighlightStyle {
         let mut paints = [[HighlightPaint::default(); 3]; 4];
         paints[HL_SELECTED][HL_OUTLINE].count = 1;
-        paints[HL_SELECTED][HL_OUTLINE].stops[0] = [1.0, 1.0, 0.0];
+        paints[HL_SELECTED][HL_OUTLINE].stops[0] = [0.22, 0.65, 1.0];
         NoteHighlightStyle {
             paints,
             outline_width: 3.0,

@@ -59,6 +59,40 @@ export function moveSelected(s: EditorState, deltaBeats: number) {
   );
 }
 
+export function nudgeSelected(s: EditorState, dx: number, dy: number) {
+  const items = s.selected();
+  if (!items.length || (!dx && !dy)) return;
+  const maxWallY = s.format === "v4" ? 4 : 2;
+  s.edit(
+    "Move",
+    (e) =>
+      items.forEach(({ kind, obj }) => {
+        const { id, ...o } = obj;
+        if (kind === "wall") {
+          o.x = Math.max(-8, Math.min(11, Math.round(o.x) + dx));
+          if (dy !== 0) {
+            const h = Math.max(1, Math.min(5, Math.round(o.h ?? 1)));
+            o.y = Math.max(
+              0,
+              Math.min(maxWallY, 5 - h, Math.round(o.y ?? 0) + dy),
+            );
+          }
+        } else if (kind === "note" || kind === "bomb") {
+          o.x = Math.max(0, Math.min(3, Math.round(o.x) + dx));
+          o.y = Math.max(0, Math.min(2, Math.round(o.y) + dy));
+        } else if (kind === "arc" || kind === "chain") {
+          o.x = Math.max(0, Math.min(3, Math.round(o.x) + dx));
+          o.y = Math.max(0, Math.min(2, Math.round(o.y) + dy));
+          if ("tx" in o) o.tx = Math.max(0, Math.min(3, Math.round(o.tx) + dx));
+          if ("ty" in o) o.ty = Math.max(0, Math.min(2, Math.round(o.ty) + dy));
+        }
+        e.set(kind, id, JSON.stringify(o));
+      }),
+    kindsOf(items),
+  );
+  s.flushPreview();
+}
+
 export function copySelected(s: EditorState) {
   if (trackUi.keys.size) return copySelectedKeys(s);
   const items = s.selected();
@@ -168,8 +202,9 @@ export function mirrorSelected(s: EditorState) {
   );
 }
 
-export function setDirection(s: EditorState, d: number) {
+export function setDirection(s: EditorState, d: number, angleOffset = 0) {
   s.direction = d;
+  s.angleOffset = angleOffset;
   if (s.placedKey && !s.autoDirection) return;
   const notes = s
     .selected()
@@ -181,10 +216,24 @@ export function setDirection(s: EditorState, d: number) {
       notes.forEach(({ kind, obj }) => {
         const { id, ...o } = obj;
         o.d = d;
+        if (kind === "note") o.a = angleOffset;
         e.set(kind, id, JSON.stringify(o));
       }),
     kindsOf(notes),
   );
+}
+
+function existingNotesAt(
+  s: EditorState,
+  b: number,
+  x: number,
+  y: number,
+): { kind: "note" | "bomb"; id: number }[] {
+  const same = (o: Obj) => Math.abs(o.b - b) < 1e-3 && o.x === x && o.y === y;
+  const out: { kind: "note" | "bomb"; id: number }[] = [];
+  for (const o of s.lists.note) if (same(o)) out.push({ kind: "note", id: o.id });
+  for (const o of s.lists.bomb) if (same(o)) out.push({ kind: "bomb", id: o.id });
+  return out;
 }
 
 export function placeNote(
@@ -194,23 +243,54 @@ export function placeNote(
   y: number,
   c: number,
 ) {
+  if (b <= 1e-4) {
+    s.status = "Cannot place notes at beat 0.";
+    return;
+  }
+  const existing = existingNotesAt(s, b, x, y);
   const suggested = s.autoDirection ? suggestedDirection(s, c, b) : null;
   const d = suggested ?? s.direction;
-  const id = s.add(
-    "note",
-    { b, x, y, c, d, a: 0 },
-    c === 0 ? "Add red note" : "Add blue note",
+  const a = d === 8 ? s.angleOffset : 0;
+  let id: number | null = null;
+  const kinds = new Set<Kind>(["note"]);
+  existing.forEach((e) => kinds.add(e.kind));
+  s.edit(
+    existing.length
+      ? c === 0
+        ? "Replace with red note"
+        : "Replace with blue note"
+      : c === 0
+        ? "Add red note"
+        : "Add blue note",
+    (e) => {
+      existing.forEach((o) => e.remove(o.kind, o.id));
+      id = e.add("note", JSON.stringify({ b, x, y, c, d, a }));
+    },
+    [...kinds],
   );
-  if (id !== null) s.selectPlaced(selKey("note", id));
 }
 
 export function placeAt(s: EditorState, b: number, x: number, y: number) {
+  if (b <= 1e-4) {
+    s.status = "Cannot place objects at beat 0.";
+    return;
+  }
   const tool = s.tool;
   if (tool === "red" || tool === "blue")
     placeNote(s, b, x, y, tool === "red" ? 0 : 1);
   else if (tool === "bomb") {
-    const id = s.add("bomb", { b, x, y }, "Add bomb");
-    if (id !== null) s.selectPlaced(selKey("bomb", id));
+    const existing = existingNotesAt(s, b, x, y);
+    let id: number | null = null;
+    const kinds = new Set<Kind>(["bomb"]);
+    existing.forEach((e) => kinds.add(e.kind));
+    s.edit(
+      existing.length ? "Replace with bomb" : "Add bomb",
+      (e) => {
+        existing.forEach((o) => e.remove(o.kind, o.id));
+        id = e.add("bomb", JSON.stringify({ b, x, y }));
+      },
+      [...kinds],
+    );
   } else if (tool === "wall") {
     const [wy, h] =
       s.wallShape === "full"
@@ -218,8 +298,7 @@ export function placeAt(s: EditorState, b: number, x: number, y: number) {
         : s.wallShape === "crouch"
           ? [2, 3]
           : [s.wallY, s.wallH];
-    const id = s.add("wall", { b, x, y: wy, d: 1, w: 1, h }, "Add wall");
-    if (id !== null) s.selectPlaced(selKey("wall", id));
+    s.add("wall", { b, x, y: wy, d: 1, w: 1, h }, "Add wall");
   } else s.status = "Pick a note, bomb or wall tool to place objects.";
 }
 

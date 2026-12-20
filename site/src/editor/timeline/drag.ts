@@ -49,7 +49,7 @@ export interface RectDrag {
 }
 
 export type Drag =
-  | { type: "seek"; x0: number; b0: number }
+  | { type: "seek"; x0: number; b0: number; started: boolean }
   | { type: "wall"; b0: number; c0: number; b1: number; c1: number }
   | RectDrag
   | KeysDrag

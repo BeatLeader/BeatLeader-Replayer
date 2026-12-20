@@ -5,22 +5,28 @@ use bsr_engine::song_view::{
     BeatMark, ChannelIcon, Layer, SongLine, SongViewFrame, SpectrogramStyle,
 };
 use bsr_format::BpmTimeline;
-use bsr_game::song_view::{layout, Rotations};
+use bsr_game::song_view::{layout_with_margin, Rotations};
 use bsr_timing::{DetailBuilder, DETAIL_BINS, DETAIL_RATE};
 use serde_json::json;
 
 /// Half the four lanes' width.
 const LANES: f32 = 1.2;
 const LANE_WIDTH: f32 = 0.6;
-/// Between the lanes and the channels.
-const GAP: f32 = 0.3;
-/// Between the lanes and the spectrogram: the beat numbers stand there.
-const NUMBERS_GAP: f32 = 0.5;
-const NUMBERS_X: f32 = -(LANES + 0.08);
+/// Between the lanes and the channels (leaves room for the beat numbers on the right).
+const GAP: f32 = 0.65;
+/// Between the lanes and the spectrogram on the left.
+const NUMBERS_GAP: f32 = 0.15;
+/// Left edge of the beat numbers on the right side of the lanes.
+const NUMBERS_X: f32 = LANES + 0.12;
 const SPECTROGRAM_WIDTH: f32 = 1.8;
 const SPECTROGRAM_HEIGHT: f32 = 0.6;
-/// Degrees the flat image turns up about its edge by the lanes.
-const SPECTROGRAM_TILT: f32 = 30.0;
+/// Degrees the flat image turns up about its edge by the lanes (0: flat on the floor).
+const SPECTROGRAM_TILT: f32 = 0.0;
+/// In editor mode, lift the floor markings to meet the bottom of the 3D placement grid (LAYER_Y[0] - 0.3).
+const EDITOR_FLOOR_Y: f32 = 0.55;
+/// Extra visible beats added to the lanes in editor mode (+1 past, +3 future).
+const EDITOR_EXTRA_PAST_BEATS: f32 = 1.0;
+const EDITOR_EXTRA_FUTURE_BEATS: f32 = 3.0;
 const CHANNEL_WIDTH: f32 = 0.3;
 /// The icons stand this part of the way to the window's far end (at now: beside the player).
 const ICONS_LEAD: f32 = 0.25;
@@ -29,7 +35,7 @@ const CHANNEL_GAP: f32 = 0.06;
 const LINE_Y: f32 = 0.012;
 /// Lines per beat.
 const VIEWER_DIVISIONS: u32 = 4;
-const MAX_DIVISIONS: u32 = 32;
+const MAX_DIVISIONS: u32 = 64;
 const BEATS_PER_BAR: u32 = 4;
 /// Gimmick maps' tempos (thousands of BPM) would want millions.
 const MAX_GRID_LINES: u32 = 1 << 18;
@@ -38,11 +44,11 @@ const ALWAYS: f32 = 1e9;
 const SPECTROGRAM_BUDGET_MS: f64 = 4.0;
 /// A grid line beside the lanes, over the strips.
 const SIDE_ALPHA: f32 = 0.4;
-/// Metres wide on the floor and the fewest pixels: bars, beats, sub-beats; rails.
-const BAR_WIDTH: [f32; 2] = [0.04, 2.5];
-const BEAT_WIDTH: [f32; 2] = [0.022, 1.6];
-const SUB_WIDTH: [f32; 2] = [0.011, 1.0];
-const RAIL_WIDTH: [f32; 2] = [0.012, 1.0];
+/// Metres wide horizontally on the floor plane (0: no screen-space minimum).
+const BAR_WIDTH: [f32; 2] = [0.11, 0.0];
+const BEAT_WIDTH: [f32; 2] = [0.05, 0.0];
+const SUB_WIDTH: [f32; 2] = [0.024, 0.0];
+const RAIL_WIDTH: [f32; 2] = [0.025, 0.0];
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SongViewSwitches {
@@ -83,7 +89,7 @@ enum Source {
 #[derive(Default)]
 pub(crate) struct SongView {
     settings: SongViewSwitches,
-    editor: Option<SongViewSwitches>,
+    pub(crate) editor: Option<SongViewSwitches>,
     /// Mono samples and their rate in place of the song's.
     given: Option<(Vec<f32>, u32)>,
     given_serial: u64,
@@ -95,6 +101,8 @@ pub(crate) struct SongView {
     grid: Option<(u32, i64)>,
     rails: Option<(bool, usize)>,
     pub(crate) pcm_serial: u64,
+    /// Last computed horizontal span [left, right] across spectrogram, lanes, and stem channels.
+    pub(crate) last_span: [f32; 2],
 }
 
 impl SongView {
@@ -189,6 +197,13 @@ impl Player {
 
     pub fn set_editor_song_view(&mut self, view: Option<SongViewSwitches>) {
         self.song_view.editor = view;
+        let no_look = view.is_some();
+        if self.view.no_note_look != no_look {
+            self.view.no_note_look = no_look;
+            if let Some(session) = &mut self.session {
+                session.game.set_view(self.view);
+            }
+        }
     }
 
     pub fn set_song_view_source(&mut self, samples: Vec<f32>, rate: f32) {
@@ -229,6 +244,7 @@ impl Player {
     pub(crate) fn song_view_frame(&mut self, session: &mut Session, time: f32) {
         let s = self.song_view.switches();
         if !s.any() {
+            self.song_view.last_span = [-LANES, LANES];
             self.renderer.song_view.set_frame(None);
             return;
         }
@@ -314,7 +330,21 @@ impl Player {
             view.set_lines(Layer::Rails, rails);
             sv.rails = Some(rails_key);
         }
-        let knots = layout(level, rotations, time, self.editor.track.as_ref()).knots;
+        let in_editor = self.song_view.editor.is_some();
+        let (extra_past, extra_future) = if in_editor {
+            (EDITOR_EXTRA_PAST_BEATS, EDITOR_EXTRA_FUTURE_BEATS)
+        } else {
+            (0.0, 0.0)
+        };
+        let knots = layout_with_margin(
+            level,
+            rotations,
+            time,
+            self.editor.track.as_ref(),
+            extra_past,
+            extra_future,
+        )
+        .knots;
         let Some((first, last)) = knots.first().zip(knots.last()) else {
             self.renderer.song_view.set_frame(None);
             return;
@@ -346,6 +376,7 @@ impl Player {
         } else {
             LANES
         };
+        self.song_view.last_span = [left, right];
         let frame = SongViewFrame {
             layers: [s.grid, channels, (s.grid || channels) && !turns],
             spectrogram,
@@ -358,6 +389,7 @@ impl Player {
             spectrogram_tilt: if s.relief { 0.0 } else { SPECTROGRAM_TILT },
             numbers_x: s.grid.then_some(NUMBERS_X),
             icons_at,
+            floor_y: if in_editor { EDITOR_FLOOR_Y } else { 0.0 },
             knots,
         };
         self.renderer.song_view.set_frame(Some(frame));

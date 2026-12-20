@@ -131,6 +131,19 @@ pub fn layout(
     time: f32,
     track: Option<&TrackLayout>,
 ) -> SongLayout {
+    layout_with_margin(level, rotations, time, track, 0.0, 0.0)
+}
+
+/// Like [`layout`], extending the visible window by `extra_behind_beats` into the past and
+/// `extra_ahead_beats` into the future.
+pub fn layout_with_margin(
+    level: &Level,
+    rotations: &Rotations,
+    time: f32,
+    track: Option<&TrackLayout>,
+    extra_behind_beats: f32,
+    extra_ahead_beats: f32,
+) -> SongLayout {
     // the cut plane: where a note stands at its own time (CENTER_Z + its z offset, from the head's z)
     let base = level.head_z(time) + CENTER_Z + NOTE_Z_OFFSET;
     let timeline = &level.timeline;
@@ -139,14 +152,26 @@ pub fn layout(
         None => {
             let mv = level.movement.at(time);
             let njs = mv.njs.max(1e-3);
-            times = vec![time - BEHIND / njs, time + mv.half_jump_duration];
+            let t0_base = time - BEHIND / njs;
+            let t1_base = time + mv.half_jump_duration;
+            let t0 = if extra_behind_beats > 0.0 {
+                timeline.beat_to_time(timeline.time_to_beat(t0_base) - extra_behind_beats)
+            } else {
+                t0_base
+            };
+            let t1 = if extra_ahead_beats > 0.0 {
+                timeline.beat_to_time(timeline.time_to_beat(t1_base) + extra_ahead_beats)
+            } else {
+                t1_base
+            };
+            times = vec![t0, t1];
             Box::new(move |t| base + njs * (t - time))
         }
         Some(track) => {
             let cursor = timeline.time_to_beat(time);
             let (t0, t1) = (
-                timeline.beat_to_time(cursor - track.behind),
-                timeline.beat_to_time(cursor + track.ahead),
+                timeline.beat_to_time(cursor - (track.behind + extra_behind_beats)),
+                timeline.beat_to_time(cursor + (track.ahead + extra_ahead_beats)),
             );
             times = vec![t0, t1];
             times.extend(

@@ -14,10 +14,22 @@ impl Renderer {
             return;
         }
         let trail_queue = self.objects.trail_kind().queue();
+        let mut beat_effects_cleared = false;
         for index in self.side_views.order() {
             let Some(cam) = self.side_views.camera(index, width, height) else {
                 continue;
             };
+            let hide_spawn = self.side_views.hide_spawn_glow[index];
+            if hide_spawn != beat_effects_cleared {
+                if let Some(env) = &mut self.env {
+                    if hide_spawn {
+                        env.write_beat_effects(queue, &[]);
+                    } else {
+                        env.write_beat_effects(queue, self.objects.beat_effect_lights());
+                    }
+                }
+                beat_effects_cleared = hide_spawn;
+            }
             let (w, h) = (cam.rect[2], cam.rect[3]);
             // no clip plane, no soft depth, fog texture ratio 1 (black)
             let mut f = *main;
@@ -37,7 +49,11 @@ impl Renderer {
             f.fog_tex = [1.0, 1.0, main.fog_tex[2], 0.0];
             f.misc[0] = 0.0;
             f.proj = [cam.proj.x_axis.x, cam.proj.y_axis.y, cam.near, cam.far];
-            f.soft = [0.0; 4];
+            let hide_flag = if hide_spawn { 1.0 } else { 0.0 };
+            f.soft = match self.side_views.fade_range[index] {
+                Some([near_d, far_d]) => [near_d, far_d, hide_flag, 0.0],
+                None => [0.0, 0.0, hide_flag, 0.0],
+            };
             // orthographic: every point's view direction is the camera's backward axis
             f.ortho = cam.backward().extend(1.0).to_array();
             queue.write_buffer(

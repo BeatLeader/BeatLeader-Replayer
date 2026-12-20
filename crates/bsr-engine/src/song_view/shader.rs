@@ -86,10 +86,10 @@ fn screen(c: vec4<f32>) -> vec2<f32> {
 struct LineOut {
     @builtin(position) pos: vec4<f32>,
     @location(0) color: vec4<f32>,
-    // pixels from the line's middle, its half width
-    @location(1) @interpolate(linear) across: vec2<f32>,
+    // -1..+1 across the flat horizontal ribbon width
+    @location(1) across: vec2<f32>,
     // fading out where the next line of its kind comes close
-    @location(2) @interpolate(linear) lod: f32,
+    @location(2) lod: f32,
     @location(3) lane_x: f32,
     @location(4) @interpolate(flat) flags: u32,
     // the lane z: a rail fades along its length
@@ -98,8 +98,7 @@ struct LineOut {
 
 const EPS: f32 = 1e-3;
 
-// A line from (x0, z(t0)) to (x1, z(t1)), its ends cut to the window: `width` metres on the floor across it, at least
-// `min px` on screen. Six vertices: two triangles over the segment, a pixel wider on each side for the edge's coverage.
+// A flat horizontal quad on the floor plane from (x0, z(t0)) to (x1, z(t1)), width p.x metres horizontally.
 @vertex fn vs_line(@builtin(vertex_index) vi: u32, @location(0) t: vec2<f32>, @location(1) xs: vec2<f32>,
                    @location(2) color: vec4<f32>, @location(3) p: vec4<f32>, @location(4) q: vec4<f32>) -> LineOut {
     var o: LineOut;
@@ -109,56 +108,39 @@ const EPS: f32 = 1e-3;
     let lo = u.window.x;
     let hi = u.window.y;
     let inside = max(t.x, t.y) >= lo && min(t.x, t.y) <= hi;
-    let t0 = clamp(t.x, lo, hi);
-    let t1 = clamp(t.y, lo, hi);
-    let w0 = lane_point(x.x, p.z, t0);
-    let w1 = lane_point(x.y, p.z, t1);
-    var c0 = u.view_proj * vec4(w0, 1.0);
-    var c1 = u.view_proj * vec4(w1, 1.0);
-    if (!inside || (c0.w < EPS && c1.w < EPS)) {
+    if (!inside) {
         o.pos = vec4(0.0, 0.0, -2.0, 1.0);
         return o;
     }
-    if (c0.w < EPS) { c0 = mix(c0, c1, (EPS - c0.w) / (c1.w - c0.w)); }
-    if (c1.w < EPS) { c1 = mix(c1, c0, (EPS - c1.w) / (c0.w - c1.w)); }
-    let s0 = screen(c0);
-    let s1 = screen(c1);
-    var dir = s1 - s0;
-    let len = length(dir);
-    if (len < 1e-6) { dir = vec2(1.0, 0.0); } else { dir = dir / len; }
-    let normal = vec2(-dir.y, dir.x);
+    let t0 = clamp(t.x, lo, hi);
+    let t1 = clamp(t.y, lo, hi);
+    let y = p.z + u.fade.z;
+    let w0 = lane_point(x.x, y, t0);
+    let w1 = lane_point(x.y, y, t1);
     var corners = array<vec2<f32>, 6>(vec2(0.0, -1.0), vec2(1.0, -1.0), vec2(0.0, 1.0), vec2(1.0, -1.0), vec2(1.0, 1.0), vec2(0.0, 1.0));
     let corner = corners[vi];
-    var clip = c0;
     var world = w0;
     var tc = t0;
     o.lane_x = x.x;
-    if (corner.x > 0.5) { clip = c1; world = w1; tc = t1; o.lane_x = x.y; }
+    if (corner.x > 0.5) { world = w1; tc = t1; o.lane_x = x.y; }
     let k = segment(tc);
-    // across the line on the floor, in the lane frame of its end
+    // horizontal perpendicular on the floor plane, in the lane frame
     let along = vec2(x.y - x.x, z_in(k, t1) - z_in(k, t0));
     var side = vec2(0.0, 1.0);
     if (length(along) > 1e-6) { let n = normalize(along); side = vec2(-n.y, n.x); }
     let sw = turn(k, side.x, side.y);
     let off = vec3(sw.x, 0.0, sw.y) * (p.x * 0.5);
-    let ca = u.view_proj * vec4(world + off, 1.0);
-    let cb = u.view_proj * vec4(world - off, 1.0);
-    var half = 0.0;
-    if (ca.w > EPS && cb.w > EPS) { half = abs(dot(screen(ca) - screen(cb), normal)) * 0.5; }
-    half = max(half, p.y * 0.5);
     o.lod = 1.0;
     if (q.x > 0.0) {
-        let cn = u.view_proj * vec4(lane_point(o.lane_x, p.z, tc + q.x), 1.0);
+        let cn = u.view_proj * vec4(lane_point(o.lane_x, y, tc + q.x), 1.0);
         let cw = u.view_proj * vec4(world, 1.0);
         if (cn.w > EPS && cw.w > EPS) {
-            let gap = abs(dot(screen(cn) - screen(cw), normal)) - 2.0 * half;
+            let gap = length(screen(cn) - screen(cw));
             o.lod = smoothstep(2.0, 6.0, gap);
         }
     }
-    let reach = (half + 1.0) * corner.y;
-    let offset = normal * reach / (u.viewport.xy * 0.5);
-    o.pos = clip + vec4(offset * clip.w, 0.0, 0.0);
-    o.across = vec2(reach, half);
+    o.pos = u.view_proj * vec4(world + off * corner.y, 1.0);
+    o.across = vec2(corner.y, 0.0);
     o.color = color;
     o.z = z_in(k, tc);
     o.flags = flags;
@@ -166,10 +148,9 @@ const EPS: f32 = 1e-3;
 }
 
 @fragment fn fs_line(i: LineOut) -> @location(0) vec4<f32> {
-    // a pixel's overlap with the line
-    let d = abs(i.across.x);
-    let h = i.across.y;
-    let cover = clamp(min(d + 0.5, h) - max(d - 0.5, -h), 0.0, 1.0);
+    let edge = 1.0 - abs(i.across.x);
+    let aa = max(fwidth(i.across.x), 1e-4);
+    let cover = clamp(edge / aa, 0.0, 1.0);
     var a = i.color.a * fade_at(i.z) * cover * i.lod;
     if ((i.flags & 1u) != 0u && abs(i.lane_x) > u.grid.z + 1e-3) { a = a * u.grid.w; }
     return vec4(to_linear(i.color.rgb), a);
@@ -257,7 +238,7 @@ fn strip_point(k: u32, across: f32, h: f32, t: f32) -> vec3<f32> {
     let c = u.spec_shape.x;
     let s = u.spec_shape.y;
     let x = u.spec.y - sign(span) * (d * c - h * s);
-    return lane_point_in(k, x, u.spec_shape.z + d * s + h * c, t);
+    return lane_point_in(k, x, u.spec_shape.z + u.fade.z + d * s + h * c, t);
 }
 
 struct SpecOut {

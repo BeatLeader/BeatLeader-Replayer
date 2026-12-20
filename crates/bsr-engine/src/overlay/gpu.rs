@@ -35,12 +35,18 @@ pub(super) struct Gpu {
     pub(super) line_pipeline: wgpu::RenderPipeline,
     pub(super) tri_opaque: wgpu::RenderPipeline,
     pub(super) tri_blend: wgpu::RenderPipeline,
+    pub(super) editor_tri_mask: wgpu::RenderPipeline,
+    pub(super) editor_tri_draw: wgpu::RenderPipeline,
+    pub(super) editor_line_mask: wgpu::RenderPipeline,
+    pub(super) editor_line_draw: wgpu::RenderPipeline,
     pub(super) quad_pipeline: wgpu::RenderPipeline,
     pub(super) trail_pipeline: wgpu::RenderPipeline,
     pub(super) trail_uniforms: wgpu::Buffer,
     pub(super) trail_group: wgpu::BindGroup,
     pub(super) lines: Grow,
     pub(super) tris: Grow,
+    pub(super) editor_lines: Grow,
+    pub(super) editor_tris: Grow,
     pub(super) quads: Grow,
     pub(super) score_quads: Grow,
     pub(super) song_quads: Grow,
@@ -326,6 +332,111 @@ impl Gpu {
             over,
             false,
         );
+        let make_editor = |label: &str,
+                           vs: &str,
+                           fs: &str,
+                           buffer: wgpu::VertexBufferLayout,
+                           topology: wgpu::PrimitiveTopology,
+                           mask_pass: bool| {
+            let stencil_face = if mask_pass {
+                wgpu::StencilFaceState {
+                    compare: wgpu::CompareFunction::Always,
+                    fail_op: wgpu::StencilOperation::Keep,
+                    depth_fail_op: wgpu::StencilOperation::Keep,
+                    pass_op: wgpu::StencilOperation::Replace,
+                }
+            } else {
+                wgpu::StencilFaceState {
+                    compare: wgpu::CompareFunction::Equal,
+                    fail_op: wgpu::StencilOperation::Keep,
+                    depth_fail_op: wgpu::StencilOperation::Keep,
+                    pass_op: wgpu::StencilOperation::Keep,
+                }
+            };
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(label),
+                layout: Some(&pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module: &module,
+                    entry_point: Some(vs),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(buffer)],
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module: &module,
+                    entry_point: Some(fs),
+                    compilation_options: Default::default(),
+                    targets: &[Some(wgpu::ColorTargetState {
+                        format: color_format,
+                        blend: if mask_pass { None } else { Some(over) },
+                        write_mask: if mask_pass {
+                            wgpu::ColorWrites::empty()
+                        } else {
+                            wgpu::ColorWrites::ALL
+                        },
+                    })],
+                }),
+                primitive: wgpu::PrimitiveState {
+                    topology,
+                    cull_mode: None,
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: depth_format,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(if mask_pass {
+                        wgpu::CompareFunction::GreaterEqual
+                    } else {
+                        wgpu::CompareFunction::Always
+                    }),
+                    stencil: wgpu::StencilState {
+                        front: stencil_face,
+                        back: stencil_face,
+                        read_mask: if mask_pass { 0 } else { 0x80 },
+                        write_mask: if mask_pass { 0x80 } else { 0 },
+                    },
+                    bias: wgpu::DepthBiasState::default(),
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: samples,
+                    ..Default::default()
+                },
+                multiview_mask: None,
+                cache: None,
+            })
+        };
+        let editor_tri_mask = make_editor(
+            "overlay editor tris mask",
+            "vs_tri",
+            "fs_tri",
+            attrs(&TRI_ATTRS, 40, wgpu::VertexStepMode::Vertex),
+            wgpu::PrimitiveTopology::TriangleList,
+            true,
+        );
+        let editor_tri_draw = make_editor(
+            "overlay editor tris draw",
+            "vs_tri",
+            "fs_tri",
+            attrs(&TRI_ATTRS, 40, wgpu::VertexStepMode::Vertex),
+            wgpu::PrimitiveTopology::TriangleList,
+            false,
+        );
+        let editor_line_mask = make_editor(
+            "overlay editor lines mask",
+            "vs_line",
+            "fs_line",
+            attrs(&LINE_ATTRS, 28, wgpu::VertexStepMode::Vertex),
+            wgpu::PrimitiveTopology::LineList,
+            true,
+        );
+        let editor_line_draw = make_editor(
+            "overlay editor lines draw",
+            "vs_line",
+            "fs_line",
+            attrs(&LINE_ATTRS, 28, wgpu::VertexStepMode::Vertex),
+            wgpu::PrimitiveTopology::LineList,
+            false,
+        );
         let quad_pipeline = make(
             "overlay hud",
             &pipeline_layout,
@@ -368,12 +479,18 @@ impl Gpu {
             line_pipeline,
             tri_opaque,
             tri_blend,
+            editor_tri_mask,
+            editor_tri_draw,
+            editor_line_mask,
+            editor_line_draw,
             quad_pipeline,
             trail_pipeline,
             trail_uniforms,
             trail_group,
             lines: Grow::default(),
             tris: Grow::default(),
+            editor_lines: Grow::default(),
+            editor_tris: Grow::default(),
             quads: Grow::default(),
             score_quads: Grow::default(),
             song_quads: Grow::default(),
