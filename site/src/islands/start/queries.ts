@@ -50,6 +50,22 @@ export function describeReplay(query: ReplayQuery): string {
   }
 }
 
+// the Editor tab's: the map editor opens it
+export function describeEdit(query: MapQuery): string {
+  switch (query.kind) {
+    case "page":
+      return "A map preview link — Enter to edit the map";
+    case "key":
+      return `BeatSaver map ${query.key} — Enter to edit`;
+    case "hash":
+      return "A map by its hash — Enter to edit";
+    case "zip":
+      return "A map zip link — Enter to edit";
+    case "leaderboard":
+      return `BeatLeader leaderboard ${query.id} — Enter to edit its map`;
+  }
+}
+
 export function describeMap(query: MapQuery): string {
   switch (query.kind) {
     case "page":

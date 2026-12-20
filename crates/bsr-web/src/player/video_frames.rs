@@ -1,6 +1,3 @@
-//! The canvas's frames as NV12 for the page's video encoder: each drawn frame converted on the GPU into the next of a
-//! few buffers the page maps, so the encoder gets frames in memory and the browser reads no canvas back.
-
 use bsr_engine::gpu::Gpu;
 use bsr_engine::nv12::Nv12;
 use wasm_bindgen::prelude::*;
@@ -12,12 +9,12 @@ pub(crate) struct VideoFrames {
     size: (u32, u32),
     buffers: Vec<wgpu::Buffer>,
     next: usize,
-    /// The buffer the frame drawn last went to, until the page takes it.
+    /// Until the page takes it.
     drawn: Option<usize>,
 }
 
 impl VideoFrames {
-    /// The canvas's `texture`, read in its non-sRGB `format`, into the next buffer.
+    /// `texture`: the canvas's, read in its non-sRGB `format`.
     pub(crate) fn record(
         &mut self,
         gpu: &Gpu,
@@ -46,8 +43,8 @@ impl VideoFrames {
 
 #[wasm_bindgen]
 impl Player {
-    /// From here each drawn frame is also converted into the next of `buffers` buffers in turn, at the canvas's size
-    /// (even): the page unmaps a buffer before a frame is drawn into it again.
+    /// Each drawn frame also goes into the next of `buffers` buffers, at the canvas's size (even);
+    /// the page unmaps a buffer before a frame is drawn into it again.
     pub fn start_video_frames(&mut self, buffers: u32) {
         let (width, height) = (self.config.width, self.config.height);
         let gpu = self.core.gpu();

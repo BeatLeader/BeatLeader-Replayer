@@ -1,0 +1,447 @@
+use crate::hooks::Clock;
+use crate::session::Session;
+use crate::Player;
+use bsr_engine::song_view::{
+    BeatMark, ChannelIcon, Layer, SongLine, SongViewFrame, SpectrogramStyle,
+};
+use bsr_format::BpmTimeline;
+use bsr_game::song_view::{layout, Rotations};
+use bsr_timing::{DetailBuilder, DETAIL_BINS, DETAIL_RATE};
+use serde_json::json;
+
+/// Half the four lanes' width.
+const LANES: f32 = 1.2;
+const LANE_WIDTH: f32 = 0.6;
+/// Between the lanes and the channels.
+const GAP: f32 = 0.3;
+/// Between the lanes and the spectrogram: the beat numbers stand there.
+const NUMBERS_GAP: f32 = 0.5;
+const NUMBERS_X: f32 = -(LANES + 0.08);
+const SPECTROGRAM_WIDTH: f32 = 1.8;
+const SPECTROGRAM_HEIGHT: f32 = 0.6;
+/// Degrees the flat image turns up about its edge by the lanes.
+const SPECTROGRAM_TILT: f32 = 30.0;
+const CHANNEL_WIDTH: f32 = 0.3;
+/// The icons stand this part of the way to the window's far end (at now: beside the player).
+const ICONS_LEAD: f32 = 0.25;
+const CHANNEL_GAP: f32 = 0.06;
+/// Over the floor, under the spectrogram's quiet parts.
+const LINE_Y: f32 = 0.012;
+/// Lines per beat.
+const VIEWER_DIVISIONS: u32 = 4;
+const MAX_DIVISIONS: u32 = 32;
+const BEATS_PER_BAR: u32 = 4;
+/// Gimmick maps' tempos (thousands of BPM) would want millions.
+const MAX_GRID_LINES: u32 = 1 << 18;
+/// Times past every window: a rail's ends.
+const ALWAYS: f32 = 1e9;
+const SPECTROGRAM_BUDGET_MS: f64 = 4.0;
+/// A grid line beside the lanes, over the strips.
+const SIDE_ALPHA: f32 = 0.4;
+/// Metres wide on the floor and the fewest pixels: bars, beats, sub-beats; rails.
+const BAR_WIDTH: [f32; 2] = [0.04, 2.5];
+const BEAT_WIDTH: [f32; 2] = [0.022, 1.6];
+const SUB_WIDTH: [f32; 2] = [0.011, 1.0];
+const RAIL_WIDTH: [f32; 2] = [0.012, 1.0];
+
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct SongViewSwitches {
+    pub grid: bool,
+    pub spectrogram: bool,
+    pub channels: bool,
+    /// Lines per beat (the editor's snap).
+    pub divisions: u32,
+    /// The spectrogram as a height field, else flat.
+    pub relief: bool,
+}
+
+impl SongViewSwitches {
+    fn any(&self) -> bool {
+        self.grid || self.spectrogram || self.channels
+    }
+}
+
+#[derive(Clone, Debug, Default, PartialEq)]
+pub struct SoundChannel {
+    /// sRGB 0..1.
+    pub color: [f32; 3],
+    /// Song seconds, ascending.
+    pub times: Vec<f32>,
+    /// 0..1.
+    pub strengths: Vec<f32>,
+    /// Atlas pixels: x, y, width, height.
+    pub icon: Option<[f32; 4]>,
+}
+
+/// The song's (pcm serial, length) or the given source's serial.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+enum Source {
+    Song(u64, usize),
+    Given(u64),
+}
+
+#[derive(Default)]
+pub(crate) struct SongView {
+    settings: SongViewSwitches,
+    editor: Option<SongViewSwitches>,
+    /// Mono samples and their rate in place of the song's.
+    given: Option<(Vec<f32>, u32)>,
+    given_serial: u64,
+    /// The spectrogram in the engine and its builder until done.
+    built: Option<(Source, Option<Box<DetailBuilder>>)>,
+    channels: Vec<SoundChannel>,
+    channels_dirty: bool,
+    /// Divisions and last second; None for a new session's.
+    grid: Option<(u32, i64)>,
+    rails: Option<(bool, usize)>,
+    pub(crate) pcm_serial: u64,
+}
+
+impl SongView {
+    fn switches(&self) -> SongViewSwitches {
+        self.editor.unwrap_or(SongViewSwitches {
+            divisions: VIEWER_DIVISIONS,
+            ..self.settings
+        })
+    }
+}
+
+fn lane_rails(out: &mut Vec<SongLine>) {
+    for k in 0..=4 {
+        out.push(SongLine {
+            t0: -ALWAYS,
+            t1: ALWAYS,
+            x0: -LANES + k as f32 * LANE_WIDTH,
+            x1: -LANES + k as f32 * LANE_WIDTH,
+            color: [0.8, 0.85, 1.0, 0.22],
+            width: RAIL_WIDTH,
+            y: LINE_Y,
+            ..Default::default()
+        });
+    }
+}
+
+fn column(i: usize) -> (f32, f32) {
+    let x0 = LANES + GAP + i as f32 * (CHANNEL_WIDTH + CHANNEL_GAP);
+    (x0, x0 + CHANNEL_WIDTH)
+}
+
+// the song's length is infinite until its audio is known
+fn grid_end(last_note: f32, song_length: f32) -> f32 {
+    let song_length = if song_length.is_finite() {
+        song_length
+    } else {
+        0.0
+    };
+    last_note.max(song_length) + 1.0
+}
+
+/// Bars brightest and widest, sub-beats dimmest and thinnest; each fades near the next of its kind.
+fn grid_lines(timeline: &BpmTimeline, divisions: u32, end: f32) -> Vec<SongLine> {
+    let divisions = divisions.clamp(1, MAX_DIVISIONS);
+    let last = ((timeline.time_to_beat(end).max(0.0) * divisions as f32).ceil() as u32)
+        .min(MAX_GRID_LINES);
+    let at = |k: u32| timeline.beat_to_time(k as f32 / divisions as f32);
+    (0..=last)
+        .map(|k| {
+            let time = at(k);
+            let (color, width, every) = if k % (divisions * BEATS_PER_BAR) == 0 {
+                ([1.0, 1.0, 1.0, 0.9], BAR_WIDTH, divisions * BEATS_PER_BAR)
+            } else if k % divisions == 0 {
+                ([0.85, 0.9, 1.0, 0.6], BEAT_WIDTH, divisions)
+            } else {
+                ([0.7, 0.8, 1.0, 0.35], SUB_WIDTH, 1)
+            };
+            SongLine {
+                t0: time,
+                t1: time,
+                color,
+                width,
+                y: LINE_Y,
+                flags: SongLine::GRID,
+                spacing: at(k + every) - time,
+                ..Default::default()
+            }
+        })
+        .collect()
+}
+
+fn beat_marks(timeline: &BpmTimeline, end: f32) -> Vec<BeatMark> {
+    let last = (timeline.time_to_beat(end).max(0.0).ceil() as u32).min(MAX_GRID_LINES);
+    (0..=last)
+        .map(|beat| BeatMark {
+            time: timeline.beat_to_time(beat as f32),
+            beat,
+        })
+        .collect()
+}
+
+impl Player {
+    pub fn set_song_view(&mut self, grid: bool, spectrogram: bool, channels: bool, relief: bool) {
+        self.song_view.settings = SongViewSwitches {
+            grid,
+            spectrogram,
+            channels,
+            divisions: VIEWER_DIVISIONS,
+            relief,
+        };
+    }
+
+    pub fn set_editor_song_view(&mut self, view: Option<SongViewSwitches>) {
+        self.song_view.editor = view;
+    }
+
+    pub fn set_song_view_source(&mut self, samples: Vec<f32>, rate: f32) {
+        let sv = &mut self.song_view;
+        sv.given = (!samples.is_empty() && rate > 0.0).then(|| (samples, rate.round() as u32));
+        sv.given_serial += 1;
+    }
+
+    pub fn set_song_channels(&mut self, channels: Vec<SoundChannel>) {
+        self.song_view.channels = channels;
+        self.song_view.channels_dirty = true;
+        self.song_view.rails = None;
+    }
+
+    pub fn song_view_state(&self) -> String {
+        let sv = &self.song_view;
+        let s = sv.switches();
+        let (source, progress) = match &sv.built {
+            Some((source, builder)) => (
+                Some(match source {
+                    Source::Song(..) => "song",
+                    Source::Given(_) => "given",
+                }),
+                Some(builder.as_ref().map_or(1.0, |b| b.progress())),
+            ),
+            None => (None, None),
+        };
+        json!({
+            "grid": s.grid, "spectrogram": s.spectrogram, "channels": s.channels, "divisions": s.divisions,
+            "relief": s.relief, "editor": sv.editor.is_some(), "shown": self.renderer.song_view.is_shown(),
+            "source": source, "progress": progress,
+            "hits": sv.channels.iter().map(|c| c.times.len()).sum::<usize>(),
+        })
+        .to_string()
+    }
+
+    /// After the frame's objects.
+    pub(crate) fn song_view_frame(&mut self, session: &mut Session, time: f32) {
+        let s = self.song_view.switches();
+        if !s.any() {
+            self.renderer.song_view.set_frame(None);
+            return;
+        }
+        let sv = &mut self.song_view;
+        let view = &mut self.renderer.song_view;
+        let level = session.game.level();
+        // a new session: a new map
+        let rotations = match &mut session.song_view {
+            Some(r) => r,
+            none => {
+                sv.grid = None;
+                none.insert(Rotations::new(level))
+            }
+        };
+        if s.grid {
+            let end = grid_end(
+                level.notes.last().map_or(0.0, |n| n.time),
+                session.song_length,
+            );
+            let key = (s.divisions, end.ceil() as i64);
+            if sv.grid != Some(key) {
+                view.set_lines(Layer::Grid, grid_lines(&level.timeline, s.divisions, end));
+                view.set_beats(beat_marks(&level.timeline, end));
+                sv.grid = Some(key);
+            }
+        }
+        let shown_channels = if s.channels { sv.channels.len() } else { 0 };
+        if std::mem::take(&mut sv.channels_dirty) {
+            let mut lines = Vec::new();
+            for (i, c) in sv.channels.iter().enumerate() {
+                let (x0, x1) = column(i);
+                for (&t, &strength) in c.times.iter().zip(&c.strengths) {
+                    let strength = strength.clamp(0.0, 1.0);
+                    lines.push(SongLine {
+                        t0: t,
+                        t1: t,
+                        x0,
+                        x1,
+                        color: [c.color[0], c.color[1], c.color[2], 0.45 + 0.55 * strength],
+                        width: [0.03 + 0.04 * strength, 1.6 + 1.6 * strength],
+                        y: LINE_Y + 0.002,
+                        ..Default::default()
+                    });
+                }
+            }
+            view.set_lines(Layer::Channels, lines);
+            view.set_channel_icons(
+                sv.channels
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| {
+                        let (x0, x1) = column(i);
+                        ChannelIcon {
+                            x: [x0, x1],
+                            color: c.color,
+                            rect: c.icon.unwrap_or_default(),
+                        }
+                    })
+                    .collect(),
+            );
+        }
+        let rails_key = (s.grid, shown_channels);
+        if sv.rails != Some(rails_key) {
+            let mut rails = Vec::new();
+            if s.grid {
+                lane_rails(&mut rails);
+            }
+            for (i, c) in sv.channels.iter().enumerate().take(shown_channels) {
+                let (x0, x1) = column(i);
+                for x in [x0, x1] {
+                    rails.push(SongLine {
+                        t0: -ALWAYS,
+                        t1: ALWAYS,
+                        x0: x,
+                        x1: x,
+                        color: [c.color[0], c.color[1], c.color[2], 0.3],
+                        width: RAIL_WIDTH,
+                        y: LINE_Y,
+                        ..Default::default()
+                    });
+                }
+            }
+            view.set_lines(Layer::Rails, rails);
+            sv.rails = Some(rails_key);
+        }
+        let knots = layout(level, rotations, time, self.editor.track.as_ref()).knots;
+        let Some((first, last)) = knots.first().zip(knots.last()) else {
+            self.renderer.song_view.set_frame(None);
+            return;
+        };
+        if s.spectrogram {
+            self.song_view_spectrogram(first.time);
+        }
+        let length = (last.z - first.z).abs();
+        let turns = knots.windows(2).any(|w| w[0].yaw != w[1].yaw);
+        let spectrogram =
+            (s.spectrogram && self.renderer.song_view.has_spectrogram()).then_some(if s.relief {
+                SpectrogramStyle::Relief
+            } else {
+                SpectrogramStyle::Flat
+            });
+        let channels = shown_channels > 0;
+        let icons_at = channels.then_some(time + ICONS_LEAD * (last.time - time).max(0.0));
+        let spectrogram_x = [
+            -(LANES + NUMBERS_GAP + SPECTROGRAM_WIDTH),
+            -(LANES + NUMBERS_GAP),
+        ];
+        let left = if spectrogram.is_some() {
+            spectrogram_x[0]
+        } else {
+            -LANES
+        };
+        let right = if channels {
+            column(shown_channels - 1).1
+        } else {
+            LANES
+        };
+        let frame = SongViewFrame {
+            layers: [s.grid, channels, (s.grid || channels) && !turns],
+            spectrogram,
+            grid_x: [left, right],
+            lanes: LANES,
+            side_alpha: SIDE_ALPHA,
+            fade: [0.5, (0.2 * length).min(4.0)],
+            spectrogram_x,
+            spectrogram_height: SPECTROGRAM_HEIGHT,
+            spectrogram_tilt: if s.relief { 0.0 } else { SPECTROGRAM_TILT },
+            numbers_x: s.grid.then_some(NUMBERS_X),
+            icons_at,
+            knots,
+        };
+        self.renderer.song_view.set_frame(Some(frame));
+    }
+
+    /// The given source's, else the song's once its samples are in; from the window's start on.
+    fn song_view_spectrogram(&mut self, near: f32) {
+        let sv = &mut self.song_view;
+        let (pcm, rate, source) = match &sv.given {
+            Some((pcm, rate)) => (pcm.as_slice(), *rate, Source::Given(sv.given_serial)),
+            None => {
+                let Some((pcm, rate)) = self.spectrogram.whole_pcm() else {
+                    if matches!(sv.built, Some((Source::Given(_), _))) {
+                        self.renderer.song_view.begin_spectrogram(None);
+                        sv.built = None;
+                    }
+                    return;
+                };
+                (
+                    pcm,
+                    rate.round() as u32,
+                    Source::Song(sv.pcm_serial, pcm.len()),
+                )
+            }
+        };
+        let view = &mut self.renderer.song_view;
+        if sv.built.as_ref().is_none_or(|(s, _)| *s != source) {
+            let builder = DetailBuilder::new(pcm.len(), rate);
+            view.begin_spectrogram(Some((
+                DETAIL_BINS as u32,
+                builder.frames() as u32,
+                DETAIL_RATE as f32,
+            )));
+            sv.built = Some((source, Some(Box::new(builder))));
+        }
+        let Some((_, slot @ Some(_))) = &mut sv.built else {
+            return;
+        };
+        let clock = Clock::new();
+        let near = (near as f64 * DETAIL_RATE).max(0.0) as usize;
+        let done = slot.as_mut().unwrap().step(
+            pcm,
+            near,
+            &mut || clock.elapsed() < SPECTROGRAM_BUDGET_MS,
+            &mut |first, data| view.write_spectrogram(first as u32, data),
+        );
+        if done {
+            *slot = None;
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn grid_ends_with_the_map_while_the_song_length_is_unknown() {
+        assert_eq!(grid_end(10.0, f32::INFINITY), 11.0);
+        assert_eq!(grid_end(10.0, 100.0), 101.0);
+        assert_eq!(grid_end(10.0, 5.0), 11.0);
+    }
+
+    #[test]
+    fn grid_lines_space_by_their_kind() {
+        let timeline = BpmTimeline {
+            start_bpm: 120.0,
+            regions: Vec::new(),
+        };
+        let lines = grid_lines(&timeline, 4, 4.0);
+        // 0.5 s a beat
+        let spacing = |k: usize| lines[k].spacing;
+        assert!((spacing(0) - 2.0).abs() < 1e-5, "a bar: {}", spacing(0));
+        assert!((spacing(4) - 0.5).abs() < 1e-5, "a beat: {}", spacing(4));
+        assert!(
+            (spacing(1) - 0.125).abs() < 1e-5,
+            "a sub-beat: {}",
+            spacing(1)
+        );
+        assert_eq!(lines[0].width, BAR_WIDTH);
+        assert_eq!(lines[4].width, BEAT_WIDTH);
+        assert_eq!(lines[1].width, SUB_WIDTH);
+        let marks = beat_marks(&timeline, 4.0);
+        assert_eq!(marks.len(), 9);
+        assert_eq!(marks[3], BeatMark { time: 1.5, beat: 3 });
+    }
+}

@@ -8,6 +8,7 @@ import type {
 import { readMapFile } from "../library/custom-levels.ts";
 import { zipEntry } from "../load/zip-entry.ts";
 import { net } from "../net/net.ts";
+import { proxyText } from "./proxy-text.ts";
 
 export const CONFIG_NAMES = ["cinema-video.json", "theater-video.json"];
 
@@ -110,10 +111,7 @@ export async function proxyReason(url: string): Promise<string | null> {
   try {
     const response = await fetch(url, { headers: { Range: "bytes=0-0" } });
     if (response.ok) return null;
-    const text = (await response.text())
-      .trim()
-      .replace(/^ERROR:\s*(\[[^\]]*\]\s*)?([^:\s]+:\s*)?/i, "");
-    return (text || `HTTP ${response.status}`).slice(0, 200);
+    return proxyText(await response.text(), response.status);
   } catch {
     return null;
   }

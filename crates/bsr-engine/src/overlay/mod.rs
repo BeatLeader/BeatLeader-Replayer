@@ -84,6 +84,8 @@ pub struct Overlay {
     pub tris: Vec<TriVertex>,
     pub hud: Vec<HudQuad>,
     pub scores: Vec<HudQuad>,
+    /// The song view's numbers and icons (after it).
+    pub song: Vec<HudQuad>,
     /// Left first, `trail_split` vertices.
     pub trails: Vec<TrailVertex>,
     pub trail_split: usize,
@@ -106,11 +108,16 @@ impl Overlay {
         self.atlas_dirty = true;
     }
 
+    pub fn atlas_size(&self) -> Option<(u32, u32)> {
+        self.atlas.as_ref().map(|(w, h, _)| (*w, *h))
+    }
+
     pub fn is_empty(&self) -> bool {
         self.lines.is_empty()
             && self.tris.is_empty()
             && self.hud.is_empty()
             && self.scores.is_empty()
+            && self.song.is_empty()
             && (self.trails.is_empty() || self.trail_style.is_none())
     }
 
@@ -173,6 +180,13 @@ impl Overlay {
             "overlay scores",
             bytemuck::cast_slice(&self.scores),
             self.scores.len(),
+        );
+        gpu.song_quads.write(
+            device,
+            queue,
+            "overlay song view",
+            bytemuck::cast_slice(&self.song),
+            self.song.len(),
         );
         match &self.trail_style {
             Some((style, blade, good, bad)) if !self.trails.is_empty() => {
@@ -242,6 +256,17 @@ impl Overlay {
             pass.draw(0..gpu.lines.count, 0..1);
         }
         draw_quads(pass, gpu, &gpu.score_quads);
+    }
+
+    /// After the song view.
+    pub fn encode_song<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        let (true, Some(gpu)) = (self.active, &self.gpu) else {
+            return;
+        };
+        if gpu.song_quads.count > 0 {
+            pass.set_bind_group(0, &gpu.group, &[]);
+            draw_quads(pass, gpu, &gpu.song_quads);
+        }
     }
 }
 

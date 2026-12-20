@@ -49,3 +49,13 @@ export function settingsPanelHtml(): string {
     context: panelContext(new SettingsPanel()),
   }).body;
 }
+
+// the page's data: its islands' markup (the page and /editor, src/routes)
+export const pageIslands = () => ({
+  startPage: startPageHtml(),
+  playlistPanel: playlistPanelHtml(),
+  playlistPicker: playlistPickerHtml(),
+  settingsPanel: settingsPanelHtml(),
+  chromeBar: chromeBarHtml(),
+  chromeMenus: chromeMenusHtml(),
+});

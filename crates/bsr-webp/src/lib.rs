@@ -1,6 +1,3 @@
-//! Looping animated WebPs of RGBA frames, written as they come: each frame a lossy VP8 key frame of the whole canvas
-//! (oxideav-webp) in an ANMF chunk of its own (RFC 9649 §2.7). The RIFF header's size is written last.
-
 use std::fmt;
 use std::io::{self, Seek, SeekFrom, Write};
 
@@ -66,8 +63,7 @@ const MAX_DURATION: u32 = (1 << 24) - 1;
 /// RIFF, VP8X and ANIM.
 const HEADER_BYTES: u64 = 12 + 18 + 14;
 
-/// The duration of frame `index` at `fps` frames per second, in milliseconds: whole milliseconds that keep each frame
-/// within half of one from its time.
+/// In milliseconds: whole ones that keep each frame within half of one from its time.
 pub fn delay(index: u64, fps: f64) -> u32 {
     let ms_at = |frame: u64| (frame as f64 * 1000.0 / fps).round() as u64;
     (ms_at(index + 1) - ms_at(index)).min(MAX_DURATION as u64) as u32
@@ -92,6 +88,7 @@ fn vp8_chunk(file: &[u8]) -> Option<&[u8]> {
     None
 }
 
+/// Each frame a VP8 key frame of the whole canvas in an ANMF chunk of its own (RFC 9649 2.7).
 pub struct WebpWriter<W: Write + Seek> {
     out: W,
     options: EncodeOptions,

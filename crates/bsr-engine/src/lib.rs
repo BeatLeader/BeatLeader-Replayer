@@ -22,6 +22,7 @@ pub mod renderer;
 pub mod scene_pass;
 pub mod shared_assets;
 pub mod side_views;
+pub mod song_view;
 pub mod viewer;
 pub mod vivify;
 

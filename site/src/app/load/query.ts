@@ -114,6 +114,10 @@ export function parseMapQuery(
   return JSON.parse(boot.parse_map_query(text || ""));
 }
 
+export function youtubeVideoId(text: string): string | null {
+  return boot.youtube_video_id(text) ?? null;
+}
+
 export function integrationPage(
   params: URLSearchParams,
 ): Record<string, unknown> {

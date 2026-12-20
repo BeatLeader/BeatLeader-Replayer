@@ -21,7 +21,7 @@ pub mod scheme;
 mod spawn_rotation;
 pub mod strobe_filter;
 mod v2;
-mod v3;
+pub mod v3;
 
 use glam::Vec3;
 use serde_json::Value;
@@ -58,6 +58,7 @@ pub struct LightShow {
     env_components: environment::EnvComponents,
     geometry: Vec<environment::Geometry>,
     env_objects: Vec<environment::EnvObject>,
+    env_entry_targets: Vec<Vec<NodeRef>>,
     env_errors: Vec<String>,
     cinema: Option<cinema::Applied>,
     cinema_screens: Vec<(Trs, bool)>,

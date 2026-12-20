@@ -288,6 +288,7 @@ mod tests {
             ("post", include_str!("shaders/post.wgsl").to_string()),
             ("cinema", include_str!("shaders/cinema.wgsl").to_string()),
             ("overlay", crate::overlay::SHADER.to_string()),
+            ("song view", crate::song_view::SHADER.to_string()),
             (
                 "side view composite",
                 crate::side_views::composite_source(

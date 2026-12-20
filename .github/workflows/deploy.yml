@@ -90,6 +90,14 @@ jobs:
       - name: Build site/src/app/pkg-webp
         run: wasm-pack build crates/bsr-webp-web --target web --out-dir ../../site/src/app/pkg-webp --release
 
+      # the map editor's model, loaded when edit mode opens
+      - name: Build site/src/editor/pkg-editor
+        run: wasm-pack build crates/bsr-editor-web --target web --out-dir ../../site/src/editor/pkg-editor --release
+
+      # the Ogg Vorbis encoder, loaded when a new map's song is not Ogg Vorbis
+      - name: Build site/src/editor/pkg-oggenc
+        run: wasm-pack build crates/bsr-oggenc-web --target web --out-dir ../../site/src/editor/pkg-oggenc --release
+
       # the Worker's link preview card (site/src/lib/server/card.ts); SIMD draws it a third faster, and its own target
       # dir keeps the flag from rebuilding the other packages
       - name: Build site/src/lib/server/pkg-card

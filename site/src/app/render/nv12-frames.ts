@@ -1,6 +1,4 @@
-// The render's frames as NV12 from the player (each drawn frame converted on the GPU into the next of a few buffers),
-// mapped while the next ones draw: frames in memory go to the encoder as they are, where a canvas frame is read back
-// by the browser first (synchronously on Android).
+// the player's NV12 frames skip a canvas frame's read-back (synchronous on Android)
 import { page } from "../page/state.ts";
 
 const BUFFERS = 3;
@@ -32,7 +30,6 @@ export class Nv12Frames {
   readonly #duration: number;
   readonly #layout: PlaneLayout[];
 
-  // From the next frame drawn, `width` x `height` (the canvas's), `fps` frames a second.
   constructor(width: number, height: number, fps: number) {
     page.player.start_video_frames(BUFFERS);
     const row = page.player.video_frame_row();
@@ -45,7 +42,6 @@ export class Nv12Frames {
     ];
   }
 
-  // The next frame's buffer is still mapped or on its way.
   get full(): boolean {
     return this.#drawn.length >= BUFFERS;
   }
@@ -54,7 +50,6 @@ export class Nv12Frames {
     return this.#drawn.length;
   }
 
-  // After a frame is drawn.
   drawn(timestamp: number, keyFrame: boolean) {
     const buffer = page.player.take_video_frame() as MappableBuffer | null;
     if (!buffer) throw new Error("The player converted no frame.");
@@ -64,7 +59,6 @@ export class Nv12Frames {
     this.#drawn.push({ buffer, mapped, timestamp, keyFrame });
   }
 
-  // The oldest drawn frame, its buffer free again.
   async next(): Promise<Nv12Frame> {
     const drawn = this.#drawn.shift();
     if (!drawn) throw new Error("No frame was drawn.");

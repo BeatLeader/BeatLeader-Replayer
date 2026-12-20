@@ -537,6 +537,28 @@ dependencies = [
 ]
 
 [[package]]
+name = "bsr-editor"
+version = "0.1.0"
+dependencies = [
+ "bsr-format",
+ "bsr-game",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "bsr-editor-web"
+version = "0.1.0"
+dependencies = [
+ "bsr-editor",
+ "bsr-timing",
+ "js-sys",
+ "serde",
+ "serde_json",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "bsr-engine"
 version = "0.1.0"
 dependencies = [
@@ -670,6 +692,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bsr-oggenc-web"
+version = "0.1.0"
+dependencies = [
+ "lewton",
+ "vorbis-enc",
+ "wasm-bindgen",
+]
+
+[[package]]
 name = "bsr-pack"
 version = "0.1.0"
 dependencies = [
@@ -698,6 +729,7 @@ dependencies = [
  "bsr-format",
  "bsr-game",
  "bsr-pack",
+ "bsr-timing",
  "flate2",
  "glam",
  "pollster",
@@ -818,6 +850,15 @@ dependencies = [
  "bsr-format",
  "js-sys",
  "wasm-bindgen",
+]
+
+[[package]]
+name = "bsr-timing"
+version = "0.1.0"
+dependencies = [
+ "bsr-format",
+ "lewton",
+ "serde_json",
 ]
 
 [[package]]
@@ -4644,6 +4685,12 @@ name = "version_check"
 version = "0.9.5"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
+
+[[package]]
+name = "vorbis-enc"
+version = "0.1.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7cdd0bc4af1d1d870947ed0db11833d35d14def0fa662e5b6bb89099d26b9eda"
 
 [[package]]
 name = "walkdir"

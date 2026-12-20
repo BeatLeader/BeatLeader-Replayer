@@ -1,10 +1,11 @@
 <script lang="ts">
   import Icon from "#lib/Icon.svelte";
   import { setIcons, type IconPaths } from "#lib/icons.ts";
+  import NewMapForm from "#lib/NewMapForm.svelte";
   import MapCard from "./MapCard.svelte";
   import MapsFolderView from "./MapsFolderView.svelte";
   import ScoreCard from "./ScoreCard.svelte";
-  import type { StartPage, Tab } from "./start-page.svelte.ts";
+  import { TABS, type StartPage, type Tab } from "./start-page.svelte.ts";
 
   interface Props {
     page: StartPage;
@@ -18,18 +19,23 @@
   const PLACEHOLDERS: Record<Tab, string> = {
     replays: "Score id or link",
     maps: "bsr code, map page or zip link",
+    editor: "bsr code, map page or zip link to edit",
   };
   const LABELS: Record<Tab, string> = {
     replays: "A replay: score id or link",
     maps: "A map: bsr code, map page or zip link",
+    editor: "A map to edit: bsr code, map page or zip link",
   };
   const ACCEPT: Record<Tab, string> = {
     replays: ".bsor,.bsortemp,.tarf,.zip,.bplist,.bsorlist",
     maps: ".zip",
+    editor: ".zip",
   };
 
   const tabButtons: Partial<Record<Tab, HTMLButtonElement>> = {};
   let fileInput: HTMLInputElement | undefined;
+  let folderInput: HTMLInputElement | undefined;
+  const editing = $derived(page.mounted && page.tab === "editor");
 
   const listTitle = $derived.by(() => {
     if (!page.mounted) return "";
@@ -46,7 +52,8 @@
   function tabKey(event: KeyboardEvent) {
     if (event.key !== "ArrowLeft" && event.key !== "ArrowRight") return;
     event.preventDefault();
-    page.setTab(page.tab === "replays" ? "maps" : "replays", true);
+    const step = event.key === "ArrowRight" ? 1 : TABS.length - 1;
+    page.setTab(TABS[(TABS.indexOf(page.tab) + step) % TABS.length], true);
     tabButtons[page.tab]?.focus();
   }
 
@@ -99,6 +106,18 @@
       >
         Maps
       </button>
+      <button
+        type="button"
+        role="tab"
+        id="startTabEditor"
+        aria-selected={page.tab === "editor"}
+        tabindex={tabIndex("editor")}
+        bind:this={tabButtons.editor}
+        onclick={() => page.setTab("editor", true)}
+        onkeydown={tabKey}
+      >
+        Editor
+      </button>
     </div>
   </div>
   <form id="startForm" class="startForm" autocomplete="off" onsubmit={submit}>
@@ -121,8 +140,10 @@
       type="button"
       id="startFile"
       class="startIconButton"
-      title="Open a file (.bsor, a map .zip, .bplist, .bsorlist)"
-      aria-label="Open a file"
+      title={editing
+        ? "Edit a map zip from this computer"
+        : "Open a file (.bsor, a map .zip, .bplist, .bsorlist)"}
+      aria-label={editing ? "Edit a map zip" : "Open a file"}
       onclick={() => fileInput?.click()}
     >
       <Icon name="folder-open" />
@@ -144,7 +165,48 @@
   >
     {page.hint.text}
   </p>
-  <section class="startList" aria-labelledby="startListTitle">
+  <section
+    id="startEdit"
+    class="startEdit"
+    aria-labelledby="startEditTitle"
+    hidden={!editing}
+  >
+    <h2 id="startEditTitle">New map</h2>
+    <NewMapForm
+      idPrefix="startNew"
+      videoId={page.videoId}
+      video={page.videoSong}
+      create={(request) => page.newMap(request)}
+    />
+    <h2>From this computer</h2>
+    <div class="startNewMap">
+      <button
+        type="button"
+        class="settingButton"
+        title="A map zip"
+        onclick={() => fileInput?.click()}
+      >
+        <Icon name="file-import" /> Map zip…
+      </button>
+      <button
+        type="button"
+        class="settingButton"
+        title="A map folder: Info.dat, the difficulty files and the song"
+        onclick={() => folderInput?.click()}
+      >
+        <Icon name="folder-open" /> Map folder…
+      </button>
+      <input
+        type="file"
+        hidden
+        webkitdirectory
+        multiple
+        bind:this={folderInput}
+        onchange={filesChosen}
+      />
+    </div>
+  </section>
+  <section class="startList" aria-labelledby="startListTitle" hidden={editing}>
     <div class="startListHead">
       <h2 id="startListTitle">{listTitle}</h2>
       <div

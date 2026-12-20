@@ -135,10 +135,7 @@ impl Renderer {
                             v.encode_side_queues(&mut pass, lo..hi, order);
                         }
                     }
-                    if let (Some(x), Some(view)) = (
-                        self.ext.as_ref().filter(|_| !self.ext_paused),
-                        self.ext_side[index],
-                    ) {
+                    if let (Some(x), Some(view)) = (self.ext_drawn(), self.ext_side[index]) {
                         x.encode_view(
                             &mut pass,
                             ext_queues(lo, hi),

@@ -119,8 +119,7 @@ impl Player {
         self.fpv_state.snap = true;
     }
 
-    /// A render's clock (ms): the first-person camera smooths and the mods' frame rate is measured on it, not on the
-    /// wall clock that runs faster or slower than the video. None: the wall clock again.
+    /// A render's clock (ms) for camera smoothing and the mods' frame rate; None: the wall clock.
     pub fn set_frame_clock(&mut self, ms: Option<f64>) {
         self.frame_clock = ms.filter(|ms| ms.is_finite());
     }

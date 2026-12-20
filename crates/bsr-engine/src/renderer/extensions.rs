@@ -89,7 +89,6 @@ impl Renderer {
         self.ext_paused
     }
 
-    /// The module when it draws this session.
     pub(super) fn ext_drawn(&self) -> Option<&crate::ext::ExtRenderer> {
         self.ext.as_ref().filter(|_| !self.ext_paused)
     }
@@ -247,6 +246,8 @@ impl Renderer {
             if mirror {
                 self.overlay.encode_mirror(pass);
             } else {
+                self.song_view.encode(pass);
+                self.overlay.encode_song(pass);
                 self.overlay.encode(pass);
             }
             if let Some(x) = ext {

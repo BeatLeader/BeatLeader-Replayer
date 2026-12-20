@@ -28,7 +28,6 @@
   const REFRESH_MS = 500;
 
   const panel = usePanel();
-  // src/app/render/queue.ts's, once the island is in
   const queue = $derived(panel.mounted ? (panel.views.render ?? null) : null);
   const view = $derived(queue?.view);
   const waiting = $derived(

@@ -72,7 +72,6 @@ export async function videoConfig(
   );
 }
 
-// The codecs this browser encodes at that size and rate, the GPU's or else its own.
 export async function videoCodecs(
   width: number,
   height: number,

@@ -5,6 +5,7 @@ use std::sync::Arc;
 
 use glam::{DVec3, DVec4, Quat, Vec3, Vec4};
 
+use crate::editor::Marks;
 use crate::replay::{Pose, ReplayTrack, Tracked};
 
 #[derive(Clone, Copy, PartialEq)]
@@ -63,6 +64,7 @@ pub struct View {
     pub kernel: SmoothingKernel,
     pub tricks: Option<Arc<TrickPoses>>,
     pub highlights: Option<Arc<Highlights>>,
+    pub marks: Option<Arc<Marks>>,
 }
 
 impl fmt::Debug for View {
@@ -86,6 +88,9 @@ impl fmt::Debug for View {
                 ),
             );
         }
+        if let Some(m) = &self.marks {
+            s.field("marks", &m.count());
+        }
         s.finish()
     }
 }
@@ -97,6 +102,7 @@ impl View {
             kernel: SmoothingKernel::new(options.smoothing),
             tricks: None,
             highlights: None,
+            marks: None,
         }
     }
 
@@ -106,6 +112,7 @@ impl View {
             kernel: SmoothingKernel::new(options.smoothing),
             tricks: self.tricks.clone(),
             highlights: self.highlights.clone(),
+            marks: self.marks.clone(),
         }
     }
 
@@ -126,6 +133,9 @@ impl View {
     }
 
     pub fn note_highlight(&self, note: u32) -> NoteHighlight {
+        if self.marked(|m| &m.note, note) {
+            return NoteHighlight::Selected;
+        }
         let Some(h) = self.highlights.as_deref() else {
             return NoteHighlight::None;
         };
@@ -136,7 +146,20 @@ impl View {
         }
     }
 
+    fn marked(&self, list: impl Fn(&Marks) -> &Vec<bool>, index: u32) -> bool {
+        self.marks
+            .as_deref()
+            .is_some_and(|m| list(m).get(index as usize).copied().unwrap_or(false))
+    }
+
+    pub fn has_highlights(&self) -> bool {
+        self.highlights.is_some() || self.marks.is_some()
+    }
+
     pub fn obstacle_highlight(&self, obstacle: u32, base: Vec4) -> Option<Vec4> {
+        if self.marked(|m| &m.obstacle, obstacle) {
+            return Some(yellowed(base));
+        }
         let h = self.highlights.as_deref()?;
         if !(self.options.highlight_errors
             && h.obstacle_hit
@@ -146,8 +169,16 @@ impl View {
         {
             return None;
         }
-        Some(base.lerp(Vec4::new(1.0, 1.0, 0.0, base.w), 0.4))
+        Some(yellowed(base))
     }
+
+    pub fn arc_highlight(&self, arc: u32, base: Vec4) -> Option<Vec4> {
+        self.marked(|m| &m.arc, arc).then(|| yellowed(base))
+    }
+}
+
+fn yellowed(base: Vec4) -> Vec4 {
+    base.lerp(Vec4::new(1.0, 1.0, 0.0, base.w), 0.4)
 }
 
 /// Per hand, the (frame song time, trick pose) of every frame the ReeSabers trick data overrides
@@ -207,6 +238,8 @@ pub enum NoteHighlight {
     BadCut,
     BombHit,
     Perfect,
+    /// The map editor's selection.
+    Selected,
 }
 
 impl NoteHighlight {

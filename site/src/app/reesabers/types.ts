@@ -13,7 +13,6 @@ export type Visibility = {
   layerOverride: number | null;
 } & Record<string, boolean | number | null>;
 
-// whose visibility settings: a group's or a base game effect's
 export type VisibilityOf = "group" | "effect";
 
 export interface Group {
@@ -216,7 +215,7 @@ export interface SetupModule {
   VISIBILITY_FLAGS: [string, string][];
   VISIBILITY_MODES: string[];
   VISIBILITY_ADVANCED: number;
-  // per mode (VISIBILITY_MODES' order): the flags shown
+  // per mode, in VISIBILITY_MODES' order
   VISIBILITY_SHOWN: Record<VisibilityOf, string[][]>;
   VISIBILITY_LAYERS: string[];
   SOURCES: [Source, string][];

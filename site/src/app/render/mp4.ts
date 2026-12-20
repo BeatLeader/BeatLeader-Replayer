@@ -34,7 +34,7 @@ const MATRICES: Record<string, number> = {
   "bt2020-ncl": 9,
 };
 
-// what the encoder says it made (the range differs by encoder); none: BT.709 limited
+// the range differs by encoder; none: BT.709 limited
 function colourOf(space: VideoColorSpaceInit | null | undefined): Uint8Array {
   if (!space) return new Uint8Array();
   return Uint8Array.of(
@@ -46,7 +46,6 @@ function colourOf(space: VideoColorSpaceInit | null | undefined): Uint8Array {
 }
 
 export interface Mp4Video {
-  // the encoder's codec string
   codec: string;
   width: number;
   height: number;

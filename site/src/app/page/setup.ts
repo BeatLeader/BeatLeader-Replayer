@@ -5,6 +5,7 @@ import { EffectsToggle } from "../../islands/chrome/map-view/effects-toggle.svel
 import { MapTools } from "../../islands/chrome/map-view/map-tools.ts";
 import { SeekSteps } from "../../islands/chrome/map-view/seek-steps.svelte.ts";
 import { MapLeaderboard } from "../../islands/chrome/map-view/leaderboard.svelte.ts";
+import { MapEdit } from "../../islands/chrome/map-view/map-edit.svelte.ts";
 import { Overlay } from "../../islands/chrome/overlay/overlay.svelte.ts";
 import { PreviewUi } from "../../islands/chrome/preview/preview.svelte.ts";
 import { Ui } from "../../islands/chrome/ui/ui.svelte.ts";
@@ -46,7 +47,9 @@ import {
   parseMapQuery,
   parsePlaylistId,
   parseReplayQuery,
+  youtubeVideoId,
 } from "../load/query.ts";
+import { VideoSong } from "../../editor/song/video.svelte.ts";
 import { ReeSabers } from "../reesabers/reesabers.svelte.ts";
 import { Song } from "../audio/song.ts";
 import { renderable, replayEnd, viewAspect } from "../render/frames.ts";
@@ -62,6 +65,14 @@ import {
   reactive,
 } from "./views.svelte.ts";
 import { loadEnvironment, mapScene } from "./environment.ts";
+import {
+  editFiles,
+  editNewMap,
+  editMap,
+  editShown,
+  mapEditHref,
+  prefetchEditor,
+} from "./edit-mode.ts";
 import { listenToInput } from "./input.ts";
 import { restart, seek, togglePlay } from "./loads.ts";
 import {
@@ -435,12 +446,17 @@ export function setUp(player: Player) {
         openPreview(source, { ...options, gesture: true }),
       openFiles: (files) => openFiles(files),
       random: () => page.random.fetch(true),
+      editMap,
+      editFiles,
+      newMap: editNewMap,
+      videoSong: (id) => new VideoSong(id),
       mapsFolder,
     },
     {
       icons: ICON_PATHS,
       parseReplayQuery,
       parseMapQuery,
+      youtubeVideoId,
       apiUrl: getApiUrl,
       net,
       difficultyName,
@@ -540,6 +556,11 @@ export function setUp(player: Player) {
         ? mapScoreUrl(mapView, id)
         : `?scoreId=${encodeURIComponent(id)}`;
     },
+  });
+  page.mapEdit = new MapEdit(ui, {
+    href: mapEditHref,
+    edit: editShown,
+    prefetch: prefetchEditor,
   });
   ui.sceneWheel = mapViewWheel;
   ui.timeline.extraLabel = (x) => mapTools.bookmarks.near(x);

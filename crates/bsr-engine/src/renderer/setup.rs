@@ -257,6 +257,11 @@ impl Renderer {
             soft_on: false,
             objects,
             overlay: crate::overlay::Overlay::default(),
+            song_view: {
+                let mut v = crate::song_view::SongView::default();
+                v.set_texture_limit(device.limits().max_texture_dimension_2d);
+                v
+            },
             vivify: None,
             custom: [None, None, None],
             ext: None,

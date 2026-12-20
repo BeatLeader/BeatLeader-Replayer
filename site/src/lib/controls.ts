@@ -27,7 +27,7 @@ const PANELS =
 
 // Whether the key belongs to the focused control, so no player shortcut may take it: inside the settings panel every
 // key but Esc and the F keys; elsewhere the keys the focused control uses.
-function controlOwnsKey(event: KeyboardEvent): boolean {
+export function controlOwnsKey(event: KeyboardEvent): boolean {
   const target = event.target as Element | null;
   if (!target || target.nodeType !== 1) return false;
   if (

@@ -118,8 +118,7 @@ impl Player {
         self.renderer.ext_paused()
     }
 
-    /// Nothing of the module to wait for: its builds are done, it failed, or it sits the session out (paused, it
-    /// collects no builds).
+    /// Nothing to wait for: its builds are done, it failed, or it sits the session out.
     pub fn ext_ready(&self) -> bool {
         self.renderer.ext_paused()
             || self

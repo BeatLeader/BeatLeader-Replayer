@@ -1,6 +1,8 @@
 mod audio;
 mod camera;
 mod cinema;
+mod editor;
+mod editor_lights;
 mod environment;
 mod ext;
 mod frame;
@@ -11,6 +13,7 @@ mod lights;
 mod options;
 mod session;
 mod setup;
+mod song_view;
 mod timeline;
 mod viewer;
 mod vivify;
@@ -19,6 +22,7 @@ pub use hooks::Hooks;
 pub use hud::msdf_alpha;
 pub use options::Switches;
 pub use session::map_environment;
+pub use song_view::{SongViewSwitches, SoundChannel};
 
 use audio::AudioLinkState;
 use bsr_engine::{Gpu, Renderer};
@@ -101,7 +105,6 @@ pub struct Player {
     frame_pending: Option<(Clock, [f64; 7])>,
     /// From the presented frames: the page can't read the display's refresh rate.
     target_fps: bsr_engine::ext::TargetFpsProbe,
-    /// A render's own clock (ms) in place of the wall clock for what moves from frame to frame.
     frame_clock: Option<f64>,
     kept_map: Option<LoadedMap>,
     keep_vivify: bool,
@@ -111,6 +114,8 @@ pub struct Player {
     staged_parts: Option<bsr_engine::objects::LevelPartsSetup>,
     light_epoch: u64,
     env_epoch: u64,
+    editor: editor::EditorView,
+    song_view: song_view::SongView,
 }
 
 fn to_err(e: impl std::fmt::Display) -> Error {
@@ -189,6 +194,8 @@ impl Player {
             staged_parts: None,
             light_epoch: 0,
             env_epoch: 0,
+            editor: editor::EditorView::default(),
+            song_view: song_view::SongView::default(),
         }
     }
 

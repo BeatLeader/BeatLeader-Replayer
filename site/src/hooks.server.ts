@@ -26,7 +26,8 @@ export const handle: Handle = async ({ event, resolve }) => {
     const { previewCard } = await import("#lib/server/card.ts");
     return previewCard(event.url);
   }
-  if (event.url.pathname !== "/") return resolve(event, page);
+  if (event.url.pathname !== "/" && event.url.pathname !== "/editor")
+    return resolve(event, page);
 
   const userAgent = event.request.headers.get("user-agent") ?? "";
   if (event.request.method === "GET" && isCrawler(userAgent)) {

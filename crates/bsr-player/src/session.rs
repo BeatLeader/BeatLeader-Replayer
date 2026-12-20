@@ -29,6 +29,8 @@ pub(crate) struct Session {
     pub(crate) light_map: Option<LoadedMap>,
     pub(crate) light_preset: EffectsFilter,
     pub(crate) cinema_env: Option<bsr_game::lights::cinema::CinemaEnv>,
+    /// The song view's lane rotations, made at its first frame.
+    pub(crate) song_view: Option<bsr_game::song_view::Rotations>,
 }
 
 pub(crate) struct Setup {

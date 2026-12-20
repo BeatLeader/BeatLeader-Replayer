@@ -345,6 +345,7 @@ export function newLoad(
       song: held === null,
       keepSong,
       keepMap: swap && previous ? previous.loader : null,
+      holdMap: !!mapView,
     },
   );
   if (live) load.live = live(load);

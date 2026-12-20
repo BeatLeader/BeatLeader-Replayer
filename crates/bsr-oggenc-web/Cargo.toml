@@ -1,0 +1,25 @@
+[package]
+name = "bsr-oggenc-web"
+description = "Ogg Vorbis encoding for the map editor's new maps (vorbis-enc, a pure-Rust port of aoTuV): a wasm module its worker loads when a song needs encoding (site/src/editor/song/)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+vorbis-enc = "0.1.2"
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+wasm-bindgen.workspace = true
+
+[dev-dependencies]
+lewton = "0.10"
+
+# names stripped; full speed (no opt-level z): a song encodes while the mapper waits
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["--strip-debug"]
+
+[package.metadata.wasm-pack.profile.dev]
+wasm-opt = false

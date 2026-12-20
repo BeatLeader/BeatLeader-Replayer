@@ -151,8 +151,6 @@ fn visibility_flags_as_their_keys() {
     assert_eq!(VISIBILITY_LAYERS.len(), 32);
 }
 
-/// Only the flags that change what the viewer draws: no menus, no FPFC replays; an effect reads its layer and whether
-/// it shows, and its sparkles never reach a mirror.
 #[test]
 fn visibility_shows_what_the_viewer_draws() {
     let shown = |mode, of| {

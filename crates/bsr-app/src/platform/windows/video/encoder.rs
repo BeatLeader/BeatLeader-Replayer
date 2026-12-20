@@ -229,8 +229,7 @@ unsafe fn on_hardware(writer: &IMFSinkWriter, stream: u32) -> Option<bool> {
     }
 }
 
-/// Each codec whose encoder opens here as a render's does (a 1080p60 MP4 in the temp folder, removed after), on the
-/// GPU or not.
+/// Each codec whose encoder opens as a render's does (a 1080p60 MP4 in temp, removed after).
 pub(crate) fn probe_video_codecs() -> Vec<CodecSupport> {
     let folder = std::env::temp_dir();
     VideoCodec::ALL

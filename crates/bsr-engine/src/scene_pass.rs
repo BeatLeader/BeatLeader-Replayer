@@ -1,8 +1,6 @@
-//! Full-screen passes reading a finished frame's encoded (sRGB) values into targets the frames are copied from.
-
 use crate::gpu::Gpu;
 
-/// The scene's binding and one triangle over the target (`vs`), before each pass's fragment stages.
+/// The scene's binding and a full-screen triangle (`vs`).
 const SCENE_WGSL: &str = "
 @group(0) @binding(0) var scene: texture_2d<f32>;
 @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4f {
@@ -10,7 +8,6 @@ const SCENE_WGSL: &str = "
     return vec4f(uv * 2.0 - 1.0, 0.0, 1.0);
 }";
 
-/// A shader module over the scene, read with textureLoad.
 pub struct ScenePass {
     label: &'static str,
     module: wgpu::ShaderModule,
@@ -50,7 +47,6 @@ impl ScenePass {
         }
     }
 
-    /// The fragment stage `entry` into a single target, no blending.
     pub fn pipeline(
         &self,
         device: &wgpu::Device,
@@ -84,8 +80,7 @@ impl ScenePass {
         })
     }
 
-    /// The scene bound for this frame's passes: `scene` a view in the texture's non-sRGB format, so loads give the
-    /// encoded values.
+    /// `scene`: a view in the texture's non-sRGB format, so loads give the encoded values.
     pub fn scene_group(&self, device: &wgpu::Device, scene: &wgpu::TextureView) -> wgpu::BindGroup {
         device.create_bind_group(&wgpu::BindGroupDescriptor {
             label: Some(self.label),
@@ -98,7 +93,6 @@ impl ScenePass {
     }
 }
 
-/// A render target the frames are drawn into before their copy.
 pub fn target(
     gpu: &Gpu,
     label: &str,
@@ -122,7 +116,6 @@ pub fn target(
     })
 }
 
-/// One full-screen pass of `pipeline` into `target`.
 pub fn draw(
     encoder: &mut wgpu::CommandEncoder,
     label: &str,

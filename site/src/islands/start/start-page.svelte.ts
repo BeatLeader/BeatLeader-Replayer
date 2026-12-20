@@ -1,8 +1,11 @@
-// The start page on an empty URL: Replays / Maps tabs with a query field and a trending list (or My maps), Random replay.
+// The start page on an empty URL: Replays / Maps / Editor tabs with a query field; a trending list (or My maps), Random
+// replay; the Editor tab's new map.
 import type { IconPaths } from "#lib/icons.ts";
+import type { NewMapRequest, VideoSongView } from "#lib/new-map.ts";
 import type { Shot, ShotLayer } from "../../app/start/env-shots.ts";
 import type { MapsFolder } from "../../app/library/maps-folder.svelte.ts";
 import {
+  describeEdit,
   describeMap,
   describeReplay,
   type MapQuery,
@@ -18,7 +21,8 @@ import {
   type TrendingRules,
 } from "./trending.ts";
 
-export type Tab = ListName;
+export type Tab = ListName | "editor";
+export const TABS: Tab[] = ["replays", "maps", "editor"];
 type MapSource = "trending" | "local";
 
 // What the start page asks of the page.
@@ -30,6 +34,15 @@ export interface StartActions {
   ): void;
   openFiles(files: File[]): void;
   random(): void;
+  // the Editor tab's: the page's edit mode on a map, on chosen files, or on a new map from a song
+  editMap(
+    source: PreviewSource,
+    options: { difficulty?: string | null; mode?: string | null },
+  ): void;
+  editFiles(files: File[]): void;
+  newMap(request: NewMapRequest): void;
+  // a YouTube video's song for a new map, its audio requested now
+  videoSong(id: string): VideoSongView;
   // the Maps tab's "My maps" (MapsFolderView in #startLocal)
   mapsFolder?: MapsFolder | null;
 }
@@ -39,6 +52,7 @@ export interface StartServices {
   icons: IconPaths;
   parseReplayQuery(text: string): ReplayQuery | QueryError;
   parseMapQuery(text: string): MapQuery | QueryError;
+  youtubeVideoId(text: string): string | null;
   apiUrl(): string;
   net(url: string): string;
   difficultyName(difficulty: string | undefined): string;
@@ -55,7 +69,8 @@ type ShownList =
   | { state: "maps"; maps: MapItem[] };
 
 type Parsed =
-  { tab: "replays"; query: ReplayQuery } | { tab: "maps"; query: MapQuery };
+  | { tab: "replays"; query: ReplayQuery }
+  | { tab: "maps" | "editor"; query: MapQuery };
 
 interface Client {
   actions: StartActions;
@@ -72,6 +87,8 @@ const HINTS: Record<Tab, string> = {
   replays:
     "A score id, a BeatLeader score link, a replay link (this player or replay.beatleader), a .bsor or .tarf link or a playlist",
   maps: "A bsr code (3f2a1, !bsr 3f2a1), a BeatSaver or BeatLeader map page, a map hash or a zip link",
+  editor:
+    "A map to edit: a bsr code, a BeatSaver or BeatLeader map page, a map hash or a zip link; or a map zip or folder from this computer",
 };
 
 function storageGet(store: Storage, key: string): string | null {
@@ -117,7 +134,7 @@ export class StartPage {
   readonly hasMapsFolder: boolean;
 
   readonly #client: Client | null;
-  #lists: Partial<Record<Tab, Loaded<ScoreItem> | Loaded<MapItem>>> = {};
+  #lists: Partial<Record<ListName, Loaded<ScoreItem> | Loaded<MapItem>>> = {};
 
   // the Maps tab's own maps instead of the trending ones
   local = $derived.by(
@@ -133,7 +150,7 @@ export class StartPage {
       return "error" in query ? query : { tab: "replays", query };
     }
     const query = services.parseMapQuery(text);
-    return "error" in query ? query : { tab: "maps", query };
+    return "error" in query ? query : { tab: this.tab, query };
   });
 
   // The line under the field: what the text names, else the tab's hint.
@@ -149,7 +166,9 @@ export class StartPage {
       text:
         parsed.tab === "replays"
           ? describeReplay(parsed.query)
-          : describeMap(parsed.query),
+          : parsed.tab === "editor"
+            ? describeEdit(parsed.query)
+            : describeMap(parsed.query),
       error: false,
     };
   });
@@ -166,8 +185,8 @@ export class StartPage {
 
   // The browser's state over the first paint's: the stored tab and Maps list; #startPage's data-tab.
   start(host: HTMLElement) {
-    this.tab =
-      storageGet(localStorage, TAB_KEY) === "maps" ? "maps" : "replays";
+    const stored = storageGet(localStorage, TAB_KEY) as Tab | null;
+    this.tab = stored && TABS.includes(stored) ? stored : "replays";
     this.source =
       storageGet(localStorage, SOURCE_KEY) === "local" ? "local" : "trending";
     this.mounted = true;
@@ -250,8 +269,19 @@ export class StartPage {
   }
 
   openFiles(files: File[]) {
-    if (files.length) this.#use().actions.openFiles(files);
+    if (!files.length) return;
+    const { actions } = this.#use();
+    if (this.tab === "editor") actions.editFiles(files);
+    else actions.openFiles(files);
   }
+
+  newMap(request: NewMapRequest) {
+    this.#use().actions.newMap(request);
+  }
+
+  videoId = (text: string): string | null =>
+    this.#client ? this.#client.services.youtubeVideoId(text) : null;
+  videoSong = (id: string): VideoSongView => this.#use().actions.videoSong(id);
 
   random() {
     this.#use().actions.random();
@@ -280,17 +310,23 @@ export class StartPage {
       return;
     }
     const query = parsed.query;
+    const edit = parsed.tab === "editor";
+    const open = (
+      source: PreviewSource,
+      options: { difficulty?: string | null; mode?: string | null },
+    ) =>
+      edit
+        ? actions.editMap(source, options)
+        : actions.openPreview(source, options);
     if (query.kind === "page")
-      actions.openPreview(query.load.source, {
+      open(query.load.source, {
         difficulty: query.load.difficulty,
         mode: query.load.mode,
       });
-    else if (query.kind === "key") actions.openPreview({ key: query.key }, {});
-    else if (query.kind === "hash")
-      actions.openPreview({ hash: query.hash }, {});
-    else if (query.kind === "zip") actions.openPreview({ zip: query.url }, {});
-    else if (query.kind === "leaderboard")
-      actions.openPreview({ leaderboard: query.id }, {});
+    else if (query.kind === "key") open({ key: query.key }, {});
+    else if (query.kind === "hash") open({ hash: query.hash }, {});
+    else if (query.kind === "zip") open({ zip: query.url }, {});
+    else if (query.kind === "leaderboard") open({ leaderboard: query.id }, {});
   }
 
   #showBackground() {
@@ -304,10 +340,10 @@ export class StartPage {
   #showList() {
     if (!this.visible) return;
     if (this.local) this.#use().actions.mapsFolder?.show();
-    else this.#loadList(this.tab);
+    else if (this.tab !== "editor") this.#loadList(this.tab);
   }
 
-  async #loadList(name: Tab) {
+  async #loadList(name: ListName) {
     if (this.#lists[name]) return this.#render(name);
     const key = CACHE_PREFIX + name;
     let cached = null;
@@ -344,7 +380,7 @@ export class StartPage {
     this.#render(name);
   }
 
-  #render(name: Tab) {
+  #render(name: ListName) {
     if (name !== this.tab) return;
     const list = this.#lists[name];
     if (list === "loading" || list === "failed") this.shown = { state: list };

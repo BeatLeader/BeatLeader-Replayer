@@ -28,6 +28,7 @@ import type {
   LocalWatchTarget,
   LoaderSession,
   LoaderOptions,
+  HeldMap,
   Failed,
   PreviewRequest,
   ReplayHeadInfo,
@@ -65,6 +66,8 @@ export class Loader {
   environment: string | null = null;
   preview: PreviewState | null = null;
   keepMap: Loader | null;
+  holdMap: boolean;
+  held: HeldMap | null = null;
   mapHash: string | null = null;
   meta: { song?: string; mapper?: string } = {};
   swapped = false;
@@ -101,6 +104,7 @@ export class Loader {
       keepSong = false,
       keepMap = null,
       resources = null,
+      holdMap = false,
     }: LoaderOptions = {},
   ) {
     this.player = player;
@@ -113,6 +117,7 @@ export class Loader {
     this.mirror = mirror;
     this.customLevels = customLevels;
     this.keepMap = keepMap;
+    this.holdMap = holdMap;
     this.mapComplete = new Promise(
       (resolve) => (this.resolveMapComplete = resolve),
     );
@@ -445,6 +450,7 @@ export class Loader {
     this.localMap = prev.localMap;
     this.localFiles = prev.localFiles;
     this.localWatch = prev.localWatch;
+    this.held = prev.held;
     this.songStreamed = prev.songStreamed;
     this.resolveMapComplete();
     this.mapDone();

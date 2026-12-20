@@ -1,5 +1,3 @@
-// A video's size, frame rate, codec and bitrate (crates/bsr-app's render options), and the codec level they need.
-
 export type Quality = "standard" | "high" | "best" | "custom";
 type Preset = Exclude<Quality, "custom">;
 export type VideoCodec = "h264" | "hevc" | "vp9" | "av1";
@@ -27,7 +25,6 @@ const BITS_PER_PIXEL: Record<Preset, number> = {
   best: 0.2,
 };
 
-// The Bitrate slider: logarithmic over these.
 export const BITRATE_MIN_KBPS = 1000;
 export const BITRATE_MAX_KBPS = 200000;
 export const BITRATE_STEPS = 1000;
@@ -53,7 +50,6 @@ export function bitrate(
   );
 }
 
-// bits per second: Custom's own (in kbps; the High preset's until one is set), else the preset's
 export function videoBitrate(
   height: number,
   fps: number,
@@ -86,7 +82,6 @@ export function bitrateText(kbps: number): string {
     : `${Math.round(kbps / 1000)} Mbps`;
 }
 
-// the video's and the sound's bytes over `seconds`
 export function sizeText(bitsPerSecond: number, seconds: number): string {
   const bytes = ((bitsPerSecond + AUDIO_BITRATE) * seconds) / 8;
   const mb = bytes / 1e6;
@@ -95,7 +90,7 @@ export function sizeText(bitsPerSecond: number, seconds: number): string {
   return `${(bytes / 1e9).toFixed(1)} GB`;
 }
 
-// [level, max frame size, max rate]: the first that takes `size` at `rate`, else the highest
+// [level, max frame size, max rate]
 function levelOf(
   levels: [number, number, number][],
   size: number,
@@ -159,7 +154,7 @@ const AV1_LEVELS: [number, number, number][] = [
   [18, 35651584, 4278190080],
 ];
 
-// The codec strings to try, in order: H.264 High, then Main, then Constrained Baseline; the others' Main 8-bit 4:2:0.
+// H.264 High, Main, then Constrained Baseline; the others' Main 8-bit 4:2:0
 export function codecStrings(
   codec: VideoCodec,
   width: number,
@@ -184,7 +179,6 @@ export function codecStrings(
   }
 }
 
-// A clip's file: an animated WebP (the default) or a GIF.
 export const CLIP_FORMATS = ["webp", "gif"] as const;
 export type ClipFormat = (typeof CLIP_FORMATS)[number];
 export const CLIP_FILES: Record<ClipFormat, { label: string; type: string }> = {
@@ -192,7 +186,7 @@ export const CLIP_FILES: Record<ClipFormat, { label: string; type: string }> = {
   gif: { label: "GIF", type: "image/gif" },
 };
 
-// A clip's longer side, and its frame rate (a GIF's frames are whole hundredths of a second apart, ../pkg-gif).
+// a GIF's frames are whole hundredths of a second apart
 export const CLIP_SIZES = [320, 480, 640] as const;
 export const CLIP_RATES = [15, 25, 30] as const;
 

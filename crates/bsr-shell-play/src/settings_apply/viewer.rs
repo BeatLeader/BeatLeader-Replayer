@@ -37,6 +37,12 @@ pub(super) const CHROMA_KEYS: [&str; 3] = [
     "chromaEnvironmentDisabled",
     "chromaNoteColorsDisabled",
 ];
+pub(super) const SONG_VIEW_KEYS: [&str; 4] = [
+    "songViewGrid",
+    "songViewSpectrogram",
+    "songViewChannels",
+    "songViewSpectrogramStyle",
+];
 pub(super) const SIDE_VIEW_PREFIX: &str = "orthographic";
 pub const SIDE_VIEWS: [&str; 3] = ["Back", "Right", "Top"];
 
@@ -185,6 +191,17 @@ pub(super) fn game_options(settings: &Settings) -> Call {
         shockwaves: settings.num("maxShockwaveParticles") > 0.0,
         mirror: lookup_setting(settings, "mirrorQuality", &MIRROR_QUALITIES).unwrap_or(2.0),
         bloom: not_false(settings, "mainEffect"),
+    }
+}
+
+pub(super) fn song_view(settings: &Settings) -> Call {
+    Call::SetSongView {
+        grid: settings.truthy("songViewGrid"),
+        spectrogram: settings.truthy("songViewSpectrogram"),
+        channels: settings.truthy("songViewChannels"),
+        relief: settings
+            .get("songViewSpectrogramStyle")
+            .is_some_and(|s| s.to_js_string() == "3d"),
     }
 }
 

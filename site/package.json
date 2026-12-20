@@ -23,6 +23,7 @@
     "@types/jsdom": "^30.0.0",
     "jsdom": "^31.0.1",
     "lint-staged": "^17.7.0",
+    "onnxruntime-web": "^1.31.1",
     "prettier": "^3.10.2",
     "prettier-plugin-svelte": "^4.2.0",
     "svelte": "^5.60.2",

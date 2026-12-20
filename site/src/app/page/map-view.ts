@@ -35,6 +35,7 @@ export function mapViewLoad(load: Load | null, keepSong = false, same = false) {
   ui.setMapView(on);
   mapTools.effects.show(!!load);
   page.mapLeaderboard.show(on, same);
+  page.mapEdit.show(on);
   ui.showBackToPreview(on && !load!.preview);
   mapTools.bookmarks.set([], false);
   page.bpmOrigins = [0];
@@ -286,15 +287,15 @@ export function openFromLeaderboard(scoreId: string) {
     page.hadGesture = true;
 }
 
-export function backToMapPreview() {
+export function backToMapPreview(): Load | null {
   const load = page.load;
   const mapView = mapViewOf(load);
-  if (!mapView || (load!.preview && !page.pending)) return;
+  if (!mapView || (load!.preview && !page.pending)) return null;
   const source =
     mapView.source.leaderboard && mapView.hash
       ? { hash: mapView.hash }
       : mapView.source;
-  openPreview(source, {
+  return openPreview(source, {
     difficulty: mapView.difficulty,
     mode: mapView.mode,
     startTime: currentTime(),

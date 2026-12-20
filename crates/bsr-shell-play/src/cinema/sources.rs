@@ -1,7 +1,7 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_core::number::js_trim;
 use bsr_shell_core::sources::encode_component;
-use bsr_shell_core::web_url::WebUrl;
+use bsr_shell_core::youtube::youtube_id;
 
 /// Answers an H.264 MP4 without audio.
 const PROXY: &str = "https://ytproxy.beatleader.pro/";
@@ -10,8 +10,6 @@ const QUALITIES: [&str; 3] = ["1080", "720", "480"];
 const DEFAULT_QUALITY: &str = "720";
 const LOCAL_EXTENSIONS: [&str; 3] = [".mp4", ".webm", ".vp9.mp4"];
 const MEDIA_EXTENSIONS: [&str; 5] = ["mp4", "webm", "m4v", "mov", "ogv"];
-const YOUTUBE_DOMAINS: [&str; 2] = ["youtube.com", "youtube-nocookie.com"];
-const YOUTUBE_ID_PATHS: [&str; 4] = ["/embed/", "/shorts/", "/live/", "/v/"];
 /// Theater's ReplaceIllegalFilesystemChars: Windows' invalid file name characters, and '.'.
 const ILLEGAL_FILE_CHARS: &str = "<>:\"/\\|?*.";
 
@@ -25,35 +23,6 @@ pub fn file_safe(name: &str) -> String {
             }
         })
         .collect()
-}
-
-pub fn youtube_id(url: &str) -> Option<String> {
-    let url = WebUrl::parse(url)?;
-    let hostname = url.host().unwrap_or_default();
-    let host = hostname
-        .strip_prefix("www.")
-        .or_else(|| hostname.strip_prefix("m."))
-        .unwrap_or(&hostname);
-    let path = url.path();
-    let non_empty = |id: &str| (!id.is_empty()).then(|| id.to_owned());
-    if host == "youtu.be" {
-        return non_empty(path.get(1..).unwrap_or("").split('/').next().unwrap_or(""));
-    }
-    let is_youtube = YOUTUBE_DOMAINS
-        .iter()
-        .any(|domain| host == *domain || host.ends_with(&format!(".{domain}")));
-    if !is_youtube {
-        return None;
-    }
-    if let Some(id) = url.search_params().get("v") {
-        if !id.is_empty() {
-            return Some(id.to_owned());
-        }
-    }
-    YOUTUBE_ID_PATHS
-        .iter()
-        .find_map(|prefix| path.strip_prefix(prefix))
-        .and_then(|rest| non_empty(rest.split('/').next().unwrap_or("")))
 }
 
 /// /^https?:\/\/[^?#]+\.(mp4|webm|m4v|mov|ogv)([?#].*)?$/i
@@ -170,19 +139,6 @@ mod tests {
 
     #[test]
     fn urls() {
-        assert_eq!(
-            youtube_id("https://www.youtube.com/watch?v=dQw4w9WgXcQ&t=5").as_deref(),
-            Some("dQw4w9WgXcQ")
-        );
-        assert_eq!(
-            youtube_id("https://youtu.be/abc123?si=x").as_deref(),
-            Some("abc123")
-        );
-        assert_eq!(
-            youtube_id("https://m.youtube.com/shorts/xyz").as_deref(),
-            Some("xyz")
-        );
-        assert_eq!(youtube_id("youtube.com/watch?v=x"), None);
         assert!(is_media_url("https://example.com/a/b.MP4?x=1"));
         assert!(!is_media_url("https://example.com/a.mp4x"));
         for (url, media) in [

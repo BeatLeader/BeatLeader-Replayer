@@ -253,6 +253,17 @@ impl Renderer {
             env.order_geometry(queue, eye);
         }
         self.objects.batch_wall_cores(queue, eye, proj * view);
+        self.song_view.prepare(
+            device,
+            queue,
+            (SCENE_FORMAT, self.depth_format, self.samples),
+            view,
+            proj,
+            [width, height],
+            self.overlay.atlas_size(),
+        );
+        self.overlay.song.clear();
+        self.overlay.song.extend_from_slice(self.song_view.labels());
         self.overlay.prepare(
             device,
             queue,
@@ -444,9 +455,7 @@ impl Renderer {
         // Cinema's screens at their queue (3000), once
         let mut screens_done = false;
         let ext_screen = match (
-            self.ext
-                .as_ref()
-                .filter(|x| !self.ext_paused && x.has_screen_pass()),
+            self.ext_drawn().filter(|x| x.has_screen_pass()),
             &t.ext_screen,
             self.frame_groups.is_empty(),
         ) {

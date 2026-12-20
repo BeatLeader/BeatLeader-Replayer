@@ -57,13 +57,16 @@ impl HighlightPaint {
 pub const HL_MISS: usize = 0;
 pub const HL_BAD_CUT: usize = 1;
 pub const HL_PERFECT: usize = 2;
+/// The map editor's selection: a fixed yellow outline, not a setting.
+pub const HL_SELECTED: usize = 3;
+pub const HL_SETTINGS_ROWS: usize = 3;
 // Columns: the outline, the arrow / dot recolored, the additive note tint.
 pub const HL_OUTLINE: usize = 0;
 
 /// A bomb hit takes the bad cut's paints.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct NoteHighlightStyle {
-    pub paints: [[HighlightPaint; 3]; 3],
+    pub paints: [[HighlightPaint; 3]; 4],
     /// In units of outline.wgsl's OUTLINE_UNIT.
     pub outline_width: f32,
     /// Cycles per second of song time.
@@ -73,8 +76,11 @@ pub struct NoteHighlightStyle {
 
 impl Default for NoteHighlightStyle {
     fn default() -> NoteHighlightStyle {
+        let mut paints = [[HighlightPaint::default(); 3]; 4];
+        paints[HL_SELECTED][HL_OUTLINE].count = 1;
+        paints[HL_SELECTED][HL_OUTLINE].stops[0] = [1.0, 1.0, 0.0];
         NoteHighlightStyle {
-            paints: [[HighlightPaint::default(); 3]; 3],
+            paints,
             outline_width: 3.0,
             gradient_speed: 0.5,
             outline_glow: false,
@@ -90,6 +96,7 @@ impl NoteHighlightStyle {
             H::Miss => Some(HL_MISS),
             H::BadCut | H::BombHit => Some(HL_BAD_CUT),
             H::Perfect => Some(HL_PERFECT),
+            H::Selected => Some(HL_SELECTED),
         }
     }
 }

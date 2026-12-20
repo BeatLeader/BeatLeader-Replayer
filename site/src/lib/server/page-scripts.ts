@@ -1,7 +1,7 @@
 import type { PageScripts } from "../../../vite.client.ts";
 
 // app.html's placeholders with the page's startup files: the head's wasm requests and the empty URL's island preloads,
-// early.ts preloaded and run, main.ts's graph preloaded and the stylesheet, boot.ts at the body's end.
+// early.ts preloaded and run, main.ts's graph preloaded and the stylesheets, boot.ts at the body's end.
 export function withScripts(html: string, scripts: PageScripts): string {
   const preload = (href: string) =>
     `<link rel="modulepreload" href="${href}" />`;
@@ -21,6 +21,7 @@ export function withScripts(html: string, scripts: PageScripts): string {
       "%bsr.main%",
       lines([
         ...scripts.main.map(preload),
+        `<link rel="stylesheet" href="${scripts.design}" />`,
         `<link rel="stylesheet" href="${scripts.stylesheet}" />`,
       ]),
     )

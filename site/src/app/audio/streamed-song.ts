@@ -283,8 +283,10 @@ export class StreamedSong {
       ) => void)
     | null = null;
   onComplete: ((bytes: Uint8Array) => void) | null = null;
+  finished: Promise<Uint8Array | null>;
   private onPlayable!: () => void;
   private onFailed!: (error: unknown) => void;
+  private onFinished!: (bytes: Uint8Array | null) => void;
 
   constructor(
     context: BaseAudioContext,
@@ -294,9 +296,13 @@ export class StreamedSong {
     this.context = context;
     this.src = src;
     this.mediaDuration = mediaDuration || 0;
+    this.finished = new Promise((resolve) => (this.onFinished = resolve));
     this.playable = new Promise<void>((resolve, reject) => {
       this.onPlayable = resolve;
-      this.onFailed = reject;
+      this.onFailed = (error) => {
+        reject(error);
+        this.onFinished(null);
+      };
     });
     this.playable.catch(() => {});
     this.ready = loadProcessor(context).then(() => {
@@ -512,6 +518,7 @@ export class StreamedSong {
     if (final) {
       node.port.postMessage({ complete: true });
       if (this.onComplete) this.onComplete(bytes.subarray(0, end));
+      this.onFinished(bytes.subarray(0, end));
     }
   }
 
@@ -606,6 +613,7 @@ export class StreamedSong {
   }
 
   release(): void {
+    this.onFinished(null);
     this.controller.abort();
     this.reads.forEach((resolve) => resolve(null));
     this.reads.clear();

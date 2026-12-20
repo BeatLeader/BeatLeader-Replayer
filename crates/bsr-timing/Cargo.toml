@@ -1,0 +1,15 @@
+[package]
+name = "bsr-timing"
+description = "Song timing analysis for the map editor: onset envelopes, tempo, beat tracking, BPM regions"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+# Pure Rust, no threads, no filesystem, no dependencies: runs in wasm32-unknown-unknown and natively.
+[dependencies]
+
+# examples/eval.rs: ground truth from real maps (zips arrive on stdin, decoded in memory)
+[dev-dependencies]
+bsr-format = { path = "../bsr-format" }
+lewton = "0.10"
+serde_json.workspace = true

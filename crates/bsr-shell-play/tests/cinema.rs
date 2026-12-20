@@ -35,7 +35,7 @@ fn texts_as_the_page() {
     for e in list(&fx, "urls") {
         let e = e.as_array().unwrap();
         assert_eq!(
-            c::youtube_id(s(&e[0])).as_deref(),
+            bsr_shell_core::youtube::youtube_id(s(&e[0])).as_deref(),
             e[1].as_str(),
             "{}",
             s(&e[0])

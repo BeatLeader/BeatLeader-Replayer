@@ -10,7 +10,8 @@ Routes:
   /catalog/...          D:\\bsq-perf\\pcref\\webparity (replay catalog: maps, replays), read-only
   /data/<stem>.<hash>.<ext>  shared/data.json's content-hashed names: web/envs/<stem>.bsenv.gz (<stem>-astc:
                         web/envs-astc/<stem>.bsenv.gz), web/objects.bsobj.gz,
-                        web/gameclips.bssfx.gz or an extension module web/ext/<stem>.wasm, only while its SHA-256 starts with <hash> (else 404: shared/data.json is stale);
+                        web/gameclips.bssfx.gz or an extension module web/ext/<stem>.wasm; <name>.<hash>.onnx.part<N>:
+                        web/models/*/<name>.onnx.part<N>; only while its SHA-256 starts with <hash> (else 404: shared/data.json is stale);
                         a file this checkout lacks (the game-derived data is not in the repository) is streamed from
                         cdn.envs.beatleader.com
   /proxy/<host>/<path>  GET / HEAD forwarded to https://<host>/<path> for BeatLeader / BeatSaver hosts and totalbs.dev
@@ -23,6 +24,7 @@ Routes:
 """
 import argparse
 import functools
+import glob
 import hashlib
 import http.client
 import http.server
@@ -50,6 +52,8 @@ HOP_BY_HOP = {"connection", "keep-alive", "proxy-connection", "transfer-encoding
 PAGE_DROP_HEADERS = HOP_BY_HOP | {"cache-control", "access-control-allow-origin", "date", "server"}
 RANGE = re.compile(r"^bytes=(\d*)-(\d*)$")
 DATA_NAME = re.compile(r"^([A-Za-z0-9_-]+)\.([0-9a-f]{12})\.(bsenv\.gz|bsobj\.gz|bssfx\.gz|wasm)$")
+# the editor's models' parts (tools/model_parts.py); their names may hold dots
+MODEL_PART = re.compile(r"^([A-Za-z0-9_.-]+)\.([0-9a-f]{12})\.onnx\.part(\d+)$")
 DATA_CDN = "https://cdn.envs.beatleader.com/"
 
 # (path, mtime_ns, size) -> SHA-256 hex
@@ -60,6 +64,12 @@ _data_cdn_noted = False
 
 def data_path(name):
     """The web/ path a content-hashed data name stands for, or None (an unknown name)."""
+    m = MODEL_PART.match(name)
+    if m:
+        stem, _, part = m.groups()
+        file = f"{stem}.onnx.part{part}"
+        found = glob.glob(os.path.join(glob.escape(WEB), "models", "*", glob.escape(file)))
+        return found[0] if found else os.path.join(WEB, "models", file)
     m = DATA_NAME.match(name)
     if not m:
         return None
@@ -83,7 +93,7 @@ def data_file(name):
     path = data_path(name)
     if path is None:
         return None
-    digest = DATA_NAME.match(name).group(2)
+    digest = (MODEL_PART.match(name) or DATA_NAME.match(name)).group(2)
     try:
         st = os.stat(path)
     except OSError:

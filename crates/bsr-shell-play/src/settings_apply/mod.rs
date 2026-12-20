@@ -70,6 +70,7 @@ impl Applier {
         calls.push(viewer::env_parts(settings, self.pack.as_deref()));
         calls.extend(self.side_views(settings));
         calls.push(viewer::chroma(settings));
+        calls.push(viewer::song_view(settings));
         calls.extend(self.objects(settings));
         calls.push(note_style::note_style(settings));
         calls
@@ -137,6 +138,9 @@ impl Applier {
         }
         if changed.is_any_of(&viewer::CHROMA_KEYS) {
             calls.push(viewer::chroma(settings));
+        }
+        if changed.is_any_of(&viewer::SONG_VIEW_KEYS) {
+            calls.push(viewer::song_view(settings));
         }
         if changed.matches(|key| {
             key == LightshowMode::KEY

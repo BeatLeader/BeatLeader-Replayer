@@ -22,6 +22,7 @@ import {
   normalizeHash,
   lookupMapFolderUrl,
   mapFolderDifficultyPath,
+  MIRROR_SONG,
   mirrorSongPath,
   preloadMirrorSong,
 } from "./requests.ts";
@@ -34,11 +35,13 @@ export async function loadMap(
     mapFolderUrl,
     mode,
     difficulty,
+    versions,
   }: {
     hash: string | null;
     mapFolderUrl?: string | null;
     mode: string;
     difficulty: string;
+    versions?: string;
   },
 ) {
   if (loader.mapRequested) return;
@@ -53,24 +56,35 @@ export async function loadMap(
   try {
     loader.coverZips = sources.coverZips;
     if (key) {
-      const folder =
-        mapFolderUrl !== undefined
+      const folder = !loader.mirror
+        ? null
+        : mapFolderUrl !== undefined
           ? mapFolderUrl
           : await lookupMapFolderUrl(key);
-      if (folder && loader.mirror && (await fetchFolder(loader, folder)))
+      if (
+        folder &&
+        (await fetchFolder(
+          loader,
+          folder,
+          zip_fallbacks(key, versions ?? "null"),
+        ))
+      )
         return;
-      const versions = await fetchOk(beatsaver_hash_url(key), {
-        signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : null,
-      })
-        .then((r) => r.text())
-        .catch(() => "null");
-      const fallbacks = zip_fallbacks(key, versions);
+      const fallbacks = zip_fallbacks(
+        key,
+        versions ??
+          (await fetchOk(beatsaver_hash_url(key), {
+            signal: AbortSignal.timeout ? AbortSignal.timeout(5000) : null,
+          })
+            .then((r) => r.text())
+            .catch(() => "null")),
+      );
       await fetchZip(loader, fallbacks.shift()!, fallbacks);
     } else {
       if (
         mapFolderUrl &&
         loader.mirror &&
-        (await fetchFolder(loader, mapFolderUrl))
+        (await fetchFolder(loader, mapFolderUrl, [sources.zip!]))
       )
         return;
       await fetchZip(loader, sources.zip!, []);
@@ -119,6 +133,7 @@ export async function tryCustomLevels(
     if (song) loader.hooks.song.whole(song);
     loader.localMap = true;
     loader.localFiles = files;
+    if (loader.holdMap) loader.held = { folder: files };
     loader.mapDone();
     loader.resolveMapComplete();
     return true;
@@ -150,6 +165,7 @@ export async function feedLocalFiles(
 export async function fetchFolder(
   loader: Loader,
   folderUrl: string,
+  zips: string[],
 ): Promise<boolean> {
   loader.hooks.status("map folder");
   loader.folderUrl = folderUrl;
@@ -173,9 +189,9 @@ export async function fetchFolder(
   if (loader.mode)
     request(mapFolderDifficultyPath(loader.mode, loader.difficulty));
   const songPath = loader.whole
-    ? Promise.resolve("song")
+    ? Promise.resolve(MIRROR_SONG)
     : mirrorSongPath(folderUrl);
-  if (loader.whole) request("song");
+  if (loader.whole) request(MIRROR_SONG);
   else if (loader.song) preloadMirrorSong(folderUrl, songPath);
   let info: MapInfo;
   try {
@@ -193,11 +209,19 @@ export async function fetchFolder(
           loader.hooks.song.url(folderUrl + path, info.songDuration);
       });
     }
-    await Promise.all(
-      info.files.map(async ([name, path]) => {
-        loader.player.map_file(name, new Uint8Array(await request(path)));
+    const parts = await Promise.all(
+      info.files.map(async ([name, path]): Promise<[string, Uint8Array]> => {
+        const bytes = new Uint8Array(await request(path));
+        loader.player.map_file(name, bytes);
+        return [name, bytes];
       }),
     );
+    if (loader.holdMap)
+      loader.held = {
+        mirror: [["Info.dat", infoBytes], ...parts],
+        folder: folderUrl,
+        zips,
+      };
   } catch (error) {
     if (loader.signal.aborted) return true;
     console.warn(
@@ -267,10 +291,12 @@ export async function pushZipStream(
     }
     if (songStarted && player.song_done()) loader.hooks.song.end();
   };
+  const held: Uint8Array[] | null = loader.holdMap && !loader.held ? [] : null;
   const reader = stream.getReader();
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
+    held?.push(value);
     player.map_zip_push(value);
     loader.chooseFromInfo();
     feedSong();
@@ -293,6 +319,7 @@ export async function pushZipStream(
     loader.mapDone();
   }
   loader.songStreamed = songStarted;
+  if (held) loader.held = { zip: new Blob(held as BlobPart[]) };
   loader.resolveMapComplete();
 }
 

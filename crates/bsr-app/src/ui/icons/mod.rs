@@ -108,6 +108,15 @@ icon_names! {
     Bomb => "bomb",
     Clapperboard => "clapperboard",
     Scissors => "scissors",
+    DrumKick => "drum-kick",
+    DrumSnare => "drum-snare",
+    Hihat => "hihat",
+    DrumToms => "drum-toms",
+    Cymbal => "cymbal",
+    Drums => "drums",
+    Guitar => "guitar",
+    Microphone => "microphone",
+    Waveform => "waveform",
 }
 
 #[derive(Debug)]

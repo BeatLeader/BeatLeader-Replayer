@@ -84,6 +84,18 @@ impl Player {
         }
     }
 
+    /// The map editor's selection, outlined like a replay's mistakes: see
+    /// [`bsr_game::editor::Marks::new`].
+    pub fn set_editor_marks(&mut self, items: &[f32]) {
+        let Some(session) = &mut self.session else {
+            return;
+        };
+        let marks = (!items.is_empty()).then(|| {
+            std::sync::Arc::new(bsr_game::editor::Marks::new(session.game.level(), items))
+        });
+        session.game.set_marks(marks);
+    }
+
     pub fn set_colors(&mut self, json: &str) -> Result<(), Error> {
         let colors = viewer::ViewerColors::parse(json).map_err(to_err)?;
         if colors == self.colors {
@@ -164,7 +176,8 @@ impl Player {
         };
         highlight.outline_glow = outline_glow;
         const PAINT: usize = 1 + 3 * MAX_STOPS;
-        for (k, slot) in highlight.paints.iter_mut().flatten().enumerate() {
+        let rows = &mut highlight.paints[..bsr_engine::viewer::HL_SETTINGS_ROWS];
+        for (k, slot) in rows.iter_mut().flatten().enumerate() {
             *slot = HighlightPaint::default();
             let Some(paint) = paints.get(k * PAINT..(k + 1) * PAINT) else {
                 continue;

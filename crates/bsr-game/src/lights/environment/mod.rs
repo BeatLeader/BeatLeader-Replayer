@@ -46,6 +46,7 @@ pub struct EnvObject {
 
 mod components;
 mod duplicates;
+mod editor;
 mod geometry;
 mod lookup;
 mod plan;
@@ -54,6 +55,7 @@ mod tests;
 mod tracks;
 pub(crate) use components::has_fog_component;
 pub use components::{EnvComponents, EnvFog};
+pub use editor::{axis_vector, base_objects, matching, ElementAxis, LightElement};
 pub use geometry::{is_light_shader, Geometry, GeometryMaterial, GEOMETRY_TYPES};
 pub(crate) use plan::{Plan, PlanBuilder};
 pub use tracks::EnvTracks;

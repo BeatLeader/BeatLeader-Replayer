@@ -335,7 +335,10 @@ fn composes_the_hand_built_tabs() {
         }
     )));
     let audio = super::hand_built(super::Tab::Audio);
-    assert_eq!(heads(audio), ["Volume", "Hit sounds", "Speed"]);
+    assert_eq!(
+        heads(audio),
+        ["Volume", "Hit sounds", "Speed", "Song in 3D"]
+    );
     assert!(matches!(
         audio[1],
         Item::Special(super::Special::AudioVolume)

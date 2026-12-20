@@ -273,9 +273,16 @@ export function startLoop() {
         !isPlaying &&
         !(load && load.finished) &&
         !(load && load.waitingGesture) &&
-        !liveHold,
+        !liveHold &&
+        !page.editing,
       finished: !!(load && load.finished && !load.live),
-      gesture: !!(load && load.ready && !load.started && load.waitingGesture),
+      gesture: !!(
+        load &&
+        load.ready &&
+        !load.started &&
+        load.waitingGesture &&
+        !page.editing
+      ),
       loadingText,
       fps: fpsText.fps,
       replayFps: fpsText.replayFps,

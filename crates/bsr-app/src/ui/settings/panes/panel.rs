@@ -154,6 +154,7 @@ pub(super) enum SpecialDef {
     CameraButtons,
     AudioVolume,
     CustomHitSound,
+    AnalyzeSong,
     PhoneSpeed,
     AutoplayWarning,
     OpenReplayFiles,

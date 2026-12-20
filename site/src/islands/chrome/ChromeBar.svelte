@@ -4,6 +4,7 @@
   import ClipRange from "../clip/ClipRange.svelte";
   import Bookmarks from "./map-view/Bookmarks.svelte";
   import LeaderboardButton from "./map-view/LeaderboardButton.svelte";
+  import MapEditButton from "./map-view/MapEditButton.svelte";
   import PlayerChip from "./details/PlayerChip.svelte";
   import PreviewChip from "./preview/PreviewChip.svelte";
   import SeekSteps from "./map-view/SeekSteps.svelte";
@@ -143,6 +144,7 @@
         {#if ui.leaderboard}<LeaderboardButton
             leaderboard={ui.leaderboard}
           />{/if}
+        {#if ui.mapEdit}<MapEditButton edit={ui.mapEdit} />{/if}
       </div>
     </div>
     <div id="barRight" bind:this={ui.els.barRight}>

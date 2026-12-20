@@ -14,6 +14,8 @@ site/src/app/pkg-library
 site/src/app/pkg-live
 site/src/app/pkg-hsvedit
 site/src/app/pkg-vorbis
+site/src/editor/pkg-editor
+site/src/editor/pkg-oggenc
 web/envs
 web/envs-astc
 web/ext

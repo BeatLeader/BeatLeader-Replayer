@@ -4,12 +4,12 @@ import { IS_FIREFOX, BROWSER, IS_SAFARI } from "./browser.ts";
 import {
   setCurrentSong,
   whenPlaying,
-  isAacSong,
   takePreloadedSong,
   createSongElement,
   mediaNodeOf,
   recycleSongElement,
 } from "./song-elements.ts";
+import { isAacSong } from "./aac-song.ts";
 import { audioMimeType, createSilence } from "./decode.ts";
 import { MediaCapture, locate } from "./media-capture.ts";
 import { SongClock, SongCommand } from "../pkg/bsr_web.js";
@@ -68,6 +68,7 @@ interface Recovery {
 export class Song {
   context: AudioContext;
   gain: GainNode;
+  ownGain: GainNode;
   mediaGain: GainNode;
   volume = BASE_VOLUME;
   // the media session's element when the song has none (Firefox misbehaves at volume 0)
@@ -101,8 +102,10 @@ export class Song {
     this.gain = context.createGain();
     this.gain.connect(context.destination);
     this.gain.gain.value = BASE_VOLUME;
+    this.ownGain = context.createGain();
+    this.ownGain.connect(this.gain);
     this.mediaGain = context.createGain();
-    this.mediaGain.connect(this.gain);
+    this.mediaGain.connect(this.ownGain);
     this.silentAudio = this.audio = document.createElement("audio");
     this.silentAudio.volume = IS_FIREFOX ? 0.0001 : 0;
     // an element the browser stopped plays again on the next gesture or context state change
@@ -460,6 +463,20 @@ export class Song {
     }
   }
 
+  async kept(): Promise<
+    { bytes: Uint8Array } | { buffer: AudioBuffer } | null
+  > {
+    const serial = this.serial;
+    if (this.bytes) return { bytes: this.bytes };
+    if (!this.streamed && !this.buffer) {
+      if (!this.src || !(await songCopy.getCopy(this))) return null;
+    }
+    if (serial !== this.serial) return null;
+    if (this.buffer) return { buffer: this.buffer };
+    const bytes = this.streamed ? await this.streamed.finished : null;
+    return bytes && serial === this.serial ? { bytes } : null;
+  }
+
   decodeHeld(bytes: Uint8Array): Promise<number> {
     return songCopy.decodeHeld(this, bytes);
   }
@@ -536,7 +553,7 @@ export class Song {
     offset: number,
     rate: number,
   ): void {
-    source.connect(this.gain);
+    source.connect(this.ownGain);
     source.playbackRate.value = rate;
     try {
       source.start(when, offset);
@@ -685,6 +702,10 @@ export class Song {
     };
     this.source = voice;
     this.startVoice(voice, when, offset, rate);
+  }
+
+  muteOwn(mute: boolean): void {
+    this.ownGain.gain.value = mute ? 0 : 1;
   }
 
   setVolume(v: number): void {

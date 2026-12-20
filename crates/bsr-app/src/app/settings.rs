@@ -216,6 +216,12 @@ impl App {
                 gaze,
                 gaze_smoothing_ms,
             } => p.set_debug_views(hitboxes, axes, f(headset), gaze, f(gaze_smoothing_ms)),
+            Call::SetSongView {
+                grid,
+                spectrogram,
+                channels,
+                relief,
+            } => p.set_song_view(grid, spectrogram, channels, relief),
             Call::SetGameOptions {
                 hide_spawn_effect,
                 arc_intensity,

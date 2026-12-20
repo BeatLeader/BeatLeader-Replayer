@@ -6,6 +6,7 @@ import type { CustomLevels } from "../../app/library/custom-levels.ts";
 import type { Jump } from "../../app/settings/note-jump.ts";
 import type { NoteStyle } from "../../app/settings/notes.ts";
 import type { RenderQueue } from "../../app/render/queue.ts";
+import type { SongView } from "../../app/settings/song-view.ts";
 import type { ViewerSettings } from "../../app/settings/viewer.ts";
 
 export interface PanelViews {
@@ -17,6 +18,7 @@ export interface PanelViews {
   notes?: NoteStyle;
   // the Environment tab's parts
   viewer?: ViewerSettings;
+  songView?: SongView | null;
   // the Rendering tab's, where the browser encodes video
   render?: RenderQueue;
   // the map view's "My maps…"

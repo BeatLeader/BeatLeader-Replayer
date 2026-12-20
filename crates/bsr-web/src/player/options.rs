@@ -42,6 +42,12 @@ impl Player {
         )
     }
 
+    /// The map editor's selection: per object [kind (0 note, 1 bomb, 2 chain, 3 wall, 4 arc), beat, x, y, color or
+    /// wall width, arc tail beat].
+    pub fn set_editor_marks(&mut self, items: &[f32]) {
+        self.core.set_editor_marks(items)
+    }
+
     /// JSON {saberA, saberB, light0, light1, back0, back1, walls, bombs} of `#rrggbb`, or null for the map's.
     pub fn set_colors(&mut self, json: &str) -> Result<(), JsValue> {
         self.core.set_colors(json).map_err(js_error)

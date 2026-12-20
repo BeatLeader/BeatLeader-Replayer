@@ -30,12 +30,9 @@ export interface RenderQueueView {
   height: number;
   fps: number;
   codec: VideoCodec;
-  // what this browser encodes at that height and rate; null until known
   codecs: CodecChoice[] | null;
   quality: Quality;
-  // Custom's bitrate; null until one is set
   customKbps: number | null;
-  // the open replay's length as a video
   seconds: number | null;
   // the chosen folder's name
   folder: string | null;
@@ -65,14 +62,12 @@ export function isFinished(job: RenderJob): boolean {
   );
 }
 
-// the chosen codec while this browser encodes it, else H.264
 export function codecOf(view: RenderQueueView): VideoCodec {
   return !view.codecs || view.codecs.some((c) => c.codec === view.codec)
     ? view.codec
     : "h264";
 }
 
-// bits per second
 export function bitrateOf(view: RenderQueueView): number {
   return videoBitrate(view.height, view.fps, view.quality, view.customKbps);
 }

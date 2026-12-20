@@ -101,7 +101,7 @@
       {index === 0 ? "Top region: from" : "Region from"}
     </span><input
       type="number"
-      class="hsvNum"
+      class="settingField"
       step={spec.step >= 1 ? "1" : "0.01"}
       value={item.threshold}
       disabled={readOnly}

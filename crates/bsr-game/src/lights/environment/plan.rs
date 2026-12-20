@@ -88,6 +88,17 @@ pub(crate) struct Plan {
     pub theater_root_active: bool,
     /// A lookup found one of the mod's screens: the engine then draws [`Plan::cinema`].
     pub cinema_touched: bool,
+    /// Per entry: what it acted on (a duplicate's copies, the geometry it made), for the map editor.
+    pub entry_targets: Vec<Vec<NodeRef>>,
+}
+
+fn geometry_refs(nodes: std::ops::Range<u32>) -> Vec<NodeRef> {
+    nodes
+        .map(|node| NodeRef {
+            instance: GEOMETRY_INSTANCE,
+            node,
+        })
+        .collect()
 }
 
 pub(super) fn vec3(v: &Value) -> Option<Vec3> {
@@ -352,6 +363,7 @@ impl PlanBuilder {
         let ring_managers = *ring_managers;
         let v2 = *v2;
         let scene = scene.as_str();
+        out.entry_targets.push(Vec::new());
         let k = |a: &'static str, b: &'static str| if v2 { a } else { b };
         let td = TransformData::of(e, v2);
         let active = e[k("_active", "active")].as_bool();
@@ -433,10 +445,12 @@ impl PlanBuilder {
                 "{}{}",
                 GEOMETRY_TYPES[shape], out.materials[material_index].shader
             );
+            let first = out.geometry.len() as u32;
             // Chroma rejects geometry with an id
             if !e["id"].is_null() || !e["lookupMethod"].is_null() {
                 add_geometry(out, objs, core_roots, base, &name);
                 out.errors.push("geometry with an id".into());
+                *out.entry_targets.last_mut().unwrap() = geometry_refs(first..first + 1);
                 return;
             }
             let mut g = base.clone();
@@ -452,16 +466,22 @@ impl PlanBuilder {
                 g.tube_fog_mul = tube_fog_mul;
             }
             g.tracks = tracks;
-            match dupe {
+            // a duplicate's base stays where it was made: the entry moves its copies
+            let made = match dupe {
                 Some(n) => {
                     add_geometry(out, objs, core_roots, base, &name);
                     for _ in 0..n.max(0) {
                         add_geometry(out, objs, core_roots, g.clone(), &format!("{name}(Clone)"));
                     }
                     *searchable = objs.len();
+                    first + 1..out.geometry.len() as u32
                 }
-                None => add_geometry(out, objs, core_roots, g, &name),
-            }
+                None => {
+                    add_geometry(out, objs, core_roots, g, &name);
+                    first..first + 1
+                }
+            };
+            *out.entry_targets.last_mut().unwrap() = geometry_refs(made);
             return;
         }
         let (Some(id), Some(method)) = (
@@ -589,6 +609,7 @@ impl PlanBuilder {
         } else {
             targets = found.iter().map(|&f| objs[f].node).collect();
         }
+        out.entry_targets.last_mut().unwrap().clone_from(&targets);
         for r in targets {
             if r.instance == THEATER_INSTANCE {
                 // a screen's activeSelf, TransformData (world = local) and tracks

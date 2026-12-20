@@ -327,7 +327,7 @@ test("the editor loads when it shows; a built-in copied, then edited and saved",
   click($$(".hsvMode")[0]);
   await settle();
   assert.equal(locals()[0].config.displayMode, "Format");
-  const start = $(".hsvRegionEdit .hsvNum") as HTMLInputElement;
+  const start = $(".hsvRegionEdit .settingField") as HTMLInputElement;
   const regions = (locals()[0].config.judgments as unknown[]).length;
   start.value = "114";
   fire(start, "change");

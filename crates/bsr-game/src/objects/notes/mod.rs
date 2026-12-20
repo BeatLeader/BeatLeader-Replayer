@@ -7,7 +7,7 @@ pub(crate) use noodle::{
 
 use glam::{Mat4, Quat, Vec3, Vec4};
 
-use crate::level::movement::{END_DISTANCE_OFFSET, MISSED_TIME_OFFSET, MOVE_DURATION};
+use crate::level::movement::{CENTER_Z, END_DISTANCE_OFFSET, MISSED_TIME_OFFSET, MOVE_DURATION};
 use crate::level::time_rows::GameplayType;
 use crate::level::{Level, NoteDef, NoteResult, VisualModifier};
 use crate::unity_math::{
@@ -405,6 +405,54 @@ pub(crate) fn evaluate_uncut_note(
     out.cuttable = !n.fake;
     out.fake = n.fake;
     true
+}
+
+/// The editor's track: the note at its own time, `shift` metres along the lane from the cut plane.
+pub(crate) fn evaluate_track_note(
+    level: &Level,
+    index: u32,
+    song_time: f32,
+    shift: f32,
+    out: &mut NoteState,
+) {
+    let n = &level.notes[index as usize];
+    let sp = &n.spawn;
+    let mv = level.movement.at(n.time);
+    let local = Vec3::new(
+        sp.jump_end_offset.x,
+        arrival_y(
+            sp.move_offset.y,
+            mv.gravity(sp.gravity_base),
+            mv.half_jump_duration,
+        ),
+        level.head_z(song_time)
+            + CENTER_Z
+            + (sp.move_offset.z + sp.jump_end_offset.z) * 0.5
+            + shift,
+    );
+    out.note = index;
+    out.gameplay = n.gameplay;
+    out.color = n.color;
+    out.cut_direction = drawn_cut_direction(level, n);
+    out.phase = NotePhase::Jump;
+    out.visible = true;
+    out.jump_progress = 0.5;
+    out.position = sp.world_rotation * local;
+    out.root_rotation = sp.world_rotation;
+    out.rotation = sp.world_rotation * sp.end_rotation;
+    let visuals = level.view.options.modifier_visuals;
+    out.scale = if visuals { sp.uniform_scale } else { 1.0 };
+    out.show_decals = true;
+    out.hide_cube = sp.visual == VisualModifier::Ghost && visuals;
+    out.arrow_alpha = 1.0;
+    out.result = NoteResult::None;
+    out.cut_at = f32::INFINITY;
+    out.world =
+        Mat4::from_scale_rotation_translation(Vec3::splat(out.scale), out.rotation, out.position);
+    out.dissolve = 1.0;
+    out.chroma_color = None;
+    out.cuttable = !n.fake;
+    out.fake = n.fake;
 }
 
 #[cfg(test)]

@@ -19,7 +19,6 @@ export interface FrameJob {
   height: number;
   fps: number;
   codec: VideoCodec;
-  // bits per second
   bitrate: number;
   to: VideoDestination;
   name: string;

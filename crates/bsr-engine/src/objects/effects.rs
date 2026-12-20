@@ -97,7 +97,7 @@ impl ObjectRenderer {
         let hidden_kinds = self.hidden_objects;
         // The note spawn flashes: ColorForType (bombs: _bombColorEffect) · noteSpawnIntensity
         self.effect_lights.clear();
-        if let Some(fx) = &self.beat_effects {
+        if let Some(fx) = self.beat_effects.as_ref().filter(|_| !frame.editor_track) {
             fx.frame(frame.song_time, &mut self.effect_states);
         } else {
             self.effect_states.clear();

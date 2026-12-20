@@ -205,7 +205,7 @@ impl ObjectRenderer {
         let note_scale = self.viewer.note_scale;
         let scale = (note_scale != 1.0).then(|| Mat4::from_scale(Vec3::splat(note_scale)));
         // 0: not yet made
-        let mut paint_slots = [[0u32; 3]; 3];
+        let mut paint_slots = [[0u32; 3]; 4];
         let hidden_kinds = self.hidden_objects;
         // CustomModels leaves GN and DA notes to the game (integrity); its colors are the scheme's
         // sabers', not Chroma's

@@ -506,6 +506,7 @@ impl LightShow {
             env_components,
             geometry,
             env_objects: enh.as_ref().map_or(Vec::new(), |p| p.objects.clone()),
+            env_entry_targets: enh.as_ref().map_or(Vec::new(), |p| p.entry_targets.clone()),
             env_errors: enh.as_ref().map_or(Vec::new(), |p| p.errors.clone()),
             cinema: cinema_applied,
             cinema_screens,

@@ -1,0 +1,471 @@
+:where(#editorRoot) {
+  --red: #e0384a;
+  --blue: #2f7cf6;
+  --hint: #f2c14e;
+  --select: #ffe066;
+  --key: #ffd166;
+  /* the timeline canvas reads these (timeline/colors.ts) */
+  --tl-grid-bar: rgba(255, 255, 255, 0.2);
+  --tl-grid-beat: rgba(255, 255, 255, 0.1);
+  --tl-grid-sub: rgba(255, 255, 255, 0.05);
+  --tl-song: rgba(255, 255, 255, 0.04);
+  --tl-strip: rgba(255, 255, 255, 0.03);
+  --tl-row: rgba(255, 255, 255, 0.025);
+  --tl-row-alt: rgba(255, 255, 255, 0.045);
+  --tl-label: color-mix(in srgb, var(--page-bg) 82%, transparent);
+  --tl-pick: var(--accent-soft);
+  --tl-onset-low: #ffb347;
+  --tl-onset-mid: #7ee08a;
+  --tl-onset-high: #c9a6ff;
+  --tl-bpm: #4fd1c5;
+  --tl-wall: #ff5060;
+  --tl-bomb: #2b2b33;
+  --tl-bomb-edge: #aaaabb;
+  --tl-event: #c0c4cc;
+  --tl-off: #666;
+  --tl-boost: #b46cff;
+  --tl-rotation: #9fb4d0;
+  --tl-translation: #6fd39a;
+  --tl-fx: #c08cff;
+}
+
+:where(#editorRoot),
+:where(#editorRoot) * {
+  box-sizing: border-box;
+}
+
+:where(#editorRoot) {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  overflow: hidden;
+  background: var(--page-bg);
+  color: var(--text);
+  font: 13px/1.4 var(--font);
+}
+
+:where(#editorRoot) button,
+:where(#editorRoot) input,
+:where(#editorRoot) select,
+:where(#editorRoot) textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:where(#editorRoot) label {
+  color: var(--dim);
+}
+
+:where(#editorRoot) h2,
+:where(#editorRoot) h3 {
+  margin: 16px 0 6px;
+  color: var(--faint);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+}
+
+:where(#editorRoot) .settingButton.on {
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+:where(#editorRoot) .settingButton .kbd {
+  margin-left: 2px;
+}
+
+:where(#editorRoot) .segmented {
+  margin: 0;
+}
+
+:where(#editorRoot) .segmented button {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:where(#editorRoot) .segmented button:hover:not(.active, :disabled) {
+  color: var(--text);
+}
+
+:where(#editorRoot) .segmented button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+
+:where(#editorRoot) .settingField:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+:where(#editorRoot) .settingField:disabled {
+  opacity: 0.4;
+}
+
+:where(#editorRoot) input.settingField[type="text"],
+:where(#editorRoot) input.settingField:not([type]) {
+  width: auto;
+  flex: 1;
+  min-width: 0;
+}
+
+/* drag-to-change (scrub.ts) takes the place of the browser's steppers */
+:where(#editorRoot) input[type="number"] {
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+:where(#editorRoot) input[type="number"]::-webkit-inner-spin-button,
+:where(#editorRoot) input[type="number"]::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+:where(#editorRoot)
+  input[type="number"]:not(:focus):not(:disabled):not([readonly]) {
+  cursor: ew-resize;
+}
+
+html.scrubbing,
+html.scrubbing * {
+  cursor: ew-resize !important;
+  user-select: none;
+}
+
+:where(#editorRoot) input.bad {
+  outline: 2px solid var(--red);
+}
+
+:where(#editorRoot) label:has(> .switch) {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  margin: 4px 0;
+  cursor: pointer;
+}
+
+:where(#editorRoot) .switch:has(> input:disabled) {
+  opacity: 0.4;
+}
+
+:where(#editorRoot) .switch:has(> input.mixed) .slider,
+:where(#editorRoot) .mixed {
+  outline: 1px dashed var(--hint);
+  outline-offset: 1px;
+}
+
+:where(#editorRoot) .icon.flip {
+  transform: scaleX(-1);
+}
+
+:where(#editorRoot) .app {
+  display: grid;
+  height: 100vh;
+  grid-template-rows: auto minmax(120px, 1fr) auto auto;
+  grid-template-columns: minmax(0, 1fr) var(--side-w, 400px);
+  grid-template-areas:
+    "top top"
+    "view side"
+    "transport side"
+    "timeline side";
+}
+
+:where(#editorRoot) .app.sideClosed {
+  grid-template-columns: minmax(0, 1fr) 0;
+}
+
+:where(#editorRoot) .topbar {
+  grid-area: top;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 52px;
+  padding: 6px 10px;
+  background: var(--glass);
+  border-bottom: 1px solid var(--glass-border);
+  flex-wrap: wrap;
+}
+
+:where(#editorRoot) .topbar .title {
+  max-width: 240px;
+  font-weight: 650;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(#editorRoot) .topbar .status {
+  flex: 1;
+  min-width: 120px;
+  color: var(--dim);
+  text-align: right;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(#editorRoot) .topbar .group {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+:where(#editorRoot) .view {
+  grid-area: view;
+  position: relative;
+  background: #000;
+  min-height: 0;
+}
+
+:where(#editorRoot) .view > #stage {
+  position: absolute;
+  inset: 0;
+}
+
+:where(#editorRoot) .view .overlay {
+  position: absolute;
+  left: 10px;
+  top: 10px;
+  padding: 4px 10px;
+  border-radius: var(--radius-s);
+  background: var(--panel-bg);
+  border: var(--panel-border);
+  color: var(--dim);
+  pointer-events: none;
+}
+
+:where(#editorRoot) .side {
+  grid-area: side;
+  min-height: 0;
+  padding: 4px 14px 16px;
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: var(--glass);
+  border-left: 1px solid var(--glass-border);
+  scrollbar-width: thin;
+  scrollbar-color: var(--glass-border) transparent;
+}
+
+:where(#editorRoot) .side-resize,
+:where(#editorRoot) .timeline-resize {
+  z-index: 4;
+  transition: background var(--dur) var(--ease);
+}
+
+:where(#editorRoot) .side-resize {
+  grid-area: side;
+  justify-self: start;
+  width: 6px;
+  margin-left: -3px;
+  cursor: col-resize;
+}
+
+:where(#editorRoot) .timeline-resize {
+  grid-area: transport;
+  align-self: start;
+  height: 6px;
+  margin-top: -3px;
+  cursor: row-resize;
+}
+
+:where(#editorRoot) .side-resize:hover,
+:where(#editorRoot) .timeline-resize:hover {
+  background: var(--accent);
+}
+
+:where(#editorRoot) .transport {
+  grid-area: transport;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: var(--glass);
+  border-top: 1px solid var(--glass-border);
+  flex-wrap: wrap;
+}
+
+:where(#editorRoot) .transport .playButton {
+  width: 40px;
+  height: 40px;
+}
+
+:where(#editorRoot) .transport .clock {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 250px;
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+
+:where(#editorRoot) .transport .clock .time {
+  color: var(--text);
+  font-weight: 600;
+}
+
+:where(#editorRoot) .transport .clock .settingField {
+  flex: none;
+  width: 76px;
+}
+
+:where(#editorRoot) .transport label {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:where(#editorRoot) .transport .settingRange {
+  width: 110px;
+}
+
+:where(#editorRoot) .transport .end {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+:where(#editorRoot) .timeline {
+  grid-area: timeline;
+  position: relative;
+  border-top: 1px solid var(--glass-border);
+  background: var(--page-bg);
+}
+
+:where(#editorRoot) .timeline canvas {
+  display: block;
+  width: 100%;
+}
+
+:where(#editorRoot) .timeline-hover {
+  min-height: 34px;
+  padding: 0 10px;
+  overflow: hidden;
+  font-size: 12px;
+  line-height: 17px;
+  color: var(--dim);
+  background: var(--glass);
+  border-top: 1px solid var(--glass-border);
+}
+
+:where(#editorRoot) .ed-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 6px 0;
+  flex-wrap: wrap;
+}
+
+:where(#editorRoot) .ed-row > label {
+  min-width: 88px;
+}
+
+:where(#editorRoot) .ed-row > label:has(> .switch) {
+  min-width: 0;
+}
+
+:where(#editorRoot) .ed-hint {
+  margin: 6px 0;
+  color: var(--dim);
+  font-size: 12px;
+}
+
+:where(#editorRoot) .ed-hint.warn {
+  color: var(--hint);
+}
+
+:where(#editorRoot) .kbd {
+  display: inline-block;
+  padding: 0 4px;
+  border: 1px solid var(--glass-border);
+  border-radius: 4px;
+  font-size: 10.5px;
+  line-height: 15px;
+  color: var(--faint);
+}
+
+:where(#editorRoot) .settingButton.on .kbd,
+:where(#editorRoot) .segmented .active .kbd {
+  color: var(--text);
+}
+
+:where(#editorRoot) .swatch {
+  display: inline-block;
+  width: 12px;
+  height: 12px;
+  border-radius: 4px;
+  vertical-align: middle;
+}
+
+:where(#editorRoot) .box {
+  margin: 8px 0;
+  padding: 6px 10px;
+  border: 1px solid var(--glass-border);
+  border-radius: var(--radius-s);
+  background: var(--glass-hi);
+}
+
+:where(#editorRoot) .box table {
+  width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+}
+
+:where(#editorRoot) .box td,
+:where(#editorRoot) .box th {
+  padding: 1px 2px;
+  text-align: left;
+  font-weight: normal;
+  color: var(--dim);
+}
+
+:where(#editorRoot) .box th {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+:where(#editorRoot) .box td .settingField,
+:where(#editorRoot) .box td .settingSelect {
+  width: 100%;
+  min-width: 0;
+  max-width: none;
+}
+
+:where(#editorRoot) .box td .settingSelect {
+  padding-right: 20px;
+  background-position: right 4px center;
+}
+
+:where(#editorRoot) .sel-list {
+  margin: 4px 0 8px;
+  padding-left: 22px;
+  max-height: 260px;
+  overflow-y: auto;
+  font-size: 11.5px;
+  line-height: 1.4;
+  user-select: text;
+}
+
+:where(#editorRoot) .sel-list li {
+  margin: 2px 0;
+}
+
+:where(#editorRoot) .sel-table th:first-child {
+  width: 22px;
+}
+
+:where(#editorRoot) .warnings {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+:where(#editorRoot) .warnings li {
+  margin: 3px 0;
+  padding: 4px 8px;
+  border-left: 3px solid var(--hint);
+  border-radius: 4px;
+  background: var(--glass-hi);
+}

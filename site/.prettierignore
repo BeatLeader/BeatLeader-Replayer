@@ -4,3 +4,6 @@ src/app/pkg*/
 build/
 package-lock.json
 src/lib/server/pkg-card/
+src/editor/pkg-editor/
+src/editor/pkg-oggenc/
+src/editor/environments.json

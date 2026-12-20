@@ -1,6 +1,7 @@
 //! Beat Saber gameplay logic without a GPU: beatmap objects, replay poses, the light show.
 
 pub mod audio;
+pub mod editor;
 pub mod game;
 pub mod heck;
 pub mod level;
@@ -8,6 +9,7 @@ pub mod lights;
 pub mod objects;
 pub mod replay;
 pub mod scoring;
+pub mod song_view;
 pub mod unity_math;
 pub mod vivify;
 

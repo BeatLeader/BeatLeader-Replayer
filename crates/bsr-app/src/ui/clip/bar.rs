@@ -292,8 +292,7 @@ struct Choices<'a> {
 }
 
 impl Ui {
-    /// The range, the clip's size and rate, its format, Whole view and Make, then the error and the hint; true when the
-    /// tool closes.
+    /// True when the tool closes.
     fn clip_choices(
         &mut self,
         ui: &egui::Ui,

@@ -158,7 +158,7 @@
 )}
   <input
     type="number"
-    class="hsvNum"
+    class="settingField"
     step={int ? "1" : "any"}
     disabled={readOnly}
     {@attach shownValue(obj[key] ?? def)}
@@ -205,7 +205,7 @@
       }}
     /><input
       type="number"
-      class="hsvNum"
+      class="settingField"
       step="0.05"
       min="0"
       disabled={readOnly}
@@ -229,7 +229,7 @@
       onchange={(e) => toggleVector(key, e.currentTarget.checked)}
     />{#if v}{#each AXES as axis, i}<input
           type="number"
-          class="hsvNum"
+          class="settingField"
           step="0.05"
           disabled={readOnly}
           title={axis}

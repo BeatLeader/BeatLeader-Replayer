@@ -2,6 +2,7 @@
 import type { PageView } from "../../islands/page/page-view.svelte.ts";
 import type { ReplayInfo as ChromeReplayInfo } from "../../islands/chrome/details/info-types.ts";
 import type { MapLeaderboard } from "../../islands/chrome/map-view/leaderboard.svelte.ts";
+import type { MapEdit } from "../../islands/chrome/map-view/map-edit.svelte.ts";
 import type { MapTools } from "../../islands/chrome/map-view/map-tools.ts";
 import type { ClipTool } from "../../islands/clip/clip.svelte.ts";
 import type { Overlay } from "../../islands/chrome/overlay/overlay.svelte.ts";
@@ -258,6 +259,7 @@ class PageState {
   clip!: ClipTool;
   songSpectrum!: SongSpectrum;
   mapLeaderboard!: MapLeaderboard;
+  mapEdit!: MapEdit;
   showcase!: Showcase;
   embedControl: EmbedControl | null = null;
   vivify: Vivify | null = null;
@@ -284,6 +286,8 @@ class PageState {
   localWatch: LocalWatch | null = null;
   speedFromUrl = false;
   embeddedSource: Source | null = null;
+  // the map editor's edit mode (edit-mode.ts): the editor drives the scene, no "PAUSED" title
+  editing = false;
   embeddedTransport: {
     playing?: boolean;
     time?: number;

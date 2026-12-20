@@ -38,6 +38,8 @@ pub struct FrameState {
     pub player: Option<glam::Mat4>,
     /// Chroma's saber colors (A = left) from cuts of notes of the saber's own color type; None
     pub saber_colors: [Option<glam::Vec4>; 2],
+    /// The map editor's track layout: no spawns, so no spawn flashes.
+    pub editor_track: bool,
 }
 
 impl FrameState {
@@ -178,6 +180,7 @@ pub struct Game {
     last_time: Option<f32>,
     tracks: crate::heck::TrackFrame,
     sabers: SaberColorizer,
+    track: Option<crate::editor::TrackLayout>,
 }
 
 impl Game {
@@ -198,6 +201,7 @@ impl Game {
             last_time: None,
             tracks: crate::heck::TrackFrame::default(),
             sabers: SaberColorizer::default(),
+            track: None,
         }
     }
 
@@ -244,6 +248,21 @@ impl Game {
 
     pub fn set_tricks(&mut self, tricks: Option<std::sync::Arc<crate::replay::view::TrickPoses>>) {
         self.level.view.tricks = tricks;
+    }
+
+    /// The map editor's track (None: the game's jumps).
+    pub fn set_editor_track(&mut self, layout: Option<crate::editor::TrackLayout>) {
+        if layout == self.track {
+            return;
+        }
+        self.track = layout;
+        self.notes = LiveSet::default();
+        self.obstacles = LiveSet::default();
+        self.arcs = LiveSet::default();
+    }
+
+    pub fn set_marks(&mut self, marks: Option<std::sync::Arc<crate::editor::Marks>>) {
+        self.level.view.marks = marks;
     }
 
     pub fn set_highlights(
@@ -334,75 +353,74 @@ impl Game {
         let frame = &self.tracks;
         let view = heck.map(|heck| crate::heck::noodle::FrameView { heck, frame });
 
-        self.notes.update(&self.note_schedule, time);
-        for (entry, look) in self.notes.entries.iter_mut() {
-            let index = LiveSet::<LookState>::object(&self.note_schedule, *entry);
-            let mut state = NoteState::default();
-            let drawn = match &view {
-                Some(view) if noodle => crate::objects::notes::evaluate_noodle_note(
-                    level, index, time, look, view, &mut state,
-                ),
-                view => {
-                    let drawn = evaluate_note(level, index, time, look, &mut state);
-                    if let (true, Some(view)) = (drawn && chroma, view) {
-                        state.chroma_color = crate::objects::notes::chroma_note_color(
-                            level,
-                            &level.notes[index as usize],
-                            time,
-                            view,
-                        );
+        out.editor_track = self.track.is_some();
+        if let Some(layout) = &self.track {
+            crate::editor::track_objects(level, time, layout, view.as_ref(), out);
+        } else {
+            self.notes.update(&self.note_schedule, time);
+            for (entry, look) in self.notes.entries.iter_mut() {
+                let index = LiveSet::<LookState>::object(&self.note_schedule, *entry);
+                let mut state = NoteState::default();
+                let drawn = match &view {
+                    Some(view) if noodle => crate::objects::notes::evaluate_noodle_note(
+                        level, index, time, look, view, &mut state,
+                    ),
+                    view => {
+                        let drawn = evaluate_note(level, index, time, look, &mut state);
+                        if let (true, Some(view)) = (drawn && chroma, view) {
+                            state.chroma_color = crate::objects::notes::chroma_note_color(
+                                level,
+                                &level.notes[index as usize],
+                                time,
+                                view,
+                            );
+                        }
+                        drawn
                     }
-                    drawn
+                };
+                if drawn {
+                    state.highlight = level.view.note_highlight(index);
+                    out.notes.push(state);
                 }
-            };
-            if drawn {
-                state.highlight = level.view.note_highlight(index);
-                out.notes.push(state);
             }
-        }
 
-        self.obstacles.update(&self.obstacle_schedule, time);
-        for (entry, _) in &self.obstacles.entries {
-            let index = LiveSet::<()>::object(&self.obstacle_schedule, *entry);
-            let mut state = ObstacleState::default();
-            let drawn = if heck.is_some() {
-                crate::objects::obstacles::evaluate_noodle_obstacle(
-                    level, index, time, frame, &mut state,
-                )
-            } else {
-                evaluate_obstacle(level, index, time, &mut state)
-            };
-            if drawn {
-                if level.view.highlights.is_some() {
-                    let base = state
-                        .chroma_color
-                        .unwrap_or_else(|| glam::Vec4::from_array(level.provider_inputs.colors[2]));
-                    if let Some(c) = level.view.obstacle_highlight(index, base) {
-                        state.chroma_color = Some(c);
-                    }
+            self.obstacles.update(&self.obstacle_schedule, time);
+            for (entry, _) in &self.obstacles.entries {
+                let index = LiveSet::<()>::object(&self.obstacle_schedule, *entry);
+                let mut state = ObstacleState::default();
+                let drawn = if heck.is_some() {
+                    crate::objects::obstacles::evaluate_noodle_obstacle(
+                        level, index, time, frame, &mut state,
+                    )
+                } else {
+                    evaluate_obstacle(level, index, time, &mut state)
+                };
+                if drawn {
+                    crate::objects::obstacles::highlight(level, index, &mut state);
+                    out.obstacles.push(state);
                 }
-                out.obstacles.push(state);
             }
-        }
 
-        self.arcs.update(&self.arc_schedule, time);
-        for (entry, _) in &self.arcs.entries {
-            let index = LiveSet::<()>::object(&self.arc_schedule, *entry);
-            let mut state = ArcState::default();
-            let drawn = if heck.is_some() {
-                crate::objects::arcs::evaluate_noodle_arc(
-                    level,
-                    index,
-                    time,
-                    &mut self.attraction,
-                    frame,
-                    &mut state,
-                )
-            } else {
-                evaluate_arc(level, index, time, &mut self.attraction, &mut state)
-            };
-            if drawn {
-                out.arcs.push(state);
+            self.arcs.update(&self.arc_schedule, time);
+            for (entry, _) in &self.arcs.entries {
+                let index = LiveSet::<()>::object(&self.arc_schedule, *entry);
+                let mut state = ArcState::default();
+                let drawn = if heck.is_some() {
+                    crate::objects::arcs::evaluate_noodle_arc(
+                        level,
+                        index,
+                        time,
+                        &mut self.attraction,
+                        frame,
+                        &mut state,
+                    )
+                } else {
+                    evaluate_arc(level, index, time, &mut self.attraction, &mut state)
+                };
+                if drawn {
+                    crate::objects::arcs::highlight(level, index, &mut state);
+                    out.arcs.push(state);
+                }
             }
         }
 

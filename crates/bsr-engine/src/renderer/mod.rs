@@ -15,6 +15,7 @@ use std::collections::{BTreeSet, HashMap};
 
 mod bundles;
 mod diagnostics;
+mod editor;
 mod env_load;
 mod extensions;
 mod frame;
@@ -203,6 +204,7 @@ pub struct Renderer {
     rng: u32,
     pub objects: crate::objects::ObjectRenderer,
     pub overlay: crate::overlay::Overlay,
+    pub song_view: crate::song_view::SongView,
     pub vivify: Option<crate::vivify::VivifyRenderer>,
     pub custom: [Option<crate::vivify::VivifyRenderer>; 3],
     pub ext: Option<crate::ext::ExtRenderer>,

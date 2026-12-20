@@ -6,6 +6,7 @@ import { startupConfig, type Config } from "./embed/embed.ts";
 import { Player } from "./pkg/bsr_web.js";
 import { loadOf, parsePlaylistId } from "./load/query.ts";
 import { canvas, firefoxFastCanvas, fitCanvas, webKit } from "./page/canvas.ts";
+import { atEditorPath, editFromUrl } from "./page/edit-mode.ts";
 import { startEmbed } from "./page/embed.ts";
 import { loadEnvironment } from "./page/environment.ts";
 import {
@@ -190,6 +191,11 @@ async function main() {
     startLoop();
     const { serveFrame } = await import("./render/in-frame.ts");
     serveFrame(() => openFirst(null, null));
+    return;
+  }
+  if (atEditorPath()) {
+    startLoop();
+    editFromUrl();
     return;
   }
 

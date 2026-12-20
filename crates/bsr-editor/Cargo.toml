@@ -1,0 +1,12 @@
+[package]
+name = "bsr-editor"
+description = "The map editor's document: V2/V3/V4 maps as editable objects, undo, timing and saving"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+bsr-format = { path = "../bsr-format" }
+bsr-game = { path = "../bsr-game" }
+serde = { version = "1.0.229", features = ["derive"] }
+serde_json = { workspace = true, features = ["raw_value"] }

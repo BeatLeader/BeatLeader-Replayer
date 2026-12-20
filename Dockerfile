@@ -17,10 +17,10 @@ COPY web ./web
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/target \
-    for package in web:pkg boot-web:pkg-boot vivify-web:pkg-vivify reesabers-web:pkg-reesabers library-web:pkg-library live-web:pkg-live hsvedit-web:pkg-hsvedit vorbis-web:pkg-vorbis tarf-web:pkg-tarf; do \
+    for package in web:app/pkg boot-web:app/pkg-boot vivify-web:app/pkg-vivify reesabers-web:app/pkg-reesabers library-web:app/pkg-library live-web:app/pkg-live hsvedit-web:app/pkg-hsvedit vorbis-web:app/pkg-vorbis tarf-web:app/pkg-tarf editor-web:editor/pkg-editor oggenc-web:editor/pkg-oggenc; do \
         crate="bsr-${package%%:*}"; \
         (cd "crates/$crate" && cargo build --locked --release --target wasm32-unknown-unknown --lib) \
-        && wasm-bindgen --target web --remove-name-section --out-dir "site/src/app/${package#*:}" \
+        && wasm-bindgen --target web --remove-name-section --out-dir "site/src/${package#*:}" \
             "target/wasm32-unknown-unknown/release/$(echo "$crate" | tr - _).wasm" \
         || exit 1; \
     done \
@@ -33,6 +33,8 @@ RUN --mount=type=cache,target=/root/.npm cd site && npm ci
 COPY --from=build /src/web ./web
 COPY site ./site
 COPY --from=build /src/site/src/app ./site/src/app
+COPY --from=build /src/site/src/editor/pkg-editor ./site/src/editor/pkg-editor
+COPY --from=build /src/site/src/editor/pkg-oggenc ./site/src/editor/pkg-oggenc
 COPY shared ./shared
 COPY docker/runtime.ts ./site/src/app/net/runtime.ts
 RUN cd site && BSR_STATIC=1 npm run build

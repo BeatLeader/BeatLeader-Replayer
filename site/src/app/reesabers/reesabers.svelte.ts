@@ -131,7 +131,6 @@ export class ReeSabers {
   drawn = $state.raw<Applied | null>(null);
   applyError = $state("");
   linkError = $state("");
-  // the loaded map requires Vivify: the player leaves ReeSabers out
   vivifyMap = $state(false);
   openGroup = $state<string | null>(null);
   message = $state({ text: "", error: false });

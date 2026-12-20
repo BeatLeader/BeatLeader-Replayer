@@ -1,4 +1,8 @@
-import type { CustomLevels, DirEntry } from "../library/custom-levels.ts";
+import type {
+  CustomLevels,
+  DirEntry,
+  MapFiles,
+} from "../library/custom-levels.ts";
 import type { Tarf } from "../live/tarf-shell.ts";
 import type { Loader } from "./loader.ts";
 import type { DifficultySet } from "./query.ts";
@@ -132,6 +136,11 @@ export interface LoaderResources {
   tarf(url: string): Promise<Tarf>;
 }
 
+export type HeldMap =
+  | { zip: Blob }
+  | { folder: MapFiles }
+  | { mirror: [string, Uint8Array][]; folder: string; zips: string[] };
+
 export interface LoaderOptions {
   startTime?: number;
   whole?: boolean;
@@ -141,6 +150,7 @@ export interface LoaderOptions {
   keepSong?: boolean;
   keepMap?: Loader | null;
   resources?: LoaderResources | null;
+  holdMap?: boolean;
 }
 
 export interface LocalWatchTarget {

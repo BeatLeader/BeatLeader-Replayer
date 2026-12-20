@@ -123,6 +123,7 @@ impl Player {
         right: Option<Vec<f32>>,
     ) {
         self.audio_link.analysis = None;
+        self.song_view.pcm_serial += 1;
         self.song_right = self.audio_link_wanted().then(|| right.unwrap_or_default());
         if let Some(r) = &self.song_right {
             self.audio_link.diag.pcm.push([

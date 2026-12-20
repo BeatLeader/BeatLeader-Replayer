@@ -55,7 +55,6 @@ interface Spec {
   height: number;
   fps: number;
   codec: VideoCodec;
-  // bits per second
   bitrate: number;
   // the finished video in the private folder (stored) or memory
   video: Blob | null;
@@ -88,7 +87,6 @@ function storedKbps(): number | null {
   return kbps >= BITRATE_MIN_KBPS && kbps <= BITRATE_MAX_KBPS ? kbps : null;
 }
 
-// the open replay's length as a video
 function videoSeconds(): number | null {
   const load = renderable();
   if (!load) return null;
@@ -114,7 +112,6 @@ export class RenderQueue {
   #asking: Promise<unknown> = Promise.resolve();
   // the kept folder and videos, read at the tab's first use (no storage touched before)
   #restored: Promise<void> | null = null;
-  // the height and rate the codecs were asked for
   #probed = "";
 
   constructor(reactive: Reactive, notify: Notify) {
@@ -242,7 +239,6 @@ export class RenderQueue {
     localStorage.setItem(CODEC_KEY, codec);
   }
 
-  // Custom keeps its bitrate, else starts at the one chosen so far
   setQuality(quality: Quality) {
     if (quality === "custom" && this.view.customKbps === null)
       this.#keepKbps(Math.round(bitrateOf(this.view) / 1000));

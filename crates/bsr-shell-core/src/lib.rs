@@ -10,3 +10,4 @@ pub mod settings;
 pub mod sources;
 pub mod volume;
 pub mod web_url;
+pub mod youtube;

@@ -10,6 +10,6 @@ pub use config::{duration_of, parse_config, user_offset, CONFIG_NAMES};
 pub use scene::cinema_scene;
 pub use screen::{color_correction, screen_of, ScreenOptions};
 pub use sources::{
-    file_safe, is_media_url, sources_of, sources_with, youtube_id, DebugParams, Source, RETRY_MS,
+    file_safe, is_media_url, sources_of, sources_with, DebugParams, Source, RETRY_MS,
 };
 pub use sync::{Act, Element, FrameIn, FrameOut, Still, VideoSync};

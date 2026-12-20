@@ -1,7 +1,14 @@
 import fs from "node:fs";
 import path from "node:path";
+import zlib from "node:zlib";
 import { svelte } from "@sveltejs/vite-plugin-svelte";
-import { build, type LogLevel, type Plugin, type Rolldown } from "vite";
+import {
+  build,
+  defaultClientConditions,
+  type LogLevel,
+  type Plugin,
+  type Rolldown,
+} from "vite";
 
 // The page's scripts, workers, wasm and stylesheets in the client build, every name hashed: SvelteKit's immutable folder
 // (a year's caching on Cloudflare)
@@ -13,7 +20,11 @@ const ENTRIES = {
   compositor: "src/app/compositor.ts",
 };
 // copied as they are, under hashed names
-const STYLESHEETS = ["src/app/ui.css", "src/app/compositor.css"];
+const STYLESHEETS = [
+  "src/app/design.css",
+  "src/app/ui.css",
+  "src/app/compositor.css",
+];
 
 export interface ClientFile {
   fileName: string;
@@ -29,6 +40,48 @@ export interface ClientChunk {
   imports: string[];
 }
 
+// onnxruntime-web's default build names its 27 MiB wasm, which the build would copy
+export const ORT_CONDITIONS = [
+  "onnxruntime-web-use-extern-wasm",
+  ...defaultClientConditions,
+];
+
+// Cloudflare serves at most 25 MiB a file (onnxruntime's wasm: 27 MiB, 7 MiB gzipped)
+export function gzipAssets(): Plugin {
+  const prefix = "\0bsr-gzip:";
+  let dev = false;
+  return {
+    name: "bsr-gzip-assets",
+    enforce: "pre",
+    configResolved(config) {
+      dev = config.command === "serve";
+    },
+    async resolveId(source, importer) {
+      if (!source.endsWith("?gzip")) return;
+      const file = await this.resolve(
+        source.slice(0, -"?gzip".length),
+        importer,
+        {
+          skipSelf: true,
+        },
+      );
+      return file && prefix + file.id;
+    },
+    load(id) {
+      if (!id.startsWith(prefix)) return;
+      const file = id.slice(prefix.length);
+      if (dev)
+        return `export { default } from ${JSON.stringify(`${file}?url`)};`;
+      const ref = this.emitFile({
+        type: "asset",
+        name: `${path.basename(file)}.gz`,
+        source: zlib.gzipSync(fs.readFileSync(file), { level: 9 }),
+      });
+      return `export default import.meta.ROLLUP_FILE_URL_${ref};`;
+    },
+  };
+}
+
 // What the page's head and body load (src/lib/server/page-scripts.ts), URLs relative to the page
 export interface PageScripts {
   // the boot package's wasm, requested by the head first
@@ -41,6 +94,7 @@ export interface PageScripts {
   main: string[];
   // the start page island's static graph beyond the others: preloaded on the empty URL
   start: string[];
+  design: string;
   stylesheet: string;
   // the body's last script, which imports main.ts
   boot: string;
@@ -54,7 +108,7 @@ export interface ClientBuild {
 
 const posix = (file: string) => file.replaceAll("\\", "/");
 
-// ui.css and compositor.css as assets of their own (no CSS pipeline: the bytes are the source's)
+// no CSS pipeline: the bytes are the source's
 function stylesheets(root: string): Plugin {
   return {
     name: "bsr-stylesheets",
@@ -124,9 +178,10 @@ export async function buildClient(
     root,
     base: "./",
     logLevel,
-    plugins: [svelte(), stylesheets(root)],
+    plugins: [svelte(), stylesheets(root), gzipAssets()],
+    resolve: { conditions: ORT_CONDITIONS },
     // the workers are module workers
-    worker: { format: "es" },
+    worker: { format: "es", plugins: () => [gzipAssets()] },
     build: {
       write: false,
       // the source's syntax as it is (the page ran its modules unbundled)
@@ -226,6 +281,7 @@ export async function buildClient(
     early: early.map(url),
     main: main.map(url),
     start: start.map(url),
+    design: url(assetOf("src/app/design.css")),
     stylesheet: url(assetOf("src/app/ui.css")),
     boot: url(boot[0]),
   };

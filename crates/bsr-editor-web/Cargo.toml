@@ -1,0 +1,24 @@
+[package]
+name = "bsr-editor-web"
+description = "The map editor for the browser (bsr-editor): a wasm module the editor page loads (site/src/editor)"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+bsr-editor = { path = "../bsr-editor" }
+bsr-timing = { path = "../bsr-timing" }
+serde = "1.0.229"
+serde_json.workspace = true
+wasm-bindgen.workspace = true
+js-sys.workspace = true
+
+# names stripped; .cargo/config.toml: opt-level z
+[package.metadata.wasm-pack.profile.release]
+wasm-opt = ["--strip-debug"]
+
+[package.metadata.wasm-pack.profile.dev]
+wasm-opt = false

@@ -43,6 +43,7 @@ pub(super) struct Gpu {
     pub(super) tris: Grow,
     pub(super) quads: Grow,
     pub(super) score_quads: Grow,
+    pub(super) song_quads: Grow,
     /// Their sprites left out.
     pub(super) mirror_scores: Grow,
     pub(super) trails: Grow,
@@ -375,6 +376,7 @@ impl Gpu {
             tris: Grow::default(),
             quads: Grow::default(),
             score_quads: Grow::default(),
+            song_quads: Grow::default(),
             mirror_scores: Grow::default(),
             trails: Grow::default(),
             formats,

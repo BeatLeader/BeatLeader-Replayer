@@ -73,7 +73,8 @@ pub fn linear(color: Color) -> Color {
     ]
 }
 
-pub(crate) fn is_default(color: Color) -> bool {
+/// Unity's Color == default (approximate, as `!=` compares).
+pub fn is_default(color: Color) -> bool {
     color[0] * color[0] + color[1] * color[1] + color[2] * color[2] + color[3] * color[3]
         < 9.999_999_4e-11
 }
@@ -216,7 +217,7 @@ pub struct SongCoreColors {
 }
 
 impl SongCoreColors {
-    fn any(&self) -> bool {
+    pub fn any(&self) -> bool {
         self.color_left.is_some()
             || self.color_right.is_some()
             || self.env_left.is_some()
@@ -288,6 +289,11 @@ pub fn songcore_colors(info: &Info, diff: &DifficultyInfo) -> SongCoreColors {
         .as_ref()
         .and_then(|r| serde_json::from_str(r.get()).ok())
         .unwrap_or(Value::Null);
+    songcore_custom_colors(&cd)
+}
+
+/// The colors of a v2 Info difficulty's customData (`_colorLeft` ...).
+pub fn songcore_custom_colors(cd: &Value) -> SongCoreColors {
     let c = |k: &str| songcore_color(&cd[k]);
     SongCoreColors {
         color_left: c("_colorLeft"),

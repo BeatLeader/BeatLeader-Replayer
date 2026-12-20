@@ -1,4 +1,3 @@
-//! Animated WebPs of the page's frames, loaded with the page's first WebP clip.
 #![cfg(target_arch = "wasm32")]
 
 use std::io::Cursor;

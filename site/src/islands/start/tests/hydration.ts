@@ -64,7 +64,11 @@ test("hydration keeps the server-rendered elements, My maps’ too", () => {
 });
 
 test("the stored tab and the browser’s attributes over the first paint", () => {
-  const tabs = [$("#startTabReplays"), $("#startTabMaps")];
+  const tabs = [
+    $("#startTabReplays"),
+    $("#startTabMaps"),
+    $("#startTabEditor"),
+  ];
   assert.deepEqual(
     tabs.map((b) => [
       b.getAttribute("aria-selected"),
@@ -73,8 +77,10 @@ test("the stored tab and the browser’s attributes over the first paint", () =>
     [
       ["false", "-1"],
       ["true", "0"],
+      ["false", "-1"],
     ],
   );
+  assert.equal($("#startEdit").hidden, true);
   assert.equal($("#startPage").dataset.tab, "maps");
   const input = $("#startInput");
   assert.deepEqual(

@@ -1,6 +1,3 @@
-//! A finished frame as NV12 for a video encoder: BT.709 limited range from the encoded (sRGB) values, converted on the
-//! GPU and copied into a buffer.
-
 use crate::gpu::Gpu;
 use crate::scene_pass::{self, ScenePass};
 
@@ -22,6 +19,7 @@ fn luma(c: vec3f) -> f32 { return dot(c, vec3f(KR, 1.0 - KR - KB, KB)); }
 }
 ";
 
+/// BT.709 limited range from the encoded (sRGB) values.
 pub struct Nv12 {
     height: u32,
     row: u32,
@@ -61,17 +59,16 @@ impl Nv12 {
         }
     }
 
-    /// Bytes per row in a frame's buffer: the luma rows, then the interleaved chroma rows.
+    /// The luma rows, then the interleaved chroma rows.
     pub fn row(&self) -> u32 {
         self.row
     }
 
-    /// Bytes of a frame's buffer.
     pub fn buffer_size(&self) -> u64 {
         self.row as u64 * (self.height + self.height / 2) as u64
     }
 
-    /// Converts `scene` (a view whose loads give the encoded values) and copies the planes into `buffer`.
+    /// `scene`: a view whose loads give the encoded values.
     pub fn record(
         &self,
         device: &wgpu::Device,

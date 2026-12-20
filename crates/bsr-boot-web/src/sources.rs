@@ -40,3 +40,9 @@ pub fn map_folder_difficulty_path(mode: &str, difficulty: &str) -> String {
 pub fn normalize_hash(hash: &str) -> String {
     sources::normalize_hash(hash)
 }
+
+/// A YouTube or YouTube Music link's video id (or the id itself); undefined when the text is neither.
+#[wasm_bindgen]
+pub fn youtube_video_id(text: &str) -> Option<String> {
+    bsr_shell_core::youtube::video_id(text)
+}

@@ -1,6 +1,7 @@
 mod audio;
 mod camera;
 mod cinema;
+mod editor;
 mod extension;
 mod frame;
 mod hud;
@@ -8,6 +9,7 @@ mod map;
 mod options;
 mod replay;
 mod session;
+mod song_view;
 mod video_frames;
 mod vivify;
 

@@ -192,8 +192,10 @@ pub(crate) fn find_active<T>(
 
 mod color;
 mod filter;
+pub mod preview;
 #[cfg(test)]
 mod tests;
+pub mod track;
 mod transform;
 pub(crate) use color::{expand_color, ColorTimeline};
 pub(crate) use filter::{build_filter, FilterEntry};

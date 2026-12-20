@@ -35,7 +35,7 @@ impl CustomData {
             .and_then(|raw| serde_json::from_str(raw.get()).ok())
     }
 
-    pub(crate) fn from_raw(raw: Option<&RawValue>) -> CustomData {
+    pub fn from_raw(raw: Option<&RawValue>) -> CustomData {
         raw.and_then(|raw| serde_json::from_str::<CustomDataObject>(raw.get()).ok())
             .map(|o| o.0)
             .unwrap_or_default()

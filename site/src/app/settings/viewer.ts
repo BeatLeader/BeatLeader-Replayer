@@ -4,6 +4,7 @@ import { Colors } from "./colors.ts";
 import { asIs, type Reactive } from "../library/custom-levels.ts";
 import { Jump } from "./note-jump.ts";
 import { NoteStyle } from "./notes.ts";
+import { SongView } from "./song-view.ts";
 import {
   ViewerSettings as Shell,
   environment_names,
@@ -105,6 +106,7 @@ export class ViewerSettings {
   readonly jump: Jump | null;
   readonly colors: Colors;
   readonly notes: NoteStyle | null;
+  readonly songView: SongView | null;
   readonly parts: PartsView;
   readonly sideViews: SideViewsView;
   readonly #shell: Shell;
@@ -150,6 +152,8 @@ export class ViewerSettings {
       panel,
       reactive,
     });
+    this.songView =
+      panel && !headless ? new SongView(player, settings, reactive) : null;
     if (headless) {
       this.camera = null;
       this.jump = null;
@@ -176,6 +180,7 @@ export class ViewerSettings {
           colors: this.colors,
           notes: this.notes,
           viewer: this,
+          songView: this.songView,
         });
     }
     settings.onChange((s, key) => {
@@ -235,6 +240,7 @@ export class ViewerSettings {
   }
 
   session() {
+    this.songView?.loaded();
     const panel = this.#panel;
     const show = (id: string, on: boolean) => {
       panel?.setShown(id, on);

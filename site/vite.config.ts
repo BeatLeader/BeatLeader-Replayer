@@ -6,6 +6,8 @@ import { defineConfig, type Plugin } from "vite";
 import {
   buildClient,
   compositorPage,
+  gzipAssets,
+  ORT_CONDITIONS,
   type ClientBuild,
   type PageScripts,
 } from "./vite.client.ts";
@@ -22,6 +24,7 @@ const DEV_SCRIPTS: PageScripts = {
   early: ["./src/app/early.ts"],
   main: [],
   start: ["./src/islands/start/mount.ts"],
+  design: "./src/app/design.css",
   stylesheet: "./src/app/ui.css",
   boot: "./src/app/boot.ts",
 };
@@ -116,6 +119,7 @@ export default defineConfig({
   plugins: [
     stopWithParent(),
     pageScripts(),
+    gzipAssets(),
     ...(staticBuild ? [withoutPreviewCard()] : []),
     sveltekit({
       adapter: staticBuild ? adapterStatic() : adapterCloudflare(),
@@ -125,6 +129,7 @@ export default defineConfig({
       prerender: { crawl: false },
     }),
   ],
+  resolve: { conditions: ORT_CONDITIONS },
   define: {
     "import.meta.env.BSR_STATIC": JSON.stringify(staticBuild),
   },

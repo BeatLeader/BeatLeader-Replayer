@@ -4,8 +4,10 @@ import DATA from "../../../shared/data.json" with { type: "json" };
 // the loader's and the song's module graphs load with the first requests, before main.ts's
 import "./load/loader.ts";
 import "./audio/song.ts";
-import { prefetchScore } from "./load/prefetch.ts";
+import { prefetchPreview, prefetchScore } from "./load/prefetch.ts";
+import { loadOf } from "./load/query.ts";
 import { dataUrl } from "./net/net.ts";
+import type { InfoHandler } from "./load/loader-types.ts";
 import { inflateAll, startPack } from "./load/pack.ts";
 import init, { map_environment } from "./pkg/bsr_web.js";
 import { GAME_SETTINGS, Settings } from "./settings/settings.ts";
@@ -46,32 +48,35 @@ export const earlyPack = new Promise<string>(
   (resolve) => (resolveEarlyPack = resolve),
 );
 
+function startEarlyPack(settings: Settings): InfoHandler | null {
+  const override = envOverride(settings);
+  if (override) {
+    startPack(override);
+    resolveEarlyPack!(override);
+    return null;
+  }
+  return (bytes, mode, difficulty) =>
+    wasm
+      .then(() => {
+        const scene = map_environment(
+          new Uint8Array(bytes),
+          mode || "",
+          difficulty || "",
+        );
+        if (scene === undefined) return;
+        const pack = packOf(scene);
+        startPack(pack);
+        resolveEarlyPack(pack);
+      })
+      .catch((e) => console.warn("early environment", e));
+}
+
 const scoreId = params.get("scoreId");
 if (scoreId && navigator.gpu && !params.has("config")) {
   const settings = new Settings(gameView ? GAME_SETTINGS : {});
   const whole =
     params.get("whole") === "1" || !!settings.get("downloadFilesFirst");
-  const override = envOverride(settings);
-  if (override) {
-    startPack(override);
-    resolveEarlyPack!(override);
-  }
-  const onFolderInfo = override
-    ? null
-    : (bytes: ArrayBuffer | Uint8Array, mode: string, difficulty: string) =>
-        wasm
-          .then(() => {
-            const scene = map_environment(
-              new Uint8Array(bytes),
-              mode || "",
-              difficulty || "",
-            );
-            if (scene === undefined) return;
-            const pack = packOf(scene);
-            startPack(pack);
-            resolveEarlyPack(pack);
-          })
-          .catch((e) => console.warn("early environment", e));
+  const onFolderInfo = startEarlyPack(settings);
   const song = params.get("t") === null && params.get("bench") === null;
   prefetchScore(scoreId, {
     whole,
@@ -80,6 +85,21 @@ if (scoreId && navigator.gpu && !params.has("config")) {
     mirror: params.get("mirror") !== "0",
     onFolderInfo,
   });
+}
+
+if (/\/editor$/.test(location.pathname) && navigator.gpu) {
+  void import("../editor/wasm.ts").then((m) => m.editorWasm());
+  void import("../editor/stylesheet.ts").then((m) => m.linkStylesheet());
+  const target = loadOf(params);
+  if (target?.kind === "preview" && params.get("mirror") !== "0") {
+    const settings = new Settings(gameView ? GAME_SETTINGS : {});
+    const whole =
+      params.get("whole") === "1" || !!settings.get("downloadFilesFirst");
+    prefetchPreview(target.source, target.mode, target.difficulty, {
+      song: !whole,
+      onInfo: startEarlyPack(settings),
+    });
+  }
 }
 
 // Made once the requests are out: the constructor blocks while the audio device opens (85-310 ms in Chrome on Windows).

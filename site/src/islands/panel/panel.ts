@@ -129,6 +129,7 @@ export type Special = Commented &
         | "cameraButtons"
         | "audioVolume"
         | "customHitSound"
+        | "analyzeSong"
         | "phoneSpeed"
         | "autoplayWarning"
       >

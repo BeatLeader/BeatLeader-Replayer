@@ -23,7 +23,6 @@ export interface RenderOptions {
   height?: number;
   fps?: number;
   codec?: VideoCodec;
-  // bits per second; the High preset's by default
   bitrate?: number;
   // song times; the replay's start and its end (or fail) by default
   from?: number;

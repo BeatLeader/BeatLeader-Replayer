@@ -1,5 +1,3 @@
-// A clip's file off the main thread, a WebP (../pkg-webp) or a GIF (../pkg-gif): the frames arrive as they are drawn,
-// each answered once it is in.
 import type { ClipFormat } from "./spec.ts";
 
 export type ClipRequest =
@@ -25,7 +23,6 @@ interface Writer {
   free(): void;
 }
 
-// the writer, and the delay after each frame in its format's units
 interface Encoder {
   writer: Writer;
   delay(index: number, fps: number): number;
@@ -49,7 +46,6 @@ async function load(
 const post = (message: ClipAnswer, transfer: Transferable[] = []) =>
   self.postMessage(message, { transfer });
 
-// set by the first request: the ones after it wait for it in order
 let encoder: Promise<Encoder> | null = null;
 let fps = 0;
 let failed = false;

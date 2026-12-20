@@ -29,7 +29,6 @@ export class ClipEncoder {
     this.#send({ kind: "start", format, width, height, fps });
   }
 
-  // the frames in the file so far
   get encoded(): number {
     return this.#encoded;
   }

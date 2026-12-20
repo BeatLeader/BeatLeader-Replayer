@@ -28,6 +28,7 @@ import type {
   MapInfo,
 } from "./loader-types.ts";
 import { pushZipStream, loadMap, feedLocalFiles } from "./map-files.ts";
+import { takePrefetchedAnswer } from "./prefetch.ts";
 import type { DifficultySet } from "./query.ts";
 import { okText } from "./requests.ts";
 
@@ -104,6 +105,7 @@ export async function loadPreview(
         preview: true,
       });
       loader.mapRequested = true;
+      if (loader.holdMap) loader.held = { zip: source.file };
       await pushZipStream(loader, source.file.stream(), source.file.size);
       return;
     }
@@ -122,6 +124,7 @@ export async function loadPreview(
     let folder: string | null | undefined;
     let sets: DifficultySet[] | null = null;
     let meta: { song?: string; mapper?: string } = {};
+    let versions: string | undefined;
     if (source.leaderboard) {
       loader.hooks.status("leaderboard");
       const response = await fetch(
@@ -147,11 +150,12 @@ export async function loadPreview(
     }
     if (source.key) {
       loader.hooks.status("BeatSaver");
-      const response = await fetch(net(beatsaver_key_url(source.key)), {
-        signal: loader.signal,
-      });
+      const url = net(beatsaver_key_url(source.key));
+      const response = await (takePrefetchedAnswer(url) ??
+        fetch(url, { signal: loader.signal }));
+      versions = await okText(response);
       const map: PreviewMap | Failed = JSON.parse(
-        read_beatsaver_key(source.key, response.status, await okText(response)),
+        read_beatsaver_key(source.key, response.status, versions),
       );
       if ("failure" in map) return loader.fail(map.failure);
       hash = map.hash;
@@ -192,6 +196,7 @@ export async function loadPreview(
       mapFolderUrl: folder,
       mode: loader.mode || "",
       difficulty: loader.difficulty || "",
+      versions,
     });
   } catch (error) {
     if (!loader.signal.aborted)
@@ -230,6 +235,7 @@ export async function loadLocal(
   }
   loader.localMap = true;
   loader.localFiles = files;
+  if (loader.holdMap) loader.held = { folder: files };
   loader.mapDone();
   loader.resolveMapComplete();
 }

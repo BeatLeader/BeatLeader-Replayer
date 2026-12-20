@@ -34,6 +34,10 @@ web/gameclips.bssfx.gz
 data-upload/
 # extension modules built in other repositories (served like the game data: data_manifest.py)
 web/ext/
+# the editor's ONNX models: models/ (the .onnx files, from the box's ml/ folders) and web/models/ (their gzipped parts,
+# tools/model_parts.py), served at /models/
+/models/
+web/models/
 # built by `cargo run --release -p bsr-classic` (the deploy workflow too)
 web/assets/classic.bsenv.gz
 .wrangler/
@@ -44,3 +48,6 @@ site/build/
 __pycache__/
 tools/serve-*.pid
 notes/
+
+site/src/editor/pkg-editor/
+site/src/editor/pkg-oggenc/

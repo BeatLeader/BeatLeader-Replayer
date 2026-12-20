@@ -1,0 +1,7 @@
+# wasm-pack runs cargo here: this lazily loaded package builds every crate for size
+[profile.release]
+opt-level = "z"
+
+# the song analysis's FFTs at full speed
+[profile.release.package.bsr-timing]
+opt-level = 3

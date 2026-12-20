@@ -65,6 +65,12 @@ pub enum Call {
         gaze: bool,
         gaze_smoothing_ms: f64,
     },
+    SetSongView {
+        grid: bool,
+        spectrogram: bool,
+        channels: bool,
+        relief: bool,
+    },
     SetGameOptions {
         hide_spawn_effect: bool,
         arc_intensity: f64,
@@ -263,6 +269,20 @@ impl Call {
                     number(*headset),
                     Bool(*gaze),
                     number(*gaze_smoothing_ms),
+                ],
+            ),
+            Call::SetSongView {
+                grid,
+                spectrogram,
+                channels,
+                relief,
+            } => (
+                "set_song_view",
+                vec![
+                    Bool(*grid),
+                    Bool(*spectrogram),
+                    Bool(*channels),
+                    Bool(*relief),
                 ],
             ),
             Call::SetGameOptions {

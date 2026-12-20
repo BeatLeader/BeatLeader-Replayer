@@ -1,5 +1,6 @@
 <script lang="ts">
   import { unknownItem, type Special } from "../panel.ts";
+  import AnalyzeSong from "../specials/AnalyzeSong.svelte";
   import AudioVolume from "../specials/AudioVolume.svelte";
   import AutoplayWarning from "../specials/AutoplayWarning.svelte";
   import CameraButtons from "../specials/CameraButtons.svelte";
@@ -63,6 +64,8 @@
   <AudioVolume />
 {:else if item.special === "customHitSound"}
   <CustomHitSound />
+{:else if item.special === "analyzeSong"}
+  <AnalyzeSong />
 {:else if item.special === "phoneSpeed"}
   <PhoneSpeed />
 {:else if item.special === "autoplayWarning"}

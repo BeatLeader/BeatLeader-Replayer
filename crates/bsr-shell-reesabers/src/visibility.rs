@@ -52,9 +52,8 @@ impl VisibilityFlag {
         VISIBILITY_FLAGS[self as usize].1
     }
 
-    /// Shown only where it changes what the viewer draws: replays have no menus and are all played in VR (the
-    /// player sends no FPFC); the mod reads only an effect's layer and whether it shows, and the drawn effects'
-    /// sparkles never show in mirrors.
+    /// Only where it changes what the viewer draws: no menus, no FPFC replays; an effect reads its
+    /// layer and whether it shows, and its sparkles never reach a mirror.
     pub fn shown(self, mode: VisibilityMode, of: VisibilityOf) -> bool {
         let simple = mode == VisibilityMode::Simple;
         match self {

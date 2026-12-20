@@ -4,7 +4,8 @@ The engine and the data change together, so a page must never pair a new engine 
 every data file goes to the CDN as `<stem>.<sha256[:12]>.<ext>`, and shared/data.json (generated here, deployed with
 the page and embedded in the app) lists the names that build was made with: objects, sfx (the game's cut sound clips),
 packs, astcPacks (the packs' ASTC builds, `<stem>-astc.<hash>.bsenv.gz`, loaded by devices without BC compression),
-scenes (environment scene -> pack) and ext (extension modules). The page fetches them from BeatLeader's data CDN
+scenes (environment scene -> pack), ext (extension modules) and models (the editor's analysis models: each one's
+size, SHA-256 and its gzip's parts). The page fetches them from BeatLeader's data CDN
 (net.js dataUrl), or from the dev server's /data/ route on localhost.
 
   python tools/data_manifest.py            write shared/data.json and copy every file the upload folder lacks into it
@@ -12,7 +13,8 @@ scenes (environment scene -> pack) and ext (extension modules). The page fetches
 
 Inputs: web/envs/*.bsenv.gz, web/envs/scenes.json, web/envs-astc/*.bsenv.gz (the game-data repo's bsr-astcpack; each
 must have been built from the current web/envs pack, which its <stem>.source.sha256 names),
-web/objects.bsobj.gz, web/gameclips.bssfx.gz, web/ext/*.wasm. Upload
+web/objects.bsobj.gz, web/gameclips.bssfx.gz, web/ext/*.wasm, web/models/*/<name>.onnx.parts.json with their parts
+(tools/model_parts.py; a part goes up as `<name>.<sha256[:12]>.onnx.part<N>`). Upload
 the new files (default data-upload/) to the CDN's root BEFORE the deploy that carries the new shared/data.json.
 tools/serve.py serves the same names under /data/ after checking each hash, so a stale shared/data.json 404s there too.
 """
@@ -73,8 +75,20 @@ def manifest():
     for p in sorted((WEB / "ext").glob("*.wasm")):
         ext[p.stem] = hashed_name(p, p.stem, "wasm")
         files[ext[p.stem]] = p
+    models = {}
+    for listing in sorted((WEB / "models").glob("*/*.onnx.parts.json")):
+        stem = listing.name[: -len(".onnx.parts.json")]
+        model = json.loads(listing.read_text(encoding="utf-8"))
+        parts = []
+        for i, part in enumerate(model["parts"]):
+            name = hashed_name(listing.parent / part["file"], stem, f"onnx.part{i}")
+            files[name] = listing.parent / part["file"]
+            parts.append({"file": name, "size": part["size"]})
+        models[stem] = {"size": model["size"], "sha256": model["sha256"], "parts": parts}
+    if not models:
+        sys.exit(f"{WEB / 'models'} has no models: tools/model_parts.py makes them")
     data = {"objects": objects_name, "sfx": clips_name, "packs": packs, "astcPacks": astc_packs,
-            "scenes": dict(sorted(scenes.items())), "ext": ext}
+            "scenes": dict(sorted(scenes.items())), "ext": ext, "models": models}
     return data, files
 
 

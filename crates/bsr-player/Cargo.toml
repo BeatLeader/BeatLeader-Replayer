@@ -11,6 +11,7 @@ bsr-format = { path = "../bsr-format" }
 bsr-game = { path = "../bsr-game" }
 bsr-pack = { path = "../bsr-pack" }
 bsr-ext = { path = "../bsr-ext" }
+bsr-timing = { path = "../bsr-timing" }
 glam.workspace = true
 serde_json.workspace = true
 

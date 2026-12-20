@@ -165,5 +165,113 @@
 	},
 	"ext": {
 		"reesabers": "reesabers.fddc18159ed4.wasm"
+	},
+	"models": {
+		"adtof-cnn-adtofall0-v1": {
+			"size": 269602,
+			"sha256": "26e0915b3eb0a2835884de21b7385007594229b7b6ac8469d5219aae080b6a3b",
+			"parts": [
+				{
+					"file": "adtof-cnn-adtofall0-v1.71a8b9bb9d3f.onnx.part0",
+					"size": 246564
+				}
+			]
+		},
+		"adtof-rnn-adtofall0-v1": {
+			"size": 1543812,
+			"sha256": "eb9a2caddedf788570392085f7281923c7339b91893972eb7eabc3861521b91d",
+			"parts": [
+				{
+					"file": "adtof-rnn-adtofall0-v1.16b2e7c7c386.onnx.part0",
+					"size": 1430235
+				}
+			]
+		},
+		"beat-this-final0-v1": {
+			"size": 81711591,
+			"sha256": "031485300e1f62a961e0147c1d6b4d6e76173b6dcd551bb0e7ca4faabf3a0151",
+			"parts": [
+				{
+					"file": "beat-this-final0-v1.04ded7d76301.onnx.part0",
+					"size": 25165824
+				},
+				{
+					"file": "beat-this-final0-v1.8002deec6f08.onnx.part1",
+					"size": 25165824
+				},
+				{
+					"file": "beat-this-final0-v1.2e1c97785c96.onnx.part2",
+					"size": 25130622
+				}
+			]
+		},
+		"htdemucs-955717e8.fp16-conv32": {
+			"size": 109204576,
+			"sha256": "a3ba4c82ca9381c6956b9978bdd7d122fd5fa2a8451f03cad53c5d1ee2d047e4",
+			"parts": [
+				{
+					"file": "htdemucs-955717e8.fp16-conv32.fad730d8d30f.onnx.part0",
+					"size": 25165824
+				},
+				{
+					"file": "htdemucs-955717e8.fp16-conv32.2b88dd041802.onnx.part1",
+					"size": 25165824
+				},
+				{
+					"file": "htdemucs-955717e8.fp16-conv32.7b4ce51bb0e1.onnx.part2",
+					"size": 25165824
+				},
+				{
+					"file": "htdemucs-955717e8.fp16-conv32.c87038e854f4.onnx.part3",
+					"size": 8990227
+				}
+			]
+		},
+		"htdemucs-955717e8": {
+			"size": 176709454,
+			"sha256": "e95b9d08601342eb2b23e714dab74f2ea382886562102f5f9e397e35df60857b",
+			"parts": [
+				{
+					"file": "htdemucs-955717e8.29b86044a69a.onnx.part0",
+					"size": 25165824
+				},
+				{
+					"file": "htdemucs-955717e8.2af688b157d4.onnx.part1",
+					"size": 25165824
+				},
+				{
+					"file": "htdemucs-955717e8.87721a452a82.onnx.part2",
+					"size": 25165824
+				},
+				{
+					"file": "htdemucs-955717e8.4a718dfe6bda.onnx.part3",
+					"size": 25165824
+				},
+				{
+					"file": "htdemucs-955717e8.a71fdfd704e5.onnx.part4",
+					"size": 12865042
+				}
+			]
+		},
+		"htdemucs-post": {
+			"size": 16837,
+			"sha256": "4dea8c3e4e4996f25668133129519f30495e533eb2dd8173533c4fa2ec75fdb5",
+			"parts": [
+				{
+					"file": "htdemucs-post.8e630ef856d9.onnx.part0",
+					"size": 2946
+				}
+			]
+		},
+		"htdemucs-pre": {
+			"size": 13402,
+			"sha256": "1fd9992ba7f4f30b5099cd10522fac2a37c2876eeb926f86accc02c381c95f41",
+			"parts": [
+				{
+					"file": "htdemucs-pre.fc12bc5651cc.onnx.part0",
+					"size": 2540
+				}
+			]
+		}
 	}
 }

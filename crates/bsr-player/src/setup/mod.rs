@@ -198,6 +198,7 @@ impl Player {
                             light_map: None,
                             light_preset: EffectsFilter::AllEffects,
                             cinema_env: self.cinema_env.clone(),
+                            song_view: None,
                         };
                         apply_effects_filter(&mut session, self.effects_filter);
                         if !self.staging {
@@ -297,6 +298,10 @@ impl Player {
                     // the viewer's rule: no ReeSabers on Vivify maps
                     self.renderer
                         .set_ext_paused(bsr_engine::vivify::required(&session.map));
+                    // the editor's held nodes: the new session's environment shows the edit; its geometry may differ
+                    self.editor.held.clear();
+                    self.editor.objects = None;
+                    session.game.set_editor_track(self.editor.track);
                     self.session = Some(Box::new(session));
                     self.apply_chroma();
                     self.ext_replay();

@@ -1,7 +1,7 @@
 // Requests made ahead of a load, taken over by the load that asks for the same files.
 
 import * as boot from "../boot-pkg.ts";
-import { fetchRangeBytes, fetchRange, fetchOk } from "../net/net.ts";
+import { fetchRangeBytes, fetchRange, fetchOk, net } from "../net/net.ts";
 import { map_sources } from "../pkg/bsr_web.js";
 import type {
   ScoreJson,
@@ -9,7 +9,10 @@ import type {
   Layout,
   InfoHandler,
   MapSources,
+  PreviewMap,
+  Failed,
 } from "./loader-types.ts";
+import { pickDifficulty, type MapSource } from "./query.ts";
 import {
   mapFolderDifficultyPath,
   preloadMirrorSong,
@@ -230,6 +233,51 @@ export async function prefetchMap({
   const folder = await lookupMapFolderUrl(key);
   if (folder) prefetchFolder(folder, mode!, difficulty!, { song, onInfo });
   return folder;
+}
+
+const prefetchedAnswers = new Map<string, Promise<Response>>();
+
+export function takePrefetchedAnswer(url: string): Promise<Response> | null {
+  const answer = prefetchedAnswers.get(url);
+  prefetchedAnswers.delete(url);
+  return answer ?? null;
+}
+
+export function prefetchPreview(
+  source: MapSource,
+  mode: string | null,
+  difficulty: string | null,
+  options: { song: boolean; onInfo: InfoHandler | null },
+) {
+  const folder = (hash: string, sets: PreviewMap["sets"] | null) => {
+    const key = boot.map_key(hash);
+    if (!key) return;
+    lookupMapFolderUrl(key, true).then((url) => {
+      const pick = sets && pickDifficulty(sets, mode, difficulty);
+      prefetchFolder(
+        url,
+        pick?.characteristic ?? mode ?? "",
+        pick?.difficulty ?? difficulty ?? "",
+        options,
+      );
+    });
+  };
+  if (source.key) {
+    const key = source.key;
+    const url = net(boot.beatsaver_key_url(key));
+    const answer = fetch(url);
+    answer.catch(() => {});
+    prefetchedAnswers.set(url, answer);
+    answer
+      .then(async (response) => {
+        const text = response.ok ? await response.clone().text() : "null";
+        const map: PreviewMap | Failed = JSON.parse(
+          boot.read_beatsaver_key(key, response.status, text),
+        );
+        if (!("failure" in map)) folder(map.hash, map.sets);
+      })
+      .catch(() => {});
+  } else if (source.hash) folder(source.hash, null);
 }
 
 export function fetchScore(

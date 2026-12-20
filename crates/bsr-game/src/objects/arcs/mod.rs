@@ -177,6 +177,84 @@ pub(crate) fn evaluate_arc(
     true
 }
 
+/// `samples` + 1 world points, head to tail, as the arc shader bends it (no saber attraction).
+pub fn drawn_curve(a: &ArcState, path: &ArcPath, samples: usize) -> Vec<Vec3> {
+    const WIDTH: f32 = 0.15;
+    // the shader's soft clamp into [lo, lo + span]
+    let soft = |v: f32, lo: f32, span: f32| {
+        let s = ((v - lo) * (2.0 / 3.0) / span + 1.0 / 6.0).clamp(0.0, 1.0);
+        s * s * (3.0 - 2.0 * s) * span + lo
+    };
+    let zd = path.z_distance.max(1e-4);
+    let n = path.segments.len();
+    if n == 0 || samples == 0 {
+        return Vec::new();
+    }
+    (0..=samples)
+        .map(|i| {
+            let u = i as f32 / samples as f32 * n as f32;
+            let k = (u.floor() as usize).min(n - 1);
+            let p = path::bezier(&path.segments[k], u - k as f32);
+            let z_norm = p.z / zd;
+            let z = z_norm * a.z_length;
+            let t = (a.time_since_head_jump - z / a.njs.max(1e-6)).max(0.0);
+            let jd = a.head_jump.lerp(a.tail_jump, z_norm);
+            let y = a.tail_head_jump_offset_difference * z_norm + p.y
+                - (jd.z - (jd.y * t - jd.x * t * t * 0.5));
+            let local = Vec3::new(soft(p.x, -2.5, 5.0), soft(y, WIDTH, 3.0 - WIDTH), z);
+            a.world.transform_point3(local)
+        })
+        .collect()
+}
+
+/// The map editor's track: the head `shift` metres along the lane from the cut plane, no jump.
+pub(crate) fn evaluate_track_arc(
+    level: &Level,
+    index: u32,
+    song_time: f32,
+    shift: f32,
+    z_length: f32,
+    out: &mut ArcState,
+) {
+    let a = &level.arcs[index as usize];
+    let z_length = z_length.max(1e-4);
+    let z = level.head_z(song_time) + crate::level::movement::CENTER_Z + shift;
+    // the shader's jump zeroed; its time t = tsh - z / njs stays in [hjd / 2, hjd - 0.25 / njs] along the arc, so the
+    // strip keeps its full width and alpha
+    let h = 4.0 * z_length + 4.0;
+    out.arc = index;
+    out.color = a.color;
+    out.position = a.world_rotation * Vec3::new(0.0, 0.0, z);
+    out.rotation = a.world_rotation;
+    out.time_since_head_jump = 0.75 * h;
+    out.njs = 1.0;
+    out.half_jump_duration = h;
+    out.jump_distance = 2.0 * h;
+    out.z_length = z_length;
+    out.head_jump = Vec3::ZERO;
+    out.tail_jump = Vec3::ZERO;
+    out.tail_head_jump_offset_difference = 0.0;
+    out.intensity = 1.0;
+    out.attraction = 0.0;
+    out.attraction_point = out.position + out.rotation * Vec3::new(0.0, 0.0, 1000.0);
+    out.random = a.random;
+    out.world = glam::Mat4::from_rotation_translation(out.rotation, out.position);
+    out.dissolve = 1.0;
+    out.chroma_color = a.overrides.color().filter(|_| level.mods.chroma);
+}
+
+pub(crate) fn highlight(level: &Level, index: u32, out: &mut ArcState) {
+    if level.view.marks.is_some() {
+        let note_color = usize::from(out.color == bsr_format::beatmap::ColorType::B);
+        let base = out
+            .chroma_color
+            .unwrap_or_else(|| glam::Vec4::from_array(level.provider_inputs.colors[note_color]));
+        if let Some(c) = level.view.arc_highlight(index, base) {
+            out.chroma_color = Some(c);
+        }
+    }
+}
+
 /// [`evaluate_arc`] through SliderUpdateNoodlifier and Chroma's color.
 pub(crate) fn evaluate_noodle_arc(
     level: &Level,

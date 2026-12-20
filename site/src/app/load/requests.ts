@@ -3,10 +3,11 @@
 import * as boot from "../boot-pkg.ts";
 import { preloadSong } from "../audio/song-elements.ts";
 import { net, getApiUrl, fetchWithLogin } from "../net/net.ts";
-import { map_by_hash_url, lookup_folder, watched_url } from "../pkg/bsr_web.js";
+import { watched_url } from "../pkg/bsr_web.js";
 import type { ScoreJson, ScoreLoad, Failed } from "./loader-types.ts";
 
 const AAC_SONG = "song-aac";
+export const MIRROR_SONG = "song";
 const PREFERS_AAC =
   document
     .createElement("audio")
@@ -27,27 +28,39 @@ export function mapFolderDifficultyPath(
   return boot.map_folder_difficulty_path(String(mode), String(difficulty));
 }
 
-export function lookupMapFolderUrl(key: string): Promise<string> {
-  return fetch(net(map_by_hash_url(getApiUrl(), key)), {
+const earlyLookups = new Map<string, Promise<string>>();
+
+export function lookupMapFolderUrl(
+  key: string,
+  early = false,
+): Promise<string> {
+  const known = earlyLookups.get(key);
+  if (known) {
+    earlyLookups.delete(key);
+    return known;
+  }
+  const lookup = fetch(net(boot.map_by_hash_url(getApiUrl(), key)), {
     signal: AbortSignal.timeout ? AbortSignal.timeout(3000) : null,
   })
     .then(okText)
-    .then((answer) => lookup_folder(answer) ?? "")
+    .then((answer) => boot.lookup_folder(answer) ?? "")
     .catch(() => "");
+  if (early) earlyLookups.set(key, lookup);
+  return lookup;
 }
 
 const MAX_SONG_PROBES = 50;
 const songProbes = new Map<string, Promise<string>>();
 
 export function mirrorSongPath(folderUrl: string): Promise<string> {
-  if (!PREFERS_AAC) return Promise.resolve("song");
+  if (!PREFERS_AAC) return Promise.resolve(MIRROR_SONG);
   let probe = songProbes.get(folderUrl);
   if (!probe) {
     probe = fetch(net(folderUrl + AAC_SONG), {
       headers: { Range: "bytes=0-0" },
     }).then(
-      (res) => (res.ok ? AAC_SONG : "song"),
-      () => "song",
+      (res) => (res.ok ? AAC_SONG : MIRROR_SONG),
+      () => MIRROR_SONG,
     );
     songProbes.set(folderUrl, probe);
     if (songProbes.size > MAX_SONG_PROBES)
@@ -60,7 +73,7 @@ export function preloadMirrorSong(
   folderUrl: string,
   songPath: Promise<string>,
 ) {
-  const likely = PREFERS_AAC ? AAC_SONG : "song";
+  const likely = PREFERS_AAC ? AAC_SONG : MIRROR_SONG;
   preloadSong(net(folderUrl + likely));
   songPath.then(
     (path) => path !== likely && preloadSong(net(folderUrl + path)),

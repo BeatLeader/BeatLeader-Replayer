@@ -190,6 +190,11 @@ impl LightShow {
         (&self.env_objects, &self.env_errors)
     }
 
+    /// Per environment entry: what it acted on (a duplicate's copies, the geometry it made).
+    pub fn env_entry_targets(&self) -> &[Vec<NodeRef>] {
+        &self.env_entry_targets
+    }
+
     pub fn cinema_applied(&self) -> Option<&cinema::Applied> {
         self.cinema.as_ref()
     }

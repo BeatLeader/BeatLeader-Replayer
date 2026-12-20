@@ -1237,7 +1237,33 @@
 					"step": 0.01,
 					"value": 0.1,
 					"output": "0.1"
-				}
+				},
+				{"header": "Song in 3D"},
+				{
+					"switch": "songViewGrid",
+					"label": "Beat grid",
+					"title": "Lines across the track on the beats, brighter on each bar, where the notes of that beat pass."
+				},
+				{
+					"switch": "songViewSpectrogram",
+					"label": "Spectrogram",
+					"title": "The song's frequencies left of the lanes along the track: low to high toward the lanes."
+				},
+				{
+					"select": "songViewSpectrogramStyle",
+					"label": "Spectrogram style",
+					"title": "2D: an image beside the lanes, colour by loudness. 3D: a landscape, loudness as height.",
+					"options": [
+						["2d", "2D"],
+						["3d", "3D"]
+					]
+				},
+				{
+					"switch": "songViewChannels",
+					"label": "Sound channels",
+					"title": "The analyzed song's hits (kick, snare, ...) as lines right of the lanes, one column per channel."
+				},
+				{"special": "analyzeSong"}
 			]
 		},
 		{

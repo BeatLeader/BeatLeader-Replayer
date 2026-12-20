@@ -1,6 +1,5 @@
 // The songs' <audio> elements: a pool unlocked in a user gesture and the songs preloaded ahead.
 
-const AAC_SONG = "song-aac";
 const MAX_PRELOADED_SONGS = 3;
 const SPARE_ELEMENTS = MAX_PRELOADED_SONGS + 2;
 
@@ -11,10 +10,6 @@ const mediaNodes = new WeakMap<HTMLAudioElement, MediaElementAudioSourceNode>();
 const preloadedSongs = new Map<string, HTMLAudioElement>();
 let hadGesture = false;
 let currentSongSrc: string | null = null;
-
-export function isAacSong(src: string | null): boolean {
-  return typeof src === "string" && src.endsWith("/" + AAC_SONG);
-}
 
 function unlockSpareElements(): void {
   while (spareElements.length < SPARE_ELEMENTS) {

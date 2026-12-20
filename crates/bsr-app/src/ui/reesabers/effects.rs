@@ -9,8 +9,7 @@ use crate::ui::style::{self, font, Weight};
 use crate::ui::Action;
 
 impl ReeUi {
-    /// A category's base game effects the viewer draws (the mod's preferences): their modes, a Custom one's
-    /// visibility.
+    /// The mod's preferences of a category's base game effects the viewer draws.
     #[allow(clippy::too_many_arguments)]
     pub(super) fn effects(
         &mut self,

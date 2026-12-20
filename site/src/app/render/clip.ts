@@ -1,6 +1,3 @@
-// A clip: part of the replay as a looping WebP or GIF. The frames are drawn on a clock of their own (./frames.ts) at
-// twice the clip's scale, the chosen rectangle cut out and scaled down by a 2D canvas, then encoded in
-// ./clip-worker.ts while the next frames draw.
 import { canvas } from "../page/canvas.ts";
 import { seek } from "../page/loads.ts";
 import { bsr, page } from "../page/state.ts";
@@ -30,7 +27,6 @@ export interface ClipSpec {
   size: number;
   fps: number;
   signal?: AbortSignal;
-  // the frames in the file so far, of `total`
   onProgress?: (done: number, total: number) => void;
 }
 

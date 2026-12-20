@@ -361,7 +361,7 @@ impl Speed {
 
     /// How long the song from `from` to `to` plays: each moment at its effective speed.
     pub fn video_seconds(&self, from: f64, to: f64) -> f64 {
-        if !(to > from) {
+        if to.partial_cmp(&from) != Some(std::cmp::Ordering::Greater) {
             return 0.0;
         }
         let mut seconds = to - from;
@@ -396,8 +396,7 @@ impl Speed {
     }
 }
 
-/// The time a window's stretch from `u0` to `u1` (into it) plays for at base speed 1: the multiplier ramps from 1 to
-/// `slow` over `ramp`, then holds.
+/// How long `u0..u1` into a window plays at speed 1: the multiplier ramps to `slow` over `ramp`.
 fn slowed(u0: f64, u1: f64, ramp: f64, slow: f64) -> f64 {
     let mut seconds = 0.0;
     if u0 < ramp {

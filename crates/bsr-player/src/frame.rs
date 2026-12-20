@@ -25,7 +25,10 @@ impl Player {
         if let Some(mut session) = self.session.take() {
             self.prepare_session(&mut session, time, &clock, &mut split);
             self.session = Some(session);
+        } else {
+            self.renderer.song_view.set_frame(None);
         }
+        self.apply_editor();
         for v in self.renderer.custom.iter_mut().flatten() {
             if let Some(session) = &self.session {
                 v.set_tracks(
@@ -168,6 +171,7 @@ impl Player {
             if let Some(heck) = session.game.level().heck.as_deref() {
                 show.frame_tracks(heck, session.game.track_frame(), lf);
             }
+            crate::editor::hold_geometry(&self.editor, lf);
             split[3] = clock.lap();
             self.renderer
                 .apply_light_frame(&self.gpu.queue, show.rig(), lf);
@@ -222,6 +226,7 @@ impl Player {
                 clock,
             );
         }
+        self.song_view_frame(session, time as f32);
         if self.debug.any()
             || !self.renderer.overlay.lines.is_empty()
             || !self.renderer.overlay.tris.is_empty()

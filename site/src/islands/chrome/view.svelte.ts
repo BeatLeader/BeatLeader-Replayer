@@ -7,6 +7,7 @@ import type {
 import type { ChipId } from "./details/info-types.ts";
 import type { Info } from "./details/info.svelte.ts";
 import type { MapLeaderboard } from "./map-view/leaderboard.svelte.ts";
+import type { MapEdit } from "./map-view/map-edit.svelte.ts";
 import type { Camera } from "../../app/settings/camera.ts";
 import type { ClipTool } from "../clip/clip.svelte.ts";
 import type { MapTools } from "./map-view/map-tools.ts";
@@ -75,6 +76,7 @@ export class ChromeView {
   // the map view's parts, registered by their own modules
   preview = $state<PreviewUi | null>(null);
   leaderboard = $state<MapLeaderboard | null>(null);
+  mapEdit = $state<MapEdit | null>(null);
   mapTools = $state<MapTools | null>(null);
   camera = $state<Camera | null>(null);
   clip = $state<ClipTool | null>(null);

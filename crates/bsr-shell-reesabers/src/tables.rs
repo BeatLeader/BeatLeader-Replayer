@@ -378,8 +378,7 @@ pub const EFFECT_MODES: [(&str, &str); 4] = [
     ("Custom", ""),
 ];
 
-/// The category's effects the settings show: those the viewer draws (the others' settings stay in the setup and are
-/// saved with it).
+/// Those the viewer draws (the others' settings stay in the setup and are saved with it).
 pub fn effects_of(category: &str) -> impl Iterator<Item = &'static Effect> + '_ {
     EFFECTS
         .iter()

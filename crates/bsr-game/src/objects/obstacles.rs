@@ -132,6 +132,44 @@ pub(crate) fn evaluate_obstacle(
     true
 }
 
+/// The map editor's track: the wall's front `shift` metres along the lane from the cut plane.
+pub(crate) fn evaluate_track_obstacle(
+    level: &Level,
+    index: u32,
+    song_time: f32,
+    shift: f32,
+    length: f32,
+    out: &mut ObstacleState,
+) {
+    let o = &level.obstacles[index as usize];
+    let offset = o.move_offset;
+    let z = level.head_z(song_time) + crate::level::movement::CENTER_Z + offset.z + shift;
+    out.obstacle = index;
+    out.position = o.world_rotation * Vec3::new(offset.x, offset.y, z);
+    out.rotation = o.world_rotation;
+    out.width = o.obstacle_width;
+    out.height = o.obstacle_height;
+    out.length = length;
+    out.render_width = st(d(o.obstacle_width) * d(INIT_WIDTH_MUL));
+    out.moving_in = false;
+    out.jump_elapsed = song_time - o.time;
+    out.world = Mat4::from_rotation_translation(out.rotation, out.position);
+    out.dissolve = 1.0;
+    out.chroma_color = o.overrides.color().filter(|_| level.mods.chroma);
+    out.fake = o.fake;
+}
+
+pub(crate) fn highlight(level: &Level, index: u32, out: &mut ObstacleState) {
+    if level.view.has_highlights() {
+        let base = out
+            .chroma_color
+            .unwrap_or_else(|| Vec4::from_array(level.provider_inputs.colors[2]));
+        if let Some(c) = level.view.obstacle_highlight(index, base) {
+            out.chroma_color = Some(c);
+        }
+    }
+}
+
 /// [`evaluate_obstacle`] with the Noodlifier patches and Chroma's color.
 pub(crate) fn evaluate_noodle_obstacle(
     level: &Level,

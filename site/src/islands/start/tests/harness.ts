@@ -301,6 +301,23 @@ export function client({ mapsFolder = true } = {}) {
     openPreview: record("openPreview"),
     openFiles: record("openFiles"),
     random: record("random"),
+    editMap: record("editMap"),
+    editFiles: record("editFiles"),
+    newMap: record("newMap"),
+    videoSong: (id) => {
+      calls.push(["videoSong", id]);
+      return {
+        id,
+        thumbnail: `thumb:${id}`,
+        title: "Artist - Song (Official Video)",
+        channel: "Artist",
+        stage: "downloading",
+        loaded: 1e6,
+        total: 4e6,
+        error: null,
+        cancel: () => void calls.push(["cancel", id]),
+      };
+    },
     mapsFolder: mapsFolder ? folderStub(record("mapsFolder.show")) : null,
   };
   const services: StartServices = {
@@ -313,6 +330,8 @@ export function client({ mapsFolder = true } = {}) {
       /^[0-9a-f]{1,8}$/i.test(text)
         ? { kind: "key", key: text }
         : { error: "Not a bsr code, a map hash or a link." },
+    youtubeVideoId: (text) =>
+      text.match(/^https:\/\/youtu\.be\/([\w-]{11})$/)?.[1] ?? null,
     apiUrl: () => "https://api.example",
     net: (url) => "net:" + url,
     difficultyName: (difficulty) =>

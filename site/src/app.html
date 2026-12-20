@@ -61,6 +61,20 @@
 	     pack before main.ts's module graph is in; the module graph is preloaded in one wave.
 	     src/lib/server/page-scripts.ts fills in the client build's file names. -->
     <script>
+      if (/[?&]edit=1(&|$)/.test(location.search)) {
+        var editQuery = new URLSearchParams(location.search);
+        editQuery.delete("edit");
+        history.replaceState(
+          null,
+          "",
+          location.pathname.replace(/[^/]*$/, "editor") + "?" + editQuery,
+        );
+      }
+      // the viewer's chrome hidden from the first paint
+      if (/\/editor$/.test(location.pathname))
+        document.documentElement.classList.add("editMode");
+    </script>
+    <script>
       window.__bsrBootWasm = fetch('%bsr.bootWasm%');
       window.__bsrWasm = fetch(new URLSearchParams(location.search).get('wasm') || '%bsr.wasm%');
       // the overlay mode: a transparent page from the first paint
@@ -68,7 +82,7 @@
       // inside another page's frame: no Home button
       if (window.parent !== window) document.documentElement.classList.add('inFrame');
       // the empty URL: the start page from the first paint, its island preloaded (other pages import it when it shows)
-      if (!/[?&](scoreId|scoreIdBL|link|replayUrl|map|bsor|id|hash|mapLink|playlist|env|overlay|live|tarfPath|tarfpath|taLive|liveSource|livesource)=/.test(location.search)) {
+      if (!/\/editor$/.test(location.pathname) && !/[?&](scoreId|scoreIdBL|link|replayUrl|map|bsor|id|hash|mapLink|playlist|env|overlay|live|tarfPath|tarfpath|taLive|liveSource|livesource)=/.test(location.search)) {
       	document.documentElement.classList.add('startEarly');
       	for (const href of %bsr.start%) document.head.appendChild(Object.assign(document.createElement('link'), {rel: 'modulepreload', href}));
       }
