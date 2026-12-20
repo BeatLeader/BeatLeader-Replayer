@@ -88,6 +88,8 @@ pub struct SongViewFrame {
     pub numbers_x: Option<f32>,
     /// The song time the icons stand at.
     pub icons_at: Option<f32>,
+    /// Vertical lift added to all floor markings (0: on the stage floor).
+    pub floor_y: f32,
 }
 
 #[derive(Default)]
@@ -314,7 +316,7 @@ impl SongView {
                 frame.lanes,
                 frame.side_alpha,
             ],
-            fade: [frame.fade[0], frame.fade[1], 0.0, 0.0],
+            fade: [frame.fade[0], frame.fade[1], frame.floor_y, 0.0],
             spec: [
                 frame.spectrogram_x[0],
                 frame.spectrogram_x[1],
@@ -346,12 +348,20 @@ impl SongView {
                     &layout,
                     &fade,
                     x,
-                    &camera,
+                    frame.floor_y,
                     atlas,
                 );
             }
             if let Some(time) = frame.icons_at {
-                labels::channel_icons(&mut self.labels, &self.icons, &layout, time, &camera, atlas);
+                labels::channel_icons(
+                    &mut self.labels,
+                    &self.icons,
+                    &layout,
+                    time,
+                    frame.floor_y,
+                    &camera,
+                    atlas,
+                );
             }
         }
     }

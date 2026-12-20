@@ -540,6 +540,76 @@ impl PipelineSource {
         out
     }
 
+    pub(super) fn wireframe_wall_pipeline(
+        &mut self,
+        device: &wgpu::Device,
+    ) -> Option<wgpu::RenderPipeline> {
+        self.classic_pipelines(device)
+            .remove(&Kind::WallCoreGrab)
+            .flatten()
+    }
+
+    pub(super) fn ghost_note_pipelines(
+        &mut self,
+        device: &wgpu::Device,
+    ) -> [wgpu::RenderPipeline; 3] {
+        use wgpu::BlendFactor as B;
+        const NOTE: &str = include_str!("../shaders/objects/note.wgsl");
+        const ARROW: &str = include_str!("../shaders/objects/arrow.wgsl");
+        let alpha_blend = blend(B::SrcAlpha, B::OneMinusSrcAlpha, B::Zero, B::One);
+        let specs: [(Kind, &'static str, &'static [&'static str]); 3] = [
+            (Kind::NoteCube, NOTE, &["NOTE_GHOST"]),
+            (Kind::Bomb, NOTE, &["NOTE_BOMB", "NOTE_GHOST"]),
+            (Kind::Arrow, ARROW, &["ARROW_GHOST"]),
+        ];
+        specs.map(|(kind, src, defines)| {
+            let key = (src.as_ptr() as usize, defines.to_vec());
+            let module = self
+                .modules
+                .entry(key)
+                .or_insert_with(|| shader_module(device, kind, src, defines, false));
+            let targets = [Some(wgpu::ColorTargetState {
+                format: self.color_format,
+                blend: alpha_blend,
+                write_mask: wgpu::ColorWrites::ALL,
+            })];
+            device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+                label: Some(&format!("objects ghost {kind:?} x{}", self.samples)),
+                layout: Some(&self.pipeline_layout),
+                vertex: wgpu::VertexState {
+                    module,
+                    entry_point: Some("vs_main"),
+                    compilation_options: Default::default(),
+                    buffers: &[Some(MESH_LAYOUT)],
+                },
+                primitive: wgpu::PrimitiveState {
+                    front_face: wgpu::FrontFace::Cw,
+                    cull_mode: Some(wgpu::Face::Back),
+                    ..Default::default()
+                },
+                depth_stencil: Some(wgpu::DepthStencilState {
+                    format: self.depth_format,
+                    depth_write_enabled: Some(false),
+                    depth_compare: Some(wgpu::CompareFunction::GreaterEqual),
+                    stencil: wgpu::StencilState::default(),
+                    bias: Default::default(),
+                }),
+                multisample: wgpu::MultisampleState {
+                    count: self.samples,
+                    ..Default::default()
+                },
+                fragment: Some(wgpu::FragmentState {
+                    module,
+                    entry_point: Some("fs_main"),
+                    compilation_options: Default::default(),
+                    targets: &targets,
+                }),
+                multiview_mask: None,
+                cache: None,
+            })
+        })
+    }
+
     pub(super) fn pipelines(
         &self,
         device: &wgpu::Device,
@@ -598,11 +668,28 @@ impl ObjectRenderer {
         if self.classic.is_some() {
             self.classic = Some(self.pipeline_source.classic_pipelines(device));
         }
+        if self.wireframe_wall.is_some() {
+            self.wireframe_wall = self.pipeline_source.wireframe_wall_pipeline(device);
+        }
+        if self.ghost_wall_pipeline.is_some() {
+            self.ghost_wall_pipeline = self.pipeline_source.wireframe_wall_pipeline(device);
+        }
+        if self.ghost_note_pipelines.is_some() {
+            self.ghost_note_pipelines = Some(self.pipeline_source.ghost_note_pipelines(device));
+        }
     }
 
     pub fn set_classic(&mut self, device: &wgpu::Device, on: bool) {
         self.classic = if on {
             Some(self.pipeline_source.classic_pipelines(device))
+        } else {
+            None
+        };
+    }
+
+    pub fn set_wireframe_walls(&mut self, device: &wgpu::Device, on: bool) {
+        self.wireframe_wall = if on {
+            self.pipeline_source.wireframe_wall_pipeline(device)
         } else {
             None
         };

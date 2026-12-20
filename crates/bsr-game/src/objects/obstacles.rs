@@ -32,6 +32,7 @@ pub struct ObstacleState {
     /// Chroma's color, HDR kept; None = the scheme's.
     pub chroma_color: Option<Vec4>,
     pub fake: bool,
+    pub selected: bool,
 }
 
 impl Default for ObstacleState {
@@ -50,6 +51,7 @@ impl Default for ObstacleState {
             dissolve: 1.0,
             chroma_color: None,
             fake: false,
+            selected: false,
         }
     }
 }
@@ -160,6 +162,7 @@ pub(crate) fn evaluate_track_obstacle(
 }
 
 pub(crate) fn highlight(level: &Level, index: u32, out: &mut ObstacleState) {
+    out.selected = level.view.obstacle_marked(index);
     if level.view.has_highlights() {
         let base = out
             .chroma_color

@@ -10,7 +10,7 @@ import {
   type Vec3,
 } from "./math.ts";
 
-export type ViewName = "player" | "behind" | "top" | "side";
+export type ViewName = "behind" | "left" | "right";
 
 export const VIEWS: Record<
   ViewName,
@@ -23,37 +23,29 @@ export const VIEWS: Record<
     key: string;
   }
 > = {
-  player: {
-    label: "Player",
-    position: [0, 1.7, 0],
-    yaw: 0,
-    pitch: 0,
-    fov: 70,
-    key: "1",
-  },
   behind: {
     label: "Behind",
     position: [0, 2.4, -3.2],
     yaw: 0,
     pitch: 12,
     fov: 60,
+    key: "1",
+  },
+  left: {
+    label: "Left",
+    position: [-2.07, 3.36, -4.21],
+    yaw: 23.33,
+    pitch: 16.44,
+    fov: 60,
     key: "2",
   },
-  top: {
-    label: "Top",
-    position: [0, 13, 7],
-    yaw: 0,
-    pitch: 89.9,
+  right: {
+    label: "Right",
+    position: [2.07, 3.36, -4.21],
+    yaw: -23.33,
+    pitch: 16.44,
     fov: 60,
     key: "3",
-  },
-  side: {
-    label: "Side",
-    position: [-9, 1.4, 7],
-    yaw: 90,
-    pitch: 0,
-    fov: 60,
-    key: "4",
   },
 };
 
@@ -141,7 +133,7 @@ export class EditCamera {
     this.yaw = v.yaw;
     this.pitch = v.pitch;
     this.fov = v.fov;
-    this.focus = name === "top" ? 12 : name === "side" ? 9 : 6;
+    this.focus = 6;
     this.revision++;
   }
 
@@ -196,14 +188,15 @@ export class EditCamera {
     this.revision++;
   }
 
-  fly(dt: number, keys: Set<string>, fast: boolean) {
+  fly(dt: number, keys: Set<string>) {
     const v: Vec3 = [
       (keys.has("d") ? 1 : 0) - (keys.has("a") ? 1 : 0),
-      (keys.has("e") ? 1 : 0) - (keys.has("q") ? 1 : 0),
+      (keys.has("e") || keys.has(" ") ? 1 : 0) -
+        (keys.has("q") || keys.has("control") ? 1 : 0),
       (keys.has("w") ? 1 : 0) - (keys.has("s") ? 1 : 0),
     ];
     if (!v[0] && !v[1] && !v[2]) return;
-    const speed = FLY_SPEED * (fast ? 4 : 1) * dt;
+    const speed = FLY_SPEED * dt;
     const move = add(
       add(scale(this.right(), v[0] * speed), scale([0, 1, 0], v[1] * speed)),
       scale(this.forward(), v[2] * speed),

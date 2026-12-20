@@ -111,7 +111,14 @@ export interface Step {
 export type Mode = "notes" | "lights" | "timing" | "info" | "environment";
 
 export type Tool =
-  "red" | "blue" | "bomb" | "wall" | "arc" | "chain" | "select";
+  | "select"
+  | "red"
+  | "blue"
+  | "bomb"
+  | "wall"
+  | "delete"
+  | "arc"
+  | "chain";
 
 export type LightLane =
   | { kind: "track"; group: number }
@@ -153,7 +160,7 @@ export const DEFAULT_PRESET: PresetSettings = {
   eventEffect: "on",
 };
 
-export const SNAPS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32];
+export const SNAPS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64];
 
 export interface ClipboardPart {
   kind: Kind;

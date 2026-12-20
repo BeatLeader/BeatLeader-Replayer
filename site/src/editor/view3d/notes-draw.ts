@@ -15,7 +15,7 @@ import {
 
 export const RED = "#ff4a5c";
 export const BLUE = "#3aa0ff";
-export const MOVE = "#ffd60a";
+export const MOVE = "#3aa0ff";
 const FONT = "12px system-ui, sans-serif";
 
 export type Ghost =
@@ -27,7 +27,12 @@ export type Ghost =
       length: number;
     }
   | { tool: "bomb"; cell: [number, number] }
-  | { tool: "red" | "blue"; cell: [number, number]; direction: number };
+  | {
+      tool: "red" | "blue";
+      cell: [number, number];
+      direction: number;
+      angleOffset?: number;
+    };
 
 export function drawGrid(
   ctx: CanvasRenderingContext2D,
@@ -35,39 +40,10 @@ export function drawGrid(
   f: GridFrame,
   label: string,
 ) {
-  const line = (a: Vec3, b: Vec3) => {
-    const pa = p.project(a),
-      pb = p.project(b);
-    if (pa[2] <= 0.01 || pb[2] <= 0.01) return;
-    ctx.moveTo(pa[0], pa[1]);
-    ctx.lineTo(pb[0], pb[1]);
-  };
-  const square = (cx: number, cy: number, half: number) => {
-    const c = [
-      gridPoint(f, cx - half, cy - half, f.cutZ),
-      gridPoint(f, cx + half, cy - half, f.cutZ),
-      gridPoint(f, cx + half, cy + half, f.cutZ),
-      gridPoint(f, cx - half, cy + half, f.cutZ),
-    ];
-    for (let i = 0; i < 4; i++) line(c[i], c[(i + 1) % 4]);
-  };
-  ctx.lineWidth = 1;
-  ctx.strokeStyle = "rgba(255,255,255,0.28)";
-  ctx.beginPath();
-  for (let y = 0; y < 3; y++)
-    for (let x = 0; x < 4; x++) square(lineX(x), LAYER_Y[y] + f.jumpY, 0.25);
-  ctx.stroke();
-  ctx.strokeStyle = "rgba(255,255,255,0.5)";
-  ctx.beginPath();
-  const x0 = lineX(0) - 0.3,
-    x1 = lineX(3) + 0.3;
-  const y0 = LAYER_Y[0] - 0.3 + f.jumpY,
-    y1 = LAYER_Y[2] + 0.3 + f.jumpY;
-  line(gridPoint(f, x0, y0, f.cutZ), gridPoint(f, x1, y0, f.cutZ));
-  line(gridPoint(f, x1, y0, f.cutZ), gridPoint(f, x1, y1, f.cutZ));
-  line(gridPoint(f, x1, y1, f.cutZ), gridPoint(f, x0, y1, f.cutZ));
-  line(gridPoint(f, x0, y1, f.cutZ), gridPoint(f, x0, y0, f.cutZ));
-  ctx.stroke();
+  // The grid pane and lines are rendered depth-tested in WebGPU so notes pass through them.
+  // Draw only the beat/snap label above the top-left corner on the 2D overlay.
+  const x0 = lineX(0) - 0.3;
+  const y1 = LAYER_Y[2] + 0.25 + f.jumpY;
   const at = p.project(gridPoint(f, x0, y1 + 0.08, f.cutZ));
   if (at[2] > 0.01) {
     ctx.font = FONT;
@@ -211,12 +187,17 @@ export function drawGhost(
   }
   const color = ghost.tool === "red" ? RED : BLUE;
   const h = 0.22;
+  const rad = ((ghost.angleOffset ?? 0) * Math.PI) / 180;
+  const cos = Math.cos(rad);
+  const sin = Math.sin(rad);
+  const corner = (dx: number, dy: number) =>
+    gridPoint(f, cx + dx * cos - dy * sin, cy + dx * sin + dy * cos, f.cutZ);
   if (
     !polygonPath(ctx, p, [
-      gridPoint(f, cx - h, cy - h, f.cutZ),
-      gridPoint(f, cx + h, cy - h, f.cutZ),
-      gridPoint(f, cx + h, cy + h, f.cutZ),
-      gridPoint(f, cx - h, cy + h, f.cutZ),
+      corner(-h, -h),
+      corner(h, -h),
+      corner(h, h),
+      corner(-h, h),
     ])
   )
     return;

@@ -189,12 +189,19 @@ impl Player {
         } else {
             bsr_ext::Eye::Desktop
         };
+        let (note_ghost, wall_ghost) = self.push_editor_ghost(session);
         self.renderer.objects.update(
             &self.gpu.device,
             &self.gpu.queue,
             session.game.level(),
             &session.frame,
         );
+        if note_ghost {
+            session.frame.notes.pop();
+        }
+        if wall_ghost {
+            session.frame.obstacles.pop();
+        }
         if self.renderer.ext.is_some() {
             self.renderer.ext_game =
                 bsr_engine::ext::game_state(&session.score, &session.replay.walls);
@@ -233,6 +240,7 @@ impl Player {
         {
             self.debug_views(session);
         }
+        self.draw_editor_grid(session);
         self.styled_trails(session);
         split[5] = clock.lap();
         if self.camera_mode != CameraMode::Free {

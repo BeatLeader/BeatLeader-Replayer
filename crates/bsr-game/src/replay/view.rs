@@ -11,6 +11,7 @@ use crate::replay::{Pose, ReplayTrack, Tracked};
 #[derive(Clone, Copy, PartialEq)]
 pub struct ViewOptions {
     pub no_jumps: bool,
+    pub no_note_look: bool,
     pub modifier_visuals: bool,
     pub smoothing: f32,
     /// saberOffset in metres: the drawn sabers and their trails move along the blade
@@ -25,6 +26,7 @@ impl Default for ViewOptions {
     fn default() -> ViewOptions {
         ViewOptions {
             no_jumps: false,
+            no_note_look: false,
             modifier_visuals: true,
             smoothing: 0.0,
             saber_offset: 0.0,
@@ -42,6 +44,9 @@ impl fmt::Debug for ViewOptions {
         s.field("no_jumps", &self.no_jumps)
             .field("modifier_visuals", &self.modifier_visuals)
             .field("smoothing", &self.smoothing);
+        if self.no_note_look != d.no_note_look {
+            s.field("no_note_look", &self.no_note_look);
+        }
         if self.saber_offset != d.saber_offset {
             s.field("saber_offset", &self.saber_offset);
         }
@@ -156,9 +161,13 @@ impl View {
         self.highlights.is_some() || self.marks.is_some()
     }
 
+    pub fn obstacle_marked(&self, obstacle: u32) -> bool {
+        self.marked(|m| &m.obstacle, obstacle)
+    }
+
     pub fn obstacle_highlight(&self, obstacle: u32, base: Vec4) -> Option<Vec4> {
         if self.marked(|m| &m.obstacle, obstacle) {
-            return Some(yellowed(base));
+            return Some(selected_blue(base));
         }
         let h = self.highlights.as_deref()?;
         if !(self.options.highlight_errors
@@ -173,12 +182,16 @@ impl View {
     }
 
     pub fn arc_highlight(&self, arc: u32, base: Vec4) -> Option<Vec4> {
-        self.marked(|m| &m.arc, arc).then(|| yellowed(base))
+        self.marked(|m| &m.arc, arc).then(|| selected_blue(base))
     }
 }
 
 fn yellowed(base: Vec4) -> Vec4 {
     base.lerp(Vec4::new(1.0, 1.0, 0.0, base.w), 0.4)
+}
+
+fn selected_blue(base: Vec4) -> Vec4 {
+    base.lerp(Vec4::new(0.22, 0.65, 1.0, base.w), 0.55)
 }
 
 /// Per hand, the (frame song time, trick pose) of every frame the ReeSabers trick data overrides

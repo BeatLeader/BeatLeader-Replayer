@@ -33,8 +33,6 @@ import {
 import {
   arcCurve,
   BLUE,
-  drawGhost,
-  drawGrid,
   drawLink,
   drawMoveLabel,
   MOVE,
@@ -103,9 +101,18 @@ type MoveRange = [
   up: number,
 ];
 
+interface AltMoveDrag {
+  type: "alt-move";
+  orig: Obj;
+  curB: number;
+  curX: number;
+  curY: number;
+}
+
 type Drag =
   | PlaceDrag
   | MoveDrag
+  | AltMoveDrag
   | { type: "link"; head: Obj; fresh: boolean }
   | { type: "empty"; shift: boolean };
 
@@ -124,11 +131,18 @@ function shifted(m: Moving, db: number, dx: number, dy: number): Obj {
   return o;
 }
 
+const COMPASS = [0, 5, 3, 7, 1, 6, 2, 4];
+const CARDINAL_DIR: Record<string, number> = { w: 0, s: 1, a: 2, d: 3 };
+
 export class NotesTool implements Tool3D {
   #hoverCell: [number, number] | null = null;
   #hover: Hit | null = null;
   #drag: Drag | null = null;
+  #pendingWall: { b: number; x: number; y: number } | null = null;
+  #altDirs = new Set<string>();
   #hint = "";
+  #ghostSent = "";
+  #gridSent = "";
 
   readonly v: View3D;
 
@@ -146,13 +160,23 @@ export class NotesTool implements Tool3D {
   }
 
   #placing(): PlaceTool | null {
+    if (this.v.shiftHeld) return null;
     const t = this.#s.tool;
     return t === "red" || t === "blue" || t === "bomb" || t === "wall"
       ? t
       : null;
   }
 
+  #deleting(): boolean {
+    return !this.v.shiftHeld && this.#s.tool === "delete";
+  }
+
+  #selecting(): boolean {
+    return this.v.shiftHeld || this.#s.tool === "select";
+  }
+
   #linking(): boolean {
+    if (this.v.shiftHeld) return false;
     const t = this.#s.tool;
     return t === "arc" || t === "chain";
   }
@@ -161,6 +185,7 @@ export class NotesTool implements Tool3D {
     x: number,
     y: number,
     through?: Vec3,
+    wallGrid = this.#s.tool === "wall",
   ): { cell: [number, number]; local: [number, number]; point: Vec3 } | null {
     const p = this.v.projector;
     const f = this.#frame();
@@ -174,20 +199,39 @@ export class NotesTool implements Tool3D {
       ly = dot(hit, f.up) - f.jumpY;
     const cx = Math.round(lx / LINE + 1.5);
     let cy = 0;
-    LAYER_Y.forEach((h, i) => {
-      if (Math.abs(ly - h) < Math.abs(ly - LAYER_Y[cy])) cy = i;
-    });
+    if (wallGrid) {
+      cy = Math.max(0, Math.min(4, Math.floor((ly - 0.1) / LINE)));
+    } else {
+      LAYER_Y.forEach((h, i) => {
+        if (Math.abs(ly - h) < Math.abs(ly - LAYER_Y[cy])) cy = i;
+      });
+    }
     return { cell: [cx, cy], local: [lx, ly], point: hit };
   }
 
-  #inGrid(c: [number, number], local: [number, number]) {
-    return (
-      c[0] >= 0 &&
-      c[0] <= 3 &&
-      Math.abs(local[0] - lineX(c[0])) <= LINE / 2 &&
-      local[1] > LAYER_Y[0] - 0.33 &&
-      local[1] < LAYER_Y[2] + 0.33
-    );
+  #inGrid(
+    c: [number, number],
+    local: [number, number],
+    wallGrid = this.#s.tool === "wall",
+  ) {
+    if (wallGrid) {
+      return (
+        c[0] >= -8 &&
+        c[0] <= 11 &&
+        c[1] >= 0 &&
+        c[1] <= 4 &&
+        local[1] >= 0.1 &&
+        local[1] <= 3.1
+      );
+    }
+    if (
+      c[0] < 0 ||
+      c[0] > 3 ||
+      Math.abs(local[0] - lineX(c[0])) > LINE / 2
+    ) {
+      return false;
+    }
+    return local[1] >= LAYER_Y[0] - 0.275 && local[1] <= LAYER_Y[2] + 0.25;
   }
 
   #drawnNote(n: Obj): number[] | null {
@@ -221,6 +265,153 @@ export class NotesTool implements Tool3D {
     return { ...best, ...objectOf(this.#s.lists, scene.objects[best.index]) };
   }
 
+  #noteAt(x: number, y: number): { obj: Obj; index: number | null } | null {
+    const hit = this.#pick(x, y, NOTE_ROW);
+    if (hit?.obj) {
+      return { obj: hit.obj, index: hit.index };
+    }
+    const s = this.#s;
+    const cursor = s.snapBeat(s.beat);
+    const c = this.#cellAt(x, y, undefined, false);
+    if (c && this.#inGrid(c.cell, c.local, false)) {
+      const obj = s.lists.note.find(
+        (n) =>
+          Math.abs(n.b - cursor) < 1e-2 &&
+          n.x === c.cell[0] &&
+          n.y === c.cell[1],
+      );
+      if (obj) return { obj, index: null };
+    }
+    return null;
+  }
+
+  #applyAltMove(d: AltMoveDrag, b: number, x: number, y: number) {
+    if (
+      Math.abs(b - d.curB) < 1e-4 &&
+      x === d.curX &&
+      y === d.curY
+    ) {
+      return;
+    }
+    d.curB = b;
+    d.curX = x;
+    d.curY = y;
+    const s = this.#s;
+    s.edit(
+      "Move note",
+      (ed) => {
+        const { id, ...o } = d.orig;
+        o.b = b;
+        o.x = x;
+        o.y = y;
+        ed.set("note", id, JSON.stringify(o));
+      },
+      ["note"],
+    );
+    s.flushPreview();
+  }
+
+  #altDirection(key: string): number {
+    if (this.#altDirs.has("w") && this.#altDirs.has("a")) return 4;
+    if (this.#altDirs.has("w") && this.#altDirs.has("d")) return 5;
+    if (this.#altDirs.has("s") && this.#altDirs.has("a")) return 6;
+    if (this.#altDirs.has("s") && this.#altDirs.has("d")) return 7;
+    return CARDINAL_DIR[key] ?? 0;
+  }
+
+  #maxWallY(): number {
+    return this.#s.format === "v4" ? 4 : 2;
+  }
+
+  #wallSpec(
+    start: { b: number; x: number; y: number },
+    endB: number,
+    endX: number,
+    endY: number,
+  ): { b: number; x: number; y: number; w: number; h: number; d: number } {
+    const step = 1 / this.#s.snap;
+    const b0 = Math.min(start.b, endB);
+    const dur = Math.max(step, Math.abs(endB - start.b));
+    const x0 = Math.min(start.x, endX);
+    const w = Math.abs(endX - start.x) + 1;
+    const y0 = Math.min(this.#maxWallY(), Math.min(start.y, endY));
+    const top = Math.min(5, Math.max(start.y, endY) + 1);
+    const h = Math.max(1, top - y0);
+    return { b: b0, x: x0, y: y0, w, h, d: dur };
+  }
+
+  middleClick(x: number, y: number): boolean {
+    const hit = this.#pick(x, y, NOTE_ROW);
+    if (hit?.obj && (hit.obj.c === 0 || hit.obj.c === 1)) {
+      this.#s.update("note", { ...hit.obj, c: 1 - hit.obj.c }, "Swap note color");
+      this.#s.flushPreview();
+      return true;
+    }
+    return false;
+  }
+
+  wheel(e: WheelEvent, x: number, y: number): boolean {
+    const s = this.#s;
+    const rawDelta =
+      Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+    if (!rawDelta) return false;
+    const dir = rawDelta < 0 ? 1 : -1;
+    if (e.ctrlKey || e.metaKey || e.altKey) {
+      const hit = this.#pick(x, y);
+      if (hit?.kind === "wall" && hit.obj) {
+        if (e.ctrlKey || e.metaKey) {
+          const maxY = this.#maxWallY();
+          const curY = Math.max(0, Math.min(maxY, Math.round(hit.obj.y ?? 0)));
+          const curH = Math.max(1, Math.min(5 - curY, Math.round(hit.obj.h ?? 1)));
+          if (e.shiftKey) {
+            // Anchor from the top edge (top = y + h stays fixed)
+            const top = Math.min(5, curY + curH);
+            const nextY = Math.max(0, Math.min(maxY, top - 1, curY - dir));
+            const nextH = top - nextY;
+            if (nextY !== curY || nextH !== curH) {
+              s.update("wall", { ...hit.obj, y: nextY, h: nextH }, "Wall height");
+              s.flushPreview();
+            }
+          } else {
+            const nextH = Math.max(1, Math.min(5 - curY, curH + dir));
+            if (nextH !== curH) {
+              s.update("wall", { ...hit.obj, h: nextH }, "Wall height");
+              s.flushPreview();
+            }
+          }
+          return true;
+        }
+        if (e.altKey) {
+          const step = 1 / s.snap;
+          const nextD = Math.max(
+            step,
+            Math.round(((hit.obj.d ?? step) + dir * step) * s.snap) / s.snap,
+          );
+          s.update("wall", { ...hit.obj, d: nextD }, "Wall length");
+          s.flushPreview();
+          return true;
+        }
+      }
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey) {
+      const gn = this.#noteAt(x, y);
+      if (gn) {
+        const o = gn.obj;
+        if (o.d === 8) {
+          const a = (o.a || 0) === 0 ? -45 : 0;
+          s.update("note", { ...o, a }, "Note angle");
+        } else {
+          const idx = COMPASS.indexOf(o.d);
+          const nextD = COMPASS[((idx < 0 ? 0 : idx) + dir + 8) % 8];
+          s.update("note", { ...o, d: nextD, a: 0 }, "Note direction");
+        }
+        s.flushPreview();
+        return true;
+      }
+    }
+    return false;
+  }
+
   #setHint(text: string) {
     if (text !== this.#hint) {
       this.#hint = text;
@@ -240,6 +431,14 @@ export class NotesTool implements Tool3D {
     this.#hoverCell = c && this.#inGrid(c.cell, c.local) ? c.cell : null;
     const s = this.#s;
     const what = s.tool === "arc" ? "arc" : "chain";
+    if (this.#deleting()) {
+      this.#setHint(
+        this.#hover?.obj
+          ? `Click to delete ${this.#hover.kind} at beat ${+this.#hover.obj.b.toFixed(3)}`
+          : "Click an object to delete it",
+      );
+      return;
+    }
     if (this.#linking() && s.pendingHead)
       this.#setHint(
         `Click the ${what}'s tail: a note, or a grid cell at the cursor (the wheel moves it). Esc cancels.`,
@@ -248,14 +447,16 @@ export class NotesTool implements Tool3D {
       this.#setHint(
         `Drag from this note to the ${what}'s tail (a note, or a grid cell); the wheel moves the cursor while dragging. A click makes it the head.`,
       );
-    else if (this.#hover?.obj)
+    else if (this.#selecting() && this.#hover?.obj)
       this.#setHint(
-        `${this.#hover.kind} at beat ${+this.#hover.obj.b.toFixed(3)}: click selects (Shift adds), drag moves across cells, Alt+drag moves in time, right-click deletes`,
+        `${this.#hover.kind} at beat ${+this.#hover.obj.b.toFixed(3)}: click selects (Shift adds), drag moves across cells, Alt+drag moves in time, Del deletes`,
       );
     else if (this.#hoverCell && this.#placing())
       this.#setHint(
         s.tool === "wall"
-          ? "Click places a wall; drag across cells for its width"
+          ? this.#pendingWall
+            ? "Wall: scroll to the end beat and click the end cell (Esc cancels)"
+            : "Click a grid cell to set the wall's start"
           : s.tool === "bomb"
             ? "Click places a bomb"
             : "Click places a note; drag while placing sets the cut direction",
@@ -270,6 +471,38 @@ export class NotesTool implements Tool3D {
   down(e: PointerEvent, x: number, y: number): boolean {
     const s = this.#s;
     const plain = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (s.tool !== "wall") this.#pendingWall = null;
+    if (e.altKey && !e.ctrlKey && !e.metaKey) {
+      const gn = this.#noteAt(x, y);
+      if (gn) {
+        const orig = { ...gn.obj };
+        const targetB = s.snapBeat(s.beat);
+        const c = this.#cellAt(x, y, undefined, false);
+        const targetX =
+          c && this.#inGrid(c.cell, c.local, false) ? c.cell[0] : orig.x;
+        const targetY =
+          c && this.#inGrid(c.cell, c.local, false) ? c.cell[1] : orig.y;
+        s.liveStart();
+        const altDrag: AltMoveDrag = {
+          type: "alt-move",
+          orig,
+          curB: orig.b,
+          curX: orig.x,
+          curY: orig.y,
+        };
+        this.#drag = altDrag;
+        this.#applyAltMove(altDrag, targetB, targetX, targetY);
+        return true;
+      }
+      return false;
+    }
+    if (s.tool === "delete" && !e.shiftKey && !e.altKey) {
+      const hit = this.#pick(x, y);
+      if (hit?.obj) {
+        this.#deleteHit(hit);
+      }
+      return true;
+    }
     if (this.#linking() && plain) {
       const note = this.#pick(x, y, NOTE_ROW);
       const head = s.pendingHead ?? (note?.obj ? note.obj : null);
@@ -278,6 +511,43 @@ export class NotesTool implements Tool3D {
         return true;
       }
     }
+    const placing = !e.shiftKey && !e.altKey && this.#placing();
+    if (placing) {
+      const c = this.#cellAt(x, y);
+      if (c && this.#inGrid(c.cell, c.local)) {
+        const b = s.snapBeat(s.beat);
+        if (b <= 1e-4) {
+          s.status = "Cannot place objects at beat 0.";
+          return true;
+        }
+        if (s.tool === "wall") {
+          if (!this.#pendingWall) {
+            this.#pendingWall = { b, x: c.cell[0], y: c.cell[1] };
+            s.status =
+              "Wall start set: scroll to the end beat and click the end cell (Esc cancels).";
+          } else {
+            const w = this.#wallSpec(this.#pendingWall, b, c.cell[0], c.cell[1]);
+            s.add("wall", w, "Add wall");
+            s.flushPreview();
+            this.#pendingWall = null;
+            s.status = "Wall placed.";
+          }
+          return true;
+        }
+        this.#drag = {
+          type: "place",
+          x: c.cell[0],
+          y: c.cell[1],
+          from: c.point,
+          dir: null,
+          to: c.cell[0],
+        };
+        return true;
+      }
+      return false;
+    }
+    const shiftSelect = e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+    if (!this.#selecting() && !shiftSelect) return false;
     const hit = this.#pick(x, y);
     if (hit?.obj) {
       const key = selKey(hit.kind, hit.obj.id);
@@ -308,21 +578,23 @@ export class NotesTool implements Tool3D {
       };
       return true;
     }
-    const c = this.#cellAt(x, y);
-    if (c && this.#inGrid(c.cell, c.local) && this.#placing()) {
-      this.#drag = {
-        type: "place",
-        x: c.cell[0],
-        y: c.cell[1],
-        from: c.point,
-        dir: null,
-        to: c.cell[0],
-      };
-      return true;
-    }
     if (e.altKey) return false;
     this.#drag = { type: "empty", shift: e.shiftKey };
     return true;
+  }
+
+  #deleteHit(hit: Hit) {
+    if (!hit.obj) return;
+    const s = this.#s;
+    const { kind, obj } = hit;
+    s.edit(`Delete ${kind}`, (ed) => ed.remove(kind, obj.id), [kind]);
+    const key = selKey(kind, obj.id);
+    if (s.selection.has(key)) {
+      const next = new Set(s.selection);
+      next.delete(key);
+      s.selection = next;
+    }
+    this.#hover = null;
   }
 
   #moving(): Moving[] {
@@ -387,6 +659,15 @@ export class NotesTool implements Tool3D {
     const d = this.#drag;
     const f = this.#frame();
     if (!d || !f) return;
+    if (d.type === "alt-move") {
+      const c = this.#cellAt(x, y, undefined, false);
+      if (!c) return;
+      const nx = Math.max(0, Math.min(3, c.cell[0]));
+      const ny = Math.max(0, Math.min(2, c.cell[1]));
+      const nb = this.#s.snapBeat(this.#s.beat);
+      this.#applyAltMove(d, nb, nx, ny);
+      return;
+    }
     if (d.type === "place") {
       const c = this.#cellAt(x, y);
       if (!c) return;
@@ -494,33 +775,76 @@ export class NotesTool implements Tool3D {
       return;
     }
     const { kind, fields } = made;
-    const id = s.add(kind, fields, kind === "arc" ? "Add arc" : "Add chain");
+    s.add(kind, fields, kind === "arc" ? "Add arc" : "Add chain");
     s.pendingHead = null;
-    if (id !== null) s.selection = new Set([selKey(kind, id)]);
     s.status = kind === "arc" ? "Arc added." : "Chain added.";
   }
 
   #place(d: PlaceDrag) {
     const s = this.#s;
     const b = s.snapBeat(s.beat);
+    if (b <= 1e-4) {
+      s.status = "Cannot place objects at beat 0.";
+      return;
+    }
     const tool = s.tool;
     if (tool === "wall") {
       const x0 = Math.min(d.x, d.to),
         w = Math.abs(d.to - d.x) + 1;
       const [wy, h] = wallSpan(s);
-      const id = s.add("wall", { b, x: x0, y: wy, d: 1, w, h }, "Add wall");
-      if (id !== null) s.selectPlaced(selKey("wall", id));
+      s.add("wall", { b, x: x0, y: wy, d: 1, w, h }, "Add wall");
     } else if (tool === "bomb") {
-      const id = s.add("bomb", { b, x: d.x, y: d.y }, "Add bomb");
-      if (id !== null) s.selectPlaced(selKey("bomb", id));
-    } else {
-      const c = tool === "red" ? 0 : 1;
-      const id = s.add(
-        "note",
-        { b, x: d.x, y: d.y, c, d: placedDirection(s, c, b, d.dir), a: 0 },
-        c === 0 ? "Add red note" : "Add blue note",
+      const existing = [
+        ...s.lists.note
+          .filter((o) => Math.abs(o.b - b) < 1e-3 && o.x === d.x && o.y === d.y)
+          .map((o) => ({ kind: "note" as const, id: o.id })),
+        ...s.lists.bomb
+          .filter((o) => Math.abs(o.b - b) < 1e-3 && o.x === d.x && o.y === d.y)
+          .map((o) => ({ kind: "bomb" as const, id: o.id })),
+      ];
+      const kinds = new Set<Kind>(["bomb"]);
+      existing.forEach((o) => kinds.add(o.kind));
+      s.edit(
+        existing.length ? "Replace with bomb" : "Add bomb",
+        (ed) => {
+          existing.forEach((o) => ed.remove(o.kind, o.id));
+          ed.add("bomb", JSON.stringify({ b, x: d.x, y: d.y }));
+        },
+        [...kinds],
       );
-      if (id !== null) s.selectPlaced(selKey("note", id));
+      s.flushPreview();
+    } else {
+      const existing = [
+        ...s.lists.note
+          .filter((o) => Math.abs(o.b - b) < 1e-3 && o.x === d.x && o.y === d.y)
+          .map((o) => ({ kind: "note" as const, id: o.id })),
+        ...s.lists.bomb
+          .filter((o) => Math.abs(o.b - b) < 1e-3 && o.x === d.x && o.y === d.y)
+          .map((o) => ({ kind: "bomb" as const, id: o.id })),
+      ];
+      const c = tool === "red" ? 0 : 1;
+      const dir = placedDirection(s, c, b, d.dir);
+      const a = dir === 8 && d.dir === null ? s.angleOffset : 0;
+      const kinds = new Set<Kind>(["note"]);
+      existing.forEach((o) => kinds.add(o.kind));
+      s.edit(
+        existing.length
+          ? c === 0
+            ? "Replace with red note"
+            : "Replace with blue note"
+          : c === 0
+            ? "Add red note"
+            : "Add blue note",
+        (ed) => {
+          existing.forEach((o) => ed.remove(o.kind, o.id));
+          ed.add(
+            "note",
+            JSON.stringify({ b, x: d.x, y: d.y, c, d: dir, a }),
+          );
+        },
+        [...kinds],
+      );
+      s.flushPreview();
     }
   }
 
@@ -529,6 +853,10 @@ export class NotesTool implements Tool3D {
     this.#drag = null;
     const s = this.#s;
     if (!d) return;
+    if (d.type === "alt-move") {
+      s.liveEnd(false);
+      return;
+    }
     if (d.type === "empty") {
       if (!moved && !d.shift) s.selection = new Set();
       return;
@@ -568,37 +896,96 @@ export class NotesTool implements Tool3D {
     );
   }
 
-  rightClick(x: number, y: number) {
-    const hit = this.#pick(x, y);
-    if (!hit?.obj) return;
-    const s = this.#s;
-    const { kind, obj } = hit;
-    s.edit(`Delete ${kind}`, (ed) => ed.remove(kind, obj.id), [kind]);
-    const key = selKey(kind, obj.id);
-    if (s.selection.has(key)) {
-      const next = new Set(s.selection);
-      next.delete(key);
-      s.selection = next;
-    }
-    this.#hover = null;
+  rightClick(_x: number, _y: number) {
+    // Delete only via the Delete tool or Del key on selected objects.
   }
 
   key(e: KeyboardEvent): boolean {
-    if (e.key === "Escape" && this.#drag) {
-      this.#drag = null;
-      return true;
+    if (e.key === "Escape") {
+      if (this.#drag) {
+        const wasAlt = this.#drag.type === "alt-move";
+        this.#drag = null;
+        if (wasAlt) {
+          this.#s.liveEnd(true);
+          this.#s.flushPreview();
+        }
+        return true;
+      }
+      if (this.#pendingWall) {
+        this.#pendingWall = null;
+        this.#s.status = "Wall cancelled.";
+        return true;
+      }
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey) {
+      const key = e.key.toLowerCase();
+      if (key === "f" || key in CARDINAL_DIR) {
+        const ptr = this.v.pointer;
+        const gn = ptr ? this.#noteAt(ptr[0], ptr[1]) : null;
+        if (gn) {
+          if (key === "f") {
+            if (!e.repeat) {
+              const o = gn.obj;
+              const nextA = o.d === 8 && (o.a || 0) === 0 ? -45 : 0;
+              this.#s.update("note", { ...o, d: 8, a: nextA }, "Note direction");
+              this.#s.flushPreview();
+            }
+          } else {
+            this.#altDirs.add(key);
+            if (!e.repeat) {
+              const d = this.#altDirection(key);
+              this.#s.update("note", { ...gn.obj, d, a: 0 }, "Note direction");
+              this.#s.flushPreview();
+            }
+          }
+          return true;
+        }
+      }
     }
     return false;
   }
 
+  keyUp(e: KeyboardEvent) {
+    this.#altDirs.delete(e.key.toLowerCase());
+    if (e.key === "Alt") this.#altDirs.clear();
+  }
+
   cancel() {
+    if (this.#drag?.type === "alt-move") {
+      this.#s.liveEnd(true);
+      this.#s.flushPreview();
+    }
     this.#drag = null;
+    this.#pendingWall = null;
+    this.#altDirs.clear();
   }
 
   leave() {
+    if (this.#drag?.type === "alt-move") {
+      this.#s.liveEnd(true);
+      this.#s.flushPreview();
+    }
     this.#drag = null;
+    this.#pendingWall = null;
+    this.#altDirs.clear();
     this.#hover = null;
     this.#hoverCell = null;
+    this.#syncGhost(null);
+    this.#syncGrid(0);
+  }
+
+  #syncGrid(mode: number, minCol = 0, maxCol = 3) {
+    const key = `${mode},${minCol},${maxCol}`;
+    if (this.#gridSent === key) return;
+    this.#gridSent = key;
+    this.v.api.grid(mode, minCol, maxCol);
+  }
+
+  #syncGhost(spec: number[] | null) {
+    const key = spec ? spec.join(",") : "";
+    if (this.#ghostSent === key) return;
+    this.#ghostSent = key;
+    this.v.api.ghost(spec ? Float32Array.from(spec) : null);
   }
 
   focus(): Vec3 | null {
@@ -621,24 +1008,82 @@ export class NotesTool implements Tool3D {
   draw(ctx: CanvasRenderingContext2D, p: Projector) {
     const scene = this.v.scene;
     const f = this.#frame();
-    if (!scene || !f) return;
+    if (!scene || !f) {
+      this.#syncGrid(0);
+      return;
+    }
     const s = this.#s;
-    drawGrid(ctx, p, f, `beat ${+s.snapBeat(s.beat).toFixed(3)} · 1/${s.snap}`);
     const d = this.#drag;
     const place = d?.type === "place" ? d : null;
-    const cell: [number, number] | null = place
-      ? [place.x, place.y]
-      : this.#hover?.obj
-        ? null
-        : this.#hoverCell;
     const tool = this.#placing();
-    if (cell && tool) drawGhost(ctx, p, f, this.#ghost(tool, cell, place));
+    if (tool === "wall") {
+      let minCol = 0;
+      let maxCol = 3;
+      if (this.#hoverCell) {
+        if (this.#hoverCell[0] < 0) minCol = Math.min(minCol, this.#hoverCell[0] - 1);
+        if (this.#hoverCell[0] > 3) maxCol = Math.max(maxCol, this.#hoverCell[0] + 1);
+      }
+      if (this.#pendingWall) {
+        minCol = Math.min(minCol, this.#pendingWall.x);
+        maxCol = Math.max(maxCol, this.#pendingWall.x);
+      }
+      this.#syncGrid(2, minCol, maxCol);
+    } else {
+      this.#syncGrid(1, 0, 3);
+    }
+    if (tool !== "wall") this.#pendingWall = null;
+    const cell: [number, number] | null =
+      d?.type === "alt-move"
+        ? null
+        : place
+          ? [place.x, place.y]
+          : tool
+            ? this.#hoverCell
+            : null;
+    if (d?.type === "alt-move" || s.snapBeat(s.beat) <= 1e-4) {
+      this.#syncGhost(null);
+    } else if (tool === "wall") {
+      const b = s.snapBeat(s.beat);
+      if (this.#pendingWall) {
+        const endX = cell ? cell[0] : this.#pendingWall.x;
+        const endY = cell ? cell[1] : this.#pendingWall.y;
+        const w = this.#wallSpec(this.#pendingWall, b, endX, endY);
+        this.#syncGhost([3, w.b, w.x, w.y, w.w, w.h, w.d]);
+      } else if (cell) {
+        const y0 = Math.min(this.#maxWallY(), cell[1]);
+        const h = Math.max(1, cell[1] - y0 + 1);
+        this.#syncGhost([3, b, cell[0], y0, 1, h, 1 / s.snap]);
+      } else {
+        this.#syncGhost(null);
+      }
+    } else if (cell && tool) {
+      const g = this.#ghost(tool, cell, place);
+      if (g.tool === "bomb") {
+        this.#syncGhost([2, cell[0], cell[1], 8, 0]);
+      } else if (g.tool === "red" || g.tool === "blue") {
+        this.#syncGhost([
+          g.tool === "red" ? 0 : 1,
+          cell[0],
+          cell[1],
+          g.direction,
+          g.angleOffset ?? 0,
+        ]);
+      }
+    } else {
+      this.#syncGhost(null);
+    }
     const head =
       d?.type === "link" ? d.head : this.#linking() ? s.pendingHead : null;
     if (head) this.#linkPreview(ctx, p, f, head);
-    if (this.#hover && !d) {
-      ctx.strokeStyle = "rgba(255,255,255,0.95)";
-      ctx.lineWidth = 2;
+    if (
+      this.#hover &&
+      !d &&
+      (this.#selecting() ||
+        this.#deleting() ||
+        (this.#linking() && this.#hover.kind === "note"))
+    ) {
+      ctx.strokeStyle = this.#deleting() ? RED : "rgba(255,255,255,0.95)";
+      ctx.lineWidth = this.#deleting() ? 3 : 2;
       outlineRow(ctx, p, scene.objects[this.#hover.index], [0, 0, 0]);
     }
     if (d?.type === "move" && (d.dx || d.dy || d.db))
@@ -661,10 +1106,12 @@ export class NotesTool implements Tool3D {
       };
     if (tool === "bomb") return { tool, cell };
     const c = tool === "red" ? 0 : 1;
+    const direction = placedDirection(s, c, s.snapBeat(s.beat), place?.dir);
     return {
       tool,
       cell,
-      direction: placedDirection(s, c, s.snapBeat(s.beat), place?.dir),
+      direction,
+      angleOffset: direction === 8 && place?.dir == null ? s.angleOffset : 0,
     };
   }
 

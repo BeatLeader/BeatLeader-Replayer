@@ -41,19 +41,25 @@
     type Moving,
   } from "./drag.ts";
   import { drawMarks, drawSong, drawSounds } from "./draw-header.ts";
-  import { drawNotes } from "./draw-notes.ts";
   import { drawLights } from "./draw-lights.ts";
   import { clock, describe, describeKeys } from "./describe.ts";
 
   let { state: s, panes }: { state: EditorState; panes: Panes } = $props();
 
-  const soundsH = $derived(s.song.soundChannels.length * SOUND_ROW);
+  const soundsH = $derived(
+    panes.stemMarksOpen ? s.song.soundChannels.length * SOUND_ROW : 0,
+  );
   const header = $derived(RULER + WAVE + soundsH + MARKS);
   $effect(() => {
-    panes.natural = heightFor(header, ROW_NATURAL);
-    panes.least = heightFor(header, ROW_LEAST);
+    if (s.mode === "lights") {
+      panes.natural = heightFor(header, ROW_NATURAL);
+      panes.least = heightFor(header, ROW_LEAST);
+    } else {
+      panes.natural = header;
+      panes.least = header;
+    }
   });
-  const height = $derived(panes.timelineHeight);
+  const height = $derived(s.mode === "lights" ? panes.timelineHeight : header);
   const body = $derived(Math.max(0, height - header - 2));
   const grid: Grid = $derived.by(() => {
     const row = Math.max(ROW_LEAST, Math.floor((body / 4 - 3) / 3));
@@ -72,7 +78,6 @@
   let hover = $state("");
   let tick = $state(0);
   let drag: Drag | null = null;
-  let wheel = 0;
 
   const lanes = $derived(s.mode === "lights" ? lightLanes(s) : []);
   const maxScroll = $derived.by(() => {
@@ -99,6 +104,37 @@
 
   const cursorX = () => Math.round(width * 0.25);
   const beatAt = (x: number) => s.beat + (x - cursorX()) / s.pxPerBeat;
+
+  const totalDuration = $derived.by(() => {
+    const d = s.duration || s.song.wave?.duration || 0;
+    if (d > 0) return d;
+    const last = s.lists.note[s.lists.note.length - 1];
+    return last ? Math.max(1, s.beatToTime(last.b + 4)) : 0;
+  });
+  const overviewRange = $derived.by(() => {
+    const dur = totalDuration;
+    if (dur <= 0) return null;
+    const cx = Math.round(width * 0.25);
+    const bFrom = s.beat - cx / s.pxPerBeat;
+    const bTo = s.beat + (width - cx) / s.pxPerBeat;
+    const tFrom = Math.max(0, Math.min(dur, s.beatToTime(Math.max(0, bFrom))));
+    const tTo = Math.max(tFrom, Math.min(dur, s.beatToTime(Math.max(0, bTo))));
+    return {
+      left: (tFrom / dur) * 100,
+      width: Math.max(0.5, ((tTo - tFrom) / dur) * 100),
+      cursor: Math.max(0, Math.min(100, (s.time / dur) * 100)),
+    };
+  });
+
+  let overviewDragging = false;
+  function overviewSeek(e: PointerEvent) {
+    const dur = totalDuration;
+    if (dur <= 0) return;
+    const el = e.currentTarget as HTMLElement;
+    const r = el.getBoundingClientRect();
+    const frac = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+    s.seek(frac * dur);
+  }
 
   function at(kind: Kind, o: Obj): Obj {
     if (drag?.type !== "move" || !drag.started) return o;
@@ -153,12 +189,12 @@
 
     drawSong(f, h);
     noteLinks = new Map();
-    if (s.mode !== "lights" && s.song.soundChannels.length)
+    if (panes.stemMarksOpen && s.mode !== "lights" && s.song.soundChannels.length)
       for (const raw of visible(s.lists.note, from, to, 1)) {
         const link = s.song.noteSound(at("note", raw).b);
         if (link) noteLinks.set(raw.id, link);
       }
-    drawSounds(f, noteLinks);
+    if (panes.stemMarksOpen) drawSounds(f, noteLinks);
     drawMarks(f, soundsH);
 
     if (s.mode === "lights")
@@ -171,7 +207,6 @@
         rangeTexts,
         keyBeat: keyBeatShown,
       });
-    else drawNotes(f, noteLinks);
 
     ctx.fillStyle = C.accent;
     ctx.fillRect(cx - 1, 0, 2, h);
@@ -230,7 +265,10 @@
     const snapped = s.snapBeat(beatAt(x));
     const hit = hitAt(hits, x, y);
     if (hit) hover = describe(s, hit, noteLinks);
-    const sound = e.button === 0 ? soundAt(s, cursorX(), x, y) : null;
+    const sound =
+      e.button === 0 && panes.stemMarksOpen
+        ? soundAt(s, cursorX(), x, y)
+        : null;
     if (sound) {
       s.song.soundFocus = sound.channel.id;
       if (sound.index >= 0) {
@@ -238,10 +276,11 @@
         return;
       }
     }
-    if (y < grid.header) {
-      drag = { type: "seek", x0: x, b0: snapped };
+    if (y < grid.header || s.mode !== "lights") {
+      if (e.button !== 0) return;
+      drag = { type: "seek", x0: x, b0: s.beat, started: false };
       canvas.setPointerCapture(e.pointerId);
-      s.seekBeat(snapped);
+      canvas.style.cursor = "grabbing";
       return;
     }
     if (e.button === 2) {
@@ -253,96 +292,7 @@
       return;
     }
     if (e.button !== 0) return;
-    if (s.mode === "lights") return lightsDown(e, x, y, snapped, hit);
-
-    const cell = cellAt(grid, y);
-    if (!cell) return;
-    const [col, layer] = cell;
-    const tool = s.tool;
-    if (tool === "arc" || tool === "chain") {
-      const head = s.pendingHead;
-      if (hit?.kind === "note" && !head) {
-        s.pendingHead = hit.obj!;
-        s.status =
-          tool === "arc"
-            ? "Arc: now click the tail note (same color)."
-            : "Chain: now click where the chain ends.";
-        return;
-      }
-      if (head && tool === "arc" && hit?.kind === "note") {
-        const tail = hit.obj!;
-        if (tail.b <= head.b) {
-          s.status = "The arc's tail note must come after its head note.";
-          return;
-        }
-        const id = s.add(
-          "arc",
-          {
-            ...headOf(head),
-            mu: 1,
-            tb: tail.b,
-            tx: tail.x,
-            ty: tail.y,
-            tc: tail.d,
-            tmu: 1,
-            m: 0,
-          },
-          "Add arc",
-        );
-        s.pendingHead = null;
-        if (id !== null) s.selection = new Set([selKey("arc", id)]);
-        s.status = "Arc added.";
-        return;
-      }
-      if (head && tool === "chain") {
-        const tb = hit?.obj ? hit.obj.b : snapped;
-        const [tx, ty] = hit?.obj ? [hit.obj.x, hit.obj.y] : [col, layer];
-        if (tb <= head.b) {
-          s.status = "The chain must end after its head note.";
-          return;
-        }
-        const id = s.add(
-          "chain",
-          { ...headOf(head), tb, tx, ty, sc: 5, s: 1 },
-          "Add chain",
-        );
-        s.pendingHead = null;
-        if (id !== null) s.selection = new Set([selKey("chain", id)]);
-        s.status = "Chain added.";
-        return;
-      }
-      if (hit) select(hit, e.shiftKey);
-      else
-        s.status =
-          tool === "arc"
-            ? "Arc: click the head note first."
-            : "Chain: click the head note first.";
-      return;
-    }
-    if (hit && !e.shiftKey) {
-      startMove(e, x, y, hit);
-      return;
-    }
-    if (tool === "select" || e.shiftKey) {
-      if (hit) select(hit, true);
-      else {
-        drag = {
-          type: "rect",
-          x0: x,
-          y0: y,
-          x1: x,
-          y1: y,
-          add: e.ctrlKey || e.metaKey,
-        };
-        canvas.setPointerCapture(e.pointerId);
-      }
-      return;
-    }
-    if (tool !== "wall") s.placeAt(snapped, col, layer);
-    else {
-      drag = { type: "wall", b0: snapped, c0: col, b1: snapped, c1: col };
-      canvas.setPointerCapture(e.pointerId);
-    }
+    return lightsDown(e, x, y, snapped, hit);
   }
 
   function startMove(e: PointerEvent, x: number, y: number, hit: Hit) {
@@ -482,7 +432,7 @@
         canvas.style.cursor = "grab";
         return;
       }
-      const sound = soundAt(s, cursorX(), x, y);
+      const sound = panes.stemMarksOpen ? soundAt(s, cursorX(), x, y) : null;
       if (sound) {
         const { channel } = sound;
         if (sound.index >= 0) {
@@ -498,14 +448,16 @@
       }
       const hit = hitAt(hits, x, y);
       hover = hit ? describe(s, hit, noteLinks) : "";
-      canvas.style.cursor = hit ? "grab" : "";
+      canvas.style.cursor = hit || y < grid.header || s.mode !== "lights" ? "grab" : "";
       return;
     }
     const gridY = () =>
       Math.max(grid.header, Math.min(grid.header + 4 * grid.lane - 1, y));
-    if (drag.type === "seek")
-      s.seekBeat(s.snapBeat(drag.b0 + (x - drag.x0) / s.pxPerBeat));
-    else if (drag.type === "wall") {
+    if (drag.type === "seek") {
+      if (!drag.started && Math.abs(x - drag.x0) >= 3) drag.started = true;
+      if (drag.started)
+        s.seekBeat(Math.max(0, drag.b0 - (x - drag.x0) / s.pxPerBeat));
+    } else if (drag.type === "wall") {
       drag.b1 = s.snapBeat(beatAt(x));
       const cell = cellAt(grid, gridY());
       if (cell) drag.c1 = cell[0];
@@ -542,10 +494,18 @@
     }
   }
 
-  function onUp() {
+  function onUp(e: PointerEvent) {
     const d = drag;
     drag = null;
     if (!d) return;
+    if (d.type === "seek") {
+      canvas.style.cursor = "";
+      if (!d.started) {
+        const [x] = point(e);
+        s.seekBeat(s.snapBeat(beatAt(x)));
+      }
+      return;
+    }
     if (d.type === "keys") {
       canvas.style.cursor = "";
       hover = "";
@@ -649,7 +609,7 @@
 
   function onWheelEvent(e: WheelEvent) {
     e.preventDefault();
-    if (e.ctrlKey) {
+    if (e.ctrlKey || e.metaKey) {
       s.pxPerBeat = Math.max(
         10,
         Math.min(600, s.pxPerBeat * (e.deltaY < 0 ? 1.15 : 1 / 1.15)),
@@ -663,11 +623,12 @@
       );
       return;
     }
-    wheel += e.deltaY;
-    const steps = Math.trunc(wheel / 40);
-    if (!steps) return;
-    wheel -= steps * 40;
-    s.seekBeat(s.snapBeat(s.beat + steps / s.snap));
+    const rawDelta =
+      Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+    if (!rawDelta) return;
+    const steps =
+      Math.sign(rawDelta) * Math.max(1, Math.round(Math.abs(rawDelta) / 100));
+    s.seekBeat(Math.max(0, s.snapBeat(s.beat) - steps / s.snap));
   }
 
   $effect(() => {
@@ -703,6 +664,39 @@
 </script>
 
 <div class="timeline" bind:this={host}>
+  {#if overviewRange}
+    <div
+      class="timeline-overview"
+      role="slider"
+      tabindex="-1"
+      aria-label="Full song timeline"
+      aria-valuemin={0}
+      aria-valuemax={Math.round(totalDuration)}
+      aria-valuenow={Math.round(s.time)}
+      title="Full song timeline: gray shows the visible range; click or drag to jump"
+      onpointerdown={(e) => {
+        if (e.button !== 0) return;
+        overviewDragging = true;
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+        overviewSeek(e);
+      }}
+      onpointermove={(e) => {
+        if (overviewDragging) overviewSeek(e);
+      }}
+      onpointerup={() => (overviewDragging = false)}
+      onpointercancel={() => (overviewDragging = false)}
+    >
+      <div
+        class="timeline-overview-window"
+        style:left={`${overviewRange.left}%`}
+        style:width={`${overviewRange.width}%`}
+      ></div>
+      <div
+        class="timeline-overview-cursor"
+        style:left={`${overviewRange.cursor}%`}
+      ></div>
+    </div>
+  {/if}
   <canvas
     bind:this={canvas}
     style:height={`${height}px`}
@@ -719,8 +713,8 @@
   ></canvas>
   <div class="timeline-hover">
     {hover ||
-      (s.mode !== "lights"
-        ? "Click to place · drag to move · right-click deletes · Shift+drag selects"
-        : "Click a name to pick its lane · double-click keys · drag keys to move · right-click deletes · Shift+wheel scrolls")}
+      (s.mode === "lights"
+        ? "Click a name to pick its lane · double-click keys · drag keys to move · right-click deletes · Shift+wheel scrolls"
+        : "")}
   </div>
 </div>

@@ -229,7 +229,9 @@ impl Game {
         if options == self.level.view.options {
             return;
         }
-        if options.no_jumps != self.level.view.options.no_jumps {
+        if options.no_jumps != self.level.view.options.no_jumps
+            || options.no_note_look != self.level.view.options.no_note_look
+        {
             self.notes = LiveSet::default();
         }
         self.level.view = self.level.view.with_options(options);
@@ -357,7 +359,12 @@ impl Game {
         if let Some(layout) = &self.track {
             crate::editor::track_objects(level, time, layout, view.as_ref(), out);
         } else {
-            self.notes.update(&self.note_schedule, time);
+            let schedule_time = if level.view.options.no_note_look {
+                time - 2e-4
+            } else {
+                time
+            };
+            self.notes.update(&self.note_schedule, schedule_time);
             for (entry, look) in self.notes.entries.iter_mut() {
                 let index = LiveSet::<LookState>::object(&self.note_schedule, *entry);
                 let mut state = NoteState::default();

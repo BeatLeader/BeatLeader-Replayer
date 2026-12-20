@@ -88,6 +88,9 @@ fn vs_main(v: MeshIn, @builtin(instance_index) ii: u32) -> VsOut {
 #else
     o.clip = frame.view_proj * wp;
 #endif
+#ifdef NOTE_GHOST
+    o.clip.z = min(o.clip.z + 0.003 * o.clip.w, o.clip.w);
+#endif
     return o;
 }
 
@@ -140,6 +143,9 @@ fn fs_main(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f3
     let col = aces(mix(lit * color.a, color.rgb, edge));
 #ifdef NOTE_DEBRIS
     return vec4(col, edge);
+#elif NOTE_GHOST
+    let fog = 1.0 - object_fog_vis(i.world_pos, FOG_START, FOG_SCALE, FOG_HEIGHT_SCALE, 0.0);
+    return vec4(mix(col, object_fog_color(i.clip.xy), fog), 0.55);
 #else
     let fog = 1.0 - object_fog_vis(i.world_pos, FOG_START, FOG_SCALE, FOG_HEIGHT_SCALE, 0.0);
     return vec4(mix(col, object_fog_color(i.clip.xy), fog), edge);

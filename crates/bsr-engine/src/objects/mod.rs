@@ -236,6 +236,12 @@ pub struct ObjectRenderer {
     soft_pipelines: HashMap<Kind, wgpu::RenderPipeline>,
     /// Per kind it changes, its pipeline (None: not drawn).
     classic: Option<HashMap<Kind, Option<wgpu::RenderPipeline>>>,
+    wireframe_wall: Option<wgpu::RenderPipeline>,
+    ghost_wall_pipeline: Option<wgpu::RenderPipeline>,
+    ghost_wall_range: Range<u32>,
+    ghost_note_pipelines: Option<[wgpu::RenderPipeline; 3]>,
+    /// (instance index, is_bomb, is_dot)
+    ghost_note: Option<(u32, bool, bool)>,
     pipeline_source: PipelineSource,
     hidden: Vec<Kind>,
     hide_beat_lines: bool,

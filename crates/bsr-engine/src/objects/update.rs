@@ -51,6 +51,18 @@ impl ObjectRenderer {
         self.vivify_trails.clear();
         self.wall_spawn.clear();
         self.wall_range = 0..0;
+        self.ghost_wall_range = 0..0;
+        self.ghost_note = None;
+        if self.ghost_wall_pipeline.is_none()
+            && frame.obstacles.iter().any(|o| o.obstacle == u32::MAX)
+        {
+            self.ghost_wall_pipeline = self.pipeline_source.wireframe_wall_pipeline(device);
+        }
+        if self.ghost_note_pipelines.is_none()
+            && frame.notes.iter().any(|n| n.note == u32::MAX)
+        {
+            self.ghost_note_pipelines = Some(self.pipeline_source.ghost_note_pipelines(device));
+        }
         for s in &mut self.scratch {
             s.clear();
         }
@@ -259,7 +271,7 @@ impl ObjectRenderer {
             let mut main_shown = true;
             let mut layers = 0u32;
             let map_skins = self.vivify_objects.len();
-            if let Some(skins) = &self.vivify {
+            if let Some(skins) = self.vivify.as_ref().filter(|_| (n.note as usize) < level.notes.len()) {
                 layers = skins.note_layers(level, n, frame.song_time);
                 if skins.note(
                     level,
@@ -350,6 +362,15 @@ impl ObjectRenderer {
                 }
             }
             if !main_shown {
+                continue;
+            }
+            if n.note == u32::MAX {
+                let mut ghost_inst = inst;
+                ghost_inst.p[3][0] = 0.55;
+                let idx = self.instances.len() as u32;
+                self.instances.push(ghost_inst);
+                let is_bomb = n.gameplay == GameplayType::Bomb;
+                self.ghost_note = Some((idx, is_bomb, dot));
                 continue;
             }
             scratch[group].push(inst);

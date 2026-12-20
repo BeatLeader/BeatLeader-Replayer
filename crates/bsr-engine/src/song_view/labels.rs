@@ -1,6 +1,6 @@
 use crate::overlay::HudQuad;
 use bsr_game::song_view::SongLayout;
-use glam::{Mat4, Vec2, Vec3};
+use glam::{Mat4, Quat, Vec2, Vec3};
 
 /// Teko-Bold.json's digits: atlas x, y, width, height and advance (font units are atlas texels).
 pub(super) const DIGITS: [[f32; 5]; 10] = [
@@ -22,11 +22,10 @@ pub(super) const INK_RIGHT: f32 = 5.0;
 /// Font units over the beat's line.
 const LIFT: f32 = 4.0;
 
-/// A number's height: metres, and screen pixels at least and at most.
-const NUMBER_HEIGHT: f32 = 0.2;
-const NUMBER_PX: [f32; 2] = [13.0, 34.0];
-/// Numbers at least this many heights apart, else every 4th, 16th, ... beat.
-const NUMBER_GAP: f32 = 1.8;
+/// A number's height in world metres (flat on the floor, does not scale with camera distance).
+const NUMBER_HEIGHT: f32 = 0.24;
+/// Numbers at least this many heights apart in world space, else every 4th, 16th, ... beat.
+const NUMBER_GAP: f32 = 1.6;
 const BEATS_PER_BAR: u32 = 4;
 const ICON_SIZE: f32 = 0.26;
 const ICON_PX: [f32; 2] = [14.0, 44.0];
@@ -105,13 +104,14 @@ fn quad(origin: Vec3, u: Vec3, v: Vec3, uv: [f32; 4], color: [f32; 4], kind: f32
 }
 
 /// Every beat while the numbers stand far enough apart, else every bar, every 4th bar, ...
+/// Drawn flat on the floor plane, left-aligned at `x`, with fixed world size.
 pub(super) fn beat_numbers(
     out: &mut Vec<HudQuad>,
     beats: &[BeatMark],
     layout: &SongLayout,
     fade: &Fade,
     x: f32,
-    camera: &Camera,
+    floor_y: f32,
     atlas: [f32; 2],
 ) {
     let Some((t0, t1)) = layout.window() else {
@@ -119,29 +119,23 @@ pub(super) fn beat_numbers(
     };
     let from = beats.partition_point(|b| b.time < t0);
     let to = beats.partition_point(|b| b.time <= t1);
-    let anchor = |t: f32| layout.position(x, LABEL_Y, t);
+    let y = LABEL_Y + floor_y;
+    let anchor = |t: f32| layout.position(x, y, t);
+    let unit = NUMBER_HEIGHT / (INK_BOTTOM - INK_TOP);
     for i in from..to {
         let mark = beats[i];
-        let Some(p) = anchor(mark.time) else {
+        let (Some(p), Some(yaw)) = (anchor(mark.time), layout.yaw_at(mark.time)) else {
             continue;
         };
-        let (Some(ppm), Some(here)) = (camera.scale(p), camera.pixel(p)) else {
-            continue;
-        };
-        if ppm <= 0.0 {
-            continue;
-        }
-        let height = (NUMBER_HEIGHT * ppm).clamp(NUMBER_PX[0], NUMBER_PX[1]);
-        // the on-screen gap to the next beat (the one before it at the window's end)
+        // the world-space gap to the next beat (the one before it at the window's end)
         let gap = [Some(i + 1), i.checked_sub(1)]
             .into_iter()
             .flatten()
             .filter_map(|k| beats.get(k))
             .find_map(|o| anchor(o.time))
-            .and_then(|q| camera.pixel(q))
-            .map_or(f32::INFINITY, |q| (q - here).length());
+            .map_or(f32::INFINITY, |q| (q - p).length());
         let mut every = 1;
-        while gap * (every as f32) < NUMBER_GAP * height && every < 1 << 16 {
+        while gap * (every as f32) < NUMBER_GAP * NUMBER_HEIGHT && every < 1 << 16 {
             every *= BEATS_PER_BAR;
         }
         if !mark.beat.is_multiple_of(every) {
@@ -157,18 +151,19 @@ pub(super) fn beat_numbers(
         } else {
             [0.8, 0.86, 1.0, 0.8 * alpha]
         };
-        let unit = height / ppm / (INK_BOTTOM - INK_TOP);
+        let rot = Quat::from_rotation_y(yaw.to_radians());
+        let lane_right = rot * Vec3::X;
+        let lane_forward = rot * Vec3::Z;
         let text = mark.beat.to_string();
         let glyphs = text.bytes().map(|d| DIGITS[(d - b'0') as usize]);
-        let last = glyphs.clone().next_back().unwrap_or_default();
-        let width: f32 = glyphs.clone().map(|g| g[4]).sum::<f32>() - last[4] + last[2] - INK_RIGHT;
-        let mut pen = -width;
+        let mut pen = 0.0f32;
         for [gx, gy, gw, gh, advance] in glyphs {
-            let origin = p + camera.right * (pen * unit) + camera.up * ((INK_BOTTOM + LIFT) * unit);
+            let origin =
+                p + lane_right * (pen * unit) + lane_forward * ((INK_BOTTOM + LIFT) * unit);
             out.push(quad(
                 origin,
-                camera.right * (gw * unit),
-                -camera.up * (gh * unit),
+                lane_right * (gw * unit),
+                -lane_forward * (gh * unit),
                 [
                     gx / atlas[0],
                     gy / atlas[1],
@@ -189,6 +184,7 @@ pub(super) fn channel_icons(
     icons: &[ChannelIcon],
     layout: &SongLayout,
     time: f32,
+    floor_y: f32,
     camera: &Camera,
     atlas: [f32; 2],
 ) {
@@ -196,9 +192,10 @@ pub(super) fn channel_icons(
         return;
     };
     let time = time.clamp(t0, t1);
+    let y = LABEL_Y + floor_y;
     let anchors: Vec<Option<Vec3>> = icons
         .iter()
-        .map(|i| layout.position((i.x[0] + i.x[1]) * 0.5, LABEL_Y, time))
+        .map(|i| layout.position((i.x[0] + i.x[1]) * 0.5, y, time))
         .collect();
     for (k, icon) in icons.iter().enumerate() {
         if icon.rect[2] <= 0.0 || icon.rect[3] <= 0.0 {

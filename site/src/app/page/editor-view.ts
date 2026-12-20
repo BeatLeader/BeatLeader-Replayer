@@ -1,4 +1,5 @@
 import type { DirEntry, FileEntry } from "../library/custom-levels.ts";
+import type { ChromeView } from "../../islands/chrome/view.svelte.ts";
 import { canvas } from "./canvas.ts";
 import { newLoad, seek, userGesture } from "./loads.ts";
 import { openPreview } from "./navigation.ts";
@@ -89,6 +90,12 @@ export interface EditorView {
   scene(): EditorScene | null;
   // [metres per beat, beats ahead, beats behind]
   track(layout: Float32Array | null): void;
+  // [kind (0 red, 1 blue, 2 bomb), x, y, direction, angle_offset]; null hides
+  ghost(spec: Float32Array | null): void;
+  // depth-tested 3D placement grid at the cut plane (0 = off, 1 = notes, 2 = walls)
+  grid(mode: number, minCol?: number, maxCol?: number): void;
+  // render walls as wireframe outlines with a transparent color fill
+  wireframeWalls(on: boolean): void;
   // in Chroma's order
   envObjects(): EnvObject[];
   envMatch(id: string, method: string): number[] | null;
@@ -122,6 +129,7 @@ export interface EditorView {
   songSource(source: SongViewSource | null): void;
   songChannels(channels: SongChannel[]): void;
   songViewState(): Record<string, unknown>;
+  chromeUi?(): ChromeView | null;
 }
 
 export interface SongViewSwitches {
@@ -254,12 +262,14 @@ export function editorView(): EditorView {
     if (queued && load && load.session && !page.pending)
       reload(queued.mode, queued.difficulty);
     if (load !== marked) applyMarks();
+    page.player?.set_editor_playing(!!page.song?.playing);
   };
 
   return {
     folder,
     begin() {
       ticking ??= setInterval(tick, 50);
+      page.player?.set_editor_active(true);
       notesBefore = noteChoice();
       return notesBefore;
     },
@@ -302,9 +312,14 @@ export function editorView(): EditorView {
       marks = new Float32Array(0);
       marked = null;
       const player = page.player;
+      player.set_editor_playing(false);
+      player.set_editor_active(false);
       player.set_editor_marks(marks);
       player.set_editor_camera(new Float32Array(0));
       player.set_editor_track(new Float32Array(0));
+      player.set_editor_ghost(new Float32Array(0));
+      player.set_editor_grid(0, 0, 3);
+      player.set_editor_wireframe_walls(false);
       player.set_editor_song_view(new Float32Array(0));
       player.editor_env_release();
       page.song?.muteOwn(false);
@@ -313,6 +328,7 @@ export function editorView(): EditorView {
     play() {
       const load = page.load;
       page.embeddedTransport.playing = true;
+      page.player?.set_editor_playing(true);
       if (!load) return;
       load.gesture = true;
       if (load.started) page.song.resume();
@@ -321,6 +337,7 @@ export function editorView(): EditorView {
     pause() {
       const load = page.load;
       page.embeddedTransport.playing = false;
+      page.player?.set_editor_playing(false);
       if (load) load.gesture = false;
       if (page.song.playing) page.song.pause();
     },
@@ -380,6 +397,15 @@ export function editorView(): EditorView {
     track(layout) {
       page.player.set_editor_track(layout ?? new Float32Array(0));
     },
+    ghost(spec) {
+      page.player.set_editor_ghost(spec ?? new Float32Array(0));
+    },
+    grid(mode, minCol = 0, maxCol = 3) {
+      page.player.set_editor_grid(mode, minCol, maxCol);
+    },
+    wireframeWalls(on) {
+      page.player.set_editor_wireframe_walls(on);
+    },
     envObjects: () => JSON.parse(page.player.editor_env_objects()),
     envEntries: () => JSON.parse(page.player.editor_env_entries()),
     envMatch: (id, method) =>
@@ -423,5 +449,6 @@ export function editorView(): EditorView {
       page.player.set_song_channels(...packChannels(page.player, channels));
     },
     songViewState: () => JSON.parse(page.player.song_view_state()),
+    chromeUi: () => page.ui ?? null,
   };
 }

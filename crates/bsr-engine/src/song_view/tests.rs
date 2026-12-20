@@ -235,6 +235,7 @@ fn frame(layout: &SongLayout, layers: [bool; LAYERS]) -> SongViewFrame {
         spectrogram_tilt: 0.0,
         numbers_x: None,
         icons_at: None,
+        floor_y: 0.0,
     }
 }
 

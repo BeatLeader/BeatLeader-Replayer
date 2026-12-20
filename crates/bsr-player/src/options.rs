@@ -52,6 +52,7 @@ impl Player {
     ) {
         let view = ViewOptions {
             no_jumps,
+            no_note_look: self.song_view.editor.is_some(),
             modifier_visuals,
             smoothing: if smoothing_ms > 0.0 {
                 smoothing_ms / 1000.0
@@ -239,8 +240,8 @@ impl Player {
             1.0
         };
         // ObstacleMaterialSetter: the wall cores' ObstacleCoreHD (displacement) only with the
-        // screen displacement effects
-        objects.screen_displacement = screen_displacement;
+        // screen displacement effects (always disabled in the map editor).
+        objects.screen_displacement = screen_displacement && !self.editor.active;
         self.hidden_groups.spawn_effect = hide_spawn_effect;
         self.hidden_groups.shockwaves = !(shockwaves && screen_displacement);
         self.apply_hidden();
@@ -265,7 +266,7 @@ impl Player {
         if self.hidden_groups.spawn_effect {
             objects.hide_group("beateffect");
         }
-        if self.hidden_groups.shockwaves {
+        if self.hidden_groups.shockwaves || self.editor.active {
             objects.hide_group("shockwave");
         }
         if self.preview.is_some() {

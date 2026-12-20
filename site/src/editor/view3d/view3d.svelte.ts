@@ -19,9 +19,12 @@ import { LightsTool } from "./lights3d.svelte.ts";
 
 const CAMERA_KEY = "bsrEditor.camera3d";
 const TRACK_KEY = "bsrEditor.track3d";
+const WIREFRAME_WALLS_KEY = "bsrEditor.wireframeWalls";
 const CLICK_SLOP = 4;
 const TRACK_AHEAD = 60;
 const TRACK_BEHIND = 12;
+
+export type LaneMode = "animated" | "static" | "auto";
 
 export interface Tool3D {
   down(e: PointerEvent, x: number, y: number): boolean;
@@ -29,8 +32,11 @@ export interface Tool3D {
   up(e: PointerEvent, x: number, y: number, moved: boolean): void;
   hover(x: number, y: number): void;
   rightClick(x: number, y: number): void;
+  middleClick?(x: number, y: number): boolean;
+  wheel?(e: WheelEvent, x: number, y: number): boolean;
   draw(ctx: CanvasRenderingContext2D, p: Projector): void;
   key(e: KeyboardEvent): boolean;
+  keyUp?(e: KeyboardEvent): void;
   cancel(): void;
   focus(): Vec3 | null;
   leave(): void;
@@ -79,8 +85,11 @@ export class View3D {
   hint = $state("");
   gizmoMode: GizmoMode = $state("translate");
   gizmoSpace: GizmoSpace = $state("world");
-  track = $state(false);
+  laneMode: LaneMode = $state("animated");
   trackScale = $state(2);
+  trackRealistic = $state(false);
+  wireframeWalls = $state(false);
+  shiftHeld = $state(false);
   readonly camera = new EditCamera();
   readonly gizmo = new Gizmo();
   readonly notes: NotesTool;
@@ -122,9 +131,15 @@ export class View3D {
     try {
       const t = JSON.parse(localStorage.getItem(TRACK_KEY) || "null");
       if (t) {
-        this.track = !!t.on;
+        if (t.mode === "animated" || t.mode === "static" || t.mode === "auto")
+          this.laneMode = t.mode;
+        else if (t.on) this.laneMode = "static";
         if (t.scale > 0) this.trackScale = t.scale;
+        this.trackRealistic = !!t.realistic;
       }
+    } catch {}
+    try {
+      this.wireframeWalls = localStorage.getItem(WIREFRAME_WALLS_KEY) === "1";
     } catch {}
   }
 
@@ -143,13 +158,14 @@ export class View3D {
   attach(host: HTMLElement, canvas: HTMLCanvasElement) {
     this.#host = host;
     this.#canvas = canvas;
+    const onContext = (e: Event) => e.preventDefault();
     canvas.addEventListener("pointerdown", this.#down);
     canvas.addEventListener("pointermove", this.#move);
     canvas.addEventListener("pointerup", this.#up);
     canvas.addEventListener("pointercancel", this.#cancel);
     canvas.addEventListener("pointerleave", this.#leave);
     canvas.addEventListener("wheel", this.#wheel, { passive: false });
-    canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    canvas.addEventListener("contextmenu", onContext);
     addEventListener("keydown", this.#keydown, { capture: true });
     addEventListener("keyup", this.#keyup, { capture: true });
     addEventListener("blur", this.#blur);
@@ -158,9 +174,17 @@ export class View3D {
     if (this.on) {
       this.#notesBefore = this.s.previewNotes;
       if (this.s.previewNotes !== "pass") this.s.setPreviewNotes("pass");
+      this.api.wireframeWalls(this.wireframeWalls);
       this.#start();
     }
     return () => {
+      canvas.removeEventListener("pointerdown", this.#down);
+      canvas.removeEventListener("pointermove", this.#move);
+      canvas.removeEventListener("pointerup", this.#up);
+      canvas.removeEventListener("pointercancel", this.#cancel);
+      canvas.removeEventListener("pointerleave", this.#leave);
+      canvas.removeEventListener("wheel", this.#wheel);
+      canvas.removeEventListener("contextmenu", onContext);
       removeEventListener("keydown", this.#keydown, { capture: true });
       removeEventListener("keyup", this.#keyup, { capture: true });
       removeEventListener("blur", this.#blur);
@@ -177,6 +201,7 @@ export class View3D {
     if (on) {
       this.#notesBefore = s.previewNotes;
       if (s.previewNotes !== "pass") s.setPreviewNotes("pass");
+      this.api.wireframeWalls(this.wireframeWalls);
       this.#sent = -1;
       this.#start();
       s.status = "3D edit on: Tab leaves.";
@@ -188,6 +213,9 @@ export class View3D {
       cancelAnimationFrame(this.#raf);
       this.#raf = 0;
       this.api.camera(null);
+      this.api.ghost(null);
+      this.api.grid(0);
+      this.api.wireframeWalls(false);
       this.#sendTrack();
       if (this.#notesBefore && s.previewNotes === "pass")
         s.setPreviewNotes(this.#notesBefore);
@@ -200,20 +228,52 @@ export class View3D {
     this.camera.view(name);
   }
 
-  setTrack(on: boolean, scale = this.trackScale) {
-    this.track = on;
-    this.trackScale = Math.max(0.1, Math.min(20, scale));
+  setWireframeWalls(on: boolean) {
+    this.wireframeWalls = on;
+    try {
+      localStorage.setItem(WIREFRAME_WALLS_KEY, on ? "1" : "0");
+    } catch {}
+    if (this.on) this.api.wireframeWalls(on);
+  }
+
+  get trackActive(): boolean {
+    return (
+      this.laneMode === "static" ||
+      (this.laneMode === "auto" && !this.s.playing)
+    );
+  }
+
+  setLaneMode(
+    mode: LaneMode,
+    scale = this.trackScale,
+    realistic = this.trackRealistic,
+  ) {
+    this.laneMode = mode;
+    this.trackScale = Math.max(0.1, Math.min(40, scale));
+    this.trackRealistic = realistic;
     localStorage.setItem(
       TRACK_KEY,
-      JSON.stringify({ on: this.track, scale: this.trackScale }),
+      JSON.stringify({
+        mode: this.laneMode,
+        scale: this.trackScale,
+        realistic: this.trackRealistic,
+      }),
     );
     this.#sendTrack();
   }
 
   #sendTrack() {
-    const l = this.trackScale;
-    const layout =
-      this.on && this.track ? [l, TRACK_AHEAD / l, TRACK_BEHIND / l] : null;
+    const active = this.on && this.trackActive;
+    let l = this.trackScale;
+    if (active && this.trackRealistic && this.scene?.grid) {
+      const realistic = this.scene.grid.njs * this.scene.grid.spb;
+      if (realistic > 0 && Number.isFinite(realistic)) {
+        l = Math.max(0.1, Math.min(40, realistic));
+        const rounded = Math.round(l * 100) / 100;
+        if (Math.abs(this.trackScale - rounded) > 1e-3) this.trackScale = rounded;
+      }
+    }
+    const layout = active ? [l, TRACK_AHEAD / l, TRACK_BEHIND / l] : null;
     const key = layout ? layout.join(",") : "";
     if (this.#trackSent === key) return;
     this.#trackSent = key;
@@ -248,8 +308,7 @@ export class View3D {
     const dt = Math.min(0.1, (now - this.#last) / 1000);
     this.#last = now;
     const api = this.api;
-    if (this.#nav?.kind === "look")
-      this.camera.fly(dt, this.#keys, this.#keys.has("shift"));
+    if (this.#nav?.kind === "look") this.camera.fly(dt, this.#keys);
     if (this.camera.revision !== this.#sent) {
       this.#sent = this.camera.revision;
       api.camera(this.camera.packed());
@@ -316,16 +375,29 @@ export class View3D {
     return [e.clientX - r.left, e.clientY - r.top];
   }
 
+  #syncModifiers(e: {
+    shiftKey: boolean;
+    ctrlKey: boolean;
+    metaKey: boolean;
+    altKey: boolean;
+  }) {
+    this.shiftHeld = e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+  }
+
   #down = (e: PointerEvent) => {
+    this.#syncModifiers(e);
     const [x, y] = this.#at(e);
     this.pointer = [x, y];
-    this.#canvas!.setPointerCapture(e.pointerId);
     if (e.button === 2) {
+      e.preventDefault();
+      this.#canvas!.setPointerCapture(e.pointerId);
       this.#nav = { kind: "look", x, y, moved: 0, button: 2 };
       return;
     }
     if (e.button === 1) {
       e.preventDefault();
+      if (this.projector && this.tool.middleClick?.(x, y)) return;
+      this.#canvas!.setPointerCapture(e.pointerId);
       this.#nav = {
         kind: e.shiftKey ? "pan" : "orbit",
         x,
@@ -338,11 +410,13 @@ export class View3D {
     if (e.button !== 0) return;
     const taken = this.projector ? this.tool.down(e, x, y) : false;
     if (taken) {
+      this.#canvas!.setPointerCapture(e.pointerId);
       this.#press = { x, y, tool: true };
       this.#toolDrag = true;
       return;
     }
-    if (e.altKey)
+    if (e.altKey) {
+      this.#canvas!.setPointerCapture(e.pointerId);
       this.#nav = {
         kind: e.shiftKey ? "pan" : "orbit",
         x,
@@ -350,9 +424,14 @@ export class View3D {
         moved: 0,
         button: 0,
       };
+    }
   };
 
   #move = (e: PointerEvent) => {
+    this.#syncModifiers(e);
+    if ((this.#nav || this.#toolDrag) && e.buttons === 0) {
+      this.#cancel();
+    }
     const [x, y] = this.#at(e);
     this.pointer = [x, y];
     const nav = this.#nav;
@@ -374,6 +453,10 @@ export class View3D {
   };
 
   #up = (e: PointerEvent) => {
+    this.#syncModifiers(e);
+    if (this.#canvas?.hasPointerCapture(e.pointerId)) {
+      this.#canvas.releasePointerCapture(e.pointerId);
+    }
     const [x, y] = this.#at(e);
     const nav = this.#nav;
     if (nav && e.button === nav.button) {
@@ -410,9 +493,19 @@ export class View3D {
 
   #wheel = (e: WheelEvent) => {
     e.preventDefault();
+    this.#syncModifiers(e);
+    const [x, y] = this.#at(e);
+    this.pointer = [x, y];
+    if (this.projector && this.tool.wheel?.(e, x, y)) return;
+    if (e.ctrlKey || e.metaKey) {
+      const rawDelta =
+        Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
+      if (rawDelta) this.s.stepSnap(rawDelta < 0 ? 1 : -1, true);
+      return;
+    }
     const steps =
       Math.sign(e.deltaY) * Math.max(1, Math.round(Math.abs(e.deltaY) / 100));
-    if (e.ctrlKey || e.metaKey || e.altKey) {
+    if (e.altKey) {
       this.camera.dolly(steps);
       return;
     }
@@ -422,6 +515,13 @@ export class View3D {
   };
 
   #keydown = (e: KeyboardEvent) => {
+    this.#syncModifiers(e);
+    if (e.key === "Alt") {
+      const target = e.target as HTMLElement | null;
+      const field =
+        !!target && /^(INPUT|SELECT|TEXTAREA)$/.test(target.tagName);
+      if (!field && this.s.editor) e.preventDefault();
+    }
     if (this.#key(e)) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -429,10 +529,15 @@ export class View3D {
   };
 
   #keyup = (e: KeyboardEvent) => {
+    this.#syncModifiers(e);
     this.#keys.delete(e.key.toLowerCase());
+    this.tool.keyUp?.(e);
   };
 
-  #blur = () => this.#keys.clear();
+  #blur = () => {
+    this.shiftHeld = false;
+    this.#cancel();
+  };
 
   #key(e: KeyboardEvent): boolean {
     const target = e.target as HTMLElement | null;
@@ -447,14 +552,11 @@ export class View3D {
     if (!this.on) return this.s.mode === "environment" && this.env.key(e);
     if (
       this.#nav?.kind === "look" &&
-      plain &&
-      /^(w|a|s|d|q|e|shift)$/.test(key)
+      !e.metaKey &&
+      !e.altKey &&
+      /^(w|a|s|d|q|e| |control)$/.test(key)
     ) {
       this.#keys.add(key);
-      return true;
-    }
-    if (key === "f" && plain && !e.shiftKey) {
-      this.frameFocus();
       return true;
     }
     return this.tool.key(e);

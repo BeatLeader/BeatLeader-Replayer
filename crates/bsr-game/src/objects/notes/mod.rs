@@ -242,7 +242,7 @@ fn pose(level: &Level, n: &NoteDef, song_time: f32, head: Vec3, up: Vec3) -> Pos
                 st((d(num2) - 0.125) * d(PI_F) * 2.0).sin(),
             )
         };
-        rotated = Some(if sp.rotate_towards_player {
+        rotated = Some(if sp.rotate_towards_player && !level.view.options.no_note_look {
             let mut h = head;
             h.y = lerp(h.y, local.y, 0.8);
             let h = sp.inverse_world_rotation * h;
@@ -328,8 +328,13 @@ pub(crate) fn evaluate_note(
     look: &mut LookState,
     out: &mut NoteState,
 ) -> bool {
-    song_time < level.notes[index as usize].cut_at
-        && evaluate_uncut_note(level, index, song_time, look, out)
+    let cut_at = level.notes[index as usize].cut_at;
+    let uncut = if level.view.options.no_note_look {
+        song_time <= cut_at + 1e-4
+    } else {
+        song_time < cut_at
+    };
+    uncut && evaluate_uncut_note(level, index, song_time, look, out)
 }
 
 pub(crate) fn evaluate_uncut_note(
@@ -342,7 +347,7 @@ pub(crate) fn evaluate_uncut_note(
     let n = &level.notes[index as usize];
     let sp = &n.spawn;
     let head = level.replay.head_position(song_time);
-    let looks = sp.rotate_towards_player;
+    let looks = sp.rotate_towards_player && !level.view.options.no_note_look;
     if looks {
         look.advance(level, n, song_time);
     }

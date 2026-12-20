@@ -493,7 +493,10 @@ impl Renderer {
                             for v in channels.iter().filter_map(|v| v.as_ref()) {
                                 v.encode_halos(&mut pass);
                             }
+                            self.song_view.encode(&mut pass);
+                            self.overlay.encode_song(&mut pass);
                             self.overlay.encode_hud(&mut pass);
+                            self.overlay.encode_editor_mask(&mut pass);
                         }
                         self.segment(&mut pass, k);
                         if (lo..hi).contains(&trail_queue) {
