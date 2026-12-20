@@ -69,6 +69,56 @@
       v.hint = "";
     });
   });
+  let orthoNear = $state(false);
+  let orthoResizing = $state(false);
+
+  $effect(() => {
+    const host = canvas?.parentElement;
+    if (!host || !v.orthoBackOn) {
+      orthoNear = false;
+      return;
+    }
+    const onMove = (e: PointerEvent) => {
+      const r = host.getBoundingClientRect();
+      const boxW = r.width * v.orthoBackScale;
+      const boxH = boxW / 1.333;
+      const left = r.right - boxW;
+      const top = r.bottom - boxH;
+      const pad = 44;
+      orthoNear = e.clientX >= left - pad && e.clientY >= top - pad;
+    };
+    const onLeave = () => {
+      orthoNear = false;
+    };
+    host.addEventListener("pointermove", onMove);
+    host.addEventListener("pointerleave", onLeave);
+    return () => {
+      host.removeEventListener("pointermove", onMove);
+      host.removeEventListener("pointerleave", onLeave);
+    };
+  });
+
+  function startOrthoResize(e: PointerEvent) {
+    e.preventDefault();
+    e.stopPropagation();
+    const host = (e.currentTarget as HTMLElement).closest(".view");
+    if (!host) return;
+    orthoResizing = true;
+    const rect = host.getBoundingClientRect();
+    const onMove = (ev: PointerEvent) => {
+      const wFromRight = rect.right - ev.clientX;
+      const hFromBottom = rect.bottom - ev.clientY;
+      const w = Math.max(wFromRight, hFromBottom * 1.333);
+      v.setOrthoBackScale(w / Math.max(1, rect.width));
+    };
+    const onUp = () => {
+      orthoResizing = false;
+      window.removeEventListener("pointermove", onMove);
+      window.removeEventListener("pointerup", onUp);
+    };
+    window.addEventListener("pointermove", onMove);
+    window.addEventListener("pointerup", onUp);
+  }
 </script>
 
 <canvas class="edit3d-overlay" bind:this={canvas} hidden={!v.on}></canvas>
@@ -189,6 +239,14 @@
       >
         Wireframe walls
       </button>
+      <button
+        class="settingButton"
+        class:on={v.transparentPassedNotes}
+        onclick={() => v.setTransparentPassedNotes(!v.transparentPassedNotes)}
+        title="Make notes that have passed the cursor beat semi-transparent"
+      >
+        Transparent passed
+      </button>
     {/if}
     <SongViewBar state={s} />
     <span class="sep"></span>
@@ -209,5 +267,22 @@
   </div>
   {#if v.on && v.hint}
     <div class="edit3d-hint">{v.hint}</div>
+  {/if}
+  {#if v.orthoBackOn}
+    <div
+      class="ortho-resize-frame"
+      class:visible={orthoNear || orthoResizing}
+      style:width={`${v.orthoBackScale * 100}%`}
+    >
+      <div
+        class="ortho-resize-handle"
+        role="slider"
+        tabindex="-1"
+        aria-label="Resize orthographic view"
+        aria-valuenow={Math.round(v.orthoBackScale * 100)}
+        title="Drag to resize orthographic view"
+        onpointerdown={startOrthoResize}
+      ></div>
+    </div>
   {/if}
 {/if}

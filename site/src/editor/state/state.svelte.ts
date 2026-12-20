@@ -770,8 +770,16 @@ export class EditorState {
     } catch {}
   }
 
+  pause(snap = this.snapAfterPlay) {
+    const { time } = this.preview.state();
+    this.preview.pause();
+    this.playing = false;
+    this.time = time;
+    if (snap) this.seekBeat(this.snapBeat(this.beat));
+  }
+
   togglePlay() {
-    if (this.playing) this.preview.pause();
+    if (this.playing) this.pause();
     else this.preview.play();
   }
 

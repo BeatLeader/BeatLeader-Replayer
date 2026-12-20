@@ -20,6 +20,8 @@ import { LightsTool } from "./lights3d.svelte.ts";
 const CAMERA_KEY = "bsrEditor.camera3d";
 const TRACK_KEY = "bsrEditor.track3d";
 const WIREFRAME_WALLS_KEY = "bsrEditor.wireframeWalls";
+const TRANSPARENT_PASSED_KEY = "bsrEditor.transparentPassedNotes";
+const ORTHO_BACK_SCALE_KEY = "bsrEditor.orthoBackScale";
 const CLICK_SLOP = 4;
 const TRACK_AHEAD = 60;
 const TRACK_BEHIND = 12;
@@ -89,6 +91,9 @@ export class View3D {
   trackScale = $state(2);
   trackRealistic = $state(false);
   wireframeWalls = $state(false);
+  transparentPassedNotes = $state(false);
+  orthoBackScale = $state(0.25);
+  orthoBackOn = $state(false);
   shiftHeld = $state(false);
   readonly camera = new EditCamera();
   readonly gizmo = new Gizmo();
@@ -141,6 +146,14 @@ export class View3D {
     try {
       this.wireframeWalls = localStorage.getItem(WIREFRAME_WALLS_KEY) === "1";
     } catch {}
+    try {
+      this.transparentPassedNotes =
+        localStorage.getItem(TRANSPARENT_PASSED_KEY) === "1";
+    } catch {}
+    try {
+      const s = parseFloat(localStorage.getItem(ORTHO_BACK_SCALE_KEY) || "");
+      if (Number.isFinite(s) && s >= 0.1 && s <= 0.7) this.orthoBackScale = s;
+    } catch {}
   }
 
   get api(): EditorView {
@@ -175,6 +188,8 @@ export class View3D {
       this.#notesBefore = this.s.previewNotes;
       if (this.s.previewNotes !== "pass") this.s.setPreviewNotes("pass");
       this.api.wireframeWalls(this.wireframeWalls);
+      this.api.transparentPassedNotes(this.transparentPassedNotes);
+      this.api.sideViewScale?.(0, this.orthoBackScale);
       this.#start();
     }
     return () => {
@@ -202,6 +217,7 @@ export class View3D {
       this.#notesBefore = s.previewNotes;
       if (s.previewNotes !== "pass") s.setPreviewNotes("pass");
       this.api.wireframeWalls(this.wireframeWalls);
+      this.api.transparentPassedNotes(this.transparentPassedNotes);
       this.#sent = -1;
       this.#start();
       s.status = "3D edit on: Tab leaves.";
@@ -216,6 +232,7 @@ export class View3D {
       this.api.ghost(null);
       this.api.grid(0);
       this.api.wireframeWalls(false);
+      this.api.transparentPassedNotes(false);
       this.#sendTrack();
       if (this.#notesBefore && s.previewNotes === "pass")
         s.setPreviewNotes(this.#notesBefore);
@@ -234,6 +251,23 @@ export class View3D {
       localStorage.setItem(WIREFRAME_WALLS_KEY, on ? "1" : "0");
     } catch {}
     if (this.on) this.api.wireframeWalls(on);
+  }
+
+  setTransparentPassedNotes(on: boolean) {
+    this.transparentPassedNotes = on;
+    try {
+      localStorage.setItem(TRANSPARENT_PASSED_KEY, on ? "1" : "0");
+    } catch {}
+    if (this.on) this.api.transparentPassedNotes(on);
+  }
+
+  setOrthoBackScale(scale: number) {
+    const clamped = Math.max(0.12, Math.min(0.65, scale));
+    this.orthoBackScale = clamped;
+    this.api.sideViewScale?.(0, clamped);
+    try {
+      localStorage.setItem(ORTHO_BACK_SCALE_KEY, String(clamped));
+    } catch {}
   }
 
   get trackActive(): boolean {
@@ -321,6 +355,11 @@ export class View3D {
       localStorage.setItem(CAMERA_KEY, JSON.stringify(this.camera.fields()));
     }
     this.scene = api.scene();
+    const backOn = api.sideViewEnabled?.(0) ?? false;
+    if (backOn !== this.orthoBackOn) {
+      this.orthoBackOn = backOn;
+      if (backOn) api.sideViewScale?.(0, this.orthoBackScale);
+    }
     this.#layout(api);
     this.#draw();
     this.#raf = requestAnimationFrame(this.#frame);

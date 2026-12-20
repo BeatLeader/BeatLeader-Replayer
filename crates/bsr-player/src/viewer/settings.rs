@@ -36,6 +36,13 @@ impl Player {
             .filter(|&i| i < bsr_engine::side_views::VIEW_COUNT);
     }
 
+    pub fn set_side_view_scale(&mut self, index: u32, scale: f32) {
+        let i = index as usize;
+        if i < bsr_engine::side_views::VIEW_COUNT && scale.is_finite() {
+            self.renderer.side_views.size_scale[i] = scale.clamp(0.10, 0.75);
+        }
+    }
+
     pub fn set_trail_style(
         &mut self,
         kind: u32,

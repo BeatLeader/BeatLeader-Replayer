@@ -42,6 +42,13 @@ fn from_camera(p: vec3<f32>) -> vec3<f32> {
 // The BloomFog visibility of the object materials' ENABLE_BLOOM_FOG variants: the neon-family form at brightness 1;
 // HEIGHT_FOG when height_scale > 0. 1 without bloom fog.
 fn object_fog_vis(world_pos: vec3<f32>, start: f32, scale: f32, height_scale: f32, height_offset: f32) -> f32 {
+    // Orthographic side-view distance fade (editor static lane): 1 at cursor beat, fading to 0 at NJD.
+    if frame.ortho.w > 0.5 && frame.soft.y > frame.soft.x {
+        let dist = dot(world_pos - frame.camera_pos.xyz, -frame.ortho.xyz);
+        let t = clamp((dist - frame.soft.x) / (frame.soft.y - frame.soft.x), 0.0, 1.0);
+        let inv = 1.0 - t;
+        return inv * inv;
+    }
     if frame.fog_tex.z < 0.5 {
         return 1.0;
     }

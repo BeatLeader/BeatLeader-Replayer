@@ -44,6 +44,7 @@ impl ObjectRenderer {
         frame: &FrameState,
     ) {
         self.draws.clear();
+        self.passed_draws.clear();
         self.instances.clear();
         self.vivify_objects.clear();
         self.custom_objects.iter_mut().for_each(Vec::clear);
@@ -59,11 +60,14 @@ impl ObjectRenderer {
             self.ghost_wall_pipeline = self.pipeline_source.wireframe_wall_pipeline(device);
         }
         if self.ghost_note_pipelines.is_none()
-            && frame.notes.iter().any(|n| n.note == u32::MAX)
+            && (self.transparent_passed_notes || frame.notes.iter().any(|n| n.note == u32::MAX))
         {
             self.ghost_note_pipelines = Some(self.pipeline_source.ghost_note_pipelines(device));
         }
         for s in &mut self.scratch {
+            s.clear();
+        }
+        for s in &mut self.passed_scratch {
             s.clear();
         }
         let cameras = self.vivify.as_ref().map_or(0, |s| s.cameras.len());
@@ -213,6 +217,8 @@ impl ObjectRenderer {
         // Notes far to near (the spawn order is near to far)
         let colors = self.colors;
         let scratch = &mut self.scratch;
+        let passed_scratch = &mut self.passed_scratch;
+        let transparent_passed = self.transparent_passed_notes;
         let layer_scratch = &mut self.layer_scratch;
         let note_scale = self.viewer.note_scale;
         let scale = (note_scale != 1.0).then(|| Mat4::from_scale(Vec3::splat(note_scale)));
@@ -373,7 +379,19 @@ impl ObjectRenderer {
                 self.ghost_note = Some((idx, is_bomb, dot));
                 continue;
             }
-            scratch[group].push(inst);
+            if transparent_passed
+                && level
+                    .notes
+                    .get(n.note as usize)
+                    .is_some_and(|nd| nd.time < frame.song_time - 1e-3)
+            {
+                let mut passed_inst = inst;
+                passed_inst.p[3][0] *= 0.35;
+                passed_inst.p[3][2] = 0.28;
+                passed_scratch[group].push(passed_inst);
+            } else {
+                scratch[group].push(inst);
+            }
             // no cube outline while GN hides the cube
             if highlight[crate::viewer::HL_OUTLINE] > 0.0 && flags & FLAG_CUBE != 0 {
                 scratch[OUTLINE_GROUP + mesh_code].push(inst);
@@ -407,6 +425,10 @@ impl ObjectRenderer {
             push_draw(draws, Kind::CircleGlow, MeshId::Quad, ranges[4].clone());
         };
         note_draws(&mut self.draws, &ranges);
+        if self.passed_scratch.iter().any(|g| !g.is_empty()) {
+            let passed_ranges = append_groups(&mut self.instances, &self.passed_scratch);
+            note_draws(&mut self.passed_draws, &passed_ranges);
+        }
         for (k, mesh) in [
             MeshId::NoteCube,
             MeshId::ChainHead,

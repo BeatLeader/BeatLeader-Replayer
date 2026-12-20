@@ -57,10 +57,9 @@
     return Number.isFinite(n) ? n : null;
   }
   const beat = $derived(s.beat);
-  let shownFraction = $state("1/1");
-  $effect(() => {
-    if (!s.playing) shownFraction = formatOptimalFraction(s.beat);
-  });
+  const shownFraction = $derived(
+    s.playing ? "—" : formatOptimalFraction(s.beat),
+  );
   const chromeUi = $derived(s.preview.api.chromeUi?.() ?? null);
   const v = $derived(view3dOf(s));
   let cameraMenuOpen = $state(false);

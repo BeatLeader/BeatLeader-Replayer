@@ -242,6 +242,10 @@ pub struct ObjectRenderer {
     ghost_note_pipelines: Option<[wgpu::RenderPipeline; 3]>,
     /// (instance index, is_bomb, is_dot)
     ghost_note: Option<(u32, bool, bool)>,
+    /// Editor option: render notes that have passed the cursor beat transparently.
+    pub transparent_passed_notes: bool,
+    passed_scratch: [Vec<Instance>; OUTLINE_GROUP],
+    passed_draws: Vec<DrawCmd>,
     pipeline_source: PipelineSource,
     hidden: Vec<Kind>,
     hide_beat_lines: bool,

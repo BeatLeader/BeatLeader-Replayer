@@ -102,14 +102,38 @@ pub fn ortho_projection(half_w: f32, half_h: f32, near: f32, far: f32) -> Mat4 {
     )
 }
 
-#[derive(Default)]
 pub struct SideViews {
     pub views: [Option<SideView>; VIEW_COUNT],
     pub fullscreen: Option<usize>,
+    /// Optional per-view near-plane override (e.g. editor static-lane cursor clipping).
+    pub near_override: [Option<f32>; VIEW_COUNT],
+    /// Optional per-view far-plane override (e.g. editor static-lane NJD clipping).
+    pub far_override: [Option<f32>; VIEW_COUNT],
+    /// Optional per-view [near_dist, far_dist] distance fade range for notes in ortho view.
+    pub fade_range: [Option<[f32; 2]>; VIEW_COUNT],
+    /// Per-view width fraction of the viewport (default 0.25 = 1/4 width).
+    pub size_scale: [f32; VIEW_COUNT],
     targets: [Option<ViewTargets>; VIEW_COUNT],
     composite: Option<Composite>,
     main_quarter: Option<MainQuarter>,
     blit: Option<Blit>,
+}
+
+impl Default for SideViews {
+    fn default() -> Self {
+        Self {
+            views: [None; VIEW_COUNT],
+            fullscreen: None,
+            near_override: [None; VIEW_COUNT],
+            far_override: [None; VIEW_COUNT],
+            fade_range: [None; VIEW_COUNT],
+            size_scale: [0.25; VIEW_COUNT],
+            targets: [None, None, None],
+            composite: None,
+            main_quarter: None,
+            blit: None,
+        }
+    }
 }
 
 impl SideViews {
@@ -157,6 +181,8 @@ impl SideViews {
         if v.pan != [0.0; 2] {
             position += rotation * Vec3::new(v.pan[0], v.pan[1], 0.0);
         }
+        let near = self.near_override[index].unwrap_or(NEAR).max(NEAR);
+        let far = self.far_override[index].unwrap_or(v.far).max(near + 0.01);
         let view = Mat4::from_rotation_translation(rotation, position).inverse();
         if self.fullscreen_view() == Some(index) {
             // a centred viewport of the aspect covering the canvas (landscape: height x aspect
@@ -174,17 +200,18 @@ impl SideViews {
                 return None;
             }
             let proj =
-                ortho_projection(v.frustum * w / vw, v.frustum / ASPECT * h / vh, NEAR, v.far);
+                ortho_projection(v.frustum * w / vw, v.frustum / ASPECT * h / vh, near, far);
             return Some(ViewCamera {
                 view,
                 proj,
                 position,
-                near: NEAR,
-                far: v.far,
+                near,
+                far,
                 rect: [x0 as u32, y0 as u32, w as u32, h as u32],
             });
         }
-        let w = (width as f32 / 4.0).round();
+        let scale = self.size_scale[index].clamp(0.10, 0.75);
+        let w = (width as f32 * scale).round();
         let h = (w / ASPECT).round();
         if w < 2.0 || h < 2.0 {
             return None;
@@ -195,13 +222,13 @@ impl SideViews {
             2 => (width as f32 - w, height as f32 - h),
             _ => (0.0, height as f32 - h),
         };
-        let proj = ortho_projection(v.frustum, v.frustum / ASPECT, NEAR, v.far);
+        let proj = ortho_projection(v.frustum, v.frustum / ASPECT, near, far);
         Some(ViewCamera {
             view,
             proj,
             position,
-            near: NEAR,
-            far: v.far,
+            near,
+            far,
             rect: [x.max(0.0) as u32, y.max(0.0) as u32, w as u32, h as u32],
         })
     }

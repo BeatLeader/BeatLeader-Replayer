@@ -293,6 +293,33 @@ impl ObjectRenderer {
         }
     }
 
+    /// Draws notes that have passed the cursor beat transparently after the editor placement grid.
+    pub fn encode_passed_notes<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        if self.passed_draws.is_empty() {
+            return;
+        }
+        let Some([cube_p, bomb_p, arrow_p]) = self.ghost_note_pipelines.as_ref() else {
+            return;
+        };
+        let Some(gpu) = self.bind_objects(pass) else {
+            return;
+        };
+        for d in &self.passed_draws {
+            if self.hidden.contains(&d.kind) {
+                continue;
+            }
+            let pipeline = match d.kind {
+                Kind::NoteCube | Kind::NoteCubeLW => cube_p,
+                Kind::Bomb | Kind::BombLW => bomb_p,
+                Kind::Arrow | Kind::ArrowLW => arrow_p,
+                Kind::ArrowGlow | Kind::CircleGlow => &self.pipelines[&d.kind],
+                _ => continue,
+            };
+            pass.set_pipeline(pipeline);
+            Self::draw_cmd(pass, gpu, d);
+        }
+    }
+
     pub fn encode_mirror_queues<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, queues: Range<i32>) {
         let Some(gpu) = self.bind_objects(pass) else {
             return;

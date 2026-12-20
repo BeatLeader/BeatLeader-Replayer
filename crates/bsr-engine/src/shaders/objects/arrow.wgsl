@@ -48,9 +48,6 @@ fn vs_main(v: MeshIn, @builtin(instance_index) ii: u32) -> VsOut {
     o.world = wp.xyz;
     o.across = v.position.x;
     o.clip = frame.view_proj * wp;
-#ifdef ARROW_GHOST
-    o.clip.z = min(o.clip.z + 0.003 * o.clip.w, o.clip.w);
-#endif
     return o;
 }
 
@@ -74,7 +71,8 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
     let c = arrow_color(inst, i.across) + edge * vec4(1.0, 0.0, 0.0, 1.0);
     let vis = object_fog_vis(i.world, FOG_START, 1.0, 0.0, 0.0);
 #ifdef ARROW_GHOST
-    return vec4(mix(object_fog_color(i.clip.xy), c.rgb, vis), 0.65);
+    let alpha = select(0.65, min(inst.p[3].z * 1.25, 1.0), inst.p[3].z > 0.0);
+    return vec4(mix(object_fog_color(i.clip.xy), c.rgb, vis), alpha);
 #else
     // Blend One Zero, Zero Zero drawn without the blend unit: the alpha it stored, 0
     return vec4(mix(object_fog_color(i.clip.xy), c.rgb, vis), 0.0);

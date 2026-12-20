@@ -43,7 +43,7 @@ export function drawGrid(
   // The grid pane and lines are rendered depth-tested in WebGPU so notes pass through them.
   // Draw only the beat/snap label above the top-left corner on the 2D overlay.
   const x0 = lineX(0) - 0.3;
-  const y1 = LAYER_Y[2] + 0.25 + f.jumpY;
+  const y1 = LAYER_Y[2] + 0.3 + f.jumpY;
   const at = p.project(gridPoint(f, x0, y1 + 0.08, f.cutZ));
   if (at[2] > 0.01) {
     ctx.font = FONT;

@@ -37,7 +37,10 @@ impl Renderer {
             f.fog_tex = [1.0, 1.0, main.fog_tex[2], 0.0];
             f.misc[0] = 0.0;
             f.proj = [cam.proj.x_axis.x, cam.proj.y_axis.y, cam.near, cam.far];
-            f.soft = [0.0; 4];
+            f.soft = match self.side_views.fade_range[index] {
+                Some([near_d, far_d]) => [near_d, far_d, 0.0, 0.0],
+                None => [0.0; 4],
+            };
             // orthographic: every point's view direction is the camera's backward axis
             f.ortho = cam.backward().extend(1.0).to_array();
             queue.write_buffer(

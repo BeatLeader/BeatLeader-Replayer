@@ -266,7 +266,7 @@ impl Player {
         if self.hidden_groups.spawn_effect {
             objects.hide_group("beateffect");
         }
-        if self.hidden_groups.shockwaves {
+        if self.hidden_groups.shockwaves || self.editor.camera.is_some() {
             objects.hide_group("shockwave");
         }
         if self.preview.is_some() {

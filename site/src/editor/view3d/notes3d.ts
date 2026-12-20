@@ -231,7 +231,7 @@ export class NotesTool implements Tool3D {
     ) {
       return false;
     }
-    return local[1] >= LAYER_Y[0] - 0.275 && local[1] <= LAYER_Y[2] + 0.25;
+    return local[1] > LAYER_Y[0] - 0.33 && local[1] < LAYER_Y[2] + 0.33;
   }
 
   #drawnNote(n: Obj): number[] | null {

@@ -431,6 +431,43 @@ html.scrubbing * {
   text-align: right;
 }
 
+:where(#editorRoot) .ortho-resize-frame {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  aspect-ratio: 1.333;
+  pointer-events: none;
+  z-index: 6;
+  border-top: 1px solid rgba(255, 255, 255, 0.14);
+  border-left: 1px solid rgba(255, 255, 255, 0.14);
+  border-top-left-radius: 6px;
+  opacity: 0;
+  transition: opacity 150ms ease;
+}
+
+:where(#editorRoot) .ortho-resize-frame.visible {
+  opacity: 1;
+}
+
+:where(#editorRoot) .ortho-resize-handle {
+  position: absolute;
+  left: -5px;
+  top: -5px;
+  width: 14px;
+  height: 14px;
+  pointer-events: auto;
+  cursor: nwse-resize;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.65);
+  transition: background 120ms ease, transform 120ms ease;
+}
+
+:where(#editorRoot) .ortho-resize-handle:hover {
+  background: var(--accent);
+  transform: scale(1.15);
+}
+
 :where(#editorRoot) .transport .end {
   margin-left: auto;
   display: flex;

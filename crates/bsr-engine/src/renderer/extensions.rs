@@ -255,6 +255,7 @@ impl Renderer {
                 if !self.frame_groups.is_empty() {
                     pass.set_bind_group(0, &self.frame_groups[slot][VARIANT_OBJECTS], &[]);
                     self.objects.encode_ghost_note(pass);
+                    self.objects.encode_passed_notes(pass);
                 }
             }
             if let Some(x) = ext {

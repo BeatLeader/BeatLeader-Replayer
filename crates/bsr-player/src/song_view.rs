@@ -23,7 +23,7 @@ const SPECTROGRAM_HEIGHT: f32 = 0.6;
 /// Degrees the flat image turns up about its edge by the lanes (0: flat on the floor).
 const SPECTROGRAM_TILT: f32 = 0.0;
 /// In editor mode, lift the floor markings to meet the bottom of the 3D placement grid (LAYER_Y[0] - 0.3).
-const EDITOR_FLOOR_Y: f32 = 0.575;
+const EDITOR_FLOOR_Y: f32 = 0.55;
 /// Extra visible beats added to the lanes in editor mode (+1 past, +3 future).
 const EDITOR_EXTRA_PAST_BEATS: f32 = 1.0;
 const EDITOR_EXTRA_FUTURE_BEATS: f32 = 3.0;

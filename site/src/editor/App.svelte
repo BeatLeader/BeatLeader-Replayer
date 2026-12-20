@@ -113,7 +113,7 @@
     const { returnTime, downAt } = spaceHold;
     spaceHold = null;
     if (forceReturn || performance.now() - downAt >= SPACE_HOLD_MS) {
-      s.preview.pause();
+      s.pause(false);
       s.seek(returnTime);
     }
   }
@@ -141,7 +141,7 @@
       if (!e.repeat) {
         if (s.playing) {
           spaceHold = null;
-          s.preview.pause();
+          s.pause();
         } else if (!spaceHold) {
           spaceHold = { returnTime: s.time, downAt: performance.now() };
           s.preview.play();

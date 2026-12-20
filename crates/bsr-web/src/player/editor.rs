@@ -77,6 +77,11 @@ impl Player {
         self.core.set_editor_wireframe_walls(on)
     }
 
+    /// Render notes that have passed the cursor beat transparently.
+    pub fn set_editor_transparent_passed_notes(&mut self, on: bool) {
+        self.core.set_editor_transparent_passed_notes(on)
+    }
+
     pub fn editor_light_elements(&self) -> String {
         self.core.editor_light_elements()
     }

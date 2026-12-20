@@ -137,6 +137,7 @@ impl Player {
 
     /// [x, y, z, qx, qy, qz, qw, fov] (Unity space): the editor's camera replaces every other; empty gives it back.
     pub fn set_editor_camera(&mut self, pose: &[f32]) {
+        let was_on = self.editor.camera.is_some();
         self.editor.camera = match pose {
             [x, y, z, qx, qy, qz, qw, fov] => Some((
                 Vec3::new(*x, *y, *z),
@@ -145,6 +146,9 @@ impl Player {
             )),
             _ => None,
         };
+        if was_on != self.editor.camera.is_some() {
+            self.apply_hidden();
+        }
         self.apply_editor();
     }
 
@@ -185,6 +189,11 @@ impl Player {
         if let Some(session) = &mut self.session {
             session.game.set_editor_track(self.editor.track);
         }
+        if self.editor.track.is_none() {
+            self.renderer.side_views.near_override[0] = None;
+            self.renderer.side_views.far_override[0] = None;
+            self.renderer.side_views.fade_range[0] = None;
+        }
     }
 
     /// Show or hide the depth-tested 3D placement grid at the cut plane (0 = off, 1 = notes, 2 = walls).
@@ -200,11 +209,19 @@ impl Player {
         self.renderer.objects.set_wireframe_walls(&self.gpu.device, on);
     }
 
+    /// Render notes that have passed the cursor beat transparently.
+    pub fn set_editor_transparent_passed_notes(&mut self, on: bool) {
+        self.renderer.objects.transparent_passed_notes = on;
+    }
+
     /// Appends the depth-tested 3D placement grid (semi-transparent pane + grid lines) to the overlay.
     pub(crate) fn draw_editor_grid(&mut self, session: &crate::session::Session) {
         self.renderer.overlay.editor_tris.clear();
         self.renderer.overlay.editor_lines.clear();
         if self.editor.grid_mode == 0 {
+            self.renderer.side_views.near_override[0] = None;
+            self.renderer.side_views.far_override[0] = None;
+            self.renderer.side_views.fade_range[0] = None;
             return;
         }
         use bsr_engine::overlay::TriVertex;
@@ -237,12 +254,12 @@ impl Player {
         let y0 = if wall_mode {
             (WALL_BOTTOM_Y + jump_y).max(WALL_BOTTOM_Y)
         } else {
-            LAYER_Y[0] - 0.275 + jump_y
+            LAYER_Y[0] - 0.3 + jump_y
         };
         let y1 = if wall_mode {
             WALL_TOP_Y
         } else {
-            LAYER_Y[2] + 0.25 + jump_y
+            LAYER_Y[2] + 0.3 + jump_y
         };
 
         let p00 = pt(x0, y0);
@@ -351,8 +368,9 @@ impl Player {
                 quad(pt(x0, gy - ih), pt(x1, gy - ih), pt(x1, gy + ih), pt(x0, gy + ih), inner, normal);
             }
         } else {
-            for r in 0..2 {
-                let gy = (LAYER_Y[r] + LAYER_Y[r + 1]) * 0.5 + jump_y;
+            let row_h = (y1 - y0) / 3.0;
+            for r in 1..3 {
+                let gy = y0 + row_h * r as f32;
                 quad(pt(x0, gy - ih), pt(x1, gy - ih), pt(x1, gy + ih), pt(x0, gy + ih), inner, normal);
             }
         }
@@ -367,7 +385,7 @@ impl Player {
         } else {
             [-1.2, 1.2]
         };
-        let cursor_y = LAYER_Y[0] - 0.275 + jump_y + 0.015;
+        let cursor_y = LAYER_Y[0] - 0.3 + jump_y + 0.015;
         let half_w = 0.025;
         let fpt = |x: f32, dz: f32| (right * x + up * cursor_y + forward * (cut_z + dz)).to_array();
         quad(
@@ -378,6 +396,8 @@ impl Player {
             [0.25, 0.82, 1.0, 0.92],
             [0.0, 1.0, 0.0],
         );
+        let near_dist = (cut_z + 3.74).max(0.01);
+        self.renderer.side_views.near_override[0] = Some(near_dist);
         if grid.half_jump_duration > 0.0 {
             let njd_dz = if let Some(track) = self.editor.track {
                 let njd_beat = session
@@ -385,8 +405,16 @@ impl Player {
                     .level()
                     .timeline
                     .time_to_beat(session.frame.song_time + grid.half_jump_duration);
-                (njd_beat - grid.beat) * track.beat_length
+                let dz = (njd_beat - grid.beat) * track.beat_length;
+                // Clip and distance-fade the Back orthographic view (camera at z = -4.0) to notes between cursor beat and NJD when static lane is active.
+                let far_dist = (cut_z + dz + 4.25).max(near_dist + 0.5);
+                let fade_near = (cut_z + 4.0 + (dz * 0.15).max(0.5)).min(far_dist - 0.1);
+                self.renderer.side_views.far_override[0] = Some(far_dist);
+                self.renderer.side_views.fade_range[0] = Some([fade_near, far_dist]);
+                dz
             } else {
+                self.renderer.side_views.far_override[0] = None;
+                self.renderer.side_views.fade_range[0] = None;
                 grid.njs * grid.half_jump_duration
             };
             if njd_dz > 0.05 {
@@ -399,6 +427,9 @@ impl Player {
                     [0.0, 1.0, 0.0],
                 );
             }
+        } else {
+            self.renderer.side_views.far_override[0] = None;
+            self.renderer.side_views.fade_range[0] = None;
         }
     }
 
