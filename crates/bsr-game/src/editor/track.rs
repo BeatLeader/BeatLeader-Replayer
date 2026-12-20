@@ -28,6 +28,9 @@ pub(crate) fn track_objects(
         if b < from || b > to {
             continue;
         }
+        if n.cut_at.is_finite() && time > n.cut_at + 2e-4 {
+            continue;
+        }
         let mut s = NoteState::default();
         evaluate_track_note(level, i as u32, time, shift(b), &mut s);
         if let (true, Some(view)) = (level.mods.chroma, view) {

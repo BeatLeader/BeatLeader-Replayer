@@ -80,7 +80,9 @@ pub(crate) fn view_data(session: &mut Session, view: &ViewOptions, refresh: bool
 }
 
 pub(crate) fn set_game(session: &mut Session, level: bsr_game::Level, view: &ViewOptions) {
+    let track = session.game.editor_track();
     session.game = Game::new(level);
+    session.game.set_editor_track(track);
     view_data(session, view, true);
     session.game.set_view(*view);
     if let Some(colors) = session.provider_colors {

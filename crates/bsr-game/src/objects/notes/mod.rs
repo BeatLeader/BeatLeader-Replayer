@@ -450,8 +450,8 @@ pub(crate) fn evaluate_track_note(
     out.show_decals = true;
     out.hide_cube = sp.visual == VisualModifier::Ghost && visuals;
     out.arrow_alpha = 1.0;
-    out.result = NoteResult::None;
-    out.cut_at = f32::INFINITY;
+    out.result = n.result;
+    out.cut_at = n.cut_at;
     out.world =
         Mat4::from_scale_rotation_translation(Vec3::splat(out.scale), out.rotation, out.position);
     out.dissolve = 1.0;

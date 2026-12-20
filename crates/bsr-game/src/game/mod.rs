@@ -253,6 +253,10 @@ impl Game {
     }
 
     /// The map editor's track (None: the game's jumps).
+    pub fn editor_track(&self) -> Option<crate::editor::TrackLayout> {
+        self.track
+    }
+
     pub fn set_editor_track(&mut self, layout: Option<crate::editor::TrackLayout>) {
         if layout == self.track {
             return;
