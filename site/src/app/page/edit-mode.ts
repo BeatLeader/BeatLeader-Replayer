@@ -5,6 +5,7 @@ import {
   type Opening,
 } from "../../editor/source.ts";
 import { readMapFile } from "../library/custom-levels.ts";
+import type { LocalMap } from "../library/maps-folder.svelte.ts";
 import {
   loadOf,
   previewQuery,
@@ -13,7 +14,7 @@ import {
 } from "../load/query.ts";
 import { MIRROR_SONG } from "../load/requests.ts";
 import { fetchOk } from "../net/net.ts";
-import { backToMapPreview, mapViewOf } from "./map-view.ts";
+import { backToMapPreview, mapViewOf, stopLocalWatch } from "./map-view.ts";
 import {
   openPreview,
   pushHistory,
@@ -135,6 +136,9 @@ const host: EditorHost = {
   openSource: (opening: Opening) => editSource(opening, "replace"),
   ownMap: () => pushHistory(url(true, ""), true),
   videoId: youtubeVideoId,
+  get maps() {
+    return page.mapsFolder ?? null;
+  },
 };
 
 let heldBefore: boolean | undefined;
@@ -142,6 +146,8 @@ let heldBefore: boolean | undefined;
 function begin() {
   if (page.editing) return;
   page.editing = true;
+  // the editor's own saves would reload the map
+  stopLocalWatch();
   document.documentElement.classList.add("editMode");
   heldBefore = page.embeddedTransport.playing;
   page.embeddedTransport.playing = false;
@@ -201,6 +207,7 @@ async function shownOf(load: Load): Promise<ShownMap | null> {
     remote: null,
     song: null,
     cover: null,
+    local: mapViewOf(load)?.source.local ?? null,
   };
   if ("zip" in held)
     return { ...base, files: new Uint8Array(await held.zip.arrayBuffer()) };
@@ -367,6 +374,15 @@ export function editMap(
       },
       "push",
     );
+}
+
+export function editLocal(local: LocalMap) {
+  if (!mayReplace(local.dir)) return;
+  pushHistory(url(true, ""), false);
+  begin();
+  const next = openPreview({ local }, { updateUrl: false });
+  next.gesture = false;
+  void editLoad(next);
 }
 
 export async function editFiles(files: File[]) {

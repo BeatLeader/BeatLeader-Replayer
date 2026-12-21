@@ -271,7 +271,6 @@ function folderStub(show: () => void, cards: MapCard[] = []): MapsFolder {
     noteShown: false,
     cards,
     more: 0,
-    input: null,
   };
   const actions = {
     show,
@@ -284,6 +283,7 @@ function folderStub(show: () => void, cards: MapCard[] = []): MapsFolder {
     refresh: none,
     cover: none,
     open: none,
+    edit: none,
   };
   return { ...state, ...actions } as unknown as MapsFolder;
 }

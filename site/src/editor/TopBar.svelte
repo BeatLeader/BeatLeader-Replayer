@@ -88,6 +88,17 @@
         <Icon name="rotate-right" />
       </button>
     </span>
+    {#if s.autosave.available}
+      <button
+        class="settingButton autosave"
+        class:attention={s.autosave.attention}
+        aria-pressed={s.autosave.on}
+        onclick={() => s.autosave.click()}
+        title={s.autosave.title}
+      >
+        <Icon name={s.autosave.on ? "circle-check" : "circle"} /> Auto-save
+      </button>
+    {/if}
     <button
       class="settingButton primary"
       onclick={() => s.download()}

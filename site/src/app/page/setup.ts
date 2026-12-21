@@ -67,6 +67,7 @@ import {
 import { loadEnvironment, mapScene } from "./environment.ts";
 import {
   editFiles,
+  editLocal,
   editNewMap,
   editMap,
   editShown,
@@ -435,9 +436,11 @@ export function setUp(player: Player) {
     },
   });
   page.random = ui.random;
-  const mapsFolder = new MapsFolder(customLevels, (local) =>
-    openPreview({ local }, { gesture: true }),
-  );
+  const mapsFolder = new MapsFolder(customLevels, {
+    open: (local) => openPreview({ local }, { gesture: true }),
+    edit: editLocal,
+  });
+  page.mapsFolder = mapsFolder;
   const startPage = new LazyStartPage(
     document.getElementById("startPage")!,
     {

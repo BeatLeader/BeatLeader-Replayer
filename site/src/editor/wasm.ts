@@ -73,6 +73,12 @@ export const docs = {
     return json ? JSON.parse(json) : null;
   },
   mapFiles: (e: Editor): [string, Uint8Array][] => e.mapFiles(),
+  exportFiles: (
+    e: Editor,
+  ): { files: [string, Uint8Array][]; warnings: string[] } => {
+    const [files, warnings] = e.exportFiles();
+    return { files, warnings: JSON.parse(warnings) };
+  },
   previewFiles: (e: Editor): [string, Uint8Array][] => e.previewFiles(),
   mirrorFiles: (
     e: Editor,

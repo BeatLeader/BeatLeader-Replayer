@@ -205,6 +205,11 @@ html.scrubbing * {
   white-space: nowrap;
 }
 
+:where(#editorRoot) .topbar .autosave.attention {
+  color: var(--hint);
+  border-color: var(--hint);
+}
+
 :where(#editorRoot) .topbar .group {
   display: flex;
   align-items: center;
@@ -460,7 +465,9 @@ html.scrubbing * {
   border-radius: 4px;
   background: rgba(255, 255, 255, 0.28);
   border: 1px solid rgba(255, 255, 255, 0.65);
-  transition: background 120ms ease, transform 120ms ease;
+  transition:
+    background 120ms ease,
+    transform 120ms ease;
 }
 
 :where(#editorRoot) .ortho-resize-handle:hover {

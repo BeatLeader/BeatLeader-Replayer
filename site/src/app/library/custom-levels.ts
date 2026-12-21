@@ -18,6 +18,7 @@ const LOCAL_HASH_CACHE_STORE_NAME = "hashCache";
 const INFO_DAT_FILE_NAME = "info.dat";
 
 type Permission = "granted" | "denied" | "prompt";
+type Access = { mode: "read" | "readwrite" };
 
 export interface FileEntry {
   kind: "file";
@@ -29,12 +30,30 @@ export interface DirEntry {
   kind: "directory";
   name: string;
   entries(): AsyncIterable<[string, FileEntry | DirEntry]>;
-  queryPermission?(options: { mode: "read" }): Promise<Permission>;
-  requestPermission?(options: { mode: "read" }): Promise<Permission>;
+  queryPermission?(options: Access): Promise<Permission>;
+  requestPermission?(options: Access): Promise<Permission>;
   // some browsers' handles know where they are
   path?: string;
   fullPath?: string;
   _path?: string;
+}
+
+export interface WritableFile extends FileEntry {
+  createWritable(): Promise<{
+    write(data: BlobPart): Promise<void>;
+    close(): Promise<void>;
+  }>;
+}
+
+export interface WritableDir extends DirEntry {
+  getDirectoryHandle(
+    name: string,
+    options?: { create?: boolean },
+  ): Promise<WritableDir>;
+  getFileHandle(
+    name: string,
+    options?: { create?: boolean },
+  ): Promise<WritableFile>;
 }
 
 export type MapFiles = Record<string, FileEntry>;
@@ -60,7 +79,7 @@ declare global {
   interface Window {
     showDirectoryPicker?(options?: {
       id?: string;
-      mode?: "read";
+      mode?: "read" | "readwrite";
     }): Promise<DirEntry>;
   }
 }

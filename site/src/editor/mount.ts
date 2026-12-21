@@ -1,4 +1,8 @@
 import { mount, unmount } from "svelte";
+import type {
+  LocalMap,
+  MapsFolder,
+} from "../app/library/maps-folder.svelte.ts";
 import type { ShownCover } from "../app/page/editor-view.ts";
 import App from "./App.svelte";
 import { withRecording } from "./recording.ts";
@@ -22,6 +26,8 @@ export interface ShownMap {
     | null;
   // BeatSaver's cover: shown, never written into the map
   cover: ShownCover | null;
+  // a map from the viewer's folder
+  local: LocalMap | null;
   mode: string | null;
   difficulty: string | null;
   // s
@@ -40,6 +46,8 @@ export interface EditorHost {
   openSource(opening: Opening): void;
   ownMap(): void;
   videoId(text: string): string | null;
+  // the viewer's Beat Saber folder
+  readonly maps: MapsFolder | null;
 }
 
 export const ready = linkStylesheet;

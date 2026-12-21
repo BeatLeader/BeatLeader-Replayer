@@ -1,5 +1,10 @@
 import type { DiffInfo } from "./model.ts";
 
+export interface SavePoint {
+  states: Map<string, number>;
+  info: string;
+}
+
 // each difficulty keeps its own history, its states 0 at the start; the map's info is outside them
 export class SaveTracker {
   #states = new Map<string, number>();
@@ -17,9 +22,17 @@ export class SaveTracker {
   }
 
   save(diffs: DiffInfo[], state: number, info: string) {
+    this.reach(this.point(diffs, state, info));
+  }
+
+  point(diffs: DiffInfo[], state: number, info: string): SavePoint {
     this.note(diffs, state);
-    this.#saved = new Map(this.#states);
-    this.#info = info;
+    return { states: new Map(this.#states), info };
+  }
+
+  reach(point: SavePoint) {
+    this.#saved = point.states;
+    this.#info = point.info;
   }
 
   changed(info: string): boolean {

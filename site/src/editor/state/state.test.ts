@@ -136,3 +136,16 @@ test("unsaved changes: per difficulty history states and the map info", () => {
   t.open(at(0), 0, "other");
   assert.equal(t.changed("other"), false);
 });
+
+test("a save point: edits made while saving stay unsaved", () => {
+  const t = new SaveTracker();
+  const expert: DiffInfo[] = [{ ...diff("Standard", "Expert"), current: true }];
+  t.open(expert, 0, "info");
+  t.note(expert, 1);
+  const point = t.point(expert, 1, "info");
+  t.note(expert, 2);
+  t.reach(point);
+  assert.equal(t.changed("info"), true);
+  t.note(expert, 1);
+  assert.equal(t.changed("info"), false);
+});

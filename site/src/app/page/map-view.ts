@@ -131,7 +131,8 @@ export function startLocalWatch(load: Load) {
     !source ||
     !source.local ||
     !source.local.watch ||
-    !settings.get("mapHotReload")
+    !settings.get("mapHotReload") ||
+    page.editing
   )
     return mapViewWatchStatus();
   const watch = new LocalWatch(

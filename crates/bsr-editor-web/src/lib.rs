@@ -320,6 +320,13 @@ impl Editor {
         json(&self.project.export().1)
     }
 
+    /// The zip's files as [name, bytes] pairs, then its warnings (JSON).
+    #[wasm_bindgen(js_name = exportFiles)]
+    pub fn export_files(&mut self) -> js_sys::Array {
+        let (files, warnings) = self.project.export();
+        js_sys::Array::of2(&pairs(files), &JsValue::from_str(&json(&warnings)))
+    }
+
     pub fn file(&self, name: &str) -> Option<Vec<u8>> {
         self.project.file(name).map(<[u8]>::to_vec)
     }

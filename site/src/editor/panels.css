@@ -229,6 +229,11 @@
   display: none;
 }
 
+:where(#editorRoot) .start .my-maps .localItems {
+  max-height: 40vh;
+  overflow-y: auto;
+}
+
 :where(#editorRoot) .edit3d-overlay {
   position: absolute;
   z-index: 2;

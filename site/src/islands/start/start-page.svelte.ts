@@ -339,8 +339,9 @@ export class StartPage {
 
   #showList() {
     if (!this.visible) return;
-    if (this.local) this.#use().actions.mapsFolder?.show();
-    else if (this.tab !== "editor") this.#loadList(this.tab);
+    if (this.local || this.tab === "editor")
+      this.#use().actions.mapsFolder?.show();
+    else this.#loadList(this.tab);
   }
 
   async #loadList(name: ListName) {

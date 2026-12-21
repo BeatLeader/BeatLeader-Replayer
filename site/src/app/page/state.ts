@@ -28,7 +28,7 @@ import type { HitSounds } from "../audio/hit-sounds.ts";
 import type { Hud } from "../hud/hud.ts";
 import type { Loader } from "../load/loader.ts";
 import type { LocalWatch } from "../library/local-watch.ts";
-import type { LocalMap } from "../library/maps-folder.svelte.ts";
+import type { LocalMap, MapsFolder } from "../library/maps-folder.svelte.ts";
 import type { MapSettings } from "../settings/map-settings.ts";
 import { WheelSteps } from "../map-view/map-view.ts";
 import type { Player } from "../pkg/bsr_web.js";
@@ -250,6 +250,7 @@ class PageState {
   hitSounds!: HitSounds;
   playlist!: LazyPlaylist;
   customLevels!: CustomLevels;
+  mapsFolder!: MapsFolder;
   overlay!: Overlay;
   cinema!: Cinema;
   startPage!: LazyStartPage;

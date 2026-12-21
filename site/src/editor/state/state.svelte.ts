@@ -33,6 +33,7 @@ import {
   type Tool,
   type Want,
 } from "./model.ts";
+import { AutoSave } from "./autosave.svelte.ts";
 import { jpgOrPng } from "./cover.ts";
 import { allFiles, mapFiles, reloadFiles, saveZip } from "./files.ts";
 import { createMap, type CreationLog } from "./new-map.ts";
@@ -128,9 +129,11 @@ export class EditorState {
   readonly #parts: PartialMap;
   readonly timing: Timing;
   readonly song: Song;
+  readonly autosave: AutoSave;
 
   constructor(host: EditorHost) {
     this.#host = host;
+    this.autosave = new AutoSave(this, host.maps);
     const run = (label: string, task: () => Promise<void>) =>
       this.#run(label, task);
     this.#parts = new PartialMap(this, run);
@@ -335,6 +338,10 @@ export class EditorState {
 
   readonly videoId = (text: string) => this.#host.videoId(text);
 
+  get maps() {
+    return this.#host.maps;
+  }
+
   async newMap(request: NewMapRequest) {
     const opening = this.#nextOpening();
     const video = isVideoSong(request.song)
@@ -409,6 +416,7 @@ export class EditorState {
     this.editor?.free();
     this.editor = editor;
     this.#parts.adopt(shown);
+    this.autosave.opened(shown?.local ?? null);
     this.mapKey = shown ? shown.key : this.preview.api.folder;
     editor.setEnvironments(ENVIRONMENT_COLORS);
     // a map read in part misses its other difficulties' files
@@ -462,6 +470,7 @@ export class EditorState {
     this.editor = null;
     this.mapKey = null;
     this.#parts.clear();
+    this.autosave.opened(null);
     this.#host.ownMap();
     this.lists = emptyLists();
     this.song.clear();
@@ -492,6 +501,7 @@ export class EditorState {
     this.history = docs.history(editor);
     this.diffs = docs.difficulties(editor);
     this.#saved.note(this.diffs, this.history.state);
+    this.autosave.touch();
   }
 
   selectionMarks(): Float32Array {
@@ -529,6 +539,10 @@ export class EditorState {
     this.schedulePreview();
   }
 
+  get live(): boolean {
+    return this.#live !== null;
+  }
+
   liveStart() {
     this.#live = new Set();
     this.#liveEdited = false;
@@ -543,6 +557,7 @@ export class EditorState {
       editor.commit();
       this.history = docs.history(editor);
       this.#saved.note(this.diffs, this.history.state);
+      this.autosave.touch();
       return true;
     }
     editor.discard();
@@ -664,6 +679,19 @@ export class EditorState {
 
   #savedState(editor: Editor): string {
     return `${editor.info()}\n${this.coverRevision}`;
+  }
+
+  savePoint(): () => void {
+    const editor = this.editor;
+    if (!editor) return () => {};
+    const point = this.#saved.point(
+      this.diffs,
+      this.history.state,
+      this.#savedState(editor),
+    );
+    return () => {
+      if (this.editor === editor) this.#saved.reach(point);
+    };
   }
 
   // a map opened in part shows BeatSaver's copy of its cover until its zip is in
@@ -861,17 +889,23 @@ export class EditorState {
   };
 
   // the mirror holds no cover or other files: a map read in part saves once its zip is in
+  async whole(editor: Editor): Promise<boolean> {
+    if (!this.partial) return true;
+    let whole = false;
+    await this.#run(
+      "Saving once the rest of the map is in: downloading its zip",
+      async () => {
+        whole = await this.#parts.complete(editor);
+      },
+    );
+    return whole;
+  }
+
   async download() {
     const editor = this.editor;
     if (!editor) return;
     if (this.partial) {
-      let whole = false;
-      await this.#run(
-        "Saving once the rest of the map is in: downloading its zip",
-        async () => {
-          whole = await this.#parts.complete(editor);
-        },
-      );
+      const whole = await this.whole(editor);
       if (this.editor !== editor) return;
       if (!whole) {
         this.status = "The map's zip did not download: not saved.";

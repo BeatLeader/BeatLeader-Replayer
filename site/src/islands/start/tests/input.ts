@@ -85,6 +85,9 @@ test("the Editor tab: ← / → reach it and wrap; its field and files open the 
   assert.equal(localStorage.getItem("bsr.startTab"), "editor");
   assert.equal($("#startEdit").hidden, false);
   assert.equal($(".startList").hidden, true);
+  assert.deepEqual(main.calls.splice(0), [["mapsFolder.show"]]);
+  assert.equal($("#startEdit .startEditMaps").hidden, false);
+  assert.ok($("#startEdit .startEditMaps .localBar"));
   assert.equal(
     $("#startInput").getAttribute("placeholder"),
     "bsr code, map page or zip link to edit",
@@ -144,6 +147,7 @@ test("the Editor tab: ← / → reach it and wrap; its field and files open the 
   key($("#startTabReplays"), "ArrowLeft");
   await settle();
   assert.equal(dom.window.document.activeElement, $("#startTabEditor"));
+  assert.deepEqual(main.calls.splice(0), [["mapsFolder.show"]]);
   $("#startTabMaps").click();
   await settle();
   assert.equal($("#startEdit").hidden, true);

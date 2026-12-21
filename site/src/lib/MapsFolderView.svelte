@@ -4,14 +4,17 @@
   import type {
     MapCard,
     MapsFolder,
-  } from "../../app/library/maps-folder.svelte.ts";
+  } from "../app/library/maps-folder.svelte.ts";
 
   interface Props {
     folder: MapsFolder | null;
+    // the editor's list: a map opens in the editor
+    edit?: boolean;
   }
 
   // null on the server and until the island is in
-  let { folder }: Props = $props();
+  let { folder, edit = false }: Props = $props();
+  let input: HTMLInputElement | undefined = $state();
 
   const cardOf = new WeakMap<Element, MapCard>();
   const seen =
@@ -46,7 +49,12 @@
   function filesPicked(event: Event & { currentTarget: HTMLInputElement }) {
     const files = [...(event.currentTarget.files ?? [])];
     event.currentTarget.value = "";
-    folder?.pickedFiles(files);
+    folder?.pickedFiles(files, edit);
+  }
+
+  function choose() {
+    if (folder?.supported) folder.pick(edit);
+    else input?.click();
   }
 </script>
 
@@ -88,7 +96,7 @@
     type="button"
     class="startOpen localPick"
     title="Your Beat Saber folder, CustomLevels or CustomWIPLevels, or one map's folder"
-    onclick={() => folder?.pick()}
+    onclick={choose}
   >
     Choose folder
   </button>
@@ -103,18 +111,23 @@
     Allow reading it
   </button>
 </div>
-<p class="startHint localStatus" aria-live="polite">{folder?.status ?? ""}</p>
-<!-- prettier-ignore -->
-<p class="startHint localNote" hidden={!folder?.noteShown}>This browser cannot keep a folder open (only Chrome and Edge can): a chosen folder is read once, and a map does not reload when you save it. A map's zip can be dropped on the page too.</p>
+<p class="startHint localStatus" aria-live="polite">
+  {folder?.status ?? ""}{edit ? "" : (folder?.reload ?? "")}
+</p>
+{#if edit}
+  <!-- prettier-ignore -->
+  <p class="startHint localNote" hidden={!folder?.noteShown}>This browser cannot keep a folder open (only Chrome and Edge can): a chosen folder is read once, and maps save as zips only.</p>
+{:else}
+  <!-- prettier-ignore -->
+  <p class="startHint localNote" hidden={!folder?.noteShown}>This browser cannot keep a folder open (only Chrome and Edge can): a chosen folder is read once, and a map does not reload when you save it. A map's zip can be dropped on the page too.</p>
+{/if}
 <input
   type="file"
   class="localInput"
   webkitdirectory
   multiple
   hidden
-  {@attach (node) => {
-    if (folder) folder.input = node;
-  }}
+  bind:this={input}
   onchange={filesPicked}
 />
 <div class="startItems localItems" role="list">
@@ -129,7 +142,8 @@
         title={card.folder}
         onclick={(event) => {
           event.preventDefault();
-          folder.open(card);
+          if (edit) folder.edit(card);
+          else folder.open(card);
         }}
       >
         {#if card.cover}<img

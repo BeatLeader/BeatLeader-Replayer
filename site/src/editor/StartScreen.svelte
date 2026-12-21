@@ -1,5 +1,7 @@
 <script lang="ts">
+  import { onMount } from "svelte";
   import Icon from "#lib/Icon.svelte";
+  import MapsFolderView from "#lib/MapsFolderView.svelte";
   import NewMapForm from "#lib/NewMapForm.svelte";
   import { readPickedFiles } from "#lib/read-files.ts";
   import { VideoSong } from "./song/video.svelte.ts";
@@ -7,6 +9,8 @@
 
   let { state: s }: { state: EditorState } = $props();
   let text = $state("");
+
+  onMount(() => void s.maps?.show());
 
   function progress(c: NonNullable<EditorState["creating"]>): string {
     const v = c.video;
@@ -75,6 +79,12 @@
         </label>
       </div>
     </section>
+    {#if s.maps}
+      <h2>My maps</h2>
+      <section class="my-maps">
+        <MapsFolderView folder={s.maps} edit />
+      </section>
+    {/if}
     <h2>New map</h2>
     <section>
       <NewMapForm

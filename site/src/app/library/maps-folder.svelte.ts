@@ -1,4 +1,4 @@
-// The start page's "My maps": the viewer's CustomLevels / CustomWIPLevels, opened in the map preview.
+// "My maps" on the start page and the editor's: the viewer's CustomLevels / CustomWIPLevels; the editor saves into CustomWIPLevels.
 import {
   CUSTOM_LEVELS_DB_NAME,
   CUSTOM_LEVELS_DB_VERSION,
@@ -8,6 +8,7 @@ import {
   virtualTree,
   type DirEntry,
   type FileEntry,
+  type WritableDir,
 } from "./custom-levels.ts";
 import type { MapInfo } from "./maps-library.ts";
 
@@ -33,6 +34,11 @@ export interface LocalMap {
   folder: string;
   kind: string;
   watch: boolean;
+}
+
+export interface MapsActions {
+  open(local: LocalMap): void;
+  edit(local: LocalMap): void;
 }
 
 export interface LevelsFolder {
@@ -61,7 +67,7 @@ export interface MapCard {
   item: Item;
 }
 
-interface Need {
+export interface Need {
   need: "pick" | "grant" | "missing";
   name?: string;
 }
@@ -110,14 +116,15 @@ export class MapsFolder {
   kind = $state<Kind>(storageGet(KIND_KEY) === "wip" ? "wip" : "levels");
   filter = $state("");
   status = $state("");
+  // the preview's reload on save, after the status
+  reload = $state("");
   where = $state("");
   grantShown = $state(false);
   noteShown = $state(false);
   cards = $state.raw<MapCard[]>([]);
   more = $state(0);
-  input: HTMLInputElement | null = null;
   readonly #levels: LevelsFolder;
-  readonly #open: (local: LocalMap) => void;
+  readonly #actions: MapsActions;
   readonly #handles: {
     levels: DirEntry | null;
     wip: DirEntry | null;
@@ -130,9 +137,9 @@ export class MapsFolder {
   #library: Promise<Library> | null = null;
   #loading: Promise<void>;
 
-  constructor(levels: LevelsFolder, open: (local: LocalMap) => void) {
+  constructor(levels: LevelsFolder, actions: MapsActions) {
     this.#levels = levels;
-    this.#open = open;
+    this.#actions = actions;
     this.#loading = this.#loadHandles();
   }
 
@@ -241,39 +248,39 @@ export class MapsFolder {
     }
   }
 
-  async pick() {
-    if (!this.supported) {
-      this.input?.click();
-      return;
-    }
+  // without folder access the view's file input picks instead; the editor asks to write too
+  async pick(edit = false) {
+    if (!this.supported) return;
     let handle: DirEntry;
     try {
       handle = await window.showDirectoryPicker!({
         id: "bsr-maps",
-        mode: "read",
+        mode: edit ? "readwrite" : "read",
       });
     } catch (error) {
       if (!(error instanceof DOMException && error.name === "AbortError"))
         this.status = `The folder could not be opened: ${errorText(error)}`;
       return;
     }
-    await this.#picked(handle, false);
+    await this.#picked(handle, false, edit);
   }
 
-  pickedFiles(files: File[]) {
-    if (files.length) this.#picked(virtualTree(files), true);
+  pickedFiles(files: File[], edit = false) {
+    if (files.length) this.#picked(virtualTree(files), true, edit);
   }
 
-  async #picked(dir: DirEntry, virtual: boolean) {
+  async #picked(dir: DirEntry, virtual: boolean, edit: boolean) {
     const { classifyFolder } = await this.#libraryModule();
     const kind = classifyFolder(dir.name, await childNames(dir));
     if (kind === "map") {
-      this.#open({
+      const local = {
         dir,
         folder: dir.name,
         kind: "map",
         watch: this.supported && !virtual && !this.#virtual,
-      });
+      };
+      if (edit) this.#actions.edit(local);
+      else this.#actions.open(local);
       return;
     }
     let levels: DirEntry | null = null;
@@ -337,6 +344,7 @@ export class MapsFolder {
     const scan = ++this.#scan;
     const folder = await this.#folder(kind);
     this.#renderBar(folder);
+    this.reload = "";
     if (!("dir" in folder)) {
       this.#items[kind] = null;
       this.#setCards([]);
@@ -402,7 +410,8 @@ export class MapsFolder {
         : this.#virtual
           ? " · a one-time pick: no reload on save"
           : "";
-    this.status = `${all.length} ${kind}${all.length === 1 ? "" : "s"}${this.filter ? `, ${matched.length} matching` : ""}${reload}`;
+    this.status = `${all.length} ${kind}${all.length === 1 ? "" : "s"}${this.filter ? `, ${matched.length} matching` : ""}`;
+    this.reload = reload;
     this.#setCards(
       shown.map((item, i) => ({
         key: `${i} ${item.folder}`,
@@ -450,12 +459,51 @@ export class MapsFolder {
     } catch {}
   }
 
-  open(card: MapCard) {
-    this.#open({
+  #local(card: MapCard): LocalMap {
+    return {
       dir: card.item.dir,
       folder: card.item.folder,
       kind: this.kind,
       watch: this.supported && !this.#virtual,
-    });
+    };
+  }
+
+  open(card: MapCard) {
+    this.#actions.open(this.#local(card));
+  }
+
+  edit(card: MapCard) {
+    this.#actions.edit(this.#local(card));
+  }
+
+  // CustomWIPLevels, made when the game folder has none; asking needs a user gesture
+  async wipDir(request = false): Promise<{ dir: WritableDir } | Need> {
+    await this.#loading;
+    const h = this.#handles;
+    const base = (h.root || h.wip) as WritableDir | null;
+    if (this.#virtual || !this.supported || !base) return { need: "pick" };
+    const access = { mode: "readwrite" } as const;
+    let permission = "prompt";
+    try {
+      permission = (await base.queryPermission?.(access)) ?? "prompt";
+      if (permission !== "granted" && request)
+        permission = (await base.requestPermission?.(access)) ?? "prompt";
+    } catch {
+      return { need: "pick" };
+    }
+    if (permission !== "granted") return { need: "grant", name: base.name };
+    if (!h.root) return { dir: base };
+    try {
+      const data = (await child(base, "Beat Saber_Data")) as WritableDir | null;
+      if (!data) return { need: "missing", name: "Beat Saber_Data" };
+      const wip = (await child(data, "CustomWIPLevels")) as WritableDir | null;
+      return {
+        dir:
+          wip ??
+          (await data.getDirectoryHandle("CustomWIPLevels", { create: true })),
+      };
+    } catch {
+      return { need: "pick" };
+    }
   }
 }

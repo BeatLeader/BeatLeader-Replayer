@@ -3,7 +3,7 @@
   import { setIcons, type IconPaths } from "#lib/icons.ts";
   import NewMapForm from "#lib/NewMapForm.svelte";
   import MapCard from "./MapCard.svelte";
-  import MapsFolderView from "./MapsFolderView.svelte";
+  import MapsFolderView from "#lib/MapsFolderView.svelte";
   import ScoreCard from "./ScoreCard.svelte";
   import { TABS, type StartPage, type Tab } from "./start-page.svelte.ts";
 
@@ -204,6 +204,10 @@
         bind:this={folderInput}
         onchange={filesChosen}
       />
+    </div>
+    <div class="startEditMaps" hidden={page.mounted && !page.hasMapsFolder}>
+      <h2>My maps</h2>
+      <MapsFolderView folder={page.mapsFolder} edit />
     </div>
   </section>
   <section class="startList" aria-labelledby="startListTitle" hidden={editing}>
