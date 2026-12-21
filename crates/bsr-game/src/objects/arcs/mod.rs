@@ -207,6 +207,64 @@ pub fn drawn_curve(a: &ArcState, path: &ArcPath, samples: usize) -> Vec<Vec3> {
         .collect()
 }
 
+/// Builds an arc's Bezier path for the editor's 3D placement preview.
+#[allow(clippy::too_many_arguments)]
+pub fn preview_arc_path(
+    head_x: i32,
+    head_y: i32,
+    head_dir: i32,
+    head_mu: f32,
+    tail_x: i32,
+    tail_y: i32,
+    tail_dir: i32,
+    tail_mu: f32,
+    mid_mode: i32,
+    z_distance: f32,
+    jump_offset_y: f32,
+) -> ArcPath {
+    let def = crate::level::ArcDef {
+        beat: 0.0,
+        time: 0.0,
+        tail_beat: z_distance,
+        tail_time: z_distance.max(1e-4),
+        color: bsr_format::beatmap::ColorType::A,
+        head_line_index: head_x,
+        head_line_layer: head_y,
+        head_cut_direction: head_dir,
+        head_angle_offset: 0.0,
+        head_control_point_length_multiplier: head_mu,
+        tail_line_index: tail_x,
+        tail_line_layer: tail_y,
+        tail_cut_direction: tail_dir,
+        tail_angle_offset: 0.0,
+        tail_control_point_length_multiplier: tail_mu,
+        mid_anchor_mode: mid_mode,
+        rotation: 0,
+        tail_rotation: 0,
+        has_head_note: true,
+        has_tail_note: true,
+        head_before_jump_layer: 0,
+        tail_before_jump_layer: 0,
+        head_note: None,
+        tail_note: None,
+        fake: false,
+        spawn_time: 0.0,
+        jump_offset_y,
+        ne_head: None,
+        ne_tail: None,
+        head_gravity_base: 0.0,
+        tail_gravity_base: 0.0,
+        world_rotation: Quat::IDENTITY,
+        path: ArcPath::default(),
+        random: 0.5,
+        attract_from: 0.0,
+        head_result: None,
+        end_bound: z_distance.max(1e-4),
+        overrides: Default::default(),
+    };
+    build_arc_path(&def, 1.0, crate::level::mapping_extensions::Me::default())
+}
+
 /// The map editor's track: the head `shift` metres along the lane from the cut plane, no jump.
 pub(crate) fn evaluate_track_arc(
     level: &Level,

@@ -41,6 +41,32 @@ pub(crate) enum Ghost {
         height: f32,
         duration: f32,
     },
+    Arc {
+        color: ColorType,
+        b0: f32,
+        x0: i32,
+        y0: i32,
+        d0: i32,
+        mu0: f32,
+        b1: f32,
+        x1: i32,
+        y1: i32,
+        d1: i32,
+        mu1: f32,
+        mid_mode: i32,
+    },
+    Chain {
+        color: ColorType,
+        b0: f32,
+        x0: i32,
+        y0: i32,
+        d0: i32,
+        b1: f32,
+        x1: i32,
+        y1: i32,
+        sc: i32,
+        squish: f32,
+    },
 }
 
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -450,6 +476,46 @@ impl Player {
                     duration: duration.max(0.01),
                 })
             }
+            [kind, c, b0, x0, y0, d0, mu0, b1, x1, y1, d1, mu1, m]
+                if kind.round() as i32 == 4 =>
+            {
+                Some(Ghost::Arc {
+                    color: if c.round() as i32 == 1 {
+                        ColorType::B
+                    } else {
+                        ColorType::A
+                    },
+                    b0: *b0,
+                    x0: x0.round() as i32,
+                    y0: y0.round() as i32,
+                    d0: d0.round() as i32,
+                    mu0: *mu0,
+                    b1: *b1,
+                    x1: x1.round() as i32,
+                    y1: y1.round() as i32,
+                    d1: d1.round() as i32,
+                    mu1: *mu1,
+                    mid_mode: m.round() as i32,
+                })
+            }
+            [kind, c, b0, x0, y0, d0, b1, x1, y1, sc, squish] if kind.round() as i32 == 5 => {
+                Some(Ghost::Chain {
+                    color: if c.round() as i32 == 1 {
+                        ColorType::B
+                    } else {
+                        ColorType::A
+                    },
+                    b0: *b0,
+                    x0: x0.round() as i32,
+                    y0: y0.round() as i32,
+                    d0: d0.round() as i32,
+                    b1: *b1,
+                    x1: x1.round() as i32,
+                    y1: y1.round() as i32,
+                    sc: (sc.round() as i32).clamp(2, 64),
+                    squish: squish.clamp(0.1, 2.0),
+                })
+            }
             _ => None,
         };
     }
@@ -503,6 +569,106 @@ impl Player {
                     width: width * LINE,
                     height: (height * LINE).min(WALL_TOP_Y - bottom).max(0.05),
                     length: (duration * per_beat).max(0.05),
+                }
+            }
+            Ghost::Arc {
+                color,
+                b0,
+                x0,
+                y0,
+                d0,
+                mu0,
+                b1,
+                x1,
+                y1,
+                d1,
+                mu1,
+                mid_mode,
+            } => {
+                let per_beat = self.metres_per_beat(&grid);
+                let (cut_z, jump_y) = cut_plane(&grid);
+                let shift = (b0 - grid.beat) * per_beat;
+                let z_length = ((b1 - b0) * per_beat).max(0.05);
+                let z = cut_z - 0.25 + shift;
+                let position = grid.rotation * Vec3::new(0.0, 0.0, z);
+                let h = 4.0 * z_length + 4.0;
+                let state = bsr_game::ArcState {
+                    arc: u32::MAX,
+                    color,
+                    position,
+                    rotation: grid.rotation,
+                    time_since_head_jump: 0.75 * h,
+                    njs: 1.0,
+                    half_jump_duration: h,
+                    jump_distance: 2.0 * h,
+                    z_length,
+                    intensity: 0.85,
+                    attraction: 0.0,
+                    attraction_point: position + grid.rotation * Vec3::new(0.0, 0.0, 1000.0),
+                    random: 0.5,
+                    world: Mat4::from_rotation_translation(grid.rotation, position),
+                    dissolve: 1.0,
+                    ..Default::default()
+                };
+                let path = bsr_game::preview_arc_path(
+                    x0, y0, d0, mu0, x1, y1, d1, mu1, mid_mode, z_length, jump_y,
+                );
+                EditorGhost::Arc { state, path }
+            }
+            Ghost::Chain {
+                color,
+                b0,
+                x0,
+                y0,
+                d0,
+                b1,
+                x1,
+                y1,
+                sc,
+                squish,
+            } => {
+                let per_beat = self.metres_per_beat(&grid);
+                let (cut_z, jump_y) = cut_plane(&grid);
+                let lx = |x: i32| (x as f32 - 1.5) * LINE;
+                let ly = |y: i32| LAYER_Y[y.clamp(0, 2) as usize] + jump_y;
+                let head_v = glam::Vec2::new(lx(x0), ly(y0));
+                let tail_v = glam::Vec2::new(lx(x1), ly(y1));
+                let head_z = cut_z + (b0 - grid.beat) * per_beat;
+                let head_deg = cut_direction_angle(d0);
+                let head_pos = grid.rotation * Vec3::new(head_v.x, head_v.y, head_z);
+                let head = Mat4::from_scale_rotation_translation(
+                    Vec3::splat(1.02),
+                    grid.rotation * Quat::from_rotation_z(head_deg.to_radians()),
+                    head_pos,
+                );
+                let p = tail_v - head_v;
+                let f = (head_deg - 90.0).to_radians();
+                let k = 0.5 * p.length();
+                let p2 = glam::Vec2::new(k * f.cos(), k * f.sin());
+                let mut links = Vec::with_capacity((sc - 1).max(0) as usize);
+                for i in 1..sc {
+                    let t = i as f32 / (sc - 1).max(1) as f32;
+                    let u = t * squish;
+                    let inv = 1.0 - u;
+                    let pos = 2.0 * inv * u * p2 + u * u * p;
+                    let tan = 2.0 * inv * p2 + 2.0 * u * (p - p2);
+                    let angle = if tan.length_squared() > 1e-8 {
+                        tan.x.atan2(-tan.y)
+                    } else {
+                        head_deg.to_radians()
+                    };
+                    let z = cut_z + (b0 + (b1 - b0) * t - grid.beat) * per_beat;
+                    let wpos = grid.rotation * Vec3::new(head_v.x + pos.x, head_v.y + pos.y, z);
+                    links.push(Mat4::from_rotation_translation(
+                        grid.rotation * Quat::from_rotation_z(angle),
+                        wpos,
+                    ));
+                }
+                EditorGhost::Chain {
+                    color,
+                    head,
+                    dot: d0 == 8,
+                    links,
                 }
             }
         })

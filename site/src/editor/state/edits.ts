@@ -42,6 +42,7 @@ export function removeSelected(s: EditorState) {
     kindsOf(items),
   );
   s.selection = new Set();
+  s.flushPreview();
 }
 
 export function moveSelected(s: EditorState, db: number) {
@@ -151,6 +152,7 @@ export function paste(s: EditorState, at: number) {
     s.shared.clipboard.map((c) => c.kind),
   );
   s.selection = new Set(added);
+  s.flushPreview();
 }
 
 export function pasteIntoLane(s: EditorState, at: number) {
@@ -192,6 +194,7 @@ export function pasteIntoLane(s: EditorState, at: number) {
     parts.map((p) => p.kind),
   );
   s.selection = new Set(added);
+  s.flushPreview();
 }
 
 export function mirrorSelected(s: EditorState) {
@@ -207,6 +210,7 @@ export function mirrorSelected(s: EditorState) {
       }),
     kindsOf(items),
   );
+  s.flushPreview();
 }
 
 export function swapSelectedColors(s: EditorState) {
@@ -249,6 +253,7 @@ export function setDirection(s: EditorState, d: number, angleOffset = 0) {
       }),
     kindsOf(notes),
   );
+  s.flushPreview();
 }
 
 export const afterBeatZero = (b: number) => b > 1e-4;

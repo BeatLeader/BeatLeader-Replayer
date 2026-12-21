@@ -52,7 +52,6 @@ import {
   type GridFrame,
 } from "./note-grid.ts";
 import {
-  arcCurve,
   BLUE,
   drawLink,
   drawMoveLabel,
@@ -177,6 +176,9 @@ export class NotesTool implements Tool3D {
   #pendingWall: WallStart | null = null;
   #pendingBox: BoxStart | null = null;
   #altDirs = new Set<string>();
+  #lastNoteColor: 0 | 1 = 0;
+  #chainLinks = 5;
+  #chainSquish = 1;
   #hint = "";
   #ghostSent = "";
   #gridSent = "";
@@ -370,12 +372,62 @@ export class NotesTool implements Tool3D {
 
   wheel(e: WheelEvent, x: number, y: number): boolean {
     const ctrl = e.ctrlKey || e.metaKey;
+    if (!ctrl && e.shiftKey && !e.altKey) {
+      const hit = this.#pick(x, y);
+      if (hit?.kind === "arc" && hit.obj) {
+        const up = -this.#wheelSteps.steps(e, "arc-tail");
+        if (up) this.#arcCurve(hit.obj, "tmu", up);
+        return true;
+      }
+      if (hit?.kind === "chain" && hit.obj) {
+        const up = -this.#wheelSteps.steps(e, "chain-squish");
+        if (up) this.#chainParam(hit.obj, "s", up);
+        return true;
+      }
+      if (this.#s.tool === "chain" && (this.#drag?.type === "link" || this.#s.pendingHead)) {
+        const up = -this.#wheelSteps.steps(e, "chain-squish");
+        if (up) {
+          this.#chainSquish = clamp(
+            Math.round((this.#chainSquish + up * 0.1) * 10) / 10,
+            0.1,
+            2,
+          );
+          this.#s.status = `Chain squish: ${this.#chainSquish.toFixed(1)}`;
+        }
+        return true;
+      }
+      return false;
+    }
     if (ctrl || e.altKey) {
-      const wall = this.#pick(x, y);
-      if (wall?.kind === "wall" && wall.obj) {
+      const hit = this.#pick(x, y);
+      if (hit?.kind === "wall" && hit.obj) {
         const action = !ctrl ? "length" : e.shiftKey ? "bottom" : "height";
         const up = -this.#wheelSteps.steps(e, action);
-        if (up) this.#wallWheel(wall.obj, action, up);
+        if (up) this.#wallWheel(hit.obj, action, up);
+        return true;
+      }
+      if (!ctrl && e.altKey && !e.shiftKey && hit?.kind === "arc" && hit.obj) {
+        const up = -this.#wheelSteps.steps(e, "arc-head");
+        if (up) this.#arcCurve(hit.obj, "mu", up);
+        return true;
+      }
+      if (!ctrl && e.altKey && !e.shiftKey && hit?.kind === "chain" && hit.obj) {
+        const up = -this.#wheelSteps.steps(e, "chain-links");
+        if (up) this.#chainParam(hit.obj, "sc", up);
+        return true;
+      }
+      if (
+        !ctrl &&
+        e.altKey &&
+        !e.shiftKey &&
+        this.#s.tool === "chain" &&
+        (this.#drag?.type === "link" || this.#s.pendingHead)
+      ) {
+        const up = -this.#wheelSteps.steps(e, "chain-links");
+        if (up) {
+          this.#chainLinks = clamp(this.#chainLinks + up, 2, 32);
+          this.#s.status = `Chain links: ${this.#chainLinks}`;
+        }
         return true;
       }
     }
@@ -390,6 +442,36 @@ export class NotesTool implements Tool3D {
     const up = -this.#wheelSteps.steps(e, "turn");
     if (up) this.#turn(note, up);
     return true;
+  }
+
+  #arcCurve(arc: Obj, field: "mu" | "tmu", up: number) {
+    const s = this.#s;
+    const cur = arc[field] ?? 1;
+    const next = Math.max(0, Math.round((cur + up * 0.1) * 10) / 10);
+    if (next === cur) return;
+    const label = field === "mu" ? "Arc head curve" : "Arc tail curve";
+    s.update("arc", { ...arc, [field]: next }, label);
+    s.flushPreview();
+    s.status = `${label}: ${next.toFixed(1)}`;
+  }
+
+  #chainParam(chain: Obj, field: "sc" | "s", up: number) {
+    const s = this.#s;
+    if (field === "sc") {
+      const cur = Math.round(chain.sc ?? 5);
+      const next = clamp(cur + up, 2, 32);
+      if (next === cur) return;
+      s.update("chain", { ...chain, sc: next }, "Chain link count");
+      s.flushPreview();
+      s.status = `Chain links: ${next}`;
+    } else {
+      const cur = chain.s ?? 1;
+      const next = clamp(Math.round((cur + up * 0.1) * 10) / 10, 0.1, 2);
+      if (next === cur) return;
+      s.update("chain", { ...chain, s: next }, "Chain squish");
+      s.flushPreview();
+      s.status = `Chain squish: ${next.toFixed(1)}`;
+    }
   }
 
   #wallWheel(wall: Obj, action: WallWheel, up: number) {
@@ -498,7 +580,24 @@ export class NotesTool implements Tool3D {
     }
     const plain = !e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
     if (this.#linking() && plain) {
-      const head = s.pendingHead ?? this.#pick(x, y, NOTE_ROW)?.obj ?? null;
+      let head = s.pendingHead ?? this.#pick(x, y, NOTE_ROW)?.obj ?? null;
+      if (!head && s.tool === "chain") {
+        const cell = this.#gridCell(x, y, false);
+        const b = s.snapBeat(s.beat);
+        if (cell && placeable(s, b)) {
+          const c = this.#lastNoteColor;
+          const d = placedDirection(s, c, b, null);
+          head = {
+            id: -1,
+            b,
+            x: cell[0],
+            y: cell[1],
+            c,
+            d,
+            a: d === 8 ? s.angleOffset : 0,
+          } as Obj;
+        }
+      }
       if (head) {
         this.#drag = { type: "link", head, fresh: !s.pendingHead };
         return true;
@@ -733,6 +832,7 @@ export class NotesTool implements Tool3D {
       s.selection = next;
     }
     this.#hover = null;
+    s.flushPreview();
   }
 
   #moving(): Moving[] {
@@ -810,11 +910,24 @@ export class NotesTool implements Tool3D {
     const s = this.#s;
     const h = { c: head.c, b: head.b, x: head.x, y: head.y, d: head.d };
     if (s.tool === "chain") {
-      if (end.b <= head.b)
-        return "A chain ends after its head note: the wheel moves the cursor to a later beat.";
+      if (end.b < head.b - 1e-6)
+        return "A chain cannot end before its head note.";
+      if (
+        Math.abs(end.b - head.b) < 1e-6 &&
+        end.x === head.x &&
+        end.y === head.y
+      )
+        return "A chain's tail must be at another cell or a later beat.";
       return {
         kind: "chain",
-        fields: { ...h, tb: end.b, tx: end.x, ty: end.y, sc: 5, s: 1 },
+        fields: {
+          ...h,
+          tb: end.b,
+          tx: end.x,
+          ty: end.y,
+          sc: this.#chainLinks,
+          s: this.#chainSquish,
+        },
       };
     }
     if (Math.abs(end.b - head.b) < 1e-6)
@@ -844,7 +957,29 @@ export class NotesTool implements Tool3D {
       return;
     }
     const { kind, fields } = made;
-    s.add(kind, fields, kind === "arc" ? "Add arc" : "Add chain");
+    if (kind === "chain" && head.id < 0) {
+      s.edit(
+        "Add chain",
+        (ed) => {
+          ed.add(
+            "note",
+            JSON.stringify({
+              b: head.b,
+              x: head.x,
+              y: head.y,
+              c: head.c,
+              d: head.d,
+              a: head.a ?? 0,
+            }),
+          );
+          ed.add("chain", JSON.stringify(fields));
+        },
+        ["note", "chain"],
+      );
+    } else {
+      s.add(kind, fields, kind === "arc" ? "Add arc" : "Add chain");
+    }
+    s.flushPreview();
     s.pendingHead = null;
     s.status = kind === "arc" ? "Arc added." : "Chain added.";
   }
@@ -889,11 +1024,22 @@ export class NotesTool implements Tool3D {
   #linkUp(head: Obj, fresh: boolean, x: number, y: number) {
     const s = this.#s;
     const end = this.#endAt(x, y, head);
-    if (end) {
+    const sameSpot =
+      !end ||
+      (Math.abs(end.b - head.b) < 1e-6 &&
+        end.x === head.x &&
+        end.y === head.y);
+    if (fresh && head.id < 0 && sameSpot) {
+      s.pendingHead = head;
+      s.status =
+        "Chain: now click the tail (another cell or a later beat). Alt+scroll links, Shift+scroll squish.";
+      return;
+    }
+    if (end && !(fresh && sameSpot)) {
       this.#link(head, end);
       return;
     }
-    if (this.#pick(x, y, NOTE_ROW)?.obj?.id !== head.id) return;
+    if (head.id >= 0 && this.#pick(x, y, NOTE_ROW)?.obj?.id !== head.id) return;
     const what = s.tool === "arc" ? "Arc" : "Chain";
     if (fresh) {
       s.pendingHead = head;
@@ -1000,6 +1146,17 @@ export class NotesTool implements Tool3D {
     const head =
       d?.type === "link" ? d.head : this.#linking() ? s.pendingHead : null;
     if (head) this.#linkPreview(ctx, p, f, head);
+    // Draw a crisp blue outline on selected arcs so selection is always visible in 3D.
+    if (s.selection.size) {
+      ctx.strokeStyle = BLUE;
+      ctx.lineWidth = 3;
+      for (const o of scene.objects) {
+        if (o[0] !== ARC_ROW) continue;
+        const found = objectOf(s.lists, o);
+        if (found.obj && s.selection.has(selKey("arc", found.obj.id)))
+          outlineRow(ctx, p, o, [0, 0, 0]);
+      }
+    }
     if (
       this.#hover &&
       !d &&
@@ -1106,6 +1263,9 @@ export class NotesTool implements Tool3D {
   }
 
   #syncPlacement() {
+    const s = this.#s;
+    if (s.tool === "red") this.#lastNoteColor = 0;
+    else if (s.tool === "blue") this.#lastNoteColor = 1;
     const tool = this.#placing();
     if (tool !== "wall") this.#pendingWall = null;
     if (this.#drag?.type === "alt-move") {
@@ -1115,13 +1275,68 @@ export class NotesTool implements Tool3D {
     } else {
       this.#syncGrid("notes");
     }
-    const s = this.#s;
+    const linkGhost = this.#linkGhost();
+    if (linkGhost) {
+      this.#syncGhost(linkGhost);
+      return;
+    }
     const shown =
       !this.#pendingBox &&
       !this.v.ctrlHeld &&
       this.#drag?.type !== "alt-move" &&
       afterBeatZero(s.snapBeat(s.beat));
-    this.#syncGhost(shown ? this.#ghost(tool) : null);
+    const ghostTool =
+      tool ??
+      (this.#linking() && s.tool === "chain" && !s.pendingHead
+        ? this.#lastNoteColor === 0
+          ? "red"
+          : "blue"
+        : null);
+    this.#syncGhost(shown ? this.#ghost(ghostTool) : null);
+  }
+
+  #linkGhost(): PlacementGhost | null {
+    const s = this.#s;
+    if (this.#pendingBox || this.v.ctrlHeld || !this.#linking()) return null;
+    const head = this.#drag?.type === "link" ? this.#drag.head : s.pendingHead;
+    const ptr = this.v.pointer;
+    if (!head || !ptr) return null;
+    const end = this.#endAt(ptr[0], ptr[1], head);
+    if (!end) return null;
+    const made = this.#linked(head, end);
+    if (typeof made === "string") return null;
+    if (made.kind === "arc") {
+      const f = made.fields;
+      return {
+        kind: "arc",
+        c: f.c ?? 0,
+        b: f.b ?? 0,
+        x: f.x ?? 0,
+        y: f.y ?? 0,
+        d: f.d,
+        mu: f.mu ?? 1,
+        tb: f.tb ?? 0,
+        tx: f.tx ?? 0,
+        ty: f.ty ?? 0,
+        tc: f.tc,
+        tmu: f.tmu ?? 1,
+        m: f.m ?? 0,
+      };
+    }
+    const f = made.fields;
+    return {
+      kind: "chain",
+      c: f.c ?? 0,
+      b: f.b ?? 0,
+      x: f.x ?? 0,
+      y: f.y ?? 0,
+      d: f.d ?? 1,
+      tb: f.tb ?? 0,
+      tx: f.tx ?? 0,
+      ty: f.ty ?? 0,
+      sc: f.sc ?? this.#chainLinks,
+      s: f.s ?? this.#chainSquish,
+    };
   }
 
   #wallColumns(): [number, number] {
@@ -1188,11 +1403,19 @@ export class NotesTool implements Tool3D {
     if (!end) return;
     const made = this.#linked(head, end);
     const ok = typeof made !== "string";
-    let points: Vec3[] = [from, end.point];
-    if (ok && made.kind === "arc") {
-      const [a, b] = end.b < head.b ? [end.point, from] : [from, end.point];
-      points = arcCurve(f, a, b, made.fields.d, made.fields.tc);
+    // Valid arcs and chains render as actual 3D ghosts in the engine; keep only the tail label.
+    if (ok) {
+      drawLink(
+        ctx,
+        p,
+        [],
+        end.point,
+        `${end.note ? "note" : "cell"} · beat ${+end.b.toFixed(3)}`,
+        color,
+      );
+      return;
     }
+    const points: Vec3[] = [from, end.point];
     drawLink(
       ctx,
       p,

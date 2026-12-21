@@ -42,6 +42,8 @@ export const SHORTCUT_GROUPS: { title: string; items: [string, string][] }[] = [
       ["Alt + RMB Drag (note)", "Move on grid at its beat"],
       ["Ctrl + Wheel (wall)", "Wall height (+Shift: its bottom)"],
       ["Alt + Wheel (wall)", "Wall length"],
+      ["Alt / Shift + Wheel (arc)", "Arc head / tail curve"],
+      ["Alt / Shift + Wheel (chain)", "Chain links / squish"],
     ],
   },
   {

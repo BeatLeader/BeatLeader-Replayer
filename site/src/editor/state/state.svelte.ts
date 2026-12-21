@@ -729,7 +729,7 @@ export class EditorState {
     const { label, kinds } = docs.step(step);
     if (this.editor) this.bookmarks = docs.bookmarks(this.editor);
     this.refresh(kinds);
-    this.schedulePreview();
+    this.flushPreview();
     this.status = `${verb}: ${label}`;
   }
 

@@ -21,7 +21,7 @@ pub use level::{
     NoteDef, NoteResult, ObstacleDef, Options, VisualModifier,
 };
 pub use lights::{LightFrame, LightOptions, LightRig, LightShow, LightShowSetup, NodeRef, Trs};
-pub use objects::arcs::{build_arc_mesh, ArcMesh, ArcPath, ArcPoint, ArcState};
+pub use objects::arcs::{build_arc_mesh, preview_arc_path, ArcMesh, ArcPath, ArcPoint, ArcState};
 pub use objects::notes::{NotePhase, NoteState};
 pub use objects::obstacles::ObstacleState;
 pub use replay::view::ViewOptions;

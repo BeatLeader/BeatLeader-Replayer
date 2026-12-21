@@ -3,7 +3,7 @@ use super::update::{append_groups, note_draws};
 use super::*;
 use bsr_format::beatmap::ColorType;
 
-#[derive(Clone, Copy, Debug, PartialEq)]
+#[derive(Clone, Debug, PartialEq)]
 pub enum EditorGhost {
     Note {
         world: Mat4,
@@ -19,9 +19,19 @@ pub enum EditorGhost {
         height: f32,
         length: f32,
     },
+    Arc {
+        state: bsr_game::ArcState,
+        path: bsr_game::ArcPath,
+    },
+    Chain {
+        color: ColorType,
+        head: Mat4,
+        dot: bool,
+        links: Vec<Mat4>,
+    },
 }
 
-#[derive(Clone, Copy, Debug, Default, PartialEq)]
+#[derive(Clone, Debug, Default, PartialEq)]
 pub struct EditorObjects {
     pub ghost: Option<EditorGhost>,
     pub wireframe_walls: bool,
@@ -115,12 +125,12 @@ impl EditorPipelines {
 }
 
 pub(super) fn ghost_note(
-    ghost: EditorGhost,
+    ghost: &EditorGhost,
     colors: &ObjectColors,
     bomb_color: [f32; 3],
     note_scale: Option<Mat4>,
 ) -> Option<(GameplayType, usize, Instance)> {
-    let (world, gameplay, rgb, group) = match ghost {
+    let (world, gameplay, rgb, group) = match *ghost {
         EditorGhost::Note { world, color, dot } => {
             let c = colors.for_type(color as i32);
             (
@@ -131,7 +141,9 @@ pub(super) fn ghost_note(
             )
         }
         EditorGhost::Bomb { world } => (world, GameplayType::Bomb, bomb_color, 5),
-        EditorGhost::Wall { .. } => return None,
+        EditorGhost::Wall { .. } | EditorGhost::Arc { .. } | EditorGhost::Chain { .. } => {
+            return None;
+        }
     };
     let mut p = [[0.0; 4]; 9];
     p[0] = linear([rgb[0], rgb[1], rgb[2], 1.0]);
@@ -153,9 +165,40 @@ impl ObjectRenderer {
     pub(super) fn stage_ghost_note(&mut self, note_scale: Option<Mat4>) {
         self.ghost_draws.clear();
         let bomb_color = self.viewer.bomb_color.unwrap_or([BOMB_SIMPLE_COLOR; 3]);
+        if let Some(EditorGhost::Chain {
+            color,
+            head,
+            dot,
+            links,
+        }) = &self.editor.ghost
+        {
+            let c = self.colors.for_type(*color as i32);
+            let rgb = linear([c[0], c[1], c[2], 1.0]);
+            let mut groups: [Vec<Instance>; OUTLINE_GROUP] = Default::default();
+            let mut p_head = [[0.0; 4]; 9];
+            p_head[0] = rgb;
+            p_head[3] = [1.0, (FLAG_CUBE | FLAG_DECALS) as f32, 0.0, 0.0];
+            groups[2 + usize::from(*dot)].push(GHOST.apply(Instance {
+                model: note_scale.map_or(*head, |s| *head * s).to_cols_array_2d(),
+                p: p_head,
+            }));
+            for &link in links {
+                let mut p_link = [[0.0; 4]; 9];
+                p_link[0] = rgb;
+                p_link[3] = [1.0, (FLAG_CUBE | FLAG_DECALS | FLAG_LINK) as f32, 0.0, 0.0];
+                groups[4].push(GHOST.apply(Instance {
+                    model: note_scale.map_or(link, |s| link * s).to_cols_array_2d(),
+                    p: p_link,
+                }));
+            }
+            let ranges = append_groups(&mut self.instances, &groups);
+            note_draws(&mut self.ghost_draws, &ranges, self.post_process_enabled);
+            return;
+        }
         let Some((gameplay, group, inst)) = self
             .editor
             .ghost
+            .as_ref()
             .and_then(|ghost| ghost_note(ghost, &self.colors, bomb_color, note_scale))
         else {
             return;

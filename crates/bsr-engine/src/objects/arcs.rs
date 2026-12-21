@@ -4,7 +4,30 @@ impl ObjectRenderer {
     pub(super) fn stage_arcs(&mut self, frame: &FrameState, stats: &mut ObjectStats) -> bool {
         let colors = self.colors;
         let hidden_kinds = self.hidden_objects;
-        let arcs_changed = self.update_arc_points(frame);
+        let mut arcs_changed = self.update_arc_points(frame);
+        let base_len = self
+            .arc_offsets
+            .last()
+            .map_or(0, |&(o, c)| (o + c) as usize);
+        self.arc_scratch.truncate(base_len);
+        let ghost_arc = match &self.editor.ghost {
+            Some(EditorGhost::Arc { state, path }) => Some((state, path)),
+            _ => None,
+        };
+        let ghost_meta = if let Some((_, path)) = ghost_arc {
+            bsr_game::build_arc_mesh(path, &mut self.arc_mesh);
+            let offset = self.arc_scratch.len() as u32;
+            let count = self.arc_mesh.points.len() as u32;
+            self.arc_scratch.extend(self.arc_mesh.points.iter().map(|p| ArcPointGpu {
+                a: [p.position.x, p.position.y, p.path_t, p.z_normalized],
+                n: Vec4::from((p.normal, 0.0)).to_array(),
+                b: Vec4::from((p.binormal, 0.0)).to_array(),
+            }));
+            arcs_changed = true;
+            Some((offset, count, self.arc_mesh.length))
+        } else {
+            None
+        };
         let start = self.instances.len() as u32;
         let mut max_points = 0u32;
         for (k, a) in frame.arcs.iter().enumerate() {
@@ -67,6 +90,28 @@ impl ObjectRenderer {
                     [0.0; 4],
                 ],
             });
+        }
+        if let (Some((a, path)), Some((offset, count, length))) = (ghost_arc, ghost_meta) {
+            if count > 1 {
+                max_points = max_points.max(count);
+                let c = colors.for_type(a.color as i32);
+                let k_i = a.intensity;
+                let col = linear([c[0] * k_i, c[1] * k_i, c[2] * k_i, 1.0]);
+                self.instances.push(Instance {
+                    model: a.world.to_cols_array_2d(),
+                    p: [
+                        [0.0, 0.0, 1000.0, 0.0],
+                        [a.time_since_head_jump, a.njs, a.jump_distance, a.z_length],
+                        [0.0; 4],
+                        [0.0, 0.0, 0.0, length],
+                        [path.head_fade_length, path.tail_fade_length, a.random, 0.0],
+                        [col[0], col[1], col[2], c[3] * k_i],
+                        [offset as f32, count as f32, 0.0, 0.0],
+                        [0.0; 4],
+                        [0.0; 4],
+                    ],
+                });
+            }
         }
         let arc_range = start..self.instances.len() as u32;
         stats.arcs = arc_range.len();

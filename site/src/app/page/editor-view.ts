@@ -69,9 +69,37 @@ export type PlacementGhost =
       w: number;
       h: number;
       d: number;
+    }
+  | {
+      kind: "arc";
+      c: number;
+      b: number;
+      x: number;
+      y: number;
+      d: number;
+      mu: number;
+      tb: number;
+      tx: number;
+      ty: number;
+      tc: number;
+      tmu: number;
+      m: number;
+    }
+  | {
+      kind: "chain";
+      c: number;
+      b: number;
+      x: number;
+      y: number;
+      d: number;
+      tb: number;
+      tx: number;
+      ty: number;
+      sc: number;
+      s: number;
     };
 
-const GHOST_KINDS = ["red", "blue", "bomb", "wall"] as const;
+const GHOST_KINDS = ["red", "blue", "bomb", "wall", "arc", "chain"] as const;
 
 const GRID_MODES = ["off", "notes", "walls"] as const;
 export type GridMode = (typeof GRID_MODES)[number];
@@ -437,7 +465,37 @@ export function editorView(): EditorView {
             ? []
             : g.kind === "wall"
               ? [kind, g.b, g.x, g.y, g.w, g.h, g.d]
-              : [kind, g.x, g.y, g.direction, g.angle],
+              : g.kind === "arc"
+                ? [
+                    kind,
+                    g.c,
+                    g.b,
+                    g.x,
+                    g.y,
+                    g.d,
+                    g.mu,
+                    g.tb,
+                    g.tx,
+                    g.ty,
+                    g.tc,
+                    g.tmu,
+                    g.m,
+                  ]
+                : g.kind === "chain"
+                  ? [
+                      kind,
+                      g.c,
+                      g.b,
+                      g.x,
+                      g.y,
+                      g.d,
+                      g.tb,
+                      g.tx,
+                      g.ty,
+                      g.sc,
+                      g.s,
+                    ]
+                  : [kind, g.x, g.y, g.direction, g.angle],
         ),
       );
     },

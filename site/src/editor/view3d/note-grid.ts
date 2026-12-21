@@ -37,7 +37,7 @@ export const lineX = (x: number) => (x - 1.5) * LINE;
 export const WALL_FLOOR = 0.1;
 export const WALL_ROWS = 5;
 export const wallRowY = (row: number) => WALL_FLOOR + (row + 0.5) * LINE;
-const PICK_PX = 7;
+const PICK_PX = 14;
 
 export interface GridFrame {
   right: Vec3;
