@@ -179,8 +179,9 @@ export class NotesTool implements Tool3D {
   #lastNoteColor: 0 | 1 = 0;
   #chainLinks = 5;
   #chainSquish = 1;
-  #lastArcEditAt = 0;
-  #lastArcId: number | null = null;
+  #lastScrollEditAt = 0;
+  #lastScrollKind: "arc" | "chain" | null = null;
+  #lastScrollId: number | null = null;
   #hint = "";
   #ghostSent = "";
   #gridSent = "";
@@ -374,8 +375,10 @@ export class NotesTool implements Tool3D {
 
   wheel(e: WheelEvent, x: number, y: number): boolean {
     const ctrl = e.ctrlKey || e.metaKey;
-    const arcGrace =
-      this.#lastArcId !== null && performance.now() - this.#lastArcEditAt < 450;
+    const scrollGrace =
+      this.#lastScrollKind !== null &&
+      this.#lastScrollId !== null &&
+      performance.now() - this.#lastScrollEditAt < 700;
     if (!ctrl && e.shiftKey && !e.altKey) {
       const hit = this.#pick(x, y);
       if (hit?.kind === "arc" && hit.obj) {
@@ -388,11 +391,16 @@ export class NotesTool implements Tool3D {
         if (up) this.#chainParam(hit.obj, "s", up);
         return true;
       }
-      if (arcGrace) {
-        const recent = this.#s.find("arc", this.#lastArcId!);
+      if (scrollGrace) {
+        const recent = this.#s.find(this.#lastScrollKind!, this.#lastScrollId!);
         if (recent) {
-          const up = -this.#wheelSteps.steps(e, "arc-tail");
-          if (up) this.#arcCurve(recent, "tmu", up);
+          if (this.#lastScrollKind === "arc") {
+            const up = -this.#wheelSteps.steps(e, "arc-tail");
+            if (up) this.#arcCurve(recent, "tmu", up);
+          } else {
+            const up = -this.#wheelSteps.steps(e, "chain-squish");
+            if (up) this.#chainParam(recent, "s", up);
+          }
           return true;
         }
       }
@@ -428,11 +436,16 @@ export class NotesTool implements Tool3D {
         if (up) this.#chainParam(hit.obj, "sc", up);
         return true;
       }
-      if (!ctrl && e.altKey && !e.shiftKey && arcGrace) {
-        const recent = this.#s.find("arc", this.#lastArcId!);
+      if (!ctrl && e.altKey && !e.shiftKey && scrollGrace) {
+        const recent = this.#s.find(this.#lastScrollKind!, this.#lastScrollId!);
         if (recent) {
-          const up = -this.#wheelSteps.steps(e, "arc-head");
-          if (up) this.#arcCurve(recent, "mu", up);
+          if (this.#lastScrollKind === "arc") {
+            const up = -this.#wheelSteps.steps(e, "arc-head");
+            if (up) this.#arcCurve(recent, "mu", up);
+          } else {
+            const up = -this.#wheelSteps.steps(e, "chain-links");
+            if (up) this.#chainParam(recent, "sc", up);
+          }
         }
         return true;
       }
@@ -465,8 +478,9 @@ export class NotesTool implements Tool3D {
   }
 
   #arcCurve(arc: Obj, field: "mu" | "tmu", up: number) {
-    this.#lastArcEditAt = performance.now();
-    this.#lastArcId = arc.id;
+    this.#lastScrollEditAt = performance.now();
+    this.#lastScrollKind = "arc";
+    this.#lastScrollId = arc.id;
     const s = this.#s;
     const cur = arc[field] ?? 1;
     const next = Math.max(0, Math.round((cur + up * 0.1) * 10) / 10);
@@ -478,6 +492,9 @@ export class NotesTool implements Tool3D {
   }
 
   #chainParam(chain: Obj, field: "sc" | "s", up: number) {
+    this.#lastScrollEditAt = performance.now();
+    this.#lastScrollKind = "chain";
+    this.#lastScrollId = chain.id;
     const s = this.#s;
     if (field === "sc") {
       const cur = Math.round(chain.sc ?? 5);
@@ -1117,11 +1134,13 @@ export class NotesTool implements Tool3D {
     this.#altDirs.delete(e.key.toLowerCase());
     if (e.key === "Alt") {
       this.#altDirs.clear();
-      this.#lastArcEditAt = 0;
-      this.#lastArcId = null;
+      this.#lastScrollEditAt = 0;
+      this.#lastScrollKind = null;
+      this.#lastScrollId = null;
     } else if (e.key === "Shift") {
-      this.#lastArcEditAt = 0;
-      this.#lastArcId = null;
+      this.#lastScrollEditAt = 0;
+      this.#lastScrollKind = null;
+      this.#lastScrollId = null;
     }
   }
 
