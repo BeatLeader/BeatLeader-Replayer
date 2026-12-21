@@ -103,6 +103,10 @@ export interface EmbedActions {
   playerSettings?(id: string, values: Values): Promise<void> | void;
   goLive(): void;
   stop(): void;
+  // a compilation's clip by index, `time` seconds into it
+  clip?(index: number, time?: number): Promise<void> | void;
+  // the first command from the parent window
+  controlled?(): void;
 }
 
 type Message = Record<string, unknown> & { type: string };
@@ -395,6 +399,8 @@ export class EmbedControl {
   readonly host: Host;
   queue: Promise<unknown>;
   readonly onMessage: (event: MessageEvent) => void;
+  // whether the parent window has sent a command: the page then never shows its own start page
+  controlled = false;
 
   constructor(actions: EmbedActions, host: Host = window as unknown as Host) {
     this.actions = actions;
@@ -419,6 +425,10 @@ export class EmbedControl {
         return;
       const command = message.type.slice(8);
       if (!commands.has(command) || !this.accepts(event)) return;
+      if (!this.controlled && event.source !== (this.host as unknown)) {
+        this.controlled = true;
+        this.actions.controlled?.();
+      }
       this.queue = this.queue.then(async () => {
         try {
           if (message.version !== EMBED_VERSION)

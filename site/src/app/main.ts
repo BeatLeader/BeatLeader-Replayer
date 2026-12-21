@@ -42,6 +42,8 @@ if (["1", "true"].includes(params.get("hideUI")!))
   document.documentElement.classList.add("embed-hide-ui");
 page.view = new PageView();
 
+const FRAME_START_PAGE_DELAY_MS = 3000;
+
 function openFirst(configPath: string | null, configError: string | null) {
   const startTime = timeParam || 0;
   const playlistId = parsePlaylistId(params.get("playlist") || "");
@@ -116,7 +118,15 @@ function openFirst(configPath: string | null, configError: string | null) {
         () => mark("envLoaded"),
         (e) => fail(String(e)),
       );
-    else if (!playlistId && !page.overlay.enabled) page.startPage.show();
+    else if (!playlistId && !page.overlay.enabled) {
+      // In a frame the parent usually sends its source right away: the start page only if it never does.
+      if (window.parent === window) page.startPage.show();
+      else
+        setTimeout(() => {
+          if (!page.embedControl?.controlled && !page.load && !page.liveView)
+            page.startPage.show();
+        }, FRAME_START_PAGE_DELAY_MS);
+    }
   }
 }
 

@@ -36,7 +36,7 @@ Examples below are relative to the viewer root. `/fixtures/ta-captured.tarf` is 
 | `context` | BeatLeader score context for a `playerID` lookup; default `general`. | `?id=3f2a1&playerID=76561198000000000&context=general` |
 | `playlist` | BeatLeader playlist numeric ID or GUID. Can also accompany a score/link. | `?playlist=96124` |
 
-Player IDs in examples do not identify an active stream. When several sources are supplied, a configuration file wins. Otherwise precedence is TARF, TA/CompCube, BeatLeader live, score, replay link, map+BSOR, player score lookup, preview, then playlist. A playlist may accompany a selected score or link.
+With any of these sources, `config` or the compositor in the URL, the page never shows its start page: only the loading text until the source plays. Player IDs in examples do not identify an active stream. When several sources are supplied, a configuration file wins. Otherwise precedence is a compilation, TARF, TA/CompCube, BeatLeader live, score, replay link, map+BSOR, player score lookup, preview, then playlist. A playlist may accompany a selected score or link.
 
 ## Playback and appearance
 
@@ -46,6 +46,7 @@ Player IDs in examples do not identify an active stream. When several sources ar
 | `speed` | Initial playback speed as a percentage, 0–200. Without it, uses the recording's speed/modifiers. | `?scoreId=35645648&speed=150` |
 | `autoplay` | In an iframe, `true`/`false` overrides autoplay unless configuration explicitly sets it. Browser audio permission still applies. | `?id=3f2a1&autoplay=true` |
 | `loop` | In an iframe, `true`/`false` overrides replay looping unless configuration explicitly sets it. | `?id=3f2a1&loop=true` |
+| `random` | `1`/`0` turns the random replay after a replay's end on or off. Without it there is none inside a frame or for `tarfPath`, TA live, `bkmc`, `config` and compositor links. | `?scoreId=35645648&random=0` |
 | `stream` | `1`: unattended browser source; autoplay/loop defaults, hidden controls/cursor, no automatic side views. | `?id=3f2a1&stream=1` |
 | `hideUI` | `1` or `true` hides page controls independently of autoplay/loop. | `?tarfPath=/fixtures/ta-captured.tarf&hideUI=true` |
 | `hud` | `0` hides the game HUD; `1` shows it. | `?scoreId=35645648&hud=0` |

@@ -287,7 +287,7 @@ export function showStartPage() {
   bsr.error = undefined;
   hideError();
   pageMeta();
-  page.startPage.show();
+  if (!page.embedControl?.controlled) page.startPage.show();
 }
 
 export function openFiles(files: File[]) {

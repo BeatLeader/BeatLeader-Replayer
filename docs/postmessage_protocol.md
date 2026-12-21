@@ -6,6 +6,8 @@ ReplayX can be embedded on any site. A framed viewer accepts commands from its p
 
 In a frame on another site the browser gives the viewer partitioned storage: the visitor's own ReplayX preferences and uploaded sabers stay with replayer.beatleader.com, and anything changed inside the frame is kept for that embedding site only. Give the iframe `allow="autoplay; fullscreen"` for sound without a click and the fullscreen button.
 
+A framed viewer leaves the choice of what plays to its parent: it shows no start page while it waits for a source (if no command arrives within three seconds it shows the start page after all), never once the parent has sent a command (a `replayx:ping` counts), and never after `replayx:stop` or `source: null`. It also starts no random replay when a replay ends, unless the iframe URL has `random=1`.
+
 Wait for `replayx:ready`, then send:
 
 ```js

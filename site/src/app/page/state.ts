@@ -60,10 +60,37 @@ export const vivifyOff = params.get("vivify") === "0";
 export const gameSettings = gameView;
 
 export const view = viewOf(params);
+
+// `?random=0|1` decides whether a random replay follows the end of this one. Without it there is none inside another
+// page's frame or for what integrations open (TARF, TA live, compilations, configurations): they choose what plays next.
+function randomReplayPage(): Record<string, boolean> {
+  const random = params.get("random");
+  if (random === "1" || random === "0")
+    return { autoplayRandomScore: random === "1" };
+  const link = params.get("link") || params.get("replayUrl") || "";
+  const integration =
+    [
+      "tarfPath",
+      "tarfpath",
+      "taLive",
+      "liveSource",
+      "livesource",
+      "bkmc",
+      "config",
+      "compositor",
+      "multiview",
+    ].some((name) => params.has(name)) ||
+    /\.(tarf|bkmc)(?:[?#]|$)/i.test(link);
+  return window.parent !== window || integration
+    ? { autoplayRandomScore: false }
+    : {};
+}
+
 export const settings = new Settings({
   ...(gameSettings ? GAME_SETTINGS : {}),
   ...viewPage(view),
   ...integrationPage(params),
+  ...randomReplayPage(),
 });
 
 export interface MapView {
