@@ -35,6 +35,7 @@ import type { Player } from "../pkg/bsr_web.js";
 import { integrationPage, viewOf, viewPage } from "../load/query.ts";
 import { GAME_SETTINGS, Settings } from "../settings/settings.ts";
 import type { Showcase } from "../embed/showcase.ts";
+import type { Sequence } from "../compilation/sequence.ts";
 import type { Song } from "../audio/song.ts";
 import type { SongSpectrum } from "../map-view/spectrum.ts";
 import type { ViewerSettings } from "../settings/viewer.ts";
@@ -290,6 +291,9 @@ class PageState {
   mapLeaderboard!: MapLeaderboard;
   mapEdit!: MapEdit;
   showcase!: Showcase;
+  compilation!: Sequence;
+  // a compilation downloading and its recordings being read, before its first clip loads
+  compilationLoading = false;
   embedControl: EmbedControl | null = null;
   vivify: Vivify | null = null;
   previewPassThrough = false;

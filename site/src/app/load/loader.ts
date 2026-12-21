@@ -337,6 +337,16 @@ export class Loader {
     return tarfLoad.loadTarfUrl(this, url, mapUrl);
   }
 
+  // A compilation's clip, read when the compilation was opened.
+  async loadTarfClip(tarf: Tarf): Promise<void> {
+    try {
+      this.hooks.status("Clip");
+      await tarfLoad.loadTarf(this, null, null, null, tarf);
+    } catch (e) {
+      this.fail(`Clip: ${(e as Error).message || e}`);
+    }
+  }
+
   loadLive(
     summary: LiveSummary | null | undefined,
     map: { song?: { mapFolderUrl?: string | null } | null } | null = null,
