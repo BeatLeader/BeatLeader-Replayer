@@ -19,6 +19,8 @@ Embedded maps may be stored, deflated or packed JSON. Complete records from inte
 
 Explicit viewer colors override recorded colors. With **Apply player's settings**, the recorded HitScoreVisualizer profile applies unless a shared URL or BeatLeader profile config takes priority.
 
+A recording that starts partway through a play (a clip) may say where the score stood at its first frame with the header extension `bsor.custom-data/replayx:start-state`; see [moment compilations](bkmc.md#clip-recordings).
+
 Structured note identities match by time, lane, color and cut direction; scoring types come from the map because source enums differ between game versions. Original BSOR IDs, custom-data extensions and quaternion controller offsets are retained.
 
 The decoder keeps TA score/combo/energy events and mid-play modifiers in metadata. The Rust game derives scoring from cuts and does not apply those modifier events. Euler/shared controller offsets are not translated.
