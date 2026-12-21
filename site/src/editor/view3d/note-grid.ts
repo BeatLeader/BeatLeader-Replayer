@@ -112,17 +112,38 @@ export function objectOf(
 ): { kind: Kind; obj: Obj | null } {
   const kind = MARK_KINDS[o[0]];
   const [, b, x, y, a, tb] = o;
-  const obj =
-    lists[kind].find(
-      (n) =>
-        near(n.b, b) &&
-        n.x === x &&
-        n.y === y &&
-        (kind === "bomb" ||
-          (kind === "wall" ? n.w === a : (n.c ?? -1) === a)) &&
-        (kind !== "arc" || near(n.tb, tb)),
-    ) ?? null;
-  return { kind, obj };
+  const matches = lists[kind].filter(
+    (n) =>
+      near(n.b, b) &&
+      n.x === x &&
+      n.y === y &&
+      (kind === "bomb" ||
+        (kind === "wall" ? n.w === a : (n.c ?? -1) === a)) &&
+      (kind !== "arc" || near(n.tb, tb)),
+  );
+  if (matches.length <= 1 || kind !== "arc") {
+    return { kind, obj: matches[0] ?? null };
+  }
+  const pts = curvePoints(o);
+  const tail = pts[pts.length - 1];
+  if (!tail) return { kind, obj: matches[0] };
+  const w = rowWorld(o);
+  const dx = tail[0] - w[12];
+  const dy = tail[1] - w[13];
+  const dz = tail[2] - w[14];
+  const lx = dx * w[0] + dy * w[1] + dz * w[2];
+  const ly = dx * w[4] + dy * w[5] + dz * w[6];
+  let best = matches[0];
+  let bestD = Infinity;
+  for (const n of matches) {
+    const ty = LAYER_Y[Math.max(0, Math.min(2, Math.round(n.ty)))];
+    const dist = Math.hypot(lx - lineX(n.tx), ly - ty);
+    if (dist < bestD) {
+      bestD = dist;
+      best = n;
+    }
+  }
+  return { kind, obj: best };
 }
 
 export function noteRow(objects: number[][], n: Obj): number[] | null {

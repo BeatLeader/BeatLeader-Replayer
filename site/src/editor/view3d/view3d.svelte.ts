@@ -98,6 +98,7 @@ export class View3D {
   orthoBackOn = $state(false);
   shiftHeld = $state(false);
   ctrlHeld = $state(false);
+  altShiftHeld = $state(false);
   readonly camera = new EditCamera();
   readonly gizmo = new Gizmo();
   readonly notes: NotesTool;
@@ -407,6 +408,7 @@ export class View3D {
   }) {
     this.shiftHeld = e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
     this.ctrlHeld = (e.ctrlKey || e.metaKey) && !e.altKey;
+    this.altShiftHeld = e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey;
   }
 
   #down = (e: PointerEvent) => {
@@ -566,6 +568,7 @@ export class View3D {
   #blur = () => {
     this.shiftHeld = false;
     this.ctrlHeld = false;
+    this.altShiftHeld = false;
     this.#cancel();
   };
 

@@ -53,7 +53,7 @@ export const SHORTCUT_GROUPS: { title: string; items: [string, string][] }[] = [
       ["M / Shift+M", "Mirror / swap colors"],
       ["Del / Backspace", "Delete selection"],
       ["Ctrl+A / Esc", "Clear selection / cancel"],
-      ["Ctrl+C / Ctrl+V", "Copy / paste"],
+      ["Ctrl+C / Ctrl+V", "Copy / paste (outside: beat list)"],
       ["Ctrl+Z / Ctrl+Y", "Undo / redo"],
       ["Ctrl+S", "Download map"],
       ["F1–F5", "Editor modes"],
