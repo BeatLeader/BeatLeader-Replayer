@@ -1,3 +1,4 @@
+import { logicalKey } from "../key-layout.ts";
 import type { Tool3D, View3D } from "./view3d.svelte.ts";
 import type { EnvObject } from "../../app/page/editor-view.ts";
 import { objectName } from "../labels.ts";
@@ -630,7 +631,7 @@ export class EnvTool implements Tool3D {
   }
 
   key(e: KeyboardEvent): boolean {
-    const key = e.key.toLowerCase();
+    const key = logicalKey(e);
     const ctrl = e.ctrlKey || e.metaKey;
     if (ctrl && key === "d") {
       this.duplicate();

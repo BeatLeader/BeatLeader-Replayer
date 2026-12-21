@@ -103,6 +103,7 @@ export class EditorState {
   duration = $state(0);
   playing = $state(false);
   snapAfterPlay = $state(readStored(SNAP_AFTER_PLAY) !== "0");
+  relativeStep = $state(readStored("bsrEditor.relativeStep") === "1");
   rate = $state(1);
   #selection: Set<string> = $state.raw(new Set());
   lightLane: LightLane | null = $state.raw(null);
@@ -152,7 +153,7 @@ export class EditorState {
       if (
         Array.isArray(savedSlots) &&
         savedSlots.length === 2 &&
-        savedSlots.every((n) => Number.isInteger(n) && n >= 1 && n <= 64)
+        savedSlots.every((n) => Number.isInteger(n) && n >= 1)
       ) {
         this.snapSlots = [savedSlots[0], savedSlots[1]];
       }
@@ -264,9 +265,28 @@ export class EditorState {
     return Math.round(beat * snap) / snap;
   }
 
+  get cursorBeat(): number {
+    return this.relativeStep
+      ? Math.round(this.beat * 1e6) / 1e6
+      : this.snapBeat(this.beat);
+  }
+
+  setRelativeStep(on: boolean) {
+    this.relativeStep = on;
+    writeStored("bsrEditor.relativeStep", on ? "1" : "0");
+  }
+
+  stepBeat(dir: number) {
+    const step = 1 / this.snap;
+    const next = this.relativeStep
+      ? this.beat + dir * step
+      : this.snapBeat(this.beat + dir * step);
+    this.seekBeat(Math.max(0, next));
+  }
+
   setSnapSlot(slot: 0 | 1, value: number) {
     if (!Number.isFinite(value)) return;
-    const clamped = Math.max(1, Math.min(64, Math.round(value)));
+    const clamped = Math.max(1, Math.round(value));
     if (this.snapSlots[slot] === clamped) return;
     this.snapSlots[slot] = clamped;
     try {
@@ -296,9 +316,17 @@ export class EditorState {
     }
     let n = this.snap;
     if (delta > 0) {
-      for (let i = 0; i < delta && n * 2 <= 64; i++) n *= 2;
+      for (let i = 0; i < delta; i++) {
+        if (n >= 64) {
+          n = 64;
+          break;
+        }
+        if (n * 2 <= 64) n *= 2;
+      }
     } else if (delta < 0) {
-      for (let i = 0; i < -delta && n % 2 === 0 && n / 2 >= 1; i++) n /= 2;
+      for (let i = 0; i < -delta && n > 1; i++) {
+        n = Math.max(1, Math.min(64, Math.round(n / 2)));
+      }
     }
     this.snap = n;
   }
@@ -680,11 +708,11 @@ export class EditorState {
     edits.copySelected(this);
   }
 
-  paste(at = this.snapBeat(this.beat)) {
+  paste(at = this.cursorBeat) {
     edits.paste(this, at);
   }
 
-  pasteIntoLane(at = this.snapBeat(this.beat)) {
+  pasteIntoLane(at = this.cursorBeat) {
     edits.pasteIntoLane(this, at);
   }
 
@@ -737,7 +765,7 @@ export class EditorState {
     if (!this.editor) return;
     this.bookmarkDialog = {
       index: null,
-      b: +this.snapBeat(this.beat).toFixed(4),
+      b: +this.cursorBeat.toFixed(4),
       n: "",
       color: DEFAULT_BOOKMARK_HEX,
     };
@@ -981,8 +1009,14 @@ export class EditorState {
   }
 
   setRate(rate: number) {
-    this.rate = rate;
-    this.preview.rate(rate);
+    if (!Number.isFinite(rate)) return;
+    const clamped = Math.max(0.05, Math.min(4, Math.round(rate * 1000) / 1000));
+    this.rate = clamped;
+    this.preview.rate(clamped);
+  }
+
+  stepRate(delta: number) {
+    this.setRate(Math.round((this.rate + delta) * 100) / 100);
   }
 
   setPreviewNotes(choice: PreviewNotes) {

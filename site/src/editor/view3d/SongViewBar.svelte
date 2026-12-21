@@ -31,19 +31,22 @@
 
 <span class="sep"></span>
 {#each PARTS as [part, label, title] (part)}
+  {@const isWave = part === "spectrogram" && s.songView === "waveform"}
   <button
     class="settingButton"
     class:on={t[part]}
     onclick={() => t.toggle(part)}
-    {title}
+    title={isWave
+      ? "The waveform of the timeline's source (the mix or the chosen stem) left of the lanes"
+      : title}
   >
-    {label}
+    {isWave ? "Waveform" : label}
   </button>
 {/each}
 <button
   class="settingButton"
   class:on={t.relief}
-  disabled={!t.spectrogram}
+  disabled={!t.spectrogram || s.songView === "waveform"}
   onclick={() => t.toggle("relief")}
   title="The spectrogram as a 3D landscape, loudness as height (off: a flat 2D image)"
 >

@@ -134,17 +134,19 @@ pub(crate) fn evaluate_arc(
     let mut effect = 1.0;
     if !a.has_head_note {
         effect = ((song_time - a.time) / ramp).clamp(0.0, 1.0);
-    } else if let Some((t, true)) = a.head_result {
-        if song_time >= t {
-            let e = song_time - t;
-            effect = if e < FADE_OUT_DURATION {
-                let x = e / FADE_OUT_DURATION;
-                1.0 - x * (2.0 - x)
-            } else if e < FADE_OUT_DURATION + STAY_OFF_DURATION {
-                0.0
-            } else {
-                ((e - FADE_OUT_DURATION - STAY_OFF_DURATION) / ramp).min(1.0)
-            };
+    } else if !level.view.options.no_arc_miss_fade {
+        if let Some((t, true)) = a.head_result {
+            if song_time >= t {
+                let e = song_time - t;
+                effect = if e < FADE_OUT_DURATION {
+                    let x = e / FADE_OUT_DURATION;
+                    1.0 - x * (2.0 - x)
+                } else if e < FADE_OUT_DURATION + STAY_OFF_DURATION {
+                    0.0
+                } else {
+                    ((e - FADE_OUT_DURATION - STAY_OFF_DURATION) / ramp).min(1.0)
+                };
+            }
         }
     }
     out.intensity = core * effect;

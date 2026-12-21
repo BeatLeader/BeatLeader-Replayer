@@ -105,6 +105,7 @@ const GRID_MODES = ["off", "notes", "walls"] as const;
 export type GridMode = (typeof GRID_MODES)[number];
 
 export const ORTHO_BACK_SCALE = 0.25;
+const QUICK_PREVIEW_FOV = 60;
 
 export type EnvNodeRef = [instance: number, node: number];
 export type EnvObject = [id: string, instance: number, node: number];
@@ -154,6 +155,7 @@ export interface EditorView {
   grid(mode: GridMode, minCol?: number, maxCol?: number, zOffset?: number): void;
   wireframeWalls(on: boolean): void;
   transparentPassedNotes(on: boolean): void;
+  dotAngleTick(on: boolean): void;
   // in Chroma's order
   envObjects(): EnvObject[];
   envMatch(id: string, method: string): number[] | null;
@@ -198,6 +200,7 @@ export interface SongViewSwitches {
   channels: boolean;
   relief: boolean;
   divisions: number;
+  waveform?: boolean;
 }
 
 export interface SongViewSource {
@@ -329,6 +332,10 @@ export function editorView(): EditorView {
     folder,
     begin() {
       ticking ??= setInterval(tick, 50);
+      if (page.cameras) {
+        page.cameras.fovOverride = QUICK_PREVIEW_FOV;
+        page.cameras.update(0);
+      }
       notesBefore = noteChoice();
       return notesBefore;
     },
@@ -379,10 +386,15 @@ export function editorView(): EditorView {
       player.set_editor_grid(0, 0, 3, 0);
       player.set_editor_wireframe_walls(false);
       player.set_editor_transparent_passed_notes(false);
+      player.set_editor_dot_angle_tick(true);
       player.set_side_view_scale(0, ORTHO_BACK_SCALE);
       player.set_editor_song_view(new Float32Array(0));
       player.editor_env_release();
       page.song?.muteOwn(false);
+      if (page.cameras) {
+        page.cameras.fovOverride = null;
+        page.cameras.update(0);
+      }
       if (noteChoice() !== notesBefore) setPreviewNotes(notesBefore);
     },
     play() {
@@ -437,6 +449,7 @@ export function editorView(): EditorView {
     },
     camera(pose) {
       page.player.set_editor_camera(pose ?? new Float32Array(0));
+      if (!pose) page.cameras?.update(0);
     },
     cameraState: () => Array.from(page.player.camera_state()).slice(0, 8),
     viewport() {
@@ -513,6 +526,9 @@ export function editorView(): EditorView {
     transparentPassedNotes(on) {
       page.player.set_editor_transparent_passed_notes(on);
     },
+    dotAngleTick(on) {
+      page.player.set_editor_dot_angle_tick(on);
+    },
     envObjects: () => JSON.parse(page.player.editor_env_objects()),
     envEntries: () => JSON.parse(page.player.editor_env_entries()),
     envMatch: (id, method) =>
@@ -541,6 +557,7 @@ export function editorView(): EditorView {
                 +view.channels,
                 +view.relief,
                 view.divisions,
+                +(view.waveform ?? false),
               ]
             : [],
         ),

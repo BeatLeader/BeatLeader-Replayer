@@ -4,6 +4,7 @@ import {
   DIRECTION_KEYS,
   diagonalOf,
 } from "../direction-keys.ts";
+import { logicalKey } from "../key-layout.ts";
 import {
   afterBeatZero,
   maxWallY,
@@ -32,6 +33,8 @@ import {
 } from "./math.ts";
 import {
   ARC_ROW,
+  BOMB_ROW,
+  CHAIN_ROW,
   curvePoints,
   directionOf,
   gridFrame,
@@ -48,6 +51,7 @@ import {
   placedDirection,
   rowOrigin,
   WALL_FLOOR,
+  WALL_ROW,
   WALL_ROWS,
   type GridFrame,
 } from "./note-grid.ts";
@@ -303,7 +307,26 @@ export class NotesTool implements Tool3D {
     const p = this.v.projector;
     const scene = this.v.scene;
     if (!p || !scene) return null;
-    const best = pickRow(p, scene.objects, x, y, only);
+    const preferOpaque =
+      this.v.preferOpaqueNotes && this.v.transparentPassedNotes;
+    const preferNonWalls =
+      only === undefined && this.v.preferNonWalls && this.#s.tool !== "wall";
+    const curBeat = this.#s.beat;
+    const priority =
+      preferOpaque || preferNonWalls
+        ? (o: number[]) => {
+            if (preferNonWalls && o[0] === WALL_ROW) return 2;
+            if (
+              preferOpaque &&
+              (o[0] === NOTE_ROW || o[0] === BOMB_ROW || o[0] === CHAIN_ROW) &&
+              o[1] < curBeat - 1e-3
+            ) {
+              return 1;
+            }
+            return 0;
+          }
+        : undefined;
+    const best = pickRow(p, scene.objects, x, y, only, priority);
     if (!best) return null;
     return { ...best, ...objectOf(this.#s.lists, scene.objects[best.index]) };
   }
@@ -312,7 +335,7 @@ export class NotesTool implements Tool3D {
     const hit = this.#pick(x, y, NOTE_ROW);
     if (hit?.obj) return hit.obj;
     const s = this.#s;
-    const cursor = s.snapBeat(s.beat);
+    const cursor = s.cursorBeat;
     const cell = this.#gridCell(x, y, false);
     if (!cell) return null;
     return (
@@ -359,7 +382,15 @@ export class NotesTool implements Tool3D {
     };
   }
 
-  middleClick(x: number, y: number): boolean {
+  middleClick(e: PointerEvent, x: number, y: number): boolean {
+    if (e.shiftKey) {
+      const hit = this.#pick(x, y);
+      if (hit?.obj) {
+        this.#deleteHit(hit);
+        return true;
+      }
+      return false;
+    }
     const hit = this.#pick(x, y, NOTE_ROW);
     if (hit?.obj && (hit.obj.c === 0 || hit.obj.c === 1)) {
       this.#s.update(
@@ -469,7 +500,7 @@ export class NotesTool implements Tool3D {
     if (!note) return false;
     if (e.shiftKey) {
       const up = -this.#wheelSteps.steps(e, "angle");
-      if (up) this.#nudgeAngle(note, up);
+      if (up) this.#nudgeAngle(note, up * 5);
       return true;
     }
     const up = -this.#wheelSteps.steps(e, "turn");
@@ -571,30 +602,46 @@ export class NotesTool implements Tool3D {
     const at = hover?.obj
       ? `${hover.kind} at beat ${+hover.obj.b.toFixed(3)}`
       : "";
-    const what = s.tool === "arc" ? "arc" : "chain";
+    const isChain = s.tool === "chain";
     if (this.#pendingBox)
-      return "Box select: click the end cell; wheel moves the cursor to the end beat. Esc cancels.";
+      return "Box select: click the end cell (Shift adds); wheel moves the cursor. Esc cancels.";
     if (this.v.ctrlHeld && this.#hoverCell)
-      return "Box select: click a grid cell to set the start";
+      return "Box select: click a grid cell to start (Shift adds)";
     if (this.#deleting())
       return at ? `Click to delete ${at}` : "Click an object to delete it";
     if (this.#linking() && s.pendingHead)
-      return `Click the ${what}'s tail: a note, or a grid cell at the cursor (the wheel moves it). Esc cancels.`;
+      return isChain
+        ? "Click the chain's tail (note or grid cell; wheel moves cursor). Alt+wheel: links, Shift+wheel: squish. Esc cancels."
+        : "Click the arc's tail (note or grid cell; wheel moves cursor). Esc cancels.";
     if (this.#linking() && hover?.kind === "note")
-      return `Drag from this note to the ${what}'s tail (a note, or a grid cell); the wheel moves the cursor while dragging. A click makes it the head.`;
-    if (this.#selecting() && at)
-      return `${at}: click selects (Shift adds), drag moves it across cells${hover!.kind === "note" ? ", Alt+drag brings it to the cursor" : ""}, Del deletes`;
+      return isChain
+        ? "Drag to the chain's tail or click to set head (Alt/Shift+wheel: links/squish)"
+        : "Drag from this note to the arc's tail, or click to set the head";
+    if (this.#selecting() && at) {
+      const kind = hover!.kind;
+      if (kind === "note")
+        return `${at}: click selects (Shift adds), drag moves, Alt+LMB/RMB drags to cursor/in-place, Alt+wheel rotates (+Shift 5°), MMB swaps color, Shift+MMB deletes`;
+      if (kind === "wall")
+        return `${at}: click selects (Shift adds), drag moves, Ctrl+wheel height (+Shift bottom), Alt+wheel length, Shift+MMB deletes`;
+      if (kind === "arc")
+        return `${at}: click selects (Shift adds), Alt+wheel head curve, Shift+wheel tail curve, Shift+MMB deletes`;
+      if (kind === "chain")
+        return `${at}: click selects (Shift adds), Alt+wheel links, Shift+wheel squish, Shift+MMB deletes`;
+      return `${at}: click selects (Shift adds), drag moves, Shift+MMB deletes`;
+    }
     const tool = this.#placing();
     if (this.#hoverCell && tool)
       return tool === "wall"
         ? this.#pendingWall
-          ? "Wall: click its end cell; the wheel moves the cursor to the end beat. Esc cancels."
-          : "Click a grid cell to set the wall's start"
+          ? "Wall: click its end cell; wheel moves the cursor. Esc cancels."
+          : "Click a grid cell to start a wall"
         : tool === "bomb"
           ? "Click places a bomb"
-          : "Click places a note; drag while placing sets the cut direction";
+          : "Click places a note; drag sets cut direction";
     if (this.#linking())
-      return `Drag from a note to make ${what === "arc" ? "an arc" : "a chain"}.`;
+      return isChain
+        ? "Click or drag from a note or empty grid cell to make a chain"
+        : "Click or drag from a note to make an arc";
     return "";
   }
 
@@ -622,7 +669,7 @@ export class NotesTool implements Tool3D {
       let head = s.pendingHead ?? this.#pick(x, y, NOTE_ROW)?.obj ?? null;
       if (!head && s.tool === "chain") {
         const cell = this.#gridCell(x, y, false);
-        const b = s.snapBeat(s.beat);
+        const b = s.cursorBeat;
         if (cell && placeable(s, b)) {
           const c = this.#lastNoteColor;
           const d = placedDirection(s, c, b, null);
@@ -739,7 +786,7 @@ export class NotesTool implements Tool3D {
     const walls = this.#wallGridActive();
     const c = this.#cellAt(x, y, undefined, walls);
     if (!c || !this.#inGrid(c.cell, c.local, walls)) return false;
-    const b = s.snapBeat(s.beat);
+    const b = s.cursorBeat;
     const [cx, cy] = c.cell;
     this.#pendingWall = null;
     if (!this.#pendingBox) {
@@ -774,7 +821,7 @@ export class NotesTool implements Tool3D {
       plane = this.#notePoint(note);
       if (plane) zOffset = dot(plane, f.forward) - f.cutZ;
     }
-    const targetBeat = inPlace ? note.b : s.snapBeat(s.beat);
+    const targetBeat = inPlace ? note.b : s.cursorBeat;
     const c = inPlace
       ? this.#cellAt(x, y, plane ?? undefined, false)
       : this.#cellAt(x, y, undefined, false);
@@ -801,7 +848,7 @@ export class NotesTool implements Tool3D {
     const s = this.#s;
     const c = this.#cellAt(x, y);
     if (!c || !this.#inGrid(c.cell, c.local)) return false;
-    const b = s.snapBeat(s.beat);
+    const b = s.cursorBeat;
     if (!placeable(s, b)) return true;
     const [cx, cy] = c.cell;
     if (tool !== "wall") {
@@ -894,7 +941,7 @@ export class NotesTool implements Tool3D {
       if (c)
         this.#applyAltMove(
           d,
-          d.fixedBeat ?? s.snapBeat(s.beat),
+          d.fixedBeat ?? s.cursorBeat,
           clamp(c.cell[0], 0, 3),
           clamp(c.cell[1], 0, 2),
         );
@@ -935,7 +982,7 @@ export class NotesTool implements Tool3D {
     const cell = this.#gridCell(x, y);
     if (!cell) return null;
     return {
-      b: s.snapBeat(s.beat),
+      b: s.cursorBeat,
       x: cell[0],
       y: cell[1],
       d: s.direction,
@@ -1025,7 +1072,7 @@ export class NotesTool implements Tool3D {
 
   #place(d: PlaceDrag) {
     const s = this.#s;
-    const at = { b: s.snapBeat(s.beat), x: d.x, y: d.y };
+    const at = { b: s.cursorBeat, x: d.x, y: d.y };
     if (d.tool === "bomb") {
       s.placeOnCell("bomb", at);
       return;
@@ -1107,7 +1154,7 @@ export class NotesTool implements Tool3D {
       }
     }
     if (!e.altKey || e.ctrlKey || e.metaKey) return false;
-    const key = e.key.toLowerCase();
+    const key = logicalKey(e);
     if (key !== "f" && !CARDINAL_KEYS.has(key)) return false;
     const ptr = this.v.pointer;
     const note = ptr ? this.#noteAt(ptr[0], ptr[1]) : null;
@@ -1131,7 +1178,7 @@ export class NotesTool implements Tool3D {
   }
 
   keyUp(e: KeyboardEvent) {
-    this.#altDirs.delete(e.key.toLowerCase());
+    this.#altDirs.delete(logicalKey(e));
     if (e.key === "Alt") {
       this.#altDirs.clear();
       this.#lastScrollEditAt = 0;
@@ -1224,7 +1271,7 @@ export class NotesTool implements Tool3D {
         p,
         f,
         {
-          b: s.snapBeat(s.beat),
+          b: s.cursorBeat,
           x: this.#hoverCell[0],
           y: this.#hoverCell[1],
           walls: this.#wallGridActive(),
@@ -1244,7 +1291,7 @@ export class NotesTool implements Tool3D {
     const g = this.v.scene?.grid;
     if (!g) return;
     const s = this.#s;
-    const endB = s.snapBeat(s.beat);
+    const endB = s.cursorBeat;
     const [endX, endY] = this.#hoverCell ?? [start.x, start.y];
     const b0 = Math.min(start.b, endB);
     const b1 = Math.max(start.b, endB);
@@ -1334,7 +1381,7 @@ export class NotesTool implements Tool3D {
       !this.v.ctrlHeld &&
       !this.v.altShiftHeld &&
       this.#drag?.type !== "alt-move" &&
-      afterBeatZero(s.snapBeat(s.beat));
+      afterBeatZero(s.cursorBeat);
     const ghostTool =
       tool ??
       (this.#linking() && s.tool === "chain" && !s.pendingHead
@@ -1408,7 +1455,7 @@ export class NotesTool implements Tool3D {
 
   #ghost(tool: PlaceTool | null): PlacementGhost | null {
     const s = this.#s;
-    const b = s.snapBeat(s.beat);
+    const b = s.cursorBeat;
     const place = this.#drag?.type === "place" ? this.#drag : null;
     const cell: Cell | null = place
       ? [place.x, place.y]

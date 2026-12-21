@@ -41,6 +41,7 @@ interface CameraHost {
 export class Camera {
   readonly view: CameraView;
   readonly #host: CameraHost;
+  fovOverride: number | null = null;
 
   constructor(host: CameraHost, notify: Notify, reactive: Reactive = asIs) {
     this.#host = host;
@@ -171,7 +172,7 @@ export class Camera {
         pose[2],
         pose[3],
         pose[4],
-        pose[5],
+        this.fovOverride ?? pose[5],
       );
   }
 

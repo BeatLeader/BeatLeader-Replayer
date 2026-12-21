@@ -1,5 +1,6 @@
 {
 	"play": "<path fill=\"currentColor\" d=\"M7 4l13 8-13 8z\"/>",
+	"arrow-pointer": "<path fill=\"currentColor\" d=\"M5.5 2.5c-.4-.3-1 0-1 .5v16.4c0 .5.6.8 1 .4l4.1-3.9 2.6 5.6c.2.5.8.7 1.3.5l1.4-.6c.5-.2.7-.8.5-1.3l-2.6-5.5h5.5c.6 0 .9-.7.4-1.1L5.5 2.5z\"/>",
 	"pause": "<path fill=\"currentColor\" d=\"M6 4h4v16H6zM14 4h4v16h-4z\"/>",
 	"expand": "<path fill=\"currentColor\" transform=\"scale(1.2)\" d=\"M7 3H2v5h2V5h3V3zM18 8V3h-5v2h3v3h2zM13 17v-2h3v-3h2v5h-5zM4 12H2v5h5v-2H4v-3z\"/>",
 	"step-forward": "<path fill=\"currentColor\" d=\"M5 4l10 8-10 8z\"/><path fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\" d=\"M19 5v14\"/>",

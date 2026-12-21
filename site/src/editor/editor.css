@@ -313,7 +313,7 @@ html.scrubbing * {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  width: 130px;
+  width: 112px;
   flex: none;
   font-variant-numeric: tabular-nums;
 }
@@ -325,7 +325,7 @@ html.scrubbing * {
 
 :where(#editorRoot) .transport .clock .beatPrecision {
   flex: none;
-  width: 58px;
+  width: 40px;
   user-select: text;
   -webkit-user-select: text;
   cursor: text;
@@ -365,7 +365,7 @@ html.scrubbing * {
 }
 
 :where(#editorRoot) .transport .snapDenom {
-  width: 24px;
+  width: 30px;
   padding: 0;
   border: 0;
   outline: none;
@@ -379,9 +379,48 @@ html.scrubbing * {
 }
 
 :where(#editorRoot) .transport .snapDenom::-webkit-inner-spin-button,
-:where(#editorRoot) .transport .snapDenom::-webkit-outer-spin-button {
+:where(#editorRoot) .transport .snapDenom::-webkit-outer-spin-button,
+:where(#editorRoot) .transport .speedInput::-webkit-inner-spin-button,
+:where(#editorRoot) .transport .speedInput::-webkit-outer-spin-button {
   -webkit-appearance: none;
   margin: 0;
+}
+
+:where(#editorRoot) .transport .speedBox {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--text);
+  font-variant-numeric: tabular-nums;
+}
+
+:where(#editorRoot) .transport .speedBox:focus-within {
+  border-color: var(--accent, #ff3a66);
+}
+
+:where(#editorRoot) .transport .speedInput {
+  width: 34px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: right;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+:where(#editorRoot) .transport .speedSuffix {
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 0.7;
+  font-size: 12px;
+  margin-left: 1px;
 }
 
 :where(#editorRoot) .transport label {
@@ -401,6 +440,92 @@ html.scrubbing * {
 
 :where(#editorRoot) .transport .popover .settingRange {
   width: auto;
+}
+
+:where(#editorRoot) .selectionPopover {
+  width: max-content;
+  min-width: 210px;
+}
+
+:where(#editorRoot) .selectionOptions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+:where(#editorRoot) .selectionField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+:where(#editorRoot) .selectionPopover .segmented {
+  width: fit-content;
+  align-self: flex-start;
+}
+
+:where(#editorRoot) .selectionOptions .settingButton {
+  justify-content: flex-start;
+  text-align: left;
+  width: 100%;
+}
+
+:where(#editorRoot) .prefsPopover {
+  width: max-content;
+  min-width: 290px;
+  max-width: calc(100vw - 24px);
+}
+
+:where(#editorRoot) .prefsPopover .segmented {
+  width: fit-content;
+  align-self: flex-start;
+}
+
+:where(#editorRoot) .prefsSection {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+:where(#editorRoot) .prefsSection + .prefsSection {
+  margin-top: 10px;
+  padding-top: 10px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+:where(#editorRoot) .prefsHeading {
+  font-size: 11px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: var(--dim);
+}
+
+:where(#editorRoot) .prefsRow {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+:where(#editorRoot) .prefsLabel {
+  color: var(--dim);
+  font-size: 12px;
+}
+
+:where(#editorRoot) .prefsScale {
+  width: 58px;
+}
+
+:where(#editorRoot) .prefsToggleGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+}
+
+:where(#editorRoot) .prefsToggleGrid .settingButton {
+  width: 100%;
+  justify-content: center;
 }
 
 :where(#editorRoot) .transport .cameraPopover {
@@ -456,6 +581,13 @@ html.scrubbing * {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 12px 16px;
+  align-items: start;
+}
+
+:where(#editorRoot) .transport .shortcutsColumn {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 :where(#editorRoot) .transport .shortcutsHeading {

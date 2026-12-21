@@ -55,6 +55,8 @@ pub enum SpectrogramStyle {
     Flat,
     /// Intensity as height.
     Relief,
+    /// Symmetric peak amplitude waveform.
+    Waveform,
 }
 
 #[derive(Clone, Debug, PartialEq)]
@@ -102,6 +104,8 @@ pub struct SongView {
     layers: [LayerData; LAYERS],
     spectrogram: Option<store::Store>,
     spectrogram_dirty: bool,
+    waveform: Option<store::Store>,
+    waveform_dirty: bool,
     max_texture: u32,
     beats: Vec<BeatMark>,
     bookmarks: Vec<BookmarkMark>,
@@ -120,6 +124,8 @@ impl Default for SongView {
             layers: Default::default(),
             spectrogram: None,
             spectrogram_dirty: false,
+            waveform: None,
+            waveform_dirty: false,
             // WebGPU's default limit
             max_texture: 8192,
             beats: Vec::new(),
@@ -197,6 +203,19 @@ impl SongView {
         self.spectrogram.is_some()
     }
 
+    pub fn set_waveform(&mut self, waveform: Option<(f32, &[u8])>) {
+        self.waveform = waveform.and_then(|(rate, peaks)| {
+            let mut s = store::Store::new_peaks(peaks.len() as u32, rate, self.max_texture)?;
+            s.write(0, peaks);
+            Some(s)
+        });
+        self.waveform_dirty = true;
+    }
+
+    pub fn has_waveform(&self) -> bool {
+        self.waveform.is_some()
+    }
+
     pub fn set_frame(&mut self, frame: Option<SongViewFrame>) {
         self.frame = frame.filter(|f| f.knots.len() >= 2);
     }
@@ -234,6 +253,10 @@ impl SongView {
                 s.mark_all();
             }
             self.spectrogram_dirty = true;
+            if let Some(w) = &mut self.waveform {
+                w.mark_all();
+            }
+            self.waveform_dirty = true;
         }
         let gpu = self.gpu.as_mut().unwrap();
         if std::mem::take(&mut self.spectrogram_dirty) {
@@ -241,6 +264,12 @@ impl SongView {
         }
         if let Some(s) = &mut self.spectrogram {
             gpu.upload_spectrogram(queue, s);
+        }
+        if std::mem::take(&mut self.waveform_dirty) {
+            gpu.set_waveform(device, queue, self.waveform.as_ref());
+        }
+        if let Some(w) = &mut self.waveform {
+            gpu.upload_waveform(queue, w);
         }
         let n = frame.knots.len().min(MAX_KNOTS);
         let (t0, t1) = (frame.knots[0].time, frame.knots[n - 1].time);
@@ -267,34 +296,40 @@ impl SongView {
         let mut rate = 1.0;
         let mut shift = 0.0;
         self.spectrogram_draw = None;
-        if let (Some(style), Some(s)) = (frame.spectrogram, &self.spectrogram) {
-            rate = s.rate;
-            // a merged frame's middle
-            shift = (s.merge - 1) as f32 / (2 * s.merge) as f32;
-            spec_levels = [
-                s.levels[0][0],
-                s.levels[0][1],
-                s.levels[1][0],
-                s.levels[1][1],
-            ];
-            spec_layout = [s.bins, s.frames, s.per_row, 0];
-            match style {
-                SpectrogramStyle::Flat => {
-                    self.spectrogram_draw = Some((style, 6, n as u32 - 1));
-                }
-                SpectrogramStyle::Relief => {
-                    let first = (t0 * s.rate).floor().max(0.0) as i64;
-                    let last = ((t1 * s.rate).ceil() as i64).min(s.frames as i64);
-                    if last > first {
-                        let span = (last - first) as u32;
-                        let step = span.div_ceil(MAX_ROWS).max(1);
-                        let first = first as u32 / step * step;
-                        let rows = (last as u32 - first).div_ceil(step);
-                        spec_layout[3] = first;
-                        counts[0] = step;
-                        counts[1] = rows;
-                        counts[3] = RELIEF_COLUMNS;
-                        self.spectrogram_draw = Some((style, 2 * (RELIEF_COLUMNS + 1), rows));
+        if let Some(style) = frame.spectrogram {
+            let store = match style {
+                SpectrogramStyle::Waveform => self.waveform.as_ref(),
+                SpectrogramStyle::Flat | SpectrogramStyle::Relief => self.spectrogram.as_ref(),
+            };
+            if let Some(s) = store {
+                rate = s.rate;
+                // a merged frame's middle
+                shift = (s.merge - 1) as f32 / (2 * s.merge) as f32;
+                spec_levels = [
+                    s.levels[0][0],
+                    s.levels[0][1],
+                    s.levels[1][0],
+                    s.levels[1][1],
+                ];
+                spec_layout = [s.bins, s.frames, s.per_row, 0];
+                match style {
+                    SpectrogramStyle::Flat | SpectrogramStyle::Waveform => {
+                        self.spectrogram_draw = Some((style, 6, n as u32 - 1));
+                    }
+                    SpectrogramStyle::Relief => {
+                        let first = (t0 * s.rate).floor().max(0.0) as i64;
+                        let last = ((t1 * s.rate).ceil() as i64).min(s.frames as i64);
+                        if last > first {
+                            let span = (last - first) as u32;
+                            let step = span.div_ceil(MAX_ROWS).max(1);
+                            let first = first as u32 / step * step;
+                            let rows = (last as u32 - first).div_ceil(step);
+                            spec_layout[3] = first;
+                            counts[0] = step;
+                            counts[1] = rows;
+                            counts[3] = RELIEF_COLUMNS;
+                            self.spectrogram_draw = Some((style, 2 * (RELIEF_COLUMNS + 1), rows));
+                        }
                     }
                 }
             }
@@ -396,6 +431,12 @@ impl SongView {
             Some((SpectrogramStyle::Flat, vertices, instances)) => {
                 self.encode_lines(gpu, pass);
                 pass.set_pipeline(&gpu.flat);
+                pass.draw(0..vertices, 0..instances);
+            }
+            Some((SpectrogramStyle::Waveform, vertices, instances)) => {
+                self.encode_lines(gpu, pass);
+                pass.set_bind_group(0, &gpu.wave_group, &[]);
+                pass.set_pipeline(&gpu.waveform);
                 pass.draw(0..vertices, 0..instances);
             }
             None => self.encode_lines(gpu, pass),

@@ -14,6 +14,7 @@ struct VsOut {
     @location(1) @interpolate(flat) inst: u32,
     @location(2) sq_dist: f32,
     @location(3) editor_fade: f32,
+    @location(4) local_xy: vec2<f32>,
 };
 
 @vertex
@@ -35,6 +36,7 @@ fn vs_main(v: MeshIn, @builtin(instance_index) ii: u32) -> VsOut {
     }
 #endif
     o.uv = v.uv;
+    o.local_xy = v.position.xy;
     let wp = inst.model * vec4(local, 1.0);
     let dc = wp.xyz - frame.camera_pos.xyz;
     o.sq_dist = dot(dc, dc);
@@ -54,6 +56,9 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
     let t = textureSample(arrow_glow_tex, arrow_glow_samp, i.uv).a;
 #else
     let t = textureSample(circle_glow_tex, circle_glow_samp, i.uv).a;
+    let tick_d = abs(i.local_xy - vec2(0.0, 0.345)) - vec2(0.018, 0.055);
+    let tick_dist = max(tick_d.x, tick_d.y);
+    let tick_aa = max(fwidth(tick_dist), 0.004);
 #endif
     let a = inst.p[3].x * t;
     var a_out = clamp(a, 0.0, 1.0) * a;
@@ -80,6 +85,13 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
     c = mix(c, haze * a_out, 1.0 - clarity);
     // the white boost is linear in the clarity, after the lerp
     c = clamp(c + vec3(clarity * a_out * g.base_color_boost - g.base_color_boost_threshold), vec3(0.0), vec3(1.0));
+    if instances[0].p[2].w > 0.5 && (flags_of(inst.p[3].y) & FLAG_LINK) == 0u {
+        let tick_a = clamp(0.5 - tick_dist / tick_aa, 0.0, 1.0) * inst.p[3].x * clarity;
+        if tick_a > 0.0 {
+            c = vec3(1.0) * tick_a + c * (1.0 - tick_a);
+            a_out = tick_a + a_out * (1.0 - tick_a);
+        }
+    }
 #endif
     return vec4(c, a_out);
 }

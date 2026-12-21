@@ -75,6 +75,11 @@ export function mapViewStep(box: number, dir: number) {
 
 // With Ctrl the page does not zoom (this listener is not passive).
 export function mapViewWheel(event: WheelEvent): boolean {
+  if (
+    (event.ctrlKey || event.metaKey) &&
+    (event.target as Element | null)?.closest?.("#editorRoot")
+  )
+    return false;
   const load = page.load;
   if (!inMapView(load) || !load!.session) return false;
   if (

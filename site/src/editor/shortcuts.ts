@@ -1,6 +1,13 @@
-export const SHORTCUT_GROUPS: { title: string; items: [string, string][] }[] = [
+export interface ShortcutGroup {
+  title: string;
+  column: 0 | 1;
+  items: [string, string][];
+}
+
+export const SHORTCUT_GROUPS: ShortcutGroup[] = [
   {
     title: "Playback & Timeline",
+    column: 0,
     items: [
       ["Space (tap)", "Play / pause"],
       ["Space (hold)", "Play & return"],
@@ -8,14 +15,17 @@ export const SHORTCUT_GROUPS: { title: string; items: [string, string][] }[] = [
       ["↑ ↓ / PgUp PgDn", "±1 beat / ±4 beats"],
       ["Home", "Jump to start"],
       [", / .", "Prev / next sound"],
+      ["+ / -", "Song speed (±10%)"],
       ["Ctrl+Wheel / [ ]", "Snap precision (+Shift ±1)"],
       ["X", "Toggle snap slot"],
       ["Ctrl+Wheel (timeline)", "Timeline zoom"],
+      ["B", "Add bookmark"],
       ["Click / Dbl-click (bookmark)", "Jump / edit bookmark"],
     ],
   },
   {
     title: "3D Camera",
+    column: 1,
     items: [
       ["Tab", "Quick preview"],
       ["RMB + Drag", "Look"],
@@ -28,6 +38,7 @@ export const SHORTCUT_GROUPS: { title: string; items: [string, string][] }[] = [
   },
   {
     title: "Tools & Objects",
+    column: 0,
     items: [
       ["0–7", "Select, Red, Blue, Bomb, Wall, Del, Arc, Chain"],
       ["Shift (hold)", "Select while held"],
@@ -36,7 +47,8 @@ export const SHORTCUT_GROUPS: { title: string; items: [string, string][] }[] = [
       ["Q E Z C", "Diagonals"],
       ["F", "Dot / 45° tilt"],
       ["MMB (note)", "Swap note color"],
-      ["Alt + WASD/F/Wheel", "Rotate note (+Shift: 1° angle)"],
+      ["Shift + MMB (object)", "Delete object"],
+      ["Alt + WASD/F/Wheel", "Rotate note (+Shift: 5° angle)"],
       ["Alt + Shift + Click", "Jump to object's beat"],
       ["Alt + LMB Drag (note)", "Bring to cursor & move"],
       ["Alt + RMB Drag (note)", "Move on grid at its beat"],
@@ -48,6 +60,7 @@ export const SHORTCUT_GROUPS: { title: string; items: [string, string][] }[] = [
   },
   {
     title: "Selection & UI",
+    column: 1,
     items: [
       ["Ctrl + Arrows", "Move selection"],
       ["M / Shift+M", "Mirror / swap colors"],
@@ -62,6 +75,7 @@ export const SHORTCUT_GROUPS: { title: string; items: [string, string][] }[] = [
   },
   {
     title: "Lights",
+    column: 1,
     items: [
       ["I / Alt+I", "Add / delete keys"],
       ["J / K", "Previous / next key"],

@@ -16,6 +16,9 @@ import {
 // scene object rows: [kind, beat, x, y, color or wall width, arc tail beat, world x16, center x3, half x3, arc points]
 export const MARK_KINDS: Kind[] = ["note", "bomb", "chain", "wall", "arc"];
 export const NOTE_ROW = 0;
+export const BOMB_ROW = 1;
+export const CHAIN_ROW = 2;
+export const WALL_ROW = 3;
 export const ARC_ROW = 4;
 const ARC_POINTS = 28;
 
@@ -165,11 +168,13 @@ export function pickRow(
   x: number,
   y: number,
   only?: number,
+  priority?: (obj: number[]) => number,
 ): { index: number; t: number } | null {
   const [o, d] = p.ray(x, y);
-  let best: { index: number; t: number } | null = null;
-  objects.forEach((obj, index) => {
-    if (only !== undefined && obj[0] !== only) return;
+  let best: { index: number; t: number; tier: number } | null = null;
+  for (let index = 0; index < objects.length; index++) {
+    const obj = objects[index];
+    if (only !== undefined && obj[0] !== only) continue;
     let t: number | null = null;
     if (obj[0] === ARC_ROW) {
       const pts = curvePoints(obj);
@@ -193,9 +198,14 @@ export function pickRow(
       const [min, max] = rowBounds(obj);
       t = rayBox(rowWorld(obj), min, max, o, d);
     }
-    if (t !== null && (!best || t < best.t)) best = { index, t };
-  });
-  return best;
+    if (t !== null) {
+      const tier = priority ? priority(obj) : 0;
+      if (!best || tier < best.tier || (tier === best.tier && t < best.t)) {
+        best = { index, t, tier };
+      }
+    }
+  }
+  return best ? { index: best.index, t: best.t } : null;
 }
 
 export function placedDirection(

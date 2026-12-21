@@ -53,6 +53,7 @@ impl Player {
         let view = ViewOptions {
             no_jumps,
             no_note_look: self.song_view.editor.is_some(),
+            no_arc_miss_fade: self.editor.camera.is_some(),
             modifier_visuals,
             smoothing: if smoothing_ms > 0.0 {
                 smoothing_ms / 1000.0

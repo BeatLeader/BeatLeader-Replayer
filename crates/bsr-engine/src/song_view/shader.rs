@@ -271,6 +271,51 @@ fn song_frames(t: f32) -> bool {
     return vec4(to_linear(magma(v)), a);
 }
 
+// Peak amplitude of the 1-bin waveform store at song time t, taking the max over the pixel's time footprint.
+fn wave_sample(t: f32) -> f32 {
+    let x = t * u.spec.w - u.spec_shape.w;
+    let fx = fwidth(x);
+    var offset = 0u;
+    var count = u.spec_layout.y;
+    var lx = x;
+    var scale = 1.0;
+    if (fx > 24.0) {
+        offset = u.spec_levels.z;
+        count = u.spec_levels.w;
+        lx = (x - 31.5) / 64.0;
+        scale = 64.0;
+    } else if (fx > 3.0) {
+        offset = u.spec_levels.x;
+        count = u.spec_levels.y;
+        lx = (x - 3.5) / 8.0;
+        scale = 8.0;
+    }
+    let lw = fx / scale;
+    let nt = u32(clamp(ceil(lw), 1.0, 4.0));
+    var peak = 0.0;
+    for (var i = 0u; i < nt; i = i + 1u) {
+        let tx = lx + lw * ((f32(i) + 0.5) / f32(nt) - 0.5);
+        peak = max(peak, bilinear(offset, count, tx, 0.0));
+    }
+    return peak;
+}
+
+@fragment fn fs_waveform(i: SpecOut) -> @location(0) vec4<f32> {
+    let amp = wave_sample(i.t);
+    let dist = abs(i.across - 0.5) * 2.0;
+    let aa = max(fwidth(dist), 0.004);
+    let fill = clamp((amp - dist) / aa + 0.5, 0.0, 1.0);
+    let axis = clamp((0.012 - dist) / aa + 0.5, 0.0, 1.0) * 0.25;
+    let bg_rgb = vec3(0.03, 0.02, 0.06);
+    let accent = vec3(142.0, 84.0, 233.0) / 255.0;
+    let core = vec3(198.0, 166.0, 255.0) / 255.0;
+    let wave_rgb = mix(accent, core, 0.3 * (1.0 - clamp(dist / max(amp, 1e-4), 0.0, 1.0)));
+    let rgb = mix(bg_rgb, wave_rgb, max(fill, axis));
+    var a = mix(0.55, 0.96, max(fill, axis)) * fade_at(i.z);
+    if (!song_frames(i.t)) { a = 0.0; }
+    return vec4(to_linear(rgb), a);
+}
+
 // One instance per height field row, far to near (seen from the player's side it blends back to front): a strip across
 // the columns from the row's frame to the next row's. A vertex stands at the peak of its column's bins over the row's
 // frames; the colour is the image's own at each pixel.

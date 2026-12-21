@@ -11,16 +11,17 @@ impl Player {
         self.core.set_song_view(grid, spectrogram, channels, relief)
     }
 
-    /// The map editor's [grid, spectrogram, channels, relief (0 / 1), lines per beat] in place of the settings'; empty
-    /// gives them back.
+    /// The map editor's [grid, spectrogram, channels, relief (0 / 1), lines per beat, waveform? (0 / 1)] in place of
+    /// the settings'; empty gives them back.
     pub fn set_editor_song_view(&mut self, switches: &[f32]) {
         self.core.set_editor_song_view(match switches {
-            [grid, spectrogram, channels, relief, divisions] => Some(SongViewSwitches {
+            [grid, spectrogram, channels, relief, divisions, rest @ ..] => Some(SongViewSwitches {
                 grid: *grid != 0.0,
                 spectrogram: *spectrogram != 0.0,
                 channels: *channels != 0.0,
                 relief: *relief != 0.0,
                 divisions: divisions.max(1.0) as u32,
+                waveform: rest.first().is_some_and(|&w| w != 0.0),
             }),
             _ => None,
         })

@@ -23,6 +23,16 @@ class SongViewToggles {
 
   toggle(part: SongViewPart) {
     this[part] = !this[part];
+    this.#save();
+  }
+
+  set(part: SongViewPart, on: boolean) {
+    if (this[part] === on) return;
+    this[part] = on;
+    this.#save();
+  }
+
+  #save() {
     writeJson(KEY, {
       grid: this.grid,
       spectrogram: this.spectrogram,
@@ -44,6 +54,7 @@ export function syncSongView(state: () => EditorState) {
       channels: t.channels,
       relief: t.relief,
       divisions: Math.max(1, Math.round(s.snap)),
+      waveform: s.songView === "waveform",
     });
   });
   $effect(() => {

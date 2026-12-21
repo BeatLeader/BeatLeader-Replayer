@@ -35,6 +35,7 @@ const MAX_GRID_LINES: u32 = 1 << 18;
 /// Times past every window: a rail's ends.
 const ALWAYS: f32 = 1e9;
 const SPECTROGRAM_BUDGET_MS: f64 = 4.0;
+const WAVEFORM_RATE: f32 = 400.0;
 /// A grid line beside the lanes, over the strips.
 const SIDE_ALPHA: f32 = 0.4;
 const BAR_WIDTH: f32 = 0.11;
@@ -51,6 +52,8 @@ pub struct SongViewSwitches {
     pub divisions: u32,
     /// The spectrogram as a height field, else flat.
     pub relief: bool,
+    /// Show the audio waveform in place of the spectrogram.
+    pub waveform: bool,
 }
 
 impl SongViewSwitches {
@@ -87,6 +90,8 @@ pub(crate) struct SongView {
     given_serial: u64,
     /// The spectrogram in the engine and its builder until done.
     built: Option<(Source, Option<Box<DetailBuilder>>)>,
+    /// The waveform source uploaded to the engine.
+    built_waveform: Option<Source>,
     channels: Vec<SoundChannel>,
     channels_dirty: bool,
     /// Divisions and last second; None for a new session's.
@@ -208,6 +213,7 @@ impl Player {
             channels,
             divisions: VIEWER_DIVISIONS,
             relief,
+            waveform: false,
         };
     }
 
@@ -249,7 +255,7 @@ impl Player {
         };
         json!({
             "grid": s.grid, "spectrogram": s.spectrogram, "channels": s.channels, "divisions": s.divisions,
-            "relief": s.relief, "editor": sv.editor.is_some(), "shown": self.renderer.song_view.is_shown(),
+            "relief": s.relief, "waveform": s.waveform, "editor": sv.editor.is_some(), "shown": self.renderer.song_view.is_shown(),
             "source": source, "progress": progress,
             "hits": sv.channels.iter().map(|c| c.times.len()).sum::<usize>(),
         })
@@ -371,16 +377,28 @@ impl Player {
             return;
         };
         if s.spectrogram {
-            self.song_view_spectrogram(first.time);
+            if s.waveform {
+                self.song_view_waveform();
+            } else {
+                self.song_view_spectrogram(first.time);
+            }
         }
         let length = (last.z - first.z).abs();
         let turns = knots.windows(2).any(|w| w[0].yaw != w[1].yaw);
-        let spectrogram =
-            (s.spectrogram && self.renderer.song_view.has_spectrogram()).then_some(if s.relief {
+        let spectrogram = if !s.spectrogram {
+            None
+        } else if s.waveform {
+            self.renderer
+                .song_view
+                .has_waveform()
+                .then_some(SpectrogramStyle::Waveform)
+        } else {
+            self.renderer.song_view.has_spectrogram().then_some(if s.relief {
                 SpectrogramStyle::Relief
             } else {
                 SpectrogramStyle::Flat
-            });
+            })
+        };
         let channels = shown_channels > 0;
         let icons_at = channels.then_some(time + ICONS_LEAD * (last.time - time).max(0.0));
         let spectrogram_x = [
@@ -460,6 +478,50 @@ impl Player {
         if done {
             *slot = None;
         }
+    }
+
+    fn song_view_waveform(&mut self) {
+        let sv = &mut self.song_view;
+        let (pcm, rate, source) = match &sv.given {
+            Some((pcm, rate)) => (pcm.as_slice(), *rate as f64, Source::Given(sv.given_serial)),
+            None => {
+                let Some((pcm, rate)) = self.spectrogram.whole_pcm() else {
+                    if matches!(sv.built_waveform, Some(Source::Given(_))) {
+                        self.renderer.song_view.set_waveform(None);
+                        sv.built_waveform = None;
+                    }
+                    return;
+                };
+                (pcm, rate as f64, Source::Song(sv.pcm_serial, pcm.len()))
+            }
+        };
+        if sv.built_waveform == Some(source) {
+            return;
+        }
+        if pcm.is_empty() || rate <= 0.0 {
+            self.renderer.song_view.set_waveform(None);
+            sv.built_waveform = Some(source);
+            return;
+        }
+        let per = rate / WAVEFORM_RATE as f64;
+        let count = (pcm.len() as f64 / per).ceil() as usize;
+        let mut peaks = Vec::with_capacity(count);
+        for p in 0..count {
+            let start = (p as f64 * per) as usize;
+            let end = (((p + 1) as f64 * per) as usize).min(pcm.len());
+            let mut max = 0.0f32;
+            for &sample in &pcm[start..end] {
+                let a = sample.abs();
+                if a > max {
+                    max = a;
+                }
+            }
+            peaks.push((max.clamp(0.0, 1.0) * 255.0).round() as u8);
+        }
+        self.renderer
+            .song_view
+            .set_waveform(Some((WAVEFORM_RATE, &peaks)));
+        sv.built_waveform = Some(source);
     }
 }
 

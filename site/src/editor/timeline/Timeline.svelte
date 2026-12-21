@@ -689,7 +689,7 @@
       s.pxPerBeat = Math.max(10, Math.min(600, s.pxPerBeat * 1.15 ** -steps));
     else if (scrollLanes)
       s.laneScroll = Math.max(0, Math.min(maxScroll, scrollRow + steps));
-    else s.seekBeat(Math.max(0, s.snapBeat(s.beat) - steps / s.snap));
+    else s.stepBeat(-steps);
   }
 
   $effect(() => {

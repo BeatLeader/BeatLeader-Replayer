@@ -203,7 +203,13 @@ export class ViewerSettings {
       else if (method === "set_jump" && this.jump)
         this.jump.apply(Number(args[0]), Number(args[1]));
       else {
-        this.#player[method](...args);
+        const callArgs =
+          method === "set_free_camera" &&
+          this.camera?.fovOverride != null &&
+          args.length >= 6
+            ? [...args.slice(0, 5), this.camera.fovOverride]
+            : args;
+        this.#player[method](...callArgs);
         if (method === "set_hidden_objects")
           this.#hooks.objects?.(Number(args[0]));
         if (method === "set_side_view_fullscreen") this.#renderSideViews();

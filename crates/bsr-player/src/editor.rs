@@ -99,6 +99,7 @@ pub(crate) struct EditorView {
     pub(crate) last_song_time: Option<f32>,
     pub(crate) pulse_start_ms: Option<f64>,
     pub(crate) pulse_from: f32,
+    pub(crate) hide_dot_angle_tick: bool,
 }
 
 /// Before the light frame is applied.
@@ -229,7 +230,15 @@ impl Player {
             )),
             _ => None,
         };
-        if was_on != self.editor.camera.is_some() {
+        let is_on = self.editor.camera.is_some();
+        self.renderer.objects.editor.dot_angle_tick = is_on && !self.editor.hide_dot_angle_tick;
+        if self.view.no_arc_miss_fade != is_on {
+            self.view.no_arc_miss_fade = is_on;
+            if let Some(session) = &mut self.session {
+                session.game.set_view(self.view);
+            }
+        }
+        if was_on != is_on {
             self.apply_hidden();
         }
         self.apply_editor();
@@ -297,6 +306,11 @@ impl Player {
 
     pub fn set_editor_transparent_passed_notes(&mut self, on: bool) {
         self.renderer.objects.editor.transparent_passed_notes = on;
+    }
+
+    pub fn set_editor_dot_angle_tick(&mut self, on: bool) {
+        self.editor.hide_dot_angle_tick = !on;
+        self.renderer.objects.editor.dot_angle_tick = self.editor.camera.is_some() && on;
     }
 
     pub(crate) fn draw_editor_grid(&mut self, session: &Session) {

@@ -22,6 +22,8 @@ pub(super) struct Store {
     pub(super) data: Vec<u8>,
     /// Per level, kept apart: a chunk's levels lie far from it.
     dirty: [Option<Range<u32>>; 3],
+    /// Coarser levels keep the peak instead of the mean (for waveforms).
+    pool_max: bool,
 }
 
 impl Store {
@@ -52,7 +54,15 @@ impl Store {
             rows,
             data: vec![0; (rows * per_row * bins) as usize],
             dirty: [None, None, None],
+            pool_max: false,
         })
+    }
+
+    /// Single-bin store whose coarser levels keep the peak rather than the mean.
+    pub(super) fn new_peaks(frames: u32, rate: f32, max: u32) -> Option<Store> {
+        let mut s = Self::new(1, frames, rate, max)?;
+        s.pool_max = true;
+        Some(s)
     }
 
     pub(super) fn width(&self) -> u32 {
@@ -111,11 +121,19 @@ impl Store {
                 let n = frames.len() as u32;
                 let at = (offset + j) as usize * bins;
                 for bin in 0..bins {
-                    let sum: u32 = frames
-                        .clone()
-                        .map(|f| self.data[f * bins + bin] as u32)
-                        .sum();
-                    self.data[at + bin] = ((sum + n / 2) / n.max(1)) as u8;
+                    if self.pool_max {
+                        self.data[at + bin] = frames
+                            .clone()
+                            .map(|f| self.data[f * bins + bin])
+                            .max()
+                            .unwrap_or(0);
+                    } else {
+                        let sum: u32 = frames
+                            .clone()
+                            .map(|f| self.data[f * bins + bin] as u32)
+                            .sum();
+                        self.data[at + bin] = ((sum + n / 2) / n.max(1)) as u8;
+                    }
                 }
             }
             self.mark(level, offset + a..offset + b);

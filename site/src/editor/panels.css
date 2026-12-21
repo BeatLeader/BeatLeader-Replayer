@@ -238,7 +238,7 @@
   position: absolute;
   z-index: 2;
   touch-action: none;
-  cursor: crosshair;
+  cursor: default;
 }
 
 :where(#editorRoot) .edit3d-tools,

@@ -46,11 +46,14 @@ pub(super) struct Gpu {
     pub(super) uniforms: wgpu::Buffer,
     layout: wgpu::BindGroupLayout,
     pub(super) group: wgpu::BindGroup,
+    pub(super) wave_group: wgpu::BindGroup,
     pub(super) line: wgpu::RenderPipeline,
     pub(super) flat: wgpu::RenderPipeline,
     pub(super) relief: wgpu::RenderPipeline,
+    pub(super) waveform: wgpu::RenderPipeline,
     pub(super) lines: [Grow; LAYERS],
     texture: Option<wgpu::Texture>,
+    wave_texture: Option<wgpu::Texture>,
 }
 
 fn texture(device: &wgpu::Device, width: u32, height: u32) -> wgpu::Texture {
@@ -131,7 +134,9 @@ impl Gpu {
             usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
             mapped_at_creation: false,
         });
-        let group = bind_group(device, &layout, &uniforms, &empty_texture(device, queue));
+        let empty = empty_texture(device, queue);
+        let group = bind_group(device, &layout, &uniforms, &empty);
+        let wave_group = bind_group(device, &layout, &uniforms, &empty);
         let pipeline_layout = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
             label: Some("song view"),
             bind_group_layouts: &[Some(&layout)],
@@ -225,16 +230,27 @@ impl Gpu {
             wgpu::PrimitiveTopology::TriangleStrip,
             true,
         );
+        let waveform = make(
+            "song view waveform",
+            "vs_flat",
+            "fs_waveform",
+            &[],
+            wgpu::PrimitiveTopology::TriangleList,
+            false,
+        );
         Gpu {
             formats,
             uniforms,
             layout,
             group,
+            wave_group,
             line,
             flat,
             relief,
+            waveform,
             lines: Default::default(),
             texture: None,
+            wave_texture: None,
         }
     }
 
@@ -254,36 +270,59 @@ impl Gpu {
     }
 
     pub(super) fn upload_spectrogram(&mut self, queue: &wgpu::Queue, store: &mut store::Store) {
-        let Some(texture) = &self.texture else {
-            return;
-        };
-        let width = store.width();
-        for rows in store.take_dirty_rows() {
-            let (from, to) = ((rows.start * width) as usize, (rows.end * width) as usize);
-            queue.write_texture(
-                wgpu::TexelCopyTextureInfo {
-                    texture,
-                    mip_level: 0,
-                    origin: wgpu::Origin3d {
-                        x: 0,
-                        y: rows.start,
-                        z: 0,
-                    },
-                    aspect: wgpu::TextureAspect::All,
-                },
-                &store.data[from..to],
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(width),
-                    rows_per_image: Some(rows.len() as u32),
-                },
-                wgpu::Extent3d {
-                    width,
-                    height: rows.len() as u32,
-                    depth_or_array_layers: 1,
-                },
-            );
+        if let Some(texture) = &self.texture {
+            upload_store(queue, texture, store);
         }
+    }
+
+    pub(super) fn set_waveform(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        store: Option<&store::Store>,
+    ) {
+        let made = match store {
+            Some(s) => texture(device, s.width(), s.rows),
+            None => empty_texture(device, queue),
+        };
+        self.wave_group = bind_group(device, &self.layout, &self.uniforms, &made);
+        self.wave_texture = store.map(|_| made);
+    }
+
+    pub(super) fn upload_waveform(&mut self, queue: &wgpu::Queue, store: &mut store::Store) {
+        if let Some(texture) = &self.wave_texture {
+            upload_store(queue, texture, store);
+        }
+    }
+}
+
+fn upload_store(queue: &wgpu::Queue, texture: &wgpu::Texture, store: &mut store::Store) {
+    let width = store.width();
+    for rows in store.take_dirty_rows() {
+        let (from, to) = ((rows.start * width) as usize, (rows.end * width) as usize);
+        queue.write_texture(
+            wgpu::TexelCopyTextureInfo {
+                texture,
+                mip_level: 0,
+                origin: wgpu::Origin3d {
+                    x: 0,
+                    y: rows.start,
+                    z: 0,
+                },
+                aspect: wgpu::TextureAspect::All,
+            },
+            &store.data[from..to],
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(width),
+                rows_per_image: Some(rows.len() as u32),
+            },
+            wgpu::Extent3d {
+                width,
+                height: rows.len() as u32,
+                depth_or_array_layers: 1,
+            },
+        );
     }
 }
 

@@ -497,7 +497,9 @@ impl Renderer {
                             self.overlay.encode_hud(&mut pass);
                             self.overlay.encode_editor_grid_mask(&mut pass);
                         }
-                        if k == grab_at && self.objects.editor.wireframe_walls {
+                        if (k == grab_at && self.objects.editor.wireframe_walls)
+                            || (lo == 3006 && !self.objects.editor.wireframe_walls)
+                        {
                             self.song_view.encode(&mut pass);
                             self.overlay.encode_song(&mut pass);
                         }

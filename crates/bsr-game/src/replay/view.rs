@@ -12,6 +12,7 @@ use crate::replay::{Pose, ReplayTrack, Tracked};
 pub struct ViewOptions {
     pub no_jumps: bool,
     pub no_note_look: bool,
+    pub no_arc_miss_fade: bool,
     pub modifier_visuals: bool,
     pub smoothing: f32,
     /// saberOffset in metres: the drawn sabers and their trails move along the blade
@@ -27,6 +28,7 @@ impl Default for ViewOptions {
         ViewOptions {
             no_jumps: false,
             no_note_look: false,
+            no_arc_miss_fade: false,
             modifier_visuals: true,
             smoothing: 0.0,
             saber_offset: 0.0,
@@ -46,6 +48,9 @@ impl fmt::Debug for ViewOptions {
             .field("smoothing", &self.smoothing);
         if self.no_note_look != d.no_note_look {
             s.field("no_note_look", &self.no_note_look);
+        }
+        if self.no_arc_miss_fade != d.no_arc_miss_fade {
+            s.field("no_arc_miss_fade", &self.no_arc_miss_fade);
         }
         if self.saber_offset != d.saber_offset {
             s.field("saber_offset", &self.saber_offset);

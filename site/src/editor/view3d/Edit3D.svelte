@@ -1,15 +1,16 @@
 <script lang="ts">
   import { untrack } from "svelte";
-  import type { PreviewNotes } from "../../app/page/editor-view.ts";
   import type { EditorState } from "../state/state.svelte.ts";
   import type { Tool } from "../state/model.ts";
-  import { view3dOf, type LaneMode } from "./view3d.svelte.ts";
+  import { syncSongView } from "../sound/songview.svelte.ts";
+  import { view3dOf } from "./view3d.svelte.ts";
   import OrthoBackResize from "./OrthoBackResize.svelte";
-  import SongViewBar from "./SongViewBar.svelte";
 
   let { state: s }: { state: EditorState } = $props();
   const v = $derived(view3dOf(s));
   let canvas: HTMLCanvasElement;
+
+  syncSongView(() => s);
 
   const NOTE_TOOLS: [Tool, string, string, string][] = [
     [
@@ -40,24 +41,6 @@
     ["delete", "Delete", "5", "Click an object in 3D to delete it"],
     ["arc", "Arc", "6", "Drag from a head note to a tail note or grid cell"],
     ["chain", "Chain", "7", "Drag from a head note to a later grid cell"],
-  ];
-
-  const LANE_MODES: [LaneMode, string, string][] = [
-    [
-      "animated",
-      "Animated",
-      "Show objects following the game's spawn animation",
-    ],
-    [
-      "static",
-      "Static lane",
-      "Show objects on a static lane instead of following spawn animation",
-    ],
-    [
-      "auto",
-      "Auto",
-      "Use static lane while paused, and switch to animated while playing",
-    ],
   ];
 
   $effect(() => {
@@ -113,98 +96,7 @@
       </div>
     </div>
   {/if}
-  <div class="edit3d-bar">
-    <button
-      class="settingButton"
-      class:on={!v.on}
-      onclick={() => v.toggle()}
-      title="Quick preview (Tab): the normal preview, without the 3D tools"
-    >
-      Quick preview <span class="kbd">Tab</span>
-    </button>
-    {#if v.on}
-      <span class="sep"></span>
-      <span class="segmented" role="group" aria-label="Lane mode">
-        {#each LANE_MODES as [mode, label, title] (mode)}
-          <button
-            class:active={v.laneMode === mode}
-            onclick={() => v.setLaneMode(mode)}
-            {title}
-          >
-            {label}
-          </button>
-        {/each}
-      </span>
-      {#if v.laneMode !== "animated"}
-        <button
-          class="settingButton"
-          class:on={v.trackRealistic}
-          onclick={() =>
-            v.setLaneMode(v.laneMode, v.trackScale, !v.trackRealistic)}
-          title="Automatically set m/beat so the lane speed matches the map's NJS"
-        >
-          Realistic
-        </button>
-        <label title="Metres per beat">
-          m/beat
-          <input
-            class="settingField edit3d-scale"
-            type="number"
-            min="0.1"
-            max="40"
-            step="0.5"
-            value={v.trackScale}
-            onchange={(e) => {
-              const input = e.currentTarget as HTMLInputElement;
-              if (input.value !== "" && !input.validity.badInput)
-                v.setLaneMode(v.laneMode, +input.value, false);
-            }}
-          />
-        </label>
-      {/if}
-      <button
-        class="settingButton"
-        class:on={v.wireframeWalls}
-        onclick={() => v.setWireframeWalls(!v.wireframeWalls)}
-        title="Render walls as wireframe outlines with a transparent color fill"
-      >
-        Wireframe walls
-      </button>
-      <button
-        class="settingButton"
-        class:on={v.transparentPassedNotes}
-        onclick={() => v.setTransparentPassedNotes(!v.transparentPassedNotes)}
-        title="Make notes that have passed the cursor beat semi-transparent"
-      >
-        Transparent passed
-      </button>
-      <button
-        class="settingButton"
-        class:on={v.boxSelectActiveOnly}
-        onclick={() => v.setBoxSelectActiveOnly(!v.boxSelectActiveOnly)}
-        title="Box select (Ctrl+click ×2): when on, only select objects of the active tool's object group; when off, select all objects"
-      >
-        Box: {v.boxSelectActiveOnly ? "active group" : "all objects"}
-      </button>
-    {/if}
-    <SongViewBar state={s} />
-    <span class="sep"></span>
-    <select
-      class="settingSelect"
-      value={s.previewNotes}
-      onchange={(e) =>
-        s.setPreviewNotes(
-          (e.target as HTMLSelectElement).value as PreviewNotes,
-        )}
-      title="The notes in the view: cut as a perfect player would, flying by, or hidden"
-      aria-label="Notes in the view"
-    >
-      <option value="cut">Notes cut</option>
-      <option value="pass">Notes pass by</option>
-      <option value="zen">Notes hidden</option>
-    </select>
-  </div>
-  {#if v.on && v.hint}
+  {#if v.on && v.showHints && v.hint}
     <div class="edit3d-hint">{v.hint}</div>
   {/if}
   {#if v.orthoBackOn}

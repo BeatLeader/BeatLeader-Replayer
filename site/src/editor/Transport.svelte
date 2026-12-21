@@ -9,6 +9,8 @@
   import { SHORTCUT_GROUPS } from "./shortcuts.ts";
   import { view3dOf } from "./view3d/view3d.svelte.ts";
   import CameraMenu from "./view3d/CameraMenu.svelte";
+  import PreferencesMenu from "./view3d/PreferencesMenu.svelte";
+  import SelectionMenu from "./view3d/SelectionMenu.svelte";
 
   let { state: s, panes }: { state: EditorState; panes: Panes } = $props();
 
@@ -21,13 +23,19 @@
   const shownFraction = $derived(s.playing ? "—" : beatFraction(s.beat));
   const chromeUi = $derived(s.preview.api.chromeUi());
   const v = $derived(view3dOf(s));
-  let menu = $state<"camera" | "keys" | null>(null);
+  let menu = $state<"selection" | "prefs" | "camera" | "keys" | null>(null);
 
   onMount(() => {
     const close = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
       const host =
-        menu === "camera" ? "#editorCameraControl" : "#editorKeysControl";
+        menu === "selection"
+          ? "#editorSelectionControl"
+          : menu === "prefs"
+            ? "#editorPrefsControl"
+            : menu === "camera"
+              ? "#editorCameraControl"
+              : "#editorKeysControl";
       if (menu && !target?.closest(host)) menu = null;
     };
     document.addEventListener("click", close);
@@ -98,7 +106,6 @@
           class="snapDenom"
           type="number"
           min="1"
-          max="64"
           step="1"
           value={s.snapSlots[slot]}
           aria-label={`Snap slot ${slot + 1} denominator`}
@@ -124,14 +131,6 @@
       </div>
     {/each}
   </div>
-  <button
-    class="settingButton"
-    class:on={s.snapAfterPlay}
-    onclick={() => s.setSnapAfterPlay(!s.snapAfterPlay)}
-    title="Snap cursor back to the grid after pausing playback"
-  >
-    Snap on pause
-  </button>
   <label>
     Zoom
     <input
@@ -146,42 +145,54 @@
   </label>
   <label>
     Speed
-    <select
-      class="settingSelect"
-      value={s.rate}
-      onchange={(e) => s.setRate(+(e.target as HTMLSelectElement).value)}
+    <span
+      class="speedBox"
+      title="Playback speed % (+ / - for ±10%, or type any number)"
     >
-      {#each [0.25, 0.5, 0.75, 1] as r (r)}
-        <option value={r}>{r * 100}%</option>
-      {/each}
-    </select>
+      <input
+        class="speedInput"
+        type="number"
+        min="5"
+        max="400"
+        step="10"
+        value={Math.round(s.rate * 1000) / 10}
+        aria-label="Playback speed percent"
+        onfocus={(e) => (e.currentTarget as HTMLInputElement).select()}
+        onchange={(e) => {
+          const input = e.currentTarget as HTMLInputElement;
+          const n = parseFloat(input.value);
+          if (Number.isFinite(n)) s.setRate(n / 100);
+          input.value = String(Math.round(s.rate * 1000) / 10);
+        }}
+        onkeydown={(e) => {
+          const input = e.currentTarget as HTMLInputElement;
+          if (e.key === "Enter") input.blur();
+          else if (e.key === "Escape") {
+            input.value = String(Math.round(s.rate * 1000) / 10);
+            input.blur();
+          }
+        }}
+      /><span class="speedSuffix">%</span>
+    </span>
   </label>
-  <label>
-    Song
-    <select
-      class="settingSelect"
-      bind:value={s.songView}
-      title="The song above the lanes: a spectrogram (low sounds at the bottom) or the waveform"
-    >
-      <option value="spectrogram">spectrogram</option>
-      <option value="waveform">waveform</option>
-    </select>
-    {#if s.songView === "spectrogram" && s.song.analysis?.stems.length}
+  {#if s.song.analysis?.stems.length}
+    <label>
+      Song
       <select
         class="settingSelect"
         value={s.songSource}
         onchange={(e) =>
           (s.songSource = (e.target as HTMLSelectElement).value as
             "mix" | StemId)}
-        title="The spectrogram of the whole song or of one separated part"
+        title="The spectrogram or waveform of the whole song or of one separated part"
       >
         <option value="mix">whole song</option>
         {#each s.song.analysis.stems as stem (stem.id)}
           <option value={stem.id}>{stem.id}</option>
         {/each}
       </select>
-    {/if}
-  </label>
+    </label>
+  {/if}
   {#if s.song.analysis?.stems.length}
     <label>
       Listen
@@ -200,24 +211,62 @@
       </select>
     </label>
   {/if}
-  {#if s.song.analysis?.stems.length}
-    <button
-      class="settingButton"
-      class:on={panes.stemMarksOpen}
-      onclick={() => panes.toggleStemMarks()}
-      title="Show or hide the stem marks section in the timeline"
-    >
-      Stem marks
-    </button>
-  {/if}
   <span class="end">
     <button
       class="settingButton"
-      onclick={() => s.openNewBookmark()}
-      title="Add a bookmark at the current beat"
+      class:on={!v.on}
+      onclick={() => v.toggle()}
+      title="Quick preview (Tab): the normal preview, without the 3D tools"
     >
-      Bookmark
+      Quick preview <span class="kbd">Tab</span>
     </button>
+    <button
+      class="settingButton"
+      onclick={() => s.openNewBookmark()}
+      title="Add a bookmark at the current beat (B)"
+    >
+      Bookmark <span class="kbd">B</span>
+    </button>
+    <div
+      id="editorSelectionControl"
+      class="popoverHost"
+      class:open={menu === "selection"}
+    >
+      <button
+        class="barButton"
+        title="Selection settings"
+        aria-label="Selection settings"
+        onclick={(e) => {
+          e.stopPropagation();
+          menu = menu === "selection" ? null : "selection";
+        }}
+      >
+        <Icon name="arrow-pointer" />
+      </button>
+      <div class="popover selectionPopover">
+        <SelectionMenu {v} />
+      </div>
+    </div>
+    <div
+      id="editorPrefsControl"
+      class="popoverHost"
+      class:open={menu === "prefs"}
+    >
+      <button
+        class="barButton"
+        title="Editor preferences"
+        aria-label="Editor preferences"
+        onclick={(e) => {
+          e.stopPropagation();
+          menu = menu === "prefs" ? null : "prefs";
+        }}
+      >
+        <Icon name="sliders-h" />
+      </button>
+      <div class="popover prefsPopover">
+        <PreferencesMenu state={s} {v} {panes} />
+      </div>
+    </div>
     <div
       id="editorCameraControl"
       class="popoverHost"
@@ -260,13 +309,17 @@
       <div class="popover shortcutsPopover">
         <div class="popoverTitle">Shortcuts</div>
         <div class="shortcutsGrid">
-          {#each SHORTCUT_GROUPS as group (group.title)}
-            <div class="shortcutsGroup">
-              <div class="shortcutsHeading">{group.title}</div>
-              {#each group.items as [keys, action] (keys)}
-                <div class="shortcutRow">
-                  <span class="kbd">{keys}</span>
-                  <span class="shortcutAction">{action}</span>
+          {#each [0, 1] as const as col (col)}
+            <div class="shortcutsColumn">
+              {#each SHORTCUT_GROUPS.filter((g) => g.column === col) as group (group.title)}
+                <div class="shortcutsGroup">
+                  <div class="shortcutsHeading">{group.title}</div>
+                  {#each group.items as [keys, action] (keys)}
+                    <div class="shortcutRow">
+                      <span class="kbd">{keys}</span>
+                      <span class="shortcutAction">{action}</span>
+                    </div>
+                  {/each}
                 </div>
               {/each}
             </div>
@@ -283,5 +336,20 @@
     >
       <Icon name="film" />
     </button>
+    {#if chromeUi}
+      <button
+        class="barButton"
+        class:active={chromeUi.settingsOpen}
+        onclick={(e) => {
+          e.stopPropagation();
+          menu = null;
+          chromeUi.toggleSettings();
+        }}
+        title="Replay settings"
+        aria-label="Replay settings"
+      >
+        <Icon name="gear" />
+      </button>
+    {/if}
   </span>
 </div>

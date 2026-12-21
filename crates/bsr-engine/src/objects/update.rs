@@ -117,7 +117,7 @@ impl ObjectRenderer {
             style.gradient_speed,
             style.outline_width,
             if style.outline_glow { 1.0 } else { 0.0 },
-            0.0,
+            if self.editor.dot_angle_tick { 1.0 } else { 0.0 },
         ];
         self.instances.push(g);
         self.stage_notes(level, frame, &mut stats);

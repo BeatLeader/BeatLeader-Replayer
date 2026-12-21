@@ -36,6 +36,7 @@ pub struct EditorObjects {
     pub ghost: Option<EditorGhost>,
     pub wireframe_walls: bool,
     pub transparent_passed_notes: bool,
+    pub dot_angle_tick: bool,
 }
 
 impl EditorObjects {

@@ -3,6 +3,7 @@
   import ICON_PATHS from "../../../shared/icons.json" with { type: "json" };
   import { controlOwnsKey } from "#lib/controls.ts";
   import { setIcons } from "#lib/icons.ts";
+  import { logicalKey } from "./key-layout.ts";
   import type { EditorState } from "./state/state.svelte.ts";
   import type { Tool } from "./state/model.ts";
   import TopBar from "./TopBar.svelte";
@@ -23,6 +24,7 @@
   import TimingPanel from "./panels/TimingPanel.svelte";
   import InfoPanel from "./panels/InfoPanel.svelte";
   import Edit3D from "./view3d/Edit3D.svelte";
+  import { view3dOf } from "./view3d/view3d.svelte.ts";
   import EnvPanel from "./view3d/EnvPanel.svelte";
   import { sharedPanes } from "./panes.svelte.ts";
   import {
@@ -126,7 +128,7 @@
       return;
     if (!s.editor) return;
     const ctrl = e.ctrlKey || e.metaKey;
-    const key = e.key.toLowerCase();
+    const key = logicalKey(e);
     const step = 1 / s.snap;
     let handled = true;
     if (key === " ") {
@@ -171,7 +173,8 @@
           (s.selection.size || trackUi.keys.size)
         )
           s.moveSelected(sign * step);
-        else s.seekBeat(s.snapBeat(s.beat + sign * step));
+        else if (s.playing || !view3dOf(s).on) s.seek(s.time + sign * 5);
+        else s.stepBeat(sign);
       } else {
         s.seekBeat(Math.round(s.beat) + (key === "arrowup" ? 1 : -1));
       }
@@ -180,6 +183,10 @@
     else if (key === "home") s.seek(0);
     else if (key === "," || key === ".") s.song.seekSound(key === "." ? 1 : -1);
     else if (key === "[" || key === "]") s.stepSnap(key === "]" ? 1 : -1);
+    else if (!ctrl && !e.altKey && (key === "+" || key === "="))
+      s.stepRate(0.1);
+    else if (!ctrl && !e.altKey && (key === "-" || key === "_"))
+      s.stepRate(-0.1);
     else if (!ctrl && !e.altKey && key === "x") {
       if (!e.repeat) s.toggleSnapSlot();
     } else if (ctrl) handled = false;
@@ -207,6 +214,7 @@
       else insertKeys(s, group);
     } else if (key === "t" && !e.altKey) panes.toggleTimeline();
     else if (key === "n" && !e.altKey) panes.toggleSide();
+    else if (key === "b" && !e.altKey && !e.shiftKey) s.openNewBookmark();
     else if (key === "f1") s.mode = "notes";
     else if (key === "f2") s.mode = "lights";
     else if (key === "f3") s.mode = "timing";
@@ -217,7 +225,7 @@
   }
 
   function onKeyUp(e: KeyboardEvent) {
-    const key = e.key.toLowerCase();
+    const key = logicalKey(e);
     if (heldDirs.delete(key)) {
       clearChordRelease();
       if (heldDirs.size > 0 && s.mode === "notes" && s.editor) {

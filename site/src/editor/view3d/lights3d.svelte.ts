@@ -1,3 +1,4 @@
+import { logicalKey } from "../key-layout.ts";
 import type { Tool3D, View3D } from "./view3d.svelte.ts";
 import type { EditorLightElement } from "../../app/page/editor-view.ts";
 import type { EnvGroup } from "../state/environments.ts";
@@ -494,7 +495,7 @@ export class LightsTool implements Tool3D {
   }
 
   key(e: KeyboardEvent): boolean {
-    const key = e.key.toLowerCase();
+    const key = logicalKey(e);
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
     if (key === "escape" && this.#drag) {
       this.cancel();
