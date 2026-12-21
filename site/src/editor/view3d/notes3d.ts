@@ -56,6 +56,7 @@ import {
   BLUE,
   drawLink,
   drawMoveLabel,
+  drawSelectionBox,
   MOVE,
   outlineRow,
   RED,
@@ -110,6 +111,9 @@ interface AltMoveDrag {
   curB: number;
   curX: number;
   curY: number;
+  fixedBeat: number | null;
+  plane: Vec3 | null;
+  zOffset: number;
 }
 
 type Drag =
@@ -123,6 +127,13 @@ interface WallStart {
   b: number;
   x: number;
   y: number;
+}
+
+interface BoxStart {
+  b: number;
+  x: number;
+  y: number;
+  walls: boolean;
 }
 
 const COMPASS = [0, 5, 3, 7, 1, 6, 2, 4];
@@ -164,6 +175,7 @@ export class NotesTool implements Tool3D {
   #hover: Hit | null = null;
   #drag: Drag | null = null;
   #pendingWall: WallStart | null = null;
+  #pendingBox: BoxStart | null = null;
   #altDirs = new Set<string>();
   #hint = "";
   #ghostSent = "";
@@ -207,11 +219,15 @@ export class NotesTool implements Tool3D {
     return t === "arc" || t === "chain";
   }
 
+  #wallGridActive(): boolean {
+    return this.#pendingBox ? this.#pendingBox.walls : this.#s.tool === "wall";
+  }
+
   #cellAt(
     x: number,
     y: number,
     through?: Vec3,
-    walls = this.#s.tool === "wall",
+    walls = this.#wallGridActive(),
   ): { cell: Cell; local: [number, number]; point: Vec3 } | null {
     const p = this.v.projector;
     const f = this.#frame();
@@ -234,7 +250,7 @@ export class NotesTool implements Tool3D {
     return { cell: [cx, cy], local: [lx, ly], point: hit };
   }
 
-  #inGrid(c: Cell, local: [number, number], walls = this.#s.tool === "wall") {
+  #inGrid(c: Cell, local: [number, number], walls = this.#wallGridActive()) {
     if (walls)
       return (
         c[0] >= WALL_COLUMNS[0] &&
@@ -366,6 +382,11 @@ export class NotesTool implements Tool3D {
     if (!e.altKey || ctrl) return false;
     const note = this.#noteAt(x, y);
     if (!note) return false;
+    if (e.shiftKey) {
+      const up = -this.#wheelSteps.steps(e, "angle");
+      if (up) this.#nudgeAngle(note, up);
+      return true;
+    }
     const up = -this.#wheelSteps.steps(e, "turn");
     if (up) this.#turn(note, up);
     return true;
@@ -394,6 +415,16 @@ export class NotesTool implements Tool3D {
     s.flushPreview();
   }
 
+  #nudgeAngle(note: Obj, deg: number) {
+    const s = this.#s;
+    let a = Math.round((note.a ?? 0) + deg);
+    while (a > 180) a -= 360;
+    while (a <= -180) a += 360;
+    s.update("note", { ...note, a }, "Note angle");
+    s.flushPreview();
+    s.status = `Note angle: ${a}°`;
+  }
+
   #setHint(text: string) {
     if (text !== this.#hint) {
       this.#hint = text;
@@ -420,6 +451,10 @@ export class NotesTool implements Tool3D {
       ? `${hover.kind} at beat ${+hover.obj.b.toFixed(3)}`
       : "";
     const what = s.tool === "arc" ? "arc" : "chain";
+    if (this.#pendingBox)
+      return "Box select: click the end cell; wheel moves the cursor to the end beat. Esc cancels.";
+    if (this.v.ctrlHeld && this.#hoverCell)
+      return "Box select: click a grid cell to set the start";
     if (this.#deleting())
       return at ? `Click to delete ${at}` : "Click an object to delete it";
     if (this.#linking() && s.pendingHead)
@@ -445,7 +480,17 @@ export class NotesTool implements Tool3D {
   down(e: PointerEvent, x: number, y: number): boolean {
     const s = this.#s;
     if (s.tool !== "wall") this.#pendingWall = null;
-    if (e.altKey && !e.ctrlKey && !e.metaKey) return this.#altDown(x, y);
+    if ((this.#pendingBox || e.ctrlKey || e.metaKey) && !e.altKey)
+      return this.#boxDown(e, x, y);
+    if (e.altKey && e.shiftKey && !e.ctrlKey && !e.metaKey && e.button === 0) {
+      const hit = this.#pick(x, y);
+      if (!hit?.obj) return false;
+      s.seekBeat(hit.obj.b);
+      s.status = `Jumped to ${hit.kind} at beat ${+hit.obj.b.toFixed(3)}.`;
+      return true;
+    }
+    if (e.altKey && !e.ctrlKey && !e.metaKey)
+      return this.#altDown(x, y, e.button === 2);
     if (s.tool === "delete" && !e.shiftKey && !e.altKey) {
       const hit = this.#pick(x, y);
       if (hit?.obj) this.#deleteHit(hit);
@@ -466,11 +511,138 @@ export class NotesTool implements Tool3D {
     return this.#selectDown(e, x, y);
   }
 
-  #altDown(x: number, y: number): boolean {
+  #boxSelectKinds(): Kind[] {
+    if (!this.v.boxSelectActiveOnly) return MARK_KINDS;
+    switch (this.#s.tool) {
+      case "red":
+      case "blue":
+        return ["note"];
+      case "bomb":
+        return ["bomb"];
+      case "wall":
+        return ["wall"];
+      case "arc":
+        return ["arc"];
+      case "chain":
+        return ["chain"];
+      default:
+        return MARK_KINDS;
+    }
+  }
+
+  #boxMatches(
+    start: BoxStart,
+    endB: number,
+    endX: number,
+    endY: number,
+  ): Set<string> {
+    const eps = 1e-3;
+    const b0 = Math.min(start.b, endB);
+    const b1 = Math.max(start.b, endB);
+    const x0 = Math.min(start.x, endX);
+    const x1 = Math.max(start.x, endX);
+    const y0 = Math.min(start.y, endY);
+    const y1 = Math.max(start.y, endY);
+    const walls = start.walls;
+    const noteGridY0 = LAYER_Y[0] - 0.3;
+    const noteRowH = (LAYER_Y[2] + 0.3 - noteGridY0) / 3;
+    const wy0 = walls
+      ? WALL_FLOOR + y0 * LINE
+      : noteGridY0 + y0 * noteRowH;
+    const wy1 = walls
+      ? WALL_FLOOR + (y1 + 1) * LINE
+      : noteGridY0 + (y1 + 1) * noteRowH;
+
+    const pointIn = (b: number, x: number, y: number) => {
+      if (b < b0 - eps || b > b1 + eps || x < x0 || x > x1) return false;
+      if (!walls) return y >= y0 && y <= y1;
+      const py = LAYER_Y[clamp(Math.round(y), 0, 2)];
+      return py >= wy0 - 1e-3 && py <= wy1 + 1e-3;
+    };
+
+    const out = new Set<string>();
+    const lists = this.#s.lists;
+    for (const kind of this.#boxSelectKinds()) {
+      for (const obj of lists[kind]) {
+        let hit = false;
+        if (kind === "wall") {
+          const wb0 = obj.b;
+          const wb1 = obj.b + (obj.d ?? 0);
+          const wx0 = obj.x;
+          const wx1 = obj.x + (obj.w ?? 1) - 1;
+          const beatHit = wb0 <= b1 + eps && wb1 >= b0 - eps;
+          const colHit = wx0 <= x1 && wx1 >= x0;
+          if (beatHit && colHit) {
+            if (walls) {
+              const oy0 = obj.y ?? 0;
+              const oy1 = oy0 + (obj.h ?? 1) - 1;
+              hit = oy0 <= y1 && oy1 >= y0;
+            } else {
+              const oy0 = WALL_FLOOR + (obj.y ?? 0) * LINE;
+              const oy1 = WALL_FLOOR + ((obj.y ?? 0) + (obj.h ?? 1)) * LINE;
+              hit = oy0 < wy1 - 1e-3 && oy1 > wy0 + 1e-3;
+            }
+          }
+        } else if (kind === "arc" || kind === "chain") {
+          hit =
+            pointIn(obj.b, obj.x, obj.y) ||
+            pointIn(obj.tb, obj.tx, obj.ty);
+        } else {
+          hit = pointIn(obj.b, obj.x, obj.y);
+        }
+        if (hit) out.add(selKey(kind, obj.id));
+      }
+    }
+    return out;
+  }
+
+  #boxDown(e: PointerEvent, x: number, y: number): boolean {
+    const s = this.#s;
+    const walls = this.#wallGridActive();
+    const c = this.#cellAt(x, y, undefined, walls);
+    if (!c || !this.#inGrid(c.cell, c.local, walls)) return false;
+    const b = s.snapBeat(s.beat);
+    const [cx, cy] = c.cell;
+    this.#pendingWall = null;
+    if (!this.#pendingBox) {
+      this.#pendingBox = { b, x: cx, y: cy, walls };
+      s.status =
+        "Box select start set: click the end cell; wheel moves the cursor to the end beat. Esc cancels.";
+      return true;
+    }
+    const matched = this.#boxMatches(this.#pendingBox, b, cx, cy);
+    this.#pendingBox = null;
+    if (e.shiftKey) {
+      const next = new Set(s.selection);
+      for (const k of matched) next.add(k);
+      s.selection = next;
+    } else {
+      s.selection = matched;
+    }
+    s.status = matched.size
+      ? `Box selected ${matched.size} object${matched.size === 1 ? "" : "s"}.`
+      : "Box select: no objects in range.";
+    return true;
+  }
+
+  #altDown(x: number, y: number, inPlace = false): boolean {
     const s = this.#s;
     const note = this.#noteAt(x, y);
     if (!note) return false;
-    const cell = this.#gridCell(x, y, false) ?? [note.x, note.y];
+    const f = this.#frame();
+    let plane: Vec3 | null = null;
+    let zOffset = 0;
+    if (inPlace && f) {
+      plane = this.#notePoint(note);
+      if (plane) zOffset = dot(plane, f.forward) - f.cutZ;
+    }
+    const targetBeat = inPlace ? note.b : s.snapBeat(s.beat);
+    const c = inPlace
+      ? this.#cellAt(x, y, plane ?? undefined, false)
+      : this.#cellAt(x, y, undefined, false);
+    const cell: Cell = c
+      ? [clamp(c.cell[0], 0, 3), clamp(c.cell[1], 0, 2)]
+      : [note.x, note.y];
     s.liveStart();
     const drag: AltMoveDrag = {
       type: "alt-move",
@@ -478,9 +650,12 @@ export class NotesTool implements Tool3D {
       curB: note.b,
       curX: note.x,
       curY: note.y,
+      fixedBeat: inPlace ? note.b : null,
+      plane,
+      zOffset,
     };
     this.#drag = drag;
-    this.#applyAltMove(drag, s.snapBeat(s.beat), cell[0], cell[1]);
+    this.#applyAltMove(drag, targetBeat, cell[0], cell[1]);
     return true;
   }
 
@@ -576,11 +751,11 @@ export class NotesTool implements Tool3D {
     if (!d || !f) return;
     const s = this.#s;
     if (d.type === "alt-move") {
-      const c = this.#cellAt(x, y, undefined, false);
+      const c = this.#cellAt(x, y, d.plane ?? undefined, false);
       if (c)
         this.#applyAltMove(
           d,
-          s.snapBeat(s.beat),
+          d.fixedBeat ?? s.snapBeat(s.beat),
           clamp(c.cell[0], 0, 3),
           clamp(c.cell[1], 0, 2),
         );
@@ -735,6 +910,11 @@ export class NotesTool implements Tool3D {
         this.#dropDrag();
         return true;
       }
+      if (this.#pendingBox) {
+        this.#pendingBox = null;
+        this.#s.status = "Box select cancelled.";
+        return true;
+      }
       if (this.#pendingWall) {
         this.#pendingWall = null;
         this.#s.status = "Wall cancelled.";
@@ -781,6 +961,7 @@ export class NotesTool implements Tool3D {
   cancel() {
     this.#dropDrag();
     this.#pendingWall = null;
+    this.#pendingBox = null;
     this.#altDirs.clear();
   }
 
@@ -792,11 +973,11 @@ export class NotesTool implements Tool3D {
     this.#syncGrid("off");
   }
 
-  #syncGrid(mode: GridMode, minCol = 0, maxCol = 3) {
-    const key = `${mode},${minCol},${maxCol}`;
+  #syncGrid(mode: GridMode, minCol = 0, maxCol = 3, zOffset = 0) {
+    const key = `${mode},${minCol},${maxCol},${zOffset.toFixed(4)}`;
     if (this.#gridSent === key) return;
     this.#gridSent = key;
-    this.v.api.grid(mode, minCol, maxCol);
+    this.v.api.grid(mode, minCol, maxCol, zOffset);
   }
 
   #syncGhost(ghost: PlacementGhost | null) {
@@ -830,17 +1011,116 @@ export class NotesTool implements Tool3D {
       ctx.lineWidth = this.#deleting() ? 3 : 2;
       outlineRow(ctx, p, scene.objects[this.#hover.index], [0, 0, 0]);
     }
+    if (this.#pendingBox) this.#boxPreview(ctx, p, f, this.#pendingBox);
+    else if (this.v.ctrlHeld && !d && this.#hoverCell)
+      this.#boxPreview(
+        ctx,
+        p,
+        f,
+        {
+          b: s.snapBeat(s.beat),
+          x: this.#hoverCell[0],
+          y: this.#hoverCell[1],
+          walls: this.#wallGridActive(),
+        },
+        true,
+      );
     if (d?.type === "move" && (d.dx || d.dy)) this.#moveTargets(ctx, p, f, d);
+  }
+
+  #boxPreview(
+    ctx: CanvasRenderingContext2D,
+    p: Projector,
+    f: GridFrame,
+    start: BoxStart,
+    hoverOnly = false,
+  ) {
+    const g = this.v.scene?.grid;
+    if (!g) return;
+    const s = this.#s;
+    const endB = s.snapBeat(s.beat);
+    const [endX, endY] = this.#hoverCell ?? [start.x, start.y];
+    const b0 = Math.min(start.b, endB);
+    const b1 = Math.max(start.b, endB);
+    const x0 = Math.min(start.x, endX);
+    const x1 = Math.max(start.x, endX);
+    const y0 = Math.min(start.y, endY);
+    const y1 = Math.max(start.y, endY);
+    const noteGridY0 = LAYER_Y[0] - 0.3;
+    const noteRowH = (LAYER_Y[2] + 0.3 - noteGridY0) / 3;
+    const wy0 =
+      (start.walls ? WALL_FLOOR + y0 * LINE : noteGridY0 + y0 * noteRowH) +
+      f.jumpY;
+    const wy1 =
+      (start.walls
+        ? WALL_FLOOR + (y1 + 1) * LINE
+        : noteGridY0 + (y1 + 1) * noteRowH) + f.jumpY;
+    const wx0 = lineX(x0) - LINE / 2;
+    const wx1 = lineX(x1) + LINE / 2;
+    const wz0 = f.cutZ + (b0 - g.beat) * g.perBeat - 0.25;
+    const wz1 = f.cutZ + (b1 - g.beat) * g.perBeat + 0.25;
+    const world = [
+      f.right[0],
+      f.right[1],
+      f.right[2],
+      0,
+      f.up[0],
+      f.up[1],
+      f.up[2],
+      0,
+      f.forward[0],
+      f.forward[1],
+      f.forward[2],
+      0,
+      0,
+      0,
+      0,
+      1,
+    ];
+    drawSelectionBox(ctx, p, world, [wx0, wy0, wz0], [wx1, wy1, wz1]);
+    const matched = hoverOnly
+      ? new Set<string>()
+      : this.#boxMatches(start, endB, endX, endY);
+    if (matched.size) {
+      ctx.strokeStyle = BLUE;
+      ctx.lineWidth = 2;
+      ctx.setLineDash([5, 4]);
+      for (const o of this.v.scene!.objects) {
+        const found = objectOf(s.lists, o);
+        if (found.obj && matched.has(selKey(found.kind, found.obj.id)))
+          outlineRow(ctx, p, o, [0, 0, 0]);
+      }
+      ctx.setLineDash([]);
+    }
+    if (!hoverOnly) {
+      const beats =
+        Math.abs(b1 - b0) < 1e-3
+          ? `beat ${+b0.toFixed(2)}`
+          : `beats ${+b0.toFixed(2)}–${+b1.toFixed(2)}`;
+      drawMoveLabel(
+        ctx,
+        `${matched.size} selected · ${beats}`,
+        this.v.pointer,
+      );
+    }
   }
 
   #syncPlacement() {
     const tool = this.#placing();
     if (tool !== "wall") this.#pendingWall = null;
-    if (tool === "wall") this.#syncGrid("walls", ...this.#wallColumns());
-    else this.#syncGrid("notes");
+    if (this.#drag?.type === "alt-move") {
+      this.#syncGrid("notes", 0, 3, this.#drag.zOffset);
+    } else if (this.#wallGridActive()) {
+      this.#syncGrid("walls", ...this.#wallColumns());
+    } else {
+      this.#syncGrid("notes");
+    }
     const s = this.#s;
     const shown =
-      this.#drag?.type !== "alt-move" && afterBeatZero(s.snapBeat(s.beat));
+      !this.#pendingBox &&
+      !this.v.ctrlHeld &&
+      this.#drag?.type !== "alt-move" &&
+      afterBeatZero(s.snapBeat(s.beat));
     this.#syncGhost(shown ? this.#ghost(tool) : null);
   }
 
@@ -853,6 +1133,10 @@ export class NotesTool implements Tool3D {
     if (start) {
       minCol = Math.min(minCol, start.x);
       maxCol = Math.max(maxCol, start.x);
+    }
+    if (this.#pendingBox?.walls) {
+      minCol = Math.min(minCol, this.#pendingBox.x);
+      maxCol = Math.max(maxCol, this.#pendingBox.x);
     }
     return [minCol, maxCol];
   }

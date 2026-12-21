@@ -3,7 +3,6 @@
   import Icon from "#lib/Icon.svelte";
   import VolumeControl from "../islands/chrome/playback/VolumeControl.svelte";
   import type { EditorState } from "./state/state.svelte.ts";
-  import { SNAPS } from "./state/model.ts";
   import type { StemId } from "./analysis/types.ts";
   import type { Panes } from "./panes.svelte.ts";
   import { beatFraction, parseBeat } from "./beat-text.ts";
@@ -85,18 +84,46 @@
     </span>
     · {s.bpmAt(beat).toFixed(2)} BPM
   </span>
-  <label>
-    Snap
-    <select
-      class="settingSelect"
-      bind:value={s.snap}
-      title="Grid snap: Ctrl+wheel or [ and ] change it"
-    >
-      {#each SNAPS as n (n)}
-        <option value={n}>1/{n} beat</option>
-      {/each}
-    </select>
-  </label>
+  <div class="snapSlots" role="group" aria-label="Snap precision slots">
+    {#each [0, 1] as const as slot (slot)}
+      <!-- svelte-ignore a11y_click_events_have_key_events -->
+      <!-- svelte-ignore a11y_no_static_element_interactions -->
+      <div
+        class="snapBox"
+        class:active={s.activeSnapSlot === slot}
+        onclick={() => s.selectSnapSlot(slot)}
+        title={`Snap slot ${slot + 1} (press X to switch, Ctrl+wheel ×2/÷2, Ctrl+Shift+wheel ±1)`}
+      >
+        <span class="snapPrefix">1/</span><input
+          class="snapDenom"
+          type="number"
+          min="1"
+          max="64"
+          step="1"
+          value={s.snapSlots[slot]}
+          aria-label={`Snap slot ${slot + 1} denominator`}
+          onfocus={(e) => {
+            s.selectSnapSlot(slot);
+            (e.currentTarget as HTMLInputElement).select();
+          }}
+          onchange={(e) => {
+            const input = e.currentTarget as HTMLInputElement;
+            const n = parseInt(input.value, 10);
+            if (Number.isFinite(n)) s.setSnapSlot(slot, n);
+            input.value = String(s.snapSlots[slot]);
+          }}
+          onkeydown={(e) => {
+            const input = e.currentTarget as HTMLInputElement;
+            if (e.key === "Enter") input.blur();
+            else if (e.key === "Escape") {
+              input.value = String(s.snapSlots[slot]);
+              input.blur();
+            }
+          }}
+        />
+      </div>
+    {/each}
+  </div>
   <button
     class="settingButton"
     class:on={s.snapAfterPlay}
@@ -184,6 +211,13 @@
     </button>
   {/if}
   <span class="end">
+    <button
+      class="settingButton"
+      onclick={() => s.openNewBookmark()}
+      title="Add a bookmark at the current beat"
+    >
+      Bookmark
+    </button>
     <div
       id="editorCameraControl"
       class="popoverHost"

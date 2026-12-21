@@ -24,6 +24,7 @@ const CAMERA_KEY = "bsrEditor.camera3d";
 const TRACK_KEY = "bsrEditor.track3d";
 const WIREFRAME_WALLS_KEY = "bsrEditor.wireframeWalls";
 const TRANSPARENT_PASSED_KEY = "bsrEditor.transparentPassedNotes";
+const BOX_SELECT_ACTIVE_KEY = "bsrEditor.boxSelectActiveOnly";
 const ORTHO_BACK_SCALE_KEY = "bsrEditor.orthoBackScale";
 const CLICK_SLOP = 4;
 const TRACK_AHEAD = 60;
@@ -92,9 +93,11 @@ export class View3D {
   trackRealistic = $state(false);
   wireframeWalls = $state(false);
   transparentPassedNotes = $state(false);
+  boxSelectActiveOnly = $state(false);
   orthoBackScale = $state(ORTHO_BACK_SCALE);
   orthoBackOn = $state(false);
   shiftHeld = $state(false);
+  ctrlHeld = $state(false);
   readonly camera = new EditCamera();
   readonly gizmo = new Gizmo();
   readonly notes: NotesTool;
@@ -113,7 +116,7 @@ export class View3D {
   #storeAt = 0;
   #keys = new Set<string>();
   #nav: Nav | null = null;
-  #press: { x: number; y: number; tool: boolean } | null = null;
+  #press: { x: number; y: number; tool: boolean; button: number } | null = null;
   #toolDrag = false;
   #notesBefore: PreviewNotes | null = null;
   #trackSent: string | null = null;
@@ -145,6 +148,7 @@ export class View3D {
     this.trackRealistic = !!lanes.realistic;
     this.wireframeWalls = readStored(WIREFRAME_WALLS_KEY) === "1";
     this.transparentPassedNotes = readStored(TRANSPARENT_PASSED_KEY) === "1";
+    this.boxSelectActiveOnly = readStored(BOX_SELECT_ACTIVE_KEY) === "1";
     const back = parseFloat(readStored(ORTHO_BACK_SCALE_KEY) ?? "");
     if (Number.isFinite(back)) this.orthoBackScale = clampOrthoBack(back);
   }
@@ -252,6 +256,11 @@ export class View3D {
     this.transparentPassedNotes = on;
     writeStored(TRANSPARENT_PASSED_KEY, on ? "1" : "0");
     if (this.on) this.api.transparentPassedNotes(on);
+  }
+
+  setBoxSelectActiveOnly(on: boolean) {
+    this.boxSelectActiveOnly = on;
+    writeStored(BOX_SELECT_ACTIVE_KEY, on ? "1" : "0");
   }
 
   setOrthoBackScale(scale: number) {
@@ -397,6 +406,7 @@ export class View3D {
     altKey: boolean;
   }) {
     this.shiftHeld = e.shiftKey && !e.ctrlKey && !e.metaKey && !e.altKey;
+    this.ctrlHeld = (e.ctrlKey || e.metaKey) && !e.altKey;
   }
 
   #down = (e: PointerEvent) => {
@@ -405,6 +415,18 @@ export class View3D {
     this.pointer = [x, y];
     if (e.button === 2) {
       e.preventDefault();
+      if (
+        e.altKey &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        this.projector &&
+        this.tool.down(e, x, y)
+      ) {
+        this.#canvas!.setPointerCapture(e.pointerId);
+        this.#press = { x, y, tool: true, button: 2 };
+        this.#toolDrag = true;
+        return;
+      }
       this.#canvas!.setPointerCapture(e.pointerId);
       this.#nav = { kind: "look", x, y, moved: 0, button: 2 };
       return;
@@ -426,7 +448,7 @@ export class View3D {
     const taken = this.projector ? this.tool.down(e, x, y) : false;
     if (taken) {
       this.#canvas!.setPointerCapture(e.pointerId);
-      this.#press = { x, y, tool: true };
+      this.#press = { x, y, tool: true, button: 0 };
       this.#toolDrag = true;
       return;
     }
@@ -479,7 +501,7 @@ export class View3D {
       return;
     }
     const [x, y] = this.#at(e);
-    if (this.#toolDrag && e.button === 0) {
+    if (this.#toolDrag && e.button === (this.#press?.button ?? 0)) {
       const press = this.#press;
       const moved =
         !!press && Math.hypot(x - press.x, y - press.y) >= CLICK_SLOP;
@@ -543,6 +565,7 @@ export class View3D {
 
   #blur = () => {
     this.shiftHeld = false;
+    this.ctrlHeld = false;
     this.#cancel();
   };
 

@@ -371,6 +371,20 @@ impl Editor {
         bsr_editor::environment::set_environment(&mut edit, entries)
             .map_err(|error| JsValue::from_str(&error))
     }
+
+    /// The difficulty's bookmarks as JSON `[{"b": beat, "n": name, "c": [r, g, b, a]?}]`.
+    pub fn bookmarks(&mut self) -> String {
+        bsr_editor::bookmarks::bookmarks(&self.project.slot().doc)
+    }
+
+    /// Replaces the difficulty's bookmarks in the open edit.
+    #[wasm_bindgen(js_name = setBookmarks)]
+    pub fn set_bookmarks(&mut self, entries: &str) -> Result<(), JsValue> {
+        let slot = self.project.slot();
+        let mut edit = slot.history.begin(&mut slot.doc, "Bookmarks");
+        bsr_editor::bookmarks::set_bookmarks(&mut edit, entries)
+            .map_err(|error| JsValue::from_str(&error))
+    }
 }
 
 impl Editor {

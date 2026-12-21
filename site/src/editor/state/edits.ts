@@ -116,6 +116,18 @@ export function copySelected(s: EditorState) {
     kind,
     items: list,
   }));
+  const beats = items.map((i) => i.obj.b).sort((a, b) => a - b);
+  const uniqueBeats: string[] = [];
+  let prev = -Infinity;
+  for (const b of beats) {
+    if (b - prev >= 1e-3) {
+      uniqueBeats.push(String(+b.toFixed(3)));
+      prev = b;
+    }
+  }
+  if (uniqueBeats.length) {
+    navigator.clipboard?.writeText(uniqueBeats.join(", ")).catch(() => {});
+  }
   s.status = `Copied ${items.length} ${items.length === 1 ? "object" : "objects"}.`;
 }
 
@@ -195,6 +207,28 @@ export function mirrorSelected(s: EditorState) {
       }),
     kindsOf(items),
   );
+}
+
+export function swapSelectedColors(s: EditorState) {
+  const items = s
+    .selected()
+    .filter(
+      ({ kind, obj }) =>
+        (kind === "note" || kind === "arc" || kind === "chain") &&
+        (obj.c === 0 || obj.c === 1),
+    );
+  if (!items.length) return;
+  s.edit(
+    "Swap colors",
+    (e) =>
+      items.forEach(({ kind, obj }) => {
+        const { id, ...o } = obj;
+        o.c = 1 - obj.c;
+        e.set(kind, id, JSON.stringify(o));
+      }),
+    kindsOf(items),
+  );
+  s.flushPreview();
 }
 
 export function setDirection(s: EditorState, d: number, angleOffset = 0) {

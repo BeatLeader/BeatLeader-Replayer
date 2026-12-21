@@ -2,7 +2,7 @@ use crate::hooks::Clock;
 use crate::session::Session;
 use crate::Player;
 use bsr_engine::song_view::{
-    BeatMark, ChannelIcon, Layer, SongLine, SongViewFrame, SpectrogramStyle,
+    BeatMark, BookmarkMark, ChannelIcon, Layer, SongLine, SongViewFrame, SpectrogramStyle,
 };
 use bsr_format::BpmTimeline;
 use bsr_game::song_view::{layout, Rotations};
@@ -165,6 +165,31 @@ fn grid_lines(timeline: &BpmTimeline, divisions: u32, end: f32) -> Vec<SongLine>
         .collect()
 }
 
+fn bookmark_marks(
+    beatmap: &bsr_format::Beatmap,
+    timeline: &BpmTimeline,
+    bpm: f32,
+) -> Vec<BookmarkMark> {
+    bsr_game::level::bookmarks::bookmarks(beatmap, timeline, bpm)
+        .into_iter()
+        .map(|b| {
+            let name = if b.name.is_empty() {
+                format!("Beat {:.2}", b.beat)
+            } else {
+                b.name
+            };
+            let color = b.color.map_or([0.227, 0.627, 1.0, 1.0], |[r, g, bl, a]| {
+                [r as f32, g as f32, bl as f32, a as f32]
+            });
+            BookmarkMark {
+                time: b.time as f32,
+                name,
+                color,
+            }
+        })
+        .collect()
+}
+
 fn beat_marks(timeline: &BpmTimeline, end: f32) -> Vec<BeatMark> {
     let last = (timeline.time_to_beat(end).max(0.0).ceil() as u32).min(MAX_GRID_LINES);
     (0..=last)
@@ -259,6 +284,11 @@ impl Player {
             if sv.grid != Some(key) {
                 view.set_lines(Layer::Grid, grid_lines(&level.timeline, s.divisions, end));
                 view.set_beats(beat_marks(&level.timeline, end));
+                view.set_bookmarks(bookmark_marks(
+                    &session.map.beatmap,
+                    &level.timeline,
+                    session.map.info.beats_per_minute,
+                ));
                 sv.grid = Some(key);
             }
         }

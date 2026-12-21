@@ -333,6 +333,57 @@ html.scrubbing * {
   white-space: nowrap;
 }
 
+:where(#editorRoot) .transport .snapSlots {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+:where(#editorRoot) .transport .snapBox {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+:where(#editorRoot) .transport .snapBox.active {
+  border-color: var(--accent, #ff3a66);
+  background: rgba(255, 58, 102, 0.18);
+  color: var(--text);
+}
+
+:where(#editorRoot) .transport .snapPrefix {
+  user-select: none;
+  -webkit-user-select: none;
+  opacity: 0.7;
+  font-size: 12px;
+}
+
+:where(#editorRoot) .transport .snapDenom {
+  width: 24px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12px;
+  text-align: left;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+
+:where(#editorRoot) .transport .snapDenom::-webkit-inner-spin-button,
+:where(#editorRoot) .transport .snapDenom::-webkit-outer-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
 :where(#editorRoot) .transport label {
   display: inline-flex;
   align-items: center;
@@ -506,6 +557,146 @@ html.scrubbing * {
   background: rgba(190, 196, 210, 0.32);
   border-radius: 2px;
   pointer-events: none;
+}
+
+:where(#editorRoot) .timeline-overview-bookmark {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 8px;
+  transform: translateX(-50%);
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+  z-index: 2;
+}
+
+:where(#editorRoot) .timeline-overview-bookmark::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 3px;
+  transform: translateX(-50%);
+  background: var(--bm-color, #3aa0ff);
+}
+
+:where(#editorRoot) .timeline-overview-bookmark:hover::before {
+  width: 4.5px;
+}
+
+:where(#editorRoot) .timeline-overview-bookmark:hover::after {
+  content: attr(data-label);
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 2px 6px;
+  border-radius: 4px;
+  border: 1px solid var(--bm-color, #3aa0ff);
+  background: rgba(14, 16, 22, 0.94);
+  color: #ffffff;
+  font-size: 11px;
+  font-weight: 600;
+  white-space: nowrap;
+  pointer-events: none;
+  z-index: 20;
+}
+
+:where(#editorRoot) .bookmarkBackdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(0, 0, 0, 0.48);
+  backdrop-filter: blur(4px);
+}
+
+:where(#editorRoot) .bookmarkDialog {
+  width: 320px;
+  padding: 16px;
+  border-radius: 12px;
+  border: 1px solid var(--glass-border);
+  background: rgba(18, 20, 28, 0.96);
+  box-shadow: 0 18px 48px rgba(0, 0, 0, 0.55);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+:where(#editorRoot) .bookmarkTitle {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text);
+}
+
+:where(#editorRoot) .bookmarkField {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  font-size: 12px;
+  color: var(--dim);
+}
+
+:where(#editorRoot) .bookmarkField .settingField {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+:where(#editorRoot) .bookmarkColors {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+:where(#editorRoot) .bookmarkColorInput {
+  width: 32px;
+  height: 26px;
+  padding: 0;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  background: transparent;
+  cursor: pointer;
+}
+
+:where(#editorRoot) .bookmarkSwatches {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+:where(#editorRoot) .bookmarkSwatch {
+  width: 18px;
+  height: 18px;
+  padding: 0;
+  border-radius: 50%;
+  border: 2px solid transparent;
+  cursor: pointer;
+}
+
+:where(#editorRoot) .bookmarkSwatch.active {
+  border-color: #ffffff;
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+:where(#editorRoot) .bookmarkActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 4px;
+}
+
+:where(#editorRoot) .bookmarkSpacer {
+  flex: 1;
+}
+
+:where(#editorRoot) .bookmarkDanger {
+  color: #ff6b78;
 }
 
 :where(#editorRoot) .timeline-overview-cursor {

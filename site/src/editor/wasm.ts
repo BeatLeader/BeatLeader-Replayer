@@ -1,6 +1,7 @@
 import init, { Editor } from "./pkg-editor/bsr_editor_web.js";
 import type { Key, KeyRef, TrackValues } from "./lights/keys.ts";
 import type {
+  Bookmark,
   ClipboardPart,
   DiffInfo,
   History,
@@ -49,6 +50,7 @@ export const docs = {
   info: (e: Editor): InfoDoc => JSON.parse(e.info()),
   difficulties: (e: Editor): DiffInfo[] => JSON.parse(e.difficulties()),
   list: (e: Editor, kind: Kind): Obj[] => JSON.parse(e.list(kind)),
+  bookmarks: (e: Editor): Bookmark[] => JSON.parse(e.bookmarks()),
   tempo: (e: Editor): TempoRegion[] => JSON.parse(e.tempo()),
   history: (e: Editor): History => JSON.parse(e.history()),
   warnings: (e: Editor): string[] => JSON.parse(e.warnings()),

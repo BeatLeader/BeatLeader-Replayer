@@ -1,6 +1,8 @@
 use crate::overlay::HudQuad;
 use bsr_game::song_view::SongLayout;
 use glam::{Mat4, Quat, Vec2, Vec3};
+use std::collections::HashMap;
+use std::sync::OnceLock;
 
 /// Teko-Bold.json's digits: atlas x, y, width, height and advance (font units are atlas texels).
 pub(super) const DIGITS: [[f32; 5]; 10] = [
@@ -33,6 +35,56 @@ const LABEL_Y: f32 = 0.02;
 pub struct BeatMark {
     pub time: f32,
     pub beat: u32,
+}
+
+#[derive(Clone, Debug, PartialEq)]
+pub struct BookmarkMark {
+    pub time: f32,
+    pub name: String,
+    /// sRGB rgba 0..1.
+    pub color: [f32; 4],
+}
+
+#[derive(Clone, Copy)]
+struct Glyph {
+    x: f32,
+    y: f32,
+    w: f32,
+    h: f32,
+    xoffset: f32,
+    yoffset: f32,
+    xadvance: f32,
+}
+
+fn font_glyphs() -> &'static HashMap<u32, Glyph> {
+    static GLYPHS: OnceLock<HashMap<u32, Glyph>> = OnceLock::new();
+    GLYPHS.get_or_init(|| {
+        const JSON: &str = include_str!("../../../../web/assets/fonts/Teko-Bold.json");
+        let mut map = HashMap::new();
+        if let Ok(v) = serde_json::from_str::<serde_json::Value>(JSON) {
+            if let Some(chars) = v.get("chars").and_then(|c| c.as_array()) {
+                for ch in chars {
+                    let Some(id) = ch.get("id").and_then(|x| x.as_u64()) else {
+                        continue;
+                    };
+                    let f = |k: &str| ch.get(k).and_then(|x| x.as_f64()).unwrap_or(0.0) as f32;
+                    map.insert(
+                        id as u32,
+                        Glyph {
+                            x: f("x"),
+                            y: f("y"),
+                            w: f("width"),
+                            h: f("height"),
+                            xoffset: f("xoffset"),
+                            yoffset: f("yoffset"),
+                            xadvance: f("xadvance"),
+                        },
+                    );
+                }
+            }
+        }
+        map
+    })
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -169,6 +221,98 @@ pub(super) fn beat_numbers(
                 0.0,
             ));
             pen += advance;
+        }
+    }
+}
+
+/// Flat 3D bookmark lines and MSDF labels to the right of the beat numbers.
+pub(super) fn bookmark_labels(
+    out: &mut Vec<HudQuad>,
+    bookmarks: &[BookmarkMark],
+    layout: &SongLayout,
+    fade: &Fade,
+    lanes: f32,
+    label_x: f32,
+    floor_y: f32,
+    atlas: [f32; 2],
+) {
+    if bookmarks.is_empty() {
+        return;
+    }
+    let Some((t0, t1)) = layout.window() else {
+        return;
+    };
+    let from = bookmarks.partition_point(|b| b.time < t0);
+    let to = bookmarks.partition_point(|b| b.time <= t1);
+    if from >= to {
+        return;
+    }
+    let glyphs = font_glyphs();
+    let band_y = LABEL_Y + floor_y + 0.001;
+    let text_y = LABEL_Y + floor_y + 0.003;
+    let unit = NUMBER_HEIGHT / (INK_BOTTOM - INK_TOP);
+    const BAND_BACK: f32 = -0.02;
+    const BAND_FRONT: f32 = LIFT * (NUMBER_HEIGHT / (INK_BOTTOM - INK_TOP)) + NUMBER_HEIGHT + 0.04;
+    const BAND_DEPTH: f32 = BAND_FRONT - BAND_BACK;
+    const PAD_RIGHT: f32 = 0.14;
+    for bm in &bookmarks[from..to] {
+        let (Some(p_label), Some(yaw)) = (layout.position(label_x, text_y, bm.time), layout.yaw_at(bm.time)) else {
+            continue;
+        };
+        let alpha = fade.at(layout.z_at(bm.time).unwrap_or(0.0));
+        if alpha <= 0.0 {
+            continue;
+        }
+        let rot = Quat::from_rotation_y(yaw.to_radians());
+        let lane_right = rot * Vec3::X;
+        let lane_forward = rot * Vec3::Z;
+        let text_w: f32 = bm
+            .name
+            .chars()
+            .filter_map(|ch| glyphs.get(&(ch as u32)))
+            .map(|g| g.xadvance * unit)
+            .sum();
+        if let Some(p_left) = layout.position(-lanes, band_y, bm.time) {
+            let line_len = (lanes + label_x + text_w + PAD_RIGHT).max(0.1);
+            out.push(quad(
+                p_left + lane_forward * BAND_FRONT,
+                lane_right * line_len,
+                -lane_forward * BAND_DEPTH,
+                [0.0; 4],
+                [bm.color[0], bm.color[1], bm.color[2], 0.32 * bm.color[3] * alpha],
+                1.0,
+            ));
+        }
+        let text_color = [
+            0.75 + 0.25 * bm.color[0],
+            0.75 + 0.25 * bm.color[1],
+            0.75 + 0.25 * bm.color[2],
+            alpha,
+        ];
+        let mut pen = 0.0f32;
+        for ch in bm.name.chars() {
+            let Some(&g) = glyphs.get(&(ch as u32)) else {
+                continue;
+            };
+            if g.w > 0.0 && g.h > 0.0 {
+                let origin = p_label
+                    + lane_right * ((pen + g.xoffset) * unit)
+                    + lane_forward * ((LIFT - g.yoffset + INK_TOP) * unit);
+                out.push(quad(
+                    origin,
+                    lane_right * (g.w * unit),
+                    -lane_forward * (g.h * unit),
+                    [
+                        g.x / atlas[0],
+                        g.y / atlas[1],
+                        (g.x + g.w) / atlas[0],
+                        (g.y + g.h) / atlas[1],
+                    ],
+                    text_color,
+                    0.0,
+                ));
+            }
+            pen += g.xadvance;
         }
     }
 }

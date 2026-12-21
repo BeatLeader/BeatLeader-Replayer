@@ -9,7 +9,7 @@ mod store;
 mod tests;
 
 pub use bsr_game::song_view::{Knot, MAX_KNOTS};
-pub use labels::{BeatMark, ChannelIcon};
+pub use labels::{BeatMark, BookmarkMark, ChannelIcon};
 pub(crate) use shader::SHADER;
 
 use crate::overlay::HudQuad;
@@ -104,6 +104,7 @@ pub struct SongView {
     spectrogram_dirty: bool,
     max_texture: u32,
     beats: Vec<BeatMark>,
+    bookmarks: Vec<BookmarkMark>,
     icons: Vec<ChannelIcon>,
     frame: Option<SongViewFrame>,
     gpu: Option<gpu::Gpu>,
@@ -122,6 +123,7 @@ impl Default for SongView {
             // WebGPU's default limit
             max_texture: 8192,
             beats: Vec::new(),
+            bookmarks: Vec::new(),
             icons: Vec::new(),
             frame: None,
             gpu: None,
@@ -154,6 +156,11 @@ impl SongView {
     /// By time.
     pub fn set_beats(&mut self, beats: Vec<BeatMark>) {
         self.beats = beats;
+    }
+
+    pub fn set_bookmarks(&mut self, mut bookmarks: Vec<BookmarkMark>) {
+        bookmarks.sort_by(|a, b| a.time.total_cmp(&b.time));
+        self.bookmarks = bookmarks;
     }
 
     /// Column by column, as the channels' lines.
@@ -346,6 +353,16 @@ impl SongView {
                     &layout,
                     &fade,
                     x,
+                    frame.floor_y,
+                    atlas,
+                );
+                labels::bookmark_labels(
+                    &mut self.labels,
+                    &self.bookmarks,
+                    &layout,
+                    &fade,
+                    frame.lanes,
+                    x + 0.65,
                     frame.floor_y,
                     atlas,
                 );

@@ -178,6 +178,14 @@
       >
         Transparent passed
       </button>
+      <button
+        class="settingButton"
+        class:on={v.boxSelectActiveOnly}
+        onclick={() => v.setBoxSelectActiveOnly(!v.boxSelectActiveOnly)}
+        title="Box select (Ctrl+click ×2): when on, only select objects of the active tool's object group; when off, select all objects"
+      >
+        Box: {v.boxSelectActiveOnly ? "active group" : "all objects"}
+      </button>
     {/if}
     <SongViewBar state={s} />
     <span class="sep"></span>

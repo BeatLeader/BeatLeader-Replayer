@@ -9,6 +9,7 @@
   import StartScreen from "./StartScreen.svelte";
   import Transport from "./Transport.svelte";
   import Timeline from "./timeline/Timeline.svelte";
+  import BookmarkDialog from "./BookmarkDialog.svelte";
   import {
     insertKeys,
     removeKeysAt,
@@ -179,7 +180,9 @@
     else if (key === "home") s.seek(0);
     else if (key === "," || key === ".") s.song.seekSound(key === "." ? 1 : -1);
     else if (key === "[" || key === "]") s.stepSnap(key === "]" ? 1 : -1);
-    else if (ctrl) handled = false;
+    else if (!ctrl && !e.altKey && key === "x") {
+      if (!e.repeat) s.toggleSnapSlot();
+    } else if (ctrl) handled = false;
     else if (s.mode === "notes" && key in TOOL_KEYS) {
       s.tool = TOOL_KEYS[key];
       s.pendingHead = null;
@@ -191,7 +194,10 @@
       if (!e.repeat) s.setDirection(directionForHeld(key));
     } else if (s.mode === "notes" && !e.altKey && key in DIRECTION_KEYS)
       s.setDirection(DIRECTION_KEYS[key]);
-    else if (s.mode === "notes" && key === "m") s.mirrorSelected();
+    else if (s.mode === "notes" && key === "m") {
+      if (e.shiftKey) s.swapSelectedColors();
+      else s.mirrorSelected();
+    }
     else if (s.mode === "lights" && (key === "j" || key === "k"))
       seekKey(s, key === "k" ? 1 : -1);
     else if (s.mode === "lights" && key === "i") {
@@ -237,7 +243,7 @@
     if (!(e.ctrlKey || e.metaKey) || !s.editor || e.defaultPrevented) return;
     e.preventDefault();
     const steps = snapSteps.steps(e);
-    if (steps) s.stepSnap(-steps, true);
+    if (steps) s.stepSnap(-steps, !e.shiftKey);
   }
 
   // on <html>: edit mode stops every key there
@@ -317,6 +323,7 @@
     {#if panes.timelineOpen}
       <Timeline state={s} {panes} />
     {/if}
+    <BookmarkDialog state={s} />
   {:else}
     <StartScreen state={s} />
   {/if}

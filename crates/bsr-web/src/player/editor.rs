@@ -65,8 +65,8 @@ impl Player {
         self.core.set_editor_ghost(ghost)
     }
 
-    pub fn set_editor_grid(&mut self, mode: u8, min_col: i32, max_col: i32) {
-        self.core.set_editor_grid(mode, min_col, max_col)
+    pub fn set_editor_grid(&mut self, mode: u8, min_col: i32, max_col: i32, z_offset: f32) {
+        self.core.set_editor_grid(mode, min_col, max_col, z_offset)
     }
 
     pub fn set_editor_wireframe_walls(&mut self, on: bool) {

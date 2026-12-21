@@ -123,7 +123,7 @@ export interface EditorView {
   // [metres per beat, beats ahead, beats behind]
   track(layout: Float32Array | null): void;
   ghost(ghost: PlacementGhost | null): void;
-  grid(mode: GridMode, minCol?: number, maxCol?: number): void;
+  grid(mode: GridMode, minCol?: number, maxCol?: number, zOffset?: number): void;
   wireframeWalls(on: boolean): void;
   transparentPassedNotes(on: boolean): void;
   // in Chroma's order
@@ -348,7 +348,7 @@ export function editorView(): EditorView {
       player.set_editor_camera(new Float32Array(0));
       player.set_editor_track(new Float32Array(0));
       player.set_editor_ghost(new Float32Array(0));
-      player.set_editor_grid(0, 0, 3);
+      player.set_editor_grid(0, 0, 3, 0);
       player.set_editor_wireframe_walls(false);
       player.set_editor_transparent_passed_notes(false);
       player.set_side_view_scale(0, ORTHO_BACK_SCALE);
@@ -441,8 +441,13 @@ export function editorView(): EditorView {
         ),
       );
     },
-    grid(mode, minCol = 0, maxCol = 3) {
-      page.player.set_editor_grid(GRID_MODES.indexOf(mode), minCol, maxCol);
+    grid(mode, minCol = 0, maxCol = 3, zOffset = 0) {
+      page.player.set_editor_grid(
+        GRID_MODES.indexOf(mode),
+        minCol,
+        maxCol,
+        zOffset,
+      );
     },
     wireframeWalls(on) {
       page.player.set_editor_wireframe_walls(on);

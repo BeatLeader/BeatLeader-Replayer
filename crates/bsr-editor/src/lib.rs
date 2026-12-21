@@ -1,4 +1,5 @@
 pub mod audio;
+pub mod bookmarks;
 pub mod doc;
 pub mod environment;
 pub mod gls;

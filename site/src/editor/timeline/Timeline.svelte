@@ -2,7 +2,7 @@
   import { onMount } from "svelte";
   import type { EditorState } from "../state/state.svelte.ts";
   import type { Kind, Obj } from "../state/model.ts";
-  import { selKey } from "../state/model.ts";
+  import { bookmarkHex, selKey } from "../state/model.ts";
   import { lightLanes, laneOf, type Lane } from "../lights/lanes.ts";
   import { addLightMirrored } from "../lights/lights.ts";
   import {
@@ -75,6 +75,8 @@
   let noteLinks = new Map<number, SoundLink>();
   const rangeTexts = new Map<string, string>();
   let hover = $state("");
+  let hoverBookmark = $state<number | null>(null);
+  let lastBookmarkClick: { index: number; at: number } | null = null;
   let tick = $state(0);
   let drag: Drag | null = null;
   const wheelSteps = new WheelSteps();
@@ -117,6 +119,34 @@
       cursor: Math.max(0, Math.min(100, (s.time / dur) * 100)),
     };
   });
+
+  const overviewBookmarks = $derived.by(() => {
+    const dur = totalDuration;
+    if (dur <= 0 || !s.bookmarks.length) return [];
+    return s.bookmarks.map((bm, index) => ({
+      index,
+      left: Math.max(0, Math.min(100, (s.beatToTime(bm.b) / dur) * 100)),
+      color: bookmarkHex(bm.c),
+      name: bm.n || `Beat ${+bm.b.toFixed(2)}`,
+      beat: bm.b,
+    }));
+  });
+
+  function bookmarkAt(x: number): number | null {
+    const cx = cursorX();
+    const px = s.pxPerBeat;
+    let best: number | null = null;
+    let bestD = 7;
+    s.bookmarks.forEach((bm, i) => {
+      const bx = cx + (bm.b - s.beat) * px;
+      const d = Math.abs(x - bx);
+      if (d < bestD) {
+        bestD = d;
+        best = i;
+      }
+    });
+    return best;
+  }
 
   let overviewDragging = false;
   function overviewSeek(e: PointerEvent) {
@@ -195,6 +225,7 @@
       }
     if (panes.stemMarksOpen) drawSounds(f, noteLinks);
     drawMarks(f, soundsH);
+    drawBookmarks(ctx, X, w, h);
 
     if (s.mode === "lights")
       drawLights(f, {
@@ -215,6 +246,60 @@
       ctx.setLineDash([4, 3]);
       ctx.strokeRect(drag.x0, drag.y0, drag.x1 - drag.x0, drag.y1 - drag.y0);
       ctx.setLineDash([]);
+    }
+  }
+
+  function drawBookmarks(
+    ctx: CanvasRenderingContext2D,
+    X: (b: number) => number,
+    w: number,
+    h: number,
+  ) {
+    if (!s.bookmarks.length) return;
+    let tip: { x: number; text: string; color: string } | null = null;
+    s.bookmarks.forEach((bm, i) => {
+      const bx = X(bm.b);
+      if (bx < -12 || bx > w + 12) return;
+      const color = bookmarkHex(bm.c);
+      const hovered = hoverBookmark === i;
+      ctx.save();
+      ctx.fillStyle = color;
+      ctx.globalAlpha = hovered ? 1 : 0.85;
+      const lw = hovered ? 4 : 3;
+      ctx.fillRect(Math.round(bx) - lw / 2, 0, lw, h);
+      // Small top flag marker
+      ctx.beginPath();
+      ctx.moveTo(bx - 4, 0);
+      ctx.lineTo(bx + 4, 0);
+      ctx.lineTo(bx, 6);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
+      if (hovered) {
+        tip = { x: bx, text: bm.n || `Beat ${+bm.b.toFixed(2)}`, color };
+      }
+    });
+    if (tip) {
+      const { x, text, color } = tip;
+      ctx.save();
+      ctx.font = `600 11px ${font}`;
+      const padX = 6;
+      const tw = ctx.measureText(text).width;
+      const bw = tw + padX * 2;
+      const bh = 18;
+      const rx = Math.max(4, Math.min(w - bw - 4, x + 6));
+      const ry = 4;
+      ctx.fillStyle = "rgba(14, 16, 22, 0.92)";
+      ctx.strokeStyle = color;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.roundRect(rx, ry, bw, bh, 4);
+      ctx.fill();
+      ctx.stroke();
+      ctx.fillStyle = "#ffffff";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, rx + padX, ry + bh / 2);
+      ctx.restore();
     }
   }
 
@@ -263,6 +348,22 @@
     }
     if (y < header || s.mode !== "lights") {
       if (e.button !== 0) return;
+      const bmIdx = bookmarkAt(x);
+      if (bmIdx !== null) {
+        const dbl =
+          lastBookmarkClick !== null &&
+          lastBookmarkClick.index === bmIdx &&
+          e.timeStamp - lastBookmarkClick.at < 450;
+        if (dbl) {
+          lastBookmarkClick = null;
+          s.openEditBookmark(bmIdx);
+        } else {
+          lastBookmarkClick = { index: bmIdx, at: e.timeStamp };
+          s.seekBeat(s.bookmarks[bmIdx].b);
+        }
+        return;
+      }
+      lastBookmarkClick = null;
       drag = { type: "seek", x0: x, b0: s.beat, started: false };
       canvas.setPointerCapture(e.pointerId);
       canvas.style.cursor = "grabbing";
@@ -401,6 +502,14 @@
   function onMove(e: PointerEvent) {
     const [x, y] = point(e);
     if (!drag) {
+      const bmIdx = y < header || s.mode !== "lights" ? bookmarkAt(x) : null;
+      if (bmIdx !== hoverBookmark) hoverBookmark = bmIdx;
+      if (bmIdx !== null) {
+        const bm = s.bookmarks[bmIdx];
+        hover = `Bookmark: ${bm.n || "(unnamed)"} · beat ${+bm.b.toFixed(3)} · click to jump · double-click to edit`;
+        canvas.style.cursor = "pointer";
+        return;
+      }
       const shown = s.mode === "lights" && y >= header ? rowAt(y) : undefined;
       const over = shown?.lane.group?.id ?? null;
       if (trackUi.hover !== over) trackUi.hover = over;
@@ -636,7 +745,6 @@
       aria-valuemin={0}
       aria-valuemax={Math.round(totalDuration)}
       aria-valuenow={Math.round(s.time)}
-      title="Full song timeline: gray shows the visible range; click or drag to jump"
       onpointerdown={(e) => {
         if (e.button !== 0) return;
         overviewDragging = true;
@@ -654,6 +762,25 @@
         style:left={`${overviewRange.left}%`}
         style:width={`${overviewRange.width}%`}
       ></div>
+      {#each overviewBookmarks as bm (bm.index)}
+        <button
+          type="button"
+          class="timeline-overview-bookmark"
+          style:left={`${bm.left}%`}
+          style:--bm-color={bm.color}
+          data-label={bm.name}
+          aria-label={`Edit bookmark ${bm.name}`}
+          onpointerdown={(e) => e.stopPropagation()}
+          onclick={(e) => {
+            e.stopPropagation();
+            s.seekBeat(bm.beat);
+          }}
+          ondblclick={(e) => {
+            e.stopPropagation();
+            s.openEditBookmark(bm.index);
+          }}
+        ></button>
+      {/each}
       <div
         class="timeline-overview-cursor"
         style:left={`${overviewRange.cursor}%`}
@@ -668,6 +795,7 @@
     onpointerup={onUp}
     onpointerleave={() => {
       hover = "";
+      hoverBookmark = null;
       trackUi.hover = null;
     }}
     oncontextmenu={(e) => e.preventDefault()}

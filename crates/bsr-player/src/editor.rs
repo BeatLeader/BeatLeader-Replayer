@@ -69,6 +69,7 @@ pub(crate) struct EditorView {
     pub(crate) ghost: Option<Ghost>,
     pub(crate) grid: Option<PlacementGrid>,
     pub(crate) grid_cols: [i32; 2],
+    pub(crate) grid_z_offset: f32,
     pub(crate) last_song_time: Option<f32>,
     pub(crate) pulse_start_ms: Option<f64>,
     pub(crate) pulse_from: f32,
@@ -254,13 +255,14 @@ impl Player {
         }
     }
 
-    pub fn set_editor_grid(&mut self, mode: u8, min_col: i32, max_col: i32) {
+    pub fn set_editor_grid(&mut self, mode: u8, min_col: i32, max_col: i32, z_offset: f32) {
         self.editor.grid = match mode {
             0 => None,
             2 => Some(PlacementGrid::Walls),
             _ => Some(PlacementGrid::Notes),
         };
         self.editor.grid_cols = [min_col.clamp(-12, 0), max_col.clamp(3, 15)];
+        self.editor.grid_z_offset = if z_offset.is_finite() { z_offset } else { 0.0 };
     }
 
     pub fn set_editor_wireframe_walls(&mut self, on: bool) {
@@ -307,8 +309,9 @@ impl Player {
         const NJD: [f32; 4] = [1.0, 0.25, 0.30, 0.92];
         const HALF_LINE: f32 = 0.008;
         const HALF_FLOOR_LINE: f32 = 0.025;
+        let grid_z = cut_z + self.editor.grid_z_offset;
         let on_grid = |x0: f32, y0: f32, x1: f32, y1: f32| {
-            let pt = |x: f32, y: f32| (right * x + Vec3::Y * y + forward * cut_z).to_array();
+            let pt = |x: f32, y: f32| (right * x + Vec3::Y * y + forward * grid_z).to_array();
             [pt(x0, y0), pt(x1, y0), pt(x1, y1), pt(x0, y1)]
         };
         let floor_y = LAYER_Y[0] - 0.3 + jump_y + 0.015;

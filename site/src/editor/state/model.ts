@@ -199,6 +199,35 @@ export interface DifficultyDoc {
 // "legacy": Info.dat 2.1 with v3 difficulties (v2 ones stay v2); "v4": Info.dat 4 with lightshow and audio data
 export type SaveFormat = "legacy" | "v4";
 
+export interface Bookmark {
+  b: number;
+  n: string;
+  c?: [number, number, number, number];
+}
+
+export const DEFAULT_BOOKMARK_HEX = "#3aa0ff";
+
+export function bookmarkHex(c?: [number, number, number, number]): string {
+  if (!c || c.length < 3) return DEFAULT_BOOKMARK_HEX;
+  const h = (v: number) =>
+    Math.round(Math.max(0, Math.min(1, v)) * 255)
+      .toString(16)
+      .padStart(2, "0");
+  return `#${h(c[0])}${h(c[1])}${h(c[2])}`;
+}
+
+export function hexToRgba(hex: string): [number, number, number, number] {
+  const m = hex.trim().match(/^#?([0-9a-f]{6})$/i);
+  if (!m) return [0.227, 0.627, 1, 1];
+  const v = parseInt(m[1], 16);
+  return [
+    +(((v >> 16) & 255) / 255).toFixed(4),
+    +(((v >> 8) & 255) / 255).toFixed(4),
+    +((v & 255) / 255).toFixed(4),
+    1,
+  ];
+}
+
 export interface InfoDoc {
   songName: string;
   songSubName: string;

@@ -15,11 +15,15 @@ import {
   type EnvInfo,
 } from "./environments.ts";
 import {
+  bookmarkHex,
+  DEFAULT_BOOKMARK_HEX,
   DEFAULT_PRESET,
   emptyLists,
+  hexToRgba,
   KINDS,
   openingDifficulty,
   SNAPS,
+  type Bookmark,
   type DiffInfo,
   type History,
   type InfoDoc,
@@ -62,6 +66,13 @@ interface PreviewState {
 export class EditorState {
   editor: Editor | null = $state.raw(null);
   lists: Record<Kind, Obj[]> = $state.raw(emptyLists());
+  bookmarks: Bookmark[] = $state.raw([]);
+  bookmarkDialog: {
+    index: number | null;
+    b: number;
+    n: string;
+    color: string;
+  } | null = $state(null);
   info: InfoDoc | null = $state.raw(null);
   format: SaveFormat = $state("legacy");
   diffs: DiffInfo[] = $state.raw([]);
@@ -85,7 +96,8 @@ export class EditorState {
   direction = $state(1);
   angleOffset = $state(0);
   autoDirection = $state(false);
-  snap = $state(4);
+  snapSlots: [number, number] = $state([4, 3]);
+  activeSnapSlot: 0 | 1 = $state(0);
   pxPerBeat = $state(80);
   time = $state(0);
   duration = $state(0);
@@ -133,6 +145,20 @@ export class EditorState {
 
   constructor(host: EditorHost) {
     this.#host = host;
+    try {
+      const savedSlots = JSON.parse(
+        localStorage.getItem("bsrEditor.snapSlots") || "null",
+      );
+      if (
+        Array.isArray(savedSlots) &&
+        savedSlots.length === 2 &&
+        savedSlots.every((n) => Number.isInteger(n) && n >= 1 && n <= 64)
+      ) {
+        this.snapSlots = [savedSlots[0], savedSlots[1]];
+      }
+      const savedActive = localStorage.getItem("bsrEditor.activeSnapSlot");
+      if (savedActive === "1") this.activeSnapSlot = 1;
+    } catch {}
     this.autosave = new AutoSave(this, host.maps);
     const run = (label: string, task: () => Promise<void>) =>
       this.#run(label, task);
@@ -226,17 +252,55 @@ export class EditorState {
     return bpmAt(this.tempo, beat);
   }
 
+  get snap(): number {
+    return this.snapSlots[this.activeSnapSlot];
+  }
+
+  set snap(value: number) {
+    this.setSnapSlot(this.activeSnapSlot, value);
+  }
+
   snapBeat(beat: number, snap = this.snap): number {
     return Math.round(beat * snap) / snap;
   }
 
+  setSnapSlot(slot: 0 | 1, value: number) {
+    if (!Number.isFinite(value)) return;
+    const clamped = Math.max(1, Math.min(64, Math.round(value)));
+    if (this.snapSlots[slot] === clamped) return;
+    this.snapSlots[slot] = clamped;
+    try {
+      localStorage.setItem(
+        "bsrEditor.snapSlots",
+        JSON.stringify(this.snapSlots),
+      );
+    } catch {}
+  }
+
+  selectSnapSlot(slot: 0 | 1) {
+    if (this.activeSnapSlot === slot) return;
+    this.activeSnapSlot = slot;
+    try {
+      localStorage.setItem("bsrEditor.activeSnapSlot", String(slot));
+    } catch {}
+  }
+
+  toggleSnapSlot() {
+    this.selectSnapSlot(this.activeSnapSlot === 0 ? 1 : 0);
+  }
+
   stepSnap(delta: number, byFamily = false) {
-    const thirds = this.snap % 3 === 0;
-    const list = byFamily
-      ? SNAPS.filter((n) => (n % 3 === 0) === thirds)
-      : SNAPS;
-    const at = list.indexOf(this.snap) + delta;
-    this.snap = list[Math.max(0, Math.min(list.length - 1, at))];
+    if (!byFamily) {
+      this.snap = Math.max(1, Math.min(64, this.snap + delta));
+      return;
+    }
+    let n = this.snap;
+    if (delta > 0) {
+      for (let i = 0; i < delta && n * 2 <= 64; i++) n *= 2;
+    } else if (delta < 0) {
+      for (let i = 0; i < -delta && n % 2 === 0 && n / 2 >= 1; i++) n /= 2;
+    }
+    this.snap = n;
   }
 
   async open(files: { name: string; bytes: Uint8Array }[], want?: Want) {
@@ -473,6 +537,8 @@ export class EditorState {
     this.autosave.opened(null);
     this.#host.ownMap();
     this.lists = emptyLists();
+    this.bookmarks = [];
+    this.bookmarkDialog = null;
     this.song.clear();
     this.status = NO_MAP;
   }
@@ -486,6 +552,7 @@ export class EditorState {
     this.title = this.info
       ? `${this.info.songAuthorName ? this.info.songAuthorName + " – " : ""}${this.info.songName || "Untitled"}`
       : "";
+    this.bookmarks = docs.bookmarks(editor);
     this.refresh(KINDS);
   }
 
@@ -625,6 +692,10 @@ export class EditorState {
     edits.mirrorSelected(this);
   }
 
+  swapSelectedColors() {
+    edits.swapSelectedColors(this);
+  }
+
   setDirection(d: number, angleOffset = 0) {
     edits.setDirection(this, d, angleOffset);
   }
@@ -656,9 +727,67 @@ export class EditorState {
   #step(step: string | undefined, verb: string) {
     if (!step) return;
     const { label, kinds } = docs.step(step);
+    if (this.editor) this.bookmarks = docs.bookmarks(this.editor);
     this.refresh(kinds);
     this.schedulePreview();
     this.status = `${verb}: ${label}`;
+  }
+
+  openNewBookmark() {
+    if (!this.editor) return;
+    this.bookmarkDialog = {
+      index: null,
+      b: +this.snapBeat(this.beat).toFixed(4),
+      n: "",
+      color: DEFAULT_BOOKMARK_HEX,
+    };
+  }
+
+  openEditBookmark(index: number) {
+    const bm = this.bookmarks[index];
+    if (!bm) return;
+    this.bookmarkDialog = {
+      index,
+      b: +bm.b.toFixed(4),
+      n: bm.n,
+      color: bookmarkHex(bm.c),
+    };
+  }
+
+  saveBookmark(index: number | null, b: number, n: string, hex: string) {
+    const editor = this.editor;
+    if (!editor || !Number.isFinite(b) || b < 0) return;
+    const next = [...this.bookmarks];
+    const entry: Bookmark = { b, n: n.trim(), c: hexToRgba(hex) };
+    if (index === null) next.push(entry);
+    else if (index >= 0 && index < next.length) next[index] = entry;
+    this.#commitBookmarks(next, index === null ? "Add bookmark" : "Edit bookmark");
+    this.bookmarkDialog = null;
+  }
+
+  deleteBookmark(index: number) {
+    if (!this.editor || index < 0 || index >= this.bookmarks.length) return;
+    const next = this.bookmarks.filter((_, i) => i !== index);
+    this.#commitBookmarks(next, "Delete bookmark");
+    this.bookmarkDialog = null;
+  }
+
+  #commitBookmarks(list: Bookmark[], label: string) {
+    const editor = this.editor;
+    if (!editor) return;
+    editor.begin(label);
+    try {
+      editor.setBookmarks(JSON.stringify(list));
+    } catch (e) {
+      this.status = `${label}: ${(e as Error).message || e}`;
+    }
+    editor.commit();
+    this.bookmarks = docs.bookmarks(editor);
+    this.history = docs.history(editor);
+    this.diffs = docs.difficulties(editor);
+    this.#saved.note(this.diffs, this.history.revision);
+    this.flushPreview();
+    this.status = `${label}.`;
   }
 
   setFormat(format: SaveFormat) {

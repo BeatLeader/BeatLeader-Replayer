@@ -1,5 +1,14 @@
-import { boxPath, polylinePath } from "./draw.ts";
-import { add, length, scale, sub, type Projector, type Vec3 } from "./math.ts";
+import { boxPath, polygonPath, polylinePath } from "./draw.ts";
+import {
+  add,
+  length,
+  scale,
+  sub,
+  transformPoint,
+  type Mat4,
+  type Projector,
+  type Vec3,
+} from "./math.ts";
 import {
   ARC_ROW,
   curvePoints,
@@ -99,4 +108,42 @@ export function drawMoveLabel(
   ctx.font = FONT;
   ctx.fillStyle = MOVE;
   if (at) ctx.fillText(text, at[0] + 14, at[1] - 10);
+}
+
+const BOX_FACES: [number, number, number, number][] = [
+  [0, 1, 3, 2],
+  [4, 5, 7, 6],
+  [0, 1, 5, 4],
+  [2, 3, 7, 6],
+  [0, 2, 6, 4],
+  [1, 3, 7, 5],
+];
+
+export function drawSelectionBox(
+  ctx: CanvasRenderingContext2D,
+  p: Projector,
+  world: Mat4,
+  min: Vec3,
+  max: Vec3,
+) {
+  const corners: Vec3[] = [];
+  for (let i = 0; i < 8; i++)
+    corners.push(
+      transformPoint(world, [
+        i & 1 ? max[0] : min[0],
+        i & 2 ? max[1] : min[1],
+        i & 4 ? max[2] : min[2],
+      ]),
+    );
+  ctx.fillStyle = "rgba(58, 160, 255, 0.10)";
+  for (const [a, b, c, d] of BOX_FACES) {
+    ctx.beginPath();
+    if (polygonPath(ctx, p, [corners[a], corners[b], corners[c], corners[d]]))
+      ctx.fill();
+  }
+  ctx.strokeStyle = BLUE;
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  boxPath(ctx, p, world, min, max);
+  ctx.stroke();
 }

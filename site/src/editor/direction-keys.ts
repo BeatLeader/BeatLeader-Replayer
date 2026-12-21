@@ -7,7 +7,6 @@ export const DIRECTION_KEYS: Record<string, number> = {
   e: 5,
   z: 6,
   c: 7,
-  x: 8,
 };
 
 export const CARDINAL_KEYS = new Set(["w", "a", "s", "d"]);
