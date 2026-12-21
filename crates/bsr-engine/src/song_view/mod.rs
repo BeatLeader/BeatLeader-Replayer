@@ -26,14 +26,13 @@ pub struct SongLine {
     pub x1: f32,
     /// sRGB rgb, alpha.
     pub color: [f32; 4],
-    /// Metres wide on the floor, and the fewest screen pixels.
-    pub width: [f32; 2],
+    /// Metres wide on the floor.
+    pub width: f32,
     pub y: f32,
     /// [`SongLine::GRID`]: across the frame's `grid_x` in place of x0 / x1.
     pub flags: f32,
     /// Seconds to the next line of its kind: it fades where that is a few pixels away (0: never).
     pub spacing: f32,
-    pub _pad: [f32; 3],
 }
 
 impl SongLine {
@@ -88,7 +87,6 @@ pub struct SongViewFrame {
     pub numbers_x: Option<f32>,
     /// The song time the icons stand at.
     pub icons_at: Option<f32>,
-    /// Vertical lift added to all floor markings (0: on the stage floor).
     pub floor_y: f32,
 }
 

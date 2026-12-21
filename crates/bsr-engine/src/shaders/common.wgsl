@@ -32,6 +32,7 @@ struct Frame {
     soft: vec4<f32>,
     // orthographic view (side views): xyz = its unit backward axis, w = 1; zero otherwise
     ortho: vec4<f32>,
+    editor: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> frame: Frame;
 

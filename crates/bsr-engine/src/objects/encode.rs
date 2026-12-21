@@ -196,12 +196,11 @@ impl ObjectRenderer {
                 _ => std::slice::from_ref(&d.kind),
             };
             for &kind in kinds {
-                let wf = self.wireframe_wall.as_ref().and_then(|p| match kind {
-                    Kind::WallCoreGrab | Kind::WallCoreAdd | Kind::WallCoreLW => Some(Some(p)),
-                    Kind::WallFrame | Kind::WallCoreMul | Kind::WallFakeGlow => Some(None),
-                    _ => None,
+                let classic = self.wireframe_pipeline(kind).or_else(|| {
+                    self.classic
+                        .as_ref()
+                        .and_then(|c| c.get(&kind).map(Option::as_ref))
                 });
-                let classic = wf.or_else(|| self.classic.as_ref().and_then(|c| c.get(&kind).map(|o| o.as_ref())));
                 let pipeline = match classic {
                     Some(Some(p)) => p,
                     Some(None) => continue,
@@ -220,103 +219,8 @@ impl ObjectRenderer {
                 Self::draw_cmd(pass, gpu, d);
             }
         }
-        if !self.ghost_wall_range.is_empty() && queues.contains(&3003) {
-            if let Some(wf) = self.ghost_wall_pipeline.as_ref() {
-                pass.set_pipeline(wf);
-                Self::draw_cmd(
-                    pass,
-                    gpu,
-                    &DrawCmd {
-                        kind: Kind::WallCoreGrab,
-                        mesh: Some(MeshId::WallCore),
-                        vertices: 0,
-                        instances: self.ghost_wall_range.clone(),
-                    },
-                );
-            }
-        }
-    }
-
-    /// Draws the translucent editor cursor ghost note/bomb on top of the editor placement grid.
-    pub fn encode_ghost_note<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
-        let Some((idx, is_bomb, is_dot)) = self.ghost_note else {
-            return;
-        };
-        let Some([cube_p, bomb_p, arrow_p]) = self.ghost_note_pipelines.as_ref() else {
-            return;
-        };
-        let Some(gpu) = self.bind_objects(pass) else {
-            return;
-        };
-        let range = idx..idx + 1;
-        pass.set_pipeline(if is_bomb { bomb_p } else { cube_p });
-        Self::draw_cmd(
-            pass,
-            gpu,
-            &DrawCmd {
-                kind: if is_bomb { Kind::Bomb } else { Kind::NoteCube },
-                mesh: Some(if is_bomb { MeshId::Bomb } else { MeshId::NoteCube }),
-                vertices: 0,
-                instances: range.clone(),
-            },
-        );
-        if !is_bomb {
-            if !is_dot {
-                pass.set_pipeline(arrow_p);
-                Self::draw_cmd(
-                    pass,
-                    gpu,
-                    &DrawCmd {
-                        kind: Kind::Arrow,
-                        mesh: Some(MeshId::Arrow),
-                        vertices: 0,
-                        instances: range.clone(),
-                    },
-                );
-            }
-            let glow_kind = if is_dot {
-                Kind::CircleGlow
-            } else {
-                Kind::ArrowGlow
-            };
-            pass.set_pipeline(&self.pipelines[&glow_kind]);
-            Self::draw_cmd(
-                pass,
-                gpu,
-                &DrawCmd {
-                    kind: glow_kind,
-                    mesh: Some(MeshId::Quad),
-                    vertices: 0,
-                    instances: range,
-                },
-            );
-        }
-    }
-
-    /// Draws notes that have passed the cursor beat transparently after the editor placement grid.
-    pub fn encode_passed_notes<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
-        if self.passed_draws.is_empty() {
-            return;
-        }
-        let Some([cube_p, bomb_p, arrow_p]) = self.ghost_note_pipelines.as_ref() else {
-            return;
-        };
-        let Some(gpu) = self.bind_objects(pass) else {
-            return;
-        };
-        for d in &self.passed_draws {
-            if self.hidden.contains(&d.kind) {
-                continue;
-            }
-            let pipeline = match d.kind {
-                Kind::NoteCube | Kind::NoteCubeLW => cube_p,
-                Kind::Bomb | Kind::BombLW => bomb_p,
-                Kind::Arrow | Kind::ArrowLW => arrow_p,
-                Kind::ArrowGlow | Kind::CircleGlow => &self.pipelines[&d.kind],
-                _ => continue,
-            };
-            pass.set_pipeline(pipeline);
-            Self::draw_cmd(pass, gpu, d);
+        if queues.contains(&Self::GRAB_QUEUE) {
+            self.encode_ghost_wall(pass, gpu);
         }
     }
 

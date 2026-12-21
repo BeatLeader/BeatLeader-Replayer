@@ -53,6 +53,7 @@ fn times(level: &Level, step: f32) -> Vec<f32> {
 fn other() -> ViewOptions {
     ViewOptions {
         no_jumps: true,
+        no_note_look: true,
         modifier_visuals: false,
         smoothing: 0.1,
         saber_offset: 0.2,

@@ -20,7 +20,6 @@ export const VIEWS: Record<
     yaw: number;
     pitch: number;
     fov: number;
-    key: string;
   }
 > = {
   behind: {
@@ -29,7 +28,6 @@ export const VIEWS: Record<
     yaw: 0,
     pitch: 12,
     fov: 60,
-    key: "1",
   },
   left: {
     label: "Left",
@@ -37,7 +35,6 @@ export const VIEWS: Record<
     yaw: 23.33,
     pitch: 16.44,
     fov: 60,
-    key: "2",
   },
   right: {
     label: "Right",
@@ -45,7 +42,6 @@ export const VIEWS: Record<
     yaw: -23.33,
     pitch: 16.44,
     fov: 60,
-    key: "3",
   },
 };
 
@@ -144,12 +140,6 @@ export class EditCamera {
     this.yaw = (Math.atan2(d[0], d[2]) * 180) / Math.PI;
     this.pitch = clampPitch((Math.asin(-d[1] / len) * 180) / Math.PI);
     this.focus = len;
-    this.revision++;
-  }
-
-  frame(p: Vec3, distance = this.focus) {
-    this.focus = Math.max(0.5, distance);
-    this.position = sub(p, scale(this.forward(), this.focus));
     this.revision++;
   }
 

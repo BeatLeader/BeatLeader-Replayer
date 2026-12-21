@@ -166,7 +166,6 @@ impl Player {
         self.core.set_side_view_fullscreen(index)
     }
 
-    /// Width fraction (0.10..=0.75) of the viewport for side view `index` (0 Back, 1 Right, 2 Top).
     pub fn set_side_view_scale(&mut self, index: u32, scale: f32) {
         self.core.set_side_view_scale(index, scale)
     }

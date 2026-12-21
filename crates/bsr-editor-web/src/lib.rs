@@ -259,6 +259,7 @@ impl Editor {
             "undo": history.can_undo(),
             "redo": history.can_redo(),
             "revision": history.revision,
+            "state": history.state(),
         }))
     }
 
@@ -327,6 +328,17 @@ impl Editor {
     pub fn set_file(&mut self, name: &str, bytes: Vec<u8>) {
         self.tracks.clear();
         self.project.set_file(name, bytes);
+    }
+
+    /// The cover's file name, as Info.dat names it now.
+    #[wasm_bindgen(js_name = setCover)]
+    pub fn set_cover(&mut self, bytes: Vec<u8>) -> Result<String, JsValue> {
+        self.project.set_cover(bytes).map_err(err)
+    }
+
+    #[wasm_bindgen(js_name = removeCover)]
+    pub fn remove_cover(&mut self) {
+        self.project.remove_cover();
     }
 
     #[wasm_bindgen(js_name = fileNames)]

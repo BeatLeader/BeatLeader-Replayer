@@ -19,7 +19,7 @@ impl ObjectRenderer {
             let inst = &mut self.instances[k as usize];
             let own = inst.p[6];
             inst.p[8] = [own[0], own[1], own[2], inst.p[1][3]];
-            if inst.p[2][3] < 0.5 {
+            if flags_of(inst.p[2][3]) & WALL_FRAMED == 0 {
                 continue;
             }
             let model = Mat4::from_cols_array_2d(&inst.model);
@@ -88,6 +88,42 @@ impl ObjectRenderer {
     }
 }
 
+fn framed(frame_dims: [f32; 3]) -> bool {
+    frame_dims.iter().all(|&d| d != 0.0)
+}
+
+fn wall_instance(
+    world: Mat4,
+    frame_dims: [f32; 3],
+    core_dims: [f32; 3],
+    (color, tint, add): ([f32; 4], [f32; 4], [f32; 4]),
+    cutout: f32,
+    flags: u32,
+    [frame_offset, core_offset]: [[f32; 4]; 2],
+) -> Instance {
+    Instance {
+        model: world.to_cols_array_2d(),
+        p: [
+            color,
+            // ObstacleDissolve's _Cutout (frame and core) = 1 - Noodle dissolve
+            [frame_dims[0], frame_dims[1], frame_dims[2], cutout],
+            [core_dims[0], core_dims[1], core_dims[2], flags as f32],
+            tint,
+            add,
+            frame_offset,
+            core_offset,
+            [
+                frame_dims[0] + FAKE_GLOW_OFFSET,
+                frame_dims[1] + FAKE_GLOW_OFFSET,
+                frame_dims[2] + FAKE_GLOW_OFFSET,
+                FAKE_GLOW_EDGE,
+            ],
+            // the HD core's own until batch_wall_cores groups it
+            [core_offset[0], core_offset[1], core_offset[2], cutout],
+        ],
+    }
+}
+
 /// Two total sorts: a comparator calling cores within `tie` equal is not transitive, and Rust's
 /// sort panics on it.
 pub(super) fn sort_wall_cores(order: &mut [(u32, Vec3, f32)], tie: f32) {
@@ -143,7 +179,7 @@ impl ObjectRenderer {
         let wall_bits =
             hidden_kinds & (hidden::WALLS | hidden::DECOR_WALLS | hidden::INTERACTABLE_WALLS);
         let wall_hidden = |o: &bsr_game::ObstacleState| {
-            if o.obstacle == u32::MAX || wall_bits == 0 {
+            if wall_bits == 0 {
                 return false;
             }
             let i = o.obstacle as usize;
@@ -156,11 +192,7 @@ impl ObjectRenderer {
                     })
                     != 0
         };
-        for o in frame
-            .obstacles
-            .iter()
-            .filter(|o| o.obstacle != u32::MAX && !wall_hidden(o))
-        {
+        for o in frame.obstacles.iter().filter(|o| !wall_hidden(o)) {
             if self
                 .only_walls
                 .is_some_and(|(a, b)| o.obstacle < a || o.obstacle > b)
@@ -168,7 +200,7 @@ impl ObjectRenderer {
                 continue;
             }
             let frame_dims = [o.width * INIT_WIDTH_MUL, o.height, o.length];
-            let drawable = frame_dims.iter().all(|&d| d != 0.0);
+            let drawable = framed(frame_dims);
             let core_dims = [o.render_width, o.height, o.length];
             let (frame_color, tint, add) = o
                 .chroma_color
@@ -205,81 +237,43 @@ impl ObjectRenderer {
                     &mut self.custom_objects[CustomKind::Wall as usize],
                 );
             }
-            self.instances.push(Instance {
-                model: o.world.to_cols_array_2d(),
-                p: [
-                    frame_color,
-                    // ObstacleDissolve's _Cutout (frame and core) = 1 - Noodle dissolve
-                    [
-                        frame_dims[0],
-                        frame_dims[1],
-                        frame_dims[2],
-                        1.0 - o.dissolve,
-                    ],
-                    [
-                        core_dims[0],
-                        core_dims[1],
-                        core_dims[2],
-                        (if drawable { 1.0 } else { 0.0 }) + (if o.selected { 2.0 } else { 0.0 }),
-                    ],
-                    tint,
-                    add,
-                    frame_offset,
-                    core_offset,
-                    [
-                        frame_dims[0] + FAKE_GLOW_OFFSET,
-                        frame_dims[1] + FAKE_GLOW_OFFSET,
-                        frame_dims[2] + FAKE_GLOW_OFFSET,
-                        FAKE_GLOW_EDGE,
-                    ],
-                    // the HD core's own until batch_wall_cores groups it
-                    [
-                        core_offset[0],
-                        core_offset[1],
-                        core_offset[2],
-                        1.0 - o.dissolve,
-                    ],
-                ],
-            });
+            let flags = (if drawable { WALL_FRAMED } else { 0 })
+                | (if o.selected { WALL_SELECTED } else { 0 });
+            self.instances.push(wall_instance(
+                o.world,
+                frame_dims,
+                core_dims,
+                (frame_color, tint, add),
+                1.0 - o.dissolve,
+                flags,
+                [frame_offset, core_offset],
+            ));
             self.wall_spawn.push(o.jump_elapsed);
         }
         let walls = start..self.instances.len() as u32;
         self.wall_range = walls.clone();
         stats.obstacles = walls.len();
-        if let Some(o) = frame.obstacles.iter().find(|o| o.obstacle == u32::MAX) {
-            let g_start = self.instances.len() as u32;
-            let (frame_color, tint, add) = o
-                .chroma_color
-                .map_or(scheme_wall, |c| wall_colors(c.to_array()));
-            let frame_dims = [o.width * INIT_WIDTH_MUL, o.height, o.length];
-            let core_dims = [o.render_width, o.height, o.length];
-            let drawable = frame_dims.iter().all(|&d| d != 0.0);
-            self.instances.push(Instance {
-                model: o.world.to_cols_array_2d(),
-                p: [
-                    frame_color,
-                    [frame_dims[0], frame_dims[1], frame_dims[2], 0.0],
-                    [
-                        core_dims[0],
-                        core_dims[1],
-                        core_dims[2],
-                        (if drawable { 1.0 } else { 0.0 }) + (if o.selected { 2.0 } else { 0.0 }),
-                    ],
-                    tint,
-                    add,
-                    [0.0; 4],
-                    [0.0; 4],
-                    [
-                        frame_dims[0] + FAKE_GLOW_OFFSET,
-                        frame_dims[1] + FAKE_GLOW_OFFSET,
-                        frame_dims[2] + FAKE_GLOW_OFFSET,
-                        FAKE_GLOW_EDGE,
-                    ],
-                    [0.0; 4],
-                ],
-            });
-            self.ghost_wall_range = g_start..self.instances.len() as u32;
-        }
+        self.ghost_wall = match self.editor.ghost {
+            Some(EditorGhost::Wall {
+                world,
+                width,
+                height,
+                length,
+            }) => {
+                let frame_dims = [width * INIT_WIDTH_MUL, height, length];
+                self.instances.push(wall_instance(
+                    world,
+                    frame_dims,
+                    [width, height, length],
+                    scheme_wall,
+                    0.0,
+                    if framed(frame_dims) { WALL_FRAMED } else { 0 },
+                    [[0.0; 4]; 2],
+                ));
+                Some(self.instances.len() as u32 - 1)
+            }
+            _ => None,
+        };
         // a custom wall's InitWall: the DepthWrite renderer off, the parts it replaces or disables
         // without their mesh
         let custom = custom_walls.and_then(|s| s.custom_walls.as_ref());

@@ -258,4 +258,46 @@ impl Project {
             None => self.files.push((name.to_string(), bytes)),
         }
     }
+
+    pub fn set_cover(&mut self, bytes: Vec<u8>) -> Result<String, String> {
+        let name = if bytes.starts_with(&[0xFF, 0xD8, 0xFF]) {
+            "cover.jpg"
+        } else if bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
+            "cover.png"
+        } else {
+            return Err("A cover is a JPG or PNG image.".into());
+        };
+        self.drop_cover();
+        self.files.retain(|(n, _)| normalize(n) != name);
+        self.files.push((name.to_string(), bytes));
+        self.replaced.retain(|n| n != name);
+        self.info.cover_image_filename = name.to_string();
+        Ok(name.to_string())
+    }
+
+    pub fn remove_cover(&mut self) {
+        self.drop_cover();
+        self.info.cover_image_filename.clear();
+    }
+
+    /// Out of the saved map, also when it comes in later (a map opened in part), unless Info.dat names it elsewhere.
+    fn drop_cover(&mut self) {
+        let old = normalize(&self.info.cover_image_filename);
+        if old.is_empty() {
+            return;
+        }
+        let mut rest = self.info.clone();
+        rest.cover_image_filename.clear();
+        let named = serde_json::to_string(&rest)
+            .unwrap()
+            .to_ascii_lowercase()
+            .contains(&serde_json::to_string(&old).unwrap());
+        if named {
+            return;
+        }
+        self.files.retain(|(n, _)| normalize(n) != old);
+        if !self.replaced.contains(&old) {
+            self.replaced.push(old);
+        }
+    }
 }

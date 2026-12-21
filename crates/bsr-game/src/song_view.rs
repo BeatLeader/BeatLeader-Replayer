@@ -130,17 +130,6 @@ pub fn layout(
     rotations: &Rotations,
     time: f32,
     track: Option<&TrackLayout>,
-) -> SongLayout {
-    layout_with_margin(level, rotations, time, track, 0.0, 0.0)
-}
-
-/// Like [`layout`], extending the visible window by `extra_behind_beats` into the past and
-/// `extra_ahead_beats` into the future.
-pub fn layout_with_margin(
-    level: &Level,
-    rotations: &Rotations,
-    time: f32,
-    track: Option<&TrackLayout>,
     extra_behind_beats: f32,
     extra_ahead_beats: f32,
 ) -> SongLayout {

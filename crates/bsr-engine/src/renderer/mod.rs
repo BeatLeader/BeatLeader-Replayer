@@ -95,6 +95,7 @@ struct FrameUniforms {
     soft: [f32; 4],
     /// xyz = its backward axis, w = 1; zero for a perspective view.
     ortho: [f32; 4],
+    editor: [f32; 4],
 }
 
 const FRAME_STRIDE: u64 = 512;

@@ -55,7 +55,7 @@ fn check(level: &Level, game: &mut Game, time: f32, track: Option<&TrackLayout>)
     let mut frame = FrameState::default();
     game.frame(time as f64, &mut frame);
     let rotations = Rotations::new(level);
-    let view: SongLayout = layout(level, &rotations, time, track);
+    let view: SongLayout = layout(level, &rotations, time, track, 0.0, 0.0);
     let (t0, t1) = view.window().expect("a window");
     assert!(t0 < time && time < t1, "{t0} {time} {t1}");
     let mut checked = 0;
@@ -96,7 +96,7 @@ fn notes_lie_on_their_beat_lines_in_the_jump() {
     }
     assert!(total > 500, "{total}");
     // the window: 2 m behind the cut plane to the half jump distance (16 NJS, 1 s half jump at 120 BPM)
-    let view = layout(&level, &Rotations::new(&level), 3.0, None);
+    let view = layout(&level, &Rotations::new(&level), 3.0, None, 0.0, 0.0);
     let (t0, t1) = view.window().unwrap();
     assert!((t0 - (3.0 - 2.0 / 16.0)).abs() < 1e-5 && (t1 - 4.0).abs() < 1e-5);
     assert!((view.z_at(t1).unwrap() - view.z_at(3.0).unwrap() - 16.0).abs() < 1e-3);
@@ -119,7 +119,7 @@ fn notes_lie_on_their_beat_lines_in_the_track() {
     }
     assert!(total > 500, "{total}");
     // beats 2 m apart on both sides of the tempo change: a knot at its start
-    let view = layout(&level, &Rotations::new(&level), 3.5, Some(&track));
+    let view = layout(&level, &Rotations::new(&level), 3.5, Some(&track), 0.0, 0.0);
     assert!(view.knots.iter().any(|k| (k.time - 4.0).abs() < 1e-5));
     let tl = &level.timeline;
     let z = |b: f32| view.z_at(tl.beat_to_time(b)).unwrap();
@@ -158,13 +158,13 @@ fn rotated_lines_follow_their_notes() {
     let mut turned = 0;
     for k in 0..60 {
         let time = 3.0 + k as f32 / 30.0;
-        let view = layout(&level, &rotations, time, None);
+        let view = layout(&level, &rotations, time, None, 0.0, 0.0);
         turned += usize::from(view.knots.len() > 2);
         total += check(&level, &mut game, time, None);
     }
     assert!(total > 300 && turned > 10, "{total} {turned}");
     // a line drawn by the layout at a rotated time: the note's lane point turned by its rotation
-    let view = layout(&level, &rotations, 4.4, None);
+    let view = layout(&level, &rotations, 4.4, None, 0.0, 0.0);
     let t = level.timeline.beat_to_time(9.5);
     let p = view.position(-0.3, 0.0, t).unwrap();
     let yaw = rotation_of(9.5) as f32;

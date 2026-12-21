@@ -126,6 +126,7 @@ impl Renderer {
             ],
             soft: [0.0; 4],
             ortho: [0.0; 4],
+            editor: [0.0; 4],
         };
         let mut frames = [FrameUniforms::zeroed(); 4];
         frames[SLOT_MAIN] = frame(
@@ -494,9 +495,9 @@ impl Renderer {
                                 v.encode_halos(&mut pass);
                             }
                             self.overlay.encode_hud(&mut pass);
-                            self.overlay.encode_editor_mask(&mut pass);
+                            self.overlay.encode_editor_grid_mask(&mut pass);
                         }
-                        if k == grab_at && self.objects.wireframe_walls() {
+                        if k == grab_at && self.objects.editor.wireframe_walls {
                             self.song_view.encode(&mut pass);
                             self.overlay.encode_song(&mut pass);
                         }

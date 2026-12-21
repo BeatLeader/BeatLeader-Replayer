@@ -189,19 +189,13 @@ impl Player {
         } else {
             bsr_ext::Eye::Desktop
         };
-        let (note_ghost, wall_ghost) = self.push_editor_ghost(session);
+        self.renderer.objects.editor.ghost = self.editor_ghost(session);
         self.renderer.objects.update(
             &self.gpu.device,
             &self.gpu.queue,
             session.game.level(),
             &session.frame,
         );
-        if note_ghost {
-            session.frame.notes.pop();
-        }
-        if wall_ghost {
-            session.frame.obstacles.pop();
-        }
         if self.renderer.ext.is_some() {
             self.renderer.ext_game =
                 bsr_engine::ext::game_state(&session.score, &session.replay.walls);

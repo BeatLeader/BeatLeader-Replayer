@@ -17,33 +17,47 @@ fn labels_of(frame: SongViewFrame, beats: Vec<BeatMark>, icons: Vec<ChannelIcon>
             &layout,
             &fade,
             x,
-            &camera,
+            frame.floor_y,
             [1024.0, 1024.0],
         );
     }
     if let Some(time) = frame.icons_at {
-        labels::channel_icons(&mut out, &icons, &layout, time, &camera, [1024.0, 1024.0]);
+        labels::channel_icons(
+            &mut out,
+            &icons,
+            &layout,
+            time,
+            frame.floor_y,
+            &camera,
+            [1024.0, 1024.0],
+        );
     }
     out
 }
 
-/// (Ink bottom z, ink right edge x, metres a font unit.)
-fn ink(q: &HudQuad) -> (f32, f32, f32) {
+/// (The ink's bottom left corner, the lane's forward, metres a font unit.)
+fn ink(q: &HudQuad) -> (Vec3, Vec3, f32) {
     let origin = Vec3::from_slice(&q.origin[..3]);
-    let unit = Vec3::from_slice(&q.v[..3]).length() / 37.0;
+    let v = Vec3::from_slice(&q.v[..3]);
+    let unit = v.length() / 37.0;
+    let forward = -v.normalize();
     (
-        origin.z - labels::INK_BOTTOM * unit,
-        origin.x + q.u[0] - labels::INK_RIGHT * unit,
+        origin - forward * (labels::INK_BOTTOM * unit),
+        forward,
         unit,
     )
 }
 
-/// Grouped by their ink's bottom (one number each), near to far.
+/// Grouped by their ink's bottom line (one number each), near to far.
 fn numbers(quads: &[HudQuad]) -> Vec<Vec<HudQuad>> {
+    let same_line = |a: &HudQuad, b: &HudQuad| {
+        let (bottom, forward, _) = ink(a);
+        (ink(b).0 - bottom).dot(forward).abs() < 1e-4
+    };
     let mut out: Vec<Vec<HudQuad>> = Vec::new();
     for q in quads {
         match out.last_mut() {
-            Some(n) if (ink(&n[0]).0 - ink(q).0).abs() < 1e-4 => n.push(*q),
+            Some(n) if same_line(&n[0], q) => n.push(*q),
             _ => out.push(vec![*q]),
         }
     }
@@ -72,13 +86,9 @@ fn beat_numbers_stand_at_their_beats() {
             },
         ],
     };
-    // 0.25 s: 48 pixels on the game's layout (every beat), 19 then 32 on the track (every bar, then every beat), 1.6
-    // slowly (every 16th: 25.6 pixels, 1.8 numbers of 13)
-    let every = |layout: &SongLayout, t: f32| match layout.knots.len() {
-        3 if t <= 2.0 => 4,
-        2 if layout.knots[1].time > 10.0 => 16,
-        _ => 1,
-    };
+    // 0.25 s: 3.75 m on the game's layout, 1.5 then 2.5 on the track (every beat), 0.125 slowly (every bar: 0.5 m,
+    // numbers 0.24 m high at least 1.6 heights apart)
+    let every = |layout: &SongLayout| if layout.knots[1].time > 10.0 { 4 } else { 1 };
     for layout in [game(), track(), slow] {
         let mut f = frame(&layout, [false; LAYERS]);
         f.numbers_x = Some(-1.2);
@@ -88,7 +98,7 @@ fn beat_numbers_stand_at_their_beats() {
         let want: Vec<&BeatMark> = beats
             .iter()
             // none at the window's very ends (faded out)
-            .filter(|b| t0 < b.time && b.time < t1 && b.beat % every(&layout, b.time) == 0)
+            .filter(|b| t0 < b.time && b.time < t1 && b.beat % every(&layout) == 0)
             .collect();
         assert_eq!(
             shown.iter().map(|n| n.len()).collect::<Vec<_>>(),
@@ -99,19 +109,23 @@ fn beat_numbers_stand_at_their_beats() {
         );
         for (n, b) in shown.iter().zip(want) {
             let anchor = layout.position(-1.2, 0.02, b.time).unwrap();
-            let (bottom, _, unit) = ink(&n[0]);
-            let lift = bottom - anchor.z;
+            let (bottom, forward, unit) = ink(&n[0]);
+            assert!(
+                (unit * (labels::INK_BOTTOM - labels::INK_TOP) - 0.24).abs() < 1e-5,
+                "beat {}: {unit} m a font unit",
+                b.beat
+            );
+            let lift = (bottom - anchor).dot(forward);
             assert!(
                 lift > 0.0 && lift < 6.0 * unit,
                 "beat {}: ink {lift} m over its line",
                 b.beat
             );
-            let (_, right, _) = ink(&n[n.len() - 1]);
+            let left = bottom - forward * lift;
             assert!(
-                (right - anchor.x).abs() < 1e-3,
-                "beat {}: right edge {right} want {}",
-                b.beat,
-                anchor.x
+                (left - anchor).length() < 1e-3,
+                "beat {}: left edge {left} want {anchor}",
+                b.beat
             );
         }
     }

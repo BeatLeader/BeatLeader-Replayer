@@ -1,3 +1,4 @@
+use super::editor::{editor_descs, ghost_note};
 use super::kinds::EffectLayer;
 use super::pipelines::shader_code;
 use super::update::paint_instance;
@@ -47,18 +48,57 @@ fn wall_core_order() {
 /// The device validates only when a pipeline is made.
 #[test]
 fn object_shaders_validate() {
-    for kind in ALL_KINDS {
+    let game = ALL_KINDS.iter().map(|&kind| {
         let (src, defines, ..) = pipeline_desc(kind);
+        (format!("{kind:?}"), src, defines)
+    });
+    let editor = editor_descs()
+        .into_iter()
+        .map(|(kind, (src, defines, ..))| (format!("editor {kind:?}"), src, defines));
+    for (name, src, defines) in game.chain(editor) {
         let code = shader_code(src, defines).unwrap();
         let module = naga::front::wgsl::parse_str(&code)
-            .unwrap_or_else(|e| panic!("{kind:?}: {}", e.emit_to_string(&code)));
+            .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&code)));
         naga::valid::Validator::new(
             naga::valid::ValidationFlags::all(),
             naga::valid::Capabilities::all(),
         )
         .validate(&module)
-        .unwrap_or_else(|e| panic!("{kind:?}: {}", e.emit_to_string(&code)));
+        .unwrap_or_else(|e| panic!("{name}: {}", e.emit_to_string(&code)));
     }
+}
+
+#[test]
+fn editor_ghost_notes_stand_apart_from_the_level() {
+    let colors = ObjectColors::default();
+    let world = Mat4::from_translation(Vec3::new(0.3, 1.2, 4.0));
+    let scale = Mat4::from_scale(Vec3::splat(1.5));
+    let note = EditorGhost::Note {
+        world,
+        color: bsr_format::beatmap::ColorType::B,
+        dot: true,
+    };
+    let (gameplay, group, inst) = ghost_note(note, &colors, [0.1; 3], Some(scale)).unwrap();
+    assert_eq!((gameplay, group), (GameplayType::Normal, 1));
+    assert_eq!(inst.model, (world * scale).to_cols_array_2d());
+    let flags = (FLAG_CUBE | FLAG_DECALS) as f32;
+    assert_eq!(inst.p[3], [0.55, flags, 0.55, 0.65]);
+    let bomb = EditorGhost::Bomb { world };
+    let (gameplay, group, inst) = ghost_note(bomb, &colors, [0.1, 0.2, 0.3], None).unwrap();
+    assert_eq!((gameplay, group), (GameplayType::Bomb, 5));
+    assert_eq!(inst.p[0], linear([0.1, 0.2, 0.3, 1.0]));
+    assert_eq!(inst.model, world.to_cols_array_2d());
+    let wall = EditorGhost::Wall {
+        world,
+        width: 0.6,
+        height: 1.0,
+        length: 2.0,
+    };
+    assert!(ghost_note(wall, &colors, [0.1; 3], None).is_none());
+    let mut editor = EditorObjects::default();
+    assert_eq!(editor.passed_before(3.0), None);
+    editor.transparent_passed_notes = true;
+    assert!(editor.passed_before(3.0).is_some_and(|t| t < 3.0));
 }
 
 #[test]
@@ -89,6 +129,12 @@ fn object_shaders_read_only_their_frame_bindings() {
         ),
     ] {
         sources.push((name.to_string(), shader_code(own, defs).unwrap()));
+    }
+    for (kind, (src, defines, ..)) in editor_descs() {
+        sources.push((
+            format!("editor {kind:?}"),
+            shader_code(src, defines).unwrap(),
+        ));
     }
     let mut most_varyings = 0;
     for (name, code) in sources {
@@ -138,8 +184,9 @@ fn paint_slots() {
 }
 
 /// A v3 level at 120 BPM, every object at beat 8: an A arrow, a B dot, an A chain (head and
-/// three links to beat 8.5) and a bomb; the stand-in replay cuts every note perfectly.
-fn cut_level() -> (bsr_game::Level, Vec<bsr_format::bsor::NoteEvent>) {
+/// three links to beat 8.5) and a bomb; the stand-in replay cuts every note perfectly, or misses
+/// them all (`pass_through`).
+fn preview_level(pass_through: bool) -> (bsr_game::Level, Vec<bsr_format::bsor::NoteEvent>) {
     let beatmap = r#"{"version":"3.3.0",
         "colorNotes":[{"b":8,"x":1,"y":0,"c":0,"d":1},{"b":8,"x":2,"y":0,"c":1,"d":8},{"b":8,"x":3,"y":2,"c":0,"d":1}],
         "bombNotes":[{"b":8,"x":0,"y":0}],"obstacles":[],"sliders":[],
@@ -169,7 +216,7 @@ fn cut_level() -> (bsr_game::Level, Vec<bsr_format::bsor::NoteEvent>) {
             ..Default::default()
         },
     );
-    replay.notes = bsr_game::replay::preview::cut_events(&level, false);
+    replay.notes = bsr_game::replay::preview::cut_events(&level, pass_through);
     level.rematch(&replay);
     (level, replay.notes)
 }
@@ -184,7 +231,7 @@ fn first(level: &bsr_game::Level, gameplay: GameplayType) -> u32 {
 
 #[test]
 fn ext_note_dissolve_is_the_draws() {
-    let (level, _) = cut_level();
+    let (level, _) = preview_level(false);
     let colors = ObjectColors::default();
     let state = |note: u32, dissolve: f32| {
         let def = &level.notes[note as usize];
@@ -274,7 +321,7 @@ fn ext_note_dissolve_is_the_draws() {
 #[test]
 fn ext_notes_of_hidden_kinds_are_hidden() {
     use bsr_ext::note_flag::HIDDEN;
-    let (level, _) = cut_level();
+    let (level, _) = preview_level(false);
     let colors = ObjectColors::default();
     for gameplay in [
         GameplayType::Normal,
@@ -333,7 +380,7 @@ fn ext_notes_of_hidden_kinds_are_hidden() {
 #[test]
 fn ext_debris_rows_are_the_drawn_halves() {
     use bsr_ext::{note_flag, note_kind};
-    let (level, events) = cut_level();
+    let (level, events) = preview_level(false);
     let spawner = NoteDebrisSpawner::new(&level, &events, None);
     let colors = ObjectColors::default();
     let mut states = Vec::new();
@@ -533,4 +580,66 @@ fn vanilla_effects_follow_the_modules_layers() {
         .iter()
         .filter(|&&k| !sparks.contains(&k))
         .all(|&k| effect_layer(&others, k) == EffectLayer::Own));
+}
+
+#[test]
+fn passed_notes_leave_the_level_draws() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::with_limits(
+        crate::gpu::instance(),
+        None,
+        crate::gpu::LimitsChoice::SpecDefault,
+    )) else {
+        eprintln!("no adapter: skipped");
+        return;
+    };
+    let (level, _) = preview_level(true);
+    let notes = level.notes.len();
+    let mut game = bsr_game::Game::new(level);
+    game.set_view(bsr_game::replay::view::ViewOptions {
+        no_note_look: true,
+        ..Default::default()
+    });
+    let mut r = crate::Renderer::new(&gpu.device, &gpu.queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+    let track = bsr_game::editor::TrackLayout {
+        beat_length: 1.0,
+        ahead: 8.0,
+        behind: 4.0,
+    };
+    let note_kinds = |draws: &[DrawCmd]| {
+        draws
+            .iter()
+            .filter(|d| {
+                matches!(
+                    d.kind,
+                    Kind::NoteCube
+                        | Kind::NoteCubeLW
+                        | Kind::Bomb
+                        | Kind::BombLW
+                        | Kind::Arrow
+                        | Kind::ArrowLW
+                )
+            })
+            .map(|d| d.instances.len())
+            .sum::<usize>()
+    };
+    for layout in [None, Some(track)] {
+        game.set_editor_track(layout);
+        let mut frame = bsr_game::FrameState::default();
+        for (time, on, passed) in [(4.3, false, false), (4.3, true, true), (3.9, true, false)] {
+            game.frame(time, &mut frame);
+            assert_eq!(frame.notes.len(), notes, "{layout:?} at {time}");
+            r.objects.editor.transparent_passed_notes = on;
+            r.objects
+                .update(&gpu.device, &gpu.queue, game.level(), &frame);
+            let (level_draws, passed_draws) = (
+                note_kinds(&r.objects.draws),
+                note_kinds(&r.objects.passed_draws),
+            );
+            assert_eq!(
+                (level_draws == 0, passed_draws == 0),
+                (passed, !passed),
+                "{layout:?} at {time}, transparent {on}"
+            );
+        }
+    }
 }

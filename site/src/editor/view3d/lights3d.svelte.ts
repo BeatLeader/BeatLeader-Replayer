@@ -280,6 +280,17 @@ export class LightsTool implements Tool3D {
     );
   }
 
+  lightAt(x: number, y: number): { group: number; element: number } | null {
+    const hits = this.#pick(x, y, 8);
+    const hit = hits[this.#first(hits)];
+    return hit ? { group: hit[0], element: hit[1] } : null;
+  }
+
+  shownGizmo(): { gizmo: Gizmo; pose: Pose } | null {
+    const t = this.#target();
+    return t ? { gizmo: this.gizmo, pose: t.pose } : null;
+  }
+
   #name(group: number): string {
     const g = lightGroups(this.#s).find((x) => x.id === group);
     return g ? g.name : `Group ${group}`;
@@ -314,9 +325,7 @@ export class LightsTool implements Tool3D {
     const key = `${at[0]},${at[1]},${this.#now()}`;
     if (key === this.#picked) return;
     this.#picked = key;
-    const hits = this.#pick(at[0], at[1], 8);
-    const hit = hits[this.#first(hits)];
-    this.#hover = hit ? { group: hit[0], element: hit[1] } : null;
+    this.#hover = this.lightAt(at[0], at[1]);
     this.v.hint = this.#hover
       ? `${this.#name(this.#hover.group)} · light ${this.#hover.element + 1}: click picks it, Shift+click adds (click again: what is behind)`
       : "";
@@ -484,8 +493,6 @@ export class LightsTool implements Tool3D {
     s.status = `Picked ${group.name}, light ${element + 1}${now.length > 1 ? ` (lights ${now.map((x) => x + 1).join(", ")})` : ""}.`;
   }
 
-  rightClick() {}
-
   key(e: KeyboardEvent): boolean {
     const key = e.key.toLowerCase();
     if (e.ctrlKey || e.metaKey || e.altKey) return false;
@@ -511,10 +518,6 @@ export class LightsTool implements Tool3D {
     this.#hover = null;
     this.#hoverHandle = null;
     this.#pointer = null;
-  }
-
-  focus(): Vec3 | null {
-    return this.#target()?.pose.position ?? null;
   }
 
   #drawBoxes(

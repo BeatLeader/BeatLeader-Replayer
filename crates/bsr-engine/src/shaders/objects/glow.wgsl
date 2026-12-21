@@ -13,7 +13,7 @@ struct VsOut {
     @location(0) uv: vec2<f32>,
     @location(1) @interpolate(flat) inst: u32,
     @location(2) sq_dist: f32,
-    @location(3) ortho_fade: f32,
+    @location(3) editor_fade: f32,
 };
 
 @vertex
@@ -38,12 +38,9 @@ fn vs_main(v: MeshIn, @builtin(instance_index) ii: u32) -> VsOut {
     let wp = inst.model * vec4(local, 1.0);
     let dc = wp.xyz - frame.camera_pos.xyz;
     o.sq_dist = dot(dc, dc);
-    o.ortho_fade = 1.0;
-    if frame.ortho.w > 0.5 && frame.soft.y > frame.soft.x {
-        let dist = dot(dc, -frame.ortho.xyz);
-        let t = clamp((dist - frame.soft.x) / (frame.soft.y - frame.soft.x), 0.0, 1.0);
-        let inv = 1.0 - t;
-        o.ortho_fade = inv * inv;
+    o.editor_fade = 1.0;
+    if editor_fade_on() {
+        o.editor_fade = editor_fade(wp.xyz);
     }
     o.clip = frame.view_proj * wp;
     return o;
@@ -60,14 +57,17 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
 #endif
     let a = inst.p[3].x * t;
     var a_out = clamp(a, 0.0, 1.0) * a;
-    var clarity = i.ortho_fade;
-    if frame.fog_tex.z > 0.5 && !(frame.ortho.w > 0.5 && frame.soft.y > frame.soft.x) {
+    var clarity = 1.0;
+    if editor_fade_on() {
+        clarity = i.editor_fade;
+#ifdef CIRCLE_GLOW
+        a_out *= clarity;
+#endif
+    } else if frame.fog_tex.z > 0.5 {
         clarity = 1.0 / (1.0 + max(0.0, max(0.0, (i.sq_dist - FOG_START) * FOG_SCALE - frame.fog.y) * frame.fog.x));
     }
 #ifdef ARROW_GLOW
     a_out *= clarity;
-#else
-    a_out *= i.ortho_fade;
 #endif
     var c = inst.p[0].rgb * a_out;
 #ifdef CIRCLE_GLOW

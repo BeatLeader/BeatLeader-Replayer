@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { untrack } from "svelte";
   import type { EditorState } from "../state/state.svelte.ts";
   import type { InfoDoc, SaveFormat } from "../state/model.ts";
   import { ENVIRONMENTS } from "../state/environments.ts";
@@ -47,6 +48,25 @@
       .split(",")
       .map((n) => n.trim())
       .filter(Boolean);
+
+  let picker: HTMLInputElement | undefined = $state();
+  let coverUrl: string | null = $state(null);
+  $effect(() => {
+    void s.coverRevision;
+    let live = true;
+    let url: string | null = null;
+    untrack(() => s.coverBlob())
+      .catch(() => null)
+      .then((blob) => {
+        if (!live) return;
+        url = blob && URL.createObjectURL(blob);
+        coverUrl = url;
+      });
+    return () => {
+      live = false;
+      if (url) URL.revokeObjectURL(url);
+    };
+  });
 </script>
 
 {#if s.info}
@@ -99,6 +119,42 @@
       aria-label="Preview length"
     />
     <span>s</span>
+  </div>
+  <div class="ed-row">
+    <span
+      class="label"
+      title="The picture the game shows with the song. BeatSaver takes square JPG or PNG covers of 256 px or more"
+    >
+      Cover
+    </span>
+    {#if coverUrl}<img class="cover-thumb" src={coverUrl} alt="" />{:else}<span
+        class="cover-thumb"
+      ></span>{/if}
+    <button
+      class="settingButton"
+      style="margin-left:auto"
+      title="A JPG or PNG image from this computer"
+      onclick={() => picker?.click()}
+    >
+      Pick…
+    </button>
+    {#if info.coverImageFilename}
+      <button class="settingButton" onclick={() => s.removeCover()}>
+        Remove
+      </button>
+    {/if}
+    <input
+      bind:this={picker}
+      type="file"
+      accept="image/*"
+      hidden
+      onchange={(e) => {
+        const input = e.target as HTMLInputElement;
+        const file = input.files?.[0];
+        input.value = "";
+        if (file) void s.pickCover(file);
+      }}
+    />
   </div>
 
   <h2>Map</h2>

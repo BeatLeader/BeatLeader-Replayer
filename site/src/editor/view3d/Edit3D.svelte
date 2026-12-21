@@ -3,8 +3,8 @@
   import type { PreviewNotes } from "../../app/page/editor-view.ts";
   import type { EditorState } from "../state/state.svelte.ts";
   import type { Tool } from "../state/model.ts";
-  import { ROWS } from "../labels.ts";
   import { view3dOf, type LaneMode } from "./view3d.svelte.ts";
+  import OrthoBackResize from "./OrthoBackResize.svelte";
   import SongViewBar from "./SongViewBar.svelte";
 
   let { state: s }: { state: EditorState } = $props();
@@ -12,29 +12,42 @@
   let canvas: HTMLCanvasElement;
 
   const NOTE_TOOLS: [Tool, string, string, string][] = [
-    ["select", "Select", "0", "Click notes in 3D to select (or hold Shift)"],
-    ["red", "Red note", "1", "Click on the 3D grid to place a red note"],
-    ["blue", "Blue note", "2", "Click on the 3D grid to place a blue note"],
-    ["bomb", "Bomb", "3", "Click on the 3D grid to place a bomb"],
+    [
+      "select",
+      "Select",
+      "0",
+      "Click selects (Shift adds); hold Shift to select with any tool",
+    ],
+    [
+      "red",
+      "Red note",
+      "1",
+      "Click a grid cell to place a red note; drag sets its direction",
+    ],
+    [
+      "blue",
+      "Blue note",
+      "2",
+      "Click a grid cell to place a blue note; drag sets its direction",
+    ],
+    ["bomb", "Bomb", "3", "Click a grid cell to place a bomb"],
     [
       "wall",
       "Wall",
       "4",
-      "Click 1 sets start cell/beat, click 2 sets end cell/beat; Ctrl+scroll height, Alt+scroll length",
+      "Click the start cell, then the end cell; over a wall, Ctrl+wheel sets its height and Alt+wheel its length",
     ],
     ["delete", "Delete", "5", "Click an object in 3D to delete it"],
     ["arc", "Arc", "6", "Drag from a head note to a tail note or grid cell"],
     ["chain", "Chain", "7", "Drag from a head note to a later grid cell"],
   ];
 
-  const WALL_SHAPES: ["full" | "crouch" | "custom", string, string][] = [
-    ["full", "Full", "Full height: the player dodges sideways"],
-    ["crouch", "Overhead", "Over the head: the player ducks"],
-    ["custom", "Custom", "Your own row and height"],
-  ];
-
   const LANE_MODES: [LaneMode, string, string][] = [
-    ["animated", "Animated", "Show objects following the game's spawn animation"],
+    [
+      "animated",
+      "Animated",
+      "Show objects following the game's spawn animation",
+    ],
     [
       "static",
       "Static lane",
@@ -69,56 +82,6 @@
       v.hint = "";
     });
   });
-  let orthoNear = $state(false);
-  let orthoResizing = $state(false);
-
-  $effect(() => {
-    const host = canvas?.parentElement;
-    if (!host || !v.orthoBackOn) {
-      orthoNear = false;
-      return;
-    }
-    const onMove = (e: PointerEvent) => {
-      const r = host.getBoundingClientRect();
-      const boxW = r.width * v.orthoBackScale;
-      const boxH = boxW / 1.333;
-      const left = r.right - boxW;
-      const top = r.bottom - boxH;
-      const pad = 44;
-      orthoNear = e.clientX >= left - pad && e.clientY >= top - pad;
-    };
-    const onLeave = () => {
-      orthoNear = false;
-    };
-    host.addEventListener("pointermove", onMove);
-    host.addEventListener("pointerleave", onLeave);
-    return () => {
-      host.removeEventListener("pointermove", onMove);
-      host.removeEventListener("pointerleave", onLeave);
-    };
-  });
-
-  function startOrthoResize(e: PointerEvent) {
-    e.preventDefault();
-    e.stopPropagation();
-    const host = (e.currentTarget as HTMLElement).closest(".view");
-    if (!host) return;
-    orthoResizing = true;
-    const rect = host.getBoundingClientRect();
-    const onMove = (ev: PointerEvent) => {
-      const wFromRight = rect.right - ev.clientX;
-      const hFromBottom = rect.bottom - ev.clientY;
-      const w = Math.max(wFromRight, hFromBottom * 1.333);
-      v.setOrthoBackScale(w / Math.max(1, rect.width));
-    };
-    const onUp = () => {
-      orthoResizing = false;
-      window.removeEventListener("pointermove", onMove);
-      window.removeEventListener("pointerup", onUp);
-    };
-    window.addEventListener("pointermove", onMove);
-    window.addEventListener("pointerup", onUp);
-  }
 </script>
 
 <canvas class="edit3d-overlay" bind:this={canvas} hidden={!v.on}></canvas>
@@ -136,50 +99,18 @@
             }}
             title={`${label} (${key}): ${help}`}
           >
-            {#if tool === "red"}<span class="swatch" style="background:var(--red)"
+            {#if tool === "red"}<span
+                class="swatch"
+                style="background:var(--red)"
               ></span>{/if}
-            {#if tool === "blue"}<span class="swatch" style="background:var(--blue)"
+            {#if tool === "blue"}<span
+                class="swatch"
+                style="background:var(--blue)"
               ></span>{/if}
             {label} <span class="kbd">{key}</span>
           </button>
         {/each}
       </div>
-      {#if s.tool === "wall" && !v.shiftHeld}
-        <div class="edit3d-wall-opts">
-          <span class="segmented">
-            {#each WALL_SHAPES as [shape, label, help] (shape)}
-              <button
-                class:active={s.wallShape === shape}
-                onclick={() => (s.wallShape = shape)}
-                title={help}
-              >
-                {label}
-              </button>
-            {/each}
-          </span>
-          {#if s.wallShape === "custom"}
-            <label>
-              Row
-              <select class="settingSelect" bind:value={s.wallY}>
-                {#each ROWS as name, i (i)}
-                  <option value={i}>{name}</option>
-                {/each}
-              </select>
-            </label>
-            <label>
-              Height
-              <input
-                class="settingField edit3d-scale"
-                type="number"
-                min="1"
-                max="5"
-                step="1"
-                bind:value={s.wallH}
-              />
-            </label>
-          {/if}
-        </div>
-      {/if}
     </div>
   {/if}
   <div class="edit3d-bar">
@@ -187,7 +118,7 @@
       class="settingButton"
       class:on={!v.on}
       onclick={() => v.toggle()}
-      title="Quick preview (Tab): toggle between the normal preview camera and the 3D editor camera/tools"
+      title="Quick preview (Tab): the normal preview, without the 3D tools"
     >
       Quick preview <span class="kbd">Tab</span>
     </button>
@@ -269,20 +200,6 @@
     <div class="edit3d-hint">{v.hint}</div>
   {/if}
   {#if v.orthoBackOn}
-    <div
-      class="ortho-resize-frame"
-      class:visible={orthoNear || orthoResizing}
-      style:width={`${v.orthoBackScale * 100}%`}
-    >
-      <div
-        class="ortho-resize-handle"
-        role="slider"
-        tabindex="-1"
-        aria-label="Resize orthographic view"
-        aria-valuenow={Math.round(v.orthoBackScale * 100)}
-        title="Drag to resize orthographic view"
-        onpointerdown={startOrthoResize}
-      ></div>
-    </div>
+    <OrthoBackResize {v} />
   {/if}
 {/if}

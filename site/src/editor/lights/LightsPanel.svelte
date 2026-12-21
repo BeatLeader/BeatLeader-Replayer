@@ -200,7 +200,7 @@
 {/if}
 
 {#if keySel.length}
-  <h2>
+  <h2 title="Shift+← → moves them by the snap">
     {keySel.length} key{keySel.length === 1 ? "" : "s"} selected
   </h2>
   <div class="ed-row">
@@ -247,7 +247,7 @@
   <h2>Selected event</h2>
   <Inspector state={s} kind={selectedEvent.kind} obj={selectedEvent.obj} />
 {:else if many}
-  <h2>{many.length} selected</h2>
+  <h2 title="Shift+← → moves them by the snap">{many.length} selected</h2>
   <div class="ed-row">
     <button
       class="settingButton"

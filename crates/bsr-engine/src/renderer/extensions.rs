@@ -246,16 +246,15 @@ impl Renderer {
             if mirror {
                 self.overlay.encode_mirror(pass);
             } else {
-                if !self.objects.wireframe_walls() {
+                if !self.objects.editor.wireframe_walls {
                     self.song_view.encode(pass);
                     self.overlay.encode_song(pass);
                 }
                 self.overlay.encode(pass);
-                self.overlay.encode_editor_draw(pass);
+                self.overlay.encode_editor_grid(pass);
                 if !self.frame_groups.is_empty() {
                     pass.set_bind_group(0, &self.frame_groups[slot][VARIANT_OBJECTS], &[]);
-                    self.objects.encode_ghost_note(pass);
-                    self.objects.encode_passed_notes(pass);
+                    self.objects.encode_editor_notes(pass);
                 }
             }
             if let Some(x) = ext {

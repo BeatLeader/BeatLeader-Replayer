@@ -1,4 +1,4 @@
-import type { PreviewNotes } from "../../app/page/editor-view.ts";
+import type { PreviewNotes, ShownCover } from "../../app/page/editor-view.ts";
 import { isVideoSong, type NewMapRequest } from "#lib/new-map.ts";
 import type { SongAnalysis, ChannelId, StemId } from "../analysis/types.ts";
 import { trackUi } from "../lights/track-ui.svelte.ts";
@@ -6,6 +6,7 @@ import type { EditorHost, ShownMap } from "../mount.ts";
 import { Preview } from "../preview.ts";
 import type { VideoSong } from "../song/video.svelte.ts";
 import { openingOfQuery } from "../source.ts";
+import { readStored, writeStored } from "../storage.ts";
 import { docs, editorOfFiles, editorWasm, type Editor } from "../wasm.ts";
 import * as edits from "./edits.ts";
 import {
@@ -30,9 +31,9 @@ import {
   type PresetSettings,
   type SaveFormat,
   type Tool,
-  type WallShape,
   type Want,
 } from "./model.ts";
+import { jpgOrPng } from "./cover.ts";
 import { allFiles, mapFiles, reloadFiles, saveZip } from "./files.ts";
 import { createMap, type CreationLog } from "./new-map.ts";
 import { PartialMap } from "./partial.svelte.ts";
@@ -48,6 +49,7 @@ import {
 } from "./timing.svelte.ts";
 
 const NO_MAP = "Open a map or start a new one from a song.";
+const SNAP_AFTER_PLAY = "bsrEditor.snapAfterPlay";
 
 interface PreviewState {
   ready: boolean;
@@ -63,9 +65,16 @@ export class EditorState {
   format: SaveFormat = $state("legacy");
   diffs: DiffInfo[] = $state.raw([]);
   tempo: TempoRegion[] = $state.raw([{ beat: 0, time: 0, bpm: 120 }]);
-  history: History = $state.raw({ undo: null, redo: null, revision: 0 });
+  history: History = $state.raw({
+    undo: null,
+    redo: null,
+    revision: 0,
+    state: 0,
+  });
   warnings: string[] = $state.raw([]);
   title = $state("");
+  coverRevision = $state(0);
+  #shownCover: ShownCover | null = null;
   #status = $state(NO_MAP);
   #statusTimer = 0;
   #runs = $state(0);
@@ -80,17 +89,13 @@ export class EditorState {
   time = $state(0);
   duration = $state(0);
   playing = $state(false);
-  snapAfterPlay = $state(true);
+  snapAfterPlay = $state(readStored(SNAP_AFTER_PLAY) !== "0");
   rate = $state(1);
   #selection: Set<string> = $state.raw(new Set());
-  placedKey: string | null = $state(null);
   lightLane: LightLane | null = $state.raw(null);
   preset: PresetSettings = $state({ ...DEFAULT_PRESET });
   laneFilter: "used" | "all" = $state("used");
   pendingHead: Obj | null = $state.raw(null);
-  wallShape: WallShape = $state("full");
-  wallY = $state(0);
-  wallH = $state(5);
   laneScroll = $state(0);
   mirrorLights = $state(true);
   previewNotes: PreviewNotes = $state("cut");
@@ -126,10 +131,6 @@ export class EditorState {
 
   constructor(host: EditorHost) {
     this.#host = host;
-    try {
-      const saved = localStorage.getItem("bsrEditor.snapAfterPlay");
-      if (saved === "0") this.snapAfterPlay = false;
-    } catch {}
     const run = (label: string, task: () => Promise<void>) =>
       this.#run(label, task);
     this.#parts = new PartialMap(this, run);
@@ -163,12 +164,7 @@ export class EditorState {
   }
   set selection(keys: Set<string>) {
     this.#selection = keys;
-    this.placedKey = null;
     if (trackUi.keys.size) trackUi.keys = new Set();
-  }
-  selectPlaced(key: string) {
-    this.#selection = new Set([key]);
-    this.placedKey = key;
   }
 
   get songView(): SongView {
@@ -232,27 +228,15 @@ export class EditorState {
   }
 
   stepSnap(delta: number, byFamily = false) {
-    if (byFamily) {
-      const even = [1, 2, 4, 8, 16, 32, 64];
-      const odd = [3, 6, 12, 24, 48];
-      const list = this.snap % 3 === 0 ? odd : even;
-      const idx = list.indexOf(this.snap);
-      if (idx >= 0) {
-        this.snap = list[Math.max(0, Math.min(list.length - 1, idx + delta))];
-        return;
-      }
-    }
-    const i = SNAPS.indexOf(this.snap);
-    const cur = i < 0 ? 3 : i;
-    this.snap = SNAPS[Math.max(0, Math.min(SNAPS.length - 1, cur + delta))];
+    const thirds = this.snap % 3 === 0;
+    const list = byFamily
+      ? SNAPS.filter((n) => (n % 3 === 0) === thirds)
+      : SNAPS;
+    const at = list.indexOf(this.snap) + delta;
+    this.snap = list[Math.max(0, Math.min(list.length - 1, at))];
   }
 
-  hasNoteAt(b: number, x: number, y: number): boolean {
-    const same = (o: Obj) => Math.abs(o.b - b) < 1e-3 && o.x === x && o.y === y;
-    return this.lists.note.some(same) || this.lists.bomb.some(same);
-  }
-
-  async open(files: { name: string; bytes: Uint8Array }[]) {
+  async open(files: { name: string; bytes: Uint8Array }[], want?: Want) {
     const opening = this.#nextOpening();
     await this.#run("Opening the map", async () => {
       const Editor = await editorWasm();
@@ -260,7 +244,7 @@ export class EditorState {
       const editor = zip
         ? Editor.fromZip(files[0].bytes)
         : editorOfFiles(Editor, files);
-      this.#adoptLatest(opening, editor);
+      this.#adoptLatest(opening, editor, want);
     });
   }
 
@@ -334,7 +318,7 @@ export class EditorState {
   }
 
   get unsaved(): boolean {
-    return !!this.editor && this.#saved.changed(this.editor.info());
+    return !!this.editor && this.#saved.changed(this.#savedState(this.editor));
   }
 
   resume() {
@@ -439,7 +423,9 @@ export class EditorState {
     ).some((k) => this.lists[k].length)
       ? "used"
       : "all";
-    this.#saved.open(this.diffs, this.history.revision, editor.info());
+    this.#shownCover = shown?.cover ?? null;
+    this.coverRevision++;
+    this.#saved.open(this.diffs, this.history.state, this.#savedState(editor));
     this.timing.reset();
     this.song.load();
     if (shown) this.preview.adopt(shown.cover);
@@ -505,7 +491,7 @@ export class EditorState {
       this.tempo = docs.tempo(editor);
     this.history = docs.history(editor);
     this.diffs = docs.difficulties(editor);
-    this.#saved.note(this.diffs, this.history.revision);
+    this.#saved.note(this.diffs, this.history.state);
   }
 
   selectionMarks(): Float32Array {
@@ -556,7 +542,7 @@ export class EditorState {
     if (!cancel) {
       editor.commit();
       this.history = docs.history(editor);
-      this.#saved.note(this.diffs, this.history.revision);
+      this.#saved.note(this.diffs, this.history.state);
       return true;
     }
     editor.discard();
@@ -600,12 +586,12 @@ export class EditorState {
     edits.removeSelected(this);
   }
 
-  moveSelected(deltaBeats: number) {
-    edits.moveSelected(this, deltaBeats);
-  }
-
   nudgeSelected(dx: number, dy: number) {
     edits.nudgeSelected(this, dx, dy);
+  }
+
+  moveSelected(db: number) {
+    edits.moveSelected(this, db);
   }
 
   copySelected() {
@@ -629,19 +615,15 @@ export class EditorState {
   }
 
   pressDotKey() {
-    if (this.direction === 8 && this.angleOffset === 0) {
-      this.setDirection(8, -45);
-    } else {
-      this.setDirection(8, 0);
-    }
+    const plainDot = this.direction === 8 && this.angleOffset === 0;
+    this.setDirection(8, plainDot ? -45 : 0);
   }
 
-  placeNote(b: number, x: number, y: number, c: number) {
-    edits.placeNote(this, b, x, y, c);
-  }
-
-  placeAt(b: number, x: number, y: number) {
-    edits.placeAt(this, b, x, y);
+  placeOnCell(
+    kind: "note" | "bomb",
+    fields: ObjFields & Pick<Obj, "b" | "x" | "y">,
+  ) {
+    edits.placeOnCell(this, kind, fields);
   }
 
   suggestedDirection(color: number, beat: number): number | null {
@@ -678,6 +660,52 @@ export class EditorState {
     this.refreshAll();
     if (envChanged) this.openPreview();
     else this.schedulePreview();
+  }
+
+  #savedState(editor: Editor): string {
+    return `${editor.info()}\n${this.coverRevision}`;
+  }
+
+  // a map opened in part shows BeatSaver's copy of its cover until its zip is in
+  async coverBlob(): Promise<Blob | null> {
+    const editor = this.editor;
+    const name = this.info?.coverImageFilename;
+    if (!editor || !name) return null;
+    const bytes = editor.file(name);
+    if (bytes) return new Blob([bytes as BlobPart]);
+    const shown = this.#shownCover;
+    if (!shown || shown.name.toLowerCase() !== name.toLowerCase()) return null;
+    const file = await shown.file();
+    return file.size ? file : null;
+  }
+
+  async pickCover(file: File) {
+    const editor = this.editor;
+    if (!editor) return;
+    let picked: { bytes: Uint8Array; converted: boolean };
+    try {
+      picked = await jpgOrPng(file);
+    } catch {
+      this.status = "That file is not an image.";
+      return;
+    }
+    if (this.editor !== editor) return;
+    const name = editor.setCover(picked.bytes);
+    if (picked.converted)
+      this.status = `Cover converted to ${/\.png$/.test(name) ? "PNG" : "JPG"}.`;
+    this.#coverChanged();
+  }
+
+  removeCover() {
+    if (!this.editor) return;
+    this.editor.removeCover();
+    this.#coverChanged();
+  }
+
+  #coverChanged() {
+    this.coverRevision++;
+    this.refreshAll();
+    this.schedulePreview();
   }
 
   async selectDifficulty(
@@ -735,8 +763,13 @@ export class EditorState {
     this.preview.notes(this.previewNotes);
   }
 
+  get previewScheduled(): boolean {
+    return this.#previewTimer !== undefined;
+  }
+
   #reloadPreview() {
     clearTimeout(this.#previewTimer);
+    this.#previewTimer = undefined;
     const current = this.diffs.find((d) => d.current);
     if (!this.editor || !current) return;
     this.preview.update(
@@ -765,9 +798,7 @@ export class EditorState {
 
   setSnapAfterPlay(on: boolean) {
     this.snapAfterPlay = on;
-    try {
-      localStorage.setItem("bsrEditor.snapAfterPlay", on ? "1" : "0");
-    } catch {}
+    writeStored(SNAP_AFTER_PLAY, on ? "1" : "0");
   }
 
   pause(snap = this.snapAfterPlay) {
@@ -848,7 +879,7 @@ export class EditorState {
       }
     }
     const { name, warnings } = saveZip(editor, this.info?.songName);
-    this.#saved.save(this.diffs, this.history.revision, editor.info());
+    this.#saved.save(this.diffs, this.history.state, this.#savedState(editor));
     this.status = warnings.length
       ? `Saved ${name}. ${warnings.join(" ")}`
       : `Saved ${name}.`;

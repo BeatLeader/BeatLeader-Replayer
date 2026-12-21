@@ -264,3 +264,25 @@ test("the panels keep their keys from the page’s shortcuts", () => {
   fire(dom.window.document.body, "keydown", { key: "k" });
   assert.deepEqual(heard, ["F5", "k"]);
 });
+
+test("inside [data-pick-returns-focus] a click pick gives the focus up, a key pick keeps it", () => {
+  const document = dom.window.document;
+  const host = document.createElement("div");
+  host.dataset.pickReturnsFocus = "";
+  host.innerHTML =
+    '<select id="edit" class="settingSelect"><option value="a">A</option><option value="b">B</option></select>';
+  document.body.append(host);
+  const edit = document.getElementById("edit") as HTMLSelectElement;
+  edit.getClientRects = () => [{}] as unknown as DOMRectList;
+  fire(edit, "mousedown", { button: 0 });
+  assert.equal(document.activeElement, edit);
+  fire(options()[1], "click");
+  assert.deepEqual([edit.value, menu()], ["b", null]);
+  assert.notEqual(document.activeElement, edit);
+  fire(edit, "mousedown", { button: 0 });
+  fire(edit, "keydown", { key: "ArrowUp" });
+  fire(edit, "keydown", { key: "Enter" });
+  assert.deepEqual([edit.value, menu()], ["a", null]);
+  assert.equal(document.activeElement, edit);
+  host.remove();
+});

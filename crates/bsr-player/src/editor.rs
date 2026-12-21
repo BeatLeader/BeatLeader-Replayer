@@ -1,8 +1,15 @@
+use crate::session::Session;
 use crate::Player;
 use bsr_engine::env::EnvBox;
+use bsr_engine::objects::EditorGhost;
+use bsr_engine::overlay::TriVertex;
+use bsr_engine::side_views::EditorOverrides;
+use bsr_format::beatmap::ColorType;
+use bsr_game::editor::Grid;
+use bsr_game::level::time_rows::cut_direction_angle;
 use bsr_game::lights::environment::{self, EnvObject};
 use bsr_game::lights::GEOMETRY_INSTANCE;
-use bsr_game::NodeRef;
+use bsr_game::{GameplayType, NodeRef};
 use glam::{Mat4, Quat, Vec3};
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -16,21 +23,42 @@ pub(crate) struct EnvIds {
 }
 
 #[derive(Clone, Copy)]
-pub(crate) enum EditorGhost {
-    Note(u8, u8, u8, i32, f32),
+pub(crate) enum Ghost {
+    Note {
+        color: ColorType,
+        cell: usize,
+        direction: i32,
+        angle_offset: f32,
+    },
+    Bomb {
+        cell: usize,
+    },
     Wall {
-        b0: f32,
-        x0: f32,
-        y0: f32,
-        w: f32,
-        h: f32,
-        dur: f32,
+        beat: f32,
+        x: f32,
+        y: f32,
+        width: f32,
+        height: f32,
+        duration: f32,
     },
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) enum PlacementGrid {
+    Notes,
+    Walls,
+}
+
+const LINE: f32 = 0.6;
+const LAYER_Y: [f32; 3] = [0.85, 1.4, 1.9];
+const WALL_BOTTOM_Y: f32 = 0.1;
+const WALL_TOP_Y: f32 = 3.1;
+const PULSE_IN_MS: f64 = 30.0;
+const PULSE_OUT_MS: f64 = 550.0;
+const PULSE_GROW: f32 = 0.10;
+
 #[derive(Default)]
 pub(crate) struct EditorView {
-    /// True while the song is actively playing in the editor.
     pub(crate) playing: bool,
     /// Position, rotation, vertical fov (degrees).
     pub(crate) camera: Option<(Vec3, Quat, f32)>,
@@ -38,17 +66,11 @@ pub(crate) struct EditorView {
     /// (node, what it was, what it shows) during a drag; a new session drops them.
     pub(crate) held: Vec<(NodeRef, Mat4, Mat4)>,
     pub(crate) track: Option<bsr_game::editor::TrackLayout>,
-    /// Placement preview: note/bomb or wireframe wall.
-    pub(crate) ghost: Option<EditorGhost>,
-    /// Depth-tested 3D placement grid at the cut plane: 0 = hidden, 1 = notes (4x3), 2 = walls (4x5+).
-    pub(crate) grid_mode: u8,
-    /// Horizontal column range [min_col, max_col] for the placement grid (default 0..=3).
+    pub(crate) ghost: Option<Ghost>,
+    pub(crate) grid: Option<PlacementGrid>,
     pub(crate) grid_cols: [i32; 2],
-    /// Previous frame song_time for detecting when the cursor grid passes a note.
     pub(crate) last_song_time: Option<f32>,
-    /// Wall-clock timestamp (ms) of the last cursor-grid note-pass pulse.
     pub(crate) pulse_start_ms: Option<f64>,
-    /// Pulse level at the moment the latest pulse started (prevents snapping to 0 on re-trigger).
     pub(crate) pulse_from: f32,
 }
 
@@ -129,8 +151,42 @@ pub(crate) fn ray_box(
     (near <= far && near > 0.0).then_some((near, far))
 }
 
+fn cut_plane(grid: &Grid) -> (f32, f32) {
+    let c = grid.cells[0];
+    (c.dot(grid.rotation * Vec3::Z), c.y - LAYER_Y[0])
+}
+
+fn pulse_at(start: Option<f64>, from: f32, now: f64) -> Option<f32> {
+    let elapsed = (now - start?).max(0.0);
+    if elapsed < PULSE_IN_MS {
+        let u = 1.0 - (elapsed / PULSE_IN_MS) as f32;
+        Some(from + (1.0 - from) * (1.0 - u * u * u))
+    } else if elapsed < PULSE_IN_MS + PULSE_OUT_MS {
+        let dt = (elapsed - PULSE_IN_MS) as f32;
+        let tail = 1.0 - dt / PULSE_OUT_MS as f32;
+        let fast = (-dt / 35.0).exp() * tail;
+        Some(0.25 * fast + 0.75 * tail * tail)
+    } else {
+        None
+    }
+}
+
+fn passes_a_note(level: &bsr_game::Level, from: f32, to: f32) -> bool {
+    let step = to - from;
+    let (lo, hi) = match step.abs() {
+        a if a > 0.5 => (to - 1e-3, to + 1e-3),
+        a if a > 1e-5 && step > 0.0 => (from + 1e-4, to + 1e-4),
+        a if a > 1e-5 => (to - 1e-4, from - 1e-4),
+        _ => return false,
+    };
+    let notes = &level.notes;
+    notes[notes.partition_point(|n| n.time < lo)..]
+        .iter()
+        .take_while(|n| n.time <= hi)
+        .any(|n| !n.fake && n.gameplay != GameplayType::BurstSliderElement)
+}
+
 impl Player {
-    /// Updates whether the editor is actively playing (gates the note-pass grid pulse).
     pub fn set_editor_playing(&mut self, playing: bool) {
         self.editor.playing = playing;
     }
@@ -190,360 +246,269 @@ impl Player {
             session.game.set_editor_track(self.editor.track);
         }
         if self.editor.track.is_none() {
-            self.renderer.side_views.near_override[0] = None;
-            self.renderer.side_views.far_override[0] = None;
-            self.renderer.side_views.fade_range[0] = None;
+            let view = &mut self.renderer.side_views.editor[0];
+            *view = EditorOverrides {
+                hide_spawn_glow: view.hide_spawn_glow,
+                ..EditorOverrides::default()
+            };
         }
     }
 
-    /// Show or hide the depth-tested 3D placement grid at the cut plane (0 = off, 1 = notes, 2 = walls).
     pub fn set_editor_grid(&mut self, mode: u8, min_col: i32, max_col: i32) {
-        self.editor.grid_mode = mode;
-        let lo = min_col.min(0).max(-12);
-        let hi = max_col.max(3).min(15);
-        self.editor.grid_cols = [lo, hi];
+        self.editor.grid = match mode {
+            0 => None,
+            2 => Some(PlacementGrid::Walls),
+            _ => Some(PlacementGrid::Notes),
+        };
+        self.editor.grid_cols = [min_col.clamp(-12, 0), max_col.clamp(3, 15)];
     }
 
-    /// Render walls as wireframe outlines with a transparent wall-color fill.
     pub fn set_editor_wireframe_walls(&mut self, on: bool) {
-        self.renderer.objects.set_wireframe_walls(&self.gpu.device, on);
+        self.renderer.objects.editor.wireframe_walls = on;
     }
 
-    /// Render notes that have passed the cursor beat transparently.
     pub fn set_editor_transparent_passed_notes(&mut self, on: bool) {
-        self.renderer.objects.transparent_passed_notes = on;
+        self.renderer.objects.editor.transparent_passed_notes = on;
     }
 
-    /// Appends the depth-tested 3D placement grid (semi-transparent pane + grid lines) to the overlay.
-    pub(crate) fn draw_editor_grid(&mut self, session: &crate::session::Session) {
-        self.renderer.overlay.editor_tris.clear();
-        self.renderer.overlay.editor_lines.clear();
-        if self.editor.grid_mode == 0 {
-            self.renderer.side_views.near_override[0] = None;
-            self.renderer.side_views.far_override[0] = None;
-            self.renderer.side_views.fade_range[0] = None;
-            self.renderer.side_views.hide_spawn_glow[0] = false;
+    pub(crate) fn draw_editor_grid(&mut self, session: &Session) {
+        self.renderer.overlay.editor_grid.clear();
+        let Some(kind) = self.editor.grid else {
+            self.renderer.side_views.editor[0] = EditorOverrides::default();
             return;
-        }
-        use bsr_engine::overlay::TriVertex;
-        let grid = bsr_game::editor::grid(session.game.level(), session.frame.song_time);
-        let right = grid.rotation * Vec3::X;
-        let up = Vec3::Y;
-        let forward = grid.rotation * Vec3::Z;
-        let c0 = grid.cells[0];
-        let cut_z = c0.dot(forward);
-        const LAYER_Y: [f32; 3] = [0.85, 1.4, 1.9];
-        const LINE: f32 = 0.6;
-        const WALL_BOTTOM_Y: f32 = 0.1;
-        const WALL_TOP_Y: f32 = 3.1;
-        let jump_y = c0.y - LAYER_Y[0];
-        let line_x = |x: i32| (x as f32 - 1.5) * LINE;
-        let pt = |x: f32, y: f32| (right * x + up * y + forward * cut_z).to_array();
-        let wall_mode = self.editor.grid_mode == 2;
-        let [col_lo, col_hi] = if wall_mode {
-            let [a, b] = self.editor.grid_cols;
-            if a == 0 && b == 0 {
-                [0, 3]
-            } else {
-                [a.min(0), b.max(3)]
-            }
-        } else {
-            [0, 3]
         };
-        let x0 = line_x(col_lo) - 0.3;
-        let x1 = line_x(col_hi) + 0.3;
-        let y0 = if wall_mode {
-            (WALL_BOTTOM_Y + jump_y).max(WALL_BOTTOM_Y)
-        } else {
-            LAYER_Y[0] - 0.3 + jump_y
-        };
-        let y1 = if wall_mode {
-            WALL_TOP_Y
-        } else {
-            LAYER_Y[2] + 0.3 + jump_y
-        };
-
-        let p00 = pt(x0, y0);
-        let p10 = pt(x1, y0);
-        let p11 = pt(x1, y1);
-        let p01 = pt(x0, y1);
-        let _ = (p00, p10, p11, p01);
-        let normal = (-forward).to_array();
-
-        // Tactile pulse when the cursor grid passes a note: fast pop out (~10 cm), crisp initial drop, long slow hang.
-        const PULSE_IN_MS: f64 = 30.0;
-        const PULSE_OUT_MS: f64 = 550.0;
-        const PULSE_MAX_EXPAND: f32 = 0.10;
-        let eval_pulse = |start: Option<f64>, from: f32, now: f64| -> (f32, bool) {
-            let Some(start) = start else {
-                return (0.0, false);
-            };
-            let elapsed = (now - start).max(0.0);
-            if elapsed < PULSE_IN_MS {
-                let u = (elapsed / PULSE_IN_MS) as f32;
-                let k = 1.0 - (1.0 - u) * (1.0 - u) * (1.0 - u);
-                (from + (1.0 - from) * k, true)
-            } else if elapsed < PULSE_IN_MS + PULSE_OUT_MS {
-                let dt = (elapsed - PULSE_IN_MS) as f32;
-                let u = dt / PULSE_OUT_MS as f32;
-                let tail = 1.0 - u;
-                let fast = (-dt / 35.0).exp() * tail;
-                let slow = tail * tail;
-                (0.25 * fast + 0.75 * slow, true)
-            } else {
-                (0.0, false)
-            }
-        };
-
-        let now_ms = self.frame_now();
-        let (cur_pulse, active) = eval_pulse(self.editor.pulse_start_ms, self.editor.pulse_from, now_ms);
-        if !active {
-            self.editor.pulse_start_ms = None;
-            self.editor.pulse_from = 0.0;
-        }
+        let level = session.game.level();
         let song_time = session.frame.song_time;
-        if self.editor.playing {
-            if let Some(prev_t) = self.editor.last_song_time {
-                let dt_song = song_time - prev_t;
-                if dt_song.abs() > 1e-5 {
-                    let notes = &session.game.level().notes;
-                    let (lo, hi) = if dt_song.abs() <= 0.5 {
-                        if dt_song > 0.0 {
-                            (prev_t + 1e-4, song_time + 1e-4)
-                        } else {
-                            (song_time - 1e-4, prev_t - 1e-4)
-                        }
-                    } else {
-                        (song_time - 1e-3, song_time + 1e-3)
-                    };
-                    let idx = notes.partition_point(|n| n.time < lo);
-                    let passed = notes[idx..]
-                        .iter()
-                        .take_while(|n| n.time <= hi)
-                        .any(|n| !n.fake && n.gameplay != bsr_game::GameplayType::BurstSliderElement);
-                    if passed {
-                        self.editor.pulse_from = cur_pulse;
-                        self.editor.pulse_start_ms = Some(now_ms);
-                    }
-                }
-            }
-        }
-        self.editor.last_song_time = Some(song_time);
-
-        let (pulse, _) = eval_pulse(self.editor.pulse_start_ms, self.editor.pulse_from, now_ms);
-        let exp = pulse * PULSE_MAX_EXPAND;
-        let pane_color = [0.71, 0.78, 1.0, 0.10];
-        let mut quad = |a: [f32; 3], b: [f32; 3], c: [f32; 3], d: [f32; 3], color: [f32; 4], n: [f32; 3]| {
-            let v = |position: [f32; 3]| TriVertex { position, normal: n, color };
-            self.renderer
-                .overlay
-                .editor_tris
-                .extend_from_slice(&[v(a), v(b), v(c), v(a), v(c), v(d)]);
-        };
-        quad(
-            pt(x0 - exp, y0 - exp),
-            pt(x1 + exp, y0 - exp),
-            pt(x1 + exp, y1 + exp),
-            pt(x0 - exp, y1 + exp),
-            pane_color,
-            normal,
-        );
-
-        // Placement grid lines as 3D strips so they have consistent thickness (WebGPU LineList is 1px).
-        let inner = [1.0, 1.0, 1.0, 0.42];
-        let outer = [1.0, 1.0, 1.0, 0.68];
-        let ih = 0.008;
-        let oh = 0.008;
-        for c in col_lo..col_hi {
-            let gx = line_x(c) + LINE * 0.5;
-            let col_color = if wall_mode && (c == -1 || c == 3) {
-                outer
-            } else {
-                inner
-            };
-            quad(pt(gx - ih, y0), pt(gx + ih, y0), pt(gx + ih, y1), pt(gx - ih, y1), col_color, normal);
-        }
-        if wall_mode {
-            for r in 1..5 {
-                let gy = (WALL_BOTTOM_Y + r as f32 * LINE + jump_y).clamp(y0, y1);
-                quad(pt(x0, gy - ih), pt(x1, gy - ih), pt(x1, gy + ih), pt(x0, gy + ih), inner, normal);
-            }
+        let grid = bsr_game::editor::grid(level, song_time);
+        let (cut_z, jump_y) = cut_plane(&grid);
+        let right = grid.rotation * Vec3::X;
+        let forward = grid.rotation * Vec3::Z;
+        let line_x = |x: i32| (x as f32 - 1.5) * LINE;
+        let walls = kind == PlacementGrid::Walls;
+        let [col_lo, col_hi] = if walls { self.editor.grid_cols } else { [0, 3] };
+        let (x0, x1) = (line_x(col_lo) - 0.3, line_x(col_hi) + 0.3);
+        let (y0, y1) = if walls {
+            ((WALL_BOTTOM_Y + jump_y).max(WALL_BOTTOM_Y), WALL_TOP_Y)
         } else {
-            let row_h = (y1 - y0) / 3.0;
-            for r in 1..3 {
-                let gy = y0 + row_h * r as f32;
-                quad(pt(x0, gy - ih), pt(x1, gy - ih), pt(x1, gy + ih), pt(x0, gy + ih), inner, normal);
-            }
-        }
-        quad(pt(x0 - oh, y0 - oh), pt(x1 + oh, y0 - oh), pt(x1 + oh, y0 + oh), pt(x0 - oh, y0 + oh), outer, normal);
-        quad(pt(x0 - oh, y1 - oh), pt(x1 + oh, y1 - oh), pt(x1 + oh, y1 + oh), pt(x0 - oh, y1 + oh), outer, normal);
-        quad(pt(x0 - oh, y0), pt(x0 + oh, y0), pt(x0 + oh, y1), pt(x0 - oh, y1), outer, normal);
-        quad(pt(x1 - oh, y0), pt(x1 + oh, y0), pt(x1 + oh, y1), pt(x1 - oh, y1), outer, normal);
-
-        // Cursor beat line & Note Jump Distance red line on the floor plane spanning spectrogram, lanes, and stem lanes.
+            (LAYER_Y[0] - 0.3 + jump_y, LAYER_Y[2] + 0.3 + jump_y)
+        };
+        let grow = self.grid_pulse(session) * PULSE_GROW;
         let [span_l, span_r] = if self.song_view.last_span[0] < self.song_view.last_span[1] {
             self.song_view.last_span
         } else {
             [-1.2, 1.2]
         };
-        let cursor_y = LAYER_Y[0] - 0.3 + jump_y + 0.015;
-        let half_w = 0.025;
-        let fpt = |x: f32, dz: f32| (right * x + up * cursor_y + forward * (cut_z + dz)).to_array();
-        quad(
-            fpt(span_l, -half_w),
-            fpt(span_r, -half_w),
-            fpt(span_r, half_w),
-            fpt(span_l, half_w),
-            [0.25, 0.82, 1.0, 0.92],
-            [0.0, 1.0, 0.0],
-        );
-        let near_dist = (cut_z + 3.74).max(0.01);
-        self.renderer.side_views.near_override[0] = Some(near_dist);
-        self.renderer.side_views.hide_spawn_glow[0] = self.editor.track.is_none();
-        if grid.half_jump_duration > 0.0 {
-            let njd_dz = if let Some(track) = self.editor.track {
-                let njd_beat = session
-                    .game
-                    .level()
-                    .timeline
-                    .time_to_beat(session.frame.song_time + grid.half_jump_duration);
-                let dz = (njd_beat - grid.beat) * track.beat_length;
-                // Clip and distance-fade the Back orthographic view (camera at z = -4.0) to notes between cursor beat and NJD when static lane is active.
-                let far_dist = (cut_z + dz + 4.25).max(near_dist + 0.5);
-                let fade_near = (cut_z + 4.0 + (dz * 0.15).max(0.5)).min(far_dist - 0.1);
-                self.renderer.side_views.far_override[0] = Some(far_dist);
-                self.renderer.side_views.fade_range[0] = Some([fade_near, far_dist]);
-                dz
-            } else {
-                self.renderer.side_views.far_override[0] = None;
-                self.renderer.side_views.fade_range[0] = None;
-                grid.njs * grid.half_jump_duration
+        let track = self.editor.track;
+
+        const PANE: [f32; 4] = [0.71, 0.78, 1.0, 0.10];
+        const INNER: [f32; 4] = [1.0, 1.0, 1.0, 0.42];
+        const OUTER: [f32; 4] = [1.0, 1.0, 1.0, 0.68];
+        const CURSOR: [f32; 4] = [0.25, 0.82, 1.0, 0.92];
+        const NJD: [f32; 4] = [1.0, 0.25, 0.30, 0.92];
+        const HALF_LINE: f32 = 0.008;
+        const HALF_FLOOR_LINE: f32 = 0.025;
+        let on_grid = |x0: f32, y0: f32, x1: f32, y1: f32| {
+            let pt = |x: f32, y: f32| (right * x + Vec3::Y * y + forward * cut_z).to_array();
+            [pt(x0, y0), pt(x1, y0), pt(x1, y1), pt(x0, y1)]
+        };
+        let floor_y = LAYER_Y[0] - 0.3 + jump_y + 0.015;
+        let on_floor = |z0: f32, z1: f32| {
+            let pt =
+                |x: f32, z: f32| (right * x + Vec3::Y * floor_y + forward * (cut_z + z)).to_array();
+            [
+                pt(span_l, z0),
+                pt(span_r, z0),
+                pt(span_r, z1),
+                pt(span_l, z1),
+            ]
+        };
+        let tris = &mut self.renderer.overlay.editor_grid;
+        let mut quad = |[a, b, c, d]: [[f32; 3]; 4], color: [f32; 4], normal: Vec3| {
+            let v = |position| TriVertex {
+                position,
+                normal: normal.to_array(),
+                color,
             };
-            if njd_dz > 0.05 {
-                quad(
-                    fpt(span_l, njd_dz - half_w),
-                    fpt(span_r, njd_dz - half_w),
-                    fpt(span_r, njd_dz + half_w),
-                    fpt(span_l, njd_dz + half_w),
-                    [1.0, 0.25, 0.30, 0.92],
-                    [0.0, 1.0, 0.0],
-                );
+            tris.extend_from_slice(&[v(a), v(b), v(c), v(a), v(c), v(d)]);
+        };
+        quad(
+            on_grid(x0 - grow, y0 - grow, x1 + grow, y1 + grow),
+            PANE,
+            -forward,
+        );
+        // WebGPU lines are 1 px wide: the grid's are quads
+        for c in col_lo..col_hi {
+            let x = line_x(c) + LINE * 0.5;
+            let color = if walls && (c == -1 || c == 3) {
+                OUTER
+            } else {
+                INNER
+            };
+            quad(
+                on_grid(x - HALF_LINE, y0, x + HALF_LINE, y1),
+                color,
+                -forward,
+            );
+        }
+        let row = |y: f32| on_grid(x0, y - HALF_LINE, x1, y + HALF_LINE);
+        if walls {
+            for r in 1..5 {
+                let y = (WALL_BOTTOM_Y + r as f32 * LINE + jump_y).clamp(y0, y1);
+                quad(row(y), INNER, -forward);
             }
         } else {
-            self.renderer.side_views.far_override[0] = None;
-            self.renderer.side_views.fade_range[0] = None;
+            for r in 1..3 {
+                quad(row(y0 + (y1 - y0) / 3.0 * r as f32), INNER, -forward);
+            }
         }
+        let h = HALF_LINE;
+        for border in [
+            on_grid(x0 - h, y0 - h, x1 + h, y0 + h),
+            on_grid(x0 - h, y1 - h, x1 + h, y1 + h),
+            on_grid(x0 - h, y0, x0 + h, y1),
+            on_grid(x1 - h, y0, x1 + h, y1),
+        ] {
+            quad(border, OUTER, -forward);
+        }
+        quad(on_floor(-HALF_FLOOR_LINE, HALF_FLOOR_LINE), CURSOR, Vec3::Y);
+        let near = (cut_z + 3.74).max(0.01);
+        let mut view = EditorOverrides {
+            near: Some(near),
+            hide_spawn_glow: track.is_none(),
+            ..EditorOverrides::default()
+        };
+        if grid.half_jump_duration > 0.0 {
+            let njd_z = match track {
+                Some(track) => {
+                    let njd_beat = level
+                        .timeline
+                        .time_to_beat(song_time + grid.half_jump_duration);
+                    let z = (njd_beat - grid.beat) * track.beat_length;
+                    let far = (cut_z + z + 4.25).max(near + 0.5);
+                    view.far = Some(far);
+                    view.fade = Some([(cut_z + 4.0 + (z * 0.15).max(0.5)).min(far - 0.1), far]);
+                    z
+                }
+                None => grid.njs * grid.half_jump_duration,
+            };
+            if njd_z > 0.05 {
+                quad(
+                    on_floor(njd_z - HALF_FLOOR_LINE, njd_z + HALF_FLOOR_LINE),
+                    NJD,
+                    Vec3::Y,
+                );
+            }
+        }
+        self.renderer.side_views.editor[0] = view;
     }
 
-    /// Note/bomb: [kind (0 red, 1 blue, 2 bomb), x, y, direction, angle_offset];
-    /// Wall: [3, b0, x0, y0, w, h, dur]; empty hides the ghost.
+    fn grid_pulse(&mut self, session: &Session) -> f32 {
+        let now = self.frame_now();
+        let song_time = session.frame.song_time;
+        let e = &mut self.editor;
+        let current = pulse_at(e.pulse_start_ms, e.pulse_from, now);
+        if current.is_none() {
+            e.pulse_start_ms = None;
+            e.pulse_from = 0.0;
+        }
+        if e.playing
+            && e.last_song_time
+                .is_some_and(|from| passes_a_note(session.game.level(), from, song_time))
+        {
+            e.pulse_from = current.unwrap_or(0.0);
+            e.pulse_start_ms = Some(now);
+        }
+        e.last_song_time = Some(song_time);
+        pulse_at(e.pulse_start_ms, e.pulse_from, now).unwrap_or(0.0)
+    }
+
     pub fn set_editor_ghost(&mut self, ghost: &[f32]) {
         self.editor.ghost = match ghost {
-            [kind, x, y, dir, angle] => Some(EditorGhost::Note(
-                kind.round().clamp(0.0, 2.0) as u8,
-                x.round().clamp(0.0, 3.0) as u8,
-                y.round().clamp(0.0, 2.0) as u8,
-                dir.round() as i32,
-                *angle,
-            )),
-            [kind, b0, x0, y0, w, h, dur] if kind.round() as i32 == 3 => Some(EditorGhost::Wall {
-                b0: *b0,
-                x0: *x0,
-                y0: *y0,
-                w: w.max(1.0),
-                h: h.max(1.0),
-                dur: dur.max(0.01),
-            }),
+            [kind, x, y, direction, angle_offset] => {
+                let cell =
+                    x.round().clamp(0.0, 3.0) as usize + 4 * y.round().clamp(0.0, 2.0) as usize;
+                Some(match kind.round().clamp(0.0, 2.0) as u8 {
+                    2 => Ghost::Bomb { cell },
+                    k => Ghost::Note {
+                        color: if k == 0 { ColorType::A } else { ColorType::B },
+                        cell,
+                        direction: direction.round() as i32,
+                        angle_offset: *angle_offset,
+                    },
+                })
+            }
+            [kind, beat, x, y, width, height, duration] if kind.round() as i32 == 3 => {
+                Some(Ghost::Wall {
+                    beat: *beat,
+                    x: *x,
+                    y: *y,
+                    width: width.max(1.0),
+                    height: height.max(1.0),
+                    duration: duration.max(0.01),
+                })
+            }
             _ => None,
         };
     }
 
-    /// Temporarily appends the 3D ghost note/bomb or wireframe wall for the current frame's object update.
-    pub(crate) fn push_editor_ghost(&self, session: &mut crate::session::Session) -> (bool, bool) {
-        let Some(ghost) = self.editor.ghost else {
-            return (false, false);
+    pub(crate) fn editor_ghost(&self, session: &Session) -> Option<EditorGhost> {
+        let ghost = self.editor.ghost?;
+        let grid = bsr_game::editor::grid(session.game.level(), session.frame.song_time);
+        let note = |cell: usize, rotation: Quat| {
+            Mat4::from_scale_rotation_translation(Vec3::splat(1.02), rotation, grid.cells[cell])
         };
-        let level = session.game.level();
-        let grid = bsr_game::editor::grid(level, session.frame.song_time);
-        match ghost {
-            EditorGhost::Note(kind, x, y, dir, angle_offset) => {
-                let idx = (x as usize).min(3) + 4 * (y as usize).min(2);
-                let position = grid.cells[idx];
-                let is_bomb = kind == 2;
-                let end_rot = if is_bomb {
-                    Quat::IDENTITY
-                } else {
-                    let deg = bsr_game::level::time_rows::cut_direction_angle(dir) + angle_offset;
-                    Quat::from_rotation_z(deg.to_radians())
-                };
-                let rotation = grid.rotation * end_rot;
-                let mut note = bsr_game::NoteState::default();
-                note.note = u32::MAX;
-                note.gameplay = if is_bomb {
-                    bsr_game::GameplayType::Bomb
-                } else {
-                    bsr_game::GameplayType::Normal
-                };
-                note.color = match kind {
-                    0 => bsr_format::beatmap::ColorType::A,
-                    1 => bsr_format::beatmap::ColorType::B,
-                    _ => bsr_format::beatmap::ColorType::None,
-                };
-                note.cut_direction = if is_bomb { 8 } else { dir };
-                note.visible = true;
-                note.jump_progress = 0.5;
-                note.position = position;
-                note.rotation = rotation;
-                note.root_rotation = grid.rotation;
-                note.scale = 1.02;
-                note.show_decals = true;
-                note.arrow_alpha = 1.0;
-                note.world =
-                    Mat4::from_scale_rotation_translation(Vec3::splat(1.02), rotation, position);
-                note.dissolve = 1.0;
-                note.cuttable = false;
-                note.fake = true;
-                session.frame.notes.push(note);
-                (true, false)
-            }
-            EditorGhost::Wall {
-                b0,
-                x0,
-                y0,
-                w,
-                h,
-                dur,
+        Some(match ghost {
+            Ghost::Note {
+                color,
+                cell,
+                direction,
+                angle_offset,
             } => {
-                const LINE: f32 = 0.6;
-                let per_beat = self
-                    .editor
-                    .track
-                    .map_or(grid.njs * grid.seconds_per_beat, |t| t.beat_length);
-                let cut_z = grid.cells[0].dot(grid.rotation * Vec3::Z);
-                let jump_y = grid.cells[0].y - 0.85;
-                let width = w * LINE;
-                let bottom = (0.1 + y0 * LINE + jump_y).max(0.1);
-                let height = (h * LINE).min(3.1 - bottom).max(0.05);
-                let length = (dur * per_beat).max(0.05);
-                let cx = (x0 - 2.0 + w * 0.5) * LINE;
-                let z = cut_z - 0.25 + (b0 - grid.beat) * per_beat;
-                let position = grid.rotation * Vec3::new(cx, bottom, z);
-                let world =
-                    Mat4::from_scale_rotation_translation(Vec3::ONE, grid.rotation, position);
-                let mut obs = bsr_game::ObstacleState::default();
-                obs.obstacle = u32::MAX;
-                obs.position = position;
-                obs.rotation = grid.rotation;
-                obs.width = width;
-                obs.render_width = width;
-                obs.height = height;
-                obs.length = length;
-                obs.world = world;
-                obs.dissolve = 1.0;
-                session.frame.obstacles.push(obs);
-                (false, true)
+                let degrees = cut_direction_angle(direction) + angle_offset;
+                EditorGhost::Note {
+                    world: note(
+                        cell,
+                        grid.rotation * Quat::from_rotation_z(degrees.to_radians()),
+                    ),
+                    color,
+                    dot: direction == 8,
+                }
             }
-        }
+            Ghost::Bomb { cell } => EditorGhost::Bomb {
+                world: note(cell, grid.rotation),
+            },
+            Ghost::Wall {
+                beat,
+                x,
+                y,
+                width,
+                height,
+                duration,
+            } => {
+                let per_beat = self.metres_per_beat(&grid);
+                let (cut_z, jump_y) = cut_plane(&grid);
+                let bottom = (WALL_BOTTOM_Y + y * LINE + jump_y).max(WALL_BOTTOM_Y);
+                // NoteMovement._zOffset: a wall's front face is 0.25 m ahead of its beat's notes
+                let z = cut_z - 0.25 + (beat - grid.beat) * per_beat;
+                let position = grid.rotation * Vec3::new((x - 2.0 + width * 0.5) * LINE, bottom, z);
+                EditorGhost::Wall {
+                    world: Mat4::from_scale_rotation_translation(
+                        Vec3::ONE,
+                        grid.rotation,
+                        position,
+                    ),
+                    width: width * LINE,
+                    height: (height * LINE).min(WALL_TOP_Y - bottom).max(0.05),
+                    length: (duration * per_beat).max(0.05),
+                }
+            }
+        })
+    }
+
+    fn metres_per_beat(&self, grid: &Grid) -> f32 {
+        self.editor
+            .track
+            .map_or(grid.njs * grid.seconds_per_beat, |t| t.beat_length)
     }
 
     /// {time, grid: {beat, cells: [x, y, z] x 12 (x + 4 y), rotation, njs, hjd, spb, perBeat}, objects: [[kind, beat, x, y, a,
@@ -584,7 +549,7 @@ impl Player {
                 "njs": grid.njs,
                 "hjd": grid.half_jump_duration,
                 "spb": grid.seconds_per_beat,
-                "perBeat": self.editor.track.map_or(grid.njs * grid.seconds_per_beat, |t| t.beat_length),
+                "perBeat": self.metres_per_beat(&grid),
             },
             "objects": objects,
         })

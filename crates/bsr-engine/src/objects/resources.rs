@@ -170,7 +170,7 @@ impl ObjectRenderer {
             let (src, defines, ..) = pipeline_desc(kind);
             modules
                 .entry((src.as_ptr() as usize, defines.to_vec()))
-                .or_insert_with(|| shader_module(device, kind, src, defines, false));
+                .or_insert_with(|| shader_module(device, kind, src, defines, ""));
         }
         let source = PipelineSource {
             modules,
@@ -224,12 +224,10 @@ impl ObjectRenderer {
             mirror_pipelines,
             soft_pipelines,
             classic: None,
-            wireframe_wall: None,
-            ghost_wall_pipeline: None,
-            ghost_wall_range: 0..0,
-            ghost_note_pipelines: None,
-            ghost_note: None,
-            transparent_passed_notes: false,
+            editor: EditorObjects::default(),
+            editor_pipelines: None,
+            ghost_draws: Vec::new(),
+            ghost_wall: None,
             passed_scratch: Default::default(),
             passed_draws: Vec::new(),
             pipeline_source: source,

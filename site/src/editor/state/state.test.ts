@@ -112,7 +112,7 @@ test("the difficulty a map opens at", () => {
   assert.equal(openingDifficulty([]), undefined);
 });
 
-test("unsaved changes: per difficulty revisions and the map info", () => {
+test("unsaved changes: per difficulty history states and the map info", () => {
   const at = (current: number): DiffInfo[] =>
     [diff("Standard", "Expert"), diff("Standard", "Hard")].map((d, i) => ({
       ...d,
@@ -131,6 +131,8 @@ test("unsaved changes: per difficulty revisions and the map info", () => {
   assert.equal(t.changed("info edited"), true);
   t.note(at(0), 2);
   assert.equal(t.changed("info"), true);
+  t.note(at(0), 1);
+  assert.equal(t.changed("info"), false);
   t.open(at(0), 0, "other");
   assert.equal(t.changed("other"), false);
 });

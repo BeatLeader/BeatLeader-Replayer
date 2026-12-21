@@ -5,26 +5,19 @@ use bsr_engine::song_view::{
     BeatMark, ChannelIcon, Layer, SongLine, SongViewFrame, SpectrogramStyle,
 };
 use bsr_format::BpmTimeline;
-use bsr_game::song_view::{layout_with_margin, Rotations};
+use bsr_game::song_view::{layout, Rotations};
 use bsr_timing::{DetailBuilder, DETAIL_BINS, DETAIL_RATE};
 use serde_json::json;
 
 /// Half the four lanes' width.
 const LANES: f32 = 1.2;
 const LANE_WIDTH: f32 = 0.6;
-/// Between the lanes and the channels (leaves room for the beat numbers on the right).
 const GAP: f32 = 0.65;
-/// Between the lanes and the spectrogram on the left.
 const NUMBERS_GAP: f32 = 0.15;
-/// Left edge of the beat numbers on the right side of the lanes.
 const NUMBERS_X: f32 = LANES + 0.12;
 const SPECTROGRAM_WIDTH: f32 = 1.8;
 const SPECTROGRAM_HEIGHT: f32 = 0.6;
-/// Degrees the flat image turns up about its edge by the lanes (0: flat on the floor).
-const SPECTROGRAM_TILT: f32 = 0.0;
-/// In editor mode, lift the floor markings to meet the bottom of the 3D placement grid (LAYER_Y[0] - 0.3).
 const EDITOR_FLOOR_Y: f32 = 0.55;
-/// Extra visible beats added to the lanes in editor mode (+1 past, +3 future).
 const EDITOR_EXTRA_PAST_BEATS: f32 = 1.0;
 const EDITOR_EXTRA_FUTURE_BEATS: f32 = 3.0;
 const CHANNEL_WIDTH: f32 = 0.3;
@@ -44,11 +37,10 @@ const ALWAYS: f32 = 1e9;
 const SPECTROGRAM_BUDGET_MS: f64 = 4.0;
 /// A grid line beside the lanes, over the strips.
 const SIDE_ALPHA: f32 = 0.4;
-/// Metres wide horizontally on the floor plane (0: no screen-space minimum).
-const BAR_WIDTH: [f32; 2] = [0.11, 0.0];
-const BEAT_WIDTH: [f32; 2] = [0.05, 0.0];
-const SUB_WIDTH: [f32; 2] = [0.024, 0.0];
-const RAIL_WIDTH: [f32; 2] = [0.025, 0.0];
+const BAR_WIDTH: f32 = 0.11;
+const BEAT_WIDTH: f32 = 0.05;
+const SUB_WIDTH: f32 = 0.024;
+const RAIL_WIDTH: f32 = 0.025;
 
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct SongViewSwitches {
@@ -101,7 +93,6 @@ pub(crate) struct SongView {
     grid: Option<(u32, i64)>,
     rails: Option<(bool, usize)>,
     pub(crate) pcm_serial: u64,
-    /// Last computed horizontal span [left, right] across spectrogram, lanes, and stem channels.
     pub(crate) last_span: [f32; 2],
 }
 
@@ -284,7 +275,7 @@ impl Player {
                         x0,
                         x1,
                         color: [c.color[0], c.color[1], c.color[2], 0.45 + 0.55 * strength],
-                        width: [0.03 + 0.04 * strength, 1.6 + 1.6 * strength],
+                        width: 0.03 + 0.04 * strength,
                         y: LINE_Y + 0.002,
                         ..Default::default()
                     });
@@ -336,7 +327,7 @@ impl Player {
         } else {
             (0.0, 0.0)
         };
-        let knots = layout_with_margin(
+        let knots = layout(
             level,
             rotations,
             time,
@@ -386,7 +377,7 @@ impl Player {
             fade: [0.5, (0.2 * length).min(4.0)],
             spectrogram_x,
             spectrogram_height: SPECTROGRAM_HEIGHT,
-            spectrogram_tilt: if s.relief { 0.0 } else { SPECTROGRAM_TILT },
+            spectrogram_tilt: 0.0,
             numbers_x: s.grid.then_some(NUMBERS_X),
             icons_at,
             floor_y: if in_editor { EDITOR_FLOOR_Y } else { 0.0 },

@@ -101,6 +101,7 @@ export interface History {
   undo: string | null;
   redo: string | null;
   revision: number;
+  state: number;
 }
 
 export interface Step {
@@ -111,21 +112,14 @@ export interface Step {
 export type Mode = "notes" | "lights" | "timing" | "info" | "environment";
 
 export type Tool =
-  | "select"
-  | "red"
-  | "blue"
-  | "bomb"
-  | "wall"
-  | "delete"
-  | "arc"
-  | "chain";
+  "select" | "red" | "blue" | "bomb" | "wall" | "delete" | "arc" | "chain";
 
 export type LightLane =
   | { kind: "track"; group: number }
   | { kind: "event"; type: number }
   | { kind: "boost" };
 
-export type WallShape = "full" | "crouch" | "custom";
+export const WALL_COLUMNS = [-8, 11] as const;
 
 export interface PresetSettings {
   color: number;

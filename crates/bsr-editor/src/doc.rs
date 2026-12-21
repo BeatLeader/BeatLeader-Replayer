@@ -286,6 +286,7 @@ struct Change {
 struct Step {
     label: String,
     changes: Vec<Change>,
+    id: u64,
 }
 
 #[derive(Default)]
@@ -307,6 +308,7 @@ impl History {
             self.open = Some(Step {
                 label: label.to_string(),
                 changes: Vec::new(),
+                id: 0,
             });
         }
         Editing {
@@ -316,16 +318,22 @@ impl History {
     }
 
     pub fn commit(&mut self) -> bool {
-        let Some(step) = self.open.take() else {
+        let Some(mut step) = self.open.take() else {
             return false;
         };
         if step.changes.is_empty() {
             return false;
         }
+        self.revision += 1;
+        step.id = self.revision;
         self.done.push(step);
         self.undone.clear();
-        self.revision += 1;
         true
+    }
+
+    /// Where the history stands: the same after undoing back to it, 0 at the start.
+    pub fn state(&self) -> u64 {
+        self.done.last().map_or(0, |step| step.id)
     }
 
     fn apply(diff: &mut Difficulty, changes: &[Change], forward: bool) -> Vec<Kind> {
@@ -405,13 +413,6 @@ impl History {
 
     pub fn can_redo(&self) -> Option<&str> {
         self.undone.last().map(|s| s.label.as_str())
-    }
-
-    pub fn clear(&mut self) {
-        self.done.clear();
-        self.undone.clear();
-        self.open = None;
-        self.revision += 1;
     }
 }
 

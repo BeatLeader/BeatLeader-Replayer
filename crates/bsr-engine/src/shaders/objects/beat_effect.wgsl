@@ -18,7 +18,7 @@ fn vs_main(v: MeshIn, @builtin(instance_index) ii: u32) -> VsOut {
     var o: VsOut;
     o.inst = ii;
     o.uv = v.uv;
-    if frame.ortho.w > 0.5 && frame.soft.z > 0.5 {
+    if frame.editor.z > 0.5 {
         o.clip = HIDDEN;
         return o;
     }

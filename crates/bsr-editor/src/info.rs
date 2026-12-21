@@ -207,7 +207,7 @@ impl InfoDoc {
             song_preview_filename: None,
             audio_data_filename: None,
             lufs: 0.0,
-            cover_image_filename: "cover.jpg".to_string(),
+            cover_image_filename: String::new(),
             environment_name: "DefaultEnvironment".to_string(),
             all_directions_environment_name: "GlassDesertEnvironment".to_string(),
             environment_names: Vec::new(),

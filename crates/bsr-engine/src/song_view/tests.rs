@@ -239,7 +239,7 @@ fn frame(layout: &SongLayout, layers: [bool; LAYERS]) -> SongViewFrame {
     }
 }
 
-fn line(t: f32, x: [f32; 2], width: [f32; 2]) -> SongLine {
+fn line(t: f32, x: [f32; 2], width: f32) -> SongLine {
     SongLine {
         t0: t,
         t1: t,

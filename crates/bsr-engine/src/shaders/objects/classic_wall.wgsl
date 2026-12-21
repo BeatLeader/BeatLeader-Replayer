@@ -7,15 +7,22 @@
 
 const CUTOUT_TEX_SCALE = 0.2;
 const THICKNESS = 3.0;
+#ifdef EDITOR_WALL
 // NoteMovement._zOffset: walls' front face sits 0.25m closer to the player than the note cut plane.
-const BEAT_Z_OFFSET = 0.25;
+const BEAT_Z = 0.25;
+const BEAT_LINE = vec3(1.0, 0.25, 0.30);
+const BEAT_LINE_PX = 2.2;
+const SELECTED = vec3(0.22, 0.65, 1.0);
+#endif
 
 struct VsOut {
     @builtin(position) clip: vec4<f32>,
     @location(0) rel: vec3<f32>,
     @location(1) uv: vec2<f32>,
     @location(2) @interpolate(flat) inst: u32,
+#ifdef EDITOR_WALL
     @location(3) local_z: f32,
+#endif
 };
 
 @vertex
@@ -29,7 +36,9 @@ fn vs_main(v: MeshIn, @builtin(instance_index) ii: u32) -> VsOut {
     let origin = inst.model * vec4(offset, 1.0);
     let wp = inst.model * vec4(offset + v.position * dims, 1.0);
     o.rel = wp.xyz - origin.xyz;
+#ifdef EDITOR_WALL
     o.local_z = (v.position.z + 0.5) * dims.z;
+#endif
     o.clip = frame.view_proj * wp;
     return o;
 }
@@ -48,7 +57,9 @@ fn to_linear(c: vec3<f32>) -> vec3<f32> {
 fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
     let inst = instances[i.inst];
     let grid = abs(fract(i.uv - 0.5) - 0.5) / fwidth(i.uv);
+#ifdef EDITOR_WALL
     let fw_z = fwidth(i.local_z);
+#endif
     let a = min(grid.x, grid.y);
     if cutout_noise_at((i.rel + inst.p[6].xyz) * CUTOUT_TEX_SCALE) - inst.p[1].w * 1.1 + 0.1 < 0.0 {
         discard;
@@ -56,17 +67,19 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
     let color = to_gamma(inst.p[0].rgb);
     let flags = flags_of(inst.p[2].w);
     let framed = (flags & 1u) != 0u;
-    let selected = (flags & 2u) != 0u;
-    if framed && inst.p[2].z > BEAT_Z_OFFSET && fw_z > 1e-5 {
-        let bd = abs(i.local_z - BEAT_Z_OFFSET) / fw_z;
-        if bd < 2.2 {
-            let beat_col = vec3(1.0, 0.25, 0.30);
-            return vec4(to_linear(mix(beat_col, vec3(1.0), 1.0 - sqrt(bd / 2.2))), 1.0);
+#ifdef EDITOR_WALL
+    if framed && inst.p[2].z > BEAT_Z && fw_z > 1e-5 {
+        let d = abs(i.local_z - BEAT_Z) / fw_z;
+        if d < BEAT_LINE_PX {
+            return vec4(to_linear(mix(BEAT_LINE, vec3(1.0), 1.0 - sqrt(d / BEAT_LINE_PX))), 1.0);
         }
     }
+    let edge = select(color, SELECTED, (flags & 2u) != 0u);
+#else
+    let edge = color;
+#endif
     if a < THICKNESS && framed {
-        let edge_col = select(color, vec3(0.22, 0.65, 1.0), selected);
-        return vec4(to_linear(mix(edge_col, vec3(1.0), 1.0 - sqrt(a / THICKNESS))), 1.0);
+        return vec4(to_linear(mix(edge, vec3(1.0), 1.0 - sqrt(a / THICKNESS))), 1.0);
     }
     return vec4(to_linear(color * 0.4), 0.3);
 }

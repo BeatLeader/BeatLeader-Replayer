@@ -86,8 +86,7 @@ fn screen(c: vec4<f32>) -> vec2<f32> {
 struct LineOut {
     @builtin(position) pos: vec4<f32>,
     @location(0) color: vec4<f32>,
-    // -1..+1 across the flat horizontal ribbon width
-    @location(1) across: vec2<f32>,
+    @location(1) across: f32,
     // fading out where the next line of its kind comes close
     @location(2) lod: f32,
     @location(3) lane_x: f32,
@@ -98,11 +97,11 @@ struct LineOut {
 
 const EPS: f32 = 1e-3;
 
-// A flat horizontal quad on the floor plane from (x0, z(t0)) to (x1, z(t1)), width p.x metres horizontally.
 @vertex fn vs_line(@builtin(vertex_index) vi: u32, @location(0) t: vec2<f32>, @location(1) xs: vec2<f32>,
-                   @location(2) color: vec4<f32>, @location(3) p: vec4<f32>, @location(4) q: vec4<f32>) -> LineOut {
+                   @location(2) color: vec4<f32>, @location(3) width: f32, @location(4) line_y: f32,
+                   @location(5) line_flags: f32, @location(6) spacing: f32) -> LineOut {
     var o: LineOut;
-    let flags = u32(p.w + 0.5);
+    let flags = u32(line_flags + 0.5);
     var x = xs;
     if ((flags & 1u) != 0u) { x = u.grid.xy; }
     let lo = u.window.x;
@@ -114,7 +113,7 @@ const EPS: f32 = 1e-3;
     }
     let t0 = clamp(t.x, lo, hi);
     let t1 = clamp(t.y, lo, hi);
-    let y = p.z + u.fade.z;
+    let y = line_y + u.fade.z;
     let w0 = lane_point(x.x, y, t0);
     let w1 = lane_point(x.y, y, t1);
     var corners = array<vec2<f32>, 6>(vec2(0.0, -1.0), vec2(1.0, -1.0), vec2(0.0, 1.0), vec2(1.0, -1.0), vec2(1.0, 1.0), vec2(0.0, 1.0));
@@ -124,15 +123,14 @@ const EPS: f32 = 1e-3;
     o.lane_x = x.x;
     if (corner.x > 0.5) { world = w1; tc = t1; o.lane_x = x.y; }
     let k = segment(tc);
-    // horizontal perpendicular on the floor plane, in the lane frame
     let along = vec2(x.y - x.x, z_in(k, t1) - z_in(k, t0));
     var side = vec2(0.0, 1.0);
     if (length(along) > 1e-6) { let n = normalize(along); side = vec2(-n.y, n.x); }
     let sw = turn(k, side.x, side.y);
-    let off = vec3(sw.x, 0.0, sw.y) * (p.x * 0.5);
+    let off = vec3(sw.x, 0.0, sw.y) * (width * 0.5);
     o.lod = 1.0;
-    if (q.x > 0.0) {
-        let cn = u.view_proj * vec4(lane_point(o.lane_x, y, tc + q.x), 1.0);
+    if (spacing > 0.0) {
+        let cn = u.view_proj * vec4(lane_point(o.lane_x, y, tc + spacing), 1.0);
         let cw = u.view_proj * vec4(world, 1.0);
         if (cn.w > EPS && cw.w > EPS) {
             let gap = length(screen(cn) - screen(cw));
@@ -140,7 +138,7 @@ const EPS: f32 = 1e-3;
         }
     }
     o.pos = u.view_proj * vec4(world + off * corner.y, 1.0);
-    o.across = vec2(corner.y, 0.0);
+    o.across = corner.y;
     o.color = color;
     o.z = z_in(k, tc);
     o.flags = flags;
@@ -148,8 +146,8 @@ const EPS: f32 = 1e-3;
 }
 
 @fragment fn fs_line(i: LineOut) -> @location(0) vec4<f32> {
-    let edge = 1.0 - abs(i.across.x);
-    let aa = max(fwidth(i.across.x), 1e-4);
+    let edge = 1.0 - abs(i.across);
+    let aa = max(fwidth(i.across), 1e-4);
     let cover = clamp(edge / aa, 0.0, 1.0);
     var a = i.color.a * fade_at(i.z) * cover * i.lod;
     if ((i.flags & 1u) != 0u && abs(i.lane_x) > u.grid.z + 1e-3) { a = a * u.grid.w; }

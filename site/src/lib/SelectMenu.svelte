@@ -39,7 +39,7 @@
         title={row.title || undefined}
         bind:this={menu.optionElements[row.index]}
         onpointermove={() => menu.setActive(row.index, false)}
-        onclick={() => menu.choose(row.index)}
+        onclick={() => menu.choose(row.index, true)}
       >
         {row.text}
       </div>

@@ -73,7 +73,7 @@
         class="barButton"
         onclick={() => s.undo()}
         disabled={!s.history.undo}
-        title={`Undo ${s.history.undo ?? ""} (Ctrl+Z)`}
+        title={`Undo${s.history.undo ? ` ${s.history.undo}` : ""} (Ctrl+Z)`}
         aria-label="Undo"
       >
         <Icon name="rotate-right" class="flip" />
@@ -82,7 +82,7 @@
         class="barButton"
         onclick={() => s.redo()}
         disabled={!s.history.redo}
-        title={`Redo ${s.history.redo ?? ""} (Ctrl+Y)`}
+        title={`Redo${s.history.redo ? ` ${s.history.redo}` : ""} (Ctrl+Y)`}
         aria-label="Redo"
       >
         <Icon name="rotate-right" />

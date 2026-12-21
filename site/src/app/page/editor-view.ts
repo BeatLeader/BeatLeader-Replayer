@@ -5,7 +5,14 @@ import { newLoad, seek, userGesture } from "./loads.ts";
 import { openPreview } from "./navigation.ts";
 import { setPreviewNotes } from "./preview.ts";
 import { packChannels, type SongChannel } from "../settings/song-view.ts";
-import { bsr, currentTime, duration, page, settings, type Load } from "./state.ts";
+import {
+  bsr,
+  currentTime,
+  duration,
+  page,
+  settings,
+  type Load,
+} from "./state.ts";
 
 // `file` never rejects: an empty file when the cover did not come
 export interface ShownCover {
@@ -45,6 +52,31 @@ class EditedFolder implements DirEntry {
 }
 
 export type PreviewNotes = "cut" | "pass" | "zen";
+
+export type PlacementGhost =
+  | {
+      kind: "red" | "blue" | "bomb";
+      x: number;
+      y: number;
+      direction: number;
+      angle: number;
+    }
+  | {
+      kind: "wall";
+      b: number;
+      x: number;
+      y: number;
+      w: number;
+      h: number;
+      d: number;
+    };
+
+const GHOST_KINDS = ["red", "blue", "bomb", "wall"] as const;
+
+const GRID_MODES = ["off", "notes", "walls"] as const;
+export type GridMode = (typeof GRID_MODES)[number];
+
+export const ORTHO_BACK_SCALE = 0.25;
 
 export type EnvNodeRef = [instance: number, node: number];
 export type EnvObject = [id: string, instance: number, node: number];
@@ -90,13 +122,9 @@ export interface EditorView {
   scene(): EditorScene | null;
   // [metres per beat, beats ahead, beats behind]
   track(layout: Float32Array | null): void;
-  // [kind (0 red, 1 blue, 2 bomb), x, y, direction, angle_offset]; null hides
-  ghost(spec: Float32Array | null): void;
-  // depth-tested 3D placement grid at the cut plane (0 = off, 1 = notes, 2 = walls)
-  grid(mode: number, minCol?: number, maxCol?: number): void;
-  // render walls as wireframe outlines with a transparent color fill
+  ghost(ghost: PlacementGhost | null): void;
+  grid(mode: GridMode, minCol?: number, maxCol?: number): void;
   wireframeWalls(on: boolean): void;
-  // render notes that have passed the cursor beat transparently
   transparentPassedNotes(on: boolean): void;
   // in Chroma's order
   envObjects(): EnvObject[];
@@ -131,9 +159,9 @@ export interface EditorView {
   songSource(source: SongViewSource | null): void;
   songChannels(channels: SongChannel[]): void;
   songViewState(): Record<string, unknown>;
-  sideViewScale?(index: number, scale: number): void;
-  sideViewEnabled?(index: number): boolean;
-  chromeUi?(): ChromeView | null;
+  orthoBackScale(scale: number): void;
+  orthoBackShown(): boolean;
+  chromeUi(): ChromeView | null;
 }
 
 export interface SongViewSwitches {
@@ -322,7 +350,8 @@ export function editorView(): EditorView {
       player.set_editor_ghost(new Float32Array(0));
       player.set_editor_grid(0, 0, 3);
       player.set_editor_wireframe_walls(false);
-      player.set_side_view_scale(0, 0.25);
+      player.set_editor_transparent_passed_notes(false);
+      player.set_side_view_scale(0, ORTHO_BACK_SCALE);
       player.set_editor_song_view(new Float32Array(0));
       player.editor_env_release();
       page.song?.muteOwn(false);
@@ -400,11 +429,20 @@ export function editorView(): EditorView {
     track(layout) {
       page.player.set_editor_track(layout ?? new Float32Array(0));
     },
-    ghost(spec) {
-      page.player.set_editor_ghost(spec ?? new Float32Array(0));
+    ghost(g) {
+      const kind = g ? GHOST_KINDS.indexOf(g.kind) : -1;
+      page.player.set_editor_ghost(
+        new Float32Array(
+          !g
+            ? []
+            : g.kind === "wall"
+              ? [kind, g.b, g.x, g.y, g.w, g.h, g.d]
+              : [kind, g.x, g.y, g.direction, g.angle],
+        ),
+      );
     },
     grid(mode, minCol = 0, maxCol = 3) {
-      page.player.set_editor_grid(mode, minCol, maxCol);
+      page.player.set_editor_grid(GRID_MODES.indexOf(mode), minCol, maxCol);
     },
     wireframeWalls(on) {
       page.player.set_editor_wireframe_walls(on);
@@ -455,18 +493,10 @@ export function editorView(): EditorView {
       page.player.set_song_channels(...packChannels(page.player, channels));
     },
     songViewState: () => JSON.parse(page.player.song_view_state()),
-    sideViewScale(index, scale) {
-      page.player.set_side_view_scale(index, scale);
+    orthoBackScale(scale) {
+      page.player.set_side_view_scale(0, scale);
     },
-    sideViewEnabled(index) {
-      const key =
-        index === 0
-          ? "orthographicBackEnabled"
-          : index === 1
-            ? "orthographicRightEnabled"
-            : "orthographicTopEnabled";
-      return !!settings.get(key);
-    },
+    orthoBackShown: () => !!settings.get("orthographicBackEnabled"),
     chromeUi: () => page.ui ?? null,
   };
 }

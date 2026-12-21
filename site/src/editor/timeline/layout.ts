@@ -13,27 +13,48 @@ export const ROW_NATURAL = 18;
 export const ROW_LEAST = 10;
 export const LANE_H = 18;
 export const LABEL_W = 210;
-
-export interface Grid {
-  header: number;
-  row: number;
-  lane: number;
-}
+export const ARROW_W = 16;
 
 export const heightFor = (header: number, row: number) =>
   header + 4 * (row * 3 + 3) + 2;
 
-export const clampCol = (x: number) => Math.max(0, Math.min(3, Math.round(x)));
-export const clampLayer = (y: number) =>
-  Math.max(0, Math.min(2, Math.round(y)));
+export const headerFor = (soundRows: number) =>
+  RULER + WAVE + soundRows * SOUND_ROW + MARKS;
 
-export const cellY = (g: Grid, x: number, y: number) =>
-  g.header + clampCol(x) * g.lane + 2 + (2 - clampLayer(y)) * g.row;
+export const bodyFor = (height: number, header: number) =>
+  Math.max(0, height - header - 2);
+
+export const cursorFor = (width: number) => Math.round(width * 0.25);
 
 export interface ShownRow {
   lane: Lane;
   y: number;
   labelW: number;
+}
+
+export function maxScrollFor(lanes: Lane[], body: number): number {
+  let sum = 0;
+  for (let i = lanes.length - 1; i >= 0; i--) {
+    sum += lanes[i].h;
+    if (sum > body) return i + 1;
+  }
+  return 0;
+}
+
+export function rowsFor(
+  lanes: Lane[],
+  scroll: number,
+  header: number,
+  body: number,
+): ShownRow[] {
+  const out: ShownRow[] = [];
+  let y = header;
+  for (let i = scroll; i < lanes.length; i++) {
+    if (y + lanes[i].h > header + body) break;
+    out.push({ lane: lanes[i], y, labelW: 0 });
+    y += lanes[i].h;
+  }
+  return out;
 }
 
 export function visible(
@@ -79,7 +100,7 @@ export interface Frame {
   s: EditorState;
   C: Colors;
   font: string;
-  grid: Grid;
+  header: number;
   from: number;
   to: number;
   w: number;

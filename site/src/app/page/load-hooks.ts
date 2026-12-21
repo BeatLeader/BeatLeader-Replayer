@@ -11,7 +11,7 @@ import { crashed, fail, failPreview } from "./errors.ts";
 import { loadEnvironment } from "./environment.ts";
 import { mapViewSession, startLocalWatch } from "./map-view.ts";
 import { showStartPage } from "./navigation.ts";
-import { zenWallsCode } from "./preview.ts";
+import { syncPassThrough, zenWallsCode } from "./preview.ts";
 import {
   bsr,
   currentTime,
@@ -239,6 +239,7 @@ export function loaderHooks({
         return;
       }
       load.session = session;
+      syncPassThrough(load);
       bsr.replay = session;
       ui.loaded();
       const replayInfo = load.replayInfo || {};

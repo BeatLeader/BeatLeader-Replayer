@@ -17,39 +17,42 @@
   import type { Panes } from "../panes.svelte.ts";
   import { readColors, readFont, type Colors } from "./colors.ts";
   import {
+    ARROW_W,
+    bodyFor,
+    cursorFor,
+    headerFor,
     heightFor,
-    MARKS,
+    maxScrollFor,
     ROW_LEAST,
     ROW_NATURAL,
-    RULER,
+    rowsFor,
     SOUND_ROW,
     visible,
-    WAVE,
     type Frame,
-    type Grid,
     type Hit,
     type KeyHit,
-    type ShownRow,
   } from "./layout.ts";
-  import { cellAt, hitAt, keyHitAt, soundAt } from "./hit-test.ts";
+  import { shownTimelines } from "./targets.ts";
+  import { hitAt, keyHitAt, soundAt } from "./hit-test.ts";
   import {
-    attach,
+    earliestShift,
     moveLabel,
-    moveLimits,
     shifted,
     type Drag,
     type Moving,
   } from "./drag.ts";
+  import { WheelSteps } from "../wheel.ts";
   import { drawMarks, drawSong, drawSounds } from "./draw-header.ts";
   import { drawLights } from "./draw-lights.ts";
   import { clock, describe, describeKeys } from "./describe.ts";
 
   let { state: s, panes }: { state: EditorState; panes: Panes } = $props();
 
-  const soundsH = $derived(
-    panes.stemMarksOpen ? s.song.soundChannels.length * SOUND_ROW : 0,
+  const soundRows = $derived(
+    panes.stemMarksOpen ? s.song.soundChannels.length : 0,
   );
-  const header = $derived(RULER + WAVE + soundsH + MARKS);
+  const soundsH = $derived(soundRows * SOUND_ROW);
+  const header = $derived(headerFor(soundRows));
   $effect(() => {
     if (s.mode === "lights") {
       panes.natural = heightFor(header, ROW_NATURAL);
@@ -60,11 +63,7 @@
     }
   });
   const height = $derived(s.mode === "lights" ? panes.timelineHeight : header);
-  const body = $derived(Math.max(0, height - header - 2));
-  const grid: Grid = $derived.by(() => {
-    const row = Math.max(ROW_LEAST, Math.floor((body / 4 - 3) / 3));
-    return { header, row, lane: row * 3 + 3 };
-  });
+  const body = $derived(bodyFor(height, header));
   let C = $state.raw<Colors | null>(null);
   let font = "system-ui, sans-serif";
 
@@ -78,31 +77,24 @@
   let hover = $state("");
   let tick = $state(0);
   let drag: Drag | null = null;
+  const wheelSteps = new WheelSteps();
+  // a click on a light lane seeks there, which moves the view under the pointer: a double-click's
+  // second click and the double-click itself keep the first one's beat
+  let laneClick: { beat: number; x: number; y: number; at: number } | null =
+    null;
+  const sameClick = (x: number, y: number): number | null =>
+    laneClick && Math.abs(x - laneClick.x) < 6 && Math.abs(y - laneClick.y) < 6
+      ? laneClick.beat
+      : null;
 
   const lanes = $derived(s.mode === "lights" ? lightLanes(s) : []);
-  const maxScroll = $derived.by(() => {
-    let sum = 0;
-    for (let i = lanes.length - 1; i >= 0; i--) {
-      sum += lanes[i].h;
-      if (sum > body) return i + 1;
-    }
-    return 0;
-  });
+  const maxScroll = $derived(maxScrollFor(lanes, body));
   const scrollRow = $derived(Math.min(maxScroll, Math.max(0, s.laneScroll)));
-  const shownRows = $derived.by(() => {
-    const out: ShownRow[] = [];
-    let y = header;
-    for (let i = scrollRow; i < lanes.length; i++) {
-      if (y + lanes[i].h > header + body) break;
-      out.push({ lane: lanes[i], y, labelW: 0 });
-      y += lanes[i].h;
-    }
-    return out;
-  });
+  const shownRows = $derived(rowsFor(lanes, scrollRow, header, body));
   const rowAt = (y: number) =>
     shownRows.find((r) => y >= r.y && y < r.y + r.lane.h);
 
-  const cursorX = () => Math.round(width * 0.25);
+  const cursorX = () => cursorFor(width);
   const beatAt = (x: number) => s.beat + (x - cursorX()) / s.pxPerBeat;
 
   const totalDuration = $derived.by(() => {
@@ -114,7 +106,7 @@
   const overviewRange = $derived.by(() => {
     const dur = totalDuration;
     if (dur <= 0) return null;
-    const cx = Math.round(width * 0.25);
+    const cx = cursorX();
     const bFrom = s.beat - cx / s.pxPerBeat;
     const bTo = s.beat + (width - cx) / s.pxPerBeat;
     const tFrom = Math.max(0, Math.min(dur, s.beatToTime(Math.max(0, bFrom))));
@@ -132,14 +124,17 @@
     if (dur <= 0) return;
     const el = e.currentTarget as HTMLElement;
     const r = el.getBoundingClientRect();
-    const frac = Math.max(0, Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)));
+    const frac = Math.max(
+      0,
+      Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)),
+    );
     s.seek(frac * dur);
   }
 
   function at(kind: Kind, o: Obj): Obj {
     if (drag?.type !== "move" || !drag.started) return o;
     const m = drag.moving.get(selKey(kind, o.id));
-    return m ? shifted(m, drag.db, drag.dc, drag.dl) : o;
+    return m ? shifted(m, drag.db) : o;
   }
 
   function keyBeatShown(k: Key): number {
@@ -177,7 +172,7 @@
       s,
       C,
       font,
-      grid,
+      header,
       from,
       to,
       w,
@@ -189,7 +184,11 @@
 
     drawSong(f, h);
     noteLinks = new Map();
-    if (panes.stemMarksOpen && s.mode !== "lights" && s.song.soundChannels.length)
+    if (
+      panes.stemMarksOpen &&
+      s.mode !== "lights" &&
+      s.song.soundChannels.length
+    )
       for (const raw of visible(s.lists.note, from, to, 1)) {
         const link = s.song.noteSound(at("note", raw).b);
         if (link) noteLinks.set(raw.id, link);
@@ -211,21 +210,7 @@
     ctx.fillStyle = C.accent;
     ctx.fillRect(cx - 1, 0, 2, h);
 
-    if (drag?.type === "wall") {
-      const b0 = Math.min(drag.b0, drag.b1);
-      const b1 = Math.max(drag.b0, drag.b1, b0 + 1 / s.snap);
-      const c0 = Math.min(drag.c0, drag.c1);
-      const c1 = Math.max(drag.c0, drag.c1);
-      ctx.strokeStyle = C.wall;
-      ctx.setLineDash([4, 3]);
-      ctx.strokeRect(
-        X(b0),
-        grid.header + c0 * grid.lane,
-        X(b1) - X(b0),
-        (c1 - c0 + 1) * grid.lane,
-      );
-      ctx.setLineDash([]);
-    } else if (drag?.type === "rect") {
+    if (drag?.type === "rect") {
       ctx.strokeStyle = C.select;
       ctx.setLineDash([4, 3]);
       ctx.strokeRect(drag.x0, drag.y0, drag.x1 - drag.x0, drag.y1 - drag.y0);
@@ -256,12 +241,12 @@
     s.selection = next;
   }
 
-  function headOf(o: Obj) {
-    return { c: o.c, b: o.b, x: o.x, y: o.y, d: o.d };
-  }
-
   function onDown(e: PointerEvent) {
     const [x, y] = point(e);
+    // pointerdown's detail is 0 in Chrome: a second press within 500 ms
+    const again =
+      e.timeStamp - (laneClick?.at ?? -Infinity) < 500 ? sameClick(x, y) : null;
+    laneClick = null;
     const snapped = s.snapBeat(beatAt(x));
     const hit = hitAt(hits, x, y);
     if (hit) hover = describe(s, hit, noteLinks);
@@ -276,7 +261,7 @@
         return;
       }
     }
-    if (y < grid.header || s.mode !== "lights") {
+    if (y < header || s.mode !== "lights") {
       if (e.button !== 0) return;
       drag = { type: "seek", x0: x, b0: s.beat, started: false };
       canvas.setPointerCapture(e.pointerId);
@@ -284,7 +269,7 @@
       return;
     }
     if (e.button === 2) {
-      const key = s.mode === "lights" ? keyHitAt(keyHits, x, y) : null;
+      const key = keyHitAt(keyHits, x, y);
       if (key) {
         trackUi.keys = new Set(key.refs.map(refKey));
         deleteSelectedKeys(s);
@@ -292,7 +277,7 @@
       return;
     }
     if (e.button !== 0) return;
-    return lightsDown(e, x, y, snapped, hit);
+    return lightsDown(e, x, y, snapped, hit, again);
   }
 
   function startMove(e: PointerEvent, x: number, y: number, hit: Hit) {
@@ -303,19 +288,14 @@
     const moving = new Map<string, Moving>();
     for (const { kind, obj } of items)
       moving.set(selKey(kind, obj.id), { kind, obj, head: true, tail: true });
-    const lights = s.mode === "lights";
-    if (!lights) attach(s.lists, moving);
     drag = {
       type: "move",
       x0: x,
       y0: y,
-      cell0: lights ? null : cellAt(grid, y),
       moving,
       selected: items.length,
       db: 0,
-      dc: 0,
-      dl: 0,
-      ...moveLimits(moving, !lights),
+      dbMin: earliestShift(moving.values()),
       started: false,
       click: had && s.selection.size > 1 ? key : null,
     };
@@ -328,6 +308,7 @@
     y: number,
     snapped: number,
     hit: Hit | null,
+    again: number | null,
   ) {
     const shown = rowAt(y);
     if (!shown) return;
@@ -335,16 +316,18 @@
     s.lightLane = laneOf(lane);
     const track = lane.kind === "track" || lane.kind === "prop";
     if (x < shown.labelW && !e.shiftKey) {
-      if (lane.kind === "track" && x < 16) toggleOpen(lane.group!.id);
+      if (lane.kind === "track" && x < ARROW_W) toggleOpen(lane.group!.id);
       s.status = `Lane: ${track ? lane.group!.name : lane.label}`;
       return;
     }
     if (track) {
-      const key = keyHitAt(keyHits, x, y);
+      const key = again === null ? keyHitAt(keyHits, x, y) : null;
       if (key) {
         startKeyDrag(e, x, y, key);
         return;
       }
+      const click = again ?? snapped;
+      laneClick = { beat: click, x, y, at: e.timeStamp };
       drag = {
         type: "rect",
         x0: x,
@@ -352,7 +335,7 @@
         x1: x,
         y1: y,
         add: e.shiftKey || e.ctrlKey || e.metaKey,
-        click: snapped,
+        click,
       };
       canvas.setPointerCapture(e.pointerId);
       return;
@@ -418,8 +401,7 @@
   function onMove(e: PointerEvent) {
     const [x, y] = point(e);
     if (!drag) {
-      const shown =
-        s.mode === "lights" && y >= grid.header ? rowAt(y) : undefined;
+      const shown = s.mode === "lights" && y >= header ? rowAt(y) : undefined;
       const over = shown?.lane.group?.id ?? null;
       if (trackUi.hover !== over) trackUi.hover = over;
       if (shown && x < shown.labelW) {
@@ -448,20 +430,14 @@
       }
       const hit = hitAt(hits, x, y);
       hover = hit ? describe(s, hit, noteLinks) : "";
-      canvas.style.cursor = hit || y < grid.header || s.mode !== "lights" ? "grab" : "";
+      canvas.style.cursor =
+        hit || y < header || s.mode !== "lights" ? "grab" : "";
       return;
     }
-    const gridY = () =>
-      Math.max(grid.header, Math.min(grid.header + 4 * grid.lane - 1, y));
     if (drag.type === "seek") {
       if (!drag.started && Math.abs(x - drag.x0) >= 3) drag.started = true;
       if (drag.started)
         s.seekBeat(Math.max(0, drag.b0 - (x - drag.x0) / s.pxPerBeat));
-    } else if (drag.type === "wall") {
-      drag.b1 = s.snapBeat(beatAt(x));
-      const cell = cellAt(grid, gridY());
-      if (cell) drag.c1 = cell[0];
-      tick++;
     } else if (drag.type === "rect") {
       drag.x1 = x;
       drag.y1 = y;
@@ -484,11 +460,6 @@
       canvas.style.cursor = "grabbing";
       const db = Math.round(((x - d.x0) / s.pxPerBeat) * s.snap) / s.snap;
       d.db = Math.max(d.dbMin, db);
-      const cell = d.cell0 && cellAt(grid, gridY());
-      if (d.cell0 && cell) {
-        d.dc = Math.max(d.dc0, Math.min(d.dc1, cell[0] - d.cell0[0]));
-        d.dl = Math.max(d.dl0, Math.min(d.dl1, cell[1] - d.cell0[1]));
-      }
       hover = `${moveLabel(d)} · Esc cancels`;
       tick++;
     }
@@ -521,14 +492,14 @@
       hover = "";
       if (!d.started) {
         if (d.click) s.selection = new Set([d.click]);
-      } else if (d.db || d.dc || d.dl) {
+      } else if (d.db) {
         const list = [...d.moving.values()];
         const label = moveLabel(d);
         s.edit(
           label,
           (e) =>
             list.forEach((m) => {
-              const { id, ...rest } = shifted(m, d.db, d.dc, d.dl);
+              const { id, ...rest } = shifted(m, d.db);
               e.set(m.kind, id, JSON.stringify(rest));
             }),
           [...new Set(list.map((m) => m.kind))],
@@ -536,20 +507,7 @@
         s.status = `${label}.`;
       }
     }
-    if (d.type === "wall") {
-      const b = Math.min(d.b0, d.b1);
-      const dur = Math.max(1 / s.snap, Math.abs(d.b1 - d.b0));
-      const x = Math.min(d.c0, d.c1);
-      const w = Math.abs(d.c1 - d.c0) + 1;
-      const [y, h] =
-        s.wallShape === "full"
-          ? [0, 5]
-          : s.wallShape === "crouch"
-            ? [2, 3]
-            : [s.wallY, s.wallH];
-      const id = s.add("wall", { b, x, y, d: dur, w, h }, "Add wall");
-      if (id !== null) s.selection = new Set([selKey("wall", id)]);
-    } else if (d.type === "rect") {
+    if (d.type === "rect") {
       const [x0, x1] = [Math.min(d.x0, d.x1), Math.max(d.x0, d.x1)];
       const [y0, y1] = [Math.min(d.y0, d.y1), Math.max(d.y0, d.y1)];
       if (d.click !== undefined && x1 - x0 < 4 && y1 - y0 < 4) {
@@ -582,13 +540,15 @@
   }
 
   function onDoubleClick(e: MouseEvent) {
+    if (s.mode !== "lights") return;
     const [x, y] = point(e);
-    const key = s.mode === "lights" ? keyHitAt(keyHits, x, y) : null;
+    const again = sameClick(x, y);
+    const key = again === null ? keyHitAt(keyHits, x, y) : null;
     if (key) {
       s.seekBeat(key.keys[0].beat);
       return;
     }
-    const shown = s.mode === "lights" ? rowAt(y) : undefined;
+    const shown = rowAt(y);
     if (
       shown &&
       x >= shown.labelW &&
@@ -598,7 +558,7 @@
       insertKeys(
         s,
         lane.group!,
-        s.snapBeat(beatAt(x)),
+        again ?? s.snapBeat(beatAt(x)),
         lane.prop ? [lane.prop] : undefined,
       );
       return;
@@ -609,26 +569,18 @@
 
   function onWheelEvent(e: WheelEvent) {
     e.preventDefault();
-    if (e.ctrlKey || e.metaKey) {
-      s.pxPerBeat = Math.max(
-        10,
-        Math.min(600, s.pxPerBeat * (e.deltaY < 0 ? 1.15 : 1 / 1.15)),
-      );
-      return;
-    }
-    if (e.shiftKey && s.mode === "lights") {
-      s.laneScroll = Math.max(
-        0,
-        Math.min(maxScroll, scrollRow + Math.sign(e.deltaY || e.deltaX)),
-      );
-      return;
-    }
-    const rawDelta =
-      Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-    if (!rawDelta) return;
-    const steps =
-      Math.sign(rawDelta) * Math.max(1, Math.round(Math.abs(rawDelta) / 100));
-    s.seekBeat(Math.max(0, s.snapBeat(s.beat) - steps / s.snap));
+    const zoom = e.ctrlKey || e.metaKey;
+    const scrollLanes = !zoom && e.shiftKey && s.mode === "lights";
+    const steps = wheelSteps.steps(
+      e,
+      zoom ? "zoom" : scrollLanes ? "lanes" : "seek",
+    );
+    if (!steps) return;
+    if (zoom)
+      s.pxPerBeat = Math.max(10, Math.min(600, s.pxPerBeat * 1.15 ** -steps));
+    else if (scrollLanes)
+      s.laneScroll = Math.max(0, Math.min(maxScroll, scrollRow + steps));
+    else s.seekBeat(Math.max(0, s.snapBeat(s.beat) - steps / s.snap));
   }
 
   $effect(() => {
@@ -655,10 +607,21 @@
       tick++;
     };
     addEventListener("keydown", cancel, true);
+    shownTimelines.set(s, () => ({
+      canvas,
+      width,
+      header,
+      body,
+      lanes,
+      rows: shownRows,
+      scrollRow,
+      maxScroll,
+    }));
     return () => {
       observer.disconnect();
       canvas.removeEventListener("wheel", onWheelEvent);
       removeEventListener("keydown", cancel, true);
+      shownTimelines.delete(s);
     };
   });
 </script>

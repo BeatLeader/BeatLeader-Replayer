@@ -35,6 +35,27 @@ pub(super) fn push_draw(draws: &mut Vec<DrawCmd>, kind: Kind, mesh: MeshId, r: R
     }
 }
 
+pub(super) fn note_draws(draws: &mut Vec<DrawCmd>, ranges: &[Range<u32>], main_effect: bool) {
+    let join = |a: &Range<u32>, b: &Range<u32>| a.start..b.end;
+    // without the main effect the ConditionalMaterialSwitchers take the LW materials
+    let (cube, bomb, arrow) = if main_effect {
+        (Kind::NoteCube, Kind::Bomb, Kind::Arrow)
+    } else {
+        (Kind::NoteCubeLW, Kind::BombLW, Kind::ArrowLW)
+    };
+    push_draw(draws, cube, MeshId::NoteCube, join(&ranges[0], &ranges[1]));
+    push_draw(draws, cube, MeshId::ChainHead, join(&ranges[2], &ranges[3]));
+    push_draw(draws, cube, MeshId::ChainLink, ranges[4].clone());
+    push_draw(draws, bomb, MeshId::Bomb, ranges[5].clone());
+    push_draw(draws, arrow, MeshId::Arrow, ranges[0].clone());
+    push_draw(draws, arrow, MeshId::Arrow, ranges[2].clone());
+    push_draw(draws, Kind::ArrowGlow, MeshId::Quad, ranges[0].clone());
+    push_draw(draws, Kind::ArrowGlow, MeshId::Quad, ranges[2].clone());
+    push_draw(draws, Kind::CircleGlow, MeshId::Quad, ranges[1].clone());
+    push_draw(draws, Kind::CircleGlow, MeshId::Quad, ranges[3].clone());
+    push_draw(draws, Kind::CircleGlow, MeshId::Quad, ranges[4].clone());
+}
+
 impl ObjectRenderer {
     pub fn update(
         &mut self,
@@ -52,18 +73,7 @@ impl ObjectRenderer {
         self.vivify_trails.clear();
         self.wall_spawn.clear();
         self.wall_range = 0..0;
-        self.ghost_wall_range = 0..0;
-        self.ghost_note = None;
-        if self.ghost_wall_pipeline.is_none()
-            && frame.obstacles.iter().any(|o| o.obstacle == u32::MAX)
-        {
-            self.ghost_wall_pipeline = self.pipeline_source.wireframe_wall_pipeline(device);
-        }
-        if self.ghost_note_pipelines.is_none()
-            && (self.transparent_passed_notes || frame.notes.iter().any(|n| n.note == u32::MAX))
-        {
-            self.ghost_note_pipelines = Some(self.pipeline_source.ghost_note_pipelines(device));
-        }
+        self.prepare_editor(device);
         for s in &mut self.scratch {
             s.clear();
         }
@@ -161,6 +171,7 @@ impl ObjectRenderer {
         if !self.hidden.is_empty() {
             let hidden = &self.hidden;
             self.draws.retain(|d| !hidden.contains(&d.kind));
+            self.passed_draws.retain(|d| !hidden.contains(&d.kind));
             if hidden.contains(&Kind::BeatEffectSprite) {
                 self.effect_lights.clear();
             }
@@ -218,7 +229,7 @@ impl ObjectRenderer {
         let colors = self.colors;
         let scratch = &mut self.scratch;
         let passed_scratch = &mut self.passed_scratch;
-        let transparent_passed = self.transparent_passed_notes;
+        let passed_before = self.editor.passed_before(frame.song_time);
         let layer_scratch = &mut self.layer_scratch;
         let note_scale = self.viewer.note_scale;
         let scale = (note_scale != 1.0).then(|| Mat4::from_scale(Vec3::splat(note_scale)));
@@ -277,7 +288,7 @@ impl ObjectRenderer {
             let mut main_shown = true;
             let mut layers = 0u32;
             let map_skins = self.vivify_objects.len();
-            if let Some(skins) = self.vivify.as_ref().filter(|_| (n.note as usize) < level.notes.len()) {
+            if let Some(skins) = &self.vivify {
                 layers = skins.note_layers(level, n, frame.song_time);
                 if skins.note(
                     level,
@@ -293,9 +304,10 @@ impl ObjectRenderer {
                     main_shown = false;
                 }
             }
-            if let Some(skins) = custom_notes
-                .filter(|_| main_shown && !ext_cube && self.vivify_objects.len() == map_skins)
-            {
+            let passed = passed_before.is_some_and(|t| level.notes[n.note as usize].time < t);
+            if let Some(skins) = custom_notes.filter(|_| {
+                main_shown && !ext_cube && !passed && self.vivify_objects.len() == map_skins
+            }) {
                 if skins.custom_note(
                     level,
                     n,
@@ -370,25 +382,8 @@ impl ObjectRenderer {
             if !main_shown {
                 continue;
             }
-            if n.note == u32::MAX {
-                let mut ghost_inst = inst;
-                ghost_inst.p[3][0] = 0.55;
-                let idx = self.instances.len() as u32;
-                self.instances.push(ghost_inst);
-                let is_bomb = n.gameplay == GameplayType::Bomb;
-                self.ghost_note = Some((idx, is_bomb, dot));
-                continue;
-            }
-            if transparent_passed
-                && level
-                    .notes
-                    .get(n.note as usize)
-                    .is_some_and(|nd| nd.time < frame.song_time - 1e-3)
-            {
-                let mut passed_inst = inst;
-                passed_inst.p[3][0] *= 0.35;
-                passed_inst.p[3][2] = 0.28;
-                passed_scratch[group].push(passed_inst);
+            if passed {
+                passed_scratch[group].push(editor::PASSED.apply(inst));
             } else {
                 scratch[group].push(inst);
             }
@@ -403,32 +398,11 @@ impl ObjectRenderer {
             }
         }
         let ranges = append_groups(&mut self.instances, &self.scratch);
-        let join = |a: &Range<u32>, b: &Range<u32>| a.start..b.end;
-        // without the main effect the ConditionalMaterialSwitchers take the LW materials
-        let hd = self.post_process_enabled;
-        let (cube, bomb, arrow) = if hd {
-            (Kind::NoteCube, Kind::Bomb, Kind::Arrow)
-        } else {
-            (Kind::NoteCubeLW, Kind::BombLW, Kind::ArrowLW)
-        };
-        let note_draws = |draws: &mut Vec<DrawCmd>, ranges: &[Range<u32>]| {
-            push_draw(draws, cube, MeshId::NoteCube, join(&ranges[0], &ranges[1]));
-            push_draw(draws, cube, MeshId::ChainHead, join(&ranges[2], &ranges[3]));
-            push_draw(draws, cube, MeshId::ChainLink, ranges[4].clone());
-            push_draw(draws, bomb, MeshId::Bomb, ranges[5].clone());
-            push_draw(draws, arrow, MeshId::Arrow, ranges[0].clone());
-            push_draw(draws, arrow, MeshId::Arrow, ranges[2].clone());
-            push_draw(draws, Kind::ArrowGlow, MeshId::Quad, ranges[0].clone());
-            push_draw(draws, Kind::ArrowGlow, MeshId::Quad, ranges[2].clone());
-            push_draw(draws, Kind::CircleGlow, MeshId::Quad, ranges[1].clone());
-            push_draw(draws, Kind::CircleGlow, MeshId::Quad, ranges[3].clone());
-            push_draw(draws, Kind::CircleGlow, MeshId::Quad, ranges[4].clone());
-        };
-        note_draws(&mut self.draws, &ranges);
-        if self.passed_scratch.iter().any(|g| !g.is_empty()) {
-            let passed_ranges = append_groups(&mut self.instances, &self.passed_scratch);
-            note_draws(&mut self.passed_draws, &passed_ranges);
-        }
+        let main_effect = self.post_process_enabled;
+        note_draws(&mut self.draws, &ranges, main_effect);
+        let passed_ranges = append_groups(&mut self.instances, &self.passed_scratch);
+        note_draws(&mut self.passed_draws, &passed_ranges, main_effect);
+        self.stage_ghost_note(scale);
         for (k, mesh) in [
             MeshId::NoteCube,
             MeshId::ChainHead,
@@ -447,7 +421,7 @@ impl ObjectRenderer {
         }
         for k in 0..self.layer_scratch.len() {
             let lr = append_groups(&mut self.instances, &self.layer_scratch[k]);
-            note_draws(&mut self.layer_draws[k], &lr);
+            note_draws(&mut self.layer_draws[k], &lr, main_effect);
         }
     }
 }

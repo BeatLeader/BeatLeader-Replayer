@@ -1,13 +1,7 @@
 import type { Channel } from "../analysis/types.ts";
 import { lowerBound, STRONG } from "../sound/sounds.ts";
 import type { EditorState } from "../state/state.svelte.ts";
-import {
-  SOUND_ROW,
-  SOUNDS_Y,
-  type Grid,
-  type Hit,
-  type KeyHit,
-} from "./layout.ts";
+import { SOUND_ROW, SOUNDS_Y, type Hit, type KeyHit } from "./layout.ts";
 
 export function hitAt(hits: Hit[], x: number, y: number): Hit | null {
   for (let i = hits.length - 1; i >= 0; i--) {
@@ -33,13 +27,6 @@ export function keyHitAt(
       }
     }
   return best;
-}
-
-export function cellAt(g: Grid, y: number): [number, number] | null {
-  const c = Math.floor((y - g.header) / g.lane);
-  if (c < 0 || c > 3) return null;
-  const r = Math.floor((y - g.header - c * g.lane - 2) / g.row);
-  return [c, 2 - Math.max(0, Math.min(2, r))];
 }
 
 export function soundAt(

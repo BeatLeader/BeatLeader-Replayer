@@ -1,10 +1,13 @@
 import type { EditorState } from "../state/state.svelte.ts";
-import type {
-  EditorScene,
-  EditorView,
-  EditorViewport,
-  PreviewNotes,
+import {
+  ORTHO_BACK_SCALE,
+  type EditorScene,
+  type EditorView,
+  type EditorViewport,
+  type PreviewNotes,
 } from "../../app/page/editor-view.ts";
+import { readJson, readStored, writeJson, writeStored } from "../storage.ts";
+import { WheelSteps } from "../wheel.ts";
 import {
   EditCamera,
   VIEWS,
@@ -12,7 +15,7 @@ import {
   type ViewName,
 } from "./camera.ts";
 import { Gizmo, type GizmoMode, type GizmoSpace } from "./gizmo.ts";
-import { Projector, type Vec3 } from "./math.ts";
+import { Projector } from "./math.ts";
 import { NotesTool } from "./notes3d.ts";
 import { EnvTool } from "./env3d.svelte.ts";
 import { LightsTool } from "./lights3d.svelte.ts";
@@ -26,6 +29,8 @@ const CLICK_SLOP = 4;
 const TRACK_AHEAD = 60;
 const TRACK_BEHIND = 12;
 
+const clampOrthoBack = (scale: number) => Math.max(0.12, Math.min(0.65, scale));
+
 export type LaneMode = "animated" | "static" | "auto";
 
 export interface Tool3D {
@@ -33,14 +38,12 @@ export interface Tool3D {
   drag(e: PointerEvent, x: number, y: number): void;
   up(e: PointerEvent, x: number, y: number, moved: boolean): void;
   hover(x: number, y: number): void;
-  rightClick(x: number, y: number): void;
   middleClick?(x: number, y: number): boolean;
   wheel?(e: WheelEvent, x: number, y: number): boolean;
   draw(ctx: CanvasRenderingContext2D, p: Projector): void;
   key(e: KeyboardEvent): boolean;
   keyUp?(e: KeyboardEvent): void;
   cancel(): void;
-  focus(): Vec3 | null;
   leave(): void;
 }
 
@@ -49,11 +52,9 @@ const IDLE: Tool3D = {
   drag() {},
   up() {},
   hover() {},
-  rightClick() {},
   draw() {},
   key: () => false,
   cancel() {},
-  focus: () => null,
   leave() {},
 };
 
@@ -83,7 +84,6 @@ export class View3D {
     pitch: 0,
     fov: 60,
   });
-  cameraOpen = $state(false);
   hint = $state("");
   gizmoMode: GizmoMode = $state("translate");
   gizmoSpace: GizmoSpace = $state("world");
@@ -92,7 +92,7 @@ export class View3D {
   trackRealistic = $state(false);
   wireframeWalls = $state(false);
   transparentPassedNotes = $state(false);
-  orthoBackScale = $state(0.25);
+  orthoBackScale = $state(ORTHO_BACK_SCALE);
   orthoBackOn = $state(false);
   shiftHeld = $state(false);
   readonly camera = new EditCamera();
@@ -117,6 +117,7 @@ export class View3D {
   #toolDrag = false;
   #notesBefore: PreviewNotes | null = null;
   #trackSent: string | null = null;
+  #wheelSteps = new WheelSteps();
 
   readonly s: EditorState;
 
@@ -125,39 +126,35 @@ export class View3D {
     this.notes = new NotesTool(this);
     this.env = new EnvTool(this);
     this.lights = new LightsTool(this);
-    try {
-      const saved = JSON.parse(localStorage.getItem(CAMERA_KEY) || "null");
-      if (saved) this.camera.setFields(saved);
-      else this.camera.view("behind");
-    } catch {
-      this.camera.view("behind");
-    }
+    const saved = readJson<Partial<CameraFields> | null>(CAMERA_KEY, null);
+    if (saved) this.camera.setFields(saved);
+    else this.camera.view("behind");
     this.fields = this.camera.fields();
-    try {
-      const t = JSON.parse(localStorage.getItem(TRACK_KEY) || "null");
-      if (t) {
-        if (t.mode === "animated" || t.mode === "static" || t.mode === "auto")
-          this.laneMode = t.mode;
-        else if (t.on) this.laneMode = "static";
-        if (t.scale > 0) this.trackScale = t.scale;
-        this.trackRealistic = !!t.realistic;
-      }
-    } catch {}
-    try {
-      this.wireframeWalls = localStorage.getItem(WIREFRAME_WALLS_KEY) === "1";
-    } catch {}
-    try {
-      this.transparentPassedNotes =
-        localStorage.getItem(TRANSPARENT_PASSED_KEY) === "1";
-    } catch {}
-    try {
-      const s = parseFloat(localStorage.getItem(ORTHO_BACK_SCALE_KEY) || "");
-      if (Number.isFinite(s) && s >= 0.1 && s <= 0.7) this.orthoBackScale = s;
-    } catch {}
+    const lanes = readJson<{
+      mode?: string;
+      scale?: number;
+      realistic?: boolean;
+    }>(TRACK_KEY, {});
+    if (
+      lanes.mode === "animated" ||
+      lanes.mode === "static" ||
+      lanes.mode === "auto"
+    )
+      this.laneMode = lanes.mode;
+    if (lanes.scale && lanes.scale > 0) this.trackScale = lanes.scale;
+    this.trackRealistic = !!lanes.realistic;
+    this.wireframeWalls = readStored(WIREFRAME_WALLS_KEY) === "1";
+    this.transparentPassedNotes = readStored(TRANSPARENT_PASSED_KEY) === "1";
+    const back = parseFloat(readStored(ORTHO_BACK_SCALE_KEY) ?? "");
+    if (Number.isFinite(back)) this.orthoBackScale = clampOrthoBack(back);
   }
 
   get api(): EditorView {
     return this.s.preview.api;
+  }
+
+  get overlay(): HTMLCanvasElement | null {
+    return this.#canvas;
   }
 
   get tool(): Tool3D {
@@ -189,7 +186,7 @@ export class View3D {
       if (this.s.previewNotes !== "pass") this.s.setPreviewNotes("pass");
       this.api.wireframeWalls(this.wireframeWalls);
       this.api.transparentPassedNotes(this.transparentPassedNotes);
-      this.api.sideViewScale?.(0, this.orthoBackScale);
+      this.api.orthoBackScale(this.orthoBackScale);
       this.#start();
     }
     return () => {
@@ -220,7 +217,7 @@ export class View3D {
       this.api.transparentPassedNotes(this.transparentPassedNotes);
       this.#sent = -1;
       this.#start();
-      s.status = "3D edit on: Tab leaves.";
+      s.status = "3D edit on: Tab goes to the quick preview.";
     } else {
       this.tool.cancel();
       this.notes.leave();
@@ -230,7 +227,7 @@ export class View3D {
       this.#raf = 0;
       this.api.camera(null);
       this.api.ghost(null);
-      this.api.grid(0);
+      this.api.grid("off");
       this.api.wireframeWalls(false);
       this.api.transparentPassedNotes(false);
       this.#sendTrack();
@@ -247,27 +244,20 @@ export class View3D {
 
   setWireframeWalls(on: boolean) {
     this.wireframeWalls = on;
-    try {
-      localStorage.setItem(WIREFRAME_WALLS_KEY, on ? "1" : "0");
-    } catch {}
+    writeStored(WIREFRAME_WALLS_KEY, on ? "1" : "0");
     if (this.on) this.api.wireframeWalls(on);
   }
 
   setTransparentPassedNotes(on: boolean) {
     this.transparentPassedNotes = on;
-    try {
-      localStorage.setItem(TRANSPARENT_PASSED_KEY, on ? "1" : "0");
-    } catch {}
+    writeStored(TRANSPARENT_PASSED_KEY, on ? "1" : "0");
     if (this.on) this.api.transparentPassedNotes(on);
   }
 
   setOrthoBackScale(scale: number) {
-    const clamped = Math.max(0.12, Math.min(0.65, scale));
-    this.orthoBackScale = clamped;
-    this.api.sideViewScale?.(0, clamped);
-    try {
-      localStorage.setItem(ORTHO_BACK_SCALE_KEY, String(clamped));
-    } catch {}
+    this.orthoBackScale = clampOrthoBack(scale);
+    this.api.orthoBackScale(this.orthoBackScale);
+    writeStored(ORTHO_BACK_SCALE_KEY, String(this.orthoBackScale));
   }
 
   get trackActive(): boolean {
@@ -285,14 +275,11 @@ export class View3D {
     this.laneMode = mode;
     this.trackScale = Math.max(0.1, Math.min(40, scale));
     this.trackRealistic = realistic;
-    localStorage.setItem(
-      TRACK_KEY,
-      JSON.stringify({
-        mode: this.laneMode,
-        scale: this.trackScale,
-        realistic: this.trackRealistic,
-      }),
-    );
+    writeJson(TRACK_KEY, {
+      mode: this.laneMode,
+      scale: this.trackScale,
+      realistic: this.trackRealistic,
+    });
     this.#sendTrack();
   }
 
@@ -304,7 +291,8 @@ export class View3D {
       if (realistic > 0 && Number.isFinite(realistic)) {
         l = Math.max(0.1, Math.min(40, realistic));
         const rounded = Math.round(l * 100) / 100;
-        if (Math.abs(this.trackScale - rounded) > 1e-3) this.trackScale = rounded;
+        if (Math.abs(this.trackScale - rounded) > 1e-3)
+          this.trackScale = rounded;
       }
     }
     const layout = active ? [l, TRACK_AHEAD / l, TRACK_BEHIND / l] : null;
@@ -316,18 +304,6 @@ export class View3D {
 
   setFields(f: Partial<CameraFields>) {
     this.camera.setFields(f);
-  }
-
-  frameFocus() {
-    const p = this.tool.focus();
-    if (p) this.camera.frame(p, Math.min(this.camera.focus, 4));
-    else if (this.scene) {
-      const c = this.scene.grid.cells;
-      this.camera.frame(
-        [(c[0] + c[33]) / 2, (c[1] + c[34]) / 2, (c[2] + c[35]) / 2],
-        4,
-      );
-    }
   }
 
   #start() {
@@ -352,13 +328,13 @@ export class View3D {
     if (this.camera.revision !== this.#stored && now > this.#storeAt) {
       this.#stored = this.camera.revision;
       this.#storeAt = now + 500;
-      localStorage.setItem(CAMERA_KEY, JSON.stringify(this.camera.fields()));
+      writeJson(CAMERA_KEY, this.camera.fields());
     }
     this.scene = api.scene();
-    const backOn = api.sideViewEnabled?.(0) ?? false;
+    const backOn = api.orthoBackShown();
     if (backOn !== this.orthoBackOn) {
       this.orthoBackOn = backOn;
-      if (backOn) api.sideViewScale?.(0, this.orthoBackScale);
+      if (backOn) api.orthoBackScale(this.orthoBackScale);
     }
     this.#layout(api);
     this.#draw();
@@ -496,15 +472,13 @@ export class View3D {
     if (this.#canvas?.hasPointerCapture(e.pointerId)) {
       this.#canvas.releasePointerCapture(e.pointerId);
     }
-    const [x, y] = this.#at(e);
     const nav = this.#nav;
     if (nav && e.button === nav.button) {
       this.#nav = null;
       this.#keys.clear();
-      if (nav.kind === "look" && nav.moved < CLICK_SLOP && this.projector)
-        this.tool.rightClick(x, y);
       return;
     }
+    const [x, y] = this.#at(e);
     if (this.#toolDrag && e.button === 0) {
       const press = this.#press;
       const moved =
@@ -531,26 +505,20 @@ export class View3D {
   };
 
   #wheel = (e: WheelEvent) => {
-    e.preventDefault();
     this.#syncModifiers(e);
     const [x, y] = this.#at(e);
     this.pointer = [x, y];
-    if (this.projector && this.tool.wheel?.(e, x, y)) return;
-    if (e.ctrlKey || e.metaKey) {
-      const rawDelta =
-        Math.abs(e.deltaY) >= Math.abs(e.deltaX) ? e.deltaY : e.deltaX;
-      if (rawDelta) this.s.stepSnap(rawDelta < 0 ? 1 : -1, true);
+    if (this.projector && this.tool.wheel?.(e, x, y)) {
+      e.preventDefault();
       return;
     }
-    const steps =
-      Math.sign(e.deltaY) * Math.max(1, Math.round(Math.abs(e.deltaY) / 100));
-    if (e.altKey) {
-      this.camera.dolly(steps);
-      return;
-    }
+    if (e.ctrlKey || e.metaKey) return;
+    e.preventDefault();
+    const steps = this.#wheelSteps.steps(e, e.altKey ? "dolly" : "seek");
+    if (!steps) return;
     const s = this.s;
-    const step = 1 / s.snap;
-    s.seekBeat(Math.max(0, s.snapBeat(s.beat) - steps * step));
+    if (e.altKey) this.camera.dolly(steps);
+    else s.seekBeat(Math.max(0, s.snapBeat(s.beat) - steps / s.snap));
   };
 
   #keydown = (e: KeyboardEvent) => {

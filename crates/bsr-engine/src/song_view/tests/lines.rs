@@ -5,10 +5,7 @@ fn lines_stand_where_the_layout_puts_their_time() {
     for layout in [track(), game()] {
         for (t, x) in [(1.5, 0.0), (1.9, -0.5), (2.1, 1.0)] {
             let mut view = SongView::default();
-            view.set_lines(
-                Layer::Channels,
-                vec![line(t, [x - 0.25, x + 0.25], [0.1, 3.0])],
-            );
+            view.set_lines(Layer::Channels, vec![line(t, [x - 0.25, x + 0.25], 0.1)]);
             view.set_frame(Some(frame(&layout, [false, true, false])));
             let Some(px) = draw(&mut view) else {
                 eprintln!("no adapter: skipped");
@@ -28,7 +25,7 @@ fn lines_stand_where_the_layout_puts_their_time() {
         Layer::Grid,
         vec![SongLine {
             flags: SongLine::GRID,
-            ..line(3.5, [0.0; 2], [0.1, 3.0])
+            ..line(3.5, [0.0; 2], 0.1)
         }],
     );
     view.set_frame(Some(frame(&track(), [true, false, false])));
@@ -46,7 +43,7 @@ fn rails_run_along_the_window() {
             t0: -1e9,
             t1: 1e9,
             color: [1.0; 4],
-            width: [0.1, 3.0],
+            width: 0.3,
             ..Default::default()
         }],
     );
@@ -87,9 +84,9 @@ fn lines_keep_their_width() {
     let layout = game();
     for samples in [1, 4] {
         for (width, want) in [
-            ([0.5, 1.0], 0.5 * PX_PER_M),
-            ([0.05, 3.0], 3.0),
-            ([0.0, 1.5], 1.5),
+            (0.5, 0.5 * PX_PER_M - 1.0),
+            (1.0, PX_PER_M - 1.0),
+            (0.0, 0.0),
         ] {
             let mut view = SongView::default();
             view.set_lines(Layer::Grid, vec![line(1.5, [-2.0, 2.0], width)]);
@@ -101,7 +98,7 @@ fn lines_keep_their_width() {
             let got = covered(&px, SIZE / 2);
             assert!(
                 (got - want).abs() < 0.25,
-                "{width:?} at {samples} samples: {got} pixels, want {want}"
+                "{width} m at {samples} samples: {got} pixels, want {want}"
             );
         }
     }
@@ -117,7 +114,7 @@ fn crowded_lines_fade() {
             Layer::Grid,
             vec![SongLine {
                 spacing,
-                ..line(1.5, [-2.0, 2.0], [0.0, 1.0])
+                ..line(1.5, [-2.0, 2.0], 0.5)
             }],
         );
         view.set_frame(Some(frame(&layout, [true, false, false])));

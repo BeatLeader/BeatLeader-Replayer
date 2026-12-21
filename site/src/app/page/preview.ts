@@ -1,13 +1,24 @@
 // The map preview's Notes choice (Auto-cut, Pass-through, Zen Mode) and the bar's hidden objects pill.
 import { hiddenNames, OBJECT_KINDS, ZEN_WALLS } from "../load/query.ts";
 import { newLoad } from "./loads.ts";
-import { currentTime, page, params, settings } from "./state.ts";
+import { currentTime, page, params, settings, type Load } from "./state.ts";
 
 export function setPreviewPassThrough(on: boolean) {
   page.previewPassThrough = !!on;
   page.previewUi.renderToggle();
-  const load = page.load;
-  if (!load || !load.preview || !load.session) return;
+  if (page.load && page.load.session) syncPassThrough(page.load);
+}
+
+export function syncPassThrough(load: Load) {
+  const preview = load.loader.preview;
+  if (
+    !load.preview ||
+    !preview ||
+    preview.zen ||
+    preview.passThrough === page.previewPassThrough
+  )
+    return;
+  preview.passThrough = page.previewPassThrough;
   page.player.set_preview_pass_through(page.previewPassThrough);
   page.hitSounds.refreshTimes(true);
   page.hitSounds.resync();

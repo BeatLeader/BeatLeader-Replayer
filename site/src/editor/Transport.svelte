@@ -6,8 +6,10 @@
   import { SNAPS } from "./state/model.ts";
   import type { StemId } from "./analysis/types.ts";
   import type { Panes } from "./panes.svelte.ts";
-  import { view3dOf, VIEWS } from "./view3d/view3d.svelte.ts";
-  import type { CameraFields, ViewName } from "./view3d/camera.ts";
+  import { beatFraction, parseBeat } from "./beat-text.ts";
+  import { SHORTCUT_GROUPS } from "./shortcuts.ts";
+  import { view3dOf } from "./view3d/view3d.svelte.ts";
+  import CameraMenu from "./view3d/CameraMenu.svelte";
 
   let { state: s, panes }: { state: EditorState; panes: Panes } = $props();
 
@@ -16,142 +18,25 @@
     const sec = t - m * 60;
     return `${m}:${sec.toFixed(3).padStart(6, "0")}`;
   };
-  const DENOMS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64];
-  const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
-  function formatOptimalFraction(b: number): string {
-    if (!Number.isFinite(b) || b <= 0) return "1/1";
-    const whole = Math.floor(b + 1e-4);
-    const frac = b - whole;
-    if (Math.abs(frac) < 1e-3) return "1/1";
-    for (const d of DENOMS) {
-      const k = Math.round(frac * d);
-      if (Math.abs(frac - k / d) < 2e-3) {
-        if (k === 0 || k === d) return "1/1";
-        const g = gcd(k, d);
-        return `${k / g}/${d / g}`;
-      }
-    }
-    return "—";
-  }
-  function parseBeatInput(raw: string): number | null {
-    const t = raw.trim();
-    if (!t) return null;
-    // Matches: "123 + 3/4", "123 3/4", "123 (3/4)", "123.5 (1/2)"
-    const mixed = t.match(
-      /^(\d+(?:\.\d+)?)\s*(?:\+|\s|\()\s*(\d+)\s*\/\s*(\d+)\s*\)?$/,
-    );
-    if (mixed) {
-      const whole = parseFloat(mixed[1]);
-      const num = parseInt(mixed[2], 10);
-      const den = parseInt(mixed[3], 10);
-      if (den > 0) return Math.floor(whole) + num / den;
-    }
-    // Matches standalone fraction: "3/4"
-    const fracOnly = t.match(/^(\d+)\s*\/\s*(\d+)$/);
-    if (fracOnly) {
-      const num = parseInt(fracOnly[1], 10);
-      const den = parseInt(fracOnly[2], 10);
-      if (den > 0) return num / den;
-    }
-    const n = Number(t);
-    return Number.isFinite(n) ? n : null;
-  }
   const beat = $derived(s.beat);
-  const shownFraction = $derived(
-    s.playing ? "—" : formatOptimalFraction(s.beat),
-  );
-  const chromeUi = $derived(s.preview.api.chromeUi?.() ?? null);
+  const shownFraction = $derived(s.playing ? "—" : beatFraction(s.beat));
+  const chromeUi = $derived(s.preview.api.chromeUi());
   const v = $derived(view3dOf(s));
-  let cameraMenuOpen = $state(false);
-  let cameraAdvanced = $state(false);
-  let keysMenuOpen = $state(false);
-
-  const CAMERA_FIELDS: [keyof CameraFields, string, number][] = [
-    ["x", "x", 0.1],
-    ["y", "y", 0.1],
-    ["z", "z", 0.1],
-    ["yaw", "yaw °", 5],
-    ["pitch", "pitch °", 5],
-    ["fov", "fov °", 5],
-  ];
-  const round = (n: number) => Math.round(n * 100) / 100;
-
-  function setCameraField(key: keyof CameraFields, e: Event) {
-    const input = e.currentTarget as HTMLInputElement;
-    if (input.value === "" || input.validity.badInput) return;
-    v.setFields({ [key]: +input.value });
-  }
+  let menu = $state<"camera" | "keys" | null>(null);
 
   onMount(() => {
     const close = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
-      if (cameraMenuOpen && !target?.closest("#editorCameraControl")) {
-        cameraMenuOpen = false;
-      }
-      if (keysMenuOpen && !target?.closest("#editorKeysControl")) {
-        keysMenuOpen = false;
-      }
+      const host =
+        menu === "camera" ? "#editorCameraControl" : "#editorKeysControl";
+      if (menu && !target?.closest(host)) menu = null;
     };
     document.addEventListener("click", close);
     return () => document.removeEventListener("click", close);
   });
 
-  const SHORTCUT_GROUPS: { title: string; items: [string, string][] }[] = [
-    {
-      title: "Playback & Timeline",
-      items: [
-        ["Space (tap)", "Play / pause"],
-        ["Space (hold)", "Play & return"],
-        ["Wheel / ← →", "Step by snap"],
-        ["↑ ↓ / PgUp PgDn", "±1 beat / ±4 beats"],
-        ["Home", "Jump to start"],
-        [", / .", "Prev / next sound"],
-        ["Ctrl+Wheel (3D) / [ ]", "Snap precision"],
-        ["Ctrl+Wheel (bar)", "Timeline zoom"],
-      ],
-    },
-    {
-      title: "3D Camera",
-      items: [
-        ["Tab", "Quick preview"],
-        ["RMB + Drag", "Look"],
-        ["RMB + WASD", "Fly"],
-        ["RMB + Space / E", "Fly up"],
-        ["RMB + Ctrl / Q", "Fly down"],
-        ["MMB / Alt+Drag", "Orbit (+Shift pan)"],
-        ["Alt + Wheel", "Dolly zoom"],
-      ],
-    },
-    {
-      title: "Tools & Objects",
-      items: [
-        ["0–7", "Select, Red, Blue, Bomb, Wall, Del, Arc, Chain"],
-        ["Shift (hold)", "Temp Select tool"],
-        ["WASD (pairs)", "Note direction / diagonals"],
-        ["F", "Dot / 45° tilt"],
-        ["MMB (note)", "Swap note color"],
-        ["Alt + WASD/F/Wheel", "Rotate note"],
-        ["Alt + Drag (note)", "Snap & move on grid"],
-        ["Ctrl + Wheel (wall)", "Wall height (+Shift top)"],
-        ["Alt + Wheel (wall)", "Wall length"],
-      ],
-    },
-    {
-      title: "Selection & UI",
-      items: [
-        ["Ctrl + Arrows", "Move selection"],
-        ["M", "Mirror selection"],
-        ["Del / Backspace", "Delete selection"],
-        ["Ctrl+A / Esc", "Clear selection / cancel"],
-        ["Ctrl+C / Ctrl+V", "Copy / paste"],
-        ["Ctrl+Z / Ctrl+Y", "Undo / redo"],
-        ["Ctrl+S", "Download map"],
-        ["F1–F5", "Editor modes"],
-        ["T / N", "Timeline / side panel"],
-      ],
-    },
-  ];
-  let beatInput = $state("");
+  let typed = $state<string | null>(null);
+  let cancelled = false;
 </script>
 
 <div class="transport">
@@ -174,32 +59,27 @@
         class="settingField beatInput"
         type="text"
         inputmode="decimal"
-        data-scrub-step={1 / s.snap}
-        value={beatInput || beat.toFixed(2)}
-        onfocus={() => (beatInput = beat.toFixed(2))}
-        oninput={(e) => {
-          const input = e.target as HTMLInputElement;
-          if (document.activeElement === input) beatInput = input.value;
+        value={typed ?? beat.toFixed(2)}
+        onfocus={() => {
+          cancelled = false;
+          typed = beat.toFixed(2);
         }}
+        oninput={(e) => (typed = e.currentTarget.value)}
         onchange={(e) => {
-          const parsed = parseBeatInput((e.target as HTMLInputElement).value);
+          const parsed = cancelled ? null : parseBeat(e.currentTarget.value);
           if (parsed !== null) s.seekBeat(parsed);
-          beatInput = "";
+          typed = null;
         }}
         onkeydown={(e) => {
-          if (e.key === "Enter") (e.currentTarget as HTMLInputElement).blur();
-          else if (e.key === "Escape") {
-            beatInput = "";
-            (e.currentTarget as HTMLInputElement).blur();
-          }
+          if (e.key !== "Escape") return;
+          cancelled = true;
+          typed = null;
+          e.currentTarget.blur();
         }}
-        onblur={() => (beatInput = "")}
-        title="Type a beat number (e.g. 123.5) or fraction (e.g. 123 3/4, 123 + 1/2), or drag sideways"
+        onblur={() => (typed = null)}
+        title="The cursor's beat: type one to go there, like 85.5 or 85 2/5"
       />
-      <span
-        class="beatPrecision"
-        title="Optimal fraction since the last whole beat (selectable)"
-      >
+      <span class="beatPrecision" title="The fraction past the whole beat">
         ({shownFraction})
       </span>
     </span>
@@ -234,7 +114,7 @@
       max="400"
       step="5"
       bind:value={s.pxPerBeat}
-      title="Pixels per beat (Ctrl+wheel on timeline)"
+      title="Pixels per beat (Ctrl+wheel on the timeline)"
     />
   </label>
   <label>
@@ -307,7 +187,7 @@
     <div
       id="editorCameraControl"
       class="popoverHost"
-      class:open={cameraMenuOpen}
+      class:open={menu === "camera"}
     >
       <button
         class="barButton"
@@ -315,65 +195,22 @@
         aria-label="Camera"
         onclick={(e) => {
           e.stopPropagation();
-          cameraMenuOpen = !cameraMenuOpen;
-          if (cameraMenuOpen) keysMenuOpen = false;
+          menu = menu === "camera" ? null : "camera";
         }}
       >
         <Icon name="video" />
       </button>
       <div class="popover cameraPopover">
-        <div class="popoverTitle">
-          Camera
-          <button
-            type="button"
-            class="settingButton cameraAdvToggle"
-            class:on={cameraAdvanced}
-            onclick={() => (cameraAdvanced = !cameraAdvanced)}
-          >
-            Advanced
-          </button>
-        </div>
-        <div class="cameraPresets">
-          {#each Object.entries(VIEWS) as [name, view] (name)}
-            <button
-              type="button"
-              class="settingButton"
-              onclick={() => {
-                if (!v.on) v.toggle(true);
-                v.view(name as ViewName);
-              }}
-              title={`${view.label} camera preset`}
-            >
-              {view.label}
-            </button>
-          {/each}
-        </div>
-        {#if cameraAdvanced}
-          <div class="cameraAdvancedGrid">
-            {#each CAMERA_FIELDS as [key, label, step] (key)}
-              <label>
-                <span>{label}</span>
-                <input
-                  class="settingField"
-                  type="number"
-                  {step}
-                  value={round(v.fields[key])}
-                  oninput={(e) => setCameraField(key, e)}
-                  onchange={(e) => setCameraField(key, e)}
-                />
-              </label>
-            {/each}
-          </div>
-        {/if}
+        <CameraMenu {v} />
       </div>
     </div>
     {#if chromeUi}
-      <VolumeControl ui={chromeUi} />
+      <VolumeControl ui={chromeUi} keys={false} />
     {/if}
     <div
       id="editorKeysControl"
       class="popoverHost"
-      class:open={keysMenuOpen}
+      class:open={menu === "keys"}
     >
       <button
         class="barButton"
@@ -381,8 +218,7 @@
         title="Keyboard shortcuts"
         onclick={(e) => {
           e.stopPropagation();
-          keysMenuOpen = !keysMenuOpen;
-          if (keysMenuOpen) cameraMenuOpen = false;
+          menu = menu === "keys" ? null : "keys";
         }}
       >
         <Icon name="keyboard" />

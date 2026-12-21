@@ -18,6 +18,7 @@ struct Frame {
     proj: vec4<f32>,
     soft: vec4<f32>,
     ortho: vec4<f32>,
+    editor: vec4<f32>,
 };
 @group(0) @binding(0) var<uniform> frame: Frame;
 
@@ -39,15 +40,21 @@ fn from_camera(p: vec3<f32>) -> vec3<f32> {
 @group(0) @binding(6) var fog_texture: texture_2d<f32>;
 @group(0) @binding(7) var fog_samp: sampler;
 
+fn editor_fade_on() -> bool {
+    return frame.editor.y > frame.editor.x;
+}
+
+fn editor_fade(world_pos: vec3<f32>) -> f32 {
+    let distance = dot(world_pos - frame.camera_pos.xyz, -frame.ortho.xyz);
+    let t = clamp((distance - frame.editor.x) / (frame.editor.y - frame.editor.x), 0.0, 1.0);
+    return (1.0 - t) * (1.0 - t);
+}
+
 // The BloomFog visibility of the object materials' ENABLE_BLOOM_FOG variants: the neon-family form at brightness 1;
 // HEIGHT_FOG when height_scale > 0. 1 without bloom fog.
 fn object_fog_vis(world_pos: vec3<f32>, start: f32, scale: f32, height_scale: f32, height_offset: f32) -> f32 {
-    // Orthographic side-view distance fade (editor static lane): 1 at cursor beat, fading to 0 at NJD.
-    if frame.ortho.w > 0.5 && frame.soft.y > frame.soft.x {
-        let dist = dot(world_pos - frame.camera_pos.xyz, -frame.ortho.xyz);
-        let t = clamp((dist - frame.soft.x) / (frame.soft.y - frame.soft.x), 0.0, 1.0);
-        let inv = 1.0 - t;
-        return inv * inv;
+    if editor_fade_on() {
+        return editor_fade(world_pos);
     }
     if frame.fog_tex.z < 0.5 {
         return 1.0;

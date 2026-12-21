@@ -16,6 +16,7 @@
   } from "./lights/key-edits.ts";
   import { pickedGroup } from "./lights/groups.ts";
   import { seekKey } from "./lights/track-read.ts";
+  import { trackUi } from "./lights/track-ui.svelte.ts";
   import NotesPanel from "./panels/NotesPanel.svelte";
   import LightsPanel from "./lights/LightsPanel.svelte";
   import TimingPanel from "./panels/TimingPanel.svelte";
@@ -23,6 +24,12 @@
   import Edit3D from "./view3d/Edit3D.svelte";
   import EnvPanel from "./view3d/EnvPanel.svelte";
   import { sharedPanes } from "./panes.svelte.ts";
+  import {
+    CARDINAL_KEYS,
+    DIRECTION_KEYS,
+    diagonalOf,
+  } from "./direction-keys.ts";
+  import { WheelSteps } from "./wheel.ts";
 
   let { state: s }: { state: EditorState } = $props();
   const panes = sharedPanes();
@@ -71,18 +78,6 @@
     "6": "arc",
     "7": "chain",
   };
-  const DIRECTION_KEYS: Record<string, number> = {
-    w: 0,
-    s: 1,
-    a: 2,
-    d: 3,
-    q: 4,
-    e: 5,
-    z: 6,
-    c: 7,
-    x: 8,
-  };
-  const CARDINAL_KEYS = new Set(["w", "a", "s", "d"]);
   const SPACE_HOLD_MS = 250;
   const CHORD_RELEASE_MS = 90;
   const heldDirs = new Set<string>();
@@ -97,15 +92,11 @@
   }
 
   function directionForHeld(key?: string): number {
-    if (heldDirs.has("w") && heldDirs.has("a")) return 4;
-    if (heldDirs.has("w") && heldDirs.has("d")) return 5;
-    if (heldDirs.has("s") && heldDirs.has("a")) return 6;
-    if (heldDirs.has("s") && heldDirs.has("d")) return 7;
-    if (key && key in DIRECTION_KEYS) return DIRECTION_KEYS[key];
-    for (const k of heldDirs) {
-      if (k in DIRECTION_KEYS) return DIRECTION_KEYS[k];
-    }
-    return s.direction;
+    const single = key ?? [...heldDirs][0];
+    return (
+      diagonalOf(heldDirs) ??
+      (single === undefined ? s.direction : DIRECTION_KEYS[single])
+    );
   }
 
   function releaseSpace(forceReturn = false) {
@@ -156,7 +147,7 @@
     else if (ctrl && key === "v") s.paste();
     else if (ctrl && key === "s") s.download();
     else if (ctrl && key === "w") {
-      // Prevent accidental tab close when possible (installed PWA / fullscreen).
+      // a page keeps Ctrl+W from closing the tab only as an installed app or in fullscreen
     } else if (key === "delete" || key === "backspace") s.removeSelected();
     else if (key === "escape") {
       s.selection = new Set();
@@ -173,7 +164,13 @@
         if (s.selection.size) s.nudgeSelected(dx, dy);
       } else if (key === "arrowleft" || key === "arrowright") {
         const sign = key === "arrowleft" ? -1 : 1;
-        s.seekBeat(s.snapBeat(s.beat + sign * step));
+        if (
+          e.shiftKey &&
+          s.mode === "lights" &&
+          (s.selection.size || trackUi.keys.size)
+        )
+          s.moveSelected(sign * step);
+        else s.seekBeat(s.snapBeat(s.beat + sign * step));
       } else {
         s.seekBeat(Math.round(s.beat) + (key === "arrowup" ? 1 : -1));
       }
@@ -191,9 +188,9 @@
     } else if (s.mode === "notes" && !e.altKey && CARDINAL_KEYS.has(key)) {
       clearChordRelease();
       heldDirs.add(key);
-      if (!e.repeat) s.setDirection(directionForHeld(key), 0);
+      if (!e.repeat) s.setDirection(directionForHeld(key));
     } else if (s.mode === "notes" && !e.altKey && key in DIRECTION_KEYS)
-      s.setDirection(DIRECTION_KEYS[key], 0);
+      s.setDirection(DIRECTION_KEYS[key]);
     else if (s.mode === "notes" && key === "m") s.mirrorSelected();
     else if (s.mode === "lights" && (key === "j" || key === "k"))
       seekKey(s, key === "k" ? 1 : -1);
@@ -221,7 +218,7 @@
         chordReleaseTimer = setTimeout(() => {
           chordReleaseTimer = null;
           if (heldDirs.size > 0 && s.mode === "notes" && s.editor) {
-            s.setDirection(directionForHeld(), 0);
+            s.setDirection(directionForHeld());
           }
         }, CHORD_RELEASE_MS);
       }
@@ -235,16 +232,12 @@
     releaseSpace();
   }
 
+  const snapSteps = new WheelSteps();
   function onWheel(e: WheelEvent) {
     if (!(e.ctrlKey || e.metaKey) || !s.editor || e.defaultPrevented) return;
     e.preventDefault();
-    s.stepSnap(e.deltaY < 0 ? 1 : -1, true);
-  }
-
-  function onBeforeUnload(e: BeforeUnloadEvent) {
-    if (!s.editor) return;
-    e.preventDefault();
-    e.returnValue = "";
+    const steps = snapSteps.steps(e);
+    if (steps) s.stepSnap(-steps, true);
   }
 
   // on <html>: edit mode stops every key there
@@ -255,13 +248,11 @@
     html.addEventListener("keyup", onKeyUp);
     html.addEventListener("wheel", onWheel, { passive: false });
     window.addEventListener("blur", onBlur);
-    window.addEventListener("beforeunload", onBeforeUnload);
     return () => {
       html.removeEventListener("keydown", onKey);
       html.removeEventListener("keyup", onKeyUp);
       html.removeEventListener("wheel", onWheel);
       window.removeEventListener("blur", onBlur);
-      window.removeEventListener("beforeunload", onBeforeUnload);
       clearChordRelease();
       releaseSpace();
     };

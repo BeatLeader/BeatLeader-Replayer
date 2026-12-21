@@ -102,19 +102,19 @@ pub fn ortho_projection(half_w: f32, half_h: f32, near: f32, far: f32) -> Mat4 {
     )
 }
 
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct EditorOverrides {
+    pub near: Option<f32>,
+    pub far: Option<f32>,
+    pub fade: Option<[f32; 2]>,
+    pub hide_spawn_glow: bool,
+}
+
 pub struct SideViews {
     pub views: [Option<SideView>; VIEW_COUNT],
     pub fullscreen: Option<usize>,
-    /// Optional per-view near-plane override (e.g. editor static-lane cursor clipping).
-    pub near_override: [Option<f32>; VIEW_COUNT],
-    /// Optional per-view far-plane override (e.g. editor static-lane NJD clipping).
-    pub far_override: [Option<f32>; VIEW_COUNT],
-    /// Optional per-view [near_dist, far_dist] distance fade range for notes in ortho view.
-    pub fade_range: [Option<[f32; 2]>; VIEW_COUNT],
-    /// Hide note spawn glow effects (BeatEffect sprite + tube light) in this side view.
-    pub hide_spawn_glow: [bool; VIEW_COUNT],
-    /// Per-view width fraction of the viewport (default 0.25 = 1/4 width).
-    pub size_scale: [f32; VIEW_COUNT],
+    pub widths: [f32; VIEW_COUNT],
+    pub editor: [EditorOverrides; VIEW_COUNT],
     targets: [Option<ViewTargets>; VIEW_COUNT],
     composite: Option<Composite>,
     main_quarter: Option<MainQuarter>,
@@ -126,12 +126,9 @@ impl Default for SideViews {
         Self {
             views: [None; VIEW_COUNT],
             fullscreen: None,
-            near_override: [None; VIEW_COUNT],
-            far_override: [None; VIEW_COUNT],
-            fade_range: [None; VIEW_COUNT],
-            hide_spawn_glow: [false; VIEW_COUNT],
-            size_scale: [0.25; VIEW_COUNT],
-            targets: [None, None, None],
+            widths: [0.25; VIEW_COUNT],
+            editor: Default::default(),
+            targets: Default::default(),
             composite: None,
             main_quarter: None,
             blit: None,
@@ -184,8 +181,9 @@ impl SideViews {
         if v.pan != [0.0; 2] {
             position += rotation * Vec3::new(v.pan[0], v.pan[1], 0.0);
         }
-        let near = self.near_override[index].unwrap_or(NEAR).max(NEAR);
-        let far = self.far_override[index].unwrap_or(v.far).max(near + 0.01);
+        let editor = self.editor[index];
+        let near = editor.near.unwrap_or(NEAR).max(NEAR);
+        let far = editor.far.unwrap_or(v.far).max(near + 0.01);
         let view = Mat4::from_rotation_translation(rotation, position).inverse();
         if self.fullscreen_view() == Some(index) {
             // a centred viewport of the aspect covering the canvas (landscape: height x aspect
@@ -202,8 +200,7 @@ impl SideViews {
             if w < 2.0 || h < 2.0 {
                 return None;
             }
-            let proj =
-                ortho_projection(v.frustum * w / vw, v.frustum / ASPECT * h / vh, near, far);
+            let proj = ortho_projection(v.frustum * w / vw, v.frustum / ASPECT * h / vh, near, far);
             return Some(ViewCamera {
                 view,
                 proj,
@@ -213,8 +210,7 @@ impl SideViews {
                 rect: [x0 as u32, y0 as u32, w as u32, h as u32],
             });
         }
-        let scale = self.size_scale[index].clamp(0.10, 0.75);
-        let w = (width as f32 * scale).round();
+        let w = (width as f32 * self.widths[index].clamp(0.1, 0.75)).round();
         let h = (w / ASPECT).round();
         if w < 2.0 || h < 2.0 {
             return None;

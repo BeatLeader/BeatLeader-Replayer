@@ -34,7 +34,7 @@ import {
   type Quat,
   type Vec3,
 } from "./math.ts";
-import { type GizmoDrag, type Handle, type Pose } from "./gizmo.ts";
+import { type Gizmo, type GizmoDrag, type Handle, type Pose } from "./gizmo.ts";
 import { PickCycle } from "./pick-cycle.ts";
 
 const MAX_BOXES = 400;
@@ -471,11 +471,16 @@ export class EnvTool implements Tool3D {
     return Float32Array.from([...o, ...d]);
   }
 
-  #handleAt(x: number, y: number): Handle | null {
+  shownGizmo(): { gizmo: Gizmo; pose: Pose } | null {
     this.#syncGizmo();
     return this.pose && !this.readOnly
-      ? this.v.gizmo.hit(this.v.projector!, x, y, this.pose)
+      ? { gizmo: this.v.gizmo, pose: this.pose }
       : null;
+  }
+
+  #handleAt(x: number, y: number): Handle | null {
+    const g = this.shownGizmo();
+    return g ? g.gizmo.hit(this.v.projector!, x, y, g.pose) : null;
   }
 
   hover(x: number, y: number) {
@@ -620,8 +625,6 @@ export class EnvTool implements Tool3D {
     this.pick({ index: h[0], id: h[1], instance: h[2], node: h[3] });
   }
 
-  rightClick() {}
-
   #release() {
     this.v.api.envRelease();
   }
@@ -666,10 +669,6 @@ export class EnvTool implements Tool3D {
   leave() {
     this.cancel();
     this.#hover = null;
-  }
-
-  focus(): Vec3 | null {
-    return this.pose ? this.pose.position : null;
   }
 
   #syncGizmo() {

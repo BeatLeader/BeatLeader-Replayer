@@ -1,0 +1,66 @@
+export const SHORTCUT_GROUPS: { title: string; items: [string, string][] }[] = [
+  {
+    title: "Playback & Timeline",
+    items: [
+      ["Space (tap)", "Play / pause"],
+      ["Space (hold)", "Play & return"],
+      ["Wheel / ← →", "Step by snap"],
+      ["↑ ↓ / PgUp PgDn", "±1 beat / ±4 beats"],
+      ["Home", "Jump to start"],
+      [", / .", "Prev / next sound"],
+      ["Ctrl+Wheel / [ ]", "Snap precision"],
+      ["Ctrl+Wheel (timeline)", "Timeline zoom"],
+    ],
+  },
+  {
+    title: "3D Camera",
+    items: [
+      ["Tab", "Quick preview"],
+      ["RMB + Drag", "Look"],
+      ["RMB + WASD", "Fly"],
+      ["RMB + Space / E", "Fly up"],
+      ["RMB + Ctrl / Q", "Fly down"],
+      ["MMB / Alt+Drag", "Orbit (+Shift pan)"],
+      ["Alt + Wheel", "Dolly zoom"],
+    ],
+  },
+  {
+    title: "Tools & Objects",
+    items: [
+      ["0–7", "Select, Red, Blue, Bomb, Wall, Del, Arc, Chain"],
+      ["Shift (hold)", "Select while held"],
+      ["WASD (pairs)", "Note direction / diagonals"],
+      ["Q E Z C / X", "Diagonals / dot"],
+      ["F", "Dot / 45° tilt"],
+      ["MMB (note)", "Swap note color"],
+      ["Alt + WASD/F/Wheel", "Rotate note"],
+      ["Alt + Drag (note)", "Bring to the cursor"],
+      ["Ctrl + Wheel (wall)", "Wall height (+Shift: its bottom)"],
+      ["Alt + Wheel (wall)", "Wall length"],
+    ],
+  },
+  {
+    title: "Selection & UI",
+    items: [
+      ["Ctrl + Arrows", "Move selection"],
+      ["M", "Mirror selection"],
+      ["Del / Backspace", "Delete selection"],
+      ["Ctrl+A / Esc", "Clear selection / cancel"],
+      ["Ctrl+C / Ctrl+V", "Copy / paste"],
+      ["Ctrl+Z / Ctrl+Y", "Undo / redo"],
+      ["Ctrl+S", "Download map"],
+      ["F1–F5", "Editor modes"],
+      ["T / N", "Timeline / side panel"],
+    ],
+  },
+  {
+    title: "Lights",
+    items: [
+      ["I / Alt+I", "Add / delete keys"],
+      ["J / K", "Previous / next key"],
+      ["Shift + ← →", "Move the selection by snap"],
+      ["Ctrl+Shift+V", "Paste onto the lane"],
+      ["Shift+Wheel", "Scroll the lanes"],
+    ],
+  },
+];

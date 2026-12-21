@@ -15,16 +15,13 @@ pub(super) const DIGITS: [[f32; 5]; 10] = [
     [86.0, 265.0, 29.0, 37.0, 20.916],
     [117.0, 265.0, 29.0, 37.0, 20.748],
 ];
-/// The digits' ink in their boxes (Teko-Bold.png): from row 5 down to row 32, ending 5 columns short of the right.
+/// The digits' ink in their boxes (Teko-Bold.png): from row 5 down to row 32.
 pub(super) const INK_TOP: f32 = 5.0;
 pub(super) const INK_BOTTOM: f32 = 32.0;
-pub(super) const INK_RIGHT: f32 = 5.0;
 /// Font units over the beat's line.
 const LIFT: f32 = 4.0;
 
-/// A number's height in world metres (flat on the floor, does not scale with camera distance).
 const NUMBER_HEIGHT: f32 = 0.24;
-/// Numbers at least this many heights apart in world space, else every 4th, 16th, ... beat.
 const NUMBER_GAP: f32 = 1.6;
 const BEATS_PER_BAR: u32 = 4;
 const ICON_SIZE: f32 = 0.26;
@@ -104,7 +101,6 @@ fn quad(origin: Vec3, u: Vec3, v: Vec3, uv: [f32; 4], color: [f32; 4], kind: f32
 }
 
 /// Every beat while the numbers stand far enough apart, else every bar, every 4th bar, ...
-/// Drawn flat on the floor plane, left-aligned at `x`, with fixed world size.
 pub(super) fn beat_numbers(
     out: &mut Vec<HudQuad>,
     beats: &[BeatMark],
@@ -127,7 +123,6 @@ pub(super) fn beat_numbers(
         let (Some(p), Some(yaw)) = (anchor(mark.time), layout.yaw_at(mark.time)) else {
             continue;
         };
-        // the world-space gap to the next beat (the one before it at the window's end)
         let gap = [Some(i + 1), i.checked_sub(1)]
             .into_iter()
             .flatten()

@@ -1,6 +1,7 @@
 import { mount, unmount } from "svelte";
 import type { ShownCover } from "../app/page/editor-view.ts";
 import App from "./App.svelte";
+import { withRecording } from "./recording.ts";
 import { installScrub } from "./scrub.ts";
 import type { Opening } from "./source.ts";
 import { EditorState } from "./state/state.svelte.ts";
@@ -61,7 +62,8 @@ export function showEditor(host: EditorHost): EditorState {
   if (!state || !root) {
     state = new EditorState(host);
     root = setUp(state);
-    (window as unknown as { bsrEditor: EditorState }).bsrEditor = state;
+    (window as unknown as { bsrEditor: EditorState }).bsrEditor =
+      withRecording(state);
   }
   if (!app) {
     root.hidden = false;
@@ -91,6 +93,7 @@ export function hideEditor() {
 function setUp(s: EditorState): HTMLElement {
   const root = document.createElement("div");
   root.id = "editorRoot";
+  root.dataset.pickReturnsFocus = "";
   root.hidden = true;
   document.body.append(root);
   installScrub(root);

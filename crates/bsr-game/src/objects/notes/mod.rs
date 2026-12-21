@@ -242,16 +242,18 @@ fn pose(level: &Level, n: &NoteDef, song_time: f32, head: Vec3, up: Vec3) -> Pos
                 st((d(num2) - 0.125) * d(PI_F) * 2.0).sin(),
             )
         };
-        rotated = Some(if sp.rotate_towards_player && !level.view.options.no_note_look {
-            let mut h = head;
-            h.y = lerp(h.y, local.y, 0.8);
-            let h = sp.inverse_world_rotation * h;
-            let dir = normalized(local - h);
-            let b = look_rotation(dir, up);
-            nlerp(q, b, st(d(num2) * 2.0))
-        } else {
-            q
-        });
+        rotated = Some(
+            if sp.rotate_towards_player && !level.view.options.no_note_look {
+                let mut h = head;
+                h.y = lerp(h.y, local.y, 0.8);
+                let h = sp.inverse_world_rotation * h;
+                let dir = normalized(local - h);
+                let b = look_rotation(dir, up);
+                nlerp(q, b, st(d(num2) * 2.0))
+            } else {
+                q
+            },
+        );
     }
     let mut drawn = local;
     if num2 >= 0.75 {
@@ -328,13 +330,16 @@ pub(crate) fn evaluate_note(
     look: &mut LookState,
     out: &mut NoteState,
 ) -> bool {
+    uncut(level, index, song_time) && evaluate_uncut_note(level, index, song_time, look, out)
+}
+
+fn uncut(level: &Level, index: u32, song_time: f32) -> bool {
     let cut_at = level.notes[index as usize].cut_at;
-    let uncut = if level.view.options.no_note_look {
+    if level.view.options.no_note_look {
         song_time <= cut_at + 1e-4
     } else {
         song_time < cut_at
-    };
-    uncut && evaluate_uncut_note(level, index, song_time, look, out)
+    }
 }
 
 pub(crate) fn evaluate_uncut_note(

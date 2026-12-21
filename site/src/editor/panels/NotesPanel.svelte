@@ -18,7 +18,7 @@
 
 <h2>Placement</h2>
 <label
-  title="New notes point opposite to the previous note of their color; a direction key then changes the note just placed. Off: a direction key sets the next note's direction. Selected notes always take the key's direction"
+  title="New notes point opposite to their color's previous note; off: the direction keys pick it. Selected notes always take a direction key's direction"
 >
   <span class="switch">
     <input type="checkbox" bind:checked={s.autoDirection} /><span class="slider"
@@ -26,7 +26,7 @@
   </span> Follow the swing flow
 </label>
 
-<h2 title="Shift+←/→ moves the selection by one snap step">Selection</h2>
+<h2 title="Ctrl+arrow keys move the selection on the grid">Selection</h2>
 {#if s.selection.size === 0}
   <p class="ed-hint">Nothing selected.</p>
 {:else}

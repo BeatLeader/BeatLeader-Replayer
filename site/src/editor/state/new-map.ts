@@ -52,7 +52,7 @@ export async function createMap(
     await Promise.race([video.named, new Promise((r) => setTimeout(r, 3000))]);
     Object.assign(info, video.songNames());
     const cover = await video.cover().catch(() => null);
-    if (cover) created.setFile(info.coverImageFilename, cover);
+    if (cover) info.coverImageFilename = created.setCover(cover);
     if (request.cinema)
       created.setFile(
         "cinema-video.json",

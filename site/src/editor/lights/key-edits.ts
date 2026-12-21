@@ -278,14 +278,17 @@ export function selectionToKeys(s: EditorState) {
 export function deleteSelectedKeys(s: EditorState) {
   const refs = selectedRefs();
   if (!refs.length) return;
+  const partners = partnerKeys(s, refs);
   let removed = 0;
   s.edit(
     `Delete ${refs.length} key${refs.length === 1 ? "" : "s"}`,
-    (e) => (removed = e.deleteKeys(JSON.stringify(refs))),
+    (e) => (removed = e.deleteKeys(JSON.stringify([...refs, ...partners]))),
     LIGHT_KINDS,
   );
   trackUi.keys = new Set();
-  s.status = `Deleted ${removed} key${removed === 1 ? "" : "s"}.`;
+  s.status = partners.length
+    ? `Deleted ${refs.length} key${refs.length === 1 ? "" : "s"} and ${partners.length} on the other side.`
+    : `Deleted ${removed} key${removed === 1 ? "" : "s"}.`;
 }
 
 export function partnerKeys(s: EditorState, refs: KeyRef[]): KeyRef[] {

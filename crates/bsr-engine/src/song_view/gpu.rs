@@ -150,7 +150,7 @@ impl Gpu {
                 operation: wgpu::BlendOperation::Add,
             },
         };
-        const LINE_ATTRS: [wgpu::VertexAttribute; 5] = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32x4, 4 => Float32x4];
+        const LINE_ATTRS: [wgpu::VertexAttribute; 7] = wgpu::vertex_attr_array![0 => Float32x2, 1 => Float32x2, 2 => Float32x4, 3 => Float32, 4 => Float32, 5 => Float32, 6 => Float32];
         let make = |label: &str,
                     vs: &str,
                     fs: &str,

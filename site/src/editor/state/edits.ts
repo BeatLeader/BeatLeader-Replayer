@@ -7,10 +7,12 @@ import {
 } from "../lights/key-edits.ts";
 import { LIGHT_KINDS } from "../lights/keys.ts";
 import { trackUi } from "../lights/track-ui.svelte.ts";
-import { selKey, type Kind, type Obj } from "./model.ts";
+import { earliestShift, moveLabel, shifted } from "../timeline/drag.ts";
+import { selKey, type Kind, type Obj, type ObjFields } from "./model.ts";
+import { mirrored } from "./mirror.ts";
+import { nudged, NUDGED_KINDS, type NudgeRules } from "./nudge.ts";
 import type { EditorState } from "./state.svelte.ts";
 
-const MIRRORED_DIRECTION = [0, 1, 3, 2, 5, 4, 7, 6, 8, 9];
 const OPPOSITE_DIRECTION = [1, 0, 3, 2, 7, 6, 5, 4, 8];
 
 const kindsOf = (items: { kind: Kind }[]) => [
@@ -42,53 +44,58 @@ export function removeSelected(s: EditorState) {
   s.selection = new Set();
 }
 
-export function moveSelected(s: EditorState, deltaBeats: number) {
-  if (trackUi.keys.size) return moveSelectedKeys(s, deltaBeats);
-  const items = s.selected();
-  if (!items.length || !deltaBeats) return;
+export function moveSelected(s: EditorState, db: number) {
+  if (trackUi.keys.size) {
+    moveSelectedKeys(s, db);
+    return;
+  }
+  const moving = s
+    .selected()
+    .map(({ kind, obj }) => ({ kind, obj, head: true, tail: true }));
+  const by = Math.max(db, earliestShift(moving));
+  if (!moving.length || !by) return;
+  const label = moveLabel({ selected: moving.length, db: by });
   s.edit(
-    "Move",
+    label,
     (e) =>
-      items.forEach(({ kind, obj }) => {
-        const { id, ...rest } = obj;
-        rest.b = Math.max(0, obj.b + deltaBeats);
-        if ("tb" in rest) rest.tb = obj.tb + deltaBeats;
-        e.set(kind, id, JSON.stringify(rest));
+      moving.forEach((m) => {
+        const { id, ...o } = shifted(m, by);
+        e.set(m.kind, id, JSON.stringify(o));
       }),
-    kindsOf(items),
+    kindsOf(moving),
   );
+  s.status = `${label}.`;
 }
 
+export const maxWallY = (s: EditorState) => (s.format === "v4" ? 4 : 2);
+
+const isV2 = (s: EditorState) =>
+  s.diffs.find((d) => d.current)?.version === "V2";
+
+export const nudgeRules = (s: EditorState): NudgeRules => ({
+  v2: isV2(s),
+  maxWallY: maxWallY(s),
+});
+
 export function nudgeSelected(s: EditorState, dx: number, dy: number) {
-  const items = s.selected();
-  if (!items.length || (!dx && !dy)) return;
-  const maxWallY = s.format === "v4" ? 4 : 2;
+  const rules = nudgeRules(s);
+  const moved = s
+    .selected()
+    .filter(({ kind }) => NUDGED_KINDS.includes(kind))
+    .map(({ kind, obj }) => ({
+      kind,
+      obj,
+      to: nudged(kind, obj, dx, dy, rules),
+    }))
+    .filter(({ obj, to }) => JSON.stringify(obj) !== JSON.stringify(to));
+  if (!moved.length) return;
   s.edit(
     "Move",
     (e) =>
-      items.forEach(({ kind, obj }) => {
-        const { id, ...o } = obj;
-        if (kind === "wall") {
-          o.x = Math.max(-8, Math.min(11, Math.round(o.x) + dx));
-          if (dy !== 0) {
-            const h = Math.max(1, Math.min(5, Math.round(o.h ?? 1)));
-            o.y = Math.max(
-              0,
-              Math.min(maxWallY, 5 - h, Math.round(o.y ?? 0) + dy),
-            );
-          }
-        } else if (kind === "note" || kind === "bomb") {
-          o.x = Math.max(0, Math.min(3, Math.round(o.x) + dx));
-          o.y = Math.max(0, Math.min(2, Math.round(o.y) + dy));
-        } else if (kind === "arc" || kind === "chain") {
-          o.x = Math.max(0, Math.min(3, Math.round(o.x) + dx));
-          o.y = Math.max(0, Math.min(2, Math.round(o.y) + dy));
-          if ("tx" in o) o.tx = Math.max(0, Math.min(3, Math.round(o.tx) + dx));
-          if ("ty" in o) o.ty = Math.max(0, Math.min(2, Math.round(o.ty) + dy));
-        }
-        e.set(kind, id, JSON.stringify(o));
-      }),
-    kindsOf(items),
+      moved.forEach(({ kind, to: { id, ...o } }) =>
+        e.set(kind, id, JSON.stringify(o)),
+      ),
+    kindsOf(moved),
   );
   s.flushPreview();
 }
@@ -178,24 +185,12 @@ export function pasteIntoLane(s: EditorState, at: number) {
 export function mirrorSelected(s: EditorState) {
   const items = s.selected();
   if (!items.length) return;
+  const v2 = isV2(s);
   s.edit(
     "Mirror",
     (e) =>
       items.forEach(({ kind, obj }) => {
-        const { id, ...o } = obj;
-        if (kind === "note" || kind === "arc" || kind === "chain") {
-          o.x = 3 - o.x;
-          if (o.c === 0 || o.c === 1) o.c = 1 - o.c;
-          o.d = MIRRORED_DIRECTION[o.d] ?? o.d;
-          if ("a" in o) o.a = -o.a;
-        }
-        if (kind === "arc" || kind === "chain") {
-          o.tx = 3 - o.tx;
-          if ("tc" in o) o.tc = MIRRORED_DIRECTION[o.tc] ?? o.tc;
-          if (kind === "arc") o.m = o.m === 1 ? 2 : o.m === 2 ? 1 : o.m;
-        }
-        if (kind === "bomb") o.x = 3 - o.x;
-        if (kind === "wall") o.x = 4 - o.x - o.w;
+        const { id, ...o } = mirrored(kind, obj, v2);
         e.set(kind, id, JSON.stringify(o));
       }),
     kindsOf(items),
@@ -205,7 +200,6 @@ export function mirrorSelected(s: EditorState) {
 export function setDirection(s: EditorState, d: number, angleOffset = 0) {
   s.direction = d;
   s.angleOffset = angleOffset;
-  if (s.placedKey && !s.autoDirection) return;
   const notes = s
     .selected()
     .filter((x) => x.kind === "note" || x.kind === "chain" || x.kind === "arc");
@@ -223,83 +217,37 @@ export function setDirection(s: EditorState, d: number, angleOffset = 0) {
   );
 }
 
-function existingNotesAt(
-  s: EditorState,
-  b: number,
-  x: number,
-  y: number,
-): { kind: "note" | "bomb"; id: number }[] {
-  const same = (o: Obj) => Math.abs(o.b - b) < 1e-3 && o.x === x && o.y === y;
-  const out: { kind: "note" | "bomb"; id: number }[] = [];
-  for (const o of s.lists.note) if (same(o)) out.push({ kind: "note", id: o.id });
-  for (const o of s.lists.bomb) if (same(o)) out.push({ kind: "bomb", id: o.id });
-  return out;
+export const afterBeatZero = (b: number) => b > 1e-4;
+
+export function placeable(s: EditorState, b: number): boolean {
+  if (afterBeatZero(b)) return true;
+  s.status = "Cannot place objects at beat 0.";
+  return false;
 }
 
-export function placeNote(
+export function placeOnCell(
   s: EditorState,
-  b: number,
-  x: number,
-  y: number,
-  c: number,
+  kind: "note" | "bomb",
+  fields: ObjFields & Pick<Obj, "b" | "x" | "y">,
 ) {
-  if (b <= 1e-4) {
-    s.status = "Cannot place notes at beat 0.";
-    return;
-  }
-  const existing = existingNotesAt(s, b, x, y);
-  const suggested = s.autoDirection ? suggestedDirection(s, c, b) : null;
-  const d = suggested ?? s.direction;
-  const a = d === 8 ? s.angleOffset : 0;
-  let id: number | null = null;
-  const kinds = new Set<Kind>(["note"]);
-  existing.forEach((e) => kinds.add(e.kind));
-  s.edit(
-    existing.length
-      ? c === 0
-        ? "Replace with red note"
-        : "Replace with blue note"
-      : c === 0
-        ? "Add red note"
-        : "Add blue note",
-    (e) => {
-      existing.forEach((o) => e.remove(o.kind, o.id));
-      id = e.add("note", JSON.stringify({ b, x, y, c, d, a }));
-    },
-    [...kinds],
+  const { b, x, y } = fields;
+  if (!placeable(s, b)) return;
+  const there = (["note", "bomb"] as const).flatMap((k) =>
+    s.lists[k]
+      .filter((o) => Math.abs(o.b - b) < 1e-3 && o.x === x && o.y === y)
+      .map((o) => ({ kind: k, id: o.id })),
   );
-}
-
-export function placeAt(s: EditorState, b: number, x: number, y: number) {
-  if (b <= 1e-4) {
-    s.status = "Cannot place objects at beat 0.";
-    return;
-  }
-  const tool = s.tool;
-  if (tool === "red" || tool === "blue")
-    placeNote(s, b, x, y, tool === "red" ? 0 : 1);
-  else if (tool === "bomb") {
-    const existing = existingNotesAt(s, b, x, y);
-    let id: number | null = null;
-    const kinds = new Set<Kind>(["bomb"]);
-    existing.forEach((e) => kinds.add(e.kind));
-    s.edit(
-      existing.length ? "Replace with bomb" : "Add bomb",
-      (e) => {
-        existing.forEach((o) => e.remove(o.kind, o.id));
-        id = e.add("bomb", JSON.stringify({ b, x, y }));
-      },
-      [...kinds],
-    );
-  } else if (tool === "wall") {
-    const [wy, h] =
-      s.wallShape === "full"
-        ? [0, 5]
-        : s.wallShape === "crouch"
-          ? [2, 3]
-          : [s.wallY, s.wallH];
-    s.add("wall", { b, x, y: wy, d: 1, w: 1, h }, "Add wall");
-  } else s.status = "Pick a note, bomb or wall tool to place objects.";
+  const what =
+    kind === "bomb" ? "bomb" : fields.c === 0 ? "red note" : "blue note";
+  s.edit(
+    there.length ? `Replace with ${what}` : `Add ${what}`,
+    (e) => {
+      there.forEach((o) => e.remove(o.kind, o.id));
+      e.add(kind, JSON.stringify(fields));
+    },
+    kindsOf([{ kind }, ...there]),
+  );
+  s.flushPreview();
 }
 
 export function suggestedDirection(

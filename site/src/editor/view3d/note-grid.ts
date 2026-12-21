@@ -34,6 +34,9 @@ export const LAYER_Y = [0.85, 1.4, 1.9];
 export const LINE = 0.6;
 export const LAYER = 0.53;
 export const lineX = (x: number) => (x - 1.5) * LINE;
+export const WALL_FLOOR = 0.1;
+export const WALL_ROWS = 5;
+export const wallRowY = (row: number) => WALL_FLOOR + (row + 0.5) * LINE;
 const PICK_PX = 7;
 
 export interface GridFrame {
@@ -173,15 +176,6 @@ export function pickRow(
   });
   return best;
 }
-
-type WallTool = Pick<EditorState, "wallShape" | "wallY" | "wallH">;
-
-export const wallSpan = (s: WallTool): [number, number] =>
-  s.wallShape === "full"
-    ? [0, 5]
-    : s.wallShape === "crouch"
-      ? [2, 3]
-      : [s.wallY, s.wallH];
 
 export function placedDirection(
   s: EditorState,

@@ -50,3 +50,42 @@ fn discard_takes_the_open_step_back_unrecorded() {
     assert!(!h.commit());
     assert!(h.discard(&mut d).is_empty());
 }
+
+#[test]
+fn undoing_back_returns_to_the_same_state() {
+    let mut d = Difficulty::new(MapVersion::V3);
+    let mut h = History::default();
+    assert_eq!(h.state(), 0);
+    let id = h
+        .begin(&mut d, "add")
+        .add(Kind::Bpm, r#"{"b":0,"m":120}"#)
+        .unwrap();
+    h.commit();
+    let added = h.state();
+    h.begin(&mut d, "edit")
+        .set(Kind::Bpm, id, r#"{"b":0,"m":130}"#)
+        .unwrap();
+    h.commit();
+    let edited = h.state();
+    assert_ne!(edited, added);
+    h.undo(&mut d);
+    assert_eq!(h.state(), added);
+    h.undo(&mut d);
+    assert_eq!(h.state(), 0);
+    h.redo(&mut d);
+    h.redo(&mut d);
+    assert_eq!(h.state(), edited);
+
+    h.undo(&mut d);
+    h.begin(&mut d, "other")
+        .set(Kind::Bpm, id, r#"{"b":0,"m":130}"#)
+        .unwrap();
+    h.commit();
+    assert_ne!(h.state(), edited);
+    h.begin(&mut d, "drag")
+        .set(Kind::Bpm, id, r#"{"b":0,"m":140}"#)
+        .unwrap();
+    let before = h.state();
+    h.discard(&mut d);
+    assert_eq!(h.state(), before);
+}

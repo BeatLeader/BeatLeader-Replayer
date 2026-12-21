@@ -213,6 +213,39 @@ export class Gizmo {
     return null;
   }
 
+  spots(p: Projector, pose: Pose, h: Handle): [number, number][] {
+    const o = p.project(pose.position);
+    if (o[2] <= 0.01 || (h.type !== "ring" && h.type !== "axis")) return [];
+    const len = this.#length(p, pose);
+    const axis = this.axes(pose)[h.axis];
+    let points: [number, number, number][] = [];
+    if (h.type === "ring")
+      points = this.#ring(p, pose, axis, len)
+        .filter((q) => q[2] > 0)
+        .sort((a, b) => a[2] - b[2]);
+    else {
+      const e = p.project(add(pose.position, scale(axis, len)));
+      if (e[2] > 0)
+        points = [0.75, 0.6, 0.9, 0.45].map((t) => [
+          o[0] + (e[0] - o[0]) * t,
+          o[1] + (e[1] - o[1]) * t,
+          0,
+        ]);
+    }
+    const near = [
+      [0, 0],
+      [3, 0],
+      [-3, 0],
+      [0, 3],
+      [0, -3],
+    ];
+    return points
+      .filter(([x, y]) =>
+        near.every(([dx, dy]) => same(this.hit(p, x + dx, y + dy, pose), h)),
+      )
+      .map(([x, y]) => [x, y]);
+  }
+
   begin(
     p: Projector,
     x: number,

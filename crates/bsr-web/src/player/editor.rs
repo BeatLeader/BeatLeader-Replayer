@@ -5,7 +5,6 @@ use super::Player;
 /// The map editor's 3D view.
 #[wasm_bindgen]
 impl Player {
-    /// Updates whether the editor is actively playing (gates the note-pass grid pulse).
     pub fn set_editor_playing(&mut self, playing: bool) {
         self.core.set_editor_playing(playing)
     }
@@ -62,22 +61,18 @@ impl Player {
         self.core.set_editor_track(layout)
     }
 
-    /// [kind (0 red, 1 blue, 2 bomb), x, y, direction, angle_offset]; empty hides the ghost.
     pub fn set_editor_ghost(&mut self, ghost: &[f32]) {
         self.core.set_editor_ghost(ghost)
     }
 
-    /// Show or hide the depth-tested 3D placement grid at the cut plane (0 = off, 1 = notes, 2 = walls).
     pub fn set_editor_grid(&mut self, mode: u8, min_col: i32, max_col: i32) {
         self.core.set_editor_grid(mode, min_col, max_col)
     }
 
-    /// Render walls as wireframe outlines with a transparent wall-color fill.
     pub fn set_editor_wireframe_walls(&mut self, on: bool) {
         self.core.set_editor_wireframe_walls(on)
     }
 
-    /// Render notes that have passed the cursor beat transparently.
     pub fn set_editor_transparent_passed_notes(&mut self, on: bool) {
         self.core.set_editor_transparent_passed_notes(on)
     }

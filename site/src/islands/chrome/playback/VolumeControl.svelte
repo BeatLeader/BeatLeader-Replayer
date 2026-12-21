@@ -6,11 +6,13 @@
 
   interface Props {
     ui: ChromeView;
+    keys?: boolean;
   }
 
-  let { ui }: Props = $props();
+  let { ui, keys = true }: Props = $props();
 
   const volume = $derived(ui.volume);
+  const keyHint = $derived(keys ? " (↑ / ↓, M mutes)" : "");
 
   // the wheel moves a popover slider (unless a map's request holds it); on the volume button, the master
   function wheel(key: VolumeKey) {
@@ -50,7 +52,7 @@
   <button
     id="controlsVolume"
     class="barButton"
-    title="Volume (↑ / ↓, M mutes)"
+    title={`Volume${keyHint}`}
     onclick={(event) => {
       event.stopPropagation();
       ui.togglePopover("volumeControl");
@@ -89,7 +91,7 @@
     </div>
     <div
       class={["row range", volume.marks.volume?.lock && "mapHeld"]}
-      title="Everything you hear: music and hit sounds (↑ / ↓, M mutes)"
+      title={`Everything you hear: music and hit sounds${keyHint}`}
     >
       <span class="rowLabel">Master{@render tag("volume")}</span><input
         id="volumeSlider"

@@ -1,22 +1,17 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import type { Kind, Obj } from "../state/model.ts";
-import { attach, moveLabel, moveLimits, shifted, type Moving } from "./drag.ts";
-import { cellAt, hitAt, keyHitAt } from "./hit-test.ts";
-import { cellY, visible, type Grid, type Hit, type KeyHit } from "./layout.ts";
-
-const GRID: Grid = { header: 114, row: 18, lane: 57 };
+import {
+  attach,
+  earliestShift,
+  moveLabel,
+  shifted,
+  type Moving,
+} from "./drag.ts";
+import { hitAt, keyHitAt } from "./hit-test.ts";
+import { visible, type Hit, type KeyHit } from "./layout.ts";
 
 const obj = (fields: Partial<Obj>): Obj => ({ id: 0, b: 0, ...fields }) as Obj;
-
-test("a Notes cell's row and back", () => {
-  for (let x = 0; x < 4; x++)
-    for (let y = 0; y < 3; y++)
-      assert.deepEqual(cellAt(GRID, cellY(GRID, x, y) + GRID.row / 2), [x, y]);
-  assert.equal(cellAt(GRID, GRID.header - 1), null);
-  assert.equal(cellAt(GRID, GRID.header + 4 * GRID.lane), null);
-  assert.equal(cellY(GRID, 5, -1), cellY(GRID, 3, 0));
-});
 
 test("the objects in view, sorted by beat", () => {
   const list = [0, 1, 2, 3, 4, 5].map((b) => obj({ id: b, b }));
@@ -47,7 +42,7 @@ test("hits: the last drawn on top; keys: the nearest mark", () => {
   assert.equal(keyHitAt(marks, 30, 5), null);
 });
 
-test("a move drag: what goes along and how far it may go", () => {
+test("a move drag: what goes along and how early it may go", () => {
   const note = obj({ id: 1, b: 1, x: 0, y: 2 });
   const moving = new Map<string, Moving>([
     ["note:1", { kind: "note", obj: note, head: true, tail: true }],
@@ -67,54 +62,22 @@ test("a move drag: what goes along and how far it may go", () => {
   assert.deepEqual(ends("arc:5"), [true, false]);
   assert.deepEqual(ends("arc:6"), [false, true]);
   assert.deepEqual(ends("chain:7"), [true, true]);
-  assert.deepEqual(moveLimits(moving, true), {
-    dbMin: -1,
-    dc0: -0,
-    dc1: 2,
-    dl0: -1,
-    dl1: 0,
-  });
-  const wall = obj({ id: 2, b: 4, x: 1, y: 0, w: 2 });
-  const walls = new Map<string, Moving>([
-    ["wall:2", { kind: "wall", obj: wall, head: true, tail: true }],
-  ]);
-  assert.deepEqual(moveLimits(walls, true), {
-    dbMin: -4,
-    dc0: -1,
-    dc1: 1,
-    dl0: -0,
-    dl1: 2,
-  });
+  assert.equal(earliestShift(moving.values()), -1);
   assert.deepEqual(
-    shifted(moving.get("arc:5")!, 0.5, 1, -1),
-    obj({ id: 5, b: 1.5, x: 1, y: 1, tb: 3, tx: 1, ty: 0 }),
+    shifted(moving.get("arc:5")!, 0.5),
+    obj({ id: 5, b: 1.5, x: 0, y: 2, tb: 3, tx: 1, ty: 0 }),
+  );
+  assert.deepEqual(
+    shifted(moving.get("chain:7")!, -0.5),
+    obj({ id: 7, b: 0.5, x: 0, y: 2, tb: 1.5, tx: 1, ty: 1 }),
   );
 });
 
 test("a move drag's label", () => {
-  const drag = (db: number, dc: number, dl: number, selected: number) =>
-    moveLabel({
-      type: "move",
-      x0: 0,
-      y0: 0,
-      cell0: null,
-      moving: new Map(),
-      selected,
-      db,
-      dc,
-      dl,
-      dbMin: 0,
-      dc0: 0,
-      dc1: 0,
-      dl0: 0,
-      dl1: 0,
-      started: true,
-      click: null,
-    });
+  assert.equal(moveLabel({ db: 1, selected: 3 }), "Move 3 objects: +1 beat");
   assert.equal(
-    drag(1, -2, 1, 3),
-    "Move 3 objects: +1 beat, 2 columns left, 1 row up",
+    moveLabel({ db: -0.25, selected: 1 }),
+    "Move 1 object: -0.25 beats",
   );
-  assert.equal(drag(-0.25, 0, 0, 1), "Move 1 object: -0.25 beats");
-  assert.equal(drag(0, 0, 0, 2), "Move 2 objects: no change");
+  assert.equal(moveLabel({ db: 0, selected: 2 }), "Move 2 objects: no change");
 });

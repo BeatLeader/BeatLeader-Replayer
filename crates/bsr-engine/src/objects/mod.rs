@@ -3,6 +3,7 @@
 //! vertex-path points. Draws follow the game's render queues ([`Kind`]).
 
 mod arcs;
+mod editor;
 mod effects;
 mod encode;
 mod ext_input;
@@ -16,6 +17,8 @@ mod tests;
 mod update;
 mod walls;
 
+use editor::EditorPipelines;
+pub use editor::{EditorGhost, EditorObjects};
 use ext_input::{
     cutout_offset, debris_color, debris_world, ext_debris_rows, ext_hidden_parts, ext_hides_debris,
     ext_note, note_cutouts,
@@ -93,6 +96,12 @@ const OUTLINE_GROUP: usize = 6;
 const FLAG_CUBE: u32 = 1;
 const FLAG_DECALS: u32 = 2;
 const FLAG_LINK: u32 = 4;
+const WALL_FRAMED: u32 = 1;
+const WALL_SELECTED: u32 = 2;
+
+fn flags_of(v: f32) -> u32 {
+    (v + 0.5) as u32
+}
 
 /// BombNoteHD _SimpleColor (a Color property: the shader reads it linear).
 const BOMB_SIMPLE_COLOR: f32 = 0.250_980_4;
@@ -236,14 +245,10 @@ pub struct ObjectRenderer {
     soft_pipelines: HashMap<Kind, wgpu::RenderPipeline>,
     /// Per kind it changes, its pipeline (None: not drawn).
     classic: Option<HashMap<Kind, Option<wgpu::RenderPipeline>>>,
-    wireframe_wall: Option<wgpu::RenderPipeline>,
-    ghost_wall_pipeline: Option<wgpu::RenderPipeline>,
-    ghost_wall_range: Range<u32>,
-    ghost_note_pipelines: Option<[wgpu::RenderPipeline; 3]>,
-    /// (instance index, is_bomb, is_dot)
-    ghost_note: Option<(u32, bool, bool)>,
-    /// Editor option: render notes that have passed the cursor beat transparently.
-    pub transparent_passed_notes: bool,
+    pub editor: EditorObjects,
+    editor_pipelines: Option<EditorPipelines>,
+    ghost_draws: Vec<DrawCmd>,
+    ghost_wall: Option<u32>,
     passed_scratch: [Vec<Instance>; OUTLINE_GROUP],
     passed_draws: Vec<DrawCmd>,
     pipeline_source: PipelineSource,

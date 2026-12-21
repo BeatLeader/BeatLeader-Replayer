@@ -10,7 +10,7 @@ import { crashed, fail, hideError, playerDead } from "./errors.ts";
 import { videoCover } from "./environment.ts";
 import { mapViewLoad, stopLocalWatch } from "./map-view.ts";
 import { noFrames } from "./no-frames.ts";
-import { updateHiddenPill } from "./preview.ts";
+import { syncPassThrough, updateHiddenPill } from "./preview.ts";
 import { leaveLive } from "./live-view.ts";
 import {
   bsr,
@@ -400,15 +400,7 @@ function commitSwap(load: Load): boolean {
   if (previous) previous.loader.abort();
   load.startTime = load.live && load.live.startAt ? load.live.startAt() : time;
   installStaged(load);
-  const preview = load.loader.preview;
-  if (
-    preview &&
-    !preview.zen &&
-    preview.passThrough !== page.previewPassThrough
-  ) {
-    preview.passThrough = page.previewPassThrough;
-    player.set_preview_pass_through(page.previewPassThrough);
-  }
+  syncPassThrough(load);
   if (previous && previous.started && held === null) load.started = true;
   else if (!(previous && previous.started)) load.songStarts = true;
   if (load.live && load.started) {

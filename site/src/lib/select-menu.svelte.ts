@@ -306,13 +306,16 @@ export class SelectMenu {
     }
   }
 
-  choose(index: number) {
+  // `pointer`: a click or tap. Inside [data-pick-returns-focus] the select then gives the focus up, so the page's
+  // shortcuts work at once (its type-ahead would take their keys); a key pick keeps it.
+  choose(index: number, pointer = false) {
     const row = this.options[index];
     const select = this.select;
     if (!row || row.option.disabled || !select) return;
     const refocus = this.#refocus;
     this.close();
-    if (refocus) select.focus({ preventScroll: true });
+    if (pointer && select.closest("[data-pick-returns-focus]")) select.blur();
+    else if (refocus) select.focus({ preventScroll: true });
     pickOption(select, row.option.value);
   }
 

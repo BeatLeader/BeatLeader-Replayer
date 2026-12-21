@@ -26,7 +26,12 @@
   bind:this={info.chips.songChip}
   {@attach chipEvents(ui, "songChip")}
 >
-  <img id="songImage" class="chipImage" alt="" src={song.cover} />
+  {#if song.cover}<img
+      id="songImage"
+      class="chipImage"
+      alt=""
+      src={song.cover}
+    />{:else}<span class="chipImage"></span>{/if}
   <span class="chipText">
     <span class="chipTitle">
       <span id="songName">{song.name ?? ""}</span><span

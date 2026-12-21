@@ -28,7 +28,7 @@ export interface LightRows {
 
 export function drawLights(f: Frame, v: LightRows) {
   const { ctx, s, C, from, to, w } = f;
-  const HEADER = f.grid.header;
+  const HEADER = f.header;
   const BODY = v.body;
   const selectedLane = s.lightLane ? laneKey(s.lightLane) : "";
   v.rows.forEach(({ lane, y }, row) => {

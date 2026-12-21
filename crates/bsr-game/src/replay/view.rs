@@ -166,7 +166,7 @@ impl View {
     }
 
     pub fn obstacle_highlight(&self, obstacle: u32, base: Vec4) -> Option<Vec4> {
-        if self.marked(|m| &m.obstacle, obstacle) {
+        if self.obstacle_marked(obstacle) {
             return Some(selected_blue(base));
         }
         let h = self.highlights.as_deref()?;
