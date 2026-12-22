@@ -3,10 +3,14 @@
 import * as boot from "../boot-pkg.ts";
 import { SERVER_PROXY } from "./runtime.ts";
 
-const LOCAL =
-  SERVER_PROXY || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+// the dev server proxies every host; a self-hosted server only those that send no CORS headers
+const DEV_PROXY = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
+const LOCAL = SERVER_PROXY || DEV_PROXY;
 const PROXIED_HOSTS =
   /(^|\.)(beatleader\.(com|xyz|net|pro)|beatsaver\.com|totalbs\.dev)$/;
+// CDNs and APIs that answer any origin: fetched straight away they come from the CDN's cache, not through the server
+const CORS_HOSTS =
+  /^(cdn\.[a-z]+\.beatleader\.(com|xyz|net)|(api\.|cdn\.|r2cdn\.)?beatsaver\.com|ytproxy\.beatleader\.pro)$/;
 
 export function getApiUrl(): string {
   return boot.api_url(location.host);
@@ -21,7 +25,7 @@ export function normalizeLink(file: string): string {
 }
 
 export function dataUrl(name: string): string {
-  return LOCAL ? "data/" + name : boot.data_url(name);
+  return DEV_PROXY ? "data/" + name : boot.data_url(name);
 }
 
 export function net(url: string): string {
@@ -35,7 +39,8 @@ export function net(url: string): string {
   if (
     u.origin === location.origin ||
     u.protocol !== "https:" ||
-    !PROXIED_HOSTS.test(u.hostname)
+    !PROXIED_HOSTS.test(u.hostname) ||
+    (!DEV_PROXY && CORS_HOSTS.test(u.hostname))
   )
     return url;
   return `/proxy/${u.hostname}${u.pathname}${u.search}`;
