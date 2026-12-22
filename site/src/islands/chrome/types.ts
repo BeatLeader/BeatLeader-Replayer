@@ -5,6 +5,15 @@ export interface ChromePlayer {
   time_to_beat(t: number): number;
   beat_to_time(beat: number): number;
   object_span(): Float32Array;
+  set_timeline_preview?(
+    time: number,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    beat_length: number,
+  ): void;
+  clear_timeline_preview?(): void;
 }
 
 export interface UiActions {

@@ -963,6 +963,36 @@ html.overlay .overlayOnly {
 #timelineHover .dim {
   color: var(--dim);
 }
+#timelineHover.timelineHoverHasPreview {
+  padding: 0;
+  background: transparent;
+  border: none;
+  display: none;
+  flex-direction: column;
+  align-items: center;
+  gap: 4px;
+  transform: translate(-50%, 0);
+}
+#timelineHover.timelineHoverHasPreview.timelineHoverActive {
+  display: flex;
+}
+#timelineHover .timelineHoverPreview {
+  border-radius: 8px;
+  overflow: hidden;
+  border: 1px solid var(--glass-border);
+  background: transparent;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+}
+#timelineHover .timelineHoverText {
+  margin: 0;
+  text-align: center;
+}
+#timelineHover.timelineHoverHasPreview .timelineHoverText {
+  padding: 5px 9px;
+  border-radius: 9px;
+  background: var(--glass-strong);
+  border: 1px solid var(--glass-border);
+}
 
 .popoverHost {
   position: relative;

@@ -243,7 +243,6 @@ export class View3D {
       this.api.dotAngleTick(this.dotAngleTick);
       this.#sent = -1;
       this.#start();
-      s.status = "3D edit on: Tab goes to the quick preview.";
     } else {
       this.tool.cancel();
       this.#unlockPointer();

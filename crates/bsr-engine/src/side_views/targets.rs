@@ -162,6 +162,69 @@ impl SideViews {
         });
     }
 
+    fn alloc_targets(
+        device: &wgpu::Device,
+        layout: &wgpu::BindGroupLayout,
+        size: [u32; 2],
+        samples: u32,
+        color_format: wgpu::TextureFormat,
+        depth_format: wgpu::TextureFormat,
+    ) -> ViewTargets {
+        let tex = |label: &str, format: wgpu::TextureFormat, n: u32, sampled: bool| {
+            device.create_texture(&wgpu::TextureDescriptor {
+                label: Some(label),
+                size: wgpu::Extent3d {
+                    width: size[0].max(1),
+                    height: size[1].max(1),
+                    depth_or_array_layers: 1,
+                },
+                mip_level_count: 1,
+                sample_count: n,
+                dimension: wgpu::TextureDimension::D2,
+                format,
+                usage: if sampled {
+                    wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING
+                } else {
+                    wgpu::TextureUsages::RENDER_ATTACHMENT
+                },
+                view_formats: &[],
+            })
+        };
+        let color_msaa = (samples > 1).then(|| {
+            tex("side view msaa", color_format, samples, false).create_view(&Default::default())
+        });
+        let color = tex("side view", color_format, 1, true).create_view(&Default::default());
+        let depth_tex = tex("side view depth", depth_format, samples, true);
+        let depth = depth_tex.create_view(&Default::default());
+        let depth_only = depth_tex.create_view(&wgpu::TextureViewDescriptor {
+            aspect: wgpu::TextureAspect::DepthOnly,
+            ..Default::default()
+        });
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("side view composite"),
+            layout,
+            entries: &[
+                wgpu::BindGroupEntry {
+                    binding: 0,
+                    resource: wgpu::BindingResource::TextureView(&color),
+                },
+                wgpu::BindGroupEntry {
+                    binding: 1,
+                    resource: wgpu::BindingResource::TextureView(&depth_only),
+                },
+            ],
+        });
+        ViewTargets {
+            size,
+            samples,
+            color_msaa,
+            color,
+            depth,
+            _depth_only: depth_only,
+            group,
+        }
+    }
+
     pub fn targets(
         &mut self,
         device: &wgpu::Device,
@@ -181,63 +244,50 @@ impl SideViews {
             .as_ref()
             .is_some_and(|t| t.size == size && t.samples == samples);
         if !ok {
-            let tex = |label: &str, format: wgpu::TextureFormat, n: u32, sampled: bool| {
-                device.create_texture(&wgpu::TextureDescriptor {
-                    label: Some(label),
-                    size: wgpu::Extent3d {
-                        width: size[0].max(1),
-                        height: size[1].max(1),
-                        depth_or_array_layers: 1,
-                    },
-                    mip_level_count: 1,
-                    sample_count: n,
-                    dimension: wgpu::TextureDimension::D2,
-                    format,
-                    usage: if sampled {
-                        wgpu::TextureUsages::RENDER_ATTACHMENT
-                            | wgpu::TextureUsages::TEXTURE_BINDING
-                    } else {
-                        wgpu::TextureUsages::RENDER_ATTACHMENT
-                    },
-                    view_formats: &[],
-                })
-            };
-            let color_msaa = (samples > 1).then(|| {
-                tex("side view msaa", color_format, samples, false).create_view(&Default::default())
-            });
-            let color = tex("side view", color_format, 1, true).create_view(&Default::default());
-            let depth_tex = tex("side view depth", depth_format, samples, true);
-            let depth = depth_tex.create_view(&Default::default());
-            let depth_only = depth_tex.create_view(&wgpu::TextureViewDescriptor {
-                aspect: wgpu::TextureAspect::DepthOnly,
-                ..Default::default()
-            });
-            let c = self.composite.as_ref().unwrap();
-            let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
-                label: Some("side view composite"),
-                layout: &c.layout,
-                entries: &[
-                    wgpu::BindGroupEntry {
-                        binding: 0,
-                        resource: wgpu::BindingResource::TextureView(&color),
-                    },
-                    wgpu::BindGroupEntry {
-                        binding: 1,
-                        resource: wgpu::BindingResource::TextureView(&depth_only),
-                    },
-                ],
-            });
-            self.targets[index] = Some(ViewTargets {
+            let layout = &self.composite.as_ref().unwrap().layout;
+            self.targets[index] = Some(Self::alloc_targets(
+                device,
+                layout,
                 size,
                 samples,
-                color_msaa,
-                color,
-                depth,
-                _depth_only: depth_only,
-                group,
-            });
+                color_format,
+                depth_format,
+            ));
         }
         let t = self.targets[index].as_ref().unwrap();
+        (t.color_msaa.as_ref(), &t.color, &t.depth)
+    }
+
+    pub fn preview_targets(
+        &mut self,
+        device: &wgpu::Device,
+        size: [u32; 2],
+        samples: u32,
+        color_format: wgpu::TextureFormat,
+        depth_format: wgpu::TextureFormat,
+        output_format: wgpu::TextureFormat,
+    ) -> (
+        Option<&wgpu::TextureView>,
+        &wgpu::TextureView,
+        &wgpu::TextureView,
+    ) {
+        self.ensure_composite(device, samples, output_format);
+        let ok = self
+            .preview_target
+            .as_ref()
+            .is_some_and(|t| t.size == size && t.samples == samples);
+        if !ok {
+            let layout = &self.composite.as_ref().unwrap().layout;
+            self.preview_target = Some(Self::alloc_targets(
+                device,
+                layout,
+                size,
+                samples,
+                color_format,
+                depth_format,
+            ));
+        }
+        let t = self.preview_target.as_ref().unwrap();
         (t.color_msaa.as_ref(), &t.color, &t.depth)
     }
 }

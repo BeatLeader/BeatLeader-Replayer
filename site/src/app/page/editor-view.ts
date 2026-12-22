@@ -198,6 +198,15 @@ export interface EditorView {
   songViewState(): Record<string, unknown>;
   orthoBackScale(scale: number): void;
   orthoBackShown(): boolean;
+  setTimelinePreview(
+    time: number,
+    x: number,
+    y: number,
+    width: number,
+    height: number,
+    beatLength?: number,
+  ): void;
+  clearTimelinePreview(): void;
   chromeUi(): ChromeView | null;
 }
 
@@ -592,6 +601,12 @@ export function editorView(): EditorView {
       page.player.set_side_view_scale(0, scale);
     },
     orthoBackShown: () => !!settings.get("orthographicBackEnabled"),
+    setTimelinePreview(time, x, y, width, height, beatLength = 0) {
+      page.player.set_timeline_preview(time, x, y, width, height, beatLength);
+    },
+    clearTimelinePreview() {
+      page.player.clear_timeline_preview();
+    },
     chromeUi: () => page.ui ?? null,
   };
 }

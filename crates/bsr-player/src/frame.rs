@@ -386,6 +386,7 @@ impl Player {
             height,
             time as f32,
         );
+        self.render_timeline_preview(target, width, height);
     }
 
     pub fn finish_frame(&mut self) {

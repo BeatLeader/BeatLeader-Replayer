@@ -116,6 +116,8 @@ pub struct Player {
     env_epoch: u64,
     editor: editor::EditorView,
     song_view: song_view::SongView,
+    timeline_preview: Option<timeline::TimelinePreview>,
+    preview_frame: bsr_game::FrameState,
 }
 
 fn to_err(e: impl std::fmt::Display) -> Error {
@@ -196,6 +198,8 @@ impl Player {
             env_epoch: 0,
             editor: editor::EditorView::default(),
             song_view: song_view::SongView::default(),
+            timeline_preview: None,
+            preview_frame: bsr_game::FrameState::default(),
         }
     }
 

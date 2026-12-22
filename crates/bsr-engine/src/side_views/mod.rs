@@ -110,12 +110,25 @@ pub struct EditorOverrides {
     pub hide_spawn_glow: bool,
 }
 
+#[derive(Clone, Copy, Debug)]
+pub struct PreviewCamera {
+    pub view: Mat4,
+    pub proj: Mat4,
+    pub position: Vec3,
+    pub near: f32,
+    pub far: f32,
+    pub fade: [f32; 2],
+    /// Output pixels: x, y (from the top), width, height.
+    pub rect: [u32; 4],
+}
+
 pub struct SideViews {
     pub views: [Option<SideView>; VIEW_COUNT],
     pub fullscreen: Option<usize>,
     pub widths: [f32; VIEW_COUNT],
     pub editor: [EditorOverrides; VIEW_COUNT],
     targets: [Option<ViewTargets>; VIEW_COUNT],
+    preview_target: Option<ViewTargets>,
     composite: Option<Composite>,
     main_quarter: Option<MainQuarter>,
     blit: Option<Blit>,
@@ -129,6 +142,7 @@ impl Default for SideViews {
             widths: [0.25; VIEW_COUNT],
             editor: Default::default(),
             targets: Default::default(),
+            preview_target: None,
             composite: None,
             main_quarter: None,
             blit: None,

@@ -2,6 +2,7 @@
   import { onMount } from "svelte";
   import { on } from "svelte/events";
   import type { Timeline } from "./timeline.svelte.ts";
+  import GridPreview from "../../../lib/grid-preview/GridPreview.svelte";
 
   interface Props {
     timeline: Timeline;
@@ -65,16 +66,29 @@
   </div>
   <div id="timelineKnob" style:left={percent}></div>
   <canvas id="timelineMarkers" bind:this={markers}></canvas>
-  <p
+  <div
     id="timelineHover"
     class:timelineHoverActive={timeline.labelActive}
+    class:timelineHoverHasPreview={!!timeline.previewTarget}
     style:left={hover ? timeline.labelLeft + "px" : undefined}
     bind:this={label}
   >
-    {#if hover}<b>{hover.time}</b>{#if hover.beat}{"  "}<span class="dim">
+    {#if timeline.previewTarget}
+      <div class="timelineHoverPreview">
+        <GridPreview
+          target={timeline.previewTarget}
+          time={timeline.hoverTime}
+          active={timeline.labelActive}
+          anchor={timeline.labelLeft}
+          width={216}
+          height={136}
+        />
+      </div>
+    {/if}
+    {#if hover}<p class="timelineHoverText"><b>{hover.time}</b>{#if hover.beat}{"  "}<span class="dim">
           beat {hover.beat}
         </span>{/if}{#if hover.noteBeat}{"  "}<span class="dim">
           beat {hover.noteBeat}
-        </span>{/if}{#if hover.noteAccuracy}{"  "}{hover.noteAccuracy}%{/if}{#each hover.markers as marker, i (i)}{"\n"}{marker}{/each}{#if hover.extra}{"\n"}{@html hover.extra}{/if}{/if}
-  </p>
+        </span>{/if}{#if hover.noteAccuracy}{"  "}{hover.noteAccuracy}%{/if}{#each hover.markers as marker, i (i)}{"\n"}{marker}{/each}{#if hover.extra}{"\n"}{@html hover.extra}{/if}</p>{/if}
+  </div>
 </div>

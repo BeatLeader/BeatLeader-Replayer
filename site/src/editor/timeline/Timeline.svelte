@@ -3,6 +3,8 @@
   import type { EditorState } from "../state/state.svelte.ts";
   import type { Kind, Obj } from "../state/model.ts";
   import { bookmarkHex, selKey } from "../state/model.ts";
+  import { view3dOf } from "../view3d/view3d.svelte.ts";
+  import GridPreview from "../../lib/grid-preview/GridPreview.svelte";
   import { lightLanes, laneOf, type Lane } from "../lights/lanes.ts";
   import { addLightMirrored } from "../lights/lights.ts";
   import {
@@ -76,6 +78,11 @@
   const rangeTexts = new Map<string, string>();
   let hover = $state("");
   let hoverBookmark = $state<number | null>(null);
+  let hoverPreview = $state<{
+    clientX: number;
+    time: number;
+    beat: number;
+  } | null>(null);
   let lastBookmarkClick: { index: number; at: number } | null = null;
   let tick = $state(0);
   let drag: Drag | null = null;
@@ -146,6 +153,49 @@
       }
     });
     return best;
+  }
+
+  const PREVIEW_W = 224;
+  const PREVIEW_H = 140;
+  const v3d = $derived(view3dOf(s));
+
+  function previewBeatLength(beat: number): number {
+    if (v3d.trackRealistic) return 0;
+    if (v3d.trackUnit === "second") {
+      const spb = Math.max(1e-3, s.beatToTime(beat + 1) - s.beatToTime(beat));
+      return Math.max(0.1, Math.min(40, v3d.trackScale * spb));
+    }
+    return Math.max(0.1, Math.min(40, v3d.trackScale));
+  }
+
+  function previewPlacement(clientX: number) {
+    const view = document.getElementById("view");
+    if (!view) return null;
+    const r = view.getBoundingClientRect();
+    if (r.width < PREVIEW_W + 16 || r.height < PREVIEW_H + 36) return null;
+    const left = Math.max(
+      r.left + PREVIEW_W / 2 + 8,
+      Math.min(r.right - PREVIEW_W / 2 - 8, clientX),
+    );
+    const bottom = window.innerHeight - r.bottom + 8;
+    return { left, bottom };
+  }
+
+  function updateOverviewHover(e: PointerEvent) {
+    const dur = totalDuration;
+    if (dur <= 0 || !host) return;
+    const el = e.currentTarget as HTMLElement;
+    const r = el.getBoundingClientRect();
+    const frac = Math.max(
+      0,
+      Math.min(1, (e.clientX - r.left) / Math.max(1, r.width)),
+    );
+    const time = frac * dur;
+    hoverPreview = {
+      clientX: e.clientX,
+      time,
+      beat: s.timeToBeat(time),
+    };
   }
 
   let overviewDragging = false;
@@ -502,6 +552,12 @@
   function onMove(e: PointerEvent) {
     const [x, y] = point(e);
     if (!drag) {
+      const bHover = Math.max(0, beatAt(x));
+      hoverPreview = {
+        clientX: e.clientX,
+        time: s.beatToTime(bHover),
+        beat: bHover,
+      };
       const bmIdx = y < header || s.mode !== "lights" ? bookmarkAt(x) : null;
       if (bmIdx !== hoverBookmark) hoverBookmark = bmIdx;
       if (bmIdx !== null) {
@@ -547,7 +603,14 @@
       if (!drag.started && Math.abs(x - drag.x0) >= 3) drag.started = true;
       if (drag.started)
         s.seekBeat(Math.max(0, drag.b0 - (x - drag.x0) / s.pxPerBeat));
+      const bHover = Math.max(0, beatAt(x));
+      hoverPreview = {
+        clientX: e.clientX,
+        time: s.beatToTime(bHover),
+        beat: bHover,
+      };
     } else if (drag.type === "rect") {
+      hoverPreview = null;
       drag.x1 = x;
       drag.y1 = y;
       tick++;
@@ -736,6 +799,29 @@
 </script>
 
 <div class="timeline" bind:this={host}>
+  {#if hoverPreview && s.editor}
+    {@const pos = previewPlacement(hoverPreview.clientX)}
+    {#if pos}
+      <div
+        class="timeline-grid-preview"
+        style:left={`${pos.left}px`}
+        style:bottom={`${pos.bottom}px`}
+      >
+        <GridPreview
+          target={s.preview.api}
+          time={hoverPreview.time}
+          anchor={pos.left}
+          beatLength={previewBeatLength(hoverPreview.beat)}
+          width={PREVIEW_W}
+          height={PREVIEW_H}
+        />
+        <div class="timeline-grid-preview-meta">
+          <b>{clock(hoverPreview.time)}</b>
+          <span>beat {+hoverPreview.beat.toFixed(2)}</span>
+        </div>
+      </div>
+    {/if}
+  {/if}
   {#if overviewRange}
     <div
       class="timeline-overview"
@@ -750,12 +836,20 @@
         overviewDragging = true;
         (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
         overviewSeek(e);
+        updateOverviewHover(e);
       }}
       onpointermove={(e) => {
         if (overviewDragging) overviewSeek(e);
+        updateOverviewHover(e);
       }}
       onpointerup={() => (overviewDragging = false)}
-      onpointercancel={() => (overviewDragging = false)}
+      onpointercancel={() => {
+        overviewDragging = false;
+        hoverPreview = null;
+      }}
+      onpointerleave={() => {
+        if (!overviewDragging) hoverPreview = null;
+      }}
     >
       <div
         class="timeline-overview-window"
@@ -796,6 +890,7 @@
     onpointerleave={() => {
       hover = "";
       hoverBookmark = null;
+      hoverPreview = null;
       trackUi.hover = null;
     }}
     oncontextmenu={(e) => e.preventDefault()}

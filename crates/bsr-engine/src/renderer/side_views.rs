@@ -171,6 +171,123 @@ impl Renderer {
             queue.submit(Some(encoder.finish()));
         }
     }
+
+    /// Renders only the 3D gameplay objects and the 3D editor grid on a pure black background into
+    /// `cam.rect` on `target`, using a perspective camera with distance fade-in and no environment.
+    pub fn render_objects_preview(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        target: &wgpu::TextureView,
+        width: u32,
+        height: u32,
+        cam: crate::side_views::PreviewCamera,
+        time: f32,
+    ) {
+        if self.frame_groups.len() <= GROUP_SIDE || width == 0 || height == 0 {
+            return;
+        }
+        let x0 = cam.rect[0].min(width);
+        let y0 = cam.rect[1].min(height);
+        let x1 = cam.rect[0].saturating_add(cam.rect[2]).min(width);
+        let y1 = cam.rect[1].saturating_add(cam.rect[3]).min(height);
+        let w = x1.saturating_sub(x0);
+        let h = y1.saturating_sub(y0);
+        if w < 2 || h < 2 {
+            return;
+        }
+        let rect = [x0, y0, w, h];
+
+        if let Some(env) = &mut self.env {
+            env.write_beat_effects(queue, &[]);
+        }
+
+        let vp = cam.proj * cam.view;
+        let f = FrameUniforms {
+            view_proj: vp.to_cols_array_2d(),
+            view: cam.view.to_cols_array_2d(),
+            camera_pos: cam.position.extend(1.0).to_array(),
+            time: [time, time, 0.0, 0.0],
+            screen: [w as f32, h as f32, 1.0 / w as f32, 1.0 / h as f32],
+            fog: [0.0; 4],
+            fog_tex: [1.0, 1.0, 0.0, 0.0],
+            noise: [
+                w as f32 / self.noise_size as f32,
+                h as f32 / self.noise_size as f32,
+                0.0,
+                0.0,
+            ],
+            clip_plane: [0.0; 4],
+            misc: [0.0, 0.0, 0.0, 0.02 * w as f32],
+            eye: cam.position.extend(1.0).to_array(),
+            inv_view_proj: vp.inverse().to_cols_array_2d(),
+            proj: [cam.proj.x_axis.x, cam.proj.y_axis.y, cam.near, cam.far],
+            soft: [0.0; 4],
+            ortho: [0.0; 4],
+            editor: [cam.fade[0], cam.fade[1], 1.0, 0.0],
+        };
+        queue.write_buffer(
+            &self.frame_uniforms,
+            SLOT_SIDE as u64 * FRAME_STRIDE,
+            bytemuck::bytes_of(&f),
+        );
+
+        self.overlay.prepare(
+            device,
+            queue,
+            (SCENE_FORMAT, self.depth_format, self.samples),
+            vp,
+            cam.position,
+            [w, h],
+        );
+
+        let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+            label: Some("timeline preview"),
+        });
+        {
+            let (msaa, color, depth) = self.side_views.preview_targets(
+                device,
+                [w, h],
+                self.samples,
+                SCENE_FORMAT,
+                self.depth_format,
+                self.format,
+            );
+            let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("timeline preview"),
+                color_attachments: &[Some(color_attachment(
+                    msaa,
+                    color,
+                    wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    wgpu::StoreOp::Discard,
+                ))],
+                depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                    view: depth,
+                    depth_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(0.0),
+                        store: wgpu::StoreOp::Store,
+                    }),
+                    stencil_ops: Some(wgpu::Operations {
+                        load: wgpu::LoadOp::Clear(0),
+                        store: wgpu::StoreOp::Discard,
+                    }),
+                }),
+                ..Default::default()
+            });
+            for k in 0..MAIN_SEGMENTS.len() {
+                let (lo, hi) = MAIN_SEGMENTS[k];
+                if lo == TRANSPARENT_QUEUE {
+                    self.overlay.encode_editor_grid_mask(&mut pass);
+                }
+                pass.set_bind_group(0, &self.frame_groups[GROUP_SIDE][VARIANT_OBJECTS], &[]);
+                self.objects.encode_queues_no_grab(&mut pass, lo..hi);
+            }
+            self.overlay.encode_editor_grid(&mut pass);
+        }
+        self.side_views
+            .composite_preview(&mut encoder, target, rect, self.post_process);
+        queue.submit(Some(encoder.finish()));
+    }
 }
 
 /// A Vivify prefab camera that sees the game's layers: the main list through GROUP_CAMERA filtered by its

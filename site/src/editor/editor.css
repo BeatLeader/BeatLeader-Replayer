@@ -1150,6 +1150,36 @@ html.scrubbing * {
   background: var(--page-bg);
 }
 
+:where(#editorRoot) .timeline-grid-preview {
+  position: fixed;
+  transform: translateX(-50%);
+  border-radius: 8px;
+  overflow: hidden;
+  background: transparent;
+  border: 1px solid var(--glass-border);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  pointer-events: none;
+  z-index: 20;
+}
+
+:where(#editorRoot) .timeline-grid-preview-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 8px;
+  background: rgba(8, 10, 14, 0.94);
+  border-top: 1px solid var(--glass-border);
+  font-size: 11px;
+  font-variant-numeric: tabular-nums;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+:where(#editorRoot) .timeline-grid-preview-meta b {
+  color: #fff;
+  font-weight: 600;
+}
+
 :where(#editorRoot) .timeline-overview {
   position: relative;
   height: 12px;

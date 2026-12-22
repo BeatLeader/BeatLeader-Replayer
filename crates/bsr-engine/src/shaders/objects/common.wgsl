@@ -45,7 +45,8 @@ fn editor_fade_on() -> bool {
 }
 
 fn editor_fade(world_pos: vec3<f32>) -> f32 {
-    let distance = dot(world_pos - frame.camera_pos.xyz, -frame.ortho.xyz);
+    let d = world_pos - frame.camera_pos.xyz;
+    let distance = select(length(d), dot(d, -frame.ortho.xyz), frame.ortho.w > 0.5);
     let t = clamp((distance - frame.editor.x) / (frame.editor.y - frame.editor.x), 0.0, 1.0);
     return (1.0 - t) * (1.0 - t);
 }
@@ -70,6 +71,9 @@ fn object_fog_vis(world_pos: vec3<f32>, start: f32, scale: f32, height_scale: f3
 }
 
 fn object_fog_color(frag_xy: vec2<f32>) -> vec3<f32> {
+    if frame.fog_tex.z < 0.5 {
+        return vec3(0.0);
+    }
     let uv = (frag_xy * frame.screen.zw - 0.5) * frame.fog_tex.xy + 0.5;
     return textureSampleLevel(fog_texture, fog_samp, uv, 0.0).rgb;
 }

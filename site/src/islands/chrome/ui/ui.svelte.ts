@@ -291,6 +291,16 @@ export class Ui extends ChromeView {
 
   loaded(): void {
     this.challengeLoaded = true;
+    const p = this.player;
+    this.timeline.setPreviewTarget(
+      p.set_timeline_preview && p.clear_timeline_preview
+        ? {
+            setTimelinePreview: (time, x, y, w, h, beatLength = 0) =>
+              p.set_timeline_preview!(time, x, y, w, h, beatLength),
+            clearTimelinePreview: () => p.clear_timeline_preview!(),
+          }
+        : null,
+    );
     this.emitPanels();
   }
 

@@ -5,6 +5,14 @@ use bsr_format::bsor;
 use bsr_game::JumpSetting;
 use serde_json::json;
 
+#[derive(Clone, Copy)]
+pub(crate) struct TimelinePreview {
+    pub(crate) time: f32,
+    pub(crate) rect: [u32; 4],
+    /// Metres per beat override; `None` uses accurate (`njs * spb`).
+    pub(crate) beat_length: Option<f32>,
+}
+
 pub(crate) fn jump_setting(kind: u32, value: f32) -> JumpSetting {
     match kind {
         1 if value.is_finite() => JumpSetting::BeatOffset(value),
@@ -226,6 +234,236 @@ impl Player {
         .map(|b| json!({"beat": b.beat, "time": b.time, "name": b.name, "color": b.color}))
         .collect();
         serde_json::Value::Array(list).to_string()
+    }
+
+    pub fn set_timeline_preview(
+        &mut self,
+        time: f32,
+        x: u32,
+        y: u32,
+        width: u32,
+        height: u32,
+        beat_length: f32,
+    ) {
+        if !time.is_finite() || width < 2 || height < 2 {
+            self.timeline_preview = None;
+            return;
+        }
+        self.timeline_preview = Some(TimelinePreview {
+            time: time.max(0.0),
+            rect: [x, y, width, height],
+            beat_length: (beat_length.is_finite() && beat_length > 0.0)
+                .then(|| beat_length.clamp(0.1, 40.0)),
+        });
+    }
+
+    pub fn clear_timeline_preview(&mut self) {
+        self.timeline_preview = None;
+    }
+
+    pub(crate) fn render_timeline_preview(
+        &mut self,
+        target: &wgpu::TextureView,
+        width: u32,
+        height: u32,
+    ) {
+        let Some(preview) = self.timeline_preview else {
+            return;
+        };
+        let Some(mut session) = self.session.take() else {
+            return;
+        };
+
+        let grid = bsr_game::editor::grid(session.game.level(), preview.time);
+        let spb = (session.game.level().timeline.beat_to_time(grid.beat + 1.0)
+            - session.game.level().timeline.beat_to_time(grid.beat))
+        .max(1e-3);
+        let beat_length = if let Some(l) = preview.beat_length {
+            l
+        } else if grid.njs > 0.0 && grid.njs.is_finite() {
+            (grid.njs * spb).clamp(0.1, 40.0)
+        } else {
+            4.0
+        };
+        let hjd = if grid.half_jump_duration > 0.0 {
+            grid.half_jump_duration
+        } else {
+            0.75
+        };
+        let njd_beat = session
+            .game
+            .level()
+            .timeline
+            .time_to_beat(preview.time + hjd);
+        let njd_z = ((njd_beat - grid.beat) * beat_length).max(6.0);
+        let track = bsr_game::editor::TrackLayout {
+            beat_length,
+            ahead: ((njd_z / beat_length).ceil() + 4.0).max(24.0),
+            behind: 0.02,
+        };
+        let prev_track = self.editor.track;
+        session.game.set_editor_track(Some(track));
+        session
+            .game
+            .frame(preview.time as f64, &mut self.preview_frame);
+        session.game.set_editor_track(prev_track);
+        self.preview_frame.cuts.clear();
+
+        let prev_hidden = self.renderer.objects.hidden_objects;
+        let prev_headset = self.renderer.objects.headset.take();
+        let prev_ghost = self.renderer.objects.editor.ghost.take();
+        let prev_dot_tick = self.renderer.objects.editor.dot_angle_tick;
+        let prev_transparent = self.renderer.objects.editor.transparent_passed_notes;
+
+        self.renderer.objects.hidden_objects =
+            bsr_engine::objects::hidden::SABERS | bsr_engine::objects::hidden::HEADSET;
+        self.renderer.objects.editor.dot_angle_tick = false;
+        self.renderer.objects.editor.transparent_passed_notes = false;
+        self.renderer.objects.update(
+            &self.gpu.device,
+            &self.gpu.queue,
+            session.game.level(),
+            &self.preview_frame,
+        );
+
+        let prev_lines = std::mem::take(&mut self.renderer.overlay.lines);
+        let prev_tris = std::mem::take(&mut self.renderer.overlay.tris);
+        let prev_hud = std::mem::take(&mut self.renderer.overlay.hud);
+        let prev_scores = std::mem::take(&mut self.renderer.overlay.scores);
+        let prev_song = std::mem::take(&mut self.renderer.overlay.song);
+        let prev_trails = std::mem::take(&mut self.renderer.overlay.trails);
+        let prev_trail_style = self.renderer.overlay.trail_style.take();
+        let prev_grid = std::mem::take(&mut self.renderer.overlay.editor_grid);
+
+        const LINE: f32 = 0.6;
+        const LAYER_Y: [f32; 3] = [0.85, 1.4, 1.9];
+        let right = grid.rotation * glam::Vec3::X;
+        let forward = grid.rotation * glam::Vec3::Z;
+        let c0 = grid.cells[0];
+        let cut_z = c0.dot(forward);
+        let jump_y = c0.y - LAYER_Y[0];
+
+        // Build the floor lane rails + left-to-right beat/measure lines extending all the way
+        // past the bottom edge of the preview camera (no black gap).
+        let cam_dist = 1.65;
+        let x0 = -2.0 * LINE;
+        let x1 = 2.0 * LINE;
+        let y0 = LAYER_Y[0] - 0.3 + jump_y;
+        let floor_y = y0 + 0.015;
+        let z_min = -cam_dist + 0.05;
+        let z_max = njd_z + 0.5;
+        const LANE_RAIL: [f32; 4] = [1.0, 1.0, 1.0, 0.24];
+        const LANE_EDGE: [f32; 4] = [1.0, 1.0, 1.0, 0.42];
+        const HALF_RAIL: f32 = 0.018;
+
+        let on_floor = |fx0: f32, fx1: f32, fz0: f32, fz1: f32| {
+            let pt = |x: f32, z: f32| {
+                (right * x + glam::Vec3::Y * floor_y + forward * (cut_z + z)).to_array()
+            };
+            [pt(fx0, fz0), pt(fx1, fz0), pt(fx1, fz1), pt(fx0, fz1)]
+        };
+
+        let tris = &mut self.renderer.overlay.editor_grid;
+        let mut quad = |[a, b, c, d]: [[f32; 3]; 4], color: [f32; 4], normal: glam::Vec3| {
+            let v = |position| bsr_engine::overlay::TriVertex {
+                position,
+                normal: normal.to_array(),
+                color,
+            };
+            tris.extend_from_slice(&[v(a), v(b), v(c), v(a), v(c), v(d)]);
+        };
+
+        // 5 longitudinal lane rails along the floor all the way from camera near to far
+        for col in 0..=4 {
+            let lx = (col as f32 - 2.0) * LINE;
+            let color = if col == 0 || col == 4 {
+                LANE_EDGE
+            } else {
+                LANE_RAIL
+            };
+            quad(
+                on_floor(lx - HALF_RAIL, lx + HALF_RAIL, z_min, z_max),
+                color,
+                glam::Vec3::Y,
+            );
+        }
+
+        // Left-to-right beat & measure lines across the lanes
+        if track.beat_length > 1e-3 {
+            let b_start = (grid.beat + z_min / track.beat_length).floor() as i32;
+            let b_end = (grid.beat + z_max / track.beat_length).ceil() as i32;
+            let b_start = b_start.max(0);
+            let b_end = b_end.min(b_start + 128);
+            for b in b_start..=b_end {
+                let z = (b as f32 - grid.beat) * track.beat_length;
+                if z < z_min || z > z_max {
+                    continue;
+                }
+                let t_fade = ((z - (njd_z * 0.15).max(0.5))
+                    / (z_max - (njd_z * 0.15).max(0.5)).max(0.1))
+                .clamp(0.0, 1.0);
+                let fade_a = (1.0 - t_fade) * (1.0 - t_fade);
+                if fade_a <= 0.01 {
+                    continue;
+                }
+                let is_measure = b.rem_euclid(4) == 0;
+                let half_w = 0.044;
+                let alpha = (if is_measure { 0.56 } else { 0.40 }) * fade_a;
+                quad(
+                    on_floor(x0, x1, z - half_w, z + half_w),
+                    [1.0, 1.0, 1.0, alpha],
+                    glam::Vec3::Y,
+                );
+            }
+        }
+
+        let cam_pos = glam::Vec3::new(0.0, 1.38 + jump_y, 0.0) + forward * (cut_z - cam_dist);
+        let near = 0.05;
+        let far = (cam_dist + njd_z + 0.5).max(near + 1.0);
+        let fade = [(cam_dist + 0.4).min(far - 0.5), far];
+        let aspect = (preview.rect[2].max(1) as f32) / (preview.rect[3].max(1) as f32);
+        let cam = bsr_engine::Camera {
+            position: cam_pos,
+            rotation: grid.rotation,
+            fov_y: 60.0,
+            near,
+            far,
+        };
+
+        self.renderer.render_objects_preview(
+            &self.gpu.device,
+            &self.gpu.queue,
+            target,
+            width,
+            height,
+            bsr_engine::side_views::PreviewCamera {
+                view: cam.view(),
+                proj: cam.projection(aspect),
+                position: cam_pos,
+                near,
+                far,
+                fade,
+                rect: preview.rect,
+            },
+            preview.time,
+        );
+
+        self.renderer.overlay.lines = prev_lines;
+        self.renderer.overlay.tris = prev_tris;
+        self.renderer.overlay.hud = prev_hud;
+        self.renderer.overlay.scores = prev_scores;
+        self.renderer.overlay.song = prev_song;
+        self.renderer.overlay.trails = prev_trails;
+        self.renderer.overlay.trail_style = prev_trail_style;
+        self.renderer.overlay.editor_grid = prev_grid;
+
+        self.renderer.objects.hidden_objects = prev_hidden;
+        self.renderer.objects.headset = prev_headset;
+        self.renderer.objects.editor.ghost = prev_ghost;
+        self.renderer.objects.editor.dot_angle_tick = prev_dot_tick;
+        self.renderer.objects.editor.transparent_passed_notes = prev_transparent;
+
+        self.session = Some(session);
     }
 
     pub fn bpm_regions(&self) -> Vec<f32> {

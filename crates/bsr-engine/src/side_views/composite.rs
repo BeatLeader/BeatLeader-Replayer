@@ -5,6 +5,8 @@ pub(super) struct Composite {
     pub(super) layout: wgpu::BindGroupLayout,
     pub(super) pipeline: wgpu::RenderPipeline,
     pub(super) glow: wgpu::RenderPipeline,
+    pub(super) opaque: wgpu::RenderPipeline,
+    pub(super) opaque_glow: wgpu::RenderPipeline,
 }
 
 impl SideViews {
@@ -22,6 +24,7 @@ impl SideViews {
             return;
         }
         self.targets = Default::default();
+        self.preview_target = None;
         let multisampled = samples > 1;
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
             label: Some("side view composite"),
@@ -107,11 +110,15 @@ impl SideViews {
         };
         let pipeline = make("side view composite", "fs_main");
         let glow = make("side view composite (main effect glow)", "fs_glow");
+        let opaque = make("preview composite", "fs_opaque");
+        let opaque_glow = make("preview composite (main effect glow)", "fs_opaque_glow");
         self.composite = Some(Composite {
             key: (samples, output_format),
             layout,
             pipeline,
             glow,
+            opaque,
+            opaque_glow,
         });
     }
 
@@ -153,6 +160,47 @@ impl SideViews {
         pass.set_bind_group(0, &t.group, &[]);
         pass.draw(0..3, 0..1);
     }
+
+    pub fn composite_preview(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        output: &wgpu::TextureView,
+        rect: [u32; 4],
+        main_effect: bool,
+    ) {
+        let (Some(c), Some(t)) = (&self.composite, &self.preview_target) else {
+            return;
+        };
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("timeline preview composite"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: output,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        pass.set_viewport(
+            rect[0] as f32,
+            rect[1] as f32,
+            rect[2] as f32,
+            rect[3] as f32,
+            0.0,
+            1.0,
+        );
+        pass.set_scissor_rect(rect[0], rect[1], rect[2], rect[3]);
+        pass.set_pipeline(if main_effect {
+            &c.opaque_glow
+        } else {
+            &c.opaque
+        });
+        pass.set_bind_group(0, &t.group, &[]);
+        pass.draw(0..3, 0..1);
+    }
 }
 
 pub(crate) fn composite_source(depth_ty: &str, coverage: &str) -> String {
@@ -169,6 +217,8 @@ pub(crate) fn composite_source(depth_ty: &str, coverage: &str) -> String {
          // _BaseColorBoost − _BaseColorBoostThreshold) with the MainEffect asset's 1 and 0 (post.rs composite_params), a =\n\
          // the mean of the pixel's alpha and its three bilinear taps half a texel off, (−½, −½), (½, −½), (0, ½) (each the\n\
          // mean of the texels it falls between); no screen bloom (the blur pyramid is the main view's only)\n\
-         @fragment fn fs_glow(i: VsOut) -> @location(0) vec4<f32> {{\n    let p = vec2<i32>(floor(i.uv * vec2<f32>(textureDimensions(color))));\n    {coverage}\n    let c = textureLoad(color, p, 0);\n    let a1 = 0.25 * (mask(p + vec2(-1, -1)) + mask(p + vec2(0, -1)) + mask(p + vec2(-1, 0)) + c.a);\n    let a2 = 0.25 * (mask(p + vec2(0, -1)) + mask(p + vec2(1, -1)) + c.a + mask(p + vec2(1, 0)));\n    let a3 = 0.5 * (c.a + mask(p + vec2(0, 1)));\n    let a = 0.25 * (c.a + a1 + a2 + a3);\n    let glow = a * a * 1.0 - 0.0;\n    return vec4(clamp(c.rgb + vec3(glow), vec3(0.0), vec3(1.0)), cov);\n}}\n"
+         @fragment fn fs_glow(i: VsOut) -> @location(0) vec4<f32> {{\n    let p = vec2<i32>(floor(i.uv * vec2<f32>(textureDimensions(color))));\n    {coverage}\n    let c = textureLoad(color, p, 0);\n    let a1 = 0.25 * (mask(p + vec2(-1, -1)) + mask(p + vec2(0, -1)) + mask(p + vec2(-1, 0)) + c.a);\n    let a2 = 0.25 * (mask(p + vec2(0, -1)) + mask(p + vec2(1, -1)) + c.a + mask(p + vec2(1, 0)));\n    let a3 = 0.5 * (c.a + mask(p + vec2(0, 1)));\n    let a = 0.25 * (c.a + a1 + a2 + a3);\n    let glow = a * a * 1.0 - 0.0;\n    return vec4(clamp(c.rgb + vec3(glow), vec3(0.0), vec3(1.0)), cov);\n}}\n\
+         @fragment fn fs_opaque(i: VsOut) -> @location(0) vec4<f32> {{\n    let p = vec2<i32>(floor(i.uv * vec2<f32>(textureDimensions(color))));\n    return vec4(textureLoad(color, p, 0).rgb, 1.0);\n}}\n\
+         @fragment fn fs_opaque_glow(i: VsOut) -> @location(0) vec4<f32> {{\n    let p = vec2<i32>(floor(i.uv * vec2<f32>(textureDimensions(color))));\n    let c = textureLoad(color, p, 0);\n    let a1 = 0.25 * (mask(p + vec2(-1, -1)) + mask(p + vec2(0, -1)) + mask(p + vec2(-1, 0)) + c.a);\n    let a2 = 0.25 * (mask(p + vec2(0, -1)) + mask(p + vec2(1, -1)) + c.a + mask(p + vec2(1, 0)));\n    let a3 = 0.5 * (c.a + mask(p + vec2(0, 1)));\n    let a = 0.25 * (c.a + a1 + a2 + a3);\n    let glow = a * a * 1.0 - 0.0;\n    return vec4(clamp(c.rgb + vec3(glow), vec3(0.0), vec3(1.0)), 1.0);\n}}\n"
     )
 }

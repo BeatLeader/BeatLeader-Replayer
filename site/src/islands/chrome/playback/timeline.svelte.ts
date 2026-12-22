@@ -8,6 +8,7 @@ import {
   type TimelineCanvases,
 } from "../../../app/chrome/timeline.ts";
 import type { ChromeRules, ChromeSettings } from "../types.ts";
+import type { TimelinePreviewTarget } from "../../../lib/grid-preview/viewport.ts";
 
 // longer than ui.css's 160 ms sink-out transition
 const LEAVE_MS = 260;
@@ -54,6 +55,8 @@ export class Timeline {
   label = $state<HoverLabel | null>(null);
   labelActive = $state(false);
   labelLeft = $state(0);
+  hoverTime = $state<number | null>(null);
+  previewTarget = $state.raw<TimelinePreviewTarget | null>(null);
   // the map view's bookmarks under the cursor (HTML), set by the page
   extraLabel: ((x: number) => string) | null = null;
   // #timeline, once hydrated
@@ -116,8 +119,14 @@ export class Timeline {
 
   reset(): void {
     this.#graph?.reset();
+    this.previewTarget?.clearTimelinePreview();
+    this.hoverTime = null;
     this.setProgress(0, 0);
     this.setBuffered(null);
+  }
+
+  setPreviewTarget(target: TimelinePreviewTarget | null): void {
+    this.previewTarget = target;
   }
 
   setData(data: TimelineGraphData): void {
@@ -158,6 +167,7 @@ export class Timeline {
       return;
     }
     const seconds = (x / graph.width) * duration;
+    this.hoverTime = seconds;
     const beats = this.#actions.beats();
     const note = graph.nextNote(x);
     const extra = this.extraLabel ? this.extraLabel(x) : "";
