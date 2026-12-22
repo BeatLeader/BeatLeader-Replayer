@@ -223,6 +223,9 @@ export interface SetupModule {
   SAVING: string;
   KEPT: string;
   LINK_COPIED: string;
+  PICK_CHECKING: string;
+  PICK_LOG_IN: string;
+  PICK_SUPPORTERS: string;
   SORTS: [string, string][];
   FILE_CACHE: number;
   EFFECTS: Effect[];

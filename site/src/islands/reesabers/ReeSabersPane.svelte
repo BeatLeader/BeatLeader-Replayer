@@ -28,6 +28,7 @@
   const player = $derived(ree.playerSetup);
   const playerLine = $derived(ree.playerLine());
   const localNotice = $derived(ree.localNotice());
+  const refusal = $derived(ree.pickRefusal());
 
   $effect(() => {
     if (player && player.setup) ree.fetchNames(player.setup);
@@ -70,6 +71,8 @@
           url.setup}<button
           type="button"
           class="linkButton inlineLink"
+          disabled={!!refusal}
+          title={refusal}
           onclick={() => ree.keep(setup)}
         >
           Keep it as mine
@@ -82,6 +85,8 @@
       {`${playerLine.text} `}<button
         type="button"
         class="linkButton inlineLink"
+        disabled={!!refusal}
+        title={refusal}
         onclick={() => ree.keep(setup)}
       >
         Copy to mine

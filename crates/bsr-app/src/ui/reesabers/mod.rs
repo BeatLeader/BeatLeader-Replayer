@@ -20,7 +20,7 @@ use crate::ui::settings::SubTab;
 use crate::ui::style::{self, font, Weight};
 use crate::ui::widgets::{self, hint, section, text_width, Segments};
 use crate::ui::Action;
-use controls::link;
+use controls::link_unless;
 
 const SEARCH_DELAY: Duration = Duration::from_millis(350);
 const ERROR: Color32 = Color32::from_rgb(0xff, 0x8a, 0x8a);
@@ -222,11 +222,12 @@ impl ReeUi {
             actions.push(Action::Ree(ReeAction::Source(rs::SOURCES[i].0)));
         }
         *y += 38.0;
+        let refusal = v.profile.user.pick_refusal();
         if let Some((text, keep)) = &v.link {
             let t = format!("This link sets it ({text}).");
             let h = hint(ui, pos2(x, *y), w, &t, style::FAINT);
             *y += h + 2.0;
-            if *keep && link(ui, pos2(x, *y), "Keep it as mine", "keepLink").1 {
+            if *keep && link_unless(ui, pos2(x, *y), "Keep it as mine", "keepLink", refusal).1 {
                 actions.push(Action::Ree(ReeAction::KeepLink));
             }
             if *keep {
@@ -236,7 +237,7 @@ impl ReeUi {
         if !v.player_line.is_empty() {
             *y += hint(ui, pos2(x, *y), w, &v.player_line, style::FAINT) + 2.0;
             if v.player_copy {
-                if link(ui, pos2(x, *y), "Copy to mine", "copyPlayer").1 {
+                if link_unless(ui, pos2(x, *y), "Copy to mine", "copyPlayer", refusal).1 {
                     actions.push(Action::Ree(ReeAction::CopyPlayer));
                 }
                 *y += 20.0;

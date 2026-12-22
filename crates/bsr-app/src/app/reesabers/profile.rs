@@ -18,6 +18,16 @@ pub enum ProfileUser {
     },
 }
 
+impl ProfileUser {
+    pub fn pick_refusal(&self) -> Option<&'static str> {
+        match self {
+            ProfileUser::Checking => Some(rs::PICK_CHECKING),
+            ProfileUser::LoggedOut => Some(rs::PICK_LOG_IN),
+            ProfileUser::LoggedIn { supporter } => (!supporter).then_some(rs::PICK_SUPPORTERS),
+        }
+    }
+}
+
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct ProfileView {
     pub user: ProfileUser,
@@ -64,19 +74,26 @@ impl App {
         self.reesabers.serial += 1;
     }
 
-    pub(super) fn reesabers_profile_view(&self) -> ProfileView {
-        let user = match self.account_player() {
+    fn reesabers_profile_user(&self) -> ProfileUser {
+        match self.account_player() {
             _ if self.reesabers.profile.refused => ProfileUser::LoggedOut,
             Some(player) => ProfileUser::LoggedIn {
                 supporter: bsr_shell_play::settings_apply::has_profile_role(&player.role),
             },
             None if self.account_known() => ProfileUser::LoggedOut,
             None => ProfileUser::Checking,
-        };
+        }
+    }
+
+    pub(super) fn reesabers_profile_view(&self) -> ProfileView {
         ProfileView {
-            user,
+            user: self.reesabers_profile_user(),
             setup: self.reesabers.profile.setup.clone(),
         }
+    }
+
+    pub(super) fn reesabers_pick_refusal(&self) -> Option<&'static str> {
+        self.reesabers_profile_user().pick_refusal()
     }
 
     pub(super) fn reesabers_profile_save(&mut self) {

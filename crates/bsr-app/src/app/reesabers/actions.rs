@@ -32,6 +32,21 @@ impl App {
     }
 
     pub(in crate::app) fn reesabers_action(&mut self, action: ReeAction) {
+        let picks = matches!(
+            action,
+            ReeAction::KeepLink
+                | ReeAction::CopyPlayer
+                | ReeAction::Add { .. }
+                | ReeAction::LoadLocalUrl(_)
+                | ReeAction::LoadProfile
+        );
+        if let Some(refusal) = self.reesabers_pick_refusal().filter(|_| picks) {
+            return if matches!(action, ReeAction::LoadLocalUrl(_)) {
+                self.reesabers_local_say(refusal.to_owned(), true)
+            } else {
+                self.reesabers_say(refusal, true)
+            };
+        }
         if matches!(action, ReeAction::CopyLink | ReeAction::SaveProfile) {
             if let Some(notice) = self.reesabers_local_notice() {
                 return self.reesabers_say(&notice, true);

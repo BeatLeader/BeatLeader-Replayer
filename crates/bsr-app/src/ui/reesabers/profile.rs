@@ -69,9 +69,9 @@ pub(super) fn profile_box(
             Icon::FileImport,
             "Load from my profile",
             "loadProfile",
-            has_setup,
+            has_setup && supporter,
             ReeAction::LoadProfile,
-            None,
+            (!supporter).then_some("For supporters."),
         ),
         (
             Icon::TrashCan,

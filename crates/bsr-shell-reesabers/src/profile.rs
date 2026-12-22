@@ -6,6 +6,9 @@ use crate::setup::{save_hint, Setup};
 pub const SAVING: &str = "Saving...";
 pub const KEPT: &str = "Kept as your setup.";
 pub const LINK_COPIED: &str = "Link copied: it shows your setup to anyone opening it.";
+pub const PICK_CHECKING: &str = "Checking your login...";
+pub const PICK_LOG_IN: &str = "Log in on BeatLeader as a supporter to pick presets.";
+pub const PICK_SUPPORTERS: &str = "Picking presets is for BeatLeader supporters.";
 
 /// A PUT /user/reesabers's answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

@@ -21,6 +21,7 @@
   const rs = $derived(ree.rs!);
   const b = $derived(scope.browse);
   const mine = $derived(ree.mine());
+  const refusal = $derived(ree.pickRefusal());
 
   function again() {
     b.page = 1;
@@ -76,6 +77,7 @@
 {/snippet}
 
 <div class="rsBrowse">
+  {#if refusal}<p class="hint">{refusal}</p>{/if}
   {#if scope.target}
     <p class="hint">
       Adding to: {rs.listOf(scope.target)!.name}.
@@ -175,10 +177,11 @@
                   <button
                     type="button"
                     class="settingButton rsAdd"
-                    disabled={full}
-                    title={full
-                      ? `At most ${rs.MAX_GROUPS} groups per list`
-                      : `Add to ${lists.map((k) => rs.listOf(k)!.name).join(" and ")}`}
+                    disabled={full || !!refusal}
+                    title={refusal ??
+                      (full
+                        ? `At most ${rs.MAX_GROUPS} groups per list`
+                        : `Add to ${lists.map((k) => rs.listOf(k)!.name).join(" and ")}`)}
                     onclick={() =>
                       ree.add(scope, card, card.record!, file.id, lists)}
                   >

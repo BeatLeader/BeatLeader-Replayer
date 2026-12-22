@@ -37,7 +37,7 @@ pub use preferences::{effect_title, EffectMode, EffectSetting, Preferences};
 pub use profile::{
     answer_status, load_answer, player_answer, profile_line, remove_reply, save_answer, save_reply,
     AnswerStatus, ProfileBody, ProfileChange, ProfileLoad, ProfileReply, RemoveAnswer, SaveAnswer,
-    KEPT, LINK_COPIED, SAVING,
+    KEPT, LINK_COPIED, PICK_CHECKING, PICK_LOG_IN, PICK_SUPPORTERS, SAVING,
 };
 pub use scope::Scope;
 pub use setup::{

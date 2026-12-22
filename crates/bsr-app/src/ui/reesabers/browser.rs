@@ -33,6 +33,9 @@ impl ReeUi {
         if sv.cards.is_none() && !sv.browse_loading {
             actions.push(browse(b.clone()));
         }
+        if let Some(refusal) = v.profile.user.pick_refusal() {
+            *y += hint(ui, pos2(x, *y), w, refusal, style::FAINT) + 6.0;
+        }
         if let Some(t) = self.scopes[scope.index()].add_target_list {
             let text = format!("Adding to: {}. ", rs::list_of(t).map_or("", |l| l.name));
             ui.painter().text(
@@ -415,6 +418,8 @@ impl ReeUi {
                 let br = Rect::from_min_size(pos2(bx, buttons_y), vec2(bw, FILE_LINE));
                 bx -= 3.0;
                 let full = lists.iter().any(|k| v.mine.list(k).len() >= rs::MAX_GROUPS);
+                let refusal = v.profile.user.pick_refusal();
+                let off = full || refusal.is_some();
                 let names: Vec<&str> = lists
                     .iter()
                     .filter_map(|k| rs::list_of(k))
@@ -433,7 +438,9 @@ impl ReeUi {
                     false,
                     11.5,
                 )
-                .on_hover_text(if full {
+                .on_hover_text(if let Some(refusal) = refusal {
+                    refusal.to_owned()
+                } else if full {
                     format!("At most {} groups per list", rs::MAX_GROUPS)
                 } else {
                     format!("Add to {}", names.join(" and "))
@@ -442,9 +449,9 @@ impl ReeUi {
                     ui,
                     || format!("ree:addFile:{}:{label}", js_number(row.file.id)),
                     br,
-                    Some(!full),
+                    Some(!off),
                 );
-                if full {
+                if off {
                     ui.painter()
                         .rect_filled(br, FILE_LINE / 2.0, rgba(16, 16, 24, 0.6));
                 } else if live && widgets::activated(&resp) {

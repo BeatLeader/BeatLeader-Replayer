@@ -49,6 +49,7 @@ interface Ree {
   load(): Promise<void>;
   loaded: Promise<void>;
   replayPlayer(player: { id: number; name: string } | null): void;
+  user: { role?: string } | null | undefined;
 }
 interface Built {
   initEngine(bytes: { module: Buffer }): void;
@@ -468,6 +469,13 @@ test("ReeSabers: a sub-tab shown loads the package and the panes; a preset added
   await settle();
   assert.ok(requests.some((r) => r.startsWith("/reepresets?")));
   assert.equal(pane.querySelector(".rsCardName")!.textContent, "Glow");
+  const refusal = "Log in on BeatLeader as a supporter to pick presets.";
+  assert.equal(pane.querySelector(".rsBrowse > .hint")!.textContent, refusal);
+  assert.equal(button("Both", pane).disabled, true);
+  assert.equal(button("Both", pane).title, refusal);
+  ree.user = { role: "Supporter" };
+  await settle();
+  assert.equal(pane.querySelector(".rsBrowse > .hint"), null);
   click(button("Both", pane));
   await settle();
   const setup = settings.get("reesabersSetup") as {
@@ -491,6 +499,14 @@ test("ReeSabers: a sub-tab shown loads the package and the panes; a preset added
     pane.querySelector(".rsSettings .rsNumber"),
     "the group’s settings",
   );
+  ree.user = { role: "" };
+  await settle();
+  assert.equal(
+    button("Load from a file", pane).title,
+    "Picking presets is for BeatLeader supporters.",
+  );
+  ree.user = null;
+  await settle();
   assert.deepEqual(errors, []);
 });
 

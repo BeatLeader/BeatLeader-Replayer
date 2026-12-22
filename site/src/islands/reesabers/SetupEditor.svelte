@@ -20,6 +20,7 @@
   const mine = $derived(ree.mine());
   const note = $derived(ree.mineNote());
   const notice = $derived(ree.localNotice());
+  const refusal = $derived(ree.pickRefusal());
 
   let fileInput: HTMLInputElement | undefined = $state();
   let urlText = $state("");
@@ -153,12 +154,13 @@
   <div class="rsCategory rsLocal">
     <div class="rsCatHead"><span class="rsCatName">Local presets</span></div>
     <p class="hint">{rs.LOCAL_HINT}</p>
+    {#if refusal}<p class="hint">{refusal}</p>{/if}
     <div class="rsBar">
       <button
         type="button"
         class="settingButton"
-        disabled={ree.localLoading}
-        title="Load a .reesaber or .json preset from this device."
+        disabled={ree.localLoading || !!refusal}
+        title={refusal ?? "Load a .reesaber or .json preset from this device."}
         onclick={() => fileInput?.click()}
       >
         <Icon name="folder-open" />Load from a file
@@ -183,14 +185,15 @@
         inputmode="url"
         placeholder="https://.../preset.reesaber"
         aria-label="A preset's link"
-        disabled={ree.localLoading}
+        disabled={ree.localLoading || !!refusal}
         bind:value={urlText}
       />
       <button
         type="submit"
         class="settingButton"
-        disabled={ree.localLoading || !urlText.trim()}
-        title="Load a .reesaber or .json preset from a link. The link's site must let other sites read it (CORS)."
+        disabled={ree.localLoading || !!refusal || !urlText.trim()}
+        title={refusal ??
+          "Load a .reesaber or .json preset from a link. The link's site must let other sites read it (CORS)."}
       >
         <Icon name="globe" />Load from a URL
       </button>

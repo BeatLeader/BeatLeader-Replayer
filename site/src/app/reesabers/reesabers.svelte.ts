@@ -2,6 +2,7 @@
 import { SvelteMap, SvelteSet } from "svelte/reactivity";
 import { currentUser, fetchWithLogin, getApiUrl, net } from "../net/net.ts";
 import { ReeSabersAnswer, reesabers_answer } from "../pkg/bsr_web.js";
+import { hasProfileRole } from "../settings/colors.ts";
 import { isLocalId, isPortalId } from "./ids.ts";
 import { ReeSabersAdapter } from "./reesabers-adapter.ts";
 import {
@@ -402,6 +403,20 @@ export class ReeSabers {
     return this.rs!.profileLine(this.profile, supporter);
   }
 
+  pickRefusal(): string | null {
+    const rs = this.rs!;
+    if (this.user === undefined) return rs.PICK_CHECKING;
+    if (!this.user) return rs.PICK_LOG_IN;
+    return hasProfileRole(this.user.role) ? null : rs.PICK_SUPPORTERS;
+  }
+
+  #refused(local = false): boolean {
+    const refusal = this.pickRefusal();
+    if (refusal && local) this.localMessage = { text: refusal, error: true };
+    else if (refusal) this.say(refusal, true);
+    return !!refusal;
+  }
+
   changed() {
     this.scheduleApply();
   }
@@ -566,6 +581,7 @@ export class ReeSabers {
   }
 
   keep(setup: Setup) {
+    if (this.#refused()) return;
     this.saveMine(setup);
     this.setSource("mine");
     this.say(this.rs!.KEPT);
@@ -610,10 +626,12 @@ export class ReeSabers {
   }
 
   loadLocalFile(file: File): Promise<void> {
+    if (this.#refused(true)) return Promise.resolve();
     return loadLocalFile(this, file);
   }
 
   loadLocalUrl(text: string): Promise<boolean> {
+    if (this.#refused(true)) return Promise.resolve(false);
     return loadLocalUrl(this, text);
   }
 
@@ -640,6 +658,7 @@ export class ReeSabers {
     fileId: number,
     lists: string[],
   ) {
+    if (this.#refused()) return;
     this.remember(record, card.cover);
     const added = this.rs!.addFile(
       this.mine(),

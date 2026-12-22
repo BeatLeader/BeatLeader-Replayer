@@ -1666,9 +1666,13 @@ iframe.renderFrame {
   text-underline-offset: 2px;
   cursor: pointer;
 }
-.inlineLink:hover {
+.inlineLink:hover:not(:disabled) {
   color: #fff;
   text-decoration-color: var(--accent);
+}
+.inlineLink:disabled {
+  opacity: 0.5;
+  cursor: default;
 }
 .hint.tabLink {
   margin-top: 6px;

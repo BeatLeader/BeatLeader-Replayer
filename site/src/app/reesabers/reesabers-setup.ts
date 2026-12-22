@@ -32,6 +32,9 @@ type Tables = Pick<
   | "SAVING"
   | "KEPT"
   | "LINK_COPIED"
+  | "PICK_CHECKING"
+  | "PICK_LOG_IN"
+  | "PICK_SUPPORTERS"
   | "SORTS"
   | "FILE_CACHE"
   | "EFFECTS"
@@ -65,6 +68,9 @@ export const {
   SAVING,
   KEPT,
   LINK_COPIED,
+  PICK_CHECKING,
+  PICK_LOG_IN,
+  PICK_SUPPORTERS,
   SORTS,
   FILE_CACHE,
   EFFECTS,

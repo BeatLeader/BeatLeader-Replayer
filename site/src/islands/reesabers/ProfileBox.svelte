@@ -52,8 +52,10 @@
       <button
         type="button"
         class="settingButton"
-        disabled={absent}
-        title="Replace your setup here with your profile's."
+        disabled={absent || !supporter}
+        title={!supporter
+          ? "For supporters."
+          : "Replace your setup here with your profile's."}
         onclick={() => profile && profile.setup && ree.keep(profile.setup)}
       >
         <Icon name="file-import" />Load from my profile

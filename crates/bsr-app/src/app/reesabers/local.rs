@@ -74,6 +74,9 @@ impl App {
 
     /// The file dialog's pick.
     pub(in crate::app) fn reesabers_local_file(&mut self, path: &Path) {
+        if let Some(refusal) = self.reesabers_pick_refusal() {
+            return self.reesabers_local_say(refusal.to_owned(), true);
+        }
         let name = file_name(path);
         if std::fs::metadata(path).is_ok_and(|m| m.len() > rs::MAX_LOCAL_BYTES as u64) {
             let error = rs::local_url_error(&name, UrlFailure::TooBig);
@@ -95,7 +98,7 @@ impl App {
         self.reesabers.serial += 1;
     }
 
-    fn reesabers_local_say(&mut self, text: String, error: bool) {
+    pub(super) fn reesabers_local_say(&mut self, text: String, error: bool) {
         self.reesabers.local_message = Some((text, error));
         self.reesabers.serial += 1;
     }

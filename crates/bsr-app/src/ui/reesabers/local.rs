@@ -33,6 +33,10 @@ impl ReeUi {
         );
         *y += 24.0;
         *y += hint(ui, pos2(x, *y), w, rs::LOCAL_HINT, style::FAINT) + 6.0;
+        let refusal = v.profile.user.pick_refusal();
+        if let Some(refusal) = refusal {
+            *y += hint(ui, pos2(x, *y), w, refusal, style::FAINT) + 6.0;
+        }
         let (r, pick) = button(
             ui,
             icons,
@@ -41,11 +45,11 @@ impl ReeUi {
             Some(Icon::FolderOpen),
             "Load from a file",
             "localFile",
-            !v.local_loading,
+            !v.local_loading && refusal.is_none(),
         );
         let _ = ui
             .interact(r, Id::unique("ree-local-file-tip"), Sense::hover())
-            .on_hover_text("Load a .reesaber or .json preset from this device.");
+            .on_hover_text(refusal.unwrap_or("Load a .reesaber or .json preset from this device."));
         if pick {
             actions.push(Action::FileDialog(FileDialog::ReesaberPreset));
         }
@@ -64,11 +68,12 @@ impl ReeUi {
             .id(Id::unique("ree-local-url"))
             .font(font(13.0, Weight::Regular))
             .hint_text("https://.../preset.reesaber")
-            .margin(vec2(6.0, 4.0));
+            .margin(vec2(6.0, 4.0))
+            .interactive(refusal.is_none());
         let resp = ui.put(field, edit);
         widgets::probe(ui, || "ree:localUrlText".into(), field, None);
         let enter = resp.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-        let ready = !v.local_loading && !self.local_url.trim().is_empty();
+        let ready = !v.local_loading && refusal.is_none() && !self.local_url.trim().is_empty();
         let (load_rect, load) = button(
             ui,
             icons,
@@ -81,7 +86,7 @@ impl ReeUi {
         );
         let _ = ui
             .interact(load_rect, Id::unique("ree-local-url-tip"), Sense::hover())
-            .on_hover_text("Load a .reesaber or .json preset from a link.");
+            .on_hover_text(refusal.unwrap_or("Load a .reesaber or .json preset from a link."));
         if ready && (load || enter) {
             actions.push(Action::Ree(ReeAction::LoadLocalUrl(self.local_url.clone())));
         }

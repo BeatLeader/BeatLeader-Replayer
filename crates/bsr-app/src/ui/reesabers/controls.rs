@@ -149,22 +149,41 @@ pub(super) fn head_button(
 }
 
 pub(super) fn link(ui: &egui::Ui, at: egui::Pos2, label: &str, id: &str) -> (f32, bool) {
+    link_unless(ui, at, label, id, None)
+}
+
+pub(super) fn link_unless(
+    ui: &egui::Ui,
+    at: egui::Pos2,
+    label: &str,
+    id: &str,
+    off: Option<&str>,
+) -> (f32, bool) {
     let f = font(12.0, Weight::Semibold);
     let w = text_width(ui, label, &f);
     let r = Rect::from_min_size(at, vec2(w, 16.0));
-    let resp = ui.interact(r, Id::unique(("ree-link", id)), Sense::CLICK);
+    let sense = if off.is_some() {
+        Sense::hover()
+    } else {
+        Sense::CLICK
+    };
+    let resp = ui.interact(r, Id::unique(("ree-link", id)), sense);
     ui.painter().text(
         r.left_center(),
         Align2::LEFT_CENTER,
         label,
         f,
-        if resp.hovered() {
-            style::ACCENT_HOVER
-        } else {
-            style::ACCENT
+        match off {
+            Some(_) => style::FAINT,
+            None if resp.hovered() => style::ACCENT_HOVER,
+            None => style::ACCENT,
         },
     );
-    widgets::probe(ui, || format!("ree:{id}"), r, None);
+    widgets::probe(ui, || format!("ree:{id}"), r, off.map(|_| false));
+    if let Some(tip) = off {
+        let _ = resp.on_hover_text(tip);
+        return (w, false);
+    }
     (w, resp.clicked())
 }
 
