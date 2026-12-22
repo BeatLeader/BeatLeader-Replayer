@@ -161,12 +161,6 @@
 				},
 				{"header": "Viewer"},
 				{
-					"select": "timelineNotePreview",
-					"label": "Timeline note preview",
-					"title": "Show a 3D note preview when hovering the timeline. Auto hides it in Zen Mode or when notes are hidden.",
-					"options": [["auto", "Auto"], ["on", "On"], ["off", "Off"]]
-				},
-				{
 					"select": "mapSettingsOverrides",
 					"label": "Map settings overrides",
 					"title": "Use the settings a map asks for, without saving over yours.",
@@ -1379,6 +1373,12 @@
 					"switch": "barCenterTime",
 					"label": "Time in the middle",
 					"title": "The current time (and the map view's beat steps) in the middle of the bar; where the bar has no room for it, it stays after the play buttons."
+				},
+				{
+					"select": "timelineNotePreview",
+					"label": "Timeline note preview",
+					"title": "Show a 3D note preview when hovering the timeline. Auto hides it in Zen Mode or when notes are hidden.",
+					"options": [["auto", "Auto"], ["on", "On"], ["off", "Off"]]
 				},
 				{"header": "Markers"},
 				{

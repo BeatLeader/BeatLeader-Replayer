@@ -221,7 +221,7 @@ pub fn defaults(device: Device) -> Object {
         "chromaEnvironmentDisabled": false,
         "chromaNoteColorsDisabled": false,
         "zenWalls": "none",
-        "timelineNotePreview": "auto",
+        "timelineNotePreview": if device.phone { "off" } else { "auto" },
         "arrowSeekMode": "seconds",
         "lightshowMode": "full",
         "colorOverride": false,

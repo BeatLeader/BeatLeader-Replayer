@@ -465,6 +465,7 @@ export class EditorState {
       this.#mode === "lights"
         ? this.#lightsPreviewNotes
         : this.#notesPreviewNotes;
+    this.preview.notes(this.previewNotes);
     if (this.#frame) return;
     this.#frame = requestAnimationFrame(this.#tick);
   }
