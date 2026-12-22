@@ -29,6 +29,7 @@
   const NOTE_MODES: [PreviewNotes, string][] = [
     ["cut", "Cut"],
     ["pass", "Pass by"],
+    ["walls", "Walls only"],
     ["zen", "Hidden"],
   ];
 
@@ -202,6 +203,27 @@
 
 <div class="prefsSection">
   <div class="prefsHeading">Playback & Timeline</div>
+  <div class="prefsRow">
+    <span class="prefsLabel">Arrow keys</span>
+    <div class="segmented" role="group" aria-label="Arrow keys seek mode">
+      <button
+        type="button"
+        class:active={v.arrowSeekMode === "snap"}
+        onclick={() => v.setArrowSeekMode("snap")}
+        title="Step by snap precision when paused, and by seconds while playing or in Quick Preview"
+      >
+        Snap when paused
+      </button>
+      <button
+        type="button"
+        class:active={v.arrowSeekMode === "seconds"}
+        onclick={() => v.setArrowSeekMode("seconds")}
+        title="Always seek by the configured seconds skip amount"
+      >
+        Seconds
+      </button>
+    </div>
+  </div>
   <div class="segmented" role="group" aria-label="Audio display mode">
     {#each AUDIO_MODES as [mode, label, title] (mode)}
       <button

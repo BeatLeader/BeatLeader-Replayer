@@ -1,5 +1,6 @@
 <script lang="ts">
   import Icon from "#lib/Icon.svelte";
+  import { parseBeat } from "../../lib/beat-parse.ts";
   import { setIcons } from "#lib/icons.ts";
   import ClipRange from "../clip/ClipRange.svelte";
   import Bookmarks from "./map-view/Bookmarks.svelte";
@@ -38,6 +39,9 @@
       action();
     };
   }
+
+  let beatTyped = $state<string | null>(null);
+  let beatCancelled = false;
 </script>
 
 <button
@@ -117,9 +121,44 @@
             {" / "}
           </span><span id="songDuration">{ui.total}</span><span
             id="songBeat"
-            title="The current beat (Time in beats, Timeline tab)"
+            title="Current beat — type a beat to jump there (e.g. 85.5 or 85 2/5)"
+            ondragstart={(e) => e.preventDefault()}
           >
-            {#if ui.beat}{" · "}<b>{ui.beat}</b>{/if}
+            {#if ui.beat}{" · "}<input
+                class="songBeatInput"
+                type="text"
+                inputmode="decimal"
+                autocomplete="off"
+                spellcheck="false"
+                draggable={false}
+                ondragstart={(e) => e.preventDefault()}
+                aria-label="Current beat"
+                value={beatTyped ?? ui.beat}
+                onfocus={(e) => {
+                  beatCancelled = false;
+                  beatTyped = ui.beat;
+                  e.currentTarget.select();
+                }}
+                oninput={(e) => (beatTyped = e.currentTarget.value)}
+                onchange={(e) => {
+                  const parsed = beatCancelled
+                    ? null
+                    : parseBeat(e.currentTarget.value);
+                  if (parsed !== null) ui.seekBeat(parsed);
+                  beatTyped = null;
+                }}
+                onkeydown={(e) => {
+                  if (e.key === "Enter") {
+                    e.currentTarget.blur();
+                    return;
+                  }
+                  if (e.key !== "Escape") return;
+                  beatCancelled = true;
+                  beatTyped = null;
+                  e.currentTarget.blur();
+                }}
+                onblur={() => (beatTyped = null)}
+              />{/if}
           </span>
         </p>
         {#if ui.mapTools}<SeekSteps steps={ui.mapTools.seekSteps} />{/if}

@@ -206,7 +206,7 @@ impl App {
         };
         let Some((name, config)) = entry.filter(|e| e.1.truthy()) else {
             self.hsv_message(
-                "The game's look is not a HitScoreVisualizer config: nothing to export.",
+                "Game default is not a HitScoreVisualizer config: nothing to export.",
                 true,
             );
             return;

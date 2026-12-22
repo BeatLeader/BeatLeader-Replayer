@@ -35,7 +35,7 @@ interface CameraHost {
     snap_camera(): void;
   };
   savedCamera(): boolean;
-  previewHint(shown: boolean): void;
+  previewHint?(shown: boolean): void;
 }
 
 export class Camera {
@@ -89,7 +89,7 @@ export class Camera {
   refresh() {
     const shell = this.#host.shell;
     const preview = shell.camera_preview();
-    if (preview !== this.view.preview) this.#host.previewHint(preview);
+    if (preview !== this.view.preview) this.#host.previewHint?.(preview);
     this.view.active = shell.camera_active();
     this.view.preview = preview;
     this.view.saved = this.#host.savedCamera();

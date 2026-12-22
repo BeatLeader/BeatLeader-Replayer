@@ -274,6 +274,10 @@ export class Ui extends ChromeView {
     this.hiddenNames = [...names];
     this.hiddenZen = !!zen;
     this.hiddenAll = all;
+    this.timeline.previewDisabled = !!zen || all || names.includes("notes");
+    if (this.timeline.previewDisabled) {
+      this.timeline.previewTarget?.clearTimelinePreview();
+    }
   }
 
   override openHiddenSettings(): void {
@@ -336,6 +340,11 @@ export class Ui extends ChromeView {
   seek(time: number): void {
     this.actions.seek(time);
     this.timeline.setProgress(time, this.actions.duration());
+  }
+
+  override seekBeat(beat: number): void {
+    if (!this.actions.loaded() || !Number.isFinite(beat)) return;
+    this.seek(Math.max(0, this.player.beat_to_time(Math.max(0, beat))));
   }
 
   #refreshTimeline(now: number) {

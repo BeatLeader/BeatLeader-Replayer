@@ -34,7 +34,7 @@ impl Builtin {
 pub const BUILTINS: [Builtin; 4] = [
     Builtin {
         look: BuiltinLook::Game,
-        name: "The game's",
+        name: "Game default",
         note: "Beat Saber's own flying scores, MISS and X",
     },
     Builtin {

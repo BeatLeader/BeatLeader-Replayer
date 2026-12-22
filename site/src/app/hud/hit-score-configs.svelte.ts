@@ -387,7 +387,7 @@ export class HitScoreConfigs {
     const entry = this.selected;
     if (!entry || !entry.json) {
       this.say(
-        "The game's look is not a HitScoreVisualizer config: nothing to export.",
+        "Game default is not a HitScoreVisualizer config: nothing to export.",
         true,
       );
       return;

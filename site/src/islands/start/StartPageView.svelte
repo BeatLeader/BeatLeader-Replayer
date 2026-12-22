@@ -116,7 +116,7 @@
         onclick={() => page.setTab("editor", true)}
         onkeydown={tabKey}
       >
-        Editor
+        Editor <span class="betaTag">BETA</span>
       </button>
     </div>
   </div>

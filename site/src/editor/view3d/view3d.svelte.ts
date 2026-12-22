@@ -28,6 +28,7 @@ const TRANSPARENT_PASSED_KEY = "bsrEditor.transparentPassedNotes";
 const DOT_ANGLE_TICK_KEY = "bsrEditor.dotAngleTick";
 const SHOW_HINTS_KEY = "bsrEditor.showHints";
 const BOX_SELECT_ACTIVE_KEY = "bsrEditor.boxSelectActiveOnly";
+const ARROW_SEEK_MODE_KEY = "bsrEditor.arrowSeekMode";
 const PREFER_OPAQUE_NOTES_KEY = "bsrEditor.preferOpaqueNotes";
 const PREFER_NON_WALLS_KEY = "bsrEditor.preferNonWalls";
 const ORTHO_BACK_SCALE_KEY = "bsrEditor.orthoBackScale";
@@ -39,6 +40,7 @@ const clampOrthoBack = (scale: number) => Math.max(0.12, Math.min(0.65, scale));
 
 export type LaneMode = "animated" | "static" | "auto";
 export type TrackUnit = "beat" | "second";
+export type ArrowSeekMode = "snap" | "seconds";
 
 export interface Tool3D {
   down(e: PointerEvent, x: number, y: number): boolean;
@@ -103,6 +105,7 @@ export class View3D {
   dotAngleTick = $state(true);
   showHints = $state(true);
   boxSelectActiveOnly = $state(false);
+  arrowSeekMode: ArrowSeekMode = $state("snap");
   preferOpaqueNotes = $state(false);
   preferNonWalls = $state(false);
   orthoBackScale = $state(ORTHO_BACK_SCALE);
@@ -166,6 +169,8 @@ export class View3D {
     this.dotAngleTick = readStored(DOT_ANGLE_TICK_KEY) !== "0";
     this.showHints = readStored(SHOW_HINTS_KEY) !== "0";
     this.boxSelectActiveOnly = readStored(BOX_SELECT_ACTIVE_KEY) === "1";
+    this.arrowSeekMode =
+      readStored(ARROW_SEEK_MODE_KEY) === "seconds" ? "seconds" : "snap";
     this.preferOpaqueNotes = readStored(PREFER_OPAQUE_NOTES_KEY) === "1";
     this.preferNonWalls = readStored(PREFER_NON_WALLS_KEY) === "1";
     const back = parseFloat(readStored(ORTHO_BACK_SCALE_KEY) ?? "");
@@ -206,7 +211,8 @@ export class View3D {
     this.#trackSent = null;
     if (this.on) {
       this.#notesBefore = this.s.previewNotes;
-      if (this.s.previewNotes !== "pass") this.s.setPreviewNotes("pass");
+      if (this.s.previewNotes !== "pass")
+        this.s.setPreviewNotes("pass", false);
       this.api.wireframeWalls(this.wireframeWalls);
       this.api.transparentPassedNotes(this.transparentPassedNotes);
       this.api.dotAngleTick(this.dotAngleTick);
@@ -237,7 +243,7 @@ export class View3D {
     const s = this.s;
     if (on) {
       this.#notesBefore = s.previewNotes;
-      if (s.previewNotes !== "pass") s.setPreviewNotes("pass");
+      if (s.previewNotes !== "pass") s.setPreviewNotes("pass", false);
       this.api.wireframeWalls(this.wireframeWalls);
       this.api.transparentPassedNotes(this.transparentPassedNotes);
       this.api.dotAngleTick(this.dotAngleTick);
@@ -258,7 +264,7 @@ export class View3D {
       this.api.transparentPassedNotes(false);
       this.#sendTrack();
       if (this.#notesBefore && s.previewNotes === "pass")
-        s.setPreviewNotes(this.#notesBefore);
+        s.setPreviewNotes(this.#notesBefore, false);
       this.#notesBefore = null;
       this.hint = "";
     }
@@ -294,6 +300,11 @@ export class View3D {
   setBoxSelectActiveOnly(on: boolean) {
     this.boxSelectActiveOnly = on;
     writeStored(BOX_SELECT_ACTIVE_KEY, on ? "1" : "0");
+  }
+
+  setArrowSeekMode(mode: ArrowSeekMode) {
+    this.arrowSeekMode = mode;
+    writeStored(ARROW_SEEK_MODE_KEY, mode);
   }
 
   setPreferOpaqueNotes(on: boolean) {

@@ -135,6 +135,7 @@ export class ChromeView {
 
   // the handlers (Ui's)
   togglePlayback(): void {}
+  seekBeat(_beat: number): void {}
   previous(): void {}
   next(): void {}
   home(event: MouseEvent): void {}

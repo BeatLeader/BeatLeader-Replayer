@@ -1,15 +1,12 @@
 import {
-  nudgedStep,
   readSeekSteps,
-  scaledStep,
-  seekStepValue,
   seekStepsText,
-  stepLabel,
   type SeekSteps as Steps,
 } from "../../../app/map-view/map-view.ts";
 
 const STORAGE_KEY = "bsr.seekPrecision";
-const LONGEST_STEP = 64;
+const SLOT_KEY = "bsr.seekPrecisionSlot";
+const MAX_SCROLL_DENOM = 64;
 
 function storageGet(key: string): string | null {
   try {
@@ -27,23 +24,39 @@ function storageSet(key: string, value: string) {
   }
 }
 
-// a step's numerator or denominator
 export type StepPart = 0 | 1;
 export type StepOp = "half" | "minus" | "plus" | "x2";
 
-// The map view's two seek precision boxes in the bar's middle; on a touch screen read-only, a tap opens an editor with
-// steppers.
+function initialSlots(): [number, number] {
+  const raw = storageGet(STORAGE_KEY);
+  if (raw) {
+    const parsed = readSeekSteps(raw);
+    const d0 = Math.max(1, Math.round(parsed[0][1] || 4));
+    const d1 = Math.max(1, Math.round(parsed[1][1] || 3));
+    return [d0, d1];
+  }
+  return [4, 3];
+}
+
+// Two snap precision slots (1/N beats) matching the map editor.
 export class SeekSteps {
-  values = $state<Steps>(readSeekSteps(storageGet(STORAGE_KEY)));
+  slots = $state<[number, number]>(initialSlots());
+  activeSlot = $state<0 | 1>(storageGet(SLOT_KEY) === "1" ? 1 : 0);
   shown = $state(false);
   open = $state(false);
   readonly coarse =
     typeof matchMedia === "function" && matchMedia("(pointer: coarse)").matches;
   readonly #step: (box: number, direction: number) => void;
 
-  // `step`: the touch editor's step buttons (box 0 / 1, direction +1 later)
   constructor(step: (box: number, direction: number) => void) {
     this.#step = step;
+  }
+
+  get values(): Steps {
+    return [
+      [1, this.slots[0]],
+      [1, this.slots[1]],
+    ];
   }
 
   show(on: boolean) {
@@ -51,89 +64,93 @@ export class SeekSteps {
     if (!on) this.open = false;
   }
 
+  selectSlot(slot: 0 | 1) {
+    this.activeSlot = slot;
+    storageSet(SLOT_KEY, String(slot));
+  }
+
+  toggleSlot() {
+    this.selectSlot(this.activeSlot === 0 ? 1 : 0);
+  }
+
   // beats per step
-  step(box: number): number {
-    const [numerator, denominator] = this.values[box];
-    return numerator / denominator;
+  step(box: number = this.activeSlot): number {
+    const denom = this.slots[box === 1 ? 1 : 0] || 1;
+    return 1 / denom;
   }
 
-  label(box: number): string {
-    return stepLabel(this.values[box]);
+  label(box: number = this.activeSlot): string {
+    const denom = this.slots[box === 1 ? 1 : 0] || 1;
+    return `1/${denom}`;
   }
 
-  set(box: number, part: StepPart, value: number | null) {
-    if (value === null) return;
-    this.values[box][part] = value;
-    storageSet(STORAGE_KEY, seekStepsText(this.values));
+  #persist() {
+    storageSet(
+      STORAGE_KEY,
+      seekStepsText([
+        [1, this.slots[0]],
+        [1, this.slots[1]],
+      ]),
+    );
   }
 
-  // a typed value; none: the box shows its own again
-  commit(input: HTMLInputElement, box: number, part: StepPart) {
-    const value = seekStepValue(input.value);
-    if (value === null) input.value = String(this.values[box][part]);
-    else this.set(box, part, value);
+  setDenom(slot: 0 | 1, value: number) {
+    if (!Number.isFinite(value)) return;
+    const n = Math.max(1, Math.round(value));
+    const next: [number, number] = [this.slots[0], this.slots[1]];
+    next[slot] = n;
+    this.slots = next;
+    this.#persist();
   }
 
-  // over a value: x2 / ÷2, Shift + scroll ±1
-  wheel(event: WheelEvent, box: number, part: StepPart) {
+  stepDenom(slot: 0 | 1, finer: boolean, byOne: boolean) {
+    const cur = this.slots[slot] || 1;
+    let next: number;
+    if (byOne) {
+      next = Math.max(1, Math.min(MAX_SCROLL_DENOM, cur + (finer ? 1 : -1)));
+    } else if (finer) {
+      next = Math.min(MAX_SCROLL_DENOM, cur * 2);
+    } else {
+      next = Math.max(1, Math.round(cur / 2));
+    }
+    this.setDenom(slot, next);
+  }
+
+  commit(input: HTMLInputElement, slot: 0 | 1) {
+    const n = parseInt(input.value, 10);
+    if (Number.isFinite(n) && n >= 1) this.setDenom(slot, n);
+    input.value = String(this.slots[slot]);
+  }
+
+  wheel(event: WheelEvent, slot: 0 | 1) {
     event.preventDefault();
     event.stopPropagation();
     const delta = event.deltaY || (event.shiftKey ? event.deltaX : 0);
     if (!delta) return;
-    const value = this.values[box][part];
-    this.set(
-      box,
-      part,
-      event.shiftKey
-        ? nudgedStep(value, delta < 0)
-        : scaledStep(value, delta < 0),
-    );
+    this.selectSlot(slot);
+    this.stepDenom(slot, delta < 0, event.shiftKey);
   }
 
-  key(event: KeyboardEvent, box: number, part: StepPart) {
+  key(event: KeyboardEvent, slot: 0 | 1) {
     const input = event.currentTarget as HTMLInputElement;
-    const value = this.values[box][part];
-    let next: number | null = null;
-    if (event.key === "ArrowUp" || event.key === "ArrowDown")
-      next = event.shiftKey
-        ? nudgedStep(value, event.key === "ArrowUp")
-        : scaledStep(value, event.key === "ArrowUp");
-    else if (event.key === "PageUp" || event.key === "PageDown")
-      next = scaledStep(value, event.key === "PageUp");
-    else if (event.key === "Home") next = 1;
-    else if (event.key === "End") next = LONGEST_STEP;
-    else if (event.key === "Enter") {
-      this.commit(input, box, part);
+    if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+      event.preventDefault();
+      this.stepDenom(slot, event.key === "ArrowUp", event.shiftKey);
+      input.value = String(this.slots[slot]);
+      input.select();
+    } else if (event.key === "Enter") {
+      this.commit(input, slot);
       input.blur();
     } else if (event.key === "Escape") {
-      input.value = String(value);
+      input.value = String(this.slots[slot]);
       input.blur();
-    } else if (
-      event.key.length === 1 &&
-      !/[0-9]/.test(event.key) &&
-      !event.ctrlKey &&
-      !event.metaKey
-    )
-      event.preventDefault();
-    if (next !== null) {
-      event.preventDefault();
-      this.set(box, part, next);
-      input.value = String(next);
-      input.select();
     }
   }
 
-  change(box: number, part: StepPart, op: StepOp) {
-    const value = this.values[box][part];
-    this.set(
-      box,
-      part,
-      op === "x2"
-        ? scaledStep(value, true)
-        : op === "half"
-          ? scaledStep(value, false)
-          : nudgedStep(value, op === "plus"),
-    );
+  change(slot: 0 | 1, op: StepOp) {
+    if (op === "x2") this.stepDenom(slot, true, false);
+    else if (op === "half") this.stepDenom(slot, false, false);
+    else this.stepDenom(slot, op === "plus", true);
   }
 
   stepBy(box: number, direction: number) {

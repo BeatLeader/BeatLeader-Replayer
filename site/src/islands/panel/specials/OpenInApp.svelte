@@ -13,13 +13,13 @@
     <Icon name="up-right" /> Watch in the Beat Saber Replayer app
   </button>
   <p class="hint">
-    No app yet? <a
+    Don't have the app? <a
       class="inlineLink"
       href="https://beatleader.com/app"
       target="_blank"
       rel="noopener"
     >
-      Get the app
+      Get it here
     </a>
   </p>
 </div>

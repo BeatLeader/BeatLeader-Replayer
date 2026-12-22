@@ -104,7 +104,9 @@ impl Cameras {
         }
         if !meta && focus_free {
             if let Some(key) = MoveKey::from_code(code).filter(|key| !self.keys.contains(key)) {
-                self.keys.push(key);
+                if !(key == MoveKey::Down && self.preview && self.drag.is_none()) {
+                    self.keys.push(key);
+                }
             }
         }
         (calls, notice)
@@ -138,6 +140,9 @@ impl Cameras {
 
     pub fn mouse_up(&mut self) {
         self.drag = None;
+        if self.preview {
+            self.keys.retain(|held| *held != MoveKey::Down);
+        }
     }
 
     pub fn touch_start(&mut self, touches: &[(f64, f64)]) {

@@ -117,6 +117,7 @@
     <strong>Map Editor</strong>
   {/if}
   <span class="status" title={s.status}>{s.busy ? "⏳ " : ""}{s.status}</span>
+  <span class="betaTag">BETA</span>
   {#if s.editor}
     <button
       class="barButton"

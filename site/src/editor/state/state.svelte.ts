@@ -63,6 +63,18 @@ interface PreviewState {
   error: string | null;
 }
 
+const LIGHTS_PREVIEW_NOTES_KEY = "bsrEditor.lightsPreviewNotes";
+const NOTES_PREVIEW_NOTES_KEY = "bsrEditor.previewNotes";
+
+function parsePreviewNotes(
+  raw: string | null,
+  fallback: PreviewNotes,
+): PreviewNotes {
+  return raw === "cut" || raw === "pass" || raw === "walls" || raw === "zen"
+    ? raw
+    : fallback;
+}
+
 export class EditorState {
   editor: Editor | null = $state.raw(null);
   lists: Record<Kind, Obj[]> = $state.raw(emptyLists());
@@ -91,7 +103,33 @@ export class EditorState {
   #statusTimer = 0;
   #runs = $state(0);
 
-  mode: Mode = $state("notes");
+  #mode: Mode = $state("notes");
+  #notesPreviewNotes: PreviewNotes = parsePreviewNotes(
+    readStored(NOTES_PREVIEW_NOTES_KEY),
+    "cut",
+  );
+  #lightsPreviewNotes: PreviewNotes = parsePreviewNotes(
+    readStored(LIGHTS_PREVIEW_NOTES_KEY),
+    "walls",
+  );
+
+  get mode(): Mode {
+    return this.#mode;
+  }
+
+  set mode(next: Mode) {
+    if (next === this.#mode) return;
+    const wasLights = this.#mode === "lights";
+    const isLights = next === "lights";
+    this.#mode = next;
+    if (wasLights !== isLights) {
+      const target = isLights
+        ? this.#lightsPreviewNotes
+        : this.#notesPreviewNotes;
+      this.previewNotes = target;
+      if (this.editor) this.preview.notes(target);
+    }
+  }
   tool: Tool = $state("red");
   direction = $state(1);
   angleOffset = $state(0);
@@ -112,7 +150,9 @@ export class EditorState {
   pendingHead: Obj | null = $state.raw(null);
   laneScroll = $state(0);
   mirrorLights = $state(true);
-  previewNotes: PreviewNotes = $state("cut");
+  previewNotes: PreviewNotes = $state(
+    parsePreviewNotes(readStored(NOTES_PREVIEW_NOTES_KEY), "cut"),
+  );
 
   creating: {
     stage: string;
@@ -417,7 +457,14 @@ export class EditorState {
   }
 
   resume() {
-    this.previewNotes = this.preview.api.begin();
+    const started = this.preview.api.begin();
+    if (!readStored(NOTES_PREVIEW_NOTES_KEY)) {
+      this.#notesPreviewNotes = started;
+    }
+    this.previewNotes =
+      this.#mode === "lights"
+        ? this.#lightsPreviewNotes
+        : this.#notesPreviewNotes;
     if (this.#frame) return;
     this.#frame = requestAnimationFrame(this.#tick);
   }
@@ -1031,8 +1078,17 @@ export class EditorState {
     this.setRate(Math.round((this.rate + delta) * 100) / 100);
   }
 
-  setPreviewNotes(choice: PreviewNotes) {
+  setPreviewNotes(choice: PreviewNotes, persist = true) {
     this.previewNotes = choice;
+    if (persist) {
+      if (this.#mode === "lights") {
+        this.#lightsPreviewNotes = choice;
+        writeStored(LIGHTS_PREVIEW_NOTES_KEY, choice);
+      } else {
+        this.#notesPreviewNotes = choice;
+        writeStored(NOTES_PREVIEW_NOTES_KEY, choice);
+      }
+    }
     this.preview.notes(choice);
   }
 

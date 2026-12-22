@@ -158,6 +158,22 @@
   const PREVIEW_W = 224;
   const PREVIEW_H = 140;
   const v3d = $derived(view3dOf(s));
+  const previewEnabled = $derived.by(() => {
+    if (!s.editor) return false;
+    const chrome = s.preview.api.chromeUi();
+    const mode = chrome?.timeline.previewMode ?? "auto";
+    if (mode === "off") return false;
+    if (mode === "on") return true;
+    if (s.previewNotes === "zen" || s.previewNotes === "walls") return false;
+    if (
+      chrome &&
+      (chrome.hiddenZen ||
+        chrome.hiddenAll ||
+        chrome.hiddenNames.includes("notes"))
+    )
+      return false;
+    return true;
+  });
 
   function previewBeatLength(beat: number): number {
     if (v3d.trackRealistic) return 0;
@@ -168,15 +184,14 @@
     return Math.max(0.1, Math.min(40, v3d.trackScale));
   }
 
-  function previewPlacement(clientX: number) {
+  function previewPlacement(clientX: number, withCanvas: boolean) {
     const view = document.getElementById("view");
     if (!view) return null;
     const r = view.getBoundingClientRect();
-    if (r.width < PREVIEW_W + 16 || r.height < PREVIEW_H + 36) return null;
-    const left = Math.max(
-      r.left + PREVIEW_W / 2 + 8,
-      Math.min(r.right - PREVIEW_W / 2 - 8, clientX),
-    );
+    const halfW = withCanvas ? PREVIEW_W / 2 + 8 : 72;
+    const minH = withCanvas ? PREVIEW_H + 36 : 32;
+    if (r.width < halfW * 2 || r.height < minH) return null;
+    const left = Math.max(r.left + halfW, Math.min(r.right - halfW, clientX));
     const bottom = window.innerHeight - r.bottom + 8;
     return { left, bottom };
   }
@@ -800,23 +815,25 @@
 
 <div class="timeline" bind:this={host}>
   {#if hoverPreview && s.editor}
-    {@const pos = previewPlacement(hoverPreview.clientX)}
+    {@const pos = previewPlacement(hoverPreview.clientX, previewEnabled)}
     {#if pos}
       <div
         class="timeline-grid-preview"
         style:left={`${pos.left}px`}
         style:bottom={`${pos.bottom}px`}
       >
-        <div class="timeline-grid-preview-frame">
-          <GridPreview
-            target={s.preview.api}
-            time={hoverPreview.time}
-            anchor={pos.left}
-            beatLength={previewBeatLength(hoverPreview.beat)}
-            width={PREVIEW_W}
-            height={PREVIEW_H}
-          />
-        </div>
+        {#if previewEnabled}
+          <div class="timeline-grid-preview-frame">
+            <GridPreview
+              target={s.preview.api}
+              time={hoverPreview.time}
+              anchor={pos.left}
+              beatLength={previewBeatLength(hoverPreview.beat)}
+              width={PREVIEW_W}
+              height={PREVIEW_H}
+            />
+          </div>
+        {/if}
         <div class="timeline-grid-preview-meta">
           <b>{clock(hoverPreview.time)}</b>
           <span>beat {+hoverPreview.beat.toFixed(2)}</span>

@@ -29,7 +29,7 @@ const NOTES_CHOICES: [(NotesChoice, &str, &str); 3] = [
     (
         NotesChoice::Zen,
         "Zen Mode",
-        "The game's Zen Mode: no notes, bombs, chains, arcs or walls; the light show alone",
+        "Hides notes, bombs, chains, arcs, and walls to show only the light show",
     ),
 ];
 const CINEMA_OFFSET_STEPS: [(&str, f64); 7] = [
@@ -303,9 +303,6 @@ fn camera_modes(ui: &egui::Ui, y: &mut f32, cx: PaneCtx, actions: &mut Vec<Actio
         actions.push(Action::Pov(i == 1));
     }
     *y = seg.bottom() + 8.0;
-    if view.preview {
-        *y += hint(ui, pos2(cx.left + 10.0, *y), cx.width - 20.0, "In the map preview, Player sees through the player's eyes, 1.7 m up. The First person settings below are for replays.", style::FAINT) + 6.0;
-    }
     let mut x = cx.left + 10.0;
     for (label, which) in [
         ("< Left", CameraPreset::Left),

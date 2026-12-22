@@ -57,6 +57,14 @@ export class Timeline {
   labelLeft = $state(0);
   hoverTime = $state<number | null>(null);
   previewTarget = $state.raw<TimelinePreviewTarget | null>(null);
+  previewDisabled = $state(false);
+  previewMode = $state<"auto" | "on" | "off">("auto");
+
+  get previewShown(): boolean {
+    if (this.previewMode === "off") return false;
+    if (this.previewMode === "on") return true;
+    return !this.previewDisabled;
+  }
   // the map view's bookmarks under the cursor (HTML), set by the page
   extraLabel: ((x: number) => string) | null = null;
   // #timeline, once hydrated
@@ -80,6 +88,15 @@ export class Timeline {
     this.#settings = settings;
     this.#actions = actions;
     this.#rules = rules;
+    const readMode = () => {
+      const v = settings.get("timelineNotePreview");
+      this.previewMode = v === "on" || v === "off" ? v : "auto";
+      if (!this.previewShown) this.previewTarget?.clearTimelinePreview();
+    };
+    readMode();
+    settings.onChange((_all, key) => {
+      if (!key || key === "timelineNotePreview") readMode();
+    });
   }
 
   // The component's elements, once hydrated. No measure here: it would force a layout during the load; the observer's

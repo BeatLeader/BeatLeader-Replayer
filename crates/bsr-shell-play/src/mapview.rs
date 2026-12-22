@@ -302,8 +302,8 @@ pub fn format_beat(beat: f64) -> String {
     if !beat.is_finite() {
         return String::new();
     }
-    let rounded = js_round(beat * 1000.0) / 1000.0;
-    js_to_fixed(if rounded == 0.0 { 0.0 } else { rounded }, 3)
+    let rounded = js_round(beat * 100.0) / 100.0;
+    js_to_fixed(if rounded == 0.0 { 0.0 } else { rounded }, 2)
 }
 
 /// The setting environmentEffects.

@@ -335,7 +335,7 @@ pub(crate) fn evaluate_note(
 
 fn uncut(level: &Level, index: u32, song_time: f32) -> bool {
     let cut_at = level.notes[index as usize].cut_at;
-    if level.view.options.no_note_look {
+    if level.view.options.no_note_look || level.options.preview {
         song_time <= cut_at + 1e-4
     } else {
         song_time < cut_at

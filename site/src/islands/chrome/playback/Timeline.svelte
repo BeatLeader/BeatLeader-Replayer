@@ -32,6 +32,9 @@
 
   const percent = $derived(timeline.percent + "%");
   const hover = $derived(timeline.label);
+  const showPreview = $derived(
+    !!timeline.previewTarget && timeline.previewShown,
+  );
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -69,11 +72,11 @@
   <div
     id="timelineHover"
     class:timelineHoverActive={timeline.labelActive}
-    class:timelineHoverHasPreview={!!timeline.previewTarget}
+    class:timelineHoverHasPreview={showPreview}
     style:left={hover ? timeline.labelLeft + "px" : undefined}
     bind:this={label}
   >
-    {#if timeline.previewTarget}
+    {#if showPreview}
       <div class="timelineHoverPreview">
         <GridPreview
           target={timeline.previewTarget}

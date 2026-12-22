@@ -167,13 +167,20 @@
         if (s.selection.size) s.nudgeSelected(dx, dy);
       } else if (key === "arrowleft" || key === "arrowright") {
         const sign = key === "arrowleft" ? -1 : 1;
+        const v3d = view3dOf(s);
         if (
           e.shiftKey &&
           s.mode === "lights" &&
           (s.selection.size || trackUi.keys.size)
         )
           s.moveSelected(sign * step);
-        else if (s.playing || !view3dOf(s).on) s.seek(s.time + sign * 5);
+        else if (
+          v3d.arrowSeekMode === "seconds" ||
+          e.shiftKey ||
+          s.playing ||
+          !v3d.on
+        )
+          s.seek(s.time + sign * s.preview.api.skipSeconds(e.shiftKey, s.rate));
         else s.stepBeat(sign);
       } else {
         s.seekBeat(Math.round(s.beat) + (key === "arrowup" ? 1 : -1));

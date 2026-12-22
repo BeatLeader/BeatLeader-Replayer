@@ -363,7 +363,7 @@ impl Game {
         if let Some(layout) = &self.track {
             crate::editor::track_objects(level, time, layout, view.as_ref(), out);
         } else {
-            let schedule_time = if level.view.options.no_note_look {
+            let schedule_time = if level.view.options.no_note_look || level.options.preview {
                 time - 2e-4
             } else {
                 time
@@ -435,10 +435,15 @@ impl Game {
             }
         }
 
+        let cut_time = if level.view.options.no_note_look || level.options.preview {
+            time - 1e-4
+        } else {
+            time
+        };
         let order = &level.events_by_delivery;
         let events = &track.events;
-        let hi =
-            order.partition_point(|&event_index| events[event_index as usize].delivered_at <= time);
+        let hi = order
+            .partition_point(|&event_index| events[event_index as usize].delivered_at <= cut_time);
         let from = time - level.options.cut_history;
         let lo = order[..hi]
             .partition_point(|&event_index| events[event_index as usize].delivered_at <= from);

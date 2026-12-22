@@ -9,30 +9,24 @@
 				{"header": "Notes"},
 				{"special": "mapViewNotes"},
 				{
-					"hint": "Auto-cut cuts every note on its beat; Pass-through lets them fly past. Zen Mode shows only the light show: no notes, bombs, chains, arcs or walls (?zen=1 in a link).",
+					"hint": "Auto-cut slices notes on beat, Pass-through leaves them uncut, and Zen Mode hides all gameplay objects to show only the light show (?zen=1).",
 					"class": "mapViewPreviewOnly"
 				},
 				{
 					"select": "zenWalls",
 					"label": "Walls in Zen Mode",
-					"title": "Which walls stay in Zen Mode.",
 					"class": "mapViewPreviewOnly mapViewZenOnly",
 					"hidden": true,
 					"options": [
-						["none", "None (the game's)"],
+						["none", "None"],
 						["decor", "Decorative only"],
 						["nonInteractable", "Non-interactable only"],
-						["all", "All (Chroma's)"]
+						["all", "All"]
 					]
 				},
 				{
-					"hint": "Decorative walls are fake or untouchable walls and walls outside the four lanes (?zenWalls=none, decor or all in a link). 90 / 360 maps don't turn in Zen Mode.",
-					"class": "mapViewPreviewOnly mapViewZenOnly",
-					"hidden": true
-				},
-				{
 					"hint": [
-						"This replay plays inside the map view; \"Map preview\" in the bar goes back at the same time. Replays have no Zen Mode: hide notes or walls in ",
+						"Viewing a replay from the map view. Click \"Map preview\" in the bar to return at the same timestamp. To hide notes or walls in a replay, use ",
 						{"goto": "player", "text": "Player"},
 						"."
 					],
@@ -41,23 +35,23 @@
 				{"header": "Seeking"},
 				{
 					"hint": [
-						"The two boxes in the bar are seek steps in beats: the wheel steps by the first, Ctrl + wheel by the second. Scroll a box to double or halve it, Shift + scroll for ±1; \"Mouse wheel seeks\" in ",
+						"Two snap precision slots (1/N beats) in the bar: click a slot or press X to switch. Scroll over the scene to step by the active precision; Ctrl + scroll halves or doubles it (Ctrl + Shift + scroll for ±1). Disable scroll seeking in ",
 						{"goto": "playback", "text": "Playback"},
-						" turns the wheel off."
+						"."
 					]
 				},
 				{"header": "Bookmarks"},
 				{
 					"switch": "mapBookmarks",
 					"label": "Show bookmarks",
-					"title": "The mapper's bookmarks on the timeline; click one to jump there."
+					"title": "Show map bookmarks on the timeline; click to jump to a bookmark."
 				},
-				{"hint": "[ and ] jump to the previous and next bookmark."},
+				{"hint": "Use [ and ] to jump to the previous or next bookmark."},
 				{"header": "Your maps"},
 				{
 					"switch": "mapHotReload",
 					"label": "Reload on save",
-					"title": "Reload your map here each time your editor saves it."
+					"title": "Automatically reload the map when saved in your editor."
 				},
 				{"hint": "", "id": "mapViewWatch"},
 				{"special": "mapViewFolder"}
@@ -73,7 +67,7 @@
 				{
 					"select": "noteJumpType",
 					"label": "Note jump",
-					"title": "Use the replay's jump distance, the game's settings, or a fixed one.",
+					"title": "Use the replay's jump distance, default settings, or a fixed one.",
 					"options": [
 						["replay", "Recorded"],
 						["dynamic", "Dynamic"],
@@ -163,13 +157,15 @@
 				},
 				{"switch": "showHeadset", "label": "Headset", "title": "Show the player's headset (replays only)."},
 				{
-					"hint": [
-						"Until you reload the page (?hide=notes,walls,... in a link hides them from the start). Only the drawing changes: sounds (",
-						{"goto": "audio", "text": "Audio"},
-						"), scores and the light show go on."
-					]
+					"hint": "Temporary, resets on reload. Can be overridden by url parameters (ex. ?hide=notes,walls)"
 				},
 				{"header": "Viewer"},
+				{
+					"select": "timelineNotePreview",
+					"label": "Timeline note preview",
+					"title": "Show a 3D note preview when hovering the timeline. Auto hides it in Zen Mode or when notes are hidden.",
+					"options": [["auto", "Auto"], ["on", "On"], ["off", "Off"]]
+				},
 				{
 					"select": "mapSettingsOverrides",
 					"label": "Map settings overrides",
@@ -196,14 +192,6 @@
 					"switch": "showNoteModifierVisuals",
 					"label": "Modifier visuals",
 					"title": "Show the replay's modifiers: ghost notes, disappearing arrows, small notes."
-				},
-				{
-					"hint": [
-						"Note size and the error / 115 highlights are in ",
-						{"goto": "notes", "text": "Notes"},
-						"."
-					],
-					"class": "tabLink"
 				},
 				{"switch": "showHitboxes", "label": "Hitboxes", "title": "Show collision boxes for notes and walls."},
 				{
@@ -280,7 +268,7 @@
 						{
 							"range": "noteScale",
 							"label": "Note size",
-							"title": "Note and bomb size; looks only, 100% is the game's.",
+							"title": "Note and bomb size (visual only; 100% is default).",
 							"min": 50,
 							"max": 150,
 							"step": 5,
@@ -447,7 +435,7 @@
 							"label": "Trail type",
 							"title": "How the saber trails look.",
 							"options": [
-								["bright", "Bright (the game's)"],
+								["bright", "Bright (default)"],
 								["dim", "Dim"],
 								["timeDependence", "Time dependence"],
 								["slim", "Slim"],
@@ -458,7 +446,7 @@
 						{
 							"range": "saberTrailIntensity",
 							"label": "Trail intensity",
-							"title": "Trail brightness (the game's default is 0.5).",
+							"title": "Trail brightness (default is 0.5).",
 							"class": "trailGame",
 							"min": 0,
 							"max": 1,
@@ -469,7 +457,7 @@
 						{
 							"range": "gameTrailLength",
 							"label": "Trail length",
-							"title": "Trail length in frames at 60 FPS; the game's is 24.",
+							"title": "Trail length in frames at 60 FPS (default is 24).",
 							"class": "trailGame",
 							"min": 1,
 							"max": 100,
@@ -604,7 +592,7 @@
 				{
 					"switch": "mainEffect",
 					"label": "Bloom",
-					"title": "The game's glow; off looks like the game without bloom."
+					"title": "Default bloom glow; off disables bloom."
 				},
 				{
 					"select": "antiAliasing",
@@ -959,11 +947,6 @@
 			"items": [
 				{"header": "Camera"},
 				{"special": "cameraModes"},
-				{
-					"hint": "In the map preview, Player sees through the player's eyes, 1.7 m up. The First person settings below are for replays.",
-					"id": "cameraPreviewHint",
-					"hidden": true
-				},
 				{"special": "cameraButtons"},
 				{
 					"switch": "savedCameraDefault",
@@ -1217,7 +1200,7 @@
 				{
 					"select": "badCutSound",
 					"label": "Bad cut sound",
-					"title": "A bad cut's sound: silence, or the game's sound.",
+					"title": "Sound played on bad cuts: none or default.",
 					"options": [["none", "None"], ["game", "Game"]]
 				},
 				{"header": "Speed"},
@@ -1293,6 +1276,15 @@
 				{"switch": "autoSkipIntro", "label": "Auto skip intro", "title": "Skip the empty start of a map."},
 				{"switch": "autoSkipOutro", "label": "Auto skip outro", "title": "Skip the empty end of a map."},
 				{"header": "Seeking"},
+				{
+					"select": "arrowSeekMode",
+					"label": "Arrow keys mode",
+					"title": "How ← / → seek: always by seconds, or by the active snap precision when paused (and by seconds while playing).",
+					"options": [
+						["seconds", "Seconds"],
+						["snap", "Snap when paused"]
+					]
+				},
 				{
 					"range": "skipSeconds",
 					"label": "Arrow keys skip",

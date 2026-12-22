@@ -1,6 +1,6 @@
+export { parseBeat } from "../lib/beat-parse.ts";
+
 const DENOMINATORS = [1, 2, 3, 4, 6, 8, 12, 16, 24, 32, 48, 64];
-const MIXED = /^(\d+(?:\.\d+)?)\s*(?:\+|\s|\()\s*(\d+)\s*\/\s*(\d+)\s*\)?$/;
-const FRACTION = /^(\d+)\s*\/\s*(\d+)$/;
 
 const gcd = (a: number, b: number): number => (b ? gcd(b, a % b) : a);
 
@@ -16,16 +16,4 @@ export function beatFraction(b: number): string {
     return `${k / g}/${d / g}`;
   }
   return "—";
-}
-
-export function parseBeat(text: string): number | null {
-  const t = text.trim();
-  if (!t) return null;
-  const mixed = t.match(MIXED);
-  if (mixed && +mixed[3] > 0)
-    return Math.floor(+mixed[1]) + +mixed[2] / +mixed[3];
-  const fraction = t.match(FRACTION);
-  if (fraction && +fraction[2] > 0) return +fraction[1] / +fraction[2];
-  const n = Number(t);
-  return Number.isFinite(n) ? n : null;
 }

@@ -46,7 +46,7 @@
   {#if !entry.json}
     <p class="hint">
       {entry.kind === "game"
-        ? "The game's own look has no config to edit."
+        ? "Game default has no config to edit."
         : "Loading..."}
     </p>
   {:else}

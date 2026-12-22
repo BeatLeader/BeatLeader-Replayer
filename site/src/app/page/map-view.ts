@@ -88,24 +88,54 @@ export function mapViewWheel(event: WheelEvent): boolean {
   )
     return false;
   event.preventDefault();
+  if (event.ctrlKey || event.metaKey) {
+    const delta = event.deltaY || (event.shiftKey ? event.deltaX : 0);
+    if (delta) {
+      const seekSteps = page.mapTools.seekSteps;
+      seekSteps.stepDenom(seekSteps.activeSlot, delta < 0, event.shiftKey);
+    }
+    return true;
+  }
   const steps = page.wheelSteps.take(event, performance.now());
-  if (steps) mapViewStep(event.ctrlKey || event.metaKey ? 1 : 0, steps);
+  if (steps) mapViewStep(page.mapTools.seekSteps.activeSlot, steps);
   return true;
 }
 
+let lmbDown = false;
+if (typeof window !== "undefined") {
+  window.addEventListener("mousedown", (e) => {
+    if (e.button === 0) lmbDown = true;
+  });
+  window.addEventListener("mouseup", (e) => {
+    if (e.button === 0) lmbDown = false;
+  });
+  window.addEventListener("blur", () => {
+    lmbDown = false;
+  });
+}
+
 export function mapViewKey(event: KeyboardEvent) {
-  if (event.code !== "BracketLeft" && event.code !== "BracketRight") return;
   const target = event.target as HTMLInputElement | null;
   if (
     event.ctrlKey ||
     event.altKey ||
     event.metaKey ||
-    (target && target.tagName === "INPUT" && target.type === "text")
+    (target &&
+      (target.tagName === "INPUT" ||
+        target.tagName === "TEXTAREA" ||
+        target.isContentEditable))
   )
     return;
   const load = page.load;
+  if (!inMapView(load) || !load!.session) return;
+  if (event.code === "KeyX" && !event.shiftKey && !lmbDown) {
+    event.preventDefault();
+    page.mapTools.seekSteps.toggleSlot();
+    return;
+  }
+  if (event.code !== "BracketLeft" && event.code !== "BracketRight") return;
   const bookmarks = page.mapTools.bookmarks;
-  if (!inMapView(load) || !load!.session || !bookmarks.list.length) return;
+  if (!bookmarks.list.length) return;
   event.preventDefault();
   const dir = event.code === "BracketRight" ? 1 : -1;
   const bookmark = bookmarks.next(currentTime(), dir, !!page.song.playing);

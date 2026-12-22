@@ -435,11 +435,16 @@ impl Player {
                 None => grid.njs * grid.half_jump_duration,
             };
             if njd_z > 0.05 {
-                quad(
-                    on_floor(njd_z - HALF_FLOOR_LINE, njd_z + HALF_FLOOR_LINE),
-                    NJD,
-                    Vec3::Y,
-                );
+                let [a, b, c, d] = on_floor(njd_z - HALF_FLOOR_LINE, njd_z + HALF_FLOOR_LINE);
+                let v = |position| TriVertex {
+                    position,
+                    normal: Vec3::Y.to_array(),
+                    color: NJD,
+                };
+                self.renderer
+                    .overlay
+                    .tris
+                    .extend_from_slice(&[v(a), v(b), v(c), v(a), v(c), v(d)]);
             }
         }
         self.renderer.side_views.editor[0] = view;

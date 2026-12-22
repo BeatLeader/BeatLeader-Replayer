@@ -101,7 +101,7 @@ impl Ui {
             Icon::Xmark,
             "Clear selection",
             "clear",
-            "Forget the chosen folder; the game's own is used again.",
+            "Reset to the default folder.",
         )
         .1
         {
@@ -109,7 +109,7 @@ impl Ui {
         }
         *y += 36.0;
         let status = match (&view.my_maps.folder, view.my_maps.from) {
-            (Some(f), FolderOrigin::Game) => format!("The game's maps: {f}"),
+            (Some(f), FolderOrigin::Game) => format!("Default maps: {f}"),
             (Some(f), _) => format!("Selected: {f}"),
             (None, _) => "No CustomLevels folder selected.".to_owned(),
         };

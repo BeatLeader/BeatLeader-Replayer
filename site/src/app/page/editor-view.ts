@@ -1,9 +1,10 @@
+import { hotkey_seek_step } from "../pkg/bsr_web.js";
 import type { DirEntry, FileEntry } from "../library/custom-levels.ts";
 import type { ChromeView } from "../../islands/chrome/view.svelte.ts";
 import { canvas } from "./canvas.ts";
 import { newLoad, seek, userGesture } from "./loads.ts";
 import { openPreview } from "./navigation.ts";
-import { setPreviewNotes } from "./preview.ts";
+import { editorPreviewNotesChoice, setPreviewNotes } from "./preview.ts";
 import { packChannels, type SongChannel } from "../settings/song-view.ts";
 import {
   bsr,
@@ -51,7 +52,7 @@ class EditedFolder implements DirEntry {
   }
 }
 
-export type PreviewNotes = "cut" | "pass" | "zen";
+export type PreviewNotes = "cut" | "pass" | "walls" | "zen";
 
 export type PlacementGhost =
   | {
@@ -207,6 +208,7 @@ export interface EditorView {
     beatLength?: number,
   ): void;
   clearTimelinePreview(): void;
+  skipSeconds(fine: boolean, rate: number): number;
   chromeUi(): ChromeView | null;
 }
 
@@ -276,8 +278,7 @@ export interface EditorLightElement {
   ][];
 }
 
-const noteChoice = (): PreviewNotes =>
-  page.previewZen ? "zen" : page.previewPassThrough ? "pass" : "cut";
+const noteChoice = (): PreviewNotes => editorPreviewNotesChoice();
 
 export function editorView(): EditorView {
   const folder = new EditedFolder();
@@ -606,6 +607,12 @@ export function editorView(): EditorView {
     },
     clearTimelinePreview() {
       page.player.clear_timeline_preview();
+    },
+    skipSeconds(fine, rate) {
+      return hotkey_seek_step(
+        rate,
+        settings.num(fine ? "skipSecondsShift" : "skipSeconds"),
+      );
     },
     chromeUi: () => page.ui ?? null,
   };

@@ -545,7 +545,7 @@ impl HsvUi {
                 pos2(x, *y),
                 w,
                 if kind == "game" {
-                    "The game's own look has no config to edit."
+                    "Game default has no config to edit."
                 } else {
                     "Loading..."
                 },

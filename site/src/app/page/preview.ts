@@ -24,15 +24,24 @@ export function syncPassThrough(load: Load) {
   page.hitSounds.resync();
 }
 
+let zenWallsOverride: number | null = null;
+
 export function previewNotesChoice(): "cut" | "pass" | "zen" {
   return page.previewZen ? "zen" : page.previewPassThrough ? "pass" : "cut";
 }
 
+export function editorPreviewNotesChoice(): "cut" | "pass" | "walls" | "zen" {
+  if (page.previewZen) return zenWallsOverride === 2 ? "walls" : "zen";
+  return page.previewPassThrough ? "pass" : "cut";
+}
+
 export function setPreviewNotes(choice: string) {
-  const zen = choice === "zen";
+  const zen = choice === "zen" || choice === "walls";
+  const nextWalls = choice === "walls" ? 2 : null;
   if (!zen) page.previewPassThrough = choice === "pass";
-  const changed = zen !== page.previewZen;
+  const changed = zen !== page.previewZen || nextWalls !== zenWallsOverride;
   page.previewZen = zen;
+  zenWallsOverride = nextWalls;
   updateHiddenPill();
   if (!changed) return setPreviewPassThrough(page.previewPassThrough);
   page.previewUi.renderToggle();
@@ -73,6 +82,7 @@ export function updateHiddenPill() {
 }
 
 export function zenWallsCode(): number {
+  if (zenWallsOverride !== null) return zenWallsOverride;
   return (
     (ZEN_WALLS as Record<string, number>)[settings.get("zenWalls") as string] ||
     0

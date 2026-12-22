@@ -13,7 +13,7 @@
     [
       "zen",
       "Zen Mode",
-      "The game's Zen Mode: no notes, bombs, chains, arcs or walls; the light show alone",
+      "Hides notes, bombs, chains, arcs, and walls to show only the light show",
     ],
   ];
 </script>

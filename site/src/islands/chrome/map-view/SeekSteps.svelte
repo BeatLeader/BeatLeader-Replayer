@@ -1,6 +1,6 @@
 <script lang="ts">
   import { on } from "svelte/events";
-  import type { SeekSteps, StepOp, StepPart } from "./seek-steps.svelte.ts";
+  import type { SeekSteps, StepOp } from "./seek-steps.svelte.ts";
 
   interface Props {
     steps: SeekSteps;
@@ -10,18 +10,7 @@
 
   let root: HTMLElement;
 
-  const BOXES = [
-    { box: 0, name: "Wheel", title: "Mouse wheel over the scene" },
-    {
-      box: 1,
-      name: "Ctrl + wheel",
-      title: "Ctrl + mouse wheel over the scene",
-    },
-  ];
-  const PARTS: { part: StepPart; name: string }[] = [
-    { part: 0, name: "numerator" },
-    { part: 1, name: "denominator" },
-  ];
+  const SLOTS: readonly (0 | 1)[] = [0, 1];
   const OPS: { op: StepOp; text: string; label: string }[] = [
     { op: "half", text: "÷2", label: "Halve" },
     { op: "minus", text: "−", label: "Minus one" },
@@ -29,9 +18,9 @@
     { op: "x2", text: "×2", label: "Double" },
   ];
 
-  function wheel(box: number, part: StepPart) {
+  function wheel(slot: 0 | 1) {
     return (node: HTMLElement) =>
-      on(node, "wheel", (event) => steps.wheel(event, box, part), {
+      on(node, "wheel", (event) => steps.wheel(event, slot), {
         passive: false,
       });
   }
@@ -61,45 +50,44 @@
   ]}
   hidden={!steps.shown}
   role="group"
-  aria-label="Seek steps in beats"
+  aria-label="Snap precision slots"
   bind:this={root}
   onclick={toggle}
 >
   <span class="precisionIcon" aria-hidden="true">⇕</span>
-  {#each BOXES as { box, name, title } (box)}
+  {#each SLOTS as slot (slot)}
+    <!-- svelte-ignore a11y_no_static_element_interactions -->
     <span
       class="precisionBox"
-      data-box={box}
-      title="{title}: steps of this many beats (scroll over a value: x2 / ÷2, Shift + scroll: ±1)"
+      class:active={steps.activeSlot === slot}
+      data-box={slot}
+      onclick={() => !steps.coarse && steps.selectSlot(slot)}
+      title={`Snap slot ${slot + 1} (press X to switch, Ctrl+wheel ×2/÷2, Ctrl+Shift+wheel ±1)`}
+      {@attach wheel(slot)}
     >
-      {#each PARTS as { part, name: partName }, i (part)}{#if i}<span
-            class="precisionSlash"
-            aria-hidden="true"
-          >
-            /
-          </span>{/if}<input
-          class="precisionValue"
-          data-box={box}
-          data-part={part ? "d" : "n"}
-          type="text"
-          inputmode="numeric"
-          maxlength="2"
-          autocomplete="off"
-          spellcheck="false"
-          role="spinbutton"
-          aria-valuemin="1"
-          aria-valuemax="64"
-          aria-valuenow={steps.values[box][part]}
-          aria-label="{name} step, {partName} (beats)"
-          readonly={steps.coarse}
-          tabindex={steps.coarse ? -1 : undefined}
-          value={String(steps.values[box][part])}
-          onkeydown={(event) => steps.key(event, box, part)}
-          onchange={(event) => steps.commit(event.currentTarget, box, part)}
-          onblur={(event) => steps.commit(event.currentTarget, box, part)}
-          onfocus={(event) => !steps.coarse && event.currentTarget.select()}
-          {@attach wheel(box, part)}
-        />{/each}
+      <span class="precisionSlash" aria-hidden="true">1/</span><input
+        class="precisionValue"
+        data-box={slot}
+        data-part="d"
+        type="number"
+        min="1"
+        step="1"
+        inputmode="numeric"
+        autocomplete="off"
+        spellcheck="false"
+        aria-label={`Snap slot ${slot + 1} denominator`}
+        readonly={steps.coarse}
+        tabindex={steps.coarse ? -1 : undefined}
+        value={steps.slots[slot]}
+        onkeydown={(event) => steps.key(event, slot)}
+        onchange={(event) => steps.commit(event.currentTarget, slot)}
+        onblur={(event) => steps.commit(event.currentTarget, slot)}
+        onfocus={(event) => {
+          if (steps.coarse) return;
+          steps.selectSlot(slot);
+          event.currentTarget.select();
+        }}
+      />
     </span>
   {/each}
   <button
@@ -107,55 +95,58 @@
     class="precisionOpen"
     aria-haspopup="dialog"
     aria-expanded={steps.open ? "true" : "false"}
-    title="Seek steps"
-    aria-label="Seek steps: wheel {steps.label(
-      0,
-    )} beat, Ctrl + wheel {steps.label(1)} beat"
+    title="Snap precision"
+    aria-label="Snap precision: slot 1 {steps.label(0)} beat, slot 2 {steps.label(1)} beat"
   ></button>
   <!-- svelte-ignore a11y_no_noninteractive_element_interactions, a11y_interactive_supports_focus, a11y_click_events_have_key_events -->
   <div
     class="popover precisionPopover"
     role="dialog"
-    aria-label="Seek steps"
+    aria-label="Snap precision"
     onclick={(event) => event.stopPropagation()}
   >
     {#if steps.open}
-      <div class="popoverTitle">Seek steps</div>
-      {#each BOXES as { box, name } (box)}
+      <div class="popoverTitle">Snap precision</div>
+      {#each SLOTS as slot (slot)}
         <div class="precisionRow">
           <div class="precisionRowHead">
-            <span>{name}</span><b>{steps.label(box)} beat</b>
+            <button
+              type="button"
+              class="settingButton"
+              class:primary={steps.activeSlot === slot}
+              onclick={() => steps.selectSlot(slot)}
+            >
+              Slot {slot + 1}
+            </button>
+            <b>{steps.label(slot)} beat</b>
           </div>
-          {#each PARTS as { part }, i (part)}
-            {#if i}<span class="precisionOver">over</span>{/if}
-            <span class="precisionStepper">
-              {#each OPS as { op, text, label }, k (op)}
-                {#if k === 2}<b>{steps.values[box][part]}</b>{/if}
-                <button
-                  type="button"
-                  class="settingButton"
-                  aria-label={label}
-                  onclick={() => steps.change(box, part, op)}
-                >
-                  {text}
-                </button>
-              {/each}
-            </span>
-          {/each}
+          <span class="precisionStepper">
+            {#each OPS as { op, text, label }, k (op)}
+              {#if k === 2}<b>1/{steps.slots[slot]}</b>{/if}
+              <button
+                type="button"
+                class="settingButton"
+                aria-label={label}
+                onclick={() => steps.change(slot, op)}
+              >
+                {text}
+              </button>
+            {/each}
+          </span>
           <div class="precisionSteps">
             <button
               type="button"
               class="settingButton"
-              onclick={() => steps.stepBy(box, -1)}
+              onclick={() => steps.stepBy(slot, -1)}
             >
-              ◀ {steps.label(box)}
+              ◀ {steps.label(slot)}
             </button>
             <button
               type="button"
               class="settingButton primary"
-              onclick={() => steps.stepBy(box, 1)}
+              onclick={() => steps.stepBy(slot, 1)}
             >
-              {steps.label(box)} ▶
+              {steps.label(slot)} ▶
             </button>
           </div>
         </div>

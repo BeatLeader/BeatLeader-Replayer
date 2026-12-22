@@ -52,6 +52,26 @@ export function listenHotkeys(ui: Ui): void {
         ui.toggleFullscreen();
         break;
       case engine.HotkeyKind.Seek: {
+        if (
+          !fine &&
+          !actions.playing() &&
+          settings.get("arrowSeekMode") === "snap"
+        ) {
+          if (ui.mapTools?.seekSteps.shown) {
+            ui.mapTools.seekSteps.stepBy(
+              ui.mapTools.seekSteps.activeSlot,
+              forward ? 1 : -1,
+            );
+          } else {
+            const beat = player.time_to_beat(actions.currentTime());
+            const step = 0.25;
+            const next = forward
+              ? Math.floor((beat + 1e-4) / step + 1) * step
+              : Math.ceil((beat - 1e-4) / step - 1) * step;
+            ui.seek(Math.max(0, player.beat_to_time(Math.max(0, next))));
+          }
+          break;
+        }
         const step = engine.hotkey_seek_step(
           speed.base,
           settings.num(fine ? "skipSecondsShift" : "skipSeconds"),
