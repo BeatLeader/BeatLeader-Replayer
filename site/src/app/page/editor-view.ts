@@ -105,7 +105,14 @@ const GRID_MODES = ["off", "notes", "walls"] as const;
 export type GridMode = (typeof GRID_MODES)[number];
 
 export const ORTHO_BACK_SCALE = 0.25;
-const QUICK_PREVIEW_FOV = 60;
+const QUICK_PREVIEW_FOV = 70;
+const QUICK_PREVIEW_POSE = {
+  px: 0,
+  py: 1.65,
+  pz: 1.05,
+  rx: (-2.25 * Math.PI) / 180,
+  ry: (1.75 * Math.PI) / 180,
+};
 
 export type EnvNodeRef = [instance: number, node: number];
 export type EnvObject = [id: string, instance: number, node: number];
@@ -275,6 +282,8 @@ export function editorView(): EditorView {
   let lastReloadMs: number | null = null;
   let queued: { mode: string; difficulty: string } | null = null;
   let notesBefore: PreviewNotes = "cut";
+  let cameraBefore: ReturnType<NonNullable<typeof page.cameras>["getPose"]> | null =
+    null;
   let marks: Float32Array = new Float32Array(0);
   // a reload's new session has no marks
   let marked: unknown = null;
@@ -333,6 +342,8 @@ export function editorView(): EditorView {
     begin() {
       ticking ??= setInterval(tick, 50);
       if (page.cameras) {
+        cameraBefore = page.cameras.getPose();
+        page.cameras.setPose(QUICK_PREVIEW_POSE);
         page.cameras.fovOverride = QUICK_PREVIEW_FOV;
         page.cameras.update(0);
       }
@@ -393,6 +404,10 @@ export function editorView(): EditorView {
       page.song?.muteOwn(false);
       if (page.cameras) {
         page.cameras.fovOverride = null;
+        if (cameraBefore) {
+          page.cameras.setPose(cameraBefore);
+          cameraBefore = null;
+        }
         page.cameras.update(0);
       }
       if (noteChoice() !== notesBefore) setPreviewNotes(notesBefore);

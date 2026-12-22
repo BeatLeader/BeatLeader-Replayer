@@ -171,6 +171,8 @@ export interface Rgba {
 export interface ColorSchemeDoc {
   name: string;
   useOverride: boolean;
+  overrideNotes?: boolean;
+  overrideLights?: boolean;
   saberA: Rgba;
   saberB: Rgba;
   obstacles: Rgba;

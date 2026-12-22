@@ -10,7 +10,6 @@ const THICKNESS = 3.0;
 #ifdef EDITOR_WALL
 // NoteMovement._zOffset: walls' front face sits 0.25m closer to the player than the note cut plane.
 const BEAT_Z = 0.25;
-const BEAT_LINE = vec3(1.0, 0.25, 0.30);
 const BEAT_LINE_PX = 2.2;
 const SELECTED = vec3(0.22, 0.65, 1.0);
 #endif
@@ -68,13 +67,13 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
     let flags = flags_of(inst.p[2].w);
     let framed = (flags & 1u) != 0u;
 #ifdef EDITOR_WALL
+    let edge = select(color, SELECTED, (flags & 2u) != 0u);
     if framed && inst.p[2].z > BEAT_Z && fw_z > 1e-5 {
         let d = abs(i.local_z - BEAT_Z) / fw_z;
         if d < BEAT_LINE_PX {
-            return vec4(to_linear(mix(BEAT_LINE, vec3(1.0), 1.0 - sqrt(d / BEAT_LINE_PX))), 1.0);
+            return vec4(to_linear(mix(edge, vec3(1.0), 1.0 - sqrt(d / BEAT_LINE_PX))), 1.0);
         }
     }
-    let edge = select(color, SELECTED, (flags & 2u) != 0u);
 #else
     let edge = color;
 #endif

@@ -1,7 +1,8 @@
 <script lang="ts">
   import { untrack } from "svelte";
   import type { EditorState } from "../state/state.svelte.ts";
-  import type { Tool } from "../state/model.ts";
+  import type { Rgba, Tool } from "../state/model.ts";
+  import { ENVIRONMENTS } from "../state/environments.ts";
   import { syncSongView } from "../sound/songview.svelte.ts";
   import { view3dOf } from "./view3d.svelte.ts";
   import OrthoBackResize from "./OrthoBackResize.svelte";
@@ -11,6 +12,52 @@
   let canvas: HTMLCanvasElement;
 
   syncSongView(() => s);
+
+  const toCss = (c: Rgba | [number, number, number, number] | undefined) => {
+    if (!c) return null;
+    const [r, g, b] = Array.isArray(c) ? c : [c.r, c.g, c.b];
+    if (!Number.isFinite(r) || !Number.isFinite(g) || !Number.isFinite(b))
+      return null;
+    const ch = (x: number) => Math.round(Math.max(0, Math.min(1, x)) * 255);
+    return `rgb(${ch(r)}, ${ch(g)}, ${ch(b)})`;
+  };
+
+  const noteColors = $derived.by(() => {
+    const info = s.info;
+    const current = s.diffs.find((d) => d.current);
+    const doc = info?.sets
+      .find((x) => x.characteristic === current?.characteristic)
+      ?.difficulties.find((d) => d.difficulty === current?.difficulty);
+    const cd = doc?.customData as Record<string, unknown> | undefined;
+    const scLeft = (cd?._colorLeft ?? cd?.colorLeft) as Rgba | undefined;
+    const scRight = (cd?._colorRight ?? cd?.colorRight) as Rgba | undefined;
+    const scheme =
+      doc?.colorScheme !== undefined && doc.colorScheme >= 0
+        ? info?.colorSchemes[doc.colorScheme]
+        : undefined;
+    const useScheme =
+      scheme && scheme.useOverride && (scheme.overrideNotes ?? true);
+    const envName =
+      doc?.environment !== undefined && info?.environmentNames[doc.environment]
+        ? info.environmentNames[doc.environment]
+        : current?.characteristic === "360Degree" ||
+            current?.characteristic === "90Degree"
+          ? info?.allDirectionsEnvironmentName || info?.environmentName
+          : info?.environmentName;
+    const envColors = envName ? ENVIRONMENTS[envName]?.colors : undefined;
+    return {
+      red:
+        toCss(scLeft) ??
+        (useScheme ? toCss(scheme.saberA) : null) ??
+        toCss(envColors?.saberA) ??
+        "var(--red)",
+      blue:
+        toCss(scRight) ??
+        (useScheme ? toCss(scheme.saberB) : null) ??
+        toCss(envColors?.saberB) ??
+        "var(--blue)",
+    };
+  });
 
   const NOTE_TOOLS: [Tool, string, string, string][] = [
     [
@@ -84,11 +131,11 @@
           >
             {#if tool === "red"}<span
                 class="swatch"
-                style="background:var(--red)"
+                style:background={noteColors.red}
               ></span>{/if}
             {#if tool === "blue"}<span
                 class="swatch"
-                style="background:var(--blue)"
+                style:background={noteColors.blue}
               ></span>{/if}
             {label} <span class="kbd">{key}</span>
           </button>

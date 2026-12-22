@@ -276,10 +276,11 @@
 <div
   class="app"
   class:sideClosed={!panes.sideOpen}
+  class:infoMode={s.editor && s.mode === "info"}
   style:--side-w={`${panes.sideWidth}px`}
 >
   <TopBar state={s} {panes} />
-  <div class="view" bind:this={view} hidden={!s.editor}>
+  <div class="view" bind:this={view} hidden={!s.editor || s.mode === "info"}>
     {#if s.editor && (!s.previewState.ready || s.previewState.loading)}
       <div class="overlay">3D view loading…</div>
     {/if}
@@ -289,49 +290,53 @@
     <Edit3D state={s} />
   </div>
   {#if s.editor}
-    {#if panes.sideOpen}
-      <div
-        class="side-resize"
-        role="separator"
-        aria-orientation="vertical"
-        title="Drag to resize the panel"
-        onpointerdown={(e) => resizeDown(e, true)}
-        onpointermove={resizeMove}
-        onpointerup={resizeUp}
-        onpointercancel={resizeUp}
-      ></div>
-      <aside class="side">
-        {#if s.mode === "notes"}
-          <NotesPanel state={s} />
-        {:else if s.mode === "lights"}
-          <LightsPanel state={s} />
-        {:else if s.mode === "timing"}
-          <TimingPanel state={s} />
-        {:else if s.mode === "environment"}
-          <EnvPanel state={s} />
-        {:else}
-          <InfoPanel state={s} />
-        {/if}
-      </aside>
+    {#if s.mode === "info"}
+      <main class="infoPage">
+        <InfoPanel state={s} />
+      </main>
+    {:else}
+      {#if panes.sideOpen}
+        <div
+          class="side-resize"
+          role="separator"
+          aria-orientation="vertical"
+          title="Drag to resize the panel"
+          onpointerdown={(e) => resizeDown(e, true)}
+          onpointermove={resizeMove}
+          onpointerup={resizeUp}
+          onpointercancel={resizeUp}
+        ></div>
+        <aside class="side">
+          {#if s.mode === "notes"}
+            <NotesPanel state={s} />
+          {:else if s.mode === "lights"}
+            <LightsPanel state={s} />
+          {:else if s.mode === "timing"}
+            <TimingPanel state={s} />
+          {:else if s.mode === "environment"}
+            <EnvPanel state={s} />
+          {/if}
+        </aside>
+      {/if}
+      {#if panes.timelineOpen && s.mode === "lights"}
+        <div
+          class="timeline-resize"
+          role="separator"
+          aria-orientation="horizontal"
+          title="Drag to resize the timeline; double-click: its usual height"
+          onpointerdown={(e) => resizeDown(e, false)}
+          onpointermove={resizeMove}
+          onpointerup={resizeUp}
+          onpointercancel={resizeUp}
+          ondblclick={() => panes.resetTimeline()}
+        ></div>
+      {/if}
+      <Transport state={s} {panes} />
+      {#if panes.timelineOpen}
+        <Timeline state={s} {panes} />
+      {/if}
+      <BookmarkDialog state={s} />
     {/if}
-    {#if panes.timelineOpen && s.mode === "lights"}
-      <div
-        class="timeline-resize"
-        role="separator"
-        aria-orientation="horizontal"
-        title="Drag to resize the timeline; double-click: its usual height"
-        onpointerdown={(e) => resizeDown(e, false)}
-        onpointermove={resizeMove}
-        onpointerup={resizeUp}
-        onpointercancel={resizeUp}
-        ondblclick={() => panes.resetTimeline()}
-      ></div>
-    {/if}
-    <Transport state={s} {panes} />
-    {#if panes.timelineOpen}
-      <Timeline state={s} {panes} />
-    {/if}
-    <BookmarkDialog state={s} />
   {:else}
     <StartScreen state={s} />
   {/if}

@@ -141,6 +141,11 @@ export class Camera {
     this.#host.shell.camera_set_raw_head(on);
   }
 
+  getPose(): CameraPose {
+    const [px, py, pz, rx, ry] = this.#host.shell.camera_pose();
+    return { px, py, pz, rx, ry };
+  }
+
   setPose(pose: CameraPose) {
     const shell = this.#host.shell;
     const [x, y, z, pitch, yaw] = shell.camera_pose();

@@ -164,6 +164,17 @@ impl Editor {
             .map_err(err)
     }
 
+    #[wasm_bindgen(js_name = removeDifficulty)]
+    pub fn remove_difficulty(
+        &mut self,
+        characteristic: &str,
+        difficulty: &str,
+    ) -> Result<(), JsValue> {
+        self.project
+            .remove_difficulty(characteristic, difficulty)
+            .map_err(err)
+    }
+
     pub fn environment(&self) -> String {
         let slot = &self.project.slots[self.project.current];
         self.project

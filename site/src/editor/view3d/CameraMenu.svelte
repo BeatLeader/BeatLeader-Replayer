@@ -4,21 +4,27 @@
 
   let { v }: { v: View3D } = $props();
 
-  const CAMERA_FIELDS: [keyof CameraFields, string, number][] = [
-    ["x", "x", 0.1],
-    ["y", "y", 0.1],
-    ["z", "z", 0.1],
-    ["yaw", "yaw °", 5],
-    ["pitch", "pitch °", 5],
-    ["fov", "fov °", 5],
+  const CAMERA_FIELDS: [keyof CameraFields, string][] = [
+    ["x", "x"],
+    ["y", "y"],
+    ["z", "z"],
+    ["yaw", "yaw °"],
+    ["pitch", "pitch °"],
+    ["fov", "fov °"],
   ];
   const round = (n: number) => Math.round(n * 100) / 100;
   let advanced = $state(false);
+  let editing = $state<keyof CameraFields | null>(null);
+  let draft = $state("");
+  let before = 0;
 
-  function setField(key: keyof CameraFields, e: Event) {
-    const input = e.currentTarget as HTMLInputElement;
-    if (input.value === "" || input.validity.badInput) return;
-    v.setFields({ [key]: +input.value });
+  function applyDraft(key: keyof CameraFields, raw: string) {
+    draft = raw;
+    const trimmed = raw.trim();
+    if (!trimmed || trimmed === "-" || trimmed === "." || trimmed === "-.")
+      return;
+    const n = Number(trimmed);
+    if (Number.isFinite(n)) v.setFields({ [key]: n });
   }
 </script>
 
@@ -50,16 +56,35 @@
 </div>
 {#if advanced}
   <div class="cameraAdvancedGrid">
-    {#each CAMERA_FIELDS as [key, label, step] (key)}
+    {#each CAMERA_FIELDS as [key, label] (key)}
       <label>
         <span>{label}</span>
         <input
           class="settingField"
-          type="number"
-          {step}
-          value={round(v.fields[key])}
-          oninput={(e) => setField(key, e)}
-          onchange={(e) => setField(key, e)}
+          type="text"
+          inputmode="decimal"
+          value={editing === key ? draft : String(round(v.fields[key]))}
+          onfocus={(e) => {
+            editing = key;
+            before = v.fields[key];
+            draft = String(round(v.fields[key]));
+            (e.currentTarget as HTMLInputElement).select();
+          }}
+          oninput={(e) =>
+            applyDraft(key, (e.currentTarget as HTMLInputElement).value)}
+          onkeydown={(e) => {
+            const input = e.currentTarget as HTMLInputElement;
+            if (e.key === "Enter") {
+              input.blur();
+            } else if (e.key === "Escape") {
+              v.setFields({ [key]: before });
+              editing = null;
+              input.blur();
+            }
+          }}
+          onblur={() => {
+            if (editing === key) editing = null;
+          }}
         />
       </label>
     {/each}

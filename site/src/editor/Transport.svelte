@@ -25,6 +25,16 @@
   const v = $derived(view3dOf(s));
   let menu = $state<"selection" | "prefs" | "camera" | "keys" | null>(null);
 
+  function toggleMenu(next: Exclude<typeof menu, null>) {
+    if (chromeUi?.popover) chromeUi.togglePopover(chromeUi.popover);
+    if (chromeUi?.settingsOpen) chromeUi.toggleSettings(false);
+    menu = menu === next ? null : next;
+  }
+
+  $effect(() => {
+    if (chromeUi?.popover || chromeUi?.settingsOpen) menu = null;
+  });
+
   onMount(() => {
     const close = (e: MouseEvent) => {
       const target = e.target as HTMLElement | null;
@@ -238,7 +248,7 @@
         aria-label="Selection settings"
         onclick={(e) => {
           e.stopPropagation();
-          menu = menu === "selection" ? null : "selection";
+          toggleMenu("selection");
         }}
       >
         <Icon name="arrow-pointer" />
@@ -258,7 +268,7 @@
         aria-label="Editor preferences"
         onclick={(e) => {
           e.stopPropagation();
-          menu = menu === "prefs" ? null : "prefs";
+          toggleMenu("prefs");
         }}
       >
         <Icon name="sliders-h" />
@@ -278,7 +288,7 @@
         aria-label="Camera"
         onclick={(e) => {
           e.stopPropagation();
-          menu = menu === "camera" ? null : "camera";
+          toggleMenu("camera");
         }}
       >
         <Icon name="video" />
@@ -301,7 +311,7 @@
         title="Keyboard shortcuts"
         onclick={(e) => {
           e.stopPropagation();
-          menu = menu === "keys" ? null : "keys";
+          toggleMenu("keys");
         }}
       >
         <Icon name="keyboard" />

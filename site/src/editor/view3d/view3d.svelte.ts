@@ -595,6 +595,7 @@ export class View3D {
   };
 
   #lockPointer() {
+    if (/Firefox\//i.test(navigator.userAgent)) return;
     const canvas = this.#canvas;
     if (!canvas?.requestPointerLock) return;
     try {

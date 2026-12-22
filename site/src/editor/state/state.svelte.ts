@@ -827,8 +827,9 @@ export class EditorState {
 
   setInfo(info: InfoDoc) {
     if (!this.editor) return;
+    const envBefore = this.editor.environment();
     this.editor.setInfo(JSON.stringify(info));
-    const envChanged = this.info?.environmentName !== info.environmentName;
+    const envChanged = envBefore !== this.editor.environment();
     this.refreshAll();
     if (envChanged) this.openPreview();
     else this.schedulePreview();
@@ -920,6 +921,17 @@ export class EditorState {
     if (!this.editor) return;
     try {
       this.editor.addDifficulty(characteristic, difficulty, copy);
+      this.refreshAll();
+      this.#reloadPreview();
+    } catch (e) {
+      this.status = String(e);
+    }
+  }
+
+  removeDifficulty(characteristic: string, difficulty: string) {
+    if (!this.editor) return;
+    try {
+      this.editor.removeDifficulty(characteristic, difficulty);
       this.refreshAll();
       this.#reloadPreview();
     } catch (e) {

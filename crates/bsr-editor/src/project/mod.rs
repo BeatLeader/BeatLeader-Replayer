@@ -226,6 +226,39 @@ impl Project {
         Ok(())
     }
 
+    pub fn remove_difficulty(
+        &mut self,
+        characteristic: &str,
+        difficulty: &str,
+    ) -> Result<(), String> {
+        if self.slots.len() <= 1 {
+            return Err("Cannot delete the last difficulty.".into());
+        }
+        let Some(index) = self
+            .slots
+            .iter()
+            .position(|s| s.characteristic == characteristic && s.difficulty == difficulty)
+        else {
+            return Err("Difficulty not found.".into());
+        };
+        self.slots.remove(index);
+        if self.current >= self.slots.len() {
+            self.current = self.slots.len() - 1;
+        } else if index < self.current {
+            self.current -= 1;
+        }
+        if let Some(set) = self
+            .info
+            .sets
+            .iter_mut()
+            .find(|s| s.characteristic == characteristic)
+        {
+            set.difficulties.retain(|d| d.difficulty != difficulty);
+        }
+        self.info.sets.retain(|s| !s.difficulties.is_empty());
+        Ok(())
+    }
+
     pub fn filename(&self, slot: usize) -> String {
         let s = &self.slots[slot];
         self.info
