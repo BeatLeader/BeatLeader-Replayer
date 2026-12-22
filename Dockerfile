@@ -17,7 +17,7 @@ COPY web ./web
 RUN --mount=type=cache,target=/usr/local/cargo/registry \
     --mount=type=cache,target=/usr/local/cargo/git \
     --mount=type=cache,target=/src/target \
-    for package in web:app/pkg boot-web:app/pkg-boot vivify-web:app/pkg-vivify reesabers-web:app/pkg-reesabers library-web:app/pkg-library live-web:app/pkg-live hsvedit-web:app/pkg-hsvedit vorbis-web:app/pkg-vorbis tarf-web:app/pkg-tarf editor-web:editor/pkg-editor oggenc-web:editor/pkg-oggenc; do \
+    for package in web:app/pkg boot-web:app/pkg-boot vivify-web:app/pkg-vivify reesabers-web:app/pkg-reesabers library-web:app/pkg-library live-web:app/pkg-live hsvedit-web:app/pkg-hsvedit vorbis-web:app/pkg-vorbis tarf-web:app/pkg-tarf mp4-web:app/pkg-mp4 gif-web:app/pkg-gif webp-web:app/pkg-webp editor-web:editor/pkg-editor oggenc-web:editor/pkg-oggenc; do \
         crate="bsr-${package%%:*}"; \
         (cd "crates/$crate" && cargo build --locked --release --target wasm32-unknown-unknown --lib) \
         && wasm-bindgen --target web --remove-name-section --out-dir "site/src/${package#*:}" \
