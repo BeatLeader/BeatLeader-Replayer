@@ -108,20 +108,36 @@
           window.__bsrStartShown = true;
           el.textContent = "";
           var box = document.createElement("div");
-          box.style.cssText =
-            "max-width: min(760px, 100%); display: flex; flex-direction: column; gap: 12px; align-items: center";
-          var title = document.createElement("div");
+          box.className = "errorCard";
+          box.setAttribute("role", "alert");
+          var title = document.createElement("p");
+          title.className = "errorTitle";
           title.textContent = "The player did not start.";
           var text = document.createElement("pre");
+          text.className = "errorDetail";
           text.textContent = detail;
-          text.style.cssText =
-            "margin: 0; max-height: 40vh; overflow: auto; white-space: pre-wrap; word-break: break-word; text-align: left; font-size: 12px; opacity: 0.85";
+          var actions = document.createElement("div");
+          actions.className = "errorActions";
           var reload = document.createElement("button");
+          reload.className = "errorButton primary";
           reload.textContent = "Reload";
           reload.addEventListener("click", function () {
             location.reload();
           });
-          box.append(title, "\n", text, "\n", reload);
+          var classic = document.createElement("a");
+          classic.className = "errorButton";
+          classic.textContent = "Open in Classic Player";
+          var url = new URL(location.href);
+          if (url.hostname.indexOf("replayer") >= 0)
+            url.hostname = url.hostname.replace("replayer", "replay");
+          else
+            url = new URL(
+              url.pathname + url.search + url.hash,
+              "https://replay.beatleader.com",
+            );
+          classic.href = url.href;
+          actions.append(reload, classic);
+          box.append(title, text, actions);
           el.appendChild(box);
           el.style.display = "flex";
         }

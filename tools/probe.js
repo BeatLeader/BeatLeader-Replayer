@@ -234,7 +234,7 @@ const PROFILE = args.profile ? path.resolve(String(args.profile)) : path.join(pr
 		const r = await target.evaluate(() => {
 			const err = document.getElementById('error');
 			const b = window.__bsr;
-			if (err.style.display === 'flex') return {error: err.textContent, timing: b && b.timing};
+			if (err.style.display === 'flex') return {error: err.innerText, timing: b && b.timing};
 			const f = b.frames;
 			const med = a => a.slice().sort((x, y) => x - y)[Math.floor(a.length / 2)];
 			const p = (a, q) => a.slice().sort((x, y) => x - y)[Math.min(a.length - 1, Math.floor(a.length * q))];
