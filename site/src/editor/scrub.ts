@@ -75,9 +75,6 @@ interface Active {
   live: boolean;
   shown: number;
   changed: boolean;
-  locked: boolean;
-  // the pointer lock goes with an element its list re-inserts
-  reinserted: boolean;
   ending: boolean;
 }
 
@@ -103,12 +100,6 @@ export function installScrub(within: HTMLElement) {
   let a: Active | null = null;
   const root = doc.documentElement;
   const win = doc.defaultView!;
-  const moves = new MutationObserver((records) => {
-    if (!a) return;
-    for (const r of records)
-      for (const n of r.removedNodes)
-        if (n.contains(a.input)) a.reinserted = true;
-  });
 
   function show(value: number) {
     if (!a) return;
@@ -124,12 +115,10 @@ export function installScrub(within: HTMLElement) {
     if (!s || s.ending) return;
     s.ending = true;
     root.classList.remove("scrubbing");
-    if (doc.pointerLockElement === s.input) doc.exitPointerLock();
     try {
       s.input.releasePointerCapture(s.pointer);
     } catch {}
     a = null;
-    moves.disconnect();
     if (!s.drag) return;
     const start = s.drag.field.start;
     if (cancel) {
@@ -173,8 +162,6 @@ export function installScrub(within: HTMLElement) {
         live: input.dataset.scrub !== "commit",
         shown: NaN,
         changed: false,
-        locked: false,
-        reinserted: false,
         ending: false,
       };
       try {
@@ -194,11 +181,7 @@ export function installScrub(within: HTMLElement) {
     "pointermove",
     (e) => {
       if (!a || e.pointerId !== a.pointer) return;
-      // locked: the pointer stays put and only movementX tells (an injected event may carry none)
-      const dx =
-        doc.pointerLockElement === a.input
-          ? e.movementX || e.clientX - a.x
-          : e.clientX - a.x;
+      const dx = e.clientX - a.x;
       a.x = e.clientX;
       if (!a.drag) {
         a.moved += dx;
@@ -206,11 +189,7 @@ export function installScrub(within: HTMLElement) {
         a.drag = begin(fieldOf(a.input));
         a.shown = a.drag.field.start;
         root.classList.add("scrubbing");
-        moves.observe(doc.body, { childList: true, subtree: true });
         a.input.dispatchEvent(new CustomEvent("scrubstart", { bubbles: true }));
-        const lock = a.input.requestPointerLock?.();
-        if (lock && typeof (lock as Promise<void>).catch === "function")
-          (lock as Promise<void>).catch(() => {});
       }
       const value = move(a.drag, dx, { shift: e.shiftKey, ctrl: e.ctrlKey });
       if (value !== a.shown) show(value);
@@ -247,17 +226,6 @@ export function installScrub(within: HTMLElement) {
     },
     true,
   );
-  // the browser's own Esc leaves the pointer lock and the page never hears the key
-  doc.addEventListener("pointerlockchange", () => {
-    if (!a?.drag) return;
-    if (doc.pointerLockElement === a.input) a.locked = true;
-    else if (!a.locked) return;
-    else if (!a.input.isConnected) finish(false);
-    else if (a.reinserted) {
-      a.locked = false;
-      a.reinserted = false;
-    } else finish(true);
-  });
   doc.addEventListener(
     "lostpointercapture",
     (e) => {

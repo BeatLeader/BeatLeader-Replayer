@@ -47,7 +47,10 @@ export class Camera {
     this.#host = host;
     this.view = reactive({ active: false, preview: false, saved: false });
     const shell = host.shell;
+    const canvas = document.getElementById("view")!;
+    const inEditor = () => !!canvas.closest("#editorRoot");
     document.addEventListener("keydown", (event) => {
+      if (inEditor()) return;
       const notice = this.#step(
         shell.camera_key_down(
           event.code,
@@ -62,26 +65,26 @@ export class Camera {
     document.addEventListener("keyup", (e) => shell.camera_key_up(e.code));
     window.addEventListener("blur", () => shell.camera_blur());
     // look-controls: the mouse drags 0.002 rad per px; one finger 2π per screen width at half rate the other way; two pinch
-    const canvas = document.getElementById("view")!;
-    canvas.addEventListener("mousedown", (e) =>
-      shell.camera_mouse_down(e.button, e.clientX, e.clientY),
-    );
-    window.addEventListener("mousemove", (e) =>
-      shell.camera_mouse_move(e.clientX, e.clientY),
-    );
+    canvas.addEventListener("mousedown", (e) => {
+      if (!inEditor()) shell.camera_mouse_down(e.button, e.clientX, e.clientY);
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!inEditor()) shell.camera_mouse_move(e.clientX, e.clientY);
+    });
     window.addEventListener("mouseup", () => shell.camera_mouse_up());
     const points = (touches: TouchList) =>
       Float64Array.from([...touches].flatMap((t) => [t.pageX, t.pageY]));
-    canvas.addEventListener("touchstart", (e) =>
-      shell.camera_touch_start(points(e.targetTouches)),
-    );
-    window.addEventListener("touchmove", (event) =>
-      shell.camera_touch_move(
-        points(event.touches),
-        canvas.clientWidth,
-        canvas.clientHeight,
-      ),
-    );
+    canvas.addEventListener("touchstart", (e) => {
+      if (!inEditor()) shell.camera_touch_start(points(e.targetTouches));
+    });
+    window.addEventListener("touchmove", (event) => {
+      if (!inEditor())
+        shell.camera_touch_move(
+          points(event.touches),
+          canvas.clientWidth,
+          canvas.clientHeight,
+        );
+    });
     window.addEventListener("touchend", () => shell.camera_touch_end());
     this.refresh();
   }

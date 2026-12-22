@@ -133,7 +133,6 @@ export class View3D {
   #nav: Nav | null = null;
   #press: { x: number; y: number; tool: boolean; button: number } | null = null;
   #toolDrag = false;
-  #notesBefore: PreviewNotes | null = null;
   #trackSent: string | null = null;
   #wheelSteps = new WheelSteps();
 
@@ -210,9 +209,6 @@ export class View3D {
     this.#sent = -1;
     this.#trackSent = null;
     if (this.on) {
-      this.#notesBefore = this.s.previewNotes;
-      if (this.s.previewNotes !== "pass")
-        this.s.setPreviewNotes("pass", false);
       this.api.wireframeWalls(this.wireframeWalls);
       this.api.transparentPassedNotes(this.transparentPassedNotes);
       this.api.dotAngleTick(this.dotAngleTick);
@@ -242,8 +238,6 @@ export class View3D {
     this.on = on;
     const s = this.s;
     if (on) {
-      this.#notesBefore = s.previewNotes;
-      if (s.previewNotes !== "pass") s.setPreviewNotes("pass", false);
       this.api.wireframeWalls(this.wireframeWalls);
       this.api.transparentPassedNotes(this.transparentPassedNotes);
       this.api.dotAngleTick(this.dotAngleTick);
@@ -263,9 +257,6 @@ export class View3D {
       this.api.wireframeWalls(false);
       this.api.transparentPassedNotes(false);
       this.#sendTrack();
-      if (this.#notesBefore && s.previewNotes === "pass")
-        s.setPreviewNotes(this.#notesBefore, false);
-      this.#notesBefore = null;
       this.hint = "";
     }
   }

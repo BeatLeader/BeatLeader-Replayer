@@ -54,7 +54,7 @@
   }
 </script>
 
-<h2>Song tempo</h2>
+<h2>Song BPM</h2>
 <div class="ed-row">
   <label
     for="t-bpm"
@@ -72,14 +72,14 @@
     onchange={(e) => setBpm(+(e.target as HTMLInputElement).value)}
   />
 </div>
-<h2>Detect from the song</h2>
+<h2>Auto detect BPM</h2>
 <div class="ed-row">
   <button
     class="settingButton"
     disabled={!s.song.wave || s.busy}
     onclick={() => s.detectTiming()}
   >
-    Detect the tempo
+    Detect BPM
   </button>
   {#if !s.song.wave}<span class="ed-hint">
       waiting for the song to decode…
@@ -193,7 +193,7 @@
   {/if}
 {/if}
 
-<h2>Tap the tempo</h2>
+<h2>BPM Tapper</h2>
 <div class="ed-row">
   <button
     class="settingButton"
@@ -213,7 +213,7 @@
     </button>{/if}
 </div>
 
-<h2>Tempo changes</h2>
+<h2>BPM Changes</h2>
 {#if !s.lists.bpm.length}
   <p class="ed-hint">None: the whole song plays at {s.info?.bpm} BPM.</p>
 {:else}
