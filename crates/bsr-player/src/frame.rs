@@ -378,6 +378,7 @@ impl Player {
         ) {
             ext.target_fps = fps;
         }
+        let preview_cached = self.try_queue_cached_timeline_preview(width, height);
         self.renderer.render(
             &self.gpu.device,
             &self.gpu.queue,
@@ -386,7 +387,9 @@ impl Player {
             height,
             time as f32,
         );
-        self.render_timeline_preview(target, width, height);
+        if !preview_cached {
+            self.render_timeline_preview(target, width, height);
+        }
     }
 
     pub fn finish_frame(&mut self) {

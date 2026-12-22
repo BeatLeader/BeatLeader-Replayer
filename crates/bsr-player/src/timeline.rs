@@ -13,6 +13,15 @@ pub(crate) struct TimelinePreview {
     pub(crate) beat_length: Option<f32>,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(crate) struct PreviewCache {
+    time_bits: u32,
+    beat_length_bits: u32,
+    rw: u32,
+    rh: u32,
+    level_ptr: usize,
+}
+
 pub(crate) fn jump_setting(kind: u32, value: f32) -> JumpSetting {
     match kind {
         1 if value.is_finite() => JumpSetting::BeatOffset(value),
@@ -259,6 +268,35 @@ impl Player {
 
     pub fn clear_timeline_preview(&mut self) {
         self.timeline_preview = None;
+        self.preview_cache = None;
+    }
+
+    pub(crate) fn try_queue_cached_timeline_preview(&mut self, width: u32, height: u32) -> bool {
+        let (Some(preview), Some(session)) = (self.timeline_preview, self.session.as_ref()) else {
+            return true;
+        };
+        let x0 = preview.rect[0].min(width);
+        let y0 = preview.rect[1].min(height);
+        let x1 = preview.rect[0].saturating_add(preview.rect[2]).min(width);
+        let y1 = preview.rect[1].saturating_add(preview.rect[3]).min(height);
+        let w = x1.saturating_sub(x0);
+        let h = y1.saturating_sub(y0);
+        if w < 2 || h < 2 {
+            return true;
+        }
+        let [rw, rh] = bsr_engine::side_views::preview_render_size(w, h);
+        let key = PreviewCache {
+            time_bits: preview.time.to_bits(),
+            beat_length_bits: preview.beat_length.unwrap_or(0.0).to_bits(),
+            rw,
+            rh,
+            level_ptr: std::ptr::from_ref(session.game.level()) as usize,
+        };
+        if self.preview_cache == Some(key) && self.renderer.side_views.has_preview() {
+            self.renderer.cached_preview_rect = Some([x0, y0, w, h]);
+            return true;
+        }
+        false
     }
 
     pub(crate) fn render_timeline_preview(
@@ -298,7 +336,7 @@ impl Player {
         let njd_z = ((njd_beat - grid.beat) * beat_length).max(6.0);
         let track = bsr_game::editor::TrackLayout {
             beat_length,
-            ahead: ((njd_z / beat_length).ceil() + 4.0).max(24.0),
+            ahead: ((njd_z / beat_length).ceil() + 2.0).max(8.0),
             behind: 0.02,
         };
         let prev_track = self.editor.track;
@@ -462,6 +500,23 @@ impl Player {
         self.renderer.objects.editor.ghost = prev_ghost;
         self.renderer.objects.editor.dot_angle_tick = prev_dot_tick;
         self.renderer.objects.editor.transparent_passed_notes = prev_transparent;
+
+        let x0 = preview.rect[0].min(width);
+        let y0 = preview.rect[1].min(height);
+        let x1 = preview.rect[0].saturating_add(preview.rect[2]).min(width);
+        let y1 = preview.rect[1].saturating_add(preview.rect[3]).min(height);
+        let w = x1.saturating_sub(x0);
+        let h = y1.saturating_sub(y0);
+        if w >= 2 && h >= 2 {
+            let [rw, rh] = bsr_engine::side_views::preview_render_size(w, h);
+            self.preview_cache = Some(PreviewCache {
+                time_bits: preview.time.to_bits(),
+                beat_length_bits: preview.beat_length.unwrap_or(0.0).to_bits(),
+                rw,
+                rh,
+                level_ptr: std::ptr::from_ref(session.game.level()) as usize,
+            });
+        }
 
         self.session = Some(session);
     }

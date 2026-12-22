@@ -292,6 +292,7 @@ impl Renderer {
             hidden_env_parts: HashMap::new(),
             samples,
             side_views: crate::side_views::SideViews::default(),
+            cached_preview_rect: None,
             cinema: Default::default(),
             backdrop: None,
             shader_clock_offset: 0.0,

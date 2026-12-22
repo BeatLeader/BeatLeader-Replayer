@@ -150,7 +150,27 @@ impl Default for SideViews {
     }
 }
 
+/// Cap the timeline preview's internal render target resolution so HiDPI / high pixelRatio
+/// desktops don't render a tiny thumbnail at 4x-9x the needed fragment count.
+pub fn preview_render_size(w: u32, h: u32) -> [u32; 2] {
+    const MAX_W: u32 = 240;
+    const MAX_H: u32 = 150;
+    if w > MAX_W || h > MAX_H {
+        let s = (MAX_W as f32 / w as f32).min(MAX_H as f32 / h as f32);
+        [
+            ((w as f32 * s).round() as u32).max(2),
+            ((h as f32 * s).round() as u32).max(2),
+        ]
+    } else {
+        [w.max(2), h.max(2)]
+    }
+}
+
 impl SideViews {
+    pub fn has_preview(&self) -> bool {
+        self.preview_target.is_some()
+    }
+
     /// 0 Back, 1 Right, 2 Top; None or disabled: not drawn.
     pub fn set(&mut self, index: usize, view: SideView) {
         if index < VIEW_COUNT {

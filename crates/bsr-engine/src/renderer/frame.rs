@@ -610,6 +610,12 @@ impl Renderer {
         if let (true, Some(v)) = (vivify_after, self.vivify.as_mut()) {
             v.run_after(device, queue, &mut encoder, target);
         }
+        if !self.side_views.any() {
+            if let Some(rect) = self.cached_preview_rect.take() {
+                self.side_views
+                    .composite_preview(&mut encoder, target, rect, false);
+            }
+        }
         queue.submit(Some(encoder.finish()));
         Some(frames[SLOT_MAIN])
     }

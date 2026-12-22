@@ -15,7 +15,9 @@ impl Renderer {
         }
         let trail_queue = self.objects.trail_kind().queue();
         let mut beat_effects_cleared = false;
-        for index in self.side_views.order() {
+        let order = self.side_views.order();
+        let last = order.last().copied();
+        for index in order {
             let Some(cam) = self.side_views.camera(index, width, height) else {
                 continue;
             };
@@ -168,6 +170,20 @@ impl Renderer {
             }
             self.side_views
                 .composite(&mut encoder, target, index, cam.rect, self.post_process);
+            if Some(index) == last {
+                if let Some(rect) = self.cached_preview_rect.take() {
+                    self.side_views
+                        .composite_preview(&mut encoder, target, rect, false);
+                }
+            }
+            queue.submit(Some(encoder.finish()));
+        }
+        if let Some(rect) = self.cached_preview_rect.take() {
+            let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                label: Some("timeline preview composite"),
+            });
+            self.side_views
+                .composite_preview(&mut encoder, target, rect, false);
             queue.submit(Some(encoder.finish()));
         }
     }
@@ -197,6 +213,7 @@ impl Renderer {
             return;
         }
         let rect = [x0, y0, w, h];
+        let [rw, rh] = crate::side_views::preview_render_size(w, h);
 
         if let Some(env) = &mut self.env {
             env.write_beat_effects(queue, &[]);
@@ -208,17 +225,17 @@ impl Renderer {
             view: cam.view.to_cols_array_2d(),
             camera_pos: cam.position.extend(1.0).to_array(),
             time: [time, time, 0.0, 0.0],
-            screen: [w as f32, h as f32, 1.0 / w as f32, 1.0 / h as f32],
+            screen: [rw as f32, rh as f32, 1.0 / rw as f32, 1.0 / rh as f32],
             fog: [0.0; 4],
             fog_tex: [1.0, 1.0, 0.0, 0.0],
             noise: [
-                w as f32 / self.noise_size as f32,
-                h as f32 / self.noise_size as f32,
+                rw as f32 / self.noise_size as f32,
+                rh as f32 / self.noise_size as f32,
                 0.0,
                 0.0,
             ],
             clip_plane: [0.0; 4],
-            misc: [0.0, 0.0, 0.0, 0.02 * w as f32],
+            misc: [0.0, 0.0, 0.0, 0.02 * rw as f32],
             eye: cam.position.extend(1.0).to_array(),
             inv_view_proj: vp.inverse().to_cols_array_2d(),
             proj: [cam.proj.x_axis.x, cam.proj.y_axis.y, cam.near, cam.far],
@@ -238,7 +255,7 @@ impl Renderer {
             (SCENE_FORMAT, self.depth_format, self.samples),
             vp,
             cam.position,
-            [w, h],
+            [rw, rh],
         );
 
         let mut encoder = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -247,7 +264,7 @@ impl Renderer {
         {
             let (msaa, color, depth) = self.side_views.preview_targets(
                 device,
-                [w, h],
+                [rw, rh],
                 self.samples,
                 SCENE_FORMAT,
                 self.depth_format,
@@ -285,7 +302,7 @@ impl Renderer {
             self.overlay.encode_editor_grid(&mut pass);
         }
         self.side_views
-            .composite_preview(&mut encoder, target, rect, self.post_process);
+            .composite_preview(&mut encoder, target, rect, false);
         queue.submit(Some(encoder.finish()));
     }
 }

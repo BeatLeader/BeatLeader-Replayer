@@ -153,6 +153,7 @@ pub struct Renderer {
     pub hidden_env_parts: HashMap<String, Vec<String>>,
     samples: u32,
     pub side_views: crate::side_views::SideViews,
+    pub cached_preview_rect: Option<[u32; 4]>,
     pub cinema: crate::cinema::Cinema,
     backdrop: Option<crate::backdrop::Backdrop>,
     /// _Time.y = song time / time scale + offset.

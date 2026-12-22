@@ -117,6 +117,7 @@ pub struct Player {
     editor: editor::EditorView,
     song_view: song_view::SongView,
     timeline_preview: Option<timeline::TimelinePreview>,
+    preview_cache: Option<timeline::PreviewCache>,
     preview_frame: bsr_game::FrameState,
 }
 
@@ -199,6 +200,7 @@ impl Player {
             editor: editor::EditorView::default(),
             song_view: song_view::SongView::default(),
             timeline_preview: None,
+            preview_cache: None,
             preview_frame: bsr_game::FrameState::default(),
         }
     }
