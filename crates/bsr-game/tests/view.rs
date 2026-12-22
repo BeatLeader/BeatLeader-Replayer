@@ -60,6 +60,7 @@ fn other() -> ViewOptions {
         tricks: true,
         highlight_errors: true,
         highlight_perfect: true,
+        no_arc_miss_fade: true,
     }
 }
 

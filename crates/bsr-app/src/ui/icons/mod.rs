@@ -51,6 +51,7 @@ icon_names! {
     ArrowLeft => "arrow-left",
     ArrowUp => "arrow-up",
     ArrowRight => "arrow-right",
+    ArrowPointer => "arrow-pointer",
     Keyboard => "keyboard",
     Times => "times",
     Xmark => "xmark",

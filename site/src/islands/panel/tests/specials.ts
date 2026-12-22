@@ -155,10 +155,6 @@ test("the specials draw the page’s states: hints, Cinema, CustomLevels, the ju
     text("cinemaStatus"),
     "YouTube video abc (config: map: cinema-video.json).",
   );
-  assert.equal(
-    dom.window.document.getElementById("cameraPreviewHint")!.hidden,
-    false,
-  );
   assert.equal(text("cinemaOffsetValue"), "+20 ms (yours)");
   ($('.cinemaOffset [data-offset="-100"]') as HTMLButtonElement).click();
   assert.equal(text("customLevelsFolderStatus"), "Using: CustomLevels");

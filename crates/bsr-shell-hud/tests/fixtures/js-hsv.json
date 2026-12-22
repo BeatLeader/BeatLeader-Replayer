@@ -17042,7 +17042,7 @@
     "servers": true,
     "loaded": [],
     "over": {},
-    "active": "Playing: The game's",
+    "active": "Playing: Game default",
     "kind": "game",
     "config": null,
     "asked": [],
@@ -17054,7 +17054,7 @@
     "servers": true,
     "loaded": ["6","7"],
     "over": {},
-    "active": "Playing: The game's",
+    "active": "Playing: Game default",
     "kind": "game",
     "config": null,
     "asked": [],
@@ -17496,7 +17496,7 @@
   "rows": [
    {
     "id": "game",
-    "name": "The game's",
+    "name": "Game default",
     "note": "Beat Saber's own flying scores, MISS and X",
     "tag": "built-in"
    },
@@ -17599,7 +17599,7 @@
   "entries": [
    [
     "game",
-    {"id":"game","name":"The game's","kind":"game","note":"Beat Saber's own flying scores, MISS and X","json":null,"editable":false}
+    {"id":"game","name":"Game default","kind":"game","note":"Beat Saber's own flying scores, MISS and X","json":null,"editable":false}
    ],
    [
     "master",

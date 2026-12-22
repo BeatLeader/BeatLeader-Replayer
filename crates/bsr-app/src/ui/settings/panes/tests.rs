@@ -231,7 +231,6 @@ fn zen_rows_and_objects() {
             "special MapViewNotes",
             "hint Some(Preview)",
             "row Some(Zen) Some(true)",
-            "hint Some(Zen)",
             "hint Some(Replay)"
         ]
     );

@@ -288,7 +288,7 @@ test("the list, the line on what plays, the BeatLeader box", () => {
   assert.deepEqual(
     $$("#hsvList .hsvItem .hsvName").map((el) => el.textContent),
     [
-      "The game's",
+      "Game default",
       "Classic",
       "HitScoreVisualizer default",
       "HitScoreVisualizer vanilla",

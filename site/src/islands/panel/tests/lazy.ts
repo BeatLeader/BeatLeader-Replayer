@@ -48,7 +48,7 @@ test("./lazy.ts: calls before the island is in apply in order, the states as the
   assert.equal($('.settings-tab-button[data-tab="mapview"]').hidden, true);
   assert.deepEqual(
     $$(".mapViewZenOnly").map((el) => el.hidden),
-    [true, true],
+    [true],
   );
   assert.equal(
     $('.settings-tab-pane[data-tab="notes"] [data-sub="custom"]').getAttribute(

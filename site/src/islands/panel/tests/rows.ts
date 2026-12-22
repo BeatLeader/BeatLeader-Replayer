@@ -68,13 +68,13 @@ test("the page’s states: Zen Mode, the replay’s data, the environment’s na
   const zen = $$(".mapViewZenOnly");
   assert.deepEqual(
     zen.map((el) => el.hidden),
-    [true, true],
+    [true],
   );
   main.lazy.setZen(true);
   await settle();
   assert.deepEqual(
     zen.map((el) => el.hidden),
-    [false, false],
+    [false],
   );
   const style = (id: string) =>
     (dom.window.document.getElementById(id) as HTMLElement).style.display;

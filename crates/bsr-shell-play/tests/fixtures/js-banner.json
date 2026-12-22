@@ -1605,8 +1605,8 @@
   ["zenWalls","map","map"],
   ["zenWalls","low","low"],
   ["zenWalls","high","high"],
-  ["zenWalls","none","None (the game's)"],
-  ["zenWalls","all","All (Chroma's)"],
+  ["zenWalls","none","None"],
+  ["zenWalls","all","All"],
   ["zenWalls"," x "," x "],
   [
    "zenWalls",
