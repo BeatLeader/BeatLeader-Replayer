@@ -100,6 +100,7 @@ impl Shell {
                     }
                     let size = ui.ctx.content_rect().size();
                     app.env_shots.metrics = Some((size.x, size.y, ui.ctx.pixels_per_point()));
+                    app.set_timeline_preview(ui.timeline_preview);
                 }
             }));
             if frame.is_err() {

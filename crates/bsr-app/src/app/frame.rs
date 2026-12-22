@@ -273,6 +273,22 @@ impl App {
         }
     }
 
+    pub fn set_timeline_preview(&mut self, req: Option<(f64, egui::Rect, egui::Rect)>) {
+        if let Some((time, rect, vp)) = req {
+            if vp.width() > 0.0 && vp.height() > 0.0 {
+                let sx = self.scene.width as f32 / vp.width();
+                let sy = self.scene.height as f32 / vp.height();
+                let x = ((rect.left() - vp.left()) * sx).round().max(0.0) as u32;
+                let y = ((rect.top() - vp.top()) * sy).round().max(0.0) as u32;
+                let w = (rect.width() * sx).round().max(0.0) as u32;
+                let h = (rect.height() * sy).round().max(0.0) as u32;
+                self.player.set_timeline_preview(time as f32, x, y, w, h, 0.0);
+                return;
+            }
+        }
+        self.player.clear_timeline_preview();
+    }
+
     fn render_scene(&mut self, scene_t: f64) -> bool {
         // A map-view switch (or a live phase after another) holds the last frame until its session is in.
         let hold = self.hidden

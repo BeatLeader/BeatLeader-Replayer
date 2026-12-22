@@ -33,7 +33,7 @@ impl Ui {
         s: &Settings,
         actions: &mut Vec<Action>,
     ) {
-        let time = TimeText::new(ui, row, view, s);
+        let time = TimeText::new(ui, row, view, s, self.beat_edit.as_deref());
         let precision = view
             .map_view
             .as_ref()
@@ -67,7 +67,7 @@ impl Ui {
         let mut end = if live_menu {
             time_at - time::MARGIN_LEFT
         } else {
-            time.paint(ui, time_at, row.cy) + time::MARGIN_RIGHT
+            time.paint(ui, time_at, row.cy, &mut self.beat_edit, actions) + time::MARGIN_RIGHT
         };
         if let Some(l) = live {
             let at = if live_menu { end } else { end + ITEM_GAP };

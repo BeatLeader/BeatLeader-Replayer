@@ -125,9 +125,36 @@ impl Ui {
                 actions.push(Action::Seek(to_time(pos.x)));
             }
         }
-        if let (Some(_), Some(pos)) = (self.timeline_hover, r.hover_pos()) {
+        if let (Some(hover_time), Some(pos)) = (self.timeline_hover, r.hover_pos()) {
             if view.duration > 0.0 {
-                hover_label(ui, rect, pos, view, s, spectrum.is_some());
+                let label = hover_label(ui, rect, pos, view, s, spectrum.is_some());
+                if timeline_preview_enabled(view, s) {
+                    const PREVIEW_W: f32 = 200.0;
+                    const PREVIEW_H: f32 = 128.0;
+                    const PREVIEW_GAP: f32 = 6.0;
+                    let cx = pos.x.clamp(
+                        rect.left() + PREVIEW_W / 2.0,
+                        (rect.right() - PREVIEW_W / 2.0).max(rect.left() + PREVIEW_W / 2.0),
+                    );
+                    let preview_rect = Rect::from_min_size(
+                        pos2(cx - PREVIEW_W / 2.0, label.top() - PREVIEW_GAP - PREVIEW_H),
+                        vec2(PREVIEW_W, PREVIEW_H),
+                    );
+                    if preview_rect.top() >= 4.0 {
+                        let p = ui.painter().clone().with_layer_id(egui::LayerId::new(
+                            egui::Order::Tooltip,
+                            Id::unique("timeline-preview-frame"),
+                        ));
+                        p.rect_stroke(
+                            preview_rect,
+                            9.0,
+                            Stroke::new(1.0, style::BORDER),
+                            StrokeKind::Outside,
+                        );
+                        self.timeline_preview =
+                            Some((hover_time, preview_rect, ui.ctx().viewport_rect()));
+                    }
+                }
             }
         }
         self.clip_range(ui, rect, view, actions);
@@ -168,6 +195,21 @@ fn paint_switching(ui: &egui::Ui, track: Rect) {
     clip.add(egui::Shape::mesh(mesh));
 }
 
+fn timeline_preview_enabled(view: &View, s: &Settings) -> bool {
+    if !view.loaded || view.duration <= 0.0 {
+        return false;
+    }
+    match s.get("timelineNotePreview").and_then(|v| v.as_str()) {
+        Some("off") => false,
+        Some("on") => true,
+        _ => {
+            !view.zen_pill
+                && view.notes != crate::ui::NotesChoice::Zen
+                && !view.hidden.contains(&"notes")
+        }
+    }
+}
+
 fn hover_label(
     ui: &egui::Ui,
     rect: Rect,
@@ -175,7 +217,7 @@ fn hover_label(
     view: &View,
     s: &Settings,
     spectrum_shown: bool,
-) {
+) -> Rect {
     let x = (pos.x - rect.left()).clamp(0.0, rect.width());
     let beats = beats_shown(s, view.map_view.is_some());
     let (head, lines) = Ui::timeline_label(
@@ -281,4 +323,5 @@ fn hover_label(
             },
         );
     }
+    label
 }

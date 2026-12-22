@@ -57,7 +57,7 @@ fn zip_hash(zip: &[u8]) -> Option<String> {
 }
 
 impl App {
-    fn in_map_view(&self) -> bool {
+    pub(crate) fn in_map_view(&self) -> bool {
         self.load.as_ref().is_some_and(|l| l.map_view.is_some())
     }
 
@@ -141,7 +141,7 @@ impl App {
             })
     }
 
-    /// A precision box's beats (box 0: the wheel, 1: Ctrl + wheel) along the BPM regions.
+    /// A precision slot's 1/N beat step along the BPM regions.
     pub fn map_view_step(&mut self, precision_box: usize, direction: i32) {
         if !self.map_session_plays() {
             return;
@@ -153,15 +153,19 @@ impl App {
         }
         let t = self.current_time();
         let beat = self.player.time_to_beat(t as f32) as f64;
-        let [numerator, denominator] = self.precision[precision_box.min(1)];
-        let target = mapview::step_beat(
-            beat,
-            numerator as f64 / denominator as f64,
-            direction,
-            &origins,
-        );
+        let denominator = self.precision[precision_box.min(1)][1].max(1);
+        let target = mapview::step_beat(beat, 1.0 / denominator as f64, direction, &origins);
         let to = self.player.beat_to_time(target as f32) as f64;
         self.seek(to.max(0.0).min(self.duration()));
+    }
+
+    /// Seek directly to a beat (from the editable beat readout or arrow snap seek).
+    pub fn seek_beat(&mut self, beat: f64) {
+        if !beat.is_finite() {
+            return;
+        }
+        let to = self.player.beat_to_time(beat.max(0.0) as f32) as f64;
+        self.seek(to.clamp(0.0, self.duration()));
     }
 
     /// False: not the map view (the replay's wheel seek handles it).
@@ -169,10 +173,23 @@ impl App {
         if !self.map_session_plays() || !self.settings.truthy(keys::WHEEL_SEEK) {
             return false;
         }
+        if ctrl {
+            let delta = if wheel.delta_y != 0.0 {
+                wheel.delta_y
+            } else if wheel.shift {
+                wheel.delta_x
+            } else {
+                0.0
+            };
+            if delta != 0.0 {
+                self.step_precision_denom(self.precision_slot, delta < 0.0, wheel.shift);
+            }
+            return true;
+        }
         let now = self.ms();
         let steps = self.wheel_steps.take(wheel, now);
         if steps != 0 {
-            self.map_view_step(ctrl as usize, steps);
+            self.map_view_step(self.precision_slot, steps);
         }
         true
     }
@@ -215,10 +232,41 @@ impl App {
     }
 
     pub fn set_precision(&mut self, precision: [[u32; 2]; 2]) {
-        self.precision = precision;
+        self.precision = [[1, precision[0][1].max(1)], [1, precision[1][1].max(1)]];
         self.store.set(
             mapview::STORAGE_KEY,
-            Json::str(&mapview::precision_text(&precision)),
+            Json::str(&mapview::precision_text(&self.precision)),
         );
+    }
+
+    pub fn set_precision_slot(&mut self, slot: usize) {
+        self.precision_slot = slot.min(1);
+        self.store.set(
+            "bsr.seekPrecisionSlot",
+            Json::str(if self.precision_slot == 1 { "1" } else { "0" }),
+        );
+    }
+
+    pub fn toggle_precision_slot(&mut self) {
+        self.set_precision_slot(if self.precision_slot == 0 { 1 } else { 0 });
+    }
+
+    pub fn step_precision_denom(&mut self, slot: usize, finer: bool, by_one: bool) {
+        let slot = slot.min(1);
+        let cur = self.precision[slot][1].max(1);
+        let next = if by_one {
+            if finer {
+                (cur + 1).min(64)
+            } else {
+                cur.saturating_sub(1).max(1)
+            }
+        } else if finer {
+            (cur * 2).min(64)
+        } else {
+            ((cur as f64 / 2.0).round() as u32).max(1)
+        };
+        let mut p = self.precision;
+        p[slot] = [1, next];
+        self.set_precision(p);
     }
 }

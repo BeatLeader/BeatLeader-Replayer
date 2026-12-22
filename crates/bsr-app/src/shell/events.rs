@@ -56,6 +56,7 @@ impl ApplicationHandler for Shell {
             WindowEvent::Occluded(occluded) => self.set_occluded(occluded),
             WindowEvent::ModifiersChanged(modifiers) => self.modifiers = modifiers.state(),
             WindowEvent::Focused(false) => {
+                self.left_mouse_down = false;
                 if let Some(app) = &mut self.app {
                     app.cameras.blur();
                     if app.settings.truthy("pauseOnUnfocus") && app.audio.clock.playing {
@@ -237,6 +238,7 @@ impl Shell {
     }
 
     fn left_button(&mut self, state: ElementState, over_ui: bool) {
+        self.left_mouse_down = state == ElementState::Pressed;
         let view = self.css_view();
         let Some(app) = &mut self.app else { return };
         if state != ElementState::Pressed {

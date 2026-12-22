@@ -1,6 +1,5 @@
 use std::sync::Arc;
 
-use bsr_shell_play::mapview;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::icons::Icon;
@@ -61,6 +60,7 @@ pub struct MapViewUi {
     pub current: Option<String>,
     pub pending: Option<String>,
     pub precision: [[u32; 2]; 2],
+    pub precision_slot: usize,
     pub difficulty: String,
     pub mode: String,
     pub lb: Option<LbState>,
@@ -80,25 +80,19 @@ macro_rules! flag_table {
 const FLAGS: &[(&str, &[u8])] = &flag_table!();
 
 impl Ui {
-    fn precision_metrics(&self, ui: &egui::Ui) -> (f32, f32, f32, f32) {
+    fn precision_metrics(&self, ui: &egui::Ui) -> (f32, f32, f32) {
         let vf = font(13.0, Weight::Semibold);
-        let value_w = (2.4 * text_width(ui, "0", &vf)).round();
-        let slash_w = text_width(ui, "/", &font(12.0, Weight::Regular));
-        let ctrl_w = text_width(ui, "Ctrl", &font(10.0, Weight::Semibold)) + 6.0;
-        let box_w = 1.0 + 3.0 + value_w + slash_w + value_w + 3.0 + 1.0;
-        (
-            value_w,
-            slash_w,
-            ctrl_w,
-            8.0 + 10.0 + 6.0 + box_w + 6.0 + ctrl_w + box_w + 8.0,
-        )
+        let prefix_w = text_width(ui, "1/", &font(12.0, Weight::Regular));
+        let value_w = (2.6 * text_width(ui, "0", &vf)).round();
+        let slot_w = 6.0 + prefix_w + value_w + 6.0;
+        (prefix_w, value_w, 8.0 + 10.0 + 6.0 + slot_w + 6.0 + slot_w + 8.0)
     }
 
     pub(super) fn precision_width(&self, ui: &egui::Ui) -> f32 {
-        self.precision_metrics(ui).3
+        self.precision_metrics(ui).2
     }
 
-    /// The seek steps' group from `x`; its right edge.
+    /// Two 1/N snap precision slots from `x`; its right edge.
     pub(super) fn precision_group(
         &mut self,
         ui: &mut egui::Ui,
@@ -107,7 +101,7 @@ impl Ui {
         mv: &MapViewUi,
         actions: &mut Vec<Action>,
     ) -> f32 {
-        let (value_w, slash_w, ctrl_w, w) = self.precision_metrics(ui);
+        let (prefix_w, value_w, w) = self.precision_metrics(ui);
         let group = Rect::from_min_size(pos2(x, cy - 22.0), vec2(w, 44.0));
         ui.painter()
             .rect_filled(group, 12.0, rgba(255, 255, 255, 0.05));
@@ -131,130 +125,128 @@ impl Ui {
             faint,
             Stroke::NONE,
         ));
+        let slot_w = 6.0 + prefix_w + value_w + 6.0;
         let mut bx = group.left() + 8.0 + 10.0 + 6.0;
         let mut values = mv.precision;
         let mut changed = false;
+        let mut slot_pick: Option<usize> = None;
+        let tip = "Snap precision slot (1/N beat). Click to select/edit, scroll to adjust (Shift: ±1), Ctrl+scroll over scene to adjust active slot, X to swap slots.";
+        let step_denom = |cur: u32, finer: bool, by_one: bool| -> u32 {
+            let cur = cur.max(1);
+            if by_one {
+                if finer {
+                    (cur + 1).min(64)
+                } else {
+                    cur.saturating_sub(1).max(1)
+                }
+            } else if finer {
+                (cur * 2).min(64)
+            } else {
+                ((cur as f64 / 2.0).round() as u32).max(1)
+            }
+        };
         for b in 0..2 {
-            let extra = if b == 1 { ctrl_w } else { 0.0 };
-            let box_w = 1.0 + 3.0 + value_w + slash_w + value_w + 3.0 + 1.0 + extra;
-            let br = Rect::from_min_size(pos2(bx, cy - 15.0), vec2(box_w, 30.0));
-            let hovered = ui.rect_contains_pointer(br);
-            let editing = self.precision_edit.as_ref().is_some_and(|e| e.0 == b);
-            ui.painter().rect_filled(br, 8.0, rgba(0, 0, 0, 0.32));
+            let br = Rect::from_min_size(pos2(bx, cy - 15.0), vec2(slot_w, 30.0));
+            let active = mv.precision_slot == b;
+            let focused = self.precision_edit.as_ref().is_some_and(|e| e.0 == b);
+            let id = Id::unique("precision-slot").with(b);
+            let r = ui.interact(br, id, Sense::CLICK).on_hover_text(tip);
+            let fill = if focused {
+                style::ACCENT
+            } else if active {
+                style::ACCENT_SOFT
+            } else if r.hovered() {
+                rgba(255, 255, 255, 0.08)
+            } else {
+                rgba(0, 0, 0, 0.32)
+            };
+            ui.painter().rect_filled(br, 8.0, fill);
             ui.painter().rect_stroke(
                 br,
                 8.0,
                 Stroke::new(
                     1.0,
-                    if hovered || editing {
-                        rgba(232, 49, 125, 0.7)
+                    if focused || active {
+                        rgba(232, 49, 125, 0.85)
+                    } else if r.hovered() {
+                        rgba(232, 49, 125, 0.45)
                     } else {
                         rgba(255, 255, 255, 0.14)
                     },
                 ),
                 StrokeKind::Inside,
             );
-            let tip = if b == 0 {
-                "Mouse wheel over the scene: steps of this many beats (scroll over a value: x2 / ÷2, Shift + scroll: ±1)"
-            } else {
-                "Ctrl + mouse wheel over the scene: steps of this many beats (scroll over a value: x2 / ÷2, Shift + scroll: ±1)"
-            };
-            let mut vx = br.left() + 4.0;
-            if b == 1 {
-                ui.painter().text(
-                    pos2(vx + 2.0, cy),
-                    Align2::LEFT_CENTER,
-                    "Ctrl",
-                    font(10.0, Weight::Semibold),
-                    faint,
-                );
-                vx += ctrl_w;
-            }
-            for part in 0..2 {
-                let vr = Rect::from_min_size(pos2(vx, cy - 11.0), vec2(value_w, 22.0));
-                let id = Id::unique("precision").with(b).with(part);
-                let r = ui.interact(vr, id, Sense::CLICK).on_hover_text(tip);
-                let focused = self
-                    .precision_edit
-                    .as_ref()
-                    .is_some_and(|e| e.0 == b && e.1 == part);
+            let px = br.left() + 6.0;
+            ui.painter().text(
+                pos2(px + prefix_w / 2.0, cy),
+                Align2::CENTER_CENTER,
+                "1/",
+                font(12.0, Weight::Regular),
                 if focused {
-                    ui.painter().rect_filled(vr, 5.0, style::ACCENT);
-                } else if r.hovered() {
-                    ui.painter().rect_filled(vr, 5.0, rgba(255, 255, 255, 0.08));
-                }
-                let shown = match &self.precision_edit {
-                    Some((eb, ep, text)) if *eb == b && *ep == part && !text.is_empty() => {
-                        text.clone()
+                    rgba(255, 255, 255, 0.85)
+                } else {
+                    faint
+                },
+            );
+            let vr = Rect::from_min_size(pos2(px + prefix_w, cy - 11.0), vec2(value_w, 22.0));
+            let shown = match &self.precision_edit {
+                Some((eb, _, text)) if *eb == b && !text.is_empty() => text.clone(),
+                _ => values[b][1].max(1).to_string(),
+            };
+            ui.painter().text(
+                vr.center(),
+                Align2::CENTER_CENTER,
+                shown,
+                font(13.0, Weight::Semibold),
+                if focused || active {
+                    Color32::WHITE
+                } else {
+                    style::TEXT
+                },
+            );
+            if r.hovered() {
+                ui.ctx().set_cursor_icon(if focused {
+                    egui::CursorIcon::Text
+                } else {
+                    egui::CursorIcon::ResizeVertical
+                });
+                let wheel = ui.ctx().input(|i| {
+                    i.events
+                        .iter()
+                        .filter_map(|e| match e {
+                            egui::Event::MouseWheel {
+                                delta, modifiers, ..
+                            } => Some((
+                                if delta.y != 0.0 {
+                                    delta.y
+                                } else if modifiers.shift {
+                                    delta.x
+                                } else {
+                                    0.0
+                                },
+                                modifiers.shift,
+                            )),
+                            _ => None,
+                        })
+                        .collect::<Vec<_>>()
+                });
+                for (d, shift) in wheel {
+                    if d == 0.0 {
+                        continue;
                     }
-                    _ => values[b][part].to_string(),
-                };
-                ui.painter().text(
-                    vr.center(),
-                    Align2::CENTER_CENTER,
-                    shown,
-                    font(13.0, Weight::Semibold),
-                    if focused { Color32::WHITE } else { style::TEXT },
-                );
-                if r.hovered() {
-                    ui.ctx().set_cursor_icon(if focused {
-                        egui::CursorIcon::Text
-                    } else {
-                        egui::CursorIcon::ResizeVertical
-                    });
-                    let wheel = ui.ctx().input(|i| {
-                        i.events
-                            .iter()
-                            .filter_map(|e| match e {
-                                egui::Event::MouseWheel {
-                                    delta, modifiers, ..
-                                } => Some((
-                                    if delta.y != 0.0 {
-                                        delta.y
-                                    } else if modifiers.shift {
-                                        delta.x
-                                    } else {
-                                        0.0
-                                    },
-                                    modifiers.shift,
-                                )),
-                                _ => None,
-                            })
-                            .collect::<Vec<_>>()
-                    });
-                    for (d, shift) in wheel {
-                        if d == 0.0 {
-                            continue;
-                        }
-                        // egui's delta moves the content: positive is the wheel up (the page's deltaY < 0).
-                        let up = d > 0.0;
-                        values[b][part] = if shift {
-                            mapview::nudge_value(values[b][part], up)
-                        } else {
-                            mapview::scale_value(values[b][part], up)
-                        };
-                        changed = true;
-                    }
+                    values[b] = [1, step_denom(values[b][1], d > 0.0, shift)];
+                    changed = true;
+                    slot_pick = Some(b);
                 }
-                if r.clicked() {
-                    self.commit_precision(&mut values, &mut changed);
-                    self.precision_edit = Some((b, part, String::new()));
-                }
-                vx += value_w;
-                if part == 0 {
-                    ui.painter().text(
-                        pos2(vx + slash_w / 2.0, cy),
-                        Align2::CENTER_CENTER,
-                        "/",
-                        font(12.0, Weight::Regular),
-                        faint,
-                    );
-                    vx += slash_w;
-                }
+            }
+            if r.clicked() {
+                self.commit_precision(&mut values, &mut changed);
+                slot_pick = Some(b);
+                self.precision_edit = Some((b, 1, String::new()));
             }
             bx = br.right() + 6.0;
         }
-        if let Some((b, part, _)) = self.precision_edit.clone() {
+        if let Some((b, _, _)) = self.precision_edit.clone() {
             let events = ui.ctx().input(|i| i.events.clone());
             let mut close = None;
             for e in events {
@@ -262,7 +254,7 @@ impl Ui {
                     egui::Event::Text(t) => {
                         if let Some((_, _, text)) = &mut self.precision_edit {
                             for c in t.chars().filter(char::is_ascii_digit) {
-                                if text.len() < 2 {
+                                if text.len() < 4 {
                                     text.push(c);
                                 }
                             }
@@ -274,18 +266,18 @@ impl Ui {
                         modifiers,
                         ..
                     } => {
-                        let v = values[b][part];
+                        let v = values[b][1].max(1);
                         let next = match key {
-                            egui::Key::ArrowUp | egui::Key::ArrowDown => Some(if modifiers.shift {
-                                mapview::nudge_value(v, key == egui::Key::ArrowUp)
-                            } else {
-                                mapview::scale_value(v, key == egui::Key::ArrowUp)
-                            }),
+                            egui::Key::ArrowUp | egui::Key::ArrowDown => Some(step_denom(
+                                v,
+                                key == egui::Key::ArrowUp,
+                                modifiers.shift,
+                            )),
                             egui::Key::PageUp | egui::Key::PageDown => {
-                                Some(mapview::scale_value(v, key == egui::Key::PageUp))
+                                Some(step_denom(v, key == egui::Key::PageUp, false))
                             }
-                            egui::Key::Home => Some(mapview::PRECISION_MIN),
-                            egui::Key::End => Some(mapview::PRECISION_MAX),
+                            egui::Key::Home => Some(1),
+                            egui::Key::End => Some(64),
                             egui::Key::Enter => {
                                 close = Some(true);
                                 None
@@ -303,7 +295,7 @@ impl Ui {
                             _ => None,
                         };
                         if let Some(n) = next {
-                            values[b][part] = n;
+                            values[b] = [1, n];
                             changed = true;
                             if let Some(e) = &mut self.precision_edit {
                                 e.2.clear();
@@ -326,6 +318,11 @@ impl Ui {
                     .is_some_and(|p| group.contains(p))
             {
                 self.commit_precision(&mut values, &mut changed);
+            }
+        }
+        if let Some(slot) = slot_pick {
+            if slot != mv.precision_slot {
+                actions.push(Action::PrecisionSlot(slot));
             }
         }
         if changed && values != mv.precision {
@@ -365,10 +362,12 @@ impl Ui {
     }
 
     fn commit_precision(&mut self, values: &mut [[u32; 2]; 2], changed: &mut bool) {
-        if let Some((b, part, text)) = self.precision_edit.take() {
-            if let Some(v) = mapview::clamp_text(&text) {
-                values[b][part] = v;
-                *changed = true;
+        if let Some((b, _, text)) = self.precision_edit.take() {
+            if let Ok(v) = text.trim().parse::<u32>() {
+                if v >= 1 {
+                    values[b] = [1, v];
+                    *changed = true;
+                }
             }
         }
     }

@@ -84,7 +84,10 @@ impl Ui {
     }
 
     pub fn wants_keyboard(&self) -> bool {
-        !self.hidden && (self.ctx.text_edit_focused() || self.precision_edit.is_some())
+        !self.hidden
+            && (self.ctx.text_edit_focused()
+                || self.precision_edit.is_some()
+                || self.beat_edit.is_some())
     }
 
     pub fn wants_key(&self, code: KeyCode, ctrl: bool) -> bool {

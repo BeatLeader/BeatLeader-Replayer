@@ -304,6 +304,7 @@ impl App {
                 .filter(|_| !current.loader.is_preview()),
             pending: self.switching(),
             precision: self.precision,
+            precision_slot: self.precision_slot,
             difficulty,
             mode,
             lb: self.leaderboard_view(self.leaderboard_page),

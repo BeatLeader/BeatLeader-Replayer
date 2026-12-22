@@ -242,6 +242,7 @@ pub struct App {
     spectrogram: Option<Spectrogram>,
     pub store: crate::store::Store,
     pub precision: [[u32; 2]; 2],
+    pub precision_slot: usize,
     wheel_steps: bsr_shell_play::mapview::WheelSteps,
     leaderboard_page: u32,
     leaderboards: Leaderboards,

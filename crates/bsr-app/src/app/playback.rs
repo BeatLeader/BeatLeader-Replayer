@@ -64,7 +64,7 @@ impl App {
         }
     }
 
-    pub(super) fn playing(&self) -> bool {
+    pub(crate) fn playing(&self) -> bool {
         self.load.as_ref().is_some_and(|l| l.started)
             && self.audio.clock.playing
             && self.opts.held.is_none()

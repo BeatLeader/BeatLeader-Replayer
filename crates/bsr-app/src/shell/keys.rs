@@ -110,6 +110,11 @@ impl Shell {
             KeyCode::BracketLeft | KeyCode::BracketRight if !ctrl && !alt => {
                 app.bookmark_step(if code == KeyCode::BracketRight { 1 } else { -1 })
             }
+            KeyCode::KeyX if !ctrl && !alt && !shift && !self.left_mouse_down => {
+                if app.in_map_view() {
+                    app.toggle_precision_slot();
+                }
+            }
             KeyCode::KeyN if shift && !ctrl => {
                 app.apply(crate::ui::Action::PlaylistStep(1));
             }
@@ -140,6 +145,29 @@ fn hotkey_action(app: &mut App, hotkey: Hotkey) {
     match hotkey {
         Hotkey::TogglePlay => app.toggle_play(),
         Hotkey::Seek { forward, fine } => {
+            if !fine
+                && !app.playing()
+                && app
+                    .settings
+                    .get("arrowSeekMode")
+                    .and_then(|v| v.as_str())
+                    == Some("snap")
+            {
+                if app.in_map_view() {
+                    app.map_view_step(app.precision_slot, if forward { 1 } else { -1 });
+                } else {
+                    let t = app.current_time();
+                    let beat = app.player.time_to_beat(t as f32) as f64;
+                    let step = 0.25;
+                    let next = if forward {
+                        ((beat + 1e-4) / step + 1.0).floor() * step
+                    } else {
+                        ((beat - 1e-4) / step - 1.0).ceil() * step
+                    };
+                    app.seek_beat(next.max(0.0));
+                }
+                return;
+            }
             let seconds = app.settings.num(if fine {
                 "skipSecondsShift"
             } else {

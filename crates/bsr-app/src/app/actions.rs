@@ -19,6 +19,7 @@ impl App {
             A::Home => self.go_home(),
             A::Vsync(on) => self.set_vsync(on),
             A::Seek(t) => self.seek(t),
+            A::SeekBeat(beat) => self.seek_beat(beat),
             A::Speed(rate) => self.set_speed(rate),
             A::Volume(key, value) => self.set_volume(key, value),
             A::Set(key, value) => self.set(&key, value),
@@ -42,6 +43,7 @@ impl App {
             A::Fullscreen => return false,
             A::LoadList(which) => self.load_start_list(which.min(1)),
             A::Precision(precision) => self.set_precision(precision),
+            A::PrecisionSlot(slot) => self.set_precision_slot(slot),
             A::Leaderboard(page) => {
                 self.leaderboard_page = page.max(1);
                 self.leaderboard_want(self.leaderboard_page);

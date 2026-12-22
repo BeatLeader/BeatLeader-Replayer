@@ -58,6 +58,7 @@ pub enum Action {
     Home,
     Vsync(bool),
     Seek(f64),
+    SeekBeat(f64),
     Speed(f64),
     /// Clamped, stored as its string.
     Volume(VolumeKey, f64),
@@ -80,6 +81,7 @@ pub enum Action {
     /// The start page's list (0 replays, 1 maps) is wanted.
     LoadList(usize),
     Precision([[u32; 2]; 2]),
+    PrecisionSlot(usize),
     Leaderboard(u32),
     OpenScore(String),
     BackToPreview,

@@ -311,6 +311,7 @@ impl Ui {
         self.select_open = None;
         self.leaderboard_open = false;
         self.precision_edit = None;
+        self.beat_edit = None;
         self.context_menu = None;
         self.card_pinned = None;
         self.card_open = None;

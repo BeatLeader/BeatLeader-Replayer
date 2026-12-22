@@ -53,6 +53,7 @@ struct Shell {
     scale: f64,
     /// CSS px.
     cursor: (f64, f64),
+    left_mouse_down: bool,
     swapchain_reads: u32,
     opened: Instant,
     script: Vec<ScriptStep>,
@@ -111,6 +112,7 @@ impl Shell {
             modifiers: Default::default(),
             scale: 1.0,
             cursor: (0.0, 0.0),
+            left_mouse_down: false,
             swapchain_reads: 0,
             opened: now,
             script,

@@ -215,7 +215,8 @@ impl App {
             bookmarks: None,
             spectrogram: None,
             store: Store::open(None, true),
-            precision: bsr_shell_play::mapview::DEFAULT_PRECISION,
+            precision: [[1, 4], [1, 3]],
+            precision_slot: 0,
             wheel_steps: bsr_shell_play::mapview::WheelSteps::default(),
             leaderboard_page: 1,
             leaderboards: Default::default(),
@@ -265,11 +266,18 @@ impl App {
         self.store = Store::open(self.settings_path.as_ref(), self.opts.no_save);
         self.account_start();
         self.assoc_start();
-        self.precision = bsr_shell_play::mapview::parse_precision(
-            self.store
-                .text(bsr_shell_play::mapview::STORAGE_KEY)
-                .as_deref(),
-        );
+        self.precision = match self.store.text(bsr_shell_play::mapview::STORAGE_KEY) {
+            Some(raw) => {
+                let parsed = bsr_shell_play::mapview::parse_precision(Some(&raw));
+                [[1, parsed[0][1].max(1)], [1, parsed[1][1].max(1)]]
+            }
+            None => [[1, 4], [1, 3]],
+        };
+        self.precision_slot = if self.store.text("bsr.seekPrecisionSlot").as_deref() == Some("1") {
+            1
+        } else {
+            0
+        };
         let cap_mb = self.cache_cap_mb();
         self.net.set_cache_cap(
             cap_mb << 20,

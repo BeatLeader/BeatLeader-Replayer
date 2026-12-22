@@ -254,11 +254,13 @@ impl Ui {
             || self.select_open.is_some()
             || self.leaderboard_open
             || self.precision_edit.is_some()
+            || self.beat_edit.is_some()
             || self.context_menu.is_some()
             || self.card_open.is_some()
     }
 
     fn build(&mut self, ui: &mut egui::Ui, view: &View, s: &Settings, actions: &mut Vec<Action>) {
+        self.timeline_preview = None;
         let ctx = ui.ctx().clone();
         let screen = ctx.content_rect();
         self.close_popups_pressed_outside(&ctx);
