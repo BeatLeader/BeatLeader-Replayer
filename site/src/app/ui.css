@@ -4832,7 +4832,8 @@ html.overlay.collapsed #randomReplay {
 html.overlay.collapsed #playlistPanel {
   transition: none;
 }
-html.overlay.collapsed #hudLayer {
+html.overlay.collapsed #hudLayer,
+html.overlay.collapsed #timelineHover .timelineHoverPreview {
   display: none;
 }
 /* the live view's card over the mini view; the chat and the Up next card show expanded only */

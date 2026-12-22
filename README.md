@@ -7,6 +7,13 @@ A Beat Saber replay viewer that draws replays the way the game does. It runs in 
 - Chroma, Noodle Extensions, Mapping Extensions and Vivify maps
 - Cinema videos, HitScoreVisualizer configs and the game's hit sounds
 
+## AI Disclosure
+This project was started in May 2026 largely as an experiment of implementing accurate visuals via agentic loops  with validation to our outdated javascript replay viewer. As such the entire project is an agentic project, and most changes are made through LLMs. We simply would not have been capable of implementing the degree of game accuracy without that workflow, and we put a lot of manual effort into reviewing and testing every change.
+
+Generative AI (images, video, audio) are not and will not be used in this project.
+
+Changes are guided by our own choices and decisions, we don't simply ask an AI to "implement this" with a screenshot. We've refined everything based on feedback and will continue to do so! If you'd like to use another viewer, there are many others available for Beat Saber.
+
 ## Building
 
 You need Rust through [rustup](https://rustup.rs) (`rustup toolchain install` sets up the version and the wasm target
