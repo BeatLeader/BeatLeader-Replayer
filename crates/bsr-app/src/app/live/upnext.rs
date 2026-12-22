@@ -140,7 +140,7 @@ impl App {
             .take(40)
             .collect::<String>()
             .to_lowercase();
-        let api = sources::api_url("replayx.beatleader.com");
+        let api = sources::api_url("replayer.beatleader.com");
         let sources_of = MapSources::of(&text(value, "hash").unwrap_or_default());
         let lookup = sources_of.key().map(|key| {
             self.net

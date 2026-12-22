@@ -1,5 +1,5 @@
 //! The app's links: `beatleader-replays://open?<query>`, `<query>` as in a replay page link
-//! (replayx.beatleader.com/?<query>). Links come from web pages, so they are checked against a whitelist before
+//! (replayer.beatleader.com/?<query>). Links come from web pages, so they are checked against a whitelist before
 //! anything loads: the page's own parameters, each value of its own shape, URLs only https on the known hosts, never a
 //! local path (files come through the system's file handlers). A bad load parameter, a command-line switch or a
 //! setting refuses the link; test switches, repeated parameters, bad viewer values and unknown names are dropped with
@@ -83,9 +83,9 @@ pub fn app_link(query: &str) -> String {
     )
 }
 
-/// `https://replayx.beatleader.com/?<query>` as an app link.
+/// `https://replayer.beatleader.com/?<query>` as an app link.
 pub fn app_link_of_page(url: &str) -> Option<String> {
-    let rest = url.strip_prefix("https://replayx.beatleader.com/")?;
+    let rest = url.strip_prefix("https://replayer.beatleader.com/")?;
     let query = rest.strip_prefix('?')?;
     (!query.is_empty()).then(|| app_link(query))
 }
@@ -791,7 +791,7 @@ mod tests {
             ("beatleader-replays://evil?scoreId=1", "only beatleader-replays://open?<query> links"),
             ("beatleader-replays:open?scoreId=1", "only beatleader-replays://open?<query> links"),
             ("beatleader-replays://open/x?scoreId=1", "a path in the link"),
-            ("https://replayx.beatleader.com/?scoreId=1", "not a beatleader-replays: link"),
+            ("https://replayer.beatleader.com/?scoreId=1", "not a beatleader-replays: link"),
             ("beatsaver://open?scoreId=1", "not a beatleader-replays: link"),
         ];
         for (link, want) in cases {
@@ -844,7 +844,7 @@ mod tests {
         let encoded = encode_setup(&setup);
         // the page's "Copy link", opened in the app
         let page =
-            format!("https://replayx.beatleader.com/?scoreId=1&time=5000&reesetup={encoded}");
+            format!("https://replayer.beatleader.com/?scoreId=1&time=5000&reesetup={encoded}");
         let l = ok(&app_link_of_page(&page).unwrap());
         assert!(l.dropped.is_empty(), "{l:?}");
         assert_eq!(l.params.get("reesetup"), Some(encoded.as_str()));
@@ -924,10 +924,10 @@ mod tests {
             "beatleader-replays://open?scoreId=1"
         );
         assert_eq!(
-            app_link_of_page("https://replayx.beatleader.com/?scoreId=7&time=1"),
+            app_link_of_page("https://replayer.beatleader.com/?scoreId=7&time=1"),
             Some("beatleader-replays://open?scoreId=7&time=1".into())
         );
-        assert_eq!(app_link_of_page("https://replayx.beatleader.com/"), None);
+        assert_eq!(app_link_of_page("https://replayer.beatleader.com/"), None);
         assert_eq!(app_link_of_page("https://beatleader.com/score/1"), None);
         assert!(
             is_link("beatleader-replays://open?x")

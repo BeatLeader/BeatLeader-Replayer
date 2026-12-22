@@ -473,7 +473,7 @@ for (const flavor of ['chrome', 'firefox']) {
 // counts as complete, even when the AAC probe answers after the map's files (else main.js starts it as a map without a
 // song).
 {
-	globalThis.location = {hostname: 'replayx.beatleader.com', host: 'replayx.beatleader.com', href: 'https://replayx.beatleader.com/', origin: 'https://replayx.beatleader.com', search: '', pathname: '/'};
+	globalThis.location = {hostname: 'replayer.beatleader.com', host: 'replayer.beatleader.com', href: 'https://replayer.beatleader.com/', origin: 'https://replayer.beatleader.com', search: '', pathname: '/'};
 	makeAudio = () => ({canPlayType: () => 'probably'});
 	setUa('Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/158.0.0.0 Safari/537.36');
 	// real timers here: the map's files answer in 5-10 ms, the AAC probe (a 1-byte range request) in 60 ms

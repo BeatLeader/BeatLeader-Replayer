@@ -289,7 +289,7 @@ fn cards_as_info_svelte_ts() {
             })
             .collect();
         assert_eq!(lines, want, "{name}");
-        let host = "replayx.beatleader.com";
+        let host = "replayer.beatleader.com";
         let leaderboard = get(state, "leaderboardId").as_str();
         let key = get(state, "key").as_str();
         let link = leaderboard

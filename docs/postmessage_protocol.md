@@ -4,7 +4,7 @@ Use the [compositor](compositor.md) when you need several replays or several cam
 
 ReplayX can be embedded on any site. A framed viewer accepts commands from its parent window, whatever its origin. Messages from other windows (siblings, openers) are ignored, so a top-level viewer accepts only what its own page posts to itself. Send JavaScript objects, not JSON strings. Files fetched from another host still need CORS headers.
 
-In a frame on another site the browser gives the viewer partitioned storage: the visitor's own ReplayX preferences and uploaded sabers stay with replayx.beatleader.com, and anything changed inside the frame is kept for that embedding site only. Give the iframe `allow="autoplay; fullscreen"` for sound without a click and the fullscreen button.
+In a frame on another site the browser gives the viewer partitioned storage: the visitor's own ReplayX preferences and uploaded sabers stay with replayer.beatleader.com, and anything changed inside the frame is kept for that embedding site only. Give the iframe `allow="autoplay; fullscreen"` for sound without a click and the fullscreen button.
 
 Wait for `replayx:ready`, then send:
 

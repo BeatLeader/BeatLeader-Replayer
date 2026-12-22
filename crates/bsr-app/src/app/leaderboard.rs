@@ -83,7 +83,7 @@ fn shell_json(bytes: &[u8]) -> Option<Json> {
 impl App {
     fn request_board_id(&mut self, hash: &str, difficulty: &str, mode: &str) {
         let url = leaderboard::board_id_url(
-            sources::api_url("replayx.beatleader.com"),
+            sources::api_url("replayer.beatleader.com"),
             hash,
             difficulty,
             mode,
@@ -119,7 +119,7 @@ impl App {
             return;
         };
         let now = self.ms();
-        let api = sources::api_url("replayx.beatleader.com");
+        let api = sources::api_url("replayer.beatleader.com");
         let key = format!("{hash}|{difficulty}|{mode}");
         let boards = &self.leaderboards;
         let fresh_id = boards
@@ -214,7 +214,7 @@ impl App {
                 // Then the replay's file, into the disk cache the switch reads.
                 let replay = bytes
                     .and_then(|b| shell_json(b))
-                    .and_then(|answer| Score::read(&answer, "replayx.beatleader.com").ok())
+                    .and_then(|answer| Score::read(&answer, "replayer.beatleader.com").ok())
                     .map(|score| score.replay);
                 if let Some(url) = replay.filter(|u| !u.is_empty() && !is_other_replay(u)) {
                     let request = self.net.get(&url, Cache::Immutable, false);
@@ -336,7 +336,7 @@ impl App {
             return;
         }
         self.leaderboards.prefetched.insert(id.clone(), now);
-        let api = sources::api_url("replayx.beatleader.com");
+        let api = sources::api_url("replayer.beatleader.com");
         let request = self
             .net
             .get(&sources::score_url(api, &id), Cache::Mutable, false);

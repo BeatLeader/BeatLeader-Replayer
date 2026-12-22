@@ -69,7 +69,7 @@ impl From<MapSource> for PreviewMap {
 
 /// What the page opens and the app cannot.
 pub const WEB_ONLY: &str =
-    "TA live streams play in the web page (replayx.beatleader.com), not in the app.";
+    "TA live streams play in the web page (replayer.beatleader.com), not in the app.";
 
 /// The page's TARF link test (loader.ts loadLink: /\.tarf(?:[?#]|$)/i).
 fn is_tarf(link: &str) -> bool {
@@ -241,7 +241,7 @@ mod tests {
         );
         for text in [
             "liveSource=ta&playerId=7",
-            "https://replayx.beatleader.com/?taLive=p1",
+            "https://replayer.beatleader.com/?taLive=p1",
         ] {
             assert_eq!(open(text).map(|_| ()), Err(WEB_ONLY.to_owned()), "{text}");
         }

@@ -244,8 +244,8 @@ test("the home card: one of the start page's shots", () => {
       bts: [{ small: "bts-1-960.webp" }],
     },
   };
-  assert.deepEqual(homeCard(shots, "https://replayx.beatleader.com", 0.99), {
-    cover: "https://replayx.beatleader.com/assets/env-shots/bts-1-960.webp",
+  assert.deepEqual(homeCard(shots, "https://replayer.beatleader.com", 0.99), {
+    cover: "https://replayer.beatleader.com/assets/env-shots/bts-1-960.webp",
   });
   assert.deepEqual(homeCard({ shots: {} }, "https://x", 0.5), { cover: null });
 });

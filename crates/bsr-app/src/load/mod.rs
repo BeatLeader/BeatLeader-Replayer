@@ -32,7 +32,7 @@ use downloads::{LocalFind, LocalRetry, SongDownload, ZipDownload};
 use map::sets_of;
 use replay_stream::ReplayStream;
 
-const CDN_HOST: &str = "replayx.beatleader.com";
+const CDN_HOST: &str = "replayer.beatleader.com";
 
 #[derive(Clone, Debug)]
 pub struct LocalMap {

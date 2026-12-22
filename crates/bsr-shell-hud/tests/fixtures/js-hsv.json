@@ -14298,7 +14298,7 @@
   ["123","123"],
   [" 77 ","77"],
   ["abc",null],
-  ["https://replayx.beatleader.com/?hsvConfig=42","42"],
+  ["https://replayer.beatleader.com/?hsvConfig=42","42"],
   ["https://x/?a=1&HSVCONFIG=9&b","9"],
   ["https://api.beatleader.com/hsvconfig/15","15"],
   ["https://api.beatleader.com/hsvconfig/15/","15"],

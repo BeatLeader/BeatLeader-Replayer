@@ -1,7 +1,7 @@
 {
  "net": [
   {
-   "host": "replayx.beatleader.com",
+   "host": "replayer.beatleader.com",
    "api": "https://api.beatleader.com",
    "cdn": [
     "https://cdn.replays.beatleader.com/1-2-ExpertPlus-Standard-ABC.bsor",

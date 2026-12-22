@@ -20,7 +20,7 @@ fn list(which: usize) -> TrendingList {
 /// bsr-shell-library's trending lists: the most viewed replays of the past 14 days' scores (list 0), the most played
 /// maps of the past 7 days (list 1).
 fn trending_url(which: usize) -> String {
-    let api = bsr_shell_core::sources::api_url("replayx.beatleader.com");
+    let api = bsr_shell_core::sources::api_url("replayer.beatleader.com");
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| d.as_secs());

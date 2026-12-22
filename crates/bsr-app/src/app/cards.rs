@@ -17,7 +17,7 @@ use crate::ui::cards::{
 use crate::ui::Icon;
 
 /// The page's host: the website's links.
-const HOST: &str = "replayx.beatleader.com";
+const HOST: &str = "replayer.beatleader.com";
 
 /// The CSS colors of the cards' tables: names, #rrggbb and #rrggbbaa.
 fn css_color(css: &str) -> Color32 {

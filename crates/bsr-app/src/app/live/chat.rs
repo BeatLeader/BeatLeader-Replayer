@@ -252,7 +252,7 @@ impl App {
         };
         let url = format!(
             "{}/player/{}?stats=false",
-            bsr_shell_core::sources::api_url("replayx.beatleader.com"),
+            bsr_shell_core::sources::api_url("replayer.beatleader.com"),
             bsr_shell_core::sources::encode_component(&id)
         );
         let request = self.net.get(&url, Cache::Mutable, false);

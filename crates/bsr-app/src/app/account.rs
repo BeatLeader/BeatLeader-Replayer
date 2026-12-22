@@ -68,7 +68,7 @@ pub struct AccountView {
 fn user_url() -> String {
     format!(
         "{}/user",
-        bsr_shell_core::sources::api_url("replayx.beatleader.com")
+        bsr_shell_core::sources::api_url("replayer.beatleader.com")
     )
 }
 

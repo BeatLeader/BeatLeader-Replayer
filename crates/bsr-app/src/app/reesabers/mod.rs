@@ -142,7 +142,7 @@ impl App {
             None => bundled_module(),
         };
         self.reesabers.api = self.opts.reesabers_api.clone().unwrap_or_else(|| {
-            bsr_shell_core::sources::api_url("replayx.beatleader.com").to_owned()
+            bsr_shell_core::sources::api_url("replayer.beatleader.com").to_owned()
         });
         self.reesabers.test_host = self
             .opts

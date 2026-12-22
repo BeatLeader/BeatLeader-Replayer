@@ -165,14 +165,14 @@ fn map_view_replay() {
         "map score round trip"
     );
     assert!(matches!(
-        parse_replay_query("https://replayx.beatleader.com/?hash=abc&scoreId=42"),
+        parse_replay_query("https://replayer.beatleader.com/?hash=abc&scoreId=42"),
         Ok(ReplayQuery::Page {
             load: Load::MapScore { .. },
             ..
         })
     ));
     assert_eq!(
-        parse_map_query("https://replayx.beatleader.com/?id=f91e&scoreId=42"),
+        parse_map_query("https://replayer.beatleader.com/?id=f91e&scoreId=42"),
         Err("That is a replay link: open it in the Replays tab.")
     );
 }
@@ -386,7 +386,7 @@ fn live_loads() {
     );
     assert_eq!(load("live=%C3%A9"), None);
     assert_eq!(load("live="), None);
-    match parse_replay_query("https://replayx.beatleader.com/?live=abc&stream=1&overlayMode=x") {
+    match parse_replay_query("https://replayer.beatleader.com/?live=abc&stream=1&overlayMode=x") {
         Ok(ReplayQuery::Page { query, load }) => {
             assert_eq!(query, "live=abc");
             assert_eq!(
@@ -399,7 +399,7 @@ fn live_loads() {
         other => panic!("{other:?}"),
     }
     assert_eq!(
-        parse_map_query("https://replayx.beatleader.com/?live=abc"),
+        parse_map_query("https://replayer.beatleader.com/?live=abc"),
         Err("That is a replay link: open it in the Replays tab.")
     );
 }

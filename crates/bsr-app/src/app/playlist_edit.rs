@@ -190,7 +190,7 @@ impl App {
         };
         let url = format!(
             "{}/v2/playlist/{}{}",
-            bsr_shell_core::sources::api_url("replayx.beatleader.com"),
+            bsr_shell_core::sources::api_url("replayer.beatleader.com"),
             bsr_shell_core::number::js_number(server_id),
             mutation.path
         );
@@ -213,7 +213,7 @@ impl App {
     ) {
         let url = format!(
             "{}{path}",
-            bsr_shell_core::sources::api_url("replayx.beatleader.com")
+            bsr_shell_core::sources::api_url("replayer.beatleader.com")
         );
         let body = body.map(|b| Body::json(b.stringify()));
         let request = self.net.call(HttpRequest::new(method, url, body));

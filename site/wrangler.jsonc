@@ -4,5 +4,5 @@
 {
   "name": "beatsaber-rust-replays",
   "compatibility_date": "2026-10-01",
-  "routes": [{ "pattern": "replayx.beatleader.com", "custom_domain": true }],
+  "routes": [{ "pattern": "replayer.beatleader.com", "custom_domain": true }],
 }

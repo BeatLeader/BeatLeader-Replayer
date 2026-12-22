@@ -162,7 +162,7 @@ pub(super) struct PlaylistState {
 
 /// BeatLeader playlists by numeric id or guid.
 pub(super) fn playlist_url(id: &str) -> String {
-    let api = bsr_shell_core::sources::api_url("replayx.beatleader.com");
+    let api = bsr_shell_core::sources::api_url("replayer.beatleader.com");
     let guid = !id.bytes().all(|c| c.is_ascii_digit());
     if guid {
         format!("{api}/v2/playlist/guid/{id}")

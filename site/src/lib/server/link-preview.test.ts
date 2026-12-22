@@ -45,14 +45,14 @@ const PREVIEW = `<meta property="og:image:width" content="700">
 
 test("the preview links back to this site and shows its card", () => {
   assert.equal(
-    retarget(PREVIEW, "https://replayx.beatleader.com"),
+    retarget(PREVIEW, "https://replayer.beatleader.com"),
     PREVIEW.replaceAll(
       'content="https://replay.beatleader.com/?',
-      'content="https://replayx.beatleader.com/?',
+      'content="https://replayer.beatleader.com/?',
     )
       .replaceAll(
         'content="https://api.beatleader.com/preview/replay.png?',
-        'content="https://replayx.beatleader.com/preview.png?',
+        'content="https://replayer.beatleader.com/preview.png?',
       )
       .replace('content="700"', 'content="1200"')
       .replace('content="400"', 'content="628"'),
@@ -76,24 +76,24 @@ test("playlists, maps, live channels and the player itself get this site's cards
   const cases = [
     [
       "https://api.beatleader.com/preview/playlist.png?playlist=52&amp;scoreId=7",
-      "https://replayx.beatleader.com/preview.png?playlist=52&amp;scoreId=7",
+      "https://replayer.beatleader.com/preview.png?playlist=52&amp;scoreId=7",
     ],
     [
       "https://replay.beatleader.com/preview.png?hash=7ace8eee8e217a00a895aa7d12977cbc9ac0cdc5&amp;difficulty=Expert",
-      "https://replayx.beatleader.com/preview.png?hash=7ace8eee8e217a00a895aa7d12977cbc9ac0cdc5&amp;difficulty=Expert",
+      "https://replayer.beatleader.com/preview.png?hash=7ace8eee8e217a00a895aa7d12977cbc9ac0cdc5&amp;difficulty=Expert",
     ],
     [
       "https://replay.beatleader.com/preview.png?live=76561198059961776",
-      "https://replayx.beatleader.com/preview.png?live=76561198059961776",
+      "https://replayer.beatleader.com/preview.png?live=76561198059961776",
     ],
     [
       "https://replay.beatleader.com/preview.png",
-      "https://replayx.beatleader.com/preview.png",
+      "https://replayer.beatleader.com/preview.png",
     ],
   ];
   for (const [theirs, ours] of cases) {
     assert.equal(
-      retarget(sized(theirs), "https://replayx.beatleader.com"),
+      retarget(sized(theirs), "https://replayer.beatleader.com"),
       sized(ours)
         .replace('content="700"', 'content="1200"')
         .replace('content="400"', 'content="628"'),
@@ -104,7 +104,7 @@ test("playlists, maps, live channels and the player itself get this site's cards
 test("other previews keep BeatLeader's image", () => {
   const map = `<meta property="og:image:width" content="700">
 <meta property="og:image" content="https://api.beatleader.com/preview/replay.png?id=1a2b3&difficulty=ExpertPlus">`;
-  assert.equal(retarget(map, "https://replayx.beatleader.com"), map);
+  assert.equal(retarget(map, "https://replayer.beatleader.com"), map);
 });
 
 test("BeatLeader's preview page for the same query", async () => {
@@ -114,7 +114,7 @@ test("BeatLeader's preview page for the same query", async () => {
     return new Response(PREVIEW);
   }) as typeof fetch;
   const response = await linkPreview(
-    new URL("https://replayx.beatleader.com/?scoreId=123&t=5"),
+    new URL("https://replayer.beatleader.com/?scoreId=123&t=5"),
     "Discordbot/2.0",
     fetcher,
   );
@@ -124,7 +124,7 @@ test("BeatLeader's preview page for the same query", async () => {
   ]);
   assert.match(
     await response!.text(),
-    /content="https:\/\/replayx\.beatleader\.com\/\?scoreId=123"/,
+    /content="https:\/\/replayer\.beatleader\.com\/\?scoreId=123"/,
   );
 });
 
@@ -133,7 +133,7 @@ test("no preview: the page instead", async () => {
     new Response("", { status: 502 })) as typeof fetch;
   assert.equal(
     await linkPreview(
-      new URL("https://replayx.beatleader.com/"),
+      new URL("https://replayer.beatleader.com/"),
       "Twitterbot/1.0",
       failing,
     ),
@@ -144,7 +144,7 @@ test("no preview: the page instead", async () => {
   }) as typeof fetch;
   assert.equal(
     await linkPreview(
-      new URL("https://replayx.beatleader.com/"),
+      new URL("https://replayer.beatleader.com/"),
       "Twitterbot/1.0",
       offline,
     ),

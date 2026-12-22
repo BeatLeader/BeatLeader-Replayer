@@ -42,7 +42,7 @@ struct ConfigReply {
 fn beatleader_config_url(id: &str) -> String {
     format!(
         "{}/hsvconfig/{id}",
-        bsr_shell_core::sources::api_url("replayx.beatleader.com")
+        bsr_shell_core::sources::api_url("replayer.beatleader.com")
     )
 }
 

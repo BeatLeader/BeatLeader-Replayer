@@ -169,7 +169,7 @@
    }
   ],
   [
-   "https://replayx.beatleader.com/?tarfPath=https%3A%2F%2Fx.test%2Fa.tarf&time=5&overlay=1",
+   "https://replayer.beatleader.com/?tarfPath=https%3A%2F%2Fx.test%2Fa.tarf&time=5&overlay=1",
    {
     "kind": "page",
     "query": "tarfPath=https%3A%2F%2Fx.test%2Fa.tarf&time=5",
@@ -177,7 +177,7 @@
    }
   ],
   [
-   "https://replayx.beatleader.com/?liveSource=ta&playerId=p1&stream=1",
+   "https://replayer.beatleader.com/?liveSource=ta&playerId=p1&stream=1",
    {
     "kind": "page",
     "query": "liveSource=ta&playerId=p1",
@@ -185,7 +185,7 @@
    }
   ],
   [
-   "https://replayx.beatleader.com/?taLive=p1&taSocket=wss%3A%2F%2Fx",
+   "https://replayer.beatleader.com/?taLive=p1&taSocket=wss%3A%2F%2Fx",
    {
     "kind": "page",
     "query": "taLive=p1&taSocket=wss%3A%2F%2Fx",
@@ -208,13 +208,13 @@
  ],
  "mapQueries": [
   [
-   "https://replayx.beatleader.com/?tarfPath=a.tarf&map=abc",
+   "https://replayer.beatleader.com/?tarfPath=a.tarf&map=abc",
    {
     "error": "That is a replay link: open it in the Replays tab."
    }
   ],
   [
-   "https://replayx.beatleader.com/?liveSource=ta&playerId=1",
+   "https://replayer.beatleader.com/?liveSource=ta&playerId=1",
    {
     "error": "That is a replay link: open it in the Replays tab."
    }
@@ -1219,7 +1219,7 @@
  },
  "net": [
   {
-   "host": "replayx.beatleader.com",
+   "host": "replayer.beatleader.com",
    "api": "https://api.beatleader.com",
    "cdn": "https://cdn.replays.beatleader.com/a.bsor",
    "link": "https://api.beatleader.com/replay/1",

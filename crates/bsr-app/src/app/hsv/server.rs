@@ -119,7 +119,7 @@ impl App {
     fn hsv_server_call(&mut self, method: Method, path: &str, body: Option<Json>, call: Call) {
         let url = format!(
             "{}{path}",
-            bsr_shell_core::sources::api_url("replayx.beatleader.com")
+            bsr_shell_core::sources::api_url("replayer.beatleader.com")
         );
         let body = body.map(|b| Body::json(b.stringify()));
         let id = self.net.call(HttpRequest::new(method, url, body));
@@ -262,7 +262,7 @@ impl App {
             ServerAction::CopyLink(id) => {
                 let Some(config) = info(&id) else { return };
                 crate::platform::set_clipboard_text(&format!(
-                    "https://replayx.beatleader.com/?hsvConfig={id}"
+                    "https://replayer.beatleader.com/?hsvConfig={id}"
                 ));
                 self.hsv_message(
                     if config.is_public {

@@ -88,7 +88,7 @@ mod tests {
     #[test]
     fn describes_live_streams_as_the_page() {
         assert_eq!(
-            describe("https://replayx.beatleader.com/?live=abc", false).unwrap(),
+            describe("https://replayer.beatleader.com/?live=abc", false).unwrap(),
             "A replay player link (its time, speed and camera kept) — Enter to open"
         );
     }

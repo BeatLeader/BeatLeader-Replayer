@@ -12,7 +12,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const WEB = path.resolve(process.argv[2] || path.join(HERE, '..', 'site', 'src', 'app'));
 bootFrom(WEB);
 
-globalThis.location = {hostname: 'replayx.beatleader.com', host: 'replayx.beatleader.com', href: 'https://replayx.beatleader.com/', origin: 'https://replayx.beatleader.com', search: '', pathname: '/'};
+globalThis.location = {hostname: 'replayer.beatleader.com', host: 'replayer.beatleader.com', href: 'https://replayer.beatleader.com/', origin: 'https://replayer.beatleader.com', search: '', pathname: '/'};
 globalThis.document = {createElement: () => ({canPlayType: () => ''}), addEventListener: () => {}};
 
 // fetch: the score API and the replay's byte ranges; anything else 404 (a map file asked for is a test failure)

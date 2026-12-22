@@ -110,7 +110,7 @@ pub struct PickerView {
 fn api_url(path: &str) -> String {
     format!(
         "{}{path}",
-        bsr_shell_core::sources::api_url("replayx.beatleader.com")
+        bsr_shell_core::sources::api_url("replayer.beatleader.com")
     )
 }
 

@@ -406,7 +406,7 @@ impl App {
             self.playlist_boards_in(item, boards);
             return;
         }
-        let api = bsr_shell_core::sources::api_url("replayx.beatleader.com");
+        let api = bsr_shell_core::sources::api_url("replayer.beatleader.com");
         let request = self.net.get(
             &format!("{api}/leaderboards/hash/{hash}"),
             Cache::Mutable,
@@ -474,7 +474,7 @@ impl App {
         };
         found.entries = Some(entries);
         let hash = found.hash.clone();
-        let api = bsr_shell_core::sources::api_url("replayx.beatleader.com");
+        let api = bsr_shell_core::sources::api_url("replayer.beatleader.com");
         for board in ask {
             let (difficulty, mode) = (board.difficulty.difficulty_name, board.difficulty.mode_name);
             let url = match &player {

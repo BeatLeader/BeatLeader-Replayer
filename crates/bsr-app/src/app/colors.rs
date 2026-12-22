@@ -98,7 +98,7 @@ impl App {
             .into_iter()
             .partition(|(_, _, at)| *at <= now);
         self.profile_saves.due = waiting;
-        let api = bsr_shell_core::sources::api_url("replayx.beatleader.com");
+        let api = bsr_shell_core::sources::api_url("replayer.beatleader.com");
         for (key, color, _) in ready {
             let url = format!("{api}/user?{key}={}", uri::encode_component(&color));
             self.net.call(HttpRequest::new(Method::Patch, url, None));

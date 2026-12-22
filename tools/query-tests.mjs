@@ -34,9 +34,9 @@ has('score page xyz', R('https://www.beatleader.xyz/score/123'), {kind: 'score',
 has('score page no scheme', R('beatleader.com/score/42'), {kind: 'score', scoreId: '42'});
 has('old player link', R('https://replay.beatleader.xyz/?scoreId=7794006&time=12345&speed=150'), {kind: 'page', query: 'scoreId=7794006&time=12345&speed=150'});
 has('old player com', R('https://replay.beatleader.com/?scoreId=5&jd=18.5&mode=Standard'), {kind: 'page', query: 'scoreId=5&jd=18.5&mode=Standard'});
-has('this player', R('https://replayx.beatleader.com/?scoreId=7794006&cpx=0.000&cpy=1.750&cpz=2.000&crx=0.000&cry=0.000&time=1000'), {kind: 'page', query: 'scoreId=7794006&cpx=0.000&cpy=1.750&cpz=2.000&crx=0.000&cry=0.000&time=1000'});
+has('this player', R('https://replayer.beatleader.com/?scoreId=7794006&cpx=0.000&cpy=1.750&cpz=2.000&crx=0.000&cry=0.000&time=1000'), {kind: 'page', query: 'scoreId=7794006&cpx=0.000&cpy=1.750&cpz=2.000&crx=0.000&cry=0.000&time=1000'});
 has('test switches dropped', R('http://localhost:3020/?scoreId=1&t=50&bench=60&overlay=1&diag=1&time=5'), {kind: 'page', query: 'scoreId=1&time=5'});
-has('player link with a playlist', R('https://replayx.beatleader.com/?playlist=96124&scoreId=9'), {kind: 'page', query: 'playlist=96124&scoreId=9'});
+has('player link with a playlist', R('https://replayer.beatleader.com/?playlist=96124&scoreId=9'), {kind: 'page', query: 'playlist=96124&scoreId=9'});
 has('link param', R('https://replay.beatleader.xyz/?link=https://cdn.replays.beatleader.xyz/a.bsor'), {kind: 'page'});
 has('old player id + playerID', R('https://replay.beatleader.xyz/?id=3f2a1&playerID=76561198&difficulty=Expert&mode=Standard'), {kind: 'page', query: 'id=3f2a1&playerID=76561198&difficulty=Expert&mode=Standard'});
 eq('old player id + playerID load', R('https://replay.beatleader.xyz/?hash=ABCDEF&playerID=7&difficulty=ExpertPlus&mode=Standard&context=nomods').load, {kind: 'playerScore', id: null, hash: 'ABCDEF', playerID: '7', difficulty: 'ExpertPlus', mode: 'Standard', context: 'nomods'});
@@ -48,7 +48,7 @@ has('playlist guid', R('0f7f4c1e-2c8d-4b4a-9b1e-3f1d2c3b4a5e'), {kind: 'playlist
 has('playlist page', R('https://beatleader.com/playlist/96124'), {kind: 'playlist', id: '96124'});
 has('playlist api guid', R('https://api.beatleader.com/playlist/guid/0f7f4c1e2c8d4b4a9b1e3f1d2c3b4a5e'), {kind: 'playlist', id: '0f7f4c1e2c8d4b4a9b1e3f1d2c3b4a5e'});
 has('playlist v2', R('https://api.beatleader.com/v2/playlist/123'), {kind: 'playlist', id: '123'});
-has('a map link in replays', R('https://replayx.beatleader.com/?id=3f2a1'), {error: 'That is a map link: open it in the Maps tab.'});
+has('a map link in replays', R('https://replayer.beatleader.com/?id=3f2a1'), {error: 'That is a map link: open it in the Maps tab.'});
 has('nonsense', R('hello world'), {error: 'Not a score id or a link.'});
 has('empty', R('  '), {error: 'Paste a score id or a link.'});
 has('unrelated link', R('https://example.com/page'), {error: 'This link names no replay.'});
@@ -70,8 +70,8 @@ has('discord zip', M('https://cdn.discordapp.com/attachments/1/2/map.zip?ex=abc'
 has('leaderboard page', M('https://beatleader.com/leaderboard/global/4d77bxx71/1'), {kind: 'leaderboard', id: '4d77bxx71'});
 has('leaderboard xyz no page', M('https://beatleader.xyz/leaderboard/clanranking/43a5dx91'), {kind: 'leaderboard', id: '43a5dx91'});
 has('leaderboard approval', M('https://beatleader.com/leaderboard/approval/global/abc71'), {kind: 'leaderboard', id: 'abc71'});
-has('preview link of this page', M('https://replayx.beatleader.com/?id=43a5d&difficulty=Expert&mode=Standard'), {kind: 'page', query: 'id=43a5d&difficulty=Expert&mode=Standard'});
-has('replay link in maps', M('https://replayx.beatleader.com/?scoreId=5'), {error: 'That is a replay link: open it in the Replays tab.'});
+has('preview link of this page', M('https://replayer.beatleader.com/?id=43a5d&difficulty=Expert&mode=Standard'), {kind: 'page', query: 'id=43a5d&difficulty=Expert&mode=Standard'});
+has('replay link in maps', M('https://replayer.beatleader.com/?scoreId=5'), {error: 'That is a replay link: open it in the Replays tab.'});
 has('beatsaver non-map page', M('https://beatsaver.com/profile/1'), {error: 'A BeatSaver link to a map page (beatsaver.com/maps/<key>) is needed.'});
 has('map nonsense', M('not a map'), {error: 'Not a bsr code, a map hash or a link.'});
 
@@ -119,7 +119,7 @@ eq('no difficulties', q.pickDifficulty([{characteristic: 'Standard', difficultie
 eq('normalize', ['expertplus', 'Expert+', 'E+', 'HARD', 'x', null].map(q.normalizeDifficulty), ['ExpertPlus', 'ExpertPlus', 'ExpertPlus', 'Hard', null, null]);
 
 eq('playlist id number', q.parsePlaylistId('96124'), '96124');
-eq('playlist replay link', q.parsePlaylistId('https://replayx.beatleader.com/?playlist=0F7F4C1E-2C8D-4B4A-9B1E-3F1D2C3B4A5E'), '0f7f4c1e2c8d4b4a9b1e3f1d2c3b4a5e');
+eq('playlist replay link', q.parsePlaylistId('https://replayer.beatleader.com/?playlist=0F7F4C1E-2C8D-4B4A-9B1E-3F1D2C3B4A5E'), '0f7f4c1e2c8d4b4a9b1e3f1d2c3b4a5e');
 
 // the view a URL asks for: ?zen=, ?hide=, ?hud=, ?stream=
 {
@@ -148,7 +148,7 @@ eq('playlist replay link', q.parsePlaylistId('https://replayx.beatleader.com/?pl
 	eq('mask: an absent key is shown', q.hiddenMask(get({})), 0);
 	eq('names', q.hiddenNames(get(q.viewPage(V('hide=sabers,bombs')))), ['bombs', 'sabers']);
 	eq('zen walls codes (Player.start_preview_zen)', q.ZEN_WALLS, {none: 0, decor: 1, all: 2, nonInteractable: 3});
-	const r = q.parseReplayQuery('https://replayx.beatleader.com/?scoreId=123&stream=1&hide=notes&zen=1&zenWalls=all');
+	const r = q.parseReplayQuery('https://replayer.beatleader.com/?scoreId=123&stream=1&hide=notes&zen=1&zenWalls=all');
 	eq('pasted stream link: stream dropped', r.kind === 'page' && r.query, 'scoreId=123&hide=notes&zen=1&zenWalls=all');
 }
 

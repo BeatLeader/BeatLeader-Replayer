@@ -57,7 +57,7 @@ const engineGlue = await import(pathToFileURL(path.join(enginePkg, 'bsr_web.js')
 engineGlue.initSync({module: fs.readFileSync(path.join(enginePkg, 'bsr_web_bg.wasm'))});
 
 // The site's location for the page's modules (a stand-in)
-globalThis.location = {hostname: 'replayx.beatleader.com', host: 'replayx.beatleader.com', href: 'https://replayx.beatleader.com/', origin: 'https://replayx.beatleader.com'};
+globalThis.location = {hostname: 'replayer.beatleader.com', host: 'replayer.beatleader.com', href: 'https://replayer.beatleader.com/', origin: 'https://replayer.beatleader.com'};
 
 // js-net.json is frozen: net.ts's getApiUrl, replaceCdnUrl and normalizeLink computed it per site host before the page
 // ran crates/bsr-shell-core's sources through the boot package; it stays the Rust tests' reference.

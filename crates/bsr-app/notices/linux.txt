@@ -32,7 +32,7 @@ DOWNLOADED AT RUN TIME (not part of the program)
 ------------------------------------------------
 - Environments, note / saber models and game sounds (derived from Beat Saber's game data) from cdn.envs.beatleader.com.
 - Replays, scores, leaderboards, playlists, avatars from BeatLeader; maps and covers from BeatSaver and BeatLeader.
-- The start page's and the loading screen's environment pictures from replayx.beatleader.com.
+- The start page's and the loading screen's environment pictures from replayer.beatleader.com.
 - Cinema videos' thumbnails from YouTube (i.ytimg.com); Vivify maps' asset bundles from the maps' own files and
   BeatLeader's map mirror.
 

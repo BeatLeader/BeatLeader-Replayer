@@ -11,7 +11,7 @@ use crate::app::setting_keys as keys;
 use crate::load::{PreviewMap, Source};
 use crate::ui::{Action, Icon};
 
-pub(super) const PAGE_URL: &str = "https://replayx.beatleader.com/";
+pub(super) const PAGE_URL: &str = "https://replayer.beatleader.com/";
 
 fn is_web_url(text: &str) -> bool {
     text.starts_with("https://") || text.starts_with("http://")

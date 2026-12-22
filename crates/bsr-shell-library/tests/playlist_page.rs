@@ -174,7 +174,7 @@ fn paths_as_the_page() {
         "/v2/playlist/106443/scores?itemIds=7&pick=a+b%26c&allDifficulties=true"
     );
     for (host, want) in [
-        ("replayx.beatleader.com", "https://beatleader.com"),
+        ("replayer.beatleader.com", "https://beatleader.com"),
         ("replay.beatleader.net", "https://beatleader.net"),
         ("replay.beatleader.xyz", "https://beatleader.xyz"),
         ("localhost:3020", "https://beatleader.xyz"),

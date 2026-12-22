@@ -30,7 +30,7 @@ function eq(name, got, want) {
 	}
 }
 
-globalThis.location = {host: 'replayx.beatleader.com', hostname: 'replayx.beatleader.com', origin: 'https://replayx.beatleader.com', href: 'https://replayx.beatleader.com/', protocol: 'https:', search: ''};
+globalThis.location = {host: 'replayer.beatleader.com', hostname: 'replayer.beatleader.com', origin: 'https://replayer.beatleader.com', href: 'https://replayer.beatleader.com/', protocol: 'https:', search: ''};
 
 // a mock BeatLeader API; boards: [difficultyName, modeName, value, mode] per map (holdmyhand: a real map's list)
 const board = (hash, d, m, value, mode) => ({id: `${hash}-${d}-${m}`, difficulty: {difficultyName: d, modeName: m, value, mode, stars: null}});

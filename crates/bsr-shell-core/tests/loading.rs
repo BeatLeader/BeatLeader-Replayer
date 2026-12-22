@@ -13,7 +13,7 @@ use bsr_shell_core::sources::{self, ReplayLayout, FRAME_SIZE, REPLAY_HEAD_SIZE};
 use bsr_shell_core::volume::delay_label;
 use serde_json::{json, Value};
 
-const HOST: &str = "replayx.beatleader.com";
+const HOST: &str = "replayer.beatleader.com";
 
 fn fixture() -> Value {
     let path =

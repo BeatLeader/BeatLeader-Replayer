@@ -47,7 +47,7 @@ fn replays() {
         "scoreId=5&jd=18.5&mode=Standard"
     );
     assert_eq!(
-        page_query(r("https://replayx.beatleader.com/?scoreId=7794006&cpx=0.000&cpy=1.750&cpz=2.000&crx=0.000&cry=0.000&time=1000")),
+        page_query(r("https://replayer.beatleader.com/?scoreId=7794006&cpx=0.000&cpy=1.750&cpz=2.000&crx=0.000&cry=0.000&time=1000")),
         "scoreId=7794006&cpx=0.000&cpy=1.750&cpz=2.000&crx=0.000&cry=0.000&time=1000"
     );
     assert_eq!(
@@ -59,7 +59,7 @@ fn replays() {
     );
     assert_eq!(
         page_query(r(
-            "https://replayx.beatleader.com/?playlist=96124&scoreId=9"
+            "https://replayer.beatleader.com/?playlist=96124&scoreId=9"
         )),
         "playlist=96124&scoreId=9"
     );
@@ -122,7 +122,7 @@ fn replays() {
         "playlist v2"
     );
     assert_eq!(
-        r("https://replayx.beatleader.com/?id=3f2a1"),
+        r("https://replayer.beatleader.com/?id=3f2a1"),
         Err("That is a map link: open it in the Maps tab.")
     );
     assert_eq!(r("hello world"), Err("Not a score id or a link."));
@@ -211,14 +211,14 @@ fn maps() {
         m("https://beatleader.com/leaderboard/approval/global/abc71"),
         Ok(MapQuery::Leaderboard { id: "abc71".into() })
     );
-    match m("https://replayx.beatleader.com/?id=43a5d&difficulty=Expert&mode=Standard") {
+    match m("https://replayer.beatleader.com/?id=43a5d&difficulty=Expert&mode=Standard") {
         Ok(MapQuery::Page { query, .. }) => {
             assert_eq!(query, "id=43a5d&difficulty=Expert&mode=Standard")
         }
         other => panic!("{other:?}"),
     }
     assert_eq!(
-        m("https://replayx.beatleader.com/?scoreId=5"),
+        m("https://replayer.beatleader.com/?scoreId=5"),
         Err("That is a replay link: open it in the Replays tab.")
     );
     assert_eq!(
@@ -232,7 +232,7 @@ fn maps() {
 fn overlay_switches_dropped() {
     assert_eq!(
         page_query(parse_replay_query(
-            "https://replayx.beatleader.com/?scoreId=1&overlayMode=a&overlay=1&overlayHost=b&time=5"
+            "https://replayer.beatleader.com/?scoreId=1&overlayMode=a&overlay=1&overlayHost=b&time=5"
         )),
         "scoreId=1&time=5"
     );
@@ -343,7 +343,7 @@ fn playlists() {
     assert_eq!(parse_playlist_id("96124"), Some("96124".into()));
     assert_eq!(
         parse_playlist_id(
-            "https://replayx.beatleader.com/?playlist=0F7F4C1E-2C8D-4B4A-9B1E-3F1D2C3B4A5E"
+            "https://replayer.beatleader.com/?playlist=0F7F4C1E-2C8D-4B4A-9B1E-3F1D2C3B4A5E"
         ),
         Some("0f7f4c1e2c8d4b4a9b1e3f1d2c3b4a5e".into())
     );

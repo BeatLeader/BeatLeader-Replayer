@@ -18,7 +18,7 @@ use crate::net::{Cache, Reply};
 
 pub use filters::{card_base, START_BACK, START_OVERLAY};
 
-const BASE: &str = "https://replayx.beatleader.com/assets/env-shots/";
+const BASE: &str = "https://replayer.beatleader.com/assets/env-shots/";
 /// The loading screen's first picture is asked for this long after the load's start.
 const LOAD_DELAY_MS: f64 = 300.0;
 

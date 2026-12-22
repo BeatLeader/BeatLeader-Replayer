@@ -20,7 +20,7 @@ fn random_url(fallback: bool, setting: Option<&str>) -> String {
         ending::random_source(setting)
     };
     ending::random_score_url(
-        bsr_shell_core::sources::api_url("replayx.beatleader.com"),
+        bsr_shell_core::sources::api_url("replayer.beatleader.com"),
         source,
     )
 }
