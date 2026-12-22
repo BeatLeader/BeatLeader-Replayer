@@ -1,7 +1,7 @@
 # BeatSaber-Rust-Replays
 
 A Beat Saber replay viewer that draws replays the way the game does. It runs in the browser on WebGPU at
-[replayx.beatleader.com](https://replayx.beatleader.com), and as a native app for Windows, macOS, Linux and iOS.
+[replayer.beatleader.com](https://replayer.beatleader.com), and as a native app for Windows, macOS, Linux and iOS.
 
 - BeatLeader replays and map previews, with the game's environments, lights, notes, sabers and walls
 - Chroma, Noodle Extensions, Mapping Extensions and Vivify maps
