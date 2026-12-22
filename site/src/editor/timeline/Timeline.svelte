@@ -807,14 +807,16 @@
         style:left={`${pos.left}px`}
         style:bottom={`${pos.bottom}px`}
       >
-        <GridPreview
-          target={s.preview.api}
-          time={hoverPreview.time}
-          anchor={pos.left}
-          beatLength={previewBeatLength(hoverPreview.beat)}
-          width={PREVIEW_W}
-          height={PREVIEW_H}
-        />
+        <div class="timeline-grid-preview-frame">
+          <GridPreview
+            target={s.preview.api}
+            time={hoverPreview.time}
+            anchor={pos.left}
+            beatLength={previewBeatLength(hoverPreview.beat)}
+            width={PREVIEW_W}
+            height={PREVIEW_H}
+          />
+        </div>
         <div class="timeline-grid-preview-meta">
           <b>{clock(hoverPreview.time)}</b>
           <span>beat {+hoverPreview.beat.toFixed(2)}</span>
