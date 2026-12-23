@@ -142,7 +142,8 @@ impl ReeUi {
                 ..
             }
         );
-        let draw_profile = |y: &mut f32, icons: &mut Icons, actions: &mut Vec<Action>| {
+        let draw_profile =
+            |ui: &egui::Ui, y: &mut f32, icons: &mut Icons, actions: &mut Vec<Action>| {
             section(ui, pos2(x, *y), "BeatLeader profile");
             *y += 22.0;
             let notice = v.local_notice.as_deref();
@@ -165,7 +166,7 @@ impl ReeUi {
             }
         };
         if !has_access {
-            draw_profile(y, icons, actions);
+            draw_profile(ui, y, icons, actions);
             *y += 8.0;
         }
         let h = hint(ui, pos2(x, *y), w, &sv.status, style::DIM);
@@ -309,7 +310,7 @@ impl ReeUi {
             *y += h + 8.0;
         }
         if has_access {
-            draw_profile(y, icons, actions);
+            draw_profile(ui, y, icons, actions);
         }
     }
 }

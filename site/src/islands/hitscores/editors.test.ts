@@ -456,7 +456,7 @@ test("ReeSabers: a sub-tab shown loads the package and the panes; a preset added
       ...pane.querySelectorAll(".rsSegmented")[0].querySelectorAll("button"),
     ].map((b) => [b.textContent, b.className]),
     [
-      ["Player's", ""],
+      ["Player", ""],
       ["Mine", "active"],
       ["None", ""],
     ],
@@ -526,7 +526,7 @@ test("ReeSabers: Show picks Mine while the replay's player has no setup, and the
       .trim();
   assert.deepEqual(show(), [
     [
-      "Player's",
+      "Player",
       "",
       true,
       "Player's setups show on BeatLeader replays of supporters who saved one.",
@@ -536,11 +536,11 @@ test("ReeSabers: Show picks Mine while the replay's player has no setup, and the
   ]);
   ree.replayPlayer({ id: 7, name: "Pl" });
   built.flushSync();
-  assert.deepEqual(show()[0], ["Player's", "active", false, ""], "loading");
+  assert.deepEqual(show()[0], ["Player", "active", false, ""], "loading");
   await settle(20);
   assert.ok(requests.includes("/player/7/reesabers"));
   assert.deepEqual(show(), [
-    ["Player's", "", true, "Pl has no saved setup."],
+    ["Player", "", true, "Pl has no saved setup."],
     ["Mine", "active", false, ""],
     ["None", "", false, ""],
   ]);
@@ -549,7 +549,7 @@ test("ReeSabers: Show picks Mine while the replay's player has no setup, and the
   ree.replayPlayer({ id: 8, name: "One" });
   await settle(20);
   assert.deepEqual(show(), [
-    ["Player's", "active", false, ""],
+    ["Player", "active", false, ""],
     ["Mine", "", false, ""],
     ["None", "", false, ""],
   ]);
@@ -560,7 +560,7 @@ test("ReeSabers: Show picks Mine while the replay's player has no setup, and the
   ree.replayPlayer({ id: 7, name: "Pl" });
   await settle(20);
   assert.deepEqual(show(), [
-    ["Player's", "", true, "Pl has no saved setup."],
+    ["Player", "", true, "Pl has no saved setup."],
     ["Mine", "", false, ""],
     ["None", "active", false, ""],
   ]);
