@@ -89,7 +89,7 @@ test("the stored tab and the browser’s attributes over the first paint", () =>
   );
   assert.equal(
     $("#startHint").textContent,
-    "A bsr code (3f2a1, !bsr 3f2a1), a BeatSaver or BeatLeader map page, a map hash or a zip link",
+    "Any bsr code (3f2a1, !bsr 3f2a1), BeatSaver or BeatLeader map page, map hash or zip link",
   );
   assert.equal($("#startListTitle").textContent, "Trending maps · past week");
   assert.equal($(".startSource").hidden, false);

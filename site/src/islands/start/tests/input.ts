@@ -48,7 +48,7 @@ test("the hint as the text changes; Enter opens; an error shows until the text c
     [hint.className, hint.textContent],
     [
       "startHint",
-      "A bsr code (3f2a1, !bsr 3f2a1), a BeatSaver or BeatLeader map page, a map hash or a zip link",
+      "Any bsr code (3f2a1, !bsr 3f2a1), BeatSaver or BeatLeader map page, map hash or zip link",
     ],
   );
   type(main.host, "");
