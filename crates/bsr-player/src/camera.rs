@@ -84,18 +84,23 @@ impl Player {
         };
         if mode != self.camera_mode {
             self.fpv_state.snap = true;
+            self.follow_360_state = None;
         }
         self.camera_mode = mode;
     }
 
     pub fn set_follow_360(&mut self, on: bool) {
+        if on != self.follow_360 {
+            self.follow_360_state = None;
+        }
         self.follow_360 = on;
     }
 
     pub fn is_rotation_mode(&self) -> bool {
-        self.session
-            .as_ref()
-            .is_some_and(|s| s.game.level().rotation_mode)
+        self.session.as_ref().is_some_and(|s| {
+            let level = s.game.level();
+            level.rotation_mode || level.notes.iter().any(|n| n.rotation != 0)
+        })
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -127,6 +132,7 @@ impl Player {
 
     pub fn snap_camera(&mut self) {
         self.fpv_state.snap = true;
+        self.follow_360_state = None;
     }
 
     /// A render's clock (ms) for camera smoothing and the mods' frame rate; None: the wall clock.

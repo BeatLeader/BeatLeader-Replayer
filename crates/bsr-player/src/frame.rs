@@ -241,13 +241,36 @@ impl Player {
             self.place_head_camera(session);
         } else if self.follow_360
             && self.editor.camera.is_none()
-            && session.game.level().rotation_mode
+            && (session.game.level().rotation_mode
+                || session.game.level().notes.iter().any(|n| n.rotation != 0))
         {
-            let rot = if session.lights.is_some() {
-                glam::Quat::from_rotation_y(session.spawn_rotation.to_radians())
+            let has_lane = session
+                .lights
+                .as_ref()
+                .is_some_and(|(show, _)| show.has_lane());
+            let target_deg = if has_lane {
+                session.spawn_rotation
             } else {
-                bsr_game::editor::grid(session.game.level(), time as f32).rotation
+                session
+                    .game
+                    .level()
+                    .notes
+                    .iter()
+                    .take_while(|n| n.time <= time as f32 + 1e-4)
+                    .last()
+                    .map_or(0.0, |n| n.rotation as f32)
             };
+            let now = self.frame_now();
+            let yaw_deg = match self.follow_360_state {
+                Some((cur, last_ms, last_t)) if (time - last_t).abs() <= 0.5 => {
+                    let dt = ((now - last_ms) / 1000.0).clamp(0.0, 0.25) as f32;
+                    let delta = (target_deg - cur + 180.0).rem_euclid(360.0) - 180.0;
+                    cur + delta * (1.0 - (-dt * 6.0).exp())
+                }
+                _ => target_deg,
+            };
+            self.follow_360_state = Some((yaw_deg, now, time));
+            let rot = glam::Quat::from_rotation_y(yaw_deg.to_radians());
             self.renderer.camera.position = rot * glam::Vec3::new(0.0, 1.75, -2.0);
             self.renderer.camera.rotation = rot;
             self.renderer.camera.fov_y = 80.0;

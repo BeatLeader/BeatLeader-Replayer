@@ -41,6 +41,10 @@ impl LightShow {
         false
     }
 
+    pub fn has_lane(&self) -> bool {
+        self.lane.is_some()
+    }
+
     /// Feeds the level to EnvironmentSpawnRotation and the FlyingGameHUDRotations
     pub fn set_level(&mut self, level: &crate::Level) {
         let ts = self.time_scale;

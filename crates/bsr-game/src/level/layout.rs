@@ -162,7 +162,8 @@ impl Layout {
         zen: Option<crate::replay::preview::ZenMode>,
     ) -> Layout {
         let beatmap = &map.beatmap;
-        let rotation_mode = matches!(map.characteristic.as_str(), "360Degree" | "90Degree");
+        let ch = map.characteristic.to_ascii_lowercase();
+        let rotation_mode = ch.contains("360degree") || ch.contains("90degree");
         let mods = Mods::of(map, chroma);
         let me = mods.me;
         let v2 = beatmap.version == MapVersion::V2;

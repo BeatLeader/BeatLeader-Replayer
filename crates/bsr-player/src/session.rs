@@ -199,7 +199,8 @@ pub(crate) fn environment_scene(
             return name.clone();
         }
     }
-    if characteristic == "360Degree" || characteristic == "90Degree" {
+    let ch = characteristic.to_ascii_lowercase();
+    if ch.contains("360degree") || ch.contains("90degree") {
         return if info.all_directions_environment_name.is_empty() {
             "GlassDesertEnvironment".into()
         } else {
