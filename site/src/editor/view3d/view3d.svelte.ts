@@ -96,18 +96,18 @@ export class View3D {
   hint = $state("");
   gizmoMode: GizmoMode = $state("translate");
   gizmoSpace: GizmoSpace = $state("world");
-  laneMode: LaneMode = $state("animated");
+  laneMode: LaneMode = $state("static");
   trackScale = $state(4);
   trackUnit: TrackUnit = $state("beat");
-  trackRealistic = $state(false);
-  wireframeWalls = $state(false);
-  transparentPassedNotes = $state(false);
+  trackRealistic = $state(true);
+  wireframeWalls = $state(true);
+  transparentPassedNotes = $state(true);
   dotAngleTick = $state(true);
   showHints = $state(true);
   boxSelectActiveOnly = $state(false);
   arrowSeekMode: ArrowSeekMode = $state("snap");
-  preferOpaqueNotes = $state(false);
-  preferNonWalls = $state(false);
+  preferOpaqueNotes = $state(true);
+  preferNonWalls = $state(true);
   orthoBackScale = $state(ORTHO_BACK_SCALE);
   orthoBackOn = $state(false);
   shiftHeld = $state(false);
@@ -162,16 +162,17 @@ export class View3D {
     if (lanes.unit === "beat" || lanes.unit === "second")
       this.trackUnit = lanes.unit;
     if (lanes.scale && lanes.scale > 0) this.trackScale = lanes.scale;
-    this.trackRealistic = !!lanes.realistic;
-    this.wireframeWalls = readStored(WIREFRAME_WALLS_KEY) === "1";
-    this.transparentPassedNotes = readStored(TRANSPARENT_PASSED_KEY) === "1";
+    this.trackRealistic =
+      typeof lanes.realistic === "boolean" ? lanes.realistic : true;
+    this.wireframeWalls = readStored(WIREFRAME_WALLS_KEY) !== "0";
+    this.transparentPassedNotes = readStored(TRANSPARENT_PASSED_KEY) !== "0";
     this.dotAngleTick = readStored(DOT_ANGLE_TICK_KEY) !== "0";
     this.showHints = readStored(SHOW_HINTS_KEY) !== "0";
     this.boxSelectActiveOnly = readStored(BOX_SELECT_ACTIVE_KEY) === "1";
     this.arrowSeekMode =
       readStored(ARROW_SEEK_MODE_KEY) === "seconds" ? "seconds" : "snap";
-    this.preferOpaqueNotes = readStored(PREFER_OPAQUE_NOTES_KEY) === "1";
-    this.preferNonWalls = readStored(PREFER_NON_WALLS_KEY) === "1";
+    this.preferOpaqueNotes = readStored(PREFER_OPAQUE_NOTES_KEY) !== "0";
+    this.preferNonWalls = readStored(PREFER_NON_WALLS_KEY) !== "0";
     const back = parseFloat(readStored(ORTHO_BACK_SCALE_KEY) ?? "");
     if (Number.isFinite(back)) this.orthoBackScale = clampOrthoBack(back);
   }

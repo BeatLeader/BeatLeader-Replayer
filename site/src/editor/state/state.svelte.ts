@@ -106,7 +106,7 @@ export class EditorState {
   #mode: Mode = $state("notes");
   #notesPreviewNotes: PreviewNotes = parsePreviewNotes(
     readStored(NOTES_PREVIEW_NOTES_KEY),
-    "cut",
+    "pass",
   );
   #lightsPreviewNotes: PreviewNotes = parsePreviewNotes(
     readStored(LIGHTS_PREVIEW_NOTES_KEY),
@@ -151,7 +151,7 @@ export class EditorState {
   laneScroll = $state(0);
   mirrorLights = $state(true);
   previewNotes: PreviewNotes = $state(
-    parsePreviewNotes(readStored(NOTES_PREVIEW_NOTES_KEY), "cut"),
+    parsePreviewNotes(readStored(NOTES_PREVIEW_NOTES_KEY), "pass"),
   );
 
   creating: {
@@ -457,10 +457,7 @@ export class EditorState {
   }
 
   resume() {
-    const started = this.preview.api.begin();
-    if (!readStored(NOTES_PREVIEW_NOTES_KEY)) {
-      this.#notesPreviewNotes = started;
-    }
+    this.preview.api.begin();
     this.previewNotes =
       this.#mode === "lights"
         ? this.#lightsPreviewNotes

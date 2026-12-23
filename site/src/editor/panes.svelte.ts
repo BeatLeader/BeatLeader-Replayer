@@ -20,7 +20,7 @@ export const clampTimeline = (h: number, min: number, viewport: number) =>
 export class Panes {
   sideOpen = $state(readStored(SIDE_OPEN) !== "0");
   timelineOpen = $state(readStored(TIMELINE_OPEN) !== "0");
-  stemMarksOpen = $state(readStored(STEM_MARKS) === "1");
+  stemMarksOpen = $state(readStored(STEM_MARKS) !== "0");
   viewport = $state({ width: innerWidth, height: innerHeight });
   #side = $state(+(readStored(SIDE_WIDTH) ?? 0) || SIDE_DEFAULT);
   // null: its natural height
