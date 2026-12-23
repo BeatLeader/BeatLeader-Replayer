@@ -1,7 +1,9 @@
 use std::io::Write;
 use std::sync::Mutex;
 
+use crate::app::App;
 use crate::platform;
+use crate::ui::Action;
 
 static PANIC: Mutex<Option<String>> = Mutex::new(None);
 
@@ -58,6 +60,22 @@ pub(crate) fn install_panic_hook() {
         println!("{}", serde_json::json!({"event": "panic", "message": text}));
         default(info);
     }));
+}
+
+pub(super) fn crash_reload(actions: Vec<Action>, app: &mut App) -> Option<bool> {
+    let mut reload = None;
+    for action in actions {
+        match action {
+            Action::Reload => reload = Some(reload.unwrap_or(false)),
+            Action::ReloadNoVivify => reload = Some(true),
+            Action::ReloadNoCustomModels => {
+                app.custom_models_off();
+                reload = Some(reload.unwrap_or(false));
+            }
+            _ => {}
+        }
+    }
+    reload
 }
 
 pub(super) fn relaunch(time_ms: Option<f64>, no_vivify: bool) {

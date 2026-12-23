@@ -131,7 +131,7 @@ impl App {
             A::Clip(action) => self.clip_action(action),
             A::HsvServer(action) => self.hsv_server_action(action),
             // main.rs relaunches.
-            A::ReloadNoVivify | A::Reload => {}
+            A::ReloadNoVivify | A::ReloadNoCustomModels | A::Reload => {}
             A::MapsRefresh => self.refresh_my_maps(),
             A::JumpDistanceInput(value) => self.jump_distance_input(value),
             A::JumpDistanceDefault => self.jump_distance_default(),

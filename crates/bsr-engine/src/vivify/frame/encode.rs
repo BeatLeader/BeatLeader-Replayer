@@ -262,7 +262,7 @@ impl VivifyRenderer {
                 Some((buf, offset)) => pass.draw_indirect(buf, offset),
                 None => pass.draw(0..vertices, 0..1),
             }
-            last.1 = usize::MAX - 3;
+            last.1 = usize::MAX;
             return;
         }
         if geometry != last.1 {

@@ -171,6 +171,7 @@ pub enum Action {
     Clip(crate::app::clip::ClipAction),
     HsvServer(crate::app::hsv::ServerAction),
     ReloadNoVivify,
+    ReloadNoCustomModels,
     MapsRefresh,
     Ree(crate::app::reesabers::ReeAction),
     /// The live pill: back to the stream's edge.

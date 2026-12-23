@@ -99,6 +99,7 @@ pub(super) fn ztest(z: i64) -> wgpu::CompareFunction {
 
 pub(super) fn color_writes(mask: i64) -> wgpu::ColorWrites {
     // Unity ColorWriteMask: A 1, B 2, G 4, R 8
+    let mask = mask.clamp(0, 15);
     let mut w = wgpu::ColorWrites::empty();
     if mask & 8 != 0 {
         w |= wgpu::ColorWrites::RED;

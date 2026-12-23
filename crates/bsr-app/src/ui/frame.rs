@@ -267,7 +267,7 @@ impl Ui {
         glass::BACKDROP.with(|c| c.set(None));
         self.env_prune(&view.env_bg);
         if let Some(message) = self.crash.clone() {
-            self.crash_box(ui, screen, &message, actions);
+            self.crash_box(ui, screen, &message, s, actions);
             return;
         }
         self.follow_load(view);
@@ -294,6 +294,9 @@ impl Ui {
         }
         if self.open_box {
             self.open_box_ui(ui, screen, view, actions);
+            if self.settings_open {
+                self.settings_panel(ui, screen, view, s, actions);
+            }
         }
         if let Some(playlist) = &view.playlist {
             if !self.settings_open {

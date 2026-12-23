@@ -1,9 +1,11 @@
+use bsr_shell_core::settings::Settings;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::icons::Icon;
 use super::style::{self, font, rgba, Weight};
 use super::widgets::{ellipsize, glass, text_width};
 use super::{Action, RandomAction, Ui};
+use crate::app::custom_models::ModelKind;
 
 const HELP: [(&str, Icon, &[(&[&str], &str)]); 6] = [
     ("Playback Controls", Icon::Play, &[
@@ -583,9 +585,32 @@ impl Ui {
         ui: &egui::Ui,
         screen: Rect,
         message: &str,
+        s: &Settings,
         actions: &mut Vec<Action>,
     ) {
         let ctx = ui.ctx().clone();
+        let mut buttons = vec![(
+            "Reload",
+            "The app again, at the replay's time",
+            "crashReload",
+            Action::Reload,
+        )];
+        if self.crash_vivify {
+            buttons.push((
+                "Play on without Vivify",
+                "The app again at the replay's time, without the map's Vivify content",
+                "crashNoVivify",
+                Action::ReloadNoVivify,
+            ));
+        }
+        if ModelKind::ALL.iter().any(|k| s.truthy(k.enabled_key())) {
+            buttons.push((
+                "Play on without custom models",
+                "The app again at the replay's time, with the custom saber, notes and walls switched off in Settings",
+                "crashNoCustomModels",
+                Action::ReloadNoCustomModels,
+            ));
+        }
         egui::Area::new(Id::unique("crash"))
             .fixed_pos(screen.min)
             .order(egui::Order::Tooltip)
@@ -606,8 +631,23 @@ impl Ui {
                     rgba(243, 243, 247, 0.85),
                     w,
                 );
-                let h =
-                    title.size().y + 12.0 + msg.size().y.min(screen.height() * 0.4) + 12.0 + 32.0;
+                let bf = font(13.0, Weight::Semibold);
+                let widths: Vec<f32> = buttons
+                    .iter()
+                    .map(|b| text_width(ui, b.0, &bf) + 32.0)
+                    .collect();
+                let row = widths.iter().sum::<f32>() + 8.0 * (widths.len() - 1) as f32;
+                let stacked = row > w;
+                let buttons_h = if stacked {
+                    40.0 * widths.len() as f32 - 8.0
+                } else {
+                    32.0
+                };
+                let h = title.size().y
+                    + 12.0
+                    + msg.size().y.min(screen.height() * 0.4)
+                    + 12.0
+                    + buttons_h;
                 let mut y = screen.center().y - h / 2.0;
                 let x = screen.center().x - w / 2.0;
                 ui.painter().galley(
@@ -621,66 +661,35 @@ impl Ui {
                     .with_clip_rect(Rect::from_min_size(pos2(x, y), vec2(w, mh)))
                     .galley(pos2(x, y), msg, style::TEXT);
                 y += mh + 12.0;
-                let bf = font(13.0, Weight::Semibold);
-                let vivify = self.crash_vivify;
-                let bw = text_width(ui, "Reload", &bf) + 32.0;
-                let vw = if vivify {
-                    text_width(ui, "Play on without Vivify", &bf) + 32.0
-                } else {
-                    0.0
-                };
-                let total = bw + if vivify { 8.0 + vw } else { 0.0 };
-                let br =
-                    Rect::from_min_size(pos2(screen.center().x - total / 2.0, y), vec2(bw, 32.0));
-                let resp = ui
-                    .interact(br, Id::unique("crash-reload"), Sense::CLICK)
-                    .on_hover_text("The app again, at the replay's time");
-                ui.painter().rect_filled(
-                    br,
-                    10.0,
-                    if resp.hovered() {
-                        style::ACCENT_HOVER
+                let mut x = screen.center().x - row / 2.0;
+                for (i, ((label, tip, probe, action), bw)) in
+                    buttons.into_iter().zip(widths).enumerate()
+                {
+                    let r = if stacked {
+                        Rect::from_min_size(
+                            pos2(screen.center().x - bw / 2.0, y + 40.0 * i as f32),
+                            vec2(bw, 32.0),
+                        )
                     } else {
-                        style::ACCENT
-                    },
-                );
-                ui.painter().text(
-                    br.center(),
-                    Align2::CENTER_CENTER,
-                    "Reload",
-                    bf.clone(),
-                    Color32::WHITE,
-                );
-                super::widgets::probe(ui, || "button:crashReload".into(), br, None);
-                if resp.clicked() {
-                    actions.push(Action::Reload);
-                }
-                if vivify {
-                    let vr = Rect::from_min_size(pos2(br.right() + 8.0, y), vec2(vw, 32.0));
-                    let v = ui
-                        .interact(vr, Id::unique("crash-no-vivify"), Sense::CLICK)
-                        .on_hover_text(
-                            "The app again at the replay's time, without the map's Vivify content",
-                        );
-                    ui.painter().rect_filled(
-                        vr,
-                        10.0,
-                        if v.hovered() {
-                            rgba(255, 255, 255, 0.16)
-                        } else {
-                            rgba(255, 255, 255, 0.09)
-                        },
-                    );
-                    ui.painter().text(
-                        vr.center(),
-                        Align2::CENTER_CENTER,
-                        "Play on without Vivify",
-                        bf,
-                        style::TEXT,
-                    );
-                    super::widgets::probe(ui, || "button:crashNoVivify".into(), vr, None);
-                    if v.clicked() {
-                        actions.push(Action::ReloadNoVivify);
+                        let r = Rect::from_min_size(pos2(x, y), vec2(bw, 32.0));
+                        x += bw + 8.0;
+                        r
+                    };
+                    let resp = ui
+                        .interact(r, Id::unique(probe), Sense::CLICK)
+                        .on_hover_text(tip);
+                    let (fill, text) = match (i, resp.hovered()) {
+                        (0, true) => (style::ACCENT_HOVER, Color32::WHITE),
+                        (0, false) => (style::ACCENT, Color32::WHITE),
+                        (_, true) => (rgba(255, 255, 255, 0.16), style::TEXT),
+                        (_, false) => (rgba(255, 255, 255, 0.09), style::TEXT),
+                    };
+                    ui.painter().rect_filled(r, 10.0, fill);
+                    ui.painter()
+                        .text(r.center(), Align2::CENTER_CENTER, label, bf.clone(), text);
+                    super::widgets::probe(ui, || format!("button:{probe}"), r, None);
+                    if resp.clicked() {
+                        actions.push(action);
                     }
                 }
             });

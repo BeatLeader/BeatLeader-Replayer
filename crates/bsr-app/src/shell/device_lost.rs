@@ -1,7 +1,7 @@
 use bsr_engine::gpu::LimitsChoice;
 use winit::event_loop::ActiveEventLoop;
 
-use super::crash::{relaunch, with_log_hint};
+use super::crash::{crash_reload, relaunch, with_log_hint};
 use super::frame::save_opaque;
 use super::Shell;
 use crate::platform::{self, TRAITS};
@@ -93,14 +93,12 @@ impl Shell {
             &self.config,
             &self.window,
             &mut self.ui,
-            &self.app,
+            &mut self.app,
         ) else {
             return;
         };
-        let reload = ui
-            .run(window, &ui::View::default(), &app.settings)
-            .into_iter()
-            .any(|a| matches!(a, ui::Action::Reload));
+        let actions = ui.run(window, &ui::View::default(), &app.settings);
+        let reload = crash_reload(actions, app);
         if self.launch.ui_rects.is_some() {
             let (press, release, position) = ui.ctx.input(|i| {
                 (
@@ -112,13 +110,13 @@ impl Shell {
             if press || release {
                 println!(
                     "{}",
-                    serde_json::json!({"event": "lostInput", "press": press, "release": release, "at": position.map(|p| [p.x, p.y]), "reload": reload})
+                    serde_json::json!({"event": "lostInput", "press": press, "release": release, "at": position.map(|p| [p.x, p.y]), "reload": reload.is_some()})
                 );
             }
         }
-        if reload {
+        if let Some(no_vivify) = reload {
             let time = app.current_time_after_crash();
-            relaunch(time.map(|t| t * 1000.0), false);
+            relaunch(time.map(|t| t * 1000.0), no_vivify);
             quit!(self, el);
             return;
         }

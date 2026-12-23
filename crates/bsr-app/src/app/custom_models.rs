@@ -223,6 +223,13 @@ impl App {
         }
     }
 
+    pub fn custom_models_off(&mut self) {
+        for kind in ModelKind::ALL {
+            self.settings.set(kind.enabled_key(), Json::Bool(false));
+        }
+        self.save_settings_now();
+    }
+
     fn custom_intent(&self, kind: ModelKind) -> (bool, String) {
         let url = self
             .settings

@@ -4,7 +4,7 @@ use std::time::{Duration, Instant};
 use bsr_engine::gpu::Gpu;
 use winit::event_loop::ActiveEventLoop;
 
-use super::crash::{panic_message, relaunch};
+use super::crash::{crash_reload, panic_message, relaunch};
 use super::{Shell, NO_IMAGE_PARK, PARK_RETRY};
 use crate::platform::{self, TRAITS};
 use crate::{gpu, ui};
@@ -117,14 +117,10 @@ impl Shell {
                 }
             }
         } else if let Some(ui) = &mut self.ui {
-            for action in ui.run(window, &ui::View::default(), &app.settings) {
-                if matches!(action, ui::Action::Reload) {
-                    reload = true;
-                }
-                if matches!(action, ui::Action::ReloadNoVivify) {
-                    reload = true;
-                    no_vivify = true;
-                }
+            let actions = ui.run(window, &ui::View::default(), &app.settings);
+            if let Some(without_vivify) = crash_reload(actions, app) {
+                reload = true;
+                no_vivify = without_vivify;
             }
         }
         if reload {

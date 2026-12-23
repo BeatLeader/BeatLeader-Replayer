@@ -46,6 +46,7 @@ impl Shell {
                     ui.escape(has_load);
                 } else {
                     ui.open_box = true;
+                    ui.settings_open = false;
                 }
             }
             return;
@@ -147,11 +148,7 @@ fn hotkey_action(app: &mut App, hotkey: Hotkey) {
         Hotkey::Seek { forward, fine } => {
             if !fine
                 && !app.playing()
-                && app
-                    .settings
-                    .get("arrowSeekMode")
-                    .and_then(|v| v.as_str())
-                    == Some("snap")
+                && app.settings.get("arrowSeekMode").and_then(|v| v.as_str()) == Some("snap")
             {
                 if app.in_map_view() {
                     app.map_view_step(app.precision_slot, if forward { 1 } else { -1 });
