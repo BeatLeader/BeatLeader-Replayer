@@ -80,6 +80,8 @@ pub struct Ui {
     press_at: Option<egui::Pos2>,
     modifiers: winit::keyboard::ModifiersState,
     timeline_hover: Option<f64>,
+    pub timeline_press: Option<f64>,
+    timeline_press_before: Option<f64>,
     /// (time_seconds, preview_rect_pts, viewport_rect_pts) for Player::set_timeline_preview.
     pub timeline_preview: Option<(f64, Rect, Rect)>,
     markers: Vec<(egui::TextureHandle, egui::TextureHandle)>,
@@ -213,6 +215,8 @@ impl Ui {
             press_at: None,
             modifiers: Default::default(),
             timeline_hover: None,
+            timeline_press: None,
+            timeline_press_before: None,
             timeline_preview: None,
             markers: Vec::new(),
             start_covers: std::collections::HashMap::new(),

@@ -95,10 +95,9 @@ impl TimeText {
 
     pub(super) fn width(&self) -> f32 {
         let base: f32 = self.parts.iter().map(|g| g.size().x).sum();
-        let beat_w = self
-            .beat
-            .as_ref()
-            .map_or(0.0, |(_, g)| (g.size().x + BEAT_PAD_X * 2.0).max(BEAT_MIN_W));
+        let beat_w = self.beat.as_ref().map_or(0.0, |(_, g)| {
+            (g.size().x + BEAT_PAD_X * 2.0).max(BEAT_MIN_W)
+        });
         base + beat_w
     }
 
@@ -162,9 +161,7 @@ impl TimeText {
                             }
                         }
                         egui::Event::Key {
-                            key,
-                            pressed: true,
-                            ..
+                            key, pressed: true, ..
                         } => match key {
                             egui::Key::Enter => close = Some(true),
                             egui::Key::Escape => close = Some(false),

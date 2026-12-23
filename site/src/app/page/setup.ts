@@ -75,7 +75,7 @@ import {
   prefetchEditor,
 } from "./edit-mode.ts";
 import { listenToInput } from "./input.ts";
-import { restart, seek, togglePlay } from "./loads.ts";
+import { holdForScrub, restart, seek, togglePlay } from "./loads.ts";
 import {
   backToMapPreview,
   inMapView,
@@ -207,6 +207,7 @@ export function setUp(player: Player) {
       togglePlay,
       restart,
       seek,
+      holdForScrub,
       currentTime,
       duration,
       setSpeed: (rate) => song.setSpeed(rate),

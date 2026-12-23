@@ -155,6 +155,7 @@ impl App {
             load: None,
             loads: 0,
             had_gesture: false,
+            timeline_pressed: false,
             chroma_map: false,
             objects: None,
             objects_loaded: false,

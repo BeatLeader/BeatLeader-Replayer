@@ -261,6 +261,7 @@ impl Ui {
 
     fn build(&mut self, ui: &mut egui::Ui, view: &View, s: &Settings, actions: &mut Vec<Action>) {
         self.timeline_preview = None;
+        self.timeline_press_before = self.timeline_press.take();
         let ctx = ui.ctx().clone();
         let screen = ctx.content_rect();
         self.close_popups_pressed_outside(&ctx);

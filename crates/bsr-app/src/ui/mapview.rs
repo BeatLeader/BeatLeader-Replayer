@@ -85,7 +85,11 @@ impl Ui {
         let prefix_w = text_width(ui, "1/", &font(12.0, Weight::Regular));
         let value_w = (2.6 * text_width(ui, "0", &vf)).round();
         let slot_w = 6.0 + prefix_w + value_w + 6.0;
-        (prefix_w, value_w, 8.0 + 10.0 + 6.0 + slot_w + 6.0 + slot_w + 8.0)
+        (
+            prefix_w,
+            value_w,
+            8.0 + 10.0 + 6.0 + slot_w + 6.0 + slot_w + 8.0,
+        )
     }
 
     pub(super) fn precision_width(&self, ui: &egui::Ui) -> f32 {
@@ -268,11 +272,9 @@ impl Ui {
                     } => {
                         let v = values[b][1].max(1);
                         let next = match key {
-                            egui::Key::ArrowUp | egui::Key::ArrowDown => Some(step_denom(
-                                v,
-                                key == egui::Key::ArrowUp,
-                                modifiers.shift,
-                            )),
+                            egui::Key::ArrowUp | egui::Key::ArrowDown => {
+                                Some(step_denom(v, key == egui::Key::ArrowUp, modifiers.shift))
+                            }
                             egui::Key::PageUp | egui::Key::PageDown => {
                                 Some(step_denom(v, key == egui::Key::PageUp, false))
                             }

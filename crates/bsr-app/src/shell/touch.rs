@@ -68,7 +68,7 @@ impl Shell {
         let mut paused = false;
         if on {
             if let Some(app) = &mut self.app {
-                if app.audio.clock.playing {
+                if app.audio.clock.playing || app.scrub_held() {
                     app.toggle_play();
                     paused = true;
                 }
@@ -92,7 +92,7 @@ impl Shell {
             return;
         };
         let Some(app) = &mut self.app else { return };
-        if app.audio.clock.playing {
+        if app.audio.clock.playing || app.scrub_held() {
             app.toggle_play();
             app.notify(
                 if reason == AudioPauseReason::HeadphonesRemoved {

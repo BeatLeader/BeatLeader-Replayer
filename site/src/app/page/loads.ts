@@ -531,10 +531,34 @@ export function seek(time: number) {
   page.cameras.snap();
 }
 
+export function holdForScrub(pressed: boolean) {
+  const load = page.load;
+  if (!load) return;
+  if (pressed) {
+    if (load.scrubPaused || !load.started || held !== null) return;
+    if (!page.song.playing) return;
+    page.song.pause();
+    load.scrubPaused = true;
+    return;
+  }
+  if (!load.scrubPaused) return;
+  load.scrubPaused = false;
+  const liveHolding = !!(load.live && page.liveView && page.liveView.holding);
+  if (!load.finished && !page.song.playing && !liveHolding) page.song.resume();
+}
+
+export function scrubHeld(): boolean {
+  return !!(page.load && page.load.scrubPaused);
+}
+
 export function togglePlay() {
   const load = page.load;
   if (!load || held !== null) return;
   if (!load.started) return userGesture();
+  if (load.scrubPaused) {
+    load.scrubPaused = false;
+    return;
+  }
   if (load.live && page.liveView && page.liveView.togglePlay()) return;
   if (load.finished) return restart();
   if (page.song.playing) page.song.pause();

@@ -93,7 +93,9 @@ impl Shell {
                 app.frame(scaled(config.width), scaled(config.height));
                 if let Some(ui) = ui {
                     let view = app.view(fullscreen);
-                    for action in ui.run(window, &view, &app.settings) {
+                    let actions = ui.run(window, &view, &app.settings);
+                    app.hold_for_scrub(ui.timeline_press.is_some());
+                    for action in actions {
                         if !app.apply(action) {
                             fullscreen_toggle = true;
                         }

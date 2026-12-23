@@ -287,6 +287,7 @@ export function startup(
     togglePlay: log("togglePlay"),
     restart: log("restart"),
     seek: log("seek"),
+    holdForScrub: log("holdForScrub"),
     currentTime: () => 12,
     duration: () => 120,
     setSpeed: log("setSpeed"),

@@ -59,7 +59,9 @@ impl ApplicationHandler for Shell {
                 self.left_mouse_down = false;
                 if let Some(app) = &mut self.app {
                     app.cameras.blur();
-                    if app.settings.truthy("pauseOnUnfocus") && app.audio.clock.playing {
+                    if app.settings.truthy("pauseOnUnfocus")
+                        && (app.audio.clock.playing || app.scrub_held())
+                    {
                         app.toggle_play();
                     }
                 }

@@ -37,6 +37,7 @@ impl Load {
             map_view: None,
             swap: false,
             resume: false,
+            scrub_paused: false,
             score_id: None,
             song_note: None,
             keep_canvas: false,

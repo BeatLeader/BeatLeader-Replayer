@@ -123,3 +123,35 @@ test("volume: the stored levels show, the popover opens, its sliders and the Mix
   await settle();
   assert.ok(!$("#volumeControl").classList.contains("open"));
 });
+
+test("timeline: a press holds the song where it seeks until the pointer lets go", () => {
+  const { calls } = startup("production");
+  const timeline = $("#timeline");
+  timeline.setPointerCapture = () => {};
+  timeline.releasePointerCapture = () => {};
+  const pointer = (type: string) =>
+    timeline.dispatchEvent(
+      new dom.window.PointerEvent(type, {
+        bubbles: true,
+        button: 0,
+        pointerId: 1,
+        pointerType: "mouse",
+      }),
+    );
+  const playback = () =>
+    calls.filter((c) => c[0] === "holdForScrub" || c[0] === "seek");
+  pointer("pointerdown");
+  assert.deepEqual(playback(), [
+    ["holdForScrub", true],
+    ["seek", 0],
+  ]);
+  pointer("pointermove");
+  pointer("pointerup");
+  pointer("lostpointercapture");
+  assert.deepEqual(playback(), [
+    ["holdForScrub", true],
+    ["seek", 0],
+    ["seek", 0],
+    ["holdForScrub", false],
+  ]);
+});

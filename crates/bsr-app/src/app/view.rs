@@ -212,7 +212,9 @@ impl App {
             cinema: cinema.1,
             has_load: true,
             loaded: has_session,
-            playing: load.started && self.opts.held.is_none() && self.audio.clock.playing,
+            playing: load.started
+                && self.opts.held.is_none()
+                && (self.audio.clock.playing || load.scrub_paused),
             time: self.ui_time,
             duration,
             slowed: self.speed.slowed.clone(),

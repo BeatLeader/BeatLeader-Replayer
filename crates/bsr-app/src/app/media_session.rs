@@ -53,7 +53,7 @@ impl App {
         let cover = art_cover.or_else(|| self.cover.as_ref().and_then(|c| c.1.clone()));
         let playing = self.load.as_ref().is_some_and(|l| l.started)
             && self.opts.held.is_none()
-            && self.audio.clock.playing;
+            && (self.audio.clock.playing || self.scrub_held());
         Some(State {
             title,
             artist,

@@ -75,6 +75,7 @@ export function serverChrome(icons: IconPaths): ChromeView {
         duration: () => 0,
         currentTime: () => 0,
         seek() {},
+        hold() {},
         speed: () => 1,
         beats: () => false,
         timeToBeat: () => 0,

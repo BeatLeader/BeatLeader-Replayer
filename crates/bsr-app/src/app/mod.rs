@@ -132,6 +132,7 @@ struct Load {
     /// A switch inside the map view: the session is kept, the song held and resumed with the new session.
     swap: bool,
     resume: bool,
+    scrub_paused: bool,
     score_id: Option<String>,
     /// Why the song plays no sound (MP3 / FLAC, an unreadable file).
     song_note: Option<(String, Instant)>,
@@ -172,6 +173,7 @@ pub struct App {
     loads: u32,
     /// Once the viewer acted, later loads play at once.
     had_gesture: bool,
+    timeline_pressed: bool,
     chroma_map: bool,
     objects: Option<u64>,
     objects_loaded: bool,

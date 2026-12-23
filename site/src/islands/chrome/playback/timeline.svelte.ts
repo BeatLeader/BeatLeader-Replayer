@@ -30,6 +30,7 @@ interface TimelineActions {
   duration(): number;
   currentTime(): number;
   seek(t: number): void;
+  hold(pressed: boolean): void;
   speed(): number;
   // the label shows beats (milliseconds on the time)
   beats(): boolean;
@@ -123,6 +124,9 @@ export class Timeline {
       (m) => this.#shown(m),
     );
     window.addEventListener("resize", () => this.measure());
+    elements.timeline.addEventListener("lostpointercapture", (e) =>
+      this.pointerUp(e),
+    );
     new ResizeObserver(() => this.measure()).observe(elements.timeline);
   }
 
@@ -272,6 +276,7 @@ export class Timeline {
       e.pointerType === "mouse" && gy >= 0 && gy <= GRAPH_H
         ? this.#graph.markersNear(x, gy, 7.5, 7.5)[0]
         : null;
+    this.#actions.hold(true);
     this.#seek(
       marker ? (marker.time >= 0.3 ? marker.time - 0.3 : 0) : this.#timeAt(x),
     );
@@ -288,6 +293,7 @@ export class Timeline {
   pointerUp(e: PointerEvent): void {
     if (!this.#down) return;
     this.#down = false;
+    this.#actions.hold(false);
     try {
       this.#elements!.timeline.releasePointerCapture(e.pointerId);
     } catch {

@@ -181,6 +181,31 @@ impl App {
         self.event("seek", json!({"t": t}));
     }
 
+    pub fn hold_for_scrub(&mut self, pressed: bool) {
+        if pressed == self.timeline_pressed {
+            return;
+        }
+        self.timeline_pressed = pressed;
+        if pressed && self.playing() {
+            self.audio.pause();
+            if let Some(load) = &mut self.load {
+                load.scrub_paused = true;
+            }
+        } else if !pressed && self.scrub_held() {
+            let live_holding = self.live.as_ref().is_some_and(|l| l.holding);
+            let Some(load) = &mut self.load else { return };
+            load.scrub_paused = false;
+            if !load.finished && !self.audio.clock.playing && !live_holding {
+                self.audio.resume();
+                self.hit_sounds.resync();
+            }
+        }
+    }
+
+    pub(crate) fn scrub_held(&self) -> bool {
+        self.load.as_ref().is_some_and(|l| l.scrub_paused)
+    }
+
     /// The first one is the gesture that starts a waiting load.
     pub fn toggle_play(&mut self) {
         self.had_gesture = true;
@@ -189,6 +214,11 @@ impl App {
             load.gesture = true;
             // A load that became ready before any gesture is past maybe_start, which runs only until `ready`.
             self.start_playback();
+            return;
+        }
+        if load.scrub_paused {
+            load.scrub_paused = false;
+            self.event("pause", json!({}));
             return;
         }
         // the live clock's hold and Go live

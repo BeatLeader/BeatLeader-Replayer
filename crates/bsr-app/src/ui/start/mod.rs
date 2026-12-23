@@ -7,7 +7,7 @@ use crate::platform::FileDialog;
 use crate::ui::icons::Icon;
 use crate::ui::links;
 use crate::ui::style::{self, font, rgba, Weight};
-use crate::ui::widgets::{self, glass, hint, segmented, text_width};
+use crate::ui::widgets::{self, bar_button, glass, hint, segmented, text_width};
 use crate::ui::{Action, Ui, View};
 use describe::{describe, open_hint};
 
@@ -18,6 +18,8 @@ const HEAD_TO_FIELD: f32 = 14.0;
 const FIELD_H: f32 = 42.0;
 const FIELD_TO_HINT: f32 = 10.0;
 const ERROR_RED: Color32 = Color32::from_rgb(0xff, 0x8a, 0x8a);
+const GEAR: f32 = 32.0;
+const GEAR_GAP: f32 = 8.0;
 
 struct OpenBoxLayout {
     w: f32,
@@ -60,7 +62,7 @@ impl OpenBoxLayout {
             + text_width(ui, TITLE, &title_font)
             + 8.0
             + text_width(ui, &version, &version_font);
-        let wrap_head = title_w + 12.0 + tabs_w > w - 2.0 * pad_x;
+        let wrap_head = title_w + 12.0 + tabs_w + GEAR_GAP + GEAR > w - 2.0 * pad_x;
         let (title_y, tabs_y, head_h) = if wrap_head {
             (13.0, 38.0, 74.0)
         } else {
@@ -134,7 +136,6 @@ impl Ui {
         let ctx = ui.ctx().clone();
         self.open_backdrop(&ctx, view);
         self.popover = None;
-        self.settings_open = false;
         self.picker_open = false;
         let layout = OpenBoxLayout::new(
             ui,
@@ -273,7 +274,7 @@ impl Ui {
         let tabs_x = if layout.wrap_head {
             inner.left()
         } else {
-            inner.right() - layout.tabs_w
+            inner.right() - GEAR - GEAR_GAP - layout.tabs_w
         };
         let (tabs_rect, clicked) = segmented(
             ui,
@@ -289,6 +290,25 @@ impl Ui {
             self.open_maps = i == 1;
             self.open_error = false;
             self.focus_field = true;
+        }
+        let gear = Rect::from_min_size(
+            pos2(inner.right() - GEAR, tabs_rect.center().y - GEAR / 2.0),
+            vec2(GEAR, GEAR),
+        );
+        let open = self.settings_open;
+        let response = bar_button(
+            ui,
+            &mut self.icons,
+            gear,
+            Id::unique("start-settings"),
+            Icon::Gear,
+            open,
+        )
+        .on_hover_text("Settings");
+        self.places.panels.push(gear);
+        widgets::probe(ui, || "button:startSettings".into(), gear, Some(open));
+        if response.clicked() {
+            self.settings_open = !open;
         }
     }
 

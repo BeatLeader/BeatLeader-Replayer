@@ -120,9 +120,20 @@ impl Ui {
             ui.painter().circle_filled(knob, 6.5 * k, Color32::WHITE);
         }
         self.timeline_hover = r.hover_pos().map(|p| to_time(p.x));
-        if (r.dragged() || r.clicked()) && view.duration > 0.0 {
-            if let Some(pos) = r.interact_pointer_pos() {
-                actions.push(Action::Seek(to_time(pos.x)));
+        let pressed = r.is_pointer_button_down_on() && ui.input(|i| i.pointer.primary_down());
+        let pointer_time = r
+            .interact_pointer_pos()
+            .filter(|_| view.duration > 0.0)
+            .map(|pos| to_time(pos.x));
+        self.timeline_press = pointer_time.filter(|_| pressed);
+        let released_unseen = r.clicked() && self.timeline_press_before.is_none();
+        if self
+            .timeline_press
+            .is_some_and(|t| self.timeline_press_before != Some(t))
+            || released_unseen
+        {
+            if let Some(t) = pointer_time {
+                actions.push(Action::Seek(t));
             }
         }
         if let (Some(hover_time), Some(pos)) = (self.timeline_hover, r.hover_pos()) {

@@ -282,7 +282,8 @@ impl App {
                 let y = ((rect.top() - vp.top()) * sy).round().max(0.0) as u32;
                 let w = (rect.width() * sx).round().max(0.0) as u32;
                 let h = (rect.height() * sy).round().max(0.0) as u32;
-                self.player.set_timeline_preview(time as f32, x, y, w, h, 0.0);
+                self.player
+                    .set_timeline_preview(time as f32, x, y, w, h, 0.0);
                 return;
             }
         }
@@ -336,7 +337,7 @@ impl App {
             };
             self.fps_text = (self.frame_times.len() as f64, replay_fps, ms);
         }
-        let playing = self.playing();
+        let playing = self.playing() || self.scrub_held();
         let held = self.opts.held.is_some();
         let (finished, waiting, live, menu) =
             self.load

@@ -2,7 +2,7 @@
 import { IS_SAFARI } from "../audio/browser.ts";
 import { fitCanvas, gpuBoundCheck, halveCanvasBudget } from "./canvas.ts";
 import { fail, gpuStatus, playerDead } from "./errors.ts";
-import { buffered, status, tryCommit } from "./loads.ts";
+import { buffered, scrubHeld, status, tryCommit } from "./loads.ts";
 import { noFrames, renderFrame } from "./no-frames.ts";
 import {
   benchFps,
@@ -142,7 +142,13 @@ export function startLoop() {
       liveView.frame(time, now);
       time = currentTime();
     }
-    const isPlaying = !!(load && load.started && song.playing && held === null);
+    const songPlaying = !!(
+      load &&
+      load.started &&
+      song.playing &&
+      held === null
+    );
+    const isPlaying = songPlaying || scrubHeld();
     cameras.update(Math.min(1, (now - last) / 1000));
     try {
       cinema.beforeFrame();
@@ -173,7 +179,7 @@ export function startLoop() {
     }
     const b = performance.now();
     try {
-      cinema.frame(time, isPlaying, song.speed);
+      cinema.frame(time, songPlaying, song.speed);
     } catch (e) {
       console.warn("Cinema", e);
     }

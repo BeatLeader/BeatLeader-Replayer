@@ -97,6 +97,7 @@ export class Ui extends ChromeView {
       duration: () => actions.duration(),
       currentTime: () => actions.currentTime(),
       seek: (t: number) => ui.seek(t),
+      hold: (pressed: boolean) => actions.holdForScrub(pressed),
       speed: () => ui.speed.base,
       beats: () => ui.showsBeats(),
       timeToBeat: (t: number) => player.time_to_beat(t),

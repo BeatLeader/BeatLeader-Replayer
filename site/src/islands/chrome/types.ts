@@ -24,6 +24,7 @@ export interface UiActions {
   togglePlay(): void;
   restart(): void;
   seek(t: number): void;
+  holdForScrub(pressed: boolean): void;
   currentTime(): number;
   duration(): number;
   setSpeed(rate: number): void;

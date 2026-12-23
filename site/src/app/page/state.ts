@@ -152,6 +152,7 @@ export interface Load {
   mapView: MapView | null;
   swap: boolean;
   resumeSong: boolean;
+  scrubPaused?: boolean;
   first: boolean;
   stage: "pending" | "committed" | "promoted" | "cancelled" | null;
   deferred: (() => void)[] | null;
