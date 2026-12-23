@@ -12,7 +12,7 @@ use crate::ui::{Action, Ui, View};
 use describe::{describe, open_hint};
 
 const TABS: [&str; 2] = ["Replays", "Maps"];
-const TITLE: &str = "Beat Saber Replayer";
+const TITLE: &str = "BeatLeader Replayer";
 const NARROW_MAX_W: f32 = 640.0;
 const HEAD_TO_FIELD: f32 = 14.0;
 const FIELD_H: f32 = 42.0;
@@ -54,7 +54,8 @@ impl OpenBoxLayout {
             .map(|l| text_width(ui, l, &font(13.0, Weight::Semibold)) + 24.0)
             .sum::<f32>()
             + 6.0;
-        let title_w = 6.0
+        let icon_size = if narrow { 30.0 } else { 36.0 };
+        let title_w = icon_size
             + 10.0
             + text_width(ui, TITLE, &title_font)
             + 8.0
@@ -242,13 +243,21 @@ impl Ui {
 
     fn open_head(&mut self, ui: &egui::Ui, inner: Rect, layout: &OpenBoxLayout) {
         let maps = self.open_maps;
-        let mark = Rect::from_min_size(
-            pos2(inner.left(), inner.top() + layout.title_y - 11.0),
-            vec2(6.0, 22.0),
+        let icon_size = if layout.narrow { 30.0 } else { 36.0 };
+        let icon_rect = Rect::from_center_size(
+            pos2(inner.left() + icon_size * 0.5, inner.top() + layout.title_y),
+            vec2(icon_size, icon_size),
         );
-        ui.painter().rect_filled(mark, 3.0, style::ACCENT);
+        if let Some(tex) = crate::ui::cards::svg_texture(ui.ctx(), "favicon", false) {
+            ui.painter().image(
+                tex.id(),
+                icon_rect,
+                Rect::from_min_max(pos2(0.0, 0.0), pos2(1.0, 1.0)),
+                Color32::WHITE,
+            );
+        }
         let title = ui.painter().text(
-            pos2(mark.right() + 10.0, inner.top() + layout.title_y),
+            pos2(icon_rect.right() + 10.0, inner.top() + layout.title_y),
             Align2::LEFT_CENTER,
             TITLE,
             layout.title_font.clone(),

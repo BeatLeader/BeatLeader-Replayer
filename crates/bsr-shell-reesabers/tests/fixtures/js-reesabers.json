@@ -4367,7 +4367,7 @@
   ["root","A file is in a list of another kind (a note preset in a saber list, say): move it to its own list."],
   ["Category","A file is in a list of another kind (a note preset in a saber list, say): move it to its own list."],
   ["List","A file is in a list of another kind (a note preset in a saber list, say): move it to its own list."],
-  ["Supporters only","Saving a setup to the profile is for BeatLeader supporters."],
+  ["Supporters only","Saving a setup to the profile requires a BeatLeader Patreon role (Tipper or higher)."],
   ["You are banned","This account can not save setups."],
   ["BAN","This account can not save setups."],
   ["something else",""],
@@ -6248,7 +6248,7 @@
     "status": 400,
     "text": " \"Only supporters can save\" ",
     "sent": "{\"version\":1,\"equipped\":{\"leftSabers\":[],\"rightSabers\":[],\"leftNotes\":[],\"rightNotes\":[],\"bombs\":[{\"presetId\":7,\"fileId\":8,\"colorSettings\":{\"type\":0,\"hue\":0,\"saturation\":1,\"value\":1,\"hueShiftPerSecond\":0,\"fakeGlowMultiplier\":1,\"colorSource\":0},\"tweaks\":{\"scaleMultiplier\":0.5,\"thicknessMultiplier\":1,\"blurMultiplier\":1,\"trailLengthMultiplier\":1,\"trailWidthMultiplier\":1,\"particlesCountMultiplier\":1,\"distortionMultiplier\":10},\"ignoreSmoothing\":true,\"visibility\":{\"mode\":0,\"hmd\":true,\"desktop\":true,\"reflections\":true,\"layerOverride\":null,\"inGame\":true,\"inMenu\":true,\"inVR\":true,\"inFPFC\":true}}],\"leftControllers\":[],\"rightControllers\":[],\"leftMenu\":[],\"rightMenu\":[],\"platform\":[{\"presetId\":1,\"fileId\":2,\"colorSettings\":{\"type\":0,\"hue\":0,\"saturation\":1,\"value\":1,\"hueShiftPerSecond\":0,\"fakeGlowMultiplier\":1,\"colorSource\":0},\"tweaks\":{\"scaleMultiplier\":1,\"thicknessMultiplier\":1,\"blurMultiplier\":1,\"trailLengthMultiplier\":1,\"trailWidthMultiplier\":1,\"particlesCountMultiplier\":1,\"distortionMultiplier\":1},\"ignoreSmoothing\":false,\"visibility\":{\"mode\":1,\"hmd\":true,\"desktop\":true,\"reflections\":true,\"layerOverride\":12,\"inGame\":true,\"inMenu\":true,\"inVR\":false,\"inFPFC\":true}}],\"headset\":[{\"presetId\":9,\"fileId\":10,\"colorSettings\":{\"type\":3,\"hue\":-0.5,\"saturation\":1,\"value\":1,\"hueShiftPerSecond\":0,\"fakeGlowMultiplier\":1,\"colorSource\":0},\"tweaks\":{\"scaleMultiplier\":1,\"thicknessMultiplier\":1,\"blurMultiplier\":1,\"trailLengthMultiplier\":1,\"trailWidthMultiplier\":1,\"particlesCountMultiplier\":1,\"distortionMultiplier\":1},\"ignoreSmoothing\":false,\"visibility\":{\"mode\":0,\"hmd\":true,\"desktop\":true,\"reflections\":true,\"layerOverride\":null,\"inGame\":true,\"inMenu\":true,\"inVR\":true,\"inFPFC\":true}}]}}",
-    "message": {"text":"Not saved: \"Only supporters can save\". Saving a setup to the profile is for BeatLeader supporters.","error":true},
+    "message": {"text":"Not saved: \"Only supporters can save\". Saving a setup to the profile requires a BeatLeader Patreon role (Tipper or higher).","error":true},
     "profile": null,
     "loggedOut": false,
     "mine": "{\"equipped\":{\"headset\":[{\"presetId\":\"9\",\"fileId\":\"10\",\"colorSettings\":{\"type\":\"3\",\"hue\":\"-0.5\"}}],\"platform\":[{\"presetId\":1,\"fileId\":2,\"visibility\":{\"mode\":1,\"layerOverride\":\"12\",\"inVR\":false}}],\"bombs\":[{\"presetId\":7,\"fileId\":8,\"ignoreSmoothing\":true,\"tweaks\":{\"scaleMultiplier\":0.5,\"distortionMultiplier\":12}}]}}"

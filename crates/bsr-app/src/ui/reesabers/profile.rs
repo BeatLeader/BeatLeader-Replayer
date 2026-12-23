@@ -21,13 +21,13 @@ pub(super) fn profile_box(
     local_notice: Option<&str>,
     actions: &mut Vec<Action>,
 ) {
-    let supporter = match profile.user {
+    let (supporter, status_line) = match &profile.user {
         ProfileUser::Checking => {
             *y += hint(ui, pos2(x, *y), w, "Checking your login...", style::FAINT) + 6.0;
             return;
         }
         ProfileUser::LoggedOut => {
-            let text = "Log in on BeatLeader to keep your setup in your profile. Supporters' saved setups show on their replays.";
+            let text = "Not logged in. Log in on beatleader.com to keep your setup in your profile (Patreon Tipper or higher).";
             *y += hint(ui, pos2(x, *y), w, text, style::FAINT) + 6.0;
             if button(
                 ui,
@@ -46,13 +46,35 @@ pub(super) fn profile_box(
             *y += 38.0;
             return;
         }
-        ProfileUser::LoggedIn { supporter } => supporter,
+        ProfileUser::LoggedIn {
+            supporter,
+            name,
+            role,
+        } => {
+            let roles: Vec<&str> = role
+                .split(',')
+                .map(str::trim)
+                .filter(|r| !r.is_empty())
+                .collect();
+            let role_text = if roles.is_empty() {
+                "none".to_owned()
+            } else {
+                roles.join(", ")
+            };
+            let line = if name.is_empty() {
+                format!("Logged in (role: {role_text}).")
+            } else {
+                format!("Logged in as {name} (role: {role_text}).")
+            };
+            (*supporter, line)
+        }
     };
+    *y += hint(ui, pos2(x, *y), w, &status_line, style::FAINT) + 4.0;
     let text = rs::profile_line(profile.setup.as_ref(), supporter);
     *y += hint(ui, pos2(x, *y), w, &text, style::FAINT) + 6.0;
     let has_setup = matches!(profile.setup, Some(ProfileLoad::Setup(_)));
     let save_tip = match local_notice {
-        _ if !supporter => "For supporters.",
+        _ if !supporter => "Requires a BeatLeader Patreon role (Tipper or higher).",
         Some(notice) => notice,
         None => "Save your setup to your BeatLeader profile.",
     };
@@ -71,7 +93,7 @@ pub(super) fn profile_box(
             "loadProfile",
             has_setup && supporter,
             ReeAction::LoadProfile,
-            (!supporter).then_some("For supporters."),
+            (!supporter).then_some("Requires a BeatLeader Patreon role (Tipper or higher)."),
         ),
         (
             Icon::TrashCan,

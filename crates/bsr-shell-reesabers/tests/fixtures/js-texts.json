@@ -13656,7 +13656,7 @@
   {
    "profile": null,
    "supporter": false,
-   "line": "Your profile could not be read. Saving one is for supporters on Patreon."
+   "line": "Your profile could not be read. Saving one requires a BeatLeader Patreon role (Tipper or higher)."
   },
   {
    "profile": {
@@ -13670,7 +13670,7 @@
     "none": true
    },
    "supporter": false,
-   "line": "Your profile has no setup yet. Saving one is for supporters on Patreon."
+   "line": "Your profile has no setup yet. Saving one requires a BeatLeader Patreon role (Tipper or higher)."
   },
   {
    "profile": {
@@ -13686,7 +13686,7 @@
     "shown": true
    },
    "supporter": false,
-   "line": "Your profile has a setup (5 groups). Saving one is for supporters on Patreon."
+   "line": "Your profile has a setup (5 groups). Saving one requires a BeatLeader Patreon role (Tipper or higher)."
   },
   {
    "profile": {
@@ -13702,7 +13702,7 @@
     "shown": false
    },
    "supporter": false,
-   "line": "Your profile has a setup (5 groups), hidden from others by your role. Saving one is for supporters on Patreon."
+   "line": "Your profile has a setup (5 groups), hidden from others by your role. Saving one requires a BeatLeader Patreon role (Tipper or higher)."
   },
   {
    "profile": {
@@ -13718,7 +13718,7 @@
     "shown": true
    },
    "supporter": false,
-   "line": "Your profile has a setup (2 groups). Saving one is for supporters on Patreon."
+   "line": "Your profile has a setup (2 groups). Saving one requires a BeatLeader Patreon role (Tipper or higher)."
   },
   {
    "profile": {
@@ -13734,7 +13734,7 @@
     "shown": true
    },
    "supporter": false,
-   "line": "Your profile has a setup (1 groups). Saving one is for supporters on Patreon."
+   "line": "Your profile has a setup (1 groups). Saving one requires a BeatLeader Patreon role (Tipper or higher)."
   }
  ],
  "portal": {

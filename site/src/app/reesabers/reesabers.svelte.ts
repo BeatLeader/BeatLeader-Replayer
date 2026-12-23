@@ -187,10 +187,12 @@ export class ReeSabers {
         this.scheduleApply();
       }
     });
-    currentUser().then((data: { player?: { role?: string } } | null) => {
-      this.user = data && data.player ? data.player : null;
-      if (this.user) this.loadProfile();
-    });
+    currentUser().then(
+      (data: { player?: { name?: string; role?: string } } | null) => {
+        this.user = data && data.player ? data.player : null;
+        if (this.user) this.loadProfile();
+      },
+    );
     if (this.wanted()) this.load();
     this.scheduleApply();
   }

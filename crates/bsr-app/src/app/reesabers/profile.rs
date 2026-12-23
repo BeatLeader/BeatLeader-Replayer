@@ -15,6 +15,8 @@ pub enum ProfileUser {
     LoggedOut,
     LoggedIn {
         supporter: bool,
+        name: String,
+        role: String,
     },
 }
 
@@ -23,7 +25,7 @@ impl ProfileUser {
         match self {
             ProfileUser::Checking => Some(rs::PICK_CHECKING),
             ProfileUser::LoggedOut => Some(rs::PICK_LOG_IN),
-            ProfileUser::LoggedIn { supporter } => (!supporter).then_some(rs::PICK_SUPPORTERS),
+            ProfileUser::LoggedIn { supporter, .. } => (!supporter).then_some(rs::PICK_SUPPORTERS),
         }
     }
 }
@@ -79,6 +81,8 @@ impl App {
             _ if self.reesabers.profile.refused => ProfileUser::LoggedOut,
             Some(player) => ProfileUser::LoggedIn {
                 supporter: bsr_shell_play::settings_apply::has_profile_role(&player.role),
+                name: player.name.clone(),
+                role: player.role.clone(),
             },
             None if self.account_known() => ProfileUser::LoggedOut,
             None => ProfileUser::Checking,

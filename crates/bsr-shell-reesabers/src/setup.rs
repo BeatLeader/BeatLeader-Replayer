@@ -437,7 +437,10 @@ const SAVE_HINTS: [(&[&str], &str); 6] = [
         &["tab", "root", "category", "list"],
         "A file is in a list of another kind (a note preset in a saber list, say): move it to its own list.",
     ),
-    (&["support"], "Saving a setup to the profile is for BeatLeader supporters."),
+    (
+        &["support"],
+        "Saving a setup to the profile requires a BeatLeader Patreon role (Tipper or higher).",
+    ),
     (&["ban"], "This account can not save setups."),
 ];
 

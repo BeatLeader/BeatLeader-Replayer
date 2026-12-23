@@ -23,6 +23,7 @@ const CARD_IMAGE =
 export function retarget(html: string, origin: string): string {
   let card = false;
   const retargeted = html
+    .replace(/Beat Saber Replayer/g, "BeatLeader Replayer")
     .replace(
       /(<meta property="(?:og:url|twitter:player)" content=")https:\/\/replay\.beatleader\.com(?=[/?"])/g,
       (_, attribute: string) => attribute + origin,

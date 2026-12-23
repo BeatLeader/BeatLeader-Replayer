@@ -469,7 +469,8 @@ test("ReeSabers: a sub-tab shown loads the package and the panes; a preset added
   await settle();
   assert.ok(requests.some((r) => r.startsWith("/reepresets?")));
   assert.equal(pane.querySelector(".rsCardName")!.textContent, "Glow");
-  const refusal = "Log in on BeatLeader as a supporter to pick presets.";
+  const refusal =
+    "Log in on BeatLeader with a Patreon role (Tipper or higher) to pick presets.";
   assert.equal(pane.querySelector(".rsBrowse > .hint")!.textContent, refusal);
   assert.equal(button("Both", pane).disabled, true);
   assert.equal(button("Both", pane).title, refusal);
@@ -503,7 +504,7 @@ test("ReeSabers: a sub-tab shown loads the package and the panes; a preset added
   await settle();
   assert.equal(
     button("Load from a file", pane).title,
-    "Picking presets is for BeatLeader supporters.",
+    "Picking presets requires a BeatLeader Patreon role (Tipper or higher).",
   );
   ree.user = null;
   await settle();

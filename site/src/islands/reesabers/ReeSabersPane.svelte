@@ -1,5 +1,6 @@
 <script lang="ts">
   import { setIcons, type IconPaths } from "#lib/icons.ts";
+  import { hasProfileRole } from "../../app/settings/colors.ts";
   import type {
     ReeSabers,
     Scope,
@@ -29,6 +30,9 @@
   const playerLine = $derived(ree.playerLine());
   const localNotice = $derived(ree.localNotice());
   const refusal = $derived(ree.pickRefusal());
+  const hasAccess = $derived(
+    !!ree.user && hasProfileRole((ree.user as { role?: string }).role),
+  );
 
   $effect(() => {
     if (player && player.setup) ree.fetchNames(player.setup);
@@ -36,6 +40,9 @@
 </script>
 
 <div class="rsRoot">
+  {#if !hasAccess}
+    <ProfileBox {ree} />
+  {/if}
   <p class="hint rsStatus" role="status">{lines.status}</p>
   <p class="hint error">{lines.errors}</p>
   <p class="hint">{lines.note}</p>
@@ -114,5 +121,7 @@
     <SetupEditor {ree} {scope} />
   {/if}
   {#if localNotice}<p class="hint rsLocalNotice">{localNotice}</p>{/if}
-  <ProfileBox {ree} />
+  {#if hasAccess}
+    <ProfileBox {ree} />
+  {/if}
 </div>

@@ -7,8 +7,10 @@ pub const SAVING: &str = "Saving...";
 pub const KEPT: &str = "Kept as your setup.";
 pub const LINK_COPIED: &str = "Link copied: it shows your setup to anyone opening it.";
 pub const PICK_CHECKING: &str = "Checking your login...";
-pub const PICK_LOG_IN: &str = "Log in on BeatLeader as a supporter to pick presets.";
-pub const PICK_SUPPORTERS: &str = "Picking presets is for BeatLeader supporters.";
+pub const PICK_LOG_IN: &str =
+    "Log in on BeatLeader with a Patreon role (Tipper or higher) to pick presets.";
+pub const PICK_SUPPORTERS: &str =
+    "Picking presets requires a BeatLeader Patreon role (Tipper or higher).";
 
 /// A PUT /user/reesabers's answer.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -239,7 +241,7 @@ pub fn profile_line(profile: Option<&ProfileLoad>, supporter: bool) -> String {
     if supporter {
         format!("{state} It shows on your replays for everyone who watches with \"Player's\".")
     } else {
-        format!("{state} Saving one is for supporters on Patreon.")
+        format!("{state} Saving one requires a BeatLeader Patreon role (Tipper or higher).")
     }
 }
 

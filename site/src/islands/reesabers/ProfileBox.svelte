@@ -11,11 +11,22 @@
   let { ree }: Props = $props();
 
   const profile = $derived(ree.profile);
-  const user = $derived(ree.user);
+  const user = $derived(ree.user as { name?: string; role?: string } | null | undefined);
   const supporter = $derived(!!user && hasProfileRole(user.role));
   const line = $derived(ree.profileLine(supporter));
   const absent = $derived(!profile || !!profile.none);
   const notice = $derived(ree.localNotice());
+  const loginStatus = $derived.by(() => {
+    if (!user) return "";
+    const roles = String(user.role ?? "")
+      .split(",")
+      .map((r) => r.trim())
+      .filter(Boolean);
+    const roleText = roles.length ? roles.join(", ") : "none";
+    return user.name
+      ? `Logged in as ${user.name} (role: ${roleText}).`
+      : `Logged in (role: ${roleText}).`;
+  });
 </script>
 
 {#snippet message()}
@@ -31,11 +42,18 @@
     {@render message()}
   {:else if !user}
     <p class="hint">
-      Log in on BeatLeader to keep your setup in your profile. Supporters' saved
-      setups show on their replays.
+      Not logged in. Log in on
+      <a
+        class="inlineLink"
+        href="https://beatleader.com/signin"
+        target="_blank"
+        rel="noopener noreferrer">beatleader.com</a
+      >
+      to keep your setup in your profile (Patreon Tipper or higher).
     </p>
     {@render message()}
   {:else}
+    <p class="hint">{loginStatus}</p>
     <p class="hint">{line}</p>
     <div class="buttonRow">
       <button
@@ -43,7 +61,7 @@
         class="settingButton primary"
         disabled={!supporter || !!notice}
         title={!supporter
-          ? "For supporters."
+          ? "Requires a BeatLeader Patreon role (Tipper or higher)."
           : (notice ?? "Save your setup to your BeatLeader profile.")}
         onclick={() => ree.saveProfile()}
       >
@@ -54,7 +72,7 @@
         class="settingButton"
         disabled={absent || !supporter}
         title={!supporter
-          ? "For supporters."
+          ? "Requires a BeatLeader Patreon role (Tipper or higher)."
           : "Replace your setup here with your profile's."}
         onclick={() => profile && profile.setup && ree.keep(profile.setup)}
       >

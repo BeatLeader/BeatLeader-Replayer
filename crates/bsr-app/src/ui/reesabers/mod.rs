@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 use bsr_shell_reesabers as rs;
 use egui::{pos2, vec2, Color32, Id, Rect, Sense};
 
-use crate::app::reesabers::{ReeAction, ReeView, Scope};
+use crate::app::reesabers::{ProfileUser, ReeAction, ReeView, Scope};
 use crate::ui::icons::Icons;
 use crate::ui::settings::SubTab;
 use crate::ui::style::{self, font, Weight};
@@ -134,6 +134,39 @@ impl ReeUi {
             );
             *y += h + 8.0;
             return;
+        }
+        let has_access = matches!(
+            v.profile.user,
+            ProfileUser::LoggedIn {
+                supporter: true,
+                ..
+            }
+        );
+        let draw_profile = |y: &mut f32, icons: &mut Icons, actions: &mut Vec<Action>| {
+            section(ui, pos2(x, *y), "BeatLeader profile");
+            *y += 22.0;
+            let notice = v.local_notice.as_deref();
+            profile::profile_box(ui, icons, y, x, w, &v.profile, notice, actions);
+            if let Some((text, error)) = &v.message {
+                let h = hint(
+                    ui,
+                    pos2(x, *y),
+                    w,
+                    text,
+                    if *error { ERROR } else { style::DIM },
+                );
+                widgets::probe(
+                    ui,
+                    || "ree:message".into(),
+                    Rect::from_min_size(pos2(x, *y), vec2(w, h)),
+                    Some(*error),
+                );
+                *y += h + 6.0;
+            }
+        };
+        if !has_access {
+            draw_profile(y, icons, actions);
+            *y += 8.0;
         }
         let h = hint(ui, pos2(x, *y), w, &sv.status, style::DIM);
         widgets::probe(
@@ -275,25 +308,8 @@ impl ReeUi {
             );
             *y += h + 8.0;
         }
-        section(ui, pos2(x, *y), "BeatLeader profile");
-        *y += 22.0;
-        let notice = v.local_notice.as_deref();
-        profile::profile_box(ui, icons, y, x, w, &v.profile, notice, actions);
-        if let Some((text, error)) = &v.message {
-            let h = hint(
-                ui,
-                pos2(x, *y),
-                w,
-                text,
-                if *error { ERROR } else { style::DIM },
-            );
-            widgets::probe(
-                ui,
-                || "ree:message".into(),
-                Rect::from_min_size(pos2(x, *y), vec2(w, h)),
-                Some(*error),
-            );
-            *y += h + 6.0;
+        if has_access {
+            draw_profile(y, icons, actions);
         }
     }
 }

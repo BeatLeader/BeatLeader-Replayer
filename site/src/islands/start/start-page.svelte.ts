@@ -85,8 +85,8 @@ const CACHE_MS = 5 * 60 * 1000;
 
 const HINTS: Record<Tab, string> = {
   replays:
-    "A score id, a BeatLeader score link, a replay link (this player or replay.beatleader), a .bsor or .tarf link or a playlist",
-  maps: "A bsr code (3f2a1, !bsr 3f2a1), a BeatSaver or BeatLeader map page, a map hash or a zip link",
+    "Any BL score ID, score link, replay link, .bsor/.tarf file link or a playlist",
+  maps: "Any bsr code (3f2a1, !bsr 3f2a1), BeatSaver or BeatLeader map page, map hash or zip link",
   editor:
     "A map to edit: a bsr code, a BeatSaver or BeatLeader map page, a map hash or a zip link; or a map zip or folder from this computer",
 };

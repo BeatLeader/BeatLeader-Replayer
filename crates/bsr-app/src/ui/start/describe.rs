@@ -2,8 +2,8 @@ use bsr_shell_core::query::{self, MapQuery, ReplayQuery};
 
 use crate::load::{PreviewMap, Source};
 
-const HINT_REPLAYS: &str = "A score id, a BeatLeader score link, a replay link (this player or replay.beatleader), a .bsor link or file, or a local map folder";
-const HINT_MAPS: &str = "A bsr code (3f2a1, !bsr 3f2a1), a BeatSaver or BeatLeader map page, a map hash, a zip link, or a local map folder";
+const HINT_REPLAYS: &str = "Any BL score ID, score link, replay link, .bsor/.tarf file link, playlist, or local map folder";
+const HINT_MAPS: &str = "Any bsr code (3f2a1, !bsr 3f2a1), BeatSaver or BeatLeader map page, map hash, zip link, or local map folder";
 
 pub(super) fn describe(text: &str, maps: bool) -> Result<String, String> {
     if let Some(s) = crate::load::local_source(text) {

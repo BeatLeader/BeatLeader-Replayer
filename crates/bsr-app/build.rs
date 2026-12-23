@@ -96,8 +96,10 @@ fn svg_icons() {
     let web = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../web/assets");
     let dir = web.join("maptypes");
     let logo = web.join("logos/beatleader.svg");
+    let favicon = web.join("img/favicon.svg");
     println!("cargo:rerun-if-changed={}", dir.display());
     println!("cargo:rerun-if-changed={}", logo.display());
+    println!("cargo:rerun-if-changed={}", favicon.display());
     let out_dir = std::path::PathBuf::from(std::env::var("OUT_DIR").unwrap());
     let mut files: Vec<(std::path::PathBuf, bool)> = std::fs::read_dir(&dir)
         .map(|r| {
@@ -109,6 +111,7 @@ fn svg_icons() {
         .unwrap_or_default();
     files.sort();
     files.push((logo, true));
+    files.push((favicon, true));
     let mut table = String::from("[\n");
     for (p, dark) in files {
         let stem = p.file_stem().unwrap().to_string_lossy().to_lowercase();

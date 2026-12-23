@@ -5166,13 +5166,11 @@ html.startEarly #hud {
   letter-spacing: 0.005em;
   color: var(--text);
 }
-.startHead h1::before {
-  content: "";
+.startIcon {
   flex: none;
-  width: 6px;
-  height: 1.1em;
-  border-radius: 3px;
-  background: var(--accent);
+  width: 1.8em;
+  height: 1.8em;
+  display: block;
 }
 .startTabs {
   margin: 0;
@@ -8147,6 +8145,14 @@ html.liveMenu .lcMarks {
   margin-top: 8px;
   padding-top: 4px;
   border-top: 1px solid var(--glass-border);
+}
+.rsRoot > .rsProfile:first-child {
+  margin-top: 0;
+  margin-bottom: 8px;
+  padding-top: 0;
+  padding-bottom: 8px;
+  border-top: 0;
+  border-bottom: 1px solid var(--glass-border);
 }
 @media (max-width: 520px) {
   .rsGrid {
