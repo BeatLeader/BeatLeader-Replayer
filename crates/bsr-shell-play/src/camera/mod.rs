@@ -37,6 +37,8 @@ pub fn fpv_call(settings: &Settings) -> Call {
     Call::SetFpv {
         z_offset: settings.num("cameraZPosition"),
         x_rotation: settings.num("cameraXRotation"),
+        y_rotation: js_or(settings.num("cameraYRotation"), 0.0),
+        z_rotation: js_or(settings.num("cameraZRotation"), 0.0),
         position_smoothing: settings.num("cameraPositionSmoothing"),
         rotation_smoothing: settings.num("cameraRotationSmoothing"),
         force_upright: settings.truthy("forceForwardLookDirection"),

@@ -320,6 +320,8 @@ fn composes_the_hand_built_tabs() {
         "cameraZPosition",
         "cameraXRotation",
         "cameraUprightTilt",
+        "cameraYRotation",
+        "cameraZRotation",
         "forceForwardLookDirection",
         "saveFpvToggle",
         "orthographicBackPanY",

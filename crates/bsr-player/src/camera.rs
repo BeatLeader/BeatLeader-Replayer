@@ -12,6 +12,8 @@ pub(crate) enum CameraMode {
 pub(crate) struct Fpv {
     pub(crate) z_offset: f32,
     pub(crate) x_rotation: f32,
+    pub(crate) y_rotation: f32,
+    pub(crate) z_rotation: f32,
     pub(crate) position_smoothing: f32,
     pub(crate) rotation_smoothing: f32,
     pub(crate) force_upright: bool,
@@ -24,6 +26,8 @@ impl Default for Fpv {
         Fpv {
             z_offset: 1.0,
             x_rotation: 0.0,
+            y_rotation: 0.0,
+            z_rotation: 0.0,
             position_smoothing: 10.0,
             rotation_smoothing: 4.0,
             force_upright: false,
@@ -108,25 +112,31 @@ impl Player {
         &mut self,
         z_offset: f32,
         x_rotation: f32,
+        y_rotation: f32,
+        z_rotation: f32,
         position_smoothing: f32,
         rotation_smoothing: f32,
         force_upright: bool,
         fov: f32,
         upright_tilt: f32,
     ) {
-        let upright_tilt = if upright_tilt.is_finite() {
-            upright_tilt.clamp(-180.0, 180.0)
-        } else {
-            0.0
+        let degrees = |angle: f32| {
+            if angle.is_finite() {
+                angle.clamp(-180.0, 180.0)
+            } else {
+                0.0
+            }
         };
         self.fpv = Fpv {
             z_offset,
             x_rotation,
+            y_rotation: degrees(y_rotation),
+            z_rotation: degrees(z_rotation),
             position_smoothing,
             rotation_smoothing,
             force_upright,
             fov: fov.clamp(10.0, 150.0),
-            upright_tilt,
+            upright_tilt: degrees(upright_tilt),
         };
     }
 
@@ -250,7 +260,9 @@ pub(crate) fn first_person(
     if tilt != 0.0 {
         state.rig *= Quat::from_rotation_x(tilt * 0.017453);
     }
-    let q = state.rig * Quat::from_rotation_z(-1f32.to_radians());
+    let turn_right = Quat::from_rotation_y(-fpv.y_rotation.to_radians());
+    let tilt_right = Quat::from_rotation_z(-fpv.z_rotation.to_radians());
+    let q = turn_right * state.rig * tilt_right * Quat::from_rotation_z(-1f32.to_radians());
     camera.position = Vec3::new(state.position.x, state.position.y, -state.position.z);
     camera.rotation = Quat::from_xyzw(-q.x, -q.y, q.z, q.w).normalize();
     camera.fov_y = fpv.fov;
@@ -390,5 +402,56 @@ mod tests {
         let mut on = bsr_engine::Camera::default();
         first_person_on_track(&mut st3, &fpv, &mut on, head, None, false, None, 1000.0);
         assert_eq!((plain.position, plain.rotation), (on.position, on.rotation));
+    }
+
+    #[test]
+    fn rotation_offsets_turn_and_tilt_to_the_right() {
+        let view = |head: Quat, y_rotation: f32, z_rotation: f32, force_upright: bool| {
+            let fpv = Fpv {
+                y_rotation,
+                z_rotation,
+                force_upright,
+                ..Fpv::default()
+            };
+            let mut camera = bsr_engine::Camera::default();
+            first_person(
+                &mut FpvState::default(),
+                &fpv,
+                &mut camera,
+                Vec3::new(0.0, 1.7, 0.0),
+                head,
+                false,
+                Some((0.0, 0.0)),
+                0.0,
+            );
+            (
+                camera.rotation * Vec3::Z,
+                camera.rotation * Vec3::Y,
+                camera.position,
+            )
+        };
+        let near = |a: Vec3, b: Vec3| (a - b).length() < 1e-5;
+        for force_upright in [false, true] {
+            let (forward, up, position) = view(Quat::IDENTITY, 0.0, 0.0, force_upright);
+            assert!(near(forward, Vec3::Z), "{forward}");
+            let (right, _, turned_position) = view(Quat::IDENTITY, 90.0, 0.0, force_upright);
+            assert!(near(right, Vec3::X), "{right}");
+            assert_eq!(turned_position, position);
+            let (left, ..) = view(Quat::IDENTITY, -90.0, 0.0, force_upright);
+            assert!(near(left, -Vec3::X), "{left}");
+            let (tilted_forward, tilted_up, _) = view(Quat::IDENTITY, 0.0, 30.0, force_upright);
+            assert!(near(tilted_forward, forward), "{tilted_forward}");
+            let (sin, cos) = (30f32 + 1.0).to_radians().sin_cos();
+            assert!(
+                near(tilted_up, Vec3::new(sin, cos, 0.0)),
+                "{tilted_up} {up}"
+            );
+        }
+        let down = Quat::from_rotation_x(30f32.to_radians());
+        let (forward, up, _) = view(down, 0.0, 0.0, false);
+        let (turned_forward, turned_up, _) = view(down, 60.0, 0.0, false);
+        assert!((turned_forward.y - forward.y).abs() < 1e-5);
+        assert!((turned_up.y - up.y).abs() < 1e-5);
+        assert!(turned_forward.x > 0.5, "{turned_forward}");
     }
 }

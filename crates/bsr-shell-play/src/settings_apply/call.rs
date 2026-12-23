@@ -5,6 +5,8 @@ pub enum Call {
     SetFpv {
         z_offset: f64,
         x_rotation: f64,
+        y_rotation: f64,
+        z_rotation: f64,
         position_smoothing: f64,
         rotation_smoothing: f64,
         force_upright: bool,
@@ -157,6 +159,8 @@ impl Call {
             Call::SetFpv {
                 z_offset,
                 x_rotation,
+                y_rotation,
+                z_rotation,
                 position_smoothing,
                 rotation_smoothing,
                 force_upright,
@@ -167,6 +171,8 @@ impl Call {
                 vec![
                     number(*z_offset),
                     number(*x_rotation),
+                    number(*y_rotation),
+                    number(*z_rotation),
                     number(*position_smoothing),
                     number(*rotation_smoothing),
                     Bool(*force_upright),

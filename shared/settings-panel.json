@@ -981,12 +981,32 @@
 				},
 				{
 					"range": "cameraUprightTilt",
-					"label": "X rotation (tilt)",
+					"label": "X rotation offset",
 					"title": "Tilt the levelled camera up or down.",
 					"class": "uprightOn",
 					"hidden": true,
 					"min": -100,
 					"max": 100,
+					"step": 1,
+					"value": 0,
+					"output": "0°"
+				},
+				{
+					"range": "cameraYRotation",
+					"label": "Y rotation offset",
+					"title": "Turn the camera left or right.",
+					"min": -180,
+					"max": 180,
+					"step": 1,
+					"value": 0,
+					"output": "0°"
+				},
+				{
+					"range": "cameraZRotation",
+					"label": "Z rotation offset",
+					"title": "Tilt the camera to the left or right.",
+					"min": -90,
+					"max": 90,
 					"step": 1,
 					"value": 0,
 					"output": "0°"

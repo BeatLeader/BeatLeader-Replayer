@@ -268,6 +268,8 @@ pub fn defaults(device: Device) -> Object {
         "fov": 60.0,
         "forceForwardLookDirection": false,
         "cameraXRotation": 0.0,
+        "cameraYRotation": 0.0,
+        "cameraZRotation": 0.0,
         "cameraPositionSmoothing": 10.0,
         "cameraRotationSmoothing": 4.0,
         "cameraUprightTilt": 0.0,

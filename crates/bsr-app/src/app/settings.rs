@@ -137,6 +137,8 @@ impl App {
             Call::SetFpv {
                 z_offset,
                 x_rotation,
+                y_rotation,
+                z_rotation,
                 position_smoothing,
                 rotation_smoothing,
                 force_upright,
@@ -145,6 +147,8 @@ impl App {
             } => p.set_fpv(
                 f(z_offset),
                 f(x_rotation),
+                f(y_rotation),
+                f(z_rotation),
                 f(position_smoothing),
                 f(rotation_smoothing),
                 force_upright,

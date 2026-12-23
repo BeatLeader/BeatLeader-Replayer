@@ -24,6 +24,8 @@ impl Player {
         &mut self,
         z_offset: f32,
         x_rotation: f32,
+        y_rotation: f32,
+        z_rotation: f32,
         position_smoothing: f32,
         rotation_smoothing: f32,
         force_upright: bool,
@@ -33,6 +35,8 @@ impl Player {
         self.core.set_fpv(
             z_offset,
             x_rotation,
+            y_rotation,
+            z_rotation,
             position_smoothing,
             rotation_smoothing,
             force_upright,

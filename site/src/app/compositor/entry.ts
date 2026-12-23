@@ -223,6 +223,8 @@ export class Entry {
     player.set_fpv(
       settings.num("cameraZPosition"),
       settings.num("cameraXRotation"),
+      settings.num("cameraYRotation") || 0,
+      settings.num("cameraZRotation") || 0,
       settings.num("cameraPositionSmoothing"),
       settings.num("cameraRotationSmoothing"),
       !!settings.get("forceForwardLookDirection"),
