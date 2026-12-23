@@ -284,12 +284,11 @@ impl Player {
         if w < 2 || h < 2 {
             return true;
         }
-        let [rw, rh] = bsr_engine::side_views::preview_render_size(w, h);
         let key = PreviewCache {
             time_bits: preview.time.to_bits(),
             beat_length_bits: preview.beat_length.unwrap_or(0.0).to_bits(),
-            rw,
-            rh,
+            rw: w,
+            rh: h,
             level_ptr: std::ptr::from_ref(session.game.level()) as usize,
         };
         if self.preview_cache == Some(key) && self.renderer.side_views.has_preview() {
@@ -508,12 +507,11 @@ impl Player {
         let w = x1.saturating_sub(x0);
         let h = y1.saturating_sub(y0);
         if w >= 2 && h >= 2 {
-            let [rw, rh] = bsr_engine::side_views::preview_render_size(w, h);
             self.preview_cache = Some(PreviewCache {
                 time_bits: preview.time.to_bits(),
                 beat_length_bits: preview.beat_length.unwrap_or(0.0).to_bits(),
-                rw,
-                rh,
+                rw: w,
+                rh: h,
                 level_ptr: std::ptr::from_ref(session.game.level()) as usize,
             });
         }
