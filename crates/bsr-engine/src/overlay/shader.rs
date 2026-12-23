@@ -206,7 +206,7 @@ fn slim_fade(x: f32, y: f32) -> f32 {
 // trail.js TRAILS fragment shaders (additive: the result is added to the frame)
 @fragment fn fs_trail(i: TrailOut) -> @location(0) vec4<f32> {
     let kind = i32(tu.params.x + 0.5);
-    let blade = tu.blade[i.hand];
+    let blade = select(tu.blade[0], tu.blade[1], i.hand == 1u);
     let tip = vec4(1.0);
     var col = vec4(0.0);
     if (i.tip == 1u) {
