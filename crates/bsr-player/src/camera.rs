@@ -88,6 +88,16 @@ impl Player {
         self.camera_mode = mode;
     }
 
+    pub fn set_follow_360(&mut self, on: bool) {
+        self.follow_360 = on;
+    }
+
+    pub fn is_rotation_mode(&self) -> bool {
+        self.session
+            .as_ref()
+            .is_some_and(|s| s.game.level().rotation_mode)
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn set_fpv(
         &mut self,

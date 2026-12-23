@@ -528,8 +528,15 @@ html.overlay .overlayOnly {
   justify-self: end;
 }
 /* .held: a map's settings request holds the value */
-.barButton.effectsToggle[hidden] {
+.barButton.effectsToggle[hidden],
+#follow360Button[hidden] {
   display: none;
+}
+.follow360Label {
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1;
 }
 .effectsToggle .effectsIcon {
   display: inline-flex;

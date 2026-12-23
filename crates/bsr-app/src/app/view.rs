@@ -111,8 +111,12 @@ impl App {
         let custom_models = self.custom_models_view().to_vec();
         let env_bg = self.env_shots.view();
         let environment = self.environment_label();
+        let rotation_mode = self.player.is_rotation_mode();
+        let follow_360 = self.follow_360 && rotation_mode;
         let common = View {
             pov,
+            rotation_mode,
+            follow_360,
             fullscreen,
             speed: self.speed.rules.base,
             speed_presets: self.speed.rules.presets(),

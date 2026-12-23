@@ -71,6 +71,8 @@ export class ChromeView {
   timeCentered = $state(false);
   fullscreen = $state(false);
   mapView = $state(false);
+  rotationMode = $state(false);
+  follow360 = $state(false);
   backToPreviewShown = $state(false);
   overlayMode = $state<OverlayMode>("expanded");
   // the map view's parts, registered by their own modules
@@ -144,6 +146,7 @@ export class ChromeView {
   openHiddenSettings(): void {}
   toggleSettings(open?: boolean): void {}
   toggleFullscreen(): void {}
+  toggleFollow360(): void {}
   togglePopover(id: PopoverId): void {}
   toggleChip(id: ChipId): void {}
   emitPanels(): void {}

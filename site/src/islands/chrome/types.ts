@@ -14,6 +14,7 @@ export interface ChromePlayer {
     beat_length: number,
   ): void;
   clear_timeline_preview?(): void;
+  set_follow_360?(on: boolean): void;
 }
 
 export interface UiActions {

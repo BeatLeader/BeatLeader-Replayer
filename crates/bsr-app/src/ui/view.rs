@@ -47,6 +47,8 @@ pub struct View {
     pub status: String,
     pub error: Option<String>,
     pub pov: bool,
+    pub rotation_mode: bool,
+    pub follow_360: bool,
     pub fullscreen: bool,
     pub local: bool,
     pub serial: u32,

@@ -36,6 +36,7 @@ test("the server renders the chrome where the page had it, the chips in the corn
       "volumeControl",
       "effectsToggle",
       "settingsButton",
+      "follow360Button",
       "povswitch barButton",
       "controlsFullscreen barButton",
       "overlayCollapse",

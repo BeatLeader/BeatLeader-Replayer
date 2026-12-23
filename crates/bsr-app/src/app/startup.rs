@@ -217,6 +217,7 @@ impl App {
             store: Store::open(None, true),
             precision: [[1, 4], [1, 3]],
             precision_slot: 0,
+            follow_360: true,
             wheel_steps: bsr_shell_play::mapview::WheelSteps::default(),
             leaderboard_page: 1,
             leaderboards: Default::default(),

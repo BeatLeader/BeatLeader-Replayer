@@ -310,6 +310,36 @@ impl Ui {
         {
             actions.push(Action::Pov(!view.pov));
         }
+        if view.rotation_mode {
+            let size = row.button;
+            let r = Rect::from_min_size(pos2(*rx - size, row.cy - size / 2.0), vec2(size, size));
+            *rx -= size + 4.0;
+            let active = view.follow_360 && !view.pov;
+            let resp = ui
+                .interact(r, Id::unique("follow360"), Sense::CLICK)
+                .on_hover_text("360° follow camera");
+            let fill = if active {
+                style::ACCENT_SOFT
+            } else if resp.hovered() {
+                rgba(255, 255, 255, 0.1)
+            } else {
+                Color32::TRANSPARENT
+            };
+            if fill != Color32::TRANSPARENT {
+                ui.painter().rect_filled(r, 10.0, fill);
+            }
+            ui.painter().text(
+                r.center(),
+                Align2::CENTER_CENTER,
+                "360",
+                font(12.0, Weight::Bold),
+                if active { style::ACCENT } else { style::TEXT },
+            );
+            widgets::probe(ui, || "button:follow360".to_owned(), r, Some(active));
+            if resp.clicked() {
+                actions.push(Action::ToggleFollow360);
+            }
+        }
         let settings_open = self.settings_open;
         let (gear, gear_clicked) = self.right_button(
             ui,

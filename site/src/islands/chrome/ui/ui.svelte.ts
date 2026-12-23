@@ -317,6 +317,28 @@ export class Ui extends ChromeView {
     this.progress = engine.format_seconds(0, false);
     this.total = "-:--";
     this.beat = "";
+    this.setRotationMode(false);
+  }
+
+  setRotationMode(on: boolean): void {
+    this.rotationMode = on;
+    this.follow360 = on;
+    this.player.set_follow_360?.(on);
+  }
+
+  override toggleFollow360(): void {
+    if (!this.rotationMode) return;
+    if (this.camera?.view.active) {
+      this.camera.mode(false);
+      this.follow360 = true;
+    } else {
+      this.follow360 = !this.follow360;
+    }
+    this.player.set_follow_360?.(this.follow360);
+    this.notify(
+      this.follow360 ? "360° Follow Camera" : "Free Camera",
+      this.follow360 ? "rotate-right" : "video",
+    );
   }
 
   // Without ?speed: the replay's own speed (info.speed, else its SS / FS / SF modifier's, marked among the presets).

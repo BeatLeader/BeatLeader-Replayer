@@ -133,7 +133,14 @@ async function main() {
     }
   }
   if (!navigator.gpu) {
-    fail("This player needs WebGPU, which this browser does not provide.");
+    const ua = navigator.userAgent;
+    fail(
+      /Firefox/i.test(ua)
+        ? "This player needs WebGPU, which is disabled in Firefox. Enable dom.webgpu.enabled in about:config and restart the browser."
+        : /Chrome|Chromium/i.test(ua)
+          ? "This player needs WebGPU, which is not available in this browser. Check chrome://gpu to see which required WebGPU features are missing and change flags accordingly."
+          : "This player needs WebGPU, which this browser does not provide.",
+    );
     return;
   }
   const hud = document.getElementById("hud")!;
@@ -164,7 +171,17 @@ async function main() {
     (window as unknown as { __bsrReady: boolean }).__bsrReady = true;
     hideStartGuard();
   } catch (error) {
-    fail(String(error));
+    const msg = String(error);
+    const ua = navigator.userAgent;
+    fail(
+      /webgpu|adapter/i.test(msg)
+        ? /Firefox/i.test(ua)
+          ? `${msg} (On Firefox, make sure dom.webgpu.enabled is enabled in about:config.)`
+          : /Chrome|Chromium/i.test(ua)
+            ? `${msg} (Check chrome://gpu to see which required WebGPU features are missing and change flags accordingly.)`
+            : msg
+        : msg,
+    );
     return;
   }
   bsr.player = player;

@@ -9,6 +9,16 @@ impl Player {
         self.core.set_camera_mode(mode)
     }
 
+    /// Lock the free camera behind the rotating lane on 360°/90° maps.
+    pub fn set_follow_360(&mut self, on: bool) {
+        self.core.set_follow_360(on)
+    }
+
+    /// True when the loaded map uses 360°/90° spawn rotation.
+    pub fn is_rotation_mode(&self) -> bool {
+        self.core.is_rotation_mode()
+    }
+
     #[allow(clippy::too_many_arguments)]
     pub fn set_fpv(
         &mut self,

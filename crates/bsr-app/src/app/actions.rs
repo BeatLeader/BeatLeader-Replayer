@@ -31,6 +31,30 @@ impl App {
                 let calls = self.cameras.set_pov(&mut self.settings, on, false);
                 self.dispatch(calls);
             }
+            A::ToggleFollow360 => {
+                if self.player.is_rotation_mode() {
+                    if self.cameras.active() {
+                        let calls = self.cameras.set_pov(&mut self.settings, false, false);
+                        self.dispatch(calls);
+                        self.follow_360 = true;
+                    } else {
+                        self.follow_360 = !self.follow_360;
+                    }
+                    self.player.set_follow_360(self.follow_360);
+                    self.notify(
+                        if self.follow_360 {
+                            "360° Follow Camera"
+                        } else {
+                            "Free Camera"
+                        },
+                        Some(if self.follow_360 {
+                            Icon::RotateRight
+                        } else {
+                            Icon::Video
+                        }),
+                    );
+                }
+            }
             A::CameraPreset(which) => {
                 let calls = self.cameras.preset(&mut self.settings, which);
                 self.dispatch(calls);

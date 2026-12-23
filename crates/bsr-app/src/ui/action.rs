@@ -74,6 +74,7 @@ pub enum Action {
         difficulty: String,
     },
     Pov(bool),
+    ToggleFollow360,
     CameraPreset(CameraPreset),
     CameraSave,
     CameraRestore,

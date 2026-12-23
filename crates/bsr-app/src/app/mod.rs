@@ -243,6 +243,7 @@ pub struct App {
     pub store: crate::store::Store,
     pub precision: [[u32; 2]; 2],
     pub precision_slot: usize,
+    pub follow_360: bool,
     wheel_steps: bsr_shell_play::mapview::WheelSteps,
     leaderboard_page: u32,
     leaderboards: Leaderboards,

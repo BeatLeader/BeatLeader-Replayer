@@ -248,6 +248,19 @@
         <Icon name="gear" />
       </button>
       <button
+        id="follow360Button"
+        class={[
+          "barButton",
+          ui.follow360 && !ui.camera?.view.active && "active",
+        ]}
+        type="button"
+        hidden={!ui.rotationMode}
+        title="360° follow camera"
+        onclick={stopped(() => ui.toggleFollow360())}
+      >
+        <span class="follow360Label">360</span>
+      </button>
+      <button
         class={["povswitch barButton", ui.camera?.view.active && "active"]}
         title="First person view (shift+f)"
         onclick={(event) => {

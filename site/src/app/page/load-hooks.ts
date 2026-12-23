@@ -331,6 +331,7 @@ export function loaderHooks({
       if (load.reloadAt)
         bsr.reloadMs = Math.round(performance.now() - load.reloadAt);
       page.gameView.sessionStarted();
+      page.ui.setRotationMode(page.player.is_rotation_mode());
       switches.session();
       mapSettings.load();
       page.hitSounds.refreshTimes(true);

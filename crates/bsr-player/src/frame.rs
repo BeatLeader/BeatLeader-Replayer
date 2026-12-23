@@ -239,6 +239,18 @@ impl Player {
         split[5] = clock.lap();
         if self.camera_mode != CameraMode::Free {
             self.place_head_camera(session);
+        } else if self.follow_360
+            && self.editor.camera.is_none()
+            && session.game.level().rotation_mode
+        {
+            let rot = if session.lights.is_some() {
+                glam::Quat::from_rotation_y(session.spawn_rotation.to_radians())
+            } else {
+                bsr_game::editor::grid(session.game.level(), time as f32).rotation
+            };
+            self.renderer.camera.position = rot * glam::Vec3::new(0.0, 1.75, -2.0);
+            self.renderer.camera.rotation = rot;
+            self.renderer.camera.fov_y = 80.0;
         }
     }
 
