@@ -589,6 +589,13 @@
 					"title": "Default bloom glow; off disables bloom."
 				},
 				{
+					"select": "mirrorQuality",
+					"label": "Mirror",
+					"title": "Floor reflection quality, as in the game.",
+					"options": [["off", "Off"], ["medium", "Medium"], ["high", "High"]]
+				},
+				{"switch": "smokeGraphics", "label": "Smoke", "title": "The environments' smoke, as in the game."},
+				{
 					"select": "antiAliasing",
 					"label": "Anti-aliasing",
 					"title": "Smooths jagged edges (MSAA): Off or 4x.",
@@ -602,7 +609,7 @@
 				},
 				{
 					"hint": [
-						"The environment's settings (mirror, smoke, parts...) are in ",
+						"The environment's light show and parts are in ",
 						{"goto": "environment", "text": "Environment"},
 						"."
 					],
@@ -639,14 +646,6 @@
 					"label": "Scene",
 					"options": [["full", "Gameplay and lightshow"], ["full-lightshow", "Lightshow only"]]
 				},
-				{"header": "Quality"},
-				{
-					"select": "mirrorQuality",
-					"label": "Mirror",
-					"title": "Floor reflection quality, as in the game.",
-					"options": [["off", "Off"], ["medium", "Medium"], ["high", "High"]]
-				},
-				{"switch": "smokeGraphics", "label": "Smoke", "title": "The environments' smoke, as in the game."},
 				{"special": "environmentParts", "label": "Parts"},
 				{
 					"group": {"class": "modEnvLinks"},
