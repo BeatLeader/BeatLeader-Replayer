@@ -502,11 +502,8 @@ impl App {
         );
     }
 
-    /// Where a kind's picked file is kept (None: nothing is kept, as with --no-save).
+    /// Where a kind's picked file is kept.
     fn custom_file(&self, kind: ModelKind) -> Option<PathBuf> {
-        if self.opts.no_save {
-            return None;
-        }
         let dir = self.settings_path.as_ref()?.parent()?;
         Some(dir.join(format!("custom-{}.bin", kind.id())))
     }
@@ -524,6 +521,7 @@ impl App {
     fn custom_store(&mut self, kind: ModelKind, name: &str, bytes: &[u8]) -> Result<(), String> {
         let path = self
             .custom_file(kind)
+            .filter(|_| !self.opts.no_save)
             .ok_or("this run keeps no files (--no-save or no settings folder)")?;
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;

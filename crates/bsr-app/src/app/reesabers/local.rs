@@ -49,11 +49,8 @@ impl App {
         }
     }
 
-    /// Where a file preset's bytes are kept (None: nothing is kept, as with --no-save).
+    /// Where a file preset's bytes are kept.
     pub(super) fn reesabers_local_path(&self, id: f64) -> Option<PathBuf> {
-        if self.opts.no_save {
-            return None;
-        }
         let dir = self.settings_path.as_ref()?.parent()?;
         Some(
             dir.join("reesabers-local")
@@ -178,6 +175,7 @@ impl App {
     fn reesabers_keep_local_bytes(&self, id: f64, bytes: &[u8]) -> Result<(), String> {
         let path = self
             .reesabers_local_path(id)
+            .filter(|_| !self.opts.no_save)
             .ok_or("this run keeps no files (--no-save or no settings folder)")?;
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir).map_err(|e| e.to_string())?;
@@ -201,7 +199,10 @@ impl App {
             return;
         }
         for id in &unused {
-            if let Some(path) = self.reesabers_local_path(*id).filter(|p| p.is_file()) {
+            let kept = self
+                .reesabers_local_path(*id)
+                .filter(|p| !self.opts.no_save && p.is_file());
+            if let Some(path) = kept {
                 if let Err(e) = std::fs::remove_file(&path) {
                     eprintln!("reesabers local {}: {e}", path.display());
                 }
