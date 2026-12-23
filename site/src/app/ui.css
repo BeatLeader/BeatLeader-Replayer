@@ -3163,6 +3163,9 @@ input[type="color"]::-webkit-color-swatch {
 .showControls #details > .chip {
   pointer-events: auto;
 }
+#corner.clipping {
+  visibility: hidden;
+}
 body.startShown #corner,
 html.startEarly #corner,
 html.stream #corner {

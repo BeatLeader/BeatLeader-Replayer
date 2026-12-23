@@ -52,7 +52,7 @@
 >
   {skip === "outro" ? "Skip outro (i)" : "Skip intro (i)"}
 </button>
-<div id="corner" bind:this={ui.els.corner}>
+<div id="corner" class:clipping={ui.clip?.open} bind:this={ui.els.corner}>
   <a
     id="homeButton"
     class="glassButton homeButton"
