@@ -1,7 +1,7 @@
 # Builds the native app (crates/bsr-app) for Windows, macOS and Linux and uploads each platform's files as an artifact.
 # A tag v<Cargo.toml's version>[-<label>] (v0.1.0, v0.1.0-test-7) also publishes them as a GitHub Release; the label,
 # dashes as spaces, is the version label the app shows ("0.1.0 test 7"; "0.1.0 release" for a bare v0.1.0).
-# The builds are unsigned (the Mac app is signed ad-hoc: Gatekeeper asks for Open Anyway) and carry no ReeSabers module.
+# The builds are unsigned (the Mac app is signed ad-hoc: Gatekeeper asks for Open Anyway).
 name: Apps
 
 on:
@@ -30,7 +30,15 @@ jobs:
       version: ${{ steps.version.outputs.version }}
       name: ${{ steps.version.outputs.name }}
       prerelease: ${{ steps.version.outputs.prerelease }}
+    env:
+      REESABERS: ${{ secrets.REESABERS_DEPLOY_KEY != '' }}
     steps:
+      - name: A release needs the ReeSabers module
+        if: github.ref_type == 'tag' && env.REESABERS != 'true'
+        run: |
+          echo "::error::the secret REESABERS_DEPLOY_KEY is not set: a release carries the ReeSabers module"
+          exit 1
+
       - uses: actions/checkout@v6
 
       - id: version
@@ -71,8 +79,22 @@ jobs:
       BSR_APP_RELEASE: ${{ needs.version.outputs.label }}
       VERSION: ${{ needs.version.outputs.version }}
       NAME: ${{ needs.version.outputs.name }}
+      REESABERS: ${{ secrets.REESABERS_DEPLOY_KEY != '' }}
     steps:
       - uses: actions/checkout@v6
+
+      - name: ReeSabers module source
+        if: env.REESABERS == 'true'
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ vars.REESABERS_REPOSITORY || 'BeatLeader/ReeSabers-Rust' }}
+          ssh-key: ${{ secrets.REESABERS_DEPLOY_KEY }}
+          persist-credentials: false
+          path: ReeSabers-Rust
+
+      - name: ReeSabers module beside this repository
+        if: env.REESABERS == 'true'
+        run: mv ReeSabers-Rust ../ReeSabers-Rust
 
       - name: Rust toolchain
         run: rustup toolchain install
@@ -86,12 +108,25 @@ jobs:
         run: cargo build --release --locked --target x86_64-pc-windows-msvc -p bsr-app
 
       # the artifact holds the exe and its notices; the release job zips the exe
+      - name: Build the ReeSabers module
+        if: env.REESABERS == 'true'
+        working-directory: ../ReeSabers-Rust
+        run: |
+          git log -1 --format='ReeSabers-Rust %H %cI'
+          rustup toolchain install
+          python tools/build.py --native-only
+
       - name: Package
         run: |
           mkdir -p dist
           cp target/x86_64-pc-windows-msvc/release/bsr-app.exe "dist/Beat Saber Replayer.exe"
+          module=()
+          if [ "$REESABERS" = true ]; then
+            cp ../ReeSabers-Rust/dist/reesabers.dll dist/
+            module=(--module ../ReeSabers-Rust --module-where "reesabers.dll, beside the program")
+          fi
           python tools/notices.py "dist/Beat-Saber-Replayer-$NAME-THIRD-PARTY-NOTICES-windows.txt" \
-            crates/bsr-app/notices/windows.txt "$VERSION" x86_64-pc-windows-msvc
+            crates/bsr-app/notices/windows.txt "$VERSION" x86_64-pc-windows-msvc "${module[@]}"
 
       - uses: actions/upload-artifact@v7
         with:
@@ -107,8 +142,22 @@ jobs:
       VERSION: ${{ needs.version.outputs.version }}
       NAME: ${{ needs.version.outputs.name }}
       MACOSX_DEPLOYMENT_TARGET: "11.0"
+      REESABERS: ${{ secrets.REESABERS_DEPLOY_KEY != '' }}
     steps:
       - uses: actions/checkout@v6
+
+      - name: ReeSabers module source
+        if: env.REESABERS == 'true'
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ vars.REESABERS_REPOSITORY || 'BeatLeader/ReeSabers-Rust' }}
+          ssh-key: ${{ secrets.REESABERS_DEPLOY_KEY }}
+          persist-credentials: false
+          path: ReeSabers-Rust
+
+      - name: ReeSabers module beside this repository
+        if: env.REESABERS == 'true'
+        run: mv ReeSabers-Rust ../ReeSabers-Rust
 
       - name: Rust toolchain
         run: |
@@ -125,15 +174,31 @@ jobs:
           lipo -create -output target/bsr-app-universal \
             target/aarch64-apple-darwin/release/bsr-app target/x86_64-apple-darwin/release/bsr-app
 
+      # both slices, joined by lipo: dist/libreesabers.dylib
+      - name: Build the ReeSabers module
+        if: env.REESABERS == 'true'
+        working-directory: ../ReeSabers-Rust
+        run: |
+          git log -1 --format='ReeSabers-Rust %H %cI'
+          rustup toolchain install
+          rustup target add aarch64-apple-darwin x86_64-apple-darwin
+          python3 tools/build.py --native-only
+
       - name: Package
         run: |
-          sh crates/bsr-app/apple/macos/build-app.sh target/bsr-app-universal bundle
+          lib=""
+          module=()
+          if [ "$REESABERS" = true ]; then
+            lib=../ReeSabers-Rust/dist/libreesabers.dylib
+            module=(--module ../ReeSabers-Rust --module-where "libreesabers.dylib, in the app's Contents/Frameworks")
+          fi
+          sh crates/bsr-app/apple/macos/build-app.sh target/bsr-app-universal bundle "$lib"
           top="Beat Saber Replayer $VERSION"
           mkdir -p "stage/$top" dist
           ditto "bundle/Beat Saber Replayer.app" "stage/$top/Beat Saber Replayer.app"
           ditto -c -k --keepParent "stage/$top" "dist/Beat-Saber-Replayer-$NAME-macos-universal.zip"
           python3 tools/notices.py "dist/Beat-Saber-Replayer-$NAME-THIRD-PARTY-NOTICES-macos.txt" \
-            crates/bsr-app/notices/macos.txt "$VERSION" aarch64-apple-darwin x86_64-apple-darwin
+            crates/bsr-app/notices/macos.txt "$VERSION" aarch64-apple-darwin x86_64-apple-darwin "${module[@]}"
 
       # each file goes up as is, named after the file: a GitHub zip would drop the bundle's executable bits
       - uses: actions/upload-artifact@v7
@@ -156,8 +221,22 @@ jobs:
       BSR_APP_RELEASE: ${{ needs.version.outputs.label }}
       VERSION: ${{ needs.version.outputs.version }}
       NAME: ${{ needs.version.outputs.name }}
+      REESABERS: ${{ secrets.REESABERS_DEPLOY_KEY != '' }}
     steps:
       - uses: actions/checkout@v6
+
+      - name: ReeSabers module source
+        if: env.REESABERS == 'true'
+        uses: actions/checkout@v6
+        with:
+          repository: ${{ vars.REESABERS_REPOSITORY || 'BeatLeader/ReeSabers-Rust' }}
+          ssh-key: ${{ secrets.REESABERS_DEPLOY_KEY }}
+          persist-credentials: false
+          path: ReeSabers-Rust
+
+      - name: ReeSabers module beside this repository
+        if: env.REESABERS == 'true'
+        run: mv ReeSabers-Rust ../ReeSabers-Rust
 
       - name: System packages
         run: sudo apt-get update && sudo apt-get install -y libasound2-dev pkg-config
@@ -169,6 +248,14 @@ jobs:
 
       - name: Build
         run: cargo build --release --locked -p bsr-app
+
+      - name: Build the ReeSabers module
+        if: env.REESABERS == 'true'
+        working-directory: ../ReeSabers-Rust
+        run: |
+          git log -1 --format='ReeSabers-Rust %H %cI'
+          rustup toolchain install
+          python3 tools/build.py --native-only
 
       # the versions the notices' runtime section names
       - name: AppImage tools
@@ -188,10 +275,16 @@ jobs:
         run: |
           appimage="Beat-Saber-Replayer-$NAME-linux-x86_64.AppImage"
           notices="Beat-Saber-Replayer-$NAME-THIRD-PARTY-NOTICES-linux.txt"
+          lib=""
+          module=()
+          if [ "$REESABERS" = true ]; then
+            lib=../ReeSabers-Rust/dist/libreesabers.so
+            module=(--module ../ReeSabers-Rust --module-where "libreesabers.so, beside the program inside the AppImage")
+          fi
           python3 tools/notices.py "$notices" crates/bsr-app/notices/linux.txt "$VERSION" x86_64-unknown-linux-gnu \
-            --appendix crates/bsr-app/notices/appimage-runtime.txt --appimage "$appimage"
+            --appendix crates/bsr-app/notices/appimage-runtime.txt --appimage "$appimage" "${module[@]}"
           sh crates/bsr-app/linux/build-appimage.sh target/release/bsr-app appimage \
-            appimage-tools/appimagetool appimage-tools/runtime "$notices" "$NAME"
+            appimage-tools/appimagetool appimage-tools/runtime "$notices" "$NAME" "$lib"
           cp "$notices" appimage/
           mkdir -p dist
           tar -czf "dist/Beat-Saber-Replayer-$NAME-linux-x86_64.tar.gz" -C appimage "$appimage" "$notices"
@@ -235,8 +328,8 @@ jobs:
           path: in/linux
           skip-decompress: true
 
-      # app-only downloads with the notices beside them: the Windows zip holds one folder with the exe, the AppImage
-      # comes out of its tarball
+      # app-only downloads with the notices beside them: the Windows zip holds one folder with the exe and the
+      # ReeSabers module, the AppImage comes out of its tarball
       - name: Release files
         env:
           VERSION: ${{ needs.version.outputs.version }}
@@ -244,7 +337,7 @@ jobs:
         run: |
           top="Beat Saber Replayer $VERSION"
           mkdir -p "stage/$top" dist
-          mv "in/windows/Beat Saber Replayer.exe" "stage/$top/"
+          mv "in/windows/Beat Saber Replayer.exe" in/windows/reesabers.dll "stage/$top/"
           (cd stage && zip -9 -r -X "../dist/Beat-Saber-Replayer-$NAME-windows-x64.zip" "$top")
           mv "in/windows/Beat-Saber-Replayer-$NAME-THIRD-PARTY-NOTICES-windows.txt" dist/
           mv in/macos/* "dist/Beat-Saber-Replayer-$NAME-macos-universal.zip"

@@ -10,12 +10,14 @@ HERE="$(cd "$(dirname "$0")" && pwd)"
 REPO="$(cd "$HERE/../../../.." && pwd)"
 BIN="$1"
 OUT="$2"
+MODULE="${3:-}"
 if [ -e "$OUT" ]; then
   echo "build-app: $OUT exists: give a new folder" >&2
   exit 2
 fi
 APP="$OUT/Beat Saber Replayer.app"
 EXE="$APP/Contents/MacOS/Beat Saber Replayer"
+LIB="$APP/Contents/Frameworks/libreesabers.dylib"
 ICONS="$OUT/AppIcon.iconset"
 SRC="$REPO/web/assets/img/favicon-196x196.png"
 mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources" "$ICONS"
@@ -28,8 +30,17 @@ for SPEC in 16:icon_16x16 32:icon_16x16@2x 32:icon_32x32 64:icon_32x32@2x 128:ic
   sips -z "$SIZE" "$SIZE" "$SRC" --out "$ICONS/${SPEC#*:}.png" | tail -n 1
 done
 iconutil -c icns "$ICONS" -o "$APP/Contents/Resources/AppIcon.icns"
-codesign --force --options runtime --timestamp=none --sign - "$EXE"
-codesign --force --options runtime --timestamp=none --sign - "$APP"
+if [ -n "$MODULE" ]; then
+  mkdir -p "$APP/Contents/Frameworks"
+  cp "$MODULE" "$LIB"
+  chmod 755 "$LIB"
+  codesign --force --timestamp=none --sign - "$LIB"
+fi
+codesign --force --timestamp=none --sign - "$EXE"
+codesign --force --timestamp=none --sign - "$APP"
 codesign --verify --strict --deep -v "$APP"
 lipo -info "$EXE"
+if [ -n "$MODULE" ]; then
+  lipo -info "$LIB"
+fi
 echo "OK: $APP"
