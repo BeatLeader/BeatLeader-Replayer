@@ -66,6 +66,7 @@ pub(super) struct Layout {
     pub(super) timeline: BpmTimeline,
     pub(super) modifiers: Modifiers,
     pub(super) rotation_mode: bool,
+    pub(super) one_saber: bool,
     pub(super) mods: Mods,
     pub(super) heck: Option<Arc<Heck>>,
     pub(super) notes: Vec<BuildNote>,
@@ -164,6 +165,7 @@ impl Layout {
         let beatmap = &map.beatmap;
         let ch = map.characteristic.to_ascii_lowercase();
         let rotation_mode = ch.contains("360degree") || ch.contains("90degree");
+        let one_saber = ch.contains("onesaber");
         let mods = Mods::of(map, chroma);
         let me = mods.me;
         let v2 = beatmap.version == MapVersion::V2;
@@ -463,6 +465,7 @@ impl Layout {
             timeline,
             modifiers,
             rotation_mode,
+            one_saber,
             mods,
             heck: heck.map(Arc::new),
             notes,

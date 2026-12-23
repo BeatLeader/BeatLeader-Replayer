@@ -50,6 +50,7 @@ impl ObjectRenderer {
     ) {
         let colors = self.colors;
         let hidden_kinds = self.hidden_objects;
+        let hidden_hand = level.hidden_saber_hand();
         let note_scale = self.viewer.note_scale;
         let scale = (note_scale != 1.0).then(|| Mat4::from_scale(Vec3::splat(note_scale)));
         let hd = self.post_process_enabled;
@@ -114,7 +115,7 @@ impl ObjectRenderer {
                 hands: std::array::from_fn(|k| bsr_ext::Hand {
                     pose: world(&hands[k].0),
                     color: hands[k].1,
-                    visible,
+                    visible: visible && hidden_hand != Some(k),
                     closest_note_time: closest[k],
                 }),
                 head: world(&frame.head),
@@ -128,6 +129,7 @@ impl ObjectRenderer {
         for (hand, (pose, color)) in hands.into_iter().enumerate() {
             let custom_sabers = self.custom[CustomKind::Saber as usize].as_ref();
             if hidden_kinds & hidden::SABERS != 0
+                || hidden_hand == Some(hand)
                 || (custom_sabers.is_none_or(|s| !s.owns_saber(hand, frame.song_time))
                     && self.ext_hide.sabers[hand])
             {
@@ -228,6 +230,7 @@ impl ObjectRenderer {
             for (hand, (pose, color)) in hands.into_iter().enumerate() {
                 let custom_sabers = self.custom[CustomKind::Saber as usize].as_ref();
                 if hidden_kinds & hidden::SABERS != 0
+                    || hidden_hand == Some(hand)
                     || (custom_sabers.is_none_or(|s| !s.owns_saber(hand, frame.song_time))
                         && self.ext_hide.sabers[hand])
                     || self
@@ -281,9 +284,15 @@ impl ObjectRenderer {
         }
     }
 
-    pub(super) fn stage_trails(&mut self, queue: &wgpu::Queue, frame: &FrameState) -> usize {
+    pub(super) fn stage_trails(
+        &mut self,
+        queue: &wgpu::Queue,
+        level: &bsr_game::Level,
+        frame: &FrameState,
+    ) -> usize {
         let colors = self.colors;
         let hidden_kinds = self.hidden_objects;
+        let hidden_hand = level.hidden_saber_hand();
         let saber_color =
             |k: usize, scheme: [f32; 4]| frame.saber_colors[k].map_or(scheme, |c| c.to_array());
         let hands = [
@@ -315,6 +324,9 @@ impl ObjectRenderer {
             let game_kind = self.trail_kind();
             let mut game_trails: Vec<(Kind, usize)> = Vec::new();
             for (hand, (pose, color)) in hands.into_iter().enumerate() {
+                if hidden_hand == Some(hand) {
+                    continue;
+                }
                 let mut c = linear(color);
                 // exact at the default 1
                 c[3] *= self.viewer.trail_alpha;

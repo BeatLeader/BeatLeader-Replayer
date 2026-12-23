@@ -129,7 +129,7 @@ impl ObjectRenderer {
         self.stage_walls(level, frame, &mut stats);
         let arcs_changed = self.stage_arcs(frame, &mut stats);
         self.stage_sabers(level, frame, debris_rows);
-        let trail_bytes = self.stage_trails(queue, frame);
+        let trail_bytes = self.stage_trails(queue, level, frame);
 
         let hidden_kinds = self.hidden_objects;
         // stable: keeps the per-kind order above
