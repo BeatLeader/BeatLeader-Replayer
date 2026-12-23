@@ -421,14 +421,29 @@ impl Ui {
         if let Some(accuracy) = label.note_accuracy {
             head.push((format!("  {accuracy}%"), Color32::WHITE, false));
         }
-        let mut lines = Vec::new();
+        let mut counts: Vec<(String, usize)> = Vec::new();
         if let Some(d) = data {
             for m in d.markers.iter().filter(|m| shown(s, m)) {
                 if ((m.time / duration) as f32 * width - x).abs() < 4.0 {
-                    lines.push(m.text());
+                    let text = m.text();
+                    if let Some((_, count)) = counts.iter_mut().find(|(t, _)| *t == text) {
+                        *count += 1;
+                    } else {
+                        counts.push((text, 1));
+                    }
                 }
             }
         }
+        let lines = counts
+            .into_iter()
+            .map(|(text, count)| {
+                if count > 1 {
+                    format!("{count}x {text}")
+                } else {
+                    text
+                }
+            })
+            .collect();
         (head, lines)
     }
 }

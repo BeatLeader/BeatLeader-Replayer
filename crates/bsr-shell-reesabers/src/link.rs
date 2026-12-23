@@ -105,7 +105,7 @@ pub enum Source {
 }
 
 pub const SOURCES: [(Source, &str); 3] = [
-    (Source::Player, "Player's"),
+    (Source::Player, "Player"),
     (Source::Mine, "Mine"),
     (Source::None, "None"),
 ];

@@ -13651,7 +13651,7 @@
   {
    "profile": null,
    "supporter": true,
-   "line": "Your profile could not be read. It shows on your replays for everyone who watches with \"Player's\"."
+   "line": "Your profile could not be read. Your configured setup is used for everyone who watches your replays."
   },
   {
    "profile": null,
@@ -13663,7 +13663,7 @@
     "none": true
    },
    "supporter": true,
-   "line": "Your profile has no setup yet. It shows on your replays for everyone who watches with \"Player's\"."
+   "line": "Your profile has no setup yet. Your configured setup is used for everyone who watches your replays."
   },
   {
    "profile": {
@@ -13678,7 +13678,7 @@
     "shown": true
    },
    "supporter": true,
-   "line": "Your profile has a setup (5 groups). It shows on your replays for everyone who watches with \"Player's\"."
+   "line": "Your profile has a setup (5 groups). Your configured setup is used for everyone who watches your replays."
   },
   {
    "profile": {
@@ -13694,7 +13694,7 @@
     "shown": false
    },
    "supporter": true,
-   "line": "Your profile has a setup (5 groups), hidden from others by your role. It shows on your replays for everyone who watches with \"Player's\"."
+   "line": "Your profile has a setup (5 groups), hidden from others by your role. Your configured setup is used for everyone who watches your replays."
   },
   {
    "profile": {
@@ -13710,7 +13710,7 @@
     "shown": true
    },
    "supporter": true,
-   "line": "Your profile has a setup (2 groups). It shows on your replays for everyone who watches with \"Player's\"."
+   "line": "Your profile has a setup (2 groups). Your configured setup is used for everyone who watches your replays."
   },
   {
    "profile": {
@@ -13726,7 +13726,7 @@
     "shown": true
    },
    "supporter": true,
-   "line": "Your profile has a setup (1 groups). It shows on your replays for everyone who watches with \"Player's\"."
+   "line": "Your profile has a setup (1 groups). Your configured setup is used for everyone who watches your replays."
   },
   {
    "profile": {

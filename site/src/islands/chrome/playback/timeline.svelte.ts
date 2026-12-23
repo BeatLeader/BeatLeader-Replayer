@@ -13,6 +13,18 @@ import type { TimelinePreviewTarget } from "../../../lib/grid-preview/viewport.t
 // longer than ui.css's 160 ms sink-out transition
 const LEAVE_MS = 260;
 
+function groupMarkerLines(markers: PlacedMarker[]): string[] {
+  const counts = new Map<string, number>();
+  for (const marker of markers) {
+    counts.set(marker.text, (counts.get(marker.text) ?? 0) + 1);
+  }
+  const lines: string[] = [];
+  for (const [text, count] of counts) {
+    lines.push(count > 1 ? `${count}x ${text}` : text);
+  }
+  return lines;
+}
+
 interface TimelineActions {
   loaded(): boolean;
   duration(): number;
@@ -200,7 +212,7 @@ export class Timeline {
       beat: texts.beat ?? null,
       noteBeat: texts.note_beat ?? null,
       noteAccuracy: texts.note_accuracy ?? null,
-      markers: graph.markersNear(x, null, 4, 0).map((marker) => marker.text),
+      markers: groupMarkerLines(graph.markersNear(x, null, 4, 0)),
       extra,
     };
     texts.free();

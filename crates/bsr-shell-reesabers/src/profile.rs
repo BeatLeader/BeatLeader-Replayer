@@ -239,7 +239,7 @@ pub fn profile_line(profile: Option<&ProfileLoad>, supporter: bool) -> String {
         _ => "Your profile could not be read.".to_owned(),
     };
     if supporter {
-        format!("{state} It shows on your replays for everyone who watches with \"Player's\".")
+        format!("{state} Your configured setup is used for everyone who watches your replays.")
     } else {
         format!("{state} Saving one requires a BeatLeader Patreon role (Tipper or higher).")
     }
