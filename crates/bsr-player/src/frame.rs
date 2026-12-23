@@ -251,14 +251,29 @@ impl Player {
             let target_deg = if has_lane {
                 session.spawn_rotation
             } else {
-                session
-                    .game
-                    .level()
-                    .notes
-                    .iter()
-                    .take_while(|n| n.time <= time as f32 + 1e-4)
-                    .last()
-                    .map_or(0.0, |n| n.rotation as f32)
+                let t = time as f32 + 1e-4;
+                let level = session.game.level();
+                let mut best_t = f32::NEG_INFINITY;
+                let mut deg = 0.0f32;
+                for n in &level.notes {
+                    if n.time <= t && n.time >= best_t {
+                        best_t = n.time;
+                        deg = n.rotation as f32;
+                    }
+                }
+                for o in &level.obstacles {
+                    if o.time <= t && o.time >= best_t {
+                        best_t = o.time;
+                        deg = o.rotation as f32;
+                    }
+                }
+                for a in &level.arcs {
+                    if a.time <= t && a.time >= best_t {
+                        best_t = a.time;
+                        deg = a.rotation as f32;
+                    }
+                }
+                deg
             };
             let now = self.frame_now();
             let yaw_deg = match self.follow_360_state {

@@ -28,12 +28,14 @@ pub struct Grid {
 
 pub fn grid(level: &Level, time: f32) -> Grid {
     let beat = level.timeline.time_to_beat(time);
-    let degrees = level
-        .notes
-        .iter()
-        .take_while(|n| n.time <= time + 1e-4)
-        .last()
-        .map_or(0, |n| n.rotation);
+    let mut best_t = f32::NEG_INFINITY;
+    let mut degrees = 0;
+    for n in &level.notes {
+        if n.time <= time + 1e-4 && n.time >= best_t {
+            best_t = n.time;
+            degrees = n.rotation;
+        }
+    }
     let rotation = yaw_deg(degrees as f32);
     let joy = level.replay.jump_offset_y_at(time);
     let z = level.head_z(time) + CENTER_Z + NOTE_Z_OFFSET;
