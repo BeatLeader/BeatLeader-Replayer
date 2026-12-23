@@ -337,7 +337,7 @@ impl ReeUi {
                 sw: 0,
                 se: 0,
             },
-            (Icon::WandSparkles, 22.0),
+            (Icon::SaberPresets, 22.0),
             card.cover.as_ref(),
         );
         ui.painter().rect_stroke(

@@ -39,7 +39,7 @@
       onclick={() => s.leave()}
       title="Back to the map's preview, edits kept"
     >
-      <Icon name="circle-play" /> Preview
+      <Icon name="playback" /> Preview
     </button>
     <span class="title" title={s.title}>{s.title}</span>
     <select

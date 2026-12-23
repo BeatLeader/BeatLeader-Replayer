@@ -14,4 +14,4 @@
     class="modeIcon"
     style="--icon: url('{assetUrl(file)}')"
     aria-hidden="true"
-  ></span>{:else}<Icon name="cube" />{/if}
+  ></span>{:else}<Icon name="note" />{/if}

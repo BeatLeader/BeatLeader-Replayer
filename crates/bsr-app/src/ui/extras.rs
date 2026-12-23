@@ -34,7 +34,7 @@ const HELP: [(&str, Icon, &[(&[&str], &str)]); 6] = [
         (&["↓"], "Decrease volume (hold Shift for fine adjust)"),
         (&["M"], "Mute / Unmute"),
     ]),
-    ("Display Controls", Icon::Display, &[
+    ("Display Controls", Icon::Graphics, &[
         (&["F"], "Toggle fullscreen"),
         (&["H"], "Show / Hide controls"),
         (&["F2"], "Show this help guide"),

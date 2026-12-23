@@ -130,7 +130,7 @@ impl Ui {
                     .clicked();
                 self.icons.paint(
                     ui,
-                    Icon::CirclePlay,
+                    Icon::Playback,
                     Rect::from_min_size(
                         pos2(br.left() + 12.0, br.center().y - 6.5),
                         vec2(13.0, 13.0),

@@ -56,7 +56,6 @@ pub struct Level {
     pub movement: MovementModel,
     /// Rotation characteristics: PlayerTransforms never updates headPseudoLocalZOnlyPos
     pub rotation_mode: bool,
-    /// One Saber characteristic: only the active gameplay saber is shown.
     pub one_saber: bool,
     pub mirrored: bool,
     pub modifiers: Modifiers,
@@ -119,7 +118,6 @@ impl Level {
         self.provider_inputs.colors = colors;
     }
 
-    /// In One Saber mode, returns the unused saber hand to hide (`0` = left, `1` = right).
     pub fn hidden_saber_hand(&self) -> Option<usize> {
         self.one_saber
             .then(|| usize::from(self.mirrored || self.replay.left_handed))

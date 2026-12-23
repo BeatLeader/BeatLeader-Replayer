@@ -60,7 +60,7 @@
       />{:else}<span class="rsCover rsNoCover">
         <Icon
           name={!local
-            ? "wand-sparkles"
+            ? "saber-presets"
             : file && file.link
               ? "globe"
               : "folder-open"}

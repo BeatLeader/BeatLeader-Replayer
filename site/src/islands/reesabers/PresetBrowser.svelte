@@ -154,7 +154,7 @@
             alt=""
             loading="lazy"
           />{:else}<div class="rsCardCover rsNoCover">
-            <Icon name="wand-sparkles" />
+            <Icon name="saber-presets" />
           </div>{/if}
         <div class="rsCardBody">
           <div class="rsCardName" title={card.name}>{card.name}</div>

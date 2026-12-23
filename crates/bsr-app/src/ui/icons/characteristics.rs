@@ -25,7 +25,7 @@ impl Icons {
             .and_then(|file| MASKS.iter().find(|(name, ..)| *name == file));
         let Some(&(file, mask_px, alpha)) = mask else {
             let cube = Rect::from_center_size(center, vec2(cube_side, cube_side));
-            return self.paint(ui, Icon::Cube, cube, color);
+            return self.paint(ui, Icon::Note, cube, color);
         };
         let ppp = ui.ctx().pixels_per_point();
         let px = (side * ppp).round().max(1.0) as u32;

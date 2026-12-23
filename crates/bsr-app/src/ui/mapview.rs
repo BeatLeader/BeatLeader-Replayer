@@ -494,7 +494,7 @@ impl Ui {
                     }
                     let ic = Rect::from_min_size(pos2(r.left() + 8.0, r.center().y - 13.0), vec2(26.0, 26.0));
                     ui.painter().rect_filled(ic, 7.0, style::ACCENT);
-                    self.icons.paint(ui, Icon::Cube, ic.shrink(5.0), Color32::WHITE);
+                    self.icons.paint(ui, Icon::Note, ic.shrink(5.0), Color32::WHITE);
                     ui.painter().text(pos2(ic.right() + 10.0, r.center().y), Align2::LEFT_CENTER, "Map preview", font(13.0, Weight::Semibold), style::TEXT);
                     ui.painter().text(pos2(r.right() - 8.0, r.center().y), Align2::RIGHT_CENTER, "Every note cut on its beat", font(10.5, Weight::Regular), style::FAINT);
                     if resp.clicked() {

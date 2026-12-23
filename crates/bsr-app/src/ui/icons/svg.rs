@@ -2,7 +2,7 @@ use std::collections::HashMap;
 
 #[derive(Clone, Debug)]
 pub(super) enum Paint {
-    Fill,
+    Fill { even_odd: bool },
     Stroke(f32),
 }
 
@@ -51,8 +51,10 @@ fn parse_markup(markup: &str) -> Vec<Element> {
             .take_while(|c| c.is_ascii_alphabetic())
             .collect();
         let el = &part[tag.len()..];
-        let paint = if attr(el, "fill").is_some_and(|f| f != "none") {
-            Paint::Fill
+        let mut paint = if attr(el, "fill").is_some_and(|f| f != "none") {
+            Paint::Fill {
+                even_odd: attr(el, "fill-rule") == Some("evenodd"),
+            }
         } else {
             Paint::Stroke(
                 attr(el, "stroke-width")
@@ -113,6 +115,9 @@ fn parse_markup(markup: &str) -> Vec<Element> {
                     a.first().copied().unwrap_or(0.0),
                     a.get(1).copied().unwrap_or(0.0),
                 ];
+            }
+            if let Paint::Stroke(w) = &mut paint {
+                *w *= s[0];
             }
             for sp in &mut subpaths {
                 for p in sp.iter_mut() {

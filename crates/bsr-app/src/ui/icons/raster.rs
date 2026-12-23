@@ -52,7 +52,14 @@ pub(super) fn rasterize(elements: &[Element], px: usize) -> Vec<u8> {
                         (y as f32 + (sy as f32 + 0.5) / SUBSAMPLES as f32) * scale,
                     ];
                     let hit = elements.iter().any(|e| match e.paint {
-                        Paint::Fill => winding(p, &e.subpaths) != 0,
+                        Paint::Fill { even_odd } => {
+                            let w = winding(p, &e.subpaths);
+                            if even_odd {
+                                w & 1 != 0
+                            } else {
+                                w != 0
+                            }
+                        }
                         Paint::Stroke(w) => {
                             let r2 = (w / 2.0) * (w / 2.0);
                             e.subpaths.iter().any(|sp| {

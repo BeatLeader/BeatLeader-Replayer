@@ -62,7 +62,7 @@
               title="Back to the map preview (auto-cut), at this time"
               onclick={(event) => leaderboard.backToPreview(event)}
             >
-              <Icon name="cube" /><span class="lbName">
+              <Icon name="note" /><span class="lbName">
                 <span>Map preview</span>
               </span><span class="lbMods">Every note cut on its beat</span>
             </button>{/if}{#each content.scores as s (s.id)}

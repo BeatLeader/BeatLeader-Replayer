@@ -43,7 +43,7 @@ test("the map preview chip, its picker and the Notes toggle; the leaderboard but
   // a characteristic's icon is BeatLeader's mask, the cube without one
   assert.equal(
     lastPath($("#previewChip .previewBadge > svg.icon")!.innerHTML),
-    lastPath(icons.cube),
+    lastPath(icons.note),
   );
   preview.difficulties(
     [

@@ -248,7 +248,7 @@
 		{
 			"id": "notes",
 			"label": "Notes",
-			"icon": "cube",
+			"icon": "note",
 			"items": [
 				{
 					"special": "subTabs",
@@ -400,7 +400,7 @@
 		{
 			"id": "walls",
 			"label": "Walls",
-			"icon": "border-all",
+			"icon": "wall",
 			"items": [
 				{
 					"special": "customModel",
@@ -413,7 +413,7 @@
 		{
 			"id": "sabers",
 			"label": "Sabers",
-			"icon": "wand-sparkles",
+			"icon": "saber-presets",
 			"items": [
 				{
 					"special": "subTabs",
@@ -549,7 +549,7 @@
 		{
 			"id": "graphics",
 			"label": "Graphics",
-			"icon": "display",
+			"icon": "graphics",
 			"items": [
 				{"header": "Quality"},
 				{
@@ -620,7 +620,7 @@
 		{
 			"id": "environment",
 			"label": "Environment",
-			"icon": "mountain-city",
+			"icon": "environment",
 			"items": [
 				{"header": "Environment"},
 				{
@@ -910,7 +910,7 @@
 		{
 			"id": "hitscores",
 			"label": "Hit scores",
-			"icon": "bullseye",
+			"icon": "115",
 			"items": [
 				{"header": "Hit scores"},
 				{
@@ -1265,7 +1265,7 @@
 		{
 			"id": "playback",
 			"label": "Playback",
-			"icon": "circle-play",
+			"icon": "playback",
 			"items": [
 				{"header": "Playback"},
 				{"special": "phoneSpeed"},

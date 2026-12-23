@@ -64,7 +64,7 @@ export const HELP_SECTIONS: HelpSection[] = [
   },
   {
     title: "Display Controls",
-    icon: "display",
+    icon: "graphics",
     hotkeys: [
       [["F"], "Toggle fullscreen"],
       [["H"], "Show / Hide controls"],

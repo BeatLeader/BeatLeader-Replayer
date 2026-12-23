@@ -252,7 +252,7 @@
         hidden={page.local}
         onclick={() => page.random()}
       >
-        <Icon name="circle-play" /> Random replay
+        <Icon name="playback" /> Random replay
       </button>
     </div>
     <div id="startLocal" class="startLocal" hidden={!page.local}>

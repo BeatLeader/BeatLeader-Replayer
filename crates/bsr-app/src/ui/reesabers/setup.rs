@@ -277,7 +277,7 @@ impl ReeUi {
         let placeholder = match origin {
             Some(LocalOrigin { from_url: true, .. }) => Icon::Globe,
             _ if local => Icon::FolderOpen,
-            _ => Icon::WandSparkles,
+            _ => Icon::SaberPresets,
         };
         self.paint_cover(
             ui,

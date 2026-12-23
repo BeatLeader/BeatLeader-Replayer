@@ -56,19 +56,19 @@ icon_names! {
     Times => "times",
     Xmark => "xmark",
     InfoCircle => "info-circle",
-    Display => "display",
+    Graphics => "graphics",
     SlidersH => "sliders-h",
     Music => "music",
     CaretSquareDown => "caret-square-down",
     Clock => "clock",
     Home => "home",
     XmarksLines => "xmarks-lines",
-    MountainCity => "mountain-city",
+    Environment => "environment",
     Palette => "palette",
-    WandSparkles => "wand-sparkles",
+    SaberPresets => "saber-presets",
     Lightbulb => "lightbulb",
     LightbulbSlash => "lightbulb-slash",
-    CirclePlay => "circle-play",
+    Playback => "playback",
     FolderOpen => "folder-open",
     PuzzlePiece => "puzzle-piece",
     VrCardboard => "vr-cardboard",
@@ -93,11 +93,11 @@ icon_names! {
     CircleCheck => "circle-check",
     Circle => "circle",
     Plus => "plus",
-    Bullseye => "bullseye",
+    Hit115 => "115",
     Gear => "gear",
     Gamepad => "gamepad",
-    Cube => "cube",
-    BorderAll => "border-all",
+    Note => "note",
+    Wall => "wall",
     Maximize => "maximize",
     Minimize => "minimize",
     Compress => "compress",
@@ -287,12 +287,12 @@ mod tests {
             "compress",
             "vr-cardboard",
             "folder-open",
-            "cube",
+            "note",
             "xmark",
             "map",
             "video",
-            "display",
-            "circle-play",
+            "graphics",
+            "playback",
         ] {
             let e = icons.get(name).unwrap_or_else(|| panic!("no icon {name}"));
             assert!(
@@ -301,7 +301,7 @@ mod tests {
             );
         }
         let play = &icons["play"][0];
-        assert!(matches!(play.paint, Paint::Fill));
+        assert!(matches!(play.paint, Paint::Fill { .. }));
         assert_eq!(
             play.subpaths[0],
             vec![[7.0, 4.0], [20.0, 12.0], [7.0, 20.0], [7.0, 4.0]]
