@@ -1,0 +1,417 @@
+// TournamentAssistant players' shared sabers over WebGPU: the TARF header's `sabers` fields and the live stream's
+// `ta:saber` extension, with the captured TA replay and production packets and original saber files. The saber
+// server is the intercepted host ta.test; unreachable.test refuses every connection.
+//
+//   node tools/ta-saber-browser-tests.mjs http://127.0.0.1:3020/ ../chroviewer/public/sabers/source
+import assert from 'node:assert/strict';
+import {createRequire} from 'node:module';
+import {readFile, mkdir} from 'node:fs/promises';
+import {crc32, deflateRawSync, inflateRawSync} from 'node:zlib';
+import path from 'node:path';
+
+const require = createRequire(import.meta.url);
+const modulePath = process.env.PUPPETEER_MODULE || 'puppeteer-core';
+const puppeteer = require(modulePath);
+const {WebSocketServer} = require(require.resolve('ws', {paths: [require.resolve(modulePath)]}));
+
+const base = process.argv[2] || 'http://127.0.0.1:3020/';
+const corpus = path.resolve(process.argv[3] || '../chroviewer/public/sabers/source');
+const output = process.env.SABER_TEST_OUTPUT || '/tmp/replayx-ta-saber-browser';
+await mkdir(output, {recursive: true});
+
+const SABERS = 'https://ta.test/api/sabers/';
+const RED = 'd1945aaa-1a84-88ff-b612-89092f0e0cc2';
+const BLUE = 'c9b999e1-1406-8555-9860-8af17ee0383c';
+const MISSING = '0bad0bad-0000-8000-8000-000000000000';
+const saberFiles = {
+	[RED]: await readFile(path.join(corpus, 'EUC.saber')),
+	[BLUE]: await readFile(path.join(corpus, 'BeatKhana.saber'))
+};
+const uploadFile = path.join(corpus, 'SpiderSliderSticks.saber');
+
+// Protobuf: a length-delimited field, and a message with bytes appended to a nested message (by field path)
+function varint(value) {
+	const out = [];
+	while (value >= 0x80) {
+		out.push((value & 0x7f) | 0x80);
+		value = Math.floor(value / 128);
+	}
+	out.push(value);
+	return Buffer.from(out);
+}
+
+function field(number, payload) {
+	payload = Buffer.from(payload);
+	return Buffer.concat([varint((number << 3) | 2), varint(payload.length), payload]);
+}
+
+function readVarint(bytes, at) {
+	let value = 0;
+	for (let shift = 1; ; shift *= 128) {
+		const byte = bytes[at++];
+		value += (byte & 0x7f) * shift;
+		if (byte < 0x80) return [value, at];
+	}
+}
+
+function* fieldsOf(message) {
+	let at = 0;
+	while (at < message.length) {
+		const start = at;
+		const [tag, next] = readVarint(message, at);
+		at = next;
+		const wire = tag & 7;
+		let value = null;
+		if (wire === 0) [value, at] = readVarint(message, at);
+		else if (wire === 1) at += 8;
+		else if (wire === 5) at += 4;
+		else {
+			const [length, body] = readVarint(message, at);
+			value = message.subarray(body, body + length);
+			at = body + length;
+		}
+		yield {number: tag >> 3, wire, value, start, end: at};
+	}
+}
+
+const fieldOf = (message, number) => [...fieldsOf(message)].findLast((f) => f.number === number)?.value;
+
+function appendTo(message, path, extra) {
+	if (!path.length) return Buffer.concat([message, extra]);
+	const found = [...fieldsOf(message)].findLast((f) => f.number === path[0] && f.wire === 2);
+	assert(found, `field ${path[0]} is missing`);
+	const inner = appendTo(found.value, path.slice(1), extra);
+	return Buffer.concat([message.subarray(0, found.start), field(path[0], inner), message.subarray(found.end)]);
+}
+
+// A TARF file with custom fields added to its header record, as TA 1.6.0's recorder writes them
+function stampTarf(tarf, fields) {
+	assert.equal(tarf[8], 1, 'the first record is the header');
+	const stored = tarf.readUInt32LE(12);
+	let header = tarf.subarray(24, 24 + stored);
+	if (tarf[9] === 1) header = inflateRawSync(header);
+	const entries = Object.entries(fields).map(([key, value]) => field(14, Buffer.concat([field(1, key), field(2, value)])));
+	header = Buffer.concat([header, ...entries]);
+	const packed = deflateRawSync(header);
+	const head = Buffer.alloc(16);
+	head.writeUInt8(1, 0);
+	head.writeUInt8(1, 1);
+	head.writeUInt32LE(packed.length, 4);
+	head.writeUInt32LE(header.length, 8);
+	head.writeUInt32LE(crc32(header), 12);
+	return Buffer.concat([tarf.subarray(0, 8), head, packed, tarf.subarray(24 + stored)]);
+}
+
+const captured = await readFile(new URL('./fixtures/ta-captured.tarf', import.meta.url));
+const replays = {
+	plain: captured,
+	red: stampTarf(captured, {sabers: RED, sabers_url: SABERS + RED, sabers_endpoint: SABERS}),
+	blue: stampTarf(captured, {sabers: BLUE, sabers_endpoint: SABERS}),
+	missing: stampTarf(captured, {sabers: MISSING, sabers_url: SABERS + MISSING, sabers_endpoint: SABERS}),
+	unreachable: stampTarf(captured, {sabers: RED, sabers_url: `https://unreachable.test/api/sabers/${RED}`})
+};
+
+const requests = new Map();
+async function intercept(page) {
+	await page.setRequestInterception(true);
+	page.on('request', (request) => {
+		const url = new URL(request.url());
+		const cors = {'Access-Control-Allow-Origin': '*'};
+		if (url.hostname === 'unreachable.test') return request.abort('connectionrefused');
+		if (url.hostname !== 'ta.test') return request.continue();
+		requests.set(url.pathname, (requests.get(url.pathname) || 0) + 1);
+		const saber = url.pathname.startsWith('/api/sabers/') && saberFiles[url.pathname.slice('/api/sabers/'.length)];
+		const replay = url.pathname.startsWith('/replays/') && replays[path.basename(url.pathname, '.tarf')];
+		const body = saber || replay;
+		if (!body) return request.respond({status: 404, headers: cors, body: 'Not Found'});
+		request.respond({status: 200, headers: {...cors, 'Content-Type': 'application/octet-stream'}, body});
+	});
+}
+
+let serial = 0;
+function command(page, type, fields) {
+	return page.evaluate(
+		({type, fields, requestId}) =>
+			new Promise((resolve, reject) => {
+				const timer = setTimeout(() => reject(new Error(`${type} timed out`)), 30000);
+				const receive = ({data}) => {
+					if (data.type !== 'replayx:result' || data.requestId !== requestId) return;
+					clearTimeout(timer);
+					window.removeEventListener('message', receive);
+					resolve(data);
+				};
+				window.addEventListener('message', receive);
+				window.postMessage({type: `replayx:${type}`, version: 1, requestId, ...fields}, '*');
+			}),
+		{type, fields, requestId: `ta-saber-${++serial}`}
+	);
+}
+
+const pause = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const browser = await puppeteer.launch({
+	executablePath: process.env.CHROME_PATH || '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome',
+	headless: true,
+	protocolTimeout: 600000,
+	args: ['--no-sandbox', '--enable-unsafe-webgpu', '--autoplay-policy=no-user-gesture-required', '--mute-audio']
+});
+
+const errors = [];
+async function newPage(url) {
+	const page = await browser.newPage();
+	await page.setViewport({width: 1280, height: 720});
+	page.on('pageerror', (e) => errors.push(e.message));
+	if (process.env.DEBUG) page.on('console', (m) => console.log(m.type(), m.text().slice(0, 300)));
+	await intercept(page);
+	await page.goto(url, {waitUntil: 'domcontentloaded'});
+	return page;
+}
+
+// Live packets: the captured production start and chunks, each chunk sent at its song time
+const capture = await readFile(new URL('./fixtures/ta-live-captured.bin', import.meta.url));
+const packets = [];
+for (let at = 0; at < capture.length;) {
+	const length = capture.readUInt32LE(at);
+	packets.push(capture.subarray(at + 4, at + 4 + length));
+	at += 4 + length;
+}
+
+function songTimeMs(packet) {
+	const chunk = fieldOf(packet, 11);
+	return chunk ? fieldOf(fieldOf(chunk, 1), 2) || 0 : null;
+}
+
+const asPlayer = (packet, playerId) => appendTo(packet, [], field(3, playerId));
+
+function liveStart(playerId, {saber, hsv, leftHanded}) {
+	let start = asPlayer(packets[0], playerId);
+	if (saber) start = appendTo(start, [10], field(14, Buffer.concat([field(1, 'ta:saber'), field(3, JSON.stringify(saber))])));
+	if (hsv) start = appendTo(start, [10], field(14, Buffer.concat([field(1, 'ta.hsv-profile'), field(3, hsv)])));
+	if (leftHanded) start = appendTo(start, [10, 13], Buffer.from([0x40, 0x01]));
+	return start;
+}
+
+const HSV = JSON.stringify({
+	majorVersion: 3,
+	minorVersion: 0,
+	patchVersion: 0,
+	judgments: [{threshold: 0, text: '%s', color: [1, 0.2, 0.2, 1]}]
+});
+
+const server = new WebSocketServer({host: '127.0.0.1', port: 0});
+await new Promise((resolve) => server.once('listening', resolve));
+const socket = `ws://127.0.0.1:${server.address().port}`;
+const timers = new Set();
+const streams = {
+	red: liveStart('red', {saber: {guid: RED, fileName: 'EUC.saber', url: SABERS + RED, endpoint: SABERS}, hsv: HSV, leftHanded: true}),
+	blue: liveStart('blue', {saber: {guid: MISSING, endpoint: SABERS}}),
+	solo: liveStart('solo', {saber: {guid: BLUE, endpoint: SABERS}})
+};
+server.on('connection', (client, request) => {
+	const id = decodeURIComponent(request.url.split('/').pop());
+	if (!streams[id]) return;
+	client.send(streams[id]);
+	const first = songTimeMs(packets[1]);
+	let last = first;
+	for (const packet of packets.slice(1)) {
+		last = songTimeMs(packet) ?? last;
+		const delay = 300 + last - first;
+
+		const timer = setTimeout(() => {
+			timers.delete(timer);
+			if (client.readyState === 1) client.send(asPlayer(packet, id));
+		}, delay);
+		timers.add(timer);
+	}
+});
+
+const saberOf = (page, id) =>
+	page.evaluate((id) => {
+		const model = id ? __bsr.players.get(id).customModels.saber : __bsr.customModels.saber;
+		const report = model.active ? JSON.parse((id ? __bsr.players.get(id).player : __bsr.player).custom_report('saber')) : null;
+		return {state: model.state, name: model.active?.name || null, snapshot: model.snapshot(), draws: report?.draws || 0};
+	}, id);
+
+try {
+	console.log('single viewer: TARF sabers');
+	const page = await newPage(new URL('?tarfPath=https://ta.test/replays/red.tarf&time=15000&reesetup=none', base).href);
+	await page.waitForFunction(() => window.__bsr?.load?.ready || window.__bsr?.error, {timeout: 180000});
+	assert.equal(await page.evaluate(() => __bsr.error || null), null);
+	await page.evaluate(() => {
+		for (const [key, value] of Object.entries({fpsLimit: 30, mirrorQuality: 'off', showHud: false, pixelRatio: 0.6}))
+			__bsr.settings.set(key, value);
+	});
+	await page.waitForFunction(() => __bsr.customModels.saber.state === 'active', {timeout: 180000});
+	let saber = await saberOf(page);
+	assert.equal(saber.snapshot.player.url, SABERS + RED, 'the URL field is used');
+	assert.equal(saber.snapshot.player.active, true);
+	assert(saber.draws > 0, 'the TA saber draws');
+	await page.screenshot({path: path.join(output, 'single-red.png')});
+	const redName = saber.name;
+
+	const load = async (name) => {
+		assert.equal((await command(page, 'load', {source: {kind: 'tarf', path: `https://ta.test/replays/${name}.tarf`}})).ok, true);
+		await page.waitForFunction(() => __bsr.load?.ready, {timeout: 180000});
+	};
+	const settle = (predicate, ...args) => page.waitForFunction(predicate, {timeout: 120000}, ...args);
+
+	await load('blue');
+	await settle(() => __bsr.customModels.saber.state === 'active' && __bsr.customModels.saber.snapshot().player?.active);
+	saber = await saberOf(page);
+	assert.equal(saber.snapshot.player.url, SABERS + BLUE, 'the endpoint and the guid make the URL');
+	assert.notEqual(saber.name, redName, 'another replay, another saber');
+
+	await load('plain');
+	await settle(() => __bsr.customModels.saber.state === 'default');
+	assert.equal(await page.evaluate(() => __bsr.player.custom_report('saber')), 'null', 'a replay without a saber shows the defaults');
+
+	for (const name of ['missing', 'unreachable']) {
+		await load(name);
+		await settle(() => __bsr.customModels.saber.snapshot().player?.error && __bsr.customModels.saber.state === 'default');
+		assert.equal(await page.evaluate(() => __bsr.player.custom_report('saber')), 'null', `${name}: falls back to the defaults`);
+	}
+
+	console.log('single viewer: TA sabers over uploads');
+	await page.mouse.move(640, 500);
+	await page.mouse.move(640, 700, {steps: 5});
+	await page.waitForFunction(() => document.body.classList.contains('showControls'));
+	await page.click('#settingsButton');
+	await page.waitForFunction(() => document.querySelector('#settingsContainer.settingsActive #customModel-saber'));
+	await page.click('#settingsClose');
+	await (await page.$('#customModel-saber input[type=file]')).uploadFile(uploadFile);
+	await settle(() => __bsr.customModels.saber.state === 'active' && __bsr.customModels.saber.active?.name);
+	const uploaded = (await saberOf(page)).name;
+	await load('red');
+	await settle((name) => __bsr.customModels.saber.snapshot().player?.active && __bsr.customModels.saber.active?.name !== name, uploaded);
+	assert.equal((await saberOf(page)).name, redName, "the player's saber replaces the upload");
+
+	assert.equal((await command(page, 'settings', {settings: {applyPlayerSettings: false}})).ok, true);
+	await settle(() => !__bsr.customModels.saber.snapshot().player && __bsr.customModels.saber.state === 'active');
+	assert.equal((await saberOf(page)).name, uploaded, "without the player's settings the upload stays");
+	assert.equal((await command(page, 'settings', {settings: {applyPlayerSettings: true}})).ok, true);
+	await settle(() => __bsr.customModels.saber.snapshot().player?.active);
+
+	await load('missing');
+	await settle(() => __bsr.customModels.saber.snapshot().player?.error && __bsr.customModels.saber.state === 'active');
+	assert.equal((await saberOf(page)).name, uploaded, 'a saber that fails to download falls back to the upload');
+	assert.equal(requests.get(`/api/sabers/${RED}`), 1, 'a saber URL downloads once per page');
+	await page.evaluate(() => __bsr.settings.set('customSaberEnabled', false));
+	await page.close();
+
+	console.log('compositor: a saber per player');
+	const compositor = await newPage(new URL('compositor.html', base).href);
+	await compositor.waitForFunction(() => window.__bsr?.gpu, {timeout: 120000});
+	const tarfPlayer = (id, name) => ({id, source: {kind: 'tarf', path: `https://ta.test/replays/${name}.tarf`}});
+	const configured = await command(compositor, 'configure', {
+		config: {
+			compositor: {
+				players: [tarfPlayer('red', 'red'), tarfPlayer('blue', 'blue'), tarfPlayer('green', 'missing')],
+				settings: {fpsLimit: 30, pixelRatio: 0.4, customSaberEnabled: false},
+				transport: {playing: false, time: 15}
+			}
+		}
+	});
+	assert.equal(configured.ok, true);
+	await compositor.waitForFunction(
+		() =>
+			__bsr.state?.ready &&
+			['red', 'blue'].every((id) => __bsr.players.get(id).customModels.saber.state === 'active') &&
+			__bsr.players.get('green').customModels.saber.snapshot().player?.error,
+		{timeout: 240000}
+	);
+	const [red, blue, green] = await Promise.all(['red', 'blue', 'green'].map((id) => saberOf(compositor, id)));
+	assert(red.draws > 0 && blue.draws > 0, 'both players draw their own saber');
+	assert.notEqual(red.name, blue.name, 'each player has their own saber');
+	assert.equal(green.state, 'default', 'a player whose saber fails keeps the defaults');
+	const reported = (await command(compositor, 'get-state', {})).state.players;
+	assert.deepEqual(
+		reported.map((p) => [p.id, p.sabers.player.url, p.sabers.player.active]),
+		[
+			['red', SABERS + RED, true],
+			['blue', SABERS + BLUE, true],
+			['green', SABERS + MISSING, false]
+		],
+		"the state reports each player's saber"
+	);
+	await compositor.screenshot({path: path.join(output, 'compositor-tarf.png'), omitBackground: true});
+
+	console.log('compositor: live sabers, HSV, handedness and buffering');
+	const liveConfigured = await command(compositor, 'configure', {
+		config: {
+			compositor: {
+				players: [
+					{id: 'red', source: {kind: 'taLive', playerId: 'red', socket}},
+					{id: 'blue', source: {kind: 'taLive', playerId: 'blue', socket}}
+				],
+				settings: {fpsLimit: 30, pixelRatio: 0.4, customSaberEnabled: false, hitScores: true},
+				transport: {playing: true, volume: 0.2}
+			}
+		}
+	});
+	assert.equal(liveConfigured.ok, true);
+	await compositor.waitForFunction(
+		() =>
+			__bsr.state?.ready &&
+			__bsr.state.playing &&
+			['red', 'blue'].every((id) => __bsr.players.get(id).ready) &&
+			__bsr.players.get('red').customModels.saber.state === 'active',
+		{timeout: 240000}
+	);
+	const live = await compositor.evaluate(() =>
+		['red', 'blue'].map((id) => {
+			const entry = __bsr.players.get(id);
+			return {
+				saber: entry.customModels.saber.snapshot(),
+				state: entry.customModels.saber.state,
+				name: entry.customModels.saber.active?.name || null,
+				mirrored: entry.session?.mirrored,
+				hsv: entry.hitScoresUi.active
+			};
+		})
+	);
+	assert.equal(live[0].saber.player.url, SABERS + RED, 'the live start packet shares the saber');
+	assert.equal(live[0].name, redName);
+	assert.equal(live[1].state, 'default', 'a live saber that fails keeps the defaults');
+	assert.deepEqual(live.map((p) => p.mirrored), [true, false], 'each player has their own left-handed setting');
+	// red shares its profile as TA's own extension, blue's start packet is a released plugin's (ScoreSaber's codec)
+	const recorded = "The replay's recorded HitScoreVisualizer profile";
+	assert.deepEqual(live.map((p) => p.hsv), [recorded, recorded], "each player's HSV profile");
+
+	// Chunks arrive on time: the delay settles near the chunk interval, well under the old fixed 1.5 s
+	const samples = [];
+	for (let i = 0; i < 12; i++) {
+		await pause(300);
+		samples.push(
+			await compositor.evaluate(() => {
+				const entries = ['red', 'blue'].map((id) => __bsr.players.get(id));
+				const edge = Math.min(...entries.map((e) => e.live.edge));
+				return {behind: edge - __bsr.state.time, buffering: __bsr.state.buffering, delays: entries.map((e) => e.live.delay)};
+			})
+		);
+	}
+	const settled = samples.slice(-6);
+	const behind = settled.reduce((n, s) => n + s.behind, 0) / settled.length;
+	console.log(JSON.stringify({behind, delays: settled.at(-1).delays, holds: samples.filter((s) => s.buffering).length}));
+	assert(settled.at(-1).delays.every((delay) => delay < 0.9), 'the measured delay stays small');
+	assert(behind < 1.2, `playback follows the streams closely (${behind.toFixed(2)} s behind)`);
+	assert(behind > 0.1, 'and still keeps a buffer');
+	assert(settled.every((s) => !s.buffering), 'without holding once settled');
+	await compositor.screenshot({path: path.join(output, 'compositor-live.png'), omitBackground: true});
+	await command(compositor, 'stop', {});
+	await compositor.close();
+
+	console.log('single viewer: live saber');
+	const solo = await newPage(new URL(`?taLive=solo&taSocket=${encodeURIComponent(socket)}`, base).href);
+	await solo.waitForFunction(() => window.__bsr?.customModels?.saber.snapshot().player?.active, {timeout: 240000});
+	assert.equal((await saberOf(solo)).snapshot.player.url, SABERS + BLUE);
+	await solo.close();
+
+	assert.equal(errors.length, 0, errors.join('\n'));
+	console.log(
+		'ta-saber-browser-tests: TARF and live sabers, fallbacks, uploads, per-player sabers, HSV and handedness, live buffering pass'
+	);
+} finally {
+	await browser.close();
+	for (const timer of timers) clearTimeout(timer);
+	await new Promise((resolve) => server.close(resolve));
+}
