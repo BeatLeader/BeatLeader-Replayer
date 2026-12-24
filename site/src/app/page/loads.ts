@@ -42,6 +42,7 @@ export function status() {
     const song = page.song;
     if (song.copyLimited && song.loadedSeconds < song.duration - 1)
       lines.push(`song ${song.loadedSeconds.toFixed(0)} s decoded`);
+    if (load.env && !load.envDone) lines.push(`environment ${load.env}…`);
     load.loadedFrames = s.framesComplete ? Infinity : s.lastFrameTime || 0;
   } else {
     if (load.preview) {

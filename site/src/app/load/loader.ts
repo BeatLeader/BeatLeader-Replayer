@@ -444,6 +444,9 @@ export class Loader {
 
   mapDone() {
     this.mapReady = true;
+    // The status named the map's download ("map folder", "map zip"), which is over: left up while the environment or
+    // the song still loads, it reads as a stall
+    this.hooks.status("");
     this.tryStart();
   }
 
