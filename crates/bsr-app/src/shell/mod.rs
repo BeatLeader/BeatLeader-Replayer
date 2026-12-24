@@ -76,7 +76,6 @@ struct Shell {
     device_lost_reason: Arc<Mutex<Option<String>>>,
     crash_box_gpu: Option<Gpu>,
     destroyed: bool,
-    frame_started: Instant,
     frame_due: Option<Instant>,
     /// fpsLimit's interval and its grid's next point.
     fps_grid: Option<(Duration, Instant)>,
@@ -133,7 +132,6 @@ impl Shell {
             device_lost_reason: Arc::new(Mutex::new(None)),
             crash_box_gpu: None,
             destroyed: false,
-            frame_started: now,
             frame_due: None,
             fps_grid: None,
             quit: false,

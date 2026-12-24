@@ -61,7 +61,6 @@ impl Shell {
         if !self.fps_limit_due(now) {
             return;
         }
-        self.frame_started = now;
         self.loop_counts[0] += 1;
         if !self.crashed {
             self.run_ui_script(el);
@@ -307,25 +306,14 @@ impl Shell {
             self.no_image = 0;
         }
         let exit = app.exit;
-        // Mailbox is bounded by the swapchain itself (D3D12's at twice the refresh).
-        let unsynced = config.present_mode == wgpu::PresentMode::Immediate;
         if fullscreen_toggle {
             self.toggle_fullscreen();
         }
         if exit {
             quit!(self, el);
         } else if let Some(window) = &self.window {
-            // Immediate is capped at twice the display's refresh, as Mailbox is: uncapped it burns CPU and GPU on frames
-            // the display never shows.
-            if unsynced {
-                let hz = window
-                    .current_monitor()
-                    .and_then(|m| m.refresh_rate_millihertz())
-                    .map_or(60.0, |mhz| f64::from(mhz) / 1000.0)
-                    .clamp(30.0, 500.0);
-                let capped = self.frame_started + Duration::from_secs_f64(1.0 / (2.0 * hz));
-                self.frame_due = Some(self.frame_due.map_or(capped, |due| due.max(capped)));
-            } else if self.frame_due.is_none() && !TRAITS.draws_from_about_to_wait {
+            // No cap of its own without VSync: the swapchain's images bound the frames in flight.
+            if self.frame_due.is_none() && !TRAITS.draws_from_about_to_wait {
                 window.request_redraw();
             }
         }
