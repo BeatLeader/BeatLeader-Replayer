@@ -73,7 +73,7 @@ Sources use the same format as the single viewer:
 {kind: 'live', playerId: '76561198373666538'} // BeatLeader live recording protocol
 ```
 
-For TA, `socket` can override the server base URL. Each live player uses one socket, even with several cameras. Downloads and TARF parsing are shared. Players keep separate replay state, cuts, colors, animated materials and draw buffers. Each player also keeps its own settings: handedness (a left-handed player is mirrored on its own), colors and HitScoreVisualizer profile, including what its recording or stream shares when **Apply player's settings** is on.
+For TA, `socket` can override the server base URL. Each live player uses one socket, even with several cameras. Downloads and TARF parsing are shared. Players keep separate replay state, cuts, colors, animated materials and draw buffers. Each player also keeps its own settings: handedness (a left-handed player is mirrored on its own), colors, HitScoreVisualizer profile and saber, including what its recording or stream shares when **Apply player's settings** is on.
 
 A view has `id`, `player`, optional `rect`, `visible`, `renderScale`, `camera`, `waitingText`, `background` and `textColor`. `rect` is `[x,y,width,height]` in **normalized canvas coordinates**, with `(0,0)` at the top left. Values must fit inside `[0,1]`, with positive width/height. Later views draw over earlier views when rectangles overlap. `renderScale` (0.1–2) overrides that player's `pixelRatio` for this perspective. `waitingText` (at most 200 characters), `background` and `textColor` (CSS colours) stand in while the view's player has nothing on screen or has ended.
 
@@ -130,7 +130,7 @@ Use a scoped settings packet to change one person without rebuilding the player 
 
 These patch existing overrides. Players, sources, camera targets and the song stay in place. A global `settings` packet has no `playerId`; per-player overrides continue to win. To replace or clear all of a player's overrides, use `configure` with the full membership list and `settings: {}` for that player.
 
-Two players using the same resolved saber URL share the download and conversion. Different URLs can choose different sabers. Each player's `sabers` state reports `{status, name, author, url, error}`; a failed replacement keeps the old model and reports the error. A successful command reply arrives before asset loading finishes.
+Two players using the same resolved saber URL share the download and conversion. Different URLs can choose different sabers. Each player's `sabers` state reports `{status, name, author, url, error}`; a failed replacement keeps the old model and reports the error. A saber shared by the player's recording or stream adds `player: {url, active, error}`. A successful command reply arrives before asset loading finishes.
 
 ## Configuration file
 

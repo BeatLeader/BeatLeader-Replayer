@@ -18,6 +18,14 @@ Uploaded sabers replace ReeSabers hand models while one is drawn, and uploaded n
 
 Like CustomModels, custom notes are not used in replays with Ghost Notes or Disappearing Arrows.
 
+## The player's own saber
+
+TournamentAssistant 1.6.0 lets a player share their saber. A TARF file names it in its header and a live stream in its start packet. The viewer downloads it and uses it instead of the uploaded or URL-selected saber, as long as **Apply player's settings** is on. Turning that off returns to the viewer's own selection. A replay or stream without a saber returns to it too.
+
+The saber is downloaded from the reference's URL, or from its endpoint followed by its guid. TA's server serves uploaded sabers at `https://<server>/api/sabers/<guid>` with CORS access. The URL must be HTTP or HTTPS. A guid without a URL or an endpoint is ignored, since there is nowhere to fetch it from. Any `.saber`, `.whacker` or `.qsaber` file works, converted like an upload.
+
+If the download or conversion fails (a dead host, a 404, a file that does not convert), the viewer falls back to its own selection, or to the defaults when it has none. The error is logged in the console and reported in the saber state as `player: {url, active, error}`. With a player's saber in use, `url` is that saber's URL and `player.active` is `true`. Each compositor player has its own.
+
 ## Formats
 
 The importer uses Vivify's Unity bundle reader and DXBC/GLES-to-WGSL converter. Quest bundles' ETC, EAC, ASTC and Crunch textures are decoded during conversion. The file contents decide the format; the extensions are only a picker filter. Shaders are never chosen by model name.
@@ -133,6 +141,8 @@ node tools/custom-saber-browser-tests.mjs http://127.0.0.1:3020/ \
 ```
 
 Screenshots and JSON reports go to `/tmp/replayx-saber-browser` (override with `SABER_TEST_OUTPUT`). The original bundles are not copied into this repository.
+
+`tools/ta-saber-browser-tests.mjs` takes the same arguments and checks players' own sabers. It adds TA 1.6.0 saber fields to the captured TARF, serves sabers from an intercepted host and streams the captured live packets with the `ta:saber` extension. It covers the URL and endpoint forms, a 404 and an unreachable host, overriding an upload, **Apply player's settings**, a saber per compositor player and live sabers in both views. Its screenshots go to `/tmp/replayx-ta-saber-browser`.
 
 The tested saber files are `BeatKhana.saber`, `CG5 Saber-Trail.saber`, `CubeCommunityNew.saber`, `CubeCommunityV1`, `EUC.saber`, `SC Saber CC.saber`, `SC Saber.saber` and `SpiderSliderSticks.saber`. All eight produce visible WebGPU draws with no failed shader conversions. `CubeCommunityV1` is an older extensionless bundle; its render texture uses an RGBA8 fallback. Sweet Memories (`512ea`) is used to check that map-defined sabers and trails keep priority.
 

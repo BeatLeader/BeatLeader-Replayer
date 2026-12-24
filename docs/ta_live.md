@@ -17,17 +17,29 @@ Playback holds at the received edge and follows it until the viewer seeks. A `Go
 
 ## Player settings in the start packet
 
-Released TA plugins send the player's settings as start packet extensions:
+TA 1.6.0 sends the player's settings as start packet extensions:
 
 | Extension | Content | Used for |
 | --- | --- | --- |
-| `scoresaber.play-settings` | Little-endian play settings: version 1, jump distance, nine optional colors, then environment and effect settings | The player's color scheme, preferred over the metadata's saber colors, and their environment effects for the played difficulty (`environmentEffects: 'player'`) |
-| `scoresaber.hsv-config` | The player's HitScoreVisualizer profile in ScoreSaber's binary codec | The recorded hit score config, turned back into the profile's JSON |
+| `ta.play-settings` | Little-endian play settings: version 1, jump distance, nine optional colors, then environment and effect settings | The player's color scheme, preferred over the metadata's saber colors, and their environment effects for the played difficulty (`environmentEffects: 'player'`) |
+| `ta.hsv-profile` | The player's HitScoreVisualizer profile, as JSON | The recorded hit score config, at most 256 KiB |
+| `ta:saber` | `{guid, fileName, url, endpoint}` | The player's custom saber |
 
-A TARF recording without its own HSV profile uses a `scoresaber.hsv-config` source extension the same way. The colors and HSV profile apply with **Apply player's settings**, like a TARF file's. The captured start packet below is from a released plugin.
+Released TA plugins before 1.6.0 send the same play settings as `scoresaber.play-settings`, and the HSV profile as `scoresaber.hsv-config` in ScoreSaber's binary codec, which the adapter turns back into the profile's JSON. The `ta.*` extensions win when a packet has both. A TARF recording without its own HSV profile uses a `scoresaber.hsv-config` source extension the same way. The captured start packet below is from such a plugin.
+
+The saber is downloaded from `url`, or from `endpoint` followed by the guid. Without either, it is ignored. The colors, HSV profile and saber apply with **Apply player's settings**, like a TARF file's. The saber is described in [custom_sabers.md](custom_sabers.md#the-players-own-saber).
 
 The adapter does not apply authoritative score/combo/energy events. BeatLeader streams use their own socket protocol. For several synchronized replay cameras, use the [compositor](compositor.md), which owns the shared clock and audio.
 
 `tools/fixtures/ta-live-start.bin` is a captured production start packet. It covers TA's `PC` platform label, which must be translated to a canonical BSOR platform name before decoding the info section. Use `tools/ta-live-check.mjs` with a streaming player to check current server playback.
 
 `tools/fixtures/ta-live-captured.bin` holds 55 captured production packets for player `76561198373666538`, stream `ta-pc-5c31d260d5b741aeb3c95619a2c40834`. Each has a four-byte little-endian length prefix. The start packet is followed by chunks 553–606, covering about 146.865–161.254 seconds on map `48464C8EAB7624752B51E9782D0BE4F3D5650C06`. SHA-256: `9cac5e21e440533491b5aa0b8074415eb698674627befc9866ce6011d0af8af7`. The live browser test sends these packets over a local WebSocket and loads their map/audio. It delays delivery to check buffering and resumption, so the test also works when the production player is offline.
+
+`tools/ta-saber-browser-tests.mjs` builds streams from these packets with the TA 1.6.0 extensions added. It checks each player's saber, HSV profile and handedness, and that the delay settles under a second.
+
+To stream TARF recordings from a local server that behaves like TA, use `tarf_live.py` in TournamentAssistant's `TARF` folder:
+
+```sh
+python3 TARF/tarf_live.py red.tarf blue.tarf
+# ws://localhost:1520/live/u/<player id>, then open ?taLive=<player id>&taSocket=ws://localhost:1520
+```
