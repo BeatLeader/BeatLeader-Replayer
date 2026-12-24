@@ -1,34 +1,47 @@
 // Animation frames don't wait for WebGPU work: on a GPU that can't keep up, frames queue behind it without end, each
 // shown that much later than the song, and the browser's own drawing of the page waits behind them too. So a frame
-// waits (at most MAX_WAIT_MS) until at most `ahead` earlier ones are still on the GPU.
+// waits (at most MAX_WAIT_MS) while the GPU is behind.
 const MAX_WAIT_MS = 250;
 
-// `asked`: the URL's `gpuQueue`; 0 is no limit.
-export function framesAhead(
+// A skipped animation frame can cost far more than the GPU needs to catch up (an estimated 12 ms in Chrome without
+// vsync), and a fast GPU is through a few frames long before that. So a short queue only counts as behind once its
+// oldest frame is this old: five frames at 240 Hz, while at 60 Hz the third one already is.
+const LATE_MS = 20;
+
+export interface QueueLimit {
+  // unfinished frames that are always fine
+  ahead: number;
+  // and that are too many however new they are; 0 is no limit
+  most: number;
+}
+
+// `asked`: the URL's `gpuQueue`, a plain count; 0 is no limit.
+export function queueLimit(
   asked: string | null,
   { safari, firefox }: { safari: boolean; firefox: boolean },
-): number {
-  if (asked && /^\d+$/.test(asked)) return Number(asked);
-  if (safari) return 1;
+): QueueLimit {
+  const count = (n: number) => ({ ahead: n, most: n });
+  if (asked && /^\d+$/.test(asked)) return count(Number(asked));
+  if (safari) return count(1);
   // Firefox reports finished work at its next submit or a 100 ms poll: a page waiting for that would stand still
-  if (firefox) return 0;
-  // three frames in flight, as a swapchain allows: fewer would starve a fast GPU, whose reports take a few ms
-  return 2;
+  if (firefox) return count(0);
+  return { ahead: 2, most: 8 };
 }
 
 export class GpuQueue {
-  readonly ahead: number;
+  readonly limit: QueueLimit;
   // the animation frames skipped so far
   held = 0;
   #since: number | null = null;
 
-  constructor(ahead: number) {
-    this.ahead = ahead;
+  constructor(limit: QueueLimit) {
+    this.limit = limit;
   }
 
-  // Whether this animation frame is skipped, `pending` earlier ones being on the GPU.
-  full(pending: number, now: number): boolean {
-    if (this.ahead && pending > this.ahead) {
+  // Whether this animation frame is skipped, `pending` earlier ones being on the GPU, the oldest for `oldest` ms.
+  full(pending: number, oldest: number, now: number): boolean {
+    const { ahead, most } = this.limit;
+    if (most && (pending > most || (pending > ahead && oldest >= LATE_MS))) {
       this.#since ??= now;
       if (now - this.#since < MAX_WAIT_MS) {
         this.held++;

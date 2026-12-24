@@ -4,7 +4,7 @@ How to find out whether frames queue up behind the GPU on a machine, and whether
 
 What changed:
 
-- **Page, Chromium (Safari did this already):** a frame waits while too many earlier ones are still on the GPU. Without that, a GPU that can't keep up falls further and further behind, and the browser's own drawing waits behind it: a high frame rate is counted while few frames are shown. Firefox isn't limited, because it reports finished work too late to wait for.
+- **Page, Chromium (Safari did this already):** a frame waits while more than two earlier ones are still on the GPU and the oldest of them is at least 20 ms old, or while more than eight are. Without that, a GPU that can't keep up falls further and further behind, and the browser's own drawing waits behind it: a high frame rate is counted while few frames are shown. Firefox isn't limited, because it reports finished work too late to wait for.
 - **Page, all browsers:** a GPU that stays under about 45 fps now gets a smaller canvas (half the pixels, down to 1080p, or one pixel per CSS pixel where that is less). Before, that took less than 25 fps, and Chromium's frame rates hid it. Firefox still needs less than 25 fps.
 - **Native app:** with VSync off there is no frame cap. It was twice the display's refresh rate: 480 fps at 240 Hz, 240 fps at 120 Hz.
 
@@ -124,7 +124,7 @@ To repeat the test that showed the problem, close Chrome completely, start it wi
 | Fast GPU, Chrome without vsync or frame limit | With `gpuQueue=0`, `queueMs` is large and few frames are shown. Without it, `queueMs` is a few frames long and far more are shown. `fps` drops to what the GPU can really draw, which is expected. | `queueMs` stays small with `gpuQueue=0` and still few frames are shown. |
 | Slow GPU with stutter (GTX 1070) | `low1` rises and `queueMs` falls. | `low1` stays low while `queueMs` is small. Record a DevTools performance trace of the stutter. |
 | Slow on a high-resolution display (M5) | Under 45 fps, `canvasLowered` rises above 0 after a few seconds and `fps` goes up. | `&pixelRatio=0.5` barely changes `fps`: the pixels aren't the limit. |
-| Any machine that already ran well | The same `fps` as with `gpuQueue=0`, `held` near 0, `canvasLowered` 0. | `fps` is lower than with `gpuQueue=0` while `queueMs` is small: the limit is too tight there. Try `&gpuQueue=3` or `4` and report it. |
+| Any machine that already ran well | The same `fps` as with `gpuQueue=0`, `held` near 0, `canvasLowered` 0. | `fps` is lower than with `gpuQueue=0` while `queueMs` is small: the limit is too tight there. Try `&gpuQueue=4` or `12` and report it. |
 
 ## The native app
 

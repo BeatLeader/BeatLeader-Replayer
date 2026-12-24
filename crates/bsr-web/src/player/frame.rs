@@ -78,6 +78,13 @@ impl Player {
             .map_or(0, |frames| frames.pending())
     }
 
+    /// How long ago the oldest of them was presented, in ms.
+    pub fn gpu_frames_oldest(&self) -> f64 {
+        self.gpu_frames
+            .as_ref()
+            .map_or(0.0, |frames| frames.oldest())
+    }
+
     pub fn set_profile(&mut self, on: bool) {
         self.core.set_profile(on)
     }

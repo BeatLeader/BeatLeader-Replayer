@@ -195,6 +195,14 @@ impl Compositor {
             .map_or(0, |frames| frames.pending())
     }
 
+    /// How long ago the oldest of them was presented, in ms.
+    pub fn gpu_frames_oldest(&self) -> f64 {
+        self.host
+            .gpu_frames
+            .as_ref()
+            .map_or(0.0, |frames| frames.oldest())
+    }
+
     pub fn retain(&mut self, ids: Vec<u32>) {
         self.tiles.retain(&ids);
     }

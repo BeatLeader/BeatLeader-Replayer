@@ -36,11 +36,18 @@ export function bsr_present_pump(device, ms, capMs) {
 export class GpuFrames {
     constructor(device) {
         this.queue = device.queue;
-        this.pending = 0;
+        this.sent = [];
+    }
+    get pending() {
+        return this.sent.length;
+    }
+    // How long ago the oldest of them was presented, in ms.
+    get oldest() {
+        return this.sent.length ? performance.now() - this.sent[0] : 0;
     }
     submitted() {
-        this.pending++;
-        const done = () => { this.pending--; };
+        this.sent.push(performance.now());
+        const done = () => { this.sent.shift(); };
         this.queue.onSubmittedWorkDone().then(done, done);
     }
 }
@@ -55,6 +62,8 @@ extern "C" {
     pub(crate) fn submitted(this: &GpuFrames);
     #[wasm_bindgen(method, getter)]
     pub(crate) fn pending(this: &GpuFrames) -> u32;
+    #[wasm_bindgen(method, getter)]
+    pub(crate) fn oldest(this: &GpuFrames) -> f64;
 }
 
 pub(crate) const PRESENT_PUMP_MS: f64 = 1.0;

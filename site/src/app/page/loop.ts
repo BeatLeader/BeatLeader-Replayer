@@ -1,6 +1,6 @@
 // The frame loop; timers for a hidden tab (no animation frames there).
 import { IS_FIREFOX, IS_SAFARI } from "../audio/browser.ts";
-import { framesAhead, GpuQueue } from "../gpu-queue.ts";
+import { GpuQueue, queueLimit } from "../gpu-queue.ts";
 import { fitCanvas, gpuBoundCheck, halveCanvasBudget } from "./canvas.ts";
 import { fail, gpuStatus, playerDead } from "./errors.ts";
 import { buffered, scrubHeld, status, tryCommit } from "./loads.ts";
@@ -74,7 +74,7 @@ export function startLoop() {
   const bench: object[] = [];
   if (benchFps !== null) bsr.bench = bench;
   const gpuQueue = new GpuQueue(
-    framesAhead(params.get("gpuQueue"), {
+    queueLimit(params.get("gpuQueue"), {
       safari: IS_SAFARI,
       firefox: IS_FIREFOX,
     }),
@@ -83,7 +83,14 @@ export function startLoop() {
   let heldBefore = 0;
   const loop = (now: number) => {
     if (playerDead()) return;
-    if (benchFps === null && gpuQueue.full(player.gpu_frames_pending(), now)) {
+    if (
+      benchFps === null &&
+      gpuQueue.full(
+        player.gpu_frames_pending(),
+        player.gpu_frames_oldest(),
+        now,
+      )
+    ) {
       schedule(loop);
       return;
     }
