@@ -19,7 +19,7 @@ Embedded maps may be stored, deflated or packed JSON. Complete records from inte
 
 Explicit viewer colors override recorded colors. With **Apply player's settings**, the recorded HitScoreVisualizer profile applies unless a shared URL or BeatLeader profile config takes priority.
 
-TA 1.6.0 writes the player's custom saber in the header's `custom_fields` map: `sabers` (the guid), `sabers_url` and `sabers_endpoint`. The URL wins; otherwise the endpoint and the guid make one. With **Apply player's settings** the saber replaces the viewer's own, and a download that fails falls back to it. See [custom_sabers.md](custom_sabers.md#the-players-own-saber).
+TA 1.6.0 writes the player's custom saber in the header's `custom_fields` map: `sabers` (the guid), `sabers_url` and `sabers_endpoint`. The URL wins; otherwise the endpoint and the guid make one. With **Apply player's settings** and **Player's saber** it is drawn when the viewer has no custom saber of its own; a download that fails draws the defaults. See [custom_sabers.md](custom_sabers.md#the-players-own-saber).
 
 A recording that starts partway through a play (a clip) may say where the score stood at its first frame with the header extension `bsor.custom-data/replayx:start-state`; see [moment compilations](bkmc.md#clip-recordings).
 

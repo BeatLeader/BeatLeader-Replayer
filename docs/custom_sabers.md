@@ -20,11 +20,13 @@ Like CustomModels, custom notes are not used in replays with Ghost Notes or Disa
 
 ## The player's own saber
 
-TournamentAssistant 1.6.0 lets a player share their saber. A TARF file names it in its header and a live stream in its start packet. The viewer downloads it and uses it instead of the uploaded or URL-selected saber, as long as **Apply player's settings** is on. Turning that off returns to the viewer's own selection. A replay or stream without a saber returns to it too.
+TournamentAssistant 1.6.0 lets a player share their saber. A TARF file names it in its header and a live stream in its start packet. The viewer draws it when it has no custom saber of its own (an upload or a URL), **Apply player's settings** is on and **Player's saber** (`playerSaber`, on by default) is on. A saber the viewer chose always wins, so an integration that knows which saber to show sets `customSaberEnabled` and `customSaberUrl` and the stream's saber no longer matters. Turning **Player's saber** off draws the default sabers while the player's colors still apply.
 
 The saber is downloaded from the reference's URL, or from its endpoint followed by its guid. TA's server serves uploaded sabers at `https://<server>/api/sabers/<guid>` with CORS access. The URL must be HTTP or HTTPS. A guid without a URL or an endpoint is ignored, since there is nowhere to fetch it from. Any `.saber`, `.whacker` or `.qsaber` file works, converted like an upload.
 
-If the download or conversion fails (a dead host, a 404, a file that does not convert), the viewer falls back to its own selection, or to the defaults when it has none. The error is logged in the console and reported in the saber state as `player: {url, active, error}`. With a player's saber in use, `url` is that saber's URL and `player.active` is `true`. Each compositor player has its own.
+If the download or conversion fails (a dead host, a 404, a file that does not convert), the viewer draws the default sabers. The error is logged in the console and reported in the saber state as `player: {url, active, error}`. With a player's saber in use, `url` is that saber's URL and `player.active` is `true`. Each compositor player has its own.
+
+The same goes for a saber URL the viewer chose: when it answers 404 or its file does not convert, the default sabers are drawn instead of the previous model, and the state reports the error. A URL is downloaded and converted once per page, so a server that changes what one URL serves (a redirect to another file) should add a query, such as a version, to have a running page load the new saber. A failed URL is tried again the next time it is set.
 
 ## Formats
 

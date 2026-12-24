@@ -773,6 +773,11 @@
 					"label": "Apply player's settings",
 					"title": "Use the player's own colors and hit score config."
 				},
+				{
+					"switch": "playerSaber",
+					"label": "Player's saber",
+					"title": "Draw the saber the player shares in a TournamentAssistant stream or recording, unless you chose a custom saber."
+				},
 				{"header": "Override colors"},
 				{
 					"switch": "colorOverride",

@@ -27,7 +27,7 @@ TA 1.6.0 sends the player's settings as start packet extensions:
 
 Released TA plugins before 1.6.0 send the same play settings as `scoresaber.play-settings`, and the HSV profile as `scoresaber.hsv-config` in ScoreSaber's binary codec, which the adapter turns back into the profile's JSON. The `ta.*` extensions win when a packet has both. A TARF recording without its own HSV profile uses a `scoresaber.hsv-config` source extension the same way. The captured start packet below is from such a plugin.
 
-The saber is downloaded from `url`, or from `endpoint` followed by the guid. Without either, it is ignored. The colors, HSV profile and saber apply with **Apply player's settings**, like a TARF file's. The saber is described in [custom_sabers.md](custom_sabers.md#the-players-own-saber).
+The saber is downloaded from `url`, or from `endpoint` followed by the guid. Without either, it is ignored. The colors, HSV profile and saber apply with **Apply player's settings**, like a TARF file's; the saber also needs **Player's saber** and no custom saber chosen by the viewer. The saber is described in [custom_sabers.md](custom_sabers.md#the-players-own-saber).
 
 The adapter does not apply authoritative score/combo/energy events. BeatLeader streams use their own socket protocol. For several synchronized replay cameras, use the [compositor](compositor.md), which owns the shared clock and audio.
 

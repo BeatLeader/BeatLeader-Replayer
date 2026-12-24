@@ -1,6 +1,7 @@
 // TournamentAssistant players' shared sabers over WebGPU: the TARF header's `sabers` fields and the live stream's
 // `ta:saber` extension, with the captured TA replay and production packets and original saber files. The saber
-// server is the intercepted host ta.test; unreachable.test refuses every connection.
+// server is the intercepted host ta.test; bk.test answers like a per-replay saber endpoint; unreachable.test refuses
+// every connection.
 //
 //   node tools/ta-saber-browser-tests.mjs http://127.0.0.1:3020/ ../chroviewer/public/sabers/source
 import assert from 'node:assert/strict';
@@ -118,6 +119,13 @@ async function intercept(page) {
 		const url = new URL(request.url());
 		const cors = {'Access-Control-Allow-Origin': '*'};
 		if (url.hostname === 'unreachable.test') return request.abort('connectionrefused');
+		// a per-replay saber endpoint like BeatKhana's: a redirect to the file while it is shared, else 404
+		if (url.hostname === 'bk.test') {
+			requests.set(url.pathname, (requests.get(url.pathname) || 0) + 1);
+			if (url.pathname === '/api/replays/shared/saber')
+				return request.respond({status: 302, headers: {...cors, Location: SABERS + BLUE, 'Cache-Control': 'no-store'}, body: ''});
+			return request.respond({status: 404, headers: cors, body: 'Not Found'});
+		}
 		if (url.hostname !== 'ta.test') return request.continue();
 		requests.set(url.pathname, (requests.get(url.pathname) || 0) + 1);
 		const saber = url.pathname.startsWith('/api/sabers/') && saberFiles[url.pathname.slice('/api/sabers/'.length)];
@@ -271,7 +279,7 @@ try {
 		assert.equal(await page.evaluate(() => __bsr.player.custom_report('saber')), 'null', `${name}: falls back to the defaults`);
 	}
 
-	console.log('single viewer: TA sabers over uploads');
+	console.log("single viewer: the viewer's own saber over the player's");
 	await page.mouse.move(640, 500);
 	await page.mouse.move(640, 700, {steps: 5});
 	await page.waitForFunction(() => document.body.classList.contains('showControls'));
@@ -282,20 +290,29 @@ try {
 	await settle(() => __bsr.customModels.saber.state === 'active' && __bsr.customModels.saber.active?.name);
 	const uploaded = (await saberOf(page)).name;
 	await load('red');
-	await settle((name) => __bsr.customModels.saber.snapshot().player?.active && __bsr.customModels.saber.active?.name !== name, uploaded);
-	assert.equal((await saberOf(page)).name, redName, "the player's saber replaces the upload");
+	await settle(() => __bsr.load?.ready && __bsr.customModels.saber.state === 'active');
+	assert.equal((await saberOf(page)).name, uploaded, "the viewer's upload wins over the player's saber");
+	assert.equal((await saberOf(page)).snapshot.player, undefined);
 
-	assert.equal((await command(page, 'settings', {settings: {applyPlayerSettings: false}})).ok, true);
-	await settle(() => !__bsr.customModels.saber.snapshot().player && __bsr.customModels.saber.state === 'active');
-	assert.equal((await saberOf(page)).name, uploaded, "without the player's settings the upload stays");
-	assert.equal((await command(page, 'settings', {settings: {applyPlayerSettings: true}})).ok, true);
+	assert.equal((await command(page, 'settings', {settings: {customSaberEnabled: false}})).ok, true);
+	await settle(() => __bsr.customModels.saber.snapshot().player?.active);
+	assert.equal((await saberOf(page)).name, redName, "without a saber of the viewer's own the player's is drawn");
+	assert.equal((await command(page, 'settings', {settings: {playerSaber: false}})).ok, true);
+	await settle(() => __bsr.customModels.saber.state === 'default');
+	assert.equal(await page.evaluate(() => __bsr.player.custom_report('saber')), 'null', "Player's saber off: the defaults");
+	assert.equal((await command(page, 'settings', {settings: {playerSaber: true}})).ok, true);
 	await settle(() => __bsr.customModels.saber.snapshot().player?.active);
 
-	await load('missing');
-	await settle(() => __bsr.customModels.saber.snapshot().player?.error && __bsr.customModels.saber.state === 'active');
-	assert.equal((await saberOf(page)).name, uploaded, 'a saber that fails to download falls back to the upload');
+	// what an integration does: point the viewer at a per-replay endpoint, which redirects to the saber file
+	assert.equal((await command(page, 'settings', {settings: {customSaberEnabled: true, customSaberUrl: 'https://bk.test/api/replays/shared/saber'}})).ok, true);
+	await settle(() => __bsr.customModels.saber.state === 'active' && !__bsr.customModels.saber.snapshot().player);
+	assert.notEqual((await saberOf(page)).name, redName, "the endpoint's saber, not the stream's");
+	assert.equal((await command(page, 'settings', {settings: {customSaberUrl: 'https://bk.test/api/replays/removed/saber'}})).ok, true);
+	await settle(() => __bsr.customModels.saber.state === 'error');
+	assert.equal(await page.evaluate(() => __bsr.player.custom_report('saber')), 'null', 'an endpoint that answers 404 draws the defaults');
+	assert.equal((await command(page, 'settings', {settings: {customSaberEnabled: false, customSaberUrl: ''}})).ok, true);
+	await settle(() => __bsr.customModels.saber.snapshot().player?.active);
 	assert.equal(requests.get(`/api/sabers/${RED}`), 1, 'a saber URL downloads once per page');
-	await page.evaluate(() => __bsr.settings.set('customSaberEnabled', false));
 	await page.close();
 
 	console.log('compositor: a saber per player');
@@ -402,7 +419,11 @@ try {
 
 	console.log('single viewer: live saber');
 	const solo = await newPage(new URL(`?taLive=solo&taSocket=${encodeURIComponent(socket)}`, base).href);
-	await solo.waitForFunction(() => window.__bsr?.customModels?.saber.snapshot().player?.active, {timeout: 240000});
+	// the upload from the first page is still this browser's own choice
+	await solo.waitForFunction(() => window.__bsr?.customModels?.saber.state === 'active', {timeout: 240000});
+	assert.equal((await saberOf(solo)).name, uploaded, "the viewer's kept upload wins over a live player's saber");
+	assert.equal((await command(solo, 'settings', {settings: {customSaberEnabled: false}})).ok, true);
+	await solo.waitForFunction(() => __bsr.customModels.saber.snapshot().player?.active, {timeout: 120000});
 	assert.equal((await saberOf(solo)).snapshot.player.url, SABERS + BLUE);
 	await solo.close();
 

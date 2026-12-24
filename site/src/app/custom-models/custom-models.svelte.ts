@@ -227,7 +227,8 @@ export class CustomModel implements CustomModelView {
         (key === null ||
           key === this.#enabledKey ||
           key === this.#urlKey ||
-          key === "applyPlayerSettings") &&
+          key === "applyPlayerSettings" ||
+          key === "playerSaber") &&
         this.#desired !== this.#intent()
       )
         this.restore();
@@ -243,9 +244,12 @@ export class CustomModel implements CustomModelView {
     ]);
   }
 
-  // The replay's own model wins over uploads and URLs while the player's settings apply.
+  // The replay's own model, drawn when the viewer chose none of its own and the player's settings and saber apply.
   #recordedModel(): RecordedModel | null {
-    return this.#recorded && this.#settings.get("applyPlayerSettings")
+    return this.#recorded &&
+      !this.#settings.get(this.#enabledKey) &&
+      this.#settings.get("applyPlayerSettings") &&
+      this.#settings.get("playerSaber") !== false
       ? this.#recorded
       : null;
   }
@@ -320,6 +324,21 @@ export class CustomModel implements CustomModelView {
     this.#change((s) => s.fail(messageOf(error)));
   }
 
+  // The chosen model can't be had (a URL that answers 404, a file that doesn't convert): the defaults, not the last one.
+  #unavailable(error: unknown, token: number) {
+    if (this.#gone || token !== this.#serial) return;
+    console.warn(
+      `${this.kind} from ${this.#settings.get(this.#urlKey) || "the upload"}:`,
+      error,
+    );
+    this.#player.custom_clear(this.kind);
+    this.#activate(null);
+    this.#change((s) => {
+      s.clear();
+      s.fail(messageOf(error));
+    });
+  }
+
   async upload(file: File) {
     const token = ++this.#serial;
     this.#conversion?.abort();
@@ -386,11 +405,11 @@ export class CustomModel implements CustomModelView {
       }
       await this.#install(record, token);
     } catch (error) {
-      this.#failed(error, token);
+      this.#unavailable(error, token);
     }
   }
 
-  // True when the replay's model is drawn or this load was replaced; false sends restore on to the viewer's own selection.
+  // True when the replay's model is drawn or this load was replaced; false: the defaults.
   async #restoreRecorded(
     recorded: RecordedModel,
     token: number,

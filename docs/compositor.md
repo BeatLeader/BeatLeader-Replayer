@@ -130,7 +130,7 @@ Use a scoped settings packet to change one person without rebuilding the player 
 
 These patch existing overrides. Players, sources, camera targets and the song stay in place. A global `settings` packet has no `playerId`; per-player overrides continue to win. To replace or clear all of a player's overrides, use `configure` with the full membership list and `settings: {}` for that player.
 
-Two players using the same resolved saber URL share the download and conversion. Different URLs can choose different sabers. Each player's `sabers` state reports `{status, name, author, url, error}`; a failed replacement keeps the old model and reports the error. A saber shared by the player's recording or stream adds `player: {url, active, error}`. A successful command reply arrives before asset loading finishes.
+Two players using the same resolved saber URL share the download and conversion. Different URLs can choose different sabers. Each player's `sabers` state reports `{status, name, author, url, error}`; a URL that fails to load draws the defaults and reports the error. A saber shared by the player's recording or stream adds `player: {url, active, error}`; it is drawn only while that player's settings choose no custom saber ([custom_sabers.md](custom_sabers.md#the-players-own-saber)). A successful command reply arrives before asset loading finishes.
 
 ## Configuration file
 
