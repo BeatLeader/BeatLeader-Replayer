@@ -13,7 +13,18 @@ The socket receives binary protobuf `ReplayStreamPacket` messages from `protocol
 
 Playback buffers 1.5 song seconds before starting, holds at the received edge, and follows it until the viewer seeks. A `Go live` command returns to that delay. Pause packets hold the transport at their song time. End packets finalize the replay and its clear/fail/quit state. Browser audio permission can still require a click; accepting a message cannot grant Web Audio permission.
 
-The adapter does not apply every TA extension or authoritative score/combo/energy event. BeatLeader streams use their own socket protocol. For several synchronized replay cameras, use the [compositor](compositor.md), which owns the shared clock and audio.
+## Player settings in the start packet
+
+Released TA plugins send the player's settings as start packet extensions:
+
+| Extension | Content | Used for |
+| --- | --- | --- |
+| `scoresaber.play-settings` | Little-endian play settings: version 1, jump distance, nine optional colors, then environment and effect settings | The player's color scheme, preferred over the metadata's saber colors |
+| `scoresaber.hsv-config` | The player's HitScoreVisualizer profile in ScoreSaber's binary codec | The recorded hit score config, turned back into the profile's JSON |
+
+A TARF recording without its own HSV profile uses a `scoresaber.hsv-config` source extension the same way. The colors and HSV profile apply with **Apply player's settings**, like a TARF file's. The captured start packet below is from a released plugin.
+
+The adapter does not apply authoritative score/combo/energy events. BeatLeader streams use their own socket protocol. For several synchronized replay cameras, use the [compositor](compositor.md), which owns the shared clock and audio.
 
 `tools/fixtures/ta-live-start.bin` is a captured production start packet. It covers TA's `PC` platform label, which must be translated to a canonical BSOR platform name before decoding the info section. Use `tools/ta-live-check.mjs` with a streaming player to check current server playback.
 

@@ -81,7 +81,7 @@ impl Loader {
         };
         self.recorded = Some(Recorded {
             colors: recording.colors_json(),
-            hsv: recording.hsv_json().map(str::to_owned),
+            hsv: recording.hsv_json(),
         });
         match (origin, &recording.map_files) {
             (Origin::Link(Some(zip)), _) => {

@@ -4,7 +4,6 @@
 use std::cmp::Ordering;
 use std::fmt;
 
-use bsr_shell_core::json::Json;
 use bsr_shell_core::number::{js_number, js_round, to_int32};
 use miniz_oxide::inflate::stream::{inflate, InflateState};
 use miniz_oxide::{DataFormat, MZError, MZFlush, MZStatus};
@@ -15,8 +14,9 @@ use super::schema::tarf::{
     MapFileEncoding, MotionBlock, MotionEncoding, NoteEvent, Quaternion, ReplaySource, Vector3,
     WallEvent,
 };
+use super::scoresaber_hsv;
 use super::wire::{self, signed, Reader, WireError, MAX_SAFE};
-use super::{bsor_modifiers, bsor_platform, js_f32, quat, vec3};
+use super::{bsor_modifiers, bsor_platform, js_f32, quat, scheme_json, vec3};
 use crate::bsor::{self, NoteCutInfo, NoteEventType, Pose, Replay, ReplayInfo};
 
 // Real recordings: records under 16 KB (240-frame motion blocks); a second holds 29 frames, 10 events, 0.3 records.
@@ -155,8 +155,19 @@ impl Tarf {
         self.header.colors.as_ref().map(colors_json)
     }
 
-    pub fn hsv_json(&self) -> Option<&str> {
-        self.header.hsv.as_ref().map(|hsv| hsv.json.as_str())
+    /// The recorded HitScoreVisualizer profile, else the one a recording converted from a released TA plugin's
+    /// stream kept in ScoreSaber's codec.
+    pub fn hsv_json(&self) -> Option<String> {
+        if let Some(hsv) = &self.header.hsv {
+            return Some(hsv.json.clone());
+        }
+        let extension = self
+            .header
+            .source_extensions
+            .iter()
+            .rev()
+            .find(|e| e.id == scoresaber_hsv::EXTENSION && e.version == 1)?;
+        scoresaber_hsv::profile_json(&extension.payload)
     }
 }
 
@@ -654,30 +665,19 @@ fn map_files(
 }
 
 fn colors_json(colors: &ColorScheme) -> String {
-    let color = |c: &Color| {
-        Json::Obj(
-            [("r", c.r), ("g", c.g), ("b", c.b), ("a", c.a)]
-                .into_iter()
-                .map(|(k, v)| (k.to_owned(), Json::Num(f64::from(v))))
-                .collect(),
-        )
-    };
-    let mut object: Vec<(String, Json)> = [
-        ("saberA", &colors.saber_a),
-        ("saberB", &colors.saber_b),
-        ("obstacle", &colors.obstacle),
-        ("environment0", &colors.environment_0),
-        ("environment1", &colors.environment_1),
-        ("environmentWhite", &colors.environment_white),
-        ("environment0Boost", &colors.environment_0_boost),
-        ("environment1Boost", &colors.environment_1_boost),
-        ("environmentWhiteBoost", &colors.environment_white_boost),
-    ]
-    .into_iter()
-    .filter_map(|(key, c)| Some((key.to_owned(), color(c.as_ref()?))))
-    .collect();
-    if let Some(boost) = colors.supports_environment_boost {
-        object.push(("supportsEnvironmentBoost".to_owned(), Json::Bool(boost)));
-    }
-    Json::Obj(object).stringify()
+    let rgba = |c: &Option<Color>| c.as_ref().map(|c| [c.r, c.g, c.b, c.a]);
+    scheme_json(
+        [
+            rgba(&colors.saber_a),
+            rgba(&colors.saber_b),
+            rgba(&colors.obstacle),
+            rgba(&colors.environment_0),
+            rgba(&colors.environment_1),
+            rgba(&colors.environment_white),
+            rgba(&colors.environment_0_boost),
+            rgba(&colors.environment_1_boost),
+            rgba(&colors.environment_white_boost),
+        ],
+        colors.supports_environment_boost,
+    )
 }

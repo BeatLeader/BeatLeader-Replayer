@@ -43,6 +43,52 @@ function viewOf(playerId) {
 }
 
 // Captured from the active production stream which exposed the non-BSOR "PC" platform label.
+// A start packet with one extension id replaced: the packet's start (10) and its extensions (14) are re-encoded
+function renameExtension(packet, from, to) {
+	const varint = (value) => {
+		const out = [];
+		for (; value >= 0x80; value >>>= 7) out.push((value & 0x7f) | 0x80);
+		return [...out, value];
+	};
+	const read = (bytes, at) => {
+		let value = 0;
+		for (let shift = 0; ; shift += 7) {
+			const byte = bytes[at++];
+			value |= (byte & 0x7f) << shift;
+			if (byte < 0x80) return [value >>> 0, at];
+		}
+	};
+	const field = (number, body) => [...varint((number << 3) | 2), ...varint(body.length), ...body];
+
+	const rewrite = (bytes, number, change) => {
+		const out = [];
+		for (let at = 0; at < bytes.length; ) {
+			const [tag, body] = read(bytes, at);
+			const wire = tag & 7;
+			let end = body;
+			if (wire === 0) end = read(bytes, body)[1];
+			else if (wire === 1) end = body + 8;
+			else if (wire === 5) end = body + 4;
+			else {
+				const [length, start] = read(bytes, body);
+				end = start + length;
+				if (tag >> 3 === number) {
+					out.push(...field(number, change(bytes.subarray(start, end))));
+					at = end;
+					continue;
+				}
+			}
+			out.push(...bytes.subarray(at, end));
+			at = end;
+		}
+		return out;
+	};
+
+	const encoder = new TextEncoder();
+	const id = (extension) => (new TextDecoder().decode(extension).includes(from) ? rewrite(extension, 1, () => encoder.encode(to)) : extension);
+	return new Uint8Array(rewrite(packet, 10, (start) => new Uint8Array(rewrite(start, 14, id))));
+}
+
 const startBytes = new Uint8Array(await readFile(new URL('./fixtures/ta-live-start.bin', import.meta.url)));
 const startPacket = decodeTaPacket(startBytes);
 assert.equal(startPacket.kind, 'start');
@@ -58,7 +104,21 @@ assert.equal(decoded.playerName, liveInfo.playerName);
 assert.equal(decoded.hash, liveInfo.hash);
 // the live package's struct writer agrees with the TARF package's
 assert.deepEqual([...encodeInfo(liveInfo)], [...encoded]);
-assert.deepEqual(JSON.parse(start.colors), {saberA: {r: 0.7506498098373413, g: 0.6591382622718811, b: 0.37254902720451355, a: 1}, saberB: {r: 0.6666666865348816, g: 0.7254902124404907, b: 0.9372549057006836, a: 1}});
+// The capture is from a released plugin, which streams its play settings under ScoreSaber's id: the player's whole
+// scheme applies
+const gold = {r: 0.7506498098373413, g: 0.6591382622718811, b: 0.37254902720451355, a: 1};
+const blue = {r: 0.6666666865348816, g: 0.7254902124404907, b: 0.9372549057006836, a: 1};
+const capturedColors = JSON.parse(start.colors);
+assert.deepEqual([capturedColors.saberA, capturedColors.saberB], [gold, blue]);
+assert.deepEqual([capturedColors.environment0, capturedColors.environment1, capturedColors.obstacle], [gold, blue, blue]);
+assert.equal(capturedColors.supportsEnvironmentBoost, true);
+// and its HitScoreVisualizer profile in ScoreSaber's codec
+const capturedHsv = JSON.parse(start.hsv);
+assert.deepEqual([capturedHsv.majorVersion, capturedHsv.displayMode, capturedHsv.judgments.length], [3, 'Format', 17]);
+assert.deepEqual(capturedHsv.judgments[0], {threshold: 115, text: '<size=500%>115</size>', color: [1, 1, 1, 1], fade: false});
+// Without play settings the metadata's saber colors apply
+const bare = decodeTaPacket(renameExtension(startBytes, 'scoresaber.play-settings', 'other.play-settings')).start(player);
+assert.deepEqual(JSON.parse(bare.colors), {saberA: gold, saberB: blue});
 console.log('ta-live-tests: captured PC start packet consumes exactly one BSOR ReplayInfo');
 
 // TA names its modifiers; BSOR uses BeatLeader's codes. BSOR's speed is the practice speed, which TA streams lack.

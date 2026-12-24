@@ -72,7 +72,7 @@ Sources use the same format as the single viewer:
 {kind: 'live', playerId: '76561198373666538'} // BeatLeader live recording protocol
 ```
 
-For TA, `socket` can override the server base URL. Each live player uses one socket, even with several cameras. Downloads and TARF parsing are shared. Players keep separate replay state, cuts, colors, animated materials and draw buffers.
+For TA, `socket` can override the server base URL. Each live player uses one socket, even with several cameras. Downloads and TARF parsing are shared. Players keep separate replay state, cuts, colors, animated materials and draw buffers. Each player also keeps its own settings: handedness (a left-handed player is mirrored on its own), colors and HitScoreVisualizer profile, including what its recording or stream shares when **Apply player's settings** is on.
 
 A view has `id`, `player`, optional `rect`, `visible`, `renderScale`, `camera`, `waitingText`, `background` and `textColor`. `rect` is `[x,y,width,height]` in **normalized canvas coordinates**, with `(0,0)` at the top left. Values must fit inside `[0,1]`, with positive width/height. Later views draw over earlier views when rectangles overlap. `renderScale` (0.1–2) overrides that player's `pixelRatio` for this perspective. `waitingText` (at most 200 characters), `background` and `textColor` (CSS colours) stand in while the view's player has nothing on screen or has ended.
 

@@ -162,10 +162,11 @@ export class TaLiveView {
         },
       );
       this.currentLoad.gesture = true;
-      if (stream.colors !== undefined && this.currentLoad.loader.hooks.recorded)
-        this.currentLoad.loader.hooks.recorded({
-          colors: JSON.parse(stream.colors),
-        });
+      this.currentLoad.loader.hooks.recorded?.({
+        colors:
+          stream.colors === undefined ? undefined : JSON.parse(stream.colors),
+        hsv: stream.hsv === undefined ? null : { json: stream.hsv },
+      });
       return;
     }
     const load = this.currentLoad;

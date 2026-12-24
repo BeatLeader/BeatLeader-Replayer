@@ -379,8 +379,8 @@ export class Entry {
         if (valid()) this.info = info;
       },
       recorded: (header: {
-        colors: unknown;
-        hsv: { json: unknown } | null;
+        colors?: unknown;
+        hsv?: { json: unknown } | null;
       }) => {
         if (valid()) {
           this.colors.recordedColors(header.colors);
