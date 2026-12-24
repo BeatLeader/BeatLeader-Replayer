@@ -362,6 +362,7 @@ export class Entry {
     this.switches.reset();
     this.colors.recordedColors(null);
     this.hitScoresUi.recordedProfile(null);
+    this.switches.recordedEffects();
     this.mapSettings.newLoad();
     const token = (this.loadToken = this.loadToken + 1);
     const valid = () => !this.gone && token === this.loadToken;
@@ -383,10 +384,12 @@ export class Entry {
       recorded: (header: {
         colors?: unknown;
         hsv?: { json: unknown } | null;
+        effects?: number | null;
       }) => {
         if (valid()) {
           this.colors.recordedColors(header.colors);
           this.hitScoresUi.recordedProfile(header.hsv);
+          this.switches.recordedEffects(header.effects);
         }
       },
       zenWalls: () =>

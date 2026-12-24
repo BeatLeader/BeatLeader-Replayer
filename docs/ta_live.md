@@ -21,7 +21,7 @@ Released TA plugins send the player's settings as start packet extensions:
 
 | Extension | Content | Used for |
 | --- | --- | --- |
-| `scoresaber.play-settings` | Little-endian play settings: version 1, jump distance, nine optional colors, then environment and effect settings | The player's color scheme, preferred over the metadata's saber colors |
+| `scoresaber.play-settings` | Little-endian play settings: version 1, jump distance, nine optional colors, then environment and effect settings | The player's color scheme, preferred over the metadata's saber colors, and their environment effects for the played difficulty (`environmentEffects: 'player'`) |
 | `scoresaber.hsv-config` | The player's HitScoreVisualizer profile in ScoreSaber's binary codec | The recorded hit score config, turned back into the profile's JSON |
 
 A TARF recording without its own HSV profile uses a `scoresaber.hsv-config` source extension the same way. The colors and HSV profile apply with **Apply player's settings**, like a TARF file's. The captured start packet below is from a released plugin.

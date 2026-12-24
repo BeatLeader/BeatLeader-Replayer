@@ -633,12 +633,13 @@
 				{
 					"select": "environmentEffects",
 					"label": "Environment effects",
-					"title": "The map's light show: all effects, fewer strobes, or none.",
+					"title": "The map's light show: all effects, fewer strobes, or none. Player's setting: what the player chose in the game, from a TournamentAssistant stream or recording.",
 					"options": [
 						["all", "All effects"],
 						["strobeFilter", "Strobe filter"],
 						["none", "No effects"],
-						["off", "Lights off"]
+						["off", "Lights off"],
+						["player", "Player's setting"]
 					]
 				},
 				{

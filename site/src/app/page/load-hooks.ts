@@ -98,6 +98,7 @@ export function loaderHooks({
       later(() => {
         page.colors.recordedColors(header.colors);
         page.hitScoresUi.recordedProfile(header.hsv);
+        page.switches.recordedEffects(header.effects);
       }),
     score: (value: unknown) => {
       const data = value as ScoreData;

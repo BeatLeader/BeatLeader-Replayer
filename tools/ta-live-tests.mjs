@@ -112,6 +112,8 @@ const capturedColors = JSON.parse(start.colors);
 assert.deepEqual([capturedColors.saberA, capturedColors.saberB], [gold, blue]);
 assert.deepEqual([capturedColors.environment0, capturedColors.environment1, capturedColors.obstacle], [gold, blue, blue]);
 assert.equal(capturedColors.supportsEnvironmentBoost, true);
+// the player plays with no effects (the game's preset 10), the viewer's filter 2
+assert.equal(start.effects, 2);
 // and its HitScoreVisualizer profile in ScoreSaber's codec
 const capturedHsv = JSON.parse(start.hsv);
 assert.deepEqual([capturedHsv.majorVersion, capturedHsv.displayMode, capturedHsv.judgments.length], [3, 'Format', 17]);

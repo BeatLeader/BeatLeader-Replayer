@@ -94,6 +94,17 @@ fn quat(x: f32, y: f32, z: f32, w: f32) -> Quat {
     }
 }
 
+/// Beat Saber's EnvironmentEffectsFilterPreset (all effects 0, strobe filter 1, no effects 10) as the viewer's
+/// effects filter: 0, 1 or 2.
+fn effects_filter(preset: i32) -> Option<i32> {
+    match preset {
+        0 => Some(0),
+        1 => Some(1),
+        10 => Some(2),
+        _ => None,
+    }
+}
+
 /// A color scheme's names in a replay header's colors (`environment0`, `environment0Boost`), which the color
 /// settings read: saber A and B, obstacles, the environment's two colors and white, then their boosts.
 fn scheme_json(colors: [Option<[f32; 4]>; 9], supports_boost: Option<bool>) -> String {

@@ -44,8 +44,8 @@ impl App {
         }
     }
 
-    /// The replay's own colors (the base scheme: the viewer's overrides and the profile still win) and
-    /// HitScoreVisualizer config, a TARF recording's; None between replays.
+    /// The replay's own colors (the base scheme: the viewer's overrides and the profile still win),
+    /// HitScoreVisualizer config and environment effects, a TARF recording's; None between replays.
     pub(super) fn set_recorded(&mut self, recorded: Option<&Recorded>) {
         let colors = recorded
             .and_then(|r| r.colors.as_deref())
@@ -53,6 +53,9 @@ impl App {
         let calls = self
             .applier
             .recorded_colors(&self.settings, colors.as_ref());
+        self.dispatch(calls);
+        let effects = recorded.and_then(|r| r.effects).map(f64::from);
+        let calls = self.applier.recorded_effects(&self.settings, effects);
         self.dispatch(calls);
         let Some(overlay) = &mut self.overlay else {
             return;

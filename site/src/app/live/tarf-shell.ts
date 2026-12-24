@@ -20,6 +20,7 @@ const MAX_BYTES = maxTarfBytes();
 export interface Recorded {
   colors?: unknown;
   hsv?: { json: string };
+  effects?: number;
 }
 
 export interface Tarf {
@@ -37,7 +38,7 @@ export function parseTarf(bytes: Uint8Array): Tarf {
   const tarf = parse(bytes);
   try {
     const names = tarf.mapFileNames;
-    const { colors, hsv } = tarf;
+    const { colors, hsv, effects } = tarf;
     return {
       bsor: tarf.bsor(),
       frames: tarf.frames,
@@ -48,6 +49,7 @@ export function parseTarf(bytes: Uint8Array): Tarf {
       recorded: {
         colors: colors === undefined ? undefined : JSON.parse(colors),
         hsv: hsv === undefined ? undefined : { json: hsv },
+        ...(effects === undefined ? {} : { effects }),
       },
       mapFiles: names
         ? new Map(names.map((name, i) => [name, tarf.mapFile(i)!]))

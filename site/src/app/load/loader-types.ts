@@ -104,7 +104,11 @@ export interface LoaderHooks {
   now?: (() => number) | null;
   zenWalls(): number;
   info(info: unknown): void;
-  recorded?(header: { colors?: unknown; hsv?: { json: unknown } | null }): void;
+  recorded?(header: {
+    colors?: unknown;
+    hsv?: { json: unknown } | null;
+    effects?: number | null;
+  }): void;
   score?(data: unknown): void;
   mapSource?(url: string): void;
   difficulties?(

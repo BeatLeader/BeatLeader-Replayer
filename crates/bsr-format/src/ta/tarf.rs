@@ -16,7 +16,7 @@ use super::schema::tarf::{
 };
 use super::scoresaber_hsv;
 use super::wire::{self, signed, Reader, WireError, MAX_SAFE};
-use super::{bsor_modifiers, bsor_platform, js_f32, quat, scheme_json, vec3};
+use super::{bsor_modifiers, bsor_platform, effects_filter, js_f32, quat, scheme_json, vec3};
 use crate::bsor::{self, NoteCutInfo, NoteEventType, Pose, Replay, ReplayInfo};
 
 // Real recordings: records under 16 KB (240-frame motion blocks); a second holds 29 frames, 10 events, 0.3 records.
@@ -153,6 +153,17 @@ impl Tarf {
     /// `environment0Boost`), which the color settings read; None without one.
     pub fn colors_json(&self) -> Option<String> {
         self.header.colors.as_ref().map(colors_json)
+    }
+
+    /// The player's environment effects for the played difficulty, as the viewer's filter: all effects 0, strobe
+    /// filter 1, none 2.
+    pub fn effects_preset(&self) -> Option<i32> {
+        effects_filter(
+            self.header
+                .settings
+                .as_ref()?
+                .environment_effects_filter_preset?,
+        )
     }
 
     /// The recorded HitScoreVisualizer profile, else the one a recording converted from a released TA plugin's

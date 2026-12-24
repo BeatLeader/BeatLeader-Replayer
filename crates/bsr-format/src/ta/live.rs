@@ -11,7 +11,7 @@ use super::schema::live::{
 };
 use super::scoresaber_hsv;
 use super::wire::{self, WireError};
-use super::{bsor_modifiers, bsor_platform, js_f32, quat, scheme_json, vec3};
+use super::{bsor_modifiers, bsor_platform, effects_filter, js_f32, quat, scheme_json, vec3};
 use crate::bsor::{self, NoteCutInfo, NoteEventType, Pose, ReplayInfo};
 
 const PROTOCOL_VERSION: u32 = 1;
@@ -244,6 +244,14 @@ impl ReplayStreamStart {
         Some(scheme_json(scheme, None))
     }
 
+    /// The player's environment effects for this difficulty from the play settings extension, as the viewer's
+    /// filter: all effects 0, strobe filter 1, none 2.
+    pub fn effects_preset(&self) -> Option<i32> {
+        self.extension(PLAY_SETTINGS)
+            .and_then(play_settings_effects)
+            .and_then(effects_filter)
+    }
+
     /// The HitScoreVisualizer profile the player shares, which released TA plugins encode in ScoreSaber's codec.
     pub fn hsv_json(&self) -> Option<String> {
         scoresaber_hsv::profile_json(self.extension(scoresaber_hsv::EXTENSION)?)
@@ -291,6 +299,30 @@ fn play_settings_colors(payload: &[u8]) -> Option<String> {
         .then(|| scheme_json(colors, Some(boost)))
 }
 
+/// The effects preset of the same payload, after the colors: the environment's name, the default and Expert+
+/// presets, then the one the played difficulty uses.
+fn play_settings_effects(payload: &[u8]) -> Option<i32> {
+    let mut reader = LittleEndian {
+        bytes: payload,
+        at: 0,
+    };
+    if reader.float()? != 1.0 {
+        return None;
+    }
+    reader.float()?;
+    for _ in 0..9 {
+        if reader.byte()? != 0 {
+            reader.skip(16)?;
+        }
+    }
+    reader.byte()?;
+    let name = reader.int()?;
+    reader.skip(usize::try_from(name).ok()?)?;
+    reader.int()?;
+    reader.int()?;
+    reader.int()
+}
+
 struct LittleEndian<'a> {
     bytes: &'a [u8],
     at: usize,
@@ -309,6 +341,15 @@ impl LittleEndian<'_> {
 
     fn float(&mut self) -> Option<f32> {
         self.take().map(f32::from_le_bytes)
+    }
+
+    fn int(&mut self) -> Option<i32> {
+        self.take().map(i32::from_le_bytes)
+    }
+
+    fn skip(&mut self, count: usize) -> Option<()> {
+        let end = self.at.checked_add(count)?;
+        (end <= self.bytes.len()).then(|| self.at = end)
     }
 }
 
@@ -508,8 +549,18 @@ mod tests {
             }
         }
         out.push(1);
-        out.extend(b"rest of the settings");
         out
+    }
+
+    fn with_effects(mut settings: Vec<u8>, current: i32) -> Vec<u8> {
+        let environment = b"TheFirstEnvironment";
+        settings.extend((environment.len() as i32).to_le_bytes());
+        settings.extend(environment);
+        for preset in [0, 2, current] {
+            settings.extend(preset.to_le_bytes());
+        }
+        settings.extend(b"rest of the settings");
+        settings
     }
 
     #[test]
@@ -536,6 +587,19 @@ mod tests {
                 .as_deref(),
             Some("{}")
         );
+    }
+
+    #[test]
+    fn effects_preset() {
+        let red = Some([1.0, 0.0, 0.0, 1.0]);
+        let colors = [red, red, None, red, None, None, None, None, None];
+        let preset = |payload: Vec<u8>| start(&[(PLAY_SETTINGS, payload)]).effects_preset();
+
+        assert_eq!(preset(with_effects(play_settings(&colors), 1)), Some(1));
+        assert_eq!(preset(with_effects(play_settings(&colors), 10)), Some(2));
+        assert_eq!(preset(with_effects(play_settings(&colors), 2)), None);
+        assert_eq!(preset(play_settings(&colors)), None);
+        assert_eq!(start(&[]).effects_preset(), None);
     }
 
     #[test]

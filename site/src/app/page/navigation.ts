@@ -273,6 +273,7 @@ export function showStartPage() {
   page.info.reset();
   page.colors.recordedColors();
   page.hitScoresUi.recordedProfile();
+  page.switches.recordedEffects();
   page.introSkip.reset();
   page.random.reset();
   page.hitSounds.reset();

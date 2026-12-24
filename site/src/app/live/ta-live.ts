@@ -180,6 +180,7 @@ export class TaLiveView {
         colors:
           stream.colors === undefined ? undefined : JSON.parse(stream.colors),
         hsv: stream.hsv === undefined ? null : { json: stream.hsv },
+        effects: stream.effects ?? null,
       });
       return;
     }
