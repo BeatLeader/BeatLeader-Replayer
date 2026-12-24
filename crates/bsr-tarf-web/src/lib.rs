@@ -62,6 +62,12 @@ impl Tarf {
         self.0.effects_preset()
     }
 
+    /// The shared custom saber as `{guid, url}` JSON.
+    #[wasm_bindgen(getter)]
+    pub fn saber(&self) -> Option<String> {
+        self.0.saber().map(|s| s.to_json())
+    }
+
     #[wasm_bindgen(getter, js_name = mapFileNames)]
     pub fn map_file_names(&self) -> Option<Vec<String>> {
         let files = self.0.map_files.as_ref()?;
@@ -133,6 +139,7 @@ impl TaPacket {
             colors: start.colors_json(),
             hsv: start.hsv_json(),
             effects: start.effects_preset(),
+            saber: start.saber().map(|s| s.to_json()),
         })
     }
 
@@ -156,6 +163,7 @@ pub struct TaStart {
     colors: Option<String>,
     hsv: Option<String>,
     effects: Option<i32>,
+    saber: Option<String>,
 }
 
 #[wasm_bindgen]
@@ -179,6 +187,12 @@ impl TaStart {
     #[wasm_bindgen(getter)]
     pub fn effects(&self) -> Option<i32> {
         self.effects
+    }
+
+    /// The shared custom saber as `{guid, url, fileName?}` JSON.
+    #[wasm_bindgen(getter)]
+    pub fn saber(&self) -> Option<String> {
+        self.saber.clone()
     }
 
     pub fn bytes(&self, score: f64, fail_time: f64) -> Vec<u8> {

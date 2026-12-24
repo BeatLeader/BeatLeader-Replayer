@@ -278,6 +278,7 @@ pub mod tarf {
         pub tournament: Option<TournamentContext>,
         pub initial_mid_play_modifiers: Option<MidPlayModifiers>,
         pub source_extensions: Vec<SourceExtension>,
+        pub custom_fields: std::collections::BTreeMap<String, String>,
     }
 
     impl Message for Header {
@@ -303,6 +304,10 @@ pub mod tarf {
                 13 => self
                     .source_extensions
                     .push(f.message("sourceExtensions", true)?),
+                14 => {
+                    let (key, value) = f.string_entry("customFields")?;
+                    self.custom_fields.insert(key, value);
+                }
                 _ => return Ok(false),
             }
             Ok(true)

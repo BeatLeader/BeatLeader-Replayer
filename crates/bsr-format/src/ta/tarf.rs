@@ -9,6 +9,7 @@ use miniz_oxide::inflate::stream::{inflate, InflateState};
 use miniz_oxide::{DataFormat, MZError, MZFlush, MZStatus};
 
 use super::packed_json::{self, PackedJsonError};
+use super::saber::SaberReference;
 use super::schema::tarf::{
     Color, ColorScheme, Completion, ControllerOffset, Event, EventBatch, Footer, Header,
     MapFileEncoding, MotionBlock, MotionEncoding, NoteEvent, Quaternion, ReplaySource, Vector3,
@@ -179,6 +180,11 @@ impl Tarf {
             .rev()
             .find(|e| e.id == scoresaber_hsv::EXTENSION && e.version == 1)?;
         scoresaber_hsv::profile_json(&extension.payload)
+    }
+
+    /// The custom saber the player shared, when the header says where to download it.
+    pub fn saber(&self) -> Option<SaberReference> {
+        SaberReference::from_fields(&self.header.custom_fields)
     }
 }
 

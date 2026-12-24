@@ -53,11 +53,18 @@ def schema(filename):
     messages = {}
     for name, body in blocks(source, 'message'):
         fields = []
-        for mode, kind, field, number in re.findall(r'\b(?:(repeated|optional)\s+)?(\w+)\s+(\w+)\s*=\s*(\d+)', body):
+        for match in re.finditer(r'\b(?:(repeated|optional)\s+)?(\w+)\s+(\w+)\s*=\s*(\d+)', body):
+            mode, kind, field, number = match.groups()
             # the name in the page's (and the error texts') camelCase
             camel = re.sub(r'_([a-z])', lambda m: m[1].upper(), field)
-            fields.append((int(number), field, camel, kind, mode))
-        messages[name] = fields
+            fields.append((match.start(), (int(number), field, camel, kind, mode)))
+        for match in re.finditer(r'\bmap\s*<\s*(\w+)\s*,\s*(\w+)\s*>\s*(\w+)\s*=\s*(\d+)', body):
+            key, value, field, number = match.groups()
+            if (key, value) != ('string', 'string'):
+                raise SystemExit(f'{name}.{field}: only map<string, string> is supported')
+            camel = re.sub(r'_([a-z])', lambda m: m[1].upper(), field)
+            fields.append((match.start(), (int(number), field, camel, 'string', 'map')))
+        messages[name] = [field for _, field in sorted(fields)]
     return enums, messages
 
 
@@ -91,7 +98,16 @@ def message_code(name, fields, enums, messages):
             read = f'f.{reader}("{camel}", {repeated})?'
         else:
             raise SystemExit(f'{name}.{field}: unknown type {kind}')
-        if mode == 'repeated':
+        if mode == 'map':
+            # an entry sent again replaces the earlier value, as protobuf maps do
+            members += f'    pub {field}: std::collections::BTreeMap<String, String>,\n'
+            arms += (
+                f'            {number} => {{\n'
+                f'                let (key, value) = f.string_entry("{camel}")?;\n'
+                f'                self.{field}.insert(key, value);\n'
+                f'            }}\n'
+            )
+        elif mode == 'repeated':
             members += f'    pub {field}: Vec<{rust}>,\n'
             arms += f'            {number} => self.{field}.push({read}),\n'
         elif mode == 'optional' or kind in messages:

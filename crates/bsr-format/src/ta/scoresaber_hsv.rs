@@ -1,6 +1,6 @@
 //! ScoreSaber's replay codec for a HitScoreVisualizer profile, the `scoresaber.hsv-config` extension. Released TA
-//! plugins stream the player's profile in it, and TARF recordings converted from such streams keep it as a source
-//! extension. Read here as the profile's JSON.
+//! plugins stream the player's profile in it (newer ones send the file itself as `ta.hsv-profile`), and TARF
+//! recordings converted from such streams keep it as a source extension. Read here as the profile's JSON.
 
 use bsr_shell_core::json::{object, Json, Object};
 
