@@ -38,9 +38,29 @@ COPY --from=build /src/site/src/editor/pkg-oggenc ./site/src/editor/pkg-oggenc
 COPY shared ./shared
 COPY docker/runtime.ts ./site/src/app/net/runtime.ts
 RUN cd site && BSR_STATIC=1 npm run build
+COPY docker/precompress.mjs ./docker/precompress.mjs
+RUN node docker/precompress.mjs site/build
+
+# Google's brotli module, built against the runtime's own nginx (the official image is configured --with-compat)
+FROM nginx:stable-alpine AS brotli
+ARG NGX_BROTLI_COMMIT=53e0fb55f250f48fe80c0ddbf6c0f7103cdbaae1
+# the module links its bundled brotli statically (deps/brotli/out), so the runtime needs no brotli package
+RUN apk add --no-cache build-base cmake git pcre2-dev zlib-dev openssl-dev linux-headers \
+    && wget -qO- "https://nginx.org/download/nginx-${NGINX_VERSION}.tar.gz" | tar -xz -C /tmp \
+    && git init -q /tmp/ngx_brotli && cd /tmp/ngx_brotli \
+    && git fetch -q --depth 1 https://github.com/google/ngx_brotli "${NGX_BROTLI_COMMIT}" \
+    && git checkout -q FETCH_HEAD && git submodule update -q --init --depth 1 \
+    && cmake -S deps/brotli -B deps/brotli/out -DCMAKE_BUILD_TYPE=Release -DBUILD_SHARED_LIBS=OFF -DCMAKE_POSITION_INDEPENDENT_CODE=ON \
+    && cmake --build deps/brotli/out --target brotlienc -j"$(nproc)" \
+    && cd "/tmp/nginx-${NGINX_VERSION}" \
+    && ./configure --with-compat --add-dynamic-module=/tmp/ngx_brotli \
+    && make -j"$(nproc)" modules \
+    && mkdir /modules && cp objs/ngx_http_brotli_filter_module.so objs/ngx_http_brotli_static_module.so /modules/
 
 FROM nginx:stable-alpine AS runtime
 RUN apk add --no-cache ca-certificates
+COPY --from=brotli /modules/ /usr/lib/nginx/modules/
+RUN sed -i '1i load_module modules/ngx_http_brotli_filter_module.so;\nload_module modules/ngx_http_brotli_static_module.so;' /etc/nginx/nginx.conf
 ENV NGINX_ENTRYPOINT_LOCAL_RESOLVERS=1
 COPY docker/nginx.conf /etc/nginx/templates/default.conf.template
 COPY --from=assets /src/site/build /usr/share/nginx/html
