@@ -91,6 +91,22 @@ Compare runs only when `canvas` is the same: a lowered canvas makes everything f
  "held": 1337,
  "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
 }
+{
+ "page": "?scoreId=36198558&gpuQueue=4",
+ "gpu": "nvidia blackwell ",
+ "canvas": "1798x1305",
+ "canvasLowered": 0,
+ "fps": 538,
+ "low1": 52,
+ "longestMs": 24,
+ "queueMs": {
+  "median": 3.8,
+  "p99": 8.4,
+  "max": 19.7
+ },
+ "held": 369,
+ "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+}
 ```
 5080, chrome with default vsync and fps limiting just holds 240fps, now sometimes dipping when a lot of ui stuff is happening, probably because browser being busy with Svelte is now actually reflected.
 
