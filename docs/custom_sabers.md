@@ -152,13 +152,13 @@ The Quest formats follow CustomModels' source. Two `.whacker`, two `.cyoob` and 
 
 ## Preview GIFs
 
-`bsr-saber-gif` renders a custom saber as a looping GIF for a saber list or a profile. It converts the file as the page does, so a `.saber`, `.qsaber` or `.whacker` that draws in the viewer draws here. Both sabers stand upright in the player's colours in front of a fixed camera, each turning once about its own length, so the hilt and every side of the blade show. The background is a flat colour that replaces the environment's sky; the environment is loaded only for its lighting and all of its parts are hidden. Trails stay off because they follow the replay's hands.
+`bsr-saber-gif` renders a custom saber as a looping GIF or animated WebP for a saber list or a profile. It converts the file as the page does, so a `.saber`, `.qsaber` or `.whacker` that draws in the viewer draws here. Both sabers stand upright in the player's colours in front of a fixed camera, each turning once about its own length, so the hilt and every side of the blade show. The background is a flat colour that replaces the environment's sky; the environment is loaded only for its lighting and all of its parts are hidden. Trails stay off because they follow the replay's hands.
 
 ```sh
 cargo run --release -p bsr-saber-gif -- --saber ../chroviewer/public/sabers/source/BeatKhana.saber \
   --objects path/to/objects.<hash>.bsobj.gz --out /tmp/beatkhana.gif
 ```
 
-`--objects` is the object file the page loads (its name is `objects` in `shared/data.json`, served by the data CDN). Options: `--size` (square side, 360), `--fps` (25), `--seconds` (one turn and the loop, 4), `--background` (`RRGGBB`, `101218`) and `--environment` (a `.bsenv.gz` pack whose reflections light metallic parts; the Classic stage otherwise). On an Apple M2 the 100 frames take about a second per saber; the GIFs are 2.5 to 4.4 MB at the defaults.
+`--objects` is the object file the page loads (its name is `objects` in `shared/data.json`, served by the data CDN). Options: `--size` (square side, 360), `--fps` (25), `--seconds` (one turn and the loop, 4), `--background` (`RRGGBB`, `101218`) and `--environment` (a `.bsenv.gz` pack whose reflections light metallic parts; the Classic stage otherwise). An `--out` ending in `.webp` writes an animated WebP instead of a GIF. On an Apple M2 the 100 frames take about a second per saber (three with WebP). At the defaults the GIFs are 2.5 to 4.4 MB and a WebP is about 0.5 MB, so prefer WebP for a page.
 
 The showcase itself is `Player::set_saber_showcase` in `bsr-player`, so the page or the app can use the same poses and backdrop.

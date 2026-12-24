@@ -1,6 +1,6 @@
 [package]
 name = "bsr-saber-gif"
-description = "A custom saber turning on a dark background, rendered headless by the player and written as a looping GIF"
+description = "A custom saber turning on a dark background, rendered headless by the player and written as a looping GIF or animated WebP"
 edition.workspace = true
 version.workspace = true
 license.workspace = true
@@ -13,6 +13,7 @@ bsr-engine = { path = "../bsr-engine", features = ["vivify"] }
 bsr-gif = { path = "../bsr-gif" }
 bsr-player = { path = "../bsr-player" }
 bsr-vivify = { path = "../bsr-vivify" }
+bsr-webp = { path = "../bsr-webp" }
 flate2 = "1.1"
 pollster.workspace = true
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "dx12", "vulkan"] }

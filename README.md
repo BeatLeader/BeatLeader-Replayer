@@ -86,7 +86,7 @@ Open TARF recordings with `?tarfPath=<URL>` or the file picker, and TA live stre
 | `crates/bsr-format`, `crates/bsr-pack`    | File formats: replays, maps, environment packs                           |
 | `crates/bsr-classic`                      | The classic stage's pack                                                 |
 | `crates/bsr-shot`, `crates/bsr-native`    | Headless rendering for comparisons with the game                         |
-| `crates/bsr-saber-gif`                    | A custom saber turning on a dark background, as a looping GIF            |
+| `crates/bsr-saber-gif`                    | A custom saber turning on a dark background, as a looping GIF or WebP    |
 | `site/`                                   | The page: SvelteKit (TypeScript) and its Cloudflare Worker               |
 | `site/src/app/`                           | The page's scripts and their wasm packages (`pkg*`, built)               |
 | `web/`                                    | The page's static files: assets, the overlay host script, test pages     |

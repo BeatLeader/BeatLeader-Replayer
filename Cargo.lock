@@ -776,6 +776,7 @@ dependencies = [
  "bsr-gif",
  "bsr-player",
  "bsr-vivify",
+ "bsr-webp",
  "clap",
  "flate2",
  "pollster",

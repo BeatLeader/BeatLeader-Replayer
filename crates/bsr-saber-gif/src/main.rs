@@ -1,8 +1,8 @@
-//! bsr-saber-gif --saber <file> --objects <objects.bsobj.gz> --out <file.gif> [--environment <pack.bsenv.gz>]
+//! bsr-saber-gif --saber <file> --objects <objects.bsobj.gz> --out <file.gif|.webp> [--environment <pack.bsenv.gz>]
 //! [--size 360] [--fps 25] [--seconds 4] [--background 101218]: a custom saber (a .saber bundle or a Quest .qsaber /
 //! .whacker package) converted as the page converts it, shown by the player's saber showcase over an empty map with
-//! the environment's parts hidden (the backdrop is the scene's clear colour), and written as a GIF that loops after one
-//! turn. The objects file is the one the page loads (its name is `objects` in shared/data.json, served by the data CDN);
+//! the environment's parts hidden (the backdrop is the scene's clear colour), and written as a GIF (or an animated WebP,
+//! about a twelfth of the size, for an `--out` ending in .webp) that loops after one turn. The objects file is the one the page loads (its name is `objects` in shared/data.json, served by the data CDN);
 //! without `--environment` the Classic stage is built from its assets, and another pack lends its reflections.
 
 use std::fs::File;
@@ -14,19 +14,25 @@ use bsr_engine::gpu::{self, Gpu};
 use bsr_player::{Hooks, Player, SaberShowcase};
 use clap::Parser;
 
+enum Writer {
+    Gif(bsr_gif::GifWriter<BufWriter<File>>),
+    Webp(bsr_webp::WebpWriter<BufWriter<File>>),
+}
+
 /// Buffer rows of a texture copy are aligned to this many bytes.
 const ROW_ALIGNMENT: u32 = 256;
 /// A pipeline compile or a texture upload holding a step is waited for at most this long.
 const HOLD_LIMIT: Duration = Duration::from_secs(60);
 
 #[derive(Parser)]
-#[command(about = "A custom saber turning on a dark background, as a looping GIF")]
+#[command(about = "A custom saber turning on a dark background, as a looping GIF or animated WebP")]
 struct Options {
     #[arg(long)]
     saber: PathBuf,
     /// The game's object meshes and materials, gzipped as the data CDN serves them.
     #[arg(long)]
     objects: PathBuf,
+    /// The GIF to write; a name ending in .webp writes an animated WebP instead.
     #[arg(long)]
     out: PathBuf,
     /// An environment pack whose reflections light the saber; the Classic stage when left out.
@@ -199,15 +205,25 @@ fn main() {
         view_formats: &[],
     });
     let view = texture.create_view(&Default::default());
-    let out = File::create(&options.out)
-        .unwrap_or_else(|e| fail(format!("{}: {e}", options.out.display())));
-    let mut gif = bsr_gif::GifWriter::new(
-        BufWriter::new(out),
-        size as u16,
-        size as u16,
-        &bsr_gif::Options::default(),
-    )
-    .unwrap_or_else(|e| fail(e));
+    let out = BufWriter::new(
+        File::create(&options.out)
+            .unwrap_or_else(|e| fail(format!("{}: {e}", options.out.display()))),
+    );
+    let webp = options
+        .out
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case("webp"));
+    let mut writer = if webp {
+        Writer::Webp(
+            bsr_webp::WebpWriter::new(out, size, size, &bsr_webp::Options::default())
+                .unwrap_or_else(|e| fail(e)),
+        )
+    } else {
+        Writer::Gif(
+            bsr_gif::GifWriter::new(out, size as u16, size as u16, &bsr_gif::Options::default())
+                .unwrap_or_else(|e| fail(e)),
+        )
+    };
     let frames = (options.seconds * options.fps).round().max(1.0) as u64;
     for index in 0..frames {
         let time = index as f64 / options.fps;
@@ -218,13 +234,20 @@ fn main() {
         });
         player.render(&view, size, size, time);
         player.finish_frame();
-        gif.frame(
-            &read_frame(&gpu, &texture),
-            bsr_gif::delay(index, options.fps),
-        )
-        .unwrap_or_else(|e| fail(e));
+        let rgba = read_frame(&gpu, &texture);
+        match &mut writer {
+            Writer::Gif(gif) => gif
+                .frame(&rgba, bsr_gif::delay(index, options.fps))
+                .unwrap_or_else(|e| fail(e)),
+            Writer::Webp(webp) => webp
+                .frame(&rgba, bsr_webp::delay(index, options.fps))
+                .unwrap_or_else(|e| fail(e)),
+        }
     }
-    gif.finish().unwrap_or_else(|e| fail(e));
+    match writer {
+        Writer::Gif(gif) => drop(gif.finish().unwrap_or_else(|e| fail(e))),
+        Writer::Webp(webp) => drop(webp.finish().unwrap_or_else(|e| fail(e))),
+    }
     eprintln!(
         "{} frames in {:.0} ms: {}",
         frames,
