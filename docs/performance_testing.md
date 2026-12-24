@@ -56,6 +56,45 @@ What changed:
 
 Compare runs only when `canvas` is the same: a lowered canvas makes everything faster. If it was lowered, use a smaller window or set `Resolution scale` lower for both runs.
 
+#### Results:
+5080, chrome with no vsync or fps limit
+```
+{
+ "page": "?scoreId=36198558&gpuQueue=0",
+ "gpu": "nvidia blackwell ",
+ "canvas": "1798x1305",
+ "canvasLowered": 0,
+ "fps": 747,
+ "low1": 151,
+ "longestMs": 25,
+ "queueMs": {
+  "median": 14,
+  "p99": 281.4,
+  "max": 326
+ },
+ "held": 0,
+ "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+}
+{
+ "page": "?scoreId=36198558",
+ "gpu": "nvidia blackwell ",
+ "canvas": "1798x1305",
+ "canvasLowered": 0,
+ "fps": 288,
+ "low1": 51,
+ "longestMs": 36,
+ "queueMs": {
+  "median": 1,
+  "p99": 5.7,
+  "max": 18.2
+ },
+ "held": 1337,
+ "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+}
+```
+5080, chrome with default vsync and fps limiting just holds 240fps, now sometimes dipping when a lot of ui stuff is happening, probably because browser being busy with Svelte is now actually reflected.
+
+
 ### Frames actually shown
 
 Only a tool outside the page can count these: PresentMon or CapFrameX on Windows, or DevTools → Rendering → Frame Rendering Stats.
