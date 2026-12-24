@@ -137,6 +137,9 @@ export function syncAudio() {
           ? liveTarget(compositor.owner) + compositor.owner.offset
           : compositor.pendingTime + compositor.owner.offset;
       compositor.pendingTime = Math.max(0, at - compositor.owner.offset);
+      // Following a live stream leans the rate a percent or two most of the time: the decoded copy resamples it, where
+      // the <audio> element's pitch-keeping stretch is audible on music
+      compositor.song.setPitchCompensation(!live, 0);
       compositor.song.setSpeed(compositor.baseRate);
       compositor.song.setVolume(
         compositor.config.audio === null ? 0 : compositor.volume,
