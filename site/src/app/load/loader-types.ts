@@ -1,3 +1,4 @@
+import type { RecordedModel } from "../custom-models/custom-models.svelte.ts";
 import type {
   CustomLevels,
   DirEntry,
@@ -108,6 +109,7 @@ export interface LoaderHooks {
     colors?: unknown;
     hsv?: { json: unknown } | null;
     effects?: number | null;
+    saber?: RecordedModel | null;
   }): void;
   score?(data: unknown): void;
   mapSource?(url: string): void;

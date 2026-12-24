@@ -5,10 +5,12 @@ import init, {
   parseTarf as parse,
 } from "../pkg-tarf/bsr_tarf_web.js";
 import type { Progress } from "../load/progress.ts";
+import type { RecordedModel } from "../custom-models/custom-models.svelte.ts";
 
 await init();
 
 export { decodeTaPacket };
+export type { RecordedModel };
 export type {
   TaChunk,
   TaEnd,
@@ -22,6 +24,7 @@ export interface Recorded {
   colors?: unknown;
   hsv?: { json: string };
   effects?: number;
+  saber?: RecordedModel;
 }
 
 export interface Tarf {
@@ -39,7 +42,7 @@ export function parseTarf(bytes: Uint8Array): Tarf {
   const tarf = parse(bytes);
   try {
     const names = tarf.mapFileNames;
-    const { colors, hsv, effects } = tarf;
+    const { colors, hsv, effects, saber } = tarf;
     return {
       bsor: tarf.bsor(),
       frames: tarf.frames,
@@ -51,6 +54,7 @@ export function parseTarf(bytes: Uint8Array): Tarf {
         colors: colors === undefined ? undefined : JSON.parse(colors),
         hsv: hsv === undefined ? undefined : { json: hsv },
         ...(effects === undefined ? {} : { effects }),
+        ...(saber === undefined ? {} : { saber: JSON.parse(saber) }),
       },
       mapFiles: names
         ? new Map(names.map((name, i) => [name, tarf.mapFile(i)!]))

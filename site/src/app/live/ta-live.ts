@@ -181,6 +181,7 @@ export class TaLiveView {
           stream.colors === undefined ? undefined : JSON.parse(stream.colors),
         hsv: stream.hsv === undefined ? null : { json: stream.hsv },
         effects: stream.effects ?? null,
+        saber: stream.saber === undefined ? null : JSON.parse(stream.saber),
       });
       return;
     }

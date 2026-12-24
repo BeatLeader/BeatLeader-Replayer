@@ -24,6 +24,7 @@ import {
   gameSettings,
   page,
   params,
+  recordedSaber,
   type CurrentSource,
   type Load,
   type PreviewSource,
@@ -275,6 +276,7 @@ export function showStartPage() {
   page.hitScoresUi.recordedProfile();
   page.switches.recordedEffects();
   page.switches.recordedEnvironment();
+  recordedSaber(null);
   page.introSkip.reset();
   page.random.reset();
   page.hitSounds.reset();

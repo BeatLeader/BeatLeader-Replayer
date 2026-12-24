@@ -1,7 +1,10 @@
 // One player of the compositor: its own simulation, settings and load, drawn into the views that show it.
 import DATA from "../../../../shared/data.json" with { type: "json" };
 import { SceneIndex } from "../boot-pkg.ts";
-import { customModels } from "../custom-models/custom-models.svelte.ts";
+import {
+  customModels,
+  type RecordedModel,
+} from "../custom-models/custom-models.svelte.ts";
 import type { Source } from "../embed/embed.ts";
 import { topScoreId } from "../embed/top-replay.ts";
 import { HitScoreConfigs } from "../hud/hit-score-configs.svelte.ts";
@@ -363,6 +366,7 @@ export class Entry {
     this.colors.recordedColors(null);
     this.hitScoresUi.recordedProfile(null);
     this.switches.recordedEffects();
+    this.customModels.saber.recorded(null);
     this.mapSettings.newLoad();
     const token = (this.loadToken = this.loadToken + 1);
     const valid = () => !this.gone && token === this.loadToken;
@@ -385,11 +389,13 @@ export class Entry {
         colors?: unknown;
         hsv?: { json: unknown } | null;
         effects?: number | null;
+        saber?: RecordedModel | null;
       }) => {
         if (valid()) {
           this.colors.recordedColors(header.colors);
           this.hitScoresUi.recordedProfile(header.hsv);
           this.switches.recordedEffects(header.effects);
+          this.customModels.saber.recorded(header.saber || null);
         }
       },
       zenWalls: () =>

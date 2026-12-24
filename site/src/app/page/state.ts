@@ -11,6 +11,7 @@ import type { Ui } from "../../islands/chrome/ui/ui.svelte.ts";
 import type { LazyPlaylist } from "../../islands/playlist/lazy.ts";
 import type { LazyStartPage } from "../../islands/start/lazy.ts";
 import type { Cinema } from "../cinema/cinema.ts";
+import type { RecordedModel } from "../custom-models/custom-models.svelte.ts";
 import type { CustomLevels } from "../library/custom-levels.ts";
 import type { ReeSabers } from "../reesabers/reesabers.svelte.ts";
 import { gameView } from "../early.ts";
@@ -259,6 +260,13 @@ export interface Diagnostics {
 export const bsr: Diagnostics = ((
   window as unknown as { __bsr: Diagnostics }
 ).__bsr = { frames: [], timing: {}, events: [] });
+
+// The replay's own saber, such as a TournamentAssistant player's shared one; null when it names none.
+export function recordedSaber(saber: RecordedModel | null | undefined) {
+  const models = bsr.customModels as
+    { saber: { recorded(model: RecordedModel | null): void } } | undefined;
+  models?.saber.recorded(saber || null);
+}
 
 class PageState {
   timeBase = 0;

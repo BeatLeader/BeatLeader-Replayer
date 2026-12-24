@@ -23,6 +23,12 @@ interface Selection {
   pack: ArrayBuffer;
 }
 
+// The model a replay names for its player, such as a TournamentAssistant player's shared saber.
+export interface RecordedModel {
+  url: string;
+  fileName?: string;
+}
+
 interface ModelPlayer {
   custom_begin(kind: string, pack: Uint8Array): void;
   custom_step(kind: string, budget: number): number;
@@ -136,7 +142,11 @@ function saved(kind: ModelKind): Promise<Selection | null> {
   return selections[kind]!;
 }
 
-function fromUrl(kind: ModelKind, source: string): Promise<Selection> {
+function fromUrl(
+  kind: ModelKind,
+  source: string,
+  name?: string,
+): Promise<Selection> {
   const url = new URL(source, location.href);
   if (!custom_model_fetches(url.protocol))
     return Promise.reject(failure(kind, CustomModelError.Scheme));
@@ -158,6 +168,7 @@ function fromUrl(kind: ModelKind, source: string): Promise<Selection> {
         const bytes = await response.arrayBuffer();
         return {
           name:
+            name ||
             decodeURIComponent(url.pathname.split("/").pop() || "") ||
             custom_model_unnamed(kind),
           pack: await convert(kind, bytes),
@@ -186,6 +197,9 @@ export class CustomModel implements CustomModelView {
   #quiet = false;
   #desired = "";
   #conversion: AbortController | null = null;
+  #recorded: RecordedModel | null = null;
+  #recordedActive: Selection | null = null;
+  #recordedError = "";
   readonly #changed = () => this.restore();
 
   constructor(
@@ -210,7 +224,10 @@ export class CustomModel implements CustomModelView {
         this.#enabled = !!settings.get(this.#enabledKey);
       if (
         !this.#quiet &&
-        (key === null || key === this.#enabledKey || key === this.#urlKey) &&
+        (key === null ||
+          key === this.#enabledKey ||
+          key === this.#urlKey ||
+          key === "applyPlayerSettings") &&
         this.#desired !== this.#intent()
       )
         this.restore();
@@ -222,7 +239,22 @@ export class CustomModel implements CustomModelView {
     return JSON.stringify([
       !!this.#settings.get(this.#enabledKey),
       this.#settings.get(this.#urlKey),
+      this.#recordedModel()?.url,
     ]);
+  }
+
+  // The replay's own model wins over uploads and URLs while the player's settings apply.
+  #recordedModel(): RecordedModel | null {
+    return this.#recorded && this.#settings.get("applyPlayerSettings")
+      ? this.#recorded
+      : null;
+  }
+
+  recorded(model: RecordedModel | null) {
+    if (this.#recorded?.url === model?.url) return;
+    this.#recorded = model;
+    this.#recordedError = "";
+    if (!this.#gone && this.#desired !== this.#intent()) this.restore();
   }
 
   #change(transition: (status: CustomModelStatus) => void) {
@@ -330,6 +362,10 @@ export class CustomModel implements CustomModelView {
     const token = ++this.#serial;
     this.#conversion?.abort();
     this.#player.custom_cancel(this.kind);
+    this.#recordedActive = null;
+    const recorded = this.#recordedModel();
+    if (recorded && (await this.#restoreRecorded(recorded, token))) return;
+    if (this.#gone || token !== this.#serial) return;
     if (!this.#settings.get(this.#enabledKey)) {
       this.#player.custom_clear(this.kind);
       this.#change((s) => s.clear());
@@ -354,10 +390,45 @@ export class CustomModel implements CustomModelView {
     }
   }
 
+  // True when the replay's model is drawn or this load was replaced; false sends restore on to the viewer's own selection.
+  async #restoreRecorded(
+    recorded: RecordedModel,
+    token: number,
+  ): Promise<boolean> {
+    this.#change((s) => s.loading());
+    try {
+      const record = await fromUrl(this.kind, recorded.url, recorded.fileName);
+      if (this.#gone || token !== this.#serial) return true;
+      if (this.active === record) this.#change((s) => s.drawn());
+      else if (!(await this.#install(record, token))) return true;
+      this.#recordedActive = record;
+      return true;
+    } catch (error) {
+      if (this.#gone || token !== this.#serial) return true;
+      this.#recordedError = messageOf(error);
+      console.warn(`player's ${this.kind} from ${recorded.url}:`, error);
+      this.#player.custom_cancel(this.kind);
+      return false;
+    }
+  }
+
   snapshot() {
     void this.#version;
-    const url = this.#settings.get(this.#urlKey);
-    return JSON.parse(this.#status.snapshot(url ? String(url) : undefined));
+    const recorded = this.#recordedModel();
+    const url =
+      recorded && this.#recordedActive
+        ? recorded.url
+        : this.#settings.get(this.#urlKey);
+    const snapshot = JSON.parse(
+      this.#status.snapshot(url ? String(url) : undefined),
+    );
+    if (recorded)
+      snapshot.player = {
+        url: recorded.url,
+        active: !!this.#recordedActive && this.active === this.#recordedActive,
+        error: this.#recordedError || null,
+      };
+    return snapshot;
   }
 
   dispose() {

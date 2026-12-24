@@ -21,6 +21,7 @@ import {
   mark,
   page,
   params,
+  recordedSaber,
   settings,
   timeParam,
   type Load,
@@ -485,6 +486,7 @@ function resetPage(load: Load) {
   page.hitScoresUi.recordedProfile();
   page.switches.recordedEffects();
   page.switches.recordedEnvironment();
+  recordedSaber(null);
   page.introSkip.reset();
   page.random.reset();
   page.gameView.reset(load.first);
