@@ -626,8 +626,8 @@
 				{
 					"select": "environment",
 					"label": "Environment",
-					"title": "The map's environment, or Classic: a light stage that loads fast.",
-					"options": [["map", "Map's environment"], ["classic", "Classic"]]
+					"title": "The map's environment, the player's own, or Classic: a light stage that loads fast.",
+					"options": [["map", "Map's environment"], ["player", "Player's environment"], ["classic", "Classic"]]
 				},
 				{"header": "Light show"},
 				{

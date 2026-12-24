@@ -287,7 +287,7 @@ export function startEmbed(initialConfig: Config | null): EmbedControl {
     transport: embedTransport,
     state: embedState,
     initialConfig,
-    features: ["compilation"],
+    features: ["compilation", "playerEnvironment"],
     settings: () => ({ ...settings.settings }),
     goLive: () => {
       embedTransport({ playing: true });

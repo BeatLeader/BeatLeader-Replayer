@@ -484,6 +484,7 @@ function resetPage(load: Load) {
   page.colors.recordedColors();
   page.hitScoresUi.recordedProfile();
   page.switches.recordedEffects();
+  page.switches.recordedEnvironment();
   page.introSkip.reset();
   page.random.reset();
   page.gameView.reset(load.first);

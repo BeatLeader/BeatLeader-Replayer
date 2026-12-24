@@ -1,6 +1,6 @@
 // The loader's hooks for a page load: what its steps change on the page.
 import { promote, keepClock, type PushedSongOf } from "./loads.ts";
-import { envOverride, packOf } from "../early.ts";
+import { envOverride, packOf, playerScene, recordedScene } from "../early.ts";
 import type { Loader } from "../load/loader.ts";
 import type { LoaderHooks } from "../load/loader-types.ts";
 import { net } from "../net/net.ts";
@@ -66,6 +66,46 @@ export function loaderHooks({
     cinema,
     switches,
   } = page;
+  // "Player's environment" is known with the replay's head, which a score's map can beat: the pack waits for it
+  const waitsForPlayer = () =>
+    settings.get("environment") === "player" &&
+    !envOverride(settings) &&
+    !load.replayInfo &&
+    !load.preview &&
+    !(load.live && load.live.kind === "menu");
+  const chooseEnvironment = (scene: string) => {
+    const env =
+      envOverride(settings) ||
+      packOf(
+        playerScene(settings, load.replayInfo?.environment) ||
+          load.cinemaScene ||
+          scene,
+      );
+    load.env = env;
+    mark("environment");
+    if (
+      load.stage === "pending" &&
+      load.live &&
+      load.live.restage &&
+      env !== page.loadedEnv
+    ) {
+      mark("stageEnvMismatch");
+      setTimeout(
+        () => !gone() && load.stage === "pending" && load.live!.restage!(),
+        0,
+      );
+      return;
+    }
+    if (!load.keepSong) page.loadBg.environment(env);
+    loadEnvironment(env)
+      .catch((e) => console.warn("environment", e))
+      .then(() => {
+        if (gone()) return;
+        mark("envLoaded");
+        load.envDone = true;
+        maybeStart();
+      });
+  };
   const hooks: LoaderHooks = {
     status: (text) => (load.message = text),
     timing: mark,
@@ -83,8 +123,13 @@ export function loaderHooks({
       const replay = i.replay;
       if (replay) {
         load.replayInfo = replay;
+        if (load.environmentWaits && load.scene !== undefined) {
+          load.environmentWaits = false;
+          chooseEnvironment(load.scene);
+        }
         later(() => {
           info.replayInfo(replay);
+          page.switches.recordedEnvironment(recordedScene(replay.environment));
           playlist.matchMapItem(replay.hash!);
         });
       }
@@ -132,32 +177,13 @@ export function loaderHooks({
     environment: (scene) => {
       // the map's settings request before the pack's choice (it may ask for the map's own environment) and the session (Chroma's)
       later(() => load === page.load && mapSettings.load());
-      const env = envOverride(settings) || packOf(load.cinemaScene || scene);
       load.scene = scene;
-      load.env = env;
-      mark("environment");
-      if (
-        load.stage === "pending" &&
-        load.live &&
-        load.live.restage &&
-        env !== page.loadedEnv
-      ) {
-        mark("stageEnvMismatch");
-        setTimeout(
-          () => !gone() && load.stage === "pending" && load.live!.restage!(),
-          0,
-        );
+      if (waitsForPlayer()) {
+        load.environmentWaits = true;
+        mark("environmentWaits");
         return;
       }
-      if (!load.keepSong) page.loadBg.environment(env);
-      loadEnvironment(env)
-        .catch((e) => console.warn("environment", e))
-        .then(() => {
-          if (gone()) return;
-          mark("envLoaded");
-          load.envDone = true;
-          maybeStart();
-        });
+      chooseEnvironment(scene);
     },
     unswap: () => {
       if (gone() || !load.swap) return;

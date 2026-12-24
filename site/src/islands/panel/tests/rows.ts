@@ -105,13 +105,13 @@ test("the page’s states: Zen Mode, the replay’s data, the environment’s na
   main.lazy.setOptionText("environment", "map", "Weave");
   main.lazy.setRowTitle(
     "environment",
-    "The map’s environment (Weave), or Classic: a light stage that loads fast.",
+    "The map’s environment (Weave), the player’s own, or Classic: a light stage that loads fast.",
   );
   await settle();
   assert.equal($('#environment option[value="map"]').textContent, "Weave");
   assert.equal(
     rowOf("environment").title,
-    "The map’s environment (Weave), or Classic: a light stage that loads fast.",
+    "The map’s environment (Weave), the player’s own, or Classic: a light stage that loads fast.",
   );
   main.lazy.setClass("colorOverrideDetails", "off", true);
   main.lazy.setClass("colorOverrideDetails", "notesOnly", false);

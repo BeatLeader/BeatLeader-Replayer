@@ -128,6 +128,8 @@ export interface Session {
 export interface ReplayInfo extends ChromeReplayInfo {
   mode?: string;
   difficulty?: string;
+  // the environment the player played in: its scene, or its name in some of BeatLeader's replays
+  environment?: string;
   failTime?: number;
   speed?: number;
 }
@@ -202,6 +204,8 @@ export interface Load {
   audioStarted?: boolean;
   info?: LoadInfo;
   replayInfo?: ReplayInfo;
+  // the map's scene is in, the pack waits for the replay's head ("Player's environment")
+  environmentWaits?: boolean;
   songLater?: (() => void) | null;
   pushed?: PushedSong;
   stagedSession?: Session;

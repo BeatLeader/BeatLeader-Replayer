@@ -1,61 +1,8 @@
+use bsr_shell_core::environment::SCENE_NAMES;
 use bsr_shell_core::number::js_trim;
 
-const SCENE_NAMES: [(&str, &str); 51] = [
-    ("BTSEnvironment", "BTS"),
-    ("BigMirrorEnvironment", "Big Mirror"),
-    ("BillieEnvironment", "Billie"),
-    ("BritneyEnvironment", "Britney Spears"),
-    ("ColdplayEnvironment", "Coldplay"),
-    ("ColliderEnvironment", "Collider"),
-    ("CrabRaveEnvironment", "Crab Rave"),
-    ("DaftPunkEnvironment", "Daft Punk"),
-    ("DefaultEnvironment", "The First"),
-    ("Dragons2Environment", "Dragons 2.0"),
-    ("DragonsEnvironment", "Dragons"),
-    ("EDMEnvironment", "EDM"),
-    ("FitBeatEnvironment", "Fit Beat"),
-    ("GagaEnvironment", "Gaga"),
-    ("GlassDesertEnvironment", "Glass Desert"),
-    ("GreenDayEnvironment", "Green Day"),
-    ("GreenDayGrenadeEnvironment", "Green Day Grenade"),
-    ("GridEnvironment", "Cube"),
-    ("Halloween2026Environment", "Ghastly"),
-    ("Halloween2Environment", "Spoooky"),
-    ("HalloweenEnvironment", "Spooky"),
-    ("HipHopEnvironment", "Hip Hop Mixtape"),
-    ("HipHopMixtape2Environment", "Hip Hop Mixtape 2"),
-    ("InterscopeEnvironment", "Interscope"),
-    ("KDAEnvironment", "KDA"),
-    ("KaleidoscopeEnvironment", "Kaleidoscope"),
-    ("LatticeEnvironment", "Lattice"),
-    ("LinkinPark2Environment", "Linkin Park 2.0"),
-    ("LinkinParkEnvironment", "Linkin Park"),
-    ("LizzoEnvironment", "Lizzo"),
-    ("MetallicaEnvironment", "Metallica"),
-    ("Monstercat2Environment", "Monstercat 2.0"),
-    ("MonstercatEnvironment", "Monstercat"),
-    ("MultiplayerEnvironment", "Multiplayer"),
-    ("NiceEnvironment", "Nice"),
-    ("OriginsEnvironment", "Origins"),
-    ("Panic2Environment", "Panic 2.0"),
-    ("PanicEnvironment", "Panic"),
-    ("ProdigyEnvironment", "Prodigy"),
-    ("PyroEnvironment", "Fall Out Boy"),
-    ("QueenEnvironment", "Queen"),
-    ("RockMixtapeEnvironment", "Rock Mixtape"),
-    ("RocketEnvironment", "Rocket"),
-    ("SkrillexEnvironment", "Skrillex"),
-    ("TheRollingStonesEnvironment", "The Rolling Stones"),
-    ("TheSecondEnvironment", "The Second"),
-    ("TheWeekndEnvironment", "The Weeknd"),
-    ("TimbalandEnvironment", "Timbaland"),
-    ("TriangleEnvironment", "Triangle"),
-    ("TutorialEnvironment", "Tutorial"),
-    ("WeaveEnvironment", "Weave"),
-];
-
 const UNNAMED_OPTION: &str = "Map’s environment";
-const UNNAMED_TITLE: &str = "The map’s environment, or Classic: a light stage that loads fast.";
+const UNNAMED_TITLE: &str = "The map’s environment, the player’s own, or Classic: a light stage that loads fast.";
 
 /// The Environment setting's "map" option and its row's title.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -102,7 +49,7 @@ pub fn environment_label(scene: Option<&str>) -> EnvironmentLabel {
     match scene.and_then(environment_name) {
         Some(name) => EnvironmentLabel {
             title: format!(
-                "The map’s environment ({name}), or Classic: a light stage that loads fast."
+                "The map’s environment ({name}), the player’s own, or Classic: a light stage that loads fast."
             ),
             option: name,
         },

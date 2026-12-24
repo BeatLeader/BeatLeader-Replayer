@@ -27,6 +27,7 @@ import {
   envOverride,
   objects as objectsFile,
   packOf,
+  playerScene,
   sceneOfPack,
 } from "../early.ts";
 import { randomShot, showShot } from "../start/env-shots.ts";
@@ -264,7 +265,9 @@ export function setUp(player: Player) {
       load.scene === undefined
     )
       return;
-    const env = envOverride(settings) || packOf(load.scene);
+    const env =
+      envOverride(settings) ||
+      packOf(playerScene(settings, load.replayInfo?.environment) || load.scene);
     if (
       env === page.loadedEnv ||
       (page.envLoading && page.envLoading.env === env)
@@ -308,7 +311,12 @@ export function setUp(player: Player) {
     hooks: {
       environment: (scene) => {
         const load = page.load;
-        if (!load || load.scene === undefined || envOverride(settings))
+        if (
+          !load ||
+          load.scene === undefined ||
+          envOverride(settings) ||
+          playerScene(settings, load.replayInfo?.environment)
+        )
           return false;
         load.cinemaScene = scene;
         const env = packOf(scene || load.scene);

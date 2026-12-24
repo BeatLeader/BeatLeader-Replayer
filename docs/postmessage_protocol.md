@@ -78,7 +78,7 @@ A single-view configuration has `version`, `source`, `settings`, `view`, `transp
 
 Configuration settings take priority over saved preferences, map settings and URL settings. They last for the current page and are not saved to the user's preferences. `replayx:ready.settings` lists the accepted keys and defaults; [site/src/app/settings/settings.ts](../site/src/app/settings/settings.ts) defines them. Use booleans for switches and finite numbers for numeric settings. String-backed sliders and selects also accept numbers. Unknown keys are rejected. Disabled upstream features, such as heart-rate display, remain unavailable.
 
-Useful graphics settings include `fpsLimit` (0 follows the display, otherwise up to 240), `pixelRatio` (resolution scale), `antiAliasing`, `mirrorQuality`, `mainEffect`, `smokeGraphics`, `screenDisplacementEffects`, `maxShockwaveParticles`, `gameTrailLength` and the orthographic view settings. `environment` accepts `map`, `classic`, an environment pack ID or a scene name. `hidePlatform` hides the player's platform in every environment. Color overrides use `colorOverride` and the existing color settings. Set `applyPlayerSettings: false` when viewer colors must also override BeatLeader profile colors. `firefoxCanvas` needs a page reload, so set it in the initial configuration file. Loading options such as `downloadFilesFirst` apply to subsequent loads.
+Useful graphics settings include `fpsLimit` (0 follows the display, otherwise up to 240), `pixelRatio` (resolution scale), `antiAliasing`, `mirrorQuality`, `mainEffect`, `smokeGraphics`, `screenDisplacementEffects`, `maxShockwaveParticles`, `gameTrailLength` and the orthographic view settings. `environment` accepts `map`, `player` (the environment the replay recorded, else the map's), `classic`, an environment pack ID or a scene name. `hidePlatform` hides the player's platform in every environment. Color overrides use `colorOverride` and the existing color settings. Set `applyPlayerSettings: false` when viewer colors must also override BeatLeader profile colors. `firefoxCanvas` needs a page reload, so set it in the initial configuration file. Loading options such as `downloadFilesFirst` apply to subsequent loads.
 
 `lightshowMode: 'full-lightshow'` hides notes, bombs, arcs, chains, sabers, headset, score HUD and hit sounds while keeping fake or permanently non-interactable walls. Potentially interactable off-grid walls are hidden too. It leaves the underlying replay clock and scoring running. Set `lightshowMode: 'full'` to restore gameplay. `environmentEffects` controls lighting separately: `all`, `strobeFilter`, `none` (the game's default/static lightshow) or `off` (no mapped lighting events).
 
@@ -110,7 +110,7 @@ While one plays:
 * `replayx:compilation-end` (`count`) is sent when the last clip has played with `loop: false`.
 * `transport.time` seeks in song seconds within the current clip; past its end the next clip starts. Send `replayx:clip` to change clips.
 
-`ready.features` contains `compilation` when the viewer can play them.
+`ready.features` contains `compilation` when the viewer can play them, and `playerEnvironment` when `environment` accepts `player`.
 
 ### View and transport
 
@@ -152,7 +152,7 @@ Working development examples are [tarf.json](../web/examples/tarf.json) and [map
 
 All replies/events include `version: 1`.
 
-* `replayx:ready`: emitted after browser-control startup, and on ping. Includes `commands`, the settings defaults in `settings` and the optional protocol additions in `features` (the single viewer's `compilation`, the compositor's `scoreBase`, `viewLabels` and `liveStart`). It means the control API is ready, not that a replay is loaded.
+* `replayx:ready`: emitted after browser-control startup, and on ping. Includes `commands`, the settings defaults in `settings` and the optional protocol additions in `features` (the single viewer's `compilation`, the compositor's `scoreBase`, `viewLabels` and `liveStart`, and both viewers' `playerEnvironment`). It means the control API is ready, not that a replay is loaded.
 * `replayx:state`: emitted every 250 ms to the parent. Fields are `status` (`idle`, `loading`, `ready` or `error`, or a live waiting state), `source`, `ready`, `playing`, `time`, `duration`, `rate`, `audioBlocked`, `error`, `live`, `showcase`, `preview` and `compilation`. `live` is null or `{playerId, status}`. `showcase` is null or `{index, count, mode}`; indexes start at zero, and `time`/`duration` are the current map's. `preview` is null or `{replay, replayAvailable}` for a preview source; `replayAvailable` is null while the replay is looked up. `compilation` is null or the [playing clip](#compilations).
 * `replayx:showcase-map`: emitted when a map is selected, before its download finishes. Includes `index`, `count` and `map`. An entry with `replay` sends it again with `replayAvailable` once the lookup answers.
 * `replayx:clip` and `replayx:compilation-end`: see [compilations](#compilations).
