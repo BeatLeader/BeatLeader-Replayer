@@ -94,6 +94,7 @@ These are also recognized by the page. Most integrations only need `config` or b
 | `bench` | Frame-cost sweep FPS; advances by 1/FPS each frame instead of the audio clock. | `?scoreId=35645648&bench=60` |
 | `benchEnd` | End of a benchmark sweep, in song seconds. | `?scoreId=35645648&bench=60&benchEnd=30` |
 | `diag` | Any nonempty value shows diagnostics. | `?scoreId=35645648&diag=1` |
+| `gpuQueue` | Unfinished frames allowed on the GPU before the page skips an animation frame; default 2 (Safari 1, Firefox no limit). `0` removes the limit, for comparison. | `?scoreId=35645648&gpuQueue=0` |
 | `gpuLimits` | `default` requests WebGPU default limits for testing. | `?scoreId=35645648&gpuLimits=default` |
 | `bundles` | `0` disables GPU render bundles; `1` enables them. | `?scoreId=35645648&bundles=0` |
 | `setupSlice` | Main-thread setup slice target in milliseconds; default 10. | `?scoreId=35645648&setupSlice=5` |
