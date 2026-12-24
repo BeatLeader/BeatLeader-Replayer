@@ -80,6 +80,71 @@ export async function fetchOk(
   return response;
 }
 
+// A map's CDN now and then accepts a request and never answers it: without a limit the load sits on its status for good,
+// where the next source (the zip, another mirror) would answer in a second.
+export const STALL_MS = 8000;
+
+// As fetchOk, failing once the answer goes quiet for `stallMs`: no headers yet, or no bytes since the last. A slow answer
+// that keeps arriving is never cut.
+export async function fetchOkActive(
+  url: string,
+  { signal, ...options }: RequestInit = {},
+  stallMs = STALL_MS,
+): Promise<Response> {
+  const controller = new AbortController();
+  if (signal) {
+    if (signal.aborted) controller.abort(signal.reason);
+    else
+      signal.addEventListener("abort", () => controller.abort(signal.reason), {
+        once: true,
+      });
+  }
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const watch = () => {
+    clearTimeout(timer);
+    timer = setTimeout(
+      () =>
+        controller.abort(
+          new DOMException(
+            `No answer for ${stallMs} ms: ${url}`,
+            "TimeoutError",
+          ),
+        ),
+      stallMs,
+    );
+  };
+  watch();
+  let response: Response;
+  try {
+    response = await fetch(net(url), { ...options, signal: controller.signal });
+  } catch (error) {
+    clearTimeout(timer);
+    throw error;
+  }
+  if (!response.ok || !response.body) {
+    clearTimeout(timer);
+    if (!response.ok) throw new Error(`${response.status} ${url}`);
+    return response;
+  }
+  watch();
+  const body = response.body.pipeThrough(
+    new TransformStream<Uint8Array, Uint8Array>({
+      transform(chunk, out) {
+        watch();
+        out.enqueue(chunk);
+      },
+      flush() {
+        clearTimeout(timer);
+      },
+    }),
+  );
+  return new Response(body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers: response.headers,
+  });
+}
+
 // With BeatLeader's login cookie; the dev proxy forwards no cookies (logged out).
 export function fetchWithLogin(
   url: string,

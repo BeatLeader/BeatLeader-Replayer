@@ -52,6 +52,8 @@ node tools/probe.js --url 'http://127.0.0.1:3020/?config=/examples/tarf.json' \
   --seek 10 --pause --secs 3 --shot /tmp/replayx-tarf.png
 ```
 
+`node tools/map-stall-browser-tests.mjs` previews a real map while one request is never answered: the mirror's `info.dat` (the map must play from the zip) and the AAC probe (it must play the folder's `song`). Each must be ready within the stall limit plus the fallback's download.
+
 The browser tools enable Chromium's autoplay test policy. A normal browser may still need a user click to start audio. Unauthenticated BeatLeader profile requests can return 401/404 without failing replay playback.
 
 ## Live streams

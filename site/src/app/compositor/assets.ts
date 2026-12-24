@@ -1,5 +1,5 @@
 // The compositor's downloads, shared by its players: least recently used out past `limit` bytes.
-import { fetchOk } from "../net/net.ts";
+import { fetchOk, fetchOkActive } from "../net/net.ts";
 import { inflateAll } from "../load/pack.ts";
 import type { Tarf } from "../live/tarf-shell.ts";
 
@@ -61,8 +61,8 @@ export class CompositorAssets {
 
   bytes(url: string): Promise<ArrayBuffer> {
     return this.get(`bytes:${url}`, () =>
-      fetchOk(url, { signal: this.controller.signal }).then((r: Response) =>
-        r.arrayBuffer(),
+      fetchOkActive(url, { signal: this.controller.signal }).then(
+        (r: Response) => r.arrayBuffer(),
       ),
     );
   }

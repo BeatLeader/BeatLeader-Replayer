@@ -5,7 +5,7 @@ import {
   findInfoFilePath,
   type MapFiles,
 } from "../library/custom-levels.ts";
-import { fetchOk } from "../net/net.ts";
+import { fetchOk, fetchOkActive } from "../net/net.ts";
 import {
   map_sources,
   beatsaver_hash_url,
@@ -176,8 +176,8 @@ export async function fetchFolder(
       const fresh = () =>
         loader.resources
           ? loader.resources.bytes(folderUrl + path)
-          : fetchOk(folderUrl + path, { signal: loader.signal }).then((r) =>
-              r.arrayBuffer(),
+          : fetchOkActive(folderUrl + path, { signal: loader.signal }).then(
+              (r) => r.arrayBuffer(),
             );
       requests[path] = prefetched
         ? prefetched.then((bytes) => bytes || fresh())
@@ -255,7 +255,7 @@ export async function fetchZip(
   try {
     response = loader.resources
       ? new Response(await loader.resources.bytes(zipUrl))
-      : await fetchOk(zipUrl, { signal: loader.signal });
+      : await fetchOkActive(zipUrl, { signal: loader.signal });
   } catch {
     if (loader.signal.aborted) return;
     if (fallbacks.length)
