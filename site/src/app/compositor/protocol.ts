@@ -367,6 +367,8 @@ export interface LiveState {
   status?: string;
   ended?: boolean;
   pauseEvents?: { timeSeconds: number; paused: boolean }[];
+  // The song time to play now when the stream measures its own buffer (TA live)
+  target?(now?: number): number | null;
 }
 
 export interface LivePlayer {
@@ -384,14 +386,27 @@ export function streaming(p: LivePlayer): boolean {
     !WAITING.includes(p.live.status as string)
   );
 }
-// The slowest streaming edge holds the clock; an ended stream only bounds the end it plays to.
+// The slowest streaming edge holds the clock; an ended stream only bounds the end it plays to. The target is the
+// shared time every stream can keep up with: each one's own target (or edge less delay), the earliest of them.
 export function liveBounds<P extends LivePlayer>(
   entries: P[],
-): { active: P[]; edge: number | null; delay: number; end: number | null } {
+  now?: number,
+): {
+  active: P[];
+  edge: number | null;
+  delay: number;
+  end: number | null;
+  target: number | null;
+} {
   const active = entries.filter(streaming);
   const done = entries.filter(
     (p) => p.live!.ended && Number.isFinite(p.live!.edge),
   );
+  const targetOf = (p: P) => {
+    const edge = p.live!.edge ?? 0;
+    const own = p.live!.target?.(now) ?? edge - p.live!.delay;
+    return Math.min(own, edge - LIVE_HOLD - 0.05) - p.offset;
+  };
   return {
     active,
     edge: active.length
@@ -401,8 +416,12 @@ export function liveBounds<P extends LivePlayer>(
     end: done.length
       ? Math.max(...done.map((p) => p.live!.edge! - p.offset))
       : null,
+    target: active.length ? Math.min(...active.map(targetOf)) : null,
   };
 }
+
+// The shared clock holds this close to the slowest stream's newest frame
+export const LIVE_HOLD = 0.1;
 // Without a configured audio owner: the first usable player; a live owner is kept while it is loaded and its map streams.
 export function autoOwner<P extends LivePlayer>(
   usable: P[],

@@ -192,6 +192,11 @@ impl TaChunk {
         self.0.first_time
     }
 
+    #[wasm_bindgen(getter, js_name = earliestNote)]
+    pub fn earliest_note(&self) -> Option<f32> {
+        self.0.earliest_note
+    }
+
     #[wasm_bindgen(getter)]
     pub fn sections(&self) -> Vec<Uint8Array> {
         self.0

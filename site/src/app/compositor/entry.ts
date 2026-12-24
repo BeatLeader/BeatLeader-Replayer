@@ -90,6 +90,8 @@ export class Entry {
   time = 0;
   duration = 0;
   ready = false;
+  // when it last finished loading (performance.now())
+  readyAt = 0;
   drawn = false;
   gone = false;
   error: string | null = null;
@@ -503,6 +505,7 @@ export class Entry {
         if (this.gone || !this.session || !this.envDone || !this.contentDone)
           return;
         this.ready = true;
+        this.readyAt = performance.now();
         this.load.started = true;
         this.load.session = this.session;
         this.apply();
@@ -568,6 +571,7 @@ export class Entry {
           // Stream shutdown must not pause the other players' shared transport.
           song: { pause: () => {} },
           hitSoundsRefresh: () => {},
+          rate: () => compositor.baseRate,
         },
         { socket: source.socket, delay: source.delay },
       );

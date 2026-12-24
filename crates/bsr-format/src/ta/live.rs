@@ -325,6 +325,8 @@ pub struct ChunkRecords {
     pub first_time: Option<f32>,
     pub sections: Vec<Vec<u8>>,
     pub pauses: Vec<Pause>,
+    /// The song time of the chunk's earliest cut, miss or bomb: cuts arrive once scored, behind the frames.
+    pub earliest_note: Option<f32>,
 }
 
 fn vector(v: Option<&ReplayVector3>) -> bsor::Vec3 {
@@ -409,6 +411,11 @@ impl ReplayChunk {
                 time: js_f32(f64::from(h.time_seconds)),
             })
             .collect();
+        let earliest_note = notes
+            .iter()
+            .map(|n| n.event_time)
+            .filter(|t| t.is_finite())
+            .reduce(f32::min);
         let mut sections = Vec::new();
         if !notes.is_empty() {
             sections.push(bsor::encode_notes(&notes));
@@ -434,6 +441,7 @@ impl ReplayChunk {
                     paused: p.paused,
                 })
                 .collect(),
+            earliest_note,
         }
     }
 }

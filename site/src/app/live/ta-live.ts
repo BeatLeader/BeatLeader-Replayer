@@ -1,6 +1,7 @@
 // TA live: ReplayStreamPacket messages on /live/u/<player id>, adapted to BSOR records by ./pkg-tarf.
 import type { Loader } from "../load/loader.ts";
 import { decodeTaPacket, type TaPacket, type TaStart } from "./tarf-shell.ts";
+import { LiveBuffer } from "./live-buffer.ts";
 import { liveStep, backoffMs, type ReplayInfo } from "./shell/index.ts";
 
 export const TA_SOCKET = "wss://server.tournamentassistant.net:8676";
@@ -26,6 +27,8 @@ export interface TaLivePage {
   song: { playing?: boolean; pause(): void; resume?(): void };
   seek?(t: number): void;
   hitSoundsRefresh(): void;
+  // Song seconds per real second
+  rate?(): number;
 }
 
 export function taSocketUrl(playerId: string, base = TA_SOCKET): string {
@@ -40,7 +43,9 @@ export function taSocketUrl(playerId: string, base = TA_SOCKET): string {
 export class TaLiveView {
   page: TaLivePage;
   base: string;
-  delay: number;
+  // A delay the embedder chose; without one it follows how the stream's chunks arrive
+  fixedDelay: number | null;
+  buffer = new LiveBuffer();
   active = false;
   status = "waiting";
   error?: string;
@@ -65,14 +70,22 @@ export class TaLiveView {
 
   constructor(
     page: TaLivePage,
-    {
-      socket = TA_SOCKET,
-      delay = 1.5,
-    }: { socket?: string; delay?: number } = {},
+    { socket = TA_SOCKET, delay }: { socket?: string; delay?: number } = {},
   ) {
     this.page = page;
     this.base = socket;
-    this.delay = delay;
+    this.fixedDelay = Number.isFinite(delay) ? Math.max(0, delay!) : null;
+  }
+
+  // Song seconds behind the newest frame that playback follows.
+  get delay(): number {
+    return this.fixedDelay ?? this.buffer.delay(this.page.rate?.() || 1);
+  }
+
+  // The song time to play now, when it has been measured; else follow the edge less the delay.
+  target(now?: number): number | null {
+    if (this.fixedDelay !== null) return null;
+    return this.buffer.target(this.page.rate?.() || 1, now);
   }
 
   start(playerId: string) {
@@ -142,6 +155,7 @@ export class TaLiveView {
       this.holding = false;
       this.following = true;
       this.pauseEvents = [];
+      this.buffer.reset();
       const stream = packet.start(this.playerId);
       this.stream?.free();
       this.stream = stream;
@@ -182,11 +196,15 @@ export class TaLiveView {
         : sequence;
     const chunk = packet.chunk();
     if (chunk) {
+      let moved: number | null = null;
       if (chunk.frameCount) {
         if (this.first === null) this.first = chunk.firstTime!;
         const edge = load.loader.player.replay_frames(chunk.frames);
-        if (edge >= 0) this.edge = edge;
+        if (edge >= 0) this.edge = moved = edge;
       }
+      // a pause stops the stream: what arrives after it says nothing about the link
+      if (chunk.pauses.length) this.buffer.reset();
+      else this.buffer.arrive(moved ?? this.edge, chunk.earliestNote ?? null);
       for (const section of chunk.sections)
         load.loader.player.live_events(section);
       for (const pause of chunk.pauses) {
