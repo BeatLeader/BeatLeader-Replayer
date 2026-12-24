@@ -37,6 +37,7 @@ import type {
   MapInfo,
 } from "./loader-types.ts";
 import { fetchScore } from "./prefetch.ts";
+import { noProgress, type Progress } from "./progress.ts";
 import { readScore, reportWatch, okText, normalizeHash } from "./requests.ts";
 import { yieldTask } from "./yield-task.ts";
 
@@ -89,6 +90,8 @@ export class Loader {
   zipUrl?: string;
   songStreamed?: boolean;
   frames?: { received: number; total: number; since: number };
+  replayProgress: Progress = noProgress();
+  mapProgress: Progress = noProgress();
   setupSlices?: [number, number][];
   session?: LoaderSession;
 

@@ -27,6 +27,7 @@ import type { HitScores } from "../hud/hit-scores.ts";
 import type { HitSounds } from "../audio/hit-sounds.ts";
 import type { Hud } from "../hud/hud.ts";
 import type { Loader } from "../load/loader.ts";
+import type { InflateStream } from "../load/pack.ts";
 import type { LocalWatch } from "../library/local-watch.ts";
 import type { LocalMap, MapsFolder } from "../library/maps-folder.svelte.ts";
 import type { MapSettings } from "../settings/map-settings.ts";
@@ -80,8 +81,7 @@ function randomReplayPage(): Record<string, boolean> {
       "config",
       "compositor",
       "multiview",
-    ].some((name) => params.has(name)) ||
-    /\.(tarf|bkmc)(?:[?#]|$)/i.test(link);
+    ].some((name) => params.has(name)) || /\.(tarf|bkmc)(?:[?#]|$)/i.test(link);
   return window.parent !== window || integration
     ? { autoplayRandomScore: false }
     : {};
@@ -311,7 +311,11 @@ class PageState {
   loads = 0;
   objectsLoaded = false;
   loadedEnv: string | null = null;
-  envLoading: { env: string; promise: Promise<void> } | null = null;
+  envLoading: {
+    env: string;
+    promise: Promise<void>;
+    stream: InflateStream | null;
+  } | null = null;
   load: Load | null = null;
   pending: Load | null = null;
   liveView: PageLiveView | null = null;

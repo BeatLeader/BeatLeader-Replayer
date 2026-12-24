@@ -18,6 +18,7 @@ import {
 import type { Loader } from "./loader.ts";
 import type { MapSources, MapInfo } from "./loader-types.ts";
 import { takePrefetchedFile } from "./prefetch.ts";
+import type { Progress } from "./progress.ts";
 import {
   normalizeHash,
   lookupMapFolderUrl,
@@ -209,10 +210,17 @@ export async function fetchFolder(
           loader.hooks.song.url(folderUrl + path, info.songDuration);
       });
     }
+    const progress: Progress = {
+      received: 1,
+      total: info.files.length + 1,
+      files: true,
+    };
+    loader.mapProgress = progress;
     const parts = await Promise.all(
       info.files.map(async ([name, path]): Promise<[string, Uint8Array]> => {
         const bytes = new Uint8Array(await request(path));
         loader.player.map_file(name, bytes);
+        progress.received++;
         return [name, bytes];
       }),
     );
@@ -292,10 +300,13 @@ export async function pushZipStream(
     if (songStarted && player.song_done()) loader.hooks.song.end();
   };
   const held: Uint8Array[] | null = loader.holdMap && !loader.held ? [] : null;
+  const progress: Progress = { received: 0, total };
+  loader.mapProgress = progress;
   const reader = stream.getReader();
   while (true) {
     const { done, value } = await reader.read();
     if (done) break;
+    progress.received += value.length;
     held?.push(value);
     player.map_zip_push(value);
     loader.chooseFromInfo();

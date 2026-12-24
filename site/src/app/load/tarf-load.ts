@@ -27,7 +27,10 @@ export async function loadTarfUrl(
       const { downloadTarf } = await import("../live/tarf-shell.ts");
       await loadTarf(
         loader,
-        await downloadTarf(await fetchOk(url, { signal: loader.signal })),
+        await downloadTarf(
+          await fetchOk(url, { signal: loader.signal }),
+          loader.replayProgress,
+        ),
         null,
         mapUrl,
       );

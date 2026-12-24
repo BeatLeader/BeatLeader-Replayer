@@ -97,7 +97,11 @@
       <button
         id="controlsPause"
         class="barButton playButton {ui.playing ? 'pause' : 'play'}"
-        title="Play / pause (space)"
+        class:waiting={ui.waiting}
+        aria-busy={ui.waiting}
+        title={ui.waiting
+          ? "Loading: plays when ready (space)"
+          : "Play / pause (space)"}
         onclick={(event) => {
           event.preventDefault();
           ui.togglePlayback();

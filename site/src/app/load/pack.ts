@@ -20,6 +20,9 @@ function ensureWorker(): Worker {
     if (!s) return;
     if ("chunk" in d) {
       s.push(new Uint8Array(d.chunk));
+    } else if ("received" in d) {
+      s.received = d.received;
+      s.total = d.total;
     } else {
       streams.delete(d.id);
       if ("done" in d) s.end();
@@ -39,6 +42,9 @@ export class InflateStream {
   done = false;
   error: Error | null = null;
   bytes = 0;
+  // compressed bytes downloaded, against the pack's length (0: unknown)
+  received = 0;
+  total = 0;
   startedAt = performance.now();
   endedAt: number | null = null;
 

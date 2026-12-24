@@ -4,6 +4,7 @@ import init, {
   maxTarfBytes,
   parseTarf as parse,
 } from "../pkg-tarf/bsr_tarf_web.js";
+import type { Progress } from "../load/progress.ts";
 
 await init();
 
@@ -60,9 +61,13 @@ export function parseTarf(bytes: Uint8Array): Tarf {
   }
 }
 
-export async function downloadTarf(response: Response): Promise<Uint8Array> {
-  if (Number(response.headers.get("content-length")) > MAX_BYTES)
-    throw new Error("TARF file is too large");
+export async function downloadTarf(
+  response: Response,
+  progress?: Progress,
+): Promise<Uint8Array> {
+  const length = Number(response.headers.get("content-length")) || 0;
+  if (length > MAX_BYTES) throw new Error("TARF file is too large");
+  if (progress) progress.total = length;
   const reader = response.body!.getReader();
   const chunks: Uint8Array[] = [];
   let total = 0;
@@ -78,6 +83,7 @@ export async function downloadTarf(response: Response): Promise<Uint8Array> {
       return out;
     }
     total += value.byteLength;
+    if (progress) progress.received = total;
     if (total > MAX_BYTES) {
       reader.cancel().catch(() => {});
       throw new Error("TARF file is too large");

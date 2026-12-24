@@ -131,6 +131,31 @@ textarea {
 .playButton.play .bar-3 {
   transform: translate(-4px, 0) rotate(0deg);
 }
+/* the scene or the song still loads: a ring turns around the play icon */
+.playButton.waiting::after {
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  border-top-color: #fff;
+  animation: playWaiting 900ms linear infinite;
+  pointer-events: none;
+}
+.playButton.waiting .bar {
+  opacity: 0.55;
+}
+@keyframes playWaiting {
+  to {
+    transform: rotate(360deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .playButton.waiting::after {
+    animation: none;
+    border-color: rgba(255, 255, 255, 0.45);
+  }
+}
 .settingField {
   width: 64px;
   flex: none;

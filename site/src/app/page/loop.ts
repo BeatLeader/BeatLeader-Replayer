@@ -2,6 +2,7 @@
 import { IS_SAFARI } from "../audio/browser.ts";
 import { fitCanvas, gpuBoundCheck, halveCanvasBudget } from "./canvas.ts";
 import { fail, gpuStatus, playerDead } from "./errors.ts";
+import { loadingText as waitingText } from "./loading-text.ts";
 import { buffered, scrubHeld, status, tryCommit } from "./loads.ts";
 import { noFrames, renderFrame } from "./no-frames.ts";
 import {
@@ -255,14 +256,7 @@ export function startLoop() {
       };
     const session = !!(load && load.session);
     let loadingText = "";
-    if (load && !session && !bsr.error && !load.swap)
-      loadingText = load.preview
-        ? load.loader.mapReady
-          ? "Downloading song..."
-          : "Downloading map..."
-        : !load.loader.replayReady
-          ? "Downloading replay..."
-          : "Downloading song...";
+    if (load && !bsr.error && !load.swap) loadingText = waitingText(load);
     const liveHold = liveView && load && load.live ? liveView.holdText() : null;
     if (liveView && load && load.live && !session && !bsr.error && !load.swap)
       loadingText = load.keepCanvas ? "" : liveView.loadingText(load);
@@ -273,9 +267,11 @@ export function startLoop() {
         load &&
         (load.preview || (load.live && load.live.kind === "menu"))
       ),
+      // nothing is paused before the replay can start: the loading text says what it waits for
       paused:
         session &&
         held === null &&
+        load!.ready &&
         !isPlaying &&
         !(load && load.finished) &&
         !(load && load.waitingGesture) &&
@@ -296,6 +292,7 @@ export function startLoop() {
     ui.update(time, {
       duration: total,
       playing: isPlaying,
+      waiting: !!loadingText && session && !load!.live,
       buffered: session ? buffered(load!, total) : null,
     });
     page.clip.update();
