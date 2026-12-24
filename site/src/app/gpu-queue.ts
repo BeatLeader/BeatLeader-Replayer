@@ -39,3 +39,35 @@ export class GpuQueue {
     return false;
   }
 }
+
+// Slow whatever the reason given, for a browser that doesn't tell when the GPU is behind (Firefox); and where the frames
+// waited for it, so that a frame rate limit or a slow display never counts.
+const SLOW_FRAME_MS = 40;
+const SLOW_HELD_FRAME_MS = 1000 / 45;
+
+export interface FrameCost {
+  dt: number;
+  cpu: number;
+  ui: number;
+  held: number;
+}
+
+// Whether the last second's frames (the newest last) are slow for the GPU's sake, not the page's own work.
+export function gpuBound(frames: readonly FrameCost[]): boolean {
+  const recent: FrameCost[] = [];
+  let total = 0;
+  for (let i = frames.length - 1; i >= 0 && total < 1000; i--) {
+    total += frames[i].dt;
+    recent.push(frames[i]);
+  }
+  if (recent.length < 5) return false;
+  const median = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1];
+  const dt = median(recent.map((f) => f.dt));
+  if (median(recent.map((f) => f.cpu + f.ui)) * 4 > dt) return false;
+  // on a 60 Hz display a GPU just under 45 fps makes every third frame or so wait
+  const waited = recent.filter((f) => f.held > 0).length;
+  return (
+    dt >= SLOW_FRAME_MS ||
+    (total / recent.length >= SLOW_HELD_FRAME_MS && waited * 4 >= recent.length)
+  );
+}

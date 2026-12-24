@@ -1,4 +1,5 @@
 // The canvas's size and the GPU's limits on it, the platform's canvas choices.
+import { gpuBound } from "../gpu-queue.ts";
 import { bsr, page, settings, type Frame } from "./state.ts";
 
 export const canvas = document.getElementById("view") as HTMLCanvasElement;
@@ -50,7 +51,6 @@ export function halveCanvasBudget() {
 }
 
 // A GPU that can't keep up halves the canvas budget.
-const SLOW_FRAME_MS = 40;
 const SLOW_FOR_MS = 3000;
 // a smaller canvas takes a few seconds to bring the frames back
 const SLOW_SETTLE_MS = 8000;
@@ -60,20 +60,7 @@ export function gpuBoundCheck(now: number, frames: Frame[]) {
   slowFrames.at = now;
   const px = canvas.width * canvas.height;
   const floor = budgetFloor();
-  const dts: number[] = [];
-  const own: number[] = [];
-  for (let i = frames.length - 1, sum = 0; i >= 0 && sum < 1000; i--) {
-    sum += frames[i].dt;
-    dts.push(frames[i].dt);
-    own.push(frames[i].cpu + frames[i].ui);
-  }
-  const median = (a: number[]) => a.sort((x, y) => x - y)[a.length >> 1];
-  if (!(
-    px > floor &&
-    dts.length >= 5 &&
-    median(dts) >= SLOW_FRAME_MS &&
-    median(own) * 4 <= median(dts)
-  )) {
+  if (!(px > floor && gpuBound(frames))) {
     slowFrames.since = 0;
     return;
   }
@@ -88,7 +75,7 @@ export function gpuBoundCheck(now: number, frames: Frame[]) {
     budget: canvasBudget,
   });
   console.warn(
-    `[gpu] frames over ${SLOW_FRAME_MS} ms at ${canvas.width}x${canvas.height}: the canvas pixel budget is now ${canvasBudget}`,
+    `[gpu] can't keep up at ${canvas.width}x${canvas.height}: the canvas pixel budget is now ${canvasBudget}`,
   );
 }
 

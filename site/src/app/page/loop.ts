@@ -80,6 +80,7 @@ export function startLoop() {
     }),
   );
   bsr.gpuQueue = gpuQueue;
+  let heldBefore = 0;
   const loop = (now: number) => {
     if (playerDead()) return;
     if (benchFps === null && gpuQueue.full(player.gpu_frames_pending(), now)) {
@@ -214,7 +215,14 @@ export function startLoop() {
         t: +time.toFixed(3),
       });
     const frames = bsr.frames;
-    const entry: Frame = { dt: now - last, cpu: b - a, t: time, ui: 0 };
+    const entry: Frame = {
+      dt: now - last,
+      cpu: b - a,
+      t: time,
+      ui: 0,
+      held: gpuQueue.held - heldBefore,
+    };
+    heldBefore = gpuQueue.held;
     frames.push(entry);
     if (now - last > 50 && bsr.events.length < 50)
       bsr.events.push({
