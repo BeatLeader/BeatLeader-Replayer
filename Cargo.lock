@@ -768,6 +768,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "bsr-saber-gif"
+version = "0.1.0"
+dependencies = [
+ "bsr-classic",
+ "bsr-engine",
+ "bsr-gif",
+ "bsr-player",
+ "bsr-vivify",
+ "clap",
+ "flate2",
+ "pollster",
+ "wgpu",
+]
+
+[[package]]
 name = "bsr-shell-core"
 version = "0.1.0"
 dependencies = [

@@ -280,6 +280,7 @@ impl Renderer {
             noise_size,
             line_mask,
             debug_probe_bake: None,
+            flat_backdrop: None,
             format,
             stencil_ref_pipeline,
             depth_format,

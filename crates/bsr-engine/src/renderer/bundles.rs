@@ -117,7 +117,7 @@ impl Renderer {
         let main = segments(
             &env.main,
             &self.frame_groups[SLOT_MAIN],
-            self.backdrop.is_none().then_some(&sky.1),
+            (self.backdrop.is_none() && self.flat_backdrop.is_none()).then_some(&sky.1),
         );
         let mirror = segments(&env.mirror, &self.frame_groups[SLOT_MIRROR], Some(&sky.2));
         let side = self
@@ -283,7 +283,7 @@ impl Renderer {
         };
         let (lo, hi) = MAIN_SEGMENTS[k];
         let sky_quad = match list {
-            0 => self.backdrop.is_none(),
+            0 => self.backdrop.is_none() && self.flat_backdrop.is_none(),
             1 => true,
             _ => false,
         };

@@ -130,6 +130,7 @@ pub(super) fn main_pass<'e>(
     first: bool,
     last: bool,
     keep_depth: bool,
+    clear: [f64; 3],
 ) -> wgpu::RenderPass<'e> {
     let store = if last {
         wgpu::StoreOp::Discard
@@ -144,9 +145,9 @@ pub(super) fn main_pass<'e>(
     // alpha 0: the empty bloom mask; reversed-Z far plane 0
     let load = if first {
         wgpu::LoadOp::Clear(wgpu::Color {
-            r: 0.0,
-            g: 0.0,
-            b: 0.0,
+            r: clear[0],
+            g: clear[1],
+            b: clear[2],
             a: 0.0,
         })
     } else {

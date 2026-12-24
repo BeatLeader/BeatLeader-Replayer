@@ -149,3 +149,16 @@ Screenshots and JSON reports go to `/tmp/replayx-saber-browser` (override with `
 The tested saber files are `BeatKhana.saber`, `CG5 Saber-Trail.saber`, `CubeCommunityNew.saber`, `CubeCommunityV1`, `EUC.saber`, `SC Saber CC.saber`, `SC Saber.saber` and `SpiderSliderSticks.saber`. All eight produce visible WebGPU draws with no failed shader conversions. `CubeCommunityV1` is an older extensionless bundle; its render texture uses an RGBA8 fallback. Sweet Memories (`512ea`) is used to check that map-defined sabers and trails keep priority.
 
 The Quest formats follow CustomModels' source. Two `.whacker`, two `.cyoob` and two `.box` files from the community convert and draw in Chrome's WebGPU with no failed shader translations. One `.cyoob`'s debris uses a Poiyomi shader with 21 samplers, more than WebGPU's 16, so that mesh is skipped while the debris' particles still draw. No `.qsaber`, `.qbloq` or `.qwall` file has been tested.
+
+## Preview GIFs
+
+`bsr-saber-gif` renders a custom saber as a looping GIF for a saber list or a profile. It converts the file as the page does, so a `.saber`, `.qsaber` or `.whacker` that draws in the viewer draws here. Both sabers stand upright in the player's colours in front of a fixed camera, each turning once about its own length, so the hilt and every side of the blade show. The background is a flat colour that replaces the environment's sky; the environment is loaded only for its lighting and all of its parts are hidden. Trails stay off because they follow the replay's hands.
+
+```sh
+cargo run --release -p bsr-saber-gif -- --saber ../chroviewer/public/sabers/source/BeatKhana.saber \
+  --objects path/to/objects.<hash>.bsobj.gz --out /tmp/beatkhana.gif
+```
+
+`--objects` is the object file the page loads (its name is `objects` in `shared/data.json`, served by the data CDN). Options: `--size` (square side, 360), `--fps` (25), `--seconds` (one turn and the loop, 4), `--background` (`RRGGBB`, `101218`) and `--environment` (a `.bsenv.gz` pack whose reflections light metallic parts; the Classic stage otherwise). On an Apple M2 the 100 frames take about a second per saber; the GIFs are 2.5 to 4.4 MB at the defaults.
+
+The showcase itself is `Player::set_saber_showcase` in `bsr-player`, so the page or the app can use the same poses and backdrop.

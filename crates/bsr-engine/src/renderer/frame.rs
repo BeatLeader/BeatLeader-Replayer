@@ -468,7 +468,14 @@ impl Renderer {
             // 0: the frame's end, 1: the frame's own grab, 2: a Vivify grab
             let ending;
             {
-                let mut pass = main_pass(&mut encoder, t, first, last, ext_screen.is_some());
+                let mut pass = main_pass(
+                    &mut encoder,
+                    t,
+                    first,
+                    last,
+                    ext_screen.is_some(),
+                    self.flat_backdrop.unwrap_or([0.0; 3]),
+                );
                 if first {
                     if let Some(b) = &self.backdrop {
                         b.encode(&mut pass);

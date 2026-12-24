@@ -1,0 +1,21 @@
+[package]
+name = "bsr-saber-gif"
+description = "A custom saber turning on a dark background, rendered headless by the player and written as a looping GIF"
+edition.workspace = true
+version.workspace = true
+license.workspace = true
+
+[dependencies]
+# the command line (MIT OR Apache-2.0)
+clap = { version = "4.5", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
+bsr-classic = { path = "../bsr-classic" }
+bsr-engine = { path = "../bsr-engine", features = ["vivify"] }
+bsr-gif = { path = "../bsr-gif" }
+bsr-player = { path = "../bsr-player" }
+bsr-vivify = { path = "../bsr-vivify" }
+flate2 = "1.1"
+pollster.workspace = true
+wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "dx12", "vulkan"] }
+
+[target.'cfg(target_vendor = "apple")'.dependencies]
+wgpu = { version = "30", default-features = false, features = ["metal"] }

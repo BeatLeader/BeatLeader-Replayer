@@ -286,6 +286,15 @@ impl Renderer {
         }
     }
 
+    pub fn set_flat_backdrop(&mut self, color: Option<[f64; 3]>) {
+        if color.is_some() != self.flat_backdrop.is_some() {
+            if let Some(env) = &mut self.env {
+                env.bundles_dirty = true;
+            }
+        }
+        self.flat_backdrop = color;
+    }
+
     pub fn set_custom(
         &mut self,
         kind: crate::vivify::CustomKind,

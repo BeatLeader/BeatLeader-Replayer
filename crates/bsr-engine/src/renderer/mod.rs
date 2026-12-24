@@ -135,6 +135,9 @@ pub struct Renderer {
     noise_size: u32,
     line_mask: wgpu::TextureView,
     pub debug_probe_bake: Option<f32>,
+    /// A flat colour (linear) in place of the environment's sky, for a showcase; None clears black and draws the sky as
+    /// the game does.
+    flat_backdrop: Option<[f64; 3]>,
     pub format: wgpu::TextureFormat,
     pub depth_format: wgpu::TextureFormat,
     pub bloom_format: wgpu::TextureFormat,

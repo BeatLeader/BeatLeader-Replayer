@@ -271,7 +271,9 @@ impl Player {
             objects.hide_group("shockwave");
         }
         if self.preview.is_some() {
-            objects.hide_group("sabers");
+            if self.saber_showcase.is_none() {
+                objects.hide_group("sabers");
+            }
             objects.hide_group("trails");
         }
         if self.hidden_groups.environment_only {
