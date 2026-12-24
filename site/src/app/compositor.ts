@@ -153,7 +153,7 @@ try {
   }
   compositor.control = new EmbedControl({
     initialConfig,
-    features: ["scoreBase", "viewLabels"],
+    features: ["scoreBase", "viewLabels", "liveStart"],
     configure,
     transport,
     state,

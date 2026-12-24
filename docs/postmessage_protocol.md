@@ -152,7 +152,7 @@ Working development examples are [tarf.json](../web/examples/tarf.json) and [map
 
 All replies/events include `version: 1`.
 
-* `replayx:ready`: emitted after browser-control startup, and on ping. Includes `commands`, the settings defaults in `settings` and the optional protocol additions in `features` (the single viewer's `compilation`, the compositor's `scoreBase` and `viewLabels`). It means the control API is ready, not that a replay is loaded.
+* `replayx:ready`: emitted after browser-control startup, and on ping. Includes `commands`, the settings defaults in `settings` and the optional protocol additions in `features` (the single viewer's `compilation`, the compositor's `scoreBase`, `viewLabels` and `liveStart`). It means the control API is ready, not that a replay is loaded.
 * `replayx:state`: emitted every 250 ms to the parent. Fields are `status` (`idle`, `loading`, `ready` or `error`, or a live waiting state), `source`, `ready`, `playing`, `time`, `duration`, `rate`, `audioBlocked`, `error`, `live`, `showcase`, `preview` and `compilation`. `live` is null or `{playerId, status}`. `showcase` is null or `{index, count, mode}`; indexes start at zero, and `time`/`duration` are the current map's. `preview` is null or `{replay, replayAvailable}` for a preview source; `replayAvailable` is null while the replay is looked up. `compilation` is null or the [playing clip](#compilations).
 * `replayx:showcase-map`: emitted when a map is selected, before its download finishes. Includes `index`, `count` and `map`. An entry with `replay` sends it again with `replayAvailable` once the lookup answers.
 * `replayx:clip` and `replayx:compilation-end`: see [compilations](#compilations).

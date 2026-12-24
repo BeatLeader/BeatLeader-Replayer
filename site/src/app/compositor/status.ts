@@ -107,6 +107,7 @@ export function state() {
     muted: compositor.config.audio === null,
     audioBlocked: compositor.context.state !== "running",
     buffering: compositor.held,
+    waitingForPlayers: compositor.gathering,
     players: [...compositor.players.values()].map((entry) => ({
       id: entry.id,
       platformIds: entry.spec.platformIds || [],

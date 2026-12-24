@@ -1,5 +1,6 @@
 // The compositor's one music clock: the audio owner's song, its offset and live hold.
 import { autoOwner, liveBounds, LIVE_HOLD } from "./protocol.ts";
+import { waitsForPlayers } from "./live-start.ts";
 import { replay_speed } from "../pkg/bsr_web.js";
 import { errorText } from "./errors.ts";
 import type { Entry } from "./entry.ts";
@@ -12,8 +13,6 @@ const DRIFT_GAIN = 0.1;
 const MAX_LEAN = 0.05;
 // Further behind the target than this, following seeks to it instead of leaning
 const CATCH_UP = 2;
-// Players started together ("wait for all") finish loading close together: the song waits this long for the rest
-const GATHER_MS = 3000;
 
 export function clock(): number {
   if (compositor.preroll)
@@ -79,8 +78,14 @@ export function syncAudio() {
     compositor.song.release();
     compositor.hitSounds.refreshTimes(true);
   }
+  compositor.gathering = false;
   if (!compositor.owner?.ready || !compositor.owner.descriptor) return;
-  if (gathering(compositor.owner)) return;
+  const key = `${compositor.owner.id}:${compositor.owner.loadToken}`;
+  if (key === compositor.audioKey) return;
+  if (gathering(compositor.owner)) {
+    compositor.gathering = true;
+    return;
+  }
   if (
     !compositor.owner.live &&
     [...compositor.players.values()].some(
@@ -88,8 +93,6 @@ export function syncAudio() {
     )
   )
     return;
-  const key = `${compositor.owner.id}:${compositor.owner.loadToken}`;
-  if (key === compositor.audioKey) return;
   compositor.audioKey = key;
   const serial = ++compositor.audioSerial;
   const descriptor = compositor.owner.descriptor;
@@ -176,19 +179,24 @@ function liveTarget(owner: Entry): number {
   return Math.max((live.first || 0) - owner.offset, target ?? fallback, 0);
 }
 
-// Players on the owner's map that are still loading their stream, while the owner has only just loaded.
 function gathering(owner: Entry): boolean {
-  if (!owner.live || performance.now() - owner.readyAt > GATHER_MS)
-    return false;
-  const map = mapHash(owner);
-  return [...compositor.players.values()].some(
-    (p) =>
-      p !== owner &&
-      p.live &&
-      p.source &&
-      !p.ready &&
-      !p.error &&
-      mapHash(p) === map,
+  if (!owner.live) return false;
+  const others = [...compositor.players.values()]
+    .filter((p) => p !== owner && p.live && p.source && !p.error)
+    .map((p) => ({
+      ready: p.ready,
+      offset: p.offset,
+      live: p.live,
+      map: mapHash(p),
+    }));
+  return waitsForPlayers(
+    {
+      map: mapHash(owner),
+      first: owner.live.first || 0,
+      waitedMs: performance.now() - owner.readyAt,
+    },
+    others,
+    compositor.config.liveStart,
   );
 }
 
