@@ -1,5 +1,6 @@
 // The compositor's frame: each visible view's player prepared and drawn, the state and scores reported.
 import { IS_FIREFOX, IS_SAFARI } from "../audio/browser.ts";
+import { FramePacer } from "../frame-pacer.ts";
 import { GpuQueue, queueLimit } from "../gpu-queue.ts";
 import { Hud } from "../hud/hud.ts";
 import type { Compositor as GpuCompositor } from "../pkg/bsr_web.js";
@@ -10,8 +11,15 @@ import { syncAudio, liveClock, clock, startSong } from "./audio.ts";
 import { compositor } from "./state.ts";
 import { duration, mapHash, state, scoreOf } from "./status.ts";
 
-const gpuQueue = new GpuQueue(
-  queueLimit({ safari: IS_SAFARI, firefox: IS_FIREFOX }),
+const pacer = new FramePacer(
+  new GpuQueue(queueLimit({ safari: IS_SAFARI, firefox: IS_FIREFOX })),
+  () =>
+    compositor.disposed || !compositor.gpu
+      ? null
+      : {
+          pending: compositor.gpu.gpu_frames_pending(),
+          oldest: compositor.gpu.gpu_frames_oldest(),
+        },
 );
 
 // an uncaptured error (out of memory at a large canvas) halves the canvas pixel budget; a lost device is fatal
@@ -28,11 +36,8 @@ function gpuStatus(gpu: GpuCompositor) {
 
 export function frame(now: number) {
   if (compositor.disposed || !compositor.gpu) return;
-  requestAnimationFrame(frame);
+  let due = 0;
   try {
-    const { gpu } = compositor;
-    if (gpuQueue.full(gpu.gpu_frames_pending(), gpu.gpu_frames_oldest(), now))
-      return;
     const cpuStart = performance.now();
     const views = compositor.config.enabled ? visibleViews() : [];
     const visiblePlayers = new Set(views.map((v) => v.player));
@@ -40,8 +45,12 @@ export function frame(now: number) {
       .map((id) => compositor.players.get(id)?.settings.num("fpsLimit") || 0)
       .filter((n) => n > 0);
     const fps = caps.length ? Math.min(...caps) : 0;
-    if (fps && now - compositor.lastFrame < 1000 / fps - 0.5) return;
-    compositor.lastFrame = now;
+    const interval = fps ? 1000 / fps : 0;
+    if (interval) due = compositor.lastFrame + interval;
+    if (!pacer.draws(now, due)) return;
+    // without vsync it waited until `due`: counted from there, the limit is met
+    compositor.lastFrame = pacer.unsynced ? Math.max(due, now - interval) : now;
+    if (interval) due = compositor.lastFrame + interval;
     gpuStatus(compositor.gpu);
     const ratio = Math.min(
       devicePixelRatio || 1,
@@ -222,5 +231,7 @@ export function frame(now: number) {
     compositor.disposed = true;
     compositor.song.pause();
     report(error);
+  } finally {
+    pacer.next(frame, due);
   }
 }

@@ -1,5 +1,6 @@
 // The frame loop; timers for a hidden tab (no animation frames there).
 import { IS_FIREFOX, IS_SAFARI } from "../audio/browser.ts";
+import { FramePacer } from "../frame-pacer.ts";
 import { GpuQueue, queueLimit } from "../gpu-queue.ts";
 import { fitCanvas, gpuBoundCheck, halveCanvasBudget } from "./canvas.ts";
 import { fail, gpuStatus, playerDead } from "./errors.ts";
@@ -21,11 +22,6 @@ import {
 
 // the render's frame (src/app/render/in-frame.ts) until its render draws the frames itself
 const FRAME_TIMER_MS = 50;
-
-const schedule = (loop: FrameRequestCallback) =>
-  renderFrame
-    ? setTimeout(() => loop(performance.now()), FRAME_TIMER_MS)
-    : requestAnimationFrame(loop);
 
 export function startLoop() {
   setInterval(() => {
@@ -77,19 +73,20 @@ export function startLoop() {
     queueLimit({ safari: IS_SAFARI, firefox: IS_FIREFOX }),
   );
   let heldBefore = 0;
+  const pacer = new FramePacer(gpuQueue, () =>
+    benchFps !== null || playerDead()
+      ? null
+      : {
+          pending: player.gpu_frames_pending(),
+          oldest: player.gpu_frames_oldest(),
+        },
+  );
+  const schedule = (loop: FrameRequestCallback) => {
+    if (renderFrame) setTimeout(() => loop(performance.now()), FRAME_TIMER_MS);
+    else pacer.next(loop, drawInterval ? nextDraw : 0);
+  };
   const loop = (now: number) => {
     if (playerDead()) return;
-    if (
-      benchFps === null &&
-      gpuQueue.full(
-        player.gpu_frames_pending(),
-        player.gpu_frames_oldest(),
-        now,
-      )
-    ) {
-      schedule(loop);
-      return;
-    }
     const cap = settings.num("fpsLimit");
     const interval =
       cap > 0 && benchFps === null ? 1000 / Math.min(240, cap) : 0;
@@ -97,7 +94,7 @@ export function startLoop() {
       nextDraw = now;
       drawInterval = interval;
     }
-    if (interval && now < nextDraw - 0.5) {
+    if (!pacer.draws(now, interval ? nextDraw : 0)) {
       schedule(loop);
       return;
     }
