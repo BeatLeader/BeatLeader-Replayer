@@ -9,19 +9,25 @@ use windows::Win32::System::Console::{
 };
 
 /// A GUI-subsystem release build has no stdout / stderr of its own: the parent's console (if any) takes the missing
-/// ones, redirected handles stay.
+/// ones, redirected handles stay (attaching may point them at the console, so they are set again).
 pub(crate) fn attach_parent_console() {
     // SAFETY: the standard handles are read and set by value
-    let missing = |which: STD_HANDLE| unsafe { GetStdHandle(which) }.is_err();
-    if !missing(STD_OUTPUT_HANDLE) && !missing(STD_ERROR_HANDLE) {
+    let handle = |which: STD_HANDLE| unsafe { GetStdHandle(which) }.ok();
+    let given = [STD_OUTPUT_HANDLE, STD_ERROR_HANDLE].map(|which| (which, handle(which)));
+    if given.iter().all(|(_, handle)| handle.is_some()) {
         return;
     }
     // SAFETY: no arguments but the parent's pseudo id
     if unsafe { AttachConsole(ATTACH_PARENT_PROCESS) }.is_err() {
         return;
     }
-    for which in [STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
-        if !missing(which) {
+    for (which, redirected) in given {
+        if let Some(redirected) = redirected {
+            // SAFETY: the process' own handle, still open
+            let _ = unsafe { SetStdHandle(which, redirected) };
+            continue;
+        }
+        if handle(which).is_some() {
             continue;
         }
         // SAFETY: a static wide string; the handle becomes the process' standard handle

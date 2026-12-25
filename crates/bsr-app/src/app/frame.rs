@@ -13,6 +13,8 @@ const MAIN_GAP_MS: f64 = 50.0;
 const MAX_MAIN_GAPS: u32 = 50;
 const MAX_FRAME_SAMPLES: usize = 200_000;
 const FPS_TEXT_EVERY_MS: f64 = 100.0;
+/// How long past --exit-after a run may take to start playing.
+const MAX_START_SECONDS: f64 = 120.0;
 
 impl App {
     /// False when the engine held: the scene keeps its frame.
@@ -97,12 +99,23 @@ impl App {
         self.mark_first_frame(drew);
         self.take_shots();
         self.save_settings(now, false);
-        if let (Some(limit), Some(since)) = (self.opts.exit_after, self.playing_since) {
-            if self.audio.now() - since >= limit {
+        self.exit_when_due();
+        drew
+    }
+
+    /// --exit-after: so long after the playback's start; a run that never starts ends too.
+    fn exit_when_due(&mut self) {
+        let Some(limit) = self.opts.exit_after else {
+            return;
+        };
+        match self.playing_since {
+            Some(since) => self.exit |= self.audio.now() - since >= limit,
+            None if !self.exit && self.ms() / 1000.0 >= limit + MAX_START_SECONDS => {
+                eprintln!("--exit-after: playback did not start in {MAX_START_SECONDS} s (--play starts it by itself)");
                 self.exit = true;
             }
+            None => {}
         }
-        drew
     }
 
     fn log_main_gap(&mut self) {
