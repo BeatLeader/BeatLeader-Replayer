@@ -306,6 +306,8 @@ pub struct ObjectRenderer {
     pub trail_styled: bool,
     pub viewer: crate::viewer::ObjectViewer,
     pub hidden_objects: u32,
+    /// The next update is a second view's, at another time than the one being played.
+    pub aside: bool,
     /// EnvironmentSpawnRotation's angle in degrees: the NoteHD family turns its reflection lookup
     /// by _SpawnRotation.
     pub spawn_rotation: f32,

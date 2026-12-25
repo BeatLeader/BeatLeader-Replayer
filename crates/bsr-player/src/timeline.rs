@@ -356,12 +356,14 @@ impl Player {
             bsr_engine::objects::hidden::SABERS | bsr_engine::objects::hidden::HEADSET;
         self.renderer.objects.editor.dot_angle_tick = false;
         self.renderer.objects.editor.transparent_passed_notes = false;
+        self.renderer.objects.aside = true;
         self.renderer.objects.update(
             &self.gpu.device,
             &self.gpu.queue,
             session.game.level(),
             &self.preview_frame,
         );
+        self.renderer.objects.aside = false;
 
         let prev_lines = std::mem::take(&mut self.renderer.overlay.lines);
         let prev_tris = std::mem::take(&mut self.renderer.overlay.tris);

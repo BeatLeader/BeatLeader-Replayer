@@ -355,13 +355,16 @@ impl CutSparks {
         }
     }
 
-    /// Every system's sparkles and the DebrisPS meshes at `now`.
+    /// Every system's sparkles (none without `sparkles`) and the DebrisPS meshes at `now`. `aside`:
+    /// for a second view at another time than the one being played.
     pub(crate) fn frame(
         &mut self,
         level: &bsr_game::Level,
         notes: &[NoteEvent],
         debris: &mut NoteDebrisSpawner,
         now: f32,
+        sparkles: bool,
+        aside: bool,
         out: &mut [Vec<Spark>; 3],
         pieces: &mut Vec<DebrisPiece>,
     ) {
@@ -370,8 +373,12 @@ impl CutSparks {
         let Some((frame, partial)) = self.frame_at(now) else {
             return;
         };
-        self.bomb_debris
-            .particles_at(frame, partial, &mut self.particles);
+        let particles_at = if aside {
+            EmittedSystem::particles_aside
+        } else {
+            EmittedSystem::particles_at
+        };
+        particles_at(&mut self.bomb_debris, frame, partial, &mut self.particles);
         pieces.extend(self.particles.iter().map(|p| {
             let [x, y, z] = p.rotation;
             DebrisPiece {
@@ -380,10 +387,14 @@ impl CutSparks {
                 size: self.bomb_debris.size(p),
             }
         }));
+        // turned on again, the systems catch up as after a seek
+        if !sparkles {
+            return;
+        }
         self.take_cuts(level, notes, debris, frame);
         for s in SPARK_SYSTEMS {
             let system = &mut self.systems[s.index()];
-            system.particles_at(frame, partial, &mut self.particles);
+            particles_at(system, frame, partial, &mut self.particles);
             let system = &self.systems[s.index()];
             let emits = system.emits();
             out[s.index()].extend(self.particles.iter().map(|p| Spark {

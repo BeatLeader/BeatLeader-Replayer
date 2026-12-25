@@ -198,6 +198,28 @@ fn seeks_match_playback() {
 }
 
 #[test]
+fn a_view_aside_leaves_playback_where_it_is() {
+    for settings in [sparkles(), explosion()] {
+        let mut alone = system(settings.clone());
+        let mut played = system(settings);
+        let (mut a, mut b, mut aside) = (Vec::new(), Vec::new(), Vec::new());
+        for k in 0..600 {
+            // behind playback, ahead of it, and past what playback would catch up on
+            let other = [k / 2, k + 40, 899 - k][k % 3];
+            played.particles_aside(other, 0.004, &mut aside);
+            let kept = played.cache.as_ref().map(|s| s.frame);
+            assert_eq!(kept, k.checked_sub(1), "frame {k}");
+            alone.particles_at(k, 0.004, &mut a);
+            played.particles_at(k, 0.004, &mut b);
+            assert_eq!(a, b, "frame {k}");
+            let mut seeked = Vec::new();
+            alone.particles_aside(other, 0.004, &mut seeked);
+            assert_eq!(aside, seeked, "aside at {other}");
+        }
+    }
+}
+
+#[test]
 fn streamed_frames_match_the_whole_grid() {
     let whole = system(sparkles());
     let dts = whole.dts.clone();

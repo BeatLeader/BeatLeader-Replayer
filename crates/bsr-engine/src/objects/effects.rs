@@ -225,6 +225,8 @@ impl ObjectRenderer {
             &self.cut_infos,
             debris,
             frame.song_time,
+            self.viewer.cut_sparks,
+            self.aside,
             &mut self.spark_states,
             &mut self.debris_pieces,
         );
