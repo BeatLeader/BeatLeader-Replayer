@@ -1,4 +1,6 @@
 // The compositor's frame: each visible view's player prepared and drawn, the state and scores reported.
+import { IS_FIREFOX, IS_SAFARI } from "../audio/browser.ts";
+import { GpuQueue, queueLimit } from "../gpu-queue.ts";
 import { Hud } from "../hud/hud.ts";
 import type { Compositor as GpuCompositor } from "../pkg/bsr_web.js";
 import { visibleViews, updateLabels, updateLabelStates } from "./layout.ts";
@@ -7,6 +9,11 @@ import type { Entry } from "./entry.ts";
 import { syncAudio, liveClock, clock, startSong } from "./audio.ts";
 import { compositor } from "./state.ts";
 import { duration, mapHash, state, scoreOf } from "./status.ts";
+
+const gpuQueue = new GpuQueue(
+  queueLimit({ safari: IS_SAFARI, firefox: IS_FIREFOX }),
+);
+
 // an uncaptured error (out of memory at a large canvas) halves the canvas pixel budget; a lost device is fatal
 function gpuStatus(gpu: GpuCompositor) {
   const status = gpu.gpu_status();
@@ -23,6 +30,9 @@ export function frame(now: number) {
   if (compositor.disposed || !compositor.gpu) return;
   requestAnimationFrame(frame);
   try {
+    const { gpu } = compositor;
+    if (gpuQueue.full(gpu.gpu_frames_pending(), gpu.gpu_frames_oldest(), now))
+      return;
     const cpuStart = performance.now();
     const views = compositor.config.enabled ? visibleViews() : [];
     const visiblePlayers = new Set(views.map((v) => v.player));

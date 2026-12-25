@@ -58,6 +58,7 @@ pub(crate) fn install_panic_hook() {
             }
         }
         println!("{}", serde_json::json!({"event": "panic", "message": text}));
+        crate::applog::flush();
         default(info);
     }));
 }

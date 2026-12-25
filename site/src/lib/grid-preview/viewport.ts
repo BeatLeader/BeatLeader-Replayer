@@ -1,3 +1,18 @@
+export interface PreviewLane {
+  /** Objects follow the game's spawn animation instead of a static lane. */
+  animated: boolean;
+  /** Static lane speed in metres per beat; 0 uses accurate (njs * spb). */
+  speed: number;
+  /** `speed` is in metres per second. */
+  perSecond: boolean;
+}
+
+export const ACCURATE_LANE: PreviewLane = {
+  animated: false,
+  speed: 0,
+  perSecond: false,
+};
+
 export interface TimelinePreviewTarget {
   setTimelinePreview(
     time: number,
@@ -5,7 +20,9 @@ export interface TimelinePreviewTarget {
     y: number,
     width: number,
     height: number,
-    beatLength?: number,
+    lane: PreviewLane,
+    /** Rendered pixels per canvas pixel. */
+    resolution: number,
   ): void;
   clearTimelinePreview(): void;
 }

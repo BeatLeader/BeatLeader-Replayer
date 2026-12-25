@@ -42,13 +42,14 @@ pub(crate) fn surface_config(
     })
 }
 
-/// VSync on: Fifo (every surface has it); off: Mailbox where offered (no tearing), else Immediate (may tear), else Fifo.
+/// VSync on: Fifo (every surface has it); off: Immediate where offered (no cap, may tear), else Mailbox (no tearing;
+/// D3D12 draws at most twice the refresh rate), else Fifo.
 pub(crate) fn present_mode(offered: &[wgpu::PresentMode], vsync: bool) -> wgpu::PresentMode {
     use wgpu::PresentMode as P;
     if vsync {
         return P::Fifo;
     }
-    [P::Mailbox, P::Immediate]
+    [P::Immediate, P::Mailbox]
         .into_iter()
         .find(|m| offered.contains(m))
         .unwrap_or(P::Fifo)
@@ -57,8 +58,8 @@ pub(crate) fn present_mode(offered: &[wgpu::PresentMode], vsync: bool) -> wgpu::
 /// The Graphics tab's line under VSync: what Off gives on this surface.
 pub(crate) fn present_text(offered: &[wgpu::PresentMode]) -> String {
     match present_mode(offered, false) {
-        wgpu::PresentMode::Mailbox => "Off here: up to twice the refresh rate, no tearing.",
-        wgpu::PresentMode::Immediate => "Off here: up to twice the refresh rate; it may tear.",
+        wgpu::PresentMode::Mailbox => "Off here: above the refresh rate where the system allows it, no tearing.",
+        wgpu::PresentMode::Immediate => "Off here: as many frames as the GPU can draw; it may tear. The frame rate limit still applies.",
         _ => "Off isn't available on this display.",
     }
     .to_owned()
@@ -79,7 +80,8 @@ mod tests {
         for offered in [&dx12[..], &nvidia_x11[..], &metal[..], &[P::Fifo][..]] {
             assert_eq!(present_mode(offered, true), P::Fifo);
         }
-        assert_eq!(present_mode(&dx12, false), P::Mailbox);
+        assert_eq!(present_mode(&dx12, false), P::Immediate);
+        assert_eq!(present_mode(&[P::Mailbox, P::Fifo], false), P::Mailbox);
         assert_eq!(present_mode(&nvidia_x11, false), P::Immediate);
         assert_eq!(present_mode(&metal, false), P::Immediate);
         assert_eq!(present_mode(&[P::Fifo], false), P::Fifo);

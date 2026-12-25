@@ -8,7 +8,7 @@ pub struct ObjectViewer {
     pub bomb_color: Option<[f32; 3]>,
     /// reducedDebris off
     pub debris: bool,
-    /// NoteCutParticlesEffect's and BombExplosionEffect's sparkles; off still simulates them.
+    /// NoteCutParticlesEffect's and BombExplosionEffect's sparkles; off doesn't simulate them.
     pub cut_sparks: bool,
     /// SaberModelContainer.InitData's trailTintColor alpha.
     pub trail_alpha: f32,

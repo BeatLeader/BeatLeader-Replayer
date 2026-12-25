@@ -300,8 +300,18 @@ export class Ui extends ChromeView {
     this.timeline.setPreviewTarget(
       p.set_timeline_preview && p.clear_timeline_preview
         ? {
-            setTimelinePreview: (time, x, y, w, h, beatLength = 0) =>
-              p.set_timeline_preview!(time, x, y, w, h, beatLength),
+            setTimelinePreview: (time, x, y, w, h, lane, resolution) =>
+              p.set_timeline_preview!(
+                time,
+                x,
+                y,
+                w,
+                h,
+                lane.animated,
+                lane.speed,
+                lane.perSecond,
+                resolution,
+              ),
             clearTimelinePreview: () => p.clear_timeline_preview!(),
           }
         : null,

@@ -355,13 +355,14 @@ impl CutSparks {
         }
     }
 
-    /// Every system's sparkles and the DebrisPS meshes at `now`.
+    /// Every system's sparkles (none without `sparkles`) and the DebrisPS meshes at `now`.
     pub(crate) fn frame(
         &mut self,
         level: &bsr_game::Level,
         notes: &[NoteEvent],
         debris: &mut NoteDebrisSpawner,
         now: f32,
+        sparkles: bool,
         out: &mut [Vec<Spark>; 3],
         pieces: &mut Vec<DebrisPiece>,
     ) {
@@ -380,6 +381,10 @@ impl CutSparks {
                 size: self.bomb_debris.size(p),
             }
         }));
+        // turned on again, the systems catch up as after a seek
+        if !sparkles {
+            return;
+        }
         self.take_cuts(level, notes, debris, frame);
         for s in SPARK_SYSTEMS {
             let system = &mut self.systems[s.index()];

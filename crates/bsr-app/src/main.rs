@@ -106,10 +106,14 @@ fn main() {
     } else if launch.offscreen || launch.dump_settings {
         shell::run_offscreen(launch)
     } else {
+        applog::print_aside();
         shell::run_window(launch)
     };
-    if let Err(e) = result {
+    if let Err(e) = &result {
         eprintln!("bsr-app: {e}");
+    }
+    applog::flush();
+    if result.is_err() {
         std::process::exit(1);
     }
 }

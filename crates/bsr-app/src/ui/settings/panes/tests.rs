@@ -401,3 +401,33 @@ fn timeline_offers_the_centred_time() {
             if matches!(controls.as_slice(), [super::Control::Check("barCenterTime")])
     )));
 }
+
+#[test]
+fn preview_lane_rows_follow_the_lane() {
+    let timeline = super::panes()
+        .iter()
+        .find(|p| p.tab == super::Tab::Timeline)
+        .unwrap();
+    let shown = |lane: &str, accurate: bool| -> Vec<&str> {
+        timeline
+            .items
+            .iter()
+            .filter_map(|i| match i {
+                super::Item::Row {
+                    label,
+                    when: Some(when),
+                    ..
+                } => when
+                    .shows(&|k| k == "timelinePreviewAccurate" && accurate, &|k, v| {
+                        k == "timelinePreviewLane" && v == lane
+                    })
+                    .then_some(*label),
+                _ => None,
+            })
+            .collect()
+    };
+    let all = ["Accurate", "Lane speed", "Lane speed unit"];
+    assert_eq!(shown("static", true), ["Accurate"]);
+    assert_eq!(shown("static", false), all);
+    assert!(shown("animated", false).is_empty());
+}

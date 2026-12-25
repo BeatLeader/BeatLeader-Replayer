@@ -1,6 +1,7 @@
 import { hotkey_seek_step } from "../pkg/bsr_web.js";
 import type { DirEntry, FileEntry } from "../library/custom-levels.ts";
 import type { ChromeView } from "../../islands/chrome/view.svelte.ts";
+import type { PreviewLane } from "../../lib/grid-preview/viewport.ts";
 import { canvas } from "./canvas.ts";
 import { newLoad, seek, userGesture } from "./loads.ts";
 import { openPreview } from "./navigation.ts";
@@ -205,7 +206,8 @@ export interface EditorView {
     y: number,
     width: number,
     height: number,
-    beatLength?: number,
+    lane: PreviewLane,
+    resolution: number,
   ): void;
   clearTimelinePreview(): void;
   skipSeconds(fine: boolean, rate: number): number;
@@ -602,8 +604,18 @@ export function editorView(): EditorView {
       page.player.set_side_view_scale(0, scale);
     },
     orthoBackShown: () => !!settings.get("orthographicBackEnabled"),
-    setTimelinePreview(time, x, y, width, height, beatLength = 0) {
-      page.player.set_timeline_preview(time, x, y, width, height, beatLength);
+    setTimelinePreview(time, x, y, width, height, lane, resolution) {
+      page.player.set_timeline_preview(
+        time,
+        x,
+        y,
+        width,
+        height,
+        lane.animated,
+        lane.speed,
+        lane.perSecond,
+        resolution,
+      );
     },
     clearTimelinePreview() {
       page.player.clear_timeline_preview();

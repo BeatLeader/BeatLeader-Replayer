@@ -1,6 +1,11 @@
 <script lang="ts">
   import { onDestroy } from "svelte";
-  import { canvasPixelRect, type TimelinePreviewTarget } from "./viewport.ts";
+  import {
+    ACCURATE_LANE,
+    canvasPixelRect,
+    type PreviewLane,
+    type TimelinePreviewTarget,
+  } from "./viewport.ts";
 
   interface Props {
     target: TimelinePreviewTarget | null;
@@ -8,8 +13,8 @@
     active?: boolean;
     /** Optional horizontal anchor key so position changes re-sync the GPU rect. */
     anchor?: number;
-    /** Metres per beat override; 0/omitted uses accurate (njs * spb). */
-    beatLength?: number;
+    lane?: PreviewLane;
+    resolution?: number;
     width?: number;
     height?: number;
   }
@@ -19,7 +24,8 @@
     time,
     active = true,
     anchor = 0,
-    beatLength = 0,
+    lane = ACCURATE_LANE,
+    resolution = 1,
     width = 216,
     height = 136,
   }: Props = $props();
@@ -43,7 +49,8 @@
       rect[1],
       rect[2],
       rect[3],
-      beatLength,
+      lane,
+      resolution,
     );
   });
 

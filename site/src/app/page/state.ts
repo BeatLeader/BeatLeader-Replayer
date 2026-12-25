@@ -244,6 +244,8 @@ export interface Frame {
   cpu: number;
   t: number;
   ui: number;
+  // the animation frames skipped before it, the GPU being behind
+  held: number;
 }
 
 export interface Diagnostics {

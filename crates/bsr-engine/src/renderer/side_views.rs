@@ -213,6 +213,8 @@ impl Renderer {
             return;
         }
         let rect = [x0, y0, w, h];
+        let max = device.limits().max_texture_dimension_2d;
+        let [w, h] = [w, h].map(|v| ((v as f32 * cam.resolution).round() as u32).clamp(2, max));
 
         if let Some(env) = &mut self.env {
             env.write_beat_effects(queue, &[]);

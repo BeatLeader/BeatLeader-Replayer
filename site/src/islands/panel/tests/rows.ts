@@ -64,6 +64,20 @@ test("the rows shown for some settings: note jump, upright, trails, time depende
   assert.deepEqual(trails(), [false, false, false, false, false, false]);
 });
 
+test("the timeline preview’s lane rows follow the lane", async () => {
+  const lane = () =>
+    ["Accurate", "Speed", "Unit", "Resolution"].map(
+      (name) => !rowOf("timelinePreview" + name).hidden,
+    );
+  assert.deepEqual(lane(), [true, false, false, true]);
+  main.settings.set("timelinePreviewAccurate", false);
+  await settle();
+  assert.deepEqual(lane(), [true, true, true, true]);
+  main.settings.set("timelinePreviewLane", "animated");
+  await settle();
+  assert.deepEqual(lane(), [false, false, false, true]);
+});
+
 test("the page’s states: Zen Mode, the replay’s data, the environment’s name, group classes", async () => {
   const zen = $$(".mapViewZenOnly");
   assert.deepEqual(
@@ -185,5 +199,5 @@ test("a switch row toggles from anywhere on it, not from its controls", async ()
     input("showFps").getAttribute("aria-labelledby")!,
   )!;
   assert.equal(label, $(".rowLabel", row));
-  assert.equal($$("[aria-labelledby]", host()).length, 77);
+  assert.equal($$("[aria-labelledby]", host()).length, 78);
 });

@@ -13,6 +13,8 @@ const MAIN_GAP_MS: f64 = 50.0;
 const MAX_MAIN_GAPS: u32 = 50;
 const MAX_FRAME_SAMPLES: usize = 200_000;
 const FPS_TEXT_EVERY_MS: f64 = 100.0;
+/// How long past --exit-after a run may take to start playing.
+const MAX_START_SECONDS: f64 = 120.0;
 
 impl App {
     /// False when the engine held: the scene keeps its frame.
@@ -97,12 +99,23 @@ impl App {
         self.mark_first_frame(drew);
         self.take_shots();
         self.save_settings(now, false);
-        if let (Some(limit), Some(since)) = (self.opts.exit_after, self.playing_since) {
-            if self.audio.now() - since >= limit {
+        self.exit_when_due();
+        drew
+    }
+
+    /// --exit-after: so long after the playback's start; a run that never starts ends too.
+    fn exit_when_due(&mut self) {
+        let Some(limit) = self.opts.exit_after else {
+            return;
+        };
+        match self.playing_since {
+            Some(since) => self.exit |= self.audio.now() - since >= limit,
+            None if !self.exit && self.ms() / 1000.0 >= limit + MAX_START_SECONDS => {
+                eprintln!("--exit-after: playback did not start in {MAX_START_SECONDS} s (--play starts it by itself)");
                 self.exit = true;
             }
+            None => {}
         }
-        drew
     }
 
     fn log_main_gap(&mut self) {
@@ -273,6 +286,19 @@ impl App {
         }
     }
 
+    fn preview_lane(&self) -> bsr_player::PreviewLane {
+        let s = &self.settings;
+        let is = |key: &str, value: &str| s.get(key).and_then(|v| v.as_str()) == Some(value);
+        let animated = is(keys::TIMELINE_PREVIEW_LANE, "animated");
+        let speed = if s.truthy(keys::TIMELINE_PREVIEW_ACCURATE) {
+            0.0
+        } else {
+            s.num(keys::TIMELINE_PREVIEW_SPEED) as f32
+        };
+        let per_second = is(keys::TIMELINE_PREVIEW_UNIT, "second");
+        bsr_player::PreviewLane::new(animated, speed, per_second)
+    }
+
     pub fn set_timeline_preview(&mut self, req: Option<(f64, egui::Rect, egui::Rect)>) {
         if let Some((time, rect, vp)) = req {
             if vp.width() > 0.0 && vp.height() > 0.0 {
@@ -282,8 +308,10 @@ impl App {
                 let y = ((rect.top() - vp.top()) * sy).round().max(0.0) as u32;
                 let w = (rect.width() * sx).round().max(0.0) as u32;
                 let h = (rect.height() * sy).round().max(0.0) as u32;
+                let lane = self.preview_lane();
+                let resolution = self.settings.num(keys::TIMELINE_PREVIEW_RESOLUTION) as f32;
                 self.player
-                    .set_timeline_preview(time as f32, x, y, w, h, 0.0);
+                    .set_timeline_preview(time as f32, [x, y, w, h], lane, resolution);
                 return;
             }
         }

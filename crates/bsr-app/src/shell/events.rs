@@ -147,6 +147,7 @@ impl ApplicationHandler for Shell {
             if let Some(e) = &self.error {
                 eprintln!("bsr-app: {e}");
             }
+            crate::applog::flush();
             std::process::exit(if self.error.is_some() { 1 } else { 0 });
         }
         if self.inactive {
