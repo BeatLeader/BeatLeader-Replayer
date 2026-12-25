@@ -88,6 +88,19 @@ impl Shell {
         let force_view = std::mem::take(&mut self.view_dirty)
             || !self.script.is_empty()
             || self.launch.ui_rects.is_some();
+        let ui_limit = app.settings.num("uiFpsLimit");
+        let ui_capped = ui_limit.is_finite() && ui_limit > 0.0 && app.opts.bench.is_none();
+        let ui_due = !ui_capped
+            || std::mem::take(&mut self.ui_dirty)
+            || self.ui_next.is_none_or(|due| now >= due)
+            || !self.script.is_empty()
+            || self.launch.ui_rects.is_some();
+        if ui_capped && ui_due {
+            let interval = Duration::from_secs_f64(1.0 / ui_limit.clamp(1.0, MAX_FPS_LIMIT));
+            self.ui_next = Some(now + interval);
+        } else if !ui_capped {
+            self.ui_next = None;
+        }
         let mut actions_ran = false;
         let cached_view = &mut self.cached_view;
         let mut t_app_frame = 0.0;
@@ -109,33 +122,36 @@ impl Shell {
                 if profiling {
                     t_app_frame = t0.elapsed().as_secs_f64() * 1000.0;
                 }
-                if let Some(ui) = ui {
-                    let t1 = Instant::now();
-                    let view = app.view_cached(fullscreen, cached_view, force_view);
-                    if profiling {
-                        t_view = t1.elapsed().as_secs_f64() * 1000.0;
-                    }
-                    let t2 = Instant::now();
-                    let actions = ui.run(window, view, &app.settings);
-                    app.hold_for_scrub(ui.timeline_press.is_some());
-                    if !actions.is_empty() {
-                        actions_ran = true;
-                    }
-                    for action in actions {
-                        if !app.apply(action) {
-                            fullscreen_toggle = true;
+                if ui_due {
+                    if let Some(ui) = ui {
+                        let t1 = Instant::now();
+                        let view = app.view_cached(fullscreen, cached_view, force_view);
+                        if profiling {
+                            t_view = t1.elapsed().as_secs_f64() * 1000.0;
                         }
-                    }
-                    let size = ui.ctx.content_rect().size();
-                    app.env_shots.metrics = Some((size.x, size.y, ui.ctx.pixels_per_point()));
-                    app.set_timeline_preview(ui.timeline_preview);
-                    if profiling {
-                        t_ui_run = t2.elapsed().as_secs_f64() * 1000.0;
+                        let t2 = Instant::now();
+                        let actions = ui.run(window, view, &app.settings);
+                        app.hold_for_scrub(ui.timeline_press.is_some());
+                        if !actions.is_empty() {
+                            actions_ran = true;
+                        }
+                        for action in actions {
+                            if !app.apply(action) {
+                                fullscreen_toggle = true;
+                            }
+                        }
+                        let size = ui.ctx.content_rect().size();
+                        app.env_shots.metrics = Some((size.x, size.y, ui.ctx.pixels_per_point()));
+                        app.set_timeline_preview(ui.timeline_preview);
+                        if profiling {
+                            t_ui_run = t2.elapsed().as_secs_f64() * 1000.0;
+                        }
                     }
                 }
             }));
             if actions_ran {
                 self.view_dirty = true;
+                self.ui_dirty = true;
             }
             if frame.is_err() {
                 self.crashed = true;
@@ -175,7 +191,16 @@ impl Shell {
             self.shell_profile.ui_run_ms += t_ui_run;
         }
         self.write_rects();
-        self.present(el, fullscreen_toggle, drew);
+        let present_ui = if !ui_capped || self.crashed {
+            super::presenter::PresentUi::Direct(self.ui.as_mut().and_then(ui::Ui::take_output))
+        } else if ui_due {
+            super::presenter::PresentUi::CacheUpdate(
+                self.ui.as_mut().and_then(ui::Ui::take_output),
+            )
+        } else {
+            super::presenter::PresentUi::CacheReuse
+        };
+        self.present(el, fullscreen_toggle, drew, present_ui);
         if profiling {
             self.shell_profile.frames += 1;
             self.shell_profile.last_end = Some(Instant::now());
@@ -275,7 +300,13 @@ impl Shell {
         }
     }
 
-    fn present(&mut self, el: &ActiveEventLoop, fullscreen_toggle: bool, drew: bool) {
+    fn present(
+        &mut self,
+        el: &ActiveEventLoop,
+        fullscreen_toggle: bool,
+        drew: bool,
+        ui: super::presenter::PresentUi,
+    ) {
         let (Some(app), Some(presenter), Some(config), Some(_)) =
             (&mut self.app, &mut self.presenter, &self.config, &self.window)
         else {
@@ -297,10 +328,9 @@ impl Shell {
             None
         };
         let ui_shot = self.ui_shot.take();
-        let ui_frame = self.ui.as_mut().and_then(ui::Ui::take_output);
         let (cur, submit_wait_ms) = presenter.submit(super::presenter::PresentJob {
             scene,
-            ui: ui_frame,
+            ui,
             swap_shot,
             ui_shot,
             profiling,

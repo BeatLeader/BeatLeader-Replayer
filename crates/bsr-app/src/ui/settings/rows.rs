@@ -335,7 +335,10 @@ impl Ui {
         let v = s.num(key);
         let text = format!(
             "{}{}",
-            s.get(key).map_or_else(String::new, |j| j.to_js_string()),
+            s.get(key).map_or_else(
+                || bsr_shell_core::number::js_number(min),
+                |j| j.to_js_string()
+            ),
             bsr_shell_core::settings::unit(key)
         );
         paint_range_value(ui, r, text);

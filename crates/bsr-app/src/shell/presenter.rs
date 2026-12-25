@@ -10,9 +10,24 @@ use super::frame::save_opaque;
 use crate::gpu::Scene;
 use crate::ui::{UiFrame, UiPainter};
 
+pub(super) enum PresentUi {
+    Direct(Option<UiFrame>),
+    CacheUpdate(Option<UiFrame>),
+    CacheReuse,
+}
+
+impl PresentUi {
+    fn into_frame(self) -> Option<UiFrame> {
+        match self {
+            PresentUi::Direct(f) | PresentUi::CacheUpdate(f) => f,
+            PresentUi::CacheReuse => None,
+        }
+    }
+}
+
 pub(super) struct PresentJob {
     pub(super) scene: Arc<Scene>,
-    pub(super) ui: Option<UiFrame>,
+    pub(super) ui: PresentUi,
     pub(super) swap_shot: Option<PathBuf>,
     pub(super) ui_shot: Option<PathBuf>,
     pub(super) profiling: bool,
@@ -60,16 +75,32 @@ impl WorkerState {
                         });
                 job.scene
                     .encode_copy_to(&self.gpu, &mut encoder, &frame.texture);
-                if let (Some(painter), Some(ui_frame)) = (&mut self.painter, job.ui) {
-                    painter.paint(
-                        &self.gpu.device,
-                        &self.gpu.queue,
-                        &mut encoder,
-                        &frame.texture,
-                        [self.config.width, self.config.height],
-                        Some(&job.scene.encoded_view),
-                        ui_frame,
-                    );
+                if let Some(painter) = &mut self.painter {
+                    let size = [self.config.width, self.config.height];
+                    match job.ui {
+                        PresentUi::Direct(Some(ui_frame)) => painter.paint(
+                            &self.gpu.device,
+                            &self.gpu.queue,
+                            &mut encoder,
+                            &frame.texture,
+                            size,
+                            Some(&job.scene.encoded_view),
+                            ui_frame,
+                        ),
+                        PresentUi::CacheUpdate(Some(ui_frame)) => painter.paint_cached(
+                            &self.gpu.device,
+                            &self.gpu.queue,
+                            &mut encoder,
+                            &frame.texture,
+                            size,
+                            Some(&job.scene.encoded_view),
+                            ui_frame,
+                        ),
+                        PresentUi::CacheReuse => {
+                            painter.composite_cached(&mut encoder, &frame.texture, size)
+                        }
+                        PresentUi::Direct(None) | PresentUi::CacheUpdate(None) => {}
+                    }
                 }
                 self.gpu.queue.submit(Some(encoder.finish()));
                 if job.profiling {
@@ -99,13 +130,13 @@ impl WorkerState {
                 }
             }
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
-                if let (Some(painter), Some(ui_frame)) = (&mut self.painter, job.ui) {
+                if let (Some(painter), Some(ui_frame)) = (&mut self.painter, job.ui.into_frame()) {
                     painter.apply_textures(&self.gpu.device, &self.gpu.queue, ui_frame.textures_delta);
                 }
                 self.surface.configure(&self.gpu.device, &self.config);
             }
             _ => {
-                if let (Some(painter), Some(ui_frame)) = (&mut self.painter, job.ui) {
+                if let (Some(painter), Some(ui_frame)) = (&mut self.painter, job.ui.into_frame()) {
                     painter.apply_textures(&self.gpu.device, &self.gpu.queue, ui_frame.textures_delta);
                 }
                 out.no_image = true;

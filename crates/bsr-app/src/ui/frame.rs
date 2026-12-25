@@ -19,10 +19,142 @@ pub struct UiFrame {
     pub pixels_per_point: f32,
 }
 
+const LAYER_SHADER: &str = r#"
+@vertex
+fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+    let x = f32((i << 1u) & 2u) * 2.0 - 1.0;
+    let y = 1.0 - f32(i & 2u) * 2.0;
+    return vec4<f32>(x, y, 0.0, 1.0);
+}
+@group(0) @binding(0) var layer: texture_2d<f32>;
+@fragment
+fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    return textureLoad(layer, vec2<i32>(pos.xy), 0);
+}
+"#;
+
+struct UiLayerBlit {
+    pipeline: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
+}
+
+impl UiLayerBlit {
+    fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> UiLayerBlit {
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("ui layer composite"),
+            source: wgpu::ShaderSource::Wgsl(LAYER_SHADER.into()),
+        });
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("ui layer"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            }],
+        });
+        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("ui layer"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let blend = wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::Zero,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Add,
+            },
+        };
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("ui layer composite"),
+            layout: Some(&pl),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: Some(blend),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        UiLayerBlit { pipeline, layout }
+    }
+}
+
+struct UiLayer {
+    view: wgpu::TextureView,
+    group: wgpu::BindGroup,
+    size: [u32; 2],
+    empty: bool,
+}
+
+impl UiLayer {
+    fn new(
+        device: &wgpu::Device,
+        blit: &UiLayerBlit,
+        format: wgpu::TextureFormat,
+        size: [u32; 2],
+    ) -> UiLayer {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("ui layer"),
+            size: wgpu::Extent3d {
+                width: size[0].max(1),
+                height: size[1].max(1),
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ui layer"),
+            layout: &blit.layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&view),
+            }],
+        });
+        UiLayer {
+            view,
+            group,
+            size,
+            empty: true,
+        }
+    }
+}
+
 /// GPU-side egui + glass renderer, owned by the Present thread (or inline on Apple / device-lost).
 pub struct UiPainter {
     renderer: egui_wgpu::Renderer,
     glass_format: wgpu::TextureFormat,
+    layer_blit: Option<UiLayerBlit>,
+    layer: Option<UiLayer>,
 }
 
 impl UiPainter {
@@ -35,6 +167,8 @@ impl UiPainter {
         UiPainter {
             renderer: egui_wgpu::Renderer::new(device, format, options),
             glass_format: format,
+            layer_blit: None,
+            layer: None,
         }
     }
 
@@ -65,6 +199,108 @@ impl UiPainter {
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
         target: &wgpu::Texture,
+        size: [u32; 2],
+        scene: Option<&wgpu::TextureView>,
+        frame: UiFrame,
+    ) {
+        self.layer = None;
+        let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+        self.render_into(
+            device,
+            queue,
+            encoder,
+            &view,
+            wgpu::LoadOp::Load,
+            size,
+            scene,
+            frame,
+        );
+    }
+
+    /// Renders `frame` (including glass blur) into the cached `UiLayer` texture and composites it onto `target`.
+    pub fn paint_cached(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::Texture,
+        size: [u32; 2],
+        scene: Option<&wgpu::TextureView>,
+        frame: UiFrame,
+    ) {
+        if frame.primitives.is_empty() {
+            self.apply_textures(device, queue, frame.textures_delta);
+            self.prepare_glass(device, false, None, size, frame.pixels_per_point);
+            if let Some(layer) = &mut self.layer {
+                layer.empty = true;
+            }
+            return;
+        }
+        let format = self.glass_format;
+        let blit = self
+            .layer_blit
+            .get_or_insert_with(|| UiLayerBlit::new(device, format));
+        let recreate = self.layer.as_ref().is_none_or(|l| l.size != size);
+        if recreate {
+            self.layer = Some(UiLayer::new(device, blit, format, size));
+        }
+        let layer_view = self.layer.as_ref().unwrap().view.clone();
+        self.render_into(
+            device,
+            queue,
+            encoder,
+            &layer_view,
+            wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+            size,
+            scene,
+            frame,
+        );
+        if let Some(layer) = &mut self.layer {
+            layer.empty = false;
+        }
+        self.composite_cached(encoder, target, size);
+    }
+
+    /// Composites the last cached `UiLayer` onto `target` without running egui or glass blur.
+    pub fn composite_cached(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::Texture,
+        size: [u32; 2],
+    ) {
+        let (Some(blit), Some(layer)) = (&self.layer_blit, &self.layer) else {
+            return;
+        };
+        if layer.empty || layer.size != size {
+            return;
+        }
+        let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("ui layer composite"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        pass.set_pipeline(&blit.pipeline);
+        pass.set_bind_group(0, &layer.group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn render_into(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        target_view: &wgpu::TextureView,
+        load: wgpu::LoadOp<wgpu::Color>,
         size: [u32; 2],
         scene: Option<&wgpu::TextureView>,
         frame: UiFrame,
@@ -103,15 +339,14 @@ impl UiPainter {
         }
         debug_assert!(extra.is_empty());
         {
-            let view = target.create_view(&wgpu::TextureViewDescriptor::default());
             let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("egui"),
                 color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: &view,
+                    view: target_view,
                     depth_slice: None,
                     resolve_target: None,
                     ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
+                        load,
                         store: wgpu::StoreOp::Store,
                     },
                 })],
@@ -217,6 +452,7 @@ impl Ui {
         let mut actions = Vec::new();
         self.route_panel_keys(&ctx, &mut raw);
         self.publish_motion(settings);
+        glass::SETTING_DISABLED.store(!settings.truthy("uiGlass"), Relaxed);
         let probing = widgets::PROBING.load(Relaxed);
         if probing {
             ctx.data_mut(|d| d.insert_temp(widgets::probe_id(), widgets::Probe::default()));

@@ -124,6 +124,8 @@ struct Shell {
     inactive: bool,
     cached_view: Option<(Instant, crate::ui::View)>,
     view_dirty: bool,
+    ui_next: Option<Instant>,
+    ui_dirty: bool,
     shell_profile: ShellProfile,
 }
 
@@ -179,6 +181,8 @@ impl Shell {
             inactive: false,
             cached_view: None,
             view_dirty: true,
+            ui_next: None,
+            ui_dirty: true,
             shell_profile: ShellProfile::default(),
         }
     }

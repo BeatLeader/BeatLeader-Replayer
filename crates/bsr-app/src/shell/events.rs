@@ -29,6 +29,7 @@ impl ApplicationHandler for Shell {
     fn window_event(&mut self, el: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
         if !matches!(event, WindowEvent::RedrawRequested) {
             self.view_dirty = true;
+            self.ui_dirty = true;
         }
         if self.crash_box_gpu.is_some() && self.launch.ui_rects.is_some() {
             if let WindowEvent::MouseInput { state, button, .. } = &event {
