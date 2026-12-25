@@ -129,9 +129,9 @@ fn labels_as_viewer_js() {
         assert_eq!(label.option, option, "{scene:?}");
         let title = match name {
             Some(name) => format!(
-                "The map\u{2019}s environment ({name}), or Classic: a light stage that loads fast."
+                "The map\u{2019}s environment ({name}), the player\u{2019}s own, or Classic: a light stage that loads fast."
             ),
-            None => "The map\u{2019}s environment, or Classic: a light stage that loads fast."
+            None => "The map\u{2019}s environment, the player\u{2019}s own, or Classic: a light stage that loads fast."
                 .to_owned(),
         };
         assert_eq!(label.title, title, "{scene:?}");

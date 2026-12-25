@@ -45,7 +45,8 @@ fn loading_text(load: &Load) -> &'static str {
         (true, true, _) => "Downloading song...",
         (true, false, _) => "Downloading map...",
         (false, _, false) => "Downloading replay...",
-        (false, _, true) => "Downloading song...",
+        (false, false, true) => "Downloading map...",
+        (false, true, true) => "Loading map...",
     }
 }
 

@@ -37,6 +37,7 @@ import type {
   MapInfo,
 } from "./loader-types.ts";
 import { fetchScore } from "./prefetch.ts";
+import { noProgress, type Progress } from "./progress.ts";
 import { readScore, reportWatch, okText, normalizeHash } from "./requests.ts";
 import { yieldTask } from "./yield-task.ts";
 
@@ -89,6 +90,8 @@ export class Loader {
   zipUrl?: string;
   songStreamed?: boolean;
   frames?: { received: number; total: number; since: number };
+  replayProgress: Progress = noProgress();
+  mapProgress: Progress = noProgress();
   setupSlices?: [number, number][];
   session?: LoaderSession;
 
@@ -337,6 +340,16 @@ export class Loader {
     return tarfLoad.loadTarfUrl(this, url, mapUrl);
   }
 
+  // A compilation's clip, read when the compilation was opened.
+  async loadTarfClip(tarf: Tarf): Promise<void> {
+    try {
+      this.hooks.status("Clip");
+      await tarfLoad.loadTarf(this, null, null, null, tarf);
+    } catch (e) {
+      this.fail(`Clip: ${(e as Error).message || e}`);
+    }
+  }
+
   loadLive(
     summary: LiveSummary | null | undefined,
     map: { song?: { mapFolderUrl?: string | null } | null } | null = null,
@@ -434,6 +447,9 @@ export class Loader {
 
   mapDone() {
     this.mapReady = true;
+    // The status named the map's download ("map folder", "map zip"), which is over: left up while the environment or
+    // the song still loads, it reads as a stall
+    this.hooks.status("");
     this.tryStart();
   }
 

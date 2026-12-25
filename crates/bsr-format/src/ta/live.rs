@@ -9,13 +9,16 @@ use super::schema::live::{
     ReplayChunk, ReplayColor, ReplayCompletion, ReplayNoteEvent, ReplayPlatform, ReplayPose,
     ReplayStreamEnd, ReplayStreamPacket, ReplayStreamStart, ReplayVector3,
 };
+use super::scoresaber_hsv;
 use super::wire::{self, WireError};
-use super::{bsor_modifiers, bsor_platform, js_f32, quat, vec3};
+use super::{bsor_modifiers, bsor_platform, effects_filter, js_f32, quat, scheme_json, vec3};
 use crate::bsor::{self, NoteCutInfo, NoteEventType, Pose, ReplayInfo};
 
 const PROTOCOL_VERSION: u32 = 1;
 const HASH_LENGTH: usize = 40;
 const LEVEL_PREFIX: &str = "custom_level_";
+// Released TA plugins stream their play settings under ScoreSaber's id
+const PLAY_SETTINGS: &str = "scoresaber.play-settings";
 
 pub fn decode_packet(bytes: &[u8]) -> Result<ReplayStreamPacket, WireError> {
     wire::decode(bytes)
@@ -225,24 +228,128 @@ impl ReplayStreamStart {
         })
     }
 
+    /// The player's whole color scheme from the play settings extension, else the saber colors of the metadata.
     pub fn colors_json(&self) -> Option<String> {
+        if let Some(scheme) = self.extension(PLAY_SETTINGS).and_then(play_settings_colors) {
+            return Some(scheme);
+        }
         let metadata = self.replay_metadata.as_ref()?;
-        let color = |c: &ReplayColor| {
-            Json::Obj(
-                [("r", c.r), ("g", c.g), ("b", c.b), ("a", c.a)]
-                    .into_iter()
-                    .map(|(k, v)| (k.to_owned(), Json::Num(f64::from(v))))
-                    .collect(),
-            )
-        };
-        let object = [
-            ("saberA", &metadata.left_saber_color),
-            ("saberB", &metadata.right_saber_color),
-        ]
-        .into_iter()
-        .filter_map(|(key, c)| Some((key.to_owned(), color(c.as_ref()?))))
-        .collect();
-        Some(Json::Obj(object).stringify())
+        let rgba = |c: &Option<ReplayColor>| c.as_ref().map(|c| [c.r, c.g, c.b, c.a]);
+        let colors = [
+            rgba(&metadata.left_saber_color),
+            rgba(&metadata.right_saber_color),
+        ];
+        let mut scheme = [None; 9];
+        scheme[..2].copy_from_slice(&colors);
+        Some(scheme_json(scheme, None))
+    }
+
+    /// The player's environment effects for this difficulty from the play settings extension, as the viewer's
+    /// filter: all effects 0, strobe filter 1, none 2.
+    pub fn effects_preset(&self) -> Option<i32> {
+        self.extension(PLAY_SETTINGS)
+            .and_then(play_settings_effects)
+            .and_then(effects_filter)
+    }
+
+    /// The HitScoreVisualizer profile the player shares, which released TA plugins encode in ScoreSaber's codec.
+    pub fn hsv_json(&self) -> Option<String> {
+        scoresaber_hsv::profile_json(self.extension(scoresaber_hsv::EXTENSION)?)
+    }
+
+    /// The payload of the last extension with this id.
+    fn extension(&self, id: &str) -> Option<&[u8]> {
+        self.replay_extensions
+            .iter()
+            .rev()
+            .find(|e| e.id == id)
+            .map(|e| e.payload.as_slice())
+    }
+}
+
+/// The colors of TA's play settings extension (ReplayPlaySettings.cs): a version and the jump distance as floats,
+/// nine colors each as a presence byte and four floats, then whether the environment supports boost colors.
+fn play_settings_colors(payload: &[u8]) -> Option<String> {
+    let mut reader = LittleEndian {
+        bytes: payload,
+        at: 0,
+    };
+    if reader.float()? != 1.0 {
+        return None;
+    }
+    reader.float()?;
+
+    let mut colors = [None; 9];
+    for color in &mut colors {
+        if reader.byte()? != 0 {
+            let rgba = [
+                reader.float()?,
+                reader.float()?,
+                reader.float()?,
+                reader.float()?,
+            ];
+            *color = rgba.iter().all(|c| c.is_finite()).then_some(rgba);
+        }
+    }
+    let boost = reader.byte()? != 0;
+
+    colors[..2]
+        .iter()
+        .all(Option::is_some)
+        .then(|| scheme_json(colors, Some(boost)))
+}
+
+/// The effects preset of the same payload, after the colors: the environment's name, the default and Expert+
+/// presets, then the one the played difficulty uses.
+fn play_settings_effects(payload: &[u8]) -> Option<i32> {
+    let mut reader = LittleEndian {
+        bytes: payload,
+        at: 0,
+    };
+    if reader.float()? != 1.0 {
+        return None;
+    }
+    reader.float()?;
+    for _ in 0..9 {
+        if reader.byte()? != 0 {
+            reader.skip(16)?;
+        }
+    }
+    reader.byte()?;
+    let name = reader.int()?;
+    reader.skip(usize::try_from(name).ok()?)?;
+    reader.int()?;
+    reader.int()?;
+    reader.int()
+}
+
+struct LittleEndian<'a> {
+    bytes: &'a [u8],
+    at: usize,
+}
+
+impl LittleEndian<'_> {
+    fn take<const N: usize>(&mut self) -> Option<[u8; N]> {
+        let bytes = self.bytes.get(self.at..self.at + N)?;
+        self.at += N;
+        bytes.try_into().ok()
+    }
+
+    fn byte(&mut self) -> Option<u8> {
+        self.take::<1>().map(|[b]| b)
+    }
+
+    fn float(&mut self) -> Option<f32> {
+        self.take().map(f32::from_le_bytes)
+    }
+
+    fn int(&mut self) -> Option<i32> {
+        self.take().map(i32::from_le_bytes)
+    }
+
+    fn skip(&mut self, count: usize) -> Option<()> {
+        let end = self.at.checked_add(count)?;
+        (end <= self.bytes.len()).then(|| self.at = end)
     }
 }
 
@@ -259,6 +366,8 @@ pub struct ChunkRecords {
     pub first_time: Option<f32>,
     pub sections: Vec<Vec<u8>>,
     pub pauses: Vec<Pause>,
+    /// The song time of the chunk's earliest cut, miss or bomb: cuts arrive once scored, behind the frames.
+    pub earliest_note: Option<f32>,
 }
 
 fn vector(v: Option<&ReplayVector3>) -> bsor::Vec3 {
@@ -343,6 +452,11 @@ impl ReplayChunk {
                 time: js_f32(f64::from(h.time_seconds)),
             })
             .collect();
+        let earliest_note = notes
+            .iter()
+            .map(|n| n.event_time)
+            .filter(|t| t.is_finite())
+            .reduce(f32::min);
         let mut sections = Vec::new();
         if !notes.is_empty() {
             sections.push(bsor::encode_notes(&notes));
@@ -368,6 +482,7 @@ impl ReplayChunk {
                     paused: p.paused,
                 })
                 .collect(),
+            earliest_note,
         }
     }
 }
@@ -396,5 +511,110 @@ impl ReplayStreamEnd {
                 0.0
             },
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::ta::schema::live::ReplayExtension;
+    use bsr_shell_core::json;
+
+    fn start(extensions: &[(&str, Vec<u8>)]) -> ReplayStreamStart {
+        ReplayStreamStart {
+            replay_metadata: Some(Default::default()),
+            replay_extensions: extensions
+                .iter()
+                .map(|(id, payload)| ReplayExtension {
+                    id: id.to_string(),
+                    version: 1,
+                    payload: payload.clone(),
+                })
+                .collect(),
+            ..Default::default()
+        }
+    }
+
+    fn play_settings(colors: &[Option<[f32; 4]>]) -> Vec<u8> {
+        let mut out = Vec::new();
+        out.extend(1f32.to_le_bytes());
+        out.extend(20f32.to_le_bytes());
+        for color in colors {
+            match color {
+                Some(rgba) => {
+                    out.push(1);
+                    rgba.iter().for_each(|c| out.extend(c.to_le_bytes()));
+                }
+                None => out.push(0),
+            }
+        }
+        out.push(1);
+        out
+    }
+
+    fn with_effects(mut settings: Vec<u8>, current: i32) -> Vec<u8> {
+        let environment = b"TheFirstEnvironment";
+        settings.extend((environment.len() as i32).to_le_bytes());
+        settings.extend(environment);
+        for preset in [0, 2, current] {
+            settings.extend(preset.to_le_bytes());
+        }
+        settings.extend(b"rest of the settings");
+        settings
+    }
+
+    #[test]
+    fn play_settings_colors() {
+        let red = Some([1.0, 0.0, 0.0, 1.0]);
+        let blue = Some([0.0, 0.0, 1.0, 1.0]);
+        let colors = [red, blue, None, red, blue, None, red, blue, None];
+        let json = start(&[(PLAY_SETTINGS, play_settings(&colors))])
+            .colors_json()
+            .unwrap();
+        let value = json::parse(&json).unwrap();
+
+        assert!(value.get("obstacle").is_none());
+        assert_eq!(value.get("environment1Boost"), value.get("saberB"));
+        assert_eq!(
+            value.get("supportsEnvironmentBoost"),
+            Some(&Json::Bool(true))
+        );
+
+        let truncated = play_settings(&colors)[..30].to_vec();
+        assert_eq!(
+            start(&[(PLAY_SETTINGS, truncated)])
+                .colors_json()
+                .as_deref(),
+            Some("{}")
+        );
+    }
+
+    #[test]
+    fn effects_preset() {
+        let red = Some([1.0, 0.0, 0.0, 1.0]);
+        let colors = [red, red, None, red, None, None, None, None, None];
+        let preset = |payload: Vec<u8>| start(&[(PLAY_SETTINGS, payload)]).effects_preset();
+
+        assert_eq!(preset(with_effects(play_settings(&colors), 1)), Some(1));
+        assert_eq!(preset(with_effects(play_settings(&colors), 10)), Some(2));
+        assert_eq!(preset(with_effects(play_settings(&colors), 2)), None);
+        assert_eq!(preset(play_settings(&colors)), None);
+        assert_eq!(start(&[]).effects_preset(), None);
+    }
+
+    #[test]
+    fn released_plugin_hsv_profile() {
+        // ScoreSaber's codec: version 3.4.0, Format, no flags, precision 1 and offset 2, one judgment, nothing else
+        let mut codec = vec![3, 4, 0, 1, 0, 1, 2, 1];
+        codec.extend(115u16.to_le_bytes());
+        codec.extend(2u16.to_le_bytes());
+        codec.extend(b"%s");
+        codec.extend([255, 255, 255, 255, 0]);
+        codec.extend([0; 7]);
+        let encoded = start(&[(scoresaber_hsv::EXTENSION, codec)])
+            .hsv_json()
+            .unwrap();
+        assert!(encoded.contains(r#""threshold":115"#));
+        assert_eq!(start(&[]).hsv_json(), None);
     }
 }

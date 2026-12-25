@@ -7,6 +7,9 @@ import {
   type Transport,
 } from "../embed/embed.ts";
 import type { Values } from "../settings/settings.ts";
+import { streaming, type LiveStart } from "./live-start.ts";
+
+export { streaming, type LiveStart };
 
 const object = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -106,6 +109,7 @@ export interface CompositorConfig {
   showNames?: boolean;
   scores?: { rateHz: number };
   enabled?: boolean;
+  liveStart?: LiveStart;
 }
 
 export type Placed = ViewSpec & { rect: Rect };
@@ -132,6 +136,7 @@ export function validateCompositor(
       "showNames",
       "scores",
       "enabled",
+      "liveStart",
     ],
     "compositor",
   );
@@ -288,6 +293,14 @@ export function validateCompositor(
     keys(scores, ["rateHz"], "scores");
     number(scores.rateHz, "scores.rateHz", 0, 60);
   }
+  if (own(out, "liveStart")) {
+    const start = out.liveStart;
+    keys(start, ["waitForAll", "waitSeconds"], "liveStart");
+    if (typeof start.waitForAll !== "boolean")
+      throw new Error("liveStart.waitForAll must be a boolean");
+    if (own(start, "waitSeconds"))
+      number(start.waitSeconds, "liveStart.waitSeconds", 1, 60);
+  }
   return out as CompositorConfig;
 }
 
@@ -367,6 +380,8 @@ export interface LiveState {
   status?: string;
   ended?: boolean;
   pauseEvents?: { timeSeconds: number; paused: boolean }[];
+  // The song time to play now when the stream measures its own buffer (TA live)
+  target?(now?: number): number | null;
 }
 
 export interface LivePlayer {
@@ -375,23 +390,27 @@ export interface LivePlayer {
   live?: LiveState | null;
 }
 
-const WAITING = ["connecting", "reconnecting", "waiting"];
-export function streaming(p: LivePlayer): boolean {
-  return !!(
-    p.ready &&
-    p.live &&
-    !p.live.ended &&
-    !WAITING.includes(p.live.status as string)
-  );
-}
-// The slowest streaming edge holds the clock; an ended stream only bounds the end it plays to.
+// The slowest streaming edge holds the clock; an ended stream only bounds the end it plays to. The target is the
+// shared time every stream can keep up with: each one's own target (or edge less delay), the earliest of them.
 export function liveBounds<P extends LivePlayer>(
   entries: P[],
-): { active: P[]; edge: number | null; delay: number; end: number | null } {
+  now?: number,
+): {
+  active: P[];
+  edge: number | null;
+  delay: number;
+  end: number | null;
+  target: number | null;
+} {
   const active = entries.filter(streaming);
   const done = entries.filter(
     (p) => p.live!.ended && Number.isFinite(p.live!.edge),
   );
+  const targetOf = (p: P) => {
+    const edge = p.live!.edge ?? 0;
+    const own = p.live!.target?.(now) ?? edge - p.live!.delay;
+    return Math.min(own, edge - LIVE_HOLD - 0.05) - p.offset;
+  };
   return {
     active,
     edge: active.length
@@ -401,8 +420,13 @@ export function liveBounds<P extends LivePlayer>(
     end: done.length
       ? Math.max(...done.map((p) => p.live!.edge! - p.offset))
       : null,
+    target: active.length ? Math.min(...active.map(targetOf)) : null,
   };
 }
+
+// The shared clock holds this close to the slowest stream's newest frame
+export const LIVE_HOLD = 0.1;
+
 // Without a configured audio owner: the first usable player; a live owner is kept while it is loaded and its map streams.
 export function autoOwner<P extends LivePlayer>(
   usable: P[],

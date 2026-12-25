@@ -56,6 +56,7 @@ export async function startLive(
     duration,
     notify: page.ui.notify,
     hitSoundsRefresh: () => page.hitSounds.refreshTimes(true),
+    rate: () => page.song.speed || 1,
     mark,
     loadedEnv: () => page.loadedEnv,
     envOfInfo,

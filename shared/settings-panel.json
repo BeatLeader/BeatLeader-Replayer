@@ -626,19 +626,20 @@
 				{
 					"select": "environment",
 					"label": "Environment",
-					"title": "The map's environment, or Classic: a light stage that loads fast.",
-					"options": [["map", "Map's environment"], ["classic", "Classic"]]
+					"title": "The map's environment, the player's own, or Classic: a light stage that loads fast.",
+					"options": [["map", "Map's environment"], ["player", "Player's environment"], ["classic", "Classic"]]
 				},
 				{"header": "Light show"},
 				{
 					"select": "environmentEffects",
 					"label": "Environment effects",
-					"title": "The map's light show: all effects, fewer strobes, or none.",
+					"title": "The map's light show: all effects, fewer strobes, or none. Player's setting: what the player chose in the game, from a TournamentAssistant stream or recording.",
 					"options": [
 						["all", "All effects"],
 						["strobeFilter", "Strobe filter"],
 						["none", "No effects"],
-						["off", "Lights off"]
+						["off", "Lights off"],
+						["player", "Player's setting"]
 					]
 				},
 				{

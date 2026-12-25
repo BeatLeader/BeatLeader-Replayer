@@ -240,6 +240,24 @@ export class ViewerSettings {
     this.#environmentLabel(scene);
   }
 
+  // "Player's environment" names the scene the replay recorded, which it plays in
+  recordedEnvironment(scene: string | null = null) {
+    if (!this.#panel) return;
+    const name = scene
+      ? (JSON.parse(environment_names(scene)) as { option: string }).option
+      : null;
+    this.#panel.setOptionText(
+      "environment",
+      "player",
+      name ? `Player’s environment (${name})` : "Player’s environment",
+    );
+  }
+
+  // The replay's own environment effects preset (0 all, 1 strobe filter, 2 none), for environmentEffects 'player'
+  recordedEffects(preset: number | null = null) {
+    this.#run(this.#shell.recorded_effects(preset ?? undefined));
+  }
+
   reset() {
     this.#chroma = null;
     this.#hooks.chromaMap?.(false);

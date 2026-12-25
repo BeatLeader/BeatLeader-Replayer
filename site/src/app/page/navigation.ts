@@ -1,5 +1,6 @@
 // What the page opens and the URL and history that follow it (its own history navigation: no SvelteKit router).
 import { mountAppLinkFrame } from "../../islands/page/page-view.svelte.ts";
+import { openCompilation } from "./compilation.ts";
 import { pageMeta } from "../chrome/info.ts";
 import {
   loadOf,
@@ -272,6 +273,8 @@ export function showStartPage() {
   page.info.reset();
   page.colors.recordedColors();
   page.hitScoresUi.recordedProfile();
+  page.switches.recordedEffects();
+  page.switches.recordedEnvironment();
   page.introSkip.reset();
   page.random.reset();
   page.hitSounds.reset();
@@ -287,10 +290,18 @@ export function showStartPage() {
   bsr.error = undefined;
   hideError();
   pageMeta();
-  page.startPage.show();
+  if (!page.embedControl?.controlled) page.startPage.show();
 }
 
 export function openFiles(files: File[]) {
+  const compilation = files.find((f) => /\.bkmc$/i.test(f.name));
+  if (compilation) {
+    page.hadGesture = true;
+    compilation
+      .arrayBuffer()
+      .then((buffer) => openCompilation({ bytes: new Uint8Array(buffer) }));
+    return;
+  }
   const bsor = files.find((f) => /\.(bsor(temp)?|tarf)$/i.test(f.name));
   const zip = files.find((f) => /\.zip$/i.test(f.name));
   const bplist = files.find((f) => /\.(bplist|bsorlist)$/i.test(f.name));
@@ -306,7 +317,7 @@ export function openFiles(files: File[]) {
   }
   if (!bsor) {
     fail(
-      "Drop a .bsor or .tarf replay, a map .zip or a .bplist / .bsorlist playlist",
+      "Drop a .bsor or .tarf replay, a .bkmc compilation, a map .zip or a .bplist / .bsorlist playlist",
     );
     return;
   }

@@ -47,6 +47,8 @@ export class ChromeView {
   challengeLoaded = $state(false);
   // the play button shows pause
   playing = $state(false);
+  // the replay is shown but its scene or song still loads: a play press starts it once they are in
+  waiting = $state(false);
   // format_seconds(0)
   progress = $state("0:00");
   total = $state("-:--");

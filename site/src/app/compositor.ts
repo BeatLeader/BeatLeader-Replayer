@@ -84,6 +84,35 @@ compositor.hitSounds = new HitSounds(
   },
 );
 
+// Broadcasts play the song at full scale with the cut sounds on top: on loud maps the sum passes 0 dBFS and clips, so
+// both go through a limiter
+const limiter = compositor.context.createDynamicsCompressor();
+limiter.threshold.value = -1;
+limiter.knee.value = 0;
+limiter.ratio.value = 20;
+limiter.attack.value = 0.002;
+limiter.release.value = 0.1;
+// The compressor's make-up gain and attack let a fast peak a little past full scale: a ceiling that is linear up to
+// 0.9 rounds those off just under 1. The shaper reads -1..1, so it takes the signal halved and doubles it back.
+const halved = compositor.context.createGain();
+halved.gain.value = 0.5;
+const ceiling = compositor.context.createWaveShaper();
+const curve = new Float32Array(4097);
+for (let i = 0; i < curve.length; i++) {
+  const level = Math.abs(i / 1024 - 2);
+  const shaped =
+    level <= 0.9 ? level : 0.9 + 0.1 * Math.tanh((level - 0.9) / 0.1);
+  curve[i] = i < 2048 ? -shaped : shaped;
+}
+ceiling.curve = curve;
+limiter.connect(halved);
+halved.connect(ceiling);
+ceiling.connect(compositor.context.destination);
+for (const output of [compositor.song.gain, compositor.hitSounds.gain]) {
+  output.disconnect();
+  output.connect(limiter);
+}
+
 compositor.page.onAudioClick = () => {
   compositor.song.unlock();
   compositor.context.resume().then(() => {
@@ -124,7 +153,7 @@ try {
   }
   compositor.control = new EmbedControl({
     initialConfig,
-    features: ["scoreBase", "viewLabels"],
+    features: ["scoreBase", "viewLabels", "liveStart", "playerEnvironment"],
     configure,
     transport,
     state,

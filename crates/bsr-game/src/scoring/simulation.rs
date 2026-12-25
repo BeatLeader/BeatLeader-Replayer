@@ -1,6 +1,6 @@
 use super::{
     head_in_obstacle, Combo, Element, EnergyRules, MultiplierCounter, MultiplierEvent, NoteScore,
-    ScoreState, Waiting,
+    ScoreState, StartState, Waiting,
 };
 use crate::level::Level;
 
@@ -12,6 +12,7 @@ pub(super) struct Sim {
     pub(super) walls: Vec<f32>,
     pub(super) counter: MultiplierCounter,
     pub(super) max_counter: MultiplierCounter,
+    pub(super) start: Option<StartState>,
     pub(super) pending: Vec<Element>,
     pub(super) waiting: std::collections::BinaryHeap<Waiting>,
     pub(super) state: ScoreState,
@@ -38,17 +39,50 @@ pub(super) struct Sim {
 
 impl Sim {
     pub(super) fn initial(&self) -> ScoreState {
+        let Some(start) = self.start else {
+            return ScoreState {
+                multiplier: 1,
+                energy: self.rules.start,
+                fc_accuracy: 1.0,
+                ..ScoreState::default()
+            };
+        };
+        let counter = self.counters().0;
         ScoreState {
-            multiplier: 1,
-            energy: self.rules.start,
-            fc_accuracy: 1.0,
+            score: start.score,
+            max_score: start.max_score,
+            multiplier: counter.multiplier,
+            multiplier_progress: counter.normalized_progress(),
+            combo: start.combo,
+            max_combo: start.max_combo,
+            mistakes: start.mistakes,
+            energy: start.energy.unwrap_or(self.rules.start),
+            fc_accuracy: if start.max_score > 0 {
+                (self.start_fc_score() / start.max_score as f64) as f32
+            } else {
+                1.0
+            },
             ..ScoreState::default()
         }
     }
 
+    /// The multiplier counter and the full-combo one the recording starts with.
+    fn counters(&self) -> (MultiplierCounter, MultiplierCounter) {
+        match self.start {
+            Some(s) => (
+                MultiplierCounter::at(s.multiplier, s.multiplier_progress),
+                MultiplierCounter::at(s.max_multiplier, 0),
+            ),
+            None => (MultiplierCounter::new(), MultiplierCounter::new()),
+        }
+    }
+
+    fn start_fc_score(&self) -> f64 {
+        self.start.map_or(0.0, |s| s.fc_score.unwrap_or(s.score as f64))
+    }
+
     pub(super) fn reset(&mut self) {
-        self.counter = MultiplierCounter::new();
-        self.max_counter = MultiplierCounter::new();
+        (self.counter, self.max_counter) = self.counters();
         self.pending.clear();
         self.waiting.clear();
         self.state = self.initial();
@@ -65,7 +99,7 @@ impl Sim {
             self.reached0,
             self.fail_time,
             self.fc_score,
-        ) = (0, 0, false, None, 0.0);
+        ) = (0, 0, false, None, self.start_fc_score());
         self.inside.clear();
         self.dwells.clear();
         (self.streak, self.max_streak) = ((0, 0.0), (0, 0.0));

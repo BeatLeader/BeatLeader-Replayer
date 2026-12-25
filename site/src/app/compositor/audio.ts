@@ -1,10 +1,18 @@
 // The compositor's one music clock: the audio owner's song, its offset and live hold.
-import { autoOwner, liveBounds } from "./protocol.ts";
+import { autoOwner, liveBounds, LIVE_HOLD } from "./protocol.ts";
+import { waitsForPlayers } from "./live-start.ts";
 import { replay_speed } from "../pkg/bsr_web.js";
 import { errorText } from "./errors.ts";
 import type { Entry } from "./entry.ts";
 import { compositor } from "./state.ts";
 import { mapHash } from "./status.ts";
+
+// Within this many seconds of the shared live target the song plays at its rate; further off it leans toward it
+const DRIFT_DEADBAND = 0.08;
+const DRIFT_GAIN = 0.1;
+const MAX_LEAN = 0.05;
+// Further behind the target than this, following seeks to it instead of leaning
+const CATCH_UP = 2;
 
 export function clock(): number {
   if (compositor.preroll)
@@ -70,7 +78,14 @@ export function syncAudio() {
     compositor.song.release();
     compositor.hitSounds.refreshTimes(true);
   }
+  compositor.gathering = false;
   if (!compositor.owner?.ready || !compositor.owner.descriptor) return;
+  const key = `${compositor.owner.id}:${compositor.owner.loadToken}`;
+  if (key === compositor.audioKey) return;
+  if (gathering(compositor.owner)) {
+    compositor.gathering = true;
+    return;
+  }
   if (
     !compositor.owner.live &&
     [...compositor.players.values()].some(
@@ -78,8 +93,6 @@ export function syncAudio() {
     )
   )
     return;
-  const key = `${compositor.owner.id}:${compositor.owner.loadToken}`;
-  if (key === compositor.audioKey) return;
   compositor.audioKey = key;
   const serial = ++compositor.audioSerial;
   const descriptor = compositor.owner.descriptor;
@@ -124,9 +137,12 @@ export function syncAudio() {
       const live = compositor.owner.live;
       const at =
         live && compositor.following
-          ? Math.max(live.first || 0, (live.edge || 0) - live.delay)
+          ? liveTarget(compositor.owner) + compositor.owner.offset
           : compositor.pendingTime + compositor.owner.offset;
       compositor.pendingTime = Math.max(0, at - compositor.owner.offset);
+      // Following a live stream leans the rate a percent or two most of the time: the decoded copy resamples it, where
+      // the <audio> element's pitch-keeping stretch is audible on music
+      compositor.song.setPitchCompensation(!live, 0);
       compositor.song.setSpeed(compositor.baseRate);
       compositor.song.setVolume(
         compositor.config.audio === null ? 0 : compositor.volume,
@@ -147,18 +163,54 @@ export function syncAudio() {
   );
 }
 
+// The live players on the owner's map that have loaded.
+function liveOnMap(owner: Entry): Entry[] {
+  const map = mapHash(owner);
+  return [...compositor.players.values()].filter(
+    (p) => p.ready && p.live && mapHash(p) === map,
+  );
+}
+
+// The compositor time all of the owner's map's streams can play now; the owner's edge less its delay before any stream.
+function liveTarget(owner: Entry): number {
+  const live = owner.live!;
+  const { target } = liveBounds(liveOnMap(owner), performance.now() / 1000);
+  const fallback = (live.edge || 0) - live.delay - owner.offset;
+  return Math.max((live.first || 0) - owner.offset, target ?? fallback, 0);
+}
+
+function gathering(owner: Entry): boolean {
+  if (!owner.live) return false;
+  const others = [...compositor.players.values()]
+    .filter((p) => p !== owner && p.live && p.source && !p.error)
+    .map((p) => ({
+      ready: p.ready,
+      offset: p.offset,
+      live: p.live,
+      map: mapHash(p),
+    }));
+  return waitsForPlayers(
+    {
+      map: mapHash(owner),
+      first: owner.live.first || 0,
+      waitedMs: performance.now() - owner.readyAt,
+    },
+    others,
+    compositor.config.liveStart,
+  );
+}
+
 export function goLive() {
   compositor.following = true;
   compositor.wantedPlaying = true;
-  const live = compositor.owner?.live;
+  const owner = compositor.owner;
   if (
-    compositor.owner &&
-    live &&
-    live.edge !== null &&
-    live.edge !== undefined
+    owner?.live &&
+    owner.live.edge !== null &&
+    owner.live.edge !== undefined
   ) {
-    const at = Math.max(live.first || 0, live.edge - live.delay);
-    compositor.pendingTime = Math.max(0, at - compositor.owner.offset);
+    const at = liveTarget(owner) + owner.offset;
+    compositor.pendingTime = Math.max(0, at - owner.offset);
     if (compositor.started) compositor.song.seek(at);
   }
   compositor.hitSounds.resync();
@@ -172,11 +224,9 @@ export function liveClock() {
     !compositor.liveAnchored
   )
     return;
-  const map = mapHash(compositor.owner);
-  const { active, edge, delay, end } = liveBounds(
-    [...compositor.players.values()].filter(
-      (p) => p.ready && p.live && mapHash(p) === map,
-    ),
+  const { active, edge, delay, end, target } = liveBounds(
+    liveOnMap(compositor.owner),
+    performance.now() / 1000,
   );
   let time = clock();
   if (!active.length) {
@@ -190,13 +240,16 @@ export function liveClock() {
     }
     return;
   }
-  if (compositor.following && time > edge! + 0.05) {
-    compositor.song.seek(Math.max(0, edge! - delay) + compositor.owner.offset);
+  if (
+    compositor.following &&
+    (time > edge! + 0.05 || target! - time > CATCH_UP)
+  ) {
+    compositor.song.seek(Math.max(0, target!) + compositor.owner.offset);
     time = clock();
     compositor.hitSounds.resync();
   }
   compositor.held =
-    time >= edge! - 0.1 ||
+    time >= edge! - LIVE_HOLD ||
     active.some((entry) => {
       let paused = false;
       for (const event of entry.live!.pauseEvents || []) {
@@ -208,17 +261,21 @@ export function liveClock() {
   if (compositor.held || !compositor.wantedPlaying) {
     if (compositor.song.playing) compositor.song.pause();
   } else if (compositor.wantedPlaying) {
-    if (!compositor.song.playing && edge! - time < Math.min(delay, 0.5)) {
+    // After a hold, play again once the buffer is back: up to the target while following
+    const refilled = compositor.following
+      ? target!
+      : edge! - Math.min(delay, 0.5);
+    if (!compositor.song.playing && time > refilled) {
       compositor.held = true;
       return;
     }
     if (!compositor.song.playing) compositor.song.resume();
-    // Ordinary drift is absorbed gently; go-live and recording changes are the only catch-up seeks.
-    const drift = edge! - delay - time;
+    // Drift is absorbed by leaning the rate a few percent; only a large lag or going live seeks.
+    const drift = target! - time;
     compositor.song.setSpeed(
-      compositor.following && Math.abs(drift) > 0.2
+      compositor.following && Math.abs(drift) > DRIFT_DEADBAND
         ? compositor.baseRate *
-            (1 + Math.max(-0.05, Math.min(0.05, drift * 0.025)))
+            (1 + Math.max(-MAX_LEAN, Math.min(MAX_LEAN, drift * DRIFT_GAIN)))
         : compositor.baseRate,
     );
   }

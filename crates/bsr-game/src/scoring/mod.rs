@@ -59,6 +59,17 @@ impl MultiplierCounter {
         }
     }
 
+    /// A counter partway up the ladder: `multiplier` rounds down to 1, 2, 4 or 8.
+    fn at(multiplier: i32, progress: i32) -> MultiplierCounter {
+        let multiplier = [8, 4, 2].into_iter().find(|&m| multiplier >= m).unwrap_or(1);
+        let max_progress = multiplier * 2;
+        MultiplierCounter {
+            multiplier,
+            progress: if multiplier == 8 { 0 } else { progress.clamp(0, max_progress - 1) },
+            max_progress,
+        }
+    }
+
     /// ProcessMultiplierEvent.
     fn process(&mut self, e: MultiplierEvent) {
         match e {
@@ -85,6 +96,60 @@ impl MultiplierCounter {
 
     fn normalized_progress(&self) -> f32 {
         self.progress as f32 / self.max_progress as f32
+    }
+}
+
+/// Where a recording that begins partway through a play (a clip cut out of it) picks up: the controllers' state at
+/// its first frame, from the BSOR custom data [`StartState::KEY`] (JSON with the camelCase field names). Without it a
+/// recording starts as the game does, at nothing with full multiplier progress ahead.
+#[derive(Clone, Copy, Debug, Default, PartialEq)]
+pub struct StartState {
+    pub score: i32,
+    pub max_score: i32,
+    pub combo: i32,
+    pub max_combo: i32,
+    pub mistakes: i32,
+    pub multiplier: i32,
+    /// Notes toward the next multiplier.
+    pub multiplier_progress: i32,
+    /// The multiplier a full combo would have reached, for the max score.
+    pub max_multiplier: i32,
+    pub energy: Option<f32>,
+    /// The score a full combo would have had; the score when absent.
+    pub fc_score: Option<f64>,
+}
+
+impl StartState {
+    pub const KEY: &'static str = "replayx:start-state";
+
+    pub fn of(replay: &Replay) -> Option<StartState> {
+        StartState::parse(replay.custom_data(StartState::KEY)?)
+    }
+
+    pub fn parse(bytes: &[u8]) -> Option<StartState> {
+        let value: serde_json::Value = serde_json::from_slice(bytes).ok()?;
+        let object = value.as_object()?;
+        let int = |key: &str| {
+            object
+                .get(key)
+                .and_then(serde_json::Value::as_f64)
+                .filter(|n| n.is_finite() && *n >= 0.0)
+                .map_or(0, |n| n.min(i32::MAX as f64) as i32)
+        };
+        let number = |key: &str| object.get(key).and_then(serde_json::Value::as_f64).filter(|n| n.is_finite());
+        let multiplier = int("multiplier").max(1);
+        Some(StartState {
+            score: int("score"),
+            max_score: int("maxScore"),
+            combo: int("combo"),
+            max_combo: int("maxCombo").max(int("combo")),
+            mistakes: int("mistakes"),
+            multiplier,
+            multiplier_progress: int("multiplierProgress"),
+            max_multiplier: if object.contains_key("maxMultiplier") { int("maxMultiplier").max(1) } else { 8 },
+            energy: number("energy").map(|e| e.clamp(0.0, 1.0) as f32),
+            fc_score: number("fcScore").filter(|n| *n >= 0.0),
+        })
     }
 }
 
@@ -478,6 +543,7 @@ impl Scoring {
             walls,
             counter: MultiplierCounter::new(),
             max_counter: MultiplierCounter::new(),
+            start: StartState::of(replay),
             pending: Vec::new(),
             waiting: Default::default(),
             state: ScoreState::default(),
@@ -505,7 +571,7 @@ impl Scoring {
             streak: (0, 0.0),
             max_streak: (0, 0.0),
         };
-        controllers.state = controllers.initial();
+        controllers.reset();
         let mut out = Scoring {
             states: Vec::new(),
             notes: Vec::new(),
@@ -578,6 +644,22 @@ mod tests {
         assert_eq!(seen, [1, 2, 2, 2, 2, 4, 4, 4, 4, 4, 4, 4, 4, 8]);
         c.process(MultiplierEvent::Negative);
         assert_eq!((c.multiplier, c.progress, c.max_progress), (4, 0, 8));
+    }
+
+    #[test]
+    fn start_state() {
+        let s = StartState::parse(
+            br#"{"score":51230,"maxScore":55890,"combo":412,"mistakes":2,"multiplier":8,"energy":0.85}"#,
+        )
+        .unwrap();
+        assert_eq!((s.score, s.max_score, s.combo, s.max_combo, s.mistakes), (51230, 55890, 412, 412, 2));
+        assert_eq!((s.max_multiplier, s.energy, s.fc_score), (8, Some(0.85), None));
+        assert_eq!(StartState::parse(b"[1]"), None);
+        let c = MultiplierCounter::at(5, 9);
+        assert_eq!((c.multiplier, c.progress, c.max_progress), (4, 7, 8));
+        let mut c = MultiplierCounter::at(2, 3);
+        c.process(MultiplierEvent::Positive);
+        assert_eq!((c.multiplier, c.progress), (4, 0));
     }
 
     #[test]

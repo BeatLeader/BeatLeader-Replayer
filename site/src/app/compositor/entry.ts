@@ -90,6 +90,8 @@ export class Entry {
   time = 0;
   duration = 0;
   ready = false;
+  // when it last finished loading (performance.now())
+  readyAt = 0;
   drawn = false;
   gone = false;
   error: string | null = null;
@@ -360,6 +362,7 @@ export class Entry {
     this.switches.reset();
     this.colors.recordedColors(null);
     this.hitScoresUi.recordedProfile(null);
+    this.switches.recordedEffects();
     this.mapSettings.newLoad();
     const token = (this.loadToken = this.loadToken + 1);
     const valid = () => !this.gone && token === this.loadToken;
@@ -379,12 +382,14 @@ export class Entry {
         if (valid()) this.info = info;
       },
       recorded: (header: {
-        colors: unknown;
-        hsv: { json: unknown } | null;
+        colors?: unknown;
+        hsv?: { json: unknown } | null;
+        effects?: number | null;
       }) => {
         if (valid()) {
           this.colors.recordedColors(header.colors);
           this.hitScoresUi.recordedProfile(header.hsv);
+          this.switches.recordedEffects(header.effects);
         }
       },
       zenWalls: () =>
@@ -503,6 +508,7 @@ export class Entry {
         if (this.gone || !this.session || !this.envDone || !this.contentDone)
           return;
         this.ready = true;
+        this.readyAt = performance.now();
         this.load.started = true;
         this.load.session = this.session;
         this.apply();
@@ -568,6 +574,7 @@ export class Entry {
           // Stream shutdown must not pause the other players' shared transport.
           song: { pause: () => {} },
           hitSoundsRefresh: () => {},
+          rate: () => compositor.baseRate,
         },
         { socket: source.socket, delay: source.delay },
       );

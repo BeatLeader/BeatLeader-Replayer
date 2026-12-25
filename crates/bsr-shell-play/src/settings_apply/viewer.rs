@@ -212,7 +212,11 @@ pub(super) fn anti_aliasing(settings: &Settings) -> Call {
     Call::SetAntiAliasing(if_nan(level, DEFAULT_ANTI_ALIASING))
 }
 
-pub(super) fn effects_filter(settings: &Settings) -> Call {
+/// `player`: the replay's own preset (`recorded`), all effects when it has none.
+pub(super) fn effects_filter(settings: &Settings, recorded: Option<f64>) -> Call {
+    if settings.is("environmentEffects", "player") {
+        return Call::SetEffectsFilter(recorded.unwrap_or(0.0));
+    }
     Call::SetEffectsFilter(
         lookup_setting(settings, "environmentEffects", &EFFECTS_FILTERS).unwrap_or(0.0),
     )

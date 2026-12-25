@@ -56,8 +56,10 @@ export function mirrorSongPath(folderUrl: string): Promise<string> {
   if (!PREFERS_AAC) return Promise.resolve(MIRROR_SONG);
   let probe = songProbes.get(folderUrl);
   if (!probe) {
+    // The folder's load waits on this one-byte answer; "song" is always there
     probe = fetch(net(folderUrl + AAC_SONG), {
       headers: { Range: "bytes=0-0" },
+      signal: AbortSignal.timeout ? AbortSignal.timeout(3000) : null,
     }).then(
       (res) => (res.ok ? AAC_SONG : MIRROR_SONG),
       () => MIRROR_SONG,

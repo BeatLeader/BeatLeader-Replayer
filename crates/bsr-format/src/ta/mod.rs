@@ -4,11 +4,13 @@
 pub mod live;
 pub mod packed_json;
 pub mod schema;
+pub mod scoresaber_hsv;
 pub mod tarf;
 mod wire;
 
 pub use wire::WireError;
 
+use bsr_shell_core::json::Json;
 use bsr_shell_core::number::{is_js_whitespace, js_trim};
 
 use crate::bsor::{Quat, Vec3};
@@ -90,6 +92,50 @@ fn quat(x: f32, y: f32, z: f32, w: f32) -> Quat {
         z: js_f32(f64::from(z)),
         w: js_f32(f64::from(w)),
     }
+}
+
+/// Beat Saber's EnvironmentEffectsFilterPreset (all effects 0, strobe filter 1, no effects 10) as the viewer's
+/// effects filter: 0, 1 or 2.
+fn effects_filter(preset: i32) -> Option<i32> {
+    match preset {
+        0 => Some(0),
+        1 => Some(1),
+        10 => Some(2),
+        _ => None,
+    }
+}
+
+/// A color scheme's names in a replay header's colors (`environment0`, `environment0Boost`), which the color
+/// settings read: saber A and B, obstacles, the environment's two colors and white, then their boosts.
+fn scheme_json(colors: [Option<[f32; 4]>; 9], supports_boost: Option<bool>) -> String {
+    const NAMES: [&str; 9] = [
+        "saberA",
+        "saberB",
+        "obstacle",
+        "environment0",
+        "environment1",
+        "environmentWhite",
+        "environment0Boost",
+        "environment1Boost",
+        "environmentWhiteBoost",
+    ];
+    let color = |[r, g, b, a]: [f32; 4]| {
+        Json::Obj(
+            [("r", r), ("g", g), ("b", b), ("a", a)]
+                .into_iter()
+                .map(|(k, v)| (k.to_owned(), Json::Num(f64::from(v))))
+                .collect(),
+        )
+    };
+    let mut object: Vec<(String, Json)> = NAMES
+        .into_iter()
+        .zip(colors)
+        .filter_map(|(name, c)| Some((name.to_owned(), color(c?))))
+        .collect();
+    if let Some(boost) = supports_boost {
+        object.push(("supportsEnvironmentBoost".to_owned(), Json::Bool(boost)));
+    }
+    Json::Obj(object).stringify()
 }
 
 #[cfg(test)]

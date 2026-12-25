@@ -27,6 +27,7 @@ import type { HitScores } from "../hud/hit-scores.ts";
 import type { HitSounds } from "../audio/hit-sounds.ts";
 import type { Hud } from "../hud/hud.ts";
 import type { Loader } from "../load/loader.ts";
+import type { InflateStream } from "../load/pack.ts";
 import type { LocalWatch } from "../library/local-watch.ts";
 import type { LocalMap, MapsFolder } from "../library/maps-folder.svelte.ts";
 import type { MapSettings } from "../settings/map-settings.ts";
@@ -35,6 +36,7 @@ import type { Player } from "../pkg/bsr_web.js";
 import { integrationPage, viewOf, viewPage } from "../load/query.ts";
 import { GAME_SETTINGS, Settings } from "../settings/settings.ts";
 import type { Showcase } from "../embed/showcase.ts";
+import type { Sequence } from "../compilation/sequence.ts";
 import type { Song } from "../audio/song.ts";
 import type { SongSpectrum } from "../map-view/spectrum.ts";
 import type { ViewerSettings } from "../settings/viewer.ts";
@@ -60,10 +62,36 @@ export const vivifyOff = params.get("vivify") === "0";
 export const gameSettings = gameView;
 
 export const view = viewOf(params);
+
+// `?random=0|1` decides whether a random replay follows the end of this one. Without it there is none inside another
+// page's frame or for what integrations open (TARF, TA live, compilations, configurations): they choose what plays next.
+function randomReplayPage(): Record<string, boolean> {
+  const random = params.get("random");
+  if (random === "1" || random === "0")
+    return { autoplayRandomScore: random === "1" };
+  const link = params.get("link") || params.get("replayUrl") || "";
+  const integration =
+    [
+      "tarfPath",
+      "tarfpath",
+      "taLive",
+      "liveSource",
+      "livesource",
+      "bkmc",
+      "config",
+      "compositor",
+      "multiview",
+    ].some((name) => params.has(name)) || /\.(tarf|bkmc)(?:[?#]|$)/i.test(link);
+  return window.parent !== window || integration
+    ? { autoplayRandomScore: false }
+    : {};
+}
+
 export const settings = new Settings({
   ...(gameSettings ? GAME_SETTINGS : {}),
   ...viewPage(view),
   ...integrationPage(params),
+  ...randomReplayPage(),
 });
 
 export interface MapView {
@@ -100,6 +128,8 @@ export interface Session {
 export interface ReplayInfo extends ChromeReplayInfo {
   mode?: string;
   difficulty?: string;
+  // the environment the player played in: its scene, or its name in some of BeatLeader's replays
+  environment?: string;
   failTime?: number;
   speed?: number;
 }
@@ -174,6 +204,8 @@ export interface Load {
   audioStarted?: boolean;
   info?: LoadInfo;
   replayInfo?: ReplayInfo;
+  // the map's scene is in, the pack waits for the replay's head ("Player's environment")
+  environmentWaits?: boolean;
   songLater?: (() => void) | null;
   pushed?: PushedSong;
   stagedSession?: Session;
@@ -265,6 +297,9 @@ class PageState {
   mapLeaderboard!: MapLeaderboard;
   mapEdit!: MapEdit;
   showcase!: Showcase;
+  compilation!: Sequence;
+  // a compilation downloading and its recordings being read, before its first clip loads
+  compilationLoading = false;
   embedControl: EmbedControl | null = null;
   vivify: Vivify | null = null;
   previewPassThrough = false;
@@ -282,7 +317,11 @@ class PageState {
   loads = 0;
   objectsLoaded = false;
   loadedEnv: string | null = null;
-  envLoading: { env: string; promise: Promise<void> } | null = null;
+  envLoading: {
+    env: string;
+    promise: Promise<void>;
+    stream: InflateStream | null;
+  } | null = null;
   load: Load | null = null;
   pending: Load | null = null;
   liveView: PageLiveView | null = null;
