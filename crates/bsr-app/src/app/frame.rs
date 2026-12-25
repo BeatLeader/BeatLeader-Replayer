@@ -273,6 +273,19 @@ impl App {
         }
     }
 
+    fn preview_lane(&self) -> bsr_player::PreviewLane {
+        let s = &self.settings;
+        let is = |key: &str, value: &str| s.get(key).and_then(|v| v.as_str()) == Some(value);
+        let animated = is(keys::TIMELINE_PREVIEW_LANE, "animated");
+        let speed = if s.truthy(keys::TIMELINE_PREVIEW_ACCURATE) {
+            0.0
+        } else {
+            s.num(keys::TIMELINE_PREVIEW_SPEED) as f32
+        };
+        let per_second = is(keys::TIMELINE_PREVIEW_UNIT, "second");
+        bsr_player::PreviewLane::new(animated, speed, per_second)
+    }
+
     pub fn set_timeline_preview(&mut self, req: Option<(f64, egui::Rect, egui::Rect)>) {
         if let Some((time, rect, vp)) = req {
             if vp.width() > 0.0 && vp.height() > 0.0 {
@@ -282,8 +295,10 @@ impl App {
                 let y = ((rect.top() - vp.top()) * sy).round().max(0.0) as u32;
                 let w = (rect.width() * sx).round().max(0.0) as u32;
                 let h = (rect.height() * sy).round().max(0.0) as u32;
+                let lane = self.preview_lane();
+                let resolution = self.settings.num(keys::TIMELINE_PREVIEW_RESOLUTION) as f32;
                 self.player
-                    .set_timeline_preview(time as f32, x, y, w, h, 0.0);
+                    .set_timeline_preview(time as f32, [x, y, w, h], lane, resolution);
                 return;
             }
         }

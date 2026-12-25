@@ -5,18 +5,55 @@ use bsr_format::bsor;
 use bsr_game::JumpSetting;
 use serde_json::json;
 
-#[derive(Clone, Copy)]
+/// How the timeline preview shows the lane.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub enum PreviewLane {
+    /// Objects follow the game's spawn animation.
+    Animated,
+    /// The static lane at the map's NJS.
+    Accurate,
+    /// The static lane, in metres per beat.
+    PerBeat(f32),
+    /// The static lane, in metres per second.
+    PerSecond(f32),
+}
+
+impl PreviewLane {
+    /// From the settings; a speed that is none (0, NaN) is accurate.
+    pub fn new(animated: bool, speed: f32, per_second: bool) -> PreviewLane {
+        match (animated, speed > 0.0 && speed.is_finite(), per_second) {
+            (true, ..) => PreviewLane::Animated,
+            (_, false, _) => PreviewLane::Accurate,
+            (_, _, false) => PreviewLane::PerBeat(speed),
+            (_, _, true) => PreviewLane::PerSecond(speed),
+        }
+    }
+
+    fn beat_length(self, njs: f32, seconds_per_beat: f32) -> f32 {
+        let length = match self {
+            PreviewLane::PerBeat(speed) => speed,
+            PreviewLane::PerSecond(speed) => speed * seconds_per_beat,
+            _ if njs > 0.0 && njs.is_finite() => njs * seconds_per_beat,
+            _ => 4.0,
+        };
+        length.clamp(0.1, 40.0)
+    }
+}
+
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) struct TimelinePreview {
     pub(crate) time: f32,
     pub(crate) rect: [u32; 4],
-    /// Metres per beat override; `None` uses accurate (`njs * spb`).
-    pub(crate) beat_length: Option<f32>,
+    pub(crate) lane: PreviewLane,
+    /// Rendered pixels per output pixel.
+    pub(crate) resolution: f32,
 }
 
-#[derive(Clone, Copy, PartialEq, Eq)]
+#[derive(Clone, Copy, PartialEq)]
 pub(crate) struct PreviewCache {
-    time_bits: u32,
-    beat_length_bits: u32,
+    time: f32,
+    lane: PreviewLane,
+    resolution: f32,
     rw: u32,
     rh: u32,
     level_ptr: usize,
@@ -248,21 +285,23 @@ impl Player {
     pub fn set_timeline_preview(
         &mut self,
         time: f32,
-        x: u32,
-        y: u32,
-        width: u32,
-        height: u32,
-        beat_length: f32,
+        rect: [u32; 4],
+        lane: PreviewLane,
+        resolution: f32,
     ) {
-        if !time.is_finite() || width < 2 || height < 2 {
+        if !time.is_finite() || rect[2] < 2 || rect[3] < 2 {
             self.timeline_preview = None;
             return;
         }
         self.timeline_preview = Some(TimelinePreview {
             time: time.max(0.0),
-            rect: [x, y, width, height],
-            beat_length: (beat_length.is_finite() && beat_length > 0.0)
-                .then(|| beat_length.clamp(0.1, 40.0)),
+            rect,
+            lane,
+            resolution: if resolution.is_finite() && resolution > 0.0 {
+                resolution.clamp(0.1, 2.0)
+            } else {
+                1.0
+            },
         });
     }
 
@@ -285,8 +324,9 @@ impl Player {
             return true;
         }
         let key = PreviewCache {
-            time_bits: preview.time.to_bits(),
-            beat_length_bits: preview.beat_length.unwrap_or(0.0).to_bits(),
+            time: preview.time,
+            lane: preview.lane,
+            resolution: preview.resolution,
             rw: w,
             rh: h,
             level_ptr: std::ptr::from_ref(session.game.level()) as usize,
@@ -315,13 +355,7 @@ impl Player {
         let spb = (session.game.level().timeline.beat_to_time(grid.beat + 1.0)
             - session.game.level().timeline.beat_to_time(grid.beat))
         .max(1e-3);
-        let beat_length = if let Some(l) = preview.beat_length {
-            l
-        } else if grid.njs > 0.0 && grid.njs.is_finite() {
-            (grid.njs * spb).clamp(0.1, 40.0)
-        } else {
-            4.0
-        };
+        let beat_length = preview.lane.beat_length(grid.njs, spb);
         let hjd = if grid.half_jump_duration > 0.0 {
             grid.half_jump_duration
         } else {
@@ -338,12 +372,11 @@ impl Player {
             ahead: ((njd_z / beat_length).ceil() + 2.0).max(8.0),
             behind: 0.02,
         };
-        let prev_track = self.editor.track;
-        session.game.set_editor_track(Some(track));
-        session
-            .game
-            .frame(preview.time as f64, &mut self.preview_frame);
-        session.game.set_editor_track(prev_track);
+        session.game.frame_aside(
+            preview.time as f64,
+            (preview.lane != PreviewLane::Animated).then_some(track),
+            &mut self.preview_frame,
+        );
         self.preview_frame.cuts.clear();
 
         let prev_hidden = self.renderer.objects.hidden_objects;
@@ -356,14 +389,14 @@ impl Player {
             bsr_engine::objects::hidden::SABERS | bsr_engine::objects::hidden::HEADSET;
         self.renderer.objects.editor.dot_angle_tick = false;
         self.renderer.objects.editor.transparent_passed_notes = false;
-        self.renderer.objects.aside = true;
+        self.renderer.objects.preview = true;
         self.renderer.objects.update(
             &self.gpu.device,
             &self.gpu.queue,
             session.game.level(),
             &self.preview_frame,
         );
-        self.renderer.objects.aside = false;
+        self.renderer.objects.preview = false;
 
         let prev_lines = std::mem::take(&mut self.renderer.overlay.lines);
         let prev_tris = std::mem::take(&mut self.renderer.overlay.tris);
@@ -483,6 +516,7 @@ impl Player {
                 far,
                 fade,
                 rect: preview.rect,
+                resolution: preview.resolution,
             },
             preview.time,
         );
@@ -510,8 +544,9 @@ impl Player {
         let h = y1.saturating_sub(y0);
         if w >= 2 && h >= 2 {
             self.preview_cache = Some(PreviewCache {
-                time_bits: preview.time.to_bits(),
-                beat_length_bits: preview.beat_length.unwrap_or(0.0).to_bits(),
+                time: preview.time,
+                lane: preview.lane,
+                resolution: preview.resolution,
                 rw: w,
                 rh: h,
                 level_ptr: std::ptr::from_ref(session.game.level()) as usize,
@@ -533,5 +568,25 @@ impl Player {
             .iter()
             .flat_map(|r| [r.start_beat, r.start_time, r.bpm])
             .collect()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::PreviewLane;
+
+    #[test]
+    fn the_static_lane_has_its_speed_or_the_maps() {
+        // 16 m/s at 120 bpm
+        let length = |animated, speed, per_second| {
+            PreviewLane::new(animated, speed, per_second).beat_length(16.0, 0.5)
+        };
+        assert_eq!(length(false, 0.0, false), 8.0);
+        assert_eq!(length(false, f32::NAN, true), 8.0);
+        assert_eq!(length(false, 4.0, false), 4.0);
+        assert_eq!(length(false, 4.0, true), 2.0);
+        assert_eq!(length(false, 400.0, false), 40.0);
+        assert_eq!(length(true, 4.0, false), 8.0);
+        assert_eq!(PreviewLane::Accurate.beat_length(0.0, 0.5), 4.0);
     }
 }

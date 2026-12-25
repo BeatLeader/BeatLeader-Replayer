@@ -108,7 +108,9 @@ impl Player {
     }
 
     /// Renders a 3D head-on perspective preview at `time` into pixel rect `[x, y, width, height]` on the main canvas.
-    /// `beat_length` > 0 overrides m/beat; 0 uses accurate (`njs * spb`).
+    /// The lane is `animated` as in the game, or static at `speed` m/beat (`per_second`: m/s); 0 uses accurate
+    /// (`njs * spb`). `resolution`: rendered pixels per canvas pixel.
+    #[allow(clippy::too_many_arguments)]
     pub fn set_timeline_preview(
         &mut self,
         time: f32,
@@ -116,10 +118,14 @@ impl Player {
         y: u32,
         width: u32,
         height: u32,
-        beat_length: f32,
+        animated: bool,
+        speed: f32,
+        per_second: bool,
+        resolution: f32,
     ) {
+        let lane = bsr_player::PreviewLane::new(animated, speed, per_second);
         self.core
-            .set_timeline_preview(time, x, y, width, height, beat_length);
+            .set_timeline_preview(time, [x, y, width, height], lane, resolution);
     }
 
     pub fn clear_timeline_preview(&mut self) {

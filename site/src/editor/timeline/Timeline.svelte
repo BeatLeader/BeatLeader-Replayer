@@ -5,6 +5,7 @@
   import { bookmarkHex, selKey } from "../state/model.ts";
   import { view3dOf } from "../view3d/view3d.svelte.ts";
   import GridPreview from "../../lib/grid-preview/GridPreview.svelte";
+  import { ACCURATE_LANE } from "../../lib/grid-preview/viewport.ts";
   import { lightLanes, laneOf, type Lane } from "../lights/lanes.ts";
   import { addLightMirrored } from "../lights/lights.ts";
   import {
@@ -828,7 +829,10 @@
               target={s.preview.api}
               time={hoverPreview.time}
               anchor={pos.left}
-              beatLength={previewBeatLength(hoverPreview.beat)}
+              lane={{
+                ...ACCURATE_LANE,
+                speed: previewBeatLength(hoverPreview.beat),
+              }}
               width={PREVIEW_W}
               height={PREVIEW_H}
             />

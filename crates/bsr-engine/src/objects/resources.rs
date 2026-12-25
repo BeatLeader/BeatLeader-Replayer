@@ -280,7 +280,7 @@ impl ObjectRenderer {
             trail_styled: false,
             viewer: crate::viewer::ObjectViewer::default(),
             hidden_objects: 0,
-            aside: false,
+            preview: false,
             spawn_rotation: 0.0,
             debris_freeze: None,
             debris_environment: String::new(),

@@ -11,7 +11,10 @@ export interface ChromePlayer {
     y: number,
     width: number,
     height: number,
-    beat_length: number,
+    animated: boolean,
+    speed: number,
+    per_second: boolean,
+    resolution: number,
   ): void;
   clear_timeline_preview?(): void;
   set_follow_360?(on: boolean): void;

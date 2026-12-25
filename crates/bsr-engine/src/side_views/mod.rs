@@ -120,6 +120,8 @@ pub struct PreviewCamera {
     pub fade: [f32; 2],
     /// Output pixels: x, y (from the top), width, height.
     pub rect: [u32; 4],
+    /// Rendered pixels per output pixel.
+    pub resolution: f32,
 }
 
 pub struct SideViews {

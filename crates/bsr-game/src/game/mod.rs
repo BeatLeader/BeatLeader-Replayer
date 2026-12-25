@@ -168,6 +168,18 @@ impl SaberColorizer {
     }
 }
 
+/// What one frame leaves for the next.
+#[derive(Default)]
+struct Aside {
+    notes: LiveSet<LookState>,
+    obstacles: LiveSet<()>,
+    arcs: LiveSet<()>,
+    attraction: AttractionCache,
+    last_time: Option<f32>,
+    tracks: crate::heck::TrackFrame,
+    track: Option<crate::editor::TrackLayout>,
+}
+
 pub struct Game {
     level: Level,
     note_schedule: Schedule,
@@ -181,6 +193,7 @@ pub struct Game {
     tracks: crate::heck::TrackFrame,
     sabers: SaberColorizer,
     track: Option<crate::editor::TrackLayout>,
+    aside: Aside,
 }
 
 impl Game {
@@ -202,6 +215,7 @@ impl Game {
             tracks: crate::heck::TrackFrame::default(),
             sabers: SaberColorizer::default(),
             track: None,
+            aside: Aside::default(),
         }
     }
 
@@ -223,6 +237,7 @@ impl Game {
         self.level.set_provider_colors(colors);
         self.tracks = crate::heck::TrackFrame::default();
         self.sabers = SaberColorizer::default();
+        self.aside = Aside::default();
     }
 
     pub fn set_view(&mut self, options: crate::replay::view::ViewOptions) {
@@ -233,6 +248,7 @@ impl Game {
             || options.no_note_look != self.level.view.options.no_note_look
         {
             self.notes = LiveSet::default();
+            self.aside = Aside::default();
         }
         self.level.view = self.level.view.with_options(options);
     }
@@ -290,6 +306,7 @@ impl Game {
     }
 
     fn apply_changes(&mut self, changes: &FrameChanges, reordered: bool) {
+        self.aside = Aside::default();
         let [notes, obstacles, arcs] = changes.refiltered;
         let moved = &changes.moved;
         let level = &self.level;
@@ -320,6 +337,32 @@ impl Game {
         if passed(arcs) {
             self.arcs = LiveSet::default();
         }
+    }
+
+    /// [`Self::frame`] for a second view at another time, on its own track: the played view's
+    /// state stays, so its next frame goes on from its last.
+    pub fn frame_aside(
+        &mut self,
+        song_time: f64,
+        track: Option<crate::editor::TrackLayout>,
+        out: &mut FrameState,
+    ) {
+        self.swap_aside();
+        self.set_editor_track(track);
+        self.frame(song_time, out);
+        self.swap_aside();
+    }
+
+    fn swap_aside(&mut self) {
+        use std::mem::swap;
+        let aside = &mut self.aside;
+        swap(&mut self.notes, &mut aside.notes);
+        swap(&mut self.obstacles, &mut aside.obstacles);
+        swap(&mut self.arcs, &mut aside.arcs);
+        swap(&mut self.attraction, &mut aside.attraction);
+        swap(&mut self.last_time, &mut aside.last_time);
+        swap(&mut self.tracks, &mut aside.tracks);
+        swap(&mut self.track, &mut aside.track);
     }
 
     pub fn frame(&mut self, song_time: f64, out: &mut FrameState) {

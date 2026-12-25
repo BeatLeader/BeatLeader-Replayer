@@ -292,14 +292,6 @@ impl EmittedSystem {
         out.sort_unstable_by_key(|p| (p.emit, p.index));
     }
 
-    /// [`Self::particles_at`] for a second view at another time: the first view's state stays where
-    /// it is, so its next frame doesn't simulate its particles again.
-    pub fn particles_aside(&mut self, frame: usize, partial_dt: f32, out: &mut Vec<Particle>) {
-        let kept = self.cache.take();
-        self.particles_at(frame, partial_dt, out);
-        self.cache = kept;
-    }
-
     /// Every particle after frame `frame` in the game's array order, simulated from the level's
     /// start (diagnostics).
     pub fn ordered_at(&mut self, frame: usize) -> Vec<Particle> {

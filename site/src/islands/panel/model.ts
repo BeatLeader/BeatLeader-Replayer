@@ -36,6 +36,8 @@ export type Condition =
   | "trailStyled"
   | "trailAny"
   | "tdColor"
+  | "previewStatic"
+  | "previewSpeed"
   | "zen";
 
 type BoundKind = "checkbox" | "range" | "select";
@@ -114,6 +116,8 @@ export function conditionOf(item: {
   if (classes.includes("trailGame")) return "trailGame";
   if (classes.includes("trailStyled")) return "trailStyled";
   if (classes.includes("trailAny")) return "trailAny";
+  if (classes.includes("previewStatic")) return "previewStatic";
+  if (classes.includes("previewSpeed")) return "previewSpeed";
   if (item.color === "goodTdColor" || item.color === "badTdColor")
     return "tdColor";
   return null;

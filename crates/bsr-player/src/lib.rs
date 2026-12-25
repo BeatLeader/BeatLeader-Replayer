@@ -23,6 +23,7 @@ pub use hud::msdf_alpha;
 pub use options::Switches;
 pub use session::map_environment;
 pub use song_view::{SongViewSwitches, SoundChannel};
+pub use timeline::PreviewLane;
 
 use audio::AudioLinkState;
 use bsr_engine::{Gpu, Renderer};

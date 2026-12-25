@@ -306,8 +306,9 @@ pub struct ObjectRenderer {
     pub trail_styled: bool,
     pub viewer: crate::viewer::ObjectViewer,
     pub hidden_objects: u32,
-    /// The next update is a second view's, at another time than the one being played.
-    pub aside: bool,
+    /// The next update is the timeline preview's: the level's objects without the cuts' effects, the
+    /// spawn flashes and the sabers, whose states stay at the time being played.
+    pub preview: bool,
     /// EnvironmentSpawnRotation's angle in degrees: the NoteHD family turns its reflection lookup
     /// by _SpawnRotation.
     pub spawn_rotation: f32,

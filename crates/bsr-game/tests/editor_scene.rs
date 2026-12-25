@@ -161,3 +161,42 @@ fn track_layout_lays_objects_by_beat() {
         .unwrap();
     assert!(far.world.w_axis.z > g.cells[1].z + 10.0);
 }
+
+#[test]
+fn a_view_aside_leaves_the_played_one_where_it_is() {
+    let level = level_of(
+        r#"{"version":"3.3.0",
+        "colorNotes":[{"b":4,"x":1,"y":0,"c":0,"d":1},{"b":6,"x":2,"y":2,"c":0,"d":0},
+            {"b":8,"x":0,"y":0,"c":1,"d":1},{"b":20,"x":3,"y":0,"c":1,"d":1}],
+        "bombNotes":[{"b":9,"x":0,"y":1}],
+        "obstacles":[{"b":7.5,"x":3,"y":0,"d":2,"w":1,"h":5}],
+        "sliders":[{"b":4,"c":0,"x":1,"y":0,"d":1,"mu":1,"tb":6,"tx":2,"ty":2,"tc":0,"tmu":1,"m":0}],
+        "basicBeatmapEvents":[]}"#,
+    );
+    let track = TrackLayout {
+        beat_length: 2.0,
+        ahead: 8.0,
+        behind: 0.02,
+    };
+    let (mut alone, mut played) = (Game::new(level.clone()), Game::new(level.clone()));
+    let (mut a, mut b, mut aside, mut want) = Default::default();
+    let shown = |f: &FrameState| format!("{:?} {:?} {:?}", f.notes, f.obstacles, f.arcs);
+    let mut seen = 0;
+    for k in 0..300 {
+        let time = k as f64 / 60.0;
+        let other = [9.5 - time, time * 0.5, time + 1.0][k % 3];
+        for layout in [None, Some(track)] {
+            played.frame_aside(other, layout, &mut aside);
+            let mut fresh = Game::new(level.clone());
+            fresh.set_editor_track(layout);
+            fresh.frame(other, &mut want);
+            assert_eq!(shown(&aside), shown(&want), "aside at {other}, {layout:?}");
+            assert_eq!(played.editor_track(), None);
+        }
+        alone.frame(time, &mut a);
+        played.frame(time, &mut b);
+        assert_eq!(shown(&a), shown(&b), "at {time}");
+        seen += b.notes.len();
+    }
+    assert!(seen > 0);
+}

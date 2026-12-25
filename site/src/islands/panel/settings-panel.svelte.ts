@@ -269,6 +269,12 @@ export class SettingsPanel {
         return trail !== "none";
       case "tdColor":
         return trail === "timeDependence";
+      case "previewStatic":
+        return this.value("timelinePreviewLane") !== "animated";
+      case "previewSpeed":
+        return (
+          this.shows("previewStatic") && !this.value("timelinePreviewAccurate")
+        );
     }
   }
 

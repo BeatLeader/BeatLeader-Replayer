@@ -8,7 +8,10 @@ import {
   type TimelineCanvases,
 } from "../../../app/chrome/timeline.ts";
 import type { ChromeRules, ChromeSettings } from "../types.ts";
-import type { TimelinePreviewTarget } from "../../../lib/grid-preview/viewport.ts";
+import type {
+  PreviewLane,
+  TimelinePreviewTarget,
+} from "../../../lib/grid-preview/viewport.ts";
 
 // longer than ui.css's 160 ms sink-out transition
 const LEAVE_MS = 260;
@@ -72,6 +75,16 @@ export class Timeline {
   previewTarget = $state.raw<TimelinePreviewTarget | null>(null);
   previewDisabled = $state(false);
   previewMode = $state<"auto" | "on" | "off">("auto");
+  previewResolution = $state(1);
+  #laneAnimated = $state(false);
+  // metres; 0: accurate
+  #laneSpeed = $state(0);
+  #lanePerSecond = $state(false);
+  readonly previewLane: PreviewLane = $derived({
+    animated: this.#laneAnimated,
+    speed: this.#laneSpeed,
+    perSecond: this.#lanePerSecond,
+  });
 
   get previewShown(): boolean {
     if (this.previewMode === "off") return false;
@@ -104,11 +117,22 @@ export class Timeline {
     const readMode = () => {
       const v = settings.get("timelineNotePreview");
       this.previewMode = v === "on" || v === "off" ? v : "auto";
+      this.#laneAnimated = settings.get("timelinePreviewLane") === "animated";
+      this.#laneSpeed = settings.get("timelinePreviewAccurate")
+        ? 0
+        : settings.num("timelinePreviewSpeed");
+      this.#lanePerSecond = settings.get("timelinePreviewUnit") === "second";
+      this.previewResolution = settings.num("timelinePreviewResolution") || 1;
       if (!this.previewShown) this.previewTarget?.clearTimelinePreview();
     };
     readMode();
     settings.onChange((_all, key) => {
-      if (!key || key === "timelineNotePreview") readMode();
+      if (
+        !key ||
+        key === "timelineNotePreview" ||
+        key.startsWith("timelinePreview")
+      )
+        readMode();
     });
   }
 

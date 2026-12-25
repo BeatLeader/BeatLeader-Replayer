@@ -83,6 +83,8 @@
           time={timeline.hoverTime}
           active={timeline.labelActive}
           anchor={timeline.labelLeft}
+          lane={timeline.previewLane}
+          resolution={timeline.previewResolution}
           width={216}
           height={136}
         />

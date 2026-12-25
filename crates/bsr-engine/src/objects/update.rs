@@ -121,15 +121,25 @@ impl ObjectRenderer {
         ];
         self.instances.push(g);
         self.stage_notes(level, frame, &mut stats);
-        let debris_rows = self.stage_debris(level, frame);
-        self.stage_spawn_flashes(level, frame);
-        self.stage_shockwave(level, frame);
-        self.stage_cut_sparks(level, frame);
+        let mut debris_rows = Vec::new();
+        if self.preview {
+            self.debris_states.clear();
+            self.effect_lights.clear();
+            self.ring = None;
+        } else {
+            debris_rows = self.stage_debris(level, frame);
+            self.stage_spawn_flashes(level, frame);
+            self.stage_shockwave(level, frame);
+            self.stage_cut_sparks(level, frame);
+        }
         self.stage_lane_lights(frame);
         self.stage_walls(level, frame, &mut stats);
         let arcs_changed = self.stage_arcs(frame, &mut stats);
-        self.stage_sabers(level, frame, debris_rows);
-        let trail_bytes = self.stage_trails(queue, level, frame);
+        let mut trail_bytes = 0;
+        if !self.preview {
+            self.stage_sabers(level, frame, debris_rows);
+            trail_bytes = self.stage_trails(queue, level, frame);
+        }
 
         let hidden_kinds = self.hidden_objects;
         // stable: keeps the per-kind order above

@@ -52,6 +52,7 @@ pub(in crate::ui) enum When {
         values: &'static [&'static str],
         among: bool,
     },
+    All(&'static [When]),
 }
 
 impl When {
@@ -63,6 +64,7 @@ impl When {
         match *self {
             When::Switch(key, on) => truthy(key) == on,
             When::Value { key, values, among } => values.iter().any(|v| is(key, v)) == among,
+            When::All(all) => all.iter().all(|when| when.shows(truthy, is)),
         }
     }
 }
@@ -100,12 +102,25 @@ impl Only {
 /// The trail types whose "Trail length" is trailLength (the game trail's is gameTrailLength).
 const TRAIL_STYLES: [&str; 3] = ["dim", "timeDependence", "slim"];
 
+const PREVIEW_STATIC: When = When::Value {
+    key: "timelinePreviewLane",
+    values: &["animated"],
+    among: false,
+};
+
 fn when_of_class(class: &str) -> Option<When> {
     let has = |c: &str| class.split(' ').any(|x| x == c);
     if has("uprightOn") {
         Some(When::Switch("forceForwardLookDirection", true))
     } else if has("uprightOff") {
         Some(When::Switch("forceForwardLookDirection", false))
+    } else if has("previewStatic") {
+        Some(PREVIEW_STATIC)
+    } else if has("previewSpeed") {
+        Some(When::All(&[
+            PREVIEW_STATIC,
+            When::Switch("timelinePreviewAccurate", false),
+        ]))
     } else if has("trailGame") {
         Some(When::Value {
             key: "trailType",
