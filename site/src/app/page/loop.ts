@@ -74,12 +74,8 @@ export function startLoop() {
   const bench: object[] = [];
   if (benchFps !== null) bsr.bench = bench;
   const gpuQueue = new GpuQueue(
-    queueLimit(params.get("gpuQueue"), {
-      safari: IS_SAFARI,
-      firefox: IS_FIREFOX,
-    }),
+    queueLimit({ safari: IS_SAFARI, firefox: IS_FIREFOX }),
   );
-  bsr.gpuQueue = gpuQueue;
   let heldBefore = 0;
   const loop = (now: number) => {
     if (playerDead()) return;

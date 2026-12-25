@@ -4,7 +4,8 @@ import { test } from "node:test";
 import { gpuBound, GpuQueue, queueLimit } from "./gpu-queue.ts";
 
 const CHROMIUM = { safari: false, firefox: false };
-const LIMIT = queueLimit(null, CHROMIUM);
+const LIMIT = queueLimit(CHROMIUM);
+const NO_LIMIT = { ahead: 0, most: 0 };
 
 // `ticks` animation frames `tickMs` apart, on a GPU taking `gpuMs` a frame and reporting it `reportMs` later: the
 // longest queue, how far behind the GPU it was at most once settled, and the frames drawn
@@ -32,21 +33,13 @@ function run(
   return { most, behindMs, drawn, held: queue.held };
 }
 
-test("each browser's limit, and the URL's over it", () => {
-  const count = (n: number) => ({ ahead: n, most: n });
+test("each browser's limit", () => {
   assert.deepEqual(LIMIT, { ahead: 2, most: 8 });
-  assert.deepEqual(
-    queueLimit(null, { safari: true, firefox: false }),
-    count(1),
-  );
-  assert.deepEqual(
-    queueLimit(null, { safari: false, firefox: true }),
-    count(0),
-  );
-  assert.deepEqual(queueLimit("0", CHROMIUM), count(0));
-  assert.deepEqual(queueLimit("4", CHROMIUM), count(4));
-  assert.deepEqual(queueLimit("", CHROMIUM), LIMIT);
-  assert.deepEqual(queueLimit("fast", CHROMIUM), LIMIT);
+  assert.deepEqual(queueLimit({ safari: true, firefox: false }), {
+    ahead: 1,
+    most: 1,
+  });
+  assert.deepEqual(queueLimit({ safari: false, firefox: true }), NO_LIMIT);
 });
 
 test("a slow GPU keeps a short queue and stays busy", () => {
@@ -61,14 +54,14 @@ test("a slow GPU keeps a short queue and stays busy", () => {
     assert.ok(limited.most <= 9, `${limited.most} queued`);
     assert.ok(limited.behindMs <= 4 * gpuMs, `${limited.behindMs} ms behind`);
     assert.ok(limited.drawn >= could * 0.99, `${limited.drawn} of ${could}`);
-    assert.ok(run(queueLimit("0", CHROMIUM), { tickMs, gpuMs }).most > 1000);
+    assert.ok(run(NO_LIMIT, { tickMs, gpuMs }).most > 1000);
   }
 });
 
 test("a fast GPU whose reports take a few ms is not waited for", () => {
   const fast = { tickMs: 1.6, gpuMs: 1.5, reportMs: 6 };
   assert.equal(run(LIMIT, fast).held, 0);
-  assert.ok(run(queueLimit("2", CHROMIUM), fast).held > 0);
+  assert.ok(run({ ahead: 2, most: 2 }, fast).held > 0);
   assert.equal(
     run(LIMIT, { tickMs: 1000 / 240, gpuMs: 2, reportMs: 12 }).held,
     0,

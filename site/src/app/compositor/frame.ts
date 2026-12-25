@@ -11,10 +11,7 @@ import { compositor } from "./state.ts";
 import { duration, mapHash, state, scoreOf } from "./status.ts";
 
 const gpuQueue = new GpuQueue(
-  queueLimit(new URLSearchParams(location.search).get("gpuQueue"), {
-    safari: IS_SAFARI,
-    firefox: IS_FIREFOX,
-  }),
+  queueLimit({ safari: IS_SAFARI, firefox: IS_FIREFOX }),
 );
 
 // an uncaptured error (out of memory at a large canvas) halves the canvas pixel budget; a lost device is fatal

@@ -15,16 +15,16 @@ export interface QueueLimit {
   most: number;
 }
 
-// `asked`: the URL's `gpuQueue`, a plain count; 0 is no limit.
-export function queueLimit(
-  asked: string | null,
-  { safari, firefox }: { safari: boolean; firefox: boolean },
-): QueueLimit {
-  const count = (n: number) => ({ ahead: n, most: n });
-  if (asked && /^\d+$/.test(asked)) return count(Number(asked));
-  if (safari) return count(1);
+export function queueLimit({
+  safari,
+  firefox,
+}: {
+  safari: boolean;
+  firefox: boolean;
+}): QueueLimit {
+  if (safari) return { ahead: 1, most: 1 };
   // Firefox reports finished work at its next submit or a 100 ms poll: a page waiting for that would stand still
-  if (firefox) return count(0);
+  if (firefox) return { ahead: 0, most: 0 };
   return { ahead: 2, most: 8 };
 }
 
