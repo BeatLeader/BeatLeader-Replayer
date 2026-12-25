@@ -99,9 +99,15 @@ impl WorkerState {
                 }
             }
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+                if let (Some(painter), Some(ui_frame)) = (&mut self.painter, job.ui) {
+                    painter.apply_textures(&self.gpu.device, &self.gpu.queue, ui_frame.textures_delta);
+                }
                 self.surface.configure(&self.gpu.device, &self.config);
             }
             _ => {
+                if let (Some(painter), Some(ui_frame)) = (&mut self.painter, job.ui) {
+                    painter.apply_textures(&self.gpu.device, &self.gpu.queue, ui_frame.textures_delta);
+                }
                 out.no_image = true;
             }
         }

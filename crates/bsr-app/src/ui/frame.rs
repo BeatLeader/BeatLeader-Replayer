@@ -38,6 +38,25 @@ impl UiPainter {
         }
     }
 
+    /// Applies texture uploads/frees without painting (used when the swapchain gave no drawable this frame so
+    /// initial full atlas uploads are never dropped before a later partial update).
+    pub fn apply_textures(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        mut delta: egui::TexturesDelta,
+    ) {
+        for (id, deltas) in &delta.set {
+            for d in deltas {
+                self.renderer.update_texture(device, queue, *id, d);
+            }
+        }
+        for id in &delta.free {
+            self.renderer.free_texture(id);
+        }
+        delta.clear();
+    }
+
     /// The UI over `target`, the swapchain's Bgra8Unorm texture: egui's gamma-space colours blend on the encoded bytes,
     /// as a browser composites the DOM over its canvas. `scene`: the engine's frame (non-sRGB view), the glass's backdrop.
     pub fn paint(
