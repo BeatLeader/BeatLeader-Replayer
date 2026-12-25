@@ -271,7 +271,7 @@ fn hover_label(
         + 18.0;
     let h = 10.0 + 16.0 * (1 + lines.len()) as f32 + 18.0 * tags.len() as f32;
     let above = if view.timeline.is_some() || spectrum_shown {
-        86.0
+        100.0
     } else {
         6.0
     };

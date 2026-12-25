@@ -1,3 +1,5 @@
+use std::sync::OnceLock;
+
 use bsr_engine::gpu::Gpu;
 
 use super::blit::{Blit, BLIT};
@@ -8,6 +10,8 @@ use super::{SCENE_FORMAT, SCENE_VIEW};
 pub(crate) struct Scene {
     pub(crate) texture: wgpu::Texture,
     pub(crate) view: wgpu::TextureView,
+    pub(crate) encoded_view: wgpu::TextureView,
+    blit_group: OnceLock<wgpu::BindGroup>,
     pub(crate) width: u32,
     pub(crate) height: u32,
 }
@@ -34,9 +38,15 @@ impl Scene {
             format: Some(SCENE_VIEW),
             ..Default::default()
         });
+        let encoded_view = texture.create_view(&wgpu::TextureViewDescriptor {
+            format: Some(SCENE_FORMAT),
+            ..Default::default()
+        });
         Scene {
             texture,
             view,
+            encoded_view,
+            blit_group: OnceLock::new(),
             width: width.max(1),
             height: height.max(1),
         }
@@ -44,20 +54,17 @@ impl Scene {
 
     /// The texture in its non-sRGB format: loads give the encoded values.
     pub(crate) fn encoded_view(&self) -> wgpu::TextureView {
-        self.texture.create_view(&wgpu::TextureViewDescriptor {
-            format: Some(SCENE_FORMAT),
-            ..Default::default()
-        })
+        self.encoded_view.clone()
     }
 
-    /// Into a swapchain image: the bytes as they are at the same size, else scaled with linear filtering on the encoded
-    /// bytes (as a browser scales the page's canvas).
-    pub(crate) fn copy_to(&self, gpu: &Gpu, target: &wgpu::Texture) {
-        let mut encoder = gpu
-            .device
-            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                label: Some("scene -> swapchain"),
-            });
+    /// Encodes the scene into a swapchain image: the bytes as they are at the same size, else scaled with linear
+    /// filtering on the encoded bytes (as a browser scales the page's canvas).
+    pub(crate) fn encode_copy_to(
+        &self,
+        gpu: &Gpu,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::Texture,
+    ) {
         if self.width == target.width() && self.height == target.height() {
             let size = wgpu::Extent3d {
                 width: self.width,
@@ -70,31 +77,31 @@ impl Scene {
                 size,
             );
         } else {
-            self.scaled_copy(gpu, &mut encoder, target);
+            self.scaled_copy(gpu, encoder, target);
         }
-        gpu.queue.submit(Some(encoder.finish()));
     }
 
     fn scaled_copy(&self, gpu: &Gpu, encoder: &mut wgpu::CommandEncoder, target: &wgpu::Texture) {
         let blit = BLIT.get_or_init(|| Blit::new(&gpu.device));
-        let source = self.encoded_view();
+        let group = self.blit_group.get_or_init(|| {
+            gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
+                label: Some("scene blit"),
+                layout: &blit.layout,
+                entries: &[
+                    wgpu::BindGroupEntry {
+                        binding: 0,
+                        resource: wgpu::BindingResource::TextureView(&self.encoded_view),
+                    },
+                    wgpu::BindGroupEntry {
+                        binding: 1,
+                        resource: wgpu::BindingResource::Sampler(&blit.sampler),
+                    },
+                ],
+            })
+        });
         let destination = target.create_view(&wgpu::TextureViewDescriptor {
             format: Some(SCENE_FORMAT),
             ..Default::default()
-        });
-        let group = gpu.device.create_bind_group(&wgpu::BindGroupDescriptor {
-            label: Some("scene blit"),
-            layout: &blit.layout,
-            entries: &[
-                wgpu::BindGroupEntry {
-                    binding: 0,
-                    resource: wgpu::BindingResource::TextureView(&source),
-                },
-                wgpu::BindGroupEntry {
-                    binding: 1,
-                    resource: wgpu::BindingResource::Sampler(&blit.sampler),
-                },
-            ],
         });
         let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
             label: Some("scene blit"),
@@ -110,7 +117,7 @@ impl Scene {
             ..Default::default()
         });
         pass.set_pipeline(&blit.pipeline);
-        pass.set_bind_group(0, &group, &[]);
+        pass.set_bind_group(0, group, &[]);
         pass.draw(0..3, 0..1);
     }
 

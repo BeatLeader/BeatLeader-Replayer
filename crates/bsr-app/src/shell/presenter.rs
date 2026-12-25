@@ -1,0 +1,278 @@
+use std::path::PathBuf;
+use std::sync::mpsc::{self, Receiver, Sender};
+use std::sync::Arc;
+use std::thread::JoinHandle;
+use std::time::Instant;
+
+use bsr_engine::gpu::Gpu;
+
+use super::frame::save_opaque;
+use crate::gpu::Scene;
+use crate::ui::{UiFrame, UiPainter};
+
+pub(super) struct PresentJob {
+    pub(super) scene: Arc<Scene>,
+    pub(super) ui: Option<UiFrame>,
+    pub(super) swap_shot: Option<PathBuf>,
+    pub(super) ui_shot: Option<PathBuf>,
+    pub(super) profiling: bool,
+}
+
+#[derive(Default)]
+pub(super) struct PresentOutcome {
+    pub(super) presented: bool,
+    pub(super) no_image: bool,
+    pub(super) acquire_ms: f64,
+    pub(super) encode_submit_ms: f64,
+    pub(super) present_ms: f64,
+}
+
+struct WorkerState {
+    gpu: Gpu,
+    surface: wgpu::Surface<'static>,
+    config: wgpu::SurfaceConfiguration,
+    painter: Option<UiPainter>,
+}
+
+impl WorkerState {
+    fn configure(&mut self, config: wgpu::SurfaceConfiguration) {
+        self.config = config;
+        self.surface.configure(&self.gpu.device, &self.config);
+    }
+
+    fn present(&mut self, job: PresentJob) -> PresentOutcome {
+        let mut out = PresentOutcome::default();
+        let t_acq = Instant::now();
+        let current = self.surface.get_current_texture();
+        if job.profiling {
+            out.acquire_ms = t_acq.elapsed().as_secs_f64() * 1000.0;
+        }
+        match current {
+            wgpu::CurrentSurfaceTexture::Success(frame)
+            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
+                out.presented = true;
+                let t_enc = Instant::now();
+                let mut encoder =
+                    self.gpu
+                        .device
+                        .create_command_encoder(&wgpu::CommandEncoderDescriptor {
+                            label: Some("present"),
+                        });
+                job.scene
+                    .encode_copy_to(&self.gpu, &mut encoder, &frame.texture);
+                if let (Some(painter), Some(ui_frame)) = (&mut self.painter, job.ui) {
+                    painter.paint(
+                        &self.gpu.device,
+                        &self.gpu.queue,
+                        &mut encoder,
+                        &frame.texture,
+                        [self.config.width, self.config.height],
+                        Some(&job.scene.encoded_view),
+                        ui_frame,
+                    );
+                }
+                self.gpu.queue.submit(Some(encoder.finish()));
+                if job.profiling {
+                    out.encode_submit_ms = t_enc.elapsed().as_secs_f64() * 1000.0;
+                }
+                let readable = self.config.usage.contains(wgpu::TextureUsages::COPY_SRC);
+                if let Some(path) = job.swap_shot {
+                    if readable {
+                        save_opaque(&self.gpu, &frame.texture, &path);
+                    }
+                }
+                if let Some(path) = job.ui_shot {
+                    if readable {
+                        save_opaque(&self.gpu, &frame.texture, &path);
+                        println!(
+                            "{}",
+                            serde_json::json!({"event": "uiShot", "path": path.display().to_string()})
+                        );
+                    } else {
+                        eprintln!("uishot: the swapchain takes no copies");
+                    }
+                }
+                let t_pres = Instant::now();
+                self.gpu.queue.present(frame);
+                if job.profiling {
+                    out.present_ms = t_pres.elapsed().as_secs_f64() * 1000.0;
+                }
+            }
+            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
+                self.surface.configure(&self.gpu.device, &self.config);
+            }
+            _ => {
+                out.no_image = true;
+            }
+        }
+        out
+    }
+}
+
+enum Cmd {
+    Present(PresentJob),
+    Configure(wgpu::SurfaceConfiguration, Sender<()>),
+    Quit,
+}
+
+enum Mode {
+    #[cfg(not(target_vendor = "apple"))]
+    Threaded {
+        tx: Sender<Cmd>,
+        done_rx: Receiver<PresentOutcome>,
+        in_flight: bool,
+        handle: Option<JoinHandle<()>>,
+    },
+    #[cfg(target_vendor = "apple")]
+    Inline(WorkerState),
+}
+
+/// Runs swapchain acquire, scene copy, egui paint, and present on a dedicated thread on desktop/Linux/Windows
+/// (1 frame in flight, double-buffered `Scene`), and inline on Apple where `CAMetalLayer` prefers the main thread.
+pub(super) struct Presenter {
+    mode: Mode,
+}
+
+impl Presenter {
+    pub(super) fn new(
+        gpu: Gpu,
+        surface: wgpu::Surface<'static>,
+        config: wgpu::SurfaceConfiguration,
+        painter: Option<UiPainter>,
+    ) -> Presenter {
+        let state = WorkerState {
+            gpu,
+            surface,
+            config,
+            painter,
+        };
+        #[cfg(not(target_vendor = "apple"))]
+        {
+            let (tx, rx) = mpsc::channel::<Cmd>();
+            let (done_tx, done_rx) = mpsc::channel::<PresentOutcome>();
+            let spawned = std::thread::Builder::new()
+                .name("present".into())
+                .spawn(move || {
+                    let mut state = state;
+                    while let Ok(cmd) = rx.recv() {
+                        match cmd {
+                            Cmd::Present(job) => {
+                                let out = state.present(job);
+                                if done_tx.send(out).is_err() {
+                                    break;
+                                }
+                            }
+                            Cmd::Configure(config, reply) => {
+                                state.configure(config);
+                                let _ = reply.send(());
+                            }
+                            Cmd::Quit => break,
+                        }
+                    }
+                });
+            if let Ok(handle) = spawned {
+                return Presenter {
+                    mode: Mode::Threaded {
+                        tx,
+                        done_rx,
+                        in_flight: false,
+                        handle: Some(handle),
+                    },
+                };
+            }
+            // Fallback shouldn't happen unless OS refuses threads; unreachable since `state` moved.
+            unreachable!("failed to spawn present thread")
+        }
+        #[cfg(target_vendor = "apple")]
+        {
+            Presenter {
+                mode: Mode::Inline(state),
+            }
+        }
+    }
+
+    /// Waits for any in-flight present to finish and returns its outcome (plus wait time in ms).
+    pub(super) fn wait(&mut self) -> (Option<PresentOutcome>, f64) {
+        match &mut self.mode {
+            #[cfg(not(target_vendor = "apple"))]
+            Mode::Threaded {
+                done_rx, in_flight, ..
+            } => {
+                if !*in_flight {
+                    return (None, 0.0);
+                }
+                let t = Instant::now();
+                let out = done_rx.recv().ok();
+                *in_flight = false;
+                (out, t.elapsed().as_secs_f64() * 1000.0)
+            }
+            #[cfg(target_vendor = "apple")]
+            Mode::Inline(_) => (None, 0.0),
+        }
+    }
+
+    /// Synchronously reconfigures the swapchain after draining any in-flight present.
+    pub(super) fn configure(&mut self, config: wgpu::SurfaceConfiguration) -> Option<PresentOutcome> {
+        let (prev, _) = self.wait();
+        match &mut self.mode {
+            #[cfg(not(target_vendor = "apple"))]
+            Mode::Threaded { tx, .. } => {
+                let (reply_tx, reply_rx) = mpsc::channel();
+                if tx.send(Cmd::Configure(config, reply_tx)).is_ok() {
+                    let _ = reply_rx.recv();
+                }
+            }
+            #[cfg(target_vendor = "apple")]
+            Mode::Inline(state) => state.configure(config),
+        }
+        prev
+    }
+
+    /// Submits `job` to the present thread (after waiting for the previous frame if still in flight).
+    /// When a screenshot is requested, waits synchronously so the file is written before returning.
+    pub(super) fn submit(&mut self, job: PresentJob) -> (Option<PresentOutcome>, f64) {
+        let sync_shot = job.swap_shot.is_some() || job.ui_shot.is_some();
+        match &mut self.mode {
+            #[cfg(not(target_vendor = "apple"))]
+            Mode::Threaded {
+                tx,
+                done_rx,
+                in_flight,
+                ..
+            } => {
+                let t = Instant::now();
+                let mut out = if *in_flight {
+                    *in_flight = false;
+                    done_rx.recv().ok()
+                } else {
+                    None
+                };
+                let wait_ms = t.elapsed().as_secs_f64() * 1000.0;
+                if tx.send(Cmd::Present(job)).is_ok() {
+                    *in_flight = true;
+                    if sync_shot {
+                        out = done_rx.recv().ok();
+                        *in_flight = false;
+                    }
+                }
+                (out, wait_ms)
+            }
+            #[cfg(target_vendor = "apple")]
+            Mode::Inline(state) => (Some(state.present(job)), 0.0),
+        }
+    }
+}
+
+impl Drop for Presenter {
+    fn drop(&mut self) {
+        let _ = self.wait();
+        #[cfg(not(target_vendor = "apple"))]
+        {
+            let Mode::Threaded { tx, handle, .. } = &mut self.mode;
+            let _ = tx.send(Cmd::Quit);
+            if let Some(handle) = handle.take() {
+                let _ = handle.join();
+            }
+        }
+    }
+}

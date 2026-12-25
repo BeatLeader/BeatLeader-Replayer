@@ -30,7 +30,8 @@ impl Shell {
         let Some(window) = self.window.clone() else {
             return;
         };
-        // A window takes one swapchain at a time.
+        // A window takes one swapchain at a time: join and drop the presenter before opening the replacement.
+        self.presenter = None;
         self.surface = None;
         let opened = gpu::open(
             Some(window.clone()),
@@ -150,7 +151,7 @@ impl Shell {
                 &gpu.device,
                 &gpu.queue,
                 &mut encoder,
-                &view,
+                &frame.texture,
                 [config.width, config.height],
                 None,
             );

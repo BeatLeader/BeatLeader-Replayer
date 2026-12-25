@@ -12,7 +12,171 @@ const ACTIVITY_SECONDS: f32 = 3.0;
 const REDUCED_MOTION_RECHECK_SECONDS: f32 = 2.0;
 const CONTROLS_FADE_SECONDS: f32 = 0.32;
 
+/// One frame of tessellated egui output handed from `Ui::run` to `UiPainter::paint`.
+pub struct UiFrame {
+    pub primitives: Vec<egui::ClippedPrimitive>,
+    pub textures_delta: egui::TexturesDelta,
+    pub pixels_per_point: f32,
+}
+
+/// GPU-side egui + glass renderer, owned by the Present thread (or inline on Apple / device-lost).
+pub struct UiPainter {
+    renderer: egui_wgpu::Renderer,
+    glass_format: wgpu::TextureFormat,
+}
+
+impl UiPainter {
+    pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> UiPainter {
+        // The page composites its DOM without dithering.
+        let options = egui_wgpu::RendererOptions {
+            dithering: false,
+            ..Default::default()
+        };
+        UiPainter {
+            renderer: egui_wgpu::Renderer::new(device, format, options),
+            glass_format: format,
+        }
+    }
+
+    /// The UI over `target`, the swapchain's Bgra8Unorm texture: egui's gamma-space colours blend on the encoded bytes,
+    /// as a browser composites the DOM over its canvas. `scene`: the engine's frame (non-sRGB view), the glass's backdrop.
+    pub fn paint(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::Texture,
+        size: [u32; 2],
+        scene: Option<&wgpu::TextureView>,
+        frame: UiFrame,
+    ) {
+        let UiFrame {
+            primitives,
+            textures_delta: mut delta,
+            pixels_per_point: ppp,
+        } = frame;
+        for (id, deltas) in &delta.set {
+            for d in deltas {
+                self.renderer.update_texture(device, queue, *id, d);
+            }
+        }
+        if primitives.is_empty() {
+            self.prepare_glass(device, false, None, size, ppp);
+            for id in &delta.free {
+                self.renderer.free_texture(id);
+            }
+            delta.clear();
+            return;
+        }
+        let glassy = primitives
+            .iter()
+            .any(|p| matches!(p.primitive, egui::epaint::Primitive::Callback(_)));
+        self.prepare_glass(device, glassy, scene, size, ppp);
+        let screen = egui_wgpu::ScreenDescriptor {
+            size_in_pixels: size,
+            pixels_per_point: ppp,
+        };
+        let extra = self
+            .renderer
+            .update_buffers(device, queue, encoder, &primitives, &screen);
+        if glassy && glass::BENCH.swap(false, Relaxed) {
+            self.glass_bench(device, queue, size, ppp);
+        }
+        debug_assert!(extra.is_empty());
+        {
+            let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+            let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("egui"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: &view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load: wgpu::LoadOp::Load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            let mut pass = pass.forget_lifetime();
+            self.renderer.render(&mut pass, &primitives, &screen);
+        }
+        for id in &delta.free {
+            self.renderer.free_texture(id);
+        }
+        // epaint's drop check asserts an empty delta in debug builds.
+        delta.clear();
+    }
+
+    fn prepare_glass(
+        &mut self,
+        device: &wgpu::Device,
+        glassy: bool,
+        scene: Option<&wgpu::TextureView>,
+        size: [u32; 2],
+        ppp: f32,
+    ) {
+        match (glassy, scene) {
+            (true, Some(scene)) => {
+                if self
+                    .renderer
+                    .callback_resources
+                    .get::<glass::GlassRes>()
+                    .is_none()
+                {
+                    self.renderer
+                        .callback_resources
+                        .insert(glass::GlassRes::new(device, self.glass_format));
+                }
+                if let Some(g) = self
+                    .renderer
+                    .callback_resources
+                    .get_mut::<glass::GlassRes>()
+                {
+                    g.begin(scene.clone(), size, ppp);
+                }
+            }
+            _ => {
+                if let Some(g) = self
+                    .renderer
+                    .callback_resources
+                    .get_mut::<glass::GlassRes>()
+                {
+                    g.idle();
+                }
+            }
+        }
+    }
+
+    fn glass_bench(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        size: [u32; 2],
+        ppp: f32,
+    ) {
+        if let Some(g) = self
+            .renderer
+            .callback_resources
+            .get_mut::<glass::GlassRes>()
+        {
+            let (cpu, gpu, regions) = g.bench(device, queue, 15);
+            println!(
+                "{}",
+                serde_json::json!({"event": "glassBench", "cpuMs": cpu, "gpuMs": gpu, "regions": regions, "passes": g.passes, "size": size, "ppp": ppp})
+            );
+        }
+    }
+}
+
 impl Ui {
+    pub fn take_painter(&mut self) -> Option<UiPainter> {
+        self.painter.take()
+    }
+
+    pub fn take_output(&mut self) -> Option<UiFrame> {
+        self.output.take()
+    }
     pub fn run(
         &mut self,
         window: &winit::window::Window,
@@ -62,11 +226,16 @@ impl Ui {
         // A skipped paint hands its texture updates on: egui uploads the font atlas whole only once, and egui-wgpu
         // panics on a partial update of a texture never set.
         let mut delta = out.textures_delta;
-        if let Some((_, mut pending, _)) = self.output.take() {
-            pending.append(delta);
-            delta = pending;
+        if let Some(pending) = self.output.take() {
+            let mut merged = pending.textures_delta;
+            merged.append(delta);
+            delta = merged;
         }
-        self.output = Some((primitives, delta, out.pixels_per_point));
+        self.output = Some(UiFrame {
+            primitives,
+            textures_delta: delta,
+            pixels_per_point: out.pixels_per_point,
+        });
         actions
     }
 
@@ -125,126 +294,20 @@ impl Ui {
         }
     }
 
-    /// The UI over `target`, the swapchain's Bgra8Unorm view: egui's gamma-space colours blend on the encoded bytes, as a
-    /// browser composites the DOM over its canvas. `scene`: the engine's frame, the glass's backdrop.
+    /// Inline paint (used by the device-lost crash box).
     pub fn paint(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
-        target: &wgpu::TextureView,
+        target: &wgpu::Texture,
         size: [u32; 2],
-        scene: Option<&wgpu::Texture>,
+        scene: Option<&wgpu::TextureView>,
     ) {
-        let Some((primitives, mut delta, ppp)) = self.output.take() else {
+        let (Some(painter), Some(frame)) = (&mut self.painter, self.output.take()) else {
             return;
         };
-        for (id, deltas) in &delta.set {
-            for d in deltas {
-                self.renderer.update_texture(device, queue, *id, d);
-            }
-        }
-        let glassy = primitives
-            .iter()
-            .any(|p| matches!(p.primitive, egui::epaint::Primitive::Callback(_)));
-        self.prepare_glass(device, glassy, scene, size, ppp);
-        let screen = egui_wgpu::ScreenDescriptor {
-            size_in_pixels: size,
-            pixels_per_point: ppp,
-        };
-        let extra = self
-            .renderer
-            .update_buffers(device, queue, encoder, &primitives, &screen);
-        if glassy && glass::BENCH.swap(false, Relaxed) {
-            self.glass_bench(device, queue, size, ppp);
-        }
-        debug_assert!(extra.is_empty());
-        {
-            let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("egui"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: target,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
-            });
-            let mut pass = pass.forget_lifetime();
-            self.renderer.render(&mut pass, &primitives, &screen);
-        }
-        for id in &delta.free {
-            self.renderer.free_texture(id);
-        }
-        // epaint's drop check asserts an empty delta in debug builds.
-        delta.clear();
-    }
-
-    fn prepare_glass(
-        &mut self,
-        device: &wgpu::Device,
-        glassy: bool,
-        scene: Option<&wgpu::Texture>,
-        size: [u32; 2],
-        ppp: f32,
-    ) {
-        match (glassy, scene) {
-            (true, Some(scene)) => {
-                if self
-                    .renderer
-                    .callback_resources
-                    .get::<glass::GlassRes>()
-                    .is_none()
-                {
-                    self.renderer
-                        .callback_resources
-                        .insert(glass::GlassRes::new(device, self.glass_format));
-                }
-                let raw = scene.create_view(&wgpu::TextureViewDescriptor {
-                    format: Some(crate::gpu::SCENE_FORMAT),
-                    ..Default::default()
-                });
-                if let Some(g) = self
-                    .renderer
-                    .callback_resources
-                    .get_mut::<glass::GlassRes>()
-                {
-                    g.begin(raw, size, ppp);
-                }
-            }
-            _ => {
-                if let Some(g) = self
-                    .renderer
-                    .callback_resources
-                    .get_mut::<glass::GlassRes>()
-                {
-                    g.idle();
-                }
-            }
-        }
-    }
-
-    fn glass_bench(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        size: [u32; 2],
-        ppp: f32,
-    ) {
-        if let Some(g) = self
-            .renderer
-            .callback_resources
-            .get_mut::<glass::GlassRes>()
-        {
-            let (cpu, gpu, regions) = g.bench(device, queue, 15);
-            println!(
-                "{}",
-                serde_json::json!({"event": "glassBench", "cpuMs": cpu, "gpuMs": gpu, "regions": regions, "passes": g.passes, "size": size, "ppp": ppp})
-            );
-        }
+        painter.paint(device, queue, encoder, target, size, scene, frame);
     }
 
     pub(super) fn any_panel(&self) -> bool {

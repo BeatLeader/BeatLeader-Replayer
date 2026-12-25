@@ -27,6 +27,9 @@ impl ApplicationHandler for Shell {
     }
 
     fn window_event(&mut self, el: &ActiveEventLoop, _id: WindowId, event: WindowEvent) {
+        if !matches!(event, WindowEvent::RedrawRequested) {
+            self.view_dirty = true;
+        }
         if self.crash_box_gpu.is_some() && self.launch.ui_rects.is_some() {
             if let WindowEvent::MouseInput { state, button, .. } = &event {
                 println!(
@@ -44,12 +47,14 @@ impl ApplicationHandler for Shell {
         match event {
             WindowEvent::CloseRequested => quit!(self, el),
             WindowEvent::Resized(size) => {
-                if let (Some(app), Some(surface), Some(config)) =
-                    (&self.app, &self.surface, &mut self.config)
-                {
+                if let Some(config) = &mut self.config {
                     config.width = size.width.max(1);
                     config.height = size.height.max(1);
-                    surface.configure(&app.player.gpu().device, config);
+                    if let Some(presenter) = &mut self.presenter {
+                        presenter.configure(config.clone());
+                    } else if let (Some(app), Some(surface)) = (&self.app, &self.surface) {
+                        surface.configure(&app.player.gpu().device, config);
+                    }
                 }
             }
             WindowEvent::ScaleFactorChanged { scale_factor, .. } => self.scale = scale_factor,
@@ -142,7 +147,7 @@ impl ApplicationHandler for Shell {
     fn about_to_wait(&mut self, el: &ActiveEventLoop) {
         if TRAITS.event_loop_never_returns && self.quit {
             if let Some(app) = &mut self.app {
-                report::finish(app, &self.launch);
+                report::finish(app, &self.launch, Some(&self.shell_profile));
             }
             if let Some(e) = &self.error {
                 eprintln!("bsr-app: {e}");

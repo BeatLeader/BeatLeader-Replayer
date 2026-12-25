@@ -55,6 +55,15 @@ pub(crate) fn present_mode(offered: &[wgpu::PresentMode], vsync: bool) -> wgpu::
         .unwrap_or(P::Fifo)
 }
 
+/// Swapchain frames in flight: 2 with VSync (low latency), 4 without so a fast GPU isn't starved by the swapchain's
+/// waitable object on D3D12.
+pub(crate) fn frame_latency(mode: wgpu::PresentMode) -> u32 {
+    match mode {
+        wgpu::PresentMode::Immediate | wgpu::PresentMode::Mailbox => 4,
+        _ => 2,
+    }
+}
+
 /// The Graphics tab's line under VSync: what Off gives on this surface.
 pub(crate) fn present_text(offered: &[wgpu::PresentMode]) -> String {
     match present_mode(offered, false) {
@@ -69,7 +78,7 @@ pub(crate) fn present_text(offered: &[wgpu::PresentMode]) -> String {
 mod tests {
     use wgpu::PresentMode as P;
 
-    use super::{present_mode, present_text};
+    use super::{frame_latency, present_mode, present_text};
 
     /// The offers as DX12, NVIDIA's X11 driver and Metal report them.
     #[test]
@@ -86,5 +95,8 @@ mod tests {
         assert_eq!(present_mode(&metal, false), P::Immediate);
         assert_eq!(present_mode(&[P::Fifo], false), P::Fifo);
         assert!(present_text(&metal).contains("may tear"));
+        assert_eq!(frame_latency(P::Fifo), 2);
+        assert_eq!(frame_latency(P::Immediate), 4);
+        assert_eq!(frame_latency(P::Mailbox), 4);
     }
 }

@@ -1,7 +1,7 @@
-//! The device, the window's surface and the app's scene texture. D3D12 first (as Chrome's WebGPU on Windows), Vulkan
-//! when no D3D12 adapter takes the surface, Metal on Apple. The engine renders into the scene texture (Bgra8Unorm drawn
-//! through a Bgra8UnormSrgb view: what Chrome gives the page on Windows), copied byte for byte into the swapchain; it
-//! keeps the last frame while the engine holds, as the page's canvas does.
+//! The device, the window's surface and the app's scene texture. Vulkan first on Windows (falling back to D3D12 when
+//! no Vulkan adapter takes the surface), Vulkan on Linux, Metal on Apple. The engine renders into the scene texture
+//! (Bgra8Unorm drawn through a Bgra8UnormSrgb view: what Chrome gives the page on Windows), copied byte for byte into
+//! the swapchain; it keeps the last frame while the engine holds, as the page's canvas does.
 
 mod blit;
 mod readback;
@@ -14,7 +14,7 @@ use bsr_engine::gpu::{Gpu, LimitsChoice};
 
 pub(crate) use self::readback::read_bgra_texture;
 pub(crate) use self::scene::Scene;
-pub(crate) use self::surface::{present_mode, present_text, surface_config};
+pub(crate) use self::surface::{frame_latency, present_mode, present_text, surface_config};
 
 /// The engine's frame format (the view it renders through).
 pub(crate) const SCENE_VIEW: wgpu::TextureFormat = wgpu::TextureFormat::Bgra8UnormSrgb;
