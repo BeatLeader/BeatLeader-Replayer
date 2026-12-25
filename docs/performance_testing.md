@@ -110,6 +110,63 @@ Compare runs only when `canvas` is the same: a lowered canvas makes everything f
 ```
 5080, chrome with default vsync and fps limiting just holds 240fps, now sometimes dipping when a lot of ui stuff is happening, probably because browser being busy with Svelte is now actually reflected.
 
+new runs after changes:
+5080, chrome with no vsync or fps limit
+```
+{
+ "page": "?scoreId=36198558",
+ "gpu": "nvidia blackwell ",
+ "canvas": "1798x1305",
+ "canvasLowered": 0,
+ "fps": 634,
+ "low1": 56,
+ "longestMs": 53,
+ "queueMs": {
+  "median": 5.7,
+  "p99": 14.2,
+  "max": 42.2
+ },
+ "held": 496,
+ "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+}
+```
+5080, chrome with vsync and fps limit
+```
+{
+ "page": "?scoreId=36198558",
+ "gpu": "nvidia blackwell ",
+ "canvas": "1798x1305",
+ "canvasLowered": 0,
+ "fps": 239,
+ "low1": 147,
+ "longestMs": 46,
+ "queueMs": {
+  "median": 2.5,
+  "p99": 8.2,
+  "max": 39.8
+ },
+ "held": 3,
+ "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+}
+including moving over the timeline, which used to cause no noticeable fps drop:
+{
+ "page": "?scoreId=36198558",
+ "gpu": "nvidia blackwell ",
+ "canvas": "1798x1305",
+ "canvasLowered": 0,
+ "fps": 111,
+ "low1": 38,
+ "longestMs": 33,
+ "queueMs": {
+  "median": 15.9,
+  "p99": 41.3,
+  "max": 54.7
+ },
+ "held": 0,
+ "browser": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/159.0.0.0 Safari/537.36"
+}
+```
+
 
 ### Frames actually shown
 
