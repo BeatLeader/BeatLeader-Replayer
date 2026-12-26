@@ -153,19 +153,19 @@ enum Cmd {
 }
 
 enum Mode {
-    #[cfg(not(target_vendor = "apple"))]
+    #[cfg(not(target_os = "ios"))]
     Threaded {
         tx: Sender<Cmd>,
         done_rx: Receiver<PresentOutcome>,
         in_flight: bool,
         handle: Option<JoinHandle<()>>,
     },
-    #[cfg(target_vendor = "apple")]
+    #[cfg(target_os = "ios")]
     Inline(WorkerState),
 }
 
-/// Runs swapchain acquire, scene copy, egui paint, and present on a dedicated thread on desktop/Linux/Windows
-/// (1 frame in flight, double-buffered `Scene`), and inline on Apple where `CAMetalLayer` prefers the main thread.
+/// Runs swapchain acquire, scene copy, egui paint, and present on a dedicated thread on desktop
+/// (Windows, Linux, macOS; 1 frame in flight, double-buffered `Scene`), and inline on iOS.
 pub(super) struct Presenter {
     mode: Mode,
 }
@@ -183,7 +183,7 @@ impl Presenter {
             config,
             painter,
         };
-        #[cfg(not(target_vendor = "apple"))]
+        #[cfg(not(target_os = "ios"))]
         {
             let (tx, rx) = mpsc::channel::<Cmd>();
             let (done_tx, done_rx) = mpsc::channel::<PresentOutcome>();
@@ -220,7 +220,7 @@ impl Presenter {
             // Fallback shouldn't happen unless OS refuses threads; unreachable since `state` moved.
             unreachable!("failed to spawn present thread")
         }
-        #[cfg(target_vendor = "apple")]
+        #[cfg(target_os = "ios")]
         {
             Presenter {
                 mode: Mode::Inline(state),
@@ -231,7 +231,7 @@ impl Presenter {
     /// Waits for any in-flight present to finish and returns its outcome (plus wait time in ms).
     pub(super) fn wait(&mut self) -> (Option<PresentOutcome>, f64) {
         match &mut self.mode {
-            #[cfg(not(target_vendor = "apple"))]
+            #[cfg(not(target_os = "ios"))]
             Mode::Threaded {
                 done_rx, in_flight, ..
             } => {
@@ -243,7 +243,7 @@ impl Presenter {
                 *in_flight = false;
                 (out, t.elapsed().as_secs_f64() * 1000.0)
             }
-            #[cfg(target_vendor = "apple")]
+            #[cfg(target_os = "ios")]
             Mode::Inline(_) => (None, 0.0),
         }
     }
@@ -252,14 +252,14 @@ impl Presenter {
     pub(super) fn configure(&mut self, config: wgpu::SurfaceConfiguration) -> Option<PresentOutcome> {
         let (prev, _) = self.wait();
         match &mut self.mode {
-            #[cfg(not(target_vendor = "apple"))]
+            #[cfg(not(target_os = "ios"))]
             Mode::Threaded { tx, .. } => {
                 let (reply_tx, reply_rx) = mpsc::channel();
                 if tx.send(Cmd::Configure(config, reply_tx)).is_ok() {
                     let _ = reply_rx.recv();
                 }
             }
-            #[cfg(target_vendor = "apple")]
+            #[cfg(target_os = "ios")]
             Mode::Inline(state) => state.configure(config),
         }
         prev
@@ -270,7 +270,7 @@ impl Presenter {
     pub(super) fn submit(&mut self, job: PresentJob) -> (Option<PresentOutcome>, f64) {
         let sync_shot = job.swap_shot.is_some() || job.ui_shot.is_some();
         match &mut self.mode {
-            #[cfg(not(target_vendor = "apple"))]
+            #[cfg(not(target_os = "ios"))]
             Mode::Threaded {
                 tx,
                 done_rx,
@@ -294,7 +294,7 @@ impl Presenter {
                 }
                 (out, wait_ms)
             }
-            #[cfg(target_vendor = "apple")]
+            #[cfg(target_os = "ios")]
             Mode::Inline(state) => (Some(state.present(job)), 0.0),
         }
     }
@@ -303,7 +303,7 @@ impl Presenter {
 impl Drop for Presenter {
     fn drop(&mut self) {
         let _ = self.wait();
-        #[cfg(not(target_vendor = "apple"))]
+        #[cfg(not(target_os = "ios"))]
         {
             let Mode::Threaded { tx, handle, .. } = &mut self.mode;
             let _ = tx.send(Cmd::Quit);
