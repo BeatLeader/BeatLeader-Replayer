@@ -65,7 +65,10 @@ impl Scene {
         encoder: &mut wgpu::CommandEncoder,
         target: &wgpu::Texture,
     ) {
-        if self.width == target.width() && self.height == target.height() {
+        if self.width == target.width()
+            && self.height == target.height()
+            && target.usage().contains(wgpu::TextureUsages::COPY_DST)
+        {
             let size = wgpu::Extent3d {
                 width: self.width,
                 height: self.height,

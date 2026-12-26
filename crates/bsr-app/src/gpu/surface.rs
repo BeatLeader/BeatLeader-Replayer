@@ -16,14 +16,17 @@ pub(crate) fn surface_config(
             capabilities.formats
         ));
     }
-    if !capabilities.usages.contains(wgpu::TextureUsages::COPY_DST) {
-        return Err(format!(
-            "the surface's images take no copies ({:?})",
-            capabilities.usages
-        ));
-    }
+    // On Metal, omitting COPY_DST lets wgpu set CAMetalLayer.framebufferOnly = true
+    // (enabling Apple Silicon's lossless framebuffer compression; Scene::encode_copy_to uses its blit pass).
+    let use_copy_dst = gpu.adapter.get_info().backend != wgpu::Backend::Metal
+        && capabilities.usages.contains(wgpu::TextureUsages::COPY_DST);
+    let usage = if use_copy_dst {
+        wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_DST
+    } else {
+        wgpu::TextureUsages::RENDER_ATTACHMENT
+    };
     Ok(wgpu::SurfaceConfiguration {
-        usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::COPY_DST,
+        usage,
         format: SCENE_FORMAT,
         width: width.max(1),
         height: height.max(1),
