@@ -78,13 +78,13 @@ fn editor_ghost_notes_stand_apart_from_the_level() {
         color: bsr_format::beatmap::ColorType::B,
         dot: true,
     };
-    let (gameplay, group, inst) = ghost_note(note, &colors, [0.1; 3], Some(scale)).unwrap();
+    let (gameplay, group, inst) = ghost_note(&note, &colors, [0.1; 3], Some(scale)).unwrap();
     assert_eq!((gameplay, group), (GameplayType::Normal, 1));
     assert_eq!(inst.model, (world * scale).to_cols_array_2d());
     let flags = (FLAG_CUBE | FLAG_DECALS) as f32;
     assert_eq!(inst.p[3], [0.55, flags, 0.55, 0.65]);
     let bomb = EditorGhost::Bomb { world };
-    let (gameplay, group, inst) = ghost_note(bomb, &colors, [0.1, 0.2, 0.3], None).unwrap();
+    let (gameplay, group, inst) = ghost_note(&bomb, &colors, [0.1, 0.2, 0.3], None).unwrap();
     assert_eq!((gameplay, group), (GameplayType::Bomb, 5));
     assert_eq!(inst.p[0], linear([0.1, 0.2, 0.3, 1.0]));
     assert_eq!(inst.model, world.to_cols_array_2d());
@@ -94,7 +94,7 @@ fn editor_ghost_notes_stand_apart_from_the_level() {
         height: 1.0,
         length: 2.0,
     };
-    assert!(ghost_note(wall, &colors, [0.1; 3], None).is_none());
+    assert!(ghost_note(&wall, &colors, [0.1; 3], None).is_none());
     let mut editor = EditorObjects::default();
     assert_eq!(editor.passed_before(3.0), None);
     editor.transparent_passed_notes = true;
