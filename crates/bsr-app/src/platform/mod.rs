@@ -50,13 +50,13 @@ pub(crate) use backend::{
     event_loop, event_loop_ended, fallback_fonts, file_dialog, file_types, find_game_install,
     inject_x11_keys, install_launch_handlers, is_reparse_point, keyboard_height,
     link_after_url_switch, load_login_secret, memory_footprint_mb, open_own_link, open_path,
-    open_url, pick_folder, post_memory_warning, prepare_audio_output, probe_video_codecs,
-    process_cpu_seconds, reduced_motion, relaunch, request_orientation, save_login_secret,
-    set_clipboard_text, surface_size, system_fonts, take_audio_pause_request, take_opened_files,
-    take_opened_urls, thread_cpu, tls_config, tls_stream, type_text, user_dirs, window_attributes,
-    window_created, MediaControls, SystemGpu, VideoDecoder, VideoEncoder, GPU_BACKENDS,
-    NO_VIDEO_DECODER, NO_VIDEO_ENCODER, OPENED_LINKS_VIA, REESABERS_MODULE_FILE, TRAITS,
-    USER_AGENT_OS,
+    open_url, panel_scale, pick_folder, post_memory_warning, prepare_audio_output,
+    probe_video_codecs, process_cpu_seconds, reduced_motion, relaunch, request_orientation,
+    save_login_secret, set_clipboard_text, surface_size, system_fonts, take_audio_pause_request,
+    take_opened_files, take_opened_urls, thread_cpu, tls_config, tls_stream, type_text, user_dirs,
+    window_attributes, window_created, MediaControls, SystemGpu, VideoDecoder, VideoEncoder,
+    GPU_BACKENDS, NO_VIDEO_DECODER, NO_VIDEO_ENCODER, OPENED_LINKS_VIA, REESABERS_MODULE_FILE,
+    TRAITS, USER_AGENT_OS,
 };
 pub(crate) use dialogs::{FileDialog, FolderPick, DIALOG_PROOF};
 pub(crate) use threads::ThreadGroup;
@@ -111,6 +111,9 @@ pub(crate) struct Traits {
     pub(crate) event_loop_never_returns: bool,
     /// A redraw request made while a frame is drawn is dropped: the loop draws each pass itself.
     pub(crate) draws_from_about_to_wait: bool,
+    /// Without VSync the system hands out few swapchain images per refresh (macOS: about two): the loop draws on
+    /// meanwhile, and each image gets the newest frame.
+    pub(crate) presents_newest_frame: bool,
     /// The system sends no Occluded for an unmapped window.
     pub(crate) unmapped_window_is_minimized: bool,
     pub(crate) system_keeps_one_instance: bool,
@@ -142,6 +145,7 @@ impl Traits {
         x11_key_injection: false,
         event_loop_never_returns: false,
         draws_from_about_to_wait: false,
+        presents_newest_frame: false,
         unmapped_window_is_minimized: false,
         system_keeps_one_instance: false,
         media_controls_take_media_keys: false,

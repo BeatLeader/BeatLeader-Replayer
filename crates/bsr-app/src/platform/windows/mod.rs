@@ -40,8 +40,8 @@ pub(crate) use self::video::{
 pub(crate) use super::fallbacks::{
     add_loop_event_fields, available_memory_mb, bring_to_front, corner_safe_insets, dismiss_picker,
     event_loop, event_loop_ended, inject_x11_keys, install_launch_handlers, keyboard_height,
-    memory_footprint_mb, open_own_link, post_memory_warning, prepare_audio_output, relaunch,
-    request_orientation, surface_size, take_audio_pause_request, take_opened_files,
+    memory_footprint_mb, open_own_link, panel_scale, post_memory_warning, prepare_audio_output,
+    relaunch, request_orientation, surface_size, take_audio_pause_request, take_opened_files,
     take_opened_urls, type_text, window_created, SystemGpu, OPENED_LINKS_VIA,
 };
 pub(crate) use super::native_tls::{tls_config, tls_stream};

@@ -2,7 +2,7 @@ use std::path::PathBuf;
 use std::sync::mpsc::{self, Receiver, Sender};
 use std::sync::Arc;
 use std::thread::JoinHandle;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use bsr_engine::gpu::Gpu;
 
@@ -30,6 +30,8 @@ pub(super) struct PresentJob {
     pub(super) ui: PresentUi,
     pub(super) swap_shot: Option<PathBuf>,
     pub(super) ui_shot: Option<PathBuf>,
+    /// Take the next frame's swapchain image once this one is presented, so the wait for it isn't the main thread's.
+    pub(super) acquire_next: bool,
     pub(super) profiling: bool,
 }
 
@@ -43,6 +45,8 @@ pub(super) struct PresentOutcome {
 }
 
 struct WorkerState {
+    /// The image taken ahead for the next job; goes back before the surface is configured or dropped.
+    next: Option<wgpu::SurfaceTexture>,
     gpu: Gpu,
     surface: wgpu::Surface<'static>,
     config: wgpu::SurfaceConfiguration,
@@ -51,6 +55,7 @@ struct WorkerState {
 
 impl WorkerState {
     fn configure(&mut self, config: wgpu::SurfaceConfiguration) {
+        self.next = None;
         self.config = config;
         self.surface.configure(&self.gpu.device, &self.config);
     }
@@ -58,7 +63,10 @@ impl WorkerState {
     fn present(&mut self, job: PresentJob) -> PresentOutcome {
         let mut out = PresentOutcome::default();
         let t_acq = Instant::now();
-        let current = self.surface.get_current_texture();
+        let current = match self.next.take() {
+            Some(frame) => wgpu::CurrentSurfaceTexture::Success(frame),
+            None => self.surface.get_current_texture(),
+        };
         if job.profiling {
             out.acquire_ms = t_acq.elapsed().as_secs_f64() * 1000.0;
         }
@@ -128,6 +136,19 @@ impl WorkerState {
                 if job.profiling {
                     out.present_ms = t_pres.elapsed().as_secs_f64() * 1000.0;
                 }
+                if job.acquire_next {
+                    let t_next = Instant::now();
+                    // Without an image the next job asks again and handles the answer.
+                    if let wgpu::CurrentSurfaceTexture::Success(frame)
+                    | wgpu::CurrentSurfaceTexture::Suboptimal(frame) =
+                        self.surface.get_current_texture()
+                    {
+                        self.next = Some(frame);
+                    }
+                    if job.profiling {
+                        out.acquire_ms += t_next.elapsed().as_secs_f64() * 1000.0;
+                    }
+                }
             }
             wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
                 if let (Some(painter), Some(ui_frame)) = (&mut self.painter, job.ui.into_frame()) {
@@ -158,6 +179,8 @@ enum Mode {
         tx: Sender<Cmd>,
         done_rx: Receiver<PresentOutcome>,
         in_flight: bool,
+        /// The last job's outcome, seen by `busy_after` before a `wait` took it.
+        finished: Option<PresentOutcome>,
         handle: Option<JoinHandle<()>>,
     },
     #[cfg(target_os = "ios")]
@@ -178,6 +201,7 @@ impl Presenter {
         painter: Option<UiPainter>,
     ) -> Presenter {
         let state = WorkerState {
+            next: None,
             gpu,
             surface,
             config,
@@ -213,6 +237,7 @@ impl Presenter {
                         tx,
                         done_rx,
                         in_flight: false,
+                        finished: None,
                         handle: Some(handle),
                     },
                 };
@@ -228,15 +253,46 @@ impl Presenter {
         }
     }
 
+    /// The present thread is still on its last job (or on the image for the next one) after `grace`.
+    pub(super) fn busy_after(&mut self, grace: Duration) -> bool {
+        match &mut self.mode {
+            #[cfg(not(target_os = "ios"))]
+            Mode::Threaded {
+                done_rx,
+                in_flight,
+                finished,
+                ..
+            } => {
+                if *in_flight {
+                    match done_rx.recv_timeout(grace) {
+                        Ok(out) => *finished = Some(out),
+                        Err(mpsc::RecvTimeoutError::Timeout) => return true,
+                        Err(mpsc::RecvTimeoutError::Disconnected) => {}
+                    }
+                    *in_flight = false;
+                }
+                false
+            }
+            #[cfg(target_os = "ios")]
+            Mode::Inline(_) => {
+                let _ = grace;
+                false
+            }
+        }
+    }
+
     /// Waits for any in-flight present to finish and returns its outcome (plus wait time in ms).
     pub(super) fn wait(&mut self) -> (Option<PresentOutcome>, f64) {
         match &mut self.mode {
             #[cfg(not(target_os = "ios"))]
             Mode::Threaded {
-                done_rx, in_flight, ..
+                done_rx,
+                in_flight,
+                finished,
+                ..
             } => {
                 if !*in_flight {
-                    return (None, 0.0);
+                    return (finished.take(), 0.0);
                 }
                 let t = Instant::now();
                 let out = done_rx.recv().ok();

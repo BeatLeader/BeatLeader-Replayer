@@ -118,6 +118,13 @@ impl App {
         current
     }
 
+    /// A replay or a map is in (not the start screen, nor a load before its first frame).
+    pub fn has_session(&self) -> bool {
+        self.load
+            .as_ref()
+            .is_some_and(|l| l.loader.session.is_some())
+    }
+
     /// The last rendered scene (used when the engine held and did not draw this frame).
     pub fn last_drawn_scene(&self) -> Arc<Scene> {
         Arc::clone(self.back_scene.as_ref().unwrap_or(&self.scene))

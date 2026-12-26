@@ -39,6 +39,15 @@ impl ApplicationHandler for Shell {
                 );
             }
         }
+        if matches!(
+            event,
+            WindowEvent::Resized(_)
+                | WindowEvent::Moved(_)
+                | WindowEvent::ScaleFactorChanged { .. }
+                | WindowEvent::Focused(true)
+        ) {
+            self.panel_scale = None;
+        }
         let taken = match (&mut self.ui, &self.window) {
             (Some(ui), Some(window)) => ui.on_event(window, &event),
             _ => false,

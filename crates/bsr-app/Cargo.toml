@@ -135,6 +135,8 @@ libc = "0.2"
 # NSWorkspace + NSError: the default-app state and "Make default" (LaunchServices)
 objc2-foundation = { version = "0.3", default-features = false, features = ["std", "block2", "NSArray", "NSString", "NSURL", "NSData", "NSDictionary", "NSValue", "NSAppleEventDescriptor", "NSAppleEventManager", "NSNotification", "NSOperation", "NSError"] }
 objc2-app-kit = { version = "0.3", default-features = false, features = ["std", "block2", "NSApplication", "NSOpenPanel", "NSPanel", "NSPasteboard", "NSResponder", "NSSavePanel", "NSWindow", "NSImage", "NSWorkspace", "objc2-core-foundation", "objc2-uniform-type-identifiers"] }
+# the display's modes: a scaled display's panel resolution
+objc2-core-graphics = { version = "0.3", default-features = false, features = ["std", "CGDirectDisplay"] }
 objc2-media-player = { version = "0.3", default-features = false, features = ["std", "block2", "objc2-app-kit", "objc2-core-foundation", "MPMediaItem", "MPNowPlayingInfoCenter", "MPRemoteCommand", "MPRemoteCommandCenter", "MPRemoteCommandEvent"] }
 # holds the default Metal device (keeps dual-GPU MacBooks on the discrete GPU); device removal notifications
 objc2-metal = { version = "0.3", default-features = false, features = ["std", "block2", "MTLDevice"] }

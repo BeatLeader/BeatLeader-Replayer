@@ -1,4 +1,5 @@
 mod clipboard;
+mod display;
 pub(crate) mod file_types;
 mod fonts;
 mod gpu;
@@ -13,6 +14,7 @@ use winit::window::WindowAttributes;
 use super::{Traits, UserDirs};
 
 pub(crate) use self::clipboard::{clipboard_text, set_clipboard_text};
+pub(crate) use self::display::panel_scale;
 pub(crate) use self::fonts::{fallback_fonts, system_fonts};
 pub(crate) use self::gpu::SystemGpu;
 pub(crate) use self::panels::{file_dialog, pick_folder};
@@ -35,6 +37,7 @@ pub(crate) use super::native_tls::{tls_config, tls_stream};
 
 pub(crate) const TRAITS: Traits = Traits {
     command_key_is_super: true,
+    presents_newest_frame: true,
     system_keeps_one_instance: true,
     media_controls_take_media_keys: true,
     ..Traits::DESKTOP
