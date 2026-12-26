@@ -12,7 +12,425 @@ const ACTIVITY_SECONDS: f32 = 3.0;
 const REDUCED_MOTION_RECHECK_SECONDS: f32 = 2.0;
 const CONTROLS_FADE_SECONDS: f32 = 0.32;
 
+/// One frame of tessellated egui output handed from `Ui::run` to `UiPainter::paint`.
+pub struct UiFrame {
+    pub primitives: Vec<egui::ClippedPrimitive>,
+    pub textures_delta: egui::TexturesDelta,
+    pub pixels_per_point: f32,
+}
+
+const LAYER_SHADER: &str = r#"
+@vertex
+fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
+    let x = f32((i << 1u) & 2u) * 2.0 - 1.0;
+    let y = 1.0 - f32(i & 2u) * 2.0;
+    return vec4<f32>(x, y, 0.0, 1.0);
+}
+@group(0) @binding(0) var layer: texture_2d<f32>;
+@fragment
+fn fs(@builtin(position) pos: vec4<f32>) -> @location(0) vec4<f32> {
+    return textureLoad(layer, vec2<i32>(pos.xy), 0);
+}
+"#;
+
+struct UiLayerBlit {
+    pipeline: wgpu::RenderPipeline,
+    layout: wgpu::BindGroupLayout,
+}
+
+impl UiLayerBlit {
+    fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> UiLayerBlit {
+        let module = device.create_shader_module(wgpu::ShaderModuleDescriptor {
+            label: Some("ui layer composite"),
+            source: wgpu::ShaderSource::Wgsl(LAYER_SHADER.into()),
+        });
+        let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
+            label: Some("ui layer"),
+            entries: &[wgpu::BindGroupLayoutEntry {
+                binding: 0,
+                visibility: wgpu::ShaderStages::FRAGMENT,
+                ty: wgpu::BindingType::Texture {
+                    sample_type: wgpu::TextureSampleType::Float { filterable: false },
+                    view_dimension: wgpu::TextureViewDimension::D2,
+                    multisampled: false,
+                },
+                count: None,
+            }],
+        });
+        let pl = device.create_pipeline_layout(&wgpu::PipelineLayoutDescriptor {
+            label: Some("ui layer"),
+            bind_group_layouts: &[Some(&layout)],
+            immediate_size: 0,
+        });
+        let blend = wgpu::BlendState {
+            color: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                operation: wgpu::BlendOperation::Add,
+            },
+            alpha: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::Zero,
+                dst_factor: wgpu::BlendFactor::One,
+                operation: wgpu::BlendOperation::Add,
+            },
+        };
+        let pipeline = device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
+            label: Some("ui layer composite"),
+            layout: Some(&pl),
+            vertex: wgpu::VertexState {
+                module: &module,
+                entry_point: Some("vs"),
+                compilation_options: Default::default(),
+                buffers: &[],
+            },
+            fragment: Some(wgpu::FragmentState {
+                module: &module,
+                entry_point: Some("fs"),
+                compilation_options: Default::default(),
+                targets: &[Some(wgpu::ColorTargetState {
+                    format,
+                    blend: Some(blend),
+                    write_mask: wgpu::ColorWrites::ALL,
+                })],
+            }),
+            primitive: wgpu::PrimitiveState::default(),
+            depth_stencil: None,
+            multisample: wgpu::MultisampleState::default(),
+            multiview_mask: None,
+            cache: None,
+        });
+        UiLayerBlit { pipeline, layout }
+    }
+}
+
+struct UiLayer {
+    view: wgpu::TextureView,
+    group: wgpu::BindGroup,
+    size: [u32; 2],
+    empty: bool,
+}
+
+impl UiLayer {
+    fn new(
+        device: &wgpu::Device,
+        blit: &UiLayerBlit,
+        format: wgpu::TextureFormat,
+        size: [u32; 2],
+    ) -> UiLayer {
+        let texture = device.create_texture(&wgpu::TextureDescriptor {
+            label: Some("ui layer"),
+            size: wgpu::Extent3d {
+                width: size[0].max(1),
+                height: size[1].max(1),
+                depth_or_array_layers: 1,
+            },
+            mip_level_count: 1,
+            sample_count: 1,
+            dimension: wgpu::TextureDimension::D2,
+            format,
+            usage: wgpu::TextureUsages::RENDER_ATTACHMENT | wgpu::TextureUsages::TEXTURE_BINDING,
+            view_formats: &[],
+        });
+        let view = texture.create_view(&wgpu::TextureViewDescriptor::default());
+        let group = device.create_bind_group(&wgpu::BindGroupDescriptor {
+            label: Some("ui layer"),
+            layout: &blit.layout,
+            entries: &[wgpu::BindGroupEntry {
+                binding: 0,
+                resource: wgpu::BindingResource::TextureView(&view),
+            }],
+        });
+        UiLayer {
+            view,
+            group,
+            size,
+            empty: true,
+        }
+    }
+}
+
+/// GPU-side egui + glass renderer, owned by the Present thread (or inline on Apple / device-lost).
+pub struct UiPainter {
+    renderer: egui_wgpu::Renderer,
+    glass_format: wgpu::TextureFormat,
+    layer_blit: Option<UiLayerBlit>,
+    layer: Option<UiLayer>,
+}
+
+impl UiPainter {
+    pub fn new(device: &wgpu::Device, format: wgpu::TextureFormat) -> UiPainter {
+        // The page composites its DOM without dithering.
+        let options = egui_wgpu::RendererOptions {
+            dithering: false,
+            ..Default::default()
+        };
+        UiPainter {
+            renderer: egui_wgpu::Renderer::new(device, format, options),
+            glass_format: format,
+            layer_blit: None,
+            layer: None,
+        }
+    }
+
+    /// Applies texture uploads/frees without painting (used when the swapchain gave no drawable this frame so
+    /// initial full atlas uploads are never dropped before a later partial update).
+    pub fn apply_textures(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        mut delta: egui::TexturesDelta,
+    ) {
+        for (id, deltas) in &delta.set {
+            for d in deltas {
+                self.renderer.update_texture(device, queue, *id, d);
+            }
+        }
+        for id in &delta.free {
+            self.renderer.free_texture(id);
+        }
+        delta.clear();
+    }
+
+    /// The UI over `target`, the swapchain's Bgra8Unorm texture: egui's gamma-space colours blend on the encoded bytes,
+    /// as a browser composites the DOM over its canvas. `scene`: the engine's frame (non-sRGB view), the glass's backdrop.
+    pub fn paint(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::Texture,
+        size: [u32; 2],
+        scene: Option<&wgpu::TextureView>,
+        frame: UiFrame,
+    ) {
+        self.layer = None;
+        let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+        self.render_into(
+            device,
+            queue,
+            encoder,
+            &view,
+            wgpu::LoadOp::Load,
+            size,
+            scene,
+            frame,
+        );
+    }
+
+    /// Renders `frame` (including glass blur) into the cached `UiLayer` texture and composites it onto `target`.
+    pub fn paint_cached(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::Texture,
+        size: [u32; 2],
+        scene: Option<&wgpu::TextureView>,
+        frame: UiFrame,
+    ) {
+        if frame.primitives.is_empty() {
+            self.apply_textures(device, queue, frame.textures_delta);
+            self.prepare_glass(device, false, None, size, frame.pixels_per_point);
+            if let Some(layer) = &mut self.layer {
+                layer.empty = true;
+            }
+            return;
+        }
+        let format = self.glass_format;
+        let blit = self
+            .layer_blit
+            .get_or_insert_with(|| UiLayerBlit::new(device, format));
+        let recreate = self.layer.as_ref().is_none_or(|l| l.size != size);
+        if recreate {
+            self.layer = Some(UiLayer::new(device, blit, format, size));
+        }
+        let layer_view = self.layer.as_ref().unwrap().view.clone();
+        self.render_into(
+            device,
+            queue,
+            encoder,
+            &layer_view,
+            wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+            size,
+            scene,
+            frame,
+        );
+        if let Some(layer) = &mut self.layer {
+            layer.empty = false;
+        }
+        self.composite_cached(encoder, target, size);
+    }
+
+    /// Composites the last cached `UiLayer` onto `target` without running egui or glass blur.
+    pub fn composite_cached(
+        &self,
+        encoder: &mut wgpu::CommandEncoder,
+        target: &wgpu::Texture,
+        size: [u32; 2],
+    ) {
+        let (Some(blit), Some(layer)) = (&self.layer_blit, &self.layer) else {
+            return;
+        };
+        if layer.empty || layer.size != size {
+            return;
+        }
+        let view = target.create_view(&wgpu::TextureViewDescriptor::default());
+        let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("ui layer composite"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &view,
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Load,
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        });
+        pass.set_pipeline(&blit.pipeline);
+        pass.set_bind_group(0, &layer.group, &[]);
+        pass.draw(0..3, 0..1);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn render_into(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        encoder: &mut wgpu::CommandEncoder,
+        target_view: &wgpu::TextureView,
+        load: wgpu::LoadOp<wgpu::Color>,
+        size: [u32; 2],
+        scene: Option<&wgpu::TextureView>,
+        frame: UiFrame,
+    ) {
+        let UiFrame {
+            primitives,
+            textures_delta: mut delta,
+            pixels_per_point: ppp,
+        } = frame;
+        for (id, deltas) in &delta.set {
+            for d in deltas {
+                self.renderer.update_texture(device, queue, *id, d);
+            }
+        }
+        if primitives.is_empty() {
+            self.prepare_glass(device, false, None, size, ppp);
+            for id in &delta.free {
+                self.renderer.free_texture(id);
+            }
+            delta.clear();
+            return;
+        }
+        let glassy = primitives
+            .iter()
+            .any(|p| matches!(p.primitive, egui::epaint::Primitive::Callback(_)));
+        self.prepare_glass(device, glassy, scene, size, ppp);
+        let screen = egui_wgpu::ScreenDescriptor {
+            size_in_pixels: size,
+            pixels_per_point: ppp,
+        };
+        let extra = self
+            .renderer
+            .update_buffers(device, queue, encoder, &primitives, &screen);
+        if glassy && glass::BENCH.swap(false, Relaxed) {
+            self.glass_bench(device, queue, size, ppp);
+        }
+        debug_assert!(extra.is_empty());
+        {
+            let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+                label: Some("egui"),
+                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                    view: target_view,
+                    depth_slice: None,
+                    resolve_target: None,
+                    ops: wgpu::Operations {
+                        load,
+                        store: wgpu::StoreOp::Store,
+                    },
+                })],
+                ..Default::default()
+            });
+            let mut pass = pass.forget_lifetime();
+            self.renderer.render(&mut pass, &primitives, &screen);
+        }
+        for id in &delta.free {
+            self.renderer.free_texture(id);
+        }
+        // epaint's drop check asserts an empty delta in debug builds.
+        delta.clear();
+    }
+
+    fn prepare_glass(
+        &mut self,
+        device: &wgpu::Device,
+        glassy: bool,
+        scene: Option<&wgpu::TextureView>,
+        size: [u32; 2],
+        ppp: f32,
+    ) {
+        match (glassy, scene) {
+            (true, Some(scene)) => {
+                if self
+                    .renderer
+                    .callback_resources
+                    .get::<glass::GlassRes>()
+                    .is_none()
+                {
+                    self.renderer
+                        .callback_resources
+                        .insert(glass::GlassRes::new(device, self.glass_format));
+                }
+                if let Some(g) = self
+                    .renderer
+                    .callback_resources
+                    .get_mut::<glass::GlassRes>()
+                {
+                    g.begin(scene.clone(), size, ppp);
+                }
+            }
+            _ => {
+                if let Some(g) = self
+                    .renderer
+                    .callback_resources
+                    .get_mut::<glass::GlassRes>()
+                {
+                    g.idle();
+                }
+            }
+        }
+    }
+
+    fn glass_bench(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        size: [u32; 2],
+        ppp: f32,
+    ) {
+        if let Some(g) = self
+            .renderer
+            .callback_resources
+            .get_mut::<glass::GlassRes>()
+        {
+            let (cpu, gpu, regions) = g.bench(device, queue, 15);
+            println!(
+                "{}",
+                serde_json::json!({"event": "glassBench", "cpuMs": cpu, "gpuMs": gpu, "regions": regions, "passes": g.passes, "size": size, "ppp": ppp})
+            );
+        }
+    }
+}
+
 impl Ui {
+    pub fn take_painter(&mut self) -> Option<UiPainter> {
+        self.painter.take()
+    }
+
+    pub fn take_output(&mut self) -> Option<UiFrame> {
+        self.output.take()
+    }
     pub fn run(
         &mut self,
         window: &winit::window::Window,
@@ -34,6 +452,7 @@ impl Ui {
         let mut actions = Vec::new();
         self.route_panel_keys(&ctx, &mut raw);
         self.publish_motion(settings);
+        glass::SETTING_DISABLED.store(!settings.truthy("uiGlass"), Relaxed);
         let probing = widgets::PROBING.load(Relaxed);
         if probing {
             ctx.data_mut(|d| d.insert_temp(widgets::probe_id(), widgets::Probe::default()));
@@ -62,11 +481,16 @@ impl Ui {
         // A skipped paint hands its texture updates on: egui uploads the font atlas whole only once, and egui-wgpu
         // panics on a partial update of a texture never set.
         let mut delta = out.textures_delta;
-        if let Some((_, mut pending, _)) = self.output.take() {
-            pending.append(delta);
-            delta = pending;
+        if let Some(pending) = self.output.take() {
+            let mut merged = pending.textures_delta;
+            merged.append(delta);
+            delta = merged;
         }
-        self.output = Some((primitives, delta, out.pixels_per_point));
+        self.output = Some(UiFrame {
+            primitives,
+            textures_delta: delta,
+            pixels_per_point: out.pixels_per_point,
+        });
         actions
     }
 
@@ -125,126 +549,20 @@ impl Ui {
         }
     }
 
-    /// The UI over `target`, the swapchain's Bgra8Unorm view: egui's gamma-space colours blend on the encoded bytes, as a
-    /// browser composites the DOM over its canvas. `scene`: the engine's frame, the glass's backdrop.
+    /// Inline paint (used by the device-lost crash box).
     pub fn paint(
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
         encoder: &mut wgpu::CommandEncoder,
-        target: &wgpu::TextureView,
+        target: &wgpu::Texture,
         size: [u32; 2],
-        scene: Option<&wgpu::Texture>,
+        scene: Option<&wgpu::TextureView>,
     ) {
-        let Some((primitives, mut delta, ppp)) = self.output.take() else {
+        let (Some(painter), Some(frame)) = (&mut self.painter, self.output.take()) else {
             return;
         };
-        for (id, deltas) in &delta.set {
-            for d in deltas {
-                self.renderer.update_texture(device, queue, *id, d);
-            }
-        }
-        let glassy = primitives
-            .iter()
-            .any(|p| matches!(p.primitive, egui::epaint::Primitive::Callback(_)));
-        self.prepare_glass(device, glassy, scene, size, ppp);
-        let screen = egui_wgpu::ScreenDescriptor {
-            size_in_pixels: size,
-            pixels_per_point: ppp,
-        };
-        let extra = self
-            .renderer
-            .update_buffers(device, queue, encoder, &primitives, &screen);
-        if glassy && glass::BENCH.swap(false, Relaxed) {
-            self.glass_bench(device, queue, size, ppp);
-        }
-        debug_assert!(extra.is_empty());
-        {
-            let pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
-                label: Some("egui"),
-                color_attachments: &[Some(wgpu::RenderPassColorAttachment {
-                    view: target,
-                    depth_slice: None,
-                    resolve_target: None,
-                    ops: wgpu::Operations {
-                        load: wgpu::LoadOp::Load,
-                        store: wgpu::StoreOp::Store,
-                    },
-                })],
-                ..Default::default()
-            });
-            let mut pass = pass.forget_lifetime();
-            self.renderer.render(&mut pass, &primitives, &screen);
-        }
-        for id in &delta.free {
-            self.renderer.free_texture(id);
-        }
-        // epaint's drop check asserts an empty delta in debug builds.
-        delta.clear();
-    }
-
-    fn prepare_glass(
-        &mut self,
-        device: &wgpu::Device,
-        glassy: bool,
-        scene: Option<&wgpu::Texture>,
-        size: [u32; 2],
-        ppp: f32,
-    ) {
-        match (glassy, scene) {
-            (true, Some(scene)) => {
-                if self
-                    .renderer
-                    .callback_resources
-                    .get::<glass::GlassRes>()
-                    .is_none()
-                {
-                    self.renderer
-                        .callback_resources
-                        .insert(glass::GlassRes::new(device, self.glass_format));
-                }
-                let raw = scene.create_view(&wgpu::TextureViewDescriptor {
-                    format: Some(crate::gpu::SCENE_FORMAT),
-                    ..Default::default()
-                });
-                if let Some(g) = self
-                    .renderer
-                    .callback_resources
-                    .get_mut::<glass::GlassRes>()
-                {
-                    g.begin(raw, size, ppp);
-                }
-            }
-            _ => {
-                if let Some(g) = self
-                    .renderer
-                    .callback_resources
-                    .get_mut::<glass::GlassRes>()
-                {
-                    g.idle();
-                }
-            }
-        }
-    }
-
-    fn glass_bench(
-        &mut self,
-        device: &wgpu::Device,
-        queue: &wgpu::Queue,
-        size: [u32; 2],
-        ppp: f32,
-    ) {
-        if let Some(g) = self
-            .renderer
-            .callback_resources
-            .get_mut::<glass::GlassRes>()
-        {
-            let (cpu, gpu, regions) = g.bench(device, queue, 15);
-            println!(
-                "{}",
-                serde_json::json!({"event": "glassBench", "cpuMs": cpu, "gpuMs": gpu, "regions": regions, "passes": g.passes, "size": size, "ppp": ppp})
-            );
-        }
+        painter.paint(device, queue, encoder, target, size, scene, frame);
     }
 
     pub(super) fn any_panel(&self) -> bool {

@@ -53,7 +53,7 @@ pub(crate) const TRAITS: Traits = Traits {
 
 pub(crate) const USER_AGENT_OS: &str = "Windows";
 pub(crate) const REESABERS_MODULE_FILE: &str = "reesabers.dll";
-pub(crate) const GPU_BACKENDS: &[wgpu::Backends] = &[wgpu::Backends::DX12, wgpu::Backends::VULKAN];
+pub(crate) const GPU_BACKENDS: &[wgpu::Backends] = &[wgpu::Backends::VULKAN, wgpu::Backends::DX12];
 
 const ICON_RESOURCE: u16 = 1;
 

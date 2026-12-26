@@ -274,7 +274,7 @@ pub(super) fn pipeline_desc(
             SABER_GLOW,
             &[],
             blend(B::One, B::One, B::Zero, B::One),
-            true,
+            false,
             back,
             false,
         ),

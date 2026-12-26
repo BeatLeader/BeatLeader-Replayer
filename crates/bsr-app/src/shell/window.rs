@@ -79,6 +79,9 @@ impl Shell {
             }
         };
         app.present_text = gpu::present_text(&present_modes);
+        if self.launch.opts.report.is_some() {
+            app.player.set_profile(true);
+        }
         println!(
             "{}",
             serde_json::json!({"event": "presentModes", "offered": format!("{present_modes:?}"), "vsync": app.vsync()})
@@ -106,6 +109,9 @@ impl Shell {
             serde_json::json!({"event": "gpuDownlevel", "missing": format!("{:?}", wgpu::DownlevelFlags::all() - downlevel.flags), "shaderModel": format!("{:?}", downlevel.shader_model), "features": format!("{:?}", app.player.gpu().device.features())})
         );
         self.open_ui(&window, &app);
+        let painter = self.ui.as_mut().and_then(ui::Ui::take_painter);
+        let presenter =
+            super::presenter::Presenter::new(app.player.gpu().clone(), surface, config.clone(), painter);
         let media_enabled = !TRAITS.media_controls_take_media_keys
             || !self.launch.automated
             || self.launch.media_controls;
@@ -116,7 +122,7 @@ impl Shell {
         );
         self.media = Some(media);
         self.app = Some(app);
-        self.surface = Some(surface);
+        self.presenter = Some(presenter);
         self.config = Some(config);
         window.request_redraw();
         self.window = Some(window);

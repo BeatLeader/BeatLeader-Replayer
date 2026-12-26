@@ -40,7 +40,7 @@ fn texture_index(marker: &Marker) -> usize {
 }
 
 fn raised_graph(ui: &egui::Ui, rect: Rect, bar: Rect, k: f32, layer: &str) -> (f32, egui::Painter) {
-    let top = rect.bottom() - 4.0 - GRAPH_H + (1.0 - k) * 6.0;
+    let top = rect.top() - GRAPH_H + (1.0 - k) * 6.0;
     let p = ui
         .painter()
         .clone()
@@ -50,11 +50,11 @@ fn raised_graph(ui: &egui::Ui, rect: Rect, bar: Rect, k: f32, layer: &str) -> (f
         ))
         .with_clip_rect(Rect::from_min_max(
             pos2(bar.left(), top - 10.0),
-            pos2(bar.right(), rect.bottom()),
+            pos2(bar.right(), rect.top()),
         ));
     let backdrop = Rect::from_min_max(
         pos2(bar.left(), top - 10.0),
-        pos2(bar.right(), top + GRAPH_H + 8.0),
+        pos2(bar.right(), rect.top()),
     );
     p.rect_filled(backdrop, 0.0, rgba(8, 8, 12, 0.74).gamma_multiply(k));
     p.hline(

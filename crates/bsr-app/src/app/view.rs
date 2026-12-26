@@ -1,5 +1,5 @@
 use std::sync::Arc;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 use bsr_format::timing::{BpmRegion, BpmTimeline};
 use bsr_shell_core::json::Json;
@@ -12,6 +12,7 @@ use crate::ui::{SongInfo, View};
 
 const OWN_PLAYLISTS_EVERY_SECONDS: f64 = 2.0;
 const ENV_PARTS_EVERY_SECONDS: f32 = 1.0;
+const VIEW_REFRESH: Duration = Duration::from_millis(16);
 
 fn text_of(value: &Value, key: &str) -> String {
     value[key].as_str().unwrap_or("").to_owned()
@@ -50,6 +51,48 @@ fn loading_text(load: &Load) -> &'static str {
 }
 
 impl App {
+    /// Reuses `cached` during high-FPS playback, rebuilding immediately when `force` is set (input, actions, scripts),
+    /// while loading, when key playback state changes, or every 16 ms.
+    pub fn view_cached<'a>(
+        &mut self,
+        fullscreen: bool,
+        cached: &'a mut Option<(Instant, View)>,
+        force: bool,
+    ) -> &'a View {
+        let now = Instant::now();
+        let has_load = self.load.is_some();
+        let loaded = self
+            .load
+            .as_ref()
+            .is_some_and(|l| l.loader.session.is_some());
+        let playing = self.load.as_ref().is_some_and(|l| {
+            l.started
+                && self.opts.held.is_none()
+                && (self.audio.clock.playing || l.scrub_paused)
+        });
+        let stale = force
+            || !loaded
+            || self.cards_wanted.is_some()
+            || self.live.is_some()
+            || cached.as_ref().is_none_or(|(at, v)| {
+                now.duration_since(*at) >= VIEW_REFRESH
+                    || v.fullscreen != fullscreen
+                    || v.has_load != has_load
+                    || v.loaded != loaded
+                    || v.playing != playing
+                    || v.serial != self.serial
+                    || v.skip != self.skip.kind
+                    || v.cards.is_some()
+            });
+        if stale {
+            let view = self.view(fullscreen);
+            *cached = Some((now, view));
+        } else if let Some((_, view)) = cached.as_mut() {
+            view.time = self.ui_time;
+        }
+        &cached.as_ref().unwrap().1
+    }
+
     /// The app as the UI reads it this frame.
     pub fn view(&mut self, fullscreen: bool) -> View {
         let pov = self.cameras.active();

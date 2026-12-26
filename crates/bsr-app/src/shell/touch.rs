@@ -75,10 +75,12 @@ impl Shell {
                 app.save_settings_now();
             }
             self.scene_touches.clear();
-        } else if let (Some(app), Some(surface), Some(config)) =
-            (&self.app, &self.surface, &self.config)
-        {
-            surface.configure(&app.player.gpu().device, config);
+        } else if let Some(config) = &self.config {
+            if let Some(presenter) = &mut self.presenter {
+                presenter.configure(config.clone());
+            } else if let (Some(app), Some(surface)) = (&self.app, &self.surface) {
+                surface.configure(&app.player.gpu().device, config);
+            }
             self.no_image = 0;
         }
         println!(

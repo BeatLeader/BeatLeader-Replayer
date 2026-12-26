@@ -13,6 +13,7 @@ mod events;
 mod frame;
 mod keys;
 mod offscreen;
+mod presenter;
 mod render;
 mod report;
 mod requests;
@@ -41,10 +42,43 @@ const FILE_BATCH: Duration = Duration::from_millis(400);
 const NO_IMAGE_PARK: u32 = 3;
 const PARK_RETRY: Duration = Duration::from_millis(250);
 
+#[derive(Default)]
+pub(super) struct ShellProfile {
+    pub(super) frames: u64,
+    pub(super) app_frame_ms: f64,
+    pub(super) view_ms: f64,
+    pub(super) ui_run_ms: f64,
+    pub(super) acquire_ms: f64,
+    pub(super) encode_submit_ms: f64,
+    pub(super) present_ms: f64,
+    pub(super) wait_present_ms: f64,
+    pub(super) between_ms: f64,
+    pub(super) last_end: Option<Instant>,
+}
+
+impl ShellProfile {
+    pub(super) fn json(&self) -> serde_json::Value {
+        let n = self.frames.max(1) as f64;
+        let mean = |v: f64| (v / n * 1000.0).round() / 1000.0;
+        serde_json::json!({
+            "frames": self.frames,
+            "appFrame": mean(self.app_frame_ms),
+            "view": mean(self.view_ms),
+            "uiRun": mean(self.ui_run_ms),
+            "acquire": mean(self.acquire_ms),
+            "encodeSubmit": mean(self.encode_submit_ms),
+            "present": mean(self.present_ms),
+            "waitPresent": mean(self.wait_present_ms),
+            "between": mean(self.between_ms),
+        })
+    }
+}
+
 struct Shell {
     launch: Launch,
     app: Option<App>,
     ui: Option<crate::ui::Ui>,
+    presenter: Option<presenter::Presenter>,
     window: Option<Arc<winit::window::Window>>,
     surface: Option<wgpu::Surface<'static>>,
     config: Option<wgpu::SurfaceConfiguration>,
@@ -88,6 +122,11 @@ struct Shell {
     scene_touches: Vec<(u64, (f64, f64))>,
     /// Between the system's resign-active and become-active.
     inactive: bool,
+    cached_view: Option<(Instant, crate::ui::View)>,
+    view_dirty: bool,
+    ui_next: Option<Instant>,
+    ui_dirty: bool,
+    shell_profile: ShellProfile,
 }
 
 impl Shell {
@@ -104,6 +143,7 @@ impl Shell {
             launch,
             app: None,
             ui: None,
+            presenter: None,
             window: None,
             surface: None,
             config: None,
@@ -139,6 +179,11 @@ impl Shell {
             pumped: 0,
             scene_touches: Vec::new(),
             inactive: false,
+            cached_view: None,
+            view_dirty: true,
+            ui_next: None,
+            ui_dirty: true,
+            shell_profile: ShellProfile::default(),
         }
     }
 
@@ -184,7 +229,7 @@ pub(crate) fn run_window(launch: Launch) -> Result<(), String> {
     let error = ran.err().or_else(|| shell.error.take());
     if let Some(app) = &mut shell.app {
         if error.is_none() {
-            report::finish(app, &shell.launch);
+            report::finish(app, &shell.launch, Some(&shell.shell_profile));
         } else {
             app.audio.finish();
         }

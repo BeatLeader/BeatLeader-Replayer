@@ -71,13 +71,41 @@ impl Shell {
             .is_some_and(|w| w.fullscreen().is_some());
         self.open_dropped();
         let (Some(app), Some(_), Some(config), Some(window)) =
-            (&mut self.app, &self.surface, &self.config, &self.window)
+            (&mut self.app, &self.presenter, &self.config, &self.window)
         else {
             return;
         };
+        let profiling = self.launch.opts.report.is_some();
+        if profiling {
+            if let Some(last) = self.shell_profile.last_end {
+                self.shell_profile.between_ms += last.elapsed().as_secs_f64() * 1000.0;
+            }
+        }
         let mut fullscreen_toggle = false;
         let mut reload = false;
         let mut no_vivify = false;
+        let mut drew = false;
+        let force_view = std::mem::take(&mut self.view_dirty)
+            || !self.script.is_empty()
+            || self.launch.ui_rects.is_some();
+        let ui_limit = app.settings.num("uiFpsLimit");
+        let ui_capped = ui_limit.is_finite() && ui_limit > 0.0 && app.opts.bench.is_none();
+        let ui_due = !ui_capped
+            || std::mem::take(&mut self.ui_dirty)
+            || self.ui_next.is_none_or(|due| now >= due)
+            || !self.script.is_empty()
+            || self.launch.ui_rects.is_some();
+        if ui_capped && ui_due {
+            let interval = Duration::from_secs_f64(1.0 / ui_limit.clamp(1.0, MAX_FPS_LIMIT));
+            self.ui_next = Some(now + interval);
+        } else if !ui_capped {
+            self.ui_next = None;
+        }
+        let mut actions_ran = false;
+        let cached_view = &mut self.cached_view;
+        let mut t_app_frame = 0.0;
+        let mut t_view = 0.0;
+        let mut t_ui_run = 0.0;
         if !self.crashed {
             let ui = &mut self.ui;
             let frame = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
@@ -89,21 +117,42 @@ impl Shell {
                 };
                 let max = app.player.gpu().device.limits().max_texture_dimension_2d;
                 let scaled = |v: u32| ((v as f64 * ratio).round() as u32).clamp(1, max);
-                app.frame(scaled(config.width), scaled(config.height));
-                if let Some(ui) = ui {
-                    let view = app.view(fullscreen);
-                    let actions = ui.run(window, &view, &app.settings);
-                    app.hold_for_scrub(ui.timeline_press.is_some());
-                    for action in actions {
-                        if !app.apply(action) {
-                            fullscreen_toggle = true;
+                let t0 = Instant::now();
+                drew = app.frame(scaled(config.width), scaled(config.height));
+                if profiling {
+                    t_app_frame = t0.elapsed().as_secs_f64() * 1000.0;
+                }
+                if ui_due {
+                    if let Some(ui) = ui {
+                        let t1 = Instant::now();
+                        let view = app.view_cached(fullscreen, cached_view, force_view);
+                        if profiling {
+                            t_view = t1.elapsed().as_secs_f64() * 1000.0;
+                        }
+                        let t2 = Instant::now();
+                        let actions = ui.run(window, view, &app.settings);
+                        app.hold_for_scrub(ui.timeline_press.is_some());
+                        if !actions.is_empty() {
+                            actions_ran = true;
+                        }
+                        for action in actions {
+                            if !app.apply(action) {
+                                fullscreen_toggle = true;
+                            }
+                        }
+                        let size = ui.ctx.content_rect().size();
+                        app.env_shots.metrics = Some((size.x, size.y, ui.ctx.pixels_per_point()));
+                        app.set_timeline_preview(ui.timeline_preview);
+                        if profiling {
+                            t_ui_run = t2.elapsed().as_secs_f64() * 1000.0;
                         }
                     }
-                    let size = ui.ctx.content_rect().size();
-                    app.env_shots.metrics = Some((size.x, size.y, ui.ctx.pixels_per_point()));
-                    app.set_timeline_preview(ui.timeline_preview);
                 }
             }));
+            if actions_ran {
+                self.view_dirty = true;
+                self.ui_dirty = true;
+            }
             if frame.is_err() {
                 self.crashed = true;
                 app.audio.pause();
@@ -136,8 +185,26 @@ impl Shell {
         if self.crashed {
             self.run_crashed_script(el);
         }
+        if profiling {
+            self.shell_profile.app_frame_ms += t_app_frame;
+            self.shell_profile.view_ms += t_view;
+            self.shell_profile.ui_run_ms += t_ui_run;
+        }
         self.write_rects();
-        self.present(el, fullscreen_toggle);
+        let present_ui = if !ui_capped || self.crashed {
+            super::presenter::PresentUi::Direct(self.ui.as_mut().and_then(ui::Ui::take_output))
+        } else if ui_due {
+            super::presenter::PresentUi::CacheUpdate(
+                self.ui.as_mut().and_then(ui::Ui::take_output),
+            )
+        } else {
+            super::presenter::PresentUi::CacheReuse
+        };
+        self.present(el, fullscreen_toggle, drew, present_ui);
+        if profiling {
+            self.shell_profile.frames += 1;
+            self.shell_profile.last_end = Some(Instant::now());
+        }
     }
 
     /// fpsLimit as main.js's loop: frames on a grid of 1 / min(240, limit) s that restarts when the limit changes, one
@@ -189,7 +256,8 @@ impl Shell {
     }
 
     fn apply_present_mode(&mut self) {
-        let (Some(app), Some(surface), Some(config)) = (&self.app, &self.surface, &mut self.config)
+        let (Some(app), Some(presenter), Some(config)) =
+            (&self.app, &mut self.presenter, &mut self.config)
         else {
             return;
         };
@@ -198,12 +266,14 @@ impl Shell {
             .present_mode
             .filter(|m| self.present_modes.contains(m))
             .unwrap_or_else(|| gpu::present_mode(&self.present_modes, app.vsync()));
-        if config.present_mode != want {
+        let want_latency = gpu::frame_latency(want);
+        if config.present_mode != want || config.desired_maximum_frame_latency != want_latency {
             config.present_mode = want;
-            surface.configure(&app.player.gpu().device, config);
+            config.desired_maximum_frame_latency = want_latency;
+            presenter.configure(config.clone());
             println!(
                 "{}",
-                serde_json::json!({"event": "presentMode", "mode": format!("{want:?}"), "vsync": app.vsync()})
+                serde_json::json!({"event": "presentMode", "mode": format!("{want:?}"), "vsync": app.vsync(), "latency": want_latency})
             );
         }
     }
@@ -230,62 +300,59 @@ impl Shell {
         }
     }
 
-    fn present(&mut self, el: &ActiveEventLoop, fullscreen_toggle: bool) {
-        let (Some(app), Some(surface), Some(config), Some(_)) =
-            (&mut self.app, &self.surface, &self.config, &self.window)
+    fn present(
+        &mut self,
+        el: &ActiveEventLoop,
+        fullscreen_toggle: bool,
+        drew: bool,
+        ui: super::presenter::PresentUi,
+    ) {
+        let (Some(app), Some(presenter), Some(config), Some(_)) =
+            (&mut self.app, &mut self.presenter, &self.config, &self.window)
         else {
             return;
         };
-        let mut presented = false;
-        match surface.get_current_texture() {
-            wgpu::CurrentSurfaceTexture::Success(frame)
-            | wgpu::CurrentSurfaceTexture::Suboptimal(frame) => {
-                presented = true;
-                let gpu = app.player.gpu();
-                app.scene.copy_to(gpu, &frame.texture);
-                if let Some(ui) = &mut self.ui {
-                    let view = frame
-                        .texture
-                        .create_view(&wgpu::TextureViewDescriptor::default());
-                    let mut encoder =
-                        gpu.device
-                            .create_command_encoder(&wgpu::CommandEncoderDescriptor {
-                                label: Some("ui"),
-                            });
-                    ui.paint(
-                        &gpu.device,
-                        &gpu.queue,
-                        &mut encoder,
-                        &view,
-                        [config.width, config.height],
-                        Some(&app.scene.texture),
+        let profiling = self.launch.opts.report.is_some();
+        // Wait for the previous frame's present to finish reading the spare scene before we swap it in.
+        let (prev, wait_ms) = presenter.wait();
+        let scene = if drew {
+            app.swap_scene()
+        } else {
+            app.last_drawn_scene()
+        };
+        let readable = config.usage.contains(wgpu::TextureUsages::COPY_SRC);
+        let swap_shot = if readable && app.shots.len() as u32 > self.swapchain_reads {
+            self.swapchain_reads = app.shots.len() as u32;
+            Some(app.shots.last().unwrap().with_extension("swap.png"))
+        } else {
+            None
+        };
+        let ui_shot = self.ui_shot.take();
+        let (cur, submit_wait_ms) = presenter.submit(super::presenter::PresentJob {
+            scene,
+            ui,
+            swap_shot,
+            ui_shot,
+            profiling,
+        });
+        if profiling {
+            self.shell_profile.wait_present_ms += wait_ms + submit_wait_ms;
+        }
+        for outcome in [prev, cur].into_iter().flatten() {
+            if profiling {
+                self.shell_profile.acquire_ms += outcome.acquire_ms;
+                self.shell_profile.encode_submit_ms += outcome.encode_submit_ms;
+                self.shell_profile.present_ms += outcome.present_ms;
+            }
+            if outcome.presented {
+                if self.no_image >= NO_IMAGE_PARK {
+                    println!(
+                        "{}",
+                        serde_json::json!({"event": "surfaceParked", "parked": false, "after": self.no_image})
                     );
-                    gpu.queue.submit(Some(encoder.finish()));
                 }
-                let readable = config.usage.contains(wgpu::TextureUsages::COPY_SRC);
-                if readable && app.shots.len() as u32 > self.swapchain_reads {
-                    self.swapchain_reads = app.shots.len() as u32;
-                    let path = app.shots.last().unwrap().with_extension("swap.png");
-                    save_opaque(gpu, &frame.texture, &path);
-                }
-                if let Some(path) = self.ui_shot.take() {
-                    if readable {
-                        save_opaque(gpu, &frame.texture, &path);
-                        println!(
-                            "{}",
-                            serde_json::json!({"event": "uiShot", "path": path.display().to_string()})
-                        );
-                    } else {
-                        eprintln!("uishot: the swapchain takes no copies");
-                    }
-                }
-                gpu.queue.present(frame);
-            }
-            wgpu::CurrentSurfaceTexture::Outdated | wgpu::CurrentSurfaceTexture::Lost => {
-                surface.configure(&app.player.gpu().device, config)
-            }
-            // macOS: a hidden or covered window's layer gives no drawable, at once.
-            _ => {
+                self.no_image = 0;
+            } else if outcome.no_image {
                 self.no_image += 1;
                 if self.no_image == NO_IMAGE_PARK {
                     println!(
@@ -295,15 +362,6 @@ impl Shell {
                 }
                 self.retry_at = Instant::now() + PARK_RETRY;
             }
-        }
-        if presented {
-            if self.no_image >= NO_IMAGE_PARK {
-                println!(
-                    "{}",
-                    serde_json::json!({"event": "surfaceParked", "parked": false, "after": self.no_image})
-                );
-            }
-            self.no_image = 0;
         }
         let exit = app.exit;
         if fullscreen_toggle {

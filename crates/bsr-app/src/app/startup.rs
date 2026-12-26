@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use bsr_engine::gpu::Gpu;
@@ -108,7 +108,7 @@ impl App {
         };
         marks.mark("device");
         let mut player = create_player(gpu, &opts, &mut marks);
-        let scene = Scene::new(player.gpu(), width, height);
+        let scene = Arc::new(Scene::new(player.gpu(), width, height));
         let (settings_default, cache_default) = default_settings_and_cache_dirs();
         let net = Net::new(
             opts.cache_dir.clone().or(cache_default),
@@ -145,6 +145,7 @@ impl App {
         let mut app = App {
             player,
             scene,
+            back_scene: None,
             net,
             data,
             audio,
