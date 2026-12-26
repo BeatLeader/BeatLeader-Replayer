@@ -412,9 +412,17 @@ impl Renderer {
             v.encode_geometry(&mut encoder);
         }
         let t = self.targets.as_ref().unwrap();
+        // The main pass reads the soft depth: drawn first, it is done while the passes between them run. A Vivify
+        // map's programs may read the depth in those, so theirs keeps the game's order.
+        let depth_first = self.vivify.is_none() && self.custom.iter().all(Option::is_none);
+        if depth_first {
+            self.encode_soft_depth(device, &mut encoder, soft_on);
+        }
         self.encode_prepass_and_mirror(&mut encoder, mirror.is_some());
         self.encode_vivify_cameras(device, queue, &mut encoder, frames[SLOT_MAIN], random);
-        self.encode_soft_depth(device, &mut encoder, soft_on);
+        if !depth_first {
+            self.encode_soft_depth(device, &mut encoder, soft_on);
+        }
         // 3. the main pass, in render passes around the grabs: queues < 3003, the resolved frame
         // copied into the grab texture, then queues >= 3003 over the kept color and depth; a Vivify
         // GrabPass splits a part the same way

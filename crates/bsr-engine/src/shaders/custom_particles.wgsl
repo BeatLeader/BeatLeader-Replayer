@@ -542,8 +542,10 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
     uv_t = floor(uv_t * m.pixelate.xy) / m.pixelate.xy;
 #endif
     let t = textureSampleBias(main_tex, main_samp, uv_t, m.custom.z);
+#ifdef CP_LAYERS
     let mt = textureSample(mask_tex, mask_samp, i.uv_mask);
     let m2t = textureSample(mask2_tex, mask2_samp, i.uv_mask2);
+#endif
     if m.a.w > 0.5 {
 #ifdef CP_FLIPBOOK
         // the tile's channels are the sub-frames (no TEXTURE_COLOR rgb term)
@@ -556,8 +558,11 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
         a *= select(t.a, t.r, m.b.x < 0.5 && m.b.y > 0.5 && m.b.y < 1.5);
 #endif
     }
+#ifdef CP_ALPHA_CLIP
     // _CUTOUTTYPE_ALPHA_CLIP tests the raw texture alpha × _Color.a, before the multiplier / mask / fog stages
     let clipped = m.f.w >= 0.0 && a < m.f.w;
+#endif
+#ifdef CP_LAYERS
     if m.mask.x > 0.5 {
         a = apply_mask(a, a_base, mt, m.mask.y, m.mask.z, draw_fx(dd, FX_MASK_STRENGTH, dd.fx.y, m.mask.w));
     }
@@ -572,6 +577,7 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
             a *= g.a;
         }
     }
+#endif
 #ifdef CP_DISSOLVE
     a *= clamp(i.dissolve * select(1.0, -1.0, m.dissolve2.y > 0.5) * m.dissolve2.x + 0.5, 0.0, 1.0);
 #endif
@@ -634,9 +640,11 @@ fn fs_main(i: VsOut) -> @location(0) vec4<f32> {
     if fog_type > 2.5 && m.e.z > 0.5 {
         c = clamp(c + vec3(wb_lerp), vec3(0.0), vec3(1.0));
     }
+#ifdef CP_ALPHA_CLIP
     if clipped {
         discard;
     }
+#endif
     // _BloomMultiplier scales the bloom-mask alpha only
     return vec4(c, a_out * m.f.y);
 }

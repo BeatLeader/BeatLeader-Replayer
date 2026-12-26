@@ -139,6 +139,30 @@ fn light_texture(
     tex.create_view(&Default::default())
 }
 
+/// The shaders wrap the noise's texels with a mask.
+#[test]
+fn the_noise_wraps_by_its_mask() {
+    const SIZE: i32 = 128;
+    assert_eq!(
+        include_bytes!("../shaders/blue_noise.r8").len(),
+        (SIZE * SIZE) as usize
+    );
+    for t in [
+        i32::MIN,
+        -SIZE - 1,
+        -SIZE,
+        -1,
+        0,
+        1,
+        SIZE - 1,
+        SIZE,
+        1000,
+        i32::MAX,
+    ] {
+        assert_eq!(t & (SIZE - 1), t.rem_euclid(SIZE), "{t}");
+    }
+}
+
 /// The fog chains' small levels as compute dispatches publish the render passes' texels bit for
 /// bit (RG11B10, and the rgba16float fallback), on every native backend with an adapter.
 #[test]
