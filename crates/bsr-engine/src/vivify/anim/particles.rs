@@ -28,7 +28,7 @@ enum Field {
 }
 
 /// (property, module, axis fields, what they bind)
-const DRIVEN: [(Driven, &str, &[&str], Field); 15] = [
+const DRIVEN: [(Driven, &str, &[&str], Field); 16] = [
     (
         Driven::Rate,
         "EmissionModule",
@@ -102,6 +102,12 @@ const DRIVEN: [(Driven, &str, &[&str], Field); 15] = [
         Driven::Module(AnimatedProperty::RotationBySpeed),
         "RotationBySpeedModule",
         &["x", "y", "curve"],
+        Field::Curve,
+    ),
+    (
+        Driven::Module(AnimatedProperty::TrailLifetime),
+        "TrailModule",
+        &["lifetime"],
         Field::Curve,
     ),
 ];

@@ -19,6 +19,7 @@ pub enum AnimatedProperty {
     Orbital,
     RotationBySpeed,
     SpeedModifier,
+    TrailLifetime,
 }
 
 pub(super) struct AnimatedValues {
@@ -45,6 +46,9 @@ pub(super) struct Animated {
     pub(super) orbital: Option<AnimatedValues>,
     pub(super) rotation_by_speed: Option<AnimatedValues>,
     pub(super) speed_modifier: Option<AnimatedValues>,
+    pub(super) trail_lifetime: Option<AnimatedValues>,
+    trail_peak: Option<(f64, f64)>,
+    trail_rose: Option<(f64, f64, bool)>,
 }
 
 impl Sim {
@@ -99,6 +103,41 @@ impl Animated {
 impl Sim {
     pub(super) fn profile_time(&self, t: f64) -> f64 {
         t - self.prewarm_span + self.force_origin
+    }
+
+    /// TrailModule::Update's CalculateLifetime reads the module every update, for every vertex.
+    pub(crate) fn trail_lifetime_scalars(&self, t: f64) -> Option<(f64, f64)> {
+        let a = self.animated.trail_lifetime.as_ref()?;
+        Some(a.at(self.profile_time(t), 0))
+    }
+
+    pub(crate) fn trail_lifetime_peak(&self) -> Option<(f64, f64)> {
+        self.animated.trail_peak
+    }
+
+    pub(crate) fn trail_lifetime_rose(&mut self, t: f64, window: f64) -> bool {
+        if let Some((key, w, rose)) = self.animated.trail_rose {
+            if (key - t).abs() <= 1e-9 * t.abs().max(1.0) && w == window {
+                return rose;
+            }
+        }
+        let Some(a) = self.animated.trail_lifetime.as_ref() else {
+            return false;
+        };
+        let h = self.field_step;
+        let tp = self.profile_time(t);
+        let (s, n) = a.at(tp, 0);
+        let steps = if h > 0.0 && window > 0.0 {
+            (window / h).ceil().min(1e6) as usize
+        } else {
+            0
+        };
+        let rose = (1..=steps).any(|k| {
+            let (sk, nk) = a.at(tp - k as f64 * h, 0);
+            sk < s || nk < n
+        });
+        self.animated.trail_rose = Some((t, window, rose));
+        rose
     }
 
     pub(super) fn start_rotation_at(
@@ -192,6 +231,14 @@ impl Sim {
                 self.animated.rotation_by_speed = values;
             }
             AnimatedProperty::RotationBySpeed => return Err("no RotationBySpeed module"),
+            AnimatedProperty::TrailLifetime => {
+                self.animated.trail_peak = values
+                    .as_ref()
+                    .map(|a| (a.scalar.max_abs()[0], a.min_scalar.max_abs()[0]));
+                self.animated.trail_lifetime = values;
+                self.animated.trail_rose = None;
+                return Ok(());
+            }
             AnimatedProperty::SpeedModifier => {
                 let curves = self.velocity_over_lifetime.as_ref().map(|v| &v.curves);
                 if curves.is_some_and(|c| c.iter().any(|c| is_curve_mode(c.as_ref()))) {

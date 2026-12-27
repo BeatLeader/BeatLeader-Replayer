@@ -2,7 +2,9 @@
 
 use serde_json::Value;
 
-use crate::curve::{curve_at, gradient_at, CurveMode, MinMaxCurve, MinMaxGradient};
+use crate::curve::{
+    curve_at, curve_at_scalars, gradient_at, CurveMode, MinMaxCurve, MinMaxGradient,
+};
 
 pub const TRAIL_POINTS: usize = 13;
 pub const TRAIL_STRIDE: u32 = 2 * TRAIL_POINTS as u32;
@@ -64,11 +66,21 @@ impl Trail {
     }
 
     /// 0 for a size-scaled lifetime (not bounded).
-    pub fn max_duration(&self, life_max: f64) -> f64 {
+    pub fn max_duration(&self, life_max: f64, peak: Option<(f64, f64)>) -> f64 {
         if self.size_affects_lifetime {
             return 0.0;
         }
-        crate::curve::curve_max_abs(self.lifetime.as_ref()) * life_max
+        let max = match (peak, &self.lifetime) {
+            (Some((scalar, min_scalar)), Some(c)) => {
+                let mut c = c.clone();
+                c.scalar = scalar;
+                c.min_scalar = min_scalar;
+                crate::curve::curve_max_abs(Some(&c))
+            }
+            (Some((scalar, min_scalar)), None) => scalar.max(min_scalar),
+            (None, _) => crate::curve::curve_max_abs(self.lifetime.as_ref()),
+        };
+        max * life_max
     }
 
     /// KillParticles keeps a dead particle (and its slot) while its trail has a vertex.
@@ -82,8 +94,21 @@ impl Trail {
             .then(|| lifetime.scalar.max(0.0))
     }
 
-    pub fn duration(&self, life: f64, x: f64, r: f64, size: f64) -> f64 {
-        let d = curve_at(self.lifetime.as_ref(), x, r).max(0.0) * life;
+    pub fn duration(
+        &self,
+        life: f64,
+        x: f64,
+        r: f64,
+        size: f64,
+        scalars: Option<(f64, f64)>,
+    ) -> f64 {
+        let l = match scalars {
+            Some((scalar, min_scalar)) => {
+                curve_at_scalars(self.lifetime.as_ref(), x, r, scalar, min_scalar)
+            }
+            None => curve_at(self.lifetime.as_ref(), x, r),
+        };
+        let d = l.max(0.0) * life;
         if self.size_affects_lifetime {
             d * size
         } else {
@@ -204,7 +229,10 @@ mod tests {
             "colorOverTrail": {"m": 0, "a": [1.0, 1.0, 1.0, 0.5]}
         });
         let t = Trail::parse(&m).unwrap();
-        assert_eq!(t.duration(4.0, 0.3, 0.5, 2.0), 2.0);
+        assert_eq!(t.duration(4.0, 0.3, 0.5, 2.0, None), 2.0);
+        assert_eq!(t.duration(4.0, 0.3, 0.5, 2.0, Some((0.1, 0.1))), 0.4);
+        assert_eq!(t.max_duration(4.0, None), 2.0);
+        assert_eq!(t.max_duration(4.0, Some((0.75, 0.0))), 3.0);
         let (w, c) = t.point(0.0, 0.3, [0.5; 3], 2.0, [255, 0, 0, 255]);
         assert!((w - 0.4).abs() < 1e-9);
         assert_eq!(c, [255, 0, 0, 128]);

@@ -83,9 +83,9 @@ impl ParticleScene {
                 .filter(|s| s.drawn)
                 .map(|s| {
                     s.sim.life_max
-                        + s.trail
-                            .as_ref()
-                            .map_or(0.0, |t| t.max_duration(s.sim.life_max))
+                        + s.trail.as_ref().map_or(0.0, |t| {
+                            t.max_duration(s.sim.life_max, s.sim.trail_lifetime_peak())
+                        })
                 })
                 .fold(0.0, f64::max);
             let oldest = ((song_time - reach - 1.0) / HISTORY_STEP).floor() as i64;

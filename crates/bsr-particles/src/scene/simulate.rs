@@ -133,10 +133,11 @@ impl ParticleScene {
         let world_sim = history.is_some()
             && self.systems[i].sim.simulation_space == 1
             && self.systems[i].parent.is_none();
-        let reach = self.systems[i].sim.life_max
-            + trail
-                .as_ref()
-                .map_or(0.0, |t| t.max_duration(self.systems[i].sim.life_max));
+        let sim = &self.systems[i].sim;
+        let reach = sim.life_max
+            + trail.as_ref().map_or(0.0, |t| {
+                t.max_duration(sim.life_max, sim.trail_lifetime_peak())
+            });
         let frames = history.and_then(|h| self.orbit_frames(i, song, tau, reach, h));
         self.systems[i].sim.orbit_frames = frames;
         self.schedule_steps(i, tau);
@@ -365,7 +366,8 @@ impl ParticleScene {
         } else {
             let grace = match (trail, history) {
                 (Some(t), Some(_)) if !t.die_with_particles && t.mode == 0 => {
-                    t.max_duration(self.systems[i].sim.life_max)
+                    let sim = &self.systems[i].sim;
+                    t.max_duration(sim.life_max, sim.trail_lifetime_peak())
                 }
                 _ => 0.0,
             };

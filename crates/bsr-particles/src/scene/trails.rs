@@ -5,7 +5,7 @@ use crate::rng::{
     channel, generate_random, hash_random, GAME_HASH_TRAIL_COLOR, GAME_HASH_TRAIL_LIFETIME,
     GAME_HASH_TRAIL_LIFE_COLOR, GAME_HASH_TRAIL_RATIO, GAME_HASH_TRAIL_WIDTH,
 };
-use crate::sim::{Alive, State};
+use crate::sim::{Alive, Sim, State};
 use crate::trail::{line_params, push_chunked, Trail, TrailPoint, TRAIL_POINTS};
 use crate::vecmath::Vector3;
 
@@ -46,7 +46,10 @@ impl ParticleScene {
             draw(GAME_HASH_TRAIL_COLOR),
             draw(GAME_HASH_TRAIL_LIFE_COLOR),
         ];
-        let duration = trail.duration(a.life, x, draw(GAME_HASH_TRAIL_LIFETIME), size);
+        let r_life = draw(GAME_HASH_TRAIL_LIFETIME);
+        let now = a.birth + a.age;
+        let scalars = self.systems[i].sim.trail_lifetime_scalars(now);
+        let duration = trail.duration(a.life, x, r_life, size, scalars);
         let mut v0 = state.position;
         rotate_scale(&place.rotation, &place.scale, &mut v0);
         let base = [world[0] - v0[0], world[1] - v0[1], world[2] - v0[2]];
@@ -56,10 +59,11 @@ impl ParticleScene {
             && !trail.size_affects_lifetime
             && !is_curve_mode(trail.lifetime.as_ref())
         {
+            let life = (duration, r_life, size);
             let line = if self.systems[i].sim.moves_straight() {
-                self.straight_trail(i, trail, a, state, world, place, base, duration)
+                self.straight_trail(i, trail, a, state, world, place, base, life)
             } else {
-                self.run_trail(i, trail, a, world, place, base, duration)
+                self.run_trail(i, trail, a, world, place, base, life)
             };
             if let Some(line) = line {
                 if line.len() >= 2 {
@@ -77,7 +81,19 @@ impl ParticleScene {
                 return;
             }
         }
-        let (head, span) = if a.age < a.life {
+        let sim = &mut self.systems[i].sim;
+        let cut = match sim.trail_lifetime_peak() {
+            Some(peak)
+                if sim.trail_lifetime_rose(now, trail.max_duration(sim.life_max, Some(peak))) =>
+            {
+                Some(trail_cut(sim, trail, a, r_life, size, now, duration))
+            }
+            _ => None,
+        };
+        let (head, span) = if let Some(cut) = cut {
+            let head = a.age.min(a.life);
+            (head, head - (cut - a.birth).max(0.0))
+        } else if a.age < a.life {
             (a.age, duration.min(a.age))
         } else {
             (a.life, a.life - (a.age - duration).max(0.0))
@@ -146,7 +162,7 @@ impl ParticleScene {
         world: Vector3,
         place: &Placement,
         base: Vector3,
-        lifetime: f64,
+        (lifetime, r_life, size): (f64, f64, f64),
     ) -> Option<Vec<Vector3>> {
         let system = &mut self.systems[i];
         let sim = &mut system.sim;
@@ -163,7 +179,11 @@ impl ParticleScene {
         let now = a.birth + a.age;
         let cap = TRAIL_POINTS_STEPPED - 1;
         let vertices = match sim.run_updates(&system.run_frames, a.birth, now) {
-            Some(updates) => vertex_times_over(a.birth, &updates, lifetime, gap, cap)?,
+            Some(updates) => {
+                let lives = Lives::over(sim, trail, a, r_life, size, &updates, lifetime);
+                vertex_times_over(a.birth, &updates, |k| lives.at(k), gap, cap)?
+            }
+            None if sim.trail_lifetime_peak().is_some() => return None,
             None => straight_vertex_times(a.birth, now, sim.update_step(), lifetime, gap, cap)?,
         };
         let mut line = Vec::with_capacity(vertices.len() + 1);
@@ -192,12 +212,13 @@ impl ParticleScene {
         world: Vector3,
         place: &Placement,
         base: Vector3,
-        lifetime: f64,
+        (lifetime, r_life, size): (f64, f64, f64),
     ) -> Option<Vec<Vector3>> {
         let system = &mut self.systems[i];
         let sim = &mut system.sim;
         let now = a.birth + a.age;
         let updates = sim.run_updates(&system.run_frames, a.birth, now)?;
+        let lives = Lives::over(sim, trail, a, r_life, size, &updates, lifetime);
         let in_world = trail.world_space || sim.simulation_space == 1;
         let at = |t: f64| {
             let local = sim.position_at(a.index, a.birth, t - a.birth, a.life, &place.frame);
@@ -210,7 +231,7 @@ impl ParticleScene {
         let vertices = vertex_points_over(
             a.birth,
             &updates,
-            lifetime,
+            |k| lives.at(k),
             trail.min_vertex_distance,
             cap,
             at,
@@ -275,6 +296,68 @@ impl ParticleScene {
         }
         self.systems[i].trail = Some(trail);
     }
+}
+
+enum Lives {
+    Constant(f64),
+    PerUpdate(Vec<f64>),
+}
+
+impl Lives {
+    fn over(
+        sim: &Sim,
+        trail: &Trail,
+        a: &Alive,
+        r: f64,
+        size: f64,
+        updates: &[f64],
+        lifetime: f64,
+    ) -> Lives {
+        if sim.trail_lifetime_peak().is_none() {
+            return Lives::Constant(lifetime);
+        }
+        let at = |&u: &f64| trail_duration_at(sim, trail, a, r, size, u);
+        Lives::PerUpdate(updates.iter().map(at).collect())
+    }
+
+    fn at(&self, k: usize) -> f64 {
+        match self {
+            Lives::Constant(lifetime) => *lifetime,
+            Lives::PerUpdate(lives) => lives[k],
+        }
+    }
+}
+
+fn trail_duration_at(sim: &Sim, trail: &Trail, a: &Alive, r: f64, size: f64, t: f64) -> f64 {
+    let x = if a.life > 0.0 {
+        ((t - a.birth) / a.life).clamp(0.0, 1.0)
+    } else {
+        0.0
+    };
+    trail.duration(a.life, x, r, size, sim.trail_lifetime_scalars(t))
+}
+
+/// The oldest time the vertices reach: each update dropped those past its own lifetime.
+fn trail_cut(
+    sim: &Sim,
+    trail: &Trail,
+    a: &Alive,
+    r: f64,
+    size: f64,
+    now: f64,
+    lifetime: f64,
+) -> f64 {
+    let h = sim.update_step();
+    let mut cut = now - lifetime;
+    if !(h > 0.0) {
+        return cut;
+    }
+    let mut u = now - h;
+    while u > cut && u > a.birth {
+        cut = cut.max(u - trail_duration_at(sim, trail, a, r, size, u));
+        u -= h;
+    }
+    cut
 }
 
 /// TrailModule::Update's vertices (stamp, position time; oldest first) on the update grid at a
@@ -368,7 +451,7 @@ fn grid_vertex_times(
 pub(super) fn vertex_times_over(
     birth: f64,
     updates: &[f64],
-    lifetime: f64,
+    lifetime_at: impl Fn(usize) -> f64,
     gap: f64,
     cap: usize,
 ) -> Option<Vec<(f64, f64)>> {
@@ -376,7 +459,8 @@ pub(super) fn vertex_times_over(
         return Some(Vec::new());
     };
     let mut v = std::collections::VecDeque::from([(emitting, birth)]);
-    for &f in later {
+    for (k, &f) in later.iter().enumerate() {
+        let lifetime = lifetime_at(k + 1);
         while v.len() > 1 && f - v[1].0 > lifetime {
             v.pop_front();
         }
@@ -398,7 +482,7 @@ pub(super) fn vertex_times_over(
 pub(super) fn vertex_points_over(
     birth: f64,
     updates: &[f64],
-    lifetime: f64,
+    lifetime_at: impl Fn(usize) -> f64,
     min_distance: f64,
     cap: usize,
     mut at: impl FnMut(f64) -> (Vector3, Vector3),
@@ -407,7 +491,8 @@ pub(super) fn vertex_points_over(
     let (measured, drawn) = at(birth);
     let mut v: std::collections::VecDeque<(f64, Vector3, Vector3)> =
         std::collections::VecDeque::from([(emitting, measured, drawn)]);
-    for &f in later {
+    for (k, &f) in later.iter().enumerate() {
+        let lifetime = lifetime_at(k + 1);
         while v.len() > 1 && f - v[1].0 > lifetime {
             v.pop_front();
         }
@@ -432,10 +517,74 @@ pub(super) fn vertex_points_over(
 #[cfg(test)]
 mod tests {
     use super::{straight_vertex_times, vertex_points_over, vertex_times_over};
-    use crate::scene::{NodePose, NodeView, ParticleScene};
+    use crate::scene::{NodePose, NodeView, ParticleScene, ENV_SCENE_LEAD};
     use crate::trail::TRAIL_STRIDE;
+    use crate::AnimatedProperty;
     use glam::{Mat4, Vec3};
     use serde_json::json;
+
+    #[test]
+    fn vertices_past_an_updates_lifetime_stay_gone() {
+        let updates = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0];
+        let times = |lifetime: &dyn Fn(usize) -> f64| -> Vec<f64> {
+            let v = vertex_times_over(0.06, &updates, lifetime, 0.05, 64).unwrap();
+            v.iter().map(|v| v.0).collect()
+        };
+        assert_eq!(times(&|_| 0.5), [0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0]);
+        let dip = |k: usize| if k == 5 { 0.05 } else { 0.5 };
+        assert_eq!(times(&dip), [0.6, 0.7, 0.8, 0.9, 1.0]);
+    }
+
+    #[test]
+    fn an_animated_trail_lifetime_acts_on_the_whole_trail() {
+        let tag = json!({"psys": {"lengthInSec": 20.0, "looping": true, "playOnAwake": true,
+            "renderer": {"m_RenderMode": 5},
+            "modules": {"InitialModule": {"maxNumParticles": 10.0, "startLifetime": {"m": 0, "s": 10.0},
+                "startSpeed": {"m": 0, "s": 0.0}},
+            "EmissionModule": {"enabled": true, "rateOverTime": {"m": 0, "s": 1.0}},
+            "VelocityModule": {"enabled": true, "x": {"m": 0, "s": 0.0}, "y": {"m": 0, "s": 0.0},
+                "z": {"m": 0, "s": 1.0}},
+            "TrailModule": {"enabled": true, "lifetime": {"m": 0, "s": 0.5}, "minVertexDistance": 10.0}}}});
+        let longest = |scalar: Option<fn(f64) -> f64>| -> f64 {
+            let views = [NodeView {
+                name: "Streaks",
+                parent: None,
+                extras: &tag,
+            }];
+            let mut scene = ParticleScene::new(&views, false, 1);
+            scene.set_drawn(0, true);
+            scene.set_trails(0, true);
+            if let Some(f) = scalar {
+                let s: Vec<[f64; 3]> = (0..=100).map(|k| [f(k as f64 * 0.1); 3]).collect();
+                let set = scene.set_animated(0, AnimatedProperty::TrailLifetime, 0.1, &s, &s);
+                set.unwrap();
+            }
+            let pose = |_: u32| NodePose {
+                world: Mat4::IDENTITY,
+                local_scale: Vec3::ONE,
+                visible: true,
+            };
+            let (mut out, mut ranges) = (Vec::new(), Vec::new());
+            scene.frame(4.0, &pose, &mut out, &mut ranges);
+            let (first, count) = scene.trail_ranges[0];
+            let records = &scene.trail_out[first as usize..][..(count * TRAIL_STRIDE) as usize];
+            records
+                .chunks(TRAIL_STRIDE as usize)
+                .map(|r| {
+                    let (head, tail) = (r[0], r[r.len() - 2]);
+                    let d: f32 = (0..3).map(|c| (tail[c] - head[c]).powi(2)).sum();
+                    d.sqrt() as f64
+                })
+                .fold(0.0, f64::max)
+        };
+        let constant = longest(None);
+        assert!(constant > 2.5, "{constant}");
+        let dropped = longest(Some(|t| if t < 3.0 { 0.5 } else { 0.1 }));
+        assert!((0.95..1.05).contains(&dropped), "{dropped}");
+        let rose = longest(Some(|t| if t < 3.0 { 0.0 } else { 0.5 }));
+        let since_rise = 4.0 + ENV_SCENE_LEAD - 2.9;
+        assert!((rose - since_rise).abs() < 0.02, "{rose}");
+    }
 
     fn uniform_updates(birth: f64, now: f64, h: f64) -> Vec<f64> {
         let eps = 1e-9 * now.abs().max(1.0);
@@ -450,7 +599,7 @@ mod tests {
 
     fn per_update(birth: f64, now: f64, h: f64, lifetime: f64, gap: f64) -> Vec<(f64, f64)> {
         let updates = uniform_updates(birth, now, h);
-        vertex_times_over(birth, &updates, lifetime, gap, usize::MAX).unwrap()
+        vertex_times_over(birth, &updates, |_| lifetime, gap, usize::MAX).unwrap()
     }
 
     #[test]
@@ -462,20 +611,20 @@ mod tests {
                     .all(|(x, y)| (x.0 - y.0).abs() < 1e-12 && (x.1 - y.1).abs() < 1e-12)
         };
         let updates = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.62];
-        let reset = vertex_times_over(0.06, &updates, 0.25, f64::INFINITY, 64).unwrap();
+        let reset = vertex_times_over(0.06, &updates, |_| 0.25, f64::INFINITY, 64).unwrap();
         assert!(close(&reset, &[(0.4, 0.4)]), "{reset:?}");
-        let young = vertex_times_over(0.06, &updates[..3], 0.25, f64::INFINITY, 64).unwrap();
+        let young = vertex_times_over(0.06, &updates[..3], |_| 0.25, f64::INFINITY, 64).unwrap();
         assert!(close(&young, &[(0.1, 0.06)]), "{young:?}");
         let updates = [0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.72];
-        let append = vertex_times_over(0.06, &updates, 0.25, 0.17, 64).unwrap();
+        let append = vertex_times_over(0.06, &updates, |_| 0.25, 0.17, 64).unwrap();
         assert!(
             close(&append, &[(0.3, 0.3), (0.5, 0.5), (0.7, 0.7)]),
             "{append:?}"
         );
-        let held = vertex_times_over(0.06, &updates[..4], 0.25, 0.17, 64).unwrap();
+        let held = vertex_times_over(0.06, &updates[..4], |_| 0.25, 0.17, 64).unwrap();
         assert!(close(&held, &[(0.1, 0.06), (0.3, 0.3)]), "{held:?}");
         assert_eq!(
-            vertex_times_over(0.06, &updates[..1], 0.25, 0.15, 64),
+            vertex_times_over(0.06, &updates[..1], |_| 0.25, 0.15, 64),
             Some(vec![(0.1, 0.06)])
         );
         let closed = straight_vertex_times(0.06, 0.62, 0.1, 0.25, f64::INFINITY, 64).unwrap();
@@ -494,7 +643,7 @@ mod tests {
         let speed = 3.0;
         let updates: Vec<f64> = (0..40).map(|j| 1.0 + j as f64 * 0.0213).collect();
         let line = |t: f64| ([speed * t, 0.0, 0.0], [speed * t, 0.0, 0.0]);
-        let got = vertex_points_over(1.0, &updates, 2.0, 0.2, usize::MAX, line).unwrap();
+        let got = vertex_points_over(1.0, &updates, |_| 2.0, 0.2, usize::MAX, line).unwrap();
         let want: Vec<f64> = updates.iter().step_by(4).copied().collect();
         assert_eq!(got.iter().map(|v| v.0).collect::<Vec<_>>(), want);
         let ring = |t: f64| {
@@ -502,7 +651,7 @@ mod tests {
             (p, p)
         };
         let times = |birth: f64, updates: &[f64]| -> Vec<f64> {
-            let got = vertex_points_over(birth, updates, 1.0, 0.2, usize::MAX, ring).unwrap();
+            let got = vertex_points_over(birth, updates, |_| 1.0, 0.2, usize::MAX, ring).unwrap();
             got.iter().map(|v| v.0).collect()
         };
         let hitches = [0.0, 0.006, 0.012, 0.16, 0.166, 0.172, 0.39, 0.396];
@@ -510,7 +659,7 @@ mod tests {
         assert_eq!(times(0.1, &[0.16, 0.39]), [0.16, 0.39]);
         assert_eq!(times(0.2, &[0.39]), [0.39]);
         assert_eq!(times(0.2, &[0.21, 0.39]), [0.21, 0.39]);
-        let first = vertex_points_over(0.1, &[0.16, 0.39], 1.0, 0.2, usize::MAX, ring).unwrap();
+        let first = vertex_points_over(0.1, &[0.16, 0.39], |_| 1.0, 0.2, usize::MAX, ring).unwrap();
         assert_eq!(first[0].1, ring(0.1).1);
     }
 
