@@ -263,6 +263,7 @@ impl<'a> Builder<'a> {
             .filter(|v| !v.keywords.iter().any(|k| shader::is_stereo_keyword(k)))
             .cloned()
             .collect();
+        let enabled = &win.desc.with_enum_defaults(enabled, &mono);
         let tess = if mono
             .iter()
             .any(|v| v.stage == "hull" || v.stage == "domain")
@@ -483,6 +484,7 @@ impl<'a> Builder<'a> {
         } else {
             &p.variants
         };
+        let enabled = &a.desc.with_enum_defaults(enabled, pool);
         let var =
             shader::pick_variant(pool, "vertex", &[2, 3, 4], enabled).ok_or("no GLES variant")?;
         let key = (sref.1, var.blob_index);
