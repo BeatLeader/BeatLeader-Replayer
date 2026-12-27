@@ -84,7 +84,7 @@ export function fetchWithLogin(
 }
 
 export interface LoggedInUser {
-  player?: { id: string; role?: string };
+  player?: { id: string; name?: string; role?: string };
 }
 
 let loggedInUser: Promise<LoggedInUser | null> | null = null;

@@ -1,6 +1,18 @@
 use super::{Sim, BURST_INDEX_BASE, PREWARM_FIXED_DT};
 use crate::curve::{curve_at, f32_round};
 
+pub(super) const PREWARM_PHANTOM_BASE: u64 = 1 << 40;
+
+/// GenerateProcedural counts down only on live groups, so a step's last live one writes past its count.
+#[derive(Clone, Copy, Debug)]
+pub(super) struct PrewarmPhantom {
+    pub(super) birth: f64,
+    pub(super) lane: u32,
+    pub(super) draw_base: i64,
+    pub(super) shape_lane: u32,
+    pub(super) shape_block: i64,
+}
+
 #[derive(Clone, Debug, Default)]
 pub struct PrewarmPlan {
     pub count: usize,
@@ -13,6 +25,19 @@ pub struct PrewarmPlan {
     pub(super) index_end: u64,
     pub(super) draws_end: i64,
     pub(super) shape_end: i64,
+    pub(super) phantoms: Vec<PrewarmPhantom>,
+}
+
+impl PrewarmPlan {
+    fn sort_by_index(&mut self) {
+        let mut order: Vec<usize> = (0..self.indices.len()).collect();
+        order.sort_by_key(|&p| self.indices[p]);
+        self.indices = order.iter().map(|&p| self.indices[p]).collect();
+        self.lane = order.iter().map(|&p| self.lane[p]).collect();
+        self.draw_base = order.iter().map(|&p| self.draw_base[p]).collect();
+        self.shape_lane = order.iter().map(|&p| self.shape_lane[p]).collect();
+        self.shape_block = order.iter().map(|&p| self.shape_block[p]).collect();
+    }
 }
 
 #[derive(Clone, Debug)]
@@ -85,7 +110,11 @@ impl Sim {
     pub(super) fn prewarm_plan(&self, seed: u32) -> PrewarmPlan {
         let block_len = self.initial_block_len;
         let mut plan = PrewarmPlan::default();
-        if !self.prewarm || !(self.rate_const > 0.0) || !self.procedural_prewarm() {
+        if !self.prewarm
+            || !(self.rate_const > 0.0)
+            || self.rate_profile.is_some()
+            || !self.procedural_prewarm()
+        {
             return plan;
         }
         plan.procedural = true;
@@ -169,6 +198,7 @@ impl Sim {
         let mut draws: i64 = 0;
         let mut shapes: i64 = 0;
         for r in &recs {
+            let mut count_left = r.n;
             let mut i = 0;
             while i < r.n {
                 let mut dead = true;
@@ -193,25 +223,69 @@ impl Sim {
                     i += 4;
                     continue;
                 }
-                let mut j = 0;
-                while j < 4 && i + j < r.n {
-                    plan.indices.push(r.k + (i + j) as u64);
-                    plan.lane.push(j as u32);
-                    plan.draw_base.push(draws);
+                let written = count_left.min(4);
+                for j in 0..written {
                     let q = shapes + j as i64;
-                    plan.shape_lane.push((q & 3) as u32);
-                    plan.shape_block.push(q >> 2);
-                    j += 1;
+                    if i + j < r.n {
+                        // a step's batch lists its youngest emission first
+                        plan.indices.push(r.k + (r.n - 1 - (i + j)) as u64);
+                        plan.lane.push(j as u32);
+                        plan.draw_base.push(draws);
+                        plan.shape_lane.push((q & 3) as u32);
+                        plan.shape_block.push(q >> 2);
+                    } else {
+                        plan.phantoms.push(PrewarmPhantom {
+                            birth: (r.k + r.n as u64) as f64 / self.rate_const + r.left * r.sp,
+                            lane: j as u32,
+                            draw_base: draws,
+                            shape_lane: (q & 3) as u32,
+                            shape_block: q >> 2,
+                        });
+                    }
                 }
-                shapes += (r.n - i).min(4) as i64;
+                shapes += written as i64;
+                count_left = count_left.saturating_sub(4);
                 draws += block_len;
                 i += 4;
             }
         }
+        plan.sort_by_index();
         plan.count = plan.indices.len();
         plan.draws_end = draws;
         plan.shape_end = (shapes + 3) >> 2;
         plan
+    }
+
+    pub(super) fn prewarm_phantoms(&self, from: f64, to: f64) -> Vec<(u64, f64)> {
+        let Some(g) = &self.game_sequence else {
+            return Vec::new();
+        };
+        g.plan
+            .phantoms
+            .iter()
+            .enumerate()
+            .map(|(p, ph)| (PREWARM_PHANTOM_BASE + p as u64, self.start_delay + ph.birth))
+            .filter(|&(_, birth)| birth >= from && birth <= to)
+            .collect()
+    }
+
+    /// A prewarm group of four all dead before the Play was never created.
+    pub(super) fn prewarm_dropped(&self, k: u64) -> bool {
+        !self.cap_binds
+            && self
+                .game_sequence
+                .as_ref()
+                .is_some_and(|g| k < g.plan.index_end && g.plan.indices.binary_search(&k).is_err())
+    }
+
+    pub(super) fn prewarm_index_end(&self) -> i64 {
+        self.game_sequence.as_ref().map_or(0, |g| {
+            if self.cap_binds {
+                g.plan.count as i64
+            } else {
+                g.plan.index_end as i64
+            }
+        })
     }
 
     pub(super) fn schedule_index(&self, k: u64) -> Option<usize> {
@@ -234,13 +308,42 @@ impl Sim {
             });
         }
         let sequence = self.game_sequence.as_ref()?;
-        let i = match idx {
-            Some(i) => i as i64,
-            None if self.cap_binds => self.schedule_index(k)? as i64,
-            None => k as i64,
-        };
         let plan = &sequence.plan;
         let block_len = self.initial_block_len;
+        if let Some(phantom) = k
+            .checked_sub(PREWARM_PHANTOM_BASE)
+            .and_then(|p| plan.phantoms.get(p as usize))
+        {
+            let offset = sequence.init_offset
+                + sequence
+                    .jumps
+                    .as_ref()
+                    .map_or(0, |jumps| jumps.iter().map(|j| j.1).sum());
+            let base = phantom.draw_base + offset * block_len;
+            return (base >= 0).then_some(StreamPlace {
+                seed: sequence.seed.wrapping_add(367 * phantom.lane),
+                shape_seed: sequence.seed.wrapping_add(367 * phantom.shape_lane),
+                block_base: base,
+                random_seed_draw: base + 1,
+                lifetime_draw: base,
+                shape_block: phantom.shape_block + offset,
+            });
+        }
+        let (i, slot, after) = match idx {
+            Some(i) => (i as i64, i, i as i64 - plan.count as i64),
+            None if self.cap_binds => {
+                let i = self.schedule_index(k)?;
+                (i as i64, i, i as i64 - plan.count as i64)
+            }
+            None => {
+                let slot = if k < plan.index_end {
+                    plan.indices.binary_search(&k).ok()?
+                } else {
+                    plan.count
+                };
+                (k as i64, slot, k as i64 - plan.index_end as i64)
+            }
+        };
         let mut offset = sequence.init_offset;
         if let Some(jumps) = &sequence.jumps {
             for &(ji, jo) in jumps {
@@ -249,8 +352,8 @@ impl Sim {
                 }
             }
         }
-        let loc = if (i as usize) < plan.count && i >= 0 {
-            let index = i as usize;
+        let loc = if after < 0 && slot < plan.count {
+            let index = slot;
             let base = plan.draw_base[index] + offset * block_len;
             StreamPlace {
                 seed: sequence.seed.wrapping_add(367 * plan.lane[index]),
@@ -270,22 +373,21 @@ impl Sim {
                     seed = seed.wrapping_add(367 * table.lane[q as usize] as u32);
                 }
             }
-            let base = plan.draws_end + (i - plan.count as i64 + offset) * block_len;
+            let base = plan.draws_end + (after + offset) * block_len;
             StreamPlace {
                 seed,
                 shape_seed: seed,
                 block_base: base,
                 random_seed_draw: base,
                 lifetime_draw: base + 1,
-                shape_block: plan.shape_end + i - plan.count as i64 + offset,
+                shape_block: plan.shape_end + after + offset,
             }
         };
         (loc.block_base >= 0).then_some(loc)
     }
 
     pub fn game_burst_eligible(&self) -> bool {
-        !self.looping
-            && !(self.rate_const > 0.0)
+        !(self.rate_const > 0.0)
             && self.bursts.len() == 1
             && self.gate.is_none()
             && self.sub_emitter.is_none()
@@ -297,6 +399,10 @@ impl Sim {
         self.burst_seed = if ok { seed } else { None };
         self.clear_cache();
         ok
+    }
+
+    pub fn game_burst_seed(&self) -> Option<u32> {
+        self.burst_seed
     }
 
     pub(super) fn burst_index(&self, k: u64) -> Option<u64> {

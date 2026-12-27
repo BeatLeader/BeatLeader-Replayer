@@ -19,6 +19,8 @@ pub(super) struct Instance {
     pub(super) local: Vec<(Vec3, Quat, Vec3)>,
     pub(super) active: Vec<bool>,
     pub(super) world: Vec<Mat4>,
+    /// Transform.rotation: the local rotations' product, without the parents' scale
+    pub(super) rotation: Vec<Quat>,
     pub(super) overrides: Vec<Vec<Override>>,
     pub(super) slots: Vec<Vec<(usize, usize)>>,
     pub(super) animators: Vec<(usize, usize, HashMap<u32, usize>)>,
@@ -29,6 +31,7 @@ pub(super) struct Instance {
     pub(super) camera_values: Vec<[Option<f32>; 4]>,
     pub(super) renderer_enabled: Vec<Option<bool>>,
     pub(super) light_values: Vec<anim::LightValues>,
+    pub(super) graphics: Vec<GraphicValues>,
 }
 
 impl Instance {
@@ -36,10 +39,17 @@ impl Instance {
     pub(super) fn light(&self, ni: usize, li: usize) -> bsr_vivify::pack::Light {
         anim::light_with(&self.nodes[ni].lights[li], self.light_values.get(ni))
     }
+
+    pub(super) fn world_rotation(&self, ni: usize) -> Quat {
+        self.rotation.get(ni).copied().unwrap_or(Quat::IDENTITY)
+    }
 }
 
 type SlotMaterials = HashMap<(usize, usize), Vec<usize>>;
 
+type NodeSet = std::collections::HashSet<usize>;
+
+#[derive(Clone, Copy)]
 struct DrawSource {
     instance: usize,
     node: usize,
@@ -48,6 +58,7 @@ struct DrawSource {
     submesh: usize,
     slot: usize,
     skin: Option<usize>,
+    sorting_order: i16,
 }
 
 impl VivifyRenderer {
@@ -67,14 +78,12 @@ impl VivifyRenderer {
 
     /// The SetAnimatorProperty writes on the Animators' clock (the spawn lead ahead of the song).
     pub(super) fn plan_event(&mut self, ei: usize) {
+        let horizon = self.event_horizon(ei);
         let writes = self.show.animator_writes(ei, anim::PARAM_DT);
         if writes.is_empty() {
+            self.particle_gates(ei, horizon);
             return;
         }
-        let ev = &self.show.prefabs[ei];
-        let horizon = ev
-            .destroyed
-            .map_or(bsr_vivify::runtime::animator::MAX_HORIZON, |d| d - ev.time);
         self.plan_animators(ei, &writes, horizon);
     }
 
@@ -96,6 +105,7 @@ impl VivifyRenderer {
                 local: Vec::new(),
                 active: Vec::new(),
                 world: Vec::new(),
+                rotation: Vec::new(),
                 overrides: Vec::new(),
                 slots: Vec::new(),
                 animators: Vec::new(),
@@ -106,6 +116,7 @@ impl VivifyRenderer {
                 camera_values: Vec::new(),
                 renderer_enabled: Vec::new(),
                 light_values: Vec::new(),
+                graphics: Vec::new(),
             });
             return self.instances.len() - 1;
         };
@@ -139,9 +150,16 @@ impl VivifyRenderer {
             })
             .filter(|(i, _, _)| nodes[*i].animator.as_ref().is_some_and(|a| a.enabled))
             .collect();
-        let (slot_materials, rend_nodes) = self.clip_driven_renderers(&animators);
+        let (slot_materials, rend_nodes, color_nodes) = self.clip_driven_renderers(&animators);
         let instance = self.instances.len();
-        self.build_renderer_draws(device, instance, &nodes, &slot_materials, &rend_nodes);
+        self.build_renderer_draws(
+            device,
+            instance,
+            &nodes,
+            &slot_materials,
+            &rend_nodes,
+            &color_nodes,
+        );
         let psys = self.build_particles(
             device,
             instance,
@@ -162,6 +180,7 @@ impl VivifyRenderer {
             values: Vec::new(),
             local,
             world: vec![Mat4::IDENTITY; count],
+            rotation: vec![Quat::IDENTITY; count],
             overrides: vec![Vec::new(); count],
             slots: vec![Vec::new(); count],
             animators,
@@ -172,6 +191,7 @@ impl VivifyRenderer {
             camera_values: Vec::new(),
             renderer_enabled: Vec::new(),
             light_values: Vec::new(),
+            graphics: Vec::new(),
         });
         self.plan_animators(instance, &[], bsr_vivify::runtime::animator::MAX_HORIZON);
         self.register_cameras_and_probes(device, instance);
@@ -181,9 +201,10 @@ impl VivifyRenderer {
     fn clip_driven_renderers(
         &self,
         animators: &[(usize, usize, HashMap<u32, usize>)],
-    ) -> (SlotMaterials, std::collections::HashSet<usize>) {
+    ) -> (SlotMaterials, NodeSet, NodeSet) {
         let mut slot_materials: SlotMaterials = HashMap::new();
-        let mut rend_nodes: std::collections::HashSet<usize> = std::collections::HashSet::new();
+        let mut rend_nodes = NodeSet::new();
+        let mut color_nodes = NodeSet::new();
         for (_, ci, paths) in animators {
             for layer in &self.pack.tables.controllers[*ci].layers {
                 for st in &layer.states {
@@ -207,10 +228,16 @@ impl VivifyRenderer {
                             .filter(|c| c.target == AnimTarget::RendererEnabled)
                             .filter_map(|c| paths.get(&c.path).copied()),
                     );
+                    color_nodes.extend(
+                        clip.curves
+                            .iter()
+                            .filter(|c| c.target == AnimTarget::GraphicColor)
+                            .filter_map(|c| paths.get(&c.path).copied()),
+                    );
                 }
             }
         }
-        (slot_materials, rend_nodes)
+        (slot_materials, rend_nodes, color_nodes)
     }
 
     fn build_renderer_draws(
@@ -219,28 +246,19 @@ impl VivifyRenderer {
         instance: usize,
         nodes: &[pack::Node],
         slot_materials: &SlotMaterials,
-        rend_nodes: &std::collections::HashSet<usize>,
+        rend_nodes: &NodeSet,
+        color_nodes: &NodeSet,
     ) {
         for (ni, n) in nodes.iter().enumerate() {
             for (ri, r) in n.renderers.iter().enumerate() {
-                if !r.enabled && !rend_nodes.contains(&ni) {
+                if r.kind == "particles" || (!r.enabled && !rend_nodes.contains(&ni)) {
                     continue;
                 }
                 let mesh = match (&r.mesh, &r.skinned) {
                     (Some(MeshRef::Bundle(m)), _) => Some(*m),
                     (Some(MeshRef::Builtin(b)), _) => self.builtin.get(b).copied(),
                     (Some(MeshRef::Game(g)), _) => self.game_meshes.get(g).copied(),
-                    // a SkinnedMeshRenderer (a mesh without a skin draws nothing)
-                    (None, Some(s))
-                        if self
-                            .pack
-                            .tables
-                            .meshes
-                            .get(s.mesh)
-                            .is_some_and(|m| m.skin.is_some()) =>
-                    {
-                        Some(s.mesh)
-                    }
+                    (None, Some(s)) => Some(s.mesh),
                     _ => None,
                 };
                 let Some(mesh) = mesh else {
@@ -260,8 +278,25 @@ impl VivifyRenderer {
                     ));
                     continue;
                 }
+                let mesh = match &r.mesh {
+                    Some(MeshRef::Bundle(m))
+                        if r.graphic.is_some() && color_nodes.contains(&ni) =>
+                    {
+                        self.graphic_mesh(device, instance, ni, ri, *m)
+                    }
+                    _ => mesh,
+                };
+                // a SkinnedMeshRenderer whose mesh has no bone weights draws it unskinned, at its
+                // own transform
                 let skin = match (&r.mesh, &r.skinned) {
-                    (None, Some(s)) => {
+                    (None, Some(s))
+                        if self
+                            .pack
+                            .tables
+                            .meshes
+                            .get(s.mesh)
+                            .is_some_and(|m| m.skin.is_some()) =>
+                    {
                         self.skinned.push(SkinnedSlot {
                             instance,
                             node: ni,
@@ -274,50 +309,86 @@ impl VivifyRenderer {
                     }
                     _ => None,
                 };
-                for (si, mat) in r.materials.iter().enumerate() {
-                    let mut options: Vec<usize> = mat.iter().copied().collect();
-                    if let Some(extra) = slot_materials.get(&(ni, si)) {
-                        options.extend(extra.iter().copied());
-                    }
-                    options.sort();
-                    options.dedup();
-                    // extra materials past the submeshes draw the last submesh again (Unity)
-                    let submesh = si.min(subs - 1);
-                    // one draw reading past its index buffer makes WebGPU reject the frame's
-                    // command buffer
-                    let (first, count, _) = self.meshes[mesh].submeshes[submesh];
-                    let have = self.meshes[mesh].index_count;
-                    if first as u64 + count as u64 > have as u64 {
-                        let line = format!("mesh {mesh} ({:?}): submesh {submesh} reads indices {first}..{} of {have}: not drawn", self.pack.tables.meshes.get(mesh).map_or("built-in", |m| m.name.as_str()), first as u64 + count as u64);
-                        let tag = format!("mesh {mesh} (");
-                        if !self.log.iter().any(|l| l.starts_with(&tag)) {
-                            log::warn!("Vivify: {line}");
-                            self.log.push(line);
-                        }
-                        continue;
-                    }
-                    // a point-list submesh draws only through a point-input geometry program
-                    let points = self
-                        .pack
-                        .tables
-                        .meshes
-                        .get(mesh)
-                        .and_then(|m| m.points.get(submesh))
-                        .copied()
-                        .unwrap_or(false);
-                    let source = DrawSource {
+                let faces: Vec<(usize, &[Option<usize>])> = if r.frames.is_empty() {
+                    vec![(mesh, r.materials.as_slice())]
+                } else {
+                    r.frames
+                        .iter()
+                        .map(|f| (f.mesh, f.materials.as_slice()))
+                        .collect()
+                };
+                for (mesh, materials) in faces {
+                    let face = DrawSource {
                         instance,
                         node: ni,
                         renderer: ri,
                         mesh,
-                        submesh,
-                        slot: si,
+                        submesh: 0,
+                        slot: 0,
                         skin,
+                        sorting_order: r.sorting_order,
                     };
-                    for mat in options {
-                        self.build_material_draws(device, &source, &n.name, mat, points);
-                    }
+                    self.build_slot_draws(device, face, n, r, materials, slot_materials);
                 }
+            }
+        }
+    }
+
+    fn build_slot_draws(
+        &mut self,
+        device: &wgpu::Device,
+        face: DrawSource,
+        n: &pack::Node,
+        r: &pack::Renderer,
+        materials: &[Option<usize>],
+        slot_materials: &SlotMaterials,
+    ) {
+        let mesh = face.mesh;
+        let subs = self.meshes[mesh].submeshes.len();
+        if subs == 0 {
+            return;
+        }
+        for (si, mat) in materials.iter().enumerate() {
+            let mut options: Vec<usize> = mat.iter().copied().collect();
+            if let Some(extra) = slot_materials.get(&(face.node, si)) {
+                options.extend(extra.iter().copied());
+            }
+            if let (0, Some(g)) = (si, &r.graphic) {
+                options.extend(g.sprites.iter().map(|&(_, m)| m));
+            }
+            options.sort();
+            options.dedup();
+            // extra materials past the submeshes draw the last submesh again (Unity)
+            let submesh = si.min(subs - 1);
+            // one draw reading past its index buffer makes WebGPU reject the frame's
+            // command buffer
+            let (first, count, _) = self.meshes[mesh].submeshes[submesh];
+            let have = self.meshes[mesh].index_count;
+            if first as u64 + count as u64 > have as u64 {
+                let line = format!("mesh {mesh} ({:?}): submesh {submesh} reads indices {first}..{} of {have}: not drawn", self.pack.tables.meshes.get(mesh).map_or("built-in", |m| m.name.as_str()), first as u64 + count as u64);
+                let tag = format!("mesh {mesh} (");
+                if !self.log.iter().any(|l| l.starts_with(&tag)) {
+                    log::warn!("Vivify: {line}");
+                    self.log.push(line);
+                }
+                continue;
+            }
+            // a point-list submesh draws only through a point-input geometry program
+            let points = self
+                .pack
+                .tables
+                .meshes
+                .get(mesh)
+                .and_then(|m| m.points.get(submesh))
+                .copied()
+                .unwrap_or(false);
+            let source = DrawSource {
+                submesh,
+                slot: si,
+                ..face
+            };
+            for mat in options {
+                self.build_material_draws(device, &source, &n.name, mat, points);
             }
         }
     }
@@ -330,6 +401,20 @@ impl VivifyRenderer {
         mat: usize,
         points: bool,
     ) {
+        if let Some(game) = self.game_material(mat) {
+            self.game_slots.push(GameSlot {
+                instance: source.instance,
+                node: source.node,
+                renderer: source.renderer,
+                mesh: source.mesh,
+                submesh: source.submesh,
+                slot: source.slot,
+                skin: source.skin,
+                material: mat,
+                game,
+            });
+            return;
+        }
         let point_ok = |r: &Self, program: usize| {
             !points
                 || r.pack.tables.programs[program]
@@ -364,40 +449,54 @@ impl VivifyRenderer {
                 });
             }
         }
-        if let Some(c) = self.pack.tables.materials[mat]
-            .caster
-            .clone()
-            .filter(|_| self.depth_used && !points)
-        {
-            if self.programs.get(c.program).is_some_and(|p| p.is_some())
-                && self.pack.tables.programs[c.program]
+        let flat = |r: &Self, program: usize| {
+            r.programs.get(program).is_some_and(|p| p.is_some())
+                && r.pack.tables.programs[program]
                     .reflection
                     .geometry
                     .is_none()
-            {
-                let draw = self.mesh_draw(device, source, mat, queue, c.program, c.state);
-                self.draws.push(Draw {
-                    pass: usize::MAX,
-                    caster: true,
-                    ..draw
-                });
+        };
+        let m = &self.pack.tables.materials[mat];
+        let casters = [
+            m.caster
+                .clone()
+                .filter(|_| self.depth_used || self.local_shadows.used),
+            m.cube_caster
+                .clone()
+                .filter(|_| self.local_shadows.cube_used),
+        ];
+        for (k, c) in casters.into_iter().enumerate() {
+            let Some(c) = c.filter(|c| !points && flat(self, c.program)) else {
+                continue;
+            };
+            let draw = self.mesh_draw(device, source, mat, queue, c.program, c.state);
+            self.draws.push(Draw {
+                pass: usize::MAX,
+                caster: true,
+                ..draw
+            });
+            if k == 1 {
+                self.local_shadows.cube_casters.insert(self.draws.len() - 1);
             }
         }
-        if let Some(a) = self.pack.tables.materials[mat]
-            .add
-            .clone()
-            .filter(|_| !points)
-        {
-            if self.programs.get(a.program).is_some_and(|p| p.is_some())
-                && self.pack.tables.programs[a.program]
-                    .reflection
-                    .geometry
-                    .is_none()
-            {
-                let draw = self.mesh_draw(device, source, mat, queue, a.program, a.state);
+        let adds = self.pack.tables.materials[mat].add.clone();
+        for a in adds.into_iter().filter(|_| !points) {
+            for (program, variant) in self.pass_programs(mat, &a.pass, false) {
+                if !flat(self, program) {
+                    continue;
+                }
+                let state = a.pass.state.clone();
+                let draw = self.mesh_draw(device, source, mat, queue, program, state);
                 let pass = self.pack.tables.materials[mat].passes.len();
-                self.draws.push(Draw { pass, ..draw });
+                self.draws.push(Draw {
+                    pass,
+                    variant,
+                    ..draw
+                });
                 self.add_draws.insert(self.draws.len() - 1);
+                self.adds
+                    .kinds
+                    .insert(self.draws.len() - 1, (a.light, a.shadow));
             }
         }
         for (k, v) in self.pack.tables.materials[mat]
@@ -441,6 +540,7 @@ impl VivifyRenderer {
             state,
             state_key: key,
             queue,
+            sorting_order: source.sorting_order,
             blocks,
             group,
             particle: None,

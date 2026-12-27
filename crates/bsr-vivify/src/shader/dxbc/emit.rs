@@ -58,16 +58,21 @@ pub(super) struct Emitter<'a> {
     pub(super) s: &'a StageInfo,
     pub(super) cb_binding: BTreeMap<u32, u32>,
     pub(super) tex_binding: BTreeMap<u32, (u32, usize)>,
+    pub(super) tex_layer: BTreeMap<u32, u32>,
     pub(super) smp_binding: BTreeMap<u32, u32>,
+    pub(super) folded: BTreeMap<u32, [f32; 4]>,
     pub(super) out: String,
     pub(super) depth: usize,
     pub(super) tmp: usize,
     pub(super) switches: Vec<SwitchState>,
     pub(super) terminated: bool,
-    /// "" alone in its module, else ("vs_", "gs_" ...) in a combined module, where constant
-    /// buffers, textures and samplers are named by binding (shared by the stages)
+    /// "" alone in its module, else ("vs_", "gs_" ...) in a combined module
     pub(super) p: &'static str,
+    /// constant buffers, textures and samplers named by binding: shared by a module's stages
+    pub(super) by_binding: bool,
     pub(super) pairs: BTreeSet<(u32, u32)>,
+    pub(super) guard_rounding: bool,
+    pub(super) uses_frame: bool,
 }
 
 /// WGSL: `case 1i, 2i, default: { .. }`
@@ -80,23 +85,24 @@ pub(super) struct SwitchState {
 
 impl Emitter<'_> {
     fn cbuffer_name(&self, slot: u32) -> String {
-        match (self.p, self.cb_binding.get(&slot)) {
-            ("", _) | (_, None) => format!("cb{slot}"),
-            (_, Some(b)) => format!("ub{b}"),
+        match (self.by_binding, self.cb_binding.get(&slot)) {
+            (true, Some(b)) => format!("ub{b}"),
+            _ => format!("cb{slot}"),
         }
     }
 
     pub(super) fn texture_name(&self, t: u32) -> String {
-        match (self.p, self.tex_binding.get(&t)) {
-            ("", _) | (_, None) => format!("t{t}"),
-            (_, Some((b, _))) => format!("tb{b}"),
+        let array = self.tex_layer.contains_key(&t);
+        match (self.by_binding || array, self.tex_binding.get(&t)) {
+            (true, Some((b, _))) => format!("tb{b}"),
+            _ => format!("t{t}"),
         }
     }
 
     pub(super) fn sampler_name(&self, s: u32) -> String {
-        match (self.p, self.smp_binding.get(&s)) {
-            ("", _) | (_, None) => format!("s{s}"),
-            (_, Some(b)) => format!("sb{b}"),
+        match (self.by_binding, self.smp_binding.get(&s)) {
+            (true, Some(b)) => format!("sb{b}"),
+            _ => format!("s{s}"),
         }
     }
 
@@ -285,6 +291,22 @@ impl Emitter<'_> {
         Ok(e)
     }
 
+    /// FXC wrongly takes some loop values as integral and folds their rounding; +0 bits stop it.
+    pub(super) fn rounding_source(&mut self, o: &Operand) -> Result<String, String> {
+        let a = self.source(o, ScalarType::Float)?;
+        Ok(self.rounding_guarded(a))
+    }
+
+    fn rounding_guarded(&mut self, a: String) -> String {
+        if !self.guard_rounding {
+            return a;
+        }
+        self.uses_frame = true;
+        format!(
+            "bitcast<vec4<f32>>(bitcast<vec4<u32>>({a}) + vec4<u32>(bitcast<u32>(vivify_frame.z)))"
+        )
+    }
+
     pub(super) fn scalar(&self, o: &Operand, ty: ScalarType) -> Result<String, String> {
         Ok(format!("({}).x", self.source(o, ty)?))
     }
@@ -370,6 +392,15 @@ impl Emitter<'_> {
         Ok((t, d))
     }
 
+    pub(super) fn folded_texture(&self, o: &Operand) -> Option<[f32; 4]> {
+        match o.idx.first() {
+            Some(RegisterIndex::Immediate(t)) if o.ty == OPERAND_RESOURCE => {
+                self.folded.get(t).copied()
+            }
+            _ => None,
+        }
+    }
+
     pub(super) fn sampler(&self, o: &Operand) -> Result<u32, String> {
         if o.ty != OPERAND_SAMPLER {
             return Err(format!("sampler operand of type {}", o.ty));
@@ -384,12 +415,16 @@ impl Emitter<'_> {
         Ok(s)
     }
 
-    pub(super) fn coords(dim: u32, c: &str) -> Result<(String, Option<String>), String> {
+    pub(super) fn coords(&mut self, dim: u32, c: &str) -> Result<(String, Option<String>), String> {
+        let mut layer = |ch: char| {
+            let g = self.rounding_guarded(c.to_string());
+            format!("i32(round({g}.{ch}))")
+        };
         Ok(match dim {
             3 => (format!("{c}.xy"), None),
-            8 => (format!("{c}.xy"), Some(format!("i32(round({c}.z))"))),
+            8 => (format!("{c}.xy"), Some(layer('z'))),
             5 | 6 => (format!("{c}.xyz"), None),
-            10 => (format!("{c}.xyz"), Some(format!("i32(round({c}.w))"))),
+            10 => (format!("{c}.xyz"), Some(layer('w'))),
             d => return Err(format!("texture dimension {d}")),
         })
     }

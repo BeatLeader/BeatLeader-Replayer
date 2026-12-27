@@ -13,7 +13,7 @@ struct TrailVertex {
 @group(1) @binding(22) var full_trail_samp: sampler;
 
 const ROW_VERTICES: u32 = 3u;
-const TRAIL_VERTICES: u32 = 210u;
+const TRAIL_VERTICES: u32 = 135u;
 // SaberTrailRenderer.UpdateIndices' 12 indices per segment, as offsets from the row's first vertex
 const SEGMENT: array<u32, 12> = array<u32, 12>(3u, 4u, 0u, 4u, 1u, 0u, 4u, 5u, 1u, 5u, 2u, 1u);
 

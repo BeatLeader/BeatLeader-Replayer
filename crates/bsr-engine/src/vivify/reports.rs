@@ -156,12 +156,24 @@ impl VivifyRenderer {
                         self.draws.iter().any(|d| {
                             pool.contains(&d.instance)
                                 && self.pipelines.contains_key(&d.pipe_key(self.samples))
-                        })
+                        }) || self.game_slots.iter().any(|g| pool.contains(&g.instance))
                     })
                 })
         };
         if let Some(info) = &t.saber {
-            return info.sides.iter().flatten().all(draws);
+            // a hand of trails alone, or one its Animators turn on later
+            return info.sides.iter().enumerate().all(|(side, asset)| {
+                asset.as_ref().is_none_or(|asset| {
+                    draws(asset)
+                        || skins
+                            .custom_trails
+                            .as_ref()
+                            .is_some_and(|c| !c[side].is_empty())
+                        || t.prefabs.get(asset).is_some_and(|nodes| {
+                            nodes.iter().any(|n| n.active && n.animator.is_some())
+                        })
+                })
+            });
         }
         let listed: Vec<&String> = t
             .note
@@ -189,7 +201,7 @@ impl VivifyRenderer {
                         pool.contains(&d.instance)
                             && self.programs.get(d.program).is_some_and(Option::is_some)
                             && !self.failed_pipelines.contains(&d.pipe_key(self.samples))
-                    })
+                    }) || self.game_slots.iter().any(|g| pool.contains(&g.instance))
                 })
             })
             .collect();
@@ -489,7 +501,10 @@ impl VivifyRenderer {
                 .and_then(|c| c.target)
                 .map(|t| self.pack.tables.textures[t].name.clone());
             s.push_str(&format!("camera {ii}/{ni} {:?} -> {:?}: {draws} draws, {ms:.3} ms, clear {:?} mask {:#x} ortho {:?}\n", n.name, target, c.map(|c| c.clear), c.map_or(0, |c| c.culling_mask), c.map(|c| c.orthographic)));
-            let (_, rot, pos) = self.instances[ii].world[ni].to_scale_rotation_translation();
+            let (rot, pos) = (
+                self.instances[ii].world_rotation(ni),
+                self.instances[ii].world[ni].w_axis.truncate(),
+            );
             let e = euler_of(rot);
             s.push_str(&format!("  at [{:.3}, {:.3}, {:.3}] euler [{:.2}, {:.2}, {:.2}] fov {:?} size {:?} near / far {:?}, game layers {}\n", pos.x, pos.y, pos.z, e[0], e[1], e[2], c.map(|c| c.fov), c.map(|c| c.ortho_size), c.map(|c| (c.near, c.far)), self.camera_takes_game(ii, ni)));
         }

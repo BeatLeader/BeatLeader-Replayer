@@ -1,3 +1,4 @@
+use super::track_mirror::TrackMirrorLayouts;
 use super::*;
 
 pub(super) const MESH_NAMES: [(MeshId, &str); 13] = [
@@ -130,7 +131,8 @@ pub(super) fn texture_format(name: &str) -> Result<wgpu::TextureFormat, String> 
 }
 
 impl ObjectRenderer {
-    /// `frame_layout`: the frame group's FRAME_OBJECTS layout.
+    /// `frame_layout`: the frame group's FRAME_OBJECTS layout; `material_layout`: the environment
+    /// materials'.
     pub fn new(
         device: &wgpu::Device,
         queue: &wgpu::Queue,
@@ -139,6 +141,7 @@ impl ObjectRenderer {
         samples: u32,
         soft_depth_format: wgpu::TextureFormat,
         frame_layout: &wgpu::BindGroupLayout,
+        material_layout: &wgpu::BindGroupLayout,
     ) -> ObjectRenderer {
         let (entries, grab_entries) = ObjectRenderer::layout_entries();
         let layout = device.create_bind_group_layout(&wgpu::BindGroupLayoutDescriptor {
@@ -172,10 +175,16 @@ impl ObjectRenderer {
                 .entry((src.as_ptr() as usize, defines.to_vec()))
                 .or_insert_with(|| shader_module(device, kind, src, defines, ""));
         }
+        let track_mirror_layouts = TrackMirrorLayouts::new(device, queue);
         let source = PipelineSource {
             modules,
             pipeline_layout,
             grab_pipeline_layout,
+            track_mirror_layout: track_mirror_layouts.pipeline_layout(
+                device,
+                frame_layout,
+                material_layout,
+            ),
             color_format,
             depth_format,
             samples,
@@ -331,6 +340,13 @@ impl ObjectRenderer {
             _trail_texture: trail_texture,
             trail_view,
             trail_sampler,
+            custom_meshes: Vec::new(),
+            custom_base: (0, 0),
+            custom_pipelines: false,
+            track_mirror_layouts,
+            track_mirror: None,
+            track_mirror_live: false,
+            game_draws: Vec::new(),
         }
     }
 
@@ -533,6 +549,7 @@ impl ObjectRenderer {
             layout: &self.layout,
             entries: &entries,
         }));
+        self.rebuild_instances_group(device);
     }
 
     /// Unity axes; each position xyz 1 and face normal xyz 0.

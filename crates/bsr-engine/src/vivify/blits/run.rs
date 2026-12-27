@@ -262,14 +262,7 @@ impl VivifyRenderer {
             ..inp
         };
         let fv = FrameValues::new(&blit_inp).with_camera(&inp);
-        let lighting = Lighting {
-            light: self.light,
-            ambient: self.ambient,
-            vertex: self.vertex_lights,
-            named: self.named_texels(),
-            shadow: self.shadow_values(),
-            world_to_light: Mat4::IDENTITY,
-        };
+        let lighting = self.lighting();
         for &bd in &s.draws {
             let (program, material) = (self.blit_draws[bd].program, self.blit_draws[bd].material);
             // a geometry program's pass in a Blit is not drawn (its pre-pass runs on renderers'
@@ -328,6 +321,7 @@ impl VivifyRenderer {
                 None,
                 None,
                 false,
+                Default::default(),
             );
             let mut pass = encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
                 label: Some("vivify blit"),

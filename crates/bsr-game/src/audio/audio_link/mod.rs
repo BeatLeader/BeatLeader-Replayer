@@ -160,6 +160,7 @@ pub struct AudioLink {
     recent: VecDeque<(i64, Vec<[f32; 2]>)>,
     eval: Option<Eval>,
     pub dfts: u64,
+    first_dt: f32,
 }
 
 impl Default for AudioLink {
@@ -236,7 +237,62 @@ impl AudioLink {
             recent: VecDeque::with_capacity(RECENT + 1),
             eval: None,
             dfts: 0,
+            first_dt: 0.0,
         }
+    }
+
+    /// Starts from the game's texture as it stood before the first frame's update (row 0 first,
+    /// RGBA), that frame `first_dt` after it.
+    pub fn seed(&mut self, tex: &[f32], first_dt: f32) {
+        let s = self.state_of(tex);
+        self.checkpoints = vec![s.clone()];
+        self.cursor = s;
+        self.prefix = 0;
+        self.eval = None;
+        self.first_dt = first_dt;
+    }
+
+    fn state_of(&self, tex: &[f32]) -> State {
+        let px = |x: usize, y: usize| {
+            let i = (y * WIDTH + x) * 4;
+            [tex[i], tex[i + 1], tex[i + 2], tex[i + 3]]
+        };
+        let mut s = State::init();
+        for b in 0..4 {
+            for x in 0..WIDTH {
+                s.bands[b][x] = px(x, b)[0];
+            }
+            for x in 0..16 {
+                s.filtered[b][x] = px(x, 28 + b)[0];
+            }
+            for x in 0..8 {
+                let v = px(16 + x, 28 + b);
+                s.chrono[b][x] = (0..4).fold(0u32, |a, c| {
+                    a.wrapping_add((v[c] as u32).wrapping_shl(10 * c as u32))
+                });
+            }
+            for x in 0..4 {
+                s.fvu[b][x] = px(24 + x, 28 + b)[0];
+            }
+            s.beat[b] = px(29, 28 + b);
+        }
+        for (note, b) in self.band_of.iter().enumerate() {
+            if let Some(b) = b {
+                s.band_filt[*b as usize] += px(note % WIDTH, 4 + note / WIDTH)[1];
+            }
+        }
+        for b in 0..4 {
+            s.band_filt[b] /= self.band_count[b];
+        }
+        s.timing = px(4, 23)[0];
+        s.frames = px(1, 22)[0];
+        s.rms_peak = px(8, 22);
+        s.marker = px(9, 22);
+        s.marker_time = px(10, 22);
+        let autogain = px(11, 22);
+        s.autogain = [autogain[0], autogain[1]];
+        s.gain = 1.0 / (s.autogain[0] + AUTOGAIN_DERATE);
+        s
     }
 
     pub fn set_frames(&mut self, times: &[f32]) {
@@ -488,7 +544,7 @@ impl AudioLink {
                 return;
             }
             let dt = if p == 0 {
-                0.0
+                self.first_dt
             } else {
                 self.times[p] - self.times[p - 1]
             };

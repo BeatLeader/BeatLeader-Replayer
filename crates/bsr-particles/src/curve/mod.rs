@@ -155,15 +155,27 @@ impl MinMaxCurve {
 
 pub fn curve_at(curve: Option<&MinMaxCurve>, t: f64, r: f64) -> f64 {
     let Some(c) = curve else { return 0.0 };
+    curve_at_scalars(Some(c), t, r, c.scalar, c.min_scalar)
+}
+
+/// With an Animator's scalar and minScalar in place of the serialized ones; no curve: a constant.
+pub fn curve_at_scalars(
+    curve: Option<&MinMaxCurve>,
+    t: f64,
+    r: f64,
+    scalar: f64,
+    min_scalar: f64,
+) -> f64 {
+    let Some(c) = curve else { return scalar };
     match c.mode {
-        CurveMode::Constant => c.scalar,
-        CurveMode::Curve => c.scalar * curve_eval(c.max_curve.as_ref(), t),
+        CurveMode::Constant => scalar,
+        CurveMode::Curve => scalar * curve_eval(c.max_curve.as_ref(), t),
         CurveMode::TwoCurves => {
             let lo = curve_eval(c.min_curve.as_ref(), t);
-            c.scalar * (lo + (curve_eval(c.max_curve.as_ref(), t) - lo) * r)
+            scalar * (lo + (curve_eval(c.max_curve.as_ref(), t) - lo) * r)
         }
-        CurveMode::TwoConstants => c.min_scalar + (c.scalar - c.min_scalar) * r,
-        CurveMode::Other => c.scalar,
+        CurveMode::TwoConstants => min_scalar + (scalar - min_scalar) * r,
+        CurveMode::Other => scalar,
     }
 }
 

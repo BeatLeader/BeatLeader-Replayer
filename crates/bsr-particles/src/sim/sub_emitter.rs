@@ -201,9 +201,16 @@ impl Sim {
             }
             for seg in segments {
                 self.births(seg, from, to, u64::MAX, |k, birth| {
+                    if self.prewarm_dropped(k) {
+                        return;
+                    }
                     let life = self.lifetime_of(k, birth, None);
                     out.push((k, birth, life, life))
                 });
+            }
+            for (k, birth) in self.prewarm_phantoms(from, to) {
+                let life = self.lifetime_of(k, birth, None);
+                out.push((k, birth, life, life));
             }
         }
         if self.collides() {

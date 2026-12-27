@@ -326,4 +326,103 @@ impl VivifyRenderer {
         let t = self.before_dump.as_ref()?;
         read_texels(device, queue, t, t.width(), t.height()).map(|px| (t.width(), t.height(), px))
     }
+
+    pub(super) fn debug_hidden(&self, di: usize) -> bool {
+        let h = &self.debug_hide;
+        let d = &self.draws[di];
+        if d.particle.is_some() {
+            return h.particles;
+        }
+        if h.canvases && self.canvas_place(di).is_some() {
+            return true;
+        }
+        let Some((instance, root)) = h.subtree.filter(|s| s.0 == d.instance) else {
+            return false;
+        };
+        let nodes = &self.instances[instance].nodes;
+        let mut n = Some(d.node);
+        while let Some(i) = n {
+            if i == root {
+                return true;
+            }
+            n = nodes[i].parent;
+        }
+        false
+    }
+
+    pub fn debug_top_objects(&self) -> Vec<(usize, usize, u32, String, usize)> {
+        let mut out = Vec::new();
+        for (ii, inst) in self.instances.iter().enumerate() {
+            if !self.active.get(ii).copied().unwrap_or(false) {
+                continue;
+            }
+            let count = inst.nodes.len();
+            let (mut subtree, mut own) = (vec![0usize; count], vec![0usize; count]);
+            let mut children = vec![Vec::new(); count];
+            for (ni, node) in inst.nodes.iter().enumerate() {
+                if let Some(p) = node.parent {
+                    children[p].push(ni);
+                }
+            }
+            for (di, d) in self.draws.iter().enumerate() {
+                if d.instance != ii
+                    || d.particle.is_some()
+                    || d.caster
+                    || !self.visible.get(di).copied().unwrap_or(false)
+                {
+                    continue;
+                }
+                own[d.node] += 1;
+                let mut n = Some(d.node);
+                while let Some(i) = n {
+                    subtree[i] += 1;
+                    n = inst.nodes[i].parent;
+                }
+            }
+            let live = |n: usize| -> Vec<usize> {
+                children[n]
+                    .iter()
+                    .copied()
+                    .filter(|&c| subtree[c] > 0)
+                    .collect()
+            };
+            for root in (0..count).filter(|&i| inst.nodes[i].parent.is_none() && subtree[i] > 0) {
+                out.push((ii, root, 0, inst.nodes[root].name.clone(), subtree[root]));
+                let (mut at, mut path) = (root, String::new());
+                loop {
+                    let next = live(at);
+                    if own[at] > 0 || next.len() != 1 {
+                        break;
+                    }
+                    at = next[0];
+                    path = format!("{path}{}/", inst.nodes[at].name);
+                }
+                let mut found = Vec::new();
+                for c in live(at) {
+                    let name = format!("{path}{}", inst.nodes[c].name);
+                    let below = live(c);
+                    if below.len() > 1 {
+                        for g in below {
+                            let part = format!("{name}/{}", inst.nodes[g].name);
+                            found.push((ii, g, 2, part, subtree[g]));
+                        }
+                    }
+                    found.push((ii, c, 1, name, subtree[c]));
+                }
+                found.sort_by_key(|f| std::cmp::Reverse(f.4));
+                found.truncate(60);
+                out.extend(found);
+            }
+        }
+        out
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct DebugHide {
+    pub subtree: Option<(usize, usize)>,
+    pub particles: bool,
+    pub canvases: bool,
+    pub blits: bool,
+    pub sky: bool,
 }

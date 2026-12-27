@@ -13,6 +13,7 @@ use glam::{Mat4, Quat, Vec3, Vec4};
 use wgpu::util::DeviceExt;
 
 mod anim;
+mod arrays;
 mod audio_link;
 mod bindings;
 mod blits;
@@ -21,12 +22,16 @@ mod device_errors;
 mod diagnostics;
 mod draws;
 mod frame;
+mod game_globals;
+mod game_materials;
 mod geometry;
+mod graphics;
 mod halos;
 mod instances;
 mod layout;
 mod lights;
 mod load;
+mod mirror_view;
 mod particles;
 mod pipelines;
 mod probes;
@@ -38,6 +43,7 @@ mod setup;
 mod shadows;
 mod skinning;
 mod skins;
+mod sky;
 #[cfg(test)]
 mod tests;
 mod texel_readback;
@@ -47,15 +53,21 @@ pub mod video;
 use crate::readback::{ReadState, Readback};
 pub use anim::ANIM_COLOR_AB;
 use anim::{euler, euler_of};
-pub use audio_link::audio_link_theme;
-use audio_link::{make_audio_link, AUDIO_LINK_TEXTURE};
+pub use audio_link::{audio_link_string, audio_link_theme};
+use audio_link::{make_audio_link, AUDIO_LINK_TEXTURE, UNKNOWN_USER};
 use blits::{BlitDraw, BlitPool, BlitStep, Chain, FLIP_WGSL};
 use cameras::{depth_copy_pipeline, GameTargets, LayerCamera, DEPTH_TEXTURES};
 pub use cameras::{GameLayers, GAME_LAYERS};
 pub(crate) use device_errors::{one_line, scoped};
+pub use diagnostics::DebugHide;
 use draws::{Draw, MIRROR_BIT};
 use frame::FrameInputs;
+pub use game_globals::BloomFogValues;
+use game_globals::{BloomFogGlobal, GameGlobals, BLOOM_PRE_PASS_TEXTURE};
+pub use game_materials::GameMaterialDraw;
+use game_materials::GameSlot;
 use geometry::{GeometryOutput, GeometryPrepass, TessellationCheck, GEO_IDLE};
+use graphics::{GraphicMesh, GraphicValues};
 use instances::Instance;
 pub use instances::SpawnFrames;
 use layout::{attr_offset, depth_samplers, is_depth_texture, STRIDE};
@@ -63,8 +75,12 @@ pub use layout::{
     compute_entries, program_entries, program_entries_full, program_fits, program_varyings,
     AB_FULL_LAYOUT, PROGRAM_LAYOUT_AB, PROGRAM_TEXTURE_LIMIT,
 };
+#[cfg(test)]
+use lights::f16_bits;
+pub use lights::DumpLight;
 use lights::{
-    f16_bits, f16_value, make_falloff, Ambient, Lighting, ObjectLights, VertexLights, ADD_FACE,
+    make_falloff, make_soft_cookie, AddDraws, Ambient, Fog, Lighting, ObjectLights, VertexLights,
+    ADD_FACE, MAX_PIXEL_LIGHTS, PROBE_ADD_FACE,
 };
 use load::skybox_materials;
 #[cfg(feature = "vivify")]
@@ -78,16 +94,16 @@ use probes::{GpuProbe, PROBE_DEPTH};
 use render_textures::NamedTexture;
 use reports::clock_ms;
 use resources::{
-    builtin_mesh, builtin_mesh_data, texture_1x1, upload_mesh, upload_texture, Defaults, GpuMesh,
-    GpuProgram, GpuTexture,
+    builtin_mesh, builtin_mesh_data, cutout_texture, texture_1x1, texture_fits, upload_mesh,
+    upload_texture, Defaults, GpuMesh, GpuProgram, GpuTexture,
 };
 use screen::{grab_texture_name, screen_texture_format, ScreenTextures};
-use shadows::{SHADOW_FACE, SHADOW_MASK_NAME};
+use shadows::{LOCAL_SHADOW_FACE, SHADOW_FACE, SHADOW_MASK_NAME};
 use skinning::SkinnedSlot;
 use skins::bound_values;
 pub use skins::{
-    custom_trail_rows, CustomKind, CustomNotes, CustomTrail, CustomWalls, ObjectSkins,
-    SkinnedObject, SkinnedTrail, WallValues, MAX_LAYER_CAMERAS,
+    CustomKind, CustomNotes, CustomTrail, CustomWalls, ObjectSkins, SkinnedObject, SkinnedTrail,
+    WallValues, MAX_LAYER_CAMERAS,
 };
 use texel_readback::{half_le, read_texels};
 use uniforms::{
@@ -105,6 +121,8 @@ pub struct VivifyRenderer {
     game_mesh_data: Vec<(String, Vec<u8>, Vec<u8>)>,
     bound: Vec<Vec<String>>,
     textures: Vec<Option<GpuTexture>>,
+    texture_arrays: Vec<GpuTexture>,
+    array_slots: HashMap<usize, Vec<(Vec<String>, usize)>>,
     defaults: Defaults,
     programs: Vec<Option<GpuProgram>>,
     pipelines: HashMap<PipeKey, usize>,
@@ -167,6 +185,10 @@ pub struct VivifyRenderer {
     /// (_WorldSpaceLightPos0, _LightColor0 linear)
     light: Option<([f32; 4], [f32; 4])>,
     ambient: Ambient,
+    fog: Fog,
+    /// the game's MAIN_EFFECT_ENABLED
+    pub(crate) main_effect: bool,
+    game: GameGlobals,
     particle_slots: Vec<ParticleSlot>,
     /// (instance, node, parameters)
     field_nodes: Vec<(usize, usize, std::rc::Rc<bsr_particles::field::FieldParams>)>,
@@ -185,8 +207,7 @@ pub struct VivifyRenderer {
     /// GL-oriented
     pub dump_before: bool,
     before_dump: Option<wgpu::Texture>,
-    /// Vivify sizes CreateScreenTexture textures from the camera's first frame once (bsr-shot
-    /// --vivify-harness-play)
+    /// Vivify sizes CreateScreenTexture textures from the camera's first frame once
     pub screen_base: Option<[u32; 2]>,
     /// diagnostic (bsr-shot --vivify-particle-states <path part>): the matching systems' particles
     /// after the next frame
@@ -205,6 +226,8 @@ pub struct VivifyRenderer {
     pub mpb_override: Vec<(String, [f32; 4])>,
     /// diagnostic (bsr-shot --vivify-ambient r,g,b): a flat linear ambient
     pub ambient_override: Option<[f32; 3]>,
+    /// measurement (bsr-shot): the capture's LightManager walk order, settling main light ties
+    pub light_order: Option<Vec<DumpLight>>,
     track_ids: Option<(usize, Vec<Vec<u32>>)>,
     /// song time, per event (parent world matrix, root local pose)
     track_roots: (f32, Vec<Option<(Mat4, (Vec3, Quat, Vec3))>>),
@@ -214,9 +237,12 @@ pub struct VivifyRenderer {
     /// (position in `order`, index into `screen_names`)
     grabs: Vec<(usize, usize)>,
     skinned: Vec<SkinnedSlot>,
+    game_slots: Vec<GameSlot>,
+    mirror_view: mirror_view::MirrorView,
     skin_expander: Option<crate::vivify::skinning::SkinExpander>,
     /// (hand, slot, material, granularity) -> (instance, mesh)
     trail_slots: HashMap<(usize, usize, usize, usize), (usize, usize)>,
+    graphic_meshes: Vec<GraphicMesh>,
     depth_used: bool,
     depth_now: bool,
     pub env_depth: bool,
@@ -237,6 +263,7 @@ pub struct VivifyRenderer {
     light_tally: [usize; 2],
     building_span: (f32, f32),
     spawn_frames: Option<SpawnFrames>,
+    replay_frames: Option<std::sync::Arc<[f32]>>,
     background: Option<Background>,
     pipe_events: PipelineEvents,
     cameras: Vec<(usize, usize)>,
@@ -248,19 +275,23 @@ pub struct VivifyRenderer {
     camera_depth_copy: Option<(wgpu::RenderPipeline, wgpu::BindGroupLayout)>,
     blit_pool: BlitPool,
     probes: Vec<GpuProbe>,
+    probe_conv: Option<probes::Convolution>,
     cube_draws: Vec<usize>,
     /// (probe, draws, ms, the six fills' ms)
     probe_frames: Vec<(usize, usize, f64, f64)>,
     /// per (draw, cube face)
     probe_groups: HashMap<(usize, u8), (Vec<Region>, wgpu::BindGroup)>,
+    probe_own: HashMap<(usize, u8), wgpu::BindGroup>,
     /// (material, sky instance, its pass draws)
     skies: Vec<(usize, usize, Vec<usize>)>,
+    main_skies: sky::MainSkies,
     /// diagnostic (bsr-shot --vivify-no-probes)
     pub probes_off: bool,
     /// diagnostic (bsr-shot --vivify-no-stencil, set before the first frame)
     pub stencil_off: bool,
     /// diagnostic (bsr-shot --vivify-hide-materials a,b)
     pub hide_materials: Vec<String>,
+    pub debug_hide: DebugHide,
     hold_last: f32,
     hold_keys: Option<(Vec<PipeKey>, f64)>,
     geo_pipes: HashMap<usize, Vec<wgpu::ComputePipeline>>,
@@ -289,10 +320,15 @@ pub struct VivifyRenderer {
     vertex_lit_now: std::cell::Cell<bool>,
     /// per draw the per-pixel lights reaching it (indices into `vertex_lights.pixel`)
     add_lit: HashMap<usize, Vec<u8>>,
+    adds: AddDraws,
+    local_shadows: shadows::LocalShadows,
+    /// per instance and node an Animator's ParticleSystemRenderer m_MaxParticleSize
+    particle_max_sizes: Vec<Vec<Option<f32>>>,
     falloff: Option<(wgpu::Texture, wgpu::TextureView, wgpu::Sampler)>,
     audio_link: Option<(wgpu::Texture, wgpu::TextureView, wgpu::Sampler)>,
     audio_theme: [[f32; 4]; 4],
     audio_theme_dirty: bool,
+    audio_string: [[f32; 4]; 8],
     audio_link_read: Option<Readback>,
     layer_cams: Vec<LayerCamera>,
     layer_depth_copy: Option<(wgpu::RenderPipeline, wgpu::BindGroupLayout)>,

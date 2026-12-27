@@ -1,8 +1,11 @@
 use super::*;
 
+mod convolve;
 mod render;
 #[cfg(test)]
 mod tests;
+
+pub(super) use convolve::Convolution;
 
 /// Unity's probe render textures have 24 depth bits; the stencil keeps the passes' stencil state.
 pub(super) const PROBE_DEPTH: wgpu::TextureFormat = wgpu::TextureFormat::Depth24PlusStencil8;
@@ -17,6 +20,7 @@ pub(super) struct GpuProbe {
     pub(super) size: u32,
     pub(super) custom: Option<usize>,
     pub(super) rendered: f32,
+    chain: Option<convolve::ProbeChain>,
 }
 
 /// Unity's (and D3D's / WebGPU's) cubemap faces in layer order: (forward, up) of the view that
@@ -80,6 +84,7 @@ impl VivifyRenderer {
             size,
             custom,
             rendered: f32::NAN,
+            chain: None,
         };
         match p.mode {
             1 => {
@@ -90,13 +95,14 @@ impl VivifyRenderer {
                         height: size,
                         depth_or_array_layers: 6,
                     },
-                    mip_level_count: 1,
+                    mip_level_count: convolve::probe_mips(size),
                     sample_count: 1,
                     dimension: wgpu::TextureDimension::D2,
                     format,
                     usage: wgpu::TextureUsages::TEXTURE_BINDING
                         | wgpu::TextureUsages::RENDER_ATTACHMENT
-                        | wgpu::TextureUsages::COPY_SRC,
+                        | wgpu::TextureUsages::COPY_SRC
+                        | wgpu::TextureUsages::COPY_DST,
                     view_formats: &[],
                 });
                 let cube = tex.create_view(&wgpu::TextureViewDescriptor {
@@ -107,6 +113,7 @@ impl VivifyRenderer {
                     .map(|f| {
                         tex.create_view(&wgpu::TextureViewDescriptor {
                             dimension: Some(wgpu::TextureViewDimension::D2),
+                            mip_level_count: Some(1),
                             base_array_layer: f,
                             array_layer_count: Some(1),
                             ..Default::default()
@@ -129,6 +136,9 @@ impl VivifyRenderer {
                 });
                 g.depth = Some(depth.create_view(&Default::default()));
                 g.cube = Some((tex, cube));
+                self.probe_conv
+                    .get_or_insert_with(|| Convolution::new(device))
+                    .ensure_pipelines(device, format);
             }
             2 if custom.is_some() => {}
             m => {
@@ -155,48 +165,7 @@ impl VivifyRenderer {
                 self.log.push(format!("skybox {name}: not in the bundle (the probes clear to their background colour)"));
                 continue;
             };
-            let node = pack::Node {
-                name: "skybox".into(),
-                parent: None,
-                active: true,
-                position: [0.0; 3],
-                rotation: [0.0, 0.0, 0.0, 1.0],
-                scale: [1.0; 3],
-                renderers: Vec::new(),
-                animator: None,
-                other: Vec::new(),
-                lights: Vec::new(),
-                particle: None,
-                video: None,
-                layer: 0,
-                camera: None,
-                probe: None,
-                force_field: None,
-                colliders: Vec::new(),
-                position_only: false,
-            };
-            let ii = self.instances.len();
-            self.instances.push(Instance {
-                nodes: vec![node],
-                start: 0.0,
-                lead: None,
-                parent: Mat4::IDENTITY,
-                mpb: Vec::new(),
-                values: Vec::new(),
-                local: vec![(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE)],
-                active: vec![true],
-                world: vec![Mat4::IDENTITY],
-                overrides: vec![Vec::new()],
-                slots: vec![Vec::new()],
-                animators: Vec::new(),
-                particles: None,
-                machines: Vec::new(),
-                root_now: (Vec3::ZERO, Quat::IDENTITY, Vec3::ONE),
-                moving: vec![false],
-                camera_values: Vec::new(),
-                renderer_enabled: Vec::new(),
-                light_values: Vec::new(),
-            });
+            let ii = self.sky_instance();
             let (passes, queue) = (
                 self.pack.tables.materials[mat].passes.clone(),
                 self.pack.tables.materials[mat].queue,
@@ -230,6 +199,7 @@ impl VivifyRenderer {
                     state,
                     state_key: sk,
                     queue,
+                    sorting_order: 0,
                     blocks,
                     group,
                     particle: None,
@@ -248,15 +218,18 @@ impl VivifyRenderer {
         }
     }
 
-    pub(super) fn probe_view(&self, k: Option<usize>) -> Option<&wgpu::TextureView> {
+    pub(super) fn probe_view(
+        &self,
+        k: Option<usize>,
+    ) -> Option<(&wgpu::TextureView, &wgpu::Sampler)> {
         let p = self.probes.get(k?)?;
         match (&p.cube, p.custom) {
-            (Some((_, v)), _) => Some(v),
+            (Some((_, v)), _) => Some((v, &self.probe_conv.as_ref()?.trilinear)),
             (None, Some(t)) => self
                 .textures
                 .get(t)
                 .and_then(|g| g.as_ref())
-                .map(|g| &g.view),
+                .map(|g| (&g.view, &self.clamp_sampler)),
             _ => None,
         }
     }
@@ -309,5 +282,32 @@ impl VivifyRenderer {
             2 => g.custom.is_some(),
             _ => false,
         }
+    }
+
+    /// Unity renders an OnAwake probe on the first frame it is live: its prefab's spawn.
+    pub(super) fn stale_awake_probes(&self, t: f32, dt: f32) -> Vec<(usize, f32)> {
+        let mut out = Vec::new();
+        for (k, g) in self.probes.iter().enumerate() {
+            let Some(ev) = self.show.prefabs.get(g.instance) else {
+                continue;
+            };
+            let awake = self.instances[g.instance].nodes[g.node]
+                .probe
+                .as_ref()
+                .is_some_and(|p| p.enabled && p.mode == 1 && p.refresh == 0);
+            if !awake
+                || g.cube.is_none()
+                || ev.time > t
+                || ev.destroyed.is_some_and(|d| d <= t)
+                || !self.realtime_probes_on(ev.time)
+            {
+                continue;
+            }
+            let r = g.rendered;
+            if r.is_nan() || r < ev.time - 1e-4 || r > ev.time + 2.0 * dt {
+                out.push((k, ev.time));
+            }
+        }
+        out
     }
 }

@@ -105,20 +105,39 @@ pub fn request(map: &bsr_format::LoadedMap) -> Option<(VivifyShow, pack::Request
         .collect();
     textures.sort();
     textures.dedup();
-    // per-pixel point lights need a pixelLightCount event above 0 (the game's quality level has 0)
-    let pixel_lights = show
+    let mut texture_props: Vec<(String, String)> = show
         .props
         .iter()
-        .filter(|e| e.target == Target::QualitySettings)
-        .flat_map(|e| e.props.iter())
-        .any(|p| {
-            p.id == "pixelLightCount"
-                && match &p.source {
-                    bsr_game::vivify::PropSource::Const(v) => v[0] > 0.0,
-                    bsr_game::vivify::PropSource::Def(_) => true,
-                    bsr_game::vivify::PropSource::Texture(_) => false,
-                }
-        });
+        .filter_map(|e| match &e.target {
+            Target::Material(m) => Some(
+                e.props
+                    .iter()
+                    .filter(|p| p.kind == bsr_game::vivify::PropKind::Texture)
+                    .map(move |p| (m.clone(), p.id.clone())),
+            ),
+            _ => None,
+        })
+        .flatten()
+        .collect();
+    texture_props.sort();
+    texture_props.dedup();
+    // the game's quality level has pixelLightCount 0 and softParticles off
+    let pixel_lights = quality_can_turn_on(&show, "pixelLightCount", |v| v > 0.0);
+    let soft_particles = quality_can_turn_on(&show, "softParticles", |v| v != 0.0);
+    let soft_shadows = quality_can_turn_on(&show, "shadows", |v| v >= 2.0);
+    let mut prefab_roots: Vec<pack::PrefabRoot> = Vec::new();
+    for p in &show.prefabs {
+        let td = &p.transform;
+        let root = pack::PrefabRoot {
+            prefab: p.asset.clone(),
+            position: td.local_position.or(td.position),
+            rotation: td.local_rotation.or(td.rotation),
+            scale: td.scale,
+        };
+        if !prefab_roots.contains(&root) {
+            prefab_roots.push(root);
+        }
+    }
     let req = pack::Request {
         prefabs,
         materials,
@@ -128,9 +147,28 @@ pub fn request(map: &bsr_format::LoadedMap) -> Option<(VivifyShow, pack::Request
         game_version: None,
         keywords,
         textures,
+        texture_props,
         pixel_lights,
+        soft_particles,
+        soft_shadows,
+        prefab_roots,
     };
     Some((show, req))
+}
+
+fn quality_can_turn_on(show: &VivifyShow, id: &str, on: impl Fn(f32) -> bool) -> bool {
+    show.props
+        .iter()
+        .filter(|e| e.target == Target::QualitySettings)
+        .flat_map(|e| e.props.iter())
+        .any(|p| {
+            p.id == id
+                && match &p.source {
+                    bsr_game::vivify::PropSource::Const(v) => on(v[0]),
+                    bsr_game::vivify::PropSource::Def(_) => true,
+                    bsr_game::vivify::PropSource::Texture(_) => false,
+                }
+        })
 }
 
 #[cfg(feature = "vivify")]

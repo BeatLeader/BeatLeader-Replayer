@@ -27,6 +27,11 @@ pub struct Light {
     pub draw_halo: bool,
     /// m_AreaSize: a rectangle's or disc's halo size
     pub area_size: [f32; 2],
+    /// a spot or directional light's m_Cookie (a texture index)
+    #[serde(default)]
+    pub cookie: Option<usize>,
+    /// a directional cookie's world size
+    pub cookie_size: f32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -51,6 +56,66 @@ pub struct Renderer {
     pub cast_shadows: i64,
     /// SHADOWS_SCREEN on for it while the main light casts
     pub receive_shadows: bool,
+    #[serde(default)]
+    pub sorting_order: i16,
+    #[serde(default)]
+    pub canvas: Option<CanvasPlace>,
+    #[serde(default)]
+    pub graphic: Option<Graphic>,
+    /// the serialized sprite first, then those its Animators' m_Sprite curves show
+    #[serde(default)]
+    pub frames: Vec<SpriteFrame>,
+}
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SpriteFrame {
+    pub sprite: u32,
+    pub mesh: usize,
+    pub materials: Vec<Option<usize>>,
+}
+
+/// A world-space Canvas sorts as one renderer at its root's position; its graphics draw in
+/// hierarchy order, a Mask's pop after the Mask's children.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct CanvasPlace {
+    pub root: usize,
+    pub order: u32,
+}
+
+/// A UGUI Graphic (or TextMeshPro) whose vertices all have its colour as Color32: a Canvas in a
+/// Linear project linearises rgb (8-bit again, inferred).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Graphic {
+    /// gamma, as serialized
+    pub color: [f32; 4],
+    pub linear: bool,
+    /// (texture, material) per sprite an Animator's m_Sprite curve shows
+    pub sprites: Vec<(usize, usize)>,
+}
+
+impl Graphic {
+    pub fn vertex_color(&self, color: [f32; 4]) -> [f32; 4] {
+        let q8 = |c: f32| (c.clamp(0.0, 1.0) * 255.0).round() / 255.0;
+        let c = color.map(q8);
+        if self.linear {
+            [
+                q8(srgb_to_linear(c[0])),
+                q8(srgb_to_linear(c[1])),
+                q8(srgb_to_linear(c[2])),
+                c[3],
+            ]
+        } else {
+            c
+        }
+    }
+}
+
+pub fn srgb_to_linear(c: f32) -> f32 {
+    if c <= 0.04045 {
+        c / 12.92
+    } else {
+        ((c + 0.055) / 1.055).powf(2.4)
+    }
 }
 
 /// Unity's skinning: bone i's matrix `W(bones[i]) * bind_pose[i]` (a bone outside the prefab:
@@ -111,6 +176,9 @@ pub struct Node {
     /// A Terrain's surface: drawn at its parent's world position, never rotated or scaled.
     #[serde(default)]
     pub position_only: bool,
+    /// A RectTransform's local x / y at m_AnchoredPosition zero.
+    #[serde(default)]
+    pub anchor_reference: Option<[f32; 2]>,
 }
 
 /// `class` 64 MeshCollider (a convex one is used as its triangles), 65 Box, 135 Sphere, 136 Capsule

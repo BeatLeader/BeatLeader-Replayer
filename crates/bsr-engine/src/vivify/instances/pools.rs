@@ -146,7 +146,7 @@ impl VivifyRenderer {
         {
             for (slot, t) in list.iter().enumerate() {
                 if let Some(m) = t.material {
-                    trails.push((hand, slot, m, custom_trail_rows(&t.kind)));
+                    trails.push((hand, slot, m, bsr_game::objects::saber_trail::GRANULARITY));
                 }
             }
         }
@@ -213,6 +213,7 @@ impl VivifyRenderer {
             local: vec![(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE)],
             active: vec![true],
             world: vec![Mat4::IDENTITY],
+            rotation: vec![Quat::IDENTITY],
             overrides: vec![Vec::new()],
             slots: vec![Vec::new()],
             animators: Vec::new(),
@@ -223,6 +224,7 @@ impl VivifyRenderer {
             camera_values: Vec::new(),
             renderer_enabled: Vec::new(),
             light_values: Vec::new(),
+            graphics: Vec::new(),
         });
         let (passes, queue) = (
             self.pack.tables.materials[material].passes.clone(),
@@ -248,6 +250,7 @@ impl VivifyRenderer {
                 state: pass.state.clone(),
                 state_key: sk,
                 queue,
+                sorting_order: 0,
                 blocks,
                 group,
                 particle: None,

@@ -6,9 +6,11 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use super::analyze::{analyze, analyze_hull, Phase, Stage, StageInfo};
+use super::arrays::TextureShapes;
 use super::bindings::{err, no_buffers, plan_bindings, reflection, validated, BindingStage};
 use super::decode::{OPERAND_ICP, OPERAND_OCP, OPERAND_PC};
 use super::emit::{comp, f32_lit};
+use super::folds::FoldedTextures;
 use super::geometry::{
     declare_bindings, pull_inputs, record_module_head, record_module_tail, recorded,
     recorded_outputs, stage_fn, store_registers, vertex_program, GEOMETRY_DRAW_BINDING,
@@ -16,7 +18,7 @@ use super::geometry::{
 };
 use super::opcodes::opcode_name;
 use super::params::Params;
-use super::stage::{emit_body, emit_stage, icb_decl, Body};
+use super::stage::{emit_body, emit_stage, icb_decl, Body, FRAME_UNIFORM};
 use crate::pack::{Converted, GeometryProgram, Tessellation, GEOMETRY_WORKGROUP};
 use crate::shader::glsl::ConvertError;
 
@@ -150,7 +152,7 @@ pub fn convert_dxbc_tess(
     if let Some(g) = &g {
         stages.push((4, g, gp, "geometry"));
     }
-    let (plan, keys) = plan_bindings(&stages, true)?;
+    let (plan, keys) = plan_bindings(&stages, true, &FoldedTextures::new(), &TextureShapes::new())?;
     let ps_modes = &f.inputs;
     let vb = emit_body(&v, vs_params, &plan, &keys[0], "vs_").map_err(err("vertex"))?;
     let mut hbodies = Vec::new();
@@ -209,6 +211,9 @@ pub fn convert_dxbc_tess(
         with.push((&d, &db));
         if let (Some(g), Some(b)) = (&g, &gb) {
             with.push((g, b));
+        }
+        if with.iter().any(|(_, b)| b.uses_frame) {
+            w.push_str(FRAME_UNIFORM);
         }
         declare_bindings(&mut w, &plan, &with)?;
         let _ = writeln!(w, "@group(0) @binding({GEOMETRY_VERTEX_BINDING}) var<storage, read> gvb: array<f32>;");
@@ -335,8 +340,8 @@ pub fn convert_dxbc_tess(
         Ok(w)
     })()
     .map_err(err("domain"))?;
-    let fo =
-        emit_stage(&f, ps_params, &plan, &keys[1], &BTreeMap::new()).map_err(err("fragment"))?;
+    let fo = emit_stage(&f, ps_params, &plan, &keys[1], &BTreeMap::new(), None)
+        .map_err(err("fragment"))?;
     validated("hull", &compute)?;
     validated("domain", &module)?;
     validated("fragment", &fo.wgsl)?;

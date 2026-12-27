@@ -390,8 +390,8 @@
 						{
 							"special": "customModel",
 							"kind": "note",
-							"accept": ".cyoob,.qbloq,application/octet-stream,application/zip",
-							"text": "CustomModels .cyoob or legacy Quest .qbloq files. A note file with its own bomb replaces the bombs too."
+							"accept": ".bloq,.cyoob,.qbloq,application/octet-stream,application/zip",
+							"text": "CustomNotes .bloq, CustomModels .cyoob or legacy Quest .qbloq files. A note file with its own bomb replaces the bombs too."
 						}
 					]
 				}
@@ -540,7 +540,7 @@
 							"special": "customModel",
 							"kind": "saber",
 							"accept": ".saber,.whacker,.qsaber,application/octet-stream,application/zip",
-							"text": "SaberFactory .saber, CustomModels .whacker or legacy Quest .qsaber files."
+							"text": "CustomSabersLite .saber, CustomModels .whacker or legacy Quest .qsaber files."
 						}
 					]
 				}

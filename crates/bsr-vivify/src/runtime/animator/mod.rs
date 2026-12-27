@@ -1,9 +1,12 @@
+mod frame_clock;
 mod simulate;
 #[cfg(test)]
 mod tests;
 mod track;
 
 use crate::pack::{AnimatorController, AnimatorState, Clip};
+use frame_clock::FrameClock;
+pub use frame_clock::Passes;
 use simulate::Segment;
 use track::Track;
 
@@ -38,6 +41,7 @@ pub struct Plan {
     speeds: Vec<Vec<(f64, Option<usize>)>>,
     /// transitions are planned up to this time; later times play the last segment on
     pub horizon: f32,
+    clock: Option<FrameClock>,
 }
 
 /// longer than any map
@@ -135,6 +139,7 @@ impl Plan {
             lengths,
             speeds,
             horizon,
+            clock: None,
         };
         for li in 0..ctrl.layers.len() {
             let segs = plan.simulate(ctrl, li);
@@ -151,14 +156,15 @@ impl Plan {
             let Some(seg) = k.checked_sub(1).and_then(|k| segs.get(k)) else {
                 continue;
             };
-            let cur = self.nu_at(li, seg.cur, seg.t0, t);
+            let k = k - 1;
+            let cur = self.nu_framed(li, k, 0, seg.cur, t);
             match seg.from {
                 Some(from) if seg.fade_len > 0.0 => {
                     let w = ((t - seg.fade_start) / seg.fade_len).clamp(0.0, 1.0);
                     out.push(Motion {
                         layer: li,
                         state: from.state,
-                        normalized: self.nu_at(li, from, seg.t0, t),
+                        normalized: self.nu_framed(li, k, 1, from, t),
                         weight: 1.0 - w,
                     });
                     out.push(Motion {
@@ -182,7 +188,6 @@ impl Plan {
         self.layers.iter().map(|l| l.len()).sum()
     }
 
-    /// Write Defaults: a state whose clip lacks the curve writes `base`.
     pub fn sample_property(
         &self,
         ctrl: &AnimatorController,
@@ -192,10 +197,24 @@ impl Plan {
         rate: f32,
         n: usize,
     ) -> Vec<f64> {
+        let times: Vec<f32> = (0..=n).map(|s| s as f32 / rate).collect();
+        self.sample_property_at(ctrl, clips, keys, base, &times)
+    }
+
+    /// Write Defaults: a state whose clip lacks the curve writes `base`.
+    pub fn sample_property_at(
+        &self,
+        ctrl: &AnimatorController,
+        clips: &[Clip],
+        keys: &std::collections::HashMap<usize, Vec<f32>>,
+        base: f64,
+        times: &[f32],
+    ) -> Vec<f64> {
         let mut motions = Vec::new();
-        (0..=n)
-            .map(|s| {
-                self.motions(s as f32 / rate, &mut motions);
+        times
+            .iter()
+            .map(|&t| {
+                self.motions(t, &mut motions);
                 let mut v = 0.0;
                 for m in &motions {
                     let Some(st) = ctrl.layers.get(m.layer).and_then(|l| l.states.get(m.state))

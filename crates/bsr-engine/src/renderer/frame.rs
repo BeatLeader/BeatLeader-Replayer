@@ -161,12 +161,15 @@ impl Renderer {
             .filter(|e| e.mirrors_drawn())
             .and_then(|e| e.mirror_plane())
             .filter(|(p, up)| (eye - *p).dot(*up) > 0.0001);
+        self.objects.set_track_mirror_live(mirror.is_some());
+        let mut mirror_camera_view = None;
         if let Some((p, up)) = mirror {
             // the bloom pre-pass keeps the plain projection with the reflected view
             let mirror_camera =
                 MirrorCamera::new(view, proj, self.camera.near, self.camera.far, p, up);
             let view_m = mirror_camera.view;
             let eye_m = mirror_camera.reflection.transform_point3(eye);
+            mirror_camera_view = Some((view_m, mirror_camera.gl_proj, eye_m));
             frames[SLOT_MIRROR] = frame(
                 mirror_camera.proj * view_m,
                 view_m,
@@ -198,10 +201,19 @@ impl Renderer {
         self.objects.camera_layers = ext_camera_layers(self.ext_eye, self.objects.viewer.debris);
         // before the module's frame: its views include this frame's prefab cameras
         let game_cameras = self.bundles.is_some() && self.frame_groups.len() > GROUP_CAMERA;
+        let bloom_fog = crate::vivify::BloomFogValues {
+            attenuation: self.fog_params[0],
+            offset: self.fog_params[1],
+            height_fog_start_y: self.fog_params[2],
+            height_fog_height: self.fog_params[3],
+            texture_to_screen_ratio: ratio,
+        };
         if let Some(v) = &mut self.vivify {
             // the map's ShadowCaster draws join the depth pass; a program sampling
             // `_CameraDepthTexture` turns it on
             v.env_depth = soft_on;
+            v.main_effect = self.post_process;
+            v.set_bloom_fog(device, bloom_fog, &self.fog_main.published);
             v.main_layers = debris_layers(self.objects.viewer.debris);
             v.prepare_samples(
                 device,
@@ -287,7 +299,7 @@ impl Renderer {
         if let Some(v) = &mut self.vivify {
             let game = match (&self.bundles, self.frame_groups.get(GROUP_CAMERA)) {
                 (Some(b), Some(frame)) => Some(CameraLayers {
-                    env: self.env.as_ref(),
+                    env: self.env.as_ref().filter(|_| !self.debug_hide_env),
                     pipelines: &self.env_pipelines,
                     frame,
                     variants: &b.variants,
@@ -309,6 +321,8 @@ impl Renderer {
         for (k, slot) in self.custom.iter_mut().enumerate() {
             let Some(v) = slot else { continue };
             v.env_depth = soft_on;
+            v.main_effect = self.post_process;
+            v.set_bloom_fog(device, bloom_fog, &self.fog_main.published);
             let trails: &[crate::vivify::SkinnedTrail] =
                 if k == crate::vivify::CustomKind::Saber as usize {
                     &self.objects.custom_saber_trails
@@ -337,6 +351,26 @@ impl Renderer {
                 self.soft_on = true;
             }
         }
+        // CustomNotes puts the notes on the Note layer, SabersCore the sabers on the Saber layer
+        for (kind, layer) in [
+            (crate::vivify::CustomKind::Note, 8),
+            (crate::vivify::CustomKind::Saber, 12),
+        ] {
+            let Some(v) = self.custom[kind as usize].as_mut() else {
+                continue;
+            };
+            match mirror_camera_view {
+                Some((view_m, gl_proj, eye_m)) if self.mirror_quality.reflects(layer) => {
+                    v.prepare_mirror(device, queue, view_m, gl_proj, eye, eye_m, mirror_size)
+                }
+                _ => v.clear_mirror(),
+            }
+        }
+        self.objects.set_game_material_draws(
+            device,
+            queue,
+            self.custom[crate::vivify::CustomKind::Note as usize].as_ref(),
+        );
         // Theater's CustomBloomPrePass glow of a lone screen
         let mirror_vp = mirror
             .is_some()
@@ -470,7 +504,7 @@ impl Renderer {
             {
                 let mut pass = main_pass(&mut encoder, t, first, last, ext_screen.is_some());
                 if first {
-                    if let Some(b) = &self.backdrop {
+                    if let Some(b) = self.backdrop.as_ref().filter(|_| !self.debug_hide_env) {
                         b.encode(&mut pass);
                     }
                     self.cinema.encode_body(&mut pass);
@@ -491,6 +525,9 @@ impl Renderer {
                     let (lo, hi) = MAIN_SEGMENTS[k];
                     if !env_done {
                         if lo == TRANSPARENT_QUEUE {
+                            if let Some(v) = &self.vivify {
+                                v.encode_sky(&mut pass);
+                            }
                             for v in channels.iter().filter_map(|v| v.as_ref()) {
                                 v.encode_halos(&mut pass);
                             }

@@ -2,8 +2,8 @@
 
 Each kind has its own upload under **Settings**:
 
-- **Sabers → Custom model → Upload saber**: a SaberFactory `.saber`, a CustomModels `.whacker` or a legacy Quest `.qsaber`.
-- **Notes → Custom model → Upload note**: a CustomModels `.cyoob` or a legacy Quest `.qbloq`.
+- **Sabers → Custom model → Upload saber**: a CustomSabersLite `.saber`, a CustomModels `.whacker` or a legacy Quest `.qsaber`.
+- **Notes → Custom model → Upload note**: a CustomNotes `.bloq`, a CustomModels `.cyoob` or a legacy Quest `.qbloq`.
 - **Walls → Upload wall**: a CustomModels `.box` or a legacy Quest `.qwall`.
 
 The objects switch when the converted model is ready. Each kind's enable switch returns to its saved selection or the defaults. The original file stays in this browser across replay changes and reloads and is converted again on each load, so converter updates apply to it. If storage is unavailable, it works until the page closes.
@@ -16,7 +16,7 @@ Vivify assignments take priority for each hand, note and debris piece at the cur
 
 Uploaded sabers replace ReeSabers hand models while one is drawn, and uploaded notes replace ReeSabers notes; a note model with its own bomb replaces ReeSabers bombs too. If loading fails, the ReeSabers models stay. Other ReeSabers objects keep their settings. Disabling uploads restores the selected setup. Saber width, offset, smoothing, note size and visibility still apply.
 
-Like CustomModels, custom notes are not used in replays with Ghost Notes or Disappearing Arrows.
+Custom notes are not used in replays with Ghost Notes or Disappearing Arrows. CustomModels turns itself off for them, and CustomNotes does not submit those scores.
 
 ## Formats
 
@@ -24,19 +24,20 @@ The importer uses Vivify's Unity bundle reader and DXBC/GLES-to-WGSL converter. 
 
 ### Sabers
 
-- **SaberFactory `.saber`** (PC). The `_CustomSaber` prefab must have a `LeftSaber`. A missing `RightSaber` mirrors the left one. Each hand draws at the saber's origin with its own scale. The name and author come from `SaberDescriptor`. If the prefab has an active camera that renders to a texture, SaberFactory's second instance is also drawn: the whole prefab with the hands switched off. This lets cameras outside the hands feed trail textures.
+- **CustomSabersLite `.saber`** (PC). The `_CustomSaber` prefab must have a `LeftSaber` and a `RightSaber`; CustomSabersLite cannot load a saber without both. Each hand draws at the saber's origin with its own scale. The name and author come from `SaberDescriptor`. The rest of the prefab stays where the prefab places it, as CustomSabersLite leaves it in the scene, so objects and cameras outside the hands still draw. The `SetActive` calls in each hand's `EventManager.OnLevelStart` are applied when the saber loads.
 - **CustomModels `.whacker`** (Quest). This is a zip whose `package.json` names the Android bundle and holds the descriptor. The `_Whacker` prefab supplies `LeftSaber` and `RightSaber` at unit scale; legacy files use `_CustomSaber`. A missing hand keeps the game's saber, without a trail.
 - **Legacy `.qsaber`** (Qosmetics, Quest). This is an Android bundle with `descriptor` and `config` text assets. It is converted the way CustomModels converts it.
 
 Colors follow each mod's rule. A material needs `_Color`.
 
-- SaberFactory colors the material when `_CustomColors` is above 0. Without that property, it colors the material when `_Glow` or `_Bloom` is above 0.
+- CustomSabersLite colors the hands' materials when `_CustomColors` is above 0. Without that property, it colors the material when `_Glow` or `_Bloom` is above 0.
 - CustomModels checks the first of `_CustomColors`, `_Glow` and `_Bloom` that the shader has, and colors the material when it is above 0. It also sets `_OtherColor` to the other hand's color.
 
 Trails replace the game's trail on both hands. A hand without trails draws none. Trail intensity still applies, but the viewer's trail style, length and width do not.
 
-- **SaberFactory** uses the active `CustomTrail` components, sorted by end-point z. The first is the main trail. Each trail spans its `Length` in frames. The main trail has 70 rows and the others 60. Its vertex color is the saber color.
-  - If the main trail has no material, SaberFactory draws its fallback instead: the game's trail material over 15 frames.
+- **CustomSabersLite** uses every active `CustomTrail` with both points. Each lasts `Length / 30 × 0.4` seconds, with no white section and 45 rows.
+  - The color is the hand's saber color, or the trail's own color with the custom color type, times its multiplier.
+  - A trail without a material uses the game's trail material. A saber without a `CustomTrail` draws no trail, as with CustomSabersLite's default trail setting.
 - **CustomModels** reads the trail descriptions in the hands' `Text` components. Legacy files instead use the config's `leftTrails` and `rightTrails`. Each trail lasts `length / 45` seconds, with no white section, 45 rows and the texture cropped at 0.98.
   - The color comes from the trail's color type (left saber, right saber or its own color), times its multiplier.
   - A trail whose renderer has no material uses the game's trail material.
@@ -44,6 +45,19 @@ Trails replace the game's trail on both hands. A hand without trails draws none.
 The mods' own user settings (trail length, width and white step, saber size) stay at their defaults.
 
 ### Notes
+
+A `.bloq` is a CustomNotes bundle. Its `_CustomNote` prefab gives the objects CustomNotes places at each object's origin, at 0.4 times the note size, in their prefab rotation:
+
+- `NoteLeft` and `NoteRight` (both required) under the note cube; `NoteDotLeft` and `NoteDotRight` for dot notes, else the arrows.
+- `BurstSliderHeadLeft` / `Right` for chain heads, else the notes; `BurstSliderHeadDotLeft` / `Right` for dot heads, else the head, then the dot.
+- `BurstSliderLeft` / `Right` for chain links, else the dot at a quarter of its height.
+- `NoteBomb` under the bomb's mesh, uncolored.
+
+The game's cube mesh is hidden; its arrows and dots go only with `DisableBaseNoteArrows`. With `UsesNoteColor`, the first material of each active renderer gets `_Color` as the color scheme's note color times `NoteColorStrength`, alpha included; objects with `DisableNoteColorOnGameobject` keep theirs. The game's debris is used.
+
+Materials named `notehd_replace`, `notearrowhd_replace` and `bombnotehd_replace` draw as the game's note, arrow and bomb materials on the custom meshes, with the fog, reflections and depth of the game's own. They keep the placeholder's `_Color`, or the note color above. CustomNotes writes that color into the game's shared material instead, so in the game the base arrows can take it too; that is not copied. The name must match exactly: `bombnote_replace` matches no material in the game and keeps its own material.
+
+`trackmirror_replace` draws as the floor's TrackMirror mirror material: the environment's own, else the game's core one without its normal map. In the main view it shows this frame's floor reflection; with the mirror off or no mirror in the environment it shows Unity's default white texture at the material's strength. CustomNotes gives the notes a copy of the first TrackMirror Unity finds, so in the game the copy may keep the white default instead; the viewer assumes it shows the live reflection.
 
 A `.cyoob` is a CustomModels zip; a `.qbloq` is a Qosmetics Android bundle with `descriptor` and `config` text assets. The `_Cyoob` prefab (legacy `_CustomBloq`) holds the groups CustomModels instantiates, each at the object's origin at 0.4 scale:
 
@@ -66,11 +80,11 @@ The game's depth-only core box (`DepthWrite`) is off for every custom wall, as i
 
 ## Limitations
 
-Scripts, MonoBehaviour methods and UnityEvents never run. Video players, force fields and colliders are disabled. Serialized cameras, reflection probes and visual animations use the existing runtime, including cameras that generate trail textures outside the hands. Effects driven by scripts can look different or be absent.
+Scripts, MonoBehaviour methods and UnityEvents never run, apart from the `OnLevelStart` calls above. CustomSabersLite's other saber events (slices, combo breaks, multiplier and accuracy changes, level end) do not fire. Video players, force fields and colliders are disabled. Serialized cameras, reflection probes and visual animations use the existing runtime, including cameras that generate trail textures outside the hands. Effects driven by scripts can look different or be absent.
 
-Uploaded prefabs draw in the main view, the side views and the compositor; like map Vivify prefabs, they are not drawn in the floor mirror. CustomModels' mirror copies of notes and walls are not used. Music-reactive AudioLink inputs are not independently fed to uploaded shaders.
+Uploaded prefabs draw in the main view, the side views and the compositor. Custom notes and sabers are also drawn in the floor mirror, because the mods put them on the Note and Saber layers that Medium and High mirrors reflect. Custom walls and map Vivify prefabs are not. The reflection skips passes that read the depth or a grab texture, geometry shaders and ForwardAdd lights; particles keep the main view's billboards. CustomModels' mirror copies of notes and walls are not used. Music-reactive AudioLink inputs are not independently fed to uploaded shaders.
 
-Materials named `_replace`, which CustomModels swaps for the game's material of that name, draw with their own bundle material. A wall part whose mesh is replaced without its material keeps the game's part.
+Other `_replace` materials draw with their own bundle material, including every one in CustomModels' notes, which match the Quest game's materials by name. A wall part whose mesh is replaced without its material keeps the game's part.
 
 Some Unity shaders cannot translate or exceed a browser GPU's limits. Those passes are reported and skipped; an object whose model has nothing drawable keeps the game's look. If nothing of a model draws (for sabers: a replaced hand), loading fails and keeps the previous selection.
 
@@ -118,7 +132,7 @@ The native example converts the original files of one kind and validates every r
 cargo run --release -p bsr-vivify --features convert --example custom -- saber /tmp/saber-packs \
   ../chroviewer/public/sabers/source/*.saber \
   ../chroviewer/public/sabers/source/CubeCommunityV1
-cargo run --release -p bsr-vivify --features convert --example custom -- note /tmp/note-packs path/to/*.cyoob
+cargo run --release -p bsr-vivify --features convert --example custom -- note /tmp/note-packs path/to/*.bloq path/to/*.cyoob
 cargo run --release -p bsr-vivify --features convert --example custom -- wall /tmp/wall-packs path/to/*.box
 ```
 

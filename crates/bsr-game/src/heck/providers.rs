@@ -52,6 +52,11 @@ const MOVEMENT: [&str; 4] = [
     "PlayerHeight",
 ];
 
+pub(crate) fn mentions_scores(text: &str) -> bool {
+    text.match_indices("base")
+        .any(|(i, _)| SCORES[..8].iter().any(|s| text[i + 4..].starts_with(s)))
+}
+
 impl Base {
     fn parse(name: &str) -> Option<Base> {
         let rest = name.strip_prefix("base")?;
@@ -154,6 +159,7 @@ pub struct ProviderInputs {
     pub note_jump_value: f32,
     pub jump_distance: f32,
     pub song_length: f32,
+    pub scores: Vec<(f32, [f32; 8])>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -211,6 +217,12 @@ impl Providers {
 
     pub fn is_empty(&self) -> bool {
         self.keys.is_empty()
+    }
+
+    pub fn reads_scores(&self) -> bool {
+        self.keys
+            .iter()
+            .any(|k| matches!(k.base, Base::Score(i) if i < 8))
     }
 
     /// `player`: the AssignPlayerToTrack Root rig's world matrix
@@ -317,9 +329,13 @@ fn raw(
         Base::Score(i) => match i {
             8 => [t, 0.0, 0.0, 0.0],
             9 => [inputs.song_length, 0.0, 0.0, 0.0],
-            5 | 6 => [1.0, 0.0, 0.0, 0.0],
-            7 => [0.5, 0.0, 0.0, 0.0],
-            _ => [0.0; 4],
+            _ => {
+                let k = inputs.scores.partition_point(|s| s.0 <= t);
+                let v = k
+                    .checked_sub(1)
+                    .map_or(0.0, |k| inputs.scores[k].1[i as usize]);
+                [v, 0.0, 0.0, 0.0]
+            }
         },
         Base::Movement(i) => match i {
             0 => [inputs.njs, 0.0, 0.0, 0.0],

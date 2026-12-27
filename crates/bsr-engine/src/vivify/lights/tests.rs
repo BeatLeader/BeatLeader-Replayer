@@ -105,3 +105,18 @@ fn sh_light_in_its_direction() {
         assert!(shade_sh9(&sh, -d, 1) < 0.1);
     }
 }
+
+#[test]
+fn fog_values() {
+    let f = Fog::default();
+    assert_eq!(f.color, [0.0, 0.0, 0.0, 1.0]);
+    let ln2 = std::f32::consts::LN_2;
+    let expect = [0.05 / ln2.sqrt(), 0.05 / ln2, -1.0 / 300.0, 1.0];
+    for (a, b) in f.params.iter().zip(expect) {
+        assert!((a - b).abs() < 1e-6, "{:?}", f.params);
+    }
+    let g = Fog::new([0.5, 0.5, 0.5, 0.25], 0.0, 10.0, 20.0);
+    assert!((g.color[0] - crate::env::gamma_to_linear(0.5)).abs() < 1e-6);
+    assert_eq!(g.color[3], 0.25);
+    assert_eq!(g.params[2..], [-0.1, 2.0]);
+}

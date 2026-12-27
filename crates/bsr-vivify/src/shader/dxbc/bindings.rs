@@ -1,6 +1,8 @@
 use std::collections::BTreeMap;
 
 use super::analyze::StageInfo;
+use super::arrays::{array_groups, TextureShapes};
+use super::folds::{applied_folds, FoldedTextures};
 use super::geometry::GEOMETRY_VERTEX_BINDING;
 use super::params::Params;
 use super::validate;
@@ -15,6 +17,21 @@ pub(super) struct ProgramBindings {
     pub(super) blocks: Vec<(String, Block)>,
     pub(super) textures: Vec<TextureSlot>,
     pub(super) samplers: Vec<SamplerSlot>,
+    pub(super) folded: FoldedTextures,
+    pub(super) arrays: Vec<Vec<String>>,
+}
+
+pub(super) fn slot_of(plan: &ProgramBindings, name: &str) -> Option<(usize, Option<u32>)> {
+    plan.textures.iter().enumerate().find_map(|(k, x)| {
+        if x.layers.is_empty() {
+            (x.name == name).then_some((k, None))
+        } else {
+            x.layers
+                .iter()
+                .position(|l| l == name)
+                .map(|i| (k, Some(i as u32)))
+        }
+    })
 }
 
 pub(super) fn kind_ty(k: char) -> &'static str {
@@ -57,10 +74,25 @@ pub(super) fn texture_slots(
     for t in &p.textures {
         let declared = s.textures.get(&t.slot);
         let sampler_used = t.sampler.is_some_and(|sm| s.samplers.contains_key(&sm));
-        if (declared.is_none() && !sampler_used) || plan.textures.iter().any(|x| x.name == t.name) {
+        if (declared.is_none() && !sampler_used)
+            || plan.folded.contains_key(&t.name)
+            || slot_of(plan, &t.name).is_some()
+        {
             continue;
         }
         let n = plan.textures.len() as u32;
+        if let Some(layers) = plan.arrays.iter().find(|g| g.contains(&t.name)).cloned() {
+            plan.textures.push(TextureSlot {
+                name: layers[0].clone(),
+                dim: TextureDimension::D2Array,
+                shadow: false,
+                texture_binding: FIRST_TEXTURE_BINDING + 2 * n,
+                sampler_binding: FIRST_TEXTURE_BINDING + 2 * n + 1,
+                kind: 'f',
+                layers,
+            });
+            continue;
+        }
         plan.textures.push(TextureSlot {
             name: t.name.clone(),
             dim: unity_dim(t.dim)?,
@@ -76,6 +108,7 @@ pub(super) fn texture_slots(
             texture_binding: FIRST_TEXTURE_BINDING + 2 * n,
             sampler_binding: FIRST_TEXTURE_BINDING + 2 * n + 1,
             kind: declared.map_or('f', |d| d.kind),
+            layers: Vec::new(),
         });
     }
     Ok(())
@@ -113,9 +146,50 @@ pub(super) fn no_buffers(stages: &[(&Params, &'static str)]) -> Result<(), Conve
 
 pub(super) type BindingStage<'a> = (usize, &'a StageInfo, &'a Params, &'static str);
 
+fn plan_textures(
+    stages: &[BindingStage],
+    plan: &mut ProgramBindings,
+    folded: FoldedTextures,
+    arrays: Vec<Vec<String>>,
+) -> Result<(), ConvertError> {
+    plan.textures.clear();
+    plan.samplers.clear();
+    plan.folded = folded;
+    plan.arrays = arrays;
+    for &(_, s, p, _) in stages {
+        texture_slots(s, p, plan).map_err(err("link"))?;
+    }
+    let after = FIRST_TEXTURE_BINDING + 2 * plan.textures.len() as u32;
+    for &(_, s, p, _) in stages {
+        for &(sm, packed) in &p.samplers {
+            if !s.samplers.contains_key(&sm)
+                || p.textures
+                    .iter()
+                    .any(|t| t.sampler == Some(sm) && slot_of(plan, &t.name).is_some())
+                || plan.samplers.iter().any(|x| x.packed == packed)
+            {
+                continue;
+            }
+            let binding = after + plan.samplers.len() as u32;
+            plan.samplers.push(SamplerSlot {
+                binding,
+                packed,
+                comparison: s.samplers[&sm],
+            });
+        }
+    }
+    Ok(())
+}
+
+fn over_texture_limits(plan: &ProgramBindings) -> bool {
+    plan.textures.len() > MAX_TEXTURES || plan.textures.len() + plan.samplers.len() > MAX_SAMPLERS
+}
+
 pub(super) fn plan_bindings(
     stages: &[BindingStage],
     storage: bool,
+    folds: &FoldedTextures,
+    shapes: &TextureShapes,
 ) -> Result<(ProgramBindings, [BTreeMap<u32, String>; 5]), ConvertError> {
     let mut plan = ProgramBindings::default();
     let mut keys: [BTreeMap<u32, String>; 5] = Default::default();
@@ -182,37 +256,25 @@ pub(super) fn plan_bindings(
             plan.blocks.len() + 1
         )));
     }
-    for &(_, s, p, _) in stages {
-        texture_slots(s, p, &mut plan).map_err(err("link"))?;
+    plan_textures(stages, &mut plan, FoldedTextures::new(), Vec::new())?;
+    if over_texture_limits(&plan) && !folds.is_empty() {
+        plan_textures(stages, &mut plan, applied_folds(stages, folds), Vec::new())?;
     }
-    let after = FIRST_TEXTURE_BINDING + 2 * plan.textures.len() as u32;
-    for &(_, s, p, _) in stages {
-        for &(sm, packed) in &p.samplers {
-            if !s.samplers.contains_key(&sm)
-                || p.textures.iter().any(|t| {
-                    t.sampler == Some(sm) && plan.textures.iter().any(|x| x.name == t.name)
-                })
-                || plan.samplers.iter().any(|x| x.packed == packed)
-            {
-                continue;
-            }
-            let binding = after + plan.samplers.len() as u32;
-            plan.samplers.push(SamplerSlot {
-                binding,
-                packed,
-                comparison: s.samplers[&sm],
-            });
+    if over_texture_limits(&plan) && !shapes.is_empty() {
+        let groups = array_groups(stages, &plan, shapes);
+        if !groups.is_empty() {
+            let folded = std::mem::take(&mut plan.folded);
+            plan_textures(stages, &mut plan, folded, groups)?;
         }
     }
-    if plan.textures.len() > MAX_TEXTURES
-        || plan.textures.len() + plan.samplers.len() > MAX_SAMPLERS
-    {
+    if over_texture_limits(&plan) {
         return Err(err("link")(format!(
             "{} textures, {} samplers",
             plan.textures.len(),
             plan.textures.len() + plan.samplers.len()
         )));
     }
+    let after = FIRST_TEXTURE_BINDING + 2 * plan.textures.len() as u32;
     if storage && after + plan.samplers.len() as u32 > GEOMETRY_VERTEX_BINDING {
         return Err(err("link")("bindings past the geometry storage".into()));
     }

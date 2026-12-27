@@ -90,3 +90,32 @@ fn euler_round_trip() {
         assert!(q1.dot(q2).abs() > 0.9999, "{e:?} -> {back:?}");
     }
 }
+
+#[test]
+fn audio_link_string_packing() {
+    let mod_bits = |v: u32| ((v & 0x7f_ffff) as f32 / 8388608.0) * 1.1754944e-38;
+    let unpack =
+        |p: [[f32; 4]; 8]| -> Vec<u32> { p.as_flattened().iter().map(|v| v.to_bits()).collect() };
+    let unknown = unpack(audio_link_string("Unknown user"));
+    let want: Vec<u32> = "Unknown user"
+        .chars()
+        .map(|c| c as u32)
+        .chain([0; 20])
+        .collect();
+    assert_eq!(unknown, want);
+    for c in ['U', 'z', 'é', '\u{1F600}'] {
+        assert_eq!(mod_bits(c as u32).to_bits(), c as u32);
+    }
+    let long = "abcdefghijklmnopqrstuvwxyz0123456789";
+    assert_eq!(
+        unpack(audio_link_string(long)),
+        long.chars().take(32).map(|c| c as u32).collect::<Vec<_>>()
+    );
+    let emoji = format!("{}\u{1F600}", "a".repeat(30));
+    let packed = unpack(audio_link_string(&emoji));
+    assert_eq!((packed[30], packed[31]), (0x1F600, 0));
+    let straddle = format!("{}\u{1F600}", "a".repeat(31));
+    let packed = unpack(audio_link_string(&straddle));
+    assert_eq!((packed[30], packed[31]), ('a' as u32, 0));
+    assert_eq!(unpack(audio_link_string("")), vec![0; 32]);
+}

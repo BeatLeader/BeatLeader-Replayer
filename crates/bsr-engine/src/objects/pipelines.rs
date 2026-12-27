@@ -65,6 +65,33 @@ pub(super) const MESH_LAYOUT: wgpu::VertexBufferLayout<'static> = wgpu::VertexBu
     ],
 };
 
+pub(super) const VIVIFY_MESH_LAYOUT: wgpu::VertexBufferLayout<'static> = wgpu::VertexBufferLayout {
+    array_stride: bsr_vivify::pack::VERTEX_STRIDE,
+    step_mode: wgpu::VertexStepMode::Vertex,
+    attributes: &[
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x3,
+            offset: 0,
+            shader_location: 0,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x3,
+            offset: 12,
+            shader_location: 1,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x4,
+            offset: 24,
+            shader_location: 2,
+        },
+        wgpu::VertexAttribute {
+            format: wgpu::VertexFormat::Float32x2,
+            offset: 56,
+            shader_location: 3,
+        },
+    ],
+};
+
 pub(super) fn blend(
     src: wgpu::BlendFactor,
     dst: wgpu::BlendFactor,
@@ -109,6 +136,7 @@ pub(super) fn pipeline_desc(
     const SABER_GLOW: &str = include_str!("../shaders/objects/saber_glow.wgsl");
     const OUTLINE: &str = include_str!("../shaders/objects/outline.wgsl");
     const SPARKLES: &str = include_str!("../shaders/objects/cut_sparkles.wgsl");
+    const TRACK_MIRROR: &str = include_str!("../shaders/objects/track_mirror.wgsl");
     let back = Some(wgpu::Face::Back);
     // Blend One Zero, Zero Zero (Handle.mat, NoteArrowHD, the LW notes and arrows) is
     // destination-independent: drawn without the blend unit, alpha 0 written by the program
@@ -128,9 +156,19 @@ pub(super) fn pipeline_desc(
             true,
         ),
         Kind::Arrow => (ARROW, &[], None, true, back, true),
-        Kind::NoteCube => (NOTE, &[], None, true, back, true),
-        Kind::Bomb | Kind::BombDebrisPS => (NOTE, &["NOTE_BOMB"], None, true, back, true),
+        Kind::CustomArrow | Kind::CustomArrowFlipped => {
+            (ARROW, &["ARROW_CUSTOM"], None, true, back, true)
+        }
+        Kind::NoteCube | Kind::CustomNote | Kind::CustomNoteFlipped => {
+            (NOTE, &[], None, true, back, true)
+        }
+        Kind::Bomb | Kind::BombDebrisPS | Kind::CustomBomb | Kind::CustomBombFlipped => {
+            (NOTE, &["NOTE_BOMB"], None, true, back, true)
+        }
         Kind::Debris => (NOTE, &["NOTE_DEBRIS"], None, true, None, true),
+        Kind::CustomMirror | Kind::CustomMirrorFlipped => {
+            (TRACK_MIRROR, &[], None, true, back, true)
+        }
         Kind::NoteOutline => (OUTLINE, &[], None, true, Some(wgpu::Face::Front), true),
         Kind::SaberTrail => (
             TRAIL,
@@ -368,6 +406,7 @@ pub(super) struct PipelineSource {
     pub(super) modules: HashMap<(usize, Vec<&'static str>), wgpu::ShaderModule>,
     pub(super) pipeline_layout: wgpu::PipelineLayout,
     pub(super) grab_pipeline_layout: wgpu::PipelineLayout,
+    pub(super) track_mirror_layout: wgpu::PipelineLayout,
     pub(super) color_format: wgpu::TextureFormat,
     pub(super) depth_format: wgpu::TextureFormat,
     pub(super) samples: u32,
@@ -388,8 +427,18 @@ impl PipelineSource {
     ) -> wgpu::RenderPipeline {
         let (src, defines, blend, depth_write, cull, mesh) = pipeline_desc(kind);
         let module = &self.modules[&(src.as_ptr() as usize, defines.to_vec())];
-        let buffers: &[Option<wgpu::VertexBufferLayout>] =
-            if mesh { &[Some(MESH_LAYOUT)] } else { &[] };
+        let buffers: &[Option<wgpu::VertexBufferLayout>] = if CUSTOM_KINDS.contains(&kind) {
+            &[Some(VIVIFY_MESH_LAYOUT)]
+        } else if mesh {
+            &[Some(MESH_LAYOUT)]
+        } else {
+            &[]
+        };
+        let front_face = match (flipped(kind), front_face) {
+            (true, wgpu::FrontFace::Cw) => wgpu::FrontFace::Ccw,
+            (true, wgpu::FrontFace::Ccw) => wgpu::FrontFace::Cw,
+            (false, f) => f,
+        };
         let targets = [Some(wgpu::ColorTargetState {
             format: self.color_format,
             blend,
@@ -408,7 +457,9 @@ impl PipelineSource {
                 },
                 if soft { 1 } else { self.samples }
             )),
-            layout: Some(if grabs(kind) {
+            layout: Some(if track_mirror(kind) && !soft {
+                &self.track_mirror_layout
+            } else if grabs(kind) {
                 &self.grab_pipeline_layout
             } else {
                 &self.pipeline_layout
@@ -459,10 +510,12 @@ impl PipelineSource {
             } else {
                 wgpu::FragmentState {
                     module,
-                    entry_point: Some(if kind == Kind::WallDepth {
-                        "fs_depth"
-                    } else {
-                        "fs_none"
+                    entry_point: Some(match kind {
+                        Kind::WallDepth => "fs_depth",
+                        Kind::NoteCube | Kind::Bomb | Kind::Debris | Kind::Arrow => {
+                            "fs_cutout_depth"
+                        }
+                        _ => "fs_none",
                     }),
                     compilation_options: Default::default(),
                     targets: &[],
@@ -594,6 +647,9 @@ impl ObjectRenderer {
         self.pipelines = pipelines;
         self.mirror_pipelines = mirror_pipelines;
         self.soft_pipelines = soft_pipelines;
+        if self.custom_pipelines {
+            self.make_custom_pipelines(device);
+        }
     }
 
     pub fn set_samples(&mut self, device: &wgpu::Device, samples: u32) {

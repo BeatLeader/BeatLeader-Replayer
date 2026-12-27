@@ -1,6 +1,20 @@
 use super::*;
+use crate::vivify::bindings::LightTextures;
+use bsr_vivify::pack::{AddLight, AddShadow};
 
 pub(in crate::vivify) const ADD_FACE: u8 = 32;
+pub(in crate::vivify) const PROBE_ADD_FACE: u8 = 128;
+
+fn add_light_index(face: u8) -> Option<usize> {
+    let n = MAX_PIXEL_LIGHTS as u8;
+    match face {
+        f if (ADD_FACE..ADD_FACE + n).contains(&f) => Some((f - ADD_FACE) as usize),
+        f if (PROBE_ADD_FACE..PROBE_ADD_FACE + 6 * n).contains(&f) => {
+            Some(((f - PROBE_ADD_FACE) % n) as usize)
+        }
+        _ => None,
+    }
+}
 
 /// Unity's builtin LightAttenuation (1024 x 1 R16): 1 / (1 + 25 s) faded to 0 over s in [0.64, 1],
 /// read at s = |light-space position|².
@@ -44,23 +58,6 @@ pub(in crate::vivify) fn f16_bits(v: f32) -> u16 {
     sign | ((((exp as u32) << 10) | (mant >> 13)) + ((mant >> 12) & 1)) as u16
 }
 
-pub(in crate::vivify) fn f16_value(h: u16) -> f32 {
-    let sign = if h & 0x8000 != 0 { -1.0 } else { 1.0 };
-    let exp = ((h >> 10) & 0x1f) as i32;
-    let mant = (h & 0x3ff) as f32;
-    sign * match exp {
-        0 => mant * (2.0f32).powi(-24),
-        31 => {
-            if mant == 0.0 {
-                f32::INFINITY
-            } else {
-                f32::NAN
-            }
-        }
-        _ => (1.0 + mant / 1024.0) * (2.0f32).powi(exp - 15),
-    }
-}
-
 /// WebGPU core has no R16Unorm; halves keep the 16-bit values within 2.5e-4.
 pub(in crate::vivify) fn make_falloff(
     device: &wgpu::Device,
@@ -99,21 +96,130 @@ pub(in crate::vivify) fn make_falloff(
     (t, v, s)
 }
 
+#[derive(Default)]
+pub(in crate::vivify) struct AddDraws {
+    pub(in crate::vivify) kinds: HashMap<usize, (AddLight, AddShadow)>,
+    bound: HashMap<(usize, u8), (Option<usize>, u64)>,
+    pub(in crate::vivify) soft: Option<(wgpu::Texture, wgpu::TextureView, wgpu::Sampler)>,
+}
+
+/// CalculateLightMatrix; a directional cookie's is T(0.5, 0.5, 0) · S(1 / cookie size) · local.
+fn world_to_light(l: &PixelLight) -> Mat4 {
+    let local = Mat4::from_rotation_translation(l.rotation, l.position).inverse();
+    match l.kind {
+        AddLight::Directional => Mat4::IDENTITY,
+        AddLight::DirectionalCookie => {
+            Mat4::from_translation(Vec3::new(0.5, 0.5, 0.0))
+                * Mat4::from_scale(Vec3::splat(1.0 / l.cookie_size))
+                * local
+        }
+        AddLight::Point => Mat4::from_scale(Vec3::splat(1.0 / l.range)) * local,
+        AddLight::Spot => {
+            let w = 2.0 * (l.spot_angle.min(179.0) * 0.5).to_radians().tan();
+            Mat4::from_cols(Vec4::X, Vec4::Y, Vec4::new(0.0, 0.0, 1.0, w), Vec4::ZERO)
+                * Mat4::from_scale(Vec3::splat(1.0 / l.range))
+                * local
+        }
+    }
+}
+
+/// `_WorldSpaceLightPos0`: a directional light's (-forward, 0), another's (position, 1).
+pub(in crate::vivify) fn light_position(l: &PixelLight) -> [f32; 4] {
+    if l.kind.directional() {
+        (-(l.rotation * Vec3::Z)).extend(0.0).to_array()
+    } else {
+        l.position.extend(1.0).to_array()
+    }
+}
+
 impl VivifyRenderer {
-    /// A ForwardAdd draw takes the per-pixel lights of its renderer's ForwardBase draw.
     pub(in crate::vivify) fn update_add_lights(&mut self) {
         self.add_lit.clear();
         if self.vertex_lights.pixel_count == 0 || self.add_draws.is_empty() {
             return;
         }
+        let pixel = &self.vertex_lights.pixel[..self.vertex_lights.pixel_count];
         for &di in &self.add_draws {
+            let Some(&(light, shadow)) = self.adds.kinds.get(&di) else {
+                continue;
+            };
             let mask = self.object_lights.get(di).map_or(0, |o| o.pixel);
-            let lit: Vec<u8> = (0..self.vertex_lights.pixel_count as u8)
-                .filter(|&k| mask & (1 << k) != 0)
+            let receives = self.receives_shadows(di);
+            let lit: Vec<u8> = (0..pixel.len() as u8)
+                .filter(|&k| {
+                    let p = &pixel[k as usize];
+                    let s = if receives { p.shadow } else { AddShadow::None };
+                    mask & (1 << k) != 0 && p.kind == light && s == shadow
+                })
                 .collect();
             if !lit.is_empty() {
                 self.add_lit.insert(di, lit);
             }
+        }
+    }
+
+    fn receives_shadows(&self, di: usize) -> bool {
+        let d = &self.draws[di];
+        d.renderer == usize::MAX
+            || self.instances[d.instance].nodes[d.node]
+                .renderers
+                .get(d.renderer)
+                .is_none_or(|r| r.receive_shadows)
+    }
+
+    /// `_LightTexture0`: a point light's attenuation, a spot's cookie or Unity's Soft.
+    pub(in crate::vivify) fn add_light_textures(&self, di: usize, face: u8) -> LightTextures<'_> {
+        let (Some(k), Some(&(light, shadow))) = (add_light_index(face), self.adds.kinds.get(&di))
+        else {
+            return LightTextures::default();
+        };
+        let cookie = self.vertex_lights.pixel[k]
+            .cookie
+            .and_then(|c| self.textures.get(c)?.as_ref())
+            .filter(|g| g.dim == TextureDimension::D2)
+            .map(|g| (&g.view, &g.sampler));
+        let cookie = match light {
+            AddLight::Point => self.falloff.as_ref().map(|(_, v, s)| (v, s)),
+            AddLight::Spot => cookie.or(self.adds.soft.as_ref().map(|(_, v, s)| (v, s))),
+            AddLight::DirectionalCookie => cookie,
+            AddLight::Directional => None,
+        };
+        LightTextures {
+            cookie,
+            shadow: (shadow != AddShadow::None)
+                .then(|| self.local_shadows.binding(k))
+                .flatten(),
+        }
+    }
+
+    pub(in crate::vivify) fn rebind_add_face(
+        &mut self,
+        device: &wgpu::Device,
+        di: usize,
+        k: u8,
+        face: u8,
+    ) {
+        let shadowed = self
+            .adds
+            .kinds
+            .get(&di)
+            .is_some_and(|a| a.1 != AddShadow::None);
+        let want = (
+            self.vertex_lights.pixel[k as usize].cookie,
+            if shadowed {
+                self.local_shadows.generation(k as usize)
+            } else {
+                0
+            },
+        );
+        let built = self.probe_groups.contains_key(&(di, face));
+        self.ensure_probe_group(device, di, face);
+        if self.adds.bound.insert((di, face), want) == Some(want) || !built {
+            return;
+        }
+        if let Some(regions) = self.probe_groups.get(&(di, face)).map(|e| e.0.clone()) {
+            let group = self.probe_face_group(device, di, &regions, face, false);
+            self.probe_groups.insert((di, face), (regions, group));
         }
     }
 
@@ -127,31 +233,59 @@ impl VivifyRenderer {
         if self.add_lit.is_empty() {
             return;
         }
-        let mut jobs: Vec<(usize, u8)> = self
+        let mut jobs: Vec<(usize, u8, u8)> = self
             .add_lit
             .iter()
-            .flat_map(|(&di, ks)| ks.iter().map(move |&k| (di, k)))
+            .flat_map(|(&di, ks)| ks.iter().map(move |&k| (di, k, ADD_FACE + k)))
             .collect();
         jobs.sort();
-        for &(di, k) in &jobs {
-            self.ensure_probe_group(device, di, ADD_FACE + k);
+        for &(di, k, face) in &jobs {
+            self.rebind_add_face(device, di, k, face);
         }
-        let mut lighting = Lighting {
-            light: self.light,
-            ambient: self.ambient,
-            vertex: self.vertex_lights,
-            named: self.named_texels(),
-            shadow: self.shadow_values(),
-            world_to_light: Mat4::IDENTITY,
-        };
+        self.fill_add_jobs(queue, &jobs, inp, size);
+    }
+
+    pub(in crate::vivify) fn fill_add_jobs(
+        &mut self,
+        queue: &wgpu::Queue,
+        jobs: &[(usize, u8, u8)],
+        inp: &FrameInputs,
+        size: [u32; 2],
+    ) {
+        if jobs.is_empty() {
+            return;
+        }
+        let mut lighting = self.lighting();
+        let base = (
+            lighting.shadow,
+            lighting.world_to_shadow,
+            lighting.shadow_offsets,
+        );
         let fv = FrameValues::new(inp);
         let mut arena = std::mem::take(&mut self.arena);
         let mut overrides: Vec<&Override> = Vec::new();
-        for &(di, k) in &jobs {
+        for &(di, k, face) in jobs {
             let p = self.vertex_lights.pixel[k as usize];
-            lighting.light = Some(([p[0], p[1], p[2], 1.0], [p[4], p[5], p[6], p[7]]));
-            lighting.world_to_light = Mat4::from_scale(Vec3::splat(1.0 / p[3].max(1e-4)))
-                * Mat4::from_translation(-Vec3::new(p[0], p[1], p[2]));
+            lighting.light = Some((light_position(&p), p.color));
+            lighting.world_to_light = world_to_light(&p);
+            (
+                lighting.shadow,
+                lighting.world_to_shadow,
+                lighting.shadow_offsets,
+            ) = base;
+            let shadowed = self
+                .adds
+                .kinds
+                .get(&di)
+                .is_some_and(|a| a.1 != AddShadow::None);
+            if let Some(v) = self.local_shadows.values[k as usize].filter(|_| shadowed) {
+                lighting.shadow[1] = v.data;
+                lighting.shadow[2] = v.fade;
+                lighting.shadow[3] = v.position_range;
+                lighting.shadow[4] = v.projection_params;
+                lighting.world_to_shadow = v.world_to_shadow;
+                lighting.shadow_offsets = v.offsets;
+            }
             let d = &self.draws[di];
             let inst = &self.instances[d.instance];
             let object = match d.skin {
@@ -162,7 +296,7 @@ impl VivifyRenderer {
             overrides.clear();
             self.object_values(d, &mut overrides);
             let mut object_inv = None;
-            let Some((regions, _)) = self.probe_groups.get(&(di, ADD_FACE + k)) else {
+            let Some((regions, _)) = self.probe_groups.get(&(di, face)) else {
                 continue;
             };
             let spec = self.spec_boxes(di);

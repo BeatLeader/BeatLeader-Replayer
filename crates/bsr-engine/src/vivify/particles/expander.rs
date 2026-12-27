@@ -28,6 +28,7 @@ pub(crate) struct ParticleExpander {
     pub indices: Option<wgpu::Buffer>,
     group: Option<wgpu::BindGroup>,
     meshes: HashMap<usize, MeshRange>,
+    sprite_tables: HashMap<Vec<u32>, u32>,
     mesh_v_cpu: Vec<f32>,
     mesh_i_cpu: Vec<u32>,
     mesh_dirty: bool,
@@ -143,6 +144,7 @@ impl ParticleExpander {
             indices: None,
             group: None,
             meshes: HashMap::new(),
+            sprite_tables: HashMap::new(),
             mesh_v_cpu: Vec::new(),
             mesh_i_cpu: Vec::new(),
             mesh_dirty: true,
@@ -177,6 +179,20 @@ impl ParticleExpander {
         self.mesh_dirty = true;
         self.meshes.insert(key, r);
         r
+    }
+
+    fn sprite_table(&mut self, rects: &[[f32; 4]]) -> u32 {
+        let key: Vec<u32> = rects.iter().flatten().map(|x| x.to_bits()).collect();
+        if let Some(&at) = self.sprite_tables.get(&key) {
+            return at;
+        }
+        let at = self.mesh_v_cpu.len() as u32;
+        self.mesh_v_cpu.extend(rects.iter().flatten());
+        let padded = self.mesh_v_cpu.len().div_ceil(8) * 8;
+        self.mesh_v_cpu.resize(padded, 0.0);
+        self.mesh_dirty = true;
+        self.sprite_tables.insert(key, at);
+        at
     }
 
     pub fn begin(&mut self) {
@@ -240,6 +256,14 @@ impl ParticleExpander {
         let m = mesh.unwrap_or((0, 0, 0, 0));
         let f = |x: f32| x.to_bits();
         let [lo, hi, n] = stream_words(data_at.and(r.custom_streams.as_deref()));
+        let (sprite_at, tiles_x) = if r.sprite_rects.is_empty() {
+            (0, r.tiles[0].max(1) as f32)
+        } else {
+            (
+                self.sprite_table(&r.sprite_rects),
+                -(r.sprite_rects.len() as f32),
+            )
+        };
         self.slots_cpu.push([
             rec_off,
             stride,
@@ -252,8 +276,8 @@ impl ParticleExpander {
             m.1,
             m.2,
             m.3,
-            0,
-            f(r.tiles[0].max(1) as f32),
+            sprite_at,
+            f(tiles_x),
             f(r.tiles[1].max(1) as f32),
             f(r.pivot[0]),
             f(r.pivot[1]),

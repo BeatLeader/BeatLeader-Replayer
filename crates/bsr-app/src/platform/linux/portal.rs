@@ -108,7 +108,7 @@ fn portal_spec(dialog: PortalDialog, name: &str) -> PortalSpec {
         FileDialog::ImportSettings => open("Import settings", vec![("Settings (*.json)", vec!["*.json"])], false),
         FileDialog::EmoteImage => open("Choose an emote image", vec![("Images (*.png, *.gif, *.webp)", vec!["*.png", "*.gif", "*.webp"])], false),
         FileDialog::CustomSaber => open("Upload a saber", vec![("Sabers (*.saber, *.whacker, *.qsaber)", vec!["*.saber", "*.whacker", "*.qsaber"]), all_files], false),
-        FileDialog::CustomNote => open("Upload a note", vec![("Notes (*.cyoob, *.qbloq)", vec!["*.cyoob", "*.qbloq"]), all_files], false),
+        FileDialog::CustomNote => open("Upload a note", vec![("Notes (*.bloq, *.cyoob, *.qbloq)", vec!["*.bloq", "*.cyoob", "*.qbloq"]), all_files], false),
         FileDialog::CustomWall => open("Upload a wall", vec![("Walls (*.box, *.qwall)", vec!["*.box", "*.qwall"]), all_files], false),
         FileDialog::ReesaberPreset => open("Load a ReeSabers preset", vec![("ReeSabers presets (*.reesaber, *.json)", vec!["*.reesaber", "*.json"]), all_files], false),
     }

@@ -2,7 +2,6 @@ mod cpu;
 mod keychain;
 mod now_playing;
 mod opened;
-mod video;
 
 use winit::window::Window;
 
@@ -13,7 +12,6 @@ pub(crate) use self::keychain::{delete_login_secret, load_login_secret, save_log
 pub(crate) use self::now_playing::MediaControls;
 pub(in crate::platform) use self::opened::{push_files, push_link};
 pub(crate) use self::opened::{take_opened_files, take_opened_urls};
-pub(crate) use self::video::{VideoDecoder, NO_VIDEO_DECODER};
 
 pub(crate) const GPU_BACKENDS: &[wgpu::Backends] = &[wgpu::Backends::METAL];
 

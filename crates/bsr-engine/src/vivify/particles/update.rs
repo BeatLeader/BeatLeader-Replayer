@@ -77,12 +77,20 @@ impl VivifyRenderer {
                         .stream_data
                         .then(|| sys.stride - bsr_particles::scene::EXTRA_VEC4S);
                     bounds = particle_bounds(&recs, first, count, sys.stride, sys.render.mode == 4);
+                    let animated_size = self
+                        .particle_max_sizes
+                        .get(ii)
+                        .and_then(|n| n.get(s.node).copied().flatten());
+                    let animated_render = animated_size.map(|max_size| bsr_particles::RenderInfo {
+                        max_size,
+                        ..sys.render.clone()
+                    });
                     expander.push(
                         &recs,
                         first,
                         count,
                         sys.stride,
-                        &sys.render,
+                        animated_render.as_ref().unwrap_or(&sys.render),
                         mesh,
                         s.sort_by_distance,
                         eye,
@@ -193,11 +201,39 @@ impl VivifyRenderer {
             let on = s.play_on_awake
                 && inst.active.get(s.node).copied().unwrap_or(false)
                 && local_t >= 0.0;
-            let (clock, since) = self.particle_clock(scene, ii, s.node, local_t, on);
+            let (clock, since, behind) = self.particle_clock(scene, ii, s.node, local_t, on);
             scene.set_control_time(s.node as u32, on.then_some(clock));
             scene.set_force_origin(s.node as u32, since);
+            scene.set_animator_lag(s.node as u32, &behind);
+            if self.spawn_frames.is_some() {
+                let frames = self.system_run_frames(scene, ii, s.node, (clock, since), time);
+                scene.set_run_frames(s.system, &frames);
+            }
         }
         mine
+    }
+
+    pub(super) fn system_run_frames(
+        &self,
+        scene: &bsr_particles::ParticleScene,
+        ii: usize,
+        node: usize,
+        (clock, since): (f64, f64),
+        time: f32,
+    ) -> Vec<f64> {
+        let local_t = (time - self.instances[ii].start) as f64;
+        if scene.speed_clock(node as u32, 0.0, 0.0).is_some() {
+            Vec::new()
+        } else if since == 0.0 {
+            self.run_frames(ii, clock - local_t)
+        } else {
+            let own = self.instances[ii].nodes[node]
+                .particle
+                .as_ref()
+                .and_then(|p| p.tag["simulationSpeed"].as_f64())
+                .unwrap_or(1.0);
+            self.activated_frames(clock, time as f64, own)
+        }
     }
 
     /// A system's clock at `local_t` song seconds after its prefab's event, and the Animator time
@@ -209,7 +245,7 @@ impl VivifyRenderer {
         node: usize,
         local_t: f64,
         on: bool,
-    ) -> (f64, f64) {
+    ) -> (f64, f64, Vec<(f64, f64)>) {
         let inst = &self.instances[ii];
         let lead = inst.lead.unwrap_or(0.0) as f64;
         let anim_t = local_t + lead;
@@ -228,19 +264,67 @@ impl VivifyRenderer {
         } else {
             0.0
         };
-        let own = inst.nodes[node]
-            .particle
-            .as_ref()
-            .and_then(|p| p.tag["simulationSpeed"].as_f64())
+        let tag = inst.nodes[node].particle.as_ref().map(|p| &p.tag);
+        let own = tag
+            .and_then(|t| t["simulationSpeed"].as_f64())
             .unwrap_or(1.0);
+        let unscaled = tag.and_then(|t| t["useUnscaledTime"].as_bool()) == Some(true);
         // a synced system runs at the song's rate (ParticleSystemSyncController sets
         // simulationSpeed) after the spawn frame at its own, a late-activated one at its own
-        let clock = match scene.speed_clock(node as u32, anim_t, since) {
-            Some(c) => c,
-            None if since > 0.0 => (anim_t - since) * own,
-            None => local_t + lead * own,
+        let anim_zero = inst.start as f64 - lead;
+        let (key, to) = (anim_zero + since, anim_zero + anim_t);
+        let frames = self.spawn_frames.as_ref().map(|f| {
+            let from = match f.after_delivery(inst.start as f64) {
+                Some(first) if lead == 0.0 => key.max(first),
+                _ => key,
+            };
+            (f, from)
+        });
+        let speed = |t: f64| scene.speed_at(node as u32, t - anim_zero).unwrap_or(0.0);
+        let (clock, behind) = match scene.speed_clock(node as u32, anim_t, since) {
+            // each frame steps Time.deltaTime at the speed the Animator wrote that frame
+            Some(c) if since > 0.0 => frames
+                .and_then(|(f, from)| {
+                    let run = f.run_weighted(from, to, &speed)?;
+                    Some((run, f.lag_weighted(from, to, key, &speed)))
+                })
+                .unwrap_or((c, Vec::new())),
+            // each frame at the speed of its song time, not the Animator's spawn lead (inferred)
+            Some(c) => self
+                .spawn_frames
+                .as_ref()
+                .and_then(|f| {
+                    let at = |t: f64| {
+                        scene
+                            .speed_at(node as u32, t - inst.start as f64)
+                            .unwrap_or(0.0)
+                    };
+                    let run = f.run_spawned(inst.start as f64, to, unscaled, &at)?;
+                    Some((
+                        run,
+                        f.lag_spawned(inst.start as f64, to, unscaled, key, &at),
+                    ))
+                })
+                .unwrap_or((c, Vec::new())),
+            None if since > 0.0 => {
+                let ran = frames.and_then(|(f, from)| {
+                    let run = f.run_time(from, to)?;
+                    Some((run, f.lag_weighted(from, to, key, &|_| 1.0)))
+                });
+                match ran {
+                    Some((run, behind)) => (
+                        run * own,
+                        behind
+                            .into_iter()
+                            .map(|(c, b)| (c * own, b + c * (1.0 - own)))
+                            .collect(),
+                    ),
+                    None => ((anim_t - since) * own, Vec::new()),
+                }
+            }
+            None => (local_t + lead * own, Vec::new()),
         };
-        (clock, since)
+        (clock, since, behind)
     }
 
     fn simulate_particles(

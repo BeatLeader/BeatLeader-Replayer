@@ -65,6 +65,10 @@ impl Player {
         }
     }
 
+    pub fn set_local_player_name(&mut self, name: Option<&str>) {
+        self.renderer.set_local_player_name(name);
+    }
+
     pub fn vivify_reload(&mut self) {
         let Some(session) = &self.session else {
             self.keep_vivify = false;

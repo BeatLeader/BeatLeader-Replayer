@@ -18,11 +18,12 @@ impl ObjectRenderer {
             bsr_game::build_arc_mesh(path, &mut self.arc_mesh);
             let offset = self.arc_scratch.len() as u32;
             let count = self.arc_mesh.points.len() as u32;
-            self.arc_scratch.extend(self.arc_mesh.points.iter().map(|p| ArcPointGpu {
-                a: [p.position.x, p.position.y, p.path_t, p.z_normalized],
-                n: Vec4::from((p.normal, 0.0)).to_array(),
-                b: Vec4::from((p.binormal, 0.0)).to_array(),
-            }));
+            self.arc_scratch
+                .extend(self.arc_mesh.points.iter().map(|p| ArcPointGpu {
+                    a: [p.position.x, p.position.y, p.path_t, p.z_normalized],
+                    n: Vec4::from((p.normal, 0.0)).to_array(),
+                    b: Vec4::from((p.binormal, 0.0)).to_array(),
+                }));
             arcs_changed = true;
             Some((offset, count, self.arc_mesh.length))
         } else {

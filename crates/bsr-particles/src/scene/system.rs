@@ -31,6 +31,8 @@ pub struct RenderInfo {
     pub tiles: [i64; 2],
     /// ParticleSystemVertexStream values.
     pub custom_streams: Option<Vec<u8>>,
+    /// Sprite mode: each frame's (u0, v0, u1, v1).
+    pub sprite_rects: Vec<[f32; 4]>,
 }
 
 impl RenderInfo {
@@ -83,11 +85,12 @@ impl RenderInfo {
                     })
                     .unwrap_or_default()
             }),
+            sprite_rects: crate::sim::sprite_rects(uv),
         }
     }
 
     fn drawn_vec4s(&self) -> u32 {
-        if (self.mode == 0 && self.align != 1) || self.mode == 2 || self.mode == 3 {
+        if (self.mode == 0 && !matches!(self.align, 1 | 2)) || self.mode == 2 || self.mode == 3 {
             2
         } else {
             4
@@ -116,7 +119,8 @@ pub struct System {
     /// Timeline ParticleControlPlayable: Some(None) outside the clip.
     pub(super) control_time: Option<Option<f64>>,
     pub(super) gate_events: Option<Vec<(f64, bool)>>,
-    pub(super) speed_profile: Option<(f64, Vec<f64>)>,
+    pub(super) speed_profile: Option<(f64, Vec<f64>, Vec<f64>)>,
+    pub(super) speed_frames: Option<(Vec<f64>, Vec<f64>)>,
     pub(super) sub_emitter_link: Option<i64>,
     pub drawn: bool,
     /// An earlier system with the same tag and seed: its local states are reused when keys match.
@@ -130,6 +134,9 @@ pub struct System {
     pub(super) trails_enabled: bool,
     pub stream_data: bool,
     pub(super) limit_reported: bool,
+    pub(super) run_frames: Vec<f64>,
+    pub(super) dump_burst: bool,
+    pub(super) animator_inputs: super::lag::AnimatorInputs,
 }
 
 impl ParticleScene {
@@ -185,7 +192,15 @@ impl ParticleScene {
         if fixed {
             sim.set_game_burst(Some(seed));
         }
-        let render = RenderInfo::parse(tag, layer);
+        let mut render = RenderInfo::parse(tag, layer);
+        // a View billboard with a 3D rotation turns in world axes, as World alignment does (seen with
+        // alignToDirection; inferred for rotation3D and separate axes)
+        if render.mode == 0
+            && render.align == 0
+            && (sim.rotation_3d || sim.shape.as_ref().is_some_and(|s| s.align_to_direction))
+        {
+            render.align = 1;
+        }
         let stride = render.drawn_vec4s();
         System {
             node,
@@ -200,6 +215,7 @@ impl ParticleScene {
             control_time: None,
             gate_events: None,
             speed_profile: None,
+            speed_frames: None,
             sub_emitter_link: tag["link"].as_i64(),
             drawn: false,
             twin_of: None,
@@ -212,6 +228,9 @@ impl ParticleScene {
             trails_enabled: false,
             stream_data: false,
             limit_reported: false,
+            run_frames: Vec::new(),
+            dump_burst: false,
+            animator_inputs: Default::default(),
         }
     }
 
@@ -267,7 +286,7 @@ impl ParticleScene {
         let sim = &system.sim;
         let mut n = sim.max_particles;
         if !sim.cap_binds && sim.emits && sim.rate_const > 0.0 {
-            let mut per_parent = (sim.rate_const * (sim.life_max + 0.1)).ceil() as usize
+            let mut per_parent = (sim.rate_const * (sim.slot_life_max() + 0.1)).ceil() as usize
                 + 2
                 + sim.burst_per_loop as usize;
             if let Some(parent) = system.parent {

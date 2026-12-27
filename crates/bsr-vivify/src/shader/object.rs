@@ -208,6 +208,8 @@ pub struct ShaderDesc {
     pub subshaders: Vec<(Vec<(String, String)>, Vec<PassDesc>)>,
     pub platforms: Vec<i64>,
     pub fallback: String,
+    /// declared `_local`: a global Shader.EnableKeyword of the same name doesn't reach them
+    pub local_keywords: Vec<String>,
 }
 
 fn tags(v: Option<&Value>) -> Vec<(String, String)> {
@@ -261,6 +263,16 @@ impl ShaderDesc {
             .iter()
             .map(|v| v.as_str().unwrap_or("").to_string())
             .collect();
+        // 2021.2+: one flag byte per keyword, 1 = local
+        let mut local_keywords: Vec<String> = match pf.get("m_KeywordFlags") {
+            Some(Value::Bytes(flags)) => shader_keywords
+                .iter()
+                .zip(flags)
+                .filter(|(_, f)| *f & 1 != 0)
+                .map(|(k, _)| k.clone())
+                .collect(),
+            _ => Vec::new(),
+        };
         let mut subshaders = Vec::new();
         for ss in pf.array("m_SubShaders") {
             let mut passes = Vec::new();
@@ -283,12 +295,16 @@ impl ShaderDesc {
                     let Some(prog) = p.get(field) else { continue };
                     for sp in prog.array("m_SubPrograms") {
                         let mut kws = Vec::new();
-                        for k in sp
-                            .array("m_GlobalKeywordIndices")
-                            .iter()
-                            .chain(sp.array("m_LocalKeywordIndices"))
-                        {
+                        for k in sp.array("m_GlobalKeywordIndices") {
                             if let Some(n) = name_of(k.as_i64()) {
+                                kws.push(n);
+                            }
+                        }
+                        for k in sp.array("m_LocalKeywordIndices") {
+                            if let Some(n) = name_of(k.as_i64()) {
+                                if !local_keywords.contains(&n) {
+                                    local_keywords.push(n.clone());
+                                }
                                 kws.push(n);
                             }
                         }
@@ -375,6 +391,7 @@ impl ShaderDesc {
                 .map(|v| v.as_i64())
                 .collect(),
             fallback: pf.string("m_FallbackName").to_string(),
+            local_keywords,
         }
     }
 }
@@ -492,6 +509,25 @@ mod tests {
         assert_eq!(
             pick_variant(&lcd, "fragment", &[17], &on(&["DIRECTIONAL"])).map(|v| v.blob_index),
             None
+        );
+    }
+
+    #[test]
+    fn local_keywords_from_flags() {
+        let names = ["DIRECTIONAL", "MAIN_EFFECT_ENABLED", "_NORMALMAP"];
+        let shader = Value::Obj(vec![(
+            "m_ParsedForm".into(),
+            Value::Obj(vec![
+                (
+                    "m_KeywordNames".into(),
+                    Value::Array(names.iter().map(|n| Value::Str(n.to_string())).collect()),
+                ),
+                ("m_KeywordFlags".into(), Value::Bytes(vec![0, 0, 1])),
+            ]),
+        )]);
+        assert_eq!(
+            ShaderDesc::from_value(&shader).local_keywords,
+            ["_NORMALMAP"]
         );
     }
 }

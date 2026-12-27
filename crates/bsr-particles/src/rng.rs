@@ -74,11 +74,10 @@ pub mod channel {
     pub const SUB: u32 = 39;
     pub const GRAV: u32 = 40;
     pub const SPEED_MOD: u32 = 42;
-    pub const STREAM_RANDOM: u32 = 43;
-    pub const TRAIL_RATIO: u32 = 47;
     pub const TRAIL: u32 = 48;
     pub const ORBITAL: u32 = 49;
     pub const COLLISION: u32 = 50;
+    pub const ROTATION_BY_SPEED: u32 = 51;
 }
 
 // GenerateRandom's per-module constants
@@ -88,8 +87,19 @@ pub const GAME_HASH_START_SPEED: u32 = 0x96aa_4de3;
 pub const GAME_HASH_FLIP: u32 = 0xff2b_b1a4;
 /// One draw for x, y, z.
 pub const GAME_HASH_ROTATION: u32 = 0x6aed_452e;
+/// One draw for x, y, z.
+pub const GAME_HASH_ROTATION_BY_SPEED: u32 = 0xdec4_aea1;
 /// Outputs 0, 1, 2 = x, y, z.
 pub const GAME_HASH_VELOCITY: u32 = 0xe0fb_d834;
+/// ForceModule::UpdateTpl without randomizePerFrame: outputs 0, 1, 2 = x, y, z.
+pub const GAME_HASH_FORCE: u32 = 0x1246_0f3b;
+/// UpdateOrbitalAndRadialTpl's angular velocity: outputs 0, 1, 2 = x, y, z.
+pub const GAME_HASH_ORBITAL: u32 = 0xd129_3bac;
+/// Outputs 0, 1, 2 = x, y, z.
+pub const GAME_HASH_ORBITAL_OFFSET: u32 = 0x348b_bbc3;
+pub const GAME_HASH_RADIAL: u32 = 0xcab3_921d;
+/// InitialModule::Update's gravityModifier.
+pub const GAME_HASH_GRAVITY_MODIFIER: u32 = 0xe2b7_c3c3;
 /// Lane 0's for its whole group.
 pub const GAME_HASH_SPEED_MODIFIER: u32 = 0xba82_1f34;
 pub const GAME_HASH_UV_FRAME: u32 = 0x1374_0583;
@@ -99,6 +109,19 @@ pub const GAME_HASH_UV_ROW: u32 = 0xaf50_2044;
 pub const GAME_HASH_NOISE_STRENGTH: u32 = 0x3edc_ba94;
 pub const GAME_HASH_NOISE_POSITION: u32 = 0xb77c_e39a;
 pub const GAME_HASH_NOISE_ROTATION: u32 = 0xa92b_edcb;
+/// ClampVelocityModule's limit (one draw for all axes) and drag.
+pub const GAME_HASH_LIMIT_VELOCITY: u32 = 0x1337_1337;
+pub const GAME_HASH_DRAG: u32 = 0xa679_0296;
+/// TrailModule::CalculateLifetime.
+pub const GAME_HASH_TRAIL_LIFETIME: u32 = 0x34bb_ab1b;
+/// TrailModule::Update: a vertex only when the draw <= ratio.
+pub const GAME_HASH_TRAIL_RATIO: u32 = 0x8abf_f360;
+/// ConfigurePerParticleTrailParams: widthOverTrail, colorOverTrail, colorOverLifetime.
+pub const GAME_HASH_TRAIL_WIDTH: u32 = 0xfedc_345b;
+pub const GAME_HASH_TRAIL_COLOR: u32 = 0x6cf2_ac20;
+pub const GAME_HASH_TRAIL_LIFE_COLOR: u32 = 0x591b_c05c;
+/// The renderer's StableRandom vertex streams: component c draws output 0 at + c.
+pub const GAME_HASH_STABLE_RANDOM: u32 = 0x3fb0_9a55;
 
 /// UnityEngine.Random.InitState.
 pub(crate) fn init_state(seed: u32) -> [u32; 4] {

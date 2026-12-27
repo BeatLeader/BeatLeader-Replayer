@@ -154,10 +154,8 @@ impl VivifyRenderer {
                 .reflection
                 .textures
                 .iter()
-                .any(|t| {
-                    c.texture.as_deref() == Some(t.name.as_str())
-                        || c.depth_texture.as_deref() == Some(t.name.as_str())
-                })
+                .flat_map(|t| t.names())
+                .any(|n| c.texture.as_deref() == Some(n) || c.depth_texture.as_deref() == Some(n))
         };
         self.draws
             .iter()

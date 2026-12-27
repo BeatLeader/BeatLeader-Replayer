@@ -402,6 +402,8 @@ mod tests {
             shadow_custom_resolution: -1,
             draw_halo: true,
             area_size: [1.0; 2],
+            cookie: None,
+            cookie_size: 10.0,
         };
         let (c, size) = halo_setup(&light, HALO_STRENGTH);
         assert_eq!(size, 75.0);

@@ -1,6 +1,6 @@
 use crate::Value;
 
-pub(super) fn light(v: &Value) -> crate::pack::Light {
+pub(super) fn light(v: &Value, cookie: Option<usize>) -> crate::pack::Light {
     let c = v.get("m_Color");
     let f = |k: &str| c.and_then(|c| c.get(k)).map_or(1.0, |x| x.as_f64() as f32);
     let shadow_f = |k: &str, def: f32| {
@@ -34,6 +34,8 @@ pub(super) fn light(v: &Value) -> crate::pack::Light {
             let f = |k: &str| a.and_then(|a| a.get(k)).map_or(1.0, |x| x.as_f64() as f32);
             [f("x"), f("y")]
         },
+        cookie,
+        cookie_size: v.get("m_CookieSize").map_or(10.0, |x| x.as_f64() as f32),
     }
 }
 

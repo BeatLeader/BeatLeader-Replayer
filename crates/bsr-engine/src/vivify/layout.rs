@@ -69,9 +69,9 @@ fn program_binding_types(refl: &pack::Reflection) -> Vec<(u32, wgpu::BindingType
             match t.kind {
                 'i' => wgpu::TextureSampleType::Sint,
                 'u' => wgpu::TextureSampleType::Uint,
-                // the camera's depth texture is R32Float: unfilterable
+                // the camera's depth texture is R32Float, AudioLink's Rgba32Float: unfilterable
                 _ => wgpu::TextureSampleType::Float {
-                    filterable: !is_depth_texture(&t.name),
+                    filterable: !unfilterable(&t.name),
                 },
             }
         };
@@ -343,11 +343,15 @@ pub(super) fn is_depth_texture(name: &str) -> bool {
     DEPTH_TEXTURES.contains(&name)
 }
 
+fn unfilterable(name: &str) -> bool {
+    is_depth_texture(name) || name == AUDIO_LINK_TEXTURE
+}
+
 pub(super) fn depth_samplers(refl: &pack::Reflection) -> Vec<u32> {
     let depth: Vec<&pack::TextureSlot> = refl
         .textures
         .iter()
-        .filter(|t| is_depth_texture(&t.name) && !t.shadow)
+        .filter(|t| unfilterable(&t.name) && !t.shadow)
         .collect();
     if depth.is_empty() {
         return Vec::new();

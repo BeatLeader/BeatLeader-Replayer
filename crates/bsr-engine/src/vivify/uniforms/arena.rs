@@ -87,4 +87,40 @@ impl Arena {
             c.dirty.clear();
         }
     }
+
+    /// Chunks of `main`'s sizes, so that its regions address this arena too; true when a chunk
+    /// was replaced.
+    pub(in crate::vivify) fn match_layout(&mut self, device: &wgpu::Device, main: &Arena) -> bool {
+        let mut replaced = self.chunks.len() > main.chunks.len();
+        self.chunks.truncate(main.chunks.len());
+        for (i, m) in main.chunks.iter().enumerate() {
+            if let Some(c) = self
+                .chunks
+                .get_mut(i)
+                .filter(|c| c.buffer.size() == m.buffer.size())
+            {
+                if c.mirror.len() < m.mirror.len() {
+                    c.mirror.resize(m.mirror.len(), 0);
+                }
+                continue;
+            }
+            let chunk = ArenaChunk {
+                buffer: device.create_buffer(&wgpu::BufferDescriptor {
+                    label: Some("vivify uniforms"),
+                    size: m.buffer.size(),
+                    usage: wgpu::BufferUsages::UNIFORM | wgpu::BufferUsages::COPY_DST,
+                    mapped_at_creation: false,
+                }),
+                mirror: vec![0; m.mirror.len()],
+                dirty: Vec::new(),
+            };
+            if i < self.chunks.len() {
+                self.chunks[i] = chunk;
+                replaced = true;
+            } else {
+                self.chunks.push(chunk);
+            }
+        }
+        replaced
+    }
 }

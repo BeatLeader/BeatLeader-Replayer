@@ -22,9 +22,30 @@ pub struct Request {
     pub keywords: Vec<(String, String)>,
     #[serde(default)]
     pub textures: Vec<String>,
+    /// (material, texture property) a SetMaterialProperty sets
+    #[serde(default)]
+    pub texture_props: Vec<(String, String)>,
     /// a SetRenderingSettings `pixelLightCount` above 0: the materials keep their ForwardAdd pass
     #[serde(default)]
     pub pixel_lights: bool,
+    /// a SetRenderingSettings `softParticles` other than 0: SOFTPARTICLES_ON switches
+    #[serde(default)]
+    pub soft_particles: bool,
+    /// a SetRenderingSettings `shadows` of 2 (All): Soft lights' SHADOWS_SOFT variants
+    #[serde(default)]
+    pub soft_shadows: bool,
+    #[serde(default)]
+    pub prefab_roots: Vec<PrefabRoot>,
+}
+
+/// An InstantiatePrefab's TransformData on the spawned root (Unity euler degrees); what it leaves
+/// out keeps the prefab root's own.
+#[derive(Debug, Clone, PartialEq, Default, Serialize, Deserialize)]
+pub struct PrefabRoot {
+    pub prefab: String,
+    pub position: Option<[f32; 3]>,
+    pub rotation: Option<[f32; 3]>,
+    pub scale: Option<[f32; 3]>,
 }
 
 /// The game's TextMeshPro fails on the bundles' TMP 1.1.0 font assets from this version on: no

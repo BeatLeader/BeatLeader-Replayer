@@ -258,6 +258,9 @@ impl App {
         self.cinema.stream_logged = false;
         let receiver = self.net.stream(url);
         let opener = (!self.opts.no_range_seek).then(|| self.net.opener(url));
-        self.cinema_play(Input::Stream(receiver, opener));
+        self.cinema_play(Input::Stream(
+            receiver,
+            opener.map(|o| -> crate::video::Opener { Box::new(o) }),
+        ));
     }
 }

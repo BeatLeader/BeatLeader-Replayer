@@ -10,7 +10,7 @@ mod instance;
 mod media_controls;
 mod registry;
 mod shell;
-mod video;
+mod video_encoder;
 
 use std::path::PathBuf;
 
@@ -34,9 +34,7 @@ pub(crate) use self::game_install::find_game_install;
 pub(crate) use self::instance::claim_instance;
 pub(crate) use self::media_controls::MediaControls;
 pub(crate) use self::shell::{open_path, open_url};
-pub(crate) use self::video::{
-    probe_video_codecs, VideoDecoder, VideoEncoder, NO_VIDEO_DECODER, NO_VIDEO_ENCODER,
-};
+pub(crate) use self::video_encoder::{probe_video_codecs, VideoEncoder, NO_VIDEO_ENCODER};
 pub(crate) use super::fallbacks::{
     add_loop_event_fields, available_memory_mb, bring_to_front, corner_safe_insets, dismiss_picker,
     event_loop, event_loop_ended, inject_x11_keys, install_launch_handlers, keyboard_height,

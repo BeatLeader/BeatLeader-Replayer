@@ -126,7 +126,7 @@ impl VivifyRenderer {
         let mut last = (usize::MAX, usize::MAX);
         for &i in order {
             let d = &self.draws[i];
-            if (d.queue as i32) < queues.start || (d.queue as i32) >= queues.end {
+            if !queues.contains(&self.encode_queue(i)) {
                 continue;
             }
             let Some(pi) = d.pipe else { continue };
@@ -145,8 +145,7 @@ impl VivifyRenderer {
         for &i in order {
             let d = &self.draws[i];
             if d.caster != casters
-                || (d.queue as i32) < queues.start
-                || (d.queue as i32) >= queues.end
+                || !queues.contains(&self.encode_queue(i))
                 || !self.visible.get(i).copied().unwrap_or(false)
             {
                 continue;
@@ -280,15 +279,18 @@ impl VivifyRenderer {
         inp: &FrameInputs,
         size: [u32; 2],
     ) {
-        let fv = FrameValues::new(inp);
-        let mut lighting = Lighting {
-            light: self.light,
-            ambient: self.ambient,
-            vertex: self.vertex_lights,
-            named: self.named_texels(),
-            shadow: self.shadow_values(),
-            world_to_light: Mat4::IDENTITY,
-        };
+        self.fill_draws_with(queue, sel, inp, &FrameValues::new(inp), size);
+    }
+
+    pub(in crate::vivify) fn fill_draws_with(
+        &mut self,
+        queue: &wgpu::Queue,
+        sel: &[usize],
+        inp: &FrameInputs,
+        fv: &FrameValues,
+        size: [u32; 2],
+    ) {
+        let mut lighting = self.lighting();
         let mut arena = std::mem::take(&mut self.arena);
         let mut shared_done = vec![false; self.shared_blocks.len()];
         let mut overrides: Vec<&Override> = Vec::new();
@@ -321,7 +323,7 @@ impl VivifyRenderer {
                 fill_plan(
                     &self.plans[b.plan],
                     arena.bytes(b.region),
-                    &fv,
+                    fv,
                     inp,
                     d3d,
                     size,

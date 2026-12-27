@@ -226,7 +226,11 @@ fn load_compressed(m: &Value, out: &mut MeshData) -> bool {
 
 impl MeshData {
     pub fn load(ab: &AssetBundle, r: ObjRef) -> Result<MeshData, Error> {
-        let m = ab.read(r)?;
+        Self::from_value(ab, &ab.read(r)?)
+    }
+
+    /// A Sprite's m_RD has a Mesh's vertex data and 16-bit indices.
+    pub fn from_value(ab: &AssetBundle, m: &Value) -> Result<MeshData, Error> {
         let mut out = MeshData {
             name: m.string("m_Name").to_string(),
             ..Default::default()
@@ -236,9 +240,9 @@ impl MeshData {
             .ok_or_else(|| Error::Format("mesh without m_VertexData".into()))?;
         let n = vd.int("m_VertexCount").max(0) as usize;
         out.vertex_count = n;
-        if n == 0 && m.int("m_MeshCompression") != 0 && load_compressed(&m, &mut out) {
+        if n == 0 && m.int("m_MeshCompression") != 0 && load_compressed(m, &mut out) {
             out.compressed = true;
-            out.finish_submeshes(&m);
+            out.finish_submeshes(m);
             return Ok(out);
         }
         let mut data: &[u8] = vd.bytes("m_DataSize");
@@ -350,7 +354,7 @@ impl MeshData {
                 .map(|c| u16::from_le_bytes([c[0], c[1]]) as u32)
                 .collect()
         };
-        out.finish_submeshes(&m);
+        out.finish_submeshes(m);
         Ok(out)
     }
 

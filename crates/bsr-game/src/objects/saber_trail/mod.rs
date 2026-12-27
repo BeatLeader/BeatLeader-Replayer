@@ -61,16 +61,6 @@ pub struct TrailParams {
     pub top: Vec3,
 }
 
-/// SaberFactory's SFTrail: a snapshot per frame, `length` of them, `granularity` rows
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct FrameTrailParams {
-    pub length: usize,
-    pub granularity: usize,
-    pub white_step: f32,
-    pub bottom: Vec3,
-    pub top: Vec3,
-}
-
 /// TrailElement.
 #[derive(Clone, Copy, Debug, Default)]
 struct Element {
@@ -497,100 +487,6 @@ impl SaberTrails {
             modify,
             out,
         );
-        true
-    }
-
-    /// SaberFactory's SFTrail of saber `hand` on the recorded frames
-    #[allow(clippy::too_many_arguments)]
-    pub fn frame_counted(
-        &self,
-        hand: usize,
-        now: f32,
-        pose: Pose,
-        player: Option<Mat4>,
-        color: Vec4,
-        p: &FrameTrailParams,
-        out: &mut Vec<TrailVertex>,
-    ) -> bool {
-        out.clear();
-        if self.times.is_empty() || p.length < 2 || p.granularity == 0 {
-            return false;
-        }
-        let points = |f: &[Vec3; 3]| [saber_point(f, p.bottom), saber_point(f, p.top)];
-        let element = |b: [Vec3; 2]| ((b[0] + b[1]) * 0.5, b[1] - b[0]);
-        let head = points(&axes(pose, player));
-        let init = points(&self.frames[0][hand]);
-        // the snapshots newest first: the head twice (UpdateHeadElem, RecordCurElem)
-        let current = self.times.partition_point(|&t| t <= now).saturating_sub(1);
-        let count = (current + 3).min(p.length);
-        let mut cps: Vec<(Vec3, Vec3)> = Vec::with_capacity(p.length);
-        cps.extend([element(head), element(head)]);
-        cps.extend(
-            (0..current)
-                .rev()
-                .take(count - 2)
-                .map(|k| element(points(&self.frames[k][hand]))),
-        );
-        if cps.len() < count {
-            cps.push(element(init));
-        }
-        // control points not written since Init keep the head there
-        cps.resize(p.length, ((init[0] + init[1]) * 0.5, init[0] - init[1]));
-        // Spline.RefreshSpline: every control point but the last is a segment, Dist runs along them
-        let segments = cps.len() - 1;
-        let mut dist = vec![0.0f32; segments];
-        for i in 1..segments {
-            dist[i] = dist[i - 1] + (cps[i].0 - cps[i - 1].0).length();
-        }
-        let total = dist[segments - 1];
-        let last = cps.len() - 1;
-        let around = |i: usize| {
-            [
-                cps[i.saturating_sub(1)],
-                cps[i],
-                cps[(i + 1).min(last)],
-                cps[(i + 2).min(last)],
-            ]
-        };
-        // SFTrail.TrailWidth: |PointStart - PointEnd| now
-        let half = (head[0] - head[1]).length() * 0.5;
-        for i in 0..p.granularity {
-            let u = i as f32 / p.granularity as f32;
-            // Spline.LenToSegment
-            let len = u * total;
-            let index = dist.iter().position(|&d| d >= len).unwrap_or(segments - 1);
-            let (segment, f) = if index == 0 {
-                (0, 0.0)
-            } else {
-                (
-                    index - 1,
-                    ((len - dist[index - 1]) / (dist[index] - dist[index - 1])).clamp(0.0, 1.0),
-                )
-            };
-            let [a, b, c, d] = around(segment);
-            let position = spline(a.0, b.0, c.0, d.0, f);
-            let up = crate::unity_math::normalized(spline(a.1, b.1, c.1, d.1, f));
-            let col = if u < p.white_step {
-                Vec4::ONE + (color - Vec4::ONE) * (u / p.white_step)
-            } else {
-                color
-            };
-            out.push(TrailVertex {
-                position: position + up * half,
-                uv: Vec2::new(0.0, u),
-                color: col,
-            });
-            out.push(TrailVertex {
-                position,
-                uv: Vec2::new(0.5, u),
-                color: col,
-            });
-            out.push(TrailVertex {
-                position: position - up * half,
-                uv: Vec2::new(1.0, u),
-                color: col,
-            });
-        }
         true
     }
 }

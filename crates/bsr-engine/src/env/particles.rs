@@ -1,8 +1,9 @@
 //! Every drawn system is one indirect CustomParticles draw instanced over its live particles; one
 //! buffer write per frame. Head = `[(vec4 offset of draw d's records, its DrawData slot); D] [pad
 //! to 4 words] [5 words of draw_indexed_indirect args per draw]` padded to 256 bytes, then the
-//! records (2 vec4s per plain billboard, 4 per stretched / World-aligned / mesh particle). Indirect
-//! draws start at instance 0 (`first_instance` needs the optional indirect-first-instance feature).
+//! records (2 vec4s per plain billboard, 4 per stretched / World- or Local-aligned / mesh
+//! particle). Indirect draws start at instance 0 (`first_instance` needs the optional
+//! indirect-first-instance feature).
 
 use bsr_particles::{NodePose, ParticleScene};
 use bytemuck::{Pod, Zeroable};

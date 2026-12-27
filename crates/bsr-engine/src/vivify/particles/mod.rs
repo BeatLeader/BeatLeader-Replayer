@@ -236,7 +236,9 @@ impl VivifyRenderer {
                     trail,
                     bounds: None,
                 });
-                self.push_particle_draws(device, instance, ni, slot, trail, mats);
+                let sorting_order =
+                    p.tag["renderer"]["m_SortingOrder"].as_i64().unwrap_or(0) as i16;
+                self.push_particle_draws(device, slot, mats, sorting_order);
             }
         }
         Some(scene)
@@ -245,12 +247,16 @@ impl VivifyRenderer {
     fn push_particle_draws(
         &mut self,
         device: &wgpu::Device,
-        instance: usize,
-        ni: usize,
         slot: usize,
-        trail: bool,
         mats: Vec<usize>,
+        sorting_order: i16,
     ) {
+        let ParticleSlot {
+            instance,
+            node: ni,
+            trail,
+            ..
+        } = self.particle_slots[slot];
         for mat in mats {
             let m = &self.pack.tables.materials[mat];
             for (pi, pass) in m.passes.clone().into_iter().enumerate() {
@@ -283,6 +289,7 @@ impl VivifyRenderer {
                         state: pass.state.clone(),
                         state_key: sk,
                         queue,
+                        sorting_order,
                         blocks,
                         group,
                         particle: Some(slot),
@@ -338,11 +345,24 @@ impl VivifyRenderer {
                     continue;
                 };
                 used[d] = true;
-                let (clock, _) = self.particle_clock(&scene, ii, s.node, local_t, true);
+                let (clock, since, behind) = self.particle_clock(&scene, ii, s.node, local_t, true);
+                scene.set_force_origin(s.node as u32, since);
+                scene.set_animator_lag(s.node as u32, &behind);
+                let frames = self.system_run_frames(&scene, ii, s.node, (clock, since), t);
                 log.push(format!(
                     "instance {ii} clock {clock:.4} {}",
-                    scene.anchor_dump(s.system, Some((dumps[d].1, clock, &dumps[d].2)))
+                    scene.anchor_dump(
+                        s.system,
+                        Some(bsr_particles::scene::DumpAnchor {
+                            seed: dumps[d].1,
+                            clock,
+                            origin: since,
+                            particles: &dumps[d].2,
+                            frames: &frames,
+                        })
+                    )
                 ));
+                scene.set_run_frames(s.system, &frames);
                 self.particle_anchored.push((ii, s.system));
             }
             self.instances[ii].particles = Some(scene);
@@ -386,9 +406,12 @@ fn particle_scene(
     // and instance
     let seed = bsr_vivify::crc32(format!("{asset}#{instance}").as_bytes());
     let mut scene = bsr_particles::ParticleScene::new(&views, false, seed);
-    // unlike the environments': Death sub-emitters and orbital / radial velocity on
+    // unlike the environments': Death sub-emitters, orbital / radial velocity, Limit Velocity and
+    // dead particles' trail slots on
     scene.set_death_subemitters(true);
     scene.set_orbital(true);
+    scene.set_limit_velocity(true);
+    scene.set_trail_slot_holds(true);
     // a prewarm with sub-emitters lasts their lifetimes longer (ComputePrewarmStartParameters);
     // stepped noise
     scene.set_subemitter_prewarm();

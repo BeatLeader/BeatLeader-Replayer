@@ -60,7 +60,11 @@ impl VivifyRenderer {
         let from = self.pooled_from();
         let mut first = vec![f32::INFINITY; self.draws.len()];
         let mut first_m = vec![[f32::INFINITY; 2]; self.draws.len()];
-        let mut left = first.len();
+        let mut left = self
+            .draws
+            .iter()
+            .filter(|d| !self.is_sky_instance(d.instance))
+            .count();
         for (t, at) in forward
             .iter()
             .map(|&t| (t, t))
@@ -81,6 +85,7 @@ impl VivifyRenderer {
             self.active = active;
             self.animate(t);
             self.vertex_lights = self.vertex_lights_at(t);
+            self.update_game_globals(t);
             self.update_switches(t);
             self.update_mirrors();
             for di in 0..self.draws.len() {
@@ -166,6 +171,10 @@ impl VivifyRenderer {
             let e = by_key.entry(k).or_insert(f32::INFINITY);
             *e = e.min(t);
         }
+        for (k, t) in self.sky_first_uses(t0) {
+            let e = by_key.entry(k).or_insert(f32::INFINITY);
+            *e = e.min(t);
+        }
         keys.iter()
             .map(|k| by_key.get(k).copied().unwrap_or(f32::INFINITY))
             .collect()
@@ -211,6 +220,7 @@ impl VivifyRenderer {
         self.active = active;
         self.animate(t);
         self.vertex_lights = self.vertex_lights_at(t);
+        self.update_game_globals(t);
         self.update_switches(t);
         self.update_mirrors();
         let shown: Vec<bool> = (0..self.draws.len())
@@ -232,6 +242,7 @@ impl VivifyRenderer {
                 keys.push(k);
             }
         }
+        keys.extend(self.sky_keys_at(t));
         for order in [BlitOrder::BeforeMainEffect, BlitOrder::AfterMainEffect] {
             for b in self.show.active_blits(t, 1.0 / 60.0, order) {
                 let Some(m) = b
@@ -278,7 +289,7 @@ impl VivifyRenderer {
                     && !d.screen
                     && !self.add_draws.contains(&di)
                     && !self.vertex_lit_draws.contains(&di)
-                    && !self.skies.iter().any(|s| s.1 == d.instance)
+                    && !self.is_sky_instance(d.instance)
                     && !self.reads_depth_texture(d.program)
             })
             .collect();
@@ -399,7 +410,7 @@ impl VivifyRenderer {
                 }
             }
         }
-        if self.shadows_used {
+        if self.shadows_used || self.local_shadows.used {
             for di in 0..self.draws.len() {
                 if self.casts_shadows(di) {
                     out.push((

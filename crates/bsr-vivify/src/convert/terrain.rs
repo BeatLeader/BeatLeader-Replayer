@@ -1,6 +1,6 @@
 use super::builder::Builder;
 use crate::assets::{Heightmap, Prefab};
-use crate::pack::{self, MeshRef, Node, Renderer};
+use crate::pack::{self, MeshRef, Node, PrefabRoot, Renderer};
 use crate::{class, ObjRef};
 
 /// A standing player's head, where the surface's detail is chosen for.
@@ -8,17 +8,29 @@ const HEAD: [f32; 3] = [0.0, 1.7, 0.0];
 /// Screen pixels per unit of view tangent: about a headset eye (1920 px over 90 degrees).
 const PIXELS_PER_TANGENT: f32 = 1000.0;
 
-/// The node's position with the prefab at the origin.
-fn prefab_position(pf: &Prefab, ni: usize) -> [f32; 3] {
+/// Unity's Quaternion.Euler: degrees, Z then X then Y.
+fn unity_euler(v: [f32; 3]) -> glam::Quat {
+    let [x, y, z] = v.map(f32::to_radians);
+    glam::Quat::from_rotation_y(y) * glam::Quat::from_rotation_x(x) * glam::Quat::from_rotation_z(z)
+}
+
+/// The node's world position with the prefab's root spawned at `root`.
+fn spawned_position(pf: &Prefab, ni: usize, root: Option<&PrefabRoot>) -> [f32; 3] {
     let mut m = glam::Mat4::IDENTITY;
     let mut at = Some(ni);
     while let Some(i) = at {
         let n = &pf.nodes[i];
-        m = glam::Mat4::from_scale_rotation_translation(
-            n.scale.into(),
+        let (mut s, mut r, mut p) = (
+            glam::Vec3::from(n.scale),
             glam::Quat::from_array(n.rotation).normalize(),
-            n.position.into(),
-        ) * m;
+            glam::Vec3::from(n.position),
+        );
+        if let (None, Some(root)) = (n.parent, root) {
+            s = root.scale.map_or(s, glam::Vec3::from);
+            r = root.rotation.map_or(r, unity_euler);
+            p = root.position.map_or(p, glam::Vec3::from);
+        }
+        m = glam::Mat4::from_scale_rotation_translation(s, r, p) * m;
         at = n.parent;
     }
     m.w_axis.truncate().into()
@@ -48,16 +60,30 @@ impl<'a> Builder<'a> {
     }
 
     /// A Terrain's surface as a mesh whose detail follows Unity's pixel error as seen from the
-    /// head, with the prefab at the origin.
-    fn terrain_mesh(&mut self, data: ObjRef, pixel_error: f32, origin: [f32; 3]) -> Option<usize> {
-        let key = (data, pixel_error.to_bits(), origin.map(f32::to_bits));
+    /// head, with the terrain at each of `origins` (the finest detail of them).
+    fn terrain_mesh(
+        &mut self,
+        data: ObjRef,
+        pixel_error: f32,
+        origins: &[[f32; 3]],
+    ) -> Option<usize> {
+        let key = (
+            data,
+            pixel_error.to_bits(),
+            origins.iter().map(|o| o.map(f32::to_bits)).collect(),
+        );
         if let Some(m) = self.terrain_meshes.get(&key) {
             return *m;
         }
         let mesh = self.heightmap(data).and_then(|h| {
-            let eye: [f32; 3] = std::array::from_fn(|k| HEAD[k] - origin[k]);
+            let eyes: Vec<[f32; 3]> = origins
+                .iter()
+                .map(|o| std::array::from_fn(|k| HEAD[k] - o[k]))
+                .collect();
             let tolerance = |px: usize, pz: usize| {
-                pixel_error * h.patch_distance(px, pz, eye) / PIXELS_PER_TANGENT
+                eyes.iter()
+                    .map(|&eye| pixel_error * h.patch_distance(px, pz, eye) / PIXELS_PER_TANGENT)
+                    .fold(f32::MAX, f32::min)
             };
             match h.mesh(&tolerance) {
                 Ok(m) => Some(self.push_mesh(&m)),
@@ -93,7 +119,20 @@ impl<'a> Builder<'a> {
             if terrain.is_none() && collider.is_none() {
                 continue;
             }
-            let origin = prefab_position(pf, ni);
+            let roots = pf
+                .nodes
+                .first()
+                .and_then(|n| self.prefab_roots.get(&n.game_object))
+                .filter(|r| !r.is_empty());
+            let mut origins: Vec<[f32; 3]> = match roots {
+                Some(roots) => roots
+                    .iter()
+                    .map(|r| spawned_position(pf, ni, Some(r)))
+                    .collect(),
+                None => vec![spawned_position(pf, ni, None)],
+            };
+            origins.sort_by(|a, b| a.partial_cmp(b).unwrap_or(std::cmp::Ordering::Equal));
+            origins.dedup();
             let mut renderers = Vec::new();
             if let Some(t) = terrain.and_then(|r| Some((r, self.win.read(r).ok()?))) {
                 let (tref, t) = t;
@@ -114,7 +153,7 @@ impl<'a> Builder<'a> {
                     )),
                     (Some(data), Some(material)) => {
                         let pixel_error = t.float("m_HeightmapPixelError").max(1.0);
-                        if let Some(mesh) = self.terrain_mesh(data, pixel_error, origin) {
+                        if let Some(mesh) = self.terrain_mesh(data, pixel_error, &origins) {
                             renderers.push(Renderer {
                                 mesh: Some(MeshRef::Bundle(mesh)),
                                 materials: vec![self.material(material)],
@@ -123,6 +162,10 @@ impl<'a> Builder<'a> {
                                 skinned: None,
                                 cast_shadows: t.get("m_ShadowCastingMode").map_or(1, |v| v.as_i64()),
                                 receive_shadows: true,
+                                sorting_order: 0,
+                                canvas: None,
+                                graphic: None,
+                                frames: Vec::new(),
                             });
                         }
                     }
@@ -168,5 +211,57 @@ impl<'a> Builder<'a> {
                 ..Default::default()
             });
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::assets::PrefabNode;
+
+    fn node(parent: Option<usize>, position: [f32; 3], rotation: [f32; 4]) -> PrefabNode {
+        PrefabNode {
+            name: String::new(),
+            parent,
+            active: true,
+            layer: 0,
+            position,
+            rotation,
+            scale: [1.0; 3],
+            renderers: Vec::new(),
+            components: Vec::new(),
+            game_object: (0, 0),
+            rect: None,
+        }
+    }
+
+    #[test]
+    fn terrains_sit_where_the_event_spawns_the_root() {
+        let half = std::f32::consts::FRAC_1_SQRT_2;
+        let pf = Prefab {
+            nodes: vec![
+                node(None, [5.0, 0.0, 0.0], [0.0, 0.0, 0.0, 1.0]),
+                node(Some(0), [1000.0, 0.0, 0.0], [0.0, half, 0.0, half]),
+            ],
+        };
+        let near = |a: [f32; 3], b: [f32; 3]| (0..3).all(|k| (a[k] - b[k]).abs() < 1e-3);
+        assert!(near(spawned_position(&pf, 1, None), [1005.0, 0.0, 0.0]));
+        let at = PrefabRoot {
+            position: Some([-300.0, -8.0, -300.0]),
+            ..Default::default()
+        };
+        assert!(near(
+            spawned_position(&pf, 1, Some(&at)),
+            [700.0, -8.0, -300.0]
+        ));
+        // Quaternion.Euler(0, 90, 0) turns +x to -z
+        let turned = PrefabRoot {
+            rotation: Some([0.0, 90.0, 0.0]),
+            ..Default::default()
+        };
+        assert!(near(
+            spawned_position(&pf, 1, Some(&turned)),
+            [5.0, 0.0, -1000.0]
+        ));
     }
 }

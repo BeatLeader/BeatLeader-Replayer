@@ -1,11 +1,15 @@
-//! Unity's directional shadows (UnityPlayer's RenderShadowMaps / SetLightShadowProps, the
-//! Hidden/Internal-ScreenSpaceShadows collect). Not modelled: Close Fit (drawn as Stable Fit), soft
-//! shadows' PCF, prefab cameras' and probes' own collect (they sample the main view's mask).
+//! Unity's shadows (UnityPlayer's RenderShadowMaps / SetLightShadowProps, the
+//! Hidden/Internal-ScreenSpaceShadows collect). Not modelled: Close Fit (drawn as Stable Fit), prefab
+//! cameras' and probes' own collect (they sample the main view's mask), the shadows of directional
+//! lights other than the main one.
 
 use super::*;
 
+mod local;
 mod render;
+mod split;
 
+pub(super) use local::{LocalShadows, LOCAL_SHADOW_FACE};
 pub(super) use render::{SHADOW_FACE, SHADOW_MASK_NAME};
 
 use glam::{Mat4, Vec3, Vec4};
@@ -39,8 +43,8 @@ pub(super) const GAME_QUALITY: Quality = Quality {
     cascades: 1,
     distance: 30.0,
     near_offset: 1.0,
-    split2: 0.4582,
-    split4: [0.2793, 0.4771, 0.7431],
+    split2: 0.45820588,
+    split4: [0.2792874, 0.47714597, 0.7431412],
 };
 
 /// Unity's CalculateShadowMapSize.
@@ -90,28 +94,24 @@ pub(super) struct ShadowFrame {
     pub soft: bool,
 }
 
-fn slice_sphere(a: f32, b: f32, k2: f32) -> (f32, f32) {
-    let c = ((a + b) * (1.0 + k2) * 0.5).min(b);
-    let r2 = ((c - a) * (c - a) + a * a * k2).max((b - c) * (b - c) + b * b * k2);
-    (c, r2)
-}
-
 /// Stable Fit: a sphere per split, its projection centered on it and snapped to its texels.
 pub(super) fn fit(
     view: &View,
+    fov: f32,
+    aspect: f32,
     light_world: Mat4,
     l: &bsr_vivify::pack::Light,
     q: &Quality,
     size: u32,
-) -> ShadowFrame {
+) -> Option<ShadowFrame> {
     let z = light_world.z_axis.truncate().normalize_or(Vec3::Z);
     let x = (light_world.x_axis.truncate() - z * light_world.x_axis.truncate().dot(z))
         .normalize_or(z.any_orthonormal_vector());
     let y = z.cross(x);
-    let n = match q.cascades {
-        4 => 4,
-        2 => 2,
-        _ => 1,
+    let (n, ratios): (usize, &[f32]) = match q.cascades {
+        4 => (4, &[0.0, q.split4[0], q.split4[1], q.split4[2], 1.0]),
+        2 => (2, &[0.0, q.split2, 1.0]),
+        _ => (1, &[0.0, 1.0]),
     };
     let (atlas, tile) = match n {
         1 => ([size, size], size),
@@ -119,26 +119,27 @@ pub(super) fn fit(
         _ => ([size, size], size / 2),
     };
     let tile = tile.max(1);
+    let soft = l.shadows == 2 && q.shadows == 2;
+    // RenderShadowMaps scales a soft light's normal bias by 3.65 (quality shadows All, distance > 0)
+    let normal_bias = l.shadow_normal_bias * if soft { 3.65 } else { 1.0 };
     let d = q.distance.max(1e-3);
-    let mut bounds = vec![view.near];
-    match n {
-        2 => bounds.push(q.split2 * d),
-        4 => bounds.extend(q.split4.iter().map(|s| s * d)),
-        _ => {}
-    }
-    bounds.push(d);
-    let inv = view.view_rh.inverse();
-    let forward = -inv.z_axis.truncate().normalize_or(Vec3::Z);
-    let k2 = view.tan[0] * view.tan[0] + view.tan[1] * view.tan[1];
+    let world_to_camera = view.view_rh.to_cols_array();
+    let camera_to_world = split::invert_full(&world_to_camera);
+    let lens = split::Lens {
+        fov,
+        aspect,
+        near: view.near,
+        far: view.far,
+    };
+    let clip_to_world = || {
+        let p = split::perspective(fov, aspect, view.near, view.far);
+        split::invert_full(&split::multiply(&p, &world_to_camera))
+    };
+    let spheres = split::cascade_spheres(&lens, clip_to_world, d, ratios)?;
     let mut cascades = Vec::with_capacity(n);
-    for i in 0..n {
-        let (a, b) = (
-            bounds[i].max(view.near),
-            bounds[i + 1].max(bounds[i].max(view.near) + 1e-3),
-        );
-        let (c, r2) = slice_sphere(a, b, k2);
-        let r = r2.sqrt();
-        let center = view.eye + forward * c;
+    for (i, (c, r)) in spheres.into_iter().enumerate() {
+        let center = Vec3::from(split::multiply_point3(&camera_to_world, c));
+        let r2 = r * r;
         let texel = 2.0 * r / tile as f32;
         let (lx, ly) = (center.dot(x), center.dot(y));
         let snapped = center
@@ -163,12 +164,7 @@ pub(super) fn fit(
             (_, i) => [(i as u32 % 2) * tile, (i as u32 / 2) * tile],
         };
         // the GPU projection's m22 (reversed Z): 1 / (far - near)
-        let bias = [
-            -l.shadow_bias / (far - near),
-            1.0,
-            l.shadow_normal_bias * texel,
-            0.0,
-        ];
+        let bias = [-l.shadow_bias / (far - near), 1.0, normal_bias * texel, 0.0];
         cascades.push(Cascade {
             view_rh,
             proj_gl,
@@ -181,8 +177,13 @@ pub(super) fn fit(
         });
     }
     let strength = l.shadow_strength.clamp(0.0, 1.0);
-    let fade_range = 0.2 * d;
-    ShadowFrame {
+    // the culling sphere: eye + forward * offset * distance, radius (1 - offset) * distance
+    let o = split::sphere_offset(fov);
+    let cull_radius = (1.0 - o) * d;
+    let cull_center = view.eye + Vec3::from_slice(&camera_to_world[8..11]) * (-o * d);
+    let fade_start = cull_radius - 0.2 * d;
+    let fade_scale = 1.0 / (cull_radius - fade_start);
+    Some(ShadowFrame {
         cascades,
         atlas,
         tile,
@@ -190,14 +191,13 @@ pub(super) fn fit(
         data: [
             1.0 - strength,
             view.far / d,
-            1.0 / fade_range,
-            -(d - fade_range) / fade_range,
+            fade_scale,
+            -fade_start * fade_scale,
         ],
-        // Stable Fit: the fade by the distance from the camera
-        fade: [view.eye.x, view.eye.y, view.eye.z, 1.0],
+        fade: [cull_center.x, cull_center.y, cull_center.z, 1.0],
         mask: l.culling_mask,
-        soft: l.shadows == 2 && q.shadows == 2,
-    }
+        soft,
+    })
 }
 
 #[repr(C)]
@@ -219,7 +219,12 @@ impl CollectParams {
             vp: [[0.0; 16]; 4],
             tiles: [[0.0; 4]; 4],
             spheres: [[0.0; 4]; 4],
-            misc: [1.0 - f.strength, f.cascades.len() as f32, 0.0, 0.0],
+            misc: [
+                1.0 - f.strength,
+                f.cascades.len() as f32,
+                if f.soft { 1.0 } else { 0.0 },
+                0.0,
+            ],
         };
         let (w, h) = (f.atlas[0] as f32, f.atlas[1] as f32);
         for (i, c) in f.cascades.iter().enumerate().take(4) {
@@ -236,7 +241,7 @@ impl CollectParams {
     }
 }
 
-/// Unity's screen-space shadow collect (hard shadows, split spheres).
+/// Unity's screen-space shadow collect (hard and PCF_SOFT, split spheres).
 const COLLECT_WGSL: &str = "
 struct Params {
     inv_view: mat4x4<f32>,
@@ -250,6 +255,38 @@ struct Params {
 @group(0) @binding(1) var depth: texture_2d<f32>;
 @group(0) @binding(2) var map: texture_depth_2d;
 @group(0) @binding(3) var cmp: sampler_comparison;
+struct Tent {
+    w: vec4<f32>,
+    o: vec4<f32>,
+};
+fn tent7(t: f32) -> Tent {
+    let h = (t + 0.5) * (t + 0.5) * 0.5;
+    let uy = 1.0 - t;
+    let uz = 1.0 + t;
+    let a = 0.081632 * vec4<f32>(h - t, uy, uy + 1.0, uy - min(t, 0.0) * min(t, 0.0) + 2.0);
+    let b = 0.081632 * vec4<f32>(uz - max(t, 0.0) * max(t, 0.0) + 2.0, uz + 1.0, uz, h);
+    let w = vec4<f32>(a.x, a.z, b.x, b.z) + vec4<f32>(a.y, a.w, b.y, b.w);
+    return Tent(w, vec4<f32>(a.y, a.w, b.y, b.w) / w + vec4<f32>(-3.5, -1.5, 0.5, 2.5));
+}
+// UnitySampleShadowmap_PCF7x7Tent without the receiver plane bias, as the game's collect compiles it
+fn pcf7(uv: vec2<f32>, z: f32) -> f32 {
+    let size = vec2<f32>(textureDimensions(map));
+    let texel = 1.0 / size;
+    let c = uv * size;
+    let center = floor(c + 0.5);
+    let u = tent7(c.x - center.x);
+    let v = tent7(c.y - center.y);
+    let ou = u.o * texel.x;
+    let ov = v.o * texel.y;
+    let origin = center * texel;
+    var s = 0.0;
+    for (var j = 0; j < 4; j = j + 1) {
+        for (var i = 0; i < 4; i = i + 1) {
+            s = s + u.w[i] * v.w[j] * textureSampleCompareLevel(map, cmp, origin + vec2<f32>(ou[i], ov[j]), z);
+        }
+    }
+    return s;
+}
 @vertex fn vs(@builtin(vertex_index) i: u32) -> @builtin(position) vec4<f32> {
     let x = f32((i << 1u) & 2u);
     let y = f32(i & 2u);
@@ -278,7 +315,13 @@ struct Params {
     // so the flipped clip y of the D3D projection is the tile's v directly
     let uv = vec2<f32>(clip.x * 0.5 + 0.5, 0.5 + clip.y * 0.5);
     let t = P.tiles[c];
-    let s = textureSampleCompareLevel(map, cmp, t.xy + clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)) * t.zw, clip.z);
+    let at = t.xy + clamp(uv, vec2<f32>(0.0), vec2<f32>(1.0)) * t.zw;
+    var s = 0.0;
+    if (P.misc.z > 0.5) {
+        s = pcf7(at, clip.z);
+    } else {
+        s = textureSampleCompareLevel(map, cmp, at, clip.z);
+    }
     return vec4<f32>(mix(P.misc.x, 1.0, s));
 }
 ";
@@ -407,9 +450,8 @@ mod tests {
         assert_eq!(map_size(4, 0, -1, 8192), 32);
     }
 
-    #[test]
-    fn cascades_cover_their_slices() {
-        let light = bsr_vivify::pack::Light {
+    fn test_light() -> bsr_vivify::pack::Light {
+        bsr_vivify::pack::Light {
             kind: 1,
             enabled: true,
             color: [1.0; 4],
@@ -426,48 +468,122 @@ mod tests {
             shadow_custom_resolution: -1,
             draw_halo: false,
             area_size: [1.0; 2],
-        };
+            cookie: None,
+            cookie_size: 10.0,
+        }
+    }
+
+    fn test_view(near: f32, far: f32) -> View {
         let eye = Vec3::new(0.0, 1.7, 0.0);
-        let view_lh = Mat4::from_translation(-eye);
-        let view = View {
-            view_rh: Mat4::from_scale(Vec3::new(1.0, 1.0, -1.0)) * view_lh,
+        View {
+            view_rh: Mat4::from_scale(Vec3::new(1.0, 1.0, -1.0)) * Mat4::from_translation(-eye),
             eye,
-            tan: [0.577 * 16.0 / 9.0, 0.577],
-            near: 0.1,
-            far: 1000.0,
-        };
+            tan: [0.57735 * 16.0 / 9.0, 0.57735],
+            near,
+            far,
+        }
+    }
+
+    #[test]
+    fn cascades_hold_their_spheres() {
         let light_world = Mat4::from_rotation_x(0.9) * Mat4::from_rotation_y(0.4);
         let q = Quality {
             cascades: 2,
             distance: 100.0,
             ..GAME_QUALITY
         };
-        let f = fit(&view, light_world, &light, &q, 4096);
+        let view = test_view(0.1, 1000.0);
+        let f = fit(
+            &view,
+            60.0,
+            16.0 / 9.0,
+            light_world,
+            &test_light(),
+            &q,
+            4096,
+        )
+        .unwrap();
         assert_eq!((f.atlas, f.tile, f.cascades.len()), ([4096, 2048], 2048, 2));
         assert_eq!(f.cascades[1].tile, [2048, 0]);
-        let bounds = [0.1, 45.82, 100.0];
+        let axes =
+            [light_world.x_axis, light_world.y_axis, light_world.z_axis].map(|a| a.truncate());
         for (i, c) in f.cascades.iter().enumerate() {
             let center = Vec3::new(c.sphere[0], c.sphere[1], c.sphere[2]);
-            for &dist in &bounds[i..i + 2] {
-                for (sx, sy) in [(-1.0, -1.0), (1.0, -1.0), (-1.0, 1.0), (1.0, 1.0)] {
-                    let p = eye + Vec3::new(sx * view.tan[0] * dist, sy * view.tan[1] * dist, dist);
-                    assert!(
-                        (p - center).length_squared() <= c.sphere[3] * 1.0001,
-                        "cascade {i} corner {p}"
-                    );
-                    let clip = c.proj_gl * c.view_rh * p.extend(1.0);
-                    assert!(
-                        clip.x.abs() <= 1.0 && clip.y.abs() <= 1.0 && clip.z.abs() <= 1.0,
-                        "cascade {i} clip {clip}"
-                    );
-                }
+            let r = c.sphere[3].sqrt();
+            assert!(center.z > 0.0 && (i == 0 || c.sphere[3] > f.cascades[i - 1].sphere[3]));
+            for p in axes.iter().flat_map(|&a| [center + a * r, center - a * r]) {
+                let clip = c.proj_gl * c.view_rh * p.extend(1.0);
+                let slack = 1.0 + 4.0 / f.tile as f32;
+                assert!(
+                    clip.x.abs() <= slack && clip.y.abs() <= slack && clip.z.abs() <= 1.00001,
+                    "cascade {i} clip {clip}"
+                );
             }
             assert!(c.bias[0] < 0.0 && c.bias[1] == 1.0 && c.bias[2] > 0.0);
         }
-        // the fade: 0 at 0.8 x distance, 1 at the distance
-        let fade = |z: f32| (z * f.data[2] + f.data[3]).clamp(0.0, 1.0);
-        assert!(fade(80.0).abs() < 1e-5 && (fade(100.0) - 1.0).abs() < 1e-5);
         assert!((f.data[0] - 0.2).abs() < 1e-6);
+    }
+
+    #[test]
+    fn split_sphere_and_fade_are_the_games() {
+        // the game at fov 60, 1920 x 1080, clip 0.01 / 20000, shadow distance 150 (cammat-4d66f)
+        let q = Quality {
+            distance: 150.0,
+            ..GAME_QUALITY
+        };
+        let view = test_view(0.01, 20000.0);
+        let aspect = 1920.0 / 1080.0;
+        let f = fit(
+            &view,
+            60.0,
+            aspect,
+            Mat4::from_rotation_x(0.9),
+            &test_light(),
+            &q,
+            4096,
+        )
+        .unwrap();
+        assert_eq!(f.cascades[0].sphere, [0.0, 1.7, 85.002884, 10020.535]);
+        assert_eq!(f.data, [1.0 - 0.8, 133.33333, 0.033333335, -2.6666667]);
+        assert_eq!(f.fade, [0.0, 1.7, 39.999996, 1.0]);
+        let q = Quality {
+            distance: 0.3,
+            ..GAME_QUALITY
+        };
+        assert!(fit(&view, 60.0, aspect, Mat4::IDENTITY, &test_light(), &q, 4096).is_none());
+    }
+
+    #[test]
+    fn split_spheres_are_the_players() {
+        // UnityPlayer, emulated: fov 40 fails both diagonals, so CalculateSphereFrom4Points
+        let lens = split::Lens {
+            fov: 40.0,
+            aspect: 1920.0 / 1080.0,
+            near: 0.01,
+            far: 20000.0,
+        };
+        let bits = |lens: &split::Lens, ratios: &[f32]| -> Vec<[u32; 4]> {
+            split::cascade_spheres(lens, || unreachable!(), 150.0, ratios)
+                .unwrap()
+                .iter()
+                .map(|(c, r)| [c[0], c[1], c[2], *r].map(f32::to_bits))
+                .collect()
+        };
+        assert_eq!(
+            bits(&lens, &[0.0, 1.0]),
+            [[0xa772e8b3, 0x80000000, 0xc2aa1b85, 0x42aa1666]]
+        );
+        let lens = split::Lens { fov: 60.0, ..lens };
+        let ratios = [0.0, 0.2792874, 0.47714597, 0.7431412, 1.0];
+        assert_eq!(
+            bits(&lens, &ratios),
+            [
+                [0, 0, 0xc1bdfac4, 0x41dfba24],
+                [0, 0, 0xc222418d, 0x423f1431],
+                [0, 0, 0xc27cafd6, 0x4294c96c],
+                [0, 0, 0xc2aa017a, 0x42c8348b],
+            ]
+        );
     }
 
     #[test]

@@ -390,4 +390,29 @@ fn triangle_geometry_program_keeps_the_prepass() {
         dxbc::convert_dxbc_geometry(&vs, &geometry_program(3), &ps, &vp, &Params::default(), &pp)
             .unwrap_or_else(|e| panic!("{e}\n{}", e.source));
     assert!(!c.reflection.geometry.expect("geometry").inline && !c.compute_wgsl.is_empty());
+    assert!(
+        !c.compute_wgsl.contains("vivify_frame"),
+        "{}",
+        c.compute_wgsl
+    );
+}
+
+#[test]
+fn prepass_with_a_rounding_loop_declares_the_frame() {
+    let (vs, ps, vp, pp) = pair();
+    let vin = vec![2 | (1 << 2) | (XYZW << 4) | (INPUT << 12) | (2 << 20), 0, 1];
+    let mut body = inst(104, 0, &[vec![1]]);
+    body.extend(inst(48, 0, &[]));
+    body.extend(inst(26, 0, &[masked(TEMP, 0, 0xf), vin]));
+    body.extend(inst(2, 0, &[]));
+    body.extend(inst(22, 0, &[]));
+    let gs = geometry_program_declaring(3, &body);
+    let c = dxbc::convert_dxbc_geometry(&vs, &gs, &ps, &vp, &Params::default(), &pp)
+        .unwrap_or_else(|e| panic!("{e}\n{}", e.source));
+    let w = &c.compute_wgsl;
+    assert!(
+        w.contains("@group(0) @binding(0) var<uniform> vivify_frame: vec4<f32>;")
+            && w.contains("+ vec4<u32>(bitcast<u32>(vivify_frame.z))"),
+        "{w}"
+    );
 }

@@ -10,7 +10,6 @@ mod portal;
 mod secret_service;
 mod shell;
 mod tls;
-mod video;
 mod x11_keys;
 
 use std::path::PathBuf;
@@ -30,7 +29,6 @@ pub(crate) use self::portal::{file_dialog, pick_folder};
 pub(crate) use self::secret_service::{delete_login_secret, load_login_secret, save_login_secret};
 pub(crate) use self::shell::open_url;
 pub(crate) use self::tls::{tls_config, tls_stream};
-pub(crate) use self::video::{VideoDecoder, NO_VIDEO_DECODER};
 #[cfg(test)]
 pub(crate) use super::fallbacks::make_directory_junction;
 pub(crate) use super::fallbacks::{

@@ -199,6 +199,9 @@ impl App {
         self.hsv_server_login();
         self.reesabers_profile_login();
         self.playlist_continue();
+        let name = self.account.player.as_ref().map(|p| p.name.as_str());
+        self.player
+            .set_local_player_name(name.filter(|n| !n.is_empty()));
     }
 
     /// BeatLeader answered who is logged in (or nobody is).

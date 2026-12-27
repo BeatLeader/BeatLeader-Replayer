@@ -9,6 +9,14 @@ pub const ENV_SCENE_LEAD: f64 = 0.476;
 const ANCHOR_SYSTEM: &str = "BigSmokePS";
 const SCENE_PLAY_SONG: f64 = -0.45;
 
+pub struct DumpAnchor<'a> {
+    pub seed: u32,
+    pub clock: f64,
+    pub origin: f64,
+    pub particles: &'a [DumpParticle],
+    pub frames: &'a [f64],
+}
+
 /// The pcref handoffs (None / 0 in normal viewing).
 #[derive(Clone, Debug, Default)]
 pub struct ClockParams {
@@ -171,18 +179,56 @@ impl ParticleScene {
         log
     }
 
-    /// Comparison-only (bsr-shot's pcref renders).
-    pub fn anchor_dump(&mut self, i: usize, dump: Option<(u32, f64, &[DumpParticle])>) -> String {
+    pub fn anchor_dump(&mut self, i: usize, dump: Option<DumpAnchor>) -> String {
         let system = &mut self.systems[i];
-        let Some((seed, clock, particles)) = dump else {
+        if std::mem::take(&mut system.dump_burst) {
+            system.sim.set_game_burst(None);
+        }
+        let burst = system
+            .sim
+            .game_burst_seed()
+            .map(|seed| format!("{}: game burst draws, seed {seed}", system.path));
+        let Some(DumpAnchor {
+            seed,
+            clock,
+            origin,
+            particles,
+            frames,
+        }) = dump
+        else {
+            system.run_frames.clear();
             system.sim.set_game_random(None);
-            return format!("{}: hashed draws", system.path);
+            return burst.unwrap_or_else(|| format!("{}: hashed draws", system.path));
         };
-        let tau = clock + system.sim.prewarm_span;
-        match system.sim.anchor_dump(seed, tau, particles) {
+        system.sim.set_animator_origin(origin);
+        if let Some(burst) = burst {
+            return burst;
+        }
+        if system.sim.game_burst_eligible() {
+            return match system.sim.anchor_burst_dump(seed, particles) {
+                Ok(summary) => {
+                    system.dump_burst = true;
+                    format!("{}: {summary}", system.path)
+                }
+                Err(why) => format!("{}: hashed draws ({why})", system.path),
+            };
+        }
+        let span = system.sim.prewarm_span;
+        let frames: Vec<f64> = frames.iter().map(|&f| f + span).collect();
+        let tau = clock + span;
+        system.run_frames.clone_from(&frames);
+        self.schedule_steps(i, tau);
+        let system = &mut self.systems[i];
+        match system.sim.anchor_dump(seed, tau, particles, &frames) {
             Ok(summary) => format!("{}: {summary}", system.path),
             Err(why) => format!("{}: hashed draws ({why})", system.path),
         }
+    }
+
+    pub fn set_run_frames(&mut self, i: usize, frames: &[f64]) {
+        let system = &mut self.systems[i];
+        let span = system.sim.prewarm_span;
+        system.run_frames = frames.iter().map(|&f| f + span).collect();
     }
 
     /// ages[0] = 0: the crossing frame's full Time.deltaTime counts; song steps before the records.
@@ -212,5 +258,131 @@ impl ParticleScene {
             k -= 1;
         }
         Some((ages, proof))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scene::NodeView;
+    use crate::sim::BURST_INDEX_BASE;
+    use serde_json::json;
+
+    fn dump(seed: u32, clock: f64, particles: &[DumpParticle]) -> Option<DumpAnchor<'_>> {
+        Some(DumpAnchor {
+            seed,
+            clock,
+            origin: 0.0,
+            particles,
+            frames: &[],
+        })
+    }
+
+    fn burst_tag(auto: bool) -> serde_json::Value {
+        json!({"psys": {"lengthInSec": 5.0, "looping": false, "playOnAwake": true, "autoRandomSeed": auto, "randomSeed": 7,
+            "modules": {"InitialModule": {"maxNumParticles": 100.0, "startLifetime": {"m": 0, "s": 5.0}, "startSpeed": {"m": 0, "s": 1.0}},
+            "EmissionModule": {"enabled": true, "rateOverTime": {"m": 0, "s": 0.0}, "m_Bursts": [{"countCurve": {"m": 0, "s": 12.0}, "cycleCount": 1, "probability": 1.0, "repeatInterval": 0.01, "time": 0.0}]}}}})
+    }
+
+    #[test]
+    fn an_auto_seeded_burst_draws_from_the_dump_seed_until_the_next_anchor() {
+        let (auto, fixed) = (burst_tag(true), burst_tag(false));
+        let views = [
+            NodeView {
+                name: "Explosion",
+                parent: None,
+                extras: &auto,
+            },
+            NodeView {
+                name: "Fixed",
+                parent: None,
+                extras: &fixed,
+            },
+        ];
+        let mut scene = ParticleScene::new(&views, false, 1);
+        let seed = 1_774_202_538u32;
+        let sim = &mut scene.systems[0].sim;
+        assert!(sim.set_game_burst(Some(seed)));
+        let parts: Vec<DumpParticle> = [0u64, 5, 11]
+            .iter()
+            .map(|&q| DumpParticle {
+                age: 0.3,
+                life: 5.0,
+                random_seed: Some(sim.random_seed_of(BURST_INDEX_BASE + q, 0.0)),
+                ..Default::default()
+            })
+            .collect();
+        sim.set_game_burst(None);
+        let log = scene.anchor_dump(0, dump(seed, 0.3, &parts));
+        assert!(
+            log.ends_with("dump seed 1774202538: 3 of 3 listed found"),
+            "{log}"
+        );
+        assert_eq!(scene.systems[0].sim.game_burst_seed(), Some(seed));
+        let log = scene.anchor_dump(0, dump(seed ^ 1, 0.3, &parts));
+        assert!(log.contains("hashed draws (dump seed"), "{log}");
+        assert_eq!(scene.systems[0].sim.game_burst_seed(), None);
+        let blind: Vec<DumpParticle> = parts
+            .iter()
+            .map(|p| DumpParticle {
+                random_seed: None,
+                ..*p
+            })
+            .collect();
+        let log = scene.anchor_dump(0, dump(seed, 0.3, &blind));
+        assert!(
+            log.ends_with("hashed draws (the dump shows none of the draws)"),
+            "{log}"
+        );
+        assert_eq!(scene.systems[0].sim.game_burst_seed(), None);
+        scene.anchor_dump(0, dump(seed, 0.3, &parts));
+        assert!(scene.anchor_dump(0, None).ends_with("hashed draws"));
+        assert_eq!(scene.systems[0].sim.game_burst_seed(), None);
+        assert_eq!(scene.systems[1].sim.game_burst_seed(), Some(7));
+        assert!(scene
+            .anchor_dump(1, None)
+            .ends_with("game burst draws, seed 7"));
+        assert_eq!(scene.systems[1].sim.game_burst_seed(), Some(7));
+    }
+
+    #[test]
+    fn without_listed_seeds_a_burst_is_proven_by_its_draws_in_buffer_order() {
+        let mut tag = burst_tag(true);
+        tag["psys"]["modules"]["InitialModule"]["startLifetime"] =
+            json!({"m": 3, "n": 2.0, "s": 4.0});
+        let views = [NodeView {
+            name: "Sky",
+            parent: None,
+            extras: &tag,
+        }];
+        let mut scene = ParticleScene::new(&views, false, 1);
+        let seed = 897_524_100u32;
+        let sim = &mut scene.systems[0].sim;
+        assert!(sim.set_game_burst(Some(seed)));
+        let mut alive = Vec::new();
+        sim.alive(0.3, &mut alive);
+        alive.sort_by_key(|a| a.index);
+        let parts: Vec<DumpParticle> = alive[..4]
+            .iter()
+            .map(|a| DumpParticle {
+                age: 0.3,
+                life: a.life,
+                ..Default::default()
+            })
+            .collect();
+        sim.set_game_burst(None);
+        let log = scene.anchor_dump(0, dump(seed, 0.3, &parts));
+        assert!(
+            log.ends_with("4 of 4 listed found in buffer order"),
+            "{log}"
+        );
+        assert_eq!(scene.systems[0].sim.game_burst_seed(), Some(seed));
+        let swapped = [parts[1], parts[0], parts[2], parts[3]];
+        let log = scene.anchor_dump(0, dump(seed, 0.3, &swapped));
+        assert!(
+            log.ends_with("2 of 4 listed found in buffer order)"),
+            "{log}"
+        );
+        assert_eq!(scene.systems[0].sim.game_burst_seed(), None);
     }
 }

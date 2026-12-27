@@ -2,13 +2,69 @@ use std::collections::HashMap;
 use std::rc::Rc;
 
 use super::builder::{push_unique, Builder, PendingPass};
+use super::texture_folds::MaterialTextures;
 use crate::pack::{PassEntry, Program};
+use crate::shader::dxbc::{FoldedTextures, TextureShape, TextureShapes};
 use crate::shader::{glsl, ShaderDesc};
 use crate::{class, shader, AssetBundle, ObjRef};
+
+pub(super) type DxbcKey = (
+    i64,
+    usize,
+    usize,
+    Option<usize>,
+    Option<(usize, usize)>,
+    String,
+);
+
+pub(super) type FoldKey = Vec<(String, [u32; 4])>;
+
+pub(super) type ShapeKey = Vec<(String, TextureShape)>;
+
+fn fold_key(folds: &FoldedTextures) -> FoldKey {
+    folds
+        .iter()
+        .map(|(name, value)| (name.clone(), value.map(f32::to_bits)))
+        .collect()
+}
+
+fn shape_key(shapes: &TextureShapes) -> ShapeKey {
+    shapes
+        .iter()
+        .map(|(name, shape)| (name.clone(), shape.clone()))
+        .collect()
+}
+
+fn variant_code(blob: &shader::PlatformBlob, v: &shader::Variant) -> Result<Vec<u8>, String> {
+    let raw = blob.entry(v.blob_index).ok_or("subprogram missing")?;
+    let sp = shader::parse_subprogram(raw).map_err(|e| e.to_string())?;
+    shader::dxbc_container(&sp.code)
+        .map(|c| c.to_vec())
+        .ok_or_else(|| "no DXBC container".to_string())
+}
+
+fn variant_params(
+    blob: &shader::PlatformBlob,
+    pass: &shader::PassDesc,
+    v: &shader::Variant,
+) -> Result<crate::shader::dxbc::Params, String> {
+    match (&v.params, v.param_blob) {
+        // Unity 2019: inline; 2021.2+: a platform blob entry + the stage's common parameters
+        (Some(p), _) => crate::shader::dxbc::params_2019(p, &|i| pass.name_of(i)),
+        (None, Some(pb)) => crate::shader::dxbc::params_2021(
+            blob.entry(pb).ok_or("parameter entry missing")?,
+            v.common.as_deref(),
+            &|i| pass.name_of(i),
+        ),
+        (None, None) => Err("no parameters".to_string()),
+    }
+}
 
 pub(crate) struct ShaderPrograms {
     pub desc: ShaderDesc,
     pub blob: Option<shader::PlatformBlob>,
+    /// m_Dependencies: the Fallback and UsePass shaders
+    pub dependencies: Vec<ObjRef>,
 }
 
 impl<'a> Builder<'a> {
@@ -20,7 +76,9 @@ impl<'a> Builder<'a> {
         p: &shader::PassDesc,
         base: usize,
         saved: &[String],
+        fixed: &[&str],
         switchable: &[String],
+        textures: &MaterialTextures,
         switches: &mut Vec<String>,
     ) -> Vec<crate::pack::PassVariant> {
         if switchable.is_empty()
@@ -37,11 +95,17 @@ impl<'a> Builder<'a> {
             .iter()
             .flat_map(|v| v.keywords.iter().map(String::as_str))
             .collect();
-        let keys: Vec<String> = switchable
+        let mut keys: Vec<String> = switchable
             .iter()
             .filter(|k| used.contains(k.as_str()))
             .cloned()
             .collect();
+        for game in crate::pack::GAME_KEYWORDS.iter().rev() {
+            if keys.len() <= 4 {
+                break;
+            }
+            keys.retain(|k| k != game);
+        }
         if keys.is_empty() || keys.len() > 4 {
             return Vec::new();
         }
@@ -59,9 +123,8 @@ impl<'a> Builder<'a> {
                 .cloned()
                 .collect();
             kw.extend(on.iter().cloned());
-            kw.push("DIRECTIONAL".into());
-            kw.push("LIGHTPROBE_SH".into());
-            match self.dxbc_pass(sref, win, p, &kw) {
+            kw.extend(fixed.iter().map(|k| k.to_string()));
+            match self.dxbc_pass_folding(sref, win, p, &kw, textures) {
                 Ok((program, _)) => out.push(crate::pack::PassVariant { on, program }),
                 Err(why) => {
                     push_unique(&mut self.out.log, format!("{} keywords {on:?}: {why}; that combination draws the saved keywords' program", win.desc.name));
@@ -116,6 +179,7 @@ impl<'a> Builder<'a> {
                 Rc::new(ShaderPrograms {
                     desc: ShaderDesc::from_value(&v),
                     blob,
+                    dependencies: Vec::new(),
                 })
             });
         self.android_cache.insert(shader_ref.1, s.clone());
@@ -131,9 +195,15 @@ impl<'a> Builder<'a> {
                 .unwrap_or_default()
                 .into_iter()
                 .find(|b| b.platform == shader::PLATFORM_D3D11);
+            let dependencies = v
+                .array("m_Dependencies")
+                .iter()
+                .filter_map(|p| self.win.resolve(shader_ref.0, p))
+                .collect();
             Rc::new(ShaderPrograms {
                 desc: ShaderDesc::from_value(&v),
                 blob,
+                dependencies,
             })
         });
         self.windows_cache.insert(shader_ref.1, s.clone());
@@ -174,6 +244,17 @@ impl<'a> Builder<'a> {
         win: &ShaderPrograms,
         pass: &shader::PassDesc,
         enabled: &[String],
+    ) -> Result<(usize, Vec<String>), String> {
+        self.dxbc_pass_folding(sref, win, pass, enabled, &MaterialTextures::default())
+    }
+
+    pub(super) fn dxbc_pass_folding(
+        &mut self,
+        sref: ObjRef,
+        win: &ShaderPrograms,
+        pass: &shader::PassDesc,
+        enabled: &[String],
+        textures: &MaterialTextures,
     ) -> Result<(usize, Vec<String>), String> {
         let blob = win.blob.as_ref().ok_or("no D3D11 programs")?;
         let mono: Vec<shader::Variant> = pass
@@ -225,12 +306,24 @@ impl<'a> Builder<'a> {
         } else {
             None
         };
+        // Unity: passes sharing blobs can bind other textures (each resolves its own names)
+        let bindings = [Some(vs), Some(ps), gs, tess.map(|t| t.0), tess.map(|t| t.1)]
+            .into_iter()
+            .flatten()
+            .map(|v| {
+                variant_params(blob, pass, v)
+                    .map(|p| format!("{p:?}"))
+                    .unwrap_or_default()
+            })
+            .collect::<Vec<_>>()
+            .join("|");
         let key = (
             sref.1,
             vs.blob_index,
             ps.blob_index,
             gs.map(|g| g.blob_index),
             tess.map(|(hs, ds)| (hs.blob_index, ds.blob_index)),
+            bindings,
         );
         let mut keywords = vs.keywords.clone();
         keywords.extend(
@@ -242,28 +335,21 @@ impl<'a> Builder<'a> {
         if let Some(r) = self.dxbc_index.get(&key) {
             return r.clone().map(|i| (i, keywords));
         }
-        let t0 = (self.now)();
-        let res = (|| -> Result<crate::pack::Converted, String> {
-            let code = |v: &shader::Variant| -> Result<Vec<u8>, String> {
-                let raw = blob.entry(v.blob_index).ok_or("subprogram missing")?;
-                let sp = shader::parse_subprogram(raw).map_err(|e| e.to_string())?;
-                shader::dxbc_container(&sp.code)
-                    .map(|c| c.to_vec())
-                    .ok_or_else(|| "no DXBC container".to_string())
-            };
-            let params = |v: &shader::Variant| -> Result<crate::shader::dxbc::Params, String> {
-                match (&v.params, v.param_blob) {
-                    // Unity 2019: inline; 2021.2+: a platform blob entry + the stage's common
-                    // parameters
-                    (Some(p), _) => crate::shader::dxbc::params_2019(p, &|i| pass.name_of(i)),
-                    (None, Some(pb)) => crate::shader::dxbc::params_2021(
-                        blob.entry(pb).ok_or("parameter entry missing")?,
-                        v.common.as_deref(),
-                        &|i| pass.name_of(i),
-                    ),
-                    (None, None) => Err("no parameters".to_string()),
+        let folded_key = (key.clone(), fold_key(&textures.folds));
+        if let Some(r) = self.dxbc_folded.get(&folded_key) {
+            let r = r.clone();
+            if r.is_err() && !textures.shapes.is_empty() {
+                if let Some(i) = self.dxbc_arrays(key, win, pass, (vs, ps), textures) {
+                    return Ok((i, keywords));
                 }
-            };
+            }
+            return r.map(|i| (i, keywords));
+        }
+        let t0 = (self.now)();
+        let mut link_error = false;
+        let res = (|| -> Result<(crate::pack::Converted, bool), String> {
+            let code = |v: &shader::Variant| variant_code(blob, v);
+            let params = |v: &shader::Variant| variant_params(blob, pass, v);
             match (tess, gs) {
                 (Some((hs, ds)), gs) => {
                     let (gc, gp) = match gs {
@@ -282,6 +368,7 @@ impl<'a> Builder<'a> {
                         gp.as_ref(),
                         &params(ps)?,
                     )
+                    .map(|c| (c, false))
                     .map_err(|e| format!("tessellation (WebGPU has none), not emulated: {e}"))
                 }
                 // "(WebGPU has none)": the GLSL path refuses these stages too
@@ -293,24 +380,77 @@ impl<'a> Builder<'a> {
                     &params(gs)?,
                     &params(ps)?,
                 )
+                .map(|c| (c, false))
                 .map_err(|e| format!("geometry stage (WebGPU has none), not emulated: {e}")),
-                (None, None) => crate::shader::dxbc::convert_dxbc(
+                (None, None) => crate::shader::dxbc::convert_dxbc_folding(
                     &code(vs)?,
                     &code(ps)?,
                     &params(vs)?,
                     &params(ps)?,
+                    &textures.folds,
+                    &TextureShapes::new(),
                 )
-                .map_err(|e| e.to_string()),
+                .map(|(c, folded)| (c, !folded.is_empty()))
+                .map_err(|e| {
+                    link_error = crate::shader::dxbc::is_link_error(&e);
+                    e.to_string()
+                }),
             }
         })();
         self.dxbc_ms += (self.now)() - t0;
-        let r = res.map(|converted| {
+        let material_specific = matches!(res, Ok((_, true))) || link_error;
+        let r = res.map(|(converted, _)| {
             self.out.stats.programs_ok += 1;
             self.out.stats.programs_dxbc += 1;
             self.push_program(&win.desc.name, converted)
         });
-        self.dxbc_index.insert(key, r.clone());
+        if material_specific {
+            self.dxbc_folded.insert(folded_key, r.clone());
+        } else {
+            self.dxbc_index.insert(folded_key.0, r.clone());
+        }
+        if link_error && !textures.shapes.is_empty() {
+            if let Some(i) = self.dxbc_arrays(key, win, pass, (vs, ps), textures) {
+                return Ok((i, keywords));
+            }
+        }
         r.map(|i| (i, keywords))
+    }
+
+    fn dxbc_arrays(
+        &mut self,
+        key: DxbcKey,
+        win: &ShaderPrograms,
+        pass: &shader::PassDesc,
+        (vs, ps): (&shader::Variant, &shader::Variant),
+        textures: &MaterialTextures,
+    ) -> Option<usize> {
+        let blob = win.blob.as_ref()?;
+        let arrays_key = (key, fold_key(&textures.folds), shape_key(&textures.shapes));
+        if let Some(r) = self.dxbc_arrays.get(&arrays_key) {
+            return *r;
+        }
+        let t0 = (self.now)();
+        let res = (|| -> Result<crate::pack::Converted, String> {
+            crate::shader::dxbc::convert_dxbc_folding(
+                &variant_code(blob, vs)?,
+                &variant_code(blob, ps)?,
+                &variant_params(blob, pass, vs)?,
+                &variant_params(blob, pass, ps)?,
+                &textures.folds,
+                &textures.shapes,
+            )
+            .map(|(c, _)| c)
+            .map_err(|e| e.to_string())
+        })();
+        self.dxbc_ms += (self.now)() - t0;
+        let r = res.ok().map(|converted| {
+            self.out.stats.programs_ok += 1;
+            self.out.stats.programs_dxbc += 1;
+            self.push_program(&win.desc.name, converted)
+        });
+        self.dxbc_arrays.insert(arrays_key, r);
+        r
     }
 
     pub(super) fn glsl_pass(

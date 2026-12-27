@@ -234,6 +234,9 @@ impl VivifyRenderer {
         {
             let mut steps = Vec::new();
             for b in self.show.active_blits(time, dt, order) {
+                if self.debug_hide.blits && b.destinations.iter().all(|x| x == "_Main") {
+                    continue;
+                }
                 let mut draws = Vec::new();
                 match &b.asset {
                     Some(asset) => {

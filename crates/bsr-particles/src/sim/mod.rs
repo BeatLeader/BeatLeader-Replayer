@@ -1,26 +1,42 @@
 //! One Unity ParticleSystem (UnityPlayer.dll 1.44.1), seek-pure, in the system's local frame.
 
+mod animated;
+mod batch_slot;
 mod build;
 mod dump_anchor;
 mod emission;
+mod frame_steps;
 mod game_anchor;
 mod game_random;
 mod interactions;
+mod limit_velocity;
+mod limited_path;
 mod motion;
 mod noise_path;
+mod orbit_frames;
 mod particle_init;
+mod path_grid;
+mod profile;
+mod rotation_by_speed;
 mod state;
+mod step_schedule;
+mod step_store;
 mod stepped_path;
 mod sub_emitter;
 #[cfg(test)]
 mod tests;
 
+pub use animated::AnimatedProperty;
+pub(crate) use build::sprite_rects;
 pub use build::TextureSheet;
 pub use dump_anchor::DumpParticle;
 pub use game_random::{GameSequence, PrewarmPlan};
-pub use motion::ForceProfile;
+pub(crate) use orbit_frames::OrbitFrames;
+pub use profile::SampledProfile;
 pub use state::State;
+pub(crate) use step_schedule::StepSchedule;
 pub use stepped_path::set_path_frame;
+pub(crate) use stepped_path::{path_frame, MAX_PARTICLE_DT};
 
 use crate::collide::{CollisionParams, CollisionWorld, Plane};
 use crate::curve::{MinMaxCurve, MinMaxGradient, OptimizedGradient, SpeedTables};
@@ -45,6 +61,9 @@ const PREWARM_FIXED_DT: f64 = 0.02;
 
 pub const BURST_INDEX_BASE: u64 = 1 << 22;
 
+/// A gate's play segments number their particles from multiples of this.
+const SEGMENT_INDEX_STRIDE: u64 = 1 << 24;
+
 /// The viewer's limits, not game rules: past them a system draws nothing.
 pub const SCHEDULE_LIMIT: f64 = 2.0e6;
 
@@ -52,7 +71,7 @@ pub const WINDOW_LIMIT: f64 = 1.0e6;
 
 pub type Segment = (f64, f64, u64);
 
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct SystemFrame {
     pub gravity_local: Vector3,
     pub rotation: Quaternion,
@@ -132,6 +151,8 @@ pub struct Sim {
     pub seed: u32,
     pub duration: f64,
     pub looping: bool,
+    /// Animator times (exclusive, inclusive] of frames writing looping off.
+    looping_off: Option<Vec<(f64, f64)>>,
     pub prewarm: bool,
     pub play_on_awake: bool,
     pub start_delay: f64,
@@ -144,11 +165,13 @@ pub struct Sim {
     pub prewarm_span: f64,
     pub tau_shift: f64,
     pub rate_const: f64,
+    own_rate: f64,
     bursts: Vec<BurstTime>,
     pub burst_per_loop: u64,
     pub emits: bool,
     emission_disabled: bool,
     pub cap_binds: bool,
+    slot_hold: f64,
     pub shape: Option<Shape>,
     initial: InitialSettings,
     gate: Option<Vec<Segment>>,
@@ -177,17 +200,23 @@ pub struct Sim {
     velocity_over_lifetime: Option<VelocityOverLifetime>,
     speed_modifier: Option<(MinMaxCurve, Option<SpeedTables>)>,
     force_over_lifetime: Option<ForceOverLifetime>,
-    pub force_profile: Option<ForceProfile>,
+    pub force_profile: Option<SampledProfile>,
     pub force_origin: f64,
+    pub(crate) orbit_frames: Option<OrbitFrames>,
+    pub(crate) step_schedule: StepSchedule,
+    animated: animated::Animated,
     rotation_over_lifetime: Option<RotationOverLifetime>,
     rotation_separate_axes: bool,
     rotation_curve_mode: bool,
+    rotation_by_speed: Option<rotation_by_speed::RotationBySpeed>,
     pub rotation_3d: bool,
     size_over_lifetime: Option<SizeOverLifetime>,
     color_over_lifetime: Option<MinMaxGradient>,
     color_over_lifetime_bytes: Option<OptimizedGradient>,
     pub texture_sheet: Option<TextureSheet>,
     noise: Option<NoiseSettings>,
+    limit_velocity: Option<limit_velocity::LimitVelocity>,
+    pub limit_velocity_on: bool,
     gravity_modifier: Option<MinMaxCurve>,
     /// ParticleSystemLightWithId / EventEffect: every live and future particle's.
     pub start_color_override: Option<[u8; 4]>,

@@ -1,5 +1,6 @@
 mod animation;
 mod custom;
+mod forward_add;
 mod material;
 mod node;
 mod program;
@@ -12,6 +13,7 @@ use serde::{Deserialize, Serialize};
 
 pub use animation::*;
 pub use custom::*;
+pub use forward_add::*;
 pub use material::*;
 pub use node::*;
 pub use program::*;
@@ -21,7 +23,7 @@ pub use resources::*;
 pub const MAGIC: &[u8; 8] = b"BSRVIVPK";
 
 /// a reader refuses other versions rather than misread them
-pub const VERSION: u32 = 21;
+pub const VERSION: u32 = 27;
 
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Blob {
@@ -85,6 +87,8 @@ pub struct PackTables {
     #[serde(skip)]
     pub material_names: BTreeMap<String, usize>,
     #[serde(skip)]
+    pub material_follows: Vec<MaterialFollow>,
+    #[serde(skip)]
     pub texture_names: BTreeMap<String, usize>,
     /// parents before children
     #[serde(skip)]
@@ -112,10 +116,21 @@ pub const SECTIONS: &[&str] = &[
     "animation",
 ];
 
+/// A renderer's copy of a material Unity draws as the asset plus a property block: the asset's
+/// events reach it, except on the block's properties.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct MaterialFollow {
+    pub variant: usize,
+    pub material: usize,
+    pub block: Vec<String>,
+}
+
 #[derive(Serialize, Deserialize)]
 struct MaterialsSection {
     materials: Vec<MaterialEntry>,
     material_names: BTreeMap<String, usize>,
+    #[serde(default)]
+    material_follows: Vec<MaterialFollow>,
     #[serde(default)]
     texture_names: BTreeMap<String, usize>,
 }
@@ -180,6 +195,7 @@ impl Pack {
                 let m: MaterialsSection = serde_json::from_slice(json).map_err(err)?;
                 t.materials = m.materials;
                 t.material_names = m.material_names;
+                t.material_follows = m.material_follows;
                 t.texture_names = m.texture_names;
             }
             "prefabs" => t.prefabs = serde_json::from_slice(json).map_err(err)?,
@@ -305,6 +321,7 @@ impl PackWriter {
                 "materials" => ser(&MaterialsSection {
                     materials: tables.materials.clone(),
                     material_names: tables.material_names.clone(),
+                    material_follows: tables.material_follows.clone(),
                     texture_names: tables.texture_names.clone(),
                 }),
                 "prefabs" => ser(&tables.prefabs),
@@ -376,6 +393,8 @@ mod tests {
                     keys,
                 }],
                 pptr: vec![],
+                sprites: vec![],
+                frames: vec![],
             }],
             ..Default::default()
         };
@@ -386,12 +405,12 @@ mod tests {
         assert_eq!(c.target, AnimTarget::RendererEnabled);
         let k = p.floats(c.keys);
         assert_eq!((eval_curve(&k, 10.0), eval_curve(&k, 151.0)), (1.0, 0.0));
-        assert_eq!(VERSION, 21);
+        assert_eq!(VERSION, 27);
         let mut old = bytes;
         old[8..12].copy_from_slice(&19u32.to_le_bytes());
         assert_eq!(
             Pack::from_vec(old).err().unwrap(),
-            "Vivify pack version 19, the viewer reads 21"
+            "Vivify pack version 19, the viewer reads 27"
         );
     }
 
@@ -413,6 +432,8 @@ mod tests {
                     keys,
                 }],
                 pptr: vec![],
+                sprites: vec![],
+                frames: vec![],
             }],
             ..Default::default()
         };
@@ -425,5 +446,43 @@ mod tests {
         assert_eq!(eval_curve(&k, -1.0), 0.0);
         assert_eq!(eval_curve(&k, 3.0), 4.0);
         assert_eq!(p.tables.clips[0].curves[0].target, AnimTarget::Position);
+    }
+
+    #[test]
+    fn sprite_frames_and_material_follows_round_trip() {
+        let mut w = PackWriter::default();
+        let keys = w.floats(&[0.0, 0.0, 0.0, 0.0, 1.0]);
+        let tables = PackTables {
+            version: VERSION,
+            clips: vec![Clip {
+                name: "Ralsei".into(),
+                start: 0.0,
+                stop: 1.0,
+                looped: true,
+                curves: vec![Curve {
+                    path: 0,
+                    target: AnimTarget::RendererSprite,
+                    comp: 0,
+                    keys,
+                }],
+                pptr: vec![None, None],
+                sprites: vec![None, None],
+                frames: vec![Some(4), None],
+            }],
+            material_follows: vec![MaterialFollow {
+                variant: 9,
+                material: 2,
+                block: vec!["_MainTex".into()],
+            }],
+            ..Default::default()
+        };
+        let mut p = Pack::from_vec(w.finish(&tables)).unwrap();
+        p.load_all().unwrap();
+        assert_eq!(
+            p.tables.clips[0].curves[0].target,
+            AnimTarget::RendererSprite
+        );
+        assert_eq!(p.tables.clips[0].frames, vec![Some(4), None]);
+        assert_eq!(p.tables.material_follows, tables.material_follows);
     }
 }

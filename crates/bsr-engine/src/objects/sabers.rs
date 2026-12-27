@@ -6,8 +6,8 @@ pub(super) const FULL_TRAIL: &[u8] = include_bytes!("full_trail.rgb");
 
 pub(super) const FULL_TRAIL_SIZE: u32 = 128;
 
-/// trail.wgsl TRAIL_VERTICES: the rows of the longest, SaberFactory's fallback trail, × 3.
-pub(super) const TRAIL_VERTICES: usize = 70 * 3;
+/// trail.wgsl TRAIL_VERTICES
+pub(super) const TRAIL_VERTICES: usize = bsr_game::objects::saber_trail::GRANULARITY * 3;
 
 pub(super) const TRAIL_SLOTS: usize = 8;
 
@@ -364,100 +364,61 @@ impl ObjectRenderer {
                         let (bottom, top) = (trail.bottom * scale, trail.top * scale);
                         let mut rows = Vec::new();
                         let mut mpb = Vec::new();
-                        let drawn = match &trail.kind {
-                            // SFTrail: the saber color as set (gamma) is the vertex color; the
-                            // material's _Color stays
-                            SaberTrailKind::Frames {
-                                length,
-                                granularity,
-                                white_step,
-                            } => {
-                                let raw = Vec4::new(
-                                    color[0],
-                                    color[1],
-                                    color[2],
-                                    color[3] * self.viewer.trail_alpha,
-                                );
-                                let p = FrameTrailParams {
-                                    length: *length as usize,
-                                    granularity: *granularity as usize,
-                                    white_step: *white_step,
-                                    bottom,
-                                    top,
-                                };
-                                t.frame_counted(hand, now, pose, player, raw, &p, &mut rows)
-                            }
-                            // CustomSaberTrail: the trail color (gamma) is the vertex color and the
-                            // material's color; ColorVisuals adds _OtherColor from the swapped
-                            // saber colors
-                            SaberTrailKind::Timed {
-                                duration,
-                                white_section,
-                                color: source,
-                                multiplier,
-                            } => {
-                                let pick = |swap: usize| {
-                                    let base = match source {
-                                        TrailColor::Saber(s) => hands[(s ^ swap) & 1].1,
-                                        TrailColor::Fixed(f) => *f,
-                                    };
-                                    Vec4::from_array(base) * Vec4::from_array(*multiplier)
-                                };
-                                let own_color = pick(0);
-                                mpb.push(("_Color", linear(own_color.to_array())));
-                                if trail.other_color {
-                                    mpb.push(("_OtherColor", linear(pick(1).to_array())));
-                                }
-                                let p = TrailParams {
-                                    duration: *duration,
-                                    sampling_frequency:
-                                        bsr_game::objects::saber_trail::SAMPLING_FREQUENCY,
-                                    granularity: bsr_game::objects::saber_trail::GRANULARITY,
-                                    white_section: *white_section,
-                                    bottom,
-                                    top,
-                                };
-                                let drawn = t.frame_params(
-                                    hand,
-                                    now,
-                                    pose,
-                                    player,
-                                    own_color * Vec4::new(1.0, 1.0, 1.0, self.viewer.trail_alpha),
-                                    &p,
-                                    &mut rows,
-                                );
-                                // CustomModels crops the trail's uv y at 0.98
-                                for r in &mut rows {
-                                    r.uv.y = r.uv.y.min(0.98);
-                                }
-                                drawn
-                            }
+                        // the trail color (gamma) is the vertex color and the material's color;
+                        // CustomModels' ColorVisuals adds _OtherColor from the swapped saber colors
+                        let k = &trail.kind;
+                        let pick = |swap: usize| {
+                            let base = match k.color {
+                                TrailColor::Saber(s) => hands[(s ^ swap) & 1].1,
+                                TrailColor::Fixed(f) => f,
+                            };
+                            Vec4::from_array(base) * Vec4::from_array(k.multiplier)
                         };
-                        if !drawn {
+                        let own_color = pick(0);
+                        mpb.push(("_Color", linear(own_color.to_array())));
+                        if trail.other_color {
+                            mpb.push(("_OtherColor", linear(pick(1).to_array())));
+                        }
+                        let p = TrailParams {
+                            duration: k.duration,
+                            sampling_frequency: bsr_game::objects::saber_trail::SAMPLING_FREQUENCY,
+                            granularity: bsr_game::objects::saber_trail::GRANULARITY,
+                            white_section: k.white_section,
+                            bottom,
+                            top,
+                        };
+                        if !t.frame_params(
+                            hand,
+                            now,
+                            pose,
+                            player,
+                            own_color * Vec4::new(1.0, 1.0, 1.0, self.viewer.trail_alpha),
+                            &p,
+                            &mut rows,
+                        ) {
                             continue;
+                        }
+                        if let Some(crop) = k.uv_crop {
+                            for r in &mut rows {
+                                r.uv.y = r.uv.y.min(crop);
+                            }
                         }
                         match trail.material {
                             Some(material) => {
-                                let granularity = crate::vivify::custom_trail_rows(&trail.kind);
                                 self.custom_saber_trails.push(crate::vivify::SkinnedTrail {
                                     hand,
                                     slot,
                                     material,
-                                    granularity,
+                                    granularity: bsr_game::objects::saber_trail::GRANULARITY,
                                     rows,
                                     mpb,
                                 });
                             }
+                            // CustomModels skips the trail's ConditionalMaterialSwitcher: the PC
+                            // material
                             None => {
-                                // CustomModels skips the trail's ConditionalMaterialSwitcher: the
-                                // PC material
-                                let kind = if matches!(trail.kind, SaberTrailKind::Timed { .. }) {
-                                    Kind::SaberTrail
-                                } else {
-                                    game_kind
-                                };
                                 if stage_trail(&mut self.trail_staging, &rows) {
-                                    game_trails.push((kind, rows.len() / 3));
+                                    game_trails.push((Kind::SaberTrail, rows.len() / 3));
                                 }
                             }
                         }

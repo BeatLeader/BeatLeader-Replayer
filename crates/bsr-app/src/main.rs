@@ -41,9 +41,9 @@ mod render;
 mod shell;
 mod store;
 mod ui;
-mod video;
 mod vivify;
 
+use bsr_video as video;
 use integration::single_instance;
 
 fn main() {

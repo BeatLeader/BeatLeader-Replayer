@@ -5,7 +5,7 @@ use glam::Vec3;
 use crate::game::live::{LiveSet, Schedule};
 use crate::level::{FrameChanges, Level};
 use crate::objects::arcs::{evaluate_arc, ArcState, AttractionCache};
-use crate::objects::notes::{evaluate_note, LookState, NoteState};
+use crate::objects::notes::{evaluate_note, NoteLooks, NoteState};
 use crate::objects::obstacles::{evaluate_obstacle, ObstacleState};
 use crate::replay::{Pose, Tracked};
 use bsr_format::bsor::NoteEventType;
@@ -51,6 +51,27 @@ impl FrameState {
         self.player = None;
         self.saber_colors = [None, None];
     }
+}
+
+fn cut_color<V: crate::heck::noodle::TrackView>(
+    level: &Level,
+    note: &crate::level::NoteDef,
+    noodle: &crate::heck::noodle::NoodleObject,
+    view: &V,
+    cut_time: f32,
+) -> Option<glam::Vec4> {
+    let (half_jump_duration, jump_duration) = match noodle.movement.filter(|_| level.mods.noodle) {
+        Some(m) => (m.half_jump_duration, m.jump_duration),
+        None => {
+            let movement = level.movement.at(cut_time);
+            (movement.half_jump_duration, movement.jump_duration)
+        }
+    };
+    // a Noodle `time` property re-times num2
+    let time = crate::heck::noodle::time_property(noodle, view)
+        .filter(|_| level.mods.noodle)
+        .unwrap_or((cut_time - (note.time - half_jump_duration)) / jump_duration);
+    crate::heck::noodle::color_offset(noodle, view, time)
 }
 
 /// NoteColorizerManager.ColorizeSaber over the replay's cuts
@@ -108,30 +129,29 @@ impl SaberColorizer {
             .as_deref()
             .filter(|noodle| animated && noodle.animated())
         {
-            heck.evaluate(
-                cut_time,
-                &level.replay,
-                &level.provider_inputs,
-                &mut self.cut_tracks,
-            );
-            let view = crate::heck::noodle::FrameView {
-                heck,
-                frame: &self.cut_tracks,
-            };
-            let (half_jump_duration, jump_duration) =
-                match noodle.movement.filter(|_| level.mods.noodle) {
-                    Some(m) => (m.half_jump_duration, m.jump_duration),
-                    None => {
-                        let movement = level.movement.at(cut_time);
-                        (movement.half_jump_duration, movement.jump_duration)
-                    }
+            let c = if heck.providers.is_empty() {
+                let providers = crate::heck::ProviderFrame::default();
+                let view = crate::heck::noodle::AtTime {
+                    heck,
+                    t: cut_time,
+                    providers: &providers,
                 };
-            // a Noodle `time` property re-times num2
-            let time = crate::heck::noodle::time_property(noodle, &view)
-                .filter(|_| level.mods.noodle)
-                .unwrap_or((cut_time - (note.time - half_jump_duration)) / jump_duration);
-            if let Some(c) = crate::heck::noodle::color_offset(noodle, &view, time) {
-                return Some(c);
+                cut_color(level, note, noodle, &view, cut_time)
+            } else {
+                heck.evaluate(
+                    cut_time,
+                    &level.replay,
+                    &level.provider_inputs,
+                    &mut self.cut_tracks,
+                );
+                let view = crate::heck::noodle::FrameView {
+                    heck,
+                    frame: &self.cut_tracks,
+                };
+                cut_color(level, note, noodle, &view, cut_time)
+            };
+            if c.is_some() {
+                return c;
             }
         }
         note.overrides.color().filter(|_| init)
@@ -169,9 +189,9 @@ impl SaberColorizer {
 }
 
 /// What one frame leaves for the next.
-#[derive(Default)]
 struct Aside {
-    notes: LiveSet<LookState>,
+    notes: LiveSet<()>,
+    looks: NoteLooks,
     obstacles: LiveSet<()>,
     arcs: LiveSet<()>,
     attraction: AttractionCache,
@@ -180,12 +200,28 @@ struct Aside {
     track: Option<crate::editor::TrackLayout>,
 }
 
+impl Aside {
+    fn new(level: &Level) -> Aside {
+        Aside {
+            notes: LiveSet::default(),
+            looks: NoteLooks::new(level),
+            obstacles: LiveSet::default(),
+            arcs: LiveSet::default(),
+            attraction: AttractionCache::default(),
+            last_time: None,
+            tracks: crate::heck::TrackFrame::default(),
+            track: None,
+        }
+    }
+}
+
 pub struct Game {
     level: Level,
     note_schedule: Schedule,
     obstacle_schedule: Schedule,
     arc_schedule: Schedule,
-    notes: LiveSet<LookState>,
+    notes: LiveSet<()>,
+    looks: NoteLooks,
     obstacles: LiveSet<()>,
     arcs: LiveSet<()>,
     attraction: AttractionCache,
@@ -202,12 +238,15 @@ impl Game {
         let obstacle_schedule =
             Schedule::new(level.obstacles.iter().map(|o| (o.spawn_time, o.end_bound)));
         let arc_schedule = Schedule::new(level.arcs.iter().map(|a| (a.spawn_time, a.end_bound)));
+        let looks = NoteLooks::new(&level);
+        let aside = Aside::new(&level);
         Game {
             level,
             note_schedule,
             obstacle_schedule,
             arc_schedule,
             notes: LiveSet::default(),
+            looks,
             obstacles: LiveSet::default(),
             arcs: LiveSet::default(),
             attraction: AttractionCache::default(),
@@ -215,7 +254,7 @@ impl Game {
             tracks: crate::heck::TrackFrame::default(),
             sabers: SaberColorizer::default(),
             track: None,
-            aside: Aside::default(),
+            aside,
         }
     }
 
@@ -237,7 +276,7 @@ impl Game {
         self.level.set_provider_colors(colors);
         self.tracks = crate::heck::TrackFrame::default();
         self.sabers = SaberColorizer::default();
-        self.aside = Aside::default();
+        self.aside = Aside::new(&self.level);
     }
 
     pub fn set_view(&mut self, options: crate::replay::view::ViewOptions) {
@@ -248,7 +287,8 @@ impl Game {
             || options.no_note_look != self.level.view.options.no_note_look
         {
             self.notes = LiveSet::default();
-            self.aside = Aside::default();
+            self.looks.clear();
+            self.aside = Aside::new(&self.level);
         }
         self.level.view = self.level.view.with_options(options);
     }
@@ -306,7 +346,7 @@ impl Game {
     }
 
     fn apply_changes(&mut self, changes: &FrameChanges, reordered: bool) {
-        self.aside = Aside::default();
+        self.aside = Aside::new(&self.level);
         let [notes, obstacles, arcs] = changes.refiltered;
         let moved = &changes.moved;
         let level = &self.level;
@@ -330,6 +370,9 @@ impl Game {
         });
         if stale || reordered || passed(notes) {
             self.notes = LiveSet::default();
+        }
+        if !moved.is_empty() || notes.is_finite() || reordered {
+            self.looks.clear();
         }
         if passed(obstacles) {
             self.obstacles = LiveSet::default();
@@ -357,6 +400,7 @@ impl Game {
         use std::mem::swap;
         let aside = &mut self.aside;
         swap(&mut self.notes, &mut aside.notes);
+        swap(&mut self.looks, &mut aside.looks);
         swap(&mut self.obstacles, &mut aside.obstacles);
         swap(&mut self.arcs, &mut aside.arcs);
         swap(&mut self.attraction, &mut aside.attraction);
@@ -411,9 +455,19 @@ impl Game {
             } else {
                 time
             };
-            self.notes.update(&self.note_schedule, schedule_time);
-            for (entry, look) in self.notes.entries.iter_mut() {
-                let index = LiveSet::<LookState>::object(&self.note_schedule, *entry);
+            if self.notes.update(&self.note_schedule, schedule_time) {
+                self.looks.window_rebuilt();
+            }
+            if let (true, Some(h)) = (noodle, heck) {
+                let schedule = &self.note_schedule;
+                let notes = self.notes.entries.iter();
+                let notes = notes.map(|(entry, ())| LiveSet::<()>::object(schedule, *entry));
+                self.looks
+                    .catch_up(level, notes, time, h, &self.tracks.providers);
+            }
+            for (entry, ()) in &self.notes.entries {
+                let index = LiveSet::<()>::object(&self.note_schedule, *entry);
+                let look = self.looks.get(index);
                 let mut state = NoteState::default();
                 let drawn = match &view {
                     Some(view) if noodle => crate::objects::notes::evaluate_noodle_note(

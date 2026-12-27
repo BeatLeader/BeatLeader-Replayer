@@ -2,13 +2,15 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use super::analyze::{analyze, PsInput, Stage, StageInfo, TexDecl};
+use super::arrays::TextureShapes;
 use super::bindings::{
     dim_of, err, kind_ty, no_buffers, plan_bindings, reflection, validated, ProgramBindings,
 };
+use super::folds::FoldedTextures;
 use super::params::Params;
 use super::stage::{
     emit_body, emit_stage, icb_decl, input_semantic, interpolation, locals_decl,
-    unwritten_varyings, Body,
+    unwritten_varyings, Body, FRAME_UNIFORM,
 };
 use crate::pack::{Converted, GeometryProgram, TextureSlot, GEOMETRY_WORKGROUP};
 use crate::shader::glsl::ConvertError;
@@ -30,6 +32,16 @@ pub(super) fn texture_wgsl(
     t: u32,
     slot: &TextureSlot,
 ) -> Result<String, String> {
+    if !slot.layers.is_empty() {
+        return match (decl.dim, compared, decl.kind) {
+            (3, false, 'f') => Ok("texture_2d_array<f32>".into()),
+            (d, c, k) => Err(format!(
+                "t{t} ({}): dimension {d}{} kind {k} in a texture array",
+                slot.name,
+                if c { " compared" } else { "" }
+            )),
+        };
+    }
     let ty = match (decl.dim, compared) {
         (3, false) => format!("texture_2d<{}>", kind_ty(decl.kind)),
         (3, true) => "texture_depth_2d".into(),
@@ -237,7 +249,7 @@ pub(super) fn recorded_outputs(
 }
 
 pub(super) fn record_module_head(w: &mut String, ofields: &[String], per: u32) {
-    w.push_str("@group(0) @binding(0) var<uniform> vivify_frame: vec4<f32>;\n");
+    w.push_str(FRAME_UNIFORM);
     let _ = writeln!(
         w,
         "@group(0) @binding({GEOMETRY_DRAW_BINDING}) var<storage, read> gout: array<u32>;"
@@ -306,6 +318,8 @@ pub fn convert_dxbc_geometry(
             (2, &g, gs_params, "geometry"),
         ],
         true,
+        &FoldedTextures::new(),
+        &TextureShapes::new(),
     )?;
     let ps_modes = &f.inputs;
     let vb = emit_body(&v, vs_params, &plan, &keys[0], "vs_").map_err(err("vertex"))?;
@@ -316,8 +330,8 @@ pub fn convert_dxbc_geometry(
     let inline = pv == 1 && max_v <= INLINE_MAX_VERTICES;
     let programs = |inline: bool| -> Result<String, String> {
         let mut w = String::new();
-        if inline {
-            w.push_str("@group(0) @binding(0) var<uniform> vivify_frame: vec4<f32>;\n");
+        if inline || vb.uses_frame || gb.uses_frame {
+            w.push_str(FRAME_UNIFORM);
         }
         declare_bindings(&mut w, &plan, &[(&v, &vb), (&g, &gb)])?;
         let _ = writeln!(
@@ -425,8 +439,8 @@ pub fn convert_dxbc_geometry(
         Ok(w)
     })()
     .map_err(err("geometry"))?;
-    let fo =
-        emit_stage(&f, ps_params, &plan, &keys[1], &BTreeMap::new()).map_err(err("fragment"))?;
+    let fo = emit_stage(&f, ps_params, &plan, &keys[1], &BTreeMap::new(), None)
+        .map_err(err("fragment"))?;
     validated("geometry", &compute)?;
     validated("geometry", &module)?;
     validated("fragment", &fo.wgsl)?;

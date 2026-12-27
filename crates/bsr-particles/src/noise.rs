@@ -40,6 +40,18 @@ fn p(i: i64) -> i64 {
     PERLIN[(i & 255) as usize] as i64
 }
 
+// Perlin1D returns 2·f·dN/dx and a zero second component; gradients ±1 by perm[i] & 1
+fn perlin1(x: f64, f: f64) -> [f64; 2] {
+    let xx = x * f;
+    let ix = xx.floor();
+    let t = xx - ix;
+    let xi = ix as i64 & 255;
+    let g = |i: i64| if p(i) & 1 == 0 { 1.0 } else { -1.0 };
+    let (g0, g1) = (g(xi), g(xi + 1));
+    let slope = g0 + fade(t) * (g1 - g0) + dfade(t) * (g1 * (t - 1.0) - g0 * t);
+    [2.0 * f * slope, 0.0]
+}
+
 /// The game's scale: x √2 · f.
 fn perlin2(x: f64, y: f64, f: f64) -> [f64; 2] {
     let (xx, yy) = (x * f, y * f);
@@ -128,21 +140,17 @@ pub struct NoiseParams {
     pub octaves: i64,
     pub octave_multiplier: f64,
     pub octave_scale: f64,
-    /// 2 = 3D (High), else 2D (no exported system uses 1D).
+    /// 0 = 1D (Low), 1 = 2D (Medium), 2 = 3D (High).
     pub quality: i64,
 }
 
-fn octaves(n: &NoiseParams, x: f64, y: f64, z: f64) -> [f64; 2] {
+fn octaves(n: &NoiseParams, sample: impl Fn(f64) -> [f64; 2]) -> [f64; 2] {
     let mut f = n.frequency.max(1e-6);
     let mut amp = 1.0;
     let mut sum = 0.0;
     let (mut o0, mut o1) = (0.0, 0.0);
     for _ in 0..n.octaves.max(1) {
-        let t = if n.quality == 2 {
-            perlin3(x, y, z, f)
-        } else {
-            perlin2(x, y, f)
-        };
+        let t = sample(f);
         o0 += amp * t[0];
         o1 += amp * t[1];
         sum += amp;
@@ -153,18 +161,22 @@ fn octaves(n: &NoiseParams, x: f64, y: f64, z: f64) -> [f64; 2] {
 }
 
 pub fn field(n: &NoiseParams, x: f64, y: f64, z: f64, s: f64) -> [f64; 3] {
-    let (a, c, b) = if n.quality == 2 {
-        (
-            octaves(n, z, y, x + s),
-            octaves(n, x + 100.0, z, y + s),
-            octaves(n, y, x + 100.0, z + s),
-        )
-    } else {
-        (
-            octaves(n, z, y + s, 0.0),
-            octaves(n, x + 100.0, z + s, 0.0),
-            octaves(n, y, x + 100.0 + s, 0.0),
-        )
+    let (a, c, b) = match n.quality {
+        0 => (
+            octaves(n, |f| perlin1(z + s, f)),
+            octaves(n, |f| perlin1(x + 100.0 + s, f)),
+            octaves(n, |f| perlin1(y + s, f)),
+        ),
+        2 => (
+            octaves(n, |f| perlin3(z, y, x + s, f)),
+            octaves(n, |f| perlin3(x + 100.0, z, y + s, f)),
+            octaves(n, |f| perlin3(y, x + 100.0, z + s, f)),
+        ),
+        _ => (
+            octaves(n, |f| perlin2(z, y + s, f)),
+            octaves(n, |f| perlin2(x + 100.0, z + s, f)),
+            octaves(n, |f| perlin2(y, x + 100.0 + s, f)),
+        ),
     };
     [b[0] - c[1], a[0] - b[1], c[0] - a[1]]
 }

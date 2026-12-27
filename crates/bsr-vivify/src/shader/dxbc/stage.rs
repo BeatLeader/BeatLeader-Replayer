@@ -2,12 +2,14 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::fmt::Write as _;
 
 use super::analyze::{PsInput, Stage, StageInfo};
-use super::bindings::ProgramBindings;
+use super::bindings::{slot_of, ProgramBindings};
 use super::decode::SigElement;
-use super::emit::Emitter;
-use super::geometry::texture_wgsl;
+use super::draw_constants::EmittedConstants;
+use super::emit::{comp, Emitter};
+use super::geometry::{declare_bindings, texture_wgsl, vertex_program};
 use super::opcodes::opcode_name;
 use super::params::Params;
+use super::varyings::PackedVaryings;
 use crate::pack::VertexInput;
 use crate::shader::glsl::input_location;
 
@@ -18,12 +20,16 @@ pub(super) struct StageOut {
     pub(super) pairs: BTreeSet<(u32, u32)>,
 }
 
+pub(super) const FRAME_UNIFORM: &str =
+    "@group(0) @binding(0) var<uniform> vivify_frame: vec4<f32>;\n";
+
 pub(super) struct Body {
     pub(super) wgsl: String,
     pub(super) cb: BTreeMap<u32, u32>,
     pub(super) tex: BTreeMap<u32, (u32, usize)>,
     pub(super) smp: BTreeMap<u32, u32>,
     pub(super) pairs: BTreeSet<(u32, u32)>,
+    pub(super) uses_frame: bool,
 }
 
 pub(super) fn emit_body(
@@ -32,6 +38,17 @@ pub(super) fn emit_body(
     plan: &ProgramBindings,
     keys: &BTreeMap<u32, String>,
     p: &'static str,
+) -> Result<Body, String> {
+    emit_named_body(s, params, plan, keys, p, !p.is_empty())
+}
+
+pub(super) fn emit_named_body(
+    s: &StageInfo,
+    params: &Params,
+    plan: &ProgramBindings,
+    keys: &BTreeMap<u32, String>,
+    p: &'static str,
+    by_binding: bool,
 ) -> Result<Body, String> {
     let mut cb_binding = BTreeMap::new();
     for (&slot, key) in keys {
@@ -43,10 +60,14 @@ pub(super) fn emit_body(
         cb_binding.insert(slot, b.binding);
     }
     let mut tex_binding = BTreeMap::new();
+    let mut tex_layer = BTreeMap::new();
     let mut smp_binding = BTreeMap::new();
     for t in &params.textures {
-        if let Some(k) = plan.textures.iter().position(|x| x.name == t.name) {
+        if let Some((k, layer)) = slot_of(plan, &t.name) {
             tex_binding.insert(t.slot, (plan.textures[k].texture_binding, k));
+            if let Some(l) = layer {
+                tex_layer.insert(t.slot, l);
+            }
             if let Some(sm) = t.sampler {
                 smp_binding
                     .entry(sm)
@@ -59,18 +80,28 @@ pub(super) fn emit_body(
             smp_binding.entry(sm).or_insert(x.binding);
         }
     }
+    let folded = params
+        .textures
+        .iter()
+        .filter_map(|t| plan.folded.get(&t.name).map(|v| (t.slot, *v)))
+        .collect();
     let mut em = Emitter {
         s,
         cb_binding,
         tex_binding,
+        tex_layer,
         smp_binding,
+        folded,
         out: String::new(),
         depth: 0,
         tmp: 0,
         switches: Vec::new(),
         terminated: false,
         p,
+        by_binding,
         pairs: BTreeSet::new(),
+        guard_rounding: s.insts.iter().any(|i| i.op == 48),
+        uses_frame: false,
     };
     for inst in &s.insts {
         em.flow(inst)
@@ -85,6 +116,7 @@ pub(super) fn emit_body(
         tex: em.tex_binding,
         smp: em.smp_binding,
         pairs: em.pairs,
+        uses_frame: em.uses_frame,
     })
 }
 
@@ -162,35 +194,29 @@ pub(super) fn interpolation(mode: u32) -> Result<(&'static str, bool), String> {
     })
 }
 
-pub(super) fn emit_stage(
+fn declare_own_bindings(
+    w: &mut String,
     s: &StageInfo,
-    params: &Params,
     plan: &ProgramBindings,
     keys: &BTreeMap<u32, String>,
-    ps_modes: &BTreeMap<u32, PsInput>,
-) -> Result<StageOut, String> {
-    if matches!(s.stage, Stage::Geometry | Stage::Hull | Stage::Domain) {
-        return Err("a geometry / hull / domain program is emitted with its vertex program (convert_dxbc_geometry / convert_dxbc_tess)".into());
-    }
-    let body = emit_body(s, params, plan, keys, "")?;
-    let mut w = String::with_capacity(body.wgsl.len() + 4096);
-    if s.stage == Stage::Fragment {
-        // compiled HLSL samples under divergent branches freely; WGSL's uniformity analysis would
-        // reject it
-        w.push_str("diagnostic(off, derivative_uniformity);\n");
-    }
-    w.push_str("@group(0) @binding(0) var<uniform> vivify_frame: vec4<f32>;\n");
+    body: &Body,
+) -> Result<(), String> {
     for (&slot, key) in keys {
         let (_, b) = plan.blocks.iter().find(|b| &b.0 == key).unwrap();
         let n = (b.size / 16).max(1);
         let _ = writeln!(w, "struct Cb{slot} {{ r: array<vec4<u32>, {n}> }}\n@group(0) @binding({}) var<uniform> cb{slot}: Cb{slot};", b.binding);
     }
+    let mut arrays = BTreeSet::new();
     for (&t, decl) in &s.textures {
         let Some(&(binding, k)) = body.tex.get(&t) else {
             continue;
         };
         let ty = texture_wgsl(decl, s.compared.contains(&t), t, &plan.textures[k])?;
-        let _ = writeln!(w, "@group(0) @binding({binding}) var t{t}: {ty};");
+        if plan.textures[k].layers.is_empty() {
+            let _ = writeln!(w, "@group(0) @binding({binding}) var t{t}: {ty};");
+        } else if arrays.insert(binding) {
+            let _ = writeln!(w, "@group(0) @binding({binding}) var tb{binding}: {ty};");
+        }
     }
     for (&sm, &cmp) in &s.samplers {
         let Some(&binding) = body.smp.get(&sm) else {
@@ -201,6 +227,36 @@ pub(super) fn emit_stage(
             "@group(0) @binding({binding}) var s{sm}: {};",
             if cmp { "sampler_comparison" } else { "sampler" }
         );
+    }
+    Ok(())
+}
+
+pub(super) fn emit_stage(
+    s: &StageInfo,
+    params: &Params,
+    plan: &ProgramBindings,
+    keys: &BTreeMap<u32, String>,
+    ps_modes: &BTreeMap<u32, PsInput>,
+    constants: Option<&EmittedConstants>,
+) -> Result<StageOut, String> {
+    if matches!(s.stage, Stage::Geometry | Stage::Hull | Stage::Domain) {
+        return Err("a geometry / hull / domain program is emitted with its vertex program (convert_dxbc_geometry / convert_dxbc_tess)".into());
+    }
+    let computed_here = constants.filter(|_| s.stage == Stage::Fragment);
+    let body = emit_named_body(s, params, plan, keys, "", computed_here.is_some())?;
+    let mut w = String::with_capacity(body.wgsl.len() + 4096);
+    if s.stage == Stage::Fragment {
+        // compiled HLSL samples under divergent branches freely; WGSL's uniformity analysis would
+        // reject it
+        w.push_str("diagnostic(off, derivative_uniformity);\n");
+    }
+    w.push_str(FRAME_UNIFORM);
+    match computed_here {
+        Some(c) => {
+            declare_bindings(&mut w, plan, &[(s, &body), (&c.constants.slice, &c.body)])?;
+            vertex_program(&mut w, &c.constants.slice, &c.body.wgsl);
+        }
+        None => declare_own_bindings(&mut w, s, plan, keys, &body)?,
     }
     icb_decl(&mut w, s, "");
     for &v in s.inputs.keys() {
@@ -259,11 +315,16 @@ pub(super) fn emit_stage(
             let mut ofields = vec!["@builtin(position) pos: vec4<f32>".to_string()];
             let mut write = Vec::new();
             let mut pos = None;
+            let packed = match constants {
+                Some(c) => Some(PackedVaryings::always(&c.constants.passed)?),
+                None => PackedVaryings::new(ps_modes)?,
+            };
             for (&o, &(_, sys)) in &s.outputs {
                 match sys {
                     1 => pos = Some(o),
                     // clip / cull distances: no WebGPU core equivalent (dropped)
                     2 | 3 => {}
+                    0 if packed.is_some() || (o >= 16 && !ps_modes.contains_key(&o)) => {}
                     0 => {
                         if o >= 16 {
                             return Err(format!("vertex output o{o} past location 15"));
@@ -282,7 +343,21 @@ pub(super) fn emit_stage(
                     sys => return Err(format!("vertex output system value {sys}")),
                 }
             }
-            unwritten_varyings(&mut ofields, ps_modes, &varyings)?;
+            match &packed {
+                Some(packed) => {
+                    let written = |r: u32| s.outputs.get(&r).is_some_and(|&(_, sys)| sys == 0);
+                    for (l, &mode) in packed.modes.iter().enumerate() {
+                        let (attr, flat) = interpolation(mode)?;
+                        let ty = if flat { "vec4<u32>" } else { "vec4<f32>" };
+                        ofields.push(format!("@location({l}) {attr}l{l}: {ty}"));
+                        write.push(format!(
+                            "    out.l{l} = {};",
+                            packed.location_value(l as u32, written)
+                        ));
+                    }
+                }
+                None => unwritten_varyings(&mut ofields, ps_modes, &varyings)?,
+            }
             let pos = pos.ok_or("no SV_Position output")?;
             let _ = writeln!(w, "struct VIn {{\n    {},\n}}", fields.join(",\n    "));
             let _ = writeln!(w, "struct VOut {{\n    {},\n}}", ofields.join(",\n    "));
@@ -304,10 +379,21 @@ pub(super) fn emit_stage(
         Stage::Fragment => {
             let mut fields = Vec::new();
             let mut setup = Vec::new();
+            let packed = match computed_here {
+                Some(c) => {
+                    setup.push("    vs_vmain();".to_string());
+                    Some(PackedVaryings::always(&c.constants.passed)?)
+                }
+                None => PackedVaryings::new(&s.inputs)?,
+            };
             for (&v, inp) in &s.inputs {
                 match inp.system {
                     1 => setup.push(format!("    v{v} = bitcast<vec4<u32>>(vec4<f32>(i.fc.x, select(vivify_frame.x - i.fc.y, i.fc.y, vivify_frame.y < 0.0f), i.fc.z, 1.0f / i.fc.w));")),
                     9 => setup.push(format!("    v{v} = vec4<u32>(select(0u, 0xffffffffu, i.ff), 0u, 0u, 0u);")),
+                    0 if packed.is_some() => setup.push(format!(
+                        "    v{v} = {};",
+                        packed.as_ref().unwrap().register_value(v)
+                    )),
                     0 => {
                         if v >= 16 {
                             return Err(format!("pixel input v{v} past location 15"));
@@ -324,8 +410,27 @@ pub(super) fn emit_stage(
                     sys => return Err(format!("pixel input system value {sys}")),
                 }
             }
+            for (&v, &mask) in computed_here
+                .map(|c| &c.constants.computed)
+                .into_iter()
+                .flatten()
+            {
+                for c in (0..4).filter(|c| mask >> c & 1 != 0) {
+                    let ch = comp(c);
+                    setup.push(format!("    v{v}.{ch} = vs_o{v}.{ch};"));
+                }
+            }
+            if let Some(packed) = &packed {
+                for (l, &mode) in packed.modes.iter().enumerate() {
+                    let (attr, flat) = interpolation(mode)?;
+                    let ty = if flat { "vec4<u32>" } else { "vec4<f32>" };
+                    fields.push(format!("@location({l}) {attr}l{l}: {ty}"));
+                }
+            }
             fields.push("@builtin(position) fc: vec4<f32>".into());
-            fields.push("@builtin(front_facing) ff: bool".into());
+            if packed.is_none() || s.inputs.values().any(|m| m.system == 9) {
+                fields.push("@builtin(front_facing) ff: bool".into());
+            }
             let mut ofields = Vec::new();
             let mut write = Vec::new();
             for &o in s.outputs.keys() {

@@ -191,6 +191,7 @@ impl ObjectRenderer {
             self.floor_tile_lights.clear();
         }
 
+        self.mark_custom_base();
         let mut regroup = false;
         if self.instances.len() > self.instance_capacity {
             self.instance_capacity = self.instances.len().next_power_of_two();
@@ -255,6 +256,12 @@ impl ObjectRenderer {
             .and_then(|s| s.custom_notes.as_ref())
             .is_none_or(|c| c.show_arrows);
         let sides = [linear(colors.saber_a), linear(colors.saber_b)];
+        let note_sides = custom_notes
+            .and_then(|s| s.custom_notes.as_ref())
+            .and_then(|c| c.color_strength)
+            .map_or(sides, |s| {
+                [colors.saber_a, colors.saber_b].map(|c| linear(c.map(|v| v * s)))
+            });
         for n in frame.notes.iter().rev() {
             if !n.visible || hidden_kinds & hidden::note_bit(n.gameplay) != 0 {
                 continue;
@@ -322,7 +329,7 @@ impl ObjectRenderer {
                     level,
                     n,
                     model,
-                    sides,
+                    note_sides,
                     &mut self.custom_objects[CustomKind::Note as usize],
                 ) {
                     flags &= !FLAG_CUBE;

@@ -17,16 +17,21 @@ pub struct TextureData {
     /// likewise
     pub faces: u32,
     pub array: bool,
+    /// a Texture3D's slices (each level holds all of its own); 0 for any other texture
+    pub depth: u32,
+    pub wrap_w: i64,
     /// row 0 = the image's bottom row
     pub data: Vec<u8>,
 }
 
-pub fn array_format(graphics_format: i64) -> Option<(i64, bool)> {
+/// A Texture2DArray's / Texture3D's GraphicsFormat as (TextureFormat, sRGB)
+pub fn graphics_texture_format(graphics_format: i64) -> Option<(i64, bool)> {
     Some(match graphics_format {
         3 => (3, true),
         7 => (3, false),
         4 => (4, true),
         8 => (4, false),
+        69 => (7, false),
         96 => (10, true),
         97 => (10, false),
         100 => (12, true),
@@ -102,11 +107,13 @@ impl TextureData {
         }
         let ts = t.get("m_TextureSettings");
         let array = ab.class_of(r) == class::TEXTURE_2D_ARRAY;
-        let (format, srgb) = if array {
+        let volume = ab.class_of(r) == class::TEXTURE_3D;
+        let (format, srgb) = if array || volume {
             let gf = t.int("m_Format");
-            array_format(gf).ok_or_else(|| {
+            graphics_texture_format(gf).ok_or_else(|| {
                 Error::Format(format!(
-                    "Texture2DArray {:?}: GraphicsFormat {gf} not uploaded",
+                    "{} {:?}: GraphicsFormat {gf} not uploaded",
+                    class::name(ab.class_of(r)),
                     t.string("m_Name")
                 ))
             })?
@@ -123,6 +130,7 @@ impl TextureData {
             filter: ts.map(|s| s.int("m_FilterMode")).unwrap_or(1),
             wrap_u: ts.map(|s| s.int("m_WrapU")).unwrap_or(0),
             wrap_v: ts.map(|s| s.int("m_WrapV")).unwrap_or(0),
+            wrap_w: ts.map(|s| s.int("m_WrapW")).unwrap_or(0),
             aniso: ts.map(|s| s.int("m_Aniso")).unwrap_or(1),
             faces: if ab.class_of(r) == class::CUBEMAP {
                 t.int("m_ImageCount").max(1) as u32
@@ -132,6 +140,11 @@ impl TextureData {
                 1
             },
             array,
+            depth: if volume {
+                t.int("m_Depth").max(1) as u32
+            } else {
+                0
+            },
             data,
         })
     }
@@ -170,10 +183,11 @@ mod tests {
     use super::*;
 
     #[test]
-    fn array_formats() {
-        assert_eq!(array_format(3), Some((3, true)));
-        assert_eq!(array_format(96), Some((10, true)));
-        assert_eq!(array_format(109), Some((25, false)));
-        assert_eq!(array_format(52), None);
+    fn graphics_formats() {
+        assert_eq!(graphics_texture_format(3), Some((3, true)));
+        assert_eq!(graphics_texture_format(96), Some((10, true)));
+        assert_eq!(graphics_texture_format(109), Some((25, false)));
+        assert_eq!(graphics_texture_format(69), Some((7, false)));
+        assert_eq!(graphics_texture_format(52), None);
     }
 }

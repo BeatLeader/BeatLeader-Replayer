@@ -37,3 +37,14 @@ fn ext_views_note_debris_layer() {
         }
     }
 }
+
+/// The game's _CustomFogTextureToScreenRatio at fov 60, 1920 x 1080 (probe, HD pre-pass container).
+#[test]
+fn fog_texture_to_screen_ratio() {
+    let camera = crate::camera::Camera {
+        fov_y: 60.0,
+        ..Default::default()
+    };
+    let (_, ratio) = passes::fog_projection(camera.projection(1920.0 / 1080.0));
+    assert!((ratio[0] - 0.478_618_4).abs() < 1e-6 && (ratio[1] - 0.269_222_86).abs() < 1e-6);
+}

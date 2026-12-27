@@ -615,6 +615,26 @@ impl Level {
             });
             level.apply_spawn_filters(None);
         }
+        let beatmap = &map.beatmap;
+        let mentioned = beatmap
+            .custom_events
+            .iter()
+            .filter_map(|e| e.data.as_deref())
+            .chain(
+                ["pointDefinitions", "_pointDefinitions"]
+                    .iter()
+                    .filter_map(|k| beatmap.custom_data.get(*k)),
+            )
+            .any(|r| crate::heck::providers::mentions_scores(r.get()));
+        if mentioned
+            || level
+                .heck
+                .as_ref()
+                .is_some_and(|h| h.providers.reads_scores())
+        {
+            let scoring = crate::scoring::Scoring::new(&level, replay);
+            level.provider_inputs.scores = scoring.provider_values(&replay.info.modifiers);
+        }
         Candidate { level, broken }
     }
 }

@@ -230,7 +230,7 @@ impl ObjectRenderer {
             return;
         };
         pass.set_pipeline(&p.wall);
-        Self::draw_cmd(
+        self.draw_cmd(
             pass,
             gpu,
             &DrawCmd {
@@ -259,7 +259,7 @@ impl ObjectRenderer {
                 Kind::Arrow | Kind::ArrowLW => &p.arrow,
                 _ => &self.pipelines[&d.kind],
             });
-            Self::draw_cmd(pass, gpu, d);
+            self.draw_cmd(pass, gpu, d);
         }
     }
 }

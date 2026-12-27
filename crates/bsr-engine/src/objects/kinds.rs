@@ -13,10 +13,20 @@ pub enum Kind {
     Debris,
     /// NoteArrowHD
     Arrow,
+    /// Flipped: a negative-determinant matrix, whose winding Unity reverses
+    CustomArrow,
+    CustomArrowFlipped,
     /// NoteHD / BurstSlider(Head)NoteHD
     NoteCube,
+    CustomNote,
+    CustomNoteFlipped,
     /// BombNoteHD
     Bomb,
+    CustomBomb,
+    CustomBombFlipped,
+    /// TrackMirror (Custom/Mirror)
+    CustomMirror,
+    CustomMirrorFlipped,
     /// BombExplosionEffect's DebrisPS: BombDebris meshes with BombNoteHD
     BombDebrisPS,
     /// The viewer's highlight outline (not the game's): back faces of the grown mesh.
@@ -68,10 +78,13 @@ impl Kind {
             Kind::SaberBlade | Kind::SaberBladeOff => 1999,
             Kind::SaberHandle | Kind::WallFrame | Kind::WallDepth | Kind::HeadsetOpaque => 2000,
             Kind::Debris => 2001,
-            Kind::Arrow | Kind::ArrowLW => 2002,
+            Kind::Arrow | Kind::ArrowLW | Kind::CustomArrow | Kind::CustomArrowFlipped => 2002,
             Kind::NoteCube | Kind::Bomb | Kind::BombDebrisPS | Kind::NoteCubeLW | Kind::BombLW => {
                 2004
             }
+            Kind::CustomNote | Kind::CustomNoteFlipped => 2004,
+            Kind::CustomBomb | Kind::CustomBombFlipped => 2005,
+            Kind::CustomMirror | Kind::CustomMirrorFlipped => 2007,
             Kind::NoteOutline => 2005,
             Kind::CircleGlow => 2600,
             Kind::HeadsetBlend => 3000,
@@ -127,6 +140,45 @@ pub(super) const ALL_KINDS: [Kind; 33] = [
     Kind::NoteSparkles,
     Kind::BombSparkles,
 ];
+
+pub(super) const CUSTOM_KINDS: [Kind; 8] = [
+    Kind::CustomArrow,
+    Kind::CustomArrowFlipped,
+    Kind::CustomNote,
+    Kind::CustomNoteFlipped,
+    Kind::CustomBomb,
+    Kind::CustomBombFlipped,
+    Kind::CustomMirror,
+    Kind::CustomMirrorFlipped,
+];
+
+pub(super) fn custom_kind(material: bsr_vivify::pack::GameMaterial, flipped: bool) -> Kind {
+    use bsr_vivify::pack::GameMaterial as G;
+    match (material, flipped) {
+        (G::NoteHD, false) => Kind::CustomNote,
+        (G::NoteHD, true) => Kind::CustomNoteFlipped,
+        (G::NoteArrowHD, false) => Kind::CustomArrow,
+        (G::NoteArrowHD, true) => Kind::CustomArrowFlipped,
+        (G::BombNoteHD, false) => Kind::CustomBomb,
+        (G::BombNoteHD, true) => Kind::CustomBombFlipped,
+        (G::TrackMirror, false) => Kind::CustomMirror,
+        (G::TrackMirror, true) => Kind::CustomMirrorFlipped,
+    }
+}
+
+pub(super) fn flipped(kind: Kind) -> bool {
+    matches!(
+        kind,
+        Kind::CustomArrowFlipped
+            | Kind::CustomNoteFlipped
+            | Kind::CustomBombFlipped
+            | Kind::CustomMirrorFlipped
+    )
+}
+
+pub(super) fn track_mirror(kind: Kind) -> bool {
+    matches!(kind, Kind::CustomMirror | Kind::CustomMirrorFlipped)
+}
 
 /// Not reflected: ObstacleCore (layer 27), ShockwaveEffect (17), the post-off fake glow, the
 /// DepthWrite box, and the camera-facing Sparkle.mat billboards (Cull Back under invertCulling).
@@ -228,7 +280,7 @@ pub(super) fn grabs(kind: Kind) -> bool {
 
 /// The ShadowCaster passes of the opaque queues: Custom/SaberBlade's Fallback chain ends in Legacy
 /// VertexLit's; walls cast only their DepthWrite box.
-pub(super) const SOFT_CASTERS: [Kind; 13] = [
+pub(super) const SOFT_CASTERS: [Kind; 12] = [
     Kind::NoteCube,
     Kind::Bomb,
     Kind::Debris,
@@ -237,10 +289,9 @@ pub(super) const SOFT_CASTERS: [Kind; 13] = [
     Kind::SaberBlade,
     Kind::SaberHandle,
     Kind::WallDepth,
-    // Custom/NoteLW and GlowingInstancedLW have the HD ShadowCaster pass too
+    // Custom/NoteLW's ShadowCaster shrinks the mesh like its colour pass; GlowingInstancedLW has none
     Kind::NoteCubeLW,
     Kind::BombLW,
-    Kind::ArrowLW,
     Kind::SaberEdgesLW,
     Kind::SaberBladeOff,
 ];

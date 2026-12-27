@@ -11,6 +11,7 @@ use glam::{Quat, Vec3};
 
 use super::{renderer_enabled_own, Override, VivifyRenderer};
 
+mod particles;
 mod pose;
 
 use pose::{apply_clip, apply_human, blend, Pose};
@@ -61,6 +62,7 @@ impl VivifyRenderer {
                     matches!(
                         cv.target,
                         AnimTarget::Position
+                            | AnimTarget::AnchoredPosition
                             | AnimTarget::Rotation
                             | AnimTarget::Euler
                             | AnimTarget::Scale
@@ -73,6 +75,15 @@ impl VivifyRenderer {
                 }
             }
         }
+        if let (Some(root), true) = (
+            moving.first_mut(),
+            self.show
+                .prefabs
+                .get(ii)
+                .is_some_and(|p| !p.tracks.is_empty()),
+        ) {
+            *root = true;
+        }
         for i in 0..moving.len() {
             if let Some(p) = inst.nodes[i].parent {
                 moving[i] |= moving[p];
@@ -80,162 +91,6 @@ impl VivifyRenderer {
         }
         self.instances[ii].moving = moving;
         self.particle_gates(ii, horizon);
-    }
-
-    /// Unity applies these Animator ParticleSystem curves: rateOverTime as an emission gate (on
-    /// from half the own rate) while it stays within the own rate, else as the rate itself,
-    /// simulationSpeed (written after the sync controllers' Update: it wins) and ForceModule x / y /
-    /// z.
-    fn particle_gates(&mut self, ii: usize, horizon: f32) {
-        const RATE: &str = "EmissionModule.rateOverTime.scalar";
-        const SPEED: &str = "simulationSpeed";
-        const FORCE: [&str; 3] = [
-            "ForceModule.x.scalar",
-            "ForceModule.y.scalar",
-            "ForceModule.z.scalar",
-        ];
-        let inst = &self.instances[ii];
-        let Some(scene) = inst.particles.as_ref() else {
-            return;
-        };
-        let mut gates: Vec<(u32, Vec<(f64, bool)>)> = Vec::new();
-        let mut speeds: Vec<(u32, Vec<f64>)> = Vec::new();
-        let mut forces: Vec<(u32, usize, Vec<f64>)> = Vec::new();
-        let mut rates: Vec<(u32, Vec<f64>)> = Vec::new();
-        let tables = &self.pack.tables;
-        for (ai, (_, ci, paths)) in inst.animators.iter().enumerate() {
-            let (Some(ctrl), Some(Some(plan))) =
-                (tables.controllers.get(*ci), inst.machines.get(ai))
-            else {
-                continue;
-            };
-            for prop in [RATE, SPEED, FORCE[0], FORCE[1], FORCE[2]] {
-                let mut nodes: Vec<u32> = Vec::new();
-                for st in ctrl.layers.iter().flat_map(|l| l.states.iter()) {
-                    let Some(c) = st.clip.and_then(|c| tables.clips.get(c)) else {
-                        continue;
-                    };
-                    for cv in c
-                        .curves
-                        .iter()
-                        .filter(|cv| matches!(&cv.target, AnimTarget::Particle(n) if n == prop))
-                    {
-                        if let Some(&n) = paths.get(&cv.path) {
-                            if !nodes.contains(&(n as u32)) {
-                                nodes.push(n as u32);
-                            }
-                        }
-                    }
-                }
-                for node in nodes {
-                    let Some(&si) = scene.systems_of(node).first() else {
-                        continue;
-                    };
-                    // the serialized value a state without the curve writes back (Write Defaults)
-                    let axis = FORCE.iter().position(|f| *f == prop);
-                    let tag = inst.nodes[node as usize].particle.as_ref().map(|p| &p.tag);
-                    let base = match axis {
-                        _ if prop == RATE => scene.systems[si].sim.rate_const,
-                        Some(a) => tag
-                            .and_then(|t| t["ForceModule"][["x", "y", "z"][a]]["s"].as_f64())
-                            .unwrap_or(0.0),
-                        None => tag
-                            .and_then(|t| t["simulationSpeed"].as_f64())
-                            .unwrap_or(1.0),
-                    };
-                    // built before the renderer's clip_keys
-                    let keys: HashMap<usize, Vec<f32>> = ctrl
-                        .layers
-                        .iter()
-                        .flat_map(|l| l.states.iter())
-                        .filter_map(|st| st.clip)
-                        .filter_map(|ci| {
-                            let c = &tables.clips[ci];
-                            let cv = c.curves.iter().find(|cv| {
-                                matches!(&cv.target, AnimTarget::Particle(n) if n == prop)
-                                    && paths.get(&cv.path) == Some(&(node as usize))
-                            })?;
-                            Some((ci, self.pack.floats(cv.keys)))
-                        })
-                        .collect();
-                    let rate = if prop == RATE { 30.0 } else { 60.0 };
-                    let steps = (horizon.min(animator::MAX_HORIZON) * rate).ceil() as usize;
-                    let values =
-                        plan.sample_property(ctrl, &tables.clips, &keys, base, rate, steps);
-                    if prop == SPEED {
-                        speeds.push((node, values));
-                        continue;
-                    }
-                    if let Some(a) = axis {
-                        forces.push((node, a, values));
-                        continue;
-                    }
-                    // a gate can only switch the own rate on and off
-                    let peak = values.iter().copied().fold(0.0, f64::max);
-                    if base <= 0.0 || peak > base * (1.0 + 1e-6) {
-                        if peak > 0.0 {
-                            rates.push((node, values));
-                        }
-                        continue;
-                    }
-                    let mut on = true;
-                    let mut events = Vec::new();
-                    for (s, v) in values.iter().enumerate() {
-                        let now = *v >= 0.5 * base;
-                        if now != on {
-                            events.push(((s as f32 / rate) as f64, now));
-                            on = now;
-                        }
-                    }
-                    if !events.is_empty() {
-                        gates.push((node, events));
-                    }
-                }
-            }
-        }
-        if gates.is_empty() && speeds.is_empty() && forces.is_empty() && rates.is_empty() {
-            return;
-        }
-        let mut force_nodes: Vec<(u32, Vec<[f64; 3]>)> = Vec::new();
-        for (node, _, values) in &forces {
-            if force_nodes.iter().any(|(n, _)| n == node) {
-                continue;
-            }
-            let tag = self.instances[ii].nodes[*node as usize]
-                .particle
-                .as_ref()
-                .map(|p| &p.tag);
-            let base = |c: usize| {
-                tag.and_then(|t| t["ForceModule"][["x", "y", "z"][c]]["s"].as_f64())
-                    .unwrap_or(0.0)
-            };
-            let n = forces
-                .iter()
-                .filter(|f| f.0 == *node)
-                .map(|f| f.2.len())
-                .max()
-                .unwrap_or(values.len());
-            let mut out = vec![[base(0), base(1), base(2)]; n];
-            for (_, c, vs) in forces.iter().filter(|f| f.0 == *node) {
-                for (k, v) in vs.iter().enumerate() {
-                    out[k][*c] = *v;
-                }
-            }
-            force_nodes.push((*node, out));
-        }
-        let scene = self.instances[ii].particles.as_mut().unwrap();
-        for (node, events) in gates {
-            scene.set_emission_gate_local(node, &events);
-        }
-        for (node, values) in rates {
-            scene.set_rate_profile_local(node, 1.0 / 30.0, &values);
-        }
-        for (node, values) in speeds {
-            scene.set_speed_profile(node, 1.0 / 60.0, &values);
-        }
-        for (node, values) in force_nodes {
-            scene.set_force_profile(node, 1.0 / 60.0, &values);
-        }
     }
 
     fn evaluate(
@@ -262,6 +117,8 @@ impl VivifyRenderer {
             camera_values: vec![[None; 4]; n],
             renderer_enabled: vec![None; n],
             light_values: vec![Default::default(); n],
+            graphics: vec![Default::default(); n],
+            particle_max_size: vec![None; n],
         };
         let elapsed = t - inst.start + inst.lead.unwrap_or(0.0);
         for (ai, (anode, ci, paths)) in inst.animators.iter().enumerate() {
@@ -300,7 +157,7 @@ impl VivifyRenderer {
                 };
                 if mine.len() == 1 {
                     if let Some((ci, ct)) = clip_of(mine[0]) {
-                        apply_clip(self, ci, ct, paths, &mut pose);
+                        apply_clip(self, &inst.nodes, ci, ct, paths, &mut pose);
                     }
                 } else if mine.len() > 1 {
                     pose.bake_eulers();
@@ -308,7 +165,7 @@ impl VivifyRenderer {
                     for m in &mine {
                         let mut p = pose.clone();
                         if let Some((ci, ct)) = clip_of(m) {
-                            apply_clip(self, ci, ct, paths, &mut p);
+                            apply_clip(self, &inst.nodes, ci, ct, paths, &mut p);
                         }
                         p.bake_eulers();
                         poses.push((p, m.weight));
@@ -335,19 +192,28 @@ impl VivifyRenderer {
         pose: &Pose,
         parent: glam::Mat4,
         world: &mut [glam::Mat4],
+        rotation: &mut [Quat],
         active: &mut [bool],
     ) {
+        let parent_rotation = parent.to_scale_rotation_translation().1;
         for (i, n) in self.instances[ii].nodes.iter().enumerate() {
             let (p, r, s) = pose.local[i];
             let m = glam::Mat4::from_scale_rotation_translation(s, r.normalize(), p);
-            let (w, a) = match n.parent {
-                Some(pi) => (world[pi] * m, active[pi] && pose.active[i]),
-                None => (parent * m, pose.active[i]),
+            let (w, a, q) = match n.parent {
+                Some(pi) => (
+                    world[pi] * m,
+                    active[pi] && pose.active[i],
+                    rotation[pi] * r.normalize(),
+                ),
+                None => (parent * m, pose.active[i], parent_rotation * r.normalize()),
             };
-            world[i] = if n.position_only {
-                glam::Mat4::from_translation(w.w_axis.truncate())
+            (world[i], rotation[i]) = if n.position_only {
+                (
+                    glam::Mat4::from_translation(w.w_axis.truncate()),
+                    Quat::IDENTITY,
+                )
             } else {
-                w
+                (w, q)
             };
             active[i] = a;
         }
@@ -355,11 +221,18 @@ impl VivifyRenderer {
 
     fn worlds_at(&self, ii: usize, t: f32) -> (Vec<glam::Mat4>, Vec<bool>) {
         let inst = &self.instances[ii];
+        let (parent, root) = self
+            .track_root_at(ii, t)
+            .unwrap_or((inst.parent, inst.root_now));
         let mut motions = Vec::new();
-        let pose = self.evaluate(ii, t, Some((inst.parent, inst.root_now)), &mut motions);
+        let pose = self.evaluate(ii, t, Some((parent, root)), &mut motions);
         let n = inst.nodes.len();
-        let (mut world, mut active) = (vec![glam::Mat4::IDENTITY; n], vec![false; n]);
-        self.worlds(ii, &pose, inst.parent, &mut world, &mut active);
+        let (mut world, mut rotation, mut active) = (
+            vec![glam::Mat4::IDENTITY; n],
+            vec![Quat::IDENTITY; n],
+            vec![false; n],
+        );
+        self.worlds(ii, &pose, parent, &mut world, &mut rotation, &mut active);
         (world, active)
     }
 
@@ -367,7 +240,7 @@ impl VivifyRenderer {
         self.worlds_at(ii, t).1.get(node).copied().unwrap_or(false)
     }
 
-    /// None when no Animator moves it (the tracks' history is not modelled).
+    /// None when neither an Animator nor its prefab's tracks move it.
     pub(super) fn node_world_at(
         &self,
         ii: usize,
@@ -409,16 +282,23 @@ impl VivifyRenderer {
                     }
                 }
             }
-            let pose = self.evaluate(ii, t, Some((parent, root)), &mut motions);
-            let (mut world, mut active) = (
+            let mut pose = self.evaluate(ii, t, Some((parent, root)), &mut motions);
+            if self.particle_max_sizes.len() <= ii {
+                self.particle_max_sizes.resize(ii + 1, Vec::new());
+            }
+            self.particle_max_sizes[ii] = std::mem::take(&mut pose.particle_max_size);
+            let (mut world, mut rotation, mut active) = (
                 std::mem::take(&mut self.instances[ii].world),
+                std::mem::take(&mut self.instances[ii].rotation),
                 std::mem::take(&mut self.instances[ii].active),
             );
-            self.worlds(ii, &pose, parent, &mut world, &mut active);
+            rotation.resize(world.len(), Quat::IDENTITY);
+            self.worlds(ii, &pose, parent, &mut world, &mut rotation, &mut active);
             let inst = &mut self.instances[ii];
             inst.parent = parent;
             inst.root_now = root;
             inst.world = world;
+            inst.rotation = rotation;
             inst.active = active;
             inst.overrides = pose.overrides;
             let ab = ANIM_COLOR_AB.load(std::sync::atomic::Ordering::Relaxed);
@@ -450,6 +330,7 @@ impl VivifyRenderer {
             inst.camera_values = pose.camera_values;
             inst.renderer_enabled = pose.renderer_enabled;
             inst.light_values = pose.light_values;
+            inst.graphics = pose.graphics;
         }
     }
 }

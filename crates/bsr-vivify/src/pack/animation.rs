@@ -87,6 +87,16 @@ pub enum AnimTarget {
     Camera(String),
     RendererEnabled,
     Light(String),
+    /// A RectTransform's m_AnchoredPosition x / y.
+    AnchoredPosition,
+    /// An Image's m_Color or a TextMeshPro's m_fontColor component (gamma).
+    GraphicColor,
+    /// An Image's m_Sprite: the value indexes [`Clip::sprites`].
+    GraphicSprite,
+    /// A ParticleSystemRenderer's m_MaxParticleSize.
+    ParticleMaxSize,
+    /// A SpriteRenderer's m_Sprite: the value indexes [`Clip::frames`].
+    RendererSprite,
 }
 
 pub const CAMERA_PROPERTIES: [&str; 4] = [
@@ -97,7 +107,7 @@ pub const CAMERA_PROPERTIES: [&str; 4] = [
 ];
 
 /// Light bindings (colour in gamma, as serialized); "m_Enabled" is the Behaviour's.
-pub const LIGHT_PROPERTIES: [&str; 8] = [
+pub const LIGHT_PROPERTIES: [&str; 9] = [
     "m_Intensity",
     "m_Color.r",
     "m_Color.g",
@@ -106,6 +116,7 @@ pub const LIGHT_PROPERTIES: [&str; 8] = [
     "m_Range",
     "m_SpotAngle",
     "m_Enabled",
+    "m_Shadows.m_Strength",
 ];
 
 /// Unity's streamed clips: piecewise cubics `((a d + b) d + c) d + e` (d = time - the key's time);
@@ -127,6 +138,12 @@ pub struct Clip {
     pub curves: Vec<Curve>,
     /// pptrCurveMapping's materials
     pub pptr: Vec<Option<usize>>,
+    /// pptrCurveMapping's sprites an Image shows: their textures
+    #[serde(default)]
+    pub sprites: Vec<Option<usize>>,
+    /// pptrCurveMapping's sprites a SpriteRenderer shows: [`super::SpriteFrame::sprite`] ids
+    #[serde(default)]
+    pub frames: Vec<Option<u32>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

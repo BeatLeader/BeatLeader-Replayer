@@ -9,6 +9,10 @@ impl Player {
         self.core.vivify_reload()
     }
 
+    pub fn set_local_player_name(&mut self, name: Option<String>) {
+        self.core.set_local_player_name(name.as_deref())
+    }
+
     /// JSON {request: {prefabs, materials, windows_crc, android_crc}, bundles: {windows, android}}; null without Vivify.
     pub fn vivify_request(&self) -> String {
         self.core.vivify_request()

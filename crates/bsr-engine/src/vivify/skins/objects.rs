@@ -44,6 +44,7 @@ impl ObjectSkins {
             c.notes
                 .iter()
                 .chain(&c.chains)
+                .chain(&c.chain_dots)
                 .chain([&c.bomb])
                 .chain(c.debris.iter().flatten())
         });
@@ -51,7 +52,7 @@ impl ObjectSkins {
         notes.chain(walls).any(|&p| p == Some(k))
     }
 
-    /// CustomModels' InitNote + NoteVisuals.
+    /// CustomModels' InitNote + NoteVisuals; CustomNotes' SpawnThenParent.
     pub fn custom_note(
         &self,
         level: &bsr_game::Level,
@@ -70,6 +71,9 @@ impl ObjectSkins {
                 c.notes[side + if n.cut_direction == 8 { 2 } else { 0 }],
                 true,
             ),
+            G::BurstSliderHead if n.cut_direction == 8 => {
+                (c.chain_dots[side].or(c.chains[side]), true)
+            }
             G::BurstSliderHead => (c.chains[side], true),
             G::BurstSliderElement => (c.chains[side + 2], true),
             G::Bomb => (c.bomb, false),

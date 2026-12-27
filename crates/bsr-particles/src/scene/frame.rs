@@ -1,5 +1,5 @@
 use super::{History, NodePose, ParticleScene, HISTORY_STEP};
-use crate::sim::{SystemFrame, GRAVITY};
+use crate::sim::{OrbitFrames, SystemFrame, GRAVITY};
 use crate::trail::TRAIL_STRIDE;
 use crate::vecmath::{quat_conjugate, quat_rotate, Quaternion, Vector3};
 use glam::Mat4;
@@ -14,6 +14,19 @@ pub(super) struct Placement {
 }
 
 impl Placement {
+    fn lerp(&self, b: &Placement, f: f64) -> Placement {
+        let frame = self.frame.lerp(&b.frame, f);
+        Placement {
+            position: frame.position,
+            rotation: frame.rotation,
+            scale: frame.scale,
+            size_scale: std::array::from_fn(|a| {
+                self.size_scale[a] + (b.size_scale[a] - self.size_scale[a]) * f
+            }),
+            frame,
+        }
+    }
+
     pub(super) fn place(&self, local: &Vector3) -> Vector3 {
         let mut v = *local;
         rotate_scale(&self.rotation, &self.scale, &mut v);
@@ -159,14 +172,178 @@ impl ParticleScene {
         }
     }
 
+    /// A birth takes the emitter's pose at its own instant, as the game's do.
     pub(super) fn placement_at(&mut self, i: usize, t: f64, history: History) -> Option<Placement> {
-        let node = self.systems[i].node;
-        let key = (node, (t / HISTORY_STEP).round() as i64);
+        let u = t / HISTORY_STEP;
+        let k = u.floor();
+        match (
+            self.history_sample(i, k as i64, history),
+            self.history_sample(i, k as i64 + 1, history),
+        ) {
+            (Some(a), Some(b)) => Some(a.lerp(&b, u - k)),
+            (a, b) => a.or(b),
+        }
+    }
+
+    pub(super) fn orbit_frames(
+        &mut self,
+        i: usize,
+        song: f64,
+        tau: f64,
+        reach: f64,
+        history: History,
+    ) -> Option<OrbitFrames> {
+        let system = &self.systems[i];
+        let sim = &system.sim;
+        if sim.simulation_space != 1
+            || !sim.orbits()
+            || system.parent.is_some()
+            || system.speed_profile.is_some()
+        {
+            return None;
+        }
+        let ahead = sim.orbit_lead() + HISTORY_STEP;
+        let first = ((song - reach) / HISTORY_STEP).floor() as i64 - 1;
+        let last = ((song + ahead) / HISTORY_STEP).ceil() as i64 + 1;
+        let samples: Vec<Option<SystemFrame>> = (first..=last)
+            .map(|k| self.history_sample(i, k, history).map(|p| p.frame))
+            .collect();
+        if samples.windows(2).all(|w| w[0] == w[1]) {
+            return None;
+        }
+        Some(OrbitFrames {
+            first,
+            step: HISTORY_STEP,
+            lag: tau - song,
+            samples,
+        })
+    }
+
+    fn history_sample(&mut self, i: usize, step: i64, history: History) -> Option<Placement> {
+        let key = (self.systems[i].node, step);
         if let Some(cached) = self.history_cache.get(&key) {
             return *cached;
         }
-        let placement = history(node, key.1 as f64 * HISTORY_STEP).map(|p| self.placement(i, &p));
+        let placement = history(key.0, step as f64 * HISTORY_STEP).map(|p| self.placement(i, &p));
         self.history_cache.insert(key, placement);
         placement
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::scene::NodeView;
+    use glam::{Quat, Vec3};
+    use serde_json::json;
+
+    #[test]
+    fn a_birth_takes_the_emitter_pose_of_its_instant() {
+        let tag = json!({"psys": {"lengthInSec": 5.0, "looping": true, "playOnAwake": true, "modules": {"InitialModule": {"maxNumParticles": 10.0, "startLifetime": {"m": 0, "s": 1.0}}, "EmissionModule": {"enabled": true, "rateOverTime": {"m": 0, "s": 2.0}}}}});
+        let views = [NodeView {
+            name: "LazerRotR",
+            parent: None,
+            extras: &tag,
+        }];
+        let mut scene = ParticleScene::new(&views, false, 1);
+        let history = |_: u32, t: f64| {
+            Some(NodePose {
+                world: Mat4::from_rotation_translation(
+                    Quat::from_rotation_y(2.0 * t as f32),
+                    Vec3::new(0.0, 0.0, 27.0 - 102.0 * t as f32),
+                ),
+                local_scale: Vec3::ONE,
+                visible: true,
+            })
+        };
+        for t in [0.1, 0.1031, 0.1071, 0.15] {
+            let p = scene.placement_at(0, t, &history).unwrap();
+            let err = [
+                p.position[2] - (27.0 - 102.0 * t),
+                p.rotation[1] - t.sin(),
+                p.rotation[3] - t.cos(),
+            ];
+            assert!(err.iter().all(|e| e.abs() < 1e-4), "{t}: {:?}", err);
+        }
+    }
+
+    #[test]
+    fn a_world_space_orbit_turns_in_the_emitter_frame_of_each_update() {
+        let w = std::f64::consts::FRAC_PI_2;
+        let tag = json!({"psys": {"lengthInSec": 5.0, "looping": false, "playOnAwake": true, "moveWithTransform": 1,
+            "modules": {"InitialModule": {"maxNumParticles": 10.0, "startLifetime": {"m": 0, "s": 3.0}, "startSpeed": {"m": 0, "s": 0.0}},
+            "EmissionModule": {"enabled": true, "rateOverTime": {"m": 0, "s": 0.0}, "m_Bursts": [{"countCurve": {"m": 0, "s": 1.0}, "cycleCount": 1, "probability": 1.0, "repeatInterval": 0.01, "time": 0.0}]},
+            "VelocityModule": {"enabled": true, "orbitalY": {"m": 0, "s": w}, "orbitalOffsetX": {"m": 0, "s": -1.0}}}}});
+        let views = [NodeView {
+            name: "Flow01",
+            parent: None,
+            extras: &tag,
+        }];
+        let pose_at = |t: f64| NodePose {
+            world: Mat4::from_rotation_translation(
+                Quat::from_rotation_z(t as f32),
+                Vec3::new(2.0 * t as f32, 0.0, 0.0),
+            ),
+            local_scale: Vec3::ONE,
+            visible: true,
+        };
+        let history = |_: u32, t: f64| Some(pose_at(t));
+        let song = 1.0;
+        let drawn_at = |history: Option<History>| {
+            let mut scene = ParticleScene::new(&views, false, 1);
+            scene.set_drawn(0, true);
+            scene.set_orbital(true);
+            scene.set_control_time(0, Some(song));
+            scene.debug = Some(Vec::new());
+            let pose = |_: u32| pose_at(song);
+            let (mut out, mut ranges) = (Vec::new(), Vec::new());
+            scene.frame_history(song, &pose, history, &mut out, &mut ranges);
+            let listed = scene.debug.take().unwrap();
+            assert_eq!(listed.len(), 1);
+            (listed[0].3, scene.systems[0].sim.path_step().unwrap())
+        };
+        let (drawn, h) = drawn_at(Some(&history));
+        let frame = |t: f64| -> (Vector3, Quaternion) {
+            (
+                [2.0 * t, 0.0, 0.0],
+                [0.0, 0.0, (t / 2.0).sin(), (t / 2.0).cos()],
+            )
+        };
+        let turn = crate::vecmath::quat_from_euler_deg([0.0, (w * h).to_degrees(), 0.0]);
+        let center = [-1.0, 0.0, 0.0];
+        let update = |p: &Vector3, at: f64, moving: bool| -> Vector3 {
+            let (x, q) = frame(if moving { at } else { 0.0 });
+            let mut local: Vector3 = std::array::from_fn(|a| p[a] - x[a]);
+            quat_rotate(&quat_conjugate(&q), &mut local);
+            let mut rel: Vector3 = std::array::from_fn(|a| local[a] - center[a]);
+            quat_rotate(&turn, &mut rel);
+            let mut moved: Vector3 = std::array::from_fn(|a| center[a] + rel[a] - local[a]);
+            quat_rotate(&q, &mut moved);
+            std::array::from_fn(|a| p[a] + moved[a])
+        };
+        let u = song / h;
+        let (jj, f) = (u.floor() as usize, u - u.floor());
+        let path = |moving: bool| {
+            let mut p = [0.0; 3];
+            let mut at_jj = p;
+            for j in 0..=jj {
+                if j == jj {
+                    at_jj = p;
+                }
+                p = update(&p, (j + 1) as f64 * h, moving);
+            }
+            std::array::from_fn(|a| at_jj[a] + (p[a] - at_jj[a]) * f)
+        };
+        let (want, born) = (path(true), path(false));
+        let off = |x: &Vector3| (0..3).map(|a| (drawn[a] - x[a]).abs()).fold(0.0, f64::max);
+        assert!(off(&want) < 2e-4, "{drawn:?} {want:?}");
+        assert!(off(&born) > 0.5, "{drawn:?} {born:?}");
+        let still = |_: u32, _: f64| Some(pose_at(song));
+        for (history, moves) in [(&still as History, false), (&history, true)] {
+            let mut scene = ParticleScene::new(&views, false, 1);
+            scene.set_orbital(true);
+            let frames = scene.orbit_frames(0, song, song, 3.0, history);
+            assert_eq!(frames.is_some(), moves);
+        }
     }
 }

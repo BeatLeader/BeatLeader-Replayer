@@ -22,4 +22,4 @@ pub use scene::{
     ClockParams, FieldInstance, FrameTimes, History, NodePose, NodeView, ParticleInstance,
     ParticleScene, RenderInfo, SeedRef,
 };
-pub use sim::Sim;
+pub use sim::{AnimatedProperty, Sim};

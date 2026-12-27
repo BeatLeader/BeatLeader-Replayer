@@ -16,7 +16,7 @@ pub fn debris_scan(
 ) {
     let settle = pair.captures["settle"].as_u64().unwrap_or(60) as u32;
     let fixed_steps = gameclock.and_then(bsr_game::lights::FixedSteps::from_gameclock);
-    let freezes = crate::clocks::probe_freezes(&pair.run_dir);
+    let freezes = crate::clocks::probe_freezes(&pair.dir);
     let spawner_with = |interp: Vec<(f32, f32)>| {
         let run_clock = (!frames.is_empty()).then(|| bsr_game::objects::debris::RunClock {
             times: frames.to_vec(),
@@ -171,6 +171,7 @@ fn debris_against_trace(pair: &Pair, spawner: &bsr_game::objects::debris::NoteDe
 /// with `NoteDebrisSimplePhysics` dumped too, its velocities as the hand-over left them.
 struct DumpedHalf {
     position: Vec3,
+    rotation: Option<glam::Quat>,
     elapsed: f32,
     life: f32,
     simple: Option<(Vec3, Vec3)>,
@@ -198,6 +199,15 @@ fn dumped_halves(dump: &Value) -> Vec<DumpedHalf> {
                 });
             Some(DumpedHalf {
                 position,
+                // Quaternion.Euler: z, then x, then y
+                rotation: try_vec3(&debris["euler"]).map(|e| {
+                    glam::Quat::from_euler(
+                        glam::EulerRot::YXZ,
+                        e.y.to_radians(),
+                        e.x.to_radians(),
+                        e.z.to_radians(),
+                    )
+                }),
                 elapsed: debris["fields"]["_elapsedTime"].as_f64()? as f32,
                 life: debris["fields"]["_lifeTime"].as_f64()? as f32,
                 simple,
@@ -362,6 +372,19 @@ fn debris_against_dumps(
                         life,
                         delivered
                     );
+                    if let Some(game_rotation) = game_half.rotation {
+                        let (_, ours, _) = state.world.to_scale_rotation_translation();
+                        let euler = |q: glam::Quat| {
+                            let (y, x, z) = q.to_euler(glam::EulerRot::YXZ);
+                            [x.to_degrees(), y.to_degrees(), z.to_degrees()]
+                        };
+                        println!(
+                            "    rotation ours {:.2?} game {:.2?}: {:.2} deg apart",
+                            euler(ours),
+                            euler(game_rotation),
+                            ours.angle_between(game_rotation).to_degrees()
+                        );
+                    }
                     let init = spawner
                         .init_velocities(state.note)
                         .map(|init_velocity| init_velocity[state.half as usize]);

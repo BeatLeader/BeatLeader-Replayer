@@ -7,6 +7,7 @@ mod editor;
 mod effects;
 mod encode;
 mod ext_input;
+mod game_materials;
 mod kinds;
 mod level;
 mod pipelines;
@@ -14,6 +15,7 @@ mod resources;
 mod sabers;
 #[cfg(test)]
 mod tests;
+mod track_mirror;
 mod update;
 mod walls;
 
@@ -25,7 +27,8 @@ use ext_input::{
 };
 pub use kinds::Kind;
 use kinds::{
-    drawn_in, effect_layer, grabs, kind_layer, mirrored, unity_layer, ALL_KINDS, SOFT_CASTERS,
+    custom_kind, drawn_in, effect_layer, flipped, grabs, kind_layer, mirrored, track_mirror,
+    unity_layer, ALL_KINDS, CUSTOM_KINDS, SOFT_CASTERS,
 };
 pub use level::{LevelParts, LevelPartsSetup};
 use pipelines::{pipeline_desc, shader_module, PipelineSource, SLASH_TRAIL_LW_STENCIL_REF};
@@ -49,9 +52,9 @@ use bsr_game::objects::beat_effects::{
 use bsr_game::objects::beat_lines::{BeatLineParams, BeatLineState, BeatLines};
 use bsr_game::objects::debris::{DebrisState, NoteDebrisSpawner};
 use bsr_game::objects::floor_tiles::{FloorTileParams, FloorTiles, TileState};
-use bsr_game::objects::saber_trail::{FrameTrailParams, SaberTrails, TrailParams, TrailVertex};
+use bsr_game::objects::saber_trail::{SaberTrails, TrailParams, TrailVertex};
 use bsr_game::{ArcMesh, ArcPath, FrameState, GameplayType};
-use bsr_vivify::pack::{SaberTrailKind, TrailColor};
+use bsr_vivify::pack::TrailColor;
 use bytemuck::{Pod, Zeroable};
 use colors::ObjectColors;
 use glam::{Mat4, Quat, Vec3, Vec4};
@@ -148,6 +151,7 @@ enum MeshId {
     WallFrame,
     WallCore,
     WallFakeGlow,
+    Custom(u32),
 }
 
 /// The whole frame group would exceed WebGPU's default per-stage limits of 16 sampled textures and
@@ -381,6 +385,13 @@ pub struct ObjectRenderer {
     _trail_texture: wgpu::Texture,
     trail_view: wgpu::TextureView,
     trail_sampler: wgpu::Sampler,
+    custom_meshes: Vec<game_materials::CustomMesh>,
+    custom_base: (usize, usize),
+    custom_pipelines: bool,
+    game_draws: Vec<crate::vivify::GameMaterialDraw>,
+    track_mirror_layouts: track_mirror::TrackMirrorLayouts,
+    track_mirror: Option<track_mirror::TrackMirrorGroups>,
+    track_mirror_live: bool,
 }
 
 impl ObjectRenderer {
