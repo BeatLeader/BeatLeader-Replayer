@@ -120,7 +120,7 @@ impl App {
         } else {
             video.pause();
         }
-        let element = video.element(false, true);
+        let element = video.state();
         let drift = (element.time - frame.time).abs();
         if element.ready && !element.seeking && (drift > DRIFT || (!run && drift > 1e-3)) {
             video.seek(frame.time);
@@ -159,7 +159,7 @@ impl App {
         self.vivify_videos.pending.is_empty()
             && self.vivify_videos.clips.values().all(|(video, _)| {
                 video.as_ref().is_none_or(|video| {
-                    let element = video.element(false, true);
+                    let element = video.state();
                     video.failed.is_some() || (element.ready && !element.seeking && video.shown > 0)
                 })
             })
@@ -172,7 +172,6 @@ impl App {
     }
 }
 
-/// Flipped vertically, the smaller of the two sizes, the encoded sRGB values as they are (Rgba16Float: byte / 255).
 fn copy_frame(app: &mut App, texture: usize, frame: &Frame) -> bool {
     let first = !app.vivify_videos.logged.contains(&texture);
     let Some(target) = app
@@ -184,15 +183,11 @@ fn copy_frame(app: &mut App, texture: usize, frame: &Frame) -> bool {
     else {
         return false;
     };
-    let (width, height) = (
-        frame.width.min(target.width()),
-        frame.height.min(target.height()),
-    );
-    let (format, size) = (
-        target.format(),
-        [target.width(), target.height(), target.mip_level_count()],
-    );
     if first {
+        let (format, size) = (
+            target.format(),
+            [target.width(), target.height(), target.mip_level_count()],
+        );
         app.vivify_videos.logged.push(texture);
         println!(
             "{}",
@@ -200,93 +195,12 @@ fn copy_frame(app: &mut App, texture: usize, frame: &Frame) -> bool {
         );
     }
     let (gpu, renderer) = app.player.parts_mut();
-    let Some(target) = renderer
-        .vivify
-        .as_ref()
-        .and_then(|v| v.video_target(texture))
-    else {
-        return false;
-    };
-    if width == 0 || height == 0 {
-        return false;
-    }
-    let data = &mut app.vivify_videos.scratch;
-    data.clear();
-    let row = |y: u32| {
-        let start = ((frame.height - 1 - y) * frame.width * 4) as usize;
-        &frame.rgba[start..start + (width * 4) as usize]
-    };
-    let bytes_per_pixel = match target.format() {
-        wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Rgba8UnormSrgb => {
-            for y in 0..height {
-                data.extend_from_slice(row(y));
-            }
-            4
-        }
-        wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb => {
-            for y in 0..height {
-                for p in row(y).as_chunks::<4>().0 {
-                    data.extend_from_slice(&[p[2], p[1], p[0], p[3]]);
-                }
-            }
-            4
-        }
-        wgpu::TextureFormat::Rgba16Float => {
-            for y in 0..height {
-                for &c in row(y) {
-                    data.extend_from_slice(&f16_bits(f32::from(c) / 255.0).to_le_bytes());
-                }
-            }
-            8
-        }
-        _ => return false,
-    };
-    gpu.queue.write_texture(
-        target.as_image_copy(),
-        data.as_slice(),
-        wgpu::TexelCopyBufferLayout {
-            offset: 0,
-            bytes_per_row: Some(width * bytes_per_pixel),
-            rows_per_image: Some(height),
-        },
-        wgpu::Extent3d {
-            width,
-            height,
-            depth_or_array_layers: 1,
-        },
-    );
-    true
-}
-
-/// IEEE half bits of a value in 0..1 (ties round up).
-fn f16_bits(v: f32) -> u16 {
-    let b = v.to_bits();
-    let sign = ((b >> 16) & 0x8000) as u16;
-    let exp = ((b >> 23) & 0xff) as i32 - 127 + 15;
-    let man = b & 0x7f_ffff;
-    if v == 0.0 {
-        return sign;
-    }
-    if exp <= 0 {
-        // Subnormal half.
-        let m = (man | 0x80_0000) >> (14 - exp);
-        let round = ((man | 0x80_0000) >> (13 - exp)) & 1;
-        return sign | (m + round) as u16;
-    }
-    let m = man >> 13;
-    let round = (man >> 12) & 1;
-    let h = ((exp as u32) << 10 | m) + round;
-    sign | h as u16
-}
-
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn half_bits() {
-        assert_eq!(super::f16_bits(1.0), 0x3c00);
-        assert_eq!(super::f16_bits(0.5), 0x3800);
-        assert_eq!(super::f16_bits(0.0), 0);
-        // 1 / 255 = 0.0039215... -> 0.003921508...
-        assert_eq!(super::f16_bits(1.0 / 255.0), 0x1c04);
-    }
+    renderer.vivify.as_ref().is_some_and(|v| {
+        v.write_video_frame(
+            &gpu.queue,
+            texture,
+            (frame.width, frame.height, &frame.rgba),
+            &mut app.vivify_videos.scratch,
+        )
+    })
 }

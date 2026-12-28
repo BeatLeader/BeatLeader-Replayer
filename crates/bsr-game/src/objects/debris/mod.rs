@@ -16,7 +16,7 @@ use crate::level::time_rows::GameplayType;
 use crate::level::Level;
 use crate::lights::FixedSteps;
 use colliders::{players_place, StaticBox};
-pub(crate) use cuts::drawn_note;
+pub(crate) use cuts::{drawn_note, run_delivery};
 use cuts::{run_shift, time_to_next_color_note};
 use physics::Pair;
 use run::Lifetime;

@@ -198,6 +198,7 @@ impl Renderer {
                 samples,
                 SOFT_DEPTH_FORMAT,
                 objects_layout,
+                &material_layout,
             )
         };
         #[cfg(not(target_arch = "wasm32"))]
@@ -280,6 +281,7 @@ impl Renderer {
             noise_size,
             line_mask,
             debug_probe_bake: None,
+            debug_hide_env: false,
             format,
             stencil_ref_pipeline,
             depth_format,
@@ -324,6 +326,7 @@ impl Renderer {
             background: None,
             background_tint: None,
             scheme: None,
+            local_player: None,
             fog_params: [0.0, 0.0, -300.0, 10.0],
             env_fog: [0.0, 0.0, -300.0, 10.0],
             env_exposure: (1000.0, false),

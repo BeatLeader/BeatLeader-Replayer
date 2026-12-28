@@ -174,29 +174,37 @@ fn particle_vertex(v: VsIn, inst: u32) -> VsOut {
         let sr = sin(pr.b.z);
         let cu = v.uv0.x;
         let cv = v.uv0.y;
+        // the viewport's world WIDTH at its depth (Camera::CalculateFarPlaneWorldSpaceLength)
+        let pxw = select(2.0 * dot(center - cam, cam_fwd) / frame.proj.x, 2.0 / frame.proj.x, frame.ortho.w > 0.5);
+        // Unity: the larger side within min / max particle size x pxw, both sides scaled; no max clamp behind the eye
+        let big = max(max(sx, sy), 1e-6);
+        var fit = select(0.0, max(big, m.psys_a.z * pxw), m.psys_a.z * pxw >= 0.0);
+        if m.psys_a.w * pxw >= 0.0 {
+            fit = min(fit, m.psys_a.w * pxw);
+        }
+        let fs = fit / big;
         if mode < 0.5 && align < 0.5 {
-            // View billboard: positive Unity rotation turns clockwise as the camera sees it; the size is clamped to
-            // _Min / _MaxParticleSize × the viewport's world WIDTH at its depth (Camera::CalculateFarPlaneWorldSpaceLength)
-            var depth = max(dot(center - cam, cam_fwd), 1e-3);
-            if frame.ortho.w > 0.5 {
-                depth = 1.0;
-            }
-            let pxw = 2.0 * depth / frame.proj.x;
-            var sp = max(sy, m.psys_a.z * pxw);
-            if m.psys_a.w > 0.0 {
-                sp = min(sp, m.psys_a.w * pxw);
-            }
-            let ratio = select(1.0, sx / sy, sy != 0.0 && sx != 0.0);
-            let lx = (cu - 0.5 + m.psys_b.x) * ratio;
-            let ly = cv - 0.5 + m.psys_b.y;
-            let off = vec2(lx * cr + ly * sr, -lx * sr + ly * cr) * sp;
+            // View billboard: positive Unity rotation turns clockwise as the camera sees it
+            let lx = (cu - 0.5 + m.psys_b.x) * sx * fs;
+            let ly = (cv - 0.5 + m.psys_b.y) * sy * fs;
+            let off = vec2(lx * cr + ly * sr, -lx * sr + ly * cr);
             wp = center + cam_right * off.x + cam_up * off.y;
+        } else if mode > 0.5 && mode < 1.5 {
+            // Stretched (legacy helper): u from the particle (0) back to it - S (1), v across in the view plane, no pivot
+            let vv = pr.c.xyz;
+            let v2 = dot(vv, vv);
+            let s = vv * (sy * m.psys_b.z * select(0.0, inverseSqrt(v2), v2 > 1e-30) + m.psys_b.w);
+            let n = cross(s, center - cam);
+            let nx = dot(n, cam_right);
+            let ny = dot(n, cam_up);
+            let n2 = nx * nx + ny * ny;
+            let side = select(vec3(0.0), (cam_right * nx + cam_up * ny) * inverseSqrt(n2), n2 > 1e-30);
+            wp = center - s * cu + side * ((cv - 0.5) * sx * fs);
         } else {
             var right = vec3(1.0, 0.0, 0.0);
             var up = vec3(0.0, 1.0, 0.0);
-            var w = sx;
-            var h = sy;
-            var ox = 0.0;
+            let w = sx * fs;
+            let h = sy * fs;
             if mode > 1.5 && mode < 2.5 {
                 // Horizontal
                 right = vec3(1.0, 0.0, 0.0);
@@ -207,47 +215,19 @@ fn particle_vertex(v: VsIn, inst: u32) -> VsOut {
                 let l = max(length(t.xz), 1e-6);
                 right = vec3(-t.z / l, 0.0, t.x / l);
                 up = vec3(0.0, 1.0, 0.0);
-            } else if mode > 0.5 {
-                // Stretched: along the world velocity, facing the camera around it, the head at the particle
-                let vv = pr.c.xyz;
-                let speed = length(vv);
-                let dir = select(cam_up, vv / max(speed, 1e-12), speed > 1e-6);
-                let to_cam = normalize(to_camera(center));
-                right = normalize(cross(to_cam, dir));
-                up = dir;
-                h = sy * m.psys_b.z + speed * m.psys_b.w;
-                ox = -0.5 * h + 0.5 * sy;
-            } else if align > 0.5 && align < 1.5 {
-                // World: the particle's own rotation frame
+            } else if align > 0.5 && align < 2.5 {
+                // World / Local: the particle's own rotation frame
                 right = pr.c.xyz;
                 up = pr.d.xyz;
             } else {
-                // Facing (Local / Velocity billboards approximated by it)
+                // Facing (Velocity billboards approximated by it)
                 let f = normalize(to_camera(center));
                 right = normalize(cross(f, cam_up));
                 up = cross(right, f);
             }
-            if mode < 0.5 && m.psys_a.w > 0.0 {
-                // the max particle size: a fraction of the viewport WIDTH at its depth
-                var depth = max(dot(center - cam, cam_fwd), 1e-3);
-                if frame.ortho.w > 0.5 {
-                    depth = 1.0;
-                }
-                let max_w = m.psys_a.w * 2.0 * depth / frame.proj.x;
-                if h > max_w {
-                    w *= max_w / h;
-                    h = max_w;
-                }
-            }
-            var lx = (cu - 0.5 + m.psys_b.x) * w;
-            var ly = (cv - 0.5 + m.psys_b.y) * h + ox;
-            if !(mode > 0.5 && mode < 1.5) {
-                let rx = lx * cr + ly * sr;
-                let ry = -lx * sr + ly * cr;
-                lx = rx;
-                ly = ry;
-            }
-            wp = center + right * lx + up * ly;
+            let lx = (cu - 0.5 + m.psys_b.x) * w;
+            let ly = (cv - 0.5 + m.psys_b.y) * h;
+            wp = center + right * (lx * cr + ly * sr) + up * (-lx * sr + ly * cr);
         }
     }
     let clip = frame.view_proj * vec4(wp, 1.0);

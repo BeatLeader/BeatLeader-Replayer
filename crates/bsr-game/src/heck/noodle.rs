@@ -1,11 +1,15 @@
 //! Noodle Extensions and Chroma object data (customData) and AnimationHelper's per-frame offsets
 
+use std::cell::Cell;
+
 use glam::{Mat4, Quat, Vec3, Vec4};
 use serde_json::value::RawValue;
 
 use crate::heck::json::{self, Obj};
 use crate::heck::transform::{self, mirror_quat, mirror_vec, NOTE_LINES_DISTANCE};
-use crate::heck::{Heck, PValue, PathProp, Prop, ProviderFrame, TrackFrame, N_PATH, PLAYER_ROOT};
+use crate::heck::{
+    Heck, PValue, PathProp, PathState, Prop, ProviderFrame, TrackFrame, N_PATH, PLAYER_ROOT,
+};
 
 pub trait TrackView {
     fn heck(&self) -> &Heck;
@@ -66,6 +70,73 @@ impl TrackView for AtTime<'_> {
     }
     fn providers(&self) -> &ProviderFrame {
         self.providers
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+pub struct FrameMemo {
+    stamp: u32,
+    values: Vec<Cell<(u32, Option<PValue>)>>,
+    paths: Vec<Cell<(u32, PathState)>>,
+}
+
+impl FrameMemo {
+    pub fn begin(&mut self, heck: &Heck) {
+        if self.values.len() != heck.slots.len()
+            || self.paths.len() != heck.path_slots.len()
+            || self.stamp == u32::MAX
+        {
+            self.values = vec![Cell::new((0, None)); heck.slots.len()];
+            self.paths = vec![Cell::new((0, PathState::Unset)); heck.path_slots.len()];
+            self.stamp = 0;
+        }
+        self.stamp += 1;
+    }
+}
+
+pub struct MemoAt<'a> {
+    pub at: AtTime<'a>,
+    pub memo: &'a FrameMemo,
+}
+
+impl TrackView for MemoAt<'_> {
+    fn heck(&self) -> &Heck {
+        self.at.heck
+    }
+    fn time(&self) -> f32 {
+        self.at.t
+    }
+    fn value(&self, track: u32, prop: Prop) -> Option<PValue> {
+        let h = self.at.heck;
+        let s = h.tracks[track as usize].slot_of[prop as usize];
+        if s == u32::MAX {
+            return None;
+        }
+        let cell = &self.memo.values[s as usize];
+        let (stamp, v) = cell.get();
+        if stamp == self.memo.stamp {
+            return v;
+        }
+        let v = h.slot_value_at(s as usize, self.at.t, self.at.providers);
+        cell.set((self.memo.stamp, v));
+        v
+    }
+    fn path(&self, track: u32, prop: PathProp, time: f32) -> Option<PValue> {
+        let h = self.at.heck;
+        let s = h.tracks[track as usize].path_of[prop as usize];
+        if s == u32::MAX {
+            return None;
+        }
+        let cell = &self.memo.paths[s as usize];
+        let (stamp, mut state) = cell.get();
+        if stamp != self.memo.stamp {
+            state = h.path_state(s as usize, self.at.t);
+            cell.set((self.memo.stamp, state));
+        }
+        h.path_value(state, time, self.at.providers)
+    }
+    fn providers(&self) -> &ProviderFrame {
+        self.at.providers
     }
 }
 
@@ -303,6 +374,43 @@ pub(crate) fn object_offset<V: TrackView>(
     time: f32,
     mirror: bool,
 ) -> ObjectOffset {
+    let mut r = object_transform(noodle, view, time, mirror);
+    r.dissolve = offset_prop(
+        noodle,
+        view,
+        PathProp::Dissolve,
+        Some(Prop::Dissolve),
+        Combine::Mult,
+        time,
+    )
+    .map(PValue::f);
+    r.dissolve_arrow = offset_prop(
+        noodle,
+        view,
+        PathProp::DissolveArrow,
+        Some(Prop::DissolveArrow),
+        Combine::Mult,
+        time,
+    )
+    .map(PValue::f);
+    r.cuttable = offset_prop(
+        noodle,
+        view,
+        PathProp::Interactable,
+        Some(Prop::Interactable),
+        Combine::Mult,
+        time,
+    )
+    .map(PValue::f);
+    r
+}
+
+pub(crate) fn object_transform<V: TrackView>(
+    noodle: &NoodleObject,
+    view: &V,
+    time: f32,
+    mirror: bool,
+) -> ObjectOffset {
     let mut r = ObjectOffset {
         position: offset_prop(
             noodle,
@@ -340,33 +448,7 @@ pub(crate) fn object_offset<V: TrackView>(
             time,
         )
         .map(PValue::q),
-        dissolve: offset_prop(
-            noodle,
-            view,
-            PathProp::Dissolve,
-            Some(Prop::Dissolve),
-            Combine::Mult,
-            time,
-        )
-        .map(PValue::f),
-        dissolve_arrow: offset_prop(
-            noodle,
-            view,
-            PathProp::DissolveArrow,
-            Some(Prop::DissolveArrow),
-            Combine::Mult,
-            time,
-        )
-        .map(PValue::f),
-        cuttable: offset_prop(
-            noodle,
-            view,
-            PathProp::Interactable,
-            Some(Prop::Interactable),
-            Combine::Mult,
-            time,
-        )
-        .map(PValue::f),
+        ..ObjectOffset::default()
     };
     if mirror {
         r.position = r.position.map(mirror_vec);

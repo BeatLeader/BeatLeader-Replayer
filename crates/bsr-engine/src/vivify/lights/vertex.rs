@@ -111,11 +111,13 @@ impl VivifyRenderer {
     }
 
     /// The scene's per-pixel light table and whether any light can be a vertex light; each
-    /// object's own lights are [`Self::update_object_lights`]'. Spot lights' cones are not drawn
-    /// per pixel.
+    /// object's own lights are [`Self::update_object_lights`]'.
     pub(in crate::vivify) fn vertex_lights_at(&self, t: f32) -> VertexLights {
         let pixel_count = self.pixel_light_count(t);
-        let mut lights: Vec<(f32, bool, Vec3, f32, [f32; 4], (usize, usize, usize))> = Vec::new();
+        let quality = self.shadow_quality(t);
+        let main = self.main_light_node();
+        let mut lights: Vec<(f32, bool, PixelLight)> = Vec::new();
+        let mut directional: Vec<PixelLight> = Vec::new();
         for (ii, inst) in self.instances.iter().enumerate() {
             if !self.active.get(ii).copied().unwrap_or(false) {
                 continue;
@@ -126,22 +128,56 @@ impl VivifyRenderer {
                 }
                 for (li, l) in (0..n.lights.len())
                     .map(|li| (li, inst.light(ni, li)))
-                    .filter(|(_, l)| matches!(l.kind, 0 | 2) && self.realtime_light(l))
+                    .filter(|(_, l)| self.realtime_light(l))
                 {
-                    let brightness = light_importance(&l);
-                    let pos = inst.world[ni].w_axis.truncate();
-                    // render mode: 0 Auto, 1 ForcePixel, 2 ForceVertex
-                    lights.push((
-                        brightness,
-                        l.render_mode == 1,
-                        pos,
-                        l.range.max(1e-4),
-                        linear_light_color(&l),
-                        (ii, ni, li),
-                    ));
-                    if l.render_mode == 2 {
-                        lights.last_mut().unwrap().0 = -1.0 / (1.0 + brightness);
+                    // a Light's frame is Transform.position and .rotation: a parent's scale never skews it
+                    let (rotation, position) =
+                        (inst.world_rotation(ni), inst.world[ni].w_axis.truncate());
+                    let kind = match (l.kind, l.cookie) {
+                        (0, _) => pack::AddLight::Spot,
+                        (2, _) => pack::AddLight::Point,
+                        (_, Some(_)) => pack::AddLight::DirectionalCookie,
+                        _ => pack::AddLight::Directional,
+                    };
+                    let p = PixelLight {
+                        kind,
+                        shadow: self.light_shadow(&l, &quality),
+                        position,
+                        rotation,
+                        range: l.range.max(1e-4),
+                        spot_angle: l.spot_angle,
+                        color: linear_light_color(&l),
+                        cookie: l.cookie,
+                        cookie_size: l.cookie_size,
+                        shadow_strength: l.shadow_strength.clamp(0.0, 1.0),
+                        shadow_bias: l.shadow_bias,
+                        shadow_near_plane: l.shadow_near_plane,
+                        shadow_resolution: l.shadow_custom_resolution,
+                        culling_mask: l.culling_mask,
+                        id: (ii, ni, li),
+                    };
+                    if kind.directional() {
+                        // render mode: 0 Auto, 1 ForcePixel, 2 ForceVertex
+                        let per_pixel =
+                            l.render_mode == 1 || (l.render_mode == 0 && pixel_count > 0);
+                        if per_pixel && main != Some(p.id) {
+                            directional.push(PixelLight {
+                                shadow: pack::AddShadow::None,
+                                ..p
+                            });
+                        }
+                        continue;
                     }
+                    let brightness = light_importance(&l);
+                    lights.push((
+                        if l.render_mode == 2 {
+                            -1.0 / (1.0 + brightness)
+                        } else {
+                            brightness
+                        },
+                        l.render_mode == 1,
+                        p,
+                    ));
                 }
             }
         }
@@ -150,14 +186,29 @@ impl VivifyRenderer {
         let auto = lights.iter().filter(|l| !l.1 && l.0 >= 0.0).count();
         let skip = forced.max(pixel_count).min(forced + auto);
         let mut v = VertexLights::default();
-        for l in lights.iter().take(skip.min(4)) {
-            let c = l.4;
-            v.pixel[v.pixel_count] = [l.2.x, l.2.y, l.2.z, l.3, c[0], c[1], c[2], c[3]];
-            v.pixel_ids[v.pixel_count] = l.5;
+        let pixel = lights.iter().take(skip).map(|l| l.2).chain(directional);
+        for p in pixel.take(MAX_PIXEL_LIGHTS) {
+            v.pixel[v.pixel_count] = p;
             v.pixel_count += 1;
         }
         v.count = lights.len().saturating_sub(skip).min(4);
         v
+    }
+
+    /// SHADOWS_SOFT only for a Soft light under shadows All.
+    fn light_shadow(&self, l: &bsr_vivify::pack::Light, q: &shadows::Quality) -> pack::AddShadow {
+        if self.shadows_off
+            || l.shadows == 0
+            || q.shadows == 0
+            || q.distance <= 0.0
+            || l.shadow_strength <= 0.0
+        {
+            pack::AddShadow::None
+        } else if l.shadows == 2 && q.shadows == 2 {
+            pack::AddShadow::Soft
+        } else {
+            pack::AddShadow::Hard
+        }
     }
 
     /// IsValidRealtimeLight, for the main camera (a light no layer of it sees lights nothing).

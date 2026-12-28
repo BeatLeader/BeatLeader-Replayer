@@ -72,6 +72,7 @@ impl VivifyRenderer {
                 let d = &self.draws[di];
                 let layer = self.instances[d.instance].nodes[d.node].layer.min(31);
                 self.casts_shadows(di)
+                    && !self.local_shadows.cube_casters.contains(&di)
                     && (sf.mask >> layer) & 1 != 0
                     && self.draw_live(di, &[], true)
             })
@@ -106,7 +107,15 @@ impl VivifyRenderer {
             })
             .collect();
         let bias: Vec<[f32; 4]> = sf.cascades.iter().map(|c| c.bias).collect();
-        self.fill_probe_faces(queue, &drawn, &inps, [sf.tile, sf.tile], SHADOW_FACE, &bias);
+        let face_lighting = |l: &mut Lighting, k: usize| l.shadow[0] = bias[k];
+        self.fill_probe_faces(
+            queue,
+            &drawn,
+            &inps,
+            [sf.tile, sf.tile],
+            SHADOW_FACE,
+            &face_lighting,
+        );
         queue.write_buffer(
             &self.frame_main,
             0,
@@ -229,6 +238,7 @@ impl VivifyRenderer {
         &self,
         t: f32,
         inp: &FrameInputs,
+        fov: f32,
         aspect: f32,
         max_dim: u32,
         device_max: u32,
@@ -237,22 +247,8 @@ impl VivifyRenderer {
             return None;
         }
         let (ii, ni, li) = self.main_light_node()?;
-        let l = &self.instances[ii].nodes[ni].lights[li];
-        let g = shadows::GAME_QUALITY;
-        let qv = |name: &str, def: f32| match self.show.value(&Target::QualitySettings, name, t) {
-            Some(PropValue::V(v)) => v[0],
-            _ => def,
-        };
-        let q = shadows::Quality {
-            shadows: qv("shadows", g.shadows as f32) as i64,
-            resolution: qv("shadowResolution", g.resolution as f32) as i64,
-            projection: qv("shadowProjection", g.projection as f32) as i64,
-            cascades: qv("shadowCascades", g.cascades as f32).max(1.0) as usize,
-            distance: qv("shadowDistance", g.distance),
-            near_offset: qv("shadowNearPlaneOffset", g.near_offset),
-            split2: qv("shadowCascade2Split", g.split2),
-            split4: g.split4,
-        };
+        let l = &self.instances[ii].light(ni, li);
+        let q = self.shadow_quality(t);
         if l.shadows == 0 || q.shadows == 0 || q.distance <= 0.0 || l.shadow_strength <= 0.0 {
             return None;
         }
@@ -270,19 +266,39 @@ impl VivifyRenderer {
             l.shadow_custom_resolution,
             device_max,
         );
-        Some(shadows::fit(
+        shadows::fit(
             &view,
-            self.instances[ii].world[ni],
+            fov,
+            aspect,
+            Mat4::from_quat(self.instances[ii].world_rotation(ni)),
             l,
             &q,
             size,
-        ))
+        )
     }
 
-    pub(in crate::vivify) fn shadow_values(&self) -> [[f32; 4]; 3] {
+    pub(in crate::vivify) fn shadow_quality(&self, t: f32) -> shadows::Quality {
+        let g = shadows::GAME_QUALITY;
+        let qv = |name: &str, def: f32| match self.show.value(&Target::QualitySettings, name, t) {
+            Some(PropValue::V(v)) => v[0],
+            _ => def,
+        };
+        shadows::Quality {
+            shadows: qv("shadows", g.shadows as f32) as i64,
+            resolution: qv("shadowResolution", g.resolution as f32) as i64,
+            projection: qv("shadowProjection", g.projection as f32) as i64,
+            cascades: qv("shadowCascades", g.cascades as f32).max(1.0) as usize,
+            distance: qv("shadowDistance", g.distance),
+            near_offset: qv("shadowNearPlaneOffset", g.near_offset),
+            split2: qv("shadowCascade2Split", g.split2),
+            split4: g.split4,
+        }
+    }
+
+    pub(in crate::vivify) fn shadow_values(&self) -> [[f32; 4]; 5] {
         match &self.shadow {
-            Some(f) => [[0.0; 4], f.data, f.fade],
-            None => [[0.0; 4]; 3],
+            Some(f) => [[0.0; 4], f.data, f.fade, [0.0; 4], [0.0; 4]],
+            None => [[0.0; 4]; 5],
         }
     }
 }

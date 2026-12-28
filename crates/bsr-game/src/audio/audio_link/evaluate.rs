@@ -182,13 +182,18 @@ impl AudioLink {
                 exact,
                 origin: from,
                 f: from,
-                state: State::init(),
+                state: match from {
+                    0 => self.checkpoints[0].clone(),
+                    _ => State::init(),
+                },
                 gains: VecDeque::new(),
             },
         };
         while e.f < last {
             let f = e.f;
-            let dt = if f == 0 || (!exact && f == e.origin) {
+            let dt = if f == 0 {
+                self.first_dt
+            } else if !exact && f == e.origin {
                 0.0
             } else {
                 self.times[f] - self.times[f - 1]

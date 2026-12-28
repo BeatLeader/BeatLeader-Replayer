@@ -5,7 +5,10 @@ use bsr_vivify::shader::dxbc::{self, CBufferParam, Params, TextureParam};
 use bsr_vivify::shader::literals;
 
 mod corpus;
+mod draw_constants;
 mod emulated;
+mod folds;
+mod varyings;
 
 fn signature(elems: &[(&str, u32, u32, u32, u32, u8)]) -> Vec<u8> {
     let mut head = Vec::new();
@@ -383,6 +386,152 @@ fn bfi_formula() {
     assert_eq!(bfi(8, 4, 3, 0), 0x30);
     assert_eq!(bfi(31, 1, 0xffff_ffff, 0), 0xffff_fffe);
     assert_eq!(bfi(32, 33, 5, 7), 7);
+}
+
+#[test]
+fn rounding_in_a_loop_program_is_hidden_from_fxc() {
+    let (vs, _, vp, pp) = pair();
+    let pixel = |looped: bool| {
+        let mut ps = Vec::new();
+        ps.extend(inst(98, 2, &[masked(INPUT, 1, 0x3)]));
+        ps.extend(inst(101, 0, &[masked(OUTPUT, 0, 0xf)]));
+        ps.extend(inst(104, 0, &[vec![1]]));
+        if looped {
+            ps.extend(inst(48, 0, &[]));
+        }
+        ps.extend(inst(
+            26,
+            0,
+            &[masked(TEMP, 0, 0xf), swizzled(INPUT, 1, 0x04)],
+        ));
+        ps.extend(inst(
+            65,
+            0,
+            &[masked(TEMP, 0, 0xf), swizzled(TEMP, 0, XYZW)],
+        ));
+        if looped {
+            ps.extend(inst(2, 0, &[]));
+            ps.extend(inst(22, 0, &[]));
+        }
+        ps.extend(inst(
+            54,
+            0,
+            &[masked(OUTPUT, 0, 0xf), swizzled(TEMP, 0, XYZW)],
+        ));
+        ps.extend(inst(62, 0, &[]));
+        container(&[
+            (
+                b"ISGN",
+                signature(&[
+                    ("SV_POSITION", 0, 1, 3, 0, 0xf),
+                    ("TEXCOORD", 0, 0, 3, 1, 0x3),
+                ]),
+            ),
+            (b"OSGN", signature(&[("SV_Target", 0, 64, 3, 0, 0xf)])),
+            (b"SHDR", program(0, &ps)),
+        ])
+    };
+    let pp = Params {
+        cbuffers: Vec::new(),
+        textures: Vec::new(),
+        ..pp
+    };
+    let guard = "bitcast<vec4<u32>>(vivify_frame.z)";
+    let wgsl = |looped: bool| {
+        dxbc::convert_dxbc(&vs, &pixel(looped), &vp, &pp)
+            .unwrap_or_else(|e| panic!("{e}\n{}", e.source))
+            .fragment_wgsl
+    };
+    let f = wgsl(true);
+    assert!(f.contains("fract(bitcast<vec4<f32>>(bitcast<vec4<u32>>(bitcast<vec4<f32>>(v1.xyxx)) + vec4<u32>(bitcast<u32>(vivify_frame.z))))"), "{f}");
+    assert!(
+        f.contains("floor(bitcast<vec4<f32>>(bitcast<vec4<u32>>("),
+        "{f}"
+    );
+    let f = wgsl(false);
+    assert!(
+        f.contains("fract(bitcast<vec4<f32>>(v1.xyxx))") && !f.contains(guard),
+        "{f}"
+    );
+}
+
+#[test]
+fn array_layer_rounding_in_a_loop_program_is_hidden_from_fxc() {
+    let (vs, _, vp, pp) = pair();
+    let sampler = vec![(SAMPLER << 12) | (1 << 20), 0];
+    let pixel = |looped: bool| {
+        let mut ps = Vec::new();
+        ps.extend(inst(90, 0, std::slice::from_ref(&sampler)));
+        ps.extend(inst(
+            88,
+            8,
+            &[vec![(RESOURCE << 12) | (1 << 20), 0], vec![0x5555]],
+        ));
+        ps.extend(inst(98, 2, &[masked(INPUT, 1, 0x7)]));
+        ps.extend(inst(101, 0, &[masked(OUTPUT, 0, 0xf)]));
+        ps.extend(inst(104, 0, &[vec![1]]));
+        if looped {
+            ps.extend(inst(48, 0, &[]));
+        }
+        ps.extend(inst(
+            69,
+            0,
+            &[
+                masked(TEMP, 0, 0xf),
+                swizzled(INPUT, 1, 0x24),
+                swizzled(RESOURCE, 0, XYZW),
+                sampler.clone(),
+            ],
+        ));
+        if looped {
+            ps.extend(inst(2, 0, &[]));
+            ps.extend(inst(22, 0, &[]));
+        }
+        ps.extend(inst(
+            54,
+            0,
+            &[masked(OUTPUT, 0, 0xf), swizzled(TEMP, 0, XYZW)],
+        ));
+        ps.extend(inst(62, 0, &[]));
+        container(&[
+            (
+                b"ISGN",
+                signature(&[
+                    ("SV_POSITION", 0, 1, 3, 0, 0xf),
+                    ("TEXCOORD", 0, 0, 3, 1, 0x7),
+                ]),
+            ),
+            (b"OSGN", signature(&[("SV_Target", 0, 64, 3, 0, 0xf)])),
+            (b"SHDR", program(0, &ps)),
+        ])
+    };
+    let pp = Params {
+        cbuffers: Vec::new(),
+        textures: vec![TextureParam {
+            name: "_Layers".into(),
+            slot: 0,
+            sampler: Some(0),
+            dim: 5,
+            multisampled: false,
+        }],
+        ..pp
+    };
+    let wgsl = |looped: bool| {
+        dxbc::convert_dxbc(&vs, &pixel(looped), &vp, &pp)
+            .unwrap_or_else(|e| panic!("{e}\n{}", e.source))
+            .fragment_wgsl
+    };
+    let f = wgsl(true);
+    assert!(
+        f.contains("i32(round(bitcast<vec4<f32>>(bitcast<vec4<u32>>(")
+            && f.contains("+ vec4<u32>(bitcast<u32>(vivify_frame.z))).z))"),
+        "{f}"
+    );
+    let f = wgsl(false);
+    assert!(
+        f.contains("i32(round(") && !f.contains("vivify_frame.z"),
+        "{f}"
+    );
 }
 
 #[test]

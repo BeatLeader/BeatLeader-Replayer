@@ -133,6 +133,14 @@ impl ParticleScene {
         let world_sim = history.is_some()
             && self.systems[i].sim.simulation_space == 1
             && self.systems[i].parent.is_none();
+        let sim = &self.systems[i].sim;
+        let reach = sim.life_max
+            + trail.as_ref().map_or(0.0, |t| {
+                t.max_duration(sim.life_max, sim.trail_lifetime_peak())
+            });
+        let frames = history.and_then(|h| self.orbit_frames(i, song, tau, reach, h));
+        self.systems[i].sim.orbit_frames = frames;
+        self.schedule_steps(i, tau);
         let mut drawn = 0;
         for a in alive.iter() {
             if drawn >= capacity {
@@ -219,13 +227,7 @@ impl ParticleScene {
                 drawn_stride,
             );
             if stream_data {
-                out.extend_from_slice(&self.stream_data_record(
-                    i,
-                    a,
-                    &state,
-                    &place.rotation,
-                    &place.size_scale,
-                ));
+                out.extend_from_slice(&self.stream_data_record(i, a, &state, &place.rotation));
             }
             if let Some(t) = &trail {
                 let h = history
@@ -246,6 +248,7 @@ impl ParticleScene {
         }
         self.finish_trails(i, trail, here.position);
         let system = &mut self.systems[i];
+        system.sim.orbit_frames = None;
         system.sim.prune(drawn);
         if system.child_spawns.len() > 4 * system.capacity + 64 {
             system.child_spawns.retain(|_, spawn| spawn.clock == clock);
@@ -289,13 +292,7 @@ impl ParticleScene {
                 drawn_stride,
             );
             if stream_data {
-                out.extend_from_slice(&self.stream_data_record(
-                    i,
-                    a,
-                    state,
-                    &here.rotation,
-                    &here.size_scale,
-                ));
+                out.extend_from_slice(&self.stream_data_record(i, a, state, &here.rotation));
             }
             if let Some(t) = trail {
                 self.push_trail(i, t, a, state, color32, world, here, song, None);
@@ -369,7 +366,8 @@ impl ParticleScene {
         } else {
             let grace = match (trail, history) {
                 (Some(t), Some(_)) if !t.die_with_particles && t.mode == 0 => {
-                    t.max_duration(self.systems[i].sim.life_max)
+                    let sim = &self.systems[i].sim;
+                    t.max_duration(sim.life_max, sim.trail_lifetime_peak())
                 }
                 _ => 0.0,
             };

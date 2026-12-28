@@ -254,7 +254,7 @@ pub fn objects(
         Err(e) => println!("objects: {e}"),
     }
     let freezes = std::cell::OnceCell::new();
-    let probe_freezes = || freezes.get_or_init(|| crate::clocks::probe_freezes(&pair.run_dir));
+    let probe_freezes = || freezes.get_or_init(|| crate::clocks::probe_freezes(&pair.dir));
     let frames = run_frames.times;
     if !frames.is_empty() {
         let dts = frame_dts(run_frames.gameclock, frames, run_frames.crossing_dts);
@@ -285,19 +285,13 @@ pub fn objects(
             .objects
             .set_cut_infos(game.level(), &pair.replay.notes);
     }
-    // the main camera culls NoteDebris under reduceDebris; BSQBenchmark disables the cut effects'
-    // renderers (NoteDebris, NoteCutParticlesEffect, BombExplosionEffect) unless captureEffects=1
+    // the main camera culls NoteDebris under reduceDebris
     let player = std::fs::read(pair.dir.join("PlayerData.dat"))
         .ok()
         .and_then(|b| serde_json::from_slice::<Value>(&b).ok());
     renderer.objects.viewer.debris = player.is_some_and(|p| {
         p["localPlayers"][0]["playerSpecificSettings"]["reduceDebris"] == Value::Bool(false)
     });
-    if pair.run["tweaks"]["captureEffects"].as_str() != Some("1") {
-        for g in ["debris", "sparkles", "bombdebris"] {
-            renderer.objects.hide_group(g);
-        }
-    }
     // the captures hide the saber trails (BSQBenchmark Capture.HideTrails)
     renderer.objects.show_trails = options.trails;
     if let Some(v) = options.trail_intensity {
@@ -306,15 +300,9 @@ pub fn objects(
     // without screen displacement: the wall cores' ObstacleCoreLW, no note-cut ring
     if options.no_screen_displacement {
         renderer.objects.screen_displacement = false;
-        renderer.objects.hide_group("shockwave");
     }
     renderer.objects.ab = options.objects_ab;
-    for g in &options.hide_objects {
-        assert!(
-            renderer.objects.hide_group(g),
-            "--hide-objects: unknown group {g}"
-        );
-    }
+    hide_object_groups(renderer, options, pair);
     renderer.objects.hidden_objects = options.hidden_objects;
     renderer.objects.set_colors(colors);
     let lane = &pack.env_data["lighting"]["environmentSizeData"]["trackLaneType"];
@@ -323,6 +311,25 @@ pub fn objects(
     } else {
         0.0
     };
+}
+
+pub fn hide_object_groups(renderer: &mut Renderer, options: &Options, pair: &Pair) {
+    // BSQBenchmark disables the cut effects' renderers (NoteDebris, NoteCutParticlesEffect,
+    // BombExplosionEffect) unless captureEffects=1
+    if pair.run["tweaks"]["captureEffects"].as_str() != Some("1") {
+        for g in ["debris", "sparkles", "bombdebris"] {
+            renderer.objects.hide_group(g);
+        }
+    }
+    if options.no_screen_displacement {
+        renderer.objects.hide_group("shockwave");
+    }
+    for g in &options.hide_objects {
+        assert!(
+            renderer.objects.hide_group(g),
+            "--hide-objects: unknown group {g}"
+        );
+    }
 }
 
 /// pyro's video screen shows the map's cover without a map event of its type.

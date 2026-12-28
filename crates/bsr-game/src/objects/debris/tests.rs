@@ -354,6 +354,26 @@ fn a_frozen_frame_delivery_holds_the_init_pose() {
 }
 
 #[test]
+fn a_frozen_frame_delivery_on_a_run_clock_holds_the_init_pose() {
+    let mut c = cut_record();
+    c.song_time = c.delivered_at;
+    let p = spawn(&c, None);
+    let times = vec![0.98, 0.99, 1.0, 1.02];
+    let mut s = run_spawner(c, p, times.clone());
+    s.shift = run_shift(&times, &[f32::NAN, 0.012, 0.016, 0.02], 1.0);
+    let mut out = Vec::new();
+    s.frame_frozen(1.0, 4, 0.0, &mut out);
+    assert_eq!(out.len(), 2);
+    for (o, h) in out.iter().zip(&p.halves) {
+        assert_eq!(
+            o.world,
+            Mat4::from_scale_rotation_translation(h.scale, h.rotation, h.position)
+                * Mat4::from_translation(h.mesh_offset)
+        );
+    }
+}
+
+#[test]
 fn a_crossing_counts_its_whole_delta_time() {
     let c = cut_record();
     let p = spawn(&c, None);

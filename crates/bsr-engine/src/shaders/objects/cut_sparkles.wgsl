@@ -41,18 +41,17 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     // corners (along, across) in [0, 1]
     var corners = array<vec2<f32>, 6>(vec2(0.0, 0.0), vec2(1.0, 0.0), vec2(1.0, 1.0), vec2(0.0, 0.0), vec2(1.0, 1.0), vec2(0.0, 1.0));
     let c = corners[vi % 6u];
-    // stretched along the velocity, turned to the camera around it; the head 0.5 size ahead of the particle
-    let speed = length(b.xyz);
-    let to_cam = normalize(to_camera(center));
-    var dir = b.xyz / max(speed, 1e-12);
-    if speed <= 1e-6 {
-        dir = vec3(0.0, 1.0, 0.0);
-    }
-    let right = normalize(cross(to_cam, dir));
-    let h = size * params.y + speed * params.z;
-    let along = (c.x - 0.5) * h - 0.5 * h + 0.5 * size;
-    let across = (c.y - 0.5) * size;
-    let wp = center + dir * along + right * across;
+    // Unity's legacy stretched billboard: the head at the particle, the tail at it - S, the side in the view plane
+    let v2 = dot(b.xyz, b.xyz);
+    let s = b.xyz * (size * params.y * select(0.0, inverseSqrt(v2), v2 > 1e-30) + params.z);
+    let cam_right = vec3(frame.view[0].x, frame.view[1].x, frame.view[2].x);
+    let cam_up = vec3(frame.view[0].y, frame.view[1].y, frame.view[2].y);
+    let n = cross(s, center - frame.camera_pos.xyz);
+    let nx = dot(n, cam_right);
+    let ny = dot(n, cam_up);
+    let n2 = nx * nx + ny * ny;
+    let side = select(vec3(0.0), (cam_right * nx + cam_up * ny) * inverseSqrt(n2), n2 > 1e-30);
+    let wp = center + s * (c.x - 1.0) + side * ((c.y - 0.5) * size);
     var o: VsOut;
     o.clip = frame.view_proj * vec4(wp, 1.0);
     o.eye = o.clip.w;

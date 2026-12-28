@@ -8,6 +8,26 @@ const AUDIO_LINK_SIZE: (u32, u32) = (128, 64);
 /// ALPASS_THEME_COLOR0..3 at x 0..3.
 const AUDIO_LINK_THEME_ROW: u32 = 23;
 
+/// ALPASS_GLOBAL_STRINGS: string 0 (the local player) at x 40..47 of row 28.
+const AUDIO_LINK_STRING: (u32, u32) = (40, 28);
+
+pub(super) const UNKNOWN_USER: &str = "Unknown user";
+
+/// AudioLink.UpdateGlobalString: the first 32 UTF-16 units' code points, 4 per texel, each a float's
+/// bits (IntToFloatBits24Bit), zeros after.
+pub fn audio_link_string(name: &str) -> [[f32; 4]; 8] {
+    let mut out = [[0.0; 4]; 8];
+    let mut units = 0;
+    let points = name.chars().take_while(|c| {
+        units += c.len_utf16();
+        units <= 32
+    });
+    for (i, c) in points.enumerate() {
+        out[i / 4][i % 4] = f32::from_bits(c as u32 & 0x7f_ffff);
+    }
+    out
+}
+
 /// Silence: no audio analysis, only the theme colours.
 pub(super) fn make_audio_link(
     device: &wgpu::Device,
@@ -22,7 +42,7 @@ pub(super) fn make_audio_link(
         mip_level_count: 1,
         sample_count: 1,
         dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Rgba16Float,
+        format: wgpu::TextureFormat::Rgba32Float,
         usage: wgpu::TextureUsages::TEXTURE_BINDING
             | wgpu::TextureUsages::COPY_DST
             | wgpu::TextureUsages::COPY_SRC,
@@ -62,16 +82,27 @@ impl VivifyRenderer {
         }
     }
 
+    pub fn set_audio_link_player(&mut self, name: Option<&str>) {
+        let packed = audio_link_string(name.unwrap_or(UNKNOWN_USER));
+        if packed != self.audio_string {
+            self.audio_string = packed;
+            self.audio_theme_dirty = true;
+        }
+    }
+
     pub fn set_audio_link_texels(&mut self, queue: &wgpu::Queue, texels: Option<&[f32]>) {
         let Some((t, _, _)) = &self.audio_link else {
             return;
         };
         let (w, h) = AUDIO_LINK_SIZE;
         let n = (w * h * 4) as usize;
-        let half: Vec<u16> = match texels {
-            Some(px) if px.len() >= n => px[..n].iter().map(|&v| f16_bits(v)).collect(),
-            _ => vec![0; n],
+        let mut px: Vec<f32> = match texels {
+            Some(px) if px.len() >= n => px[..n].to_vec(),
+            _ => vec![0.0; n],
         };
+        let (x, y) = AUDIO_LINK_STRING;
+        let at = ((y * w + x) * 4) as usize;
+        px[at..at + 32].copy_from_slice(self.audio_string.as_flattened());
         queue.write_texture(
             wgpu::TexelCopyTextureInfo {
                 texture: t,
@@ -79,10 +110,10 @@ impl VivifyRenderer {
                 origin: wgpu::Origin3d::ZERO,
                 aspect: wgpu::TextureAspect::All,
             },
-            bytemuck::cast_slice(&half),
+            bytemuck::cast_slice(&px),
             wgpu::TexelCopyBufferLayout {
                 offset: 0,
-                bytes_per_row: Some(w * 8),
+                bytes_per_row: Some(w * 16),
                 rows_per_image: Some(h),
             },
             wgpu::Extent3d {
@@ -115,7 +146,7 @@ impl VivifyRenderer {
         let (w, h) = AUDIO_LINK_SIZE;
         let buf = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("vivify AudioLink readback"),
-            size: (w * h * 8) as u64,
+            size: (w * h * 16) as u64,
             usage: wgpu::BufferUsages::COPY_DST | wgpu::BufferUsages::MAP_READ,
             mapped_at_creation: false,
         });
@@ -128,7 +159,7 @@ impl VivifyRenderer {
                 buffer: &buf,
                 layout: wgpu::TexelCopyBufferLayout {
                     offset: 0,
-                    bytes_per_row: Some(w * 8),
+                    bytes_per_row: Some(w * 16),
                     rows_per_image: Some(h),
                 },
             },
@@ -146,45 +177,38 @@ impl VivifyRenderer {
         }
         self.audio_link_read = None;
         Some(match state {
-            ReadState::Done(w) => w
-                .iter()
-                .flat_map(|&v| [f16_value(v as u16), f16_value((v >> 16) as u16)])
-                .collect(),
+            ReadState::Done(w) => w.iter().map(|&v| f32::from_bits(v)).collect(),
             _ => Vec::new(),
         })
     }
 
     pub(super) fn upload_audio_theme(&mut self, queue: &wgpu::Queue) {
         if let (true, Some((t, _, _))) = (self.audio_theme_dirty, &self.audio_link) {
-            let half: Vec<u16> = self
-                .audio_theme
-                .iter()
-                .flatten()
-                .map(|&v| f16_bits(v))
-                .collect();
-            queue.write_texture(
-                wgpu::TexelCopyTextureInfo {
-                    texture: t,
-                    mip_level: 0,
-                    origin: wgpu::Origin3d {
-                        x: 0,
-                        y: AUDIO_LINK_THEME_ROW,
-                        z: 0,
+            let (x, y) = AUDIO_LINK_STRING;
+            for (texels, x, y) in [
+                (self.audio_theme.as_flattened(), 0, AUDIO_LINK_THEME_ROW),
+                (self.audio_string.as_flattened(), x, y),
+            ] {
+                queue.write_texture(
+                    wgpu::TexelCopyTextureInfo {
+                        texture: t,
+                        mip_level: 0,
+                        origin: wgpu::Origin3d { x, y, z: 0 },
+                        aspect: wgpu::TextureAspect::All,
                     },
-                    aspect: wgpu::TextureAspect::All,
-                },
-                bytemuck::cast_slice(&half),
-                wgpu::TexelCopyBufferLayout {
-                    offset: 0,
-                    bytes_per_row: Some(4 * 8),
-                    rows_per_image: Some(1),
-                },
-                wgpu::Extent3d {
-                    width: 4,
-                    height: 1,
-                    depth_or_array_layers: 1,
-                },
-            );
+                    bytemuck::cast_slice(texels),
+                    wgpu::TexelCopyBufferLayout {
+                        offset: 0,
+                        bytes_per_row: Some(texels.len() as u32 * 4),
+                        rows_per_image: Some(1),
+                    },
+                    wgpu::Extent3d {
+                        width: texels.len() as u32 / 4,
+                        height: 1,
+                        depth_or_array_layers: 1,
+                    },
+                );
+            }
             self.audio_theme_dirty = false;
         }
     }

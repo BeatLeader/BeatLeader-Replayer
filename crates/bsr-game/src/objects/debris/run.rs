@@ -27,9 +27,9 @@ impl NoteDebrisSpawner {
         } else {
             k0
         };
-        let first = first.min(end);
         let shift = |k: usize| self.shift.get(k).copied().unwrap_or(0.0);
         let base = first.checked_sub(1).map_or(0.0, shift);
+        let first = first.min(end);
         let has_now = now > delivered;
         let count = end - first + usize::from(has_now) + frozen as usize;
         let life = pair.life * self.time_scale;

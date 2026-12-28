@@ -1,19 +1,28 @@
 use super::particle_init::ParticleInit;
-use super::stepped_path::{ahead_phase, StepTable};
+use super::step_store::{StepStore, STORE_MARK_SPACING};
 use super::{Sim, SystemFrame, PREWARM_FIXED_DT};
-use crate::curve::{curve_at, curve_max_abs};
+use crate::curve::{curve_at, curve_is_zero};
 use crate::noise;
 use crate::rng::{
     generate_random, GAME_HASH_NOISE_POSITION, GAME_HASH_NOISE_ROTATION, GAME_HASH_NOISE_STRENGTH,
 };
 use crate::vecmath::Vector3;
 
-/// The drift holds after 600 s.
-pub(super) const NOISE_STEP: f64 = 0.1;
+/// The viewer's limits, not game rules: past a particle's share of the steps they lengthen.
+const NOISE_SYSTEM_STEPS: usize = 1 << 24;
 
-pub(super) const NOISE_STEP_FINE: f64 = 0.02;
+const NOISE_MIN_STEPS: usize = 1024;
 
-pub(super) const NOISE_MAX_STEPS: usize = 6000;
+const NOISE_SYSTEM_STORED: usize = 1 << 21;
+
+const NOISE_MAX_STORED: usize = 8192;
+
+struct NoiseDraws {
+    offset: Vector3,
+    strength: Vector3,
+    position: f64,
+    rotation: f64,
+}
 
 impl Sim {
     /// NoiseModule::Update scrolls only in steps that start with particles (opt-in: Vivify).
@@ -63,6 +72,94 @@ impl Sim {
         first
     }
 
+    pub(crate) fn steps_noise(&self) -> bool {
+        self.noise.is_some()
+    }
+
+    fn noise_draws(&self, particle: &ParticleInit) -> NoiseDraws {
+        let sys_seed = self
+            .burst_seed
+            .or(self.game_sequence.as_ref().map(|g| g.seed))
+            .unwrap_or(self.seed);
+        let rs = particle.random_seed;
+        NoiseDraws {
+            offset: [0, 1, 2].map(|i| 100.0 * generate_random(sys_seed, 0, i)),
+            strength: [0, 1, 2].map(|i| generate_random(rs, GAME_HASH_NOISE_STRENGTH, i)),
+            position: generate_random(rs, GAME_HASH_NOISE_POSITION, 0),
+            rotation: generate_random(rs, GAME_HASH_NOISE_ROTATION, 0),
+        }
+    }
+
+    // NoiseModule::Update scrolls before CalculateNoise: a step samples at its start, scrolled to
+    // its end
+    // World simulation space samples and pushes in world units
+    #[allow(clippy::too_many_arguments)]
+    fn noise_push(
+        &self,
+        draws: &NoiseDraws,
+        q: &Vector3,
+        birth: f64,
+        a1: f64,
+        xm: f64,
+        frame: &SystemFrame,
+    ) -> (Vector3, Vector3) {
+        let settings = self.noise.as_ref().unwrap();
+        let world = self.simulation_space == 1;
+        let q = if world { frame.point_to_world(q) } else { *q };
+        let damp = if settings.damping {
+            1.0 / settings.params.frequency.max(1e-6)
+        } else {
+            1.0
+        };
+        let scroll = if settings.scroll_speed.is_some() {
+            curve_at(settings.scroll_speed.as_ref(), 0.0, 1.0)
+        } else {
+            0.0
+        };
+        let st = (birth + a1 - self.noise_origin.unwrap_or(0.0)).max(0.0);
+        let o = draws.offset;
+        let nf = noise::field(
+            &settings.params,
+            q[0] + o[0],
+            q[1] + o[1],
+            q[2] + o[2],
+            st * scroll,
+        );
+        let sx = curve_at(settings.strength.as_ref(), xm, draws.strength[0]);
+        let (sy, sz) = if settings.separate_axes {
+            (
+                curve_at(settings.strength_y.as_ref(), xm, draws.strength[1]),
+                curve_at(settings.strength_z.as_ref(), xm, draws.strength[2]),
+            )
+        } else {
+            (sx, sx)
+        };
+        let push = [nf[0] * sx * damp, nf[1] * sy * damp, nf[2] * sz * damp];
+        let moves = if world {
+            frame.vector_to_frame(&push)
+        } else {
+            push
+        };
+        (moves, push)
+    }
+
+    fn noise_amounts(&self, draws: &NoiseDraws, xm: f64) -> (f64, f64) {
+        let settings = self.noise.as_ref().unwrap();
+        let position = if settings.position_amount.is_some() {
+            curve_at(settings.position_amount.as_ref(), xm, draws.position)
+        } else {
+            0.0
+        };
+        let rotation = if settings.rotation_amount.is_some() {
+            curve_at(settings.rotation_amount.as_ref(), xm, draws.rotation) * std::f64::consts::PI
+                / 360.0
+        } else {
+            0.0
+        };
+        (position, rotation)
+    }
+
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn noise_step(
         &self,
         particle: &ParticleInit,
@@ -71,214 +168,93 @@ impl Sim {
         h: f64,
         life: f64,
         smv: f64,
+        frame: &SystemFrame,
     ) -> Vector3 {
-        let Some(settings) = self.noise.as_ref() else {
+        if self.noise.is_none() {
             return [0.0; 3];
-        };
-        let damp = if settings.damping {
-            1.0 / settings.params.frequency.max(1e-6)
-        } else {
-            1.0
-        };
-        let sys_seed = self
-            .burst_seed
-            .or(self.game_sequence.as_ref().map(|g| g.seed))
-            .unwrap_or(self.seed);
-        let o = [0, 1, 2].map(|i| 100.0 * generate_random(sys_seed, 0, i));
-        let rs = particle.random_seed;
-        let pos_amt = if settings.position_amount.is_some() {
-            curve_at(
-                settings.position_amount.as_ref(),
-                0.0,
-                generate_random(rs, GAME_HASH_NOISE_POSITION, 0),
-            )
-        } else {
-            0.0
-        };
-        let scroll = if settings.scroll_speed.is_some() {
-            curve_at(settings.scroll_speed.as_ref(), 0.0, 1.0)
-        } else {
-            0.0
-        };
-        let st = (particle.birth + a0 - self.noise_origin.unwrap_or(0.0)).max(0.0);
-        let nf = noise::field(
-            &settings.params,
-            position[0] + o[0],
-            position[1] + o[1],
-            position[2] + o[2],
-            st * scroll,
-        );
+        }
+        let draws = self.noise_draws(particle);
         let xm = if life > 0.0 {
             (a0 / life).min(1.0)
         } else {
             0.0
         };
-        let sx = curve_at(
-            settings.strength.as_ref(),
-            xm,
-            generate_random(rs, GAME_HASH_NOISE_STRENGTH, 0),
-        );
-        let sy = if settings.separate_axes {
-            curve_at(
-                settings.strength_y.as_ref(),
-                xm,
-                generate_random(rs, GAME_HASH_NOISE_STRENGTH, 1),
-            )
-        } else {
-            sx
-        };
-        let sz = if settings.separate_axes {
-            curve_at(
-                settings.strength_z.as_ref(),
-                xm,
-                generate_random(rs, GAME_HASH_NOISE_STRENGTH, 2),
-            )
-        } else {
-            sx
-        };
-        let k = pos_amt * smv * h * damp;
-        [nf[0] * sx * k, nf[1] * sy * k, nf[2] * sz * k]
+        let (moves, _) = self.noise_push(&draws, position, particle.birth, a0 + h, xm, frame);
+        let k = self.noise_amounts(&draws, xm).0 * smv * h;
+        moves.map(|f| f * k)
     }
 
-    /// Matches the game's dumps in 2D; the 3D long-term paths drift (~0.2 m by 1-2 s).
+    // CalculateNoiseJob adds to the animated velocity: an Euler step per update, from where the
+    // particle starts it
     #[allow(clippy::too_many_arguments)]
     pub(super) fn noise_at(
         &self,
         birth: f64,
         particle: &ParticleInit,
-        table: &mut StepTable,
+        table: &mut StepStore,
         loop_time: f64,
         age: f64,
         life: f64,
         frame: &SystemFrame,
     ) -> [f64; 6] {
         let settings = self.noise.as_ref().unwrap();
-        let damp = if settings.damping {
-            1.0 / settings.params.frequency.max(1e-6)
+        let stride = if curve_is_zero(settings.rotation_amount.as_ref()) {
+            3
         } else {
-            1.0
+            6
         };
-        let h = if damp
-            * curve_max_abs(settings.strength.as_ref())
-            * curve_max_abs(settings.position_amount.as_ref())
-            > 1.0
+        let schedule = self.step_schedule.active().then_some(&self.step_schedule);
+        let epoch = self.step_schedule.epoch();
+        if table.is_empty()
+            || table.stride() != stride
+            || table.key != epoch
+            || schedule
+                .zip(table.fell_off())
+                .is_some_and(|(s, a)| s.next_age(birth, a, 0.0).is_some())
         {
-            NOISE_STEP_FINE
+            let per_particle = |total: usize| total / self.max_particles.max(1);
+            let run_cap =
+                per_particle(NOISE_SYSTEM_STORED).clamp(STORE_MARK_SPACING, NOISE_MAX_STORED);
+            table.reset(&[0.0; 6][..stride], run_cap, epoch);
+        }
+        let exact = (NOISE_SYSTEM_STEPS / self.max_particles.max(1)).max(NOISE_MIN_STEPS);
+        let h = self.field_step;
+        let late = if life.is_finite() {
+            h.max(life / exact as f64)
         } else {
-            NOISE_STEP
+            h
         };
-        let max_steps = ((life / h).ceil() as usize + 1).min(NOISE_MAX_STEPS);
-        if table.values.is_empty() {
-            table.values = vec![0.0; 6 * (max_steps.min(64) + 1)];
-        }
-        // a burst's particles would all reach a grid step in the same frame
-        let want = ((age / h + ahead_phase(particle.index)).floor() as usize + 1).min(max_steps);
-        if table.steps < want {
-            if table.values.len() < 6 * (want + 1) {
-                table
-                    .values
-                    .resize(6 * (max_steps.min(want.max(table.steps * 2)) + 1), 0.0);
+        let draws = self.noise_draws(particle);
+        let r_s = if self.speed_modifier.is_some() {
+            particle.speed_modifier_random
+        } else {
+            0.0
+        };
+        let next = |j: usize, a: f64| match schedule {
+            _ if j >= exact => (a + late, false),
+            Some(s) => s
+                .next_age(birth, a, 0.0)
+                .map_or((a + h, true), |end| (end, false)),
+            None => (a + h, false),
+        };
+        let bracket = table.bracket(age.max(0.0), next, |a0, a1, s, out| {
+            let (mut p, mut v) = ([0.0; 3], [0.0; 3]);
+            self.motion(particle, loop_time, a0, life, frame, &mut p, &mut v);
+            let q = [p[0] + s[0], p[1] + s[1], p[2] + s[2]];
+            let xm = if life > 0.0 {
+                (a0 / life).min(1.0)
+            } else {
+                0.0
+            };
+            let (moves, push) = self.noise_push(&draws, &q, birth, a1, xm, frame);
+            let (position, rotation) = self.noise_amounts(&draws, xm);
+            let smv = self.speed_modifier_at(xm, r_s, birth + a0);
+            let (kp, kr) = (position * smv * (a1 - a0), rotation * (a1 - a0));
+            for i in 0..3 {
+                out[i] = s[i] + moves[i] * kp;
+                out[3 + i] = s[3 + i] + push[i] * kr;
             }
-            let sys_seed = self
-                .burst_seed
-                .or(self.game_sequence.as_ref().map(|g| g.seed))
-                .unwrap_or(self.seed);
-            let (ox, oy, oz) = (
-                100.0 * generate_random(sys_seed, 0, 0),
-                100.0 * generate_random(sys_seed, 0, 1),
-                100.0 * generate_random(sys_seed, 0, 2),
-            );
-            let rs = particle.random_seed;
-            let (sx0, sy0, sz0) = (
-                generate_random(rs, GAME_HASH_NOISE_STRENGTH, 0),
-                generate_random(rs, GAME_HASH_NOISE_STRENGTH, 1),
-                generate_random(rs, GAME_HASH_NOISE_STRENGTH, 2),
-            );
-            let pos_amt = if settings.position_amount.is_some() {
-                curve_at(
-                    settings.position_amount.as_ref(),
-                    0.0,
-                    generate_random(rs, GAME_HASH_NOISE_POSITION, 0),
-                )
-            } else {
-                0.0
-            };
-            let rot_amt = if settings.rotation_amount.is_some() {
-                (curve_at(
-                    settings.rotation_amount.as_ref(),
-                    0.0,
-                    generate_random(rs, GAME_HASH_NOISE_ROTATION, 0),
-                ) * std::f64::consts::PI)
-                    / 360.0
-            } else {
-                0.0
-            };
-            let scroll = if settings.scroll_speed.is_some() {
-                curve_at(settings.scroll_speed.as_ref(), 0.0, 1.0)
-            } else {
-                0.0
-            };
-            let sm = self.speed_modifier.as_ref();
-            let r_s = if sm.is_some() {
-                particle.speed_modifier_random
-            } else {
-                0.0
-            };
-            let (mut p, mut vtmp) = ([0.0; 3], [0.0; 3]);
-            for j in table.steps..want {
-                let tm = (j as f64 + 0.5) * h;
-                let xm = if life > 0.0 {
-                    (tm / life).min(1.0)
-                } else {
-                    0.0
-                };
-                self.motion(particle, loop_time, tm, life, frame, &mut p, &mut vtmp);
-                let o = 6 * j;
-                let v = &table.values;
-                let st = match self.noise_origin {
-                    Some(origin) => (birth + tm - origin).max(0.0),
-                    None => birth + tm,
-                };
-                let nf = noise::field(
-                    &settings.params,
-                    p[0] + v[o] as f64 + ox,
-                    p[1] + v[o + 1] as f64 + oy,
-                    p[2] + v[o + 2] as f64 + oz,
-                    st * scroll,
-                );
-                let sx = curve_at(settings.strength.as_ref(), xm, sx0);
-                let sy = if settings.separate_axes {
-                    curve_at(settings.strength_y.as_ref(), xm, sy0)
-                } else {
-                    sx
-                };
-                let sz = if settings.separate_axes {
-                    curve_at(settings.strength_z.as_ref(), xm, sz0)
-                } else {
-                    sx
-                };
-                let (fx, fy, fz) = (nf[0] * sx * damp, nf[1] * sy * damp, nf[2] * sz * damp);
-                let smv = sm.map_or(1.0, |(c, _)| curve_at(Some(c), xm, r_s));
-                let kp = pos_amt * smv * h;
-                let kr = rot_amt * h;
-                let v = &mut table.values;
-                v[o + 6] = (v[o] as f64 + fx * kp) as f32;
-                v[o + 7] = (v[o + 1] as f64 + fy * kp) as f32;
-                v[o + 8] = (v[o + 2] as f64 + fz * kp) as f32;
-                v[o + 9] = (v[o + 3] as f64 + fx * kr) as f32;
-                v[o + 10] = (v[o + 4] as f64 + fy * kr) as f32;
-                v[o + 11] = (v[o + 5] as f64 + fz * kr) as f32;
-            }
-            table.steps = want;
-        }
-        let jj = ((age / h).floor() as usize).min(table.steps - 1);
-        let f = (age / h - jj as f64).clamp(0.0, 1.0);
-        let v = &table.values;
-        let mut out = [0.0; 6];
-        for i in 0..6 {
-            let a = v[6 * jj + i] as f64;
-            out[i] = a + (v[6 * jj + 6 + i] as f64 - a) * f;
-        }
-        out
+        });
+        std::array::from_fn(|i| if i < stride { bracket.at(age, i) } else { 0.0 })
     }
 }

@@ -4,7 +4,7 @@ use crate::pack::{AnimatorCondition, AnimatorController, AnimatorTransition};
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub(super) struct Playing {
     pub(super) state: usize,
-    nu: f64,
+    pub(super) nu: f64,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq)]

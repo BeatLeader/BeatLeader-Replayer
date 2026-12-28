@@ -13,6 +13,7 @@ pub(super) struct Draw {
     pub(super) state: RenderStateDesc,
     pub(super) state_key: [i64; STATE_KEY],
     pub(super) queue: i64,
+    pub(super) sorting_order: i16,
     pub(super) blocks: Vec<DrawBlock>,
     pub(super) group: wgpu::BindGroup,
     /// world-space geometry: unity_ObjectToWorld = identity
@@ -59,6 +60,48 @@ impl Draw {
     }
 }
 
+struct SortKey {
+    sorting_order: i16,
+    queue: i64,
+    dist: f32,
+    canvas: Option<(usize, usize, u32)>,
+    later_pass: bool,
+    shader: u32,
+    material: u32,
+    pass: usize,
+}
+
+impl SortKey {
+    /// Unity: sorting order before queue within the opaque (<= 2500) and the transparent draws;
+    /// transparent back to front, opaque first passes first, then front to back by bucket.
+    fn order(&self, other: &SortKey) -> std::cmp::Ordering {
+        let transparent = self.queue > 2500;
+        let ties = |a: &SortKey, b: &SortKey| {
+            (a.shader, a.material, a.pass).cmp(&(b.shader, b.material, b.pass))
+        };
+        (transparent, self.sorting_order)
+            .cmp(&(other.queue > 2500, other.sorting_order))
+            .then(self.queue.cmp(&other.queue))
+            .then_with(|| {
+                if transparent {
+                    other
+                        .dist
+                        .total_cmp(&self.dist)
+                        .then_with(|| self.canvas.cmp(&other.canvas))
+                        .then(self.later_pass.cmp(&other.later_pass))
+                        .then_with(|| ties(self, other))
+                } else {
+                    self.later_pass
+                        .cmp(&other.later_pass)
+                        .then(opaque_bucket(self.dist).cmp(&opaque_bucket(other.dist)))
+                        .then_with(|| ties(self, other))
+                        .then(self.dist.total_cmp(&other.dist))
+                        .then_with(|| self.canvas.cmp(&other.canvas))
+                }
+            })
+    }
+}
+
 pub(super) struct DrawBlock {
     pub(super) binding: u32,
     pub(super) region: Region,
@@ -69,27 +112,54 @@ pub(super) struct DrawBlock {
 impl VivifyRenderer {
     pub(super) fn draw_origin(&self, di: usize) -> Vec3 {
         let d = &self.draws[di];
+        let node = self.canvas_place(di).map_or(d.node, |(_, root, _)| root);
         self.instances[d.instance]
             .world
-            .get(d.node)
+            .get(node)
             .copied()
             .unwrap_or(Mat4::IDENTITY)
             .w_axis
             .truncate()
     }
 
-    /// Unity: the transparent queues (> 2500) back to front.
     pub(super) fn sort_by_queue(&self, sel: &mut [usize], dist: impl Fn(usize) -> f32) {
-        sel.sort_by(|&a, &b| {
-            let (qa, qb) = (self.draws[a].queue, self.draws[b].queue);
-            qa.cmp(&qb).then_with(|| {
-                if qa > 2500 {
-                    dist(b).total_cmp(&dist(a))
-                } else {
-                    std::cmp::Ordering::Equal
-                }
-            })
-        });
+        let mut keyed: Vec<(SortKey, usize)> = sel
+            .iter()
+            .map(|&di| (self.sort_key(di, dist(di)), di))
+            .collect();
+        keyed.sort_by(|a, b| a.0.order(&b.0));
+        for (slot, (_, di)) in sel.iter_mut().zip(keyed) {
+            *slot = di;
+        }
+    }
+
+    fn sort_key(&self, di: usize, dist: f32) -> SortKey {
+        let d = &self.draws[di];
+        let m = &self.pack.tables.materials[d.material];
+        SortKey {
+            sorting_order: d.sorting_order,
+            queue: d.queue,
+            dist,
+            canvas: self.canvas_place(di),
+            later_pass: d.pass != 0,
+            shader: m
+                .shader
+                .map_or(0, |s| self.pack.tables.shaders[s].load_order),
+            material: m.load_order,
+            pass: d.pass,
+        }
+    }
+
+    pub(super) fn encode_queue(&self, di: usize) -> i32 {
+        let d = &self.draws[di];
+        let queue = d.queue as i32;
+        match (queue > 2500, d.sorting_order.signum()) {
+            (_, 0) => queue,
+            (false, -1) => 0,
+            (false, _) => 2500,
+            (true, -1) => 2501,
+            (true, _) => i32::MAX - 1,
+        }
     }
 
     fn draw_blocks(
@@ -157,6 +227,7 @@ impl VivifyRenderer {
             d.probe,
             self.geo_out.get(&i).map(|g| &g.buf),
             compute,
+            Default::default(),
         )
     }
 
@@ -184,12 +255,14 @@ impl VivifyRenderer {
             None,
             None,
             false,
+            Default::default(),
         );
         (blocks, group)
     }
 
     pub(super) fn regroup(&mut self, device: &wgpu::Device, i: usize) {
         self.draws[i].group = self.draw_group(device, i);
+        self.probe_own.retain(|&(di, _), _| di != i);
         let geo = self.geo_out.contains_key(&i)
             && self
                 .programs
@@ -204,16 +277,70 @@ impl VivifyRenderer {
         }
         for face in (0..6u8)
             .chain(SHADOW_FACE..SHADOW_FACE + 4)
-            .chain(ADD_FACE..ADD_FACE + 4)
+            .chain(ADD_FACE..ADD_FACE + MAX_PIXEL_LIGHTS as u8)
+            .chain(PROBE_ADD_FACE..PROBE_ADD_FACE + 6 * MAX_PIXEL_LIGHTS as u8)
+            .chain(LOCAL_SHADOW_FACE..LOCAL_SHADOW_FACE + 6 * MAX_PIXEL_LIGHTS as u8)
         {
             if let Some(regions) = self.probe_groups.get(&(i, face)).map(|e| e.0.clone()) {
-                let group = self.probe_face_group(device, i, &regions, false);
+                let group = self.probe_face_group(device, i, &regions, face, false);
                 if geo {
-                    let g = self.probe_face_group(device, i, &regions, true);
+                    let g = self.probe_face_group(device, i, &regions, face, true);
                     self.geo_faces.insert((i, face), g);
                 }
                 self.probe_groups.insert((i, face), (regions, group));
             }
         }
+    }
+}
+
+/// UnityPlayer's opaque sorter compares the top byte of `-distance²`'s bits.
+fn opaque_bucket(dist: f32) -> u32 {
+    (-dist).to_bits() >> 24
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{opaque_bucket, SortKey};
+    use std::cmp::Ordering;
+
+    fn key(queue: i64, dist: f32, material: u32, pass: usize) -> SortKey {
+        SortKey {
+            sorting_order: 0,
+            queue,
+            dist,
+            canvas: None,
+            later_pass: pass != 0,
+            shader: 7,
+            material,
+            pass,
+        }
+    }
+
+    #[test]
+    fn equal_distances_go_by_material() {
+        let (fog_black, fog_purple) = (key(3000, 4.0, 2, 0), key(3000, 4.0, 5, 0));
+        assert_eq!(fog_black.order(&fog_purple), Ordering::Less);
+        assert_eq!(key(3000, 9.0, 5, 0).order(&fog_black), Ordering::Less);
+        assert_eq!(key(3000, 4.0, 1, 1).order(&fog_black), Ordering::Greater);
+    }
+
+    #[test]
+    fn opaque_first_passes_come_first() {
+        let outline_near = key(2000, 1.0, 1, 1);
+        let base_far = key(2000, 400.0, 9, 0);
+        assert_eq!(base_far.order(&outline_near), Ordering::Less);
+        assert_eq!(key(2000, 1.0, 9, 0).order(&base_far), Ordering::Less);
+        assert_eq!(
+            key(2000, 1.5, 1, 0).order(&key(2000, 1.2, 9, 0)),
+            Ordering::Less
+        );
+    }
+
+    #[test]
+    fn opaque_buckets_go_front_to_back() {
+        let squared = |d: f32| d * d;
+        assert!(opaque_bucket(squared(1.85)) < opaque_bucket(squared(25.4)));
+        assert_eq!(opaque_bucket(squared(1.5)), opaque_bucket(squared(1.9)));
+        assert!(opaque_bucket(0.0) < opaque_bucket(squared(0.5)));
     }
 }

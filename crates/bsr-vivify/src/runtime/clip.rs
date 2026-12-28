@@ -144,6 +144,8 @@ mod tests {
             looped: false,
             curves: vec![],
             pptr: vec![],
+            sprites: vec![],
+            frames: vec![],
         };
         let held = AnimatorState {
             name: String::new(),
@@ -176,6 +178,8 @@ mod tests {
             looped: false,
             curves: vec![],
             pptr: vec![],
+            sprites: vec![],
+            frames: vec![],
         };
         let held = AnimatorState {
             name: String::new(),

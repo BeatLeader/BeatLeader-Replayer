@@ -20,6 +20,16 @@ pub struct TextureSlot {
     pub sampler_binding: u32,
     /// 'f', or 'u' / 'i' sampled as integers
     pub kind: char,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layers: Vec<String>,
+}
+
+impl TextureSlot {
+    pub fn names(&self) -> impl Iterator<Item = &str> {
+        let one = self.layers.is_empty().then_some(self.name.as_str());
+        one.into_iter()
+            .chain(self.layers.iter().map(String::as_str))
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

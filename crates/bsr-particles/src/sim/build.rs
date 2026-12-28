@@ -1,3 +1,5 @@
+use super::limit_velocity::LimitVelocity;
+use super::rotation_by_speed::RotationBySpeed;
 use super::stepped_path::{orbit_step, Orbital};
 use super::{Sim, SystemFrame, GRAVITY};
 use crate::collide::CollisionParams;
@@ -16,8 +18,28 @@ fn parse_curve(v: &Value) -> Option<MinMaxCurve> {
     MinMaxCurve::parse(v)
 }
 
+pub(crate) fn sprite_rects(uv_module: &Value) -> Vec<[f32; 4]> {
+    if uv_module["enabled"].as_bool() == Some(false) || uv_module["mode"].as_i64() != Some(1) {
+        return Vec::new();
+    }
+    uv_module["spriteRects"]
+        .as_array()
+        .map(|rects| {
+            rects
+                .iter()
+                .map(|r| [0, 1, 2, 3].map(|i| r[i].as_f64().unwrap_or(0.0) as f32))
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 pub(super) fn two_constants(curve: Option<&MinMaxCurve>) -> bool {
     curve.is_some_and(MinMaxCurve::is_two_constants)
+}
+
+/// An Animator's scalar and minScalar: TwoConstants lerps even where the serialized ends match.
+pub(super) fn driven_two_constants(curve: Option<&MinMaxCurve>) -> bool {
+    curve.is_some_and(|c| c.mode == CurveMode::TwoConstants)
 }
 
 #[derive(Clone, Debug)]
@@ -69,6 +91,7 @@ pub struct TextureSheet {
     pub(super) cycles: f64,
     pub(super) row_mode: i64,
     pub(super) row_index: i64,
+    pub(super) sprites: i64,
 }
 
 pub(super) struct NoiseSettings {
@@ -163,9 +186,6 @@ impl Sim {
             burst_per_loop += b.count;
         }
         let emits = rate_const > 0.0 || burst_per_loop > 0;
-        let cap_binds = emits
-            && (rate_const * life_max + burst_per_loop as f64 > max_particles as f64
-                || life_max > duration * 50.0);
         let vm = &m["VelocityModule"];
         let mut vol = vm.is_object().then(|| {
             let c = [
@@ -283,7 +303,11 @@ impl Sim {
             }
         });
         let rot_curve_mode = rm.is_object() && is_curve_mode(parse_curve(&rm["curve"]).as_ref());
-        let rot_3d = init.rotation_3d || (rm.is_object() && rot_separate);
+        let rotation_by_speed = RotationBySpeed::parse(&m["RotationBySpeedModule"]);
+        // AllocateParticleArrays: either module's separateAxes rotates in 3D
+        let rot_3d = init.rotation_3d
+            || (rm.is_object() && rot_separate)
+            || rotation_by_speed.as_ref().is_some_and(|r| r.separate_axes);
         let sm = &m["SizeModule"];
         let size_ol = sm.is_object().then(|| SizeOverLifetime {
             curve: parse_curve(&sm["curve"]),
@@ -310,6 +334,7 @@ impl Sim {
             cycles: um["cycles"].as_f64().filter(|&x| x != 0.0).unwrap_or(1.0),
             row_mode: um["rowMode"].as_i64().unwrap_or(0),
             row_index: um["rowIndex"].as_i64().unwrap_or(0),
+            sprites: sprite_rects(um).len() as i64,
         });
         let nm = &m["NoiseModule"];
         let noise = (nm.is_object() && {
@@ -361,11 +386,12 @@ impl Sim {
         } else {
             MinMaxCurve::constant(0.0)
         };
-        Sim {
+        let mut sim = Sim {
             streams,
             seed,
             duration,
             looping,
+            looping_off: None,
             prewarm,
             play_on_awake: tag["playOnAwake"].as_bool() != Some(false),
             start_delay: curve_at(parse_curve(&tag["startDelay"]).as_ref(), 0.0, 0.5),
@@ -376,11 +402,13 @@ impl Sim {
             prewarm_span: if prewarm { life_max } else { 0.0 },
             tau_shift: 0.0,
             rate_const,
+            own_rate: rate_const,
             bursts,
             burst_per_loop,
             emits,
             emission_disabled: !has_e || e["enabled"].as_bool() == Some(false),
-            cap_binds,
+            cap_binds: false,
+            slot_hold: 0.0,
             shape: Shape::parse(&m["ShapeModule"]),
             initial: init,
             gate: None,
@@ -411,15 +439,21 @@ impl Sim {
             force_over_lifetime: force,
             force_profile: None,
             force_origin: 0.0,
+            orbit_frames: None,
+            step_schedule: Default::default(),
+            animated: Default::default(),
             rotation_over_lifetime: rot_ol,
             rotation_separate_axes: rm.is_object() && rot_separate,
             rotation_curve_mode: rot_curve_mode,
+            rotation_by_speed,
             rotation_3d: rot_3d,
             size_over_lifetime: size_ol,
             color_over_lifetime: col_ol,
             color_over_lifetime_bytes: col_ol8,
             texture_sheet: uv,
             noise,
+            limit_velocity: LimitVelocity::parse(&m["ClampVelocityModule"]),
+            limit_velocity_on: false,
             gravity_modifier: gravity,
             start_color_override: None,
             game_sequence: None,
@@ -432,6 +466,8 @@ impl Sim {
             entries: Vec::new(),
             entry_index: IndexMap::default(),
             seen_births: (f64::INFINITY, f64::NEG_INFINITY),
-        }
+        };
+        sim.cap_binds = sim.cap_can_bind();
+        sim
     }
 }

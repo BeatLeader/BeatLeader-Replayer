@@ -61,17 +61,23 @@ pub fn texture_levels(t: &TextureData, w: &mut PackWriter) -> Result<Texture, St
         height,
         faces,
         layers,
+        depth: t.depth,
         mips,
         format,
         srgb,
         filter: t.filter,
         wrap_u: t.wrap_u,
         wrap_v: t.wrap_v,
+        wrap_w: t.wrap_w,
         aniso: t.aniso,
         levels,
         render_target: None,
     };
     let name = crate::assets::texture_format_name(t.format);
+    if t.depth > 0 && (mobile_decoder(t.format).is_some() || matches!(t.format, 28 | 29 | 64 | 65))
+    {
+        return Err(format!("Texture3D in {name} not uploaded"));
+    }
     if let Some(decode) = mobile_decoder(t.format) {
         let (faces, mips) = (t.faces.max(1), t.mip_count.max(1));
         let face_bytes: usize = (0..mips).map(|l| t.level_size(l).unwrap_or(0)).sum();
@@ -198,6 +204,24 @@ pub fn texture_levels(t: &TextureData, w: &mut PackWriter) -> Result<Texture, St
             }),
         ),
         14 => (TextureFormat::Bgra8, None),
+        7 => (
+            TextureFormat::Rgba8,
+            Some(|d: &[u8]| {
+                let unorm =
+                    |x: u16, max: u16| ((x as u32 * 255 + max as u32 / 2) / max as u32) as u8;
+                d.chunks_exact(2)
+                    .flat_map(|c| {
+                        let p = u16::from_le_bytes([c[0], c[1]]);
+                        [
+                            unorm(p >> 11, 31),
+                            unorm((p >> 5) & 63, 63),
+                            unorm(p & 31, 31),
+                            255,
+                        ]
+                    })
+                    .collect()
+            }),
+        ),
         // A8_UNORM samples (0, 0, 0, a)
         1 => (
             TextureFormat::Rgba8,
@@ -215,12 +239,15 @@ pub fn texture_levels(t: &TextureData, w: &mut PackWriter) -> Result<Texture, St
     };
     let faces = t.faces.max(1);
     let mips = t.mip_count.max(1);
-    let face_bytes: usize = (0..mips).map(|l| t.level_size(l).unwrap_or(0)).sum();
+    let slices = |level: u32| (t.depth >> level).max(1) as usize;
+    let face_bytes: usize = (0..mips)
+        .map(|l| t.level_size(l).unwrap_or(0) * slices(l))
+        .sum();
     let mut levels = Vec::new();
     for face in 0..faces {
         let mut off = face as usize * face_bytes;
         for level in 0..mips {
-            let size = t.level_size(level).ok_or("no level size")?;
+            let size = t.level_size(level).ok_or("no level size")? * slices(level);
             let (lw, lh) = ((width >> level).max(1), (height >> level).max(1));
             let data = t.data.get(off..off + size).ok_or("texture data short")?;
             off += size;
@@ -296,12 +323,14 @@ pub fn render_texture(rt: &Value) -> (Texture, Option<String>) {
         height: rt.int("m_Height").max(1) as u32,
         faces: 1,
         layers: 0,
+        depth: 0,
         mips: 1,
         format,
         srgb,
         filter: setting("m_FilterMode", 1),
         wrap_u: setting("m_WrapU", 1),
         wrap_v: setting("m_WrapV", 1),
+        wrap_w: setting("m_WrapW", 1),
         aniso: setting("m_Aniso", 0),
         levels: Vec::new(),
         render_target: Some(crate::pack::RenderTexture {
@@ -356,7 +385,11 @@ impl<'a> Builder<'a> {
                     None
                 }
             }
-        } else if c != class::TEXTURE_2D && c != class::CUBEMAP && c != class::TEXTURE_2D_ARRAY {
+        } else if c != class::TEXTURE_2D
+            && c != class::CUBEMAP
+            && c != class::TEXTURE_2D_ARRAY
+            && c != class::TEXTURE_3D
+        {
             self.out.log.push(format!(
                 "texture {r:?}: class {} not drawn yet",
                 class::name(c)
@@ -388,5 +421,49 @@ impl<'a> Builder<'a> {
         };
         self.texture_index.insert(r, result);
         result
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn texture3d_rgb565_levels() {
+        let texel = |p: u16| p.to_le_bytes();
+        let mut data = Vec::new();
+        for p in [0xf800, 0x07e0, 0x001f, 0x8410, 0, 0, 0, 0xffff, 0x8410] {
+            data.extend_from_slice(&texel(p));
+        }
+        let t = TextureData {
+            name: "volume".into(),
+            width: 2,
+            height: 2,
+            format: 7,
+            mip_count: 2,
+            srgb: false,
+            filter: 1,
+            wrap_u: 0,
+            wrap_v: 1,
+            aniso: 1,
+            faces: 1,
+            array: false,
+            depth: 2,
+            wrap_w: 2,
+            data,
+        };
+        let mut w = PackWriter::default();
+        let out = texture_levels(&t, &mut w).unwrap();
+        assert_eq!((out.depth, out.layers, out.faces, out.wrap_w), (2, 0, 1, 2));
+        assert_eq!(out.format, TextureFormat::Rgba8);
+        let bytes = |l: &TextureLevel| &w.data[l.data.offset as usize..][..l.data.len as usize];
+        let level0 = bytes(&out.levels[0]);
+        assert_eq!(level0.len(), 2 * 2 * 2 * 4);
+        assert_eq!(
+            &level0[..16],
+            &[255, 0, 0, 255, 0, 255, 0, 255, 0, 0, 255, 255, 132, 130, 132, 255]
+        );
+        assert_eq!(&level0[28..], &[255, 255, 255, 255]);
+        assert_eq!(bytes(&out.levels[1]), &[132, 130, 132, 255]);
     }
 }

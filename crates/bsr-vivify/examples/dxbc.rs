@@ -1,5 +1,6 @@
 //! A shader name part ending in '$' matches the whole name.
 //! `--example dxbc -- dump <bundle> <shader name part> [<max variants>]`
+//! `--example dxbc -- --types <bundle> dump <unity_builtin_extra> ...`: a player data file
 //! `--example dxbc -- all [--first <reason part>] <bundle>...`
 //! `--example dxbc -- wgsl|listing <bundle> <shader name part> <blob index>`
 //! `--example dxbc -- tess <bundle> <shader name part> <vs> <hs> <ds> <gs or -> <ps>`
@@ -10,8 +11,25 @@ use bsr_vivify::shader::dxbc::{self, Stage};
 use bsr_vivify::shader::{self, ShaderDesc};
 use bsr_vivify::{class, AssetBundle};
 
+static TYPES: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+fn load(path: &str) -> Result<AssetBundle, bsr_vivify::Error> {
+    let bytes = std::fs::read(path).expect("read");
+    if bytes.starts_with(b"UnityFS\0") {
+        return AssetBundle::parse(&bytes);
+    }
+    let types = std::fs::read(TYPES.get().expect("--types <bundle> for a player file"))
+        .expect("read types");
+    let name = path.rsplit(['/', '\\']).next().unwrap_or(path);
+    AssetBundle::parse_player_file(name, &bytes, &AssetBundle::parse(&types)?)
+}
+
 fn main() {
-    let args: Vec<String> = std::env::args().skip(1).collect();
+    let mut args: Vec<String> = std::env::args().skip(1).collect();
+    if args.first().map(|s| s.as_str()) == Some("--types") {
+        TYPES.set(args[1].clone()).unwrap();
+        args.drain(..2);
+    }
     match args.first().map(|s| s.as_str()) {
         Some("dump") => dump(&args[1], &args[2], args.get(3).and_then(|s| s.parse().ok()).unwrap_or(2)),
         Some("all") => all(&args[1..]),
@@ -24,9 +42,8 @@ fn main() {
 }
 
 fn listing(path: &str, part: &str, blob: usize) {
-    let bytes = std::fs::read(path).expect("read");
-    let ab = AssetBundle::parse(&bytes).expect("parse");
-    programs(&ab, part, |desc, _, var, code| {
+    let ab = load(path).expect("parse");
+    programs(&ab, part, |desc, _, var, code, _| {
         if var.blob_index != blob {
             return;
         }
@@ -43,14 +60,11 @@ fn listing(path: &str, part: &str, blob: usize) {
 
 fn grep(text: &str, paths: &[String]) {
     for path in paths {
-        let Ok(bytes) = std::fs::read(path) else {
-            continue;
-        };
-        let Ok(ab) = AssetBundle::parse(&bytes) else {
+        let Ok(ab) = load(path) else {
             continue;
         };
         let mut hits: BTreeMap<(String, String), usize> = BTreeMap::new();
-        programs(&ab, "", |desc, _, var, code| {
+        programs(&ab, "", |desc, _, var, code, _| {
             if let Ok(s) = dxbc::listing(code) {
                 if s.lines().any(|l| l.starts_with(text)) {
                     *hits
@@ -68,7 +82,7 @@ fn grep(text: &str, paths: &[String]) {
 fn programs(
     ab: &AssetBundle,
     part: &str,
-    mut f: impl FnMut(&ShaderDesc, &shader::PassDesc, &shader::Variant, &[u8]),
+    mut f: impl FnMut(&ShaderDesc, &shader::PassDesc, &shader::Variant, &[u8], &shader::PlatformBlob),
 ) {
     for (fi, o) in ab.objects() {
         if o.class_id != class::SHADER {
@@ -101,10 +115,27 @@ fn programs(
                     let Some(c) = shader::dxbc_container(&sp.code) else {
                         continue;
                     };
-                    f(&desc, p, var, c);
+                    f(&desc, p, var, c, d3d);
                 }
             }
         }
+    }
+}
+
+/// Unity 2019: inline; 2021.2+: a platform blob entry + the stage's common parameters
+fn params(
+    blob: &shader::PlatformBlob,
+    p: &shader::PassDesc,
+    var: &shader::Variant,
+) -> Result<dxbc::Params, String> {
+    match (&var.params, var.param_blob) {
+        (Some(pv), _) => dxbc::params_2019(pv, &|i| p.name_of(i)),
+        (None, Some(pb)) => dxbc::params_2021(
+            blob.entry(pb).ok_or("parameter entry missing")?,
+            var.common.as_deref(),
+            &|i| p.name_of(i),
+        ),
+        (None, None) => Err("no parameters".to_string()),
     }
 }
 
@@ -119,9 +150,8 @@ fn all(paths: &[String]) {
     let mut shown = false;
     let t0 = std::time::Instant::now();
     for path in paths {
-        let bytes = std::fs::read(path).expect("read");
-        let ab = AssetBundle::parse(&bytes).expect("parse");
-        programs(&ab, "", |desc, p, var, code| {
+        let ab = load(path).expect("parse");
+        programs(&ab, "", |desc, p, var, code, blob| {
             if var.keywords.iter().any(|k| shader::is_stereo_keyword(k)) {
                 return;
             }
@@ -136,12 +166,7 @@ fn all(paths: &[String]) {
                     return;
                 }
             };
-            let res = var
-                .params
-                .as_ref()
-                .ok_or("no parameters".to_string())
-                .and_then(|pv| dxbc::params_2019(pv, &|i| p.name_of(i)))
-                .and_then(|prm| dxbc::translate_alone(code, &prm, stage));
+            let res = params(blob, p, var).and_then(|prm| dxbc::translate_alone(code, &prm, stage));
             match res {
                 Ok(_) => ok += 1,
                 Err(e) => {
@@ -171,17 +196,13 @@ fn all(paths: &[String]) {
 }
 
 fn tess(path: &str, part: &str, blobs: &[String]) {
-    let bytes = std::fs::read(path).expect("read");
-    let ab = AssetBundle::parse(&bytes).expect("parse");
+    let ab = load(path).expect("parse");
     let want: Vec<Option<usize>> = blobs.iter().map(|b| b.parse().ok()).collect();
     let mut got: Vec<Option<(Vec<u8>, dxbc::Params)>> = vec![None; 5];
-    programs(&ab, part, |_, p, var, code| {
+    programs(&ab, part, |_, p, var, code, blob| {
         for (k, w) in want.iter().enumerate() {
             if *w == Some(var.blob_index) {
-                got[k] = Some((
-                    code.to_vec(),
-                    dxbc::params_2019(var.params.as_ref().unwrap(), &|i| p.name_of(i)).unwrap(),
-                ));
+                got[k] = Some((code.to_vec(), params(blob, p, var).unwrap()));
             }
         }
     });
@@ -209,9 +230,8 @@ fn tess(path: &str, part: &str, blobs: &[String]) {
 }
 
 fn wgsl(path: &str, part: &str, blob: usize) {
-    let bytes = std::fs::read(path).expect("read");
-    let ab = AssetBundle::parse(&bytes).expect("parse");
-    programs(&ab, part, |desc, p, var, code| {
+    let ab = load(path).expect("parse");
+    programs(&ab, part, |desc, p, var, code, platform| {
         if var.blob_index != blob {
             return;
         }
@@ -220,7 +240,7 @@ fn wgsl(path: &str, part: &str, blob: usize) {
         } else {
             Stage::Fragment
         };
-        let prm = dxbc::params_2019(var.params.as_ref().unwrap(), &|i| p.name_of(i)).unwrap();
+        let prm = params(platform, p, var).unwrap();
         println!(
             "// {} {} blob {blob} {:?}\n// params {prm:?}",
             desc.name, var.stage, var.keywords
@@ -233,10 +253,9 @@ fn wgsl(path: &str, part: &str, blob: usize) {
 }
 
 fn dump(path: &str, part: &str, max: usize) {
-    let bytes = std::fs::read(path).expect("read");
-    let ab = AssetBundle::parse(&bytes).expect("parse");
+    let ab = load(path).expect("parse");
     let mut n = 0;
-    programs(&ab, part, |desc, p, var, c| {
+    programs(&ab, part, |desc, p, var, c, _| {
         if n >= max {
             return;
         }
@@ -244,6 +263,16 @@ fn dump(path: &str, part: &str, max: usize) {
         println!(
             "{} pass {:?} {} blob {} gpu {} kw {:?}",
             desc.name, p.name, var.stage, var.blob_index, var.gpu_type, var.keywords
+        );
+        let st = |f: &str| p.state.path(f).map_or(f64::NAN, |v| v.as_f64());
+        println!(
+            "   state zTest {} zWrite {} culling {} blend {} {} colMask {}",
+            st("zTest.val"),
+            st("zWrite.val"),
+            st("culling.val"),
+            st("rtBlend0.srcBlend.val"),
+            st("rtBlend0.destBlend.val"),
+            st("rtBlend0.colMask.val")
         );
         if let Some(pv) = &var.params {
             println!("   params {}", pv.summary(6, 40));

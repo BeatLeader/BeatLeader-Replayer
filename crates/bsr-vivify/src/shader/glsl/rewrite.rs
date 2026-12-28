@@ -142,6 +142,7 @@ impl BindingPlan {
             kind,
             texture_binding: FIRST_TEXTURE_BINDING + 2 * n,
             sampler_binding: FIRST_TEXTURE_BINDING + 2 * n + 1,
+            layers: Vec::new(),
         };
         self.textures.push(t.clone());
         t

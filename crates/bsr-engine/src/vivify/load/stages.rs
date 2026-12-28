@@ -4,6 +4,7 @@ use super::*;
 pub(in crate::vivify) enum Stage {
     Tables,
     Textures,
+    Arrays,
     Meshes,
     Programs,
     Draws,
@@ -17,6 +18,10 @@ pub struct VivifyLoad {
     stage: Stage,
     pub(in crate::vivify) cursor: usize,
     bc_textures: bool,
+    array_only: Vec<bool>,
+    layer_ready: Vec<bool>,
+    array_jobs: Vec<crate::vivify::arrays::ArrayJob>,
+    arrays_built: HashMap<Vec<usize>, usize>,
     pub(in crate::vivify) keys: Vec<PipeKey>,
     pub(in crate::vivify) steps: Vec<(&'static str, f64, usize)>,
     stage_ms: f64,
@@ -69,6 +74,10 @@ impl VivifyLoad {
             stage: Stage::Tables,
             cursor: 0,
             bc_textures: bc,
+            array_only: Vec::new(),
+            layer_ready: Vec::new(),
+            array_jobs: Vec::new(),
+            arrays_built: HashMap::new(),
             keys: Vec::new(),
             steps: Vec::new(),
             stage_ms: 0.0,
@@ -119,6 +128,9 @@ impl VivifyLoad {
                 }
                 Stage::Textures => {
                     self.step_textures(device, queue);
+                }
+                Stage::Arrays => {
+                    self.step_arrays(device, queue);
                 }
                 Stage::Meshes => {
                     self.step_meshes(device, queue);
@@ -176,6 +188,12 @@ impl VivifyLoad {
                 *m = Some(name.clone());
             }
         }
+        for f in &self.renderer.pack.tables.material_follows {
+            let asset = material_asset.get(f.material).cloned().flatten();
+            if let Some(m) = material_asset.get_mut(f.variant) {
+                *m = asset;
+            }
+        }
         self.renderer.material_asset = material_asset;
         // the [Gamma] census leads the log (the native tools print its head)
         let t = &self.renderer.pack.tables;
@@ -189,10 +207,7 @@ impl VivifyLoad {
                 .iter()
                 .filter(|p| p.flags & 32 != 0 && (1..=3).contains(&p.kind))
             {
-                let saved = m
-                    .float(&p.name)
-                    .map(|f| vec![f])
-                    .or_else(|| m.color(&p.name).map(|c| c.to_vec()));
+                let saved = m.saved(p);
                 census.push(format!("material {:?} ({}): [Gamma] {} saved {saved:?} default {:?}: drawn converted gamma -> linear", m.name, sh.name, p.name, p.default));
             }
         }
@@ -247,15 +262,24 @@ impl VivifyLoad {
             .collect();
         self.renderer.shadows_used = self.renderer.shadow_bits.iter().any(|&b| b != 0);
         self.renderer.depth_used |= self.renderer.shadows_used;
-        if self
+        let adds: Vec<(pack::AddLight, pack::AddShadow)> = self
             .renderer
             .pack
             .tables
             .materials
             .iter()
-            .any(|m| m.add.is_some())
-        {
+            .flat_map(|m| m.add.iter().map(|a| (a.light, a.shadow)))
+            .collect();
+        let local = &mut self.renderer.local_shadows;
+        local.used = adds.iter().any(|a| a.1 != pack::AddShadow::None);
+        local.cube_used = adds
+            .iter()
+            .any(|&(l, s)| l == pack::AddLight::Point && s != pack::AddShadow::None);
+        if !adds.is_empty() {
             self.renderer.falloff = Some(make_falloff(device, queue));
+        }
+        if adds.iter().any(|a| a.0 == pack::AddLight::Spot) {
+            self.renderer.adds.soft = Some(make_soft_cookie(device, queue));
         }
         if self.renderer.pack.tables.programs.iter().any(|p| {
             p.reflection
@@ -267,11 +291,12 @@ impl VivifyLoad {
             self.renderer.audio_theme_dirty = true;
         }
         let mut texture_events: Vec<(usize, String)> = Vec::new();
+        let tables = &self.renderer.pack.tables;
         for e in &self.renderer.show.props {
             let Target::Material(asset) = &e.target else {
                 continue;
             };
-            let Some(&m) = self.renderer.pack.tables.material_names.get(asset) else {
+            let Some(&m) = tables.material_names.get(asset) else {
                 continue;
             };
             for p in e
@@ -279,12 +304,34 @@ impl VivifyLoad {
                 .iter()
                 .filter(|p| p.kind == bsr_game::vivify::PropKind::Texture)
             {
-                if !texture_events.iter().any(|(x, n)| *x == m && *n == p.id) {
-                    texture_events.push((m, p.id.clone()));
+                let followers = tables
+                    .material_follows
+                    .iter()
+                    .filter(|f| f.material == m && !f.block.contains(&p.id))
+                    .map(|f| f.variant);
+                for x in std::iter::once(m).chain(followers) {
+                    if !texture_events.iter().any(|(y, n)| *y == x && *n == p.id) {
+                        texture_events.push((x, p.id.clone()));
+                    }
                 }
             }
         }
         self.renderer.texture_events = texture_events;
+        self.array_only =
+            crate::vivify::arrays::array_only_textures(&self.renderer.pack, &self.renderer.show);
+        let (count, bytes) = self
+            .array_only
+            .iter()
+            .zip(&self.renderer.pack.tables.textures)
+            .filter(|(&only, _)| only)
+            .fold((0, 0), |(n, b), (_, t)| {
+                (n + 1, b + t.levels.iter().map(|l| l.data.len).sum::<u64>())
+            });
+        if count > 0 {
+            self.renderer.log.push(format!(
+                "{count} textures read as array layers only: not uploaded alone ({bytes} bytes)"
+            ));
+        }
         self.next(Stage::Textures);
     }
 
@@ -293,35 +340,46 @@ impl VivifyLoad {
             Some(t) => {
                 // Unity allows 16384, WebGPU 8192 by default: the material's default texture stands
                 // in
-                let max = device.limits().max_texture_dimension_2d;
-                let max_layers = device.limits().max_texture_array_layers;
-                let g = if t.width.max(t.height) > max || t.layers > max_layers {
-                    None
-                } else {
+                let fits = texture_fits(t, &device.limits(), self.bc_textures);
+                let fit = fits.is_ok();
+                let layer_only = self.array_only.get(self.cursor).copied().unwrap_or(false);
+                let g = if fit && !layer_only {
                     upload_texture(device, queue, &self.renderer.pack, t, self.bc_textures)
+                } else {
+                    None
                 };
-                if g.is_none() {
-                    let why = if t.width.max(t.height) > max {
-                        format!(
-                            ": {}x{} is over this device's largest texture ({max})",
-                            t.width, t.height
-                        )
-                    } else if t.layers > max_layers {
-                        format!(
-                            ": {} array layers, over this device's {max_layers}",
-                            t.layers
-                        )
-                    } else if self.bc_textures {
-                        String::new()
-                    } else {
-                        ": no BC support".to_string()
-                    };
+                if g.is_none() && !(layer_only && fit) {
+                    let why = fits.err().unwrap_or_default();
                     self.renderer.log.push(format!(
                         "texture {} ({:?}) not uploaded{why}",
                         t.name, t.format
                     ));
                 }
+                self.layer_ready.push(g.is_some() || (layer_only && fit));
                 self.renderer.textures.push(g);
+                self.cursor += 1;
+            }
+            None => {
+                self.array_jobs = crate::vivify::arrays::array_jobs(&self.renderer.pack);
+                if self.array_jobs.is_empty() {
+                    self.next(Stage::Meshes);
+                } else {
+                    self.next(Stage::Arrays);
+                }
+            }
+        }
+    }
+
+    fn step_arrays(&mut self, device: &wgpu::Device, queue: &wgpu::Queue) {
+        match self.array_jobs.get(self.cursor) {
+            Some(job) => {
+                self.renderer.build_array(
+                    device,
+                    queue,
+                    job,
+                    &self.layer_ready,
+                    &mut self.arrays_built,
+                );
                 self.cursor += 1;
             }
             None => self.next(Stage::Meshes),
@@ -416,6 +474,7 @@ impl VivifyLoad {
         if !self.renderer.probes.is_empty() {
             self.renderer.build_skies(device, queue);
         }
+        self.renderer.build_main_skies(device, queue);
         let mut idx: Vec<usize> = (0..self.renderer.draws.len()).collect();
         idx.sort_by_key(|&i| self.renderer.draws[i].queue);
         self.renderer.order = idx;
@@ -620,6 +679,7 @@ impl VivifyLoad {
         let name = match self.stage {
             Stage::Tables => "tables",
             Stage::Textures => "textures",
+            Stage::Arrays => "arrays",
             Stage::Meshes => "meshes",
             Stage::Programs => "programs",
             Stage::Draws => "draws",

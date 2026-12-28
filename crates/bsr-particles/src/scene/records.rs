@@ -1,5 +1,5 @@
 use super::ParticleScene;
-use crate::rng::{channel, hash_random};
+use crate::rng::{generate_random, GAME_HASH_STABLE_RANDOM};
 use crate::sim::{Alive, State};
 use crate::vecmath::{look_rotation, quat_from_euler_deg, quat_rotate, Quaternion, Vector3};
 use bytemuck::{Pod, Zeroable};
@@ -54,14 +54,13 @@ impl ParticleScene {
     }
 
     pub(super) fn stream_data_record(
-        &self,
+        &mut self,
         i: usize,
         a: &Alive,
         state: &State,
         rotation: &Quaternion,
-        size_scale: &Vector3,
     ) -> [[f32; 4]; 4] {
-        let system = &self.systems[i];
+        let random_seed = self.systems[i].sim.random_seed_of(a.index, a.birth);
         let mut velocity = state.velocity;
         quat_rotate(rotation, &mut velocity);
         let x = if a.life > 0.0 {
@@ -69,9 +68,9 @@ impl ParticleScene {
         } else {
             0.0
         };
-        let random =
-            |c: u32| hash_random(system.sim.seed, a.index, channel::STREAM_RANDOM + c) as f32;
-        let factor = self.size_scale(i, size_scale);
+        let random = |c: u32| {
+            generate_random(random_seed, GAME_HASH_STABLE_RANDOM.wrapping_add(c), 0) as f32
+        };
         let rotation_3d = if state.has_3d {
             state.rotation_3d
         } else {
@@ -90,10 +89,11 @@ impl ParticleScene {
                 x as f32,
             ],
             [random(0), random(1), random(2), random(3)],
+            // Unity: the size streams carry the particle's size, without the transform's scale
             [
-                (state.size[0] * factor) as f32,
-                (state.size[1] * factor) as f32,
-                (state.size[2] * factor) as f32,
+                state.size[0] as f32,
+                state.size[1] as f32,
+                state.size[2] as f32,
                 if a.life > 0.0 {
                     (1.0 / a.life) as f32
                 } else {
@@ -139,20 +139,21 @@ impl ParticleScene {
             let mut v = state.velocity;
             quat_rotate(rotation, &mut v);
             c = [v[0] as f32, v[1] as f32, v[2] as f32, 0.0];
-        } else if render.mode == 0 && render.align == 1 {
+        } else if render.mode == 0 && (render.align == 1 || render.align == 2) {
             // World alignment: rotation3D or align-to-direction, else world XY facing −Z
+            let to_direction = !state.has_3d
+                && system
+                    .sim
+                    .shape
+                    .as_ref()
+                    .is_some_and(|shape| shape.align_to_direction);
             let q = if state.has_3d {
                 quat_from_euler_deg([
                     state.rotation_3d[0].to_degrees(),
                     state.rotation_3d[1].to_degrees(),
                     0.0,
                 ])
-            } else if system
-                .sim
-                .shape
-                .as_ref()
-                .is_some_and(|shape| shape.align_to_direction)
-            {
+            } else if to_direction {
                 let mut direction = state.direction;
                 quat_rotate(rotation, &mut direction);
                 look_rotation(direction)
@@ -162,6 +163,21 @@ impl ParticleScene {
             let (mut right, mut up) = ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0]);
             quat_rotate(&q, &mut right);
             quat_rotate(&q, &mut up);
+            // Local alignment: that frame in the system's space, scaled per axis there
+            if render.align == 2 && !to_direction {
+                let factor = self.size_scale(i, size_scale);
+                let axis_scale = if system.sim.scaling_mode != 2 && factor != 0.0 {
+                    size_scale.map(|s| s / factor)
+                } else {
+                    [1.0; 3]
+                };
+                for v in [&mut right, &mut up] {
+                    for a in 0..3 {
+                        v[a] *= axis_scale[a];
+                    }
+                    quat_rotate(rotation, v);
+                }
+            }
             c = [right[0] as f32, right[1] as f32, right[2] as f32, 0.0];
             d = [up[0] as f32, up[1] as f32, up[2] as f32, 0.0];
         }
@@ -253,6 +269,76 @@ impl ParticleScene {
             b,
             c: column([0.0, 1.0, 0.0]),
             d: column([0.0, 0.0, 1.0]),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::scene::{NodePose, NodeView, ParticleScene};
+    use glam::{Mat4, Vec3};
+    use serde_json::json;
+
+    #[test]
+    fn size_streams_leave_out_the_transform_scale() {
+        let tag = json!({"psys": {"lengthInSec": 5.0, "looping": true, "playOnAwake": true, "scalingMode": 1, "modules": {"InitialModule": {"maxNumParticles": 10.0, "startLifetime": {"m": 0, "s": 5.0}, "startSize": {"m": 0, "s": 0.01}}, "EmissionModule": {"enabled": true, "rateOverTime": {"m": 0, "s": 10.0}}}}});
+        let views = [NodeView {
+            name: "Extending Arrows",
+            parent: None,
+            extras: &tag,
+        }];
+        let mut scene = ParticleScene::new(&views, false, 1);
+        scene.set_drawn(0, true);
+        scene.set_stream_data(0, true);
+        let pose = |_: u32| NodePose {
+            world: Mat4::from_scale(Vec3::splat(3.0)),
+            local_scale: Vec3::splat(3.0),
+            visible: true,
+        };
+        let (mut out, mut ranges) = (Vec::new(), Vec::new());
+        scene.frame(1.0, &pose, &mut out, &mut ranges);
+        let (first, count) = ranges[0];
+        assert!(count > 0);
+        let stride = scene.systems[0].stride as usize;
+        let drawn = stride - crate::scene::EXTRA_VEC4S as usize;
+        for k in 0..count as usize {
+            let record = &out[first as usize + k * stride..][..stride];
+            assert!((record[1][0] - 0.03).abs() < 1e-6, "{record:?}");
+            assert!((record[drawn + 2][0] - 0.01).abs() < 1e-6, "{record:?}");
+        }
+    }
+
+    #[test]
+    fn stable_random_streams_draw_from_the_particle_seed() {
+        let tag = json!({"psys": {"lengthInSec": 5.0, "looping": true, "playOnAwake": true, "modules": {"InitialModule": {"maxNumParticles": 10.0, "startLifetime": {"m": 0, "s": 5.0}}, "EmissionModule": {"enabled": true, "rateOverTime": {"m": 0, "s": 10.0}}}}});
+        let views = [NodeView {
+            name: "Migrating Arrows",
+            parent: None,
+            extras: &tag,
+        }];
+        let mut scene = ParticleScene::new(&views, false, 1);
+        scene.set_drawn(0, true);
+        scene.set_stream_data(0, true);
+        scene.debug = Some(Vec::new());
+        let pose = |_: u32| NodePose {
+            world: Mat4::IDENTITY,
+            local_scale: Vec3::ONE,
+            visible: true,
+        };
+        let (mut out, mut ranges) = (Vec::new(), Vec::new());
+        scene.frame(1.0, &pose, &mut out, &mut ranges);
+        let listed = scene.debug.take().unwrap();
+        let (first, count) = ranges[0];
+        assert!(count > 3 && listed.len() == count as usize);
+        let stride = scene.systems[0].stride as usize;
+        let drawn = stride - crate::scene::EXTRA_VEC4S as usize;
+        for (k, (_, a, _, _)) in listed.iter().enumerate() {
+            let record = &out[first as usize + k * stride..][..stride];
+            let rs = scene.systems[0].sim.random_seed_of(a.index, a.birth);
+            for c in 0..4 {
+                let want = crate::rng::generate_random(rs, 0x3fb0_9a55 + c, 0) as f32;
+                assert_eq!(record[drawn + 1][c as usize], want, "{k} {c}");
+            }
         }
     }
 }

@@ -3,12 +3,14 @@
 mod clock;
 mod controls;
 mod frame;
+mod lag;
 mod records;
 mod simulate;
+mod speed_steps;
 mod system;
 mod trails;
 
-pub use clock::{ClockParams, FrameTimes, SeedRef, ENV_SCENE_LEAD};
+pub use clock::{ClockParams, DumpAnchor, FrameTimes, SeedRef, ENV_SCENE_LEAD};
 pub use controls::FieldInstance;
 pub use records::ParticleInstance;
 pub use system::{EventSpawn, RenderInfo, System};

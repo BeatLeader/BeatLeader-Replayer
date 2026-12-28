@@ -91,26 +91,146 @@ impl Default for NoteState {
     }
 }
 
+const LOOK_CHECKPOINT_FRAMES: usize = 16;
+
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct LookState {
-    started: bool,
-    next: usize,
-    last: f32,
+struct LookSnapshot {
     has: bool,
     j: Quat,
     up: Vec3,
+}
+
+#[derive(Clone, Debug)]
+pub(crate) struct LookState {
+    started: bool,
+    first: usize,
+    next: usize,
+    last: f32,
+    ready: f32,
+    has: bool,
+    j: Quat,
+    up: Vec3,
+    checkpoints: Option<Vec<LookSnapshot>>,
 }
 
 impl Default for LookState {
     fn default() -> LookState {
         LookState {
             started: false,
+            first: 0,
             next: 0,
             last: f32::NEG_INFINITY,
+            ready: f32::NAN,
             has: false,
             j: Quat::IDENTITY,
             up: Vec3::Y,
+            checkpoints: None,
         }
+    }
+}
+
+impl LookState {
+    fn with_checkpoints() -> LookState {
+        LookState {
+            checkpoints: Some(Vec::new()),
+            ..LookState::default()
+        }
+    }
+
+    fn snapshot(&self) -> LookSnapshot {
+        LookSnapshot {
+            has: self.has,
+            j: self.j,
+            up: self.up,
+        }
+    }
+
+    fn seek(&mut self, first: usize, end: usize, now: f32) {
+        match &self.checkpoints {
+            None => {
+                if !self.started || now < self.last {
+                    *self = LookState::default();
+                    self.started = true;
+                    self.next = first;
+                }
+            }
+            Some(_) if !self.started || first != self.first => {
+                *self = LookState::with_checkpoints();
+                self.started = true;
+                self.first = first;
+                self.next = first;
+                let start = self.snapshot();
+                self.checkpoints = Some(vec![start]);
+            }
+            Some(kept) => {
+                let i = (end.saturating_sub(first) / LOOK_CHECKPOINT_FRAMES).min(kept.len() - 1);
+                let at = first + i * LOOK_CHECKPOINT_FRAMES;
+                if end < self.next || at > self.next {
+                    let s = kept[i];
+                    (self.has, self.j, self.up) = (s.has, s.j, s.up);
+                    self.next = at;
+                }
+            }
+        }
+        self.last = now;
+    }
+
+    fn stepped(&mut self, k: usize) {
+        let snapshot = self.snapshot();
+        if let Some(kept) = &mut self.checkpoints {
+            let done = k + 1 - self.first;
+            if done % LOOK_CHECKPOINT_FRAMES == 0 && done / LOOK_CHECKPOINT_FRAMES == kept.len() {
+                kept.push(snapshot);
+            }
+        }
+    }
+}
+
+/// Heck providers give the past frames the current frame's values: with providers the states
+/// restart with the live window.
+#[derive(Clone, Debug)]
+pub(crate) struct NoteLooks {
+    states: Vec<LookState>,
+    kept: bool,
+    frames: usize,
+    jobs: Vec<(u32, usize, usize)>,
+    active: Vec<usize>,
+    memo: crate::heck::noodle::FrameMemo,
+}
+
+impl NoteLooks {
+    pub(crate) fn new(level: &Level) -> NoteLooks {
+        NoteLooks {
+            states: Vec::new(),
+            kept: level.heck.as_deref().is_none_or(|h| h.providers.is_empty()),
+            frames: 0,
+            jobs: Vec::new(),
+            active: Vec::new(),
+            memo: Default::default(),
+        }
+    }
+
+    pub(crate) fn clear(&mut self) {
+        self.states.clear();
+    }
+
+    pub(crate) fn window_rebuilt(&mut self) {
+        if !self.kept {
+            self.states.clear();
+        }
+    }
+
+    pub(crate) fn get(&mut self, note: u32) -> &mut LookState {
+        let i = note as usize;
+        if i >= self.states.len() {
+            let fresh = if self.kept {
+                LookState::with_checkpoints()
+            } else {
+                LookState::default()
+            };
+            self.states.resize(i + 1, fresh);
+        }
+        &mut self.states[i]
     }
 }
 
@@ -294,13 +414,9 @@ fn pulled_z(z: f32, num2: f32) -> f32 {
 impl LookState {
     fn advance(&mut self, level: &Level, n: &NoteDef, now: f32) {
         let track = &level.replay;
-        if !self.started || now < self.last {
-            *self = LookState::default();
-            self.started = true;
-            self.next = track.lower_bound(n.time - level.movement.max_half_jump_duration - 0.01);
-        }
-        self.last = now;
+        let first = track.lower_bound(n.time - level.movement.max_half_jump_duration - 0.01);
         let end = track.lower_bound(now.min(n.time));
+        self.seek(first, end, now);
         for k in self.next..end {
             let t = track.times[k];
             let p = pose(
@@ -318,6 +434,7 @@ impl LookState {
                 self.up = j * Vec3::Y;
                 self.has = true;
             }
+            self.stepped(k);
         }
         self.next = self.next.max(end);
     }

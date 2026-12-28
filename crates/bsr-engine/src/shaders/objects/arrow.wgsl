@@ -5,7 +5,11 @@
 // Instance = the note's: p[2] = the arrow CutoutEffect's _CutoutTexOffset xyz + _Cutout (DisappearingArrowController:
 // 1 - arrow transparency), p[3].y = flags, p[4].y = the viewer's arrow paint slot (in place of the white).
 
+#ifdef ARROW_CUSTOM
+const ARROW_OFFSET = vec3<f32>(0.0);
+#else
 const ARROW_OFFSET = vec3<f32>(0.0, 0.108, -0.2535);
+#endif
 const ARROW_COLOR = vec4<f32>(1.0, 1.0, 1.0, 1.0);
 const CUTOUT_TEX_SCALE = 2.0;
 const FOG_START = 49.0;
@@ -20,11 +24,15 @@ struct VsOut {
 };
 
 fn arrow_color(inst: Instance, across: f32) -> vec4<f32> {
+#ifdef ARROW_CUSTOM
+    return inst.p[0];
+#else
     let slot = hl_slot(inst.p[4].y);
     if slot == 0u {
         return ARROW_COLOR;
     }
     return vec4(paint_at(slot, across / 0.3 + 0.5 + hl_phase()), 1.0);
+#endif
 }
 
 @vertex
@@ -49,6 +57,14 @@ fn vs_main(v: MeshIn, @builtin(instance_index) ii: u32) -> VsOut {
     o.across = v.position.x;
     o.clip = frame.view_proj * wp;
     return o;
+}
+
+@fragment
+fn fs_cutout_depth(i: VsOut) {
+    let inst = instances[i.inst];
+    if cutout_noise_at((i.rel + inst.p[2].xyz) * CUTOUT_TEX_SCALE) - 1.1 * inst.p[2].w + 0.1 < 0.0 {
+        discard;
+    }
 }
 
 @fragment

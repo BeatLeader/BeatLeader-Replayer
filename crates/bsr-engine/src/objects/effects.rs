@@ -9,6 +9,7 @@ impl ObjectRenderer {
     ) -> Vec<bsr_ext::DebrisInstance> {
         let colors = self.colors;
         let hidden_kinds = self.hidden_objects;
+        let debris_hidden = self.hidden.contains(&Kind::Debris);
         let note_scale = self.viewer.note_scale;
         let scale = (note_scale != 1.0).then(|| Mat4::from_scale(Vec3::splat(note_scale)));
         // CustomModels' InitNote puts its debris on NoteDebris: reducedDebris culls it as the
@@ -39,7 +40,9 @@ impl ObjectRenderer {
         ] {
             let start = self.instances.len() as u32;
             for s in self.debris_states.iter().filter(|s| {
-                s.gameplay == gameplay && hidden_kinds & hidden::note_bit(s.gameplay) == 0
+                !debris_hidden
+                    && s.gameplay == gameplay
+                    && hidden_kinds & hidden::note_bit(s.gameplay) == 0
             }) {
                 // as a note whose every part the module replaces
                 if ext_hides_debris(&self.ext_hide, s) {

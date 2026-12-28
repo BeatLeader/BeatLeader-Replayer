@@ -302,5 +302,15 @@ impl Renderer {
         if let (Some(v), Some(s)) = (self.vivify.as_mut(), self.scheme.as_ref()) {
             v.set_audio_link_scheme(s);
         }
+        if let Some(v) = self.vivify.as_mut() {
+            v.set_audio_link_player(self.local_player.as_deref());
+        }
+    }
+
+    pub fn set_local_player_name(&mut self, name: Option<&str>) {
+        self.local_player = name.map(str::to_owned);
+        if let Some(v) = self.vivify.as_mut() {
+            v.set_audio_link_player(name);
+        }
     }
 }

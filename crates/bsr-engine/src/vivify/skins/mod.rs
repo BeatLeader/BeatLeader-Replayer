@@ -47,9 +47,11 @@ pub struct CustomNotes {
     pub notes: [Option<usize>; 4],
     /// LeftHead, RightHead, LeftLink, RightLink
     pub chains: [Option<usize>; 4],
+    pub chain_dots: [Option<usize>; 2],
     pub bomb: Option<usize>,
     pub debris: [[Option<usize>; 2]; 3],
     pub show_arrows: bool,
+    pub color_strength: Option<f32>,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -110,15 +112,6 @@ pub struct CustomTrail {
     pub other_color: bool,
 }
 
-pub fn custom_trail_rows(kind: &bsr_vivify::pack::SaberTrailKind) -> usize {
-    match kind {
-        bsr_vivify::pack::SaberTrailKind::Frames { granularity, .. } => *granularity as usize,
-        bsr_vivify::pack::SaberTrailKind::Timed { .. } => {
-            bsr_game::objects::saber_trail::GRANULARITY
-        }
-    }
-}
-
 /// Vivify's FollowedSaberTrail or a custom saber's.
 #[derive(Clone, Debug)]
 pub struct SkinnedTrail {
@@ -171,10 +164,16 @@ fn undrawable(pack: &Pack, nodes: &[bsr_vivify::pack::Node]) -> Option<String> {
     );
     materials.sort();
     materials.dedup();
+    let game = |m: usize| {
+        pack.tables
+            .note
+            .as_ref()
+            .is_some_and(|n| n.game_materials.iter().any(|g| g.0 == m))
+    };
     if materials.is_empty()
         || materials
             .iter()
-            .any(|&m| !pack.tables.materials[m].passes.is_empty())
+            .any(|&m| !pack.tables.materials[m].passes.is_empty() || game(m))
     {
         return None;
     }
@@ -229,9 +228,11 @@ impl ObjectSkins {
         let custom_notes = t.note.as_ref().map(|n| CustomNotes {
             notes: n.notes.each_ref().map(at),
             chains: n.chains.each_ref().map(at),
+            chain_dots: n.chain_dots.each_ref().map(at),
             bomb: at(&n.bomb),
             debris: n.debris.each_ref().map(|d| d.each_ref().map(at)),
             show_arrows: n.show_arrows,
+            color_strength: n.color_strength,
         });
         let custom_walls = t.wall.as_ref().map(|w| CustomWalls {
             core: at(&w.core),
@@ -285,6 +286,7 @@ fn skin_prefabs(show: &VivifyShow, pack: &Pack, log: &mut Vec<String>) -> Vec<St
                 n.notes
                     .iter()
                     .chain(&n.chains)
+                    .chain(&n.chain_dots)
                     .chain([&n.bomb])
                     .chain(n.debris.iter().flatten())
             })

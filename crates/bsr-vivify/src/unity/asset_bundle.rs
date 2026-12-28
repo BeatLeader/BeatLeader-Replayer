@@ -8,6 +8,7 @@ pub struct AssetBundle {
     /// (lower-case container name, file index, path id)
     pub container: Vec<(String, usize, i64)>,
     index: HashMap<(usize, i64), usize>,
+    preload: HashMap<ObjRef, u32>,
 }
 
 /// (file index in `AssetBundle::files`, path id)
@@ -35,6 +36,21 @@ impl AssetBundle {
         AssetBundle::from_bundle(bundle, keep)
     }
 
+    pub fn parse_player_file(
+        name: &str,
+        bytes: &[u8],
+        types: &AssetBundle,
+    ) -> Result<AssetBundle, Error> {
+        let mut ab =
+            AssetBundle::from_bundle(bundle::Bundle::serialized_file(name, bytes), &|_| true)?;
+        for (_, f) in &mut ab.files {
+            for (_, t) in &types.files {
+                f.borrow_type_trees(t);
+            }
+        }
+        Ok(ab)
+    }
+
     pub fn from_bundle(
         bundle: bundle::Bundle,
         keep: &dyn Fn(&bundle::Node) -> bool,
@@ -59,6 +75,7 @@ impl AssetBundle {
             files,
             container: Vec::new(),
             index,
+            preload: HashMap::new(),
         };
         for fi in 0..ab.files.len() {
             let objs: Vec<_> = ab.files[fi]
@@ -70,6 +87,11 @@ impl AssetBundle {
                 .collect();
             for o in objs {
                 let v = ab.files[fi].1.read(&o)?;
+                for (place, p) in v.array("m_PreloadTable").iter().enumerate() {
+                    if let Some(r) = ab.resolve(fi, p) {
+                        ab.preload.entry(r).or_insert(place as u32);
+                    }
+                }
                 // vector<pair<string, AssetInfo>>, read as a map
                 let Some(Value::Map(pairs)) = v.get("m_Container") else {
                     continue;
@@ -109,6 +131,11 @@ impl AssetBundle {
             return None;
         }
         Some((self.resolve_file(from, file_id)?, path_id))
+    }
+
+    /// Unity hands out instance IDs in this order: the preload table's PPtrs first, the rest later.
+    pub fn load_order(&self, r: ObjRef) -> u32 {
+        self.preload.get(&r).copied().unwrap_or(u32::MAX)
     }
 
     pub fn info(&self, r: ObjRef) -> Option<&serialized::ObjectInfo> {

@@ -1,8 +1,9 @@
 use super::{
     arrival_y, avoided_y, drawn_cut_direction, evaluate_uncut_note, jump_x, pulled_z, uncut,
-    LookState, NotePhase, NoteState,
+    LookState, NoteLooks, NotePhase, NoteState,
 };
-use crate::heck::noodle::{AtTime, NoodleObject, ObjectOffset, TrackView};
+use crate::heck::noodle::{AtTime, MemoAt, NoodleObject, ObjectOffset, TrackView};
+use crate::heck::{Heck, ProviderFrame};
 use crate::level::movement::{MISSED_TIME_OFFSET, MOVE_DURATION};
 use crate::level::{Level, NoteDef, VisualModifier};
 use crate::unity_math::{
@@ -68,6 +69,7 @@ pub(super) fn ne_ctx(level: &Level, n: &NoteDef, noodle: &NoodleObject, song_tim
 }
 
 /// NoteFloorMovement / NoteJump with the Noodlifier patches, through the tracks of `view`.
+#[allow(clippy::too_many_arguments)]
 pub(super) fn ne_pose<V: TrackView>(
     level: &Level,
     n: &NoteDef,
@@ -76,6 +78,7 @@ pub(super) fn ne_pose<V: TrackView>(
     song_time: f32,
     head: Vec3,
     up: Vec3,
+    full: bool,
 ) -> NePose {
     let sp = &n.spawn;
     let c = ne_ctx(level, n, noodle, song_time);
@@ -84,10 +87,12 @@ pub(super) fn ne_pose<V: TrackView>(
     let normal_time = t_prop.unwrap_or_else(|| {
         st((d(song_time) - (d(n.time) - d(c.jump_duration) * 0.5)) / d(c.jump_duration))
     });
-    let off = if noodle.animated() {
+    let off = if !noodle.animated() {
+        ObjectOffset::default()
+    } else if full {
         crate::heck::noodle::object_offset(noodle, view, normal_time, mirror)
     } else {
-        ObjectOffset::default()
+        crate::heck::noodle::object_transform(noodle, view, normal_time, mirror)
     };
     let offset = off.position.unwrap_or(Vec3::ZERO);
     let world = match off.rotation {
@@ -232,17 +237,18 @@ pub(super) fn ne_pose<V: TrackView>(
     }
 }
 
+fn noodle_looks(level: &Level, n: &NoteDef, noodle: &NoodleObject) -> bool {
+    n.spawn.rotate_towards_player && !noodle.disable_look && !level.view.options.no_note_look
+}
+
 impl LookState {
-    /// [`LookState::advance`] for a Noodle note through the tracks at each recorded frame; `j`
-    pub(super) fn advance_noodle(
-        &mut self,
+    fn noodle_frames(
         level: &Level,
         n: &NoteDef,
         noodle: &NoodleObject,
-        heck: &crate::heck::Heck,
-        pf: &crate::heck::ProviderFrame,
+        heck: &Heck,
         now: f32,
-    ) {
+    ) -> (usize, usize) {
         let track = &level.replay;
         let retimed = noodle
             .tracks
@@ -253,45 +259,148 @@ impl LookState {
             .map_or(level.movement.max_half_jump_duration, |m| {
                 m.half_jump_duration
             });
-        if !self.started || now < self.last {
-            *self = LookState::default();
-            self.started = true;
-            self.next = track.lower_bound(if retimed {
-                n.spawn_time
-            } else {
-                n.time - half_jump_duration - 0.01
-            });
-        }
-        self.last = now;
+        let first = track.lower_bound(if retimed {
+            n.spawn_time
+        } else {
+            n.time - half_jump_duration - 0.01
+        });
         let end = track.lower_bound(if retimed { now } else { now.min(n.time) });
+        (first, end)
+    }
+
+    fn noodle_step<V: TrackView>(
+        &mut self,
+        level: &Level,
+        n: &NoteDef,
+        noodle: &NoodleObject,
+        view: &V,
+        head: Vec3,
+        k: usize,
+    ) {
+        let up = if self.has { self.up } else { Vec3::Y };
+        let p = ne_pose(level, n, noodle, view, view.time(), head, up, false);
+        match p.cube {
+            Some(c) if p.phase == NotePhase::Jump => {
+                self.j = p.root_rot.inverse() * c;
+                self.up = c * Vec3::Y;
+                self.has = true;
+            }
+            Some(_) => self.has = false,
+            None => {}
+        }
+        self.stepped(k);
+    }
+
+    /// [`LookState::advance`] for a Noodle note through the tracks at each recorded frame; `j`
+    pub(super) fn advance_noodle(
+        &mut self,
+        level: &Level,
+        n: &NoteDef,
+        noodle: &NoodleObject,
+        heck: &Heck,
+        pf: &ProviderFrame,
+        now: f32,
+    ) {
+        if self.ready == now {
+            return;
+        }
+        let track = &level.replay;
+        let (first, end) = LookState::noodle_frames(level, n, noodle, heck, now);
+        self.seek(first, end, now);
         for k in self.next..end {
-            let t = track.times[k];
             let view = AtTime {
                 heck,
-                t,
+                t: track.times[k],
                 providers: pf,
             };
             let head = world_head(level, &view, track.frame_head_position(k));
-            let p = ne_pose(
-                level,
-                n,
-                noodle,
-                &view,
-                t,
-                head,
-                if self.has { self.up } else { Vec3::Y },
-            );
-            match p.cube {
-                Some(c) if p.phase == NotePhase::Jump => {
-                    self.j = p.root_rot.inverse() * c;
-                    self.up = c * Vec3::Y;
-                    self.has = true;
-                }
-                Some(_) => self.has = false,
-                None => {}
-            }
+            self.noodle_step(level, n, noodle, &view, head, k);
         }
         self.next = self.next.max(end);
+    }
+}
+
+impl NoteLooks {
+    pub(crate) fn catch_up(
+        &mut self,
+        level: &Level,
+        notes: impl Iterator<Item = u32>,
+        now: f32,
+        heck: &Heck,
+        pf: &ProviderFrame,
+    ) {
+        if self.frames != level.replay.times.len() {
+            self.frames = level.replay.times.len();
+            self.states
+                .iter_mut()
+                .for_each(|look| look.ready = f32::NAN);
+        }
+        let mut jobs = std::mem::take(&mut self.jobs);
+        jobs.clear();
+        for index in notes {
+            if self
+                .states
+                .get(index as usize)
+                .is_some_and(|look| look.ready == now)
+            {
+                continue;
+            }
+            let n = &level.notes[index as usize];
+            let Some(o) = n.overrides.noodle.as_deref() else {
+                continue;
+            };
+            if !noodle_looks(level, n, o) || !uncut(level, index, now) {
+                continue;
+            }
+            let (first, end) = LookState::noodle_frames(level, n, o, heck, now);
+            let look = self.get(index);
+            look.seek(first, end, now);
+            look.ready = now;
+            if look.next < end {
+                jobs.push((index, look.next, end));
+            }
+        }
+        jobs.sort_unstable_by_key(|j| j.1);
+        let track = &level.replay;
+        let mut active = std::mem::take(&mut self.active);
+        active.clear();
+        let mut added = 0;
+        let mut k = jobs.first().map_or(0, |j| j.1);
+        while added < jobs.len() || !active.is_empty() {
+            while added < jobs.len() && jobs[added].1 <= k {
+                active.push(added);
+                added += 1;
+            }
+            if active.is_empty() {
+                k = jobs[added].1;
+                continue;
+            }
+            self.memo.begin(heck);
+            let view = MemoAt {
+                at: AtTime {
+                    heck,
+                    t: track.times[k],
+                    providers: pf,
+                },
+                memo: &self.memo,
+            };
+            let head = world_head(level, &view, track.frame_head_position(k));
+            for &j in &active {
+                let index = jobs[j].0 as usize;
+                let n = &level.notes[index];
+                if let Some(o) = n.overrides.noodle.as_deref() {
+                    self.states[index].noodle_step(level, n, o, &view, head, k);
+                }
+            }
+            k += 1;
+            active.retain(|&j| jobs[j].2 > k);
+        }
+        for &(index, _, end) in &jobs {
+            let look = &mut self.states[index as usize];
+            look.next = look.next.max(end);
+        }
+        self.jobs = jobs;
+        self.active = active;
     }
 }
 
@@ -320,7 +429,7 @@ pub(crate) fn noodle_root_pose<V: TrackView>(
     let o = n.overrides.noodle.as_deref()?;
     level.heck.as_ref()?;
     let head = world_head(level, view, level.replay.head_position(song_time));
-    let p = ne_pose(level, n, o, view, song_time, head, Vec3::Y);
+    let p = ne_pose(level, n, o, view, song_time, head, Vec3::Y, false);
     Some((p.position, p.root_rot))
 }
 
@@ -351,13 +460,12 @@ pub(crate) fn evaluate_uncut_noodle_note<V: TrackView>(
     };
     let heck = view.heck();
     let head = world_head(level, view, level.replay.head_position(song_time));
-    let looks =
-        n.spawn.rotate_towards_player && !o.disable_look && !level.view.options.no_note_look;
+    let looks = noodle_looks(level, n, o);
     if looks {
         look.advance_noodle(level, n, o, heck, view.providers(), song_time);
     }
     let up = if looks && look.has { look.up } else { Vec3::Y };
-    let p = ne_pose(level, n, o, view, song_time, head, up);
+    let p = ne_pose(level, n, o, view, song_time, head, up, true);
     if p.despawned {
         return false;
     }

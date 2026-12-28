@@ -110,7 +110,7 @@ pub(super) fn panel_spec(kind: FileDialog, name: &str) -> PanelSpec {
         FileDialog::ImportSettings => open("Import settings", "Settings (.json)", &["json"], false, false),
         FileDialog::EmoteImage => open("Choose an emote image", "Images (.png, .gif, .webp)", &["png", "gif", "webp"], false, false),
         FileDialog::CustomSaber => open("Upload a saber", "Sabers (.saber, .whacker, .qsaber)", &["saber", "whacker", "qsaber"], false, false),
-        FileDialog::CustomNote => open("Upload a note", "Notes (.cyoob, .qbloq)", &["cyoob", "qbloq"], false, false),
+        FileDialog::CustomNote => open("Upload a note", "Notes (.bloq, .cyoob, .qbloq)", &["bloq", "cyoob", "qbloq"], false, false),
         FileDialog::CustomWall => open("Upload a wall", "Walls (.box, .qwall)", &["box", "qwall"], false, false),
         FileDialog::ReesaberPreset => open("Load a ReeSabers preset", "ReeSabers presets (.reesaber, .json)", &["reesaber", "json"], false, false),
     }

@@ -121,7 +121,7 @@ fn run_file_dialog(kind: FileDialog, name: &str) -> Vec<PathBuf> {
             FileDialog::ImportSettings => open(false, &[filter(w!("Settings (*.json)"), w!("*.json"))], w!("Import settings")),
             FileDialog::EmoteImage => open(false, &[filter(w!("Images (*.png, *.gif, *.webp)"), w!("*.png;*.gif;*.webp"))], w!("Choose an emote image")),
             FileDialog::CustomSaber => open(false, &[filter(w!("Sabers (*.saber, *.whacker, *.qsaber)"), w!("*.saber;*.whacker;*.qsaber")), all_files], w!("Upload a saber")),
-            FileDialog::CustomNote => open(false, &[filter(w!("Notes (*.cyoob, *.qbloq)"), w!("*.cyoob;*.qbloq")), all_files], w!("Upload a note")),
+            FileDialog::CustomNote => open(false, &[filter(w!("Notes (*.bloq, *.cyoob, *.qbloq)"), w!("*.bloq;*.cyoob;*.qbloq")), all_files], w!("Upload a note")),
             FileDialog::CustomWall => open(false, &[filter(w!("Walls (*.box, *.qwall)"), w!("*.box;*.qwall")), all_files], w!("Upload a wall")),
             FileDialog::ReesaberPreset => open(false, &[filter(w!("ReeSabers presets (*.reesaber, *.json)"), w!("*.reesaber;*.json")), all_files], w!("Load a ReeSabers preset")),
             FileDialog::OpenReplays => open(true, &[filter(w!("Replays and maps (*.bsor, *.bsortemp, *.tarf, *.zip)"), w!("*.bsor;*.bsortemp;*.tarf;*.zip"))], w!("Open replay files (a .bsor or .tarf and its map's .zip)")),

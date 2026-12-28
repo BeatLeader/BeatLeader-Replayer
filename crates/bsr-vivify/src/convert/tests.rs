@@ -1,3 +1,4 @@
+use super::builder::forward_adds;
 use super::casters::{builtin_fallback_casts, BUILTIN_CASTER_WGSL};
 use super::components::{camera, probe};
 use super::materials::stencil_state;
@@ -323,4 +324,47 @@ fn builtin_caster_validates() {
             && !builtin_fallback_casts("Legacy Shaders/Transparent/VertexLit")
             && !builtin_fallback_casts("TextMeshPro/Mobile/Distance Field")
     );
+}
+
+fn light(kind: i64, render_mode: i64, shadows: i64, cookie: i64) -> Value {
+    obj(&[
+        ("m_Type", Value::Int(kind)),
+        ("m_RenderMode", Value::Int(render_mode)),
+        ("m_Shadows", obj(&[("m_Type", Value::Int(shadows))])),
+        (
+            "m_Cookie",
+            obj(&[
+                ("m_FileID", Value::Int(0)),
+                ("m_PathID", Value::Int(cookie)),
+            ]),
+        ),
+    ])
+}
+
+#[test]
+fn forward_adds_follow_the_lights() {
+    use crate::pack::{AddLight::*, AddShadow::*};
+    let lights = [light(0, 1, 2, 0), light(2, 0, 1, 0), light(1, 0, 1, 0)];
+    assert_eq!(
+        forward_adds(&lights, false, false),
+        vec![(Spot, None), (Spot, Hard)]
+    );
+    assert_eq!(
+        forward_adds(&lights, false, true),
+        vec![(Spot, None), (Spot, Hard), (Spot, Soft)]
+    );
+    assert_eq!(
+        forward_adds(&lights, true, false),
+        vec![(Point, None), (Point, Hard), (Spot, None), (Spot, Hard)]
+    );
+    let lights = [light(1, 0, 1, 0), light(1, 1, 0, 7), light(1, 2, 0, 0)];
+    assert_eq!(
+        forward_adds(&lights, false, false),
+        vec![(DirectionalCookie, None)]
+    );
+    assert_eq!(
+        forward_adds(&lights, true, false),
+        vec![(Directional, None), (DirectionalCookie, None)]
+    );
+    assert!(forward_adds(&lights[..1], true, false).is_empty());
 }

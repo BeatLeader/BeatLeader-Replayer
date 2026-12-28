@@ -15,7 +15,7 @@ pub const GAME_LAYERS: u32 = (1 << 0)
     | (1 << 27)
     | (1 << 28);
 
-/// No bloom fog: BloomPrePass enables ENABLE_BLOOM_FOG only around the main camera's render.
+/// No bloom fog: a prefab camera has no BloomPrePass (ENABLE_BLOOM_FOG is off for it).
 pub trait GameLayers {
     fn write_frame(
         &self,
@@ -195,7 +195,10 @@ impl VivifyRenderer {
         cam: &bsr_vivify::pack::Camera,
     ) -> Option<CameraSetup> {
         let size = self.textures.get(cam.target?)?.as_ref()?.size;
-        let (_, rot, pos) = self.instances[ii].world[ni].to_scale_rotation_translation();
+        let (rot, pos) = (
+            self.instances[ii].world_rotation(ni),
+            self.instances[ii].world[ni].w_axis.truncate(),
+        );
         let view = Mat4::from_rotation_translation(rot, pos).inverse();
         let (w, h) = (
             ((size[0] as f32 * cam.rect[2]).round() as u32).max(1),
@@ -357,22 +360,23 @@ impl VivifyRenderer {
     }
 
     fn game_camera_draws(&self, mask: u32, ti: usize, pos: Vec3) -> Vec<usize> {
-        let mut sel: Vec<usize> = self
-            .order
-            .iter()
-            .copied()
-            .filter(|&di| {
-                let d = &self.draws[di];
-                let layer = self.instances[d.instance].nodes[d.node].layer.min(31);
-                !d.caster
-                    && !d.screen
-                    && !self.add_draws.contains(&di)
-                    && (mask >> layer) & 1 != 0
-                    && self.draw_shows(di, &[], true)
-                    && !self.reads_depth_texture(d.program)
-                    && !self.draw_reads_texture(di, ti)
-            })
-            .collect();
+        let mut sel: Vec<usize> = self.with_plain_camera(|| {
+            self.order
+                .iter()
+                .copied()
+                .filter(|&di| {
+                    let d = &self.draws[di];
+                    let layer = self.instances[d.instance].nodes[d.node].layer.min(31);
+                    !d.caster
+                        && !d.screen
+                        && !self.add_draws.contains(&di)
+                        && (mask >> layer) & 1 != 0
+                        && self.draw_shows(di, &[], true)
+                        && !self.reads_depth_texture(d.program)
+                        && !self.draw_reads_texture(di, ti)
+                })
+                .collect()
+        });
         self.sort_by_queue(&mut sel, |di| (self.draw_origin(di) - pos).length_squared());
         sel
     }
@@ -435,9 +439,9 @@ impl VivifyRenderer {
         for (k, &(lo, hi)) in segments.iter().enumerate() {
             game.encode_segment(&mut pass, k, mask);
             let mut last = (usize::MAX, usize::MAX);
-            while next < pipes.len() && (self.draws[pipes[next].0].queue as i32) < hi {
+            while next < pipes.len() && self.encode_queue(pipes[next].0) < hi {
                 let (di, pi) = pipes[next];
-                if self.draws[di].queue as i32 >= lo {
+                if self.encode_queue(di) >= lo {
                     self.encode_draw(&mut pass, di, pi, &mut last);
                 }
                 next += 1;

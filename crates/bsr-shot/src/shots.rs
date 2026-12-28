@@ -105,6 +105,8 @@ impl Shots<'_> {
             .min((t_shot + 0.1) as f32) as f64;
         let t = if t.is_finite() { t } else { t_shot };
         #[cfg(feature = "vivify")]
+        self.vivify_shot_hold(shot["frame"].as_u64(), t);
+        #[cfg(feature = "vivify")]
         self.vivify_capture_state(t_shot, t, pose_index);
         let (w, h) = (
             shot["width"].as_u64().unwrap() as u32,
@@ -158,9 +160,13 @@ impl Shots<'_> {
         };
         self.renderer.objects.shot_freeze = (!self.run_frames.is_empty()).then_some(t as f32);
         #[cfg(feature = "vivify")]
+        self.vivify_videos(shot["file"].as_str().unwrap_or(""));
+        #[cfg(feature = "vivify")]
         self.vivify_earlier_frames(&capture);
         let ext_mark = self.ext_frames(&capture);
         let cpu = self.render(&capture);
+        #[cfg(feature = "vivify")]
+        self.vivify_main_light_log(t_shot);
         if let (Some((n, total)), Some(ext)) = (ext_mark, self.renderer.ext.as_ref()) {
             self.ext_clock.at =
                 Some((t, n + (ext.frames_sent() - total) as u32, ext.frames_sent()));
@@ -169,6 +175,9 @@ impl Shots<'_> {
         let pixels = read_rgba(self.gpu, &capture.texture, w, h);
         if let Some(groups) = &self.options.diagnostics.split {
             diagnostics::renders::split(self, &capture, shot, groups, &pixels);
+        }
+        if self.options.diagnostics.survey {
+            diagnostics::survey::shot(self, &capture, shot, &pixels);
         }
         #[cfg(feature = "vivify")]
         self.vivify_ab(&capture);

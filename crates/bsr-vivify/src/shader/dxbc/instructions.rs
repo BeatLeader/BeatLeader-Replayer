@@ -1,13 +1,23 @@
 use super::analyze::Stage;
 use super::decode::{Instruction, OPERAND_IMM32, OPERAND_NULL};
-use super::emit::{comp, i32_lit, swz_letters, Emitter, ScalarType, SwitchState};
+use super::emit::{comp, f32_lit, i32_lit, swz_letters, Emitter, ScalarType, SwitchState};
 use super::opcodes::opcode_name;
 
 impl Emitter<'_> {
     fn sample(&mut self, inst: &Instruction) -> Result<(), String> {
         let d = self.op(inst, 0)?.clone();
-        let addr = self.source(self.op(inst, 1)?, ScalarType::Float)?;
         let res = self.op(inst, 2)?.clone();
+        if let Some(value) = self.folded_texture(&res) {
+            let parts: Vec<String> = value.iter().map(|&c| f32_lit(c.to_bits())).collect();
+            let swz = swz_letters(self.swizzle(&res));
+            return self.store(
+                &d,
+                format!("vec4<f32>({}).{swz}", parts.join(", ")),
+                ScalarType::Float,
+                inst.tok & (1 << 13) != 0,
+            );
+        }
+        let addr = self.source(self.op(inst, 1)?, ScalarType::Float)?;
         let (t, decl) = self.texture(&res)?;
         let s = self.sampler(self.op(inst, 3)?)?;
         if let (Some(&(tb, _)), Some(&sb)) = (self.tex_binding.get(&t), self.smp_binding.get(&s)) {
@@ -15,7 +25,10 @@ impl Emitter<'_> {
         }
         let a = self.fresh_name();
         self.line(&format!("let {a} = {addr};"));
-        let (coords, layer) = Self::coords(decl.dim, &a)?;
+        let (coords, mut layer) = self.coords(decl.dim, &a)?;
+        if let Some(l) = self.tex_layer.get(&t) {
+            layer = Some(format!("{l}i"));
+        }
         let mut args = vec![self.texture_name(t), self.sampler_name(s), coords];
         if let Some(l) = layer {
             args.push(l);
@@ -112,11 +125,12 @@ impl Emitter<'_> {
         let off = Self::offset(inst, decl.dim)
             .map(|o| format!(" + {o}"))
             .unwrap_or_default();
-        let call = match decl.dim {
-            3 => format!("textureLoad({tn}, {a}.xy{off}, {a}.w)"),
-            8 => format!("textureLoad({tn}, {a}.xy{off}, {a}.z, {a}.w)"),
-            5 => format!("textureLoad({tn}, {a}.xyz{off}, {a}.w)"),
-            dd => return Err(format!("ld on texture dimension {dd}")),
+        let call = match (decl.dim, self.tex_layer.get(&t)) {
+            (3, Some(l)) => format!("textureLoad({tn}, {a}.xy{off}, {l}i, {a}.w)"),
+            (3, None) => format!("textureLoad({tn}, {a}.xy{off}, {a}.w)"),
+            (8, _) => format!("textureLoad({tn}, {a}.xy{off}, {a}.z, {a}.w)"),
+            (5, _) => format!("textureLoad({tn}, {a}.xyz{off}, {a}.w)"),
+            (dd, _) => return Err(format!("ld on texture dimension {dd}")),
         };
         let swz = swz_letters(self.swizzle(&res));
         let ty = match decl.kind {
@@ -188,6 +202,17 @@ impl Emitter<'_> {
         f: &dyn Fn(&str) -> String,
     ) -> Result<(), String> {
         let a = self.source(self.op(inst, 1)?, ty)?;
+        let d = self.op(inst, 0)?.clone();
+        self.store(&d, f(&a), out, inst.tok & (1 << 13) != 0)
+    }
+
+    fn rounding(
+        &mut self,
+        inst: &Instruction,
+        out: ScalarType,
+        f: &dyn Fn(&str) -> String,
+    ) -> Result<(), String> {
+        let a = self.rounding_source(self.op(inst, 1)?)?;
         let d = self.op(inst, 0)?.clone();
         self.store(&d, f(&a), out, inst.tok & (1 << 13) != 0)
     }
@@ -395,9 +420,7 @@ impl Emitter<'_> {
             47 => self.unary(inst, ScalarType::Float, ScalarType::Float, &|a| {
                 format!("log2({a})")
             }),
-            26 => self.unary(inst, ScalarType::Float, ScalarType::Float, &|a| {
-                format!("fract({a})")
-            }),
+            26 => self.rounding(inst, ScalarType::Float, &|a| format!("fract({a})")),
             75 => self.unary(inst, ScalarType::Float, ScalarType::Float, &|a| {
                 format!("sqrt({a})")
             }),
@@ -407,18 +430,10 @@ impl Emitter<'_> {
             129 => self.unary(inst, ScalarType::Float, ScalarType::Float, &|a| {
                 format!("(vec4<f32>(1.0f) / {a})")
             }),
-            64 => self.unary(inst, ScalarType::Float, ScalarType::Float, &|a| {
-                format!("round({a})")
-            }),
-            65 => self.unary(inst, ScalarType::Float, ScalarType::Float, &|a| {
-                format!("floor({a})")
-            }),
-            66 => self.unary(inst, ScalarType::Float, ScalarType::Float, &|a| {
-                format!("ceil({a})")
-            }),
-            67 => self.unary(inst, ScalarType::Float, ScalarType::Float, &|a| {
-                format!("trunc({a})")
-            }),
+            64 => self.rounding(inst, ScalarType::Float, &|a| format!("round({a})")),
+            65 => self.rounding(inst, ScalarType::Float, &|a| format!("floor({a})")),
+            66 => self.rounding(inst, ScalarType::Float, &|a| format!("ceil({a})")),
+            67 => self.rounding(inst, ScalarType::Float, &|a| format!("trunc({a})")),
             11 => self.unary(inst, ScalarType::Float, ScalarType::Float, &|a| {
                 format!("dpdx({a})")
             }),
@@ -449,12 +464,8 @@ impl Emitter<'_> {
             86 => self.unary(inst, ScalarType::Uint, ScalarType::Float, &|a| {
                 format!("vec4<f32>({a})")
             }),
-            27 => self.unary(inst, ScalarType::Float, ScalarType::Int, &|a| {
-                format!("vec4<i32>({a})")
-            }),
-            28 => self.unary(inst, ScalarType::Float, ScalarType::Uint, &|a| {
-                format!("vec4<u32>({a})")
-            }),
+            27 => self.rounding(inst, ScalarType::Int, &|a| format!("vec4<i32>({a})")),
+            28 => self.rounding(inst, ScalarType::Uint, &|a| format!("vec4<u32>({a})")),
             134 => self.unary(inst, ScalarType::Uint, ScalarType::Uint, &|a| {
                 format!("countOneBits({a})")
             }),

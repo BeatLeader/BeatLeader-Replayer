@@ -12,6 +12,7 @@ bsr-format = { path = "../bsr-format" }
 bsr-game = { path = "../bsr-game" }
 bsr-pack = { path = "../bsr-pack" }
 bsr-particles = { path = "../bsr-particles" }
+bsr-video = { path = "../bsr-video", optional = true }
 # the command line (MIT OR Apache-2.0)
 clap = { version = "4.5", default-features = false, features = ["std", "derive", "help", "usage", "error-context"] }
 flate2 = "1.1"
@@ -24,4 +25,4 @@ wgpu = { version = "30", default-features = false, features = ["std", "parking_l
 
 [features]
 # the in-process Vivify converter: off in the default build
-vivify = ["bsr-engine/vivify"]
+vivify = ["bsr-engine/vivify", "dep:bsr-video"]

@@ -2,6 +2,7 @@ pub mod debris;
 pub mod renders;
 pub mod show;
 pub mod sparkles;
+pub mod survey;
 
 use glam::Vec3;
 use serde_json::Value;

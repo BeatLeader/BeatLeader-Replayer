@@ -133,7 +133,7 @@ fn drawn_uncut_note(
 }
 
 /// [`crate::replay::ReplayTrack::delivery`] on a pcref run's frames
-pub(super) fn run_delivery(times: &[f32], freezes: &[f32], queue: f32) -> (f32, f32) {
+pub(crate) fn run_delivery(times: &[f32], freezes: &[f32], queue: f32) -> (f32, f32) {
     let k = times.partition_point(|&x| x < queue);
     let Some(&seen) = times.get(k) else {
         return (queue, queue);

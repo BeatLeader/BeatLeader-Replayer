@@ -63,6 +63,9 @@ impl Renderer {
                             &[],
                         );
                         self.objects.encode_mirror_queues(&mut pass, lo..hi);
+                        for v in self.custom.iter().flatten() {
+                            v.encode_mirror_queues(&mut pass, lo..hi);
+                        }
                     }
                     self.encode_ext_segment(&mut pass, k, true);
                 }
@@ -98,16 +101,13 @@ impl Renderer {
         // pass's targets (cleared again by the main pass), its MainEffect into its texture, the
         // notes' depth into its depth pass
         if let (Some(v), false) = (&self.vivify, self.frame_groups.is_empty()) {
-            // a secondary camera renders before the main one (SecondaryCameraController), outside
-            // the BloomPrePass that enables the fog
+            // Vivify gives the camera a LateBloomPrePass: fog on, the same frame's pre-pass
             let cams = v.layer_cameras();
             if !cams.is_empty() {
-                let mut f = main;
-                f.fog_tex = [1.0, 1.0, 0.0, 0.0];
                 queue.write_buffer(
                     &self.frame_uniforms,
                     SLOT_CAMERA as u64 * FRAME_STRIDE,
-                    bytemuck::bytes_of(&f),
+                    bytemuck::bytes_of(&main),
                 );
             }
             for (k, clear, out, depth) in cams {
@@ -133,7 +133,11 @@ impl Renderer {
                         }),
                         ..Default::default()
                     });
-                    pass.set_bind_group(0, &self.frame_groups[GROUP_CAMERA][VARIANT_OBJECTS], &[]);
+                    pass.set_bind_group(
+                        0,
+                        &self.frame_groups[GROUP_LAYER_CAMERA][VARIANT_OBJECTS],
+                        &[],
+                    );
                     self.objects.encode_layer(&mut pass, k);
                 }
                 if let Some(cs) = &t.camera_screen {

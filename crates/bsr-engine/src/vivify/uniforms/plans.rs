@@ -141,6 +141,11 @@ fn vector_value(
         ValueSource::AmbientSky => l.ambient.sky,
         ValueSource::AmbientEquator => l.ambient.equator,
         ValueSource::AmbientGround => l.ambient.ground,
+        ValueSource::FogColor => l.fog.color,
+        ValueSource::FogParams => l.fog.params,
+        ValueSource::FogStart => [l.fog.start; 4],
+        ValueSource::FogEnd => [l.fog.end; 4],
+        ValueSource::FogDensity => [l.fog.density; 4],
         ValueSource::Sh(k) => l.ambient.sh[k as usize],
         ValueSource::NamedTexel(i) => l.named.get(i as usize).copied().unwrap_or([0.0; 4]),
         ValueSource::Vertex4(k) => match k {
@@ -152,6 +157,7 @@ fn vector_value(
         ValueSource::RenderingLayer => [1.0, 0.0, 0.0, 0.0],
         ValueSource::Shadow(k) => l.shadow[k as usize],
         ValueSource::OrthoParams => inp.ortho,
+        ValueSource::BloomFog(g) => l.bloom_fog.uniform(g),
         _ => [0.0; 4],
     }
 }
@@ -192,6 +198,7 @@ pub(in crate::vivify) fn fill_plan(
                     ValueSource::ModelView => fv.view * object,
                     ValueSource::ModelViewProj => fv.vp[c] * object,
                     ValueSource::WorldToLight => l.world_to_light,
+                    ValueSource::WorldToShadow => l.world_to_shadow,
                     _ => continue,
                 };
                 let cols = mm.to_cols_array();
@@ -214,10 +221,16 @@ pub(in crate::vivify) fn fill_plan(
                 }
             }
             // unity_LightColor[8]: the vertex lights' colours in its first four
-            Write::Vector if m.src == ValueSource::LightColors => {
+            Write::Vector
+                if matches!(m.src, ValueSource::LightColors | ValueSource::ShadowOffsets) =>
+            {
                 let stride = if m.stride > 0 { m.stride as usize } else { 16 };
+                let list = match m.src {
+                    ValueSource::LightColors => &l.vertex.colors,
+                    _ => &l.shadow_offsets,
+                };
                 for e in 0..m.count.max(1) as usize {
-                    let v = if e < 4 { l.vertex.colors[e] } else { [0.0; 4] };
+                    let v = list.get(e).copied().unwrap_or([0.0; 4]);
                     write_values(
                         out,
                         m.offset as usize + e * stride,

@@ -48,6 +48,8 @@ impl VivifyRenderer {
             game_mesh_data: Vec::new(),
             bound: Vec::new(),
             textures: Vec::new(),
+            texture_arrays: Vec::new(),
+            array_slots: HashMap::new(),
             defaults,
             programs: Vec::new(),
             pipelines: HashMap::new(),
@@ -103,6 +105,9 @@ impl VivifyRenderer {
             pools: Vec::new(),
             light: None,
             ambient: Ambient::default(),
+            fog: Default::default(),
+            main_effect: true,
+            game: Default::default(),
             particle_slots: Vec::new(),
             field_nodes: Vec::new(),
             collider_nodes: Vec::new(),
@@ -122,6 +127,7 @@ impl VivifyRenderer {
             only_shader: None,
             mpb_override: Vec::new(),
             ambient_override: None,
+            light_order: None,
             track_ids: None,
             track_roots: (f32::NAN, Vec::new()),
             screen_names: Vec::new(),
@@ -129,8 +135,11 @@ impl VivifyRenderer {
             scene_flip: None,
             grabs: Vec::new(),
             skinned: Vec::new(),
+            game_slots: Vec::new(),
+            mirror_view: Default::default(),
             skin_expander: None,
             trail_slots: HashMap::new(),
+            graphic_meshes: Vec::new(),
             depth_used: false,
             depth_now: false,
             env_depth: false,
@@ -149,6 +158,7 @@ impl VivifyRenderer {
             light_tally: [0; 2],
             building_span: (f32::NEG_INFINITY, f32::INFINITY),
             spawn_frames: None,
+            replay_frames: None,
             background: None,
             pipe_events: PipelineEvents::default(),
             cameras: Vec::new(),
@@ -159,13 +169,17 @@ impl VivifyRenderer {
             camera_depth_copy: None,
             blit_pool: BlitPool::default(),
             probes: Vec::new(),
+            probe_conv: None,
             cube_draws: Vec::new(),
             probe_frames: Vec::new(),
             probe_groups: HashMap::new(),
+            probe_own: HashMap::new(),
             skies: Vec::new(),
+            main_skies: Default::default(),
             probes_off: false,
             stencil_off: false,
             hide_materials: Vec::new(),
+            debug_hide: DebugHide::default(),
             hold_last: f32::NAN,
             hold_keys: None,
             geo_pipes: HashMap::new(),
@@ -195,10 +209,14 @@ impl VivifyRenderer {
             vertex_lit_draws: Default::default(),
             vertex_lit_now: Default::default(),
             add_lit: HashMap::new(),
+            adds: AddDraws::default(),
+            local_shadows: Default::default(),
+            particle_max_sizes: Vec::new(),
             falloff: None,
             audio_link: None,
             audio_theme: [[0.0; 4]; 4],
             audio_theme_dirty: false,
+            audio_string: audio_link_string(UNKNOWN_USER),
             audio_link_read: None,
             layer_cams: Vec::new(),
             layer_depth_copy: None,
@@ -232,39 +250,8 @@ fn default_resources(device: &wgpu::Device, queue: &wgpu::Queue) -> (Defaults, w
         min_filter: wgpu::FilterMode::Linear,
         ..Default::default()
     });
-    let depth_tex = device.create_texture(&wgpu::TextureDescriptor {
-        label: Some("vivify default depth"),
-        size: wgpu::Extent3d {
-            width: 1,
-            height: 1,
-            depth_or_array_layers: 1,
-        },
-        mip_level_count: 1,
-        sample_count: 1,
-        dimension: wgpu::TextureDimension::D2,
-        format: wgpu::TextureFormat::Depth32Float,
-        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
-        view_formats: &[],
-    });
-    let depth_view = depth_tex.create_view(&Default::default());
-    {
-        // GL depth 1 = far: an unshadowed shadow map / an empty depth texture
-        let mut enc = device.create_command_encoder(&Default::default());
-        let _ = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
-            label: Some("vivify default depth"),
-            color_attachments: &[],
-            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
-                view: &depth_view,
-                depth_ops: Some(wgpu::Operations {
-                    load: wgpu::LoadOp::Clear(1.0),
-                    store: wgpu::StoreOp::Store,
-                }),
-                stencil_ops: None,
-            }),
-            ..Default::default()
-        });
-        queue.submit(Some(enc.finish()));
-    }
+    let depth_view = default_depth(device, queue, 1);
+    let depth_cube = default_depth(device, queue, 6);
     // builtintex::GenerateBuiltinTextures in a linear color space player: white, black, red
     // and grey are sRGB, so grey samples as 0.212 (unity_ColorSpaceDouble detail math)
     let (unorm, srgb) = (
@@ -288,11 +275,19 @@ fn default_resources(device: &wgpu::Device, queue: &wgpu::Queue) -> (Defaults, w
         gray: d2([127; 4], srgb),
         linear_gray: d2([127; 4], unorm),
         bump: d2([127, 127, 255, 255], unorm),
-        cube: texture_1x1(
+        black_cube: texture_1x1(
             device,
             queue,
             [0, 0, 0, 0],
             unorm,
+            TextureDimension::Cube,
+            &default_sampler,
+        ),
+        gray_cube: texture_1x1(
+            device,
+            queue,
+            [128; 4],
+            srgb,
             TextureDimension::Cube,
             &default_sampler,
         ),
@@ -312,10 +307,61 @@ fn default_resources(device: &wgpu::Device, queue: &wgpu::Queue) -> (Defaults, w
             TextureDimension::D2Array,
             &default_sampler,
         ),
+        cutout: cutout_texture(device, queue),
         depth: depth_view,
+        depth_cube,
         shadow_sampler,
     };
     (defaults, clamp_sampler)
+}
+
+/// GL depth 1 = far: an unshadowed shadow map / an empty depth texture; six layers: a cube.
+fn default_depth(device: &wgpu::Device, queue: &wgpu::Queue, layers: u32) -> wgpu::TextureView {
+    let tex = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("vivify default depth"),
+        size: wgpu::Extent3d {
+            width: 1,
+            height: 1,
+            depth_or_array_layers: layers,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D2,
+        format: wgpu::TextureFormat::Depth32Float,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::RENDER_ATTACHMENT,
+        view_formats: &[],
+    });
+    let mut enc = device.create_command_encoder(&Default::default());
+    for layer in 0..layers {
+        let face = tex.create_view(&wgpu::TextureViewDescriptor {
+            dimension: Some(wgpu::TextureViewDimension::D2),
+            base_array_layer: layer,
+            array_layer_count: Some(1),
+            ..Default::default()
+        });
+        let _ = enc.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("vivify default depth"),
+            color_attachments: &[],
+            depth_stencil_attachment: Some(wgpu::RenderPassDepthStencilAttachment {
+                view: &face,
+                depth_ops: Some(wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(1.0),
+                    store: wgpu::StoreOp::Store,
+                }),
+                stencil_ops: None,
+            }),
+            ..Default::default()
+        });
+    }
+    queue.submit(Some(enc.finish()));
+    tex.create_view(&wgpu::TextureViewDescriptor {
+        dimension: Some(if layers == 6 {
+            wgpu::TextureViewDimension::Cube
+        } else {
+            wgpu::TextureViewDimension::D2
+        }),
+        ..Default::default()
+    })
 }
 
 fn unit_quad(device: &wgpu::Device, queue: &wgpu::Queue) -> GpuMesh {

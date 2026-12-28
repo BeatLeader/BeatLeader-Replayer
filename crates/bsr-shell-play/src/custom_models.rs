@@ -46,7 +46,7 @@ impl ModelKind {
     fn files(self) -> &'static str {
         match self {
             ModelKind::Saber => ".saber, .whacker or .qsaber",
-            ModelKind::Note => ".cyoob or .qbloq",
+            ModelKind::Note => ".bloq, .cyoob or .qbloq",
             ModelKind::Wall => ".box or .qwall",
         }
     }

@@ -433,6 +433,7 @@ dependencies = [
  "bsr-shell-live",
  "bsr-shell-play",
  "bsr-shell-reesabers",
+ "bsr-video",
  "bsr-vivify",
  "bsr-webp",
  "clap",
@@ -460,14 +461,11 @@ dependencies = [
  "objc2-avf-audio",
  "objc2-core-foundation",
  "objc2-core-graphics",
- "objc2-core-media",
- "objc2-core-video",
  "objc2-foundation 0.3.2",
  "objc2-media-player",
  "objc2-metal 0.3.2",
  "objc2-ui-kit 0.3.2",
  "objc2-uniform-type-identifiers 0.3.2",
- "objc2-video-toolbox",
  "percent-encoding",
  "pollster",
  "resvg",
@@ -834,6 +832,7 @@ dependencies = [
  "bsr-game",
  "bsr-pack",
  "bsr-particles",
+ "bsr-video",
  "clap",
  "flate2",
  "glam",
@@ -860,6 +859,18 @@ dependencies = [
  "bsr-format",
  "lewton",
  "serde_json",
+]
+
+[[package]]
+name = "bsr-video"
+version = "0.1.0"
+dependencies = [
+ "objc2-core-foundation",
+ "objc2-core-media",
+ "objc2-core-video",
+ "objc2-video-toolbox",
+ "serde_json",
+ "windows",
 ]
 
 [[package]]

@@ -1,7 +1,8 @@
 pub(super) const WGSL: &str = r#"
 struct Params { right: vec4<f32>, up: vec4<f32>, fwd: vec4<f32>, eye: vec4<f32>, counts: vec4<u32> };
 // a = (record offset, stride, count, mode), b = (align, vertex offset, index offset, mesh vertex offset),
-// c = (mesh vertices | trail points, mesh index offset, mesh indices, -), d = (tiles x, y, pivot x, y),
+// c = (mesh vertices | trail points, mesh index offset, mesh indices, sprite rects' first float in mesh_v),
+// d = (tiles x (sprite mode: -sprite count), y, pivot x, y),
 // e = (min size, max size, length scale, velocity scale),
 // f = (streams 0-3, streams 4-7 (a byte each), 1 + stream count (0: the default layout), the stream data's vec4 in a record)
 struct Slot { a: vec4<u32>, b: vec4<u32>, c: vec4<u32>, d: vec4<f32>, e: vec4<f32>, f: vec4<u32> };
@@ -40,6 +41,11 @@ fn unpack_color(bits: f32) -> vec4<f32> {
 // the vertex's TEXCOORD0-7
 var<private> tex: array<f32, 32>;
 
+fn frame_count(s: Slot) -> f32 {
+    if (s.d.x < 0.0) { return -s.d.x; }
+    return s.d.x * s.d.y;
+}
+
 fn tex_default(uv: vec2<f32>) {
     for (var k = 0u; k < 8u; k = k + 1u) {
         tex[4u * k] = 0.0; tex[4u * k + 1u] = 0.0; tex[4u * k + 2u] = 0.0; tex[4u * k + 3u] = 1.0;
@@ -52,6 +58,10 @@ fn tex_default(uv: vec2<f32>) {
 fn tile_of(s: Slot, f: f32) -> vec4<f32> {
     let tiles = s.d.xy;
     if (f < 0.0) { return vec4<f32>(0.0, 0.0, 1.0, 1.0); }
+    if (tiles.x < 0.0) {
+        let o = s.c.w + 4u * min(u32(f), u32(-tiles.x) - 1u);
+        return vec4<f32>(mesh_v[o], mesh_v[o + 1u], mesh_v[o + 2u] - mesh_v[o], mesh_v[o + 3u] - mesh_v[o + 1u]);
+    }
     let row = floor(f / tiles.x);
     let col = f - row * tiles.x;
     return vec4<f32>(col / tiles.x, 1.0 - (row + 1.0) / tiles.y, 1.0 / tiles.x, 1.0 / tiles.y);
@@ -169,7 +179,7 @@ fn vertices(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroup
     let color = unpack_color(a.w);
     // the texture sheet tile, and the next frame's (UV2)
     let tile = tile_of(s, b.w);
-    let tile2 = tile_of(s, select(-1.0, (b.w + 1.0) % (s.d.x * s.d.y), b.w >= 0.0));
+    let tile2 = tile_of(s, select(-1.0, (b.w + 1.0) % frame_count(s), b.w >= 0.0));
     if (mode == 4u) {
         let mo = (s.b.w + corner) * 8u;
         let m3 = mat3x3<f32>(b.xyz, c.xyz, d.xyz);
@@ -203,43 +213,41 @@ fn vertices(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroup
     let sr = sin(b.z);
     let px = -s.d.z;
     let py = -s.d.w;
-    let depth = max(dot(center - eye, fwd), 1e-3);
     // the view's width at the particle's depth (an orthographic side view's is its width, eye.w its half)
-    let pxw = select(2.0 * depth / P.eye.w, 2.0 * P.eye.w, P.counts.w == 1u);
+    let pxw = select(2.0 * dot(center - eye, fwd) / P.eye.w, 2.0 * P.eye.w, P.counts.w == 1u);
+    // Unity: the larger side within min / max particle size x pxw, both sides scaled; no max clamp behind the eye
+    let big = max(max(sx, sy), 1e-6);
+    var fit = select(0.0, max(big, s.e.x * pxw), s.e.x * pxw >= 0.0);
+    if (s.e.y * pxw >= 0.0) { fit = min(fit, s.e.y * pxw); }
+    let fs = fit / big;
     var p: vec3<f32>;
     if (mode == 0u && align == 0u) {
-        // View billboard: the rolled corner in view space, the size clamped to the min / max particle size x the far
-        // plane's width at its depth
-        var sp = max(sy, s.e.x * pxw);
-        if (s.e.y > 0.0) { sp = min(sp, s.e.y * pxw); }
-        var ratio = 1.0;
-        if (sy != 0.0 && sx != 0.0) { ratio = sx / sy; }
-        let lx = (u - 0.5 + px) * ratio;
-        let ly = v - 0.5 + py;
-        p = center + right * ((lx * cr + ly * sr) * sp) + up * ((-lx * sr + ly * cr) * sp);
+        let lx = (u - 0.5 + px) * sx * fs;
+        let ly = (v - 0.5 + py) * sy * fs;
+        p = center + right * (lx * cr + ly * sr) + up * (-lx * sr + ly * cr);
+    } else if (mode == 1u) {
+        // Stretched (legacy helper): u from the particle (0) back to it - S (1), v across in the view plane, no pivot
+        let vv = c.xyz;
+        let v2 = dot(vv, vv);
+        let st = vv * (sy * s.e.z * select(0.0, inverseSqrt(v2), v2 > 1e-30) + s.e.w);
+        let n = cross(st, center - eye);
+        let nx = dot(n, right);
+        let ny = dot(n, up);
+        let n2 = nx * nx + ny * ny;
+        let side = select(vec3<f32>(0.0), (right * nx + up * ny) * inverseSqrt(n2), n2 > 1e-30);
+        p = center - st * u + side * ((v - 0.5) * sx * fs);
     } else {
         var r = vec3<f32>(1.0, 0.0, 0.0);
         var q = vec3<f32>(0.0, 1.0, 0.0);
-        var w = sx;
-        var h = sy;
-        var ox = 0.0;
+        let w = sx * fs;
+        let h = sy * fs;
         if (mode == 2u) {
             q = vec3<f32>(0.0, 0.0, 1.0);
         } else if (mode == 3u) {
             let t = eye - center;
             let l = max(sqrt(t.x * t.x + t.z * t.z), 1e-6);
             r = vec3<f32>(-t.z / l, 0.0, t.x / l);
-        } else if (mode == 1u) {
-            let vv = c.xyz;
-            let speed = length(vv);
-            var dir = up;
-            if (speed > 1e-6) { dir = vv / max(speed, 1e-12); }
-            let to_cam = normalize_or_zero(eye - center);
-            r = normalize_or_zero(cross(to_cam, dir));
-            q = dir;
-            h = sy * s.e.z + speed * s.e.w;
-            ox = -0.5 * h + 0.5 * sy;
-        } else if (align == 1u) {
+        } else if (align == 1u || align == 2u) {
             r = c.xyz;
             q = d.xyz;
         } else {
@@ -247,19 +255,9 @@ fn vertices(@builtin(global_invocation_id) id: vec3<u32>, @builtin(num_workgroup
             r = normalize_or_zero(cross(f, up));
             q = cross(r, f);
         }
-        if (mode == 0u && s.e.y > 0.0) {
-            let max_w = s.e.y * pxw;
-            if (h > max_w) { w = w * max_w / h; h = max_w; }
-        }
-        var lx = (u - 0.5 + px) * w;
-        var ly = (v - 0.5 + py) * h + ox;
-        if (mode != 1u) {
-            let rx = lx * cr + ly * sr;
-            let ry = -lx * sr + ly * cr;
-            lx = rx;
-            ly = ry;
-        }
-        p = center + r * lx + q * ly;
+        let lx = (u - 0.5 + px) * w;
+        let ly = (v - 0.5 + py) * h;
+        p = center + r * (lx * cr + ly * sr) + q * (-lx * sr + ly * cr);
     }
     put(g, p, -fwd, color);
 }

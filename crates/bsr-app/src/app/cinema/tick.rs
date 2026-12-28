@@ -120,7 +120,7 @@ impl App {
         if now - self.cinema.logged_at >= 1000.0 && self.cinema.video.is_some() {
             self.cinema.logged_at = now;
             let video = self.cinema.video.as_ref().unwrap();
-            let element = video.element(youtube, true);
+            let element = super::cinema_element(video, youtube);
             self.event("cinemaSync", json!({"t": t, "target": out.target, "video": element.time, "frame": video.last_frame(), "playing": playing, "seeking": element.seeking, "brightness": out.brightness, "copies": self.cinema.copies, "seeks": self.cinema.seeks}));
         }
     }
@@ -283,7 +283,7 @@ impl App {
                         ..c::Element::default()
                     }
                 } else {
-                    video.element(youtube, true)
+                    super::cinema_element(video, youtube)
                 },
             ),
             None => (

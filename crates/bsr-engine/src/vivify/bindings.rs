@@ -1,5 +1,16 @@
 use super::*;
 
+const CUTOUT_TEXTURE: &str = "_CutoutTex";
+
+type TextureBinding<'a> = (&'a wgpu::TextureView, &'a wgpu::Sampler);
+
+/// A ForwardAdd face's `_LightTexture0` and `_ShadowMapTexture`.
+#[derive(Default)]
+pub(super) struct LightTextures<'a> {
+    pub(super) cookie: Option<TextureBinding<'a>>,
+    pub(super) shadow: Option<(TextureBinding<'a>, TextureDimension)>,
+}
+
 impl VivifyRenderer {
     fn texture_for(
         &self,
@@ -9,7 +20,11 @@ impl VivifyRenderer {
         shadow: bool,
     ) -> (&wgpu::TextureView, &wgpu::Sampler) {
         if shadow {
-            return (&self.defaults.depth, &self.defaults.shadow_sampler);
+            let view = match dim {
+                TextureDimension::Cube => &self.defaults.depth_cube,
+                _ => &self.defaults.depth,
+            };
+            return (view, &self.defaults.shadow_sampler);
         }
         if is_depth_texture(name) && *dim == TextureDimension::D2 {
             let view = self
@@ -19,7 +34,11 @@ impl VivifyRenderer {
                 .map_or(&self.defaults.black.view, |(_, v)| v);
             return (view, &self.depth_sampler);
         }
+        // Unity's globals outside a ForwardAdd pass
         if name == "_LightTexture0" && *dim == TextureDimension::D2 {
+            return (&self.defaults.white.view, &self.defaults.white.sampler);
+        }
+        if name == "_LightTextureB0" && *dim == TextureDimension::D2 {
             if let Some((_, v, s)) = &self.falloff {
                 return (v, s);
             }
@@ -32,6 +51,20 @@ impl VivifyRenderer {
             if let Some((_, v, s)) = &self.audio_link {
                 return (v, s);
             }
+        }
+        if name == BLOOM_PRE_PASS_TEXTURE
+            && *dim == TextureDimension::D2
+            && material.is_none_or(|m| !self.pack.props(m).iter().any(|p| p.name == name))
+        {
+            if let Some(v) = self.bloom_fog_texture() {
+                return (v, &self.clamp_sampler);
+            }
+        }
+        if name == CUTOUT_TEXTURE
+            && *dim == TextureDimension::D3
+            && material.is_none_or(|m| !self.pack.props(m).iter().any(|p| p.name == name))
+        {
+            return (&self.defaults.cutout.view, &self.defaults.cutout.sampler);
         }
         if name == SHADOW_MASK_NAME && *dim == TextureDimension::D2 {
             let view = self
@@ -86,7 +119,15 @@ impl VivifyRenderer {
             }
         }
         let def = match dim {
-            TextureDimension::Cube | TextureDimension::CubeArray => &self.defaults.cube,
+            // a material's Cube property with no texture: Unity's grey cube; unity_SpecCube0 without a
+            // probe: UnityBlackCube
+            TextureDimension::Cube | TextureDimension::CubeArray => {
+                if material.is_some_and(|m| self.pack.props(m).iter().any(|p| p.name == name)) {
+                    &self.defaults.gray_cube
+                } else {
+                    &self.defaults.black_cube
+                }
+            }
             TextureDimension::D3 => &self.defaults.d3,
             TextureDimension::D2Array => &self.defaults.array,
             TextureDimension::D2 => {
@@ -123,6 +164,7 @@ impl VivifyRenderer {
         probe: Option<usize>,
         geo_out: Option<&'a wgpu::Buffer>,
         compute: bool,
+        light: LightTextures<'a>,
     ) -> wgpu::BindGroup {
         let c = &self.pack.tables.programs[program];
         let p = self.programs[program].as_ref().unwrap();
@@ -140,13 +182,22 @@ impl VivifyRenderer {
         let cube = self.probe_view(probe);
         for t in &c.reflection.textures {
             let (view, sampler) = match (main_tex, t.name.as_str(), cube) {
+                _ if !t.layers.is_empty() => self.array_for(material, &t.layers),
                 (Some(v), "_MainTex", _) => (v, &self.clamp_sampler),
-                // Unity's probe textures: trilinear, clamped
                 (_, "unity_SpecCube0", Some(v))
                     if matches!(t.dim, TextureDimension::Cube) && !t.shadow =>
                 {
-                    (v, &self.clamp_sampler)
+                    v
                 }
+                (_, "_LightTexture0", _) if t.dim == TextureDimension::D2 && !t.shadow => light
+                    .cookie
+                    .unwrap_or_else(|| self.texture_for(material, &t.name, &t.dim, t.shadow)),
+                (_, SHADOW_MASK_NAME, _) if t.shadow => light
+                    .shadow
+                    .as_ref()
+                    .filter(|(_, dim)| *dim == t.dim)
+                    .map(|&(b, _)| b)
+                    .unwrap_or_else(|| self.texture_for(material, &t.name, &t.dim, t.shadow)),
                 _ => self.texture_for(material, &t.name, &t.dim, t.shadow),
             };
             let sampler = if !t.shadow && depth_samplers.contains(&t.sampler_binding) {

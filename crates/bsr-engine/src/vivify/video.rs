@@ -155,6 +155,92 @@ impl VivifyRenderer {
             .as_ref()
             .map(|t| &t.color)
     }
+
+    /// The pack's VideoPlayers that draw into a RenderTexture, as (clip, texture), active or not.
+    pub fn video_players(&self) -> Vec<(usize, usize)> {
+        let mut out: Vec<(usize, usize)> = self
+            .pack
+            .tables
+            .prefabs
+            .values()
+            .flatten()
+            .filter_map(|n| n.video.as_ref())
+            .filter(|p| p.enabled && matches!(p.render_mode, 2 | 3))
+            .filter_map(|p| Some((p.video?, p.target_texture?)))
+            .collect();
+        out.sort_unstable();
+        out.dedup();
+        out
+    }
+
+    /// A decoded frame (RGBA8, the top row first) into video RenderTexture `texture`: flipped vertically, the smaller
+    /// of the two sizes, the encoded sRGB values as they are (Rgba16Float: byte / 255). False: no target, or a format
+    /// it does not take.
+    pub fn write_video_frame(
+        &self,
+        queue: &wgpu::Queue,
+        texture: usize,
+        (frame_width, frame_height, rgba): (u32, u32, &[u8]),
+        scratch: &mut Vec<u8>,
+    ) -> bool {
+        let Some(target) = self.video_target(texture) else {
+            return false;
+        };
+        let (width, height) = (
+            frame_width.min(target.width()),
+            frame_height.min(target.height()),
+        );
+        if width == 0 || height == 0 || rgba.len() < (frame_width * frame_height * 4) as usize {
+            return false;
+        }
+        scratch.clear();
+        let row = |y: u32| {
+            let start = ((frame_height - 1 - y) * frame_width * 4) as usize;
+            &rgba[start..start + (width * 4) as usize]
+        };
+        let bytes_per_pixel = match target.format() {
+            wgpu::TextureFormat::Rgba8Unorm | wgpu::TextureFormat::Rgba8UnormSrgb => {
+                for y in 0..height {
+                    scratch.extend_from_slice(row(y));
+                }
+                4
+            }
+            wgpu::TextureFormat::Bgra8Unorm | wgpu::TextureFormat::Bgra8UnormSrgb => {
+                for y in 0..height {
+                    for p in row(y).as_chunks::<4>().0 {
+                        scratch.extend_from_slice(&[p[2], p[1], p[0], p[3]]);
+                    }
+                }
+                4
+            }
+            wgpu::TextureFormat::Rgba16Float => {
+                for y in 0..height {
+                    for &c in row(y) {
+                        scratch.extend_from_slice(
+                            &super::lights::f16_bits(f32::from(c) / 255.0).to_le_bytes(),
+                        );
+                    }
+                }
+                8
+            }
+            _ => return false,
+        };
+        queue.write_texture(
+            target.as_image_copy(),
+            scratch.as_slice(),
+            wgpu::TexelCopyBufferLayout {
+                offset: 0,
+                bytes_per_row: Some(width * bytes_per_pixel),
+                rows_per_image: Some(height),
+            },
+            wgpu::Extent3d {
+                width,
+                height,
+                depth_or_array_layers: 1,
+            },
+        );
+        true
+    }
 }
 
 #[cfg(test)]
@@ -182,7 +268,17 @@ mod tests {
             force_field: None,
             colliders: Vec::new(),
             position_only: false,
+            anchor_reference: None,
         }
+    }
+
+    #[test]
+    fn frame_bytes_as_halves() {
+        let h = crate::vivify::lights::f16_bits;
+        assert_eq!(h(1.0), 0x3c00);
+        assert_eq!(h(0.5), 0x3800);
+        assert_eq!(h(0.0), 0);
+        assert_eq!(h(1.0 / 255.0), 0x1c04);
     }
 
     #[test]

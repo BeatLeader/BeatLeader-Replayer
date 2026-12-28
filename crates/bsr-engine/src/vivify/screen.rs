@@ -38,16 +38,28 @@ impl VivifyRenderer {
             .reflection
             .textures
             .iter()
-            .any(|t| {
-                self.screen_names.contains(&t.name)
-                    || is_depth_texture(&t.name)
-                    || (t.name == SHADOW_MASK_NAME && self.shadows_used)
-                    || self.show.screen_textures.iter().any(|s| s.id == t.name)
-                    || self.show.cameras.iter().any(|c| {
-                        c.texture.as_deref() == Some(t.name.as_str())
-                            || c.depth_texture.as_deref() == Some(t.name.as_str())
-                    })
-            })
+            .flat_map(|t| t.names())
+            .any(|n| is_depth_texture(n) || self.screen_input(n))
+    }
+
+    pub(super) fn screen_only_depth(&self, program: usize) -> bool {
+        self.pack.tables.programs[program]
+            .reflection
+            .textures
+            .iter()
+            .flat_map(|t| t.names())
+            .all(|n| is_depth_texture(n) || !self.screen_input(n))
+    }
+
+    fn screen_input(&self, n: &str) -> bool {
+        self.screen_names.iter().any(|s| s == n)
+            || (n == SHADOW_MASK_NAME && self.shadows_used)
+            || self.show.screen_textures.iter().any(|s| s.id == n)
+            || self
+                .show
+                .cameras
+                .iter()
+                .any(|c| c.texture.as_deref() == Some(n) || c.depth_texture.as_deref() == Some(n))
     }
 
     pub(super) fn ensure_screen(&mut self, device: &wgpu::Device, width: u32, height: u32) {
@@ -210,13 +222,13 @@ impl VivifyRenderer {
 
     pub fn queue_end(&self, queue: i32) -> usize {
         self.order
-            .partition_point(|&i| self.draws[i].queue as i32 <= queue)
+            .partition_point(|&i| self.encode_queue(i) <= queue)
     }
 
     pub fn grab_points(&self) -> Vec<(i32, usize, usize)> {
         self.grabs
             .iter()
-            .map(|&(pos, k)| (self.draws[self.order[pos]].queue as i32, pos, k))
+            .map(|&(pos, k)| (self.encode_queue(self.order[pos]), pos, k))
             .collect()
     }
 

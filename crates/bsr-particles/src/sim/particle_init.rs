@@ -1,8 +1,11 @@
-use super::stepped_path::StepTable;
+use super::limited_path::LimitedTable;
+use super::step_store::StepStore;
+use super::stepped_path::{OrbitRandoms, StepTable};
 use super::Sim;
-use crate::curve::{curve_at, gradient_at};
+use crate::curve::curve_at;
 use crate::rng::{
-    channel, generate_random, hash_random, GAME_HASH_FLIP, GAME_HASH_ROTATION,
+    channel, generate_random, hash_random, GAME_HASH_FLIP, GAME_HASH_FORCE,
+    GAME_HASH_GRAVITY_MODIFIER, GAME_HASH_ROTATION, GAME_HASH_ROTATION_BY_SPEED,
     GAME_HASH_SPEED_MODIFIER, GAME_HASH_START_SPEED, GAME_HASH_UV_FRAME, GAME_HASH_UV_ROW,
     GAME_HASH_UV_START, GAME_HASH_VELOCITY,
 };
@@ -20,16 +23,21 @@ pub(super) struct ParticleInit {
     pub(super) rotation_y: f64,
     pub(super) start_color: [u8; 4],
     pub(super) velocity_random: Vector3,
+    pub(super) force_random: Vector3,
     pub(super) speed_modifier_random: f64,
     pub(super) rotation_random: f64,
     pub(super) rotation_sign: f64,
+    pub(super) rotation_by_speed_random: f64,
     pub(super) uv_frame_random: f64,
     pub(super) uv_start_random: f64,
     pub(super) uv_row_random: f64,
+    pub(super) orbit_random: OrbitRandoms,
+    pub(super) gravity_random: f64,
     pub(super) random_seed: u32,
     pub(super) index: u64,
-    pub(super) noise_table: StepTable,
+    pub(super) noise_table: StepStore,
     pub(super) orbit_table: StepTable,
+    pub(super) limited_table: LimitedTable,
 }
 
 impl Sim {
@@ -68,13 +76,23 @@ impl Sim {
                 ) > 0
         });
         let (mut pos, mut dir) = ([0.0; 3], [0.0, 0.0, 1.0]);
+        let animated_shape = self
+            .animated
+            .shape_angle
+            .as_ref()
+            .zip(self.shape.as_ref())
+            .map(|(a, s)| shape::Shape {
+                angle: a.at(self.profile_time(birth), 0).0,
+                ..s.clone()
+            });
         shape::sample(
-            self.shape.as_ref(),
+            animated_shape.as_ref().or(self.shape.as_ref()),
             seed,
             k,
             &mut pos,
             &mut dir,
             shape_draws.then_some(&shape_values),
+            self.batch_slot(k, birth),
         );
         if let Some(m) = &self.emission_rotation {
             let turn =
@@ -127,8 +145,10 @@ impl Sim {
             },
         ];
         let rotation_slot = self.initial_block_len - 2 - if initial.rotation_3d { 2 } else { 0 };
-        let mut rot = curve_at(
+        let mut rot = self.start_rotation_at(
             initial.start_rotation.as_ref(),
+            2,
+            birth,
             loop_time,
             draw(rotation_slot, channel::ROT),
         );
@@ -147,24 +167,29 @@ impl Sim {
         let (mut rot_x, mut rot_y) = (0.0, 0.0);
         if initial.rotation_3d {
             rot_x = rot_sign
-                * curve_at(
+                * self.start_rotation_at(
                     initial.start_rotation_x.as_ref(),
+                    0,
+                    birth,
                     loop_time,
                     draw(rotation_slot + 1, channel::ROT_X),
                 );
             rot_y = rot_sign
-                * curve_at(
+                * self.start_rotation_at(
                     initial.start_rotation_y.as_ref(),
+                    1,
+                    birth,
                     loop_time,
                     draw(rotation_slot + 2, channel::ROT_Y),
                 );
         }
-        let start_color32 = gradient_at(
-            initial.start_color.as_ref(),
-            loop_time,
-            draw(self.initial_block_len - 1, channel::COLOR),
-        )
-        .map(|c| (c.clamp(0.0, 1.0) * 255.0 + 0.5).floor() as u8);
+        let start_color32 = self
+            .start_color_at(
+                birth,
+                loop_time,
+                draw(self.initial_block_len - 1, channel::COLOR),
+            )
+            .map(|c| (c.clamp(0.0, 1.0) * 255.0 + 0.5).floor() as u8);
         let r_vol = if from_streams {
             [
                 generate_random(particle_seed, GAME_HASH_VELOCITY, 0),
@@ -201,6 +226,12 @@ impl Sim {
             rotation_y: rot_y,
             start_color: start_color32,
             velocity_random: r_vol,
+            force_random: if from_streams {
+                std::array::from_fn(|a| generate_random(particle_seed, GAME_HASH_FORCE, a as u32))
+            } else {
+                [channel::FORCE_X, channel::FORCE_Y, channel::FORCE_Z]
+                    .map(|c| hash_random(seed, k, c))
+            },
             speed_modifier_random: r_sm,
             rotation_random: if from_streams {
                 generate_random(particle_seed, GAME_HASH_ROTATION, 0)
@@ -208,6 +239,11 @@ impl Sim {
                 hash_random(seed, k, channel::ROT_OL)
             },
             rotation_sign: rot_sign,
+            rotation_by_speed_random: if from_streams {
+                generate_random(particle_seed, GAME_HASH_ROTATION_BY_SPEED, 0)
+            } else {
+                hash_random(seed, k, channel::ROTATION_BY_SPEED)
+            },
             uv_frame_random: if from_streams {
                 generate_random(particle_seed, GAME_HASH_UV_FRAME, 0)
             } else {
@@ -223,10 +259,21 @@ impl Sim {
             } else {
                 hash_random(seed, k, channel::UV_ROW)
             },
+            orbit_random: if from_streams {
+                OrbitRandoms::game(particle_seed)
+            } else {
+                OrbitRandoms::shared(hash_random(seed, k, channel::ORBITAL))
+            },
+            gravity_random: if from_streams {
+                generate_random(particle_seed, GAME_HASH_GRAVITY_MODIFIER, 0)
+            } else {
+                hash_random(seed, k, channel::GRAV)
+            },
             random_seed: particle_seed,
             index: k,
-            noise_table: StepTable::default(),
+            noise_table: StepStore::default(),
             orbit_table: StepTable::default(),
+            limited_table: LimitedTable::default(),
         };
         match slot {
             Some(initial) => {

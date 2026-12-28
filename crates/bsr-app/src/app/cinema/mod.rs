@@ -80,6 +80,20 @@ pub(super) struct CinemaState {
     logged_at: f64,
 }
 
+fn cinema_element(video: &VideoElement, youtube: bool) -> c::Element {
+    let state = video.state();
+    c::Element {
+        youtube,
+        ready: state.ready,
+        playing: state.playing,
+        seeking: state.seeking,
+        ended: state.ended,
+        buffered: state.buffered,
+        preload_auto: true,
+        time: state.time,
+    }
+}
+
 fn force_environment(config: &Json) -> bool {
     config.get("forceEnvironmentModifications") == Some(&Json::Bool(true))
 }
@@ -366,7 +380,7 @@ impl App {
         if video.failed.is_some() {
             return true;
         }
-        let element = video.element(self.cinema.youtube.is_some(), true);
+        let element = cinema_element(video, self.cinema.youtube.is_some());
         self.cinema.framed
             && !element.seeking
             && video

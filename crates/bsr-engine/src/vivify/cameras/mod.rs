@@ -97,14 +97,15 @@ impl VivifyRenderer {
             .reflection
             .textures
             .iter()
-            .any(|t| {
+            .flat_map(|t| t.names())
+            .any(|n| {
                 self.texture_overrides
-                    .get(&(d.material, t.name.clone()))
+                    .get(&(d.material, n.to_string()))
                     .copied()
                     .or_else(|| {
                         m.textures
                             .iter()
-                            .find(|x| x.name == t.name)
+                            .find(|x| x.name == n)
                             .and_then(|x| x.texture)
                     })
                     == Some(ti)
@@ -261,7 +262,11 @@ impl VivifyRenderer {
         cam: &bsr_vivify::pack::Camera,
         size: [u32; 2],
     ) -> (FrameInputs, Vec3, f32, f32) {
-        let (_, rot, pos) = self.instances[ii].world[ni].to_scale_rotation_translation();
+        // a Camera's view is Transform.position and .rotation: a parent's scale never skews it
+        let (rot, pos) = (
+            self.instances[ii].world_rotation(ni),
+            self.instances[ii].world[ni].w_axis.truncate(),
+        );
         let view = Mat4::from_rotation_translation(rot, pos).inverse();
         let vw = (size[0] as f32 * cam.rect[2]).max(1.0);
         let vh = (size[1] as f32 * cam.rect[3]).max(1.0);
@@ -312,20 +317,21 @@ impl VivifyRenderer {
         } else {
             self.order.clone()
         };
-        let mut sel: Vec<usize> = pool
-            .into_iter()
-            .filter(|&di| {
-                let d = &self.draws[di];
-                let layer = self.instances[d.instance].nodes[d.node].layer.min(31);
-                !d.caster
-                    && !d.screen
-                    && !self.add_draws.contains(&di)
-                    && (mask >> layer) & 1 != 0
-                    && self.draw_shows(di, &[], true)
-                    && !self.reads_depth_texture(d.program)
-                    && (depth_only || !self.draw_reads_texture(di, ti))
-            })
-            .collect();
+        let mut sel: Vec<usize> = self.with_plain_camera(|| {
+            pool.into_iter()
+                .filter(|&di| {
+                    let d = &self.draws[di];
+                    let layer = self.instances[d.instance].nodes[d.node].layer.min(31);
+                    !d.caster
+                        && !d.screen
+                        && !self.add_draws.contains(&di)
+                        && (mask >> layer) & 1 != 0
+                        && self.draw_shows(di, &[], true)
+                        && !self.reads_depth_texture(d.program)
+                        && (depth_only || !self.draw_reads_texture(di, ti))
+                })
+                .collect()
+        });
         self.vertex_lit_now.set(false);
         self.sort_by_queue(&mut sel, |di| (self.draw_origin(di) - pos).length_squared());
         (sel, depth_only)

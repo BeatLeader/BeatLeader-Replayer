@@ -1,4 +1,5 @@
 use super::*;
+use crate::vivify::GraphicValues;
 
 #[derive(Clone)]
 pub(super) struct Pose {
@@ -12,6 +13,15 @@ pub(super) struct Pose {
     pub(super) camera_values: Vec<[Option<f32>; 4]>,
     pub(super) renderer_enabled: Vec<Option<bool>>,
     pub(super) light_values: Vec<LightValues>,
+    pub(super) graphics: Vec<GraphicValues>,
+    pub(super) particle_max_size: Vec<Option<f32>>,
+}
+
+fn serialized_max_size(node: &pack::Node) -> f32 {
+    node.particle
+        .as_ref()
+        .and_then(|p| p.tag["renderer"]["m_MaxParticleSize"].as_f64())
+        .unwrap_or(0.5) as f32
 }
 
 pub(in crate::vivify) type LightValues = [Option<f32>; pack::LIGHT_PROPERTIES.len()];
@@ -28,6 +38,7 @@ fn light_own(l: &pack::Light) -> [f32; pack::LIGHT_PROPERTIES.len()] {
         l.range,
         l.spot_angle,
         l.enabled as i32 as f32,
+        l.shadow_strength,
     ]
 }
 
@@ -42,6 +53,7 @@ pub(in crate::vivify) fn light_with(l: &pack::Light, v: Option<&LightValues>) ->
     out.range = at(5);
     out.spot_angle = at(6);
     out.enabled = at(7) > 0.5;
+    out.shadow_strength = at(8);
     out
 }
 
@@ -55,6 +67,7 @@ impl Pose {
 
 pub(super) fn apply_clip(
     r: &VivifyRenderer,
+    nodes: &[pack::Node],
     clip_index: usize,
     ct: f32,
     paths: &HashMap<u32, usize>,
@@ -69,6 +82,11 @@ pub(super) fn apply_clip(
         let c = cv.comp as usize;
         match &cv.target {
             AnimTarget::Position if c < 3 => pose.local[node].0[c] = v,
+            AnimTarget::AnchoredPosition if c < 2 => {
+                if let Some(reference) = nodes.get(node).and_then(|n| n.anchor_reference) {
+                    pose.local[node].0[c] = reference[c] + v;
+                }
+            }
             AnimTarget::Scale if c < 3 => pose.local[node].2[c] = v,
             AnimTarget::Rotation if c < 4 => {
                 let mut q = pose.local[node].1.to_array();
@@ -119,6 +137,18 @@ pub(super) fn apply_clip(
             AnimTarget::Light(name) => {
                 if let Some(k) = pack::LIGHT_PROPERTIES.iter().position(|p| p == name) {
                     pose.light_values[node][k] = Some(v);
+                }
+            }
+            AnimTarget::ParticleMaxSize => pose.particle_max_size[node] = Some(v),
+            AnimTarget::GraphicColor if c < 4 => pose.graphics[node].color[c] = Some(v),
+            AnimTarget::GraphicSprite => {
+                if let Some(Some(t)) = clip.sprites.get(v.round().max(0.0) as usize) {
+                    pose.graphics[node].sprite = Some(*t);
+                }
+            }
+            AnimTarget::RendererSprite => {
+                if let Some(Some(id)) = clip.frames.get(v.round().max(0.0) as usize) {
+                    pose.graphics[node].frame = Some(*id);
                 }
             }
             _ => {}
@@ -277,6 +307,34 @@ pub(super) fn blend(
                 }
             }
         }
+        if poses.iter().any(|(p, _)| p.particle_max_size[i].is_some()) {
+            let own = serialized_max_size(&nodes[i]);
+            out.particle_max_size[i] = Some(
+                poses
+                    .iter()
+                    .map(|(p, w)| p.particle_max_size[i].unwrap_or(own) * w)
+                    .sum(),
+            );
+        }
+        let own_color = nodes[i]
+            .renderers
+            .iter()
+            .find_map(|r| r.graphic.as_ref())
+            .map_or([1.0; 4], |g| g.color);
+        for k in 0..4 {
+            if poses.iter().any(|(p, _)| p.graphics[i].color[k].is_some()) {
+                out.graphics[i].color[k] = Some(
+                    poses
+                        .iter()
+                        .map(|(p, w)| p.graphics[i].color[k].unwrap_or(own_color[k]) * w)
+                        .sum(),
+                );
+            }
+        }
+        out.graphics[i].sprite =
+            heaviest_value(poses.iter().map(|(p, w)| (p.graphics[i].sprite, *w)));
+        out.graphics[i].frame =
+            heaviest_value(poses.iter().map(|(p, w)| (p.graphics[i].frame, *w)));
         if let Some(c) = &nodes[i].camera {
             let own = [c.ortho_size, c.fov, c.near, c.far];
             for k in 0..4 {
@@ -318,5 +376,33 @@ pub(super) fn blend(
         let q = glam::Vec4::from_slice(&out.human[ROOT_Q..ROOT_Q + 4]).normalize_or_zero();
         out.human[ROOT_Q..ROOT_Q + 4].copy_from_slice(&q.to_array());
         out.human_set = poses.iter().any(|(p, _)| p.human_set);
+    }
+}
+
+fn heaviest_value<T: Copy>(values: impl Iterator<Item = (Option<T>, f32)>) -> Option<T> {
+    values
+        .filter_map(|(v, w)| v.map(|v| (v, w)))
+        .fold(None, |best: Option<(T, f32)>, (v, w)| match best {
+            Some((_, bw)) if bw >= w => best,
+            _ => Some((v, w)),
+        })
+        .map(|(v, _)| v)
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn object_reference_blend_takes_the_heaviest() {
+        let values = [
+            (Some(1u32), 0.3),
+            (None, 0.5),
+            (Some(2), 0.7),
+            (Some(3), 0.7),
+        ];
+        assert_eq!(super::heaviest_value(values.into_iter()), Some(2));
+        assert_eq!(
+            super::heaviest_value([(None::<u32>, 1.0)].into_iter()),
+            None
+        );
     }
 }

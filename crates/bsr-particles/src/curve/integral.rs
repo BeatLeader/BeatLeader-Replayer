@@ -13,7 +13,7 @@ pub struct IntegralTables {
     pub second: Vec<f32>,
 }
 
-/// 64-step trapezoid tables over the normalized age; the particle's draw lerps max and min.
+/// 64-node tables over the normalized age; the particle's draw lerps max and min.
 #[derive(Clone, Debug)]
 pub struct Integrals {
     pub max: IntegralTables,
@@ -28,16 +28,26 @@ impl Integrals {
         let c = curve.unwrap();
         const N: usize = 64;
         let build = |cv: Option<&Curve>| {
+            let f = |x: f64| c.scalar * curve_eval(cv, x);
+            let keys: Vec<f64> = cv.map_or(Vec::new(), |k| k.keys.iter().map(|k| k.time).collect());
             let mut first = vec![0f32; N + 1];
             let mut second = vec![0f32; N + 1];
-            let mut prev = c.scalar * curve_eval(cv, 0.0);
+            let (mut once, mut twice) = (0.0, 0.0);
             for i in 1..=N {
-                let v = c.scalar * curve_eval(cv, i as f64 / N as f64);
-                first[i] = (first[i - 1] as f64 + ((prev + v) * 0.5) / N as f64) as f32;
-                second[i] = (second[i - 1] as f64
-                    + ((first[i - 1] as f64 + first[i] as f64) * 0.5) / N as f64)
-                    as f32;
-                prev = v;
+                let (x0, x1) = ((i - 1) as f64 / N as f64, i as f64 / N as f64);
+                let mut ends: Vec<f64> =
+                    keys.iter().copied().filter(|&t| t > x0 && t < x1).collect();
+                ends.sort_by(f64::total_cmp);
+                ends.push(x1);
+                let mut a = x0;
+                for b in ends {
+                    let (d1, d2) = piece_integrals(&f, a, b);
+                    twice += once * (b - a) + d2;
+                    once += d1;
+                    a = b;
+                }
+                first[i] = once as f32;
+                second[i] = twice as f32;
             }
             IntegralTables { first, second }
         };
@@ -46,6 +56,18 @@ impl Integrals {
             min: (c.mode == CurveMode::TwoCurves).then(|| build(c.min_curve.as_ref())),
         })
     }
+}
+
+fn piece_integrals(f: &impl Fn(f64) -> f64, a: f64, b: f64) -> (f64, f64) {
+    let (m, r) = ((a + b) * 0.5, (b - a) * 0.5);
+    let k = r * 0.6f64.sqrt();
+    let mut out = (0.0, 0.0);
+    for (s, w) in [(m - k, 5.0 / 9.0), (m, 8.0 / 9.0), (m + k, 5.0 / 9.0)] {
+        let v = f(s) * w * r;
+        out.0 += v;
+        out.1 += v * (b - s);
+    }
+    out
 }
 
 pub fn integral_at(
@@ -193,4 +215,40 @@ pub fn product_integral_at(tables: &[Vec<f32>; 4], x: f64, ra: f64, rb: f64) -> 
     let hi = max_min + (max_max - max_min) * rb;
     let lo = min_min + (min_max - min_min) * rb;
     lo + (hi - lo) * ra
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn tables_follow_keys_inside_a_cell() {
+        let keys = serde_json::json!([
+            [0.0, 0.216222, 0.0, 0.0],
+            [0.028474, -0.270271, -0.394987, -0.394987],
+            [0.03982, 0.621622, -1.674455, -1.674455],
+            [0.067535, -0.532211, -1.117821, -1.117821],
+            [0.087515, 0.891891, 1.074471, 1.074471],
+            [0.587799, 1.0, -1.604239, -1.604239],
+            [1.0, 0.0, 0.0, 0.0]
+        ]);
+        let curve =
+            MinMaxCurve::parse(&serde_json::json!({"m": 1, "s": 5.0, "c": {"k": keys}})).unwrap();
+        let tables = Integrals::new(Some(&curve)).unwrap().max;
+        let steps = 64 * 3125;
+        let h = 1.0 / steps as f64;
+        let f = |x: f64| curve_at(Some(&curve), x, 0.0);
+        let (mut once, mut twice) = (0.0, 0.0);
+        for i in 0..steps {
+            let x = i as f64 * h;
+            let (f0, fm, f1) = (f(x), f(x + 0.5 * h), f(x + h));
+            twice += once * h + h * h * (f0 + 2.0 * fm) / 6.0;
+            once += h * (f0 + 4.0 * fm + f1) / 6.0;
+            if (i + 1) % 3125 == 0 {
+                let n = (i + 1) / 3125;
+                assert!((tables.first[n] as f64 - once).abs() < 1e-5, "first {n}");
+                assert!((tables.second[n] as f64 - twice).abs() < 1e-5, "second {n}");
+            }
+        }
+    }
 }

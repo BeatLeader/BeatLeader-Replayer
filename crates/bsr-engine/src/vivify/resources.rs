@@ -33,10 +33,13 @@ pub(super) struct Defaults {
     pub(super) gray: GpuTexture,
     pub(super) linear_gray: GpuTexture,
     pub(super) bump: GpuTexture,
-    pub(super) cube: GpuTexture,
+    pub(super) black_cube: GpuTexture,
+    pub(super) gray_cube: GpuTexture,
     pub(super) d3: GpuTexture,
     pub(super) array: GpuTexture,
+    pub(super) cutout: GpuTexture,
     pub(super) depth: wgpu::TextureView,
+    pub(super) depth_cube: wgpu::TextureView,
     pub(super) shadow_sampler: wgpu::Sampler,
 }
 
@@ -108,6 +111,55 @@ pub(super) fn texture_1x1(
         sampler: sampler.clone(),
         size: [1, 1],
         dim,
+        target: None,
+    }
+}
+
+/// The game's global `_CutoutTex`: Alpha8 samples as (0, 0, 0, a) on D3D.
+pub(super) fn cutout_texture(device: &wgpu::Device, queue: &wgpu::Queue) -> GpuTexture {
+    let n = crate::objects::noise::SIZE as u32;
+    let tex = device.create_texture(&wgpu::TextureDescriptor {
+        label: Some("vivify _CutoutTex"),
+        size: wgpu::Extent3d {
+            width: n,
+            height: n,
+            depth_or_array_layers: n,
+        },
+        mip_level_count: 1,
+        sample_count: 1,
+        dimension: wgpu::TextureDimension::D3,
+        format: wgpu::TextureFormat::Rgba8Unorm,
+        usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
+        view_formats: &[],
+    });
+    let data: Vec<u8> = crate::objects::noise::cutout_volume()
+        .into_iter()
+        .flat_map(|a| [0, 0, 0, a])
+        .collect();
+    queue.write_texture(
+        tex.as_image_copy(),
+        &data,
+        wgpu::TexelCopyBufferLayout {
+            offset: 0,
+            bytes_per_row: Some(4 * n),
+            rows_per_image: Some(n),
+        },
+        tex.size(),
+    );
+    let sampler = device.create_sampler(&wgpu::SamplerDescriptor {
+        label: Some("vivify _CutoutTex"),
+        address_mode_u: wgpu::AddressMode::Repeat,
+        address_mode_v: wgpu::AddressMode::Repeat,
+        address_mode_w: wgpu::AddressMode::Repeat,
+        mag_filter: wgpu::FilterMode::Linear,
+        min_filter: wgpu::FilterMode::Linear,
+        ..Default::default()
+    });
+    GpuTexture {
+        view: tex.create_view(&Default::default()),
+        sampler,
+        size: [n, n],
+        dim: TextureDimension::D3,
         target: None,
     }
 }
@@ -226,6 +278,37 @@ pub(super) fn builtin_mesh_data(path_id: i64) -> Option<(Vec<f32>, Vec<u32>)> {
     Some((vb, ib))
 }
 
+pub(super) fn texture_fits(
+    t: &bsr_vivify::pack::Texture,
+    limits: &wgpu::Limits,
+    bc: bool,
+) -> Result<(), String> {
+    let max = if t.depth > 0 {
+        limits.max_texture_dimension_3d
+    } else {
+        limits.max_texture_dimension_2d
+    };
+    if t.width.max(t.height).max(t.depth) > max {
+        return Err(format!(
+            ": {}x{} is over this device's largest texture ({max})",
+            t.width, t.height
+        ));
+    }
+    if t.layers > limits.max_texture_array_layers {
+        return Err(format!(
+            ": {} array layers, over this device's {}",
+            t.layers, limits.max_texture_array_layers
+        ));
+    }
+    if t.format.block_compressed() && !bc {
+        return Err(": no BC support".to_string());
+    }
+    if t.format.block_compressed() && t.depth > 0 {
+        return Err(": a block-compressed Texture3D".to_string());
+    }
+    Ok(())
+}
+
 pub(super) fn upload_texture(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
@@ -233,12 +316,19 @@ pub(super) fn upload_texture(
     t: &bsr_vivify::pack::Texture,
     bc: bool,
 ) -> Option<GpuTexture> {
-    if t.format.block_compressed() && !bc {
+    // WebGPU's 3D BC textures need texture-compression-bc-sliced-3d
+    if t.format.block_compressed() && (!bc || t.depth > 0) {
         return None;
     }
     let format = texture_format(t);
     let faces = t.faces.max(1);
-    let layers = if t.layers > 0 { t.layers } else { faces };
+    let layers = if t.depth > 0 {
+        t.depth
+    } else if t.layers > 0 {
+        t.layers
+    } else {
+        faces
+    };
     let target = match &t.render_target {
         Some(rt) if rt.color_format == 0 && rt.depth_bits > 0 => {
             Some(depth_render_target(device, t))
@@ -259,13 +349,22 @@ pub(super) fn upload_texture(
             },
             mip_level_count: t.mips.max(1),
             sample_count: 1,
-            dimension: wgpu::TextureDimension::D2,
+            dimension: if t.depth > 0 {
+                wgpu::TextureDimension::D3
+            } else {
+                wgpu::TextureDimension::D2
+            },
             format,
             usage: wgpu::TextureUsages::TEXTURE_BINDING | wgpu::TextureUsages::COPY_DST,
             view_formats: &[],
         }),
     };
     for l in &t.levels {
+        let slices = if t.depth > 0 {
+            (t.depth >> l.level).max(1)
+        } else {
+            1
+        };
         let data = pack.blob(l.data);
         queue.write_texture(
             wgpu::TexelCopyTextureInfo {
@@ -287,12 +386,14 @@ pub(super) fn upload_texture(
             wgpu::Extent3d {
                 width: l.width,
                 height: l.height,
-                depth_or_array_layers: 1,
+                depth_or_array_layers: slices,
             },
         );
         crate::gpu::staged(queue, data.len());
     }
-    let (dim, view_dim) = if t.layers > 0 {
+    let (dim, view_dim) = if t.depth > 0 {
+        (TextureDimension::D3, wgpu::TextureViewDimension::D3)
+    } else if t.layers > 0 {
         (
             TextureDimension::D2Array,
             wgpu::TextureViewDimension::D2Array,
@@ -316,7 +417,7 @@ pub(super) fn upload_texture(
     })
 }
 
-fn texture_format(t: &bsr_vivify::pack::Texture) -> wgpu::TextureFormat {
+pub(super) fn texture_format(t: &bsr_vivify::pack::Texture) -> wgpu::TextureFormat {
     use wgpu::TextureFormat as F;
     let srgb = t.srgb;
     let pick = |lin: F, s: F| if srgb { s } else { lin };
@@ -375,7 +476,10 @@ fn depth_render_target(
     }
 }
 
-fn texture_sampler(device: &wgpu::Device, t: &bsr_vivify::pack::Texture) -> wgpu::Sampler {
+pub(super) fn texture_sampler(
+    device: &wgpu::Device,
+    t: &bsr_vivify::pack::Texture,
+) -> wgpu::Sampler {
     let address = |m: i64| match m {
         1 => wgpu::AddressMode::ClampToEdge,
         2 | 3 => wgpu::AddressMode::MirrorRepeat,
@@ -391,7 +495,7 @@ fn texture_sampler(device: &wgpu::Device, t: &bsr_vivify::pack::Texture) -> wgpu
         label: Some("vivify sampler"),
         address_mode_u: address(t.wrap_u),
         address_mode_v: address(t.wrap_v),
-        address_mode_w: address(t.wrap_u),
+        address_mode_w: address(t.wrap_w),
         mag_filter: filter,
         min_filter: filter,
         mipmap_filter: if t.filter >= 2 {

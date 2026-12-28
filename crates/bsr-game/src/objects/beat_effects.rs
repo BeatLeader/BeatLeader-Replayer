@@ -189,15 +189,22 @@ impl BeatEffects {
             .iter()
             .enumerate()
             .map(|(i, n)| {
-                let mut ts = st(d(n.time) - d(mv.at(n.time).half_jump_duration));
-                for _ in 0..4 {
-                    let next = st(d(n.time) - d(mv.at(ts).half_jump_duration));
-                    let done = (next - ts).abs() < 1e-5;
-                    ts = next;
-                    if done {
-                        break;
+                let ts = match n.overrides.noodle.as_deref().and_then(|o| o.movement) {
+                    // the note's own jump: NoodleMovementDataProvider's per-object values
+                    Some(m) => st(d(n.time) - d(m.half_jump_duration)),
+                    None => {
+                        let mut ts = st(d(n.time) - d(mv.at(n.time).half_jump_duration));
+                        for _ in 0..4 {
+                            let next = st(d(n.time) - d(mv.at(ts).half_jump_duration));
+                            let done = (next - ts).abs() < 1e-5;
+                            ts = next;
+                            if done {
+                                break;
+                            }
+                        }
+                        ts
                     }
-                }
+                };
                 let bomb = n.gameplay == GameplayType::Bomb;
                 Effect {
                     note: i as u32,

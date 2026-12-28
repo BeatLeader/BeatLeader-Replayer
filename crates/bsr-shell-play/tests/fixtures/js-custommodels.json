@@ -19,7 +19,7 @@
    "name": "noUpload note",
    "steps": [
     {"what":"loading","kind":"note","state":"loading","status":"Loading custom notes…","failed":false,"error":"","snapshot":{"status":"loading","name":null,"author":null,"url":null,"error":null},"active":null},
-    {"what":"noUpload","kind":"note","state":"error","status":"Upload a .cyoob or .qbloq file to choose your custom notes.","failed":true,"error":"Upload a .cyoob or .qbloq file to choose your custom notes.","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"Upload a .cyoob or .qbloq file to choose your custom notes."},"active":null}
+    {"what":"noUpload","kind":"note","state":"error","status":"Upload a .bloq, .cyoob or .qbloq file to choose your custom notes.","failed":true,"error":"Upload a .bloq, .cyoob or .qbloq file to choose your custom notes.","snapshot":{"status":"error","name":null,"author":null,"url":null,"error":"Upload a .bloq, .cyoob or .qbloq file to choose your custom notes."},"active":null}
    ]
   },
   {

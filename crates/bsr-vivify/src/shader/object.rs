@@ -208,6 +208,38 @@ pub struct ShaderDesc {
     pub subshaders: Vec<(Vec<(String, String)>, Vec<PassDesc>)>,
     pub platforms: Vec<i64>,
     pub fallback: String,
+    /// declared `_local`: a global Shader.EnableKeyword of the same name doesn't reach them
+    pub local_keywords: Vec<String>,
+    pub keyword_enums: Vec<Vec<String>>,
+}
+
+fn keyword_enum(prop: &str, attribute: &str) -> Option<Vec<String>> {
+    let names = attribute.strip_prefix("KeywordEnum(")?.strip_suffix(')')?;
+    Some(
+        names
+            .split(',')
+            .map(str::trim)
+            .filter(|n| !n.is_empty())
+            .map(|n| format!("{prop}_{n}").replace(' ', "_").to_uppercase())
+            .collect(),
+    )
+}
+
+impl ShaderDesc {
+    /// Unity keeps a KeywordEnum set's first keyword for a material that enables none of the set, when the set has
+    /// no `_` (every variant has one of its keywords).
+    pub fn with_enum_defaults(&self, enabled: &[String], variants: &[Variant]) -> Vec<String> {
+        let mut out = enabled.to_vec();
+        for set in &self.keyword_enums {
+            let always_one = variants
+                .iter()
+                .all(|v| v.keywords.iter().any(|k| set.contains(k)));
+            if always_one && !set.iter().any(|k| enabled.contains(k)) {
+                out.extend(set.first().cloned());
+            }
+        }
+        out
+    }
 }
 
 fn tags(v: Option<&Value>) -> Vec<(String, String)> {
@@ -256,11 +288,33 @@ impl ShaderDesc {
                 flags: p.int("m_Flags"),
             })
             .collect();
+        let keyword_enums = pf
+            .get("m_PropInfo")
+            .map(|p| p.array("m_Props"))
+            .unwrap_or(&[])
+            .iter()
+            .flat_map(|p| {
+                let name = p.string("m_Name");
+                p.array("m_Attributes")
+                    .iter()
+                    .filter_map(move |a| keyword_enum(name, a.as_str()?))
+            })
+            .collect();
         let shader_keywords: Vec<String> = pf
             .array("m_KeywordNames")
             .iter()
             .map(|v| v.as_str().unwrap_or("").to_string())
             .collect();
+        // 2021.2+: one flag byte per keyword, 1 = local
+        let mut local_keywords: Vec<String> = match pf.get("m_KeywordFlags") {
+            Some(Value::Bytes(flags)) => shader_keywords
+                .iter()
+                .zip(flags)
+                .filter(|(_, f)| *f & 1 != 0)
+                .map(|(k, _)| k.clone())
+                .collect(),
+            _ => Vec::new(),
+        };
         let mut subshaders = Vec::new();
         for ss in pf.array("m_SubShaders") {
             let mut passes = Vec::new();
@@ -283,12 +337,16 @@ impl ShaderDesc {
                     let Some(prog) = p.get(field) else { continue };
                     for sp in prog.array("m_SubPrograms") {
                         let mut kws = Vec::new();
-                        for k in sp
-                            .array("m_GlobalKeywordIndices")
-                            .iter()
-                            .chain(sp.array("m_LocalKeywordIndices"))
-                        {
+                        for k in sp.array("m_GlobalKeywordIndices") {
                             if let Some(n) = name_of(k.as_i64()) {
+                                kws.push(n);
+                            }
+                        }
+                        for k in sp.array("m_LocalKeywordIndices") {
+                            if let Some(n) = name_of(k.as_i64()) {
+                                if !local_keywords.contains(&n) {
+                                    local_keywords.push(n.clone());
+                                }
                                 kws.push(n);
                             }
                         }
@@ -375,6 +433,8 @@ impl ShaderDesc {
                 .map(|v| v.as_i64())
                 .collect(),
             fallback: pf.string("m_FallbackName").to_string(),
+            local_keywords,
+            keyword_enums,
         }
     }
 }
@@ -492,6 +552,57 @@ mod tests {
         assert_eq!(
             pick_variant(&lcd, "fragment", &[17], &on(&["DIRECTIONAL"])).map(|v| v.blob_index),
             None
+        );
+    }
+
+    #[test]
+    fn keyword_enum_first_is_default() {
+        let desc = ShaderDesc {
+            name: String::new(),
+            props: Vec::new(),
+            subshaders: Vec::new(),
+            platforms: Vec::new(),
+            fallback: String::new(),
+            local_keywords: Vec::new(),
+            keyword_enums: vec![keyword_enum("_AxisExclusion", "KeywordEnum(X, Y,Z,None)").unwrap()],
+        };
+        let set = [
+            variant(0, &["_AXISEXCLUSION_X"]),
+            variant(2, &["_AXISEXCLUSION_X", "_CUSTOMCOLORS_ON"]),
+            variant(4, &["_AXISEXCLUSION_NONE", "_CUSTOMCOLORS_ON"]),
+        ];
+        let pick = |set: &[Variant], on: &[&str]| {
+            let on: Vec<String> = on.iter().map(|k| k.to_string()).collect();
+            pick_variant(set, "vertex", &[15], &desc.with_enum_defaults(&on, set))
+                .map(|v| v.blob_index)
+        };
+        assert_eq!(pick(&set, &[]), Some(0));
+        assert_eq!(pick(&set, &["_CUSTOMCOLORS_ON"]), Some(2));
+        assert_eq!(
+            pick(&set, &["_AXISEXCLUSION_NONE", "_CUSTOMCOLORS_ON"]),
+            Some(4)
+        );
+        assert_eq!(pick(&set, &["_AXISEXCLUSION_Y"]), None);
+        let underscore = [variant(0, &[]), variant(1, &["_AXISEXCLUSION_X"])];
+        assert_eq!(pick(&underscore, &[]), Some(0));
+    }
+
+    #[test]
+    fn local_keywords_from_flags() {
+        let names = ["DIRECTIONAL", "MAIN_EFFECT_ENABLED", "_NORMALMAP"];
+        let shader = Value::Obj(vec![(
+            "m_ParsedForm".into(),
+            Value::Obj(vec![
+                (
+                    "m_KeywordNames".into(),
+                    Value::Array(names.iter().map(|n| Value::Str(n.to_string())).collect()),
+                ),
+                ("m_KeywordFlags".into(), Value::Bytes(vec![0, 0, 1])),
+            ]),
+        )]);
+        assert_eq!(
+            ShaderDesc::from_value(&shader).local_keywords,
+            ["_NORMALMAP"]
         );
     }
 }

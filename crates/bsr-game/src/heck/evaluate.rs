@@ -162,7 +162,7 @@ impl Heck {
         );
         out.props[i] = state;
         let from = if settled {
-            settle_time(&s.events[ei as usize])
+            settled_from(&s.events[ei as usize])
         } else {
             f32::INFINITY
         };
@@ -266,7 +266,16 @@ impl Heck {
         if s == u32::MAX {
             return None;
         }
-        let events = &self.slots[s as usize].events;
+        self.slot_value_at(s as usize, t, providers)
+    }
+
+    pub(crate) fn slot_value_at(
+        &self,
+        s: usize,
+        t: f32,
+        providers: &ProviderFrame,
+    ) -> Option<PValue> {
+        let events = &self.slots[s].events;
         let idx = events.partition_point(|e| e.t <= t);
         let ev = events.get(idx.checked_sub(1)?)?;
         let def = &self.defs[ev.def? as usize];
@@ -358,6 +367,16 @@ pub(super) fn settle_time(event: &PropEvent) -> f32 {
         event.t
     } else {
         (event.t as f64 + event.dur as f64 * (event.repeat + 1) as f64) as f32
+    }
+}
+
+fn settled_from(event: &PropEvent) -> f32 {
+    let t = settle_time(event);
+    let end = event.t as f64 + event.dur as f64 * (event.repeat + 1) as f64;
+    if event.dur > 0.0 && event.def.is_some() && (t as f64) < end {
+        t.next_up()
+    } else {
+        t
     }
 }
 

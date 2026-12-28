@@ -449,6 +449,24 @@ impl Level {
         moved
     }
 
+    /// BeatLeader's cut delivery on a pcref run's own frames, the debris spawner's
+    pub fn set_run_deliveries(&mut self, times: &[f32], freezes: &[f32]) {
+        for i in 0..self.notes.len() {
+            let Some(e) = self.notes[i].replay_event else {
+                continue;
+            };
+            if !matches!(
+                self.notes[i].result,
+                NoteResult::Good | NoteResult::Bad | NoteResult::Bomb
+            ) {
+                continue;
+            }
+            let queue = self.replay.events[e as usize].queue_time;
+            self.notes[i].cut_at = crate::objects::debris::run_delivery(times, freezes, queue).0;
+            self.notes[i].end_bound = self.note_end_bound(i);
+        }
+    }
+
     pub fn rematch(&mut self, replay: &Replay) {
         self.replay = ReplayTrack::new(replay);
         for n in self.notes.iter_mut() {

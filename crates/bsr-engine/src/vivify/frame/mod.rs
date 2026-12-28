@@ -3,6 +3,8 @@ use super::*;
 mod encode;
 mod visibility;
 
+pub(in crate::vivify) use visibility::variant_shows;
+
 #[derive(Clone, Copy)]
 pub(super) struct FrameInputs {
     pub(super) view_rh: Mat4,
@@ -103,11 +105,14 @@ impl VivifyRenderer {
         self.shadow = self.shadow_frame(
             time,
             &inp,
+            fov_y,
             aspect,
             width.max(height),
             device.limits().max_texture_dimension_2d,
         );
         self.ambient = self.ambient_at(time);
+        self.fog = self.fog_at(time);
+        self.update_game_globals(time);
         self.vertex_lights = self.vertex_lights_at(time);
         self.update_switches(time);
         lap(&mut cost, "light");
@@ -126,6 +131,7 @@ impl VivifyRenderer {
         );
         lap(&mut cost, "particles");
         self.update_skins(device, queue);
+        self.update_graphic_meshes(queue);
         lap(&mut cost, "skin");
         // after the particles: their bounds
         self.update_object_lights(&inp);
@@ -173,12 +179,14 @@ impl VivifyRenderer {
         self.render_probes(device, queue, &inp, time, height);
         lap(&mut cost, "probes");
         self.render_shadows(device, queue, &inp, time, height);
+        self.render_local_shadows(device, queue, &inp, time, [width, height], height);
         lap(&mut cost, "shadows");
         self.prepare_halos(device, queue, &inp, time);
         let sel: Vec<usize> = (0..self.draws.len())
             .filter(|&di| self.visible[di])
             .collect();
         self.fill_draws(queue, &sel, &inp, [width, height]);
+        self.prepare_main_sky(device, queue, &inp, time, [width, height]);
         self.fill_add_lights(device, queue, &inp, [width, height]);
         self.resolve_draw_pipelines(device, time);
         lap(&mut cost, "pipelines");

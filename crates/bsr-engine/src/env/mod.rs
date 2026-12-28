@@ -203,6 +203,8 @@ pub struct EnvScene {
     pub pipelines: Vec<PipelineKey>,
     pipeline_index: HashMap<PipelineKey, u32>,
     material_groups: Vec<wgpu::BindGroup>,
+    /// maincore's TrackMirror without its _NormalTex, for an environment without its own
+    track_mirror_fallback: Option<u32>,
     pub main: Vec<Draw>,
     pub mirror: Vec<Draw>,
     /// No rendered mirror: Mirror renderers draw their `_noMirrorMaterial`,
@@ -415,6 +417,18 @@ impl EnvScene {
         let up = w.transform_vector3(Vec3::Y).normalize();
         let p = w.transform_point3(Vec3::ZERO) - up * 0.001;
         Some((p, up))
+    }
+
+    /// The TrackMirror CustomNotes' `trackmirror_replace` takes.
+    pub fn track_mirror_group(&self) -> Option<&wgpu::BindGroup> {
+        let own = self
+            .material_by_name
+            .get("TrackMirror")
+            .and_then(|&mi| self.materials[mi as usize].as_ref())
+            .filter(|r| r.family == Family::Mirror)
+            .map(|r| r.group);
+        own.or(self.track_mirror_fallback)
+            .map(|g| &self.material_groups[g as usize])
     }
 
     pub fn mirrors_drawn(&self) -> bool {

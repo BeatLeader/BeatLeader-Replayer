@@ -48,7 +48,7 @@ fn wall_core_order() {
 /// The device validates only when a pipeline is made.
 #[test]
 fn object_shaders_validate() {
-    let game = ALL_KINDS.iter().map(|&kind| {
+    let game = ALL_KINDS.iter().chain(&CUSTOM_KINDS).map(|&kind| {
         let (src, defines, ..) = pipeline_desc(kind);
         (format!("{kind:?}"), src, defines)
     });
@@ -104,8 +104,11 @@ fn editor_ghost_notes_stand_apart_from_the_level() {
 #[test]
 fn object_shaders_read_only_their_frame_bindings() {
     let (objects, grab) = ObjectRenderer::layout_entries();
+    let (instances, reflection) = ObjectRenderer::track_mirror_layout_entries();
+    let material = crate::renderer::material_entries();
     let mut sources: Vec<(String, String)> = ALL_KINDS
         .iter()
+        .chain(&CUSTOM_KINDS)
         .map(|&kind| {
             let (src, defines, ..) = pipeline_desc(kind);
             (format!("{kind:?}"), shader_code(src, defines).unwrap())
@@ -138,6 +141,11 @@ fn object_shaders_read_only_their_frame_bindings() {
     }
     let mut most_varyings = 0;
     for (name, code) in sources {
+        let groups: [&[wgpu::BindGroupLayoutEntry]; 3] = if name.starts_with("CustomMirror") {
+            [&instances, &material, &reflection]
+        } else {
+            [&objects, &grab, &[]]
+        };
         for (stage, entry, locs, builtins) in crate::limits::inter_stage(&code) {
             assert!(
                 locs + builtins <= wgpu::Limits::default().max_inter_stage_shader_variables,
@@ -149,8 +157,9 @@ fn object_shaders_read_only_their_frame_bindings() {
             for (group, binding) in used {
                 let ok = match group {
                     0 => FRAME_OBJECTS & (1 << binding) != 0,
-                    1 => objects.iter().any(|e| e.binding == binding),
-                    2 => grab.iter().any(|e| e.binding == binding),
+                    1..=3 => groups[group as usize - 1]
+                        .iter()
+                        .any(|e| e.binding == binding),
                     _ => false,
                 };
                 assert!(

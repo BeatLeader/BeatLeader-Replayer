@@ -64,7 +64,7 @@ pub(super) struct TexDecl {
 pub(super) struct PsInput {
     pub(super) mode: u32,
     pub(super) system: u32,
-    mask: u8,
+    pub(super) mask: u8,
 }
 
 pub(super) struct StageInfo {

@@ -292,7 +292,23 @@ impl Renderer {
             make(SLOT_MAIN, &self.black, &self.black, &self.dummy_depth),
             make(SLOT_SIDE, &self.black, &self.black, &self.dummy_depth),
             make(SLOT_CAMERA, &self.black, &self.black, &self.dummy_depth),
+            make(
+                SLOT_CAMERA,
+                &self.fog_main.published,
+                &self.black,
+                &self.dummy_depth,
+            ),
         ];
+        if let Some(material) = env.track_mirror_group() {
+            self.objects.set_track_mirror(
+                device,
+                material.clone(),
+                &self.mirror_targets.resolved,
+                &self.black,
+                &self.linear_clamp,
+                &self.blue_noise,
+            );
+        }
         self.rebuild_bundles(device);
     }
 }

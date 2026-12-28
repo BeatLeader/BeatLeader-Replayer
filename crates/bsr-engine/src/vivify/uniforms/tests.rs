@@ -56,3 +56,28 @@ fn arena_upload_ranges() {
     assert_eq!(merged_ranges(&mut d, 0), vec![(0, 256)]);
     assert!(merged_ranges(&mut [], 16).is_empty());
 }
+
+#[test]
+fn bloom_fog_globals() {
+    let fog = BloomFogValues {
+        attenuation: 0.002,
+        offset: 1.5,
+        height_fog_start_y: -50.0,
+        height_fog_height: 25.0,
+        texture_to_screen_ratio: [0.4786, 0.2692],
+    };
+    let value = |name: &str| match ValueSource::vector(name) {
+        Some(ValueSource::BloomFog(g)) => fog.uniform(g),
+        other => panic!("{name}: {other:?}"),
+    };
+    assert_eq!(value("_CustomFogAttenuation"), [0.002; 4]);
+    assert_eq!(value("_CustomFogOffset"), [1.5; 4]);
+    assert_eq!(value("_CustomFogHeightFogStartY"), [-50.0; 4]);
+    assert_eq!(value("_CustomFogHeightFogHeight"), [25.0; 4]);
+    assert_eq!(
+        value("_CustomFogTextureToScreenRatio"),
+        [0.4786, 0.2692, 0.0, 0.0]
+    );
+    assert_eq!(value("_StereoCameraEyeOffset"), [0.0; 4]);
+    assert_eq!(ValueSource::vector("_CustomFogColor"), None);
+}

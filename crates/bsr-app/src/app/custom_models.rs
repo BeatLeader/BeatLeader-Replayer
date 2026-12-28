@@ -36,10 +36,10 @@ impl AppModelKind for ModelKind {
     fn formats(self) -> &'static str {
         match self {
             ModelKind::Saber => {
-                "SaberFactory .saber, CustomModels .whacker or legacy Quest .qsaber files."
+                "CustomSabersLite .saber, CustomModels .whacker or legacy Quest .qsaber files."
             }
             ModelKind::Note => {
-                "CustomModels .cyoob or legacy Quest .qbloq files. A note file with its own bomb replaces the bombs too."
+                "CustomNotes .bloq, CustomModels .cyoob or legacy Quest .qbloq files. A note file with its own bomb replaces the bombs too."
             }
             ModelKind::Wall => "CustomModels .box or legacy Quest .qwall files.",
         }

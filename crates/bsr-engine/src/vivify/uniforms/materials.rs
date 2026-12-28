@@ -57,7 +57,12 @@ impl VivifyRenderer {
                 }
                 continue;
             }
-            if let Some(src) = ValueSource::vector(&m.name) {
+            // a shader declaring a game global as a property reads the material's value
+            if let Some(src) = ValueSource::vector(&m.name).filter(|s| {
+                !matches!(s, ValueSource::BloomFog(_))
+                    || material
+                        .is_none_or(|mi| !self.pack.props(mi).iter().any(|p| p.name == m.name))
+            }) {
                 plan.members.push(mp(Write::Vector, src));
                 continue;
             }
@@ -190,7 +195,13 @@ impl VivifyRenderer {
             let gamma = prop
                 .as_ref()
                 .is_some_and(|p| p.flags & 32 != 0 && (1..=3).contains(&p.kind));
-            if let Some(asset) = self.material_asset[mi].clone() {
+            let blocked = self
+                .pack
+                .tables
+                .material_follows
+                .iter()
+                .any(|f| f.variant == mi && f.block.iter().any(|b| b == name));
+            if let Some(asset) = self.material_asset[mi].clone().filter(|_| !blocked) {
                 let target = Target::Material(asset);
                 if self
                     .prop_index
@@ -204,31 +215,16 @@ impl VivifyRenderer {
             // a saved float / color counts only for a property the shader declares: Unity builds
             // the sheet from the shader's Properties, so a leftover saved value is inert and the
             // global (or 0) is read
-            let declared = prop.is_some();
-            slot.base = entry
-                .float(name)
-                .filter(|_| declared)
-                .map(|f| {
-                    [
-                        if gamma {
-                            crate::env::gamma_to_linear(f)
-                        } else {
-                            f
-                        },
-                        0.0,
-                        0.0,
-                        0.0,
-                    ]
-                })
-                // [HDR] colors are serialized linear; other colors gamma (and [Gamma] vectors)
-                .or_else(|| {
-                    entry.color(name).filter(|_| declared).map(|c| {
-                        if (is_color && !slot.hdr) || gamma {
-                            lin(c)
-                        } else {
-                            c
-                        }
-                    })
+            slot.base = prop
+                .as_ref()
+                .and_then(|p| entry.saved(p))
+                // [HDR] colors are serialized linear; other colors gamma (and [Gamma] values)
+                .map(|v| {
+                    if (is_color && !slot.hdr) || gamma {
+                        lin(v)
+                    } else {
+                        v
+                    }
                 })
                 .or_else(|| {
                     name.strip_suffix("_ST")

@@ -351,6 +351,7 @@ impl EnvScene {
             pipelines: Vec::new(),
             pipeline_index: HashMap::new(),
             material_groups: Vec::new(),
+            track_mirror_fallback: None,
             main: Vec::new(),
             mirror: Vec::new(),
             prepass_before: Vec::new(),
@@ -504,6 +505,14 @@ impl EnvScene {
                 }
             });
             env.materials.push(res);
+        }
+        if env.track_mirror_group().is_none() {
+            let maincore = serde_json::json!({
+                "params": { "_ReflectionIntensity": 0.5, "_BumpIntensity": 0.05 }
+            });
+            let fm = material::mirror(&maincore, |_| false);
+            env.track_mirror_fallback =
+                Some(env.make_group(device, queue, "TrackMirror", &fm.params, &[None, None]));
         }
         env.mirror_rig.plane_node = (0..env.nodes.len() as u32).find(|&i| {
             env.extras[i as usize]["mirrorPlane"].as_bool() == Some(true)

@@ -1,6 +1,7 @@
 //! Vivify 1.1.0 (Aeroluna/Vivify, MIT) custom events; the mod runs only where REQUIRED.
 
 use std::collections::{BTreeMap, HashMap};
+use std::sync::Arc;
 
 use serde_json::Value;
 
@@ -26,6 +27,7 @@ pub struct VivifyShow {
     /// Events the mod drops (malformed data).
     pub dropped: usize,
     pub providers: ShowProviders,
+    pub level_heck: Option<Arc<Heck>>,
 }
 
 /// Heck's base providers as the property events read them (one BaseProviderManager per level).
@@ -101,15 +103,23 @@ pub fn prefab_root<V: TrackView>(
     let now = |p: Prop| {
         crate::lights::environment::controller_value(tracks, p, heck.v2, |tr| view.value(tr, p))
     };
+    // the controller is added to the active instance: its OnEnable runs before it has tracks
+    let updated = tracks
+        .iter()
+        .map(|&tr| heck.last_update_time(tr, t))
+        .fold(f32::NEG_INFINITY, f32::max);
     let Some(a) = crate::heck::noodle::object_parent(heck, tracks, spawn, t) else {
-        return (
-            Mat4::IDENTITY,
-            transform_controller_local_with(&start(rest), &now, None),
-        );
+        let local = if updated > spawn {
+            transform_controller_local_with(&start(rest), &now, None)
+        } else {
+            rest
+        };
+        return (Mat4::IDENTITY, local);
     };
     // the hand-over: at the callback when the assignment fired first, else in ParentObject.Init
     let rest_m = Mat4::from_scale_rotation_translation(rest.2, rest.1, rest.0);
     let attach = a.t.max(spawn);
+    let reparented = if a.t > spawn { a.t } else { f32::NEG_INFINITY };
     let pa = if a.t <= spawn {
         crate::heck::noodle::parent_world(
             &AtTime {
@@ -131,12 +141,10 @@ pub fn prefab_root<V: TrackView>(
     };
     let (s0, r0, p0) = under.to_scale_rotation_translation();
     let pw = crate::heck::noodle::parent_world(view, a, false, 0);
-    let tw = tracks
-        .iter()
-        .map(|&tr| heck.last_update_time(tr, t))
-        .fold(attach, f32::max)
-        .min(t);
-    let local = if tw >= t {
+    let tw = updated.max(reparented).min(t);
+    let local = if tw <= spawn {
+        (p0, r0, s0)
+    } else if tw >= t {
         transform_controller_local_with(&start((p0, r0, s0)), &now, Some(ParentInverse::of(pw)))
     } else {
         let pwt = if tw <= attach {
@@ -165,6 +173,7 @@ pub fn prefab_root<V: TrackView>(
 
 mod events;
 mod parse;
+mod rendering_settings;
 #[cfg(test)]
 mod tests;
 mod values;

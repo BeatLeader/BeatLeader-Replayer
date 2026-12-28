@@ -21,7 +21,7 @@ pub(crate) use self::panels::{file_dialog, pick_folder};
 pub(crate) use super::apple::{
     bring_to_front, claim_instance, delete_login_secret, load_login_secret, process_cpu_seconds,
     save_login_secret, take_opened_files, take_opened_urls, thread_cpu, MediaControls,
-    VideoDecoder, GPU_BACKENDS, NO_VIDEO_DECODER,
+    GPU_BACKENDS,
 };
 #[cfg(test)]
 pub(crate) use super::fallbacks::make_directory_junction;

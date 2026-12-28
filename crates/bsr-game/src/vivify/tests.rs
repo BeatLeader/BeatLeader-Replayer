@@ -150,7 +150,7 @@ fn assign_object_prefab_sets() {
 #[test]
 fn rendering_settings_values() {
     let s = show(
-        r#"[{"b":0,"t":"SetRenderingSettings","d":{"renderSettings":{"ambientMode":3,"ambientLight":[0.75,0.5,1,1],"ambientIntensity":0.25,"fog":true},"qualitySettings":{"shadows":2}}}]"#,
+        r#"[{"b":0,"t":"SetRenderingSettings","d":{"renderSettings":{"ambientMode":3,"ambientLight":[0.75,0.5,1,1],"ambientIntensity":0.25,"fog":1},"qualitySettings":{"shadows":2}}}]"#,
     );
     let t = Target::RenderSettings;
     assert_eq!(
@@ -231,6 +231,42 @@ fn prefab_tracks_drive_the_root() {
         ((parent * p.extend(1.0)).truncate() - Vec3::new(0.0, 10.0, 0.0)).length() < 1e-4,
         "{p}"
     );
+}
+
+#[test]
+fn prefab_keeps_its_pose_until_a_track_updates() {
+    let events = r#"[{"b":0,"t":"AnimateTrack","d":{"track":"w","duration":2,"position":[[0,0,520,0],[0,0,-500,1]]}},
+                {"b":4,"t":"InstantiatePrefab","d":{"asset":"S.prefab","track":"w","position":[50,0,0],"scale":[9000,9000,9000]}},
+                {"b":8,"t":"AnimateTrack","d":{"track":"w","duration":2,"position":[[0,0,0,0],[0,0,20,1]]}}]"#;
+    let text = format!(r#"{{"version":"3.2.0","customData":{{"customEvents":{events}}}}}"#);
+    let map = bsr_format::beatmap::Beatmap::parse(text.as_bytes(), None, None).expect("parse");
+    let timeline = BpmTimeline::new(&map, 120.0);
+    let heck = Heck::new(&map, &timeline);
+    let pf = ProviderFrame::default();
+    let w = [heck.track_ids["w"]];
+    let rest = (
+        Vec3::new(50.0, 0.0, 0.0),
+        Quat::IDENTITY,
+        Vec3::splat(9000.0),
+    );
+    let root = |t: f32| {
+        prefab_root(
+            &AtTime {
+                heck: &heck,
+                t,
+                providers: &pf,
+            },
+            &w,
+            2.0,
+            rest,
+        )
+        .1
+    };
+    assert_eq!(root(2.0), rest);
+    assert_eq!(root(3.5), rest);
+    let (p, _, scale) = root(4.5);
+    assert!((p - Vec3::new(0.0, 0.0, 10.0)).length() < 1e-4, "{p}");
+    assert_eq!(scale, Vec3::splat(9000.0));
 }
 
 #[test]
@@ -349,7 +385,7 @@ fn cameras_textures_and_settings() {
 #[test]
 fn realtime_probes_and_skybox() {
     let s = show(
-        r#"[{"b":0,"t":"SetRenderingSettings","d":{"renderSettings":{"fog":0,"skybox":"assets/materials/black.mat"},"qualitySettings":{"realtimeReflectionProbes":true}}}]"#,
+        r#"[{"b":0,"t":"SetRenderingSettings","d":{"renderSettings":{"fog":0,"skybox":"assets/materials/black.mat"},"qualitySettings":{"realtimeReflectionProbes":1}}}]"#,
     );
     assert_eq!(
         s.value(&Target::QualitySettings, "realtimeReflectionProbes", 0.1),
@@ -363,6 +399,46 @@ fn realtime_probes_and_skybox() {
         Some(PropValue::Texture("assets/materials/black.mat".into()))
     );
     assert_eq!(s.dropped, 0);
+}
+
+#[test]
+fn soft_particles_set_at_once() {
+    let s = show(
+        r#"[{"b":0,"t":"SetRenderingSettings","d":{"duration":14,"qualitySettings":{"softParticles":1}}}]"#,
+    );
+    assert_eq!(
+        s.value(&Target::QualitySettings, "softParticles", 0.01),
+        Some(PropValue::V([1.0, 0.0, 0.0, 0.0]))
+    );
+    assert!(!s
+        .unsupported
+        .contains_key("SetRenderingSettings.qualitySettings.softParticles"));
+}
+
+#[test]
+fn rendering_settings_keys_one_by_one() {
+    let s = show(
+        r#"[{"b":0,"t":"SetRenderingSettings","d":{"qualitySettings":{"ambientLight":[0,0,0,0],"shadows":1,"shadowDistance":10,"renderSettings":{"fog":1}},"lightingSettings":{"x":1}}},
+                {"b":2,"t":"SetRenderingSettings","d":{"renderSettings":{"fogDensity":0.5,"fog":true},"qualitySettings":{"shadowCascades":4}}},
+                {"b":4,"t":"SetRenderingSettings","d":{"renderSettings":{"fogStartDistance":"pointName"}}},
+                {"b":6,"t":"SetRenderingSettings","d":{"renderSettings":{"fogColor":1}}},
+                {"b":8,"t":"SetRenderingSettings","d":{"renderSettings":{"skybox":["a"]}}}]"#,
+    );
+    let q = Target::QualitySettings;
+    assert_eq!(
+        s.value(&q, "shadowDistance", 0.1),
+        Some(PropValue::V([10.0, 0.0, 0.0, 0.0]))
+    );
+    assert_eq!(
+        s.value(&q, "shadows", 0.1),
+        Some(PropValue::V([1.0, 0.0, 0.0, 0.0]))
+    );
+    assert_eq!(s.value(&q, "ambientLight", 0.1), None);
+    assert_eq!(s.value(&q, "shadowCascades", 1.5), None);
+    assert_eq!(s.value(&Target::RenderSettings, "fogDensity", 1.5), None);
+    assert_eq!(s.value(&Target::RenderSettings, "fog", 0.1), None);
+    assert_eq!(s.dropped, 4);
+    assert!(s.unsupported.keys().all(|k| !k.contains("ambientLight")));
 }
 
 #[test]

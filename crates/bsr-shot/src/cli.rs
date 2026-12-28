@@ -207,14 +207,8 @@ pub struct VivifyOptions {
     #[arg(long = "vivify-game-version")]
     pub game_version: Option<String>,
     #[cfg(feature = "vivify")]
-    #[arg(long = "vivify-harness-play", value_parser = harness_play)]
-    pub harness_play: Option<(u32, u32, f32)>,
-    #[cfg(feature = "vivify")]
     #[arg(long = "vivify-path-hz")]
     pub path_hz: Option<f64>,
-    #[cfg(not(feature = "vivify"))]
-    #[arg(long = "vivify-harness-play", hide = true)]
-    _ignored_harness_play: Option<String>,
     #[cfg(not(feature = "vivify"))]
     #[arg(long = "vivify-path-hz", hide = true)]
     _ignored_path_hz: Option<String>,
@@ -228,8 +222,12 @@ pub struct VivifyOptions {
     pub no_game_seeds: bool,
     #[arg(long = "vivify-no-audio-dump")]
     pub no_audio_dump: bool,
-    #[arg(long = "vivify-audio-ours")]
-    pub audio_ours: bool,
+    #[arg(long = "vivify-no-light-order")]
+    pub no_light_order: bool,
+    #[arg(long = "vivify-no-audio-seed")]
+    pub no_audio_seed: bool,
+    #[arg(long = "vivify-no-video")]
+    pub no_video: bool,
     #[arg(long)]
     pub audio_link_cmp: bool,
     #[arg(long)]
@@ -318,6 +316,8 @@ pub struct Diagnostics {
     pub ids: bool,
     #[arg(long, value_delimiter = ',')]
     pub split: Option<Vec<String>>,
+    #[arg(long)]
+    pub survey: bool,
     #[arg(long)]
     pub dump_fog: bool,
     #[arg(long)]
@@ -479,13 +479,4 @@ fn property_overrides(list: &str) -> Result<PropertyOverrides, Infallible> {
             Some((name.to_string(), vector))
         })
         .collect())
-}
-
-/// The pcref harness plays between freezes in its desktop window; Vivify sizes its declared
-/// textures from the first frame's source.
-#[cfg(feature = "vivify")]
-fn harness_play(spec: &str) -> Result<(u32, u32, f32), Box<dyn std::error::Error + Send + Sync>> {
-    let (size, fov) = spec.split_once(':').unwrap_or((spec, "90"));
-    let (width, height) = size.split_once('x').ok_or("WxH[:fov]")?;
-    Ok((width.parse()?, height.parse()?, fov.parse()?))
 }

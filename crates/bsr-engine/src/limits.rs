@@ -147,8 +147,18 @@ pub fn player_layouts() -> Vec<(String, Vec<Vec<wgpu::BindGroupLayoutEntry>>)> {
             })
             .collect();
     let (objects, grab) = crate::objects::ObjectRenderer::layout_entries();
+    let (instances, reflection) = crate::objects::ObjectRenderer::track_mirror_layout_entries();
     let frame = crate::renderer::frame_entries(crate::objects::FRAME_OBJECTS);
     out.push(("objects".into(), vec![frame.clone(), objects.clone()]));
+    out.push((
+        "objects TrackMirror".into(),
+        vec![
+            frame.clone(),
+            instances,
+            crate::renderer::material_entries(),
+            reflection,
+        ],
+    ));
     out.push(("objects grab".into(), vec![frame, objects, grab]));
     out
 }
