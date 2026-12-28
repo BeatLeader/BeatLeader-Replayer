@@ -312,7 +312,7 @@ impl ObjectRenderer {
                     level,
                     n,
                     color,
-                    cube_offset,
+                    [cube_offset, vivify_arrow_cutout(arrow_offset, offsets)],
                     frame.song_time,
                     &mut self.vivify_objects,
                 ) {

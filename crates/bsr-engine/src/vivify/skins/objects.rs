@@ -1,13 +1,13 @@
 use super::*;
 
 impl ObjectSkins {
-    /// NotePrefabManager.HandleNoteWasSpawned.
+    /// NotePrefabManager.HandleNoteWasSpawned. The cutouts: the cube's and the arrow's.
     pub fn note(
         &self,
         level: &bsr_game::Level,
         n: &bsr_game::NoteState,
         color: [f32; 4],
-        cutout: [f32; 4],
+        [cutout, arrow]: [[f32; 4]; 2],
         t: f32,
         out: &mut Vec<SkinnedObject>,
     ) -> bool {
@@ -25,6 +25,16 @@ impl ObjectSkins {
             if !Self::cutout_unset(level, cutout[3]) {
                 mpb.push(("_Cutout", [cutout[3], 0.0, 0.0, 0.0]));
                 mpb.push(("_CutoutTexOffset", [cutout[0], cutout[1], cutout[2], 0.0]));
+            }
+            // NoteMaterialProperties: GameNoteControllers only, written once the arrow's _cutout
+            // leaves 0
+            let game_note = matches!(
+                n.gameplay,
+                bsr_game::GameplayType::Normal | bsr_game::GameplayType::BurstSliderHead
+            );
+            if game_note && arrow[3] != 0.0 {
+                mpb.push(("_ArrowCutout", [arrow[3], 0.0, 0.0, 0.0]));
+                mpb.push(("_ArrowCutoutTexOffset", [arrow[0], arrow[1], arrow[2], 0.0]));
             }
             for prefab in prefabs {
                 out.push(SkinnedObject {

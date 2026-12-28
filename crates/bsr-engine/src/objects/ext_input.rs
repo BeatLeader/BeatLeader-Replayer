@@ -22,11 +22,12 @@ pub(super) fn cutout_offset(seed: u32, fixed: Option<f32>) -> [f32; 4] {
     [r * phi.cos() * 10.0, r * phi.sin() * 10.0, z * 10.0, 0.0]
 }
 
-/// CutoutEffect's useRandomCutoutOffset is the post-process setting; off, the prefab's _cutoutOffset.
+/// CutoutEffect's useRandomCutoutOffset is the post-process setting. Off, the cube's and walls'
+/// prefab _cutoutOffset is 0, and SetArrowTransparency passes the arrow Vector3.zero.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(super) enum CutoutOffsets {
     Random(Option<f32>),
-    Prefab,
+    Zero,
 }
 
 impl ObjectRenderer {
@@ -34,8 +35,16 @@ impl ObjectRenderer {
         if self.post_process_enabled {
             CutoutOffsets::Random(self.fixed_random)
         } else {
-            CutoutOffsets::Prefab
+            CutoutOffsets::Zero
         }
+    }
+}
+
+/// Vivify's NoteMaterialProperties: not random, it reads NoteArrow's prefab _cutoutOffset.
+pub(super) fn vivify_arrow_cutout(arrow: [f32; 4], offsets: CutoutOffsets) -> [f32; 4] {
+    match offsets {
+        CutoutOffsets::Random(_) => arrow,
+        CutoutOffsets::Zero => [0.0, 0.108, -0.2535, arrow[3]],
     }
 }
 
@@ -98,8 +107,7 @@ pub(super) fn note_cutouts(
             cutout_offset(n.note.wrapping_mul(4), fixed),
             cutout_offset(n.note.wrapping_mul(4) + 1, fixed),
         ),
-        // NoteArrow's: NoteArrowLW shrinks the arrow toward the note's center
-        CutoutOffsets::Prefab => ([0.0; 4], [0.0, 0.108, -0.2535, 0.0]),
+        CutoutOffsets::Zero => ([0.0; 4], [0.0; 4]),
     };
     // Noodle dissolve is the cube's _Cutout (1 - dissolve)
     cube[3] = 1.0 - n.dissolve;

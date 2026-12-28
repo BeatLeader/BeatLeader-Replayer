@@ -214,7 +214,7 @@ impl ObjectRenderer {
                     ),
                     cutout_offset(o.obstacle.wrapping_mul(4) ^ 0x4000_0000, fixed),
                 ),
-                CutoutOffsets::Prefab => ([0.0; 4], [0.0; 4]),
+                CutoutOffsets::Zero => ([0.0; 4], [0.0; 4]),
             };
             if let Some(skins) = custom_walls {
                 let spawn = level

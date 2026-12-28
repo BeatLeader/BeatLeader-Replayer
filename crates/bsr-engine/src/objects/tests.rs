@@ -664,7 +664,7 @@ fn passed_notes_leave_the_level_draws() {
 }
 
 #[test]
-fn bloom_off_arrows_shrink_into_their_note() {
+fn bloom_off_arrows_cut_out_in_place() {
     let Ok(gpu) = pollster::block_on(crate::Gpu::with_limits(
         crate::gpu::instance(),
         None,
@@ -696,7 +696,7 @@ fn bloom_off_arrows_shrink_into_their_note() {
             if post {
                 assert!((offset.length() - 10.0).abs() < 1e-3, "{offset}");
             } else {
-                assert_eq!(offset, Vec3::new(0.0, 0.108, -0.2535));
+                assert_eq!(offset, Vec3::ZERO);
             }
         }
     }
