@@ -1,5 +1,6 @@
 use std::io::Write;
 use std::sync::mpsc::TryRecvError;
+use std::sync::Arc;
 use std::time::Instant;
 
 use serde_json::json;
@@ -21,7 +22,8 @@ impl App {
     pub fn frame(&mut self, width: u32, height: u32) -> bool {
         if !self.hidden && (self.scene.width != width.max(1) || self.scene.height != height.max(1))
         {
-            self.scene = Scene::new(self.player.gpu(), width, height);
+            self.scene = Arc::new(Scene::new(self.player.gpu(), width, height));
+            self.back_scene = None;
         }
         self.pump();
         self.custom_models_tick();
@@ -101,6 +103,24 @@ impl App {
         self.save_settings(now, false);
         self.exit_when_due();
         drew
+    }
+
+    /// Hands off the just-rendered scene to the presenter and swaps in the spare buffer so the next frame can render
+    /// while this one is being copied and presented.
+    pub fn swap_scene(&mut self) -> Arc<Scene> {
+        let current = Arc::clone(&self.scene);
+        let (w, h) = (current.width, current.height);
+        let next = match self.back_scene.take() {
+            Some(back) if back.width == w && back.height == h => back,
+            _ => Arc::new(Scene::new(self.player.gpu(), w, h)),
+        };
+        self.back_scene = Some(std::mem::replace(&mut self.scene, next));
+        current
+    }
+
+    /// The last rendered scene (used when the engine held and did not draw this frame).
+    pub fn last_drawn_scene(&self) -> Arc<Scene> {
+        Arc::clone(self.back_scene.as_ref().unwrap_or(&self.scene))
     }
 
     /// --exit-after: so long after the playback's start; a run that never starts ends too.

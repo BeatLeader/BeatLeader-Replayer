@@ -267,6 +267,14 @@ pub fn custom_particles(
     if on("MESH_PACKING") && !engine_ab(AB_CP_MESH_PACKING) {
         defines.insert("CP_MESH_PACKING".to_string());
     }
+    // compiled in only where used: large smoke quads pay for the mask and gradient reads per pixel, and a tile-based
+    // GPU for a discard that never happens
+    if p.mask[0] > 0.5 || p.mask2[0] > 0.5 || p.grad[0] > 0.5 {
+        defines.insert("CP_LAYERS".to_string());
+    }
+    if p.f[3] >= 0.0 {
+        defines.insert("CP_ALPHA_CLIP".to_string());
+    }
     FamilyMaterial {
         defines,
         params: bytemuck::bytes_of(&p).to_vec(),

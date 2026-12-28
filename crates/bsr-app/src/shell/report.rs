@@ -1,13 +1,17 @@
+use super::ShellProfile;
 use crate::app::App;
 use crate::cli::Launch;
 use crate::platform;
 
-pub(super) fn finish(app: &mut App, launch: &Launch) {
+pub(super) fn finish(app: &mut App, launch: &Launch, shell_profile: Option<&ShellProfile>) {
     let wav = app.audio.finish();
     let mut report = app.report();
     report["mix"] = wav.map_or(serde_json::Value::Null, |p| {
         serde_json::json!(p.display().to_string())
     });
+    if let Some(profile) = shell_profile {
+        report["shellProfile"] = profile.json();
+    }
     if let Some(path) = &launch.opts.report {
         if let Err(e) = std::fs::write(path, serde_json::to_string_pretty(&report).unwrap()) {
             eprintln!("report {}: {e}", path.display());

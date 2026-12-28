@@ -211,7 +211,8 @@ fn composite_color(i: VsOut) -> vec3<f32> {
     let nuv = (uv_u + vec2(0.1, 0.2)) * p.c.zw + vec2(p.c.y);
     let dims = vec2<i32>(textureDimensions(noise));
     let ti = vec2<i32>(floor(nuv * vec2<f32>(dims)));
-    let n = textureLoad(noise, ((ti % dims) + dims) % dims, 0).r;
+    // the repeat wrap; its size is a power of two
+    let n = textureLoad(noise, ti & (dims - 1), 0).r;
     let dither = (n - 0.5) * (1.0 / 255.0);
     return clamp(scene.rgb + vec3(local_glow), vec3(0.0), vec3(1.0)) + bl * p.b.z + vec3(dither);
 }

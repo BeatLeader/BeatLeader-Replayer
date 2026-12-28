@@ -161,7 +161,8 @@ struct Notice {
 
 pub struct App {
     pub player: Player,
-    pub scene: Scene,
+    pub scene: Arc<Scene>,
+    back_scene: Option<Arc<Scene>>,
     pub net: Net,
     data: Data,
     pub audio: Audio,

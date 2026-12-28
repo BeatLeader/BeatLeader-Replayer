@@ -144,6 +144,12 @@ pub(crate) fn surface_size(window: &Window) -> PhysicalSize<u32> {
     window.inner_size()
 }
 
+/// The panel's pixels per pixel the system has the window draw, at most 1.
+#[cfg_attr(target_os = "macos", allow(dead_code))]
+pub(crate) fn panel_scale(_window: &Window) -> f64 {
+    1.0
+}
+
 #[cfg_attr(target_vendor = "apple", allow(dead_code))]
 pub(crate) fn bring_to_front(window: &Window) {
     window.focus_window();

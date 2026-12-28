@@ -35,7 +35,7 @@ pub(crate) fn run_offscreen(launch: Launch) -> Result<(), String> {
             break;
         }
     }
-    report::finish(&mut app, &launch);
+    report::finish(&mut app, &launch, None);
     app.net.finish();
     Ok(())
 }

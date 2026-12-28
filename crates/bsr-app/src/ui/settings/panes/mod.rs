@@ -11,12 +11,11 @@ mod tests;
 
 pub(in crate::ui) use colour_cells::{profile_cells, scheme_cells, ColourCell};
 
-const NATIVE_LATER: [(&str, &str); 3] = [
+const NATIVE_LATER: [(&str, &str); 2] = [
     (
         "firefoxCanvas",
         "the page's Firefox canvas choice (not native)",
     ),
-    ("uiGlass", "the page's backdrop blur (not native)"),
     (
         "showHeartrate",
         "replay custom data: HeartBeatQuest heart rate",
@@ -300,7 +299,24 @@ fn push_items(defs: &'static [ItemDef], with_specials: bool, out: &mut Vec<Item>
             ItemDef::Special(special) => push_special(special, with_specials, out),
             ItemDef::Header { header } => out.push(Item::Header(header)),
             ItemDef::Hint(hint) => out.extend(hint_item(hint)),
-            ItemDef::Row(row) => out.extend(row_item(row)),
+            ItemDef::Row(row) => {
+                out.extend(row_item(row));
+                if matches!(&row.control, ControlDef::Range { range, .. } if range == "fpsLimit") {
+                    out.push(Item::Row {
+                        label: "UI frame rate limit",
+                        tip: "0 matches the game frame rate. Limits UI and glass blur updates without capping 3D rendering.",
+                        jump: None,
+                        when: None,
+                        only: None,
+                        controls: vec![Control::Range {
+                            key: "uiFpsLimit",
+                            min: 0.0,
+                            max: 240.0,
+                            step: 1.0,
+                        }],
+                    });
+                }
+            }
             ItemDef::Group { items, .. } => push_items(items, with_specials, out),
         }
     }
