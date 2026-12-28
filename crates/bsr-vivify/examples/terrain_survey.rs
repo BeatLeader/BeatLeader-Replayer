@@ -303,6 +303,7 @@ fn prefab_json(ab: &AssetBundle, file: usize, p: Option<&Value>) -> J {
                 RendererKind::Mesh => "Mesh".to_string(),
                 RendererKind::Skinned => "Skinned".to_string(),
                 RendererKind::Particles => "Particles".to_string(),
+                RendererKind::Trail => "Trail".to_string(),
                 RendererKind::Other(c) => cname(c),
             };
             renderers.push(json!({"node": n.name, "kind": kind, "enabled": rr.enabled, "mesh": mesh, "materials": mats}));

@@ -490,6 +490,7 @@ impl Builder<'_> {
             canvas: None,
             graphic: Some(graphic),
             frames: Vec::new(),
+            trail: None,
         };
         let pop = pop_stencil.map(|s| {
             let m = self.graphic_material(material, texture, Some(s));
@@ -558,6 +559,7 @@ impl Builder<'_> {
                 canvas: None,
                 graphic: text.graphic,
                 frames: Vec::new(),
+                trail: None,
             },
             pop: None,
         })

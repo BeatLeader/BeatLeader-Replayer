@@ -75,6 +75,7 @@ impl VivifyRenderer {
             return;
         };
         let mut used = vec![0usize; self.pools.len()];
+        self.follow.clear();
         for o in objects {
             let Some(asset) = skins.prefabs.get(o.prefab) else {
                 continue;
@@ -89,6 +90,10 @@ impl VivifyRenderer {
                 active.resize(self.instances.len(), false);
             }
             let ii = self.pools[o.prefab][k];
+            if self.follow.len() <= ii {
+                self.follow.resize(ii + 1, None);
+            }
+            self.follow[ii] = o.follow;
             let inst = &mut self.instances[ii];
             inst.parent = o.parent;
             inst.start = o.start;

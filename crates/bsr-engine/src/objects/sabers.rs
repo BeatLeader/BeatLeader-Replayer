@@ -145,6 +145,7 @@ impl ObjectRenderer {
                 if skins.saber(
                     hand,
                     saber,
+                    Mat4::IDENTITY,
                     linear(color),
                     other,
                     frame.song_time,
@@ -157,7 +158,8 @@ impl ObjectRenderer {
                 let w = self.viewer.saber_width;
                 if skins.saber(
                     hand,
-                    saber * Mat4::from_scale(Vec3::new(w, w, 1.0)),
+                    saber,
+                    Mat4::from_scale(Vec3::new(w, w, 1.0)),
                     linear(color),
                     other,
                     frame.song_time,
@@ -315,10 +317,10 @@ impl ObjectRenderer {
         } else {
             (self.viewer.trail_duration, self.viewer.trail_cover)
         };
-        if let Some(t) = self.trails.as_ref().filter(|_| {
-            (self.show_trails || (vivify_trails && self.trail_styled))
-                && hidden_kinds & hidden::SABERS == 0
-        }) {
+        self.line_trails_shown = (self.show_trails || (vivify_trails && self.trail_styled))
+            && hidden_kinds & hidden::SABERS == 0;
+        self.line_trail_time = frame.song_time;
+        if let Some(t) = self.trails.as_ref().filter(|_| self.line_trails_shown) {
             self.trail_staging.clear();
             let (now, player) = (frame.song_time, frame.player);
             let game_kind = self.trail_kind();
@@ -367,8 +369,14 @@ impl ObjectRenderer {
                         // the trail color (gamma) is the vertex color and the material's color;
                         // CustomModels' ColorVisuals adds _OtherColor from the swapped saber colors
                         let k = &trail.kind;
+                        let source = match k.color {
+                            TrailColor::Fixed(_) if self.viewer.custom_trail_saber_colors => {
+                                TrailColor::Saber(hand)
+                            }
+                            c => c,
+                        };
                         let pick = |swap: usize| {
-                            let base = match k.color {
+                            let base = match source {
                                 TrailColor::Saber(s) => hands[(s ^ swap) & 1].1,
                                 TrailColor::Fixed(f) => f,
                             };

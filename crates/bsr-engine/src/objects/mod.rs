@@ -379,6 +379,9 @@ pub struct ObjectRenderer {
     spark_states: [Vec<cut_sparks::Spark>; 3],
     debris_pieces: Vec<cut_sparks::DebrisPiece>,
     trails: Option<SaberTrails>,
+    /// The saber trails' switch this frame, for the models' TrailRenderers.
+    line_trails_shown: bool,
+    line_trail_time: f32,
     trail_rows: Vec<TrailVertex>,
     trail_staging: Vec<[f32; 8]>,
     trail_buffer: wgpu::Buffer,
@@ -465,6 +468,17 @@ impl ObjectRenderer {
     /// Gamma space.
     pub fn set_colors(&mut self, colors: ObjectColors) {
         self.colors = colors;
+    }
+
+    /// The recorded saber frames while the saber trails show.
+    pub(crate) fn saber_history(&self) -> Option<crate::vivify::SaberHistory<'_>> {
+        self.trails
+            .as_ref()
+            .filter(|_| self.line_trails_shown)
+            .map(|trails| crate::vivify::SaberHistory {
+                trails,
+                song_time: self.line_trail_time,
+            })
     }
 
     pub fn debris(&self) -> Option<&NoteDebrisSpawner> {

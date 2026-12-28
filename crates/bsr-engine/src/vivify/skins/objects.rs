@@ -33,6 +33,7 @@ impl ObjectSkins {
                     mpb: mpb.clone(),
                     values: Vec::new(),
                     start,
+                    follow: None,
                 });
             }
         }
@@ -94,6 +95,7 @@ impl ObjectSkins {
             mpb: Vec::new(),
             values,
             start,
+            follow: None,
         });
         true
     }
@@ -144,6 +146,7 @@ impl ObjectSkins {
             mpb: Vec::new(),
             values,
             start,
+            follow: None,
         });
         true
     }
@@ -183,6 +186,7 @@ impl ObjectSkins {
                     mpb: mpb.clone(),
                     values: Vec::new(),
                     start,
+                    follow: None,
                 });
             }
         }
@@ -233,6 +237,7 @@ impl ObjectSkins {
                 mpb,
                 values: values.clone(),
                 start,
+                follow: None,
             });
         }
         if let Some(prefab) = c.frame.filter(|_| w.frame_active) {
@@ -254,15 +259,19 @@ impl ObjectSkins {
                 mpb,
                 values,
                 start,
+                follow: None,
             });
         }
     }
 
     /// SaberPrefabManager.
+    /// `offset`: the model's transform below the saber's.
+    #[allow(clippy::too_many_arguments)]
     pub fn saber(
         &self,
         hand: usize,
         saber: Mat4,
+        offset: Mat4,
         color: [f32; 4],
         other: [f32; 4],
         t: f32,
@@ -282,10 +291,11 @@ impl ObjectSkins {
             };
             out.push(SkinnedObject {
                 prefab,
-                parent: saber,
+                parent: saber * offset,
                 mpb,
                 values,
                 start: at,
+                follow: Some((hand, offset)),
             });
         }
         hide

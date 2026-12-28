@@ -112,6 +112,9 @@ pub(super) struct DrawBlock {
 impl VivifyRenderer {
     pub(super) fn draw_origin(&self, di: usize) -> Vec3 {
         let d = &self.draws[di];
+        if let Some(&origin) = self.sort_origins.get(&d.instance) {
+            return origin;
+        }
         let node = self.canvas_place(di).map_or(d.node, |(_, root, _)| root);
         self.instances[d.instance]
             .world

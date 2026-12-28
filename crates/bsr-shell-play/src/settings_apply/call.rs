@@ -46,6 +46,7 @@ pub enum Call {
         saber_width: f64,
         game_trail: bool,
         cut_sparks: bool,
+        custom_trail_saber_colors: bool,
     },
     SetGameTrail {
         length: f64,
@@ -230,6 +231,7 @@ impl Call {
                 saber_width,
                 game_trail,
                 cut_sparks,
+                custom_trail_saber_colors,
             } => (
                 "set_switches",
                 vec![
@@ -237,6 +239,7 @@ impl Call {
                     number(*saber_width),
                     Bool(*game_trail),
                     Bool(*cut_sparks),
+                    Bool(*custom_trail_saber_colors),
                 ],
             ),
             Call::SetGameTrail { length, cover } => {

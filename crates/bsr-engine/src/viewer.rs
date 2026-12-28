@@ -10,6 +10,8 @@ pub struct ObjectViewer {
     pub debris: bool,
     /// NoteCutParticlesEffect's and BombExplosionEffect's sparkles; off doesn't simulate them.
     pub cut_sparks: bool,
+    /// A custom saber's trails set to their own color take the hand's saber color.
+    pub custom_trail_saber_colors: bool,
     /// SaberModelContainer.InitData's trailTintColor alpha.
     pub trail_alpha: f32,
     /// Seconds (the game's _trailDuration by default).
@@ -29,6 +31,7 @@ impl Default for ObjectViewer {
             bomb_color: None,
             debris: true,
             cut_sparks: true,
+            custom_trail_saber_colors: false,
             trail_alpha: 1.0,
             trail_duration: bsr_game::objects::saber_trail::TRAIL_DURATION,
             trail_cover: 1.0,

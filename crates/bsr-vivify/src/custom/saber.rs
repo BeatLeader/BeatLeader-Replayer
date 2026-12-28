@@ -509,9 +509,10 @@ fn can_draw(nodes: &[Node]) -> bool {
     nodes.iter().any(|n| {
         n.active
             && (n.particle.is_some()
-                || n.renderers
-                    .iter()
-                    .any(|r| (r.enabled || animated) && (r.mesh.is_some() || r.skinned.is_some())))
+                || n.renderers.iter().any(|r| {
+                    (r.enabled || animated)
+                        && (r.mesh.is_some() || r.skinned.is_some() || r.trail.is_some())
+                }))
     })
 }
 

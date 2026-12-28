@@ -1,9 +1,12 @@
 use super::*;
 
+mod line_trails;
 mod pools;
 mod spawn;
 mod tracks;
 
+pub(in crate::vivify) use line_trails::LineTrail;
+pub use line_trails::SaberHistory;
 pub use spawn::SpawnFrames;
 
 pub(super) struct Instance {
@@ -252,6 +255,11 @@ impl VivifyRenderer {
         for (ni, n) in nodes.iter().enumerate() {
             for (ri, r) in n.renderers.iter().enumerate() {
                 if r.kind == "particles" || (!r.enabled && !rend_nodes.contains(&ni)) {
+                    continue;
+                }
+                if let Some(settings) = r.trail.as_ref().filter(|_| r.kind == "trail") {
+                    self.line_trails
+                        .push(LineTrail::new(instance, ni, ri, settings));
                     continue;
                 }
                 let mesh = match (&r.mesh, &r.skinned) {

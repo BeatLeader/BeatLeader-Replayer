@@ -197,6 +197,27 @@ fn imports_and_num() {
 }
 
 #[test]
+fn custom_saber_trail_color_switch() {
+    let mut s = Settings::new(None, Vec::new(), Device::DESKTOP);
+    let mut a = Applier::new(false);
+    a.init(&s);
+    let mut set = |value: &str| {
+        s.set("customSaberTrailColor", Json::str(value));
+        a.changed(&s, Some("customSaberTrailColor"))
+            .into_iter()
+            .find_map(|c| match c {
+                Call::SetSwitches {
+                    custom_trail_saber_colors,
+                    ..
+                } => Some(custom_trail_saber_colors),
+                _ => None,
+            })
+    };
+    assert_eq!(set("saber"), Some(true));
+    assert_eq!(set("model"), Some(false));
+}
+
+#[test]
 fn setting_modules_calls() {
     let fx = fixture();
     let mut steps_run = 0;

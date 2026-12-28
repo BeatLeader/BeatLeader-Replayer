@@ -230,6 +230,7 @@ impl Renderer {
                 self.samples,
                 &self.objects.vivify_objects,
                 &self.objects.vivify_trails,
+                self.objects.saber_history(),
             );
             if v.depth_now() && self.bundles.is_some() {
                 soft_on = true;
@@ -344,6 +345,7 @@ impl Renderer {
                 self.samples,
                 &self.objects.custom_objects[k],
                 trails,
+                self.objects.saber_history(),
             );
             v.finish_samples(device, queue, None);
             if v.depth_now() && self.bundles.is_some() {

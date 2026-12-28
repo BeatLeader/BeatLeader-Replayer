@@ -186,6 +186,7 @@ impl<'a> Builder<'a> {
                     RendererKind::Mesh => "mesh",
                     RendererKind::Skinned => "skinned",
                     RendererKind::Particles => "particles",
+                    RendererKind::Trail => "trail",
                     RendererKind::Other(_) => "other",
                 };
                 let mesh = if matches!(r.kind, RendererKind::Mesh) {
@@ -215,7 +216,7 @@ impl<'a> Builder<'a> {
                     }
                     _ => None,
                 };
-                let materials = if mesh.is_some() || skinned.is_some() {
+                let materials = if mesh.is_some() || skinned.is_some() || r.trail.is_some() {
                     r.materials
                         .iter()
                         .map(|m| m.and_then(|m| self.material(m)))
@@ -238,6 +239,7 @@ impl<'a> Builder<'a> {
                     canvas: None,
                     graphic: None,
                     frames: Vec::new(),
+                    trail: r.trail.clone(),
                 });
             }
             // TextMeshPro: the text baked into the MeshRenderer it fills at run time
@@ -297,6 +299,7 @@ impl<'a> Builder<'a> {
                                 canvas: None,
                                 graphic: text.graphic,
                                 frames: Vec::new(),
+                                trail: None,
                             }),
                         }
                     }

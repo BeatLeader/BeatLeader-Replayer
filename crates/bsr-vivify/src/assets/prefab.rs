@@ -5,6 +5,7 @@ pub enum RendererKind {
     Mesh,
     Skinned,
     Particles,
+    Trail,
     Other(i32),
 }
 
@@ -24,6 +25,7 @@ pub struct RendererRef {
     pub update_when_offscreen: bool,
     pub cast_shadows: i64,
     pub receive_shadows: bool,
+    pub trail: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone)]
@@ -163,7 +165,8 @@ impl Prefab {
                     }
                     class::MESH_RENDERER
                     | class::SKINNED_MESH_RENDERER
-                    | class::PARTICLE_SYSTEM_RENDERER => {
+                    | class::PARTICLE_SYSTEM_RENDERER
+                    | class::TRAIL_RENDERER => {
                         let r = ab.read(cref)?;
                         let materials = r
                             .array("m_Materials")
@@ -173,9 +176,10 @@ impl Prefab {
                         let kind = match cid {
                             class::MESH_RENDERER => RendererKind::Mesh,
                             class::SKINNED_MESH_RENDERER => RendererKind::Skinned,
+                            class::TRAIL_RENDERER => RendererKind::Trail,
                             _ => RendererKind::Particles,
                         };
-                        let mesh = if cid == class::MESH_RENDERER {
+                        let mesh = if cid == class::MESH_RENDERER || cid == class::TRAIL_RENDERER {
                             None
                         } else {
                             r.get("m_Mesh").and_then(|p| ab.resolve(cref.0, p))
@@ -207,6 +211,7 @@ impl Prefab {
                             receive_shadows: r
                                 .get("m_ReceiveShadows")
                                 .is_none_or(|v| v.as_i64() != 0),
+                            trail: (cid == class::TRAIL_RENDERER).then(|| trail_settings(&r)),
                         });
                     }
                     _ => {}
@@ -245,6 +250,21 @@ impl Prefab {
         }
         Ok(Prefab { nodes })
     }
+}
+
+fn trail_settings(r: &crate::Value) -> serde_json::Value {
+    let keys = [
+        "m_Time",
+        "m_MinVertexDistance",
+        "m_Emitting",
+        "m_ApplyActiveColorSpace",
+        "m_Parameters",
+    ];
+    serde_json::Value::Object(
+        keys.iter()
+            .filter_map(|&k| Some((k.to_string(), super::particles::psys_value(r.get(k)?))))
+            .collect(),
+    )
 }
 
 #[cfg(test)]

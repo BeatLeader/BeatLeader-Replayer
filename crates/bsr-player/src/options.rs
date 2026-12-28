@@ -14,6 +14,7 @@ pub struct Switches {
     pub saber_width: f32,
     pub game_trail: bool,
     pub cut_sparks: bool,
+    pub custom_trail_saber_colors: bool,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -138,9 +139,11 @@ impl Player {
             saber_width,
             game_trail,
             cut_sparks,
+            custom_trail_saber_colors,
         } = switches;
         self.renderer.objects.viewer.debris = debris;
         self.renderer.objects.viewer.cut_sparks = cut_sparks;
+        self.renderer.objects.viewer.custom_trail_saber_colors = custom_trail_saber_colors;
         self.renderer.objects.viewer.saber_width = if saber_width.is_finite() && saber_width >= 0.0
         {
             saber_width

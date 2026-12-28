@@ -48,6 +48,7 @@ impl VivifyRenderer {
         samples: u32,
         objects: &[SkinnedObject],
         trails: &[SkinnedTrail],
+        history: Option<SaberHistory>,
     ) {
         self.samples = samples;
         self.upload_audio_theme(queue);
@@ -130,6 +131,7 @@ impl VivifyRenderer {
             &mut self.video_frames,
         );
         lap(&mut cost, "particles");
+        self.update_line_trails(device, queue, history);
         self.update_skins(device, queue);
         self.update_graphic_meshes(queue);
         lap(&mut cost, "skin");

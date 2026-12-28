@@ -334,6 +334,8 @@ impl ObjectRenderer {
             spark_states: Default::default(),
             debris_pieces: Vec::new(),
             trails: None,
+            line_trails_shown: false,
+            line_trail_time: 0.0,
             trail_rows: Vec::with_capacity(TRAIL_VERTICES),
             trail_staging: Vec::with_capacity(TRAIL_BUFFER_VERTICES),
             trail_buffer: Self::buffer(device, "saber trails", TRAIL_BUFFER_VERTICES * 32),

@@ -541,6 +541,16 @@
 							"kind": "saber",
 							"accept": ".saber,.whacker,.qsaber,application/octet-stream,application/zip",
 							"text": "CustomSabersLite .saber, CustomModels .whacker or legacy Quest .qsaber files."
+						},
+						{
+							"select": "customSaberTrailColor",
+							"label": "Trail color",
+							"title": "For trails the saber gives their own color: keep it, as in the game, or use the saber colors.",
+							"options": [
+								["model", "As the saber sets (default)"],
+								["saber", "Saber colors"]
+							],
+							"selected": "model"
 						}
 					]
 				}

@@ -69,7 +69,7 @@ use game_materials::GameSlot;
 use geometry::{GeometryOutput, GeometryPrepass, TessellationCheck, GEO_IDLE};
 use graphics::{GraphicMesh, GraphicValues};
 use instances::Instance;
-pub use instances::SpawnFrames;
+pub use instances::{SaberHistory, SpawnFrames};
 use layout::{attr_offset, depth_samplers, is_depth_texture, STRIDE};
 pub use layout::{
     compute_entries, program_entries, program_entries_full, program_fits, program_varyings,
@@ -243,6 +243,11 @@ pub struct VivifyRenderer {
     /// (hand, slot, material, granularity) -> (instance, mesh)
     trail_slots: HashMap<(usize, usize, usize, usize), (usize, usize)>,
     graphic_meshes: Vec<GraphicMesh>,
+    line_trails: Vec<instances::LineTrail>,
+    /// per pool instance, the saber it follows this frame
+    follow: Vec<Option<(usize, Mat4)>>,
+    /// a world-space instance's sorting position: its bounds' center
+    sort_origins: HashMap<usize, Vec3>,
     depth_used: bool,
     depth_now: bool,
     pub env_depth: bool,

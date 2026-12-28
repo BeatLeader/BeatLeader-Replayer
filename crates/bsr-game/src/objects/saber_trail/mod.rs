@@ -222,6 +222,29 @@ impl SaberTrails {
         t
     }
 
+    /// The replay frames' song times.
+    pub fn times(&self) -> &[f32] {
+        &self.times
+    }
+
+    pub fn time_scale(&self) -> f32 {
+        self.time_scale
+    }
+
+    /// The saber's transform at replay frame `k`, the Noodle player track applied.
+    pub fn saber_matrix(&self, hand: usize, k: usize) -> Mat4 {
+        let f = &self.frames[k][hand];
+        let z = f[1] - f[0];
+        let x = f[2] - f[0];
+        let y = z.cross(x).normalize_or_zero() * x.length();
+        Mat4::from_cols(
+            x.extend(0.0),
+            y.extend(0.0),
+            z.extend(0.0),
+            f[0].extend(1.0),
+        )
+    }
+
     pub fn append_frames(&mut self, level: &Level) {
         let track = &level.replay;
         let view = &level.view;

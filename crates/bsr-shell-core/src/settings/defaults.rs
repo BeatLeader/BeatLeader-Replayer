@@ -200,6 +200,7 @@ pub fn defaults(device: Device) -> Object {
         "saberTrailIntensity": 0.5,
         "customSaberEnabled": false,
         "customSaberUrl": "",
+        "customSaberTrailColor": "model",
         "customNoteEnabled": false,
         "customNoteUrl": "",
         "customWallEnabled": false,

@@ -42,6 +42,18 @@ fn main() {
                             .unwrap_or_default();
                         println!("  material {i} {:?} shader {:?} queue {} passes {} props {props:?} floats {:?}", m.name, pack.shader_name(i), m.queue, m.passes.len(), m.floats);
                     }
+                    for (asset, nodes) in &t.prefabs {
+                        for n in nodes {
+                            for r in n.renderers.iter().filter(|r| r.trail.is_some()) {
+                                println!(
+                                    "  trail {asset} {:?} materials {:?} {}",
+                                    n.name,
+                                    r.materials,
+                                    r.trail.as_ref().unwrap()
+                                );
+                            }
+                        }
+                    }
                 }
             }
             Err(error) => {

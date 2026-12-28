@@ -42,6 +42,8 @@ Trails replace the game's trail on both hands. A hand without trails draws none.
   - The color comes from the trail's color type (left saber, right saber or its own color), times its multiplier.
   - A trail whose renderer has no material uses the game's trail material.
 
+The Sabers tab's **Trail color** setting (`customSaberTrailColor`) can override that: `saber` gives trails set to their own color the hand's saber color, as if their color type were the hand's. The default, `model`, keeps each trail's own color as the mods draw it.
+
 The mods' own user settings (trail length, width and white step, saber size) stay at their defaults.
 
 ### Notes

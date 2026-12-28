@@ -13,6 +13,8 @@ pub struct SkinnedObject {
     /// only the materials its mod sets them on read them
     pub values: Vec<(&'static str, [f32; 4])>,
     pub start: f32,
+    /// A saber's hand and its model's offset: its TrailRenderers replay the recorded frames.
+    pub follow: Option<(usize, Mat4)>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

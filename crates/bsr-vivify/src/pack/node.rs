@@ -65,6 +65,9 @@ pub struct Renderer {
     /// the serialized sprite first, then those its Animators' m_Sprite curves show
     #[serde(default)]
     pub frames: Vec<SpriteFrame>,
+    /// a TrailRenderer's settings (kind "trail"), in the particle systems' form
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub trail: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]

@@ -59,12 +59,14 @@ impl Player {
         saber_width: f32,
         game_trail: bool,
         cut_sparks: bool,
+        custom_trail_saber_colors: bool,
     ) {
         self.core.set_switches(bsr_player::Switches {
             debris,
             saber_width,
             game_trail,
             cut_sparks,
+            custom_trail_saber_colors,
         })
     }
 

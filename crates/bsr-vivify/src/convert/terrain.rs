@@ -166,6 +166,7 @@ impl<'a> Builder<'a> {
                                 canvas: None,
                                 graphic: None,
                                 frames: Vec::new(),
+                                trail: None,
                             });
                         }
                     }
