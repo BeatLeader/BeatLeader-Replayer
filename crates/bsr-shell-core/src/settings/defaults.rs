@@ -251,6 +251,7 @@ pub fn defaults(device: Device) -> Object {
         "mapSettingsOverrides": "apply",
         "pixelRatio": 1.0,
         "fpsLimit": 0.0,
+        "uiFpsLimit": 0.0,
         "saberWidth": 100.0,
         "showHud": true,
         "showFps": false,

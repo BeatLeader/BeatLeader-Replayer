@@ -13,12 +13,6 @@ use crate::{gpu, ui};
 /// main.js: fpsLimit's ceiling, and how early a frame on its grid may be drawn.
 const MAX_FPS_LIMIT: f64 = 240.0;
 const FPS_LIMIT_SLACK: Duration = Duration::from_micros(500);
-/// The longest wait for the frame before on the GPU, and how much longer the present thread then gets for its image
-/// before the loop draws on: the GPU still has the last frame to work on.
-const GPU_WAIT: Duration = Duration::from_secs(1);
-const IMAGE_GRACE: Duration = Duration::from_micros(500);
-/// With nothing shown for this long the loop waits for the image: it never draws on behind a picture that stands still.
-const IMAGE_STALL: Duration = Duration::from_millis(100);
 
 pub(super) fn save_opaque(gpu: &Gpu, texture: &wgpu::Texture, path: &Path) {
     let rgba = gpu::read_bgra_texture(gpu, texture);
@@ -334,75 +328,45 @@ impl Shell {
         cached_ui: bool,
         ui_due: bool,
     ) {
-        let (Some(app), Some(presenter), Some(config), Some(_)) =
-            (&mut self.app, &mut self.presenter, &self.config, &self.window)
-        else {
+        let (Some(app), Some(presenter), Some(config), Some(_)) = (
+            &mut self.app,
+            &mut self.presenter,
+            &self.config,
+            &self.window,
+        ) else {
             return;
         };
         let profiling = self.launch.opts.report.is_some();
+        // Wait for the previous frame's present to finish reading the spare scene before we swap it in.
+        let (prev, wait_ms) = presenter.wait();
+        let scene = if drew && presenter.threaded() {
+            app.swap_scene()
+        } else {
+            app.last_drawn_scene()
+        };
+        let ui = match self.ui.as_mut().and_then(ui::Ui::take_output) {
+            output if !cached_ui => PresentUi::Direct(output),
+            None if !ui_due => PresentUi::CacheReuse,
+            output => PresentUi::CacheUpdate(output),
+        };
         let readable = config.usage.contains(wgpu::TextureUsages::COPY_SRC);
-        let swap_shot = readable && app.shots.len() as u32 > self.swapchain_reads;
-        let newest_only = TRAITS.presents_newest_frame
-            && config.present_mode == wgpu::PresentMode::Immediate
-            && self.frame_due.is_none()
-            && drew
-            && app.has_session();
-        let mut outcomes = [None, None];
-        let mut late = false;
-        if newest_only {
-            let gpu = app.player.gpu();
-            let before = self.on_gpu.replace(gpu.queue.submit(std::iter::empty()));
-            let t = Instant::now();
-            if before.is_some() {
-                let _ = gpu.device.poll(wgpu::PollType::Wait {
-                    submission_index: before,
-                    timeout: Some(GPU_WAIT),
-                });
-            }
-            if profiling {
-                self.shell_profile.wait_gpu_ms += t.elapsed().as_secs_f64() * 1000.0;
-            }
-            late = !swap_shot
-                && self.ui_shot.is_none()
-                && self.shown_at.elapsed() < IMAGE_STALL
-                && presenter.busy_after(IMAGE_GRACE);
+        let swap_shot = if readable && app.shots.len() as u32 > self.swapchain_reads {
+            self.swapchain_reads = app.shots.len() as u32;
+            Some(app.shots.last().unwrap().with_extension("swap.png"))
         } else {
-            self.on_gpu = None;
+            None
+        };
+        let cur = presenter.submit(PresentJob {
+            scene,
+            ui,
+            swap_shot,
+            ui_shot: self.ui_shot.take(),
+            profiling,
+        });
+        if profiling {
+            self.shell_profile.wait_present_ms += wait_ms;
         }
-        if late {
-            // No image yet: the next frame draws over this one, and the UI's output waits for it.
-            self.unpresented = true;
-        } else {
-            // Wait for the previous frame's present to finish reading the spare scene before we swap it in.
-            let (prev, wait_ms) = presenter.wait();
-            let scene = if std::mem::take(&mut self.unpresented) || drew {
-                app.swap_scene()
-            } else {
-                app.last_drawn_scene()
-            };
-            let ui = match self.ui.as_mut().and_then(ui::Ui::take_output) {
-                output if !cached_ui => PresentUi::Direct(output),
-                None if !ui_due => PresentUi::CacheReuse,
-                output => PresentUi::CacheUpdate(output),
-            };
-            let swap_shot = swap_shot.then(|| {
-                self.swapchain_reads = app.shots.len() as u32;
-                app.shots.last().unwrap().with_extension("swap.png")
-            });
-            let (cur, submit_wait_ms) = presenter.submit(PresentJob {
-                scene,
-                ui,
-                swap_shot,
-                ui_shot: self.ui_shot.take(),
-                acquire_next: newest_only,
-                profiling,
-            });
-            if profiling {
-                self.shell_profile.wait_present_ms += wait_ms + submit_wait_ms;
-            }
-            outcomes = [prev, cur];
-        }
-        for outcome in outcomes.into_iter().flatten() {
+        for outcome in [prev, cur].into_iter().flatten() {
             if profiling {
                 self.shell_profile.acquire_ms += outcome.acquire_ms;
                 self.shell_profile.encode_submit_ms += outcome.encode_submit_ms;
@@ -410,7 +374,6 @@ impl Shell {
             }
             if outcome.presented {
                 self.shell_profile.presented += 1;
-                self.shown_at = Instant::now();
                 if self.no_image >= NO_IMAGE_PARK {
                     println!(
                         "{}",

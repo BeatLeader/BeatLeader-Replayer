@@ -66,9 +66,7 @@ impl App {
             .as_ref()
             .is_some_and(|l| l.loader.session.is_some());
         let playing = self.load.as_ref().is_some_and(|l| {
-            l.started
-                && self.opts.held.is_none()
-                && (self.audio.clock.playing || l.scrub_paused)
+            l.started && self.opts.held.is_none() && (self.audio.clock.playing || l.scrub_paused)
         });
         let stale = force
             || !loaded

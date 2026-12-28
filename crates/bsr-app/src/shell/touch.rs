@@ -78,8 +78,8 @@ impl Shell {
         } else if let Some(config) = &self.config {
             if let Some(presenter) = &mut self.presenter {
                 presenter.configure(config.clone());
-            } else if let (Some(app), Some(surface)) = (&self.app, &self.surface) {
-                surface.configure(&app.player.gpu().device, config);
+            } else if let (Some(gpu), Some(surface)) = (&self.crash_box_gpu, &self.surface) {
+                surface.configure(&gpu.device, config);
             }
             self.no_image = 0;
         }

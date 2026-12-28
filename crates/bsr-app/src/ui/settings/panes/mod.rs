@@ -11,12 +11,11 @@ mod tests;
 
 pub(in crate::ui) use colour_cells::{profile_cells, scheme_cells, ColourCell};
 
-const NATIVE_LATER: [(&str, &str); 3] = [
+const NATIVE_LATER: [(&str, &str); 2] = [
     (
         "firefoxCanvas",
         "the page's Firefox canvas choice (not native)",
     ),
-    ("uiGlass", "placed in Graphics in native"),
     (
         "showHeartrate",
         "replay custom data: HeartBeatQuest heart rate",
@@ -301,15 +300,8 @@ fn push_items(defs: &'static [ItemDef], with_specials: bool, out: &mut Vec<Item>
             ItemDef::Header { header } => out.push(Item::Header(header)),
             ItemDef::Hint(hint) => out.extend(hint_item(hint)),
             ItemDef::Row(row) => {
-                let item = row_item(row);
-                let after_fps = item.as_ref().is_some_and(|i| {
-                    matches!(i, Item::Row { controls, .. } if matches!(controls.as_slice(), [Control::Range { key: "fpsLimit", .. }]))
-                });
-                let after_aa = item.as_ref().is_some_and(|i| {
-                    matches!(i, Item::Row { controls, .. } if matches!(controls.as_slice(), [Control::Select { key: "antiAliasing", .. }]))
-                });
-                out.extend(item);
-                if after_fps {
+                out.extend(row_item(row));
+                if matches!(&row.control, ControlDef::Range { range, .. } if range == "fpsLimit") {
                     out.push(Item::Row {
                         label: "UI frame rate limit",
                         tip: "0 matches the game frame rate. Limits UI and glass blur updates without capping 3D rendering.",
@@ -322,16 +314,6 @@ fn push_items(defs: &'static [ItemDef], with_specials: bool, out: &mut Vec<Item>
                             max: 240.0,
                             step: 1.0,
                         }],
-                    });
-                }
-                if after_aa {
-                    out.push(Item::Row {
-                        label: "Glass look",
-                        tip: "Blur the scene behind the bar and the panels; off: plain see-through panels.",
-                        jump: None,
-                        when: None,
-                        only: None,
-                        controls: vec![Control::Check("uiGlass")],
                     });
                 }
             }

@@ -37,7 +37,6 @@ pub(crate) use super::native_tls::{tls_config, tls_stream};
 
 pub(crate) const TRAITS: Traits = Traits {
     command_key_is_super: true,
-    presents_newest_frame: true,
     system_keeps_one_instance: true,
     media_controls_take_media_keys: true,
     ..Traits::DESKTOP

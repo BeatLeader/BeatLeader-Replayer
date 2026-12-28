@@ -108,9 +108,6 @@ pub(crate) struct Traits {
     pub(crate) event_loop_never_returns: bool,
     /// A redraw request made while a frame is drawn is dropped: the loop draws each pass itself.
     pub(crate) draws_from_about_to_wait: bool,
-    /// Without VSync the system hands out few swapchain images per refresh (macOS: about two): the loop draws on
-    /// meanwhile, and each image gets the newest frame.
-    pub(crate) presents_newest_frame: bool,
     /// The system sends no Occluded for an unmapped window.
     pub(crate) unmapped_window_is_minimized: bool,
     pub(crate) system_keeps_one_instance: bool,
@@ -142,7 +139,6 @@ impl Traits {
         x11_key_injection: false,
         event_loop_never_returns: false,
         draws_from_about_to_wait: false,
-        presents_newest_frame: false,
         unmapped_window_is_minimized: false,
         system_keeps_one_instance: false,
         media_controls_take_media_keys: false,

@@ -52,7 +52,6 @@ pub(super) struct ShellProfile {
     pub(super) encode_submit_ms: f64,
     pub(super) present_ms: f64,
     pub(super) wait_present_ms: f64,
-    pub(super) wait_gpu_ms: f64,
     /// Frames that reached the swapchain.
     pub(super) presented: u64,
     pub(super) between_ms: f64,
@@ -72,7 +71,6 @@ impl ShellProfile {
             "encodeSubmit": mean(self.encode_submit_ms),
             "present": mean(self.present_ms),
             "waitPresent": mean(self.wait_present_ms),
-            "waitGpu": mean(self.wait_gpu_ms),
             "presented": self.presented,
             "between": mean(self.between_ms),
         })
@@ -131,12 +129,6 @@ struct Shell {
     view_dirty: bool,
     ui_next: Option<Instant>,
     ui_dirty: bool,
-    /// The last drawn frame was not presented: a newer one takes its place.
-    unpresented: bool,
-    /// When the present thread last reported a frame shown.
-    shown_at: Instant,
-    /// The last frame's submission, while the loop may draw past the present thread.
-    on_gpu: Option<wgpu::SubmissionIndex>,
     /// platform::panel_scale; None: the window may have changed displays, or its display its mode.
     panel_scale: Option<f64>,
     logged_panel_scale: f64,
@@ -197,9 +189,6 @@ impl Shell {
             view_dirty: true,
             ui_next: None,
             ui_dirty: true,
-            unpresented: false,
-            shown_at: now,
-            on_gpu: None,
             panel_scale: None,
             logged_panel_scale: 1.0,
             shell_profile: ShellProfile::default(),

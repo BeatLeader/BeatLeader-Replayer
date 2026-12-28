@@ -110,8 +110,12 @@ impl Shell {
         );
         self.open_ui(&window, &app);
         let painter = self.ui.as_mut().and_then(ui::Ui::take_painter);
-        let presenter =
-            super::presenter::Presenter::new(app.player.gpu().clone(), surface, config.clone(), painter);
+        let presenter = super::presenter::Presenter::new(
+            app.player.gpu().clone(),
+            surface,
+            config.clone(),
+            painter,
+        );
         let media_enabled = !TRAITS.media_controls_take_media_keys
             || !self.launch.automated
             || self.launch.media_controls;
