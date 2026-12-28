@@ -263,13 +263,22 @@ fn ext_note_dissolve_is_the_draws() {
             GameplayType::Bomb,
         ] {
             let n = state(first(&level, gameplay), 0.25);
-            let (cube, arrow) = note_cutouts(&n, fixed);
+            let offsets = CutoutOffsets::Random(fixed);
+            let (cube, arrow) = note_cutouts(&n, offsets);
             assert_eq!(cube, {
                 let mut c = cutout_offset(n.note * 4, fixed);
                 c[3] = 0.75;
                 c
             });
-            let e = ext_note(&level, &n, &colors, [BOMB_SIMPLE_COLOR; 3], None, fixed, 0);
+            let e = ext_note(
+                &level,
+                &n,
+                &colors,
+                [BOMB_SIMPLE_COLOR; 3],
+                None,
+                offsets,
+                0,
+            );
             assert_eq!(
                 (e.body_cutout, e.body_noise),
                 (0.75, [cube[0], cube[1], cube[2]]),
@@ -300,8 +309,9 @@ fn ext_note_dissolve_is_the_draws() {
     }
     // Noodle's elastic easings overshoot: the module clamps
     let n = state(first(&level, GameplayType::Normal), 1.5);
+    let random = CutoutOffsets::Random(None);
     assert_eq!(
-        ext_note(&level, &n, &colors, [BOMB_SIMPLE_COLOR; 3], None, None, 0).body_cutout,
+        ext_note(&level, &n, &colors, [BOMB_SIMPLE_COLOR; 3], None, random, 0).body_cutout,
         -0.5
     );
     let e = ext_note(
@@ -310,7 +320,7 @@ fn ext_note_dissolve_is_the_draws() {
         &colors,
         [BOMB_SIMPLE_COLOR; 3],
         None,
-        Some(0.3),
+        CutoutOffsets::Random(Some(0.3)),
         0,
     );
     assert_eq!(e.body_noise, e.arrow_noise);
@@ -321,7 +331,7 @@ fn ext_note_dissolve_is_the_draws() {
         &colors,
         [BOMB_SIMPLE_COLOR; 3],
         Some(k),
-        None,
+        random,
         0,
     );
     assert_eq!(&scaled.world[..3], &(n.world * k).x_axis.to_array()[..3]);
@@ -355,7 +365,7 @@ fn ext_notes_of_hidden_kinds_are_hidden() {
                 &colors,
                 [BOMB_SIMPLE_COLOR; 3],
                 None,
-                None,
+                CutoutOffsets::Random(None),
                 hidden_kinds,
             )
             .flags
@@ -376,7 +386,7 @@ fn ext_notes_of_hidden_kinds_are_hidden() {
                 &colors,
                 [BOMB_SIMPLE_COLOR; 3],
                 None,
-                None,
+                CutoutOffsets::Random(None),
                 0
             )
             .flags
@@ -649,6 +659,45 @@ fn passed_notes_leave_the_level_draws() {
                 (passed, !passed),
                 "{layout:?} at {time}, transparent {on}"
             );
+        }
+    }
+}
+
+#[test]
+fn bloom_off_arrows_shrink_into_their_note() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::with_limits(
+        crate::gpu::instance(),
+        None,
+        crate::gpu::LimitsChoice::SpecDefault,
+    )) else {
+        eprintln!("no adapter: skipped");
+        return;
+    };
+    let (level, _) = preview_level(false);
+    let mut game = bsr_game::Game::new(level);
+    let mut r = crate::Renderer::new(&gpu.device, &gpu.queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+    let mut frame = bsr_game::FrameState::default();
+    game.frame(3.5, &mut frame);
+    for post in [true, false] {
+        r.set_post_process(post);
+        r.objects
+            .update(&gpu.device, &gpu.queue, game.level(), &frame);
+        let arrows: Vec<[f32; 4]> = r
+            .objects
+            .draws
+            .iter()
+            .filter(|d| matches!(d.kind, Kind::Arrow | Kind::ArrowLW))
+            .flat_map(|d| d.instances.clone())
+            .map(|i| r.objects.instances[i as usize].p[2])
+            .collect();
+        assert!(!arrows.is_empty(), "post {post}");
+        for a in arrows {
+            let offset = Vec3::new(a[0], a[1], a[2]);
+            if post {
+                assert!((offset.length() - 10.0).abs() < 1e-3, "{offset}");
+            } else {
+                assert_eq!(offset, Vec3::new(0.0, 0.108, -0.2535));
+            }
         }
     }
 }

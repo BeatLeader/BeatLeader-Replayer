@@ -23,7 +23,7 @@ use editor::EditorPipelines;
 pub use editor::{EditorGhost, EditorObjects};
 use ext_input::{
     cutout_offset, debris_color, debris_world, ext_debris_rows, ext_hidden_parts, ext_hides_debris,
-    ext_note, note_cutouts,
+    ext_note, note_cutouts, CutoutOffsets,
 };
 pub use kinds::Kind;
 use kinds::{

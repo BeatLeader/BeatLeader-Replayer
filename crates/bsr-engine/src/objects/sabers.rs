@@ -94,20 +94,11 @@ impl ObjectRenderer {
             }
             let history = self.ext_history(level, frame.song_time, player);
             let bomb_color = self.viewer.bomb_color.unwrap_or([BOMB_SIMPLE_COLOR; 3]);
+            let offsets = self.cutout_offsets();
             let notes = frame
                 .notes
                 .iter()
-                .map(|n| {
-                    ext_note(
-                        level,
-                        n,
-                        &colors,
-                        bomb_color,
-                        scale,
-                        self.fixed_random,
-                        hidden_kinds,
-                    )
-                })
+                .map(|n| ext_note(level, n, &colors, bomb_color, scale, offsets, hidden_kinds))
                 .collect();
             self.ext_time_scale = level.replay.time_scale;
             self.ext_frame = Some(bsr_ext::FrameInput {

@@ -238,6 +238,7 @@ impl ObjectRenderer {
         let style = self.viewer.highlight;
         // Notes far to near (the spawn order is near to far)
         let colors = self.colors;
+        let offsets = self.cutout_offsets();
         let scratch = &mut self.scratch;
         let passed_scratch = &mut self.passed_scratch;
         let passed_before = self.editor.passed_before(frame.song_time);
@@ -300,7 +301,7 @@ impl ObjectRenderer {
             if ext_decals {
                 flags &= !FLAG_DECALS;
             }
-            let (cube_offset, arrow_offset) = note_cutouts(n, self.fixed_random);
+            let (cube_offset, arrow_offset) = note_cutouts(n, offsets);
             // `layers`: the CreateCamera cameras whose whitelist culling still draws it
             let mut main_shown = true;
             let mut layers = 0u32;
