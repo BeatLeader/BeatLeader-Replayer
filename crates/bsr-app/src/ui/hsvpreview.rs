@@ -1,20 +1,70 @@
 //! The Hit scores editor's previews (web/hsv-render2d.js): text laid out by bsr-shell tmp_text (TextMesh Pro's layout)
 //! drawn from the game's Teko-Medium SDF atlas. The SDF becomes coverage as the page makes it (TMP's edge at
 //! 0.5 - weight, saturate((a - edge) * 3 + 0.5)), one texture per weight with HSV's %d arrows in a band above the atlas.
+//! The characters the font lacks have their own pair.
+
+use std::cell::RefCell;
 
 use bsr_shell_hud::hit_scores::{self, ARROW_BAND};
-use bsr_shell_hud::tmp_text::{text_quads, TextOptions, TmpFont};
+use bsr_shell_hud::tmp_text::{text_quads, Fallback, SdfPatch, TextOptions, TmpFont};
 use egui::epaint::{Mesh, Vertex, WHITE_UV};
 use egui::{pos2, Color32, Painter, Pos2, Rect, TextureHandle, TextureOptions};
 
-use crate::overlay::{SPRITES, TMP_FONT_JSON, TMP_FONT_PNG};
+use crate::overlay::{SystemGlyphs, SPRITES, TMP_FONT_JSON, TMP_FONT_PNG};
 const MISSED_PNG: &[u8] = SPRITES[0];
 const BAD_PNG: &[u8] = SPRITES[1];
 
 pub const BG: Color32 = Color32::from_rgb(0x0b, 0x0b, 0x12);
 
-pub struct Preview {
+const FALLBACK_SIZE: [usize; 2] = [1024, 512];
+
+fn coverage(a: f64, weight: f64) -> u8 {
+    (((a - (0.5 - weight)) * 3.0 + 0.5).clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
+struct Text {
     font: TmpFont,
+    fallback: Fallback,
+    /// Normal and bold, once a character needs them.
+    fallback_textures: Option<[TextureHandle; 2]>,
+}
+
+impl Text {
+    fn put(&mut self, ctx: &egui::Context, patches: Vec<SdfPatch>) {
+        let face = self.font.face_font(1);
+        let weights = [face.weight_normal, face.weight_bold];
+        let textures = self.fallback_textures.get_or_insert_with(|| {
+            let blank = || {
+                egui::ColorImage::new(
+                    FALLBACK_SIZE,
+                    vec![Color32::TRANSPARENT; FALLBACK_SIZE[0] * FALLBACK_SIZE[1]],
+                )
+            };
+            [
+                ctx.load_texture("hsv-fallback-normal", blank(), TextureOptions::LINEAR),
+                ctx.load_texture("hsv-fallback-bold", blank(), TextureOptions::LINEAR),
+            ]
+        });
+        for patch in patches {
+            for (texture, weight) in textures.iter_mut().zip(weights) {
+                let px = patch
+                    .sdf
+                    .iter()
+                    .map(|&a| {
+                        let c = coverage(f64::from(a) / 255.0, weight);
+                        Color32::from_rgba_premultiplied(c, c, c, c)
+                    })
+                    .collect();
+                let image = egui::ColorImage::new([patch.width, patch.height], px);
+                texture.set_partial([patch.x, patch.y], image, TextureOptions::LINEAR);
+            }
+        }
+    }
+}
+
+pub struct Preview {
+    text: RefCell<Text>,
+    ctx: egui::Context,
     v_offset: f64,
     size: [f32; 2],
     normal: TextureHandle,
@@ -42,9 +92,8 @@ impl Preview {
         let v_offset = (-ay).max(0.0);
         let rows = h + v_offset as usize;
         let atlas = |weight: f64| -> egui::ColorImage {
-            let edge = 0.5 - weight;
             let mut px = vec![Color32::TRANSPARENT; w * rows];
-            let cov = |a: f64| ((((a - edge) * 3.0 + 0.5).clamp(0.0, 1.0)) * 255.0).round() as u8;
+            let cov = |a: f64| coverage(a, weight);
             for i in 0..w * h {
                 let c = cov(f64::from(sdf[i * 4 + 3]) / 255.0);
                 px[i + v_offset as usize * w] = Color32::from_rgba_premultiplied(c, c, c, c);
@@ -87,8 +136,14 @@ impl Preview {
             sprite("hsv-missed", MISSED_PNG)?,
             sprite("hsv-bad", BAD_PNG)?,
         ];
+        let fallback = Fallback::new(SystemGlyphs::shared(), [0.0, 0.0], FALLBACK_SIZE);
         Ok(Preview {
-            font,
+            text: RefCell::new(Text {
+                font,
+                fallback,
+                fallback_textures: None,
+            }),
+            ctx: ctx.clone(),
             v_offset,
             size: [w as f32, rows as f32],
             normal,
@@ -113,7 +168,22 @@ impl Preview {
         if let Some(bg) = background {
             painter.rect_filled(rect, 0.0, bg);
         }
-        let quads = text_quads(text, &self.font, opts);
+        let quads = {
+            let mut state = self.text.borrow_mut();
+            let state = &mut *state;
+            state.fallback.ensure(&mut state.font, text);
+            let patches = state.fallback.take_patches();
+            if !patches.is_empty() {
+                state.put(&self.ctx, patches);
+            }
+            text_quads(text, &state.font, opts)
+        };
+        let fallback_ids = self
+            .text
+            .borrow()
+            .fallback_textures
+            .as_ref()
+            .map(|textures| textures.each_ref().map(TextureHandle::id));
         if quads.is_empty() {
             return;
         }
@@ -142,9 +212,13 @@ impl Preview {
         let byte = |v: f64| (v.clamp(0.0, 1.0) * 255.0).round();
         let base = [byte(rgb[0]), byte(rgb[1]), byte(rgb[2])];
         let fa = byte(rgb[3]);
+        let fallback_mesh =
+            |k: usize| fallback_ids.map_or_else(Mesh::default, |ids| Mesh::with_texture(ids[k]));
         let mut meshes = [
             Mesh::with_texture(self.normal.id()),
             Mesh::with_texture(self.bold.id()),
+            fallback_mesh(0),
+            fallback_mesh(1),
             Mesh::default(),
         ];
         for q in &quads {
@@ -162,13 +236,22 @@ impl Preview {
             let (tl, bl, tr) = (at(q.corners[0]), at(q.corners[1]), at(q.corners[2]));
             let br = pos2(tr.x + bl.x - tl.x, tr.y + bl.y - tl.y);
             let (k, uv) = if q.solid {
-                (2, [WHITE_UV; 4])
+                (4, [WHITE_UV; 4])
             } else {
                 let [u0, v0, u1, v1] = q.uv;
-                let (su, sv) = (f64::from(self.size[0]), f64::from(self.size[1]));
-                let uv = |u: f64, v: f64| pos2((u / su) as f32, ((v + self.v_offset) / sv) as f32);
+                let fallback = q.font > 0;
+                let (su, sv, v_offset) = if fallback {
+                    (FALLBACK_SIZE[0] as f64, FALLBACK_SIZE[1] as f64, 0.0)
+                } else {
+                    (
+                        f64::from(self.size[0]),
+                        f64::from(self.size[1]),
+                        self.v_offset,
+                    )
+                };
+                let uv = |u: f64, v: f64| pos2((u / su) as f32, ((v + v_offset) / sv) as f32);
                 (
-                    usize::from(q.bold),
+                    usize::from(q.bold) + if fallback { 2 } else { 0 },
                     [uv(u0, v0), uv(u1, v0), uv(u0, v1), uv(u1, v1)],
                 )
             };

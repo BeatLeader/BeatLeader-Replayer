@@ -43,6 +43,7 @@ pub struct HudQuad {
     pub origin: [f32; 4],
     /// xyz, w = opacity.
     pub u: [f32; 4],
+    /// xyz, w = 1: written into the bloom mask, not cleared under it.
     pub v: [f32; 4],
     /// (u0, v0, u1, v1); its samples stay inside it.
     pub uv: [f32; 4],
@@ -65,13 +66,15 @@ pub struct TrailVertex {
 }
 
 /// `cover`: the part of the blade a style spans from the tip (slim: its ribbon's thickness); `tip`:
-/// a thin ribbon along the tip's path drawn as well.
+/// a thin ribbon along the tip's path drawn as well; `blades`: each saber's blade length.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TrailStyle {
-    /// 0 bright, 1 dim, 2 time dependence, 3 slim; [`TrailStyle::TIP_ONLY`]: the tip trail alone.
-    pub kind: u32,
+    /// Per saber 0 bright, 1 dim, 2 time dependence, 3 slim; [`TrailStyle::TIP_ONLY`]: the tip
+    /// trail alone.
+    pub kinds: [u32; 2],
     pub cover: f32,
     pub tip: bool,
+    pub blades: [f32; 2],
 }
 
 impl TrailStyle {
@@ -92,6 +95,8 @@ pub struct Overlay {
     pub trail_split: usize,
     /// (style, linear blade colors per saber, good / bad TD colors)
     pub trail_style: Option<(TrailStyle, [[f32; 4]; 2], [f32; 4], [f32; 4])>,
+    score_runs: Vec<QuadRun>,
+    mirror_runs: Vec<QuadRun>,
     atlas: Option<(u32, u32, Vec<u8>)>,
     atlas_dirty: bool,
     gpu: Option<Gpu>,
@@ -190,6 +195,7 @@ impl Overlay {
             bytemuck::cast_slice(&self.scores),
             self.scores.len(),
         );
+        self.score_runs = quad_runs(&self.scores);
         gpu.song_quads.write(
             device,
             queue,
@@ -211,11 +217,12 @@ impl Overlay {
                     good: *good,
                     bad: *bad,
                     params: [
-                        style.kind as f32,
-                        self.trail_split as f32,
+                        style.kinds[0] as f32,
+                        style.kinds[1] as f32,
                         style.cover,
                         if style.tip { 1.0 } else { 0.0 },
                     ],
+                    lengths: [style.blades[0], style.blades[1], 0.0, 0.0],
                 };
                 queue.write_buffer(&gpu.trail_uniforms, 0, bytemuck::bytes_of(&u));
             }
@@ -264,7 +271,7 @@ impl Overlay {
             pass.set_vertex_buffer(0, gpu.lines.buffer.as_ref().unwrap().slice(..));
             pass.draw(0..gpu.lines.count, 0..1);
         }
-        draw_quads(pass, gpu, &gpu.score_quads);
+        draw_quad_runs(pass, gpu, &gpu.score_quads, &self.score_runs);
     }
 
     pub(crate) fn encode_editor_grid_mask<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
@@ -306,6 +313,41 @@ impl Overlay {
             pass.set_bind_group(0, &gpu.group, &[]);
             draw_quads(pass, gpu, &gpu.song_quads);
         }
+    }
+}
+
+/// Instances `start..end`, glowing or not.
+type QuadRun = (u32, u32, bool);
+
+fn quad_runs(quads: &[HudQuad]) -> Vec<QuadRun> {
+    let mut runs: Vec<QuadRun> = Vec::new();
+    for (i, quad) in (0u32..).zip(quads) {
+        let glow = quad.v[3] > 0.5;
+        match runs.last_mut() {
+            Some((_, end, run_glow)) if *run_glow == glow => *end = i + 1,
+            _ => runs.push((i, i + 1, glow)),
+        }
+    }
+    runs
+}
+
+fn draw_quad_runs<'a>(
+    pass: &mut wgpu::RenderPass<'a>,
+    gpu: &'a Gpu,
+    quads: &'a Grow,
+    runs: &[QuadRun],
+) {
+    let Some(buffer) = quads.buffer.as_ref().filter(|_| quads.count > 0) else {
+        return;
+    };
+    pass.set_vertex_buffer(0, buffer.slice(..));
+    for &(start, end, glow) in runs {
+        pass.set_pipeline(if glow {
+            &gpu.quad_glow_pipeline
+        } else {
+            &gpu.quad_pipeline
+        });
+        pass.draw(0..6, start..end.min(quads.count));
     }
 }
 

@@ -1,13 +1,13 @@
 use super::*;
 
 impl ObjectSkins {
-    /// NotePrefabManager.HandleNoteWasSpawned.
+    /// NotePrefabManager.HandleNoteWasSpawned. The cutouts: the cube's and the arrow's.
     pub fn note(
         &self,
         level: &bsr_game::Level,
         n: &bsr_game::NoteState,
         color: [f32; 4],
-        cutout: [f32; 4],
+        [cutout, arrow]: [[f32; 4]; 2],
         t: f32,
         out: &mut Vec<SkinnedObject>,
     ) -> bool {
@@ -26,6 +26,16 @@ impl ObjectSkins {
                 mpb.push(("_Cutout", [cutout[3], 0.0, 0.0, 0.0]));
                 mpb.push(("_CutoutTexOffset", [cutout[0], cutout[1], cutout[2], 0.0]));
             }
+            // NoteMaterialProperties: GameNoteControllers only, written once the arrow's _cutout
+            // leaves 0
+            let game_note = matches!(
+                n.gameplay,
+                bsr_game::GameplayType::Normal | bsr_game::GameplayType::BurstSliderHead
+            );
+            if game_note && arrow[3] != 0.0 {
+                mpb.push(("_ArrowCutout", [arrow[3], 0.0, 0.0, 0.0]));
+                mpb.push(("_ArrowCutoutTexOffset", [arrow[0], arrow[1], arrow[2], 0.0]));
+            }
             for prefab in prefabs {
                 out.push(SkinnedObject {
                     prefab,
@@ -33,6 +43,7 @@ impl ObjectSkins {
                     mpb: mpb.clone(),
                     values: Vec::new(),
                     start,
+                    follow: None,
                 });
             }
         }
@@ -44,6 +55,7 @@ impl ObjectSkins {
             c.notes
                 .iter()
                 .chain(&c.chains)
+                .chain(&c.chain_dots)
                 .chain([&c.bomb])
                 .chain(c.debris.iter().flatten())
         });
@@ -51,7 +63,7 @@ impl ObjectSkins {
         notes.chain(walls).any(|&p| p == Some(k))
     }
 
-    /// CustomModels' InitNote + NoteVisuals.
+    /// CustomModels' InitNote + NoteVisuals; CustomNotes' SpawnThenParent.
     pub fn custom_note(
         &self,
         level: &bsr_game::Level,
@@ -70,6 +82,9 @@ impl ObjectSkins {
                 c.notes[side + if n.cut_direction == 8 { 2 } else { 0 }],
                 true,
             ),
+            G::BurstSliderHead if n.cut_direction == 8 => {
+                (c.chain_dots[side].or(c.chains[side]), true)
+            }
             G::BurstSliderHead => (c.chains[side], true),
             G::BurstSliderElement => (c.chains[side + 2], true),
             G::Bomb => (c.bomb, false),
@@ -90,6 +105,7 @@ impl ObjectSkins {
             mpb: Vec::new(),
             values,
             start,
+            follow: None,
         });
         true
     }
@@ -140,6 +156,7 @@ impl ObjectSkins {
             mpb: Vec::new(),
             values,
             start,
+            follow: None,
         });
         true
     }
@@ -179,6 +196,7 @@ impl ObjectSkins {
                     mpb: mpb.clone(),
                     values: Vec::new(),
                     start,
+                    follow: None,
                 });
             }
         }
@@ -229,6 +247,7 @@ impl ObjectSkins {
                 mpb,
                 values: values.clone(),
                 start,
+                follow: None,
             });
         }
         if let Some(prefab) = c.frame.filter(|_| w.frame_active) {
@@ -250,15 +269,19 @@ impl ObjectSkins {
                 mpb,
                 values,
                 start,
+                follow: None,
             });
         }
     }
 
     /// SaberPrefabManager.
+    /// `offset`: the model's transform below the saber's.
+    #[allow(clippy::too_many_arguments)]
     pub fn saber(
         &self,
         hand: usize,
         saber: Mat4,
+        offset: Mat4,
         color: [f32; 4],
         other: [f32; 4],
         t: f32,
@@ -278,17 +301,16 @@ impl ObjectSkins {
             };
             out.push(SkinnedObject {
                 prefab,
-                parent: saber,
+                parent: saber * offset,
                 mpb,
                 values,
                 start: at,
+                follow: Some((hand, offset)),
             });
         }
         hide
     }
 
-    /// Map-owned visuals win over a viewer's replacement of the default model, including additive
-    /// assignments.
     pub fn owns_saber(&self, hand: usize, t: f32) -> bool {
         let (prefabs, hide, _) = self.resolve(
             if hand == 0 {

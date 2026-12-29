@@ -137,7 +137,7 @@ fn median3(r: f32, g: f32, b: f32) -> f32 {
     return vec4(col, a * opacity);
 }
 
-struct TrailU { blade: array<vec4<f32>, 2>, good: vec4<f32>, bad: vec4<f32>, params: vec4<f32> };
+struct TrailU { blade: array<vec4<f32>, 2>, good: vec4<f32>, bad: vec4<f32>, params: vec4<f32>, lengths: vec4<f32> };
 @group(1) @binding(0) var<uniform> tu: TrailU;
 
 struct TrailOut { @builtin(position) pos: vec4<f32>, @location(0) uv: vec2<f32>, @location(1) td: f32, @location(2) @interpolate(flat) hand: u32, @location(3) @interpolate(flat) tip: u32 };
@@ -163,27 +163,29 @@ fn tip_ribbon(p: vec3<f32>, forward: vec3<f32>, u: f32, thickness: f32) -> vec3<
 // style's strips (left / right saber), 2 / 3: the viewer's tip trail over the same strips.
 @vertex fn vs_trail(@builtin(instance_index) instance: u32, @location(0) p: vec3<f32>, @location(1) data: vec4<f32>, @location(2) uv: vec2<f32>) -> TrailOut {
     var o: TrailOut;
-    let kind = i32(tu.params.x + 0.5);
+    let hand = instance % 2u;
+    let kind = i32(select(tu.params.x, tu.params.y, hand == 1u) + 0.5);
+    let blade_len = select(tu.lengths.x, tu.lengths.y, hand == 1u);
     let cover = tu.params.z;
     let forward = normalize(data.xyz);
     var pos = p;
     if (instance >= 2u) {
         // the tip trail: a thin ribbon (2.5 cm) along the tip's path
-        pos = tip_ribbon(p, forward, uv.x, 0.025);
+        pos = tip_ribbon(p, forward * blade_len, uv.x, 0.025);
     } else if (kind == 3) {
         // slim: thickness 0.06 (the viewer's width scales it)
-        pos = tip_ribbon(p, forward, uv.x, 0.06 * cover);
+        pos = tip_ribbon(p, forward * blade_len, uv.x, 0.06 * cover);
     } else {
         var fo = 0.1 + 0.9 * uv.x;
         if (kind == 1) { fo = 0.6 + 0.4 * uv.x; }
         // the viewer's width: the style's span toward the tip by `cover`
         if (cover != 1.0) { fo = 1.0 - cover * (1.0 - fo); }
-        pos = p + forward * fo;
+        pos = p + forward * (fo * blade_len);
     }
     o.pos = g.view_proj * vec4(pos, 1.0);
     o.uv = uv;
     o.td = data.w;
-    o.hand = instance % 2u;
+    o.hand = hand;
     o.tip = select(0u, 1u, instance >= 2u);
     return o;
 }
@@ -205,7 +207,7 @@ fn slim_fade(x: f32, y: f32) -> f32 {
 
 // trail.js TRAILS fragment shaders (additive: the result is added to the frame)
 @fragment fn fs_trail(i: TrailOut) -> @location(0) vec4<f32> {
-    let kind = i32(tu.params.x + 0.5);
+    let kind = i32(select(tu.params.x, tu.params.y, i.hand == 1u) + 0.5);
     let blade = select(tu.blade[0], tu.blade[1], i.hand == 1u);
     let tip = vec4(1.0);
     var col = vec4(0.0);

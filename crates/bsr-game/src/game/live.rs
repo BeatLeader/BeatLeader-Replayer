@@ -60,8 +60,9 @@ impl<S: Default> Default for LiveSet<S> {
 }
 
 impl<S: Default> LiveSet<S> {
-    pub(crate) fn update(&mut self, sched: &Schedule, t: f32) {
-        if !self.valid || t < self.last || t - self.last > REBUILD_GAP {
+    pub(crate) fn update(&mut self, sched: &Schedule, t: f32) -> bool {
+        let rebuild = !self.valid || t < self.last || t - self.last > REBUILD_GAP;
+        if rebuild {
             self.rebuild(sched, t);
         } else {
             while self.cursor < sched.len() && sched.spawn[self.cursor] <= t {
@@ -74,6 +75,7 @@ impl<S: Default> LiveSet<S> {
         }
         self.last = t;
         self.valid = true;
+        rebuild
     }
 
     fn rebuild(&mut self, sched: &Schedule, t: f32) {

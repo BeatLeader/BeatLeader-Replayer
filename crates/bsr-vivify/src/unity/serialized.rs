@@ -21,6 +21,7 @@ pub struct SerializedType {
     pub class_id: i32,
     pub stripped: bool,
     pub script_type_index: i16,
+    pub hash: [u8; 16],
     pub nodes: Vec<TypeNode>,
     pub end: Vec<usize>,
 }
@@ -323,6 +324,23 @@ impl SerializedFile {
         })
     }
 
+    /// Unity writes player data files (unity_builtin_extra, *.assets) without type trees
+    pub fn borrow_type_trees(&mut self, from: &SerializedFile) -> usize {
+        let mut n = 0;
+        for t in self.types.iter_mut().filter(|t| t.nodes.is_empty()) {
+            if let Some(s) = from
+                .types
+                .iter()
+                .find(|s| s.class_id == t.class_id && s.hash == t.hash && !s.nodes.is_empty())
+            {
+                t.nodes = s.nodes.clone();
+                t.end = s.end.clone();
+                n += 1;
+            }
+        }
+        n
+    }
+
     pub fn object(&self, path_id: i64) -> Option<&ObjectInfo> {
         self.objects.iter().find(|o| o.path_id == path_id)
     }
@@ -381,7 +399,7 @@ fn read_type(
         {
             r.skip(16)?;
         }
-        r.skip(16)?;
+        t.hash.copy_from_slice(r.bytes(16)?);
     }
     if type_tree {
         if version >= 12 || version == 10 {

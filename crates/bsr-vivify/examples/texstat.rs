@@ -37,15 +37,32 @@ fn main() {
         if !args[3..].iter().any(|n| *n == t.name) {
             continue;
         }
-        let fmt = match t.format {
-            10 => TexelFormat::Bc1RgbaUnorm,
-            12 => TexelFormat::Bc3RgbaUnorm,
+        let texels = (t.width * t.height) as usize;
+        let rgba = match t.format {
+            1 => t.data[..texels]
+                .iter()
+                .flat_map(|&a| [255, 255, 255, a])
+                .collect(),
+            3 => t.data[..texels * 3]
+                .as_chunks::<3>()
+                .0
+                .iter()
+                .flat_map(|&[r, g, b]| [r, g, b, 255])
+                .collect(),
+            4 => t.data[..texels * 4].to_vec(),
+            10 | 12 => {
+                let fmt = if t.format == 10 {
+                    TexelFormat::Bc1RgbaUnorm
+                } else {
+                    TexelFormat::Bc3RgbaUnorm
+                };
+                bsr_pack::bcn::decode(fmt, &t.data, t.width, t.height).expect("decode")
+            }
             _ => {
                 println!("{}: format {} not decoded", t.name, t.format);
                 continue;
             }
         };
-        let rgba = bsr_pack::bcn::decode(fmt, &t.data, t.width, t.height).expect("decode");
         let n = (t.width * t.height) as f64;
         let mut sum = [0f64; 4];
         let mut wsum = [0f64; 3];

@@ -38,8 +38,7 @@ impl VivifyRenderer {
         }
     }
 
-    /// EveryFrame every frame, OnAwake once, ViaScripting never (nothing calls RenderProbe); time
-    /// slicing renders all six faces.
+    /// EveryFrame every frame, OnAwake once, ViaScripting never; time slicing not modelled
     pub(in crate::vivify) fn render_probes(
         &mut self,
         device: &wgpu::Device,
@@ -95,19 +94,19 @@ impl VivifyRenderer {
         );
         let pos = self.instances[ii].world[ni].w_axis.truncate();
         let mask = p.culling_mask;
-        let mut sel: Vec<usize> = (0..self.draws.len())
-            .filter(|&di| {
-                let d = &self.draws[di];
-                let layer = self.instances[d.instance].nodes[d.node].layer.min(31);
-                !d.caster
-                    && !d.screen
-                    && !self.add_draws.contains(&di)
-                    && d.probe != Some(k)
-                    && (mask >> layer) & 1 != 0
-                    && self.draw_shows(di, &[], true)
-                    && !self.reads_depth_texture(d.program)
-            })
-            .collect();
+        let mut sel: Vec<usize> = self.with_plain_camera(|| {
+            (0..self.draws.len())
+                .filter(|&di| {
+                    let d = &self.draws[di];
+                    let layer = self.instances[d.instance].nodes[d.node].layer.min(31);
+                    // the probe camera keeps the global `_CameraDepthTexture`: the last camera's
+                    !d.caster
+                        && (!d.screen || self.screen_only_depth(d.program))
+                        && (mask >> layer) & 1 != 0
+                        && self.draw_shows(di, &[], true)
+                })
+                .collect()
+        });
         self.sort_by_queue(&mut sel, |di| (self.draw_origin(di) - pos).length_squared());
         if p.clear == 1 {
             let sky = match self.show.value(&Target::RenderSettings, "skybox", time) {
@@ -155,14 +154,50 @@ impl VivifyRenderer {
         };
         let drawn: Vec<usize> = pipes.iter().map(|&(di, _)| di).collect();
         let geo = self.geo_ready(device, queue, &drawn);
+        let (adds, drawn): (Vec<usize>, Vec<usize>) = drawn
+            .into_iter()
+            .partition(|di| self.add_draws.contains(di));
         for &di in &drawn {
             for face in 0..6u8 {
                 self.ensure_probe_group(device, di, face);
             }
         }
+        let add_jobs: Vec<Vec<(usize, u8, u8)>> = (0..6u8)
+            .map(|face| {
+                adds.iter()
+                    .filter_map(|&di| Some((di, self.add_lit.get(&di)?)))
+                    .flat_map(|(di, ks)| ks.iter().map(move |&k| (di, k)))
+                    .map(|(di, k)| (di, k, PROBE_ADD_FACE + face * MAX_PIXEL_LIGHTS as u8 + k))
+                    .collect()
+            })
+            .collect();
+        for &(di, k, key) in add_jobs.iter().flatten() {
+            self.rebind_add_face(device, di, k, key);
+        }
+        // a probe's own users sample the default reflection while it renders
+        let own_adds: HashMap<(usize, u8), wgpu::BindGroup> = add_jobs
+            .iter()
+            .flatten()
+            .filter(|&&(di, _, _)| self.draws[di].probe == Some(k))
+            .map(|&(di, _, key)| {
+                let regions = &self.probe_groups[&(di, key)].0;
+                let group = self.probe_face_group_for(device, di, regions, key, false, None);
+                ((di, key), group)
+            })
+            .collect();
+        for &di in drawn.iter().filter(|&&di| self.draws[di].probe == Some(k)) {
+            for face in 0..6u8 {
+                if !self.probe_own.contains_key(&(di, face)) {
+                    let regions = &self.probe_groups[&(di, face)].0;
+                    let group = self.probe_face_group_for(device, di, regions, face, false, None);
+                    self.probe_own.insert((di, face), group);
+                }
+            }
+        }
         let inps: Vec<FrameInputs> = (0..6)
             .map(|face| FrameInputs {
-                view_rh: Mat4::from_scale(Vec3::new(1.0, 1.0, -1.0)) * cube_face_view(face, pos),
+                // kCubemapOrthoBases (UnityPlayer 1.44.1): each face's camera has the opposite up
+                view_rh: Mat4::from_scale(Vec3::new(1.0, -1.0, -1.0)) * cube_face_view(face, pos),
                 proj_gl,
                 eye: pos,
                 near,
@@ -171,12 +206,15 @@ impl VivifyRenderer {
             })
             .collect();
         let f0 = clock_ms();
-        self.fill_probe_faces(queue, &drawn, &inps, [size, size], 0, &[]);
+        self.fill_probe_faces(queue, &drawn, &inps, [size, size], 0, &|_, _| {});
+        for (jobs, inp) in add_jobs.iter().zip(&inps) {
+            self.fill_add_jobs(queue, jobs, inp, [size, size]);
+        }
         let fill_ms = clock_ms() - f0;
         queue.write_buffer(
             &self.frame_main,
             0,
-            bytemuck::cast_slice(&[size as f32, 1.0, 0.0, 0.0]),
+            bytemuck::cast_slice(&[size as f32, -1.0, 0.0, 0.0]),
         );
         let mut enc = device.create_command_encoder(&wgpu::CommandEncoderDescriptor {
             label: Some("vivify reflection probe"),
@@ -212,10 +250,24 @@ impl VivifyRenderer {
             });
             let mut last = (usize::MAX, usize::MAX);
             for &(di, pi) in &pipes {
-                let group = &self.probe_groups[&(di, face as u8)].1;
+                if self.add_draws.contains(&di) {
+                    for &l in self.add_lit.get(&di).into_iter().flatten() {
+                        let key = PROBE_ADD_FACE + face as u8 * MAX_PIXEL_LIGHTS as u8 + l;
+                        let group = own_adds
+                            .get(&(di, key))
+                            .unwrap_or(&self.probe_groups[&(di, key)].1);
+                        self.encode_draw_with(&mut pass, di, pi, &mut last, group);
+                    }
+                    continue;
+                }
+                let group = match self.draws[di].probe == Some(k) {
+                    true => &self.probe_own[&(di, face as u8)],
+                    false => &self.probe_groups[&(di, face as u8)].1,
+                };
                 self.encode_draw_with(&mut pass, di, pi, &mut last, group);
             }
         }
+        self.convolve_probe(device, queue, &mut enc, k);
         queue.submit(Some(enc.finish()));
         self.probes[k].rendered = time;
         self.probe_frames
@@ -237,9 +289,9 @@ impl VivifyRenderer {
             .map(|b| self.plans[b.plan].size)
             .collect();
         let regions: Vec<Region> = sizes.iter().map(|&s| self.arena.alloc(device, s)).collect();
-        let group = self.probe_face_group(device, di, &regions, false);
+        let group = self.probe_face_group(device, di, &regions, face, false);
         if self.geo_out.contains_key(&di) {
-            let g = self.probe_face_group(device, di, &regions, true);
+            let g = self.probe_face_group(device, di, &regions, face, true);
             self.geo_faces.insert((di, face), g);
         }
         self.probe_groups.insert((di, face), (regions, group));
@@ -250,7 +302,20 @@ impl VivifyRenderer {
         device: &wgpu::Device,
         di: usize,
         regions: &[Region],
+        face: u8,
         compute: bool,
+    ) -> wgpu::BindGroup {
+        self.probe_face_group_for(device, di, regions, face, compute, self.draws[di].probe)
+    }
+
+    fn probe_face_group_for(
+        &self,
+        device: &wgpu::Device,
+        di: usize,
+        regions: &[Region],
+        face: u8,
+        compute: bool,
+        probe: Option<usize>,
     ) -> wgpu::BindGroup {
         let d = &self.draws[di];
         let res: Vec<(u32, wgpu::BindingResource)> = d
@@ -267,9 +332,10 @@ impl VivifyRenderer {
             &self.frame_main,
             None,
             d.particle.is_none().then_some(d.mesh),
-            d.probe,
+            probe,
             self.geo_out.get(&di).map(|g| &g.buf),
             compute,
+            self.add_light_textures(di, face),
         )
     }
 
@@ -280,21 +346,14 @@ impl VivifyRenderer {
         inps: &[FrameInputs],
         size: [u32; 2],
         first_face: u8,
-        bias: &[[f32; 4]],
+        face_lighting: &dyn Fn(&mut Lighting, usize),
     ) {
-        let mut lighting = Lighting {
-            light: self.light,
-            ambient: self.ambient,
-            vertex: self.vertex_lights,
-            named: self.named_texels(),
-            shadow: self.shadow_values(),
-            world_to_light: Mat4::IDENTITY,
-        };
+        let mut lighting = self.lighting();
         let mut arena = std::mem::take(&mut self.arena);
         let mut overrides: Vec<&Override> = Vec::new();
         for (k, inp) in inps.iter().enumerate() {
             let face = first_face as usize + k;
-            lighting.shadow[0] = bias.get(k).copied().unwrap_or([0.0; 4]);
+            face_lighting(&mut lighting, k);
             let fv = FrameValues::new(inp);
             for &di in sel {
                 self.light_object(di, &mut lighting);

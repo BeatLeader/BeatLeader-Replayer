@@ -114,6 +114,7 @@ fn slot(name: &str, texture_binding: u32) -> pack::TextureSlot {
         texture_binding,
         sampler_binding: texture_binding + 1,
         kind: 'f',
+        layers: Vec::new(),
     }
 }
 
@@ -336,6 +337,7 @@ fn depth_texture_samplers() {
         texture_binding: t,
         sampler_binding: t + 1,
         kind: 'f',
+        layers: Vec::new(),
     };
     let refl = pack::Reflection {
         textures: vec![slot("_MainTex", 16), slot("_CameraDepthTexture", 18)],

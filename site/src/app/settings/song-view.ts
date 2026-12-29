@@ -9,10 +9,8 @@ import type { SongSamples } from "../../editor/analysis/cache.ts";
 import { DEFAULT_SOUNDS, SOUND_COLORS } from "../../editor/sound/sounds.ts";
 import { StemPlayer } from "../../editor/sound/listen.ts";
 import type { ViewerStore } from "./viewer.ts";
-import { isAacSong } from "../audio/aac-song.ts";
+import { mapSongOf } from "../audio/aac-song.ts";
 import { iconRects } from "./channel-icons.ts";
-
-const AAC_SUFFIX = "-aac";
 
 // the compositor has no page state
 const pageState = () => import("../page/state.ts").then((m) => m.page);
@@ -267,10 +265,7 @@ export class SongView {
   async #decode(page: Page): Promise<Decoded | null> {
     const song = page.song;
     // the mirror's AAC copy decodes to other samples: the map's own song file
-    const src =
-      song.src && isAacSong(song.src)
-        ? song.src.slice(0, -AAC_SUFFIX.length)
-        : song.src;
+    const src = song.src && mapSongOf(song.src);
     try {
       const bytes =
         song.bytes ??

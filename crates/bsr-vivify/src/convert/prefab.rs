@@ -4,8 +4,16 @@ use super::builder::Builder;
 use super::components::{camera, light, probe};
 use crate::assets::text::Font;
 use crate::assets::{MeshData, Prefab, RendererKind};
-use crate::pack::{Animator, MeshRef, Node, Renderer};
+use crate::pack::{Animator, Graphic, MeshRef, Node, Renderer};
 use crate::{class, pack, AssetBundle, ObjRef, Value};
+
+pub(super) struct TextMesh {
+    pub mesh: usize,
+    /// the text's, then its fallback fonts'
+    pub materials: Vec<Option<ObjRef>>,
+    /// none when rich text colours some characters
+    pub graphic: Option<Graphic>,
+}
 
 fn load_font(
     win: &AssetBundle,
@@ -65,8 +73,13 @@ impl<'a> Builder<'a> {
         result
     }
 
-    fn script_class(&mut self, mb: &Value, file: usize) -> String {
-        let Some(r) = mb.get("m_Script").and_then(|p| self.win.resolve(file, p)) else {
+    pub(super) fn script_class(&mut self, mb: &Value, file: usize) -> String {
+        let script = mb.get("m_Script").and_then(|p| self.win.resolve(file, p));
+        self.script_name(script)
+    }
+
+    pub(super) fn script_name(&mut self, script: Option<ObjRef>) -> String {
+        let Some(r) = script else {
             return String::new();
         };
         if let Some(s) = self.scripts.get(&r) {
@@ -81,13 +94,15 @@ impl<'a> Builder<'a> {
         s
     }
 
-    fn text_mesh(
+    /// `linear`: the vertex colours as a Canvas passes them
+    pub(super) fn text_mesh(
         &mut self,
         tmp: &Value,
         file: usize,
         rect: [f32; 4],
         node: &str,
-    ) -> Result<(usize, Vec<Option<usize>>), String> {
+        linear: bool,
+    ) -> Result<TextMesh, String> {
         let t0 = (self.now)();
         let win = self.win;
         let font_ref = tmp
@@ -111,18 +126,37 @@ impl<'a> Builder<'a> {
                 fonts[0].name
             ));
         }
-        let mesh = crate::assets::text::mesh(&quads, fonts.len(), &format!("text {node}"));
-        let mi = self.push_mesh(&mesh);
+        let graphic = quads
+            .iter()
+            .all(|q| q.color == params.color)
+            .then(|| Graphic {
+                color: params.color,
+                linear,
+                sprites: Vec::new(),
+            });
+        let mut mesh = crate::assets::text::mesh(&quads, fonts.len(), &format!("text {node}"));
+        if linear {
+            let as_canvas = Graphic {
+                color: params.color,
+                linear,
+                sprites: Vec::new(),
+            };
+            for c in &mut mesh.colors {
+                *c = as_canvas.vertex_color(*c);
+            }
+        }
+        let mesh = self.push_mesh(&mesh);
         let mut materials = vec![tmp
             .get("m_sharedMaterial")
-            .and_then(|p| self.win.resolve(file, p))
-            .and_then(|m| self.material(m))];
-        for f in &fonts[1..] {
-            materials.push(f.material.and_then(|m| self.material(m)));
-        }
+            .and_then(|p| self.win.resolve(file, p))];
+        materials.extend(fonts[1..].iter().map(|f| f.material));
         self.out.stats.texts += 1;
         self.text_ms += (self.now)() - t0;
-        Ok((mi, materials))
+        Ok(TextMesh {
+            mesh,
+            materials,
+            graphic,
+        })
     }
 
     pub fn prefab(&mut self, root: ObjRef) -> Vec<Node> {
@@ -152,6 +186,7 @@ impl<'a> Builder<'a> {
                     RendererKind::Mesh => "mesh",
                     RendererKind::Skinned => "skinned",
                     RendererKind::Particles => "particles",
+                    RendererKind::Trail => "trail",
                     RendererKind::Other(_) => "other",
                 };
                 let mesh = if matches!(r.kind, RendererKind::Mesh) {
@@ -181,7 +216,7 @@ impl<'a> Builder<'a> {
                     }
                     _ => None,
                 };
-                let materials = if mesh.is_some() || skinned.is_some() {
+                let materials = if mesh.is_some() || skinned.is_some() || r.trail.is_some() {
                     r.materials
                         .iter()
                         .map(|m| m.and_then(|m| self.material(m)))
@@ -200,6 +235,11 @@ impl<'a> Builder<'a> {
                     skinned,
                     cast_shadows: r.cast_shadows,
                     receive_shadows: r.receive_shadows,
+                    sorting_order: r.sorting_order as i16,
+                    canvas: None,
+                    graphic: None,
+                    frames: Vec::new(),
+                    trail: r.trail.clone(),
                 });
             }
             // TextMeshPro: the text baked into the MeshRenderer it fills at run time
@@ -213,20 +253,15 @@ impl<'a> Builder<'a> {
                 if self.script_class(&mb, cref.0) != "TextMeshPro" {
                     continue;
                 }
-                let rect = n
-                    .components
-                    .iter()
-                    .find(|(c, _)| *c == class::RECT_TRANSFORM)
-                    .and_then(|(_, r)| self.win.read(*r).ok())
-                    .map_or([0.0, 0.0, 0.0, 0.0], |rt| {
-                        let (size, pivot) = (
-                            rt.get("m_SizeDelta").map_or([0.0; 3], |v| v.vec3()),
-                            rt.get("m_Pivot").map_or([0.5; 3], |v| v.vec3()),
-                        );
-                        [-pivot[0] * size[0], -pivot[1] * size[1], size[0], size[1]]
-                    });
-                match self.text_mesh(&mb, cref.0, rect, &n.name) {
-                    Ok((mesh, materials)) => {
+                let rect = n.rect.map_or([0.0; 4], |l| l.rect);
+                match self.text_mesh(&mb, cref.0, rect, &n.name, false) {
+                    Ok(text) => {
+                        let materials: Vec<Option<usize>> = text
+                            .materials
+                            .iter()
+                            .map(|m| m.and_then(|m| self.material(m)))
+                            .collect();
+                        let mesh = text.mesh;
                         // the game's TMP shows nothing from 1.42.1 on
                         let shown = pack::text_drawn(self.game_version.as_deref());
                         if !shown && !self.out.log.iter().any(|l| l.starts_with("text not drawn")) {
@@ -249,6 +284,7 @@ impl<'a> Builder<'a> {
                                 r.materials = materials;
                                 r.kind = "text".into();
                                 r.enabled = r.enabled && enabled;
+                                r.graphic = text.graphic;
                             }
                             // else one with Unity's defaults (casting on, receiving)
                             None => renderers.push(Renderer {
@@ -259,12 +295,18 @@ impl<'a> Builder<'a> {
                                 skinned: None,
                                 cast_shadows: 1,
                                 receive_shadows: true,
+                                sorting_order: 0,
+                                canvas: None,
+                                graphic: text.graphic,
+                                frames: Vec::new(),
+                                trail: None,
                             }),
                         }
                     }
                     Err(e) => self.out.log.push(format!("text {:?}: {e}", n.name)),
                 }
             }
+            self.sprite_renderers(n, &mut renderers);
             let other = n
                 .components
                 .iter()
@@ -285,8 +327,15 @@ impl<'a> Builder<'a> {
                 .components
                 .iter()
                 .filter(|(c, _)| *c == class::LIGHT)
-                .filter_map(|(_, r)| self.win.read(*r).ok())
-                .map(|v| light(&v))
+                .filter_map(|&(_, r)| Some((r, self.win.read(r).ok()?)))
+                .map(|(r, v)| {
+                    let cookie = matches!(v.int("m_Type"), 0 | 1)
+                        .then(|| v.get("m_Cookie").and_then(|p| self.win.resolve(r.0, p)))
+                        .flatten()
+                        .filter(|&t| self.win.class_of(t) == class::TEXTURE_2D)
+                        .and_then(|t| self.texture(t));
+                    light(&v, cookie)
+                })
                 .collect();
             let camera = n
                 .components
@@ -377,6 +426,7 @@ impl<'a> Builder<'a> {
                 force_field,
                 colliders,
                 position_only: false,
+                anchor_reference: n.rect.map(|r| r.anchor_reference),
             });
         }
         self.terrains(&pf, &mut nodes);
@@ -440,12 +490,16 @@ impl<'a> Builder<'a> {
                 }
             }
             let (mut material, mut trail_material, mut meshes) = (None, None, Vec::new());
+            let sheet_texture = self.particle_sprite_sheet(&n.name, &ps, ps_ref, &mut tag);
             if let (Some(r), Some(rr)) = (&rend, rend_ref) {
-                material = r
+                let first = r
                     .array("m_Materials")
                     .first()
-                    .and_then(|m| win.resolve(rr.0, m))
-                    .and_then(|m| self.material(m));
+                    .and_then(|m| win.resolve(rr.0, m));
+                material = match sheet_texture {
+                    Some(t) => first.and_then(|m| self.particle_sheet_material(m, t)),
+                    None => first.and_then(|m| self.material(m)),
+                };
                 // the TrailModule's material: the second slot
                 if tag["modules"]["TrailModule"].is_object() {
                     trail_material = r
@@ -532,12 +586,14 @@ impl<'a> Builder<'a> {
                                 height: clip.height.max(1),
                                 faces: 1,
                                 layers: 0,
+                                depth: 0,
                                 mips: 1,
                                 format: crate::pack::TextureFormat::Rgba8,
                                 srgb: clip.srgb,
                                 filter: 1,
                                 wrap_u: 1,
                                 wrap_v: 1,
+                                wrap_w: 1,
                                 aniso: 1,
                                 levels: Vec::new(),
                                 render_target: Some(crate::pack::RenderTexture { color_format: if clip.srgb { 4 } else { 8 }, depth_bits: 0, samples: 1, video: Some(v) }),
@@ -618,6 +674,8 @@ impl<'a> Builder<'a> {
                 });
             }
         }
+        self.sprite_frames(&pf, &mut nodes);
+        self.canvases(&pf, &mut nodes);
         nodes
     }
 }

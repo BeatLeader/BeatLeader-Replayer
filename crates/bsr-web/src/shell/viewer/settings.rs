@@ -220,10 +220,11 @@ impl ViewerSettings {
         })
     }
 
-    pub fn camera_restore(&mut self) {
-        if let Some(cameras) = self.cameras.as_mut() {
-            cameras.restore_from_settings(&self.settings);
-        }
+    pub fn camera_restore(&mut self) -> String {
+        self.camera(|c, s| {
+            c.restore(s);
+            Vec::new()
+        })
     }
 
     pub fn camera_to_head(&mut self) {
@@ -260,7 +261,7 @@ impl ViewerSettings {
     pub fn camera_query(&self) -> String {
         self.cameras
             .as_ref()
-            .map_or_else(String::new, Cameras::position_query)
+            .map_or_else(String::new, |c| c.position_query(&self.settings))
     }
 
     pub fn camera_key_down(
@@ -333,7 +334,7 @@ impl ViewerSettings {
     }
 
     pub fn camera_update(&mut self, dt: f64) -> Option<Vec<f64>> {
-        let calls = self.cameras.as_mut()?.update(dt);
+        let calls = self.cameras.as_mut()?.update(&self.settings, dt);
         calls.into_iter().find_map(|call| match call {
             Call::SetFreeCamera {
                 x,

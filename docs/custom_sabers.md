@@ -1,22 +1,29 @@
 # Custom models: sabers, notes and walls
 
-Each kind has its own upload under **Settings**:
+Each kind has its pane under **Settings**: **Sabers → Custom model**, **Notes → Custom model** and **Walls**. A pane has the kind's switch (**Use custom sabers**, **Use custom notes**, **Use custom walls**), then:
 
-- **Sabers → Custom model → Upload saber**: a SaberFactory `.saber`, a CustomModels `.whacker` or a legacy Quest `.qsaber`.
-- **Notes → Custom model → Upload note**: a CustomModels `.cyoob` or a legacy Quest `.qbloq`.
-- **Walls → Upload wall**: a CustomModels `.box` or a legacy Quest `.qwall`.
+- **Profile**: named sets of the custom model choices (trail types included), the three switches and the saber and trail settings below (**Custom trail color**, **Flip trail**, **Clamp trail texture**, **Saber length**, **Saber rotation**, **Trail length**, **Trail width**). **Save** stores the current values into the chosen profile, **Save as…** under a new name, **Rename…** and **Delete** change the chosen one. Picking a profile applies it; "(changed)" marks one whose values were changed since.
+- **In use**: one row per part with its choice. Sabers have **Left saber**, **Right saber**, **Left trail** and **Right trail**; notes have **Notes** (notes and chains), **Bombs** and **Debris**; walls have **Walls**. A row picks the game's object or any kept model of the kind. A trail picks the saber's own trail (default), a trail type (**Bright**, **Dim**, **Time dependence**, **Slim**, **None**), or another saber file's trail. Bombs and debris pick the note model's own (default), the game's, or another note file's. The line under a row says what draws, what loads, or why it failed.
+- **My models**: the kept files of the kind, newest first. **Add file** takes one from this device, the URL field downloads one. An added file is put to use at once (both sabers, the notes, the walls). Adds started close together all land in My models; the one started last is put to use, and the status line follows it. Each entry's buttons put it to use for parts (**Left**, **Right**, **Both**, **Trail**; **Notes**, **Bombs**, **Debris**; **Use**), the bin removes it, and parts that used it go back to the game's. Entries from BeatMods, and In use rows drawing one, have an **Open on BeatMods** button.
+- **Browse BeatMods**: the verified models BeatMods lists for the kind, searched by name, author or tag, filtered by platform (PC `.saber` / `.bloq`, Quest `.whacker` / `.cyoob`; walls are Quest `.box` only) and tags, sorted by newest, updated, name or author. A card's buttons download the file into My models (its MD5 checked against BeatMods' hash) and put it to use. Cards whose file is over 64 MiB or has no download can't be used. A `beatmods:<id>` choice whose asset is of another kind fails before its download. Each card's **Open on BeatMods** button opens the asset's page, `https://beatmods.com/assets/<id>`, in a new tab (the apps: in the system browser).
 
-The objects switch when the converted model is ready. Each kind's enable switch returns to its saved selection or the defaults. The original file stays in this browser across replay changes and reloads and is converted again on each load, so converter updates apply to it. If storage is unavailable, it works until the page closes.
+The objects switch when the converted model is ready. A switch off draws the game's objects; on, the choices come back. Kept files stay across replay changes and reloads and are converted again on each load, so converter updates apply to them. The page keeps them in this browser's IndexedDB (`replayx-custom-models`, asking the browser to keep the storage on the first add); if storage is unavailable, a file lasts until the page closes.
 
-Conversion runs locally in a worker; the file is never sent anywhere. The replay and audio keep running while a replacement loads. If it fails, the previous selection stays visible and the UI shows the error. Files are limited to 64 MiB. A bundle, or the bundle inside a CustomModels zip, is limited to 256 MiB after decompression.
+Conversion runs locally in a worker; added files are never sent anywhere. The replay and audio keep running while a replacement loads. If it fails, the previous model of that part stays visible and the row shows the error. Files are limited to 64 MiB; a download stops as soon as it passes that. A bundle, or the bundle inside a CustomModels zip, is limited to 256 MiB after decompression.
+
+Up to eight files draw at once. Each part draws from one file; parts from the same file share one converted copy.
+
+### BeatMods
+
+The list comes from BeatMods' API (`https://beatmods.com/api/trpc/v3.assets.getAssets`, the whole list of a type; search, sort and pages are the viewer's). On the page it goes through the dev server's and the Docker image's `/proxy/` route (`tools/serve.py`, `docker/nginx.conf`). The deployed page asks beatmods.com directly, which browsers refuse until BeatMods allows the site: Browse then says the list can't load, and files can still be added. The apps ask BeatMods directly.
 
 ## What takes priority
 
-Vivify assignments take priority for each hand, note and debris piece at the current song time. This includes additive models and hidden models. The uploaded model returns when the map returns to the default object. Trails follow the same rule separately. Models do not affect scoring, collisions or recorded poses.
+Vivify assignments take priority for each hand, note and debris piece at the current song time. This includes hidden models, and additive note and debris models. An additive saber model is drawn together with the uploaded saber. The uploaded model returns when the map returns to the default object. The map's trails, additive ones included, take priority over the uploaded trails. Models do not affect scoring, collisions or recorded poses.
 
-Uploaded sabers replace ReeSabers hand models while one is drawn, and uploaded notes replace ReeSabers notes; a note model with its own bomb replaces ReeSabers bombs too. If loading fails, the ReeSabers models stay. Other ReeSabers objects keep their settings. Disabling uploads restores the selected setup. Saber width, offset, smoothing, note size and visibility still apply.
+Custom models replace the ReeSabers lists of the parts they draw: a left or right saber that draws replaces that hand's ReeSabers sabers, custom notes replace the left and right notes, and a bomb from a note file replaces ReeSabers bombs. If loading fails, the ReeSabers models stay. Other ReeSabers objects keep their settings. Switching custom models off restores the selected setup. Saber width, offset, smoothing, note size and visibility still apply.
 
-Like CustomModels, custom notes are not used in replays with Ghost Notes or Disappearing Arrows.
+Custom notes are not used in replays with Ghost Notes or Disappearing Arrows. CustomModels turns itself off for them, and CustomNotes does not submit those scores.
 
 ## Formats
 
@@ -24,26 +31,52 @@ The importer uses Vivify's Unity bundle reader and DXBC/GLES-to-WGSL converter. 
 
 ### Sabers
 
-- **SaberFactory `.saber`** (PC). The `_CustomSaber` prefab must have a `LeftSaber`. A missing `RightSaber` mirrors the left one. Each hand draws at the saber's origin with its own scale. The name and author come from `SaberDescriptor`. If the prefab has an active camera that renders to a texture, SaberFactory's second instance is also drawn: the whole prefab with the hands switched off. This lets cameras outside the hands feed trail textures.
+- **CustomSabersLite `.saber`** (PC). The `_CustomSaber` prefab must have a `LeftSaber` and a `RightSaber`; CustomSabersLite cannot load a saber without both. Each hand draws at the saber's origin with its own scale. The name and author come from `SaberDescriptor`. The rest of the prefab stays where the prefab places it, as CustomSabersLite leaves it in the scene, so objects and cameras outside the hands still draw. The `SetActive` calls in each hand's `EventManager.OnLevelStart` are applied when the saber loads.
 - **CustomModels `.whacker`** (Quest). This is a zip whose `package.json` names the Android bundle and holds the descriptor. The `_Whacker` prefab supplies `LeftSaber` and `RightSaber` at unit scale; legacy files use `_CustomSaber`. A missing hand keeps the game's saber, without a trail.
 - **Legacy `.qsaber`** (Qosmetics, Quest). This is an Android bundle with `descriptor` and `config` text assets. It is converted the way CustomModels converts it.
 
 Colors follow each mod's rule. A material needs `_Color`.
 
-- SaberFactory colors the material when `_CustomColors` is above 0. Without that property, it colors the material when `_Glow` or `_Bloom` is above 0.
+- CustomSabersLite colors the hands' materials when `_CustomColors` is above 0. Without that property, it colors the material when `_Glow` or `_Bloom` is above 0.
 - CustomModels checks the first of `_CustomColors`, `_Glow` and `_Bloom` that the shader has, and colors the material when it is above 0. It also sets `_OtherColor` to the other hand's color.
 
-Trails replace the game's trail on both hands. A hand without trails draws none. Trail intensity still applies, but the viewer's trail style, length and width do not.
+A hand's trail is its saber file's own by default; a hand whose file has no trail for it draws none, as in CustomSabersLite, and a hand with the game's saber draws Bright. The In use rows can instead give a hand one of the viewer's trail types, no trail, or the trail of another saber file (that file's trail for the same hand). Each hand draws one trail; the two hands may differ (left Time dependence, right the model's own). Trail intensity and the tip trail apply to custom trails too.
 
-- **SaberFactory** uses the active `CustomTrail` components, sorted by end-point z. The first is the main trail. Each trail spans its `Length` in frames. The main trail has 70 rows and the others 60. Its vertex color is the saber color.
-  - If the main trail has no material, SaberFactory draws its fallback instead: the game's trail material over 15 frames.
+- **CustomSabersLite** uses every active `CustomTrail` with both points. Each lasts `Length / 30 × 0.4` seconds, with no white section and 45 rows.
+  - The color is the hand's saber color, or the trail's own color with the custom color type, times its multiplier.
+  - A trail without a material uses the game's trail material. A saber without a `CustomTrail` draws no trail, as with CustomSabersLite's default trail setting.
 - **CustomModels** reads the trail descriptions in the hands' `Text` components. Legacy files instead use the config's `leftTrails` and `rightTrails`. Each trail lasts `length / 45` seconds, with no white section, 45 rows and the texture cropped at 0.98.
   - The color comes from the trail's color type (left saber, right saber or its own color), times its multiplier.
   - A trail whose renderer has no material uses the game's trail material.
 
-The mods' own user settings (trail length, width and white step, saber size) stay at their defaults.
+The Saber settings tab's **Custom trail color** row (`customSaberTrailColor`) can override that: `saber` gives trails set to their own color the hand's saber color, as if their color type were the hand's. The default, `model`, keeps each trail's own color as the mods draw it.
+
+The mods' own user settings (trail length, width and white step, saber size) stay at their defaults. Instead, the **Saber settings** tab's rows apply to every format, and the defaults draw the files unchanged:
+
+- **Saber length** (`saberLength`, 25–200 %) scales every saber, the game's and custom models, along the blade (local z). The trail points scale with it.
+- **Saber rotation** (`saberRotation`, −180–180°) turns every saber about the blade, the left hand by the angle and the right hand by its negative, as SaberFactory does.
+- **Trail length** (`gameTrailLength`, 1–100 frames, default 24) sets Bright trails and multiplies each custom trail's duration by the value / 24: 24 is the game's 0.4 s and keeps each model's own length.
+- **Trail width** (`trailWidth`, 5–100 %) keeps that part of every trail from its top, custom trails included: `bottom = top − (top − bottom) × width`.
+- Shown while custom sabers are on: **Custom trail color** (above), **Flip trail** (`customTrailFlip`) swaps the top and the bottom of every custom trail, and **Clamp trail texture** (`customTrailClamp`) samples the trail materials' `_MainTex` clamped instead of repeated. As with SaberFactory's ClampTexture, it is the texture's setting, so the file's other materials that use it are clamped too.
+
+The trail points take the width and the flip first, then the hand's scale. Saber width and z offset apply to custom sabers and their trails as to the game's.
+
+While custom sabers are on, the **Trail type** row stands for the two hands' trails. It offers **Custom selection** first, then the five types. It shows the hands' type when both In use trail rows hold the same one, else Custom selection. Picking a type gives it to both hands and to the row's own setting (`trailType`), so turning custom sabers off keeps the look; Custom selection gives both hands their models' own trails. The rows for trail intensity, lengths, width and Time dependence colors show for the trails in use, a model's trail counting as Bright. With custom sabers off, `trailType` sets both hands. A stored type is read trimmed; with custom sabers off, a value that names no type draws no trail and the rows show as for None.
 
 ### Notes
+
+A `.bloq` is a CustomNotes bundle. Its `_CustomNote` prefab gives the objects CustomNotes places at each object's origin, at 0.4 times the note size, in their prefab rotation:
+
+- `NoteLeft` and `NoteRight` (both required) under the note cube; `NoteDotLeft` and `NoteDotRight` for dot notes, else the arrows.
+- `BurstSliderHeadLeft` / `Right` for chain heads, else the notes; `BurstSliderHeadDotLeft` / `Right` for dot heads, else the head, then the dot.
+- `BurstSliderLeft` / `Right` for chain links, else the dot at a quarter of its height.
+- `NoteBomb` under the bomb's mesh, uncolored.
+
+The game's cube mesh is hidden; its arrows and dots go only with `DisableBaseNoteArrows`. With `UsesNoteColor`, the first material of each active renderer gets `_Color` as the color scheme's note color times `NoteColorStrength`, alpha included; objects with `DisableNoteColorOnGameobject` keep theirs. The game's debris is used.
+
+Materials named `notehd_replace`, `notearrowhd_replace` and `bombnotehd_replace` draw as the game's note, arrow and bomb materials on the custom meshes, with the fog, reflections and depth of the game's own. They keep the placeholder's `_Color`, or the note color above. CustomNotes writes that color into the game's shared material instead, so in the game the base arrows can take it too; that is not copied. The name must match exactly: `bombnote_replace` matches no material in the game and keeps its own material.
+
+`trackmirror_replace` draws as the floor's TrackMirror mirror material: the environment's own, else the game's core one without its normal map. In the main view it shows this frame's floor reflection; with the mirror off or no mirror in the environment it shows Unity's default white texture at the material's strength. CustomNotes gives the notes a copy of the first TrackMirror Unity finds, so in the game the copy may keep the white default instead; the viewer assumes it shows the live reflection.
 
 A `.cyoob` is a CustomModels zip; a `.qbloq` is a Qosmetics Android bundle with `descriptor` and `config` text assets. The `_Cyoob` prefab (legacy `_CustomBloq`) holds the groups CustomModels instantiates, each at the object's origin at 0.4 scale:
 
@@ -66,21 +99,21 @@ The game's depth-only core box (`DepthWrite`) is off for every custom wall, as i
 
 ## Limitations
 
-Scripts, MonoBehaviour methods and UnityEvents never run. Video players, force fields and colliders are disabled. Serialized cameras, reflection probes and visual animations use the existing runtime, including cameras that generate trail textures outside the hands. Effects driven by scripts can look different or be absent.
+Scripts, MonoBehaviour methods and UnityEvents never run, apart from the `OnLevelStart` calls above. CustomSabersLite's other saber events (slices, combo breaks, multiplier and accuracy changes, level end) do not fire. Video players, force fields and colliders are disabled. Serialized cameras, reflection probes and visual animations use the existing runtime, including cameras that generate trail textures outside the hands. Effects driven by scripts can look different or be absent.
 
-Uploaded prefabs draw in the main view, the side views and the compositor; like map Vivify prefabs, they are not drawn in the floor mirror. CustomModels' mirror copies of notes and walls are not used. Music-reactive AudioLink inputs are not independently fed to uploaded shaders.
+Uploaded prefabs draw in the main view, the side views and the compositor. Custom notes and sabers are also drawn in the floor mirror, because the mods put them on the Note and Saber layers that Medium and High mirrors reflect. Custom walls and map Vivify prefabs are not. The reflection skips passes that read the depth or a grab texture, geometry shaders and ForwardAdd lights; particles keep the main view's billboards. CustomModels' mirror copies of notes and walls are not used. Music-reactive AudioLink inputs are not independently fed to uploaded shaders.
 
-Materials named `_replace`, which CustomModels swaps for the game's material of that name, draw with their own bundle material. A wall part whose mesh is replaced without its material keeps the game's part.
+Other `_replace` materials draw with their own bundle material, including every one in CustomModels' notes, which match the Quest game's materials by name. A wall part whose mesh is replaced without its material keeps the game's part.
 
 Some Unity shaders cannot translate or exceed a browser GPU's limits. Those passes are reported and skipped; an object whose model has nothing drawable keeps the game's look. If nothing of a model draws (for sabers: a replaced hand), loading fails and keeps the previous selection.
 
 ## In the native apps
 
-The Windows, macOS, Linux and iOS / iPadOS apps have the same tabs, switches, texts and priority rules. The upload opens the system's file dialog (the document picker on iOS / iPadOS), filtered to the kind's extensions; on Windows and Linux it also offers all files. Conversion runs on its own thread while the replay plays.
+The Windows, macOS, Linux and iOS / iPadOS apps have the same panes, rows, texts and priority rules. **Add file** opens the system's file dialog (the document picker on iOS / iPadOS), filtered to the kind's extensions; on Windows and Linux it also offers all files. Conversion runs on its own thread while the replay plays. BeatMods icons show their first frame (GIF) or a placeholder (video icons).
 
-The app keeps a copy of the uploaded file beside its settings, as `custom-saber.bin`, `custom-note.bin` and `custom-wall.bin`, and converts it again at each start. With `--no-save`, nothing is kept and the upload lasts until the app closes.
+My models live in a `custom-models` folder beside the settings: each file as `<md5>.bin`, and `index.json` with their names, kinds, sizes and BeatMods records. They are converted again at each start. With `--no-save`, nothing is kept and added files last until the app closes. Files the app kept before (`custom-saber.bin`, `custom-note.bin`, `custom-wall.bin`) are no longer read.
 
-`custom<Kind>Url` accepts absolute HTTP and HTTPS URLs; CORS does not apply. Each URL is downloaded and converted once per run. Like any other setting, `--set customWallUrl=<url>` sets them for one run.
+Model refs accept absolute HTTP and HTTPS URLs; CORS does not apply. Each URL is downloaded and converted once per run. Like any other setting, `--set customWall=<url>` sets one for one run. The ui-script's `custom:browse:<kind>`, `custom:mine:<kind>` and `custom:search:<kind>:<text>` steps show a pane's views; `custom:use:<kind>:<button>:<ref>` presses a use button (0 = the first), `custom:choose:<part>:<choice>` picks an In use row (`trailLeft:none`), `trailtype:<value>` picks in the Trail type row (`custom` for Custom selection), and `custom:save:<name>` and `custom:profile:<name>` save and apply a profile; `dialog:CustomSaber` (and `CustomNote`, `CustomWall`) with `--dialog-proof` adds a file. **Open on BeatMods** opens the page in the system browser; with `--url-proof` the app only logs it as an `openUrl` event. On desktop, `click:<x>,<y>` (in points) moves the app's pointer there and, once the UI has seen it there, sends a left click to the app's own event loop without moving the system cursor, so windows above the app never receive it.
 
 ## Configuration and compositor
 
@@ -93,20 +126,44 @@ viewer.contentWindow.postMessage({
   requestId: 'models',
   settings: {
     customSaberEnabled: true,
-    customSaberUrl: 'https://assets.example.com/tournament.saber',
+    customSaberLeft: 'https://assets.example.com/red.saber',
+    customSaberRight: 'https://assets.example.com/blue.saber',
+    customTrailRight: 'timeDependence',
     customNoteEnabled: true,
-    customNoteUrl: 'https://assets.example.com/tournament.cyoob',
+    customNote: 'https://assets.example.com/tournament.cyoob',
+    customBomb: 'beatmods:1234',
     customWallEnabled: true,
-    customWallUrl: 'https://assets.example.com/tournament.box'
+    customWall: 'https://assets.example.com/tournament.box'
   }
 }, '*');
 ```
 
-Each `custom<Kind>Enabled` defaults to `false`. Each `custom<Kind>Url` defaults to `""`, which uses this origin's locally uploaded selection of that kind. A nonempty URL loads that file instead. Relative URLs resolve against the viewer page, and remote hosts must permit browser CORS. HTTP, HTTPS and blob URLs are accepted. To return to the uploaded file, clear the URL. To use defaults, set the enable key to `false`.
+The keys:
 
-Set a URL in global settings for a shared default, or in a player's settings for an individual choice. The same resolved URL is fetched and converted once per page. All cameras for that player use the selected model. Local uploads are scoped to browser origin and storage policy; hosted files work across separate viewer pages when CORS permits.
+| Key | Default | Value |
+| --- | --- | --- |
+| `customSaberEnabled`, `customNoteEnabled`, `customWallEnabled` | `false` | The kind's switch. |
+| `customSaberLeft`, `customSaberRight` | `""` | A ref; `""` draws the game's saber. |
+| `customTrailLeft`, `customTrailRight` | `""` | `""` the saber's own trail (Bright with the game's saber), a trail type (`bright`, `dim`, `timeDependence`, `slim`), `none` no trail, or a ref (that file's trail for the hand). |
+| `customNote` | `""` | A ref; `""` draws the game's notes. |
+| `customBomb`, `customDebris` | `""` | `""` the note model's own, `"game"` the game's, or a ref. |
+| `customWall` | `""` | A ref; `""` draws the game's walls. |
+| `customSaberTrailColor` | `"model"` | Trails' own colors (`model`) or the saber colors (`saber`). |
+| `customTrailFlip`, `customTrailClamp` | `false` | Flip custom trails; clamp their textures. |
+| `saberLength`, `saberRotation` | `100`, `0` | Every saber's length (%) and turn about the blade (degrees). |
+| `customProfiles`, `customProfile` | `{}`, `""` | The saved profiles (name → their values) and the applied one. |
 
-A settings reply confirms acceptance, not completion of the load. Read `state.sabers`, `state.notes` and `state.walls` in the single viewer or `state.players[].sabers` / `.notes` / `.walls` in the compositor for `{status, name, author, url, error}`. Status is `default`, `converting`, `loading`, `active` or `error`; a failed replacement can keep status `active` with an error because the previous model is still in use. For GPU details, call `player.custom_report('saber')` (or `'note'`, `'wall'`) in the developer console.
+A ref is one of: the MD5 (32 hex digits) of a kept file; `beatmods:<id>`, a BeatMods asset (downloaded into the kept files when none is kept yet); or an HTTP, HTTPS or blob URL. Relative URLs resolve against the viewer page, and remote hosts must permit browser CORS. The earlier `customSaberUrl`, `customNoteUrl` and `customWallUrl` keys are gone.
+
+Set a ref in global settings for a shared default, or in a player's settings for an individual choice. The same file is fetched and converted once per page while a player uses it. All cameras for that player use the selected models. Kept files are scoped to browser origin and storage policy; hosted files work across separate viewer pages when CORS permits.
+
+A settings reply confirms acceptance, not completion of the load. Read `state.sabers`, `state.notes` and `state.walls` in the single viewer or `state.players[].sabers` / `.notes` / `.walls` in the compositor:
+
+```js
+{status, name, author, error, parts: {saberLeft: {status, choice, name, author, error}, saberRight, trailLeft, trailRight}}
+```
+
+Notes have `notes`, `bombs` and `debris` parts, walls a `wall` part. `choice` is the part's setting. Status is `default`, `converting`, `loading`, `active` or `error`; a failed replacement can keep status `active` with an error because the previous model is still in use. The kind's `status` is the busiest of its parts, its `name` and `author` the first drawing part's. For GPU details, `__bsr.customModels.slots()` lists the player slots in use with their files; `player.custom_report(slot)` reports one. Its `trails` counts the file's trails per hand and `supplies` lists the parts the file can draw as bits: left saber 1, right saber 2, left trail 4, right trail 8, notes and chains 16, bomb 32, debris 64, walls 128.
 
 For a compositor player, send the same `replayx:settings` packet with `playerId: 'red'`. It merges those keys into that player's settings without changing membership, reloading the replay or restarting audio. Omit `playerId` for a shared default. The parent overlay can expose its own file picker later and supply a hosted or same-origin blob URL.
 
@@ -118,11 +175,11 @@ The native example converts the original files of one kind and validates every r
 cargo run --release -p bsr-vivify --features convert --example custom -- saber /tmp/saber-packs \
   ../chroviewer/public/sabers/source/*.saber \
   ../chroviewer/public/sabers/source/CubeCommunityV1
-cargo run --release -p bsr-vivify --features convert --example custom -- note /tmp/note-packs path/to/*.cyoob
+cargo run --release -p bsr-vivify --features convert --example custom -- note /tmp/note-packs path/to/*.bloq path/to/*.cyoob
 cargo run --release -p bsr-vivify --features convert --example custom -- wall /tmp/wall-packs path/to/*.box
 ```
 
-The browser test uploads the original saber files, loads the captured TA replay and its map, and checks draws and changed pixels. It also checks failed replacements, default switching, saved selections, live settings, separate player sabers and map-defined Vivify assignments.
+The browser test adds the original saber files, loads the captured TA replay and its map, and checks draws and changed pixels. It also checks failed replacements, default switching, kept selections, URL refs, live settings, separate player sabers and map-defined Vivify assignments.
 
 ```sh
 python3 tools/serve.py --port 3020

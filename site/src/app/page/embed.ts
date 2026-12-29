@@ -33,12 +33,7 @@ type PreviewSourceOf = Extract<Source, { kind: "preview" }>;
 function embedState() {
   const { load, liveView, song, showcase } = page;
   const models = bsr.customModels as
-    | {
-        saber: { snapshot(): unknown };
-        note: { snapshot(): unknown };
-        wall: { snapshot(): unknown };
-      }
-    | undefined;
+    { snapshot(kind: string): unknown } | undefined;
   return {
     status: bsr.error
       ? "error"
@@ -65,9 +60,9 @@ function embedState() {
     showcase: showcase ? showcase.state() : null,
     compilation: compilationState(),
     preview: page.embeddedPreview,
-    sabers: models?.saber.snapshot() || null,
-    notes: models?.note.snapshot() || null,
-    walls: models?.wall.snapshot() || null,
+    sabers: models?.snapshot("saber") || null,
+    notes: models?.snapshot("note") || null,
+    walls: models?.snapshot("wall") || null,
   };
 }
 

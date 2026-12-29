@@ -1,4 +1,5 @@
 use bsr_shell_core::json::Json;
+use bsr_shell_core::settings::trails::TRAIL_TYPE;
 use bsr_shell_core::settings::Settings;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke};
 
@@ -208,7 +209,7 @@ impl Ui {
         if only.is_some_and(|o| !o.shows(view.preview, view.notes == NotesChoice::Zen)) {
             return;
         }
-        if when.is_some_and(|w| !w.shows(&|k| s.truthy(k), &|k, v| s.is(k, v)))
+        if when.is_some_and(|w| !w.shows(&|k| s.get(k).cloned()))
             || replay_data_missing(controls, view)
         {
             return;
@@ -265,6 +266,10 @@ impl Ui {
             Control::Select {
                 key: "colorPreset", ..
             } => self.color_preset(ui, y, left, width, s, label, tip, actions),
+            Control::Select {
+                key: TRAIL_TYPE,
+                options,
+            } => self.trail_type_select(ui, y, left, width, s, label, tip, options, actions),
             Control::Select { key, options } => match &cx.view.environment {
                 Some(named) if *key == ENVIRONMENT_KEY => {
                     let environment = Some(named.option.as_str());

@@ -126,7 +126,11 @@ fn main() {
                 .objects
                 .set_cut_infos(scene.game.level(), &scene.notes);
         }
-        renderer.objects.show_trails = !options.no_trails;
+        renderer.objects.viewer.trails = [if options.no_trails {
+            bsr_engine::viewer::HandTrail::None
+        } else {
+            bsr_engine::viewer::HandTrail::Bright
+        }; 2];
         if !options.no_vivify {
             let zip = std::fs::read(options.map.as_ref().unwrap()).expect("map zip");
             let files =

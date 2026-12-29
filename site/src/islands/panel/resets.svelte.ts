@@ -1,5 +1,6 @@
 // The rows' and sections' resets to the defaults, with an Undo toast for a section's.
 import { pickOption } from "#lib/controls.ts";
+import { displayedPoseValue, poseFromDisplayed } from "./free-camera-pose.ts";
 import type { Control, RowModel } from "./model.ts";
 import type { Header } from "./panel.ts";
 import type { PanelServices } from "./panel-types.ts";
@@ -31,7 +32,47 @@ export class Resets {
 
   #settingControls(controls: Control[]): Control[] {
     const { defaults } = this.#services();
-    return controls.filter((control) => control.key in defaults);
+    return controls.filter(
+      (control) => control.freeCameraPose || control.key in defaults,
+    );
+  }
+
+  #default(control: Control): unknown {
+    return (
+      control.freeCameraPose?.defaultValue ??
+      this.#panel.controlDefault(control)
+    );
+  }
+
+  // Sets the control back to what it is now.
+  #restorer(control: Control, el: HTMLInputElement): () => void {
+    const row = control.freeCameraPose;
+    const camera = this.#panel.views.camera;
+    if (row && camera) {
+      const pose = { [row.part]: camera.view.freePose[row.part] };
+      return () => camera.setPose(pose);
+    }
+    const { settings } = this.#services();
+    const values = this.#panel
+      .controlKeys(control)
+      .map((key): [string, unknown] => [key, settings.get(key)]);
+    return () => {
+      if (values.length === 1 && values[0][0] === control.key)
+        this.#set(control, el, values[0][1]);
+      else for (const [key, value] of values) settings.set(key, value);
+    };
+  }
+
+  // the free camera stays as it is while in first person
+  #changed(control: Control): boolean {
+    const row = control.freeCameraPose;
+    if (!row) return this.#panel.controlChanged(control);
+    const view = this.#panel.views.camera?.view;
+    return (
+      !!view &&
+      !view.active &&
+      displayedPoseValue(row.part, view.freePose[row.part]) !== row.defaultValue
+    );
   }
 
   rowControls(row: RowModel): Control[] {
@@ -45,15 +86,13 @@ export class Resets {
   }
 
   rowChanged(row: RowModel): boolean {
-    return this.rowControls(row).some((control) =>
-      this.#panel.changed(control.key),
-    );
+    return this.rowControls(row).some((control) => this.#changed(control));
   }
 
   // rows locked by a map's settings request don't count
   sectionChanged(header: Header): boolean {
     return this.sectionControls(header).some(
-      (control) => this.#panel.changed(control.key) && !this.#disabled(control),
+      (control) => this.#changed(control) && !this.#disabled(control),
     );
   }
 
@@ -81,7 +120,7 @@ export class Resets {
   }
 
   #describe(control: Control): string {
-    const value = this.#services().defaults[control.key];
+    const value = this.#default(control);
     const el = this.#panel.controlElement(control);
     if (el?.type === "checkbox") return value ? "on" : "off";
     if (el?.tagName === "SELECT") {
@@ -111,7 +150,10 @@ export class Resets {
     const el = (event.target as Element).closest<HTMLInputElement>(
       "input[type=range]",
     );
-    const row = el?.id ? this.#panel.model.bound.get(el.id) : undefined;
+    const { bound, freeCameraPoseRows } = this.#panel.model;
+    const row = el?.id
+      ? (bound.get(el.id) ?? freeCameraPoseRows.get(el.id))
+      : undefined;
     if (!el || !row || el.disabled || el.dataset.key) return;
     const control = row.controls.find((control) => control.key === el.id);
     if (control) this.#apply(this.#settingControls([control]));
@@ -123,33 +165,38 @@ export class Resets {
     const { settings, defaults } = this.#services();
     const todo = controls.flatMap((control) => {
       const el = this.#panel.controlElement(control);
-      return el && this.#panel.changed(control.key) && !el.disabled
-        ? [{ control, el }]
+      return el && this.#changed(control) && !el.disabled
+        ? [{ control, el, value: this.#default(control) }]
         : [];
     });
     if (!todo.length) return;
-    const before = todo.map(({ control, el }) => ({
-      control,
-      el,
-      value: settings.get(control.key),
-    }));
+    const restorers = todo.map(({ control, el }) =>
+      this.#restorer(control, el),
+    );
     const order = [...todo].sort(
       (a, b) =>
         Number(a.el.tagName === "SELECT") - Number(b.el.tagName === "SELECT"),
     );
-    for (const { control, el } of order)
-      this.#set(control, el, defaults[control.key]);
+    for (const { control, el, value } of order) {
+      const keys = this.#panel.controlKeys(control);
+      if (keys.length === 1 && keys[0] === control.key)
+        this.#set(control, el, value);
+      else for (const key of keys) settings.set(key, defaults[key]);
+    }
     if (title) {
       const count = `${todo.length} setting${todo.length > 1 ? "s" : ""}`;
       this.#notify(`"${title}" back to its defaults (${count}).`, () => {
-        for (const { control, el, value } of before)
-          this.#set(control, el, value);
+        for (const restore of restorers) restore();
       });
     }
   }
 
   #set(control: Control, el: HTMLInputElement, value: unknown) {
-    if (control.key === "volumeMixed") {
+    if (control.freeCameraPose) {
+      this.#panel.views.camera?.setPose(
+        poseFromDisplayed(control.freeCameraPose.part, Number(value)),
+      );
+    } else if (control.key === "volumeMixed") {
       el.querySelector<HTMLButtonElement>(
         `button[data-mixed="${!!value}"]`,
       )?.click();

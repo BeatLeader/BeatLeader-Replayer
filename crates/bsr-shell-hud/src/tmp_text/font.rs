@@ -57,6 +57,8 @@ pub struct TmpFont {
     pub bold_spacing: f64,
     pub tab_size: f64,
     pub underscore: Option<Glyph>,
+    /// Searched in order for a character the font lacks.
+    pub fallbacks: Vec<TmpFont>,
 }
 
 impl TmpFont {
@@ -139,10 +141,29 @@ impl TmpFont {
             tab_size: top("tabSize"),
             underscore,
             glyphs,
+            fallbacks: Vec::new(),
         })
     }
 
     pub fn glyph(&self, code: u32) -> Option<Glyph> {
         self.glyphs.get(&code).copied()
+    }
+
+    /// 0 the font itself, then its fallbacks.
+    pub fn face_font(&self, index: usize) -> &TmpFont {
+        index
+            .checked_sub(1)
+            .and_then(|k| self.fallbacks.get(k))
+            .unwrap_or(self)
+    }
+
+    /// The first of the font and its fallbacks to have the character: its index for [`TmpFont::face_font`].
+    pub fn find(&self, code: u32) -> Option<(usize, &TmpFont, Glyph)> {
+        if let Some(glyph) = self.glyph(code) {
+            return Some((0, self, glyph));
+        }
+        (1..)
+            .zip(&self.fallbacks)
+            .find_map(|(k, font)| font.glyph(code).map(|glyph| (k, font, glyph)))
     }
 }

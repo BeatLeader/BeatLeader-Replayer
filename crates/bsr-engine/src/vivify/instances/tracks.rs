@@ -22,6 +22,7 @@ impl VivifyRenderer {
                 })
                 .collect();
             self.track_ids = Some((key, ids));
+            self.show.level_heck = level.heck.clone();
         }
         let ids = &self.track_ids.as_ref().unwrap().1;
         let roots = &mut self.track_roots.1;
@@ -43,6 +44,30 @@ impl VivifyRenderer {
             ));
         }
         self.track_roots.0 = tf.time;
+    }
+
+    pub(in crate::vivify) fn track_root_at(
+        &self,
+        ii: usize,
+        t: f32,
+    ) -> Option<(Mat4, (Vec3, Quat, Vec3))> {
+        let heck = self.show.level_heck.as_deref()?;
+        let tracks = self.track_ids.as_ref()?.1.get(ii)?;
+        let (ev, inst) = (self.show.prefabs.get(ii)?, self.instances.get(ii)?);
+        if tracks.is_empty() || inst.local.is_empty() || t < ev.time {
+            return None;
+        }
+        let view = bsr_game::heck::noodle::AtTime {
+            heck,
+            t,
+            providers: &self.show.providers.now,
+        };
+        Some(bsr_game::vivify::prefab_root(
+            &view,
+            tracks,
+            ev.time,
+            inst.local[0],
+        ))
     }
 
     pub fn provider_values(&self) -> Vec<(String, [f32; 4])> {

@@ -5,12 +5,14 @@ impl VivifyRenderer {
     pub(in crate::vivify) fn update_switches(&mut self, t: f32) {
         let n = self.pack.tables.materials.len();
         self.material_masks.resize(n, 0);
+        self.game.game_camera_bits.resize(n, 0);
         for mi in 0..n {
             let m = &self.pack.tables.materials[mi];
             if m.switches.is_empty() {
                 continue;
             }
             let mut mask = 0u32;
+            let mut game_camera = 0u32;
             for (i, k) in m.switches.iter().enumerate() {
                 let on = if k == "VERTEXLIGHT_ON" {
                     self.vertex_lights.count > 0
@@ -26,13 +28,19 @@ impl VivifyRenderer {
                             Some(PropValue::V(v)) => Some(v[0] >= 1.0),
                             _ => None,
                         });
-                    event.unwrap_or_else(|| m.keywords.contains(k))
+                    let own = event.unwrap_or_else(|| m.keywords.contains(k));
+                    let game = m.game_keywords.contains(k) && self.game_keyword_on(k);
+                    if game && !own && Self::is_camera_keyword(k) {
+                        game_camera |= 1 << i;
+                    }
+                    own || game
                 };
                 if on {
                     mask |= 1 << i;
                 }
             }
             self.material_masks[mi] = mask;
+            self.game.game_camera_bits[mi] = game_camera;
         }
     }
 
@@ -121,6 +129,9 @@ impl VivifyRenderer {
         {
             return false;
         }
+        if exact && self.debug_hidden(di) {
+            return false;
+        }
         if let Some((keys, masks)) = &d.variant {
             let mut state = self.material_masks.get(d.material).copied().unwrap_or(0);
             // SHADOWS_SCREEN is per renderer: off for one not receiving shadows
@@ -134,18 +145,23 @@ impl VivifyRenderer {
             }
             // VERTEXLIGHT_ON is per renderer: on while vertex lights reach it (either, predicted)
             let vb = self.vertex_bits.get(d.material).copied().unwrap_or(0);
-            let mut alt = None;
+            let mut either_way = 0;
             if vb != 0 && exact {
                 let on = self
                     .object_lights
                     .get(di)
                     .is_some_and(|o| o.vertex.count > 0);
                 state = (state & !vb) | if on { vb } else { 0 };
-            } else if state & vb != 0 {
-                alt = Some(state & !vb);
+            } else {
+                either_way |= vb;
             }
-            if !masks.contains(&(state & keys)) && !alt.is_some_and(|a| masks.contains(&(a & keys)))
-            {
+            let game_camera_bits = self.game_camera_bits(d.material);
+            if !exact {
+                either_way |= game_camera_bits;
+            } else if self.in_plain_camera() {
+                state &= !game_camera_bits;
+            }
+            if !variant_shows(masks, *keys, state, either_way) {
                 return false;
             }
         }
@@ -179,15 +195,23 @@ impl VivifyRenderer {
     }
 
     pub(in crate::vivify) fn renderer_slot_shows(inst: &Instance, d: &Draw) -> bool {
-        let base = inst.nodes[d.node].renderers[d.renderer]
-            .materials
-            .get(d.slot)
-            .copied()
-            .flatten();
-        inst.slots[d.node]
-            .iter()
-            .find(|(s, _)| *s == d.slot)
-            .map(|(_, m)| *m)
+        let r = &inst.nodes[d.node].renderers[d.renderer];
+        let materials = if r.frames.is_empty() {
+            &r.materials
+        } else {
+            match Self::renderer_frame(inst, d.node, r) {
+                Some(f) if f.mesh == d.mesh => &f.materials,
+                _ => return false,
+            }
+        };
+        let base = materials.get(d.slot).copied().flatten();
+        Self::sprite_material(inst, d)
+            .or_else(|| {
+                inst.slots[d.node]
+                    .iter()
+                    .find(|(s, _)| *s == d.slot)
+                    .map(|(_, m)| *m)
+            })
             .or(base)
             == Some(d.material)
     }
@@ -203,6 +227,7 @@ impl VivifyRenderer {
         let mut visible: Vec<bool> = (0..self.draws.len())
             .map(|di| self.draw_shows(di, &culled, true) && self.on_main_layers(di))
             .collect();
+        let mut casters = false;
         if self.depth_used {
             let draws = self
                 .draws
@@ -222,13 +247,43 @@ impl VivifyRenderer {
                 .flatten()
                 .any(|&bd| self.reads_depth_texture(self.blit_draws[bd].program));
             self.depth_now = draws || blits || self.shadow.is_some();
-            let casters = self.depth_now || self.env_depth;
-            for (d, v) in self.draws.iter().zip(visible.iter_mut()) {
-                if d.caster && !casters {
-                    *v = false;
-                }
+            casters = self.depth_now || self.env_depth;
+        }
+        for (di, (d, v)) in self.draws.iter().zip(visible.iter_mut()).enumerate() {
+            if d.caster && (!casters || self.local_shadows.cube_casters.contains(&di)) {
+                *v = false;
             }
         }
         self.visible = visible;
+    }
+}
+
+pub(in crate::vivify) fn variant_shows(
+    masks: &[u32],
+    keys: u32,
+    state: u32,
+    either_way: u32,
+) -> bool {
+    let free = either_way & state;
+    masks
+        .iter()
+        .any(|&m| (m ^ (state & keys)) & keys & !free == 0)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::variant_shows;
+
+    #[test]
+    fn variants_by_switch_state() {
+        let (vertex, fog) = (1, 2);
+        let keys = vertex | fog;
+        let masks = [0, fog];
+        assert!(variant_shows(&masks, keys, fog, 0));
+        assert!(!variant_shows(&masks, keys, fog | vertex, 0));
+        assert!(variant_shows(&masks, keys, fog | vertex, vertex));
+        assert!(variant_shows(&[0], keys, fog, fog));
+        assert!(!variant_shows(&[fog], keys, 0, fog));
+        assert!(variant_shows(&[vertex], keys, vertex | fog, fog));
     }
 }

@@ -604,6 +604,33 @@ impl Scoring {
         (controllers.state.score, controllers.state.max_score)
     }
 
+    /// Heck's ScoreGetter: Combo, MultipliedScore, ImmediateMaxPossibleMultipliedScore, ModifiedScore,
+    /// ImmediateMaxPossibleModifiedScore, RelativeScore, Multiplier, Energy
+    pub(crate) fn provider_values(&self, modifiers: &str) -> Vec<(f32, [f32; 8])> {
+        let values = |s: &ScoreState| {
+            let total = modifiers_multiplier(modifiers, s.energy);
+            let modified = |score: i32| (score as f32 * total).floor();
+            let relative = if s.max_score > 0 {
+                s.score as f32 / s.max_score as f32
+            } else {
+                1.0
+            };
+            [
+                s.combo as f32,
+                s.score as f32,
+                s.max_score as f32,
+                modified(s.score),
+                modified(s.max_score),
+                relative,
+                s.multiplier as f32,
+                s.energy,
+            ]
+        };
+        std::iter::once((f32::NEG_INFINITY, values(&self.controllers.initial())))
+            .chain(self.states.iter().map(|s| (s.time, values(s))))
+            .collect()
+    }
+
     pub fn at(&self, t: f32) -> ScoreState {
         let i = self.states.partition_point(|s| s.time <= t);
         i.checked_sub(1)
@@ -629,9 +656,48 @@ impl Scoring {
     }
 }
 
+/// GameplayModifiersModelSO.GetTotalMultiplier over BeatLeader's replay modifiers (substring tests,
+/// SS before SF before FS); the GameplayModifierParamsSO multipliers of 1.44.1, summed in the model's order.
+fn modifiers_multiplier(modifiers: &str, energy: f32) -> f32 {
+    let has = |m: &str| modifiers.contains(m);
+    let speed = if has("SS") {
+        -0.3
+    } else if has("SF") {
+        0.1
+    } else if has("FS") {
+        0.08
+    } else {
+        0.0
+    };
+    let mut total = 1.0f32;
+    for (on, m) in [
+        (has("NF") && energy <= 1e-5, -0.5),
+        (has("NO"), -0.05),
+        (has("NB"), -0.1),
+        (has("DA"), 0.07),
+        (speed != 0.0, speed),
+        (has("NA"), -0.3),
+        (has("GN"), 0.11),
+    ] {
+        if on {
+            total += m;
+        }
+    }
+    total.max(0.0)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn modifiers_multipliers() {
+        assert_eq!(modifiers_multiplier("", 0.5), 1.0);
+        assert_eq!(modifiers_multiplier("FS,GN", 0.5), 1.0 + 0.08 + 0.11);
+        assert_eq!(modifiers_multiplier("NF", 0.5), 1.0);
+        assert_eq!(modifiers_multiplier("NF", 0.0), 0.5);
+        assert_eq!(modifiers_multiplier("SS,NA,NB,NO,NF", 0.0), 0.0);
+    }
 
     #[test]
     fn multiplier_ladder() {

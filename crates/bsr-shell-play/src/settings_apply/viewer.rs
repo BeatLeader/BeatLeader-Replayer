@@ -1,18 +1,31 @@
 use bsr_shell_core::json::{obj_get, obj_set, Json, Object};
 use bsr_shell_core::number::js_parse_int;
+use bsr_shell_core::settings::trails::{
+    hand_trails, TrailStyle, CUSTOM_SABERS, CUSTOM_TRAIL_CLAMP, CUSTOM_TRAIL_COLOR,
+    CUSTOM_TRAIL_FLIP, GAME_TRAIL_LENGTH, HAND_KEYS, SABER_LENGTH, SABER_ROTATION, TRAIL_TYPE,
+    TRAIL_WIDTH,
+};
 use bsr_shell_core::settings::Settings;
 
 use super::{Applier, Call};
-use crate::js::{if_nan, js_or, lookup, lookup_setting, not_false, text_or_empty};
+use crate::js::{if_nan, js_or, lookup_setting, not_false, text_or_empty};
 
-pub(super) const SWITCH_KEYS: [&str; 15] = [
+pub(super) const SWITCH_KEYS: [&str; 23] = [
     "reducedDebris",
     "cutSparks",
     "saberWidth",
-    "trailType",
+    SABER_LENGTH,
+    SABER_ROTATION,
+    CUSTOM_TRAIL_COLOR,
+    CUSTOM_TRAIL_FLIP,
+    CUSTOM_TRAIL_CLAMP,
+    CUSTOM_SABERS,
+    HAND_KEYS[0],
+    HAND_KEYS[1],
+    TRAIL_TYPE,
     "trailLength",
-    "gameTrailLength",
-    "trailWidth",
+    GAME_TRAIL_LENGTH,
+    TRAIL_WIDTH,
     "tipTrail",
     "goodTdColor",
     "badTdColor",
@@ -46,7 +59,6 @@ pub(super) const SONG_VIEW_KEYS: [&str; 4] = [
 pub(super) const SIDE_VIEW_PREFIX: &str = "orthographic";
 pub const SIDE_VIEWS: [&str; 3] = ["Back", "Right", "Top"];
 
-const TRAIL_STYLES: [(&str, f64); 3] = [("dim", 1.0), ("timeDependence", 2.0), ("slim", 3.0)];
 const ARC_INTENSITIES: [(&str, f64); 4] = [
     ("none", 0.0),
     ("low", 0.5),
@@ -80,25 +92,41 @@ fn side_view_key(view: &str, field: &str) -> String {
     format!("{SIDE_VIEW_PREFIX}{view}{field}")
 }
 
+fn trail_code(style: TrailStyle) -> f64 {
+    match style {
+        TrailStyle::Bright => 0.0,
+        TrailStyle::Dim => 1.0,
+        TrailStyle::TimeDependence => 2.0,
+        TrailStyle::Slim => 3.0,
+        TrailStyle::None => 4.0,
+    }
+}
+
 impl Applier {
     pub(super) fn switches(&mut self, settings: &Settings) -> Vec<Call> {
-        let trail = settings.get("trailType");
-        let game_trail = trail.and_then(Json::as_str) == Some("bright");
-        let saber_width = settings.num("saberWidth");
+        let percent = |key: &str, default: f64| {
+            let value = settings.num(key);
+            if value.is_nan() {
+                default
+            } else {
+                value / 100.0
+            }
+        };
         let mut calls = vec![Call::SetSwitches {
             debris: !settings.truthy("reducedDebris"),
-            saber_width: if saber_width.is_nan() {
-                1.0
-            } else {
-                saber_width / 100.0
-            },
-            game_trail,
+            saber_width: percent("saberWidth", 1.0),
+            saber_length: percent(SABER_LENGTH, 1.0),
+            saber_rotation: if_nan(settings.num(SABER_ROTATION), 0.0),
             cut_sparks: settings.truthy("cutSparks"),
+            custom_trail_saber_colors: settings.get(CUSTOM_TRAIL_COLOR).and_then(Json::as_str)
+                == Some("saber"),
+            custom_trail_flip: settings.truthy(CUSTOM_TRAIL_FLIP),
+            custom_trail_clamp: settings.truthy(CUSTOM_TRAIL_CLAMP),
         }];
-        let style = lookup(trail, &TRAIL_STYLES);
+        let styles = hand_trails(&|key| settings.get(key).cloned());
         let length = settings.num("trailLength");
-        let game_length = settings.num("gameTrailLength");
-        let trail_width = settings.num("trailWidth");
+        let game_length = settings.num(GAME_TRAIL_LENGTH);
+        let trail_width = settings.num(TRAIL_WIDTH);
         let cover = if trail_width.is_nan() {
             1.0
         } else {
@@ -109,27 +137,30 @@ impl Applier {
             length: if_nan(game_length, DEFAULT_GAME_TRAIL_LENGTH),
             cover,
         });
-        calls.push(match style {
-            Some(kind) => Call::SetTrailStyle {
-                kind,
-                length: if_nan(length, DEFAULT_TRAIL_LENGTH),
-                good: rgb_loose(settings.get("goodTdColor")),
-                bad: rgb_loose(settings.get("badTdColor")),
-                cover,
-                tip,
-            },
-            None => Call::SetTrailStyle {
-                kind: 0.0,
-                length: if game_trail {
+        let styled = styles
+            .iter()
+            .any(|style| !matches!(style, TrailStyle::Bright | TrailStyle::None));
+        calls.push(Call::SetTrailStyle {
+            kinds: styles.map(trail_code),
+            lengths: styles.map(|style| {
+                if style == TrailStyle::Bright {
                     if_nan(game_length, DEFAULT_GAME_TRAIL_LENGTH)
                 } else {
                     if_nan(length, DEFAULT_TRAIL_LENGTH)
-                },
-                good: [0.0; 3],
-                bad: [0.0; 3],
-                cover,
-                tip,
+                }
+            }),
+            good: if styled {
+                rgb_loose(settings.get("goodTdColor"))
+            } else {
+                [0.0; 3]
             },
+            bad: if styled {
+                rgb_loose(settings.get("badTdColor"))
+            } else {
+                [0.0; 3]
+            },
+            cover,
+            tip,
         });
         let headset = js_or(settings.num("headsetOpacity"), 0.0) / 100.0;
         if headset > 0.0 && !self.headset_requested {
@@ -253,5 +284,42 @@ pub(super) fn chroma(settings: &Settings) -> Call {
         events_disabled,
         environment_disabled,
         note_colors_disabled,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn switch_keys() {
+        let mut keys = super::SWITCH_KEYS.to_vec();
+        keys.sort_unstable();
+        assert_eq!(
+            keys,
+            [
+                "badTdColor",
+                "customSaberEnabled",
+                "customSaberTrailColor",
+                "customTrailClamp",
+                "customTrailFlip",
+                "customTrailLeft",
+                "customTrailRight",
+                "cutSparks",
+                "eyeTrackingSmoothing",
+                "gameTrailLength",
+                "goodTdColor",
+                "headsetOpacity",
+                "reducedDebris",
+                "saberLength",
+                "saberRotation",
+                "saberWidth",
+                "showEyeTracking",
+                "showHitboxes",
+                "showSaberAxes",
+                "tipTrail",
+                "trailLength",
+                "trailType",
+                "trailWidth",
+            ]
+        );
     }
 }

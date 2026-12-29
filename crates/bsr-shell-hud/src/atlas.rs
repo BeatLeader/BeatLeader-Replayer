@@ -1,6 +1,9 @@
-/// Layout: the HUD's MSDF font at (0, 0), the hit score sprites at (512, 0), Teko-Medium SDF at (0, 512).
+/// Layout: the HUD's MSDF font at (0, 0), the hit score sprites at (512, 0), Teko-Medium SDF at (0, 512), the
+/// characters it lacks at [`FALLBACK_ORIGIN`].
 pub const ATLAS_WIDTH: usize = 1024;
-pub const ATLAS_HEIGHT: usize = 1024;
+pub const ATLAS_HEIGHT: usize = 1536;
+pub const FALLBACK_ORIGIN: [usize; 2] = [0, 1024];
+pub const FALLBACK_SIZE: [usize; 2] = [1024, 512];
 
 pub struct Atlas {
     pub rgba: Vec<u8>,

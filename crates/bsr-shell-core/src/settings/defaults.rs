@@ -1,9 +1,13 @@
 use std::fmt;
 
+use super::trails::{
+    CUSTOM_TRAIL_CLAMP, CUSTOM_TRAIL_COLOR, CUSTOM_TRAIL_FLIP, GAME_TRAIL_LENGTH, SABER_LENGTH,
+    SABER_ROTATION, TRAIL_WIDTH,
+};
 use crate::json::{obj_set, Json, Object};
 
 macro_rules! object {
-    ($($key:literal: $value:expr),* $(,)?) => {
+    ($($key:tt: $value:expr),* $(,)?) => {
         vec![$(($key.to_owned(), Json::from($value))),*]
     };
 }
@@ -149,8 +153,8 @@ pub fn game_settings() -> Object {
         "mainEffect": true,
         "antiAliasing": "4",
         "envParts": Json::Obj(Object::new()),
-        "gameTrailLength": 24.0,
-        "trailWidth": 100.0,
+        GAME_TRAIL_LENGTH: 24.0,
+        TRAIL_WIDTH: 100.0,
         "tipTrail": false,
         "orthographicBackEnabled": false,
         "orthographicRightEnabled": false,
@@ -199,11 +203,19 @@ pub fn defaults(device: Device) -> Object {
         "arcVisibility": "standard",
         "saberTrailIntensity": 0.5,
         "customSaberEnabled": false,
-        "customSaberUrl": "",
+        "customSaberLeft": "",
+        "customSaberRight": "",
+        "customTrailLeft": "",
+        "customTrailRight": "",
+        CUSTOM_TRAIL_COLOR: "model",
         "customNoteEnabled": false,
-        "customNoteUrl": "",
+        "customNote": "",
+        "customBomb": "",
+        "customDebris": "",
         "customWallEnabled": false,
-        "customWallUrl": "",
+        "customWall": "",
+        "customProfiles": Json::Obj(Object::new()),
+        "customProfile": "",
         "environmentEffects": "all",
         "mirrorQuality": if device.phone { "medium" } else { "high" },
         "smokeGraphics": true,
@@ -243,6 +255,7 @@ pub fn defaults(device: Device) -> Object {
         "hitScoreConfig": "master",
         "hitScoreConfigs": Json::Arr(Vec::new()),
         "hitScoreItalics": true,
+        "hitScoreBloom": false,
         "headsetOpacity": 100.0,
         "reducedDebris": true,
         "cutSparks": false,
@@ -251,7 +264,10 @@ pub fn defaults(device: Device) -> Object {
         "mapSettingsOverrides": "apply",
         "pixelRatio": 1.0,
         "fpsLimit": 0.0,
+        "uiFpsLimit": 0.0,
         "saberWidth": 100.0,
+        SABER_LENGTH: 100.0,
+        SABER_ROTATION: 0.0,
         "showHud": true,
         "showFps": false,
         "showNoteModifierVisuals": true,
@@ -274,6 +290,8 @@ pub fn defaults(device: Device) -> Object {
         obj_set(&mut defaults, key, Json::str(color));
     }
     defaults.extend(object! {
+        "cameraXPosition": 0.0,
+        "cameraYPosition": 0.0,
         "cameraZPosition": 1.0,
         "fov": 60.0,
         "forceForwardLookDirection": false,
@@ -283,6 +301,7 @@ pub fn defaults(device: Device) -> Object {
         "cameraPositionSmoothing": 10.0,
         "cameraRotationSmoothing": 4.0,
         "cameraUprightTilt": 0.0,
+        "freeCameraFov": 80.0,
         "orthographicBackEnabled": device.wide,
         "orthographicBackFrustum": 1.4,
         "orthographicBackFar": 25.0,
@@ -328,8 +347,8 @@ pub fn defaults(device: Device) -> Object {
         "hitSound": "",
         "trailType": "bright",
         "trailLength": 20.0,
-        "gameTrailLength": 24.0,
-        "trailWidth": 100.0,
+        GAME_TRAIL_LENGTH: 24.0,
+        TRAIL_WIDTH: 100.0,
         "tipTrail": false,
         "goodTdColor": "#00FF00",
         "badTdColor": "#FF0000",
@@ -368,6 +387,8 @@ pub fn defaults(device: Device) -> Object {
         "slowOnMiss": true,
         "slowOnBadCut": true,
         "slowOnBomb": true,
+        CUSTOM_TRAIL_FLIP: false,
+        CUSTOM_TRAIL_CLAMP: false,
     });
     defaults
 }

@@ -5,6 +5,7 @@ import { wasm } from "./early.ts";
 import { startupConfig, type Config } from "./embed/embed.ts";
 import { Player } from "./pkg/bsr_web.js";
 import { loadOf, parsePlaylistId } from "./load/query.ts";
+import { currentUser } from "./net/net.ts";
 import { canvas, firefoxFastCanvas, fitCanvas, webKit } from "./page/canvas.ts";
 import { atEditorPath, editFromUrl } from "./page/edit-mode.ts";
 import { startEmbed } from "./page/embed.ts";
@@ -217,6 +218,10 @@ async function main() {
   bsr.drawBundles = drawBundles;
   player.set_draw_bundles(drawBundles);
   if (gameSettings) player.set_comparison(true);
+  else
+    currentUser().then((user) =>
+      player.set_local_player_name(user?.player?.name || undefined),
+    );
   // a game capture's freeze: its frozen frames before the shot
   if (held !== null && benchFps === null)
     player.set_capture_freeze(CAPTURE_FROZEN_FRAMES);

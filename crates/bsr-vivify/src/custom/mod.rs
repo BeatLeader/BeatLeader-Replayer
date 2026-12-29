@@ -1,5 +1,6 @@
 //! Read the way the mods read them: only serialized visual assets and passive descriptor, config,
 //! trail and text fields; MonoBehaviours and UnityEvents never execute.
+mod bloq;
 mod note;
 mod saber;
 mod wall;
@@ -59,7 +60,7 @@ pub fn convert(kind: ModelKind, bytes: &[u8], now: &dyn Fn() -> f64) -> Result<V
 
 #[derive(Clone, Copy, PartialEq)]
 enum Loader {
-    SaberFactory,
+    CustomSabersLite,
     CustomModels,
 }
 
@@ -253,8 +254,8 @@ fn prop(t: &PackTables, m: usize, name: &str) -> Option<(i64, f32)> {
     }
 }
 
-/// The mod colors a material with _Color; SaberFactory then reads _CustomColors when the shader has
-/// it, else _Glow, else _Bloom; CustomModels the first of those floats the shader has.
+/// The mod colors a material with _Color; CustomSabersLite then reads _CustomColors when the shader
+/// has it, else _Glow, else _Bloom; CustomModels the first of those floats the shader has.
 fn colorable(t: &PackTables, m: usize, loader: Loader) -> bool {
     if prop(t, m, "_Color").is_none() {
         return false;
@@ -265,7 +266,7 @@ fn colorable(t: &PackTables, m: usize, loader: Loader) -> bool {
             .map(|(_, v)| v)
     };
     match loader {
-        Loader::SaberFactory => match prop(t, m, "_CustomColors") {
+        Loader::CustomSabersLite => match prop(t, m, "_CustomColors") {
             Some((_, v)) => v > 0.0,
             None => {
                 float("_Glow").is_some_and(|v| v > 0.0) || float("_Bloom").is_some_and(|v| v > 0.0)

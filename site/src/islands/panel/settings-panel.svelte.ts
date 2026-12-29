@@ -12,7 +12,9 @@ import {
 import {
   panel as data,
   type Group,
+  type Option,
   type RowBase,
+  type Select,
   type Special,
   type Tab,
 } from "./panel.ts";
@@ -28,6 +30,7 @@ import { Resets } from "./resets.svelte.ts";
 import type { PanelViews } from "./views.ts";
 
 const PITCH_KEYS = new Set(["pitchCompensation", "pitchCompensationTreshold"]);
+const TRAIL_TYPE = "trailType";
 // a wheel step faster than this after the last is dropped
 const STEPPER_WHEEL_MS = 90;
 
@@ -189,14 +192,36 @@ export class SettingsPanel {
       settings.set(key, input.checked);
     else if (event.type === "input" && kind === "range")
       settings.set(key, input.value);
+    else if (event.type === "change" && kind === "select" && key === TRAIL_TYPE)
+      for (const [k, value] of this.#use().trails.pick(this.#get, input.value))
+        settings.set(k, value);
     else if (event.type === "change" && kind === "select")
       settings.set(key, input.value);
+  }
+
+  readonly #get = (key: string) => this.value(key);
+
+  #trailRow() {
+    return this.#use().trails.typeRow(this.#get);
+  }
+
+  selectOptions(item: Select): Option[] {
+    if (!this.mounted || item.select !== TRAIL_TYPE) return item.options;
+    const { options } = this.#trailRow();
+    return options.length ? options : item.options;
+  }
+
+  // A range's value typed: stored as the range stores its own.
+  enter(key: string, value: number) {
+    this.#use().settings.set(key, String(value));
   }
 
   // A select shows its setting's value as settings.ts showed it (a value no option has selects none).
   selectValue(key: string) {
     return (select: HTMLSelectElement) => {
-      if (this.mounted) select.value = this.text(key);
+      if (!this.mounted) return;
+      select.value =
+        key === TRAIL_TYPE ? this.#trailRow().value : this.text(key);
     };
   }
 
@@ -204,6 +229,10 @@ export class SettingsPanel {
     return this.mounted
       ? this.#use().rangeLabel(key, this.value(key))
       : initial;
+  }
+
+  rangeUnit(key: string): string {
+    return this.mounted ? this.#use().rangeUnit(key) : "";
   }
 
   optionText(key: string, value: string, text: string): string {
@@ -219,6 +248,19 @@ export class SettingsPanel {
         ? settings.get(key)
         : settings.userValue(key);
     return normalized(value) !== normalized(defaults[key]);
+  }
+
+  controlKeys(control: Control): string[] {
+    return control.key === TRAIL_TYPE ? this.#trailRow().keys : [control.key];
+  }
+
+  controlChanged(control: Control): boolean {
+    return this.controlKeys(control).some((key) => this.changed(key));
+  }
+
+  controlDefault(control: Control): unknown {
+    const reset = control.key === TRAIL_TYPE ? this.#trailRow().reset : null;
+    return reset ?? this.#use().defaults[control.key];
   }
 
   // ---- rows
@@ -253,7 +295,7 @@ export class SettingsPanel {
   }
 
   shows(condition: Condition): boolean {
-    const trail = this.value("trailType");
+    const trails = () => this.#use().trails.rows(this.#get);
     switch (condition) {
       case "zen":
         return this.zen;
@@ -262,13 +304,15 @@ export class SettingsPanel {
       case "uprightOff":
         return !this.value("forceForwardLookDirection");
       case "trailGame":
-        return trail === "bright";
+        return trails().bright;
       case "trailStyled":
-        return this.#use().trailStyles.includes(String(trail));
+        return trails().styled;
       case "trailAny":
-        return trail !== "none";
+        return trails().any;
       case "tdColor":
-        return trail === "timeDependence";
+        return trails().timeDependence;
+      case "customSabers":
+        return trails().customSabers;
       case "previewStatic":
         return this.value("timelinePreviewLane") !== "animated";
       case "previewSpeed":

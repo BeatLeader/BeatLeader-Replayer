@@ -17,7 +17,7 @@ import { mountReeSabers } from "../../islands/reesabers/mount.ts";
 import { LazyStartPage } from "../../islands/start/lazy.ts";
 import { Cinema } from "../cinema/cinema.ts";
 import {
-  CustomModel,
+  type CustomModels,
   customModels,
 } from "../custom-models/custom-models.svelte.ts";
 import { CustomLevels, type DirEntry } from "../library/custom-levels.ts";
@@ -127,10 +127,8 @@ import {
 } from "./state.ts";
 
 export function setUp(player: Player) {
-  const uploads = () => {
-    const m = bsr.customModels as ReturnType<typeof customModels> | undefined;
-    return m ? CustomModel.uploads(m.saber, m.note) : [];
-  };
+  const uploads = () =>
+    (bsr.customModels as CustomModels | undefined)?.uploads() ?? [];
   const reesabersUi = new ReeSabers(player, settings, {
     gameView: gameSettings,
     params,
@@ -142,7 +140,7 @@ export function setUp(player: Player) {
   page.reesabers = reesabersUi;
   bsr.reesabersUi = reesabersUi;
   bsr.customModels = customModels(player, settings, {
-    onActiveChange: (kind) => kind !== "wall" && reesabersUi.changed(),
+    onActiveChange: () => reesabersUi.changed(),
   });
   earlyPack.then((env) => {
     if (!page.loadedEnv && !page.envLoading)

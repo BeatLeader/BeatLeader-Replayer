@@ -39,6 +39,8 @@ fn particle_property(attr: u32) -> Option<&'static str> {
             "startSizeY",
             "startSizeZ",
             "startRotation",
+            "startRotationX",
+            "startRotationY",
             "gravityModifier",
             "radius",
             "angle",
@@ -58,10 +60,36 @@ fn particle_property(attr: u32) -> Option<&'static str> {
             "multiplier",
             "sizeAmount",
             "simulationSpeed",
+            "orbitalX",
+            "orbitalY",
+            "orbitalZ",
+            "orbitalOffsetX",
+            "orbitalOffsetY",
+            "orbitalOffsetZ",
+            "radial",
+            "speedModifier",
+            "startColor",
+            "colorOverLifetime",
+            "curve",
         ];
-        const SUFFIXES: &[&str] = &["", ".scalar", ".minScalar", ".value"];
+        const SUFFIXES: &[&str] = &[
+            "",
+            ".scalar",
+            ".minScalar",
+            ".value",
+            ".maxColor.r",
+            ".maxColor.g",
+            ".maxColor.b",
+            ".maxColor.a",
+            ".minColor.r",
+            ".minColor.g",
+            ".minColor.b",
+            ".minColor.a",
+        ];
         let mut t = HashMap::new();
-        t.insert(crate::crc32(b"simulationSpeed"), "simulationSpeed");
+        for top in ["simulationSpeed", "looping"] {
+            t.insert(crate::crc32(top.as_bytes()), top);
+        }
         for m in MODULES {
             for p in PROPS {
                 for s in SUFFIXES {
@@ -95,10 +123,46 @@ const IS_ACTIVE: u32 = 2_086_281_974;
 /// CRC-32 of "m_Enabled"
 const M_ENABLED: u32 = 3_305_885_265;
 
-const RENDERER_CLASSES: [i64; 3] = [
+/// CRC-32 of "m_MaxParticleSize"
+const MAX_PARTICLE_SIZE: u32 = 4_138_547_212;
+
+const SPRITE_RENDERER_SPRITE: i64 = 23;
+
+/// A RectTransform binding's attribute: the CRC-32 of the property name.
+fn rect_transform_target(attr: u32) -> Option<(AnimTarget, u8)> {
+    Some(match attr {
+        2_537_237_887 => (AnimTarget::Position, 0),
+        3_762_036_201 => (AnimTarget::Position, 1),
+        2_033_536_083 => (AnimTarget::Position, 2),
+        1_460_864_421 => (AnimTarget::AnchoredPosition, 0),
+        538_195_251 => (AnimTarget::AnchoredPosition, 1),
+        _ => return None,
+    })
+}
+
+/// A MonoBehaviour binding's attribute: the CRC-32 of the field path; Image m_Color, TextMeshPro
+/// m_fontColor, Image m_Sprite (a PPtr curve).
+fn graphic_target(script: &str, attr: u32, pptr: bool) -> Option<(AnimTarget, u8)> {
+    let color = match script {
+        "Image" => "m_Color",
+        "TextMeshPro" | "TextMeshProUGUI" => "m_fontColor",
+        _ => return None,
+    };
+    if pptr {
+        return (script == "Image" && attr == crate::crc32(b"m_Sprite"))
+            .then_some((AnimTarget::GraphicSprite, 0));
+    }
+    ["r", "g", "b", "a"]
+        .iter()
+        .position(|c| crate::crc32(format!("{color}.{c}").as_bytes()) == attr)
+        .map(|k| (AnimTarget::GraphicColor, k as u8))
+}
+
+const RENDERER_CLASSES: [i64; 4] = [
     class::MESH_RENDERER as i64,
     class::SKINNED_MESH_RENDERER as i64,
     class::PARTICLE_SYSTEM_RENDERER as i64,
+    class::SPRITE_RENDERER as i64,
 ];
 
 fn dims(b: &Value) -> usize {
@@ -153,9 +217,13 @@ impl Builder<'_> {
         let result = self.read_clip(r);
         self.anim_ms += (self.now)() - t0 - (self.convert_ms - c0);
         let idx = match result {
-            Ok(c) => {
+            Ok((c, sprites)) => {
                 self.out.clips.push(c);
-                Some(self.out.clips.len() - 1)
+                let i = self.out.clips.len() - 1;
+                if !sprites.is_empty() {
+                    self.clip_sprites.insert(i, sprites);
+                }
+                Some(i)
             }
             Err(e) => {
                 self.out.log.push(format!("animation clip {r:?}: {e}"));
@@ -166,7 +234,7 @@ impl Builder<'_> {
         idx
     }
 
-    fn read_clip(&mut self, r: ObjRef) -> Result<Clip, String> {
+    fn read_clip(&mut self, r: ObjRef) -> Result<(Clip, Vec<Option<ObjRef>>), String> {
         let c = self.win.read(r).map_err(|e| e.to_string())?;
         let name = c.string("m_Name").to_string();
         if c.int("m_Legacy") != 0 {
@@ -265,6 +333,24 @@ impl Builder<'_> {
                     t if attr == M_ENABLED && !pptr && RENDERER_CLASSES.contains(&t) => {
                         (AnimTarget::RendererEnabled, 0)
                     }
+                    t if t == class::PARTICLE_SYSTEM_RENDERER as i64
+                        && attr == MAX_PARTICLE_SIZE
+                        && !pptr =>
+                    {
+                        (AnimTarget::ParticleMaxSize, 0)
+                    }
+                    t if t == class::SPRITE_RENDERER as i64
+                        && custom == SPRITE_RENDERER_SPRITE
+                        && pptr =>
+                    {
+                        (AnimTarget::RendererSprite, 0)
+                    }
+                    224 if !pptr => rect_transform_target(attr).unwrap_or_else(|| {
+                        (
+                            AnimTarget::Other(format!("RectTransform property {attr}")),
+                            0,
+                        )
+                    }),
                     95 if custom == 8 => (AnimTarget::Human(attr as u16), 0),
                     198 => match particle_property(attr) {
                         Some(n) => (AnimTarget::Particle(n.to_string()), 0),
@@ -281,6 +367,13 @@ impl Builder<'_> {
                         Some(n) => (AnimTarget::Light(n.to_string()), 0),
                         None => (AnimTarget::Other(format!("Light property {attr}")), 0),
                     },
+                    114 => {
+                        let script = b.get("script").and_then(|p| self.win.resolve(r.0, p));
+                        let script = self.script_name(script);
+                        graphic_target(&script, attr, pptr).unwrap_or_else(|| {
+                            (AnimTarget::Other(format!("{script} property {attr}")), 0)
+                        })
+                    }
                     _ if custom == 21 && pptr => (AnimTarget::MaterialSlot, attr as u8),
                     _ if custom == 22 => {
                         let win = self.win;
@@ -326,25 +419,49 @@ impl Builder<'_> {
                 curves.len()
             ));
         }
-        let pptr: Vec<Option<usize>> = c
+        let mapping: Vec<Option<ObjRef>> = c
             .path("m_ClipBindingConstant.pptrCurveMapping")
             .map_or(&[][..], |m| m.as_array())
             .iter()
-            .map(|p| {
-                self.win
-                    .resolve(r.0, p)
-                    .filter(|o| self.win.class_of(*o) == class::MATERIAL)
+            .map(|p| self.win.resolve(r.0, p))
+            .collect();
+        let pptr: Vec<Option<usize>> = mapping
+            .iter()
+            .map(|o| {
+                o.filter(|o| self.win.class_of(*o) == class::MATERIAL)
                     .and_then(|o| self.material(o))
             })
             .collect();
-        Ok(Clip {
+        let sprites: Vec<Option<ObjRef>> = if out.iter().any(|c| {
+            matches!(
+                c.target,
+                AnimTarget::GraphicSprite | AnimTarget::RendererSprite
+            )
+        }) {
+            mapping
+                .iter()
+                .map(|o| o.filter(|o| self.win.class_of(*o) == class::SPRITE))
+                .collect()
+        } else {
+            Vec::new()
+        };
+        let curves_swap_renderer_sprites =
+            out.iter().any(|c| c.target == AnimTarget::RendererSprite);
+        let clip = Clip {
             name,
             start: mc.float("m_StartTime"),
             stop: mc.float("m_StopTime"),
             looped: mc.int("m_LoopTime") != 0,
             curves: out,
+            sprites: vec![None; pptr.len()],
+            frames: if curves_swap_renderer_sprites {
+                vec![None; pptr.len()]
+            } else {
+                Vec::new()
+            },
             pptr,
-        })
+        };
+        Ok((clip, sprites))
     }
 }
 
@@ -371,5 +488,41 @@ mod tests {
         );
         assert_eq!(super::light_property(super::M_ENABLED), Some("m_Enabled"));
         assert_eq!(super::light_property(1), None);
+        assert_eq!(crate::crc32(b"m_MaxParticleSize"), super::MAX_PARTICLE_SIZE);
+    }
+
+    #[test]
+    fn rect_transform_bindings_are_named() {
+        use crate::pack::AnimTarget::{AnchoredPosition, Position};
+        let target = |name: &str| super::rect_transform_target(crate::crc32(name.as_bytes()));
+        assert_eq!(target("m_LocalPosition.x"), Some((Position, 0)));
+        assert_eq!(target("m_LocalPosition.y"), Some((Position, 1)));
+        assert_eq!(target("m_LocalPosition.z"), Some((Position, 2)));
+        assert_eq!(target("m_AnchoredPosition.x"), Some((AnchoredPosition, 0)));
+        assert_eq!(target("m_AnchoredPosition.y"), Some((AnchoredPosition, 1)));
+        assert_eq!(target("m_SizeDelta.x"), None);
+    }
+
+    #[test]
+    fn graphic_bindings_are_named() {
+        use crate::pack::AnimTarget::{GraphicColor, GraphicSprite};
+        assert_eq!(
+            super::graphic_target("Image", 304_273_561, false),
+            Some((GraphicColor, 3))
+        );
+        assert_eq!(
+            super::graphic_target("TextMeshProUGUI", 4_185_109_675, false),
+            Some((GraphicColor, 3))
+        );
+        assert_eq!(
+            super::graphic_target("TextMeshPro", 4_185_109_675, false),
+            Some((GraphicColor, 3))
+        );
+        assert_eq!(
+            super::graphic_target("Image", 2_015_549_526, true),
+            Some((GraphicSprite, 0))
+        );
+        assert_eq!(super::graphic_target("Image", 4_185_109_675, false), None);
+        assert_eq!(super::graphic_target("Mask", 304_273_561, false), None);
     }
 }

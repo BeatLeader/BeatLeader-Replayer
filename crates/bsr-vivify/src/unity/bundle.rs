@@ -223,6 +223,30 @@ impl Bundle {
         })
     }
 
+    pub fn serialized_file(name: &str, bytes: &[u8]) -> Bundle {
+        Bundle {
+            header: BundleHeader {
+                signature: String::new(),
+                format_version: 0,
+                unity_version: String::new(),
+                unity_revision: String::new(),
+                size: bytes.len() as i64,
+                flags: 0,
+            },
+            blocks: Vec::new(),
+            nodes: vec![Node {
+                offset: 0,
+                size: bytes.len() as i64,
+                flags: 4,
+                path: name.to_string(),
+            }],
+            data: bytes.to_vec(),
+            complete: true,
+            blocks_at: 0,
+            resume: None,
+        }
+    }
+
     pub fn complete_from(&mut self, bytes: &[u8]) -> Result<(), Error> {
         if self.complete {
             return Ok(());

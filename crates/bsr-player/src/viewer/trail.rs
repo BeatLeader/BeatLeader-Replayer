@@ -47,12 +47,14 @@ pub fn styled_trail(
     current: bsr_game::replay::Pose,
     player: Option<Mat4>,
     length_frames: f32,
+    blade_length: f32,
 ) {
     let duration = (length_frames / 60.0).clamp(1.0 / 60.0, 200.0 / 60.0);
     let track = &level.replay;
     let view = &level.view;
+    let blade = Vec3::Z * blade_length;
     let world = |p: bsr_game::replay::Pose| {
-        let (h, t) = (p.position, p.position + p.rotation * Vec3::Z);
+        let (h, t) = (p.position, p.position + p.rotation * blade);
         match player {
             Some(m) => (m.transform_point3(h), m.transform_point3(t)),
             None => (h, t),

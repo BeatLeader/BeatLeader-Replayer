@@ -51,7 +51,15 @@ struct Use {
 }
 
 pub(super) fn convert(bytes: &[u8], now: &dyn Fn() -> f64) -> Result<Vec<u8>, String> {
-    let model = open(bytes, ModelKind::Note)?;
+    let model = if is_zip(bytes) {
+        package(bytes, ModelKind::Note)?
+    } else {
+        let bundle = parse(bytes, ModelKind::Note)?;
+        if !is_android(&bundle) {
+            return super::bloq::convert(bytes, &bundle, now);
+        }
+        legacy(bundle, bytes, ModelKind::Note)?
+    };
     let prefab = root_prefab(
         &model.bundle,
         if model.legacy {
@@ -424,7 +432,7 @@ fn slicable(t: &PackTables, m: usize) -> bool {
         .all(|p| prop(t, m, p).is_some_and(|(kind, _)| matches!(kind, 0 | 1)))
 }
 
-fn empty(name: &str) -> Node {
+pub(super) fn empty(name: &str) -> Node {
     Node {
         name: name.to_owned(),
         active: true,
@@ -445,7 +453,7 @@ fn named(nodes: &[Node], name: &str) -> Option<usize> {
         .position(|n| n.parent == Some(0) && n.name == name)
 }
 
-fn graft(nodes: &mut Vec<Node>, parent: usize, sub: Vec<Node>) {
+pub(super) fn graft(nodes: &mut Vec<Node>, parent: usize, sub: Vec<Node>) {
     let offset = nodes.len();
     for mut n in sub {
         n.parent = Some(n.parent.map_or(parent, |p| p + offset));

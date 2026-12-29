@@ -22,15 +22,60 @@ pub struct NoteInfo {
     pub notes: [Option<String>; 4],
     /// LeftHead, RightHead, LeftLink, RightLink
     pub chains: [Option<String>; 4],
+    /// dot chain heads, left and right; None uses the head
+    #[serde(default)]
+    pub chain_dots: [Option<String>; 2],
     pub bomb: Option<String>,
     /// the left and right halves of Debris, ChainHeadDebris and ChainLinkDebris
     pub debris: [[Option<String>; 2]; 3],
     pub show_arrows: bool,
     /// `_Color` the side's color, `_OtherColor` the other side's
     pub color_bindings: Vec<(usize, String)>,
+    /// CustomNotes: `_Color` only, the side's color times this, alpha included
+    #[serde(default)]
+    pub color_strength: Option<f32>,
     /// `_SlicePos` and `_CutPlane` per piece, `_TransformOffset` baked per renderer
     pub slice_materials: Vec<usize>,
     pub scripts_ignored: usize,
+    /// CustomNotes' MaterialSwapper: drawn as the game's material, with their own `_Color`
+    #[serde(default)]
+    pub game_materials: Vec<(usize, GameMaterial)>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize)]
+pub enum GameMaterial {
+    NoteHD,
+    NoteArrowHD,
+    BombNoteHD,
+    TrackMirror,
+}
+
+impl GameMaterial {
+    pub const ALL: [GameMaterial; 4] = [
+        GameMaterial::NoteHD,
+        GameMaterial::NoteArrowHD,
+        GameMaterial::BombNoteHD,
+        GameMaterial::TrackMirror,
+    ];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            GameMaterial::NoteHD => "NoteHD",
+            GameMaterial::NoteArrowHD => "NoteArrowHD",
+            GameMaterial::BombNoteHD => "BombNoteHD",
+            GameMaterial::TrackMirror => "TrackMirror",
+        }
+    }
+
+    /// m_CustomRenderQueue
+    pub fn queue(self) -> i64 {
+        match self {
+            GameMaterial::NoteHD => 2004,
+            GameMaterial::NoteArrowHD => 2002,
+            GameMaterial::BombNoteHD => 2005,
+            GameMaterial::TrackMirror => 2007,
+        }
+    }
 }
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -58,24 +103,17 @@ pub struct SaberTrail {
     pub kind: SaberTrailKind,
 }
 
+/// The game's SaberTrail as CustomSabersLite and CustomModels set it up: the trail color times the
+/// multiplier (gamma) as vertex color and as `_Color`.
 #[derive(Debug, Clone, Serialize, Deserialize)]
-pub enum SaberTrailKind {
-    /// SaberFactory's SFTrail: one snapshot per frame for `length` frames, `granularity` rows, rows
-    /// below `white_step` lerped from white, the raw saber color as vertex color, the material's
-    /// own `_Color`.
-    Frames {
-        length: u32,
-        granularity: u32,
-        white_step: f32,
-    },
-    /// CustomModels' CustomSaberTrail, the game's SaberTrail: the raw trail color as vertex color
-    /// and as `_Color`, uv y cropped at 0.98.
-    Timed {
-        duration: f32,
-        white_section: f32,
-        color: TrailColor,
-        multiplier: [f32; 4],
-    },
+pub struct SaberTrailKind {
+    pub duration: f32,
+    pub white_section: f32,
+    pub color: TrailColor,
+    pub multiplier: [f32; 4],
+    /// CustomModels crops the uv y
+    #[serde(default)]
+    pub uv_crop: Option<f32>,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]

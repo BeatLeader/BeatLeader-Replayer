@@ -481,7 +481,7 @@ for (const flavor of ['chrome', 'firefox']) {
 	globalThis.fetch = async (url, opts = {}) => {
 		const u = String(url);
 		const range = opts.headers && opts.headers.Range;
-		if (/song-aac$/.test(u) && range) return wait(60).then(() => new Response(new Uint8Array(1), {status: 206}));
+		if (/song-aac-v2$/.test(u) && range) return wait(60).then(() => new Response(new Uint8Array(1), {status: 206}));
 		if (/info\.dat$/.test(u)) return wait(5).then(() => new Response(new Uint8Array(8), {status: 200}));
 		if (/\.dat$/.test(u)) return wait(10).then(() => new Response(new Uint8Array(8), {status: 200}));
 		return new Response('', {status: 404});
@@ -500,7 +500,7 @@ for (const flavor of ['chrome', 'firefox']) {
 	l.mapComplete.then(() => order.push('mapComplete'));
 	const ok = await fetchFolder(l, 'https://cdn.maps.beatleader.com/folder/');
 	await wait(100);
-	check('loader: the folder song URL before the map is complete', ok === true && order.join(', ') === 'song.url song-aac, mapComplete', order.join(', '));
+	check('loader: the folder song URL before the map is complete', ok === true && order.join(', ') === 'song.url song-aac-v2, mapComplete', order.join(', '));
 }
 
 console.log(`${passed} passed, ${failed} failed`);

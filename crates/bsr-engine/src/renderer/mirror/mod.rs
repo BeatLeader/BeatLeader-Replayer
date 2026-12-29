@@ -11,6 +11,8 @@ pub(super) struct MirrorCamera {
     pub(super) view: Mat4,
     /// The camera's projection with the oblique matrix's z row.
     pub(super) proj: Mat4,
+    /// CalculateObliqueMatrix's result: Unity's GL form.
+    pub(super) gl_proj: Mat4,
     pub(super) reflection: Mat4,
     /// Plane(pos, normal), world space.
     pub(super) plane: Vec4,
@@ -33,7 +35,8 @@ impl MirrorCamera {
         let world_to_camera = mul(&flip_z(&rows(view)), &reflection);
         let clip = camera_space_plane(&world_to_camera, pos, normal);
         let gl_projection = gl_perspective(proj.x_axis.x, proj.y_axis.y, near, far);
-        let z = device_z_row(&calculate_oblique(&gl_projection, clip));
+        let oblique = calculate_oblique(&gl_projection, clip);
+        let z = device_z_row(&oblique);
         // GetGPUProjectionMatrix's z row, the view's z negated
         let mut p = proj;
         p.x_axis.z = z[0];
@@ -43,6 +46,7 @@ impl MirrorCamera {
         MirrorCamera {
             view: from_rows(&flip_z(&world_to_camera)),
             proj: p,
+            gl_proj: Mat4::from_cols_array(&oblique),
             reflection: from_rows(&reflection),
             plane: Vec4::from_array(plane),
         }

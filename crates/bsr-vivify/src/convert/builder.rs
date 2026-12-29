@@ -1,10 +1,10 @@
 use std::collections::HashMap;
 use std::rc::Rc;
 
-use super::programs::ShaderPrograms;
+use super::programs::{DxbcKey, FoldKey, ShaderPrograms, ShapeKey};
 use crate::assets::text::Font;
 use crate::assets::Prefab;
-use crate::pack::{self, PackTables, PackWriter, Program, RenderStateDesc};
+use crate::pack::{self, AddLight, AddShadow, PackTables, PackWriter, Program, RenderStateDesc};
 use crate::{class, AssetBundle, ObjRef, Value};
 
 pub(super) fn push_unique(list: &mut Vec<String>, line: String) {
@@ -27,6 +27,9 @@ pub struct PendingPass {
     pub why: String,
 }
 
+/// TerrainData, pixel error bits, the origins' bits
+type TerrainKey = (ObjRef, u32, Vec<[u32; 3]>);
+
 pub(crate) struct Builder<'a> {
     pub win: &'a AssetBundle,
     pub(super) android_src: Option<&'a [u8]>,
@@ -38,11 +41,12 @@ pub(crate) struct Builder<'a> {
     pub(super) collider_meshes: HashMap<ObjRef, Option<pack::ColliderMesh>>,
     pub(super) texture_index: HashMap<ObjRef, Option<usize>>,
     pub material_index: HashMap<ObjRef, usize>,
-    pub(super) patched_index: HashMap<(ObjRef, &'static str), usize>,
+    pub(super) patched_index: HashMap<(ObjRef, super::materials::MaterialVariant), usize>,
     pub(super) shader_index: HashMap<ObjRef, usize>,
     pub(super) program_index: HashMap<(i64, usize), Result<usize, String>>,
-    pub(super) dxbc_index:
-        HashMap<(i64, usize, usize, Option<usize>, Option<(usize, usize)>), Result<usize, String>>,
+    pub(super) dxbc_index: HashMap<DxbcKey, Result<usize, String>>,
+    pub(super) dxbc_folded: HashMap<(DxbcKey, FoldKey), Result<usize, String>>,
+    pub(super) dxbc_arrays: HashMap<(DxbcKey, FoldKey, ShapeKey), Option<usize>>,
     pub(super) program_texts: HashMap<(String, String, String, String), usize>,
     pub(super) windows_cache: HashMap<i64, Option<Rc<ShaderPrograms>>>,
     pub(super) android_cache: HashMap<i64, Option<Rc<ShaderPrograms>>>,
@@ -67,8 +71,10 @@ pub(crate) struct Builder<'a> {
     pub now: &'a dyn Fn() -> f64,
     pub(super) builtin_caster: Option<usize>,
     pub switch_keywords: HashMap<ObjRef, Vec<String>>,
+    pub runtime_textures: HashMap<ObjRef, Vec<String>>,
     pub engine_switches: Vec<String>,
-    pub pixel_lights: bool,
+    pub forward_adds: Vec<(AddLight, AddShadow)>,
+    pub soft_particles: bool,
     pub(super) caster_pending: Vec<(
         usize,
         ObjRef,
@@ -78,19 +84,80 @@ pub(crate) struct Builder<'a> {
         String,
     )>,
     pub(super) override_copies: Vec<(usize, usize)>,
+    pub(super) sprite_meshes: HashMap<super::sprites::SpriteMeshKey, (usize, ObjRef)>,
     pub(super) heightmaps: HashMap<ObjRef, Option<Rc<crate::assets::Heightmap>>>,
-    pub(super) terrain_meshes: HashMap<(ObjRef, u32, [u32; 3]), Option<usize>>,
+    pub(super) terrain_meshes: HashMap<TerrainKey, Option<usize>>,
+    /// per prefab root GameObject: the events' spawned roots
+    pub(super) prefab_roots: HashMap<ObjRef, Vec<pack::PrefabRoot>>,
+    pub canvases_drawn: bool,
+    pub(super) ui_default_programs: [Option<usize>; 2],
+    pub(super) ui_default_materials:
+        HashMap<(Option<usize>, Option<crate::assets::ugui::Stencil>), usize>,
+    /// per clip with m_Sprite curves: its pptrCurveMapping's sprites
+    pub(super) clip_sprites: HashMap<usize, Vec<Option<ObjRef>>>,
+    pub(super) block_variants: Vec<(usize, ObjRef, &'static [&'static str])>,
+    pub(super) sprite_ids: HashMap<ObjRef, u32>,
 }
 
-pub fn engine_switches(win: &AssetBundle, prefabs: &[String]) -> Vec<String> {
-    let lights: Vec<Value> = prefabs
+pub(crate) fn prefab_lights(win: &AssetBundle, prefabs: &[String]) -> Vec<Value> {
+    prefabs
         .iter()
         .filter_map(|name| win.find(name))
         .filter_map(|r| Prefab::load(win, r).ok())
         .flat_map(|pf| pf.nodes.into_iter().flat_map(|n| n.components.into_iter()))
         .filter(|(c, _)| *c == class::LIGHT)
         .filter_map(|(_, r)| win.read(r).ok())
+        .collect()
+}
+
+/// An Important (LightRenderMode 1) light is per-pixel at any pixelLightCount.
+pub(crate) fn forward_adds(
+    lights: &[Value],
+    pixel_lights: bool,
+    soft_shadows: bool,
+) -> Vec<(AddLight, AddShadow)> {
+    let per_pixel = |v: &&Value| match v.int("m_RenderMode") {
+        1 => true,
+        2 => false,
+        _ => pixel_lights,
+    };
+    let shadows = |v: &Value| v.get("m_Shadows").map_or(0, |s| s.int("m_Type"));
+    let mut out = Vec::new();
+    for v in lights.iter().filter(per_pixel) {
+        let light = match v.int("m_Type") {
+            0 => AddLight::Spot,
+            2 => AddLight::Point,
+            _ => continue,
+        };
+        out.push((light, AddShadow::None));
+        if shadows(v) != 0 {
+            out.push((light, AddShadow::Hard));
+        }
+        if shadows(v) == 2 && soft_shadows {
+            out.push((light, AddShadow::Soft));
+        }
+    }
+    let directional: Vec<&Value> = lights
+        .iter()
+        .filter(|v| v.int("m_Type") == 1 && v.int("m_RenderMode") != 2)
         .collect();
+    if directional.len() >= 2 {
+        for v in directional.into_iter().filter(per_pixel) {
+            let cookie = v.get("m_Cookie").is_some_and(|c| c.pptr().1 != 0);
+            let light = if cookie {
+                AddLight::DirectionalCookie
+            } else {
+                AddLight::Directional
+            };
+            out.push((light, AddShadow::None));
+        }
+    }
+    out.sort_by_key(|&(l, s)| (l as u8, s as u8));
+    out.dedup();
+    out
+}
+
+pub fn engine_switches(lights: &[Value]) -> Vec<String> {
     let mut out = Vec::new();
     // LightType 0 spot, 2 point
     if lights.iter().any(|v| matches!(v.int("m_Type"), 0 | 2)) {
@@ -143,6 +210,8 @@ impl<'a> Builder<'a> {
             shader_index: HashMap::new(),
             program_index: HashMap::new(),
             dxbc_index: HashMap::new(),
+            dxbc_folded: HashMap::new(),
+            dxbc_arrays: HashMap::new(),
             program_texts: HashMap::new(),
             windows_cache: HashMap::new(),
             android_cache: HashMap::new(),
@@ -167,12 +236,22 @@ impl<'a> Builder<'a> {
             now,
             builtin_caster: None,
             switch_keywords: HashMap::new(),
+            runtime_textures: HashMap::new(),
             engine_switches: Vec::new(),
-            pixel_lights: false,
+            forward_adds: Vec::new(),
+            soft_particles: false,
             caster_pending: Vec::new(),
             override_copies: Vec::new(),
+            sprite_meshes: HashMap::new(),
             heightmaps: HashMap::new(),
             terrain_meshes: HashMap::new(),
+            prefab_roots: HashMap::new(),
+            canvases_drawn: true,
+            ui_default_programs: [None; 2],
+            ui_default_materials: HashMap::new(),
+            clip_sprites: HashMap::new(),
+            block_variants: Vec::new(),
+            sprite_ids: HashMap::new(),
         }
     }
 }
@@ -234,6 +313,7 @@ pub(crate) fn build(
         }
     }
     b.resolve_casters();
+    b.resolve_follows();
 }
 
 pub(crate) fn finish_tables(out: &mut PackTables) {
@@ -276,7 +356,12 @@ fn trim_properties(out: &mut PackTables) {
             .iter()
             .flat_map(|b| b.members.iter().map(|m| m.name.clone()))
             .collect();
-        v.extend(p.reflection.textures.iter().map(|t| t.name.clone()));
+        v.extend(
+            p.reflection
+                .textures
+                .iter()
+                .flat_map(|t| t.names().map(str::to_string)),
+        );
         v
     };
     let mut by_shader: HashMap<usize, HashSet<String>> = HashMap::new();
@@ -285,7 +370,8 @@ fn trim_properties(out: &mut PackTables) {
             .passes
             .iter()
             .chain(m.caster.iter())
-            .chain(m.add.iter())
+            .chain(m.cube_caster.iter())
+            .chain(m.add.iter().map(|a| &a.pass))
             .chain(m.vertex_lit.iter());
         let programs: Vec<usize> = entries
             .flat_map(|p| std::iter::once(p.program).chain(p.variants.iter().map(|v| v.program)))

@@ -50,7 +50,10 @@ impl Shell {
         }
         if self.launch.automated && matches!(touch.phase, TouchPhase::Ended | TouchPhase::Cancelled)
         {
-            let camera = self.app.as_ref().map(|a| a.cameras.position_query());
+            let camera = self
+                .app
+                .as_ref()
+                .map(|a| a.cameras.position_query(&a.settings));
             println!(
                 "{}",
                 serde_json::json!({"event": "touch", "phase": format!("{:?}", touch.phase), "id": touch.id, "at": [at.0, at.1], "overUi": over_ui, "scene": self.scene_touches.len(), "camera": camera})
@@ -75,10 +78,12 @@ impl Shell {
                 app.save_settings_now();
             }
             self.scene_touches.clear();
-        } else if let (Some(app), Some(surface), Some(config)) =
-            (&self.app, &self.surface, &self.config)
-        {
-            surface.configure(&app.player.gpu().device, config);
+        } else if let Some(config) = &self.config {
+            if let Some(presenter) = &mut self.presenter {
+                presenter.configure(config.clone());
+            } else if let (Some(gpu), Some(surface)) = (&self.crash_box_gpu, &self.surface) {
+                surface.configure(&gpu.device, config);
+            }
             self.no_image = 0;
         }
         println!(

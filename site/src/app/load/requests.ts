@@ -2,12 +2,11 @@
 
 import * as boot from "../boot-pkg.ts";
 import { preloadSong } from "../audio/song-elements.ts";
+import { AAC_SONG, MIRROR_SONG } from "../audio/aac-song.ts";
 import { net, getApiUrl, fetchWithLogin } from "../net/net.ts";
 import { watched_url } from "../pkg/bsr_web.js";
 import type { ScoreJson, ScoreLoad, Failed } from "./loader-types.ts";
 
-const AAC_SONG = "song-aac";
-export const MIRROR_SONG = "song";
 const PREFERS_AAC =
   document
     .createElement("audio")

@@ -13,6 +13,7 @@ use std::time::Instant;
 use egui::{Color32, Rect};
 
 pub static DISABLED: AtomicBool = AtomicBool::new(false);
+pub static SETTING_DISABLED: AtomicBool = AtomicBool::new(false);
 pub static BENCH: AtomicBool = AtomicBool::new(false);
 
 #[derive(Clone, Copy)]
@@ -33,7 +34,11 @@ const SLOT: u64 = 256;
 const MAX_PASSES: usize = 16;
 
 pub fn add(ui: &egui::Ui, rect: Rect, radius: f32, fill: Color32) {
-    if fill.a() == 255 || DISABLED.load(Ordering::Relaxed) || !rect.is_positive() {
+    if fill.a() == 255
+        || DISABLED.load(Ordering::Relaxed)
+        || SETTING_DISABLED.load(Ordering::Relaxed)
+        || !rect.is_positive()
+    {
         return;
     }
     let opacity = ui.opacity();

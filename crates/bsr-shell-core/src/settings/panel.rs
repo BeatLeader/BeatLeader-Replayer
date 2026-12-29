@@ -1,3 +1,4 @@
+use super::trails::{GAME_TRAIL_LENGTH, SABER_LENGTH, SABER_ROTATION, TRAIL_WIDTH};
 use super::{defaults, Device, Settings};
 use crate::json::{Json, Object};
 use crate::query::ObjectKind;
@@ -12,21 +13,26 @@ pub fn panel_defaults(device: Device) -> Object {
     values
 }
 
-const UNITS: [(&str, &str); 27] = [
+const UNITS: [(&str, &str); 32] = [
     ("headsetOpacity", "%"),
     ("cinemaCornerRoundness", "%"),
     ("saberWidth", "%"),
+    (SABER_LENGTH, "%"),
+    (SABER_ROTATION, "°"),
     ("noteScale", "%"),
     ("hlOutlineWidth", ""),
     ("hlGradientSpeed", " /s"),
+    ("cameraXPosition", "m"),
+    ("cameraYPosition", "m"),
     ("cameraZPosition", "m"),
     ("fov", "°"),
     ("cameraXRotation", "°"),
     ("cameraUprightTilt", "°"),
     ("cameraYRotation", "°"),
     ("cameraZRotation", "°"),
-    ("gameTrailLength", " f"),
-    ("trailWidth", "%"),
+    ("freeCameraFov", "°"),
+    (GAME_TRAIL_LENGTH, " f"),
+    (TRAIL_WIDTH, "%"),
     ("orthographicBackPanX", " m"),
     ("orthographicBackPanY", " m"),
     ("orthographicRightPanX", " m"),

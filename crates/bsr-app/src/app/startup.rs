@@ -1,5 +1,5 @@
 use std::path::PathBuf;
-use std::sync::OnceLock;
+use std::sync::{Arc, OnceLock};
 use std::time::{Duration, Instant};
 
 use bsr_engine::gpu::Gpu;
@@ -91,6 +91,13 @@ fn read_settings(opts: &Options, file: Option<&PathBuf>) -> Settings {
     for (key, value) in bsr_shell_core::query::view_page(&opts.view) {
         bsr_shell_core::json::obj_set(&mut page, &key, value);
     }
+    if let Some(fov) = opts.camera.fov {
+        bsr_shell_core::json::obj_set(
+            &mut page,
+            "freeCameraFov",
+            bsr_shell_core::json::Json::Num(fov),
+        );
+    }
     for (key, value) in &opts.set {
         bsr_shell_core::json::obj_set(&mut page, key, value.clone());
     }
@@ -108,7 +115,7 @@ impl App {
         };
         marks.mark("device");
         let mut player = create_player(gpu, &opts, &mut marks);
-        let scene = Scene::new(player.gpu(), width, height);
+        let scene = Arc::new(Scene::new(player.gpu(), width, height));
         let (settings_default, cache_default) = default_settings_and_cache_dirs();
         let net = Net::new(
             opts.cache_dir.clone().or(cache_default),
@@ -145,6 +152,7 @@ impl App {
         let mut app = App {
             player,
             scene,
+            back_scene: None,
             net,
             data,
             audio,

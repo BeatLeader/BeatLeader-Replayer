@@ -1,8 +1,11 @@
 <script lang="ts">
-  import { pageModels } from "../custom-model-views.svelte.ts";
+  import { pageModels, type Kind } from "../custom-model-views.svelte.ts";
   import type { Special } from "../panel.ts";
-  import Row from "../items/Row.svelte";
   import { usePanel } from "../context.ts";
+  import BrowseModels from "./custom/BrowseModels.svelte";
+  import InUse from "./custom/InUse.svelte";
+  import MyModels from "./custom/MyModels.svelte";
+  import ProfileRow from "./custom/ProfileRow.svelte";
 
   interface Props {
     item: Extract<Special, { special: "customModel" }>;
@@ -11,52 +14,38 @@
   let { item }: Props = $props();
 
   const panel = usePanel();
-  const [file, use] = $derived(panel.specialRows(item));
-  const labelId = $derived(panel.mounted ? panel.row(use).labelId : undefined);
-  // the page's selection once the island is in; the first paint shows the default
-  const model = $derived(panel.mounted ? pageModels[item.kind] : undefined);
-  let input = $state<HTMLInputElement>();
+  const kind = $derived(item.kind as Kind);
+  const models = $derived(panel.mounted ? pageModels.models : undefined);
+  let showing = $state<"mine" | "browse">("mine");
 
-  function picked() {
-    const chosen = input?.files?.[0];
-    if (input) input.value = "";
-    if (chosen) model?.upload(chosen);
-  }
+  const VIEWS: ["mine" | "browse", string][] = [
+    ["mine", "My models"],
+    ["browse", "Browse BeatMods"],
+  ];
 </script>
 
-<div id="customModel-{item.kind}" class="customModel">
-  <h3>Custom {item.kind}s</h3>
-  <Row item={file}>
-    <button type="button" class="settingButton" onclick={() => input?.click()}>
-      Upload {item.kind}
-    </button>
-    <input
-      type="file"
-      accept={item.accept}
-      hidden
-      bind:this={input}
-      onchange={picked}
-    />
-  </Row>
-  <Row item={use}>
-    <label class="switch">
-      <input
-        type="checkbox"
-        aria-label="Use uploaded {item.kind}s"
-        aria-labelledby={labelId}
-        checked={model?.enabled ?? false}
-        onchange={(event) => model?.setEnabled(event.currentTarget.checked)}
-      /><span class="slider"></span>
-    </label>
-  </Row>
-  <p
-    id="customModel-{item.kind}-status"
-    class="hint"
-    role="status"
-    aria-live="polite"
-    data-error={model ? String(model.failed) : undefined}
-  >
-    {model?.status ?? `Using the default ${item.kind}s.`}
-  </p>
+<div id="customModel-{item.kind}" class="customModel rsRoot">
+  {#if models}
+    <ProfileRow {models} />
+    <InUse {models} {kind} />
+    <div class="segmented rsSegmented rsViews" role="tablist">
+      {#each VIEWS as [key, name]}
+        <button
+          type="button"
+          role="tab"
+          class={showing === key ? "active" : ""}
+          aria-selected={showing === key ? "true" : "false"}
+          onclick={() => (showing = key)}
+        >
+          {name}
+        </button>
+      {/each}
+    </div>
+    {#if showing === "browse"}
+      <BrowseModels {models} {kind} />
+    {:else}
+      <MyModels {models} {kind} accept={item.accept} />
+    {/if}
+  {/if}
   <p class="hint">{item.text}</p>
 </div>

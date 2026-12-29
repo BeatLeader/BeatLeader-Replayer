@@ -1,6 +1,8 @@
 // The song's decoded copy while it downloads: an AudioWorklet plays decoded prefixes of the file and reports stalls.
 // An Ogg prefix cut at a page start decodes to the whole song's samples except the last few thousand (SAFE_TAIL).
 
+import { scale, songGain } from "./aac-song.ts";
+
 // a source string (a blob module): a module file would be fetched before the song's download can start
 const PROCESSOR = `
 class StreamedSongProcessor extends AudioWorkletProcessor {
@@ -250,6 +252,7 @@ export class StreamedSong {
   context: BaseAudioContext;
   src: string | null;
   mediaDuration: number;
+  gain: number;
   loadedFrames = 0;
   sentFrames = 0;
   decodedBytes = 0;
@@ -295,6 +298,7 @@ export class StreamedSong {
   ) {
     this.context = context;
     this.src = src;
+    this.gain = songGain(src);
     this.mediaDuration = mediaDuration || 0;
     this.finished = new Promise((resolve) => (this.onFinished = resolve));
     this.playable = new Promise<void>((resolve, reject) => {
@@ -492,7 +496,12 @@ export class StreamedSong {
     if (usable > this.sentFrames) {
       const chunk: Float32Array<ArrayBuffer>[] = [];
       for (let c = 0; c < buffer.numberOfChannels; c++) {
-        chunk.push(buffer.getChannelData(c).slice(this.sentFrames, usable));
+        chunk.push(
+          scale(
+            buffer.getChannelData(c).slice(this.sentFrames, usable),
+            this.gain,
+          ),
+        );
       }
       // before the transfer detaches it
       if (this.onChannel0)

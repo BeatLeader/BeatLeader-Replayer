@@ -32,9 +32,10 @@ pub enum Target {
     QualitySettings,
 }
 
-pub(crate) const QUALITY_MODELLED: [&str; 9] = [
+pub(crate) const QUALITY_MODELLED: [&str; 10] = [
     "pixelLightCount",
     "realtimeReflectionProbes",
+    "softParticles",
     "shadows",
     "shadowResolution",
     "shadowProjection",

@@ -3,16 +3,21 @@
 //! prefab plays it.
 mod animation;
 pub(crate) mod builder;
+mod canvas;
 mod casters;
 mod components;
 pub(crate) mod materials;
 mod meshes;
+mod passes;
 mod prefab;
 mod programs;
+mod sprites;
 mod terrain;
 #[cfg(test)]
 mod tests;
+mod texture_folds;
 mod textures;
+mod ui_default;
 
 use std::collections::BTreeMap;
 
@@ -49,8 +54,17 @@ pub fn begin(win: &[u8], req: &Request, now: &dyn Fn() -> f64) -> Result<Convers
         b.game_version = req.game_version.clone();
         b.defer_glsl = true;
         b.switch_keywords = crate::convert::builder::switch_keywords(&wab, &req.keywords);
-        b.engine_switches = crate::convert::builder::engine_switches(&wab, &req.prefabs);
-        b.pixel_lights = req.pixel_lights;
+        b.runtime_textures = crate::convert::builder::switch_keywords(&wab, &req.texture_props);
+        let lights = builder::prefab_lights(&wab, &req.prefabs);
+        b.engine_switches = builder::engine_switches(&lights);
+        b.forward_adds = builder::forward_adds(&lights, req.pixel_lights, req.soft_shadows);
+        b.soft_particles = req.soft_particles;
+        b.canvases_drawn = canvas::canvases_drawn(&wab, &req.prefabs, req.game_version.as_deref());
+        for root in &req.prefab_roots {
+            if let Some(r) = wab.find(&root.prefab) {
+                b.prefab_roots.entry(r).or_default().push(root.clone());
+            }
+        }
         build(&mut b, &req.prefabs, &req.materials, &req.textures);
         lap(&mut timings, "build");
         timings.insert("dxbc".into(), b.dxbc_ms);

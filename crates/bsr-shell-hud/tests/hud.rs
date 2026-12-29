@@ -1,6 +1,7 @@
 //! tmp_text, hsv, hit_scores and hud against the page's JS (tests/fixtures/js-hud.json), bit for bit.
 
 use bsr_shell_core::json::{self, Json};
+use bsr_shell_hud::atlas::ATLAS_HEIGHT;
 use bsr_shell_hud::hit_scores::{self, FrameInputs, HitKind, HitScores, Look};
 use bsr_shell_hud::hsv::{self, Details, DisplayMode, Gameplay};
 use bsr_shell_hud::hsvedit::choice;
@@ -31,6 +32,15 @@ fn font() -> TmpFont {
     f.atlas_y = 512.0;
     hit_scores::add_arrow_glyphs(&mut f);
     f
+}
+
+/// The fixtures' quads sample an atlas 1024 texels high.
+fn same_quad_float(i: usize, got: f32, want: f32) -> bool {
+    if matches!(i % 28, 13 | 15) {
+        let want = f64::from(want) * 1024.0 / ATLAS_HEIGHT as f64;
+        return (f64::from(got) - want).abs() <= 1e-6;
+    }
+    got.to_bits() == want.to_bits() || got == want
 }
 
 fn arr(v: &Json) -> &[Json] {
@@ -375,6 +385,7 @@ fn hit_score_frames() {
         let inp = FrameInputs {
             floor_type: f(fr.get("floorType").unwrap()) as i32,
             italics_off: fr.get("italicsOff").unwrap().truthy(),
+            bloom: false,
             context: fr.get("context").unwrap().as_f64(),
         };
         let got = h.quads(&recs, time, inp);
@@ -392,7 +403,7 @@ fn hit_score_frames() {
             .iter()
             .zip(&want)
             .enumerate()
-            .find(|(_, (a, b))| a.to_bits() != b.to_bits() && a != b)
+            .find(|&(i, (&a, &b))| !same_quad_float(i, a, b))
         {
             failures.push(format!(
                 "{look} at {time}: float {i} (quad {}, field {}): {a} vs {b}",
@@ -487,7 +498,7 @@ fn hud_updates() {
                 assert_eq!(got.len(), want.len(), "step {k}: floats");
                 for (i, (a, b)) in got.iter().zip(&want).enumerate() {
                     assert!(
-                        a.to_bits() == b.to_bits() || a == b,
+                        same_quad_float(i, *a, *b),
                         "step {k}: float {i} (quad {}, field {}): {a} vs {b}",
                         i / 28,
                         i % 28

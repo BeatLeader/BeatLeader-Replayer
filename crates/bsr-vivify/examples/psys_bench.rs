@@ -119,6 +119,7 @@ fn main() {
         let mut scene = bsr_particles::ParticleScene::new(&views, false, 12345);
         scene.set_death_subemitters(true);
         scene.set_orbital(!args.iter().any(|a| a == "--no-orbital"));
+        scene.set_limit_velocity(!args.iter().any(|a| a == "--no-limit"));
         for &ni in &drawn {
             if let Some(&s) = scene.systems_of(ni as u32).first() {
                 scene.set_drawn(s, true);
@@ -214,6 +215,7 @@ fn main() {
                     let mut scene = bsr_particles::ParticleScene::new(&views, false, 12345);
                     scene.set_death_subemitters(true);
                     scene.set_orbital(!args.iter().any(|a| a == "--no-orbital"));
+                    scene.set_limit_velocity(!args.iter().any(|a| a == "--no-limit"));
                     let Some(&s) = scene.systems_of(ni as u32).first() else {
                         continue;
                     };

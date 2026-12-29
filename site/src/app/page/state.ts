@@ -378,10 +378,12 @@ export function currentTime(): number {
   const load = page.load;
   if (held !== null) return held;
   if (!load || !load.started) return load ? load.startTime : 0;
-  // soundDelay: the scene runs that far ahead of the audio, paused too
+  // the scene shows the song as heard, soundDelay ahead of it, paused too
   const time = Math.max(
     0,
-    page.song.currentTime() + (settings.num("soundDelay") || 0),
+    page.song.currentTime() +
+      (settings.num("soundDelay") || 0) -
+      page.song.outputDelay(),
   );
   // The pauser stops a finished replay up to a second late in a hidden tab (Chrome throttles its timers).
   return load.finished ? Math.min(time, duration()) : time;

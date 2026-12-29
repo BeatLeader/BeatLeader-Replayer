@@ -22,6 +22,8 @@ struct Saber {
     hands: [Option<Hand>; 2],
     trails: [Vec<Trail>; 2],
     auxiliary: Option<ObjRef>,
+    /// OnLevelStart's SetActive calls in order
+    level_start: Vec<(ObjRef, bool)>,
 }
 
 pub(super) fn convert(bytes: &[u8], now: &dyn Fn() -> f64) -> Result<Vec<u8>, String> {
@@ -30,7 +32,7 @@ pub(super) fn convert(bytes: &[u8], now: &dyn Fn() -> f64) -> Result<Vec<u8>, St
     } else {
         let bundle = parse(bytes, ModelKind::Saber)?;
         if !is_android(&bundle) {
-            let saber = saber_factory(&bundle)?;
+            let saber = custom_sabers_lite(&bundle)?;
             return build(bytes, bytes, &bundle, saber, now);
         }
         legacy(bundle, bytes, ModelKind::Saber)?
@@ -39,47 +41,22 @@ pub(super) fn convert(bytes: &[u8], now: &dyn Fn() -> f64) -> Result<Vec<u8>, St
     build(bytes, &model.bundle_bytes, &model.bundle, saber, now)
 }
 
-/// SaberFactory: a missing RightSaber mirrors the left.
-fn saber_factory(bundle: &AssetBundle) -> Result<Saber, String> {
+/// CustomSabersLite (CustomLiteSaber, SaberInstanceSet): both hands at the saber's origin and
+/// rotation with their own scale; the rest of the prefab stays where it was instantiated.
+fn custom_sabers_lite(bundle: &AssetBundle) -> Result<Saber, String> {
     let root = load_asset(bundle, "_CustomSaber", class::GAME_OBJECT)
         .ok_or("the bundle has no _CustomSaber prefab")?;
     let prefab = Prefab::load(bundle, root).map_err(|e| e.to_string())?;
-    let left = child(&prefab, 0, HANDS[0]).ok_or("the _CustomSaber prefab has no LeftSaber")?;
-    let right = child(&prefab, 0, HANDS[1]);
-    let at = |i: usize| {
-        (
-            Vec3::ZERO,
-            Quat::IDENTITY,
-            Vec3::from(prefab.nodes[i].scale),
-        )
-    };
-    let hands = [
-        Hand {
-            object: prefab.nodes[left].game_object,
-            root: at(left),
-        },
-        match right {
-            Some(r) => Hand {
-                object: prefab.nodes[r].game_object,
-                root: at(r),
-            },
-            None => Hand {
-                object: prefab.nodes[left].game_object,
-                root: (
-                    Vec3::ZERO,
-                    Quat::from_array(prefab.nodes[left].rotation),
-                    Vec3::new(-1.0, 1.0, 1.0),
-                ),
-            },
-        },
-    ];
+    let found = HANDS.map(|name| child(&prefab, 0, name));
+    let world = matrices(&prefab, local(&prefab.nodes[0]));
     let mut saber = Saber {
-        loader: Loader::SaberFactory,
+        loader: Loader::CustomSabersLite,
         name: String::new(),
         author: String::new(),
         hands: [None, None],
         trails: [Vec::new(), Vec::new()],
         auxiliary: Some(root),
+        level_start: Vec::new(),
     };
     for &(kind, reference) in &prefab.nodes[0].components {
         if let Some(("SaberDescriptor", value)) = script(bundle, kind, reference)
@@ -90,25 +67,35 @@ fn saber_factory(bundle: &AssetBundle) -> Result<Saber, String> {
             saber.author = value.string("AuthorName").to_owned();
         }
     }
-    for (side, hand) in hands.into_iter().enumerate() {
-        saber.trails[side] = factory_trails(bundle, &hand)?;
-        saber.hands[side] = Some(hand);
+    for (side, name) in HANDS.iter().enumerate() {
+        let n = found[side].ok_or_else(|| format!("the _CustomSaber prefab has no {name}"))?;
+        let scale = Vec3::from(prefab.nodes[n].scale);
+        saber.trails[side] = lite_trails(bundle, &prefab, &world, n, side, scale);
+        saber
+            .level_start
+            .extend(level_start(bundle, &prefab.nodes[n]));
+        saber.hands[side] = Some(Hand {
+            object: prefab.nodes[n].game_object,
+            root: (Vec3::ZERO, Quat::IDENTITY, scale),
+        });
     }
     Ok(saber)
 }
 
-/// SaberFactory's trails: the active CustomTrails with both points, by PointEnd z, highest first;
-/// without a material SaberFactory draws its fallback (the game's material, 15 frames) instead of
-/// any.
-fn factory_trails(bundle: &AssetBundle, hand: &Hand) -> Result<Vec<Trail>, String> {
-    let prefab = Prefab::load(bundle, hand.object).map_err(|e| e.to_string())?;
-    let world = matrices(
-        &prefab,
-        Mat4::from_scale_rotation_translation(hand.root.2, hand.root.1, hand.root.0),
-    );
-    let mut found = Vec::new();
+/// GetTrailsFromCustomSaber: every active CustomTrail with both points, Length / 30 · 0.4 s, no
+/// white section (DisableWhiteTrail), the hand's color unless CustomColor; the points' prefab
+/// offsets from the hand become positions under the scaled hand.
+fn lite_trails(
+    bundle: &AssetBundle,
+    prefab: &Prefab,
+    world: &[Mat4],
+    hand: usize,
+    side: usize,
+    scale: Vec3,
+) -> Vec<Trail> {
+    let mut trails = Vec::new();
     for (i, node) in prefab.nodes.iter().enumerate() {
-        if !active_in_hierarchy(&prefab, i) {
+        if !descends(prefab, i, hand) || !active_in_hierarchy(prefab, i) {
             continue;
         }
         for &(kind, reference) in &node.components {
@@ -122,52 +109,72 @@ fn factory_trails(bundle: &AssetBundle, hand: &Hand) -> Result<Vec<Trail>, Strin
                 value
                     .get(field)
                     .and_then(|p| bundle.resolve(reference.0, p))
-                    .and_then(|t| transform_node(&prefab, t))
-                    .map(|n| world[n].w_axis.truncate())
+                    .and_then(|t| transform_node(prefab, t))
+                    .map(|n| offset(world, hand, n) * scale)
             };
-            let (Some(start), Some(end)) = (point("PointStart"), point("PointEnd")) else {
+            let (Some(bottom), Some(top)) = (point("PointStart"), point("PointEnd")) else {
                 continue;
             };
-            let material = value
-                .get("TrailMaterial")
-                .and_then(|p| bundle.resolve(reference.0, p));
-            found.push((
-                end.z,
-                Trail {
-                    material,
-                    bottom: start,
-                    top: end,
-                    kind: frames(value.int("Length"), 60, 0.0),
+            let length = value.get("Length").map_or(20, Value::as_i64);
+            let duration = length as f32 / 30.0 * 0.4;
+            if duration.abs() < 1e-6 {
+                continue;
+            }
+            let color = |field: &str| value.get(field).map_or([1.0; 4], Value::color);
+            trails.push(Trail {
+                material: value
+                    .get("TrailMaterial")
+                    .and_then(|p| bundle.resolve(reference.0, p)),
+                bottom,
+                top,
+                kind: SaberTrailKind {
+                    duration,
+                    white_section: 0.0,
+                    color: match value.get("colorType").map_or(2, Value::as_i64) {
+                        2 => TrailColor::Fixed(color("TrailColor")),
+                        _ => TrailColor::Saber(side),
+                    },
+                    multiplier: color("MultiplierColor"),
+                    uv_crop: None,
                 },
-            ));
+            });
         }
     }
-    found.sort_by(|a, b| b.0.total_cmp(&a.0));
-    let mut trails: Vec<Trail> = found.into_iter().map(|(_, t)| t).collect();
-    if trails.first().is_none_or(|t| t.material.is_none()) {
-        return Ok(vec![Trail {
-            material: None,
-            bottom: Vec3::ZERO,
-            top: Vec3::Z,
-            kind: frames(15, 70, 0.02),
-        }]);
-    }
-    if let SaberTrailKind::Frames { granularity, .. } = &mut trails[0].kind {
-        *granularity = 70;
-    }
-    trails.retain(|t| {
-        t.material.is_some()
-            && matches!(t.kind, SaberTrailKind::Frames { length, .. } if length >= 1)
-    });
-    Ok(trails)
+    trails
 }
 
-fn frames(length: i64, granularity: u32, white_step: f32) -> SaberTrailKind {
-    SaberTrailKind::Frames {
-        length: length.clamp(0, 4096) as u32,
-        granularity,
-        white_step,
+/// SaberEventService.InitializeEventManager invokes the hand's OnLevelStart; only its
+/// GameObject.SetActive calls are kept.
+fn level_start(bundle: &AssetBundle, hand: &crate::assets::PrefabNode) -> Vec<(ObjRef, bool)> {
+    let mut out = Vec::new();
+    for &(kind, reference) in &hand.components {
+        let Some((name, value)) = script(bundle, kind, reference) else {
+            continue;
+        };
+        if name != "EventManager" {
+            continue;
+        }
+        let Some(calls) = value.path("OnLevelStart.m_PersistentCalls.m_Calls") else {
+            continue;
+        };
+        for call in calls.as_array() {
+            if call.int("m_CallState") == 0 || call.string("m_MethodName") != "SetActive" {
+                continue;
+            }
+            let Some(target) = call
+                .get("m_Target")
+                .and_then(|p| bundle.resolve(reference.0, p))
+                .filter(|&t| bundle.class_of(t) == class::GAME_OBJECT)
+            else {
+                continue;
+            };
+            let on = call
+                .path("m_Arguments.m_BoolArgument")
+                .is_some_and(|v| v.as_i64() != 0);
+            out.push((target, on));
+        }
     }
+    out
 }
 
 /// CustomModels: `_Whacker` (legacy `_CustomSaber`) hands at unit scale (a missing hand keeps the
@@ -204,6 +211,7 @@ fn custom_models(model: &Model) -> Result<Saber, String> {
         hands,
         trails,
         auxiliary: None,
+        level_start: Vec::new(),
     })
 }
 
@@ -259,18 +267,19 @@ impl RgbaJson {
 }
 
 /// CustomSaberTrail: length / 45 seconds (the default length setting), no white section (off by
-/// default).
+/// default), uv y cropped at 0.98.
 fn timed(color_type: i64, color: RgbaJson, multiplier: RgbaJson, length: i64) -> SaberTrailKind {
     let color = match color_type {
         0 => TrailColor::Saber(0),
         1 => TrailColor::Saber(1),
         _ => TrailColor::Fixed(color.array()),
     };
-    SaberTrailKind::Timed {
+    SaberTrailKind {
         duration: length as f32 / 45.0,
         white_section: 0.0,
         color,
         multiplier: multiplier.array(),
+        uv_crop: Some(0.98),
     }
 }
 
@@ -424,6 +433,7 @@ fn build(
     for (side, hand) in saber.hands.iter().enumerate() {
         let Some(hand) = hand else { continue };
         let mut nodes = builder.prefab(hand.object);
+        set_active(bundle, hand.object, &mut nodes, &saber.level_start);
         let Some(root) = nodes.first_mut() else {
             return Err(format!("{} could not be read", HANDS[side]));
         };
@@ -431,11 +441,8 @@ fn build(
         root.rotation = hand.root.1.to_array();
         root.scale = hand.root.2.to_array();
         visual_only(&mut nodes);
-        if !nodes
-            .iter()
-            .any(|n| n.active && n.renderers.iter().any(|r| r.enabled && r.mesh.is_some()))
-        {
-            return Err(format!("{} has no renderable meshes", HANDS[side]));
+        if saber.trails[side].is_empty() && !can_draw(&nodes) {
+            return Err(format!("{} has nothing to draw", HANDS[side]));
         }
         let asset = format!("custom-saber/{}", if side == 0 { "left" } else { "right" });
         builder.out.prefabs.insert(asset.clone(), nodes);
@@ -462,10 +469,9 @@ fn build(
             });
         }
     }
-    // SaberFactory instantiates the whole prefab with the hands off; whether the rest shows in the
-    // game is unverified (kept for cameras rendering trail textures).
     if let Some(root) = saber.auxiliary {
         let mut auxiliary = builder.prefab(root);
+        set_active(bundle, root, &mut auxiliary, &saber.level_start);
         for i in 0..auxiliary.len() {
             let parent = auxiliary[i].parent;
             if parent == Some(0) && HANDS.contains(&auxiliary[i].name.as_str())
@@ -475,9 +481,10 @@ fn build(
             }
         }
         visual_only(&mut auxiliary);
-        if auxiliary
-            .iter()
-            .any(|n| n.active && n.camera.as_ref().is_some_and(|c| c.target.is_some()))
+        if can_draw(&auxiliary)
+            || auxiliary
+                .iter()
+                .any(|n| n.active && n.camera.as_ref().is_some_and(|c| c.target.is_some()))
         {
             let asset = "custom-saber/auxiliary".to_owned();
             builder.out.prefabs.insert(asset.clone(), auxiliary);
@@ -489,9 +496,39 @@ fn build(
             continue;
         }
         match saber.loader {
-            Loader::SaberFactory => info.color_bindings.push((m, "_Color".into())),
+            Loader::CustomSabersLite => info.color_bindings.push((m, "_Color".into())),
             Loader::CustomModels => color_bindings(&builder.out, m, &mut info.color_bindings),
         }
     }
     finish(builder, file, "saber", |out| out.saber = Some(info))
+}
+
+/// Something in `nodes` draws, now or once their Animators enable its renderers.
+fn can_draw(nodes: &[Node]) -> bool {
+    let animated = nodes.iter().any(|n| n.active && n.animator.is_some());
+    nodes.iter().any(|n| {
+        n.active
+            && (n.particle.is_some()
+                || n.renderers.iter().any(|r| {
+                    (r.enabled || animated)
+                        && (r.mesh.is_some() || r.skinned.is_some() || r.trail.is_some())
+                }))
+    })
+}
+
+/// `nodes` converted from `object`, in Prefab::load's order.
+fn set_active(bundle: &AssetBundle, object: ObjRef, nodes: &mut [Node], calls: &[(ObjRef, bool)]) {
+    if calls.is_empty() {
+        return;
+    }
+    let Ok(source) = Prefab::load(bundle, object) else {
+        return;
+    };
+    for &(target, on) in calls {
+        if let Some(i) = source.nodes.iter().position(|n| n.game_object == target) {
+            if let Some(node) = nodes.get_mut(i) {
+                node.active = on;
+            }
+        }
+    }
 }

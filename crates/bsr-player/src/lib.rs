@@ -18,6 +18,7 @@ mod timeline;
 mod viewer;
 mod vivify;
 
+pub use bsr_engine::viewer::HandTrail;
 pub use hooks::Hooks;
 pub use hud::msdf_alpha;
 pub use options::Switches;
@@ -99,7 +100,10 @@ pub struct Player {
     capture_freeze: Option<u32>,
     vivify: Option<(bsr_game::vivify::VivifyShow, bsr_engine::vivify::Request)>,
     vivify_load: Option<Box<bsr_engine::vivify::VivifyLoad>>,
-    custom_load: [Option<Box<bsr_engine::vivify::VivifyLoad>>; 3],
+    custom_load: [Option<(
+        bsr_engine::vivify::CustomKind,
+        Box<bsr_engine::vivify::VivifyLoad>,
+    )>; bsr_engine::vivify::MAX_CUSTOM_SOURCES],
     vivify_time: f32,
     chroma: bsr_game::ChromaSettings,
     preview: Option<bool>,
@@ -185,7 +189,7 @@ impl Player {
             capture_freeze: None,
             vivify: None,
             vivify_load: None,
-            custom_load: [None, None, None],
+            custom_load: std::array::from_fn(|_| None),
             vivify_time: 0.0,
             chroma: bsr_game::ChromaSettings::default(),
             preview: None,

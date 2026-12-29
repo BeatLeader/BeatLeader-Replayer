@@ -12,6 +12,8 @@ fn clip(len: f32, looped: bool) -> Clip {
         looped,
         curves: Vec::new(),
         pptr: Vec::new(),
+        sprites: Vec::new(),
+        frames: Vec::new(),
     }
 }
 
@@ -371,4 +373,49 @@ fn instant_self_transition() {
     assert!((m[0].normalized - 1.0 / 37.5).abs() < 1e-4, "{m:?}");
     plan.motions(2.0 * period + 2.0, &mut m);
     assert!((m[0].normalized - 2.0 / 37.5).abs() < 1e-3, "{m:?}");
+}
+
+#[test]
+fn frames_add_the_normalized_time_in_f32() {
+    let ctrl = AnimatorController {
+        name: "kill".into(),
+        layers: vec![AnimatorLayer {
+            default_state: 0,
+            states: vec![state(0, vec![], None)],
+            weight: 1.0,
+            any_state: vec![],
+        }],
+        params: vec![],
+    };
+    let len = 159.166672f32;
+    let lead = 0.0215124f64;
+    let mut times = vec![0.0f32];
+    let mut song = 0.0f32;
+    for i in 0..9000 {
+        song += 1.0 / 60.0 + [0.0, 3e-6, -2e-6, 1e-6][i % 4];
+        times.push(song);
+    }
+    let frames: Vec<f64> = times.iter().map(|&s| s as f64 + lead).collect();
+    let mut plan = Plan::new(&ctrl, &[clip(len, true)], &[], 200.0);
+    plan.set_frames(Passes::new(times.into(), 0, lead));
+    let mut n = (frames[0] / len as f64) as f32;
+    let mut at = frames[0];
+    let mut m = Vec::new();
+    for (j, &e) in frames.iter().enumerate().skip(1) {
+        n += ((e - at) / len as f64) as f32;
+        at = e;
+        if j == 5000 || j == frames.len() - 1 {
+            plan.motions(e as f32, &mut m);
+            let want = n as f64 + ((e as f32) as f64 - e) / len as f64;
+            assert!((m[0].normalized - want).abs() < 1e-9, "{j}: {m:?} {n}");
+            assert!(
+                (m[0].normalized - e / len as f64).abs() > 1e-6,
+                "{j}: no drift"
+            );
+        }
+    }
+    let t = at as f32 + 0.008;
+    plan.motions(t, &mut m);
+    let between = n as f64 + (t as f64 - at) / len as f64;
+    assert!((m[0].normalized - between).abs() < 1e-9, "{m:?}");
 }

@@ -8,12 +8,14 @@ mod curve;
 pub mod emitted;
 pub mod events;
 pub mod field;
+pub mod line;
 mod noise;
 mod rng;
 pub mod scene;
 mod shape;
 pub mod sim;
 pub mod trail;
+pub mod trail_renderer;
 mod vecmath;
 
 pub use curve::{Curve, CurveKey};
@@ -22,4 +24,4 @@ pub use scene::{
     ClockParams, FieldInstance, FrameTimes, History, NodePose, NodeView, ParticleInstance,
     ParticleScene, RenderInfo, SeedRef,
 };
-pub use sim::Sim;
+pub use sim::{AnimatedProperty, Sim};

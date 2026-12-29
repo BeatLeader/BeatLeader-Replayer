@@ -127,6 +127,12 @@ fn variant_sets() -> Vec<(Family, Vec<&'static str>)> {
         (Family::CustomParticles, vec![]),
         (Family::CustomParticles, vec!["CP_PARTICLE"]),
         (Family::CustomParticles, vec!["CP_PARTICLE", "CP_SOFT"]),
+        (
+            Family::CustomParticles,
+            vec!["CP_PARTICLE", "CP_SOFT", "CP_LAYERS", "CP_ALPHA_CLIP"],
+        ),
+        (Family::CustomParticles, vec!["CP_LAYERS"]),
+        (Family::CustomParticles, vec!["CP_ALPHA_CLIP"]),
         (Family::FakeGlow, vec![]),
         (Family::Mirror, vec![]),
         (Family::DepthOnly, vec![]),
@@ -416,6 +422,27 @@ fn variant_sets() -> Vec<(Family, Vec<&'static str>)> {
             vec!["NEON_MESH", "NEON_OPAQUE", "BLEND_FOLD_A2"],
         ),
     ]
+}
+
+#[test]
+fn custom_particles_compile_only_what_they_use() {
+    let defines = |entry: Value, texture: &str| {
+        let defines = custom_particles(&entry, |slot| slot == texture, true).defines;
+        ["CP_LAYERS", "CP_ALPHA_CLIP"].map(|d| defines.contains(d))
+    };
+    let on = |name: &str| serde_json::json!({"params": {name: 1.0}});
+    assert_eq!(defines(serde_json::json!({}), ""), [false, false]);
+    assert_eq!(defines(on("_EnableMask"), "_MaskTex"), [true, false]);
+    assert_eq!(defines(on("_EnableMask2"), "_Mask2Tex"), [true, false]);
+    assert_eq!(
+        defines(on("_UseColor_Gradient"), "_ColorGradient"),
+        [true, false]
+    );
+    // on without its texture: the parameters turn the layer off
+    assert_eq!(defines(on("_EnableMask"), ""), [false, false]);
+    let clip = |threshold: f32| serde_json::json!({"keywords": ["_CUTOUTTYPE_ALPHA_CLIP"], "params": {"_CutoutThreshold": threshold}});
+    assert_eq!(defines(clip(0.5), ""), [false, true]);
+    assert_eq!(defines(clip(0.0), ""), [false, true]);
 }
 
 #[test]

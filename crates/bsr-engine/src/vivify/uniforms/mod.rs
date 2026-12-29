@@ -52,6 +52,11 @@ pub(super) enum ValueSource {
     AmbientSky,
     AmbientEquator,
     AmbientGround,
+    FogColor,
+    FogParams,
+    FogStart,
+    FogEnd,
+    FogDensity,
     Sh(u8),
     StereoScaleOffset,
     RenderingLayer,
@@ -63,10 +68,14 @@ pub(super) enum ValueSource {
     /// unity_SpecCube0_BoxMin / BoxMax / ProbePosition, unity_SpecCube1_* (0..5)
     SpecBox(u8),
     OcclusionSelector,
-    /// unity_LightShadowBias, _LightShadowData, unity_ShadowFadeCenterAndType
+    /// unity_LightShadowBias, _LightShadowData, unity_ShadowFadeCenterAndType,
+    /// _LightPositionRange, _LightProjectionParams
     Shadow(u8),
+    ShadowOffsets,
     OrthoParams,
     WorldToLight,
+    WorldToShadow,
+    BloomFog(BloomFogGlobal),
 }
 
 /// BoxMin.w = the probe's blend weight, ProbePosition.w > 0 = box projection.
@@ -100,6 +109,7 @@ impl ValueSource {
             "unity_CameraProjection" => ValueSource::CamProj,
             "unity_CameraInvProjection" => ValueSource::CamProjInv,
             "unity_WorldToLight" => ValueSource::WorldToLight,
+            "unity_WorldToShadow" => ValueSource::WorldToShadow,
             "unity_MatrixMV" | "glstate_matrix_modelview0" => ValueSource::ModelView,
             "unity_MatrixMVP" | "glstate_matrix_mvp" => ValueSource::ModelViewProj,
             _ => return None,
@@ -117,9 +127,12 @@ impl ValueSource {
             "_ScreenParams" => ValueSource::ScreenParams,
             "_ZBufferParams" => ValueSource::ZBufferParams,
             "unity_OrthoParams" => ValueSource::OrthoParams,
+            "unity_FogColor" => ValueSource::FogColor,
+            "unity_FogParams" => ValueSource::FogParams,
+            "unity_FogStart" => ValueSource::FogStart,
+            "unity_FogEnd" => ValueSource::FogEnd,
+            "unity_FogDensity" => ValueSource::FogDensity,
             "glstate_lightmodel_ambient"
-            | "unity_FogColor"
-            | "unity_FogParams"
             | "unity_StereoEyeIndex"
             | "_StereoActiveEye"
             | "unity_BaseInstanceID" => ValueSource::Zero,
@@ -161,7 +174,10 @@ impl ValueSource {
             "unity_LightShadowBias" => ValueSource::Shadow(0),
             "_LightShadowData" => ValueSource::Shadow(1),
             "unity_ShadowFadeCenterAndType" => ValueSource::Shadow(2),
-            _ => return None,
+            "_LightPositionRange" => ValueSource::Shadow(3),
+            "_LightProjectionParams" => ValueSource::Shadow(4),
+            "_ShadowOffsets" => ValueSource::ShadowOffsets,
+            _ => return BloomFogGlobal::named(name).map(ValueSource::BloomFog),
         })
     }
 

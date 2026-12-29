@@ -75,6 +75,7 @@ impl VivifyRenderer {
             return;
         };
         let mut used = vec![0usize; self.pools.len()];
+        self.follow.clear();
         for o in objects {
             let Some(asset) = skins.prefabs.get(o.prefab) else {
                 continue;
@@ -89,6 +90,10 @@ impl VivifyRenderer {
                 active.resize(self.instances.len(), false);
             }
             let ii = self.pools[o.prefab][k];
+            if self.follow.len() <= ii {
+                self.follow.resize(ii + 1, None);
+            }
+            self.follow[ii] = o.follow;
             let inst = &mut self.instances[ii];
             inst.parent = o.parent;
             inst.start = o.start;
@@ -146,7 +151,7 @@ impl VivifyRenderer {
         {
             for (slot, t) in list.iter().enumerate() {
                 if let Some(m) = t.material {
-                    trails.push((hand, slot, m, custom_trail_rows(&t.kind)));
+                    trails.push((hand, slot, m, bsr_game::objects::saber_trail::GRANULARITY));
                 }
             }
         }
@@ -213,6 +218,7 @@ impl VivifyRenderer {
             local: vec![(Vec3::ZERO, Quat::IDENTITY, Vec3::ONE)],
             active: vec![true],
             world: vec![Mat4::IDENTITY],
+            rotation: vec![Quat::IDENTITY],
             overrides: vec![Vec::new()],
             slots: vec![Vec::new()],
             animators: Vec::new(),
@@ -223,6 +229,7 @@ impl VivifyRenderer {
             camera_values: Vec::new(),
             renderer_enabled: Vec::new(),
             light_values: Vec::new(),
+            graphics: Vec::new(),
         });
         let (passes, queue) = (
             self.pack.tables.materials[material].passes.clone(),
@@ -248,6 +255,7 @@ impl VivifyRenderer {
                 state: pass.state.clone(),
                 state_key: sk,
                 queue,
+                sorting_order: 0,
                 blocks,
                 group,
                 particle: None,
@@ -265,6 +273,52 @@ impl VivifyRenderer {
         self.trail_slots
             .insert((hand, slot, material, granularity), (instance, mesh));
         (instance, mesh)
+    }
+
+    pub(crate) fn set_trail_clamp(&mut self, device: &wgpu::Device, on: bool) {
+        let want: Vec<usize> = match self.skins.as_ref().filter(|_| on) {
+            Some(skins) => skins
+                .custom_trails
+                .iter()
+                .flatten()
+                .flatten()
+                .filter_map(|t| t.material)
+                .filter_map(|m| {
+                    self.pack.tables.materials[m]
+                        .textures
+                        .iter()
+                        .find(|t| t.name == "_MainTex")
+                        .and_then(|t| t.texture)
+                })
+                .collect(),
+            None => Vec::new(),
+        };
+        if want.iter().all(|t| self.clamped.contains_key(t))
+            && self.clamped.keys().all(|t| want.contains(t))
+        {
+            return;
+        }
+        let changed: Vec<usize> = self.clamped.keys().copied().chain(want.clone()).collect();
+        self.clamped = want
+            .into_iter()
+            .filter_map(|t| {
+                let texture = self.pack.tables.textures.get(t)?;
+                Some((
+                    t,
+                    crate::vivify::resources::sampler_with_wrap(device, texture, [1; 3]),
+                ))
+            })
+            .collect();
+        for i in 0..self.draws.len() {
+            let m = self.draws[i].material;
+            if self.pack.tables.materials[m]
+                .textures
+                .iter()
+                .any(|t| t.texture.is_some_and(|t| changed.contains(&t)))
+            {
+                self.regroup(device, i);
+            }
+        }
     }
 
     pub(in crate::vivify) fn assign_trails(

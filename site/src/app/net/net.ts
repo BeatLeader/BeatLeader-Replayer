@@ -1,4 +1,4 @@
-// Network helpers; on localhost BeatLeader / BeatSaver go through the dev server's proxy (the API sends no CORS headers).
+// Network helpers; on localhost BeatLeader / BeatSaver / BeatMods go through the dev server's proxy (no CORS headers).
 
 import * as boot from "../boot-pkg.ts";
 import { SERVER_PROXY } from "./runtime.ts";
@@ -7,7 +7,7 @@ import { SERVER_PROXY } from "./runtime.ts";
 const DEV_PROXY = /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const LOCAL = SERVER_PROXY || DEV_PROXY;
 const PROXIED_HOSTS =
-  /(^|\.)(beatleader\.(com|xyz|net|pro)|beatsaver\.com|totalbs\.dev)$/;
+  /(^|\.)(beatleader\.(com|xyz|net|pro)|beatsaver\.com|beatmods\.com|totalbs\.dev)$/;
 // CDNs and APIs that answer any origin: fetched straight away they come from the CDN's cache, not through the server
 const CORS_HOSTS =
   /^(cdn\.[a-z]+\.beatleader\.(com|xyz|net)|(api\.|cdn\.|r2cdn\.)?beatsaver\.com|ytproxy\.beatleader\.pro)$/;
@@ -154,7 +154,7 @@ export function fetchWithLogin(
 }
 
 export interface LoggedInUser {
-  player?: { id: string; role?: string };
+  player?: { id: string; name?: string; role?: string };
 }
 
 let loggedInUser: Promise<LoggedInUser | null> | null = null;

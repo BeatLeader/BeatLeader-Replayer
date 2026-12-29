@@ -1,7 +1,7 @@
 use super::builder::{push_unique, Builder};
 use super::materials::render_state;
 use super::programs::ShaderPrograms;
-use crate::pack::{PassEntry, Program, RenderStateDesc};
+use crate::pack::{AddLight, AddShadow, PassEntry, Program, RenderStateDesc};
 use crate::{shader, ObjRef};
 
 pub const BUILTIN_CASTER_PASS: &str = "Legacy Shaders/VertexLit/SHADOWCASTER";
@@ -57,7 +57,7 @@ fn main() -> @location(0) vec4<f32> {
 
 impl<'a> Builder<'a> {
     /// Converted only when the engine draws casters: a program samples the camera's depth texture,
-    /// or a directional light casts shadows.
+    /// or a light casts shadows.
     pub fn resolve_casters(&mut self) {
         let pending = std::mem::take(&mut self.caster_pending);
         let depth = self.out.programs.iter().any(|p| {
@@ -67,9 +67,11 @@ impl<'a> Builder<'a> {
                 .any(|t| t.name == "_CameraDepthTexture" || t.name == "_LastCameraDepthTexture")
         });
         let shadows = self.engine_switches.iter().any(|k| k == "SHADOWS_SCREEN");
-        if !depth && !shadows {
+        let local = self.forward_adds.iter().any(|a| a.1 != AddShadow::None);
+        if !depth && !shadows && !local {
             return;
         }
+        let cube = self.cube_shadows();
         for (mi, sref, pi, keywords, floats, light_mode) in pending {
             let Some(win) = self.windows_shader(sref) else {
                 continue;
@@ -83,26 +85,35 @@ impl<'a> Builder<'a> {
             else {
                 continue;
             };
-            let caster = self.caster_pass(sref, &win, &p, pi, &keywords, &floats, &light_mode);
+            let saved = (&keywords[..], &floats[..], light_mode.as_str());
+            let caster = self.caster_pass(sref, &win, &p, pi, saved, "SHADOWS_DEPTH");
+            let cube_caster = cube
+                .then(|| self.caster_pass(sref, &win, &p, pi, saved, "SHADOWS_CUBE"))
+                .flatten();
             if let Some(m) = self.out.materials.get_mut(mi) {
                 m.caster = caster;
+                m.cube_caster = cube_caster;
             }
         }
     }
 
-    #[allow(clippy::too_many_arguments)]
+    pub(super) fn cube_shadows(&self) -> bool {
+        self.forward_adds
+            .iter()
+            .any(|&(l, s)| l == AddLight::Point && s != AddShadow::None)
+    }
+
     fn caster_pass(
         &mut self,
         sref: ObjRef,
         win: &ShaderPrograms,
         p: &shader::PassDesc,
         pi: usize,
-        keywords: &[String],
-        floats: &[(String, f32)],
-        light_mode: &str,
+        (keywords, floats, light_mode): (&[String], &[(String, f32)], &str),
+        shadow_keyword: &str,
     ) -> Option<PassEntry> {
         let mut enabled: Vec<String> = keywords.to_vec();
-        enabled.push("SHADOWS_DEPTH".into());
+        enabled.push(shadow_keyword.into());
         let r = if self.shaders.as_deref() == Some("glsl") {
             self.glsl_pass(sref, pi, &enabled)
         } else {
@@ -120,7 +131,7 @@ impl<'a> Builder<'a> {
                 push_unique(
                     &mut self.out.log,
                     format!(
-                        "{} pass {pi} (ShadowCaster): {why}; casts nothing into the depth texture",
+                        "{} pass {pi} (ShadowCaster {shadow_keyword}): {why}; that variant casts nothing",
                         win.desc.name
                     ),
                 );
@@ -203,5 +214,15 @@ impl<'a> Builder<'a> {
             keywords: vec!["SHADOWS_DEPTH".into()],
             variants: Vec::new(),
         }
+    }
+
+    /// Cubes in depth textures (inferred): a cube caster writes clip depth, the same program.
+    pub(super) fn builtin_cube_caster(&mut self) -> Option<PassEntry> {
+        if !self.cube_shadows() {
+            return None;
+        }
+        let mut c = self.builtin_caster();
+        c.keywords = vec!["SHADOWS_CUBE".into()];
+        Some(c)
     }
 }

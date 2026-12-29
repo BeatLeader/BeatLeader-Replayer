@@ -7,6 +7,7 @@ import {
   bufferCopy,
 } from "./decode.ts";
 import { IS_SAFARI } from "./browser.ts";
+import { scaleSamples, songGain } from "./aac-song.ts";
 import { StreamedSong } from "./streamed-song.ts";
 
 export function getCopy(song: Song): Promise<boolean> {
@@ -16,7 +17,10 @@ export function getCopy(song: Song): Promise<boolean> {
   const decodeWhole = async () => {
     const bytes =
       song.bytes || new Uint8Array(await (await fetch(src)).arrayBuffer());
-    const buffer = await decodeAudio(song.context, bytes);
+    const buffer = scaleSamples(
+      await decodeAudio(song.context, bytes),
+      songGain(src),
+    );
     if (serial !== song.serial) return false;
     song.buffer = buffer;
     if (song.onSpectrum) {
@@ -97,9 +101,11 @@ export async function mixerDecode(
 ): Promise<void> {
   const Offline = offlineContext();
   if (!Offline || !song.onSpectrum || IS_SAFARI) return;
+  const gain = songGain(song.src);
   try {
-    const decoded = await new Offline(1, 1, MIXER_RATE).decodeAudioData(
-      bufferCopy(bytes),
+    const decoded = scaleSamples(
+      await new Offline(1, 1, MIXER_RATE).decodeAudioData(bufferCopy(bytes)),
+      gain,
     );
     if (song.onSpectrum && song.serial === serial)
       song.onSpectrum.set(

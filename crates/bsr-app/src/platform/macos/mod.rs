@@ -1,4 +1,5 @@
 mod clipboard;
+mod display;
 pub(crate) mod file_types;
 mod fonts;
 mod gpu;
@@ -13,13 +14,14 @@ use winit::window::WindowAttributes;
 use super::{Traits, UserDirs};
 
 pub(crate) use self::clipboard::{clipboard_text, set_clipboard_text};
+pub(crate) use self::display::panel_scale;
 pub(crate) use self::fonts::{fallback_fonts, system_fonts};
 pub(crate) use self::gpu::SystemGpu;
 pub(crate) use self::panels::{file_dialog, pick_folder};
 pub(crate) use super::apple::{
     bring_to_front, claim_instance, delete_login_secret, load_login_secret, process_cpu_seconds,
     save_login_secret, take_opened_files, take_opened_urls, thread_cpu, MediaControls,
-    VideoDecoder, GPU_BACKENDS, NO_VIDEO_DECODER,
+    GPU_BACKENDS,
 };
 #[cfg(test)]
 pub(crate) use super::fallbacks::make_directory_junction;

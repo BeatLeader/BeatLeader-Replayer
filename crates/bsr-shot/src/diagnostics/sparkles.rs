@@ -62,7 +62,7 @@ pub fn sparkles_scan(
         ),
         (SparkSystem::Bomb, "BombExplosionEffect/ExplosionSparkles"),
     ];
-    for (t, dump) in crate::clocks::probe_freezes(&pair.run_dir) {
+    for (t, dump) in crate::clocks::probe_freezes(&pair.dir) {
         // the crossing's own frame: another can sit within a millisecond before it
         let Some(k) = (0..frames.len())
             .filter(|&i| (f64::from(frames[i]) - t).abs() < 1e-3)

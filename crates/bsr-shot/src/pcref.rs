@@ -127,6 +127,20 @@ impl Pair {
         self.captures["shots"].as_array().unwrap()
     }
 
+    pub fn main_effect_off(&self) -> bool {
+        std::fs::read_to_string(self.dir.join("settings.ini"))
+            .is_ok_and(|s| s.lines().any(|l| l.trim() == "quality.main_fx=off"))
+    }
+
+    /// BSQBenchmark plays between freezes in the game's window at the freeze line's fov
+    #[cfg(feature = "vivify")]
+    pub fn harness_play(&self) -> Option<(u32, u32, f32)> {
+        let ini = std::fs::read_to_string(self.dir.join("settings.ini")).ok()?;
+        let log = std::fs::read_to_string(self.run_dir.join("bsipa.log")).ok()?;
+        let (width, height) = play_window(&ini)?;
+        Some((width, height, play_fov(&log)?))
+    }
+
     pub fn environment_pack(&self, options: &Options) -> Vec<u8> {
         let scene = environment_scene(&self.map);
         let scenes = read_json(&options.envs.join("scenes.json"));
@@ -150,6 +164,35 @@ impl Pair {
         }
         pack_bytes
     }
+}
+
+#[cfg(feature = "vivify")]
+fn play_window(ini: &str) -> Option<(u32, u32)> {
+    let setting = |key: &str| {
+        ini.lines()
+            .find_map(|l| l.trim().strip_prefix(key)?.strip_prefix('='))
+            .map(str::trim)
+    };
+    if setting("window.fullscreen") != Some("false") {
+        return None;
+    }
+    Some((
+        setting("window.resolution.x")?.parse().ok()?,
+        setting("window.resolution.y")?.parse().ok()?,
+    ))
+}
+
+#[cfg(feature = "vivify")]
+fn play_fov(log: &str) -> Option<f32> {
+    let line = log
+        .lines()
+        .find(|l| l.contains("capture: frozen") && l.contains("screen cameras: "))?;
+    let at = line.find(", fov ")? + ", fov ".len();
+    line[at..]
+        .split(|c: char| !(c.is_ascii_digit() || c == '.'))
+        .next()?
+        .parse()
+        .ok()
 }
 
 fn override_texture(pack_bytes: &mut [u8], spec: &str) {
@@ -186,5 +229,23 @@ fn override_texture(pack_bytes: &mut [u8], spec: &str) {
     for (at, data, file) in edits {
         println!("texture override {file}: {} bytes from {png}", data.len());
         pack_bytes[at..at + data.len()].copy_from_slice(&data);
+    }
+}
+
+#[cfg(all(test, feature = "vivify"))]
+mod tests {
+    use super::{play_fov, play_window};
+
+    #[test]
+    fn play_window_from_settings() {
+        let ini = "quality.main_fx=game\nwindow.fullscreen=false\nwindow.resolution.x=320\nwindow.resolution.y=180\n";
+        assert_eq!(play_window(ini), Some((320, 180)));
+        assert_eq!(play_window(&ini.replace("=false", "=true")), None);
+    }
+
+    #[test]
+    fn play_fov_from_freeze_line() {
+        let log = "[INFO @ 23:46:08 | BSQ Benchmark] Tweak captureFov=60\n[INFO @ 23:48:25 | BSQ Benchmark] capture: frozen (song at song time 40.00); screen cameras: ReplayerViewCamera (depth 0, None, fov 90; ReplayerViewCamera[Camera])\n";
+        assert_eq!(play_fov(log), Some(90.0));
     }
 }

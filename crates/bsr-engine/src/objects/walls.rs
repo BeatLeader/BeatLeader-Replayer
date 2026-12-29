@@ -150,6 +150,7 @@ impl ObjectRenderer {
     ) {
         let colors = self.colors;
         let hidden_kinds = self.hidden_objects;
+        let offsets = self.cutout_offsets();
         // StretchableObstacle.SetAllProperties (colors linearized after the C# math): _Color = the
         // scheme or Chroma color, _TintColor = Lerp(color, white, _obstacleCoreLerpToWhiteFactor),
         // _AddColor = color · _addColorMultiplier with alpha 0.
@@ -173,9 +174,10 @@ impl ObjectRenderer {
             )
         };
         let scheme_wall = wall_colors(colors.obstacle);
-        let custom_walls = self.custom[CustomKind::Wall as usize]
-            .as_ref()
-            .filter(|s| s.custom_walls.is_some());
+        let custom_walls = self
+            .custom
+            .part(CustomParts::WALLS)
+            .filter(|(_, s)| s.custom_walls.is_some());
         let wall_bits =
             hidden_kinds & (hidden::WALLS | hidden::DECOR_WALLS | hidden::INTERACTABLE_WALLS);
         let wall_hidden = |o: &bsr_game::ObstacleState| {
@@ -205,13 +207,17 @@ impl ObjectRenderer {
             let (frame_color, tint, add) = o
                 .chroma_color
                 .map_or(scheme_wall, |c| wall_colors(c.to_array()));
-            let core_offset = cutout_offset(
-                o.obstacle.wrapping_mul(4).wrapping_add(1) ^ 0x4000_0000,
-                self.fixed_random,
-            );
-            let frame_offset =
-                cutout_offset(o.obstacle.wrapping_mul(4) ^ 0x4000_0000, self.fixed_random);
-            if let Some(skins) = custom_walls {
+            let (core_offset, frame_offset) = match offsets {
+                CutoutOffsets::Random(fixed) => (
+                    cutout_offset(
+                        o.obstacle.wrapping_mul(4).wrapping_add(1) ^ 0x4000_0000,
+                        fixed,
+                    ),
+                    cutout_offset(o.obstacle.wrapping_mul(4) ^ 0x4000_0000, fixed),
+                ),
+                CutoutOffsets::Zero => ([0.0; 4], [0.0; 4]),
+            };
+            if let Some((k, skins)) = custom_walls {
                 let spawn = level
                     .obstacles
                     .get(o.obstacle as usize)
@@ -234,7 +240,7 @@ impl ObjectRenderer {
                     &w,
                     linear(colors.obstacle),
                     spawn,
-                    &mut self.custom_objects[CustomKind::Wall as usize],
+                    &mut self.custom_objects[k],
                 );
             }
             let flags = (if drawable { WALL_FRAMED } else { 0 })
@@ -276,7 +282,7 @@ impl ObjectRenderer {
         };
         // a custom wall's InitWall: the DepthWrite renderer off, the parts it replaces or disables
         // without their mesh
-        let custom = custom_walls.and_then(|s| s.custom_walls.as_ref());
+        let custom = custom_walls.and_then(|(_, s)| s.custom_walls.as_ref());
         let (frame_shown, core_shown, glow_shown) = custom.map_or((true, true, true), |c| {
             (
                 c.frame.is_none() && !c.disable_frame,

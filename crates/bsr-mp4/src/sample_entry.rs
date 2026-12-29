@@ -9,6 +9,7 @@ use shiguredo_mp4::{
         Av01Box, Avc1Box, AvccBox, Hvc1Box, HvccBox, SampleEntry, UnknownBox,
         VisualSampleEntryFields, Vp09Box,
     },
+    descriptors::DecoderConfigDescriptor,
     BoxSize, BoxType, Decode, Uint,
 };
 
@@ -199,7 +200,7 @@ fn colr(colour: Colour) -> UnknownBox {
 pub(crate) fn audio(audio: &Audio) -> Result<SampleEntry> {
     Ok(match audio {
         Audio::Aac { config, bitrate } => {
-            let config = aac::parse_audio_specific_config(config)?;
+            let config = aac::parse_audio_specific_config(&audio_specific_config(config)?)?;
             SampleEntry::Mp4a(aac::build_mp4a_box(
                 &config,
                 &aac::Mp4aSampleEntryConfig {
@@ -212,6 +213,39 @@ pub(crate) fn audio(audio: &Audio) -> Result<SampleEntry> {
         }
         Audio::Opus { head } => SampleEntry::Opus(opus::build_opus_box(&opus_config(head)?)),
     })
+}
+
+/// Safari before WebKit 324436@main gives the AAC encoder's whole ES_Descriptor (ISO/IEC 14496-1), not its
+/// AudioSpecificConfig, whose first byte is never the descriptor's tag 3.
+fn audio_specific_config(config: &[u8]) -> Result<Vec<u8>> {
+    const ES_DESCR_TAG: u8 = 3;
+    const TRUNCATED: Error = Error::Config("a truncated AAC ES descriptor");
+    if config.first() != Some(&ES_DESCR_TAG) {
+        return Ok(config.to_vec());
+    }
+    let byte = |at: usize| config.get(at).copied().ok_or(TRUNCATED);
+    let mut at = 1;
+    while byte(at)? & 0x80 != 0 {
+        at += 1;
+    }
+    let flags = byte(at + 3)?;
+    at += 4;
+    if flags & 0x80 != 0 {
+        at += 2;
+    }
+    if flags & 0x40 != 0 {
+        at += 1 + byte(at)? as usize;
+    }
+    if flags & 0x20 != 0 {
+        at += 2;
+    }
+    let (descriptor, _) = DecoderConfigDescriptor::decode(config.get(at..).ok_or(TRUNCATED)?)?;
+    descriptor
+        .dec_specific_info
+        .map(|info| info.payload)
+        .ok_or(Error::Config(
+            "an AAC ES descriptor without an AudioSpecificConfig",
+        ))
 }
 
 /// OpusHead: magic 8, version 1, channels 1, pre-skip u16, input rate u32, gain i16, all LE.

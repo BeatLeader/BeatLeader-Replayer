@@ -3,6 +3,7 @@ use bsr_shell_hud::hit_scores::HitScores;
 use bsr_shell_hud::tmp_text::TmpFont;
 
 use super::assets::{HUD_FONT_PNG, SPRITES, TMP_FONT_JSON, TMP_FONT_PNG};
+use super::glyphs::SystemGlyphs;
 
 /// The hit score font's row in the atlas, under the HUD font.
 const TMP_FONT_Y: usize = 512;
@@ -52,7 +53,7 @@ pub(super) fn build() -> Result<(Atlas, HitScores), String> {
         .map(|png| canvas_image(png))
         .collect::<Result<_, _>>()?;
     let font = TmpFont::from_json(TMP_FONT_JSON)?;
-    let (hits, arrows) = HitScores::new(
+    let (mut hits, arrows) = HitScores::new(
         font,
         [
             (sprites[0].width, sprites[0].height),
@@ -67,6 +68,10 @@ pub(super) fn build() -> Result<(Atlas, HitScores), String> {
         arrows.height,
         &arrows.rgba,
     );
+    hits.set_glyph_source(SystemGlyphs::shared());
+    for patch in hits.take_patches() {
+        atlas.put(patch.x, patch.y, patch.width, patch.height, &patch.rgba);
+    }
     for (k, sprite) in sprites.iter().enumerate() {
         let place = hits.sprites[k];
         atlas.put(

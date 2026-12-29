@@ -13,7 +13,7 @@ pub mod glass;
 mod hsv;
 mod hsvpreview;
 mod icons;
-mod input;
+pub(crate) mod input;
 pub mod links;
 mod live;
 mod loadtext;
@@ -40,20 +40,22 @@ pub use action::{Action, AddTarget, NotesChoice, RandomAction};
 pub use bar::Popover;
 pub use difficulty::difficulty_name;
 use dismiss::Places;
+pub use frame::{UiFrame, UiPainter};
 pub use icons::Icon;
 use icons::Icons;
 pub(crate) use live::LiveScript;
 pub use reesabers::ReeScript;
 pub use settings::banner::MapSettingsView;
+pub(crate) use settings::CustomScript;
 pub use settings::Tab;
 pub use view::{CinemaView, SkipKind, SongInfo, StartItem, StartList, View};
 
 pub struct Ui {
     pub ctx: egui::Context,
     state: egui_winit::State,
-    renderer: egui_wgpu::Renderer,
+    painter: Option<UiPainter>,
     icons: Icons,
-    output: Option<(Vec<egui::ClippedPrimitive>, egui::TexturesDelta, f32)>,
+    output: Option<UiFrame>,
     pub hidden: bool,
     pub popover: Option<Popover>,
     pub settings_open: bool,
@@ -121,6 +123,7 @@ pub struct Ui {
     zoom_known: Option<f32>,
     hsv: hsv::HsvUi,
     pub reesabers: reesabers::ReeUi,
+    custom: settings::CustomUi,
     sub_tabs: [settings::SubTabs; 2],
     gradient_open: Option<&'static str>,
     playlist_picker: Option<playlist_picker::PickerTarget>,
@@ -138,7 +141,6 @@ pub struct Ui {
     playlist_link: String,
     add_base: Option<AddTarget>,
     seen_serial: u32,
-    glass_format: wgpu::TextureFormat,
     reset_toast: Option<settings::ResetToast>,
     crash_vivify: bool,
     file_open_serial: Option<u32>,
@@ -178,16 +180,11 @@ impl Ui {
             None,
             Some(max_texture_side),
         );
-        // The page composites its DOM without dithering.
-        let options = egui_wgpu::RendererOptions {
-            dithering: false,
-            ..Default::default()
-        };
-        let renderer = egui_wgpu::Renderer::new(device, format, options);
+        let painter = UiPainter::new(device, format);
         Ok(Ui {
             ctx,
             state,
-            renderer,
+            painter: Some(painter),
             icons: Icons::new(),
             output: None,
             hidden: false,
@@ -254,6 +251,7 @@ impl Ui {
             zoom_known: None,
             hsv: hsv::HsvUi::default(),
             reesabers: reesabers::ReeUi::default(),
+            custom: settings::CustomUi::default(),
             sub_tabs: Default::default(),
             gradient_open: None,
             playlist_picker: None,
@@ -269,7 +267,6 @@ impl Ui {
             playlist_link: String::new(),
             add_base: None,
             seen_serial: 0,
-            glass_format: format,
             reset_toast: None,
             crash_vivify: false,
             file_open_serial: None,

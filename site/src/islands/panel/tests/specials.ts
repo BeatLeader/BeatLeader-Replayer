@@ -18,6 +18,8 @@ import {
   settle,
 } from "./harness.ts";
 
+const RADIANS_PER_DEGREE = Math.PI / 180;
+
 test("the specials draw the page’s states: hints, Cinema, CustomLevels, the jump, the camera, the parts, the colors", async () => {
   freshHost(firstPaint);
   localStorage.setItem("settings", JSON.stringify({}));
@@ -71,9 +73,21 @@ test("the specials draw the page’s states: hints, Cinema, CustomLevels, the ju
       pickDefault: call("pickDefault"),
     },
     camera: {
-      view: { active: true, preview: true, saved: false },
+      view: {
+        active: true,
+        preview: true,
+        saved: false,
+        freePose: {
+          px: 1.5,
+          py: 2,
+          pz: -3.25,
+          rx: 10 * RADIANS_PER_DEGREE,
+          ry: 45.5 * RADIANS_PER_DEGREE,
+        },
+      },
       togglePov: call("togglePov"),
       mode: call("mode"),
+      setPose: call("setPose"),
       preset: call("preset"),
       save: call("save"),
       restore: call("restore"),
@@ -193,6 +207,34 @@ test("the specials draw the page’s states: hints, Cinema, CustomLevels, the ju
     ],
     [true, true],
   );
+  const places = ["X", "Y", "Z", "Pitch", "Yaw"].map((part) => [
+    input("freeCamera" + part),
+    input(`freeCamera${part}Typed`),
+  ]);
+  assert.deepEqual(
+    places.map(([, typed]) => typed.value),
+    ["1.5", "2", "-3.25", "10", "-45.5"],
+  );
+  assert.ok(places.flat().every((el) => el.disabled));
+  places.flat().forEach((el) => (el.disabled = false));
+  places[2][0].value = "2.5";
+  fire(places[2][0], "input");
+  places[0][1].value = "12.345";
+  fire(places[0][1], "change");
+  places[3][1].value = "-100";
+  fire(places[3][1], "change");
+  await settle();
+  assert.deepEqual(calls.splice(2), [
+    ["setPose", { pz: 2.5 }],
+    ["setPose", { px: 12.345 }],
+    ["setPose", { rx: -Math.PI / 2 }],
+  ]);
+  // in first person nothing to reset
+  assert.ok(
+    places.every(
+      ([range]) => !range.closest(".row")!.classList.contains("changed"),
+    ),
+  );
   ($('#cameraMode [data-mode="free"]') as HTMLButtonElement).click();
   (
     dom.window.document.getElementById("cameraToLeft") as HTMLButtonElement
@@ -272,5 +314,64 @@ test("the specials draw the page’s states: hints, Cinema, CustomLevels, the ju
     ["profile", 8, null],
     ["playlist", "12"],
     ["playlist", "nothing"],
+  ]);
+});
+
+test("the free camera's pose: a moved part's ↺, a double-click, the section's Reset and its Undo", async () => {
+  freshHost(firstPaint);
+  const calls: unknown[] = [];
+  const lazy = new LazySettingsPanel(
+    host(),
+    new modules.Settings(),
+    icons,
+    async () => islands,
+  );
+  // px shows as its default, 0
+  const freePose = {
+    px: 0.00123,
+    py: 1.23456,
+    pz: 7.54321,
+    rx: 0.123456,
+    ry: 4.123456,
+  };
+  Object.assign(lazy.views, {
+    camera: {
+      view: { active: false, preview: false, saved: false, freePose },
+      setPose: (pose: unknown) => void calls.push(pose),
+    },
+  });
+  await lazy.load();
+  await settle();
+  const row = (part: string) =>
+    input("freeCamera" + part).closest(".row") as HTMLElement;
+  assert.deepEqual(
+    ["X", "Y", "Z", "Pitch", "Yaw"].map((part) =>
+      row(part).classList.contains("changed"),
+    ),
+    [false, true, true, true, true],
+  );
+  assert.equal($(".rowReset", row("Z")).title, "Reset to default (2)");
+  $(".rowReset", row("Z")).click();
+  fire(input("freeCameraYaw"), "dblclick");
+  assert.deepEqual(calls.splice(0), [{ pz: 2 }, { ry: 0 }]);
+  const head = $$('.settings-tab-pane[data-tab="camera"] h3').find(
+    (h) => h.firstChild!.textContent === "Free camera",
+  )!;
+  assert.ok(head.classList.contains("changed"));
+  $(".sectionReset", head).click();
+  await settle();
+  assert.deepEqual(calls.splice(0), [
+    { py: 1.75 },
+    { pz: 2 },
+    { rx: 0 },
+    { ry: 0 },
+  ]);
+  // back to the exact pose, not the one shown
+  $(".panelToast button").click();
+  assert.deepEqual(calls, [
+    { py: freePose.py },
+    { pz: freePose.pz },
+    { rx: freePose.rx },
+    { ry: freePose.ry },
   ]);
 });

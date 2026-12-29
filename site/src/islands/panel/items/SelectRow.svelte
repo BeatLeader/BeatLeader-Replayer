@@ -25,7 +25,7 @@
       bind:this={select}
       {@attach panel.selectValue(item.select)}
     >
-      {#each item.options as [value, text]}
+      {#each panel.selectOptions(item) as [value, text]}
         <option {value} selected={value === item.selected}>
           {panel.optionText(item.select, value, text)}
         </option>

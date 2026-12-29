@@ -83,6 +83,9 @@ impl Ui {
             Special::ColorsProfile => profile_colours(ui, y, cx, actions),
             Special::ColorsReset => self.reset_colours_button(ui, y, cx, actions),
             Special::EnvironmentParts => super::env_parts::environment_parts(ui, y, cx, actions),
+            Special::CustomModel { kind, text } => {
+                self.custom_model(ui, y, cx, kind, text, actions)
+            }
         }
     }
 

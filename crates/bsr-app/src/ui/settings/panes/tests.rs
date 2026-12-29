@@ -1,3 +1,5 @@
+use bsr_shell_core::json::Json;
+
 #[test]
 fn reads_the_panel_panes() {
     let panes = super::panes();
@@ -138,7 +140,16 @@ fn shows_the_trail_rows_by_type() {
         | Control::HighlightPaint { key: k, .. } => *k,
         Control::JumpDistance => "jd",
     };
-    let shown = |trail: &str| -> Vec<(&'static str, &'static str)> {
+    let shown_with = |values: &[(&str, &str)], custom: bool| -> Vec<(&'static str, &'static str)> {
+        let get = |k: &str| {
+            if k == "customSaberEnabled" {
+                return Some(Json::Bool(custom));
+            }
+            values
+                .iter()
+                .find(|(key, _)| *key == k)
+                .map(|(_, v)| Json::str(v))
+        };
         sabers
             .iter()
             .filter_map(|i| match i {
@@ -147,16 +158,12 @@ fn shows_the_trail_rows_by_type() {
                     when,
                     controls,
                     ..
-                } if when.is_none_or(|w| {
-                    w.shows(&|_| false, &|k, v| k == "trailType" && v == trail)
-                }) =>
-                {
-                    Some((*label, key(&controls[0])))
-                }
+                } if when.is_none_or(|w| w.shows(&get)) => Some((*label, key(&controls[0]))),
                 _ => None,
             })
             .collect()
     };
+    let shown = |trail: &str| shown_with(&[("trailType", trail)], false);
     for (trail, length, intensity, width, td) in [
         ("bright", Some("gameTrailLength"), true, true, false),
         ("dim", Some("trailLength"), false, true, false),
@@ -192,10 +199,101 @@ fn shows_the_trail_rows_by_type() {
             if td { 2 } else { 0 },
             "{trail}: {rows:?}"
         );
-        for k in ["trailType", "tipTrail", "saberWidth"] {
+        for k in [
+            "trailType",
+            "tipTrail",
+            "saberWidth",
+            "saberLength",
+            "saberRotation",
+        ] {
             assert!(rows.iter().any(|r| r.1 == k), "{trail} {k}: {rows:?}");
         }
+        assert!(
+            !rows.iter().any(|r| r.1 == "customTrailFlip"),
+            "{trail}: {rows:?}"
+        );
     }
+    let custom = |left: &str, right: &str| -> Vec<&'static str> {
+        shown_with(
+            &[
+                ("trailType", "none"),
+                ("customTrailLeft", left),
+                ("customTrailRight", right),
+            ],
+            true,
+        )
+        .into_iter()
+        .map(|r| r.1)
+        .collect()
+    };
+    let own = custom("", "");
+    for k in [
+        "saberTrailIntensity",
+        "gameTrailLength",
+        "trailWidth",
+        "customSaberTrailColor",
+        "customTrailFlip",
+        "customTrailClamp",
+    ] {
+        assert!(own.contains(&k), "{k}: {own:?}");
+    }
+    assert!(!own.contains(&"trailLength") && !own.contains(&"goodTdColor"));
+    let mixed = custom("timeDependence", "slim");
+    assert!(mixed.contains(&"trailLength") && mixed.contains(&"goodTdColor"));
+    assert!(!mixed.contains(&"gameTrailLength"));
+    let none = custom("none", "none");
+    assert!(!none.contains(&"trailWidth") && none.contains(&"customTrailFlip"));
+}
+
+#[test]
+fn custom_rows_show_in_the_custom_model_tab() {
+    use super::{Control, Item};
+    let sabers = super::panes()
+        .iter()
+        .find(|p| p.tab == super::Tab::Sabers)
+        .unwrap();
+    let keys = |items: &[Item]| -> Vec<&'static str> {
+        items
+            .iter()
+            .filter_map(|i| match i {
+                Item::Row { controls, .. } => match controls[0] {
+                    Control::Check(k)
+                    | Control::Range { key: k, .. }
+                    | Control::Select { key: k, .. } => Some(k),
+                    _ => None,
+                },
+                _ => None,
+            })
+            .collect()
+    };
+    assert_eq!(
+        keys(super::custom_items(super::Tab::Sabers)),
+        ["customSaberEnabled"]
+    );
+    assert_eq!(
+        keys(&sabers.items),
+        [
+            "trailType",
+            "saberTrailIntensity",
+            "gameTrailLength",
+            "trailLength",
+            "trailWidth",
+            "customSaberTrailColor",
+            "customTrailFlip",
+            "customTrailClamp",
+            "tipTrail",
+            "saberWidth",
+            "saberLength",
+            "saberRotation",
+            "saberOffset",
+            "movementSmoothing",
+            "showSaberAxes"
+        ]
+    );
+    assert_eq!(
+        keys(super::custom_items(super::Tab::Notes)),
+        ["customNoteEnabled"]
+    );
 }
 
 #[test]
@@ -303,6 +401,7 @@ fn composes_the_hand_built_tabs() {
         heads(camera),
         [
             "Camera",
+            "Free camera",
             "First person",
             "Top camera",
             "Right camera",
@@ -316,7 +415,10 @@ fn composes_the_hand_built_tabs() {
     let k = keys(camera);
     for key in [
         "savedCameraDefault",
+        "freeCameraFov",
         "fov",
+        "cameraXPosition",
+        "cameraYPosition",
         "cameraZPosition",
         "cameraXRotation",
         "cameraUprightTilt",
@@ -418,8 +520,10 @@ fn preview_lane_rows_follow_the_lane() {
                     when: Some(when),
                     ..
                 } => when
-                    .shows(&|k| k == "timelinePreviewAccurate" && accurate, &|k, v| {
-                        k == "timelinePreviewLane" && v == lane
+                    .shows(&|k| match k {
+                        "timelinePreviewAccurate" => Some(Json::Bool(accurate)),
+                        "timelinePreviewLane" => Some(Json::str(lane)),
+                        _ => None,
                     })
                     .then_some(*label),
                 _ => None,

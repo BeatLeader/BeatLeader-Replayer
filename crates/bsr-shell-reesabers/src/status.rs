@@ -129,7 +129,6 @@ pub fn summary(setup: &Setup, records: &[(f64, Json)]) -> String {
 pub struct Situation<'a> {
     pub shown: Shown<'a>,
     pub link: Option<&'a Link>,
-    /// The categories uploaded custom models draw instead.
     pub uploads: &'a [&'a str],
     /// The module's slots (none: nothing applied).
     pub drawn: Option<&'a [SlotInfo]>,
@@ -164,7 +163,10 @@ impl Scope {
         let (noun, plural) = (self.noun(), self.plural());
         let uploaded: Vec<String> = self
             .categories()
-            .filter(|category| now.uploads.contains(&category.id))
+            .filter(|category| {
+                now.uploads.contains(&category.id)
+                    || category.lists.iter().any(|list| now.uploads.contains(list))
+            })
             .map(|category| category.name.to_lowercase())
             .collect();
         if !uploaded.is_empty() {

@@ -113,6 +113,7 @@ impl Layout {
                         color: Some([color[0], color[1], color[2]]),
                         alpha: Some(color[3]),
                         solid: true,
+                        font: 0,
                     },
                 );
                 continue;
@@ -154,6 +155,7 @@ impl Layout {
                 color,
                 alpha,
                 solid: false,
+                font: 0,
             };
             lines.push(quad(x0, x0 + half, underscore.x - start_padding, middle));
             lines.push(quad(
@@ -173,7 +175,8 @@ impl Layout {
         quads.extend(lines);
         for c in self.chars.iter().filter(|c| c.visible) {
             let glyph = c.glyph;
-            let extra = padding + if c.bold { font.bold_padding } else { 0.0 };
+            let face_font = font.face_font(c.font);
+            let extra = face_font.padding + if c.bold { face_font.bold_padding } else { 0.0 };
             quads.push(TmpQuad {
                 corners: c.corners,
                 uv: [
@@ -186,6 +189,7 @@ impl Layout {
                 color: c.color,
                 alpha: c.alpha,
                 solid: false,
+                font: c.font,
             });
         }
         quads

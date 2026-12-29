@@ -46,11 +46,22 @@ impl MeshBuild {
     }
 
     fn v(&mut self, p: [f32; 3], n: [f32; 3], t: [f32; 4], uv: [f32; 2]) -> u32 {
+        self.vertex(p, n, t, uv, uv)
+    }
+
+    fn vertex(
+        &mut self,
+        p: [f32; 3],
+        n: [f32; 3],
+        t: [f32; 4],
+        uv0: [f32; 2],
+        uv1: [f32; 2],
+    ) -> u32 {
         self.p.push(p);
         self.n.push(n);
         self.t.push(t);
-        self.uv0.push(uv);
-        self.uv1.push(uv);
+        self.uv0.push(uv0);
+        self.uv1.push(uv1);
         self.p.len() as u32 - 1
     }
 
@@ -112,7 +123,7 @@ fn cube() -> MeshBuild {
     m
 }
 
-/// Unity's built-in Quad.
+/// Unity's built-in Quad. It has no uv1; the game's TEXCOORD1 reads its uv0.
 fn quad() -> MeshBuild {
     let mut m = MeshBuild::new();
     for [x, y] in [[-0.5f32, -0.5], [0.5, -0.5], [-0.5, 0.5], [0.5, 0.5]] {
@@ -152,7 +163,7 @@ fn triangle() -> MeshBuild {
     m
 }
 
-/// Unity's built-in Plane.
+/// Unity's built-in Plane. It has no uv1; the game's TEXCOORD1 reads its uv0.
 fn plane() -> MeshBuild {
     let mut m = MeshBuild::new();
     for j in 0..=10 {
@@ -200,29 +211,6 @@ fn lathe(m: &mut MeshBuild, profile: &[(f32, f32, [f32; 2])], seg: u32, v0: f32,
     }
 }
 
-fn cap(m: &mut MeshBuild, y: f32, r: f32, ny: f32, seg: u32) {
-    let c = m.v(
-        [0.0, y, 0.0],
-        [0.0, ny, 0.0],
-        [1.0, 0.0, 0.0, -1.0],
-        [0.5, 0.5],
-    );
-    let first = m.p.len() as u32;
-    for s in 0..=seg {
-        let a = s as f32 / seg as f32 * std::f32::consts::TAU;
-        let (sa, ca) = a.sin_cos();
-        m.v(
-            [r * ca, y, r * sa],
-            [0.0, ny, 0.0],
-            [1.0, 0.0, 0.0, -1.0],
-            [0.5 + 0.5 * ca, 0.5 + 0.5 * sa],
-        );
-    }
-    for s in 0..seg {
-        m.tri(c, first + s, first + s + 1);
-    }
-}
-
 fn hemisphere(r: f32, cy: f32, rings: u32, up: bool) -> Vec<(f32, f32, [f32; 2])> {
     (0..=rings)
         .map(|k| {
@@ -245,20 +233,69 @@ fn sphere() -> MeshBuild {
         })
         .collect();
     lathe(&mut m, &profile, 24, 0.0, 1.0);
+    // Unity's Sphere: u = 0.5 at +x, the seam at -x
+    for p in m.p.iter_mut().chain(m.n.iter_mut()) {
+        p[0] = -p[0];
+        p[2] = -p[2];
+    }
+    for t in &mut m.t {
+        t[0] = -t[0];
+        t[2] = -t[2];
+    }
     m
 }
 
+/// Unity's built-in Cylinder: the side's u wraps twice (seams at +x and -x); uv1 is its atlas
 fn cylinder() -> MeshBuild {
+    const SIDES: i32 = 20;
     let mut m = MeshBuild::new();
-    lathe(
-        &mut m,
-        &[(0.5, -1.0, [1.0, 0.0]), (0.5, 1.0, [1.0, 0.0])],
-        20,
-        0.0,
-        1.0,
-    );
-    cap(&mut m, 1.0, 0.5, 1.0, 20);
-    cap(&mut m, -1.0, 0.5, -1.0, 20);
+    let step = std::f32::consts::TAU / SIDES as f32;
+    for (from, to, u0_origin, u1_origin) in [(0, 10, 0, -9), (10, 11, 10, -9), (11, 20, 10, 11)] {
+        let base = m.p.len() as u32;
+        for s in from..=to {
+            let (sa, ca) = (s as f32 * step).sin_cos();
+            let u0 = 0.000694 + 0.999055 * (s - u0_origin) as f32 / 10.0;
+            let u1 = 0.008290 + 0.049444 * (s - u1_origin) as f32;
+            for (y, h) in [(-1.0f32, 0.0f32), (1.0, 1.0)] {
+                m.vertex(
+                    [0.5 * ca, y, 0.5 * sa],
+                    [ca, 0.0, sa],
+                    [-sa, 0.0, ca, -1.0],
+                    [u0, 0.000454 + 0.998977 * h],
+                    [u1, 0.002600 + 0.632147 * h],
+                );
+            }
+        }
+        for k in 0..(to - from) as u32 {
+            let a = base + 2 * k;
+            m.quad(a, a + 2, a + 3, a + 1);
+        }
+    }
+    for (y, tangent_x, uv1_centre_u) in [(1.0f32, -1.0f32, 0.174819f32), (-1.0, 1.0, 0.553604)] {
+        let planar = |x: f32, z: f32| {
+            (
+                [0.500224 + 0.992234 * tangent_x * x, 0.499944 - 0.992234 * z],
+                [
+                    uv1_centre_u + 0.340917 * tangent_x * x,
+                    0.827422 - 0.340917 * z,
+                ],
+            )
+        };
+        let (uv0, uv1) = planar(0.0, 0.0);
+        let n = [0.0, y, 0.0];
+        let t = [tangent_x, 0.0, 0.0, -1.0];
+        let centre = m.vertex([0.0, y, 0.0], n, t, uv0, uv1);
+        let first = m.p.len() as u32;
+        for s in 0..SIDES {
+            let (sa, ca) = (s as f32 * step).sin_cos();
+            let (x, z) = (0.5 * ca, 0.5 * sa);
+            let (uv0, uv1) = planar(x, z);
+            m.vertex([x, y, z], n, t, uv0, uv1);
+        }
+        for s in 0..SIDES as u32 {
+            m.tri(centre, first + s, first + (s + 1) % SIDES as u32);
+        }
+    }
     m
 }
 
@@ -270,6 +307,12 @@ fn capsule() -> MeshBuild {
     let mut profile = bottom;
     profile.extend(top);
     lathe(&mut m, &profile, 24, 0.0, 1.0);
+    // Unity's Capsule: v is planar in y
+    for (i, p) in m.p.iter().enumerate() {
+        let v = 0.500029 + 0.492392 * p[1];
+        m.uv0[i][1] = v;
+        m.uv1[i][1] = v;
+    }
     m
 }
 
@@ -580,5 +623,78 @@ mod tests {
                 );
             }
         }
+    }
+
+    #[test]
+    fn sphere_uv_has_unitys_seam() {
+        let m = sphere();
+        let at = |p: [f32; 3]| {
+            let i = (0..m.p.len())
+                .min_by(|&a, &b| {
+                    let d = |k: usize| (glam::Vec3::from(m.p[k]) - glam::Vec3::from(p)).length();
+                    d(a).total_cmp(&d(b))
+                })
+                .unwrap();
+            m.uv0[i]
+        };
+        for (p, u) in [
+            ([0.5, 0.0, 0.0], 0.5),
+            ([0.0, 0.0, 0.5], 0.75),
+            ([0.0, 0.0, -0.5], 0.25),
+        ] {
+            let uv = at(p);
+            assert!(
+                (uv[0] - u).abs() < 1e-5 && (uv[1] - 0.5).abs() < 1e-5,
+                "{p:?}: {uv:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn cylinder_and_capsule_uvs_are_unitys() {
+        let uvs_at = |m: &MeshBuild, p: [f32; 3], n: [f32; 3]| {
+            let i = (0..m.p.len())
+                .filter(|&k| glam::Vec3::from(m.n[k]).dot(glam::Vec3::from(n)) > 0.9)
+                .min_by(|&a, &b| {
+                    let d = |k: usize| (glam::Vec3::from(m.p[k]) - glam::Vec3::from(p)).length();
+                    d(a).total_cmp(&d(b))
+                })
+                .unwrap();
+            [m.uv0[i], m.uv1[i]]
+        };
+        let close = |got: [f32; 2], want: [f32; 2]| {
+            (got[0] - want[0]).abs() < 1e-3 && (got[1] - want[1]).abs() < 1e-3
+        };
+        let cylinder = cylinder();
+        for (p, n, want) in [
+            (
+                [0.0, 1.0, 0.5],
+                [0.0, 0.0, 1.0],
+                [[0.5002, 0.9994], [0.7005, 0.6347]],
+            ),
+            (
+                [0.0, -1.0, -0.5],
+                [0.0, 0.0, -1.0],
+                [[0.5002, 0.0005], [0.2061, 0.0026]],
+            ),
+            (
+                [0.5, -1.0, 0.0],
+                [0.0, -1.0, 0.0],
+                [[0.9963, 0.4999], [0.7241, 0.8274]],
+            ),
+            (
+                [0.5, 1.0, 0.0],
+                [0.0, 1.0, 0.0],
+                [[0.0041, 0.4999], [0.0044, 0.8274]],
+            ),
+        ] {
+            let got = uvs_at(&cylinder, p, n);
+            assert!(
+                close(got[0], want[0]) && close(got[1], want[1]),
+                "{p:?}: {got:?}"
+            );
+        }
+        let got = uvs_at(&capsule(), [0.0, 0.5, 0.5], [0.0, 0.0, 1.0]);
+        assert!(close(got[0], [0.2495, 0.7463]), "capsule: {got:?}");
     }
 }

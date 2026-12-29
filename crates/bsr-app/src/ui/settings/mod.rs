@@ -22,6 +22,8 @@ mod toast;
 use bsr_shell_core::settings::Settings;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense};
 
+pub(crate) use custom_model::CustomScript;
+pub(super) use custom_model::CustomUi;
 pub use sub_tabs::SubTab;
 pub(super) use sub_tabs::SubTabs;
 pub use tab::Tab;

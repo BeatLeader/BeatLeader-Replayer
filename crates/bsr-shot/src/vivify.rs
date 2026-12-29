@@ -2,7 +2,7 @@ use crate::cli::Options;
 use crate::pcref::Pair;
 use crate::readback::{mean_diff, read_rgba};
 use crate::shots::{Capture, Shots};
-use bsr_engine::vivify::VivifyRenderer;
+use bsr_engine::vivify::{DumpLight, VivifyRenderer};
 use bsr_engine::{Gpu, Renderer};
 use bsr_game::audio::audio_link::AudioLink;
 use serde_json::Value;
@@ -12,6 +12,9 @@ pub struct VivifyShots {
     pub log_seen: usize,
     pub ab_glsl: Option<VivifyRenderer>,
     pub audio_link: Option<AudioLink>,
+    pub harness_play: Option<(u32, u32, f32)>,
+    pub videos: crate::video::Videos,
+    pub frozen_holds: Vec<(u64, f32)>,
 }
 
 pub fn attach(renderer: &mut Renderer, gpu: &Gpu, options: &Options, pair: &Pair) {
@@ -66,10 +69,36 @@ pub fn ab_renderer(
 }
 
 /// The game run's frames time the prefabs' spawn frames (without them, the replay's).
-pub fn spawn_frames(frames: &bsr_particles::FrameTimes) -> Option<bsr_engine::vivify::SpawnFrames> {
-    (!frames.times.is_empty()).then(|| bsr_engine::vivify::SpawnFrames {
-        times: frames.times.iter().map(|&t| t as f32).collect(),
-        delta_times: frames.delta_times.iter().map(|&d| d as f32).collect(),
+pub fn spawn_frames(
+    frames: &bsr_particles::FrameTimes,
+    gameclock: Option<&serde_json::Value>,
+) -> Option<bsr_engine::vivify::SpawnFrames> {
+    let times: Vec<f32> = frames.times.iter().map(|&t| t as f32).collect();
+    let (steps, held) = crate::clocks::run_steps(gameclock, &times);
+    let mut repeats = crate::clocks::frame_repeats(gameclock, &times);
+    repeats.extend(held);
+    repeats.sort_by_key(|r| r.0);
+    let recorded: Vec<bool> = (0..times.len())
+        .map(|k| frames.delta_times.get(k).is_none_or(|d| !d.is_finite()) && steps[k].is_finite())
+        .collect();
+    let mut delta_times: Vec<f32> = frames
+        .delta_times
+        .iter()
+        .zip(&steps)
+        .map(|(&d, &s)| if d.is_finite() { d as f32 } else { s })
+        .collect();
+    for note in
+        crate::clocks::clamp_losses(gameclock, &times, &mut delta_times, &recorded, &repeats)
+    {
+        println!("vivify run clock: Time.time at the freezes takes off {note}");
+    }
+    let unscaled = crate::clocks::run_unscaled(gameclock, &times);
+    (!times.is_empty()).then(|| bsr_engine::vivify::SpawnFrames {
+        delta_times,
+        times,
+        repeats,
+        unscaled,
+        shot_hold: None,
     })
 }
 
@@ -111,6 +140,23 @@ fn audio_dump(pair: &Path, t: f64) -> Option<(String, Vec<f32>)> {
         .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
         .collect();
     Some((f.file_name()?.to_string_lossy().to_string(), px))
+}
+
+/// The game's AudioLink texture before the first run frame's update, and that frame's deltaTime.
+fn audio_seed(pair: &Path) -> Option<(f32, Vec<f32>)> {
+    let dir = pair.join("probe");
+    let meta: Value =
+        serde_json::from_slice(&std::fs::read(dir.join("songstart.AudioTexture.json")).ok()?)
+            .ok()?;
+    let bytes = std::fs::read(dir.join(meta["file"].as_str()?)).ok()?;
+    if meta["width"] != 128 || meta["height"] != 64 || bytes.len() != 128 * 64 * 16 {
+        return None;
+    }
+    let px = bytes
+        .chunks_exact(4)
+        .map(|c| f32::from_le_bytes([c[0], c[1], c[2], c[3]]))
+        .collect();
+    Some((meta["deltaTime"].as_f64()? as f32, px))
 }
 
 fn audio_link_cmp(ours: &[f32], game: &[f32]) -> Vec<String> {
@@ -206,10 +252,13 @@ fn particle_dumps(
         let Some((_, rest)) = path.split_once(':') else {
             continue;
         };
+        // a prefab instantiated under a parent (ParentObject/...) keeps its (Clone) root deeper
+        let Some(root) = rest.split('/').position(|c| c.ends_with("(Clone)")) else {
+            continue;
+        };
+        let rest = rest.split('/').skip(root).collect::<Vec<_>>().join("/");
         let p = &s["particles"];
-        if !rest.split('/').next().unwrap_or("").ends_with("(Clone)")
-            || p["isPlaying"].as_bool() != Some(true)
-        {
+        if p["isPlaying"].as_bool() != Some(true) {
             continue;
         }
         let Some(seed) = p["randomSeed"].as_u64() else {
@@ -220,25 +269,125 @@ fn particle_dumps(
             .into_iter()
             .flatten()
             .filter_map(|q| {
-                let r3 = q["rot3"]
-                    .as_array()
-                    .filter(|a| a.len() == 3)
-                    .map(|a| [0, 1, 2].map(|i| a[i].as_f64().unwrap_or(0.0)));
+                let vec3 = |k: &str| {
+                    q[k].as_array()
+                        .filter(|a| a.len() == 3)
+                        .map(|a| [0, 1, 2].map(|i| a[i].as_f64().unwrap_or(0.0)))
+                };
                 Some(bsr_particles::sim::DumpParticle {
                     age: q["age"].as_f64()?,
                     life: q["startLife"].as_f64().or(q["life"].as_f64())?,
                     random_seed: q["seed"].as_u64().map(|x| x as u32),
                     size: q["size"].as_f64(),
-                    rotation_3d: r3,
+                    rotation_3d: vec3("rot3"),
+                    start_color: q["startColor"]
+                        .as_array()
+                        .filter(|a| a.len() == 4)
+                        .map(|a| {
+                            [0, 1, 2, 3].map(|i| {
+                                (a[i].as_f64().unwrap_or(0.0) * 255.0)
+                                    .round()
+                                    .clamp(0.0, 255.0) as u8
+                            })
+                        }),
+                    velocity: vec3("vel"),
+                    position: vec3("localPos"),
                 })
             })
             .collect();
-        out.push((rest.to_string(), seed as u32, parts));
+        out.push((rest, seed as u32, parts));
     }
     out
 }
 
+fn light_order(freezes: &[(f64, Value)], t: f64) -> Option<Vec<DumpLight>> {
+    let (_, dump) = freezes.iter().find(|(s, _)| (s - t).abs() < 0.01)?;
+    let lights = dump["lightOrder"]["lights"].as_array()?;
+    Some(
+        lights
+            .iter()
+            .filter_map(|l| {
+                let (_, path) = l["path"].as_str()?.split_once(':')?;
+                let names: Vec<&str> = path.split('/').collect();
+                let root = names.iter().position(|c| c.ends_with("(Clone)"))?;
+                let siblings: Vec<usize> = l["siblings"]
+                    .as_array()
+                    .into_iter()
+                    .flatten()
+                    .filter_map(|x| x.as_u64().map(|x| x as usize))
+                    .collect();
+                let forward = l["forward"]
+                    .as_array()
+                    .filter(|a| a.len() == 3)
+                    .map(|a| [0, 1, 2].map(|i| a[i].as_f64().unwrap_or(0.0) as f32));
+                Some(DumpLight {
+                    path: names[root..].iter().map(|c| c.to_string()).collect(),
+                    siblings: match siblings.len() == names.len() {
+                        true => siblings[root..].to_vec(),
+                        false => Vec::new(),
+                    },
+                    forward,
+                })
+            })
+            .collect(),
+    )
+}
+
+/// The game's main light by AddDirectionalLights' rule over the dumped set (first strictly largest).
+fn game_main_light(freezes: &[(f64, Value)], t: f64) -> Option<String> {
+    let (_, dump) = freezes.iter().find(|(s, _)| (s - t).abs() < 0.01)?;
+    let mut best: Option<(f64, &str, usize)> = None;
+    for (k, l) in dump["lightOrder"]["lights"].as_array()?.iter().enumerate() {
+        if l["type"] != "Directional"
+            || l["renderMode"] == "ForceVertex"
+            || l["enabled"] != true
+            || l["active"] != true
+        {
+            continue;
+        }
+        let c = |i: usize| l["color"][i].as_f64().unwrap_or(0.0);
+        let shadows = if l["shadows"] == "None" { 1.0 } else { 16.0 };
+        let b = (0.3 * c(0) + 0.59 * c(1) + 0.11 * c(2))
+            * l["intensity"].as_f64().unwrap_or(0.0)
+            * shadows;
+        if best.is_some_and(|x| x.0 >= b) {
+            continue;
+        }
+        best = Some((b, l["path"].as_str().unwrap_or(""), k));
+    }
+    best.map(|(b, path, k)| format!("#{k} {path} importance {b}"))
+}
+
 impl Shots<'_> {
+    /// The probe holds the shot's song time for frames; useUnscaledTime systems run through them.
+    pub fn vivify_shot_hold(&mut self, frame: Option<u64>, t: f64) {
+        let hold = frame
+            .and_then(|n| self.vivify.frozen_holds.iter().find(|h| h.0 == n))
+            .map_or(0.0, |h| h.1);
+        if hold > 0.0 {
+            println!(
+                "  vivify unscaled hold: {hold:.4} s to frame {}",
+                frame.unwrap_or(0)
+            );
+        }
+        let ab = self.vivify.ab_glsl.as_mut();
+        for v in self.renderer.vivify.as_mut().into_iter().chain(ab) {
+            v.set_shot_hold(t, hold);
+        }
+    }
+
+    pub fn vivify_main_light_log(&self, t_shot: f64) {
+        let Some(vivify) = self.renderer.vivify.as_ref() else {
+            return;
+        };
+        if let Some(tie) = vivify.main_light_tie() {
+            println!("  vivify main light: {tie}");
+        }
+        if let Some(game) = game_main_light(&self.freezes, t_shot) {
+            println!("  vivify main light (capture): {game}");
+        }
+    }
+
     pub fn vivify_capture_state(&mut self, t_shot: f64, t: f64, pose_index: u32) {
         let options = &self.options.vivify;
         let Some(vivify) = self.renderer.vivify.as_mut() else {
@@ -252,6 +401,10 @@ impl Shots<'_> {
         for l in vivify.anchor_particle_dumps(t as f32, &dumps) {
             println!("  vivify particles: {l}");
         }
+        vivify.light_order = match options.no_light_order {
+            true => None,
+            false => light_order(&self.freezes, t_shot),
+        };
         let audio = if options.no_audio_dump {
             None
         } else {
@@ -261,7 +414,7 @@ impl Shots<'_> {
             println!("  vivify: AudioLink texture from the capture's {name}");
         }
         vivify.set_audio_link_texels(&self.gpu.queue, audio.as_ref().map(|(_, px)| px.as_slice()));
-        let ours = options.audio_ours;
+        let ours = audio.is_none();
         let cmp = options.audio_link_cmp;
         if let (true, true, Some((l, r, rate))) =
             (vivify.reads_audio_link(), ours || cmp, &self.song.stereo)
@@ -273,14 +426,20 @@ impl Shots<'_> {
             };
             let frames = &self.run_frames;
             let game = &self.game;
+            let pair = &self.pair.dir;
             let audio_link = self.vivify.audio_link.get_or_insert_with(|| {
                 let mut a = AudioLink::new();
                 a.newest_last = !options.audio_link_reversed;
-                a.set_frames(if frames.is_empty() || options.audio_link_replay_frames {
-                    &game.level().replay.times
-                } else {
+                let run = !frames.is_empty() && !options.audio_link_replay_frames;
+                a.set_frames(if run {
                     frames
+                } else {
+                    &game.level().replay.times
                 });
+                if let Some((dt, px)) = audio_seed(pair).filter(|_| run && !options.no_audio_seed) {
+                    a.seed(&px, dt);
+                    println!("  vivify: AudioLink seeded from songstart.AudioTexture (first frame dt {dt})");
+                }
                 a
             });
             let mut tex = Vec::new();
@@ -364,7 +523,7 @@ impl Shots<'_> {
         if let Some(vivify) = self.renderer.vivify.as_mut() {
             vivify.collisions_off = options.no_collisions;
             vivify.dump_before = options.dump_before.is_some();
-            vivify.screen_base = options.harness_play.map(|(w, h, _)| [w, h]);
+            vivify.screen_base = self.vivify.harness_play.map(|(w, h, _)| [w, h]);
         }
         let Some(from) = self
             .renderer
@@ -388,7 +547,7 @@ impl Shots<'_> {
         if times.len() > 1200 {
             times.drain(..times.len() - 1200);
         }
-        let play = options.harness_play.map(|(pw, ph, fov)| {
+        let play = self.vivify.harness_play.map(|(pw, ph, fov)| {
             let tex = self.gpu.device.create_texture(&wgpu::TextureDescriptor {
                 label: Some("harness play"),
                 size: wgpu::Extent3d {

@@ -13,12 +13,13 @@ pub(super) struct Globals {
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(super) struct TrailUniforms {
-    /// Per saber its linear blade color; params: the style kind, the left strip's vertex count, the
-    /// cover, the tip trail (1 / 0).
+    /// Per saber its linear blade color; params: the left and right style kinds, the cover, the tip
+    /// trail (1 / 0); lengths: the left and right blade lengths.
     pub(super) blade: [[f32; 4]; 2],
     pub(super) good: [f32; 4],
     pub(super) bad: [f32; 4],
     pub(super) params: [f32; 4],
+    pub(super) lengths: [f32; 4],
 }
 
 pub(super) const EDITOR_GRID_STENCIL: u32 = 0x80;
@@ -40,6 +41,7 @@ pub(super) struct Gpu {
     pub(super) editor_grid_mask: Option<wgpu::RenderPipeline>,
     pub(super) editor_grid_draw: Option<wgpu::RenderPipeline>,
     pub(super) quad_pipeline: wgpu::RenderPipeline,
+    pub(super) quad_glow_pipeline: wgpu::RenderPipeline,
     pub(super) trail_pipeline: wgpu::RenderPipeline,
     pub(super) trail_uniforms: wgpu::Buffer,
     pub(super) trail_group: wgpu::BindGroup,
@@ -224,6 +226,15 @@ impl Gpu {
                 dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
                 operation: wgpu::BlendOperation::Add,
             },
+        };
+        // TextMeshPro/Distance Field's alpha (One, OneMinusSrcAlpha): the bloom mask written
+        let glow = wgpu::BlendState {
+            alpha: wgpu::BlendComponent {
+                src_factor: wgpu::BlendFactor::One,
+                dst_factor: wgpu::BlendFactor::OneMinusSrcAlpha,
+                operation: wgpu::BlendOperation::Add,
+            },
+            ..over
         };
         // three.js AdditiveBlending (SrcAlpha, One), the bloom mask kept
         let additive = wgpu::BlendState {
@@ -418,6 +429,20 @@ impl Gpu {
             over,
             false,
         );
+        let quad_glow_pipeline = make(
+            "overlay glowing quads",
+            &pipeline_layout,
+            "vs_quad",
+            "fs_quad",
+            attrs(
+                &QUAD_ATTRS,
+                std::mem::size_of::<HudQuad>(),
+                wgpu::VertexStepMode::Instance,
+            ),
+            wgpu::PrimitiveTopology::TriangleList,
+            glow,
+            false,
+        );
         let trail_pipeline = make(
             "overlay trails",
             &trail_pipeline_layout,
@@ -449,6 +474,7 @@ impl Gpu {
             editor_grid_mask,
             editor_grid_draw,
             quad_pipeline,
+            quad_glow_pipeline,
             trail_pipeline,
             trail_uniforms,
             trail_group,

@@ -288,11 +288,22 @@ impl Renderer {
 
     pub fn set_custom(
         &mut self,
-        kind: crate::vivify::CustomKind,
-        model: Option<crate::vivify::VivifyRenderer>,
+        source: usize,
+        model: Option<(crate::vivify::CustomKind, crate::vivify::VivifyRenderer)>,
     ) {
-        self.objects.custom[kind as usize] = model.as_ref().and_then(|v| v.skins.clone());
-        self.custom[kind as usize] = model;
+        let Some(slot) = self.custom.get_mut(source) else {
+            return;
+        };
+        let (kind, model) = model.unzip();
+        self.objects.custom.set(
+            source,
+            kind.zip(model.as_ref().and_then(|v| v.skins.clone())),
+        );
+        *slot = model;
+    }
+
+    pub fn set_custom_parts(&mut self, source: usize, mask: u32) {
+        self.objects.custom.set_parts(source, mask);
     }
 
     pub fn set_vivify(&mut self, vivify: Option<crate::vivify::VivifyRenderer>) {
@@ -301,6 +312,16 @@ impl Renderer {
         // the AudioLink stand-in's theme colours follow the light scheme
         if let (Some(v), Some(s)) = (self.vivify.as_mut(), self.scheme.as_ref()) {
             v.set_audio_link_scheme(s);
+        }
+        if let Some(v) = self.vivify.as_mut() {
+            v.set_audio_link_player(self.local_player.as_deref());
+        }
+    }
+
+    pub fn set_local_player_name(&mut self, name: Option<&str>) {
+        self.local_player = name.map(str::to_owned);
+        if let Some(v) = self.vivify.as_mut() {
+            v.set_audio_link_player(name);
         }
     }
 }

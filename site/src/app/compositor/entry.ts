@@ -223,6 +223,8 @@ export class Entry {
       !!settings.get("highlight115s"),
     );
     player.set_fpv(
+      settings.num("cameraXPosition") || 0,
+      settings.num("cameraYPosition") || 0,
       settings.num("cameraZPosition"),
       settings.num("cameraXRotation"),
       settings.num("cameraYRotation") || 0,
@@ -671,7 +673,7 @@ export class Entry {
   }
   dispose() {
     this.gone = true;
-    for (const model of Object.values(this.customModels)) model.dispose();
+    this.customModels.dispose();
     this.live?.stop();
     this.videoTick?.();
     this.videoTick = null;

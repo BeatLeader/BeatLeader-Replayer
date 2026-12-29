@@ -7,6 +7,7 @@ mod editor;
 mod effects;
 mod encode;
 mod ext_input;
+mod game_materials;
 mod kinds;
 mod level;
 mod pipelines;
@@ -14,6 +15,7 @@ mod resources;
 mod sabers;
 #[cfg(test)]
 mod tests;
+mod track_mirror;
 mod update;
 mod walls;
 
@@ -21,11 +23,12 @@ use editor::EditorPipelines;
 pub use editor::{EditorGhost, EditorObjects};
 use ext_input::{
     cutout_offset, debris_color, debris_world, ext_debris_rows, ext_hidden_parts, ext_hides_debris,
-    ext_note, note_cutouts,
+    ext_note, note_cutouts, vivify_arrow_cutout, CutoutOffsets,
 };
 pub use kinds::Kind;
 use kinds::{
-    drawn_in, effect_layer, grabs, kind_layer, mirrored, unity_layer, ALL_KINDS, SOFT_CASTERS,
+    custom_kind, drawn_in, effect_layer, flipped, grabs, kind_layer, mirrored, track_mirror,
+    unity_layer, ALL_KINDS, CUSTOM_KINDS, SOFT_CASTERS,
 };
 pub use level::{LevelParts, LevelPartsSetup};
 use pipelines::{pipeline_desc, shader_module, PipelineSource, SLASH_TRAIL_LW_STENCIL_REF};
@@ -39,7 +42,7 @@ pub mod noise;
 pub mod shockwave;
 pub mod timeline;
 
-use crate::vivify::CustomKind;
+use crate::vivify::CustomParts;
 use asset::{Dimension, ObjectAssets, TextureRecord, VERTEX_STRIDE};
 use bsr_game::lights::scheme::gamma_to_linear;
 use bsr_game::objects::beat_effects::{
@@ -49,9 +52,9 @@ use bsr_game::objects::beat_effects::{
 use bsr_game::objects::beat_lines::{BeatLineParams, BeatLineState, BeatLines};
 use bsr_game::objects::debris::{DebrisState, NoteDebrisSpawner};
 use bsr_game::objects::floor_tiles::{FloorTileParams, FloorTiles, TileState};
-use bsr_game::objects::saber_trail::{FrameTrailParams, SaberTrails, TrailParams, TrailVertex};
+use bsr_game::objects::saber_trail::{SaberTrails, TrailParams, TrailVertex};
 use bsr_game::{ArcMesh, ArcPath, FrameState, GameplayType};
-use bsr_vivify::pack::{SaberTrailKind, TrailColor};
+use bsr_vivify::pack::TrailColor;
 use bytemuck::{Pod, Zeroable};
 use colors::ObjectColors;
 use glam::{Mat4, Quat, Vec3, Vec4};
@@ -148,6 +151,7 @@ enum MeshId {
     WallFrame,
     WallCore,
     WallFakeGlow,
+    Custom(u32),
 }
 
 /// The whole frame group would exceed WebGPU's default per-stage limits of 16 sampled textures and
@@ -300,10 +304,6 @@ pub struct ObjectRenderer {
     /// The main camera's culling mask (CameraUtils' for the eye): where a base game effect the
     /// module moved to another layer draws.
     pub(crate) camera_layers: u32,
-    /// False: hidden, as the pcref captures do.
-    pub show_trails: bool,
-    /// A Vivify map that sets the saber trails draws them anyway.
-    pub trail_styled: bool,
     pub viewer: crate::viewer::ObjectViewer,
     pub hidden_objects: u32,
     /// The next update is the timeline preview's: the level's objects without the cuts' effects, the
@@ -322,10 +322,10 @@ pub struct ObjectRenderer {
     /// Vivify's AssignObjectPrefab: the objects its prefabs replace are left out here.
     pub vivify: Option<std::sync::Arc<crate::vivify::ObjectSkins>>,
     pub vivify_objects: Vec<crate::vivify::SkinnedObject>,
-    /// Per [`crate::vivify::CustomKind`]; a map's Vivify wins over them.
-    pub custom: [Option<std::sync::Arc<crate::vivify::ObjectSkins>>; 3],
-    pub custom_objects: [Vec<crate::vivify::SkinnedObject>; 3],
-    pub custom_saber_trails: Vec<crate::vivify::SkinnedTrail>,
+    /// A map's Vivify wins over them.
+    pub custom: crate::vivify::CustomSources,
+    pub custom_objects: [Vec<crate::vivify::SkinnedObject>; crate::vivify::MAX_CUSTOM_SOURCES],
+    pub custom_saber_trails: [Vec<crate::vivify::SkinnedTrail>; crate::vivify::MAX_CUSTOM_SOURCES],
     pub ext_hide: bsr_ext::HideVanilla,
     pub ext_on: bool,
     pub ext_frame: Option<bsr_ext::FrameInput>,
@@ -375,12 +375,22 @@ pub struct ObjectRenderer {
     spark_states: [Vec<cut_sparks::Spark>; 3],
     debris_pieces: Vec<cut_sparks::DebrisPiece>,
     trails: Option<SaberTrails>,
+    /// Per hand the saber trails' switch this frame, for the models' TrailRenderers.
+    line_trails_shown: [bool; 2],
+    line_trail_time: f32,
     trail_rows: Vec<TrailVertex>,
     trail_staging: Vec<[f32; 8]>,
     trail_buffer: wgpu::Buffer,
     _trail_texture: wgpu::Texture,
     trail_view: wgpu::TextureView,
     trail_sampler: wgpu::Sampler,
+    custom_meshes: Vec<game_materials::CustomMesh>,
+    custom_base: (usize, usize),
+    custom_pipelines: bool,
+    game_draws: Vec<crate::vivify::GameMaterialDraw>,
+    track_mirror_layouts: track_mirror::TrackMirrorLayouts,
+    track_mirror: Option<track_mirror::TrackMirrorGroups>,
+    track_mirror_live: bool,
 }
 
 impl ObjectRenderer {
@@ -454,6 +464,38 @@ impl ObjectRenderer {
     /// Gamma space.
     pub fn set_colors(&mut self, colors: ObjectColors) {
         self.colors = colors;
+    }
+
+    /// The recorded saber frames while a hand's saber trails show.
+    pub(crate) fn saber_history(&self) -> Option<crate::vivify::SaberHistory<'_>> {
+        self.trails
+            .as_ref()
+            .filter(|_| self.line_trails_shown.contains(&true))
+            .map(|trails| crate::vivify::SaberHistory {
+                trails,
+                song_time: self.line_trail_time,
+                hands: self.line_trails_shown,
+            })
+    }
+
+    pub fn drawn_saber_length(&self, hand: usize, song_time: f32) -> f32 {
+        sabers::drawn_saber_length(
+            self.vivify.as_deref(),
+            &self.custom,
+            &self.ext_hide,
+            self.viewer.saber_length,
+            hand,
+            song_time,
+        )
+    }
+
+    fn ext_hides_saber(&self, hand: usize, song_time: f32) -> bool {
+        sabers::ext_hides_saber(&self.custom, &self.ext_hide, hand, song_time)
+    }
+
+    pub fn styled_trail(&self, hand: usize) -> Option<crate::viewer::HandTrail> {
+        Some(self.viewer.trails[hand])
+            .filter(|style| style.styled() && self.custom.trails(hand).is_none())
     }
 
     pub fn debris(&self) -> Option<&NoteDebrisSpawner> {

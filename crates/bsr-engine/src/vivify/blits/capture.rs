@@ -44,7 +44,7 @@ impl VivifyRenderer {
     }
 
     /// After a seek, the earlier song time whose frame refills the sampled textures (the last Blit
-    /// into them, a stopped camera's last frame).
+    /// into them, a stopped camera's last frame, an OnAwake probe's first frame).
     pub fn pending_capture(&mut self, t: f32, dt: f32) -> Option<f32> {
         if self.captures.0 != t {
             self.captures = (t, Vec::new());
@@ -65,13 +65,12 @@ impl VivifyRenderer {
                 .find(|n| n.event == ev)
                 .map_or(f32::NAN, |n| n.content);
             let id = &self.show.screen_textures[ev].id;
-            let read = self
-                .pack
-                .tables
-                .programs
-                .iter()
-                .any(|p| p.reflection.textures.iter().any(|x| x.name == *id))
-                || self.steps.iter().flatten().any(|s| s.source == *id);
+            let read = self.pack.tables.programs.iter().any(|p| {
+                p.reflection
+                    .textures
+                    .iter()
+                    .any(|x| x.names().any(|n| n == id))
+            }) || self.steps.iter().flatten().any(|s| s.source == *id);
             if !read {
                 continue;
             }
@@ -134,7 +133,18 @@ impl VivifyRenderer {
                 }
             }
         }
+        let awake = self.stale_awake_probes(t, dt);
+        for &(_, at) in &awake {
+            if !self.captures.1.contains(&at) {
+                best = Some(best.map_or(at, |b: f32| b.min(at)));
+            }
+        }
         if let Some(b) = best {
+            for &(k, at) in &awake {
+                if at == b {
+                    self.probes[k].rendered = f32::NAN;
+                }
+            }
             self.captures.1.push(b);
         }
         best
@@ -149,13 +159,12 @@ impl VivifyRenderer {
                 continue;
             }
             let id = &s.id;
-            if !self
-                .pack
-                .tables
-                .programs
-                .iter()
-                .any(|p| p.reflection.textures.iter().any(|x| x.name == *id))
-            {
+            if !self.pack.tables.programs.iter().any(|p| {
+                p.reflection
+                    .textures
+                    .iter()
+                    .any(|x| x.names().any(|n| n == id))
+            }) {
                 continue;
             }
             let start = self

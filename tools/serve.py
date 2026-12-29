@@ -14,9 +14,9 @@ Routes:
                         web/models/*/<name>.onnx.part<N>; only while its SHA-256 starts with <hash> (else 404: shared/data.json is stale);
                         a file this checkout lacks (the game-derived data is not in the repository) is streamed from
                         cdn.envs.beatleader.com
-  /proxy/<host>/<path>  GET / HEAD forwarded to https://<host>/<path> for BeatLeader / BeatSaver hosts and totalbs.dev
-                        only (they send no CORS headers to localhost), Range passed through; no cookies, credentials
-                        or bodies.
+  /proxy/<host>/<path>  GET / HEAD forwarded to https://<host>/<path> for BeatLeader / BeatSaver hosts, beatmods.com
+                        and totalbs.dev only (they send no CORS headers to localhost), Range passed through; no
+                        cookies, credentials or bodies.
   / and any path web/ has no file for
                         the page's SvelteKit dev server: started on a free port for this server's lifetime (site/'s
                         packages installed: npm ci in site/), or --page <url>: one already running (npm run dev in
@@ -45,7 +45,7 @@ SITE = os.path.normpath(os.path.join(HERE, "..", "site"))
 CATALOG = os.path.normpath("D:/bsq-perf/pcref/webparity")
 FIXTURES = os.path.join(HERE, "fixtures")
 
-PROXY_HOSTS = re.compile(r"^([a-z0-9-]+\.)*(beatleader\.(com|xyz|net|pro)|beatsaver\.com|totalbs\.dev)$")
+PROXY_HOSTS = re.compile(r"^([a-z0-9-]+\.)*(beatleader\.(com|xyz|net|pro)|beatsaver\.com|beatmods\.com|totalbs\.dev)$")
 PROXY_PASS_HEADERS = ("Content-Type", "Content-Length", "Content-Range", "Accept-Ranges", "ETag", "Last-Modified")
 HOP_BY_HOP = {"connection", "keep-alive", "proxy-connection", "transfer-encoding", "upgrade", "te", "trailer"}
 # this server sets its own

@@ -66,6 +66,21 @@ pub fn after_render(run: &mut Shots) {
     let lf = &mut run.lights;
     let pack = run.pack;
     if diagnostics.debris {
+        for s in frame
+            .notes
+            .iter()
+            .filter(|s| s.visible && s.position.z < 3.0)
+        {
+            let (y, x, z) = s.rotation.to_euler(glam::EulerRot::YXZ);
+            println!(
+                "  note {} (time {:.4}) at {:.4?} rotation {:.2?} progress {:.4}",
+                s.note,
+                game.level().notes[s.note as usize].time,
+                s.position.to_array(),
+                [x.to_degrees(), y.to_degrees(), z.to_degrees()],
+                s.jump_progress
+            );
+        }
         for state in renderer.objects.debris_states() {
             let translation = state.world.w_axis;
             let cut = renderer.objects.debris().and_then(|spawner| {
@@ -398,9 +413,7 @@ pub fn split(run: &mut Shots, capture: &Capture, shot: &Value, groups: &[String]
         );
     }
     run.renderer.objects.unhide_all();
-    for g in &run.options.hide_objects {
-        run.renderer.objects.hide_group(g);
-    }
+    crate::setup::hide_object_groups(&mut run.renderer, run.options, run.pair);
 }
 
 pub fn dump_fog(run: &mut Shots, n: usize) {

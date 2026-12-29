@@ -157,6 +157,7 @@ eq('ChroViewer TA URL', q.loadOf(new URLSearchParams('liveSource=ta&playerId=p22
 eq('map hash alias', q.loadOf(new URLSearchParams('map=' + 'A'.repeat(40))).source, {hash: 'a'.repeat(40)});
 eq('BeatLeader score alias', q.loadOf(new URLSearchParams('scoreIdBL=42')).scoreId, '42');
 eq('broadcast aliases', q.integrationPage(new URLSearchParams('maxFps=30&renderScale=0.5&lights=none&disableGameUI=true')), {fpsLimit: 30, pixelRatio: 0.5, showHud: false, environmentEffects: 'off'});
+eq('a free camera link: its field of view', q.integrationPage(new URLSearchParams('cpy=1.750&cfov=55.500')), {freeCameraFov: 55.5});
 eq('forced lightshow mask', q.hiddenMask(key => key === 'lightshowMode' ? 'full-lightshow' : true), 367);
 eq('strict wall query', q.viewOf(new URLSearchParams('zenWalls=nonInteractable')).zenWalls, 'nonInteractable');
 

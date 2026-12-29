@@ -161,12 +161,15 @@ impl Renderer {
             .filter(|e| e.mirrors_drawn())
             .and_then(|e| e.mirror_plane())
             .filter(|(p, up)| (eye - *p).dot(*up) > 0.0001);
+        self.objects.set_track_mirror_live(mirror.is_some());
+        let mut mirror_camera_view = None;
         if let Some((p, up)) = mirror {
             // the bloom pre-pass keeps the plain projection with the reflected view
             let mirror_camera =
                 MirrorCamera::new(view, proj, self.camera.near, self.camera.far, p, up);
             let view_m = mirror_camera.view;
             let eye_m = mirror_camera.reflection.transform_point3(eye);
+            mirror_camera_view = Some((view_m, mirror_camera.gl_proj, eye_m));
             frames[SLOT_MIRROR] = frame(
                 mirror_camera.proj * view_m,
                 view_m,
@@ -198,10 +201,19 @@ impl Renderer {
         self.objects.camera_layers = ext_camera_layers(self.ext_eye, self.objects.viewer.debris);
         // before the module's frame: its views include this frame's prefab cameras
         let game_cameras = self.bundles.is_some() && self.frame_groups.len() > GROUP_CAMERA;
+        let bloom_fog = crate::vivify::BloomFogValues {
+            attenuation: self.fog_params[0],
+            offset: self.fog_params[1],
+            height_fog_start_y: self.fog_params[2],
+            height_fog_height: self.fog_params[3],
+            texture_to_screen_ratio: ratio,
+        };
         if let Some(v) = &mut self.vivify {
             // the map's ShadowCaster draws join the depth pass; a program sampling
             // `_CameraDepthTexture` turns it on
             v.env_depth = soft_on;
+            v.main_effect = self.post_process;
+            v.set_bloom_fog(device, bloom_fog, &self.fog_main.published);
             v.main_layers = debris_layers(self.objects.viewer.debris);
             v.prepare_samples(
                 device,
@@ -218,6 +230,7 @@ impl Renderer {
                 self.samples,
                 &self.objects.vivify_objects,
                 &self.objects.vivify_trails,
+                self.objects.saber_history(),
             );
             if v.depth_now() && self.bundles.is_some() {
                 soft_on = true;
@@ -287,7 +300,7 @@ impl Renderer {
         if let Some(v) = &mut self.vivify {
             let game = match (&self.bundles, self.frame_groups.get(GROUP_CAMERA)) {
                 (Some(b), Some(frame)) => Some(CameraLayers {
-                    env: self.env.as_ref(),
+                    env: self.env.as_ref().filter(|_| !self.debug_hide_env),
                     pipelines: &self.env_pipelines,
                     frame,
                     variants: &b.variants,
@@ -309,12 +322,10 @@ impl Renderer {
         for (k, slot) in self.custom.iter_mut().enumerate() {
             let Some(v) = slot else { continue };
             v.env_depth = soft_on;
-            let trails: &[crate::vivify::SkinnedTrail] =
-                if k == crate::vivify::CustomKind::Saber as usize {
-                    &self.objects.custom_saber_trails
-                } else {
-                    &[]
-                };
+            v.main_effect = self.post_process;
+            v.instantiated = self.objects.custom.instantiates(k);
+            v.set_trail_clamp(device, self.objects.viewer.custom_trail_clamp);
+            v.set_bloom_fog(device, bloom_fog, &self.fog_main.published);
             v.prepare_samples(
                 device,
                 queue,
@@ -329,7 +340,8 @@ impl Renderer {
                 height,
                 self.samples,
                 &self.objects.custom_objects[k],
-                trails,
+                &self.objects.custom_saber_trails[k],
+                self.objects.saber_history(),
             );
             v.finish_samples(device, queue, None);
             if v.depth_now() && self.bundles.is_some() {
@@ -337,6 +349,30 @@ impl Renderer {
                 self.soft_on = true;
             }
         }
+        // CustomNotes puts the notes on the Note layer, SabersCore the sabers on the Saber layer
+        for (k, slot) in self.custom.iter_mut().enumerate() {
+            let layer = match self.objects.custom.kind(k) {
+                Some(crate::vivify::CustomKind::Note) => 8,
+                Some(crate::vivify::CustomKind::Saber) => 12,
+                _ => continue,
+            };
+            let Some(v) = slot else { continue };
+            match mirror_camera_view {
+                Some((view_m, gl_proj, eye_m)) if self.mirror_quality.reflects(layer) => {
+                    v.prepare_mirror(device, queue, view_m, gl_proj, eye, eye_m, mirror_size)
+                }
+                _ => v.clear_mirror(),
+            }
+        }
+        let note_sources: Vec<&crate::vivify::VivifyRenderer> = self
+            .custom
+            .iter()
+            .enumerate()
+            .filter(|&(k, _)| self.objects.custom.kind(k) == Some(crate::vivify::CustomKind::Note))
+            .filter_map(|(_, v)| v.as_ref())
+            .collect();
+        self.objects
+            .set_game_material_draws(device, queue, &note_sources);
         // Theater's CustomBloomPrePass glow of a lone screen
         let mirror_vp = mirror
             .is_some()
@@ -412,9 +448,17 @@ impl Renderer {
             v.encode_geometry(&mut encoder);
         }
         let t = self.targets.as_ref().unwrap();
+        // The main pass reads the soft depth: drawn first, it is done while the passes between them run. A Vivify
+        // map's programs may read the depth in those, so theirs keeps the game's order.
+        let depth_first = self.vivify.is_none() && self.custom.iter().all(Option::is_none);
+        if depth_first {
+            self.encode_soft_depth(device, &mut encoder, soft_on);
+        }
         self.encode_prepass_and_mirror(&mut encoder, mirror.is_some());
         self.encode_vivify_cameras(device, queue, &mut encoder, frames[SLOT_MAIN], random);
-        self.encode_soft_depth(device, &mut encoder, soft_on);
+        if !depth_first {
+            self.encode_soft_depth(device, &mut encoder, soft_on);
+        }
         // 3. the main pass, in render passes around the grabs: queues < 3003, the resolved frame
         // copied into the grab texture, then queues >= 3003 over the kept color and depth; a Vivify
         // GrabPass splits a part the same way
@@ -422,12 +466,8 @@ impl Renderer {
             .iter()
             .position(|s| s.0 == GRAB_QUEUE)
             .unwrap();
-        let channels = [
-            &self.vivify,
-            &self.custom[0],
-            &self.custom[1],
-            &self.custom[2],
-        ];
+        let channels: Vec<&Option<crate::vivify::VivifyRenderer>> =
+            std::iter::once(&self.vivify).chain(&self.custom).collect();
         let mut vgrabs: Vec<_> = channels
             .iter()
             .enumerate()
@@ -447,7 +487,8 @@ impl Renderer {
                 .unwrap_or(0)
         };
         // `env_done`: segment `k`'s environment and objects drawn already
-        let (mut k, mut env_done, mut vfrom, mut gi) = (0usize, false, [0usize; 4], 0usize);
+        let (mut k, mut env_done, mut vfrom, mut gi) =
+            (0usize, false, vec![0usize; channels.len()], 0usize);
         // without a reader of the grab the main pass runs as one part (a tile GPU keeps the
         // multisampled targets on chip)
         let own_grab = self.objects.reads_grab();
@@ -470,7 +511,7 @@ impl Renderer {
             {
                 let mut pass = main_pass(&mut encoder, t, first, last, ext_screen.is_some());
                 if first {
-                    if let Some(b) = &self.backdrop {
+                    if let Some(b) = self.backdrop.as_ref().filter(|_| !self.debug_hide_env) {
                         b.encode(&mut pass);
                     }
                     self.cinema.encode_body(&mut pass);
@@ -491,6 +532,9 @@ impl Renderer {
                     let (lo, hi) = MAIN_SEGMENTS[k];
                     if !env_done {
                         if lo == TRANSPARENT_QUEUE {
+                            if let Some(v) = &self.vivify {
+                                v.encode_sky(&mut pass);
+                            }
                             for v in channels.iter().filter_map(|v| v.as_ref()) {
                                 v.encode_halos(&mut pass);
                             }

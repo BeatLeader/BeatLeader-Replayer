@@ -365,7 +365,8 @@ fn blue_noise_dither(coord: vec3<f32>) -> f32 {
     let uv = coord.xy / coord.z;
     let dims = vec2<i32>(textureDimensions(blue_noise));
     let t = vec2<i32>(floor(uv * vec2<f32>(dims)));
-    let texel = ((t % dims) + dims) % dims;
+    // the repeat wrap; its size is a power of two
+    let texel = t & (dims - 1);
     return (textureLoad(blue_noise, texel, 0).r - 0.5) * (1.0 / 255.0);
 }
 #endif

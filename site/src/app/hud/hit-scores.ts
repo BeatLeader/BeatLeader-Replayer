@@ -1,5 +1,6 @@
 // The flying score texts and the bad-cut / miss effects (crates/bsr-shell-hud's hit_scores) in one of three looks.
 import { HitScoreEffects } from "../pkg/bsr_web.js";
+import { fallbackGlyph, fallbackLines } from "./fallback-glyphs.ts";
 import { engineConfig, type HsvConfig } from "./hsv-config.ts";
 import {
   imagePixels,
@@ -128,8 +129,18 @@ export class HitScores {
     sprites.forEach((s, k) =>
       atlas.put(places[k * 2], places[k * 2 + 1], s.width, s.height, s.data),
     );
+    effects.set_glyph_source(fallbackLines, fallbackGlyph);
+    this.#putPatches(effects);
     this.#applyEntry(effects);
     this.#effects = effects;
+  }
+
+  #putPatches(effects: HitScoreEffects) {
+    const patches = effects.take_patches();
+    if (!patches.length) return;
+    const atlas = textAtlas(this.player);
+    for (const [x, y, width, height, rgba] of patches)
+      atlas.put(x, y, width, height, rgba);
   }
 
   frame(time: number, session: boolean) {
@@ -153,8 +164,10 @@ export class HitScores {
       time,
       this.player.floor_type() ?? -1,
       this.#settings.get("hitScoreItalics") === false,
+      this.#settings.get("hitScoreBloom") === true,
       typeof context === "number" ? context : undefined,
     );
+    this.#putPatches(effects);
     if (quads.length || this.#shown) this.player.set_hit_score_quads(quads);
     this.#shown = quads.length > 0;
   }

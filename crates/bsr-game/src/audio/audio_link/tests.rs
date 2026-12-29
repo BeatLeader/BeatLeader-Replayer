@@ -203,6 +203,52 @@ fn table_dft_and_rows_match_the_direct_sums() {
 }
 
 #[test]
+fn seeded_from_a_texture_continues_the_run() {
+    let rate = 44_100.0f32;
+    let n = (rate * 3.0) as usize;
+    let tone: Vec<f32> = (0..n)
+        .map(|i| {
+            let t = i as f32 / rate;
+            0.4 * (std::f32::consts::TAU * (80.0 + 600.0 * t) * t).sin()
+        })
+        .collect();
+    let pcm = Pcm {
+        left: &tone,
+        right: &tone,
+        rate,
+    };
+    let times: Vec<f32> = (0..=240).map(|i| i as f32 / 80.0).collect();
+    let theme = [[0.0; 4]; 4];
+    let mut a = AudioLink::new();
+    a.set_frames(&times);
+    let mut at = Vec::new();
+    a.prepare(pcm, times[100], &mut all());
+    a.texture(pcm, times[100], None, 3.0, &theme, &mut at);
+    let mut whole = Vec::new();
+    a.prepare(pcm, times[200], &mut all());
+    a.texture(pcm, times[200], None, 3.0, &theme, &mut whole);
+    let mut b = AudioLink::new();
+    b.set_frames(&times[101..]);
+    b.seed(&at, times[101] - times[100]);
+    let mut seeded = Vec::new();
+    b.prepare(pcm, times[200], &mut all());
+    b.texture(pcm, times[200], None, 3.0, &theme, &mut seeded);
+    let mut worst = 0.0f32;
+    for (x, y) in (0..WIDTH)
+        .flat_map(|x| (0..4).map(move |y| (x, y)))
+        .chain((0..30).flat_map(|x| (28..32).map(move |y| (x, y))))
+        .chain([(4, 23), (8, 22), (9, 22), (10, 22), (11, 22)])
+    {
+        for c in 0..4 {
+            let (w, s) = (px(&whole, x, y)[c], px(&seeded, x, y)[c]);
+            worst = worst.max((w - s).abs() / w.abs().max(1.0));
+        }
+    }
+    assert!(worst < 1e-3, "seeded vs the whole run: {worst}");
+    assert_eq!(px(&seeded, 1, 22)[0], px(&whole, 1, 22)[0], "frames");
+}
+
+#[test]
 #[ignore]
 fn cost() {
     let rate = 44_100.0f32;

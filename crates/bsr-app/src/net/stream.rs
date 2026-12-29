@@ -9,21 +9,7 @@ use super::fetch::{cache_name, refusal_text, touch, write_atomic};
 use super::shared::{Shared, FAILED_ONCE, OFFLINE};
 use super::{Net, MAX_BODY};
 
-pub enum Stream {
-    Data(Vec<u8>),
-    Done {
-        from: &'static str,
-        status: Option<u16>,
-        ms: f64,
-        bytes: usize,
-    },
-    /// `refusal`: an HTTP error's body text, or "HTTP <n>".
-    Failed {
-        status: Option<u16>,
-        message: String,
-        refusal: Option<String>,
-    },
-}
+pub use bsr_video::Stream;
 
 fn send_failed(tx: &Sender<Stream>, status: Option<u16>, message: String) {
     let _ = tx.send(Stream::Failed {
@@ -42,6 +28,12 @@ fn elapsed_ms(t: Instant) -> f64 {
 pub struct Opener {
     shared: Arc<Shared>,
     pub url: String,
+}
+
+impl bsr_video::RangeOpener for Opener {
+    fn open(&self, from: u64) -> Receiver<Stream> {
+        Opener::open(self, from)
+    }
 }
 
 impl Opener {

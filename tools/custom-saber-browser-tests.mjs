@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {createRequire} from 'node:module';
 import {inflateSync} from 'node:zlib';
+import {createHash} from 'node:crypto';
 import {readdir, mkdir, writeFile, readFile} from 'node:fs/promises';
 import path from 'node:path';
 const require = createRequire(import.meta.url);
@@ -59,6 +60,27 @@ function png(buffer) {
 	return {pixel: (x, y) => [...pixels.subarray((y * width + x) * stride, (y * width + x + 1) * stride)], width, height, stride};
 }
 
+const md5Of = async (file) => createHash('md5').update(await readFile(file)).digest('hex');
+const sabers = (page) =>
+	page.evaluate(() => {
+		const {parts} = __bsr.customModels.snapshot('saber');
+		return {left: parts.saberLeft, right: parts.saberRight};
+	});
+const reportOf = (page, source) =>
+	page.evaluate((source) => {
+		const slot = __bsr.customModels.slots().find((s) => s.source === source);
+		return slot ? JSON.parse(__bsr.player.custom_report(slot.slot)) : null;
+	}, source);
+const drawnBy = (page, source) =>
+	page.waitForFunction(
+		(source) => {
+			const {parts} = __bsr.customModels.snapshot('saber');
+			const p = parts.saberLeft;
+			return (p.choice === source && p.error) || (p.choice === source && p.status === 'active' && parts.saberRight.status === 'active');
+		},
+		{timeout: 180000},
+		source
+	);
 let serial = 0;
 async function command(page, type, fields) {
 	return page.evaluate(
@@ -123,20 +145,15 @@ try {
 	await new Promise((resolve) => setTimeout(resolve, 1500));
 	const baseline = png(Buffer.from(await page.screenshot()));
 	const results = [];
+	const md5s = {};
 	for (const name of files) {
-		console.log('upload', name);
+		console.log('add', name);
+		const md5 = (md5s[name] = await md5Of(path.join(corpus, name)));
 		await (await page.$('#customModel-saber input[type=file]')).uploadFile(path.join(corpus, name));
-		await page.waitForFunction(
-			(name) => {
-				const s = __bsr.customModels.saber;
-				return s.error || (s.state === 'active' && s.active?.name === name);
-			},
-			{timeout: 180000},
-			name
-		);
-		assert.equal(await page.evaluate(() => __bsr.customModels.saber.error), '', name);
+		await drawnBy(page, md5);
+		assert.equal((await sabers(page)).left.error, null, name);
 		await new Promise((resolve) => setTimeout(resolve, 1200));
-		const report = await page.evaluate(() => JSON.parse(__bsr.player.custom_report('saber')));
+		const report = await reportOf(page, md5);
 		assert(report.draws > 0, `${name}: GPU draw commands exist`);
 		assert.equal(report.stats.programs_failed, 0, `${name}: every shader translates`);
 		assert(
@@ -160,42 +177,48 @@ try {
 	await page.click('button.settings-tab-button[data-tab=sabers]');
 	await page.click('.settings-tab-pane[data-tab=sabers] .subTabs [data-sub=custom]');
 	await page.$eval('#customModel-saber', (el) => el.scrollIntoView({block: 'center'}));
-	assert(await page.$eval('#customModel-saber button', (el) => el.offsetParent !== null), "upload control is visible in the Sabers tab's Custom model");
+	assert(await page.$eval('#customModel-saber button', (el) => el.offsetParent !== null), "add control is visible in the Sabers tab's Custom model");
 	await page.screenshot({path: path.join(output, 'upload-ui.png')});
-	assert(await page.$eval('#customModel-saber [role=status]', (el) => el.textContent.includes('Using')));
+	assert(await page.$eval('#customModel-saber .cmLine[data-part=saberLeft]', (el) => el.dataset.state === 'active'));
 	await page.click('#settingsClose');
-	const previous = await page.evaluate(() => __bsr.customModels.saber.active.name);
+	const previousName = files[files.length - 1];
+	const previous = md5s[previousName];
 	const invalid = path.join(output, 'invalid.saber');
 	await writeFile(invalid, 'invalid Unity bundle');
+	const invalidMd5 = await md5Of(invalid);
 	await (await page.$('#customModel-saber input[type=file]')).uploadFile(invalid);
-	await page.waitForFunction(() => !!__bsr.customModels.saber.error);
-	assert.equal(await page.evaluate(() => __bsr.customModels.saber.active.name), previous, 'bad input retains working model');
-	assert(await page.evaluate(() => JSON.parse(__bsr.player.custom_report('saber')).draws > 0));
+	await page.waitForFunction((md5) => {
+		const p = __bsr.customModels.snapshot('saber').parts.saberLeft;
+		return p.choice === md5 && !!p.error;
+	}, {}, invalidMd5);
+	assert.equal((await sabers(page)).left.status, 'active', 'bad input retains the working model');
+	assert((await reportOf(page, previous))?.draws > 0, 'the previous file still draws');
+	await page.evaluate((md5) => __bsr.customModels.remove('saber', md5), invalidMd5);
+	await page.evaluate((md5) => {
+		__bsr.settings.set('customSaberLeft', md5);
+		__bsr.settings.set('customSaberRight', md5);
+	}, previous);
+	await drawnBy(page, previous);
 	await page.evaluate(() => __bsr.settings.set('customSaberEnabled', false));
-	assert.equal(await page.evaluate(() => __bsr.player.custom_report('saber')), 'null', 'toggle restores default');
+	await page.waitForFunction(() => __bsr.customModels.slots().length === 0);
+	assert.equal(await page.evaluate(() => __bsr.player.custom_report(0)), 'null', 'toggle restores default');
 	await page.evaluate(() => __bsr.settings.set('customSaberEnabled', true));
-	await page.waitForFunction(() => __bsr.customModels.saber.state === 'active');
-	console.log('reload saved selection');
+	await drawnBy(page, previous);
+	console.log('reload kept selection');
 	await page.reload({waitUntil: 'domcontentloaded'});
-	await page.waitForFunction(() => window.__bsr?.load?.ready && window.__bsr.customModels?.saber.state === 'active', {timeout: 180000});
-	assert.equal(await page.evaluate(() => __bsr.customModels.saber.active.name), previous, 'IndexedDB survives reload');
+	await page.waitForFunction(() => window.__bsr?.load?.ready && window.__bsr.customModels?.snapshot('saber').status === 'active', {timeout: 180000});
+	assert.equal((await sabers(page)).left.choice, previous, 'IndexedDB survives reload');
 	console.log('URL selection');
-	const saved = (await readFile(path.join(corpus, previous))).toString('base64');
+	const saved = (await readFile(path.join(corpus, previousName))).toString('base64');
 	const blob = await page.evaluate((binary) => URL.createObjectURL(new Blob([Uint8Array.from(atob(binary), (c) => c.charCodeAt(0))])), saved);
-	assert.equal((await command(page, 'settings', {settings: {customSaberUrl: blob, customSaberEnabled: true}})).ok, true);
-	await page.waitForFunction(
-		(name) => {
-			const s = __bsr.customModels.saber;
-			return s.state === 'active' && !s.error && s.active.name !== name;
-		},
-		{timeout: 180000},
-		previous
-	);
-	assert.equal((await command(page, 'settings', {settings: {customSaberUrl: ''}})).ok, true);
-	await page.waitForFunction((name) => __bsr.customModels.saber.active?.name === name, {timeout: 180000}, previous);
+	assert.equal((await command(page, 'settings', {settings: {customSaberLeft: blob, customSaberRight: blob, customSaberEnabled: true}})).ok, true);
+	await drawnBy(page, blob);
+	assert.equal((await sabers(page)).left.error, null);
+	assert.equal((await command(page, 'settings', {settings: {customSaberLeft: previous, customSaberRight: previous}})).ok, true);
+	await drawnBy(page, previous);
 	assert.equal((await command(page, 'load', {source: {kind: 'tarf', path: '/fixtures/ta-captured.tarf'}})).ok, true);
 	await page.waitForFunction(() => __bsr.load?.ready, {timeout: 180000});
-	assert.equal(await page.evaluate(() => __bsr.customModels.saber.state), 'active', 'replay switch retains installed model');
+	assert.equal((await sabers(page)).left.status, 'active', 'replay switch retains installed model');
 	console.log('compositor selection');
 	const compositor = await browser.newPage();
 	compositor.on('pageerror', (e) => errors.push(e.message));
@@ -216,7 +239,7 @@ try {
 							{id: 'b', player: 'one'},
 							{id: 'c', player: 'two'}
 						],
-						settings: {customSaberEnabled: true, fpsLimit: 30, pixelRatio: 0.4},
+						settings: {customSaberEnabled: true, customSaberLeft: previous, customSaberRight: previous, fpsLimit: 30, pixelRatio: 0.4},
 						transport: {playing: false, time: 15}
 					}
 				}
@@ -225,15 +248,15 @@ try {
 		true
 	);
 	await compositor.waitForFunction(
-		() => __bsr.state?.ready && [...__bsr.players.values()].every((p) => p.customModels.saber.state === 'active'),
+		() => __bsr.state?.ready && [...__bsr.players.values()].every((p) => p.customModels.snapshot('saber').status === 'active'),
 		{timeout: 240000}
 	);
 	await new Promise((resolve) => setTimeout(resolve, 1500));
 	const composed = await compositor.evaluate(() => {
 		const players = [...__bsr.players.values()];
 		return {
-			shared: players[0].customModels.saber.active === players[1].customModels.saber.active,
-			reports: players.map((p) => JSON.parse(p.player.custom_report('saber'))),
+			shared: players[0].customModels.snapshot('saber').name === players[1].customModels.snapshot('saber').name,
+			reports: players.map((p) => JSON.parse(p.player.custom_report(p.customModels.slots()[0].slot))),
 			audio: __bsr.state.diagnostics.audioTracks,
 			errors: __bsr.errors
 		};
@@ -245,7 +268,7 @@ try {
 		composed.reports.every((r) => /: [1-9]\d* draws/.test(r.frame)),
 		'custom sabers render for both compositor players'
 	);
-	const differentFile = files.find((name) => name !== previous) || files[0];
+	const differentFile = files.find((name) => name !== previousName) || files[0];
 	const binary = (await readFile(path.join(corpus, differentFile))).toString('base64');
 	const urls = await compositor.evaluate(
 		({blob, binary}) => {
@@ -265,23 +288,20 @@ try {
 	compositor.on('request', (request) => {
 		if (request.url() === urls[0]) saberRequests++;
 	});
-	assert.equal((await command(compositor, 'settings', {playerId: 'one', settings: {customSaberUrl: urls[0], saberWidth: 75}})).ok, true);
-	await compositor.waitForFunction(
-		(url) =>
-			__bsr.players.get('one').customModels.saber.active?.name === url.split('/').pop() &&
-			__bsr.players.get('one').customModels.saber.snapshot().url === url &&
-			__bsr.players.get('one').customModels.saber.state === 'active',
-		{},
-		urls[0]
-	);
-	assert.equal((await command(compositor, 'settings', {playerId: 'two', settings: {customSaberUrl: urls[0]}})).ok, true);
-	await compositor.waitForFunction(() => __bsr.players.get('one').customModels.saber.active === __bsr.players.get('two').customModels.saber.active);
+	const drawing = (id, url) => {
+		const {parts} = __bsr.players.get(id).customModels.snapshot('saber');
+		return parts.saberLeft.choice === url && parts.saberLeft.status === 'active' && parts.saberRight.status === 'active';
+	};
+	const both = (url) => ({customSaberLeft: url, customSaberRight: url});
+	assert.equal((await command(compositor, 'settings', {playerId: 'one', settings: {...both(urls[0]), saberWidth: 75}})).ok, true);
+	await compositor.waitForFunction(`(${drawing})('one', ${JSON.stringify(urls[0])})`, {timeout: 180000});
+	assert.equal((await command(compositor, 'settings', {playerId: 'two', settings: both(urls[0])})).ok, true);
+	await compositor.waitForFunction(`(${drawing})('two', ${JSON.stringify(urls[0])})`, {timeout: 180000});
 	assert.equal(saberRequests, 1, 'same saber URL downloads and converts once for both players');
-	assert.equal((await command(compositor, 'settings', {playerId: 'two', settings: {customSaberUrl: urls[1]}})).ok, true);
+	assert.equal((await command(compositor, 'settings', {playerId: 'two', settings: both(urls[1])})).ok, true);
 	await compositor.waitForFunction(
-		() =>
-			__bsr.players.get('two').customModels.saber.state === 'active' &&
-			__bsr.players.get('one').customModels.saber.active !== __bsr.players.get('two').customModels.saber.active
+		`(${drawing})('two', ${JSON.stringify(urls[1])}) && (${drawing})('one', ${JSON.stringify(urls[0])})`,
+		{timeout: 180000}
 	);
 	assert.equal((await command(compositor, 'settings', {settings: {fpsLimit: 45}})).ok, true);
 	const scoped = await command(compositor, 'get-state', {playerId: 'one'});
@@ -324,12 +344,12 @@ try {
 	await vivify.goto(new URL('?id=512ea&t=30&reesetup=none', base).href, {waitUntil: 'domcontentloaded'});
 	await vivify.waitForFunction(() => window.__bsr?.load?.ready || window.__bsr?.error, {timeout: 240000});
 	assert.equal(await vivify.evaluate(() => __bsr.error || null), null);
-	await vivify.waitForFunction(() => __bsr.customModels?.saber.state === 'active', {timeout: 180000});
+	await vivify.waitForFunction(() => __bsr.customModels?.snapshot('saber').status === 'active', {timeout: 180000});
 	await new Promise((resolve) => setTimeout(resolve, 1500));
 	const map = await vivify.evaluate(() => ({
 		controlled: JSON.parse(__bsr.player.vivify_controlled()),
 		map: JSON.parse(__bsr.player.vivify_report()),
-		saber: JSON.parse(__bsr.player.custom_report('saber'))
+		saber: JSON.parse(__bsr.player.custom_report(__bsr.customModels.slots()[0].slot))
 	}));
 	assert(map.controlled.sabers && map.controlled.trails, 'real map assigns both models and trails');
 	assert(map.map.report.includes('prefab'), 'the map Vivify renderer stays loaded');
@@ -338,7 +358,7 @@ try {
 	await vivify.close();
 	assert.equal(errors.length, 0, errors.join('\n'));
 	console.log(
-		`custom-saber-browser-tests: ${files.length} original bundles rendered; invalid upload, default toggle, URL config, replay switch, persistence, compositor and real Vivify map priority pass`
+		`custom-saber-browser-tests: ${files.length} original bundles rendered; invalid file, default toggle, URL config, replay switch, persistence, compositor and real Vivify map priority pass`
 	);
 } finally {
 	await browser.close();

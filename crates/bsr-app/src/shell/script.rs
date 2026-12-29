@@ -2,12 +2,13 @@ use std::path::PathBuf;
 use std::str::FromStr;
 
 use bsr_shell_core::json::Json;
+use bsr_shell_core::settings::trails::{TrailStyle, CUSTOM_SELECTION};
 use winit::event::TouchPhase;
 use winit::keyboard::KeyCode;
 
 use crate::cli::home_path;
 use crate::platform::{FileDialog, TRAITS};
-use crate::ui::{LiveScript, NotesChoice, Popover, RandomAction, ReeScript, Tab};
+use crate::ui::{CustomScript, LiveScript, NotesChoice, Popover, RandomAction, ReeScript, Tab};
 
 /// A --ui-script entry: an action at seconds since the window opened.
 #[derive(Clone)]
@@ -24,10 +25,40 @@ impl ScriptStep {
     }
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(super) enum PointerStep {
+    Act,
+    MoveFirst,
+    Wait,
+}
+
+#[derive(Clone, Copy, Debug, Default)]
+pub(super) struct ScriptPointer(Option<([f64; 2], u64)>);
+
+impl ScriptPointer {
+    pub(super) fn moved(at: [f64; 2], ui_passes: Option<u64>) -> ScriptPointer {
+        ScriptPointer(ui_passes.map(|passes| (at, passes)))
+    }
+
+    pub(super) fn step(self, at: [f64; 2], ui_passes: Option<u64>) -> PointerStep {
+        let Some(passes) = ui_passes else {
+            return PointerStep::Act;
+        };
+        match self.0 {
+            Some((moved, _)) if moved != at => PointerStep::MoveFirst,
+            Some((_, seen)) if passes > seen => PointerStep::Act,
+            Some(_) => PointerStep::Wait,
+            None => PointerStep::MoveFirst,
+        }
+    }
+}
+
 #[derive(Clone)]
 pub(super) enum UiAction {
     Key(Option<KeyCode>),
     Wheel(Option<[f64; 3]>),
+    Click(Option<[f64; 2]>),
+    Release(Option<[f64; 2]>),
     Device(DeviceAction),
     ContextMenu(Option<[f32; 2]>),
     CopyLink { with_time: bool, with_camera: bool },
@@ -51,8 +82,10 @@ pub(super) enum UiAction {
     Section(Option<(Tab, String)>),
     Pov(bool),
     Set(Option<(String, Json)>),
+    TrailType(String),
     UiShot(PathBuf),
     ReeSabers(Option<ReeScript>),
+    Custom(Option<CustomScript>),
     LeaderboardOpen(bool),
     Score(String),
     BackToPreview,
@@ -135,6 +168,15 @@ fn pair(text: &str) -> Option<[f32; 2]> {
     (v.len() == 2).then(|| [v[0], v[1]])
 }
 
+fn point(text: &str) -> Option<[f64; 2]> {
+    let v: Vec<f64> = numbers(text);
+    (v.len() == 2).then(|| [v[0], v[1]])
+}
+
+fn is_trail_type(value: &str) -> bool {
+    value == CUSTOM_SELECTION || TrailStyle::parse(value).is_some()
+}
+
 fn key_code(name: &str) -> Option<KeyCode> {
     Some(match name {
         "O" => KeyCode::KeyO,
@@ -210,6 +252,8 @@ impl UiAction {
                 let v: Vec<f64> = numbers(arg);
                 UiAction::Wheel((v.len() == 3).then(|| [v[0], v[1], v[2]]))
             }
+            "click" => UiAction::Click(point(arg)),
+            "release" => UiAction::Release(point(arg)),
             "play" | "pause" => UiAction::TogglePlay,
             "seek" => UiAction::Seek(arg.parse().unwrap_or(0.0)),
             "pass" => UiAction::PassThrough(arg == "1"),
@@ -227,9 +271,11 @@ impl UiAction {
                     bsr_shell_core::json::parse(value).unwrap_or_else(|_| Json::str(value)),
                 )
             })),
+            "trailtype" if is_trail_type(arg) => UiAction::TrailType(arg.to_owned()),
             "uishot" => UiAction::UiShot(home_path(arg)),
             // ree:inner:settings|reesabers | ree:browse | ree:setup | ree:group:<list>:<index>
             "ree" => UiAction::ReeSabers(arg.parse().ok()),
+            "custom" => UiAction::Custom(arg.parse().ok()),
             // The map view: lb:0|1, score:<id>, back, step:<box>,<dir>, bm:<dir>, precision:n,d,n,d, prefetch:<id>
             "lb" => UiAction::LeaderboardOpen(arg != "0"),
             "score" => UiAction::Score(arg.to_owned()),
@@ -349,11 +395,78 @@ impl DialogButton {
 
 #[cfg(test)]
 mod tests {
-    use super::{DeviceAction, ScriptStep, UiAction};
+    use super::{CustomScript, DeviceAction, PointerStep, ScriptPointer, ScriptStep, UiAction};
     use crate::platform::TRAITS;
 
     fn action(text: &str) -> UiAction {
         ScriptStep::parse(0.0, text.to_owned()).action
+    }
+
+    #[test]
+    fn pointer_steps_act_once_the_ui_has_seen_the_move() {
+        let at = [800.0, 350.0];
+        let unmoved = ScriptPointer::default();
+        assert_eq!(unmoved.step(at, None), PointerStep::Act);
+        assert_eq!(unmoved.step(at, Some(5)), PointerStep::MoveFirst);
+        let moved = ScriptPointer::moved(at, Some(5));
+        assert_eq!(moved.step(at, Some(5)), PointerStep::Wait);
+        assert_eq!(moved.step(at, Some(6)), PointerStep::Act);
+        assert_eq!(moved.step([800.0, 351.0], Some(6)), PointerStep::MoveFirst);
+        assert_eq!(moved.step([800.0, 351.0], None), PointerStep::Act);
+        assert_eq!(
+            ScriptPointer::moved(at, None).step(at, Some(6)),
+            PointerStep::MoveFirst
+        );
+    }
+
+    #[test]
+    fn a_wheel_step_over_the_panel_reaches_the_panel() {
+        let ctx = egui::Context::default();
+        let panel = egui::Rect::from_min_size(egui::pos2(600.0, 100.0), egui::vec2(400.0, 500.0));
+        let pass = |events: Vec<egui::Event>| {
+            let raw = egui::RawInput {
+                screen_rect: Some(egui::Rect::from_min_size(
+                    egui::Pos2::ZERO,
+                    egui::vec2(1280.0, 720.0),
+                )),
+                events,
+                ..Default::default()
+            };
+            let mut out = ctx.run_ui(raw, |ui| {
+                egui::Area::new(egui::Id::unique("panel"))
+                    .fixed_pos(panel.min)
+                    .show(ui.ctx(), |ui| ui.allocate_space(panel.size()));
+            });
+            out.textures_delta.clear();
+        };
+        pass(vec![egui::Event::PointerMoved(egui::pos2(200.0, 450.0))]);
+        assert!(!crate::ui::input::pointer_on_ui(&ctx));
+        let at = [800.0, 350.0];
+        let mut pointer = ScriptPointer::default();
+        let mut routed = None;
+        for _ in 0..4 {
+            let mut events = Vec::new();
+            match pointer.step(at, Some(ctx.cumulative_pass_nr())) {
+                PointerStep::Act => {
+                    routed = Some(crate::ui::input::pointer_on_ui(&ctx));
+                    break;
+                }
+                PointerStep::MoveFirst => {
+                    events.push(egui::Event::PointerMoved(egui::pos2(
+                        at[0] as f32,
+                        at[1] as f32,
+                    )));
+                    pointer = ScriptPointer::moved(at, Some(ctx.cumulative_pass_nr()));
+                }
+                PointerStep::Wait => {}
+            }
+            pass(events);
+        }
+        assert_eq!(
+            routed,
+            Some(true),
+            "the wheel goes to the panel, not the scene"
+        );
     }
 
     #[test]
@@ -377,5 +490,38 @@ mod tests {
         assert!(matches!(action("plstep:-1"), UiAction::PlaylistStep(-1)));
         assert!(matches!(action("plstep:1"), UiAction::PlaylistStep(1)));
         assert!(matches!(action("plinfo"), UiAction::PlaylistInfo));
+    }
+
+    #[test]
+    fn click_and_trail_type_steps() {
+        assert!(
+            matches!(action("click:10.5,20"), UiAction::Click(Some([x, y])) if x == 10.5 && y == 20.0)
+        );
+        assert!(matches!(action("release:1,2"), UiAction::Release(Some(_))));
+        assert!(matches!(action("click:1"), UiAction::Click(None)));
+        assert!(matches!(action("move:1,2"), UiAction::MoveCursor(Some(_))));
+        assert!(matches!(action("wheel:1,2,-3"), UiAction::Wheel(Some([_, _, l])) if l == -3.0));
+        assert!(matches!(action("trailtype:custom"), UiAction::TrailType(v) if v == "custom"));
+        assert!(matches!(action("trailtype:dim"), UiAction::TrailType(v) if v == "dim"));
+        assert!(matches!(action("trailtype:Bright"), UiAction::Unknown));
+        assert!(matches!(action("trailtype:"), UiAction::Unknown));
+    }
+
+    #[test]
+    fn custom_steps() {
+        use crate::app::custom_models::CustomAction;
+        assert!(matches!(
+            action("custom:use:saber:1:beatmods:7394"),
+            UiAction::Custom(Some(CustomScript::Action(CustomAction::Use { .. })))
+        ));
+        assert!(matches!(
+            action("custom:search:note:cam"),
+            UiAction::Custom(Some(CustomScript::View(view))) if format!("{view:?}") == "Search(Note, \"cam\")"
+        ));
+        assert!(matches!(action("custom:browse:x"), UiAction::Custom(None)));
+        assert!(matches!(
+            action("custom:unknown:saber"),
+            UiAction::Custom(None)
+        ));
     }
 }

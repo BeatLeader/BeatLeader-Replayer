@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Range } from "../panel.ts";
   import Row from "./Row.svelte";
+  import TypedValue from "./TypedValue.svelte";
   import { usePanel } from "../context.ts";
 
   interface Props {
@@ -22,7 +23,20 @@
     step={item.step}
     value={panel.mounted ? panel.text(item.range) : item.value}
   />
-  <output id="{item.range}Label" class="rowValue">
-    {panel.rangeText(item.range, item.output)}
-  </output>
+  {#if item.typed}
+    <TypedValue
+      id="{item.range}Typed"
+      label={item.label}
+      value={panel.mounted ? panel.text(item.range) : String(item.value)}
+      unit={panel.rangeUnit(item.range)}
+      min={item.min}
+      max={item.max}
+      step={item.step}
+      enter={(value) => panel.enter(item.range, value)}
+    />
+  {:else}
+    <output id="{item.range}Label" class="rowValue">
+      {panel.rangeText(item.range, item.output)}
+    </output>
+  {/if}
 </Row>

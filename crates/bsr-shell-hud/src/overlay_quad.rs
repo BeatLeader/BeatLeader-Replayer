@@ -19,6 +19,8 @@ pub(crate) struct OverlayQuad {
     pub color: [f64; 4],
     pub color2: [f64; 4],
     pub params: [f64; 4],
+    /// Writes the bloom mask instead of clearing it.
+    pub glow: bool,
 }
 
 impl Default for OverlayQuad {
@@ -33,6 +35,7 @@ impl Default for OverlayQuad {
             color: [0.0; 4],
             color2: [0.0; 4],
             params: [0.0; 4],
+            glow: false,
         }
     }
 }
@@ -44,7 +47,7 @@ impl OverlayQuad {
         let [x, y, z] = self.edge_u;
         out.extend_from_slice(&[x, y, z, self.opacity]);
         let [x, y, z] = self.edge_v;
-        out.extend_from_slice(&[x, y, z, 0.0]);
+        out.extend_from_slice(&[x, y, z, if self.glow { 1.0 } else { 0.0 }]);
         out.extend_from_slice(&self.uv);
         out.extend_from_slice(&self.color);
         out.extend_from_slice(&self.color2);

@@ -85,6 +85,7 @@ mod startup;
 mod view;
 mod vivify_video;
 
+pub(crate) use actions::URL_PROOF;
 pub(crate) use colors::color_preset_options;
 pub use options::Options;
 pub(crate) use render::RenderLoad;
@@ -161,7 +162,8 @@ struct Notice {
 
 pub struct App {
     pub player: Player,
-    pub scene: Scene,
+    pub scene: Arc<Scene>,
+    back_scene: Option<Arc<Scene>>,
     pub net: Net,
     data: Data,
     pub audio: Audio,

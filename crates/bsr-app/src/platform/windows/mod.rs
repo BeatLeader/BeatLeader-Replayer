@@ -10,7 +10,7 @@ mod instance;
 mod media_controls;
 mod registry;
 mod shell;
-mod video;
+mod video_encoder;
 
 use std::path::PathBuf;
 
@@ -34,14 +34,12 @@ pub(crate) use self::game_install::find_game_install;
 pub(crate) use self::instance::claim_instance;
 pub(crate) use self::media_controls::MediaControls;
 pub(crate) use self::shell::{open_path, open_url};
-pub(crate) use self::video::{
-    probe_video_codecs, VideoDecoder, VideoEncoder, NO_VIDEO_DECODER, NO_VIDEO_ENCODER,
-};
+pub(crate) use self::video_encoder::{probe_video_codecs, VideoEncoder, NO_VIDEO_ENCODER};
 pub(crate) use super::fallbacks::{
     add_loop_event_fields, available_memory_mb, bring_to_front, corner_safe_insets, dismiss_picker,
     event_loop, event_loop_ended, inject_x11_keys, install_launch_handlers, keyboard_height,
-    memory_footprint_mb, open_own_link, post_memory_warning, prepare_audio_output, relaunch,
-    request_orientation, surface_size, take_audio_pause_request, take_opened_files,
+    memory_footprint_mb, open_own_link, panel_scale, post_memory_warning, prepare_audio_output,
+    relaunch, request_orientation, surface_size, take_audio_pause_request, take_opened_files,
     take_opened_urls, type_text, window_created, SystemGpu, OPENED_LINKS_VIA,
 };
 pub(crate) use super::native_tls::{tls_config, tls_stream};
@@ -53,7 +51,7 @@ pub(crate) const TRAITS: Traits = Traits {
 
 pub(crate) const USER_AGENT_OS: &str = "Windows";
 pub(crate) const REESABERS_MODULE_FILE: &str = "reesabers.dll";
-pub(crate) const GPU_BACKENDS: &[wgpu::Backends] = &[wgpu::Backends::DX12, wgpu::Backends::VULKAN];
+pub(crate) const GPU_BACKENDS: &[wgpu::Backends] = &[wgpu::Backends::VULKAN, wgpu::Backends::DX12];
 
 const ICON_RESOURCE: u16 = 1;
 

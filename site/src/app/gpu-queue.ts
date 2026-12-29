@@ -30,7 +30,7 @@ export function queueLimit({
 
 export class GpuQueue {
   readonly limit: QueueLimit;
-  // the animation frames skipped so far
+  // the animation frames skipped so far (without vsync, the frames that waited)
   held = 0;
   #since: number | null = null;
 
@@ -40,13 +40,17 @@ export class GpuQueue {
 
   // Whether this animation frame is skipped, `pending` earlier ones being on the GPU, the oldest for `oldest` ms.
   full(pending: number, oldest: number, now: number): boolean {
+    const behind = this.behind(pending, oldest, now);
+    if (behind) this.held++;
+    return behind;
+  }
+
+  // The same for a frame that waits without skipping any.
+  behind(pending: number, oldest: number, now: number): boolean {
     const { ahead, most } = this.limit;
     if (most && (pending > most || (pending > ahead && oldest >= LATE_MS))) {
       this.#since ??= now;
-      if (now - this.#since < MAX_WAIT_MS) {
-        this.held++;
-        return true;
-      }
+      if (now - this.#since < MAX_WAIT_MS) return true;
     }
     this.#since = null;
     return false;

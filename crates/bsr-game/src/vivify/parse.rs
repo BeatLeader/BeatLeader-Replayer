@@ -3,6 +3,7 @@ use super::events::{
     CameraPropEvent, CameraProps, CullingT, PrefabEvent, PrefabSlot, PropEvent, PropKind, PropSet,
     PropSource, ScreenTextureEvent, Target, TrailProps, TransformData, QUALITY_MODELLED,
 };
+use super::rendering_settings::setting_kind;
 use super::VivifyShow;
 use crate::heck::easing::Easing;
 use crate::heck::points::PointType;
@@ -468,7 +469,7 @@ impl VivifyShow {
                     };
                     let (mut list, mut quality) = (Vec::new(), Vec::new());
                     let mut ok = true;
-                    for (category, props) in obj
+                    'categories: for (category, props) in obj
                         .iter()
                         .filter(|(k, _)| *k != "duration" && *k != "easing")
                     {
@@ -477,57 +478,42 @@ impl VivifyShow {
                             break;
                         };
                         for (key, value) in props.iter().filter(|(_, v)| !v.is_null()) {
-                            // a bool setting (`fog`) goes through the float handler
-                            let value = match value {
-                                Value::Bool(b) => serde_json::json!(*b as i32),
-                                v => v.clone(),
-                            };
-                            if category == "qualitySettings" {
-                                if !QUALITY_MODELLED.contains(&key.as_str()) {
-                                    *show
-                                        .unsupported
-                                        .entry(format!("SetRenderingSettings.{category}.{key}"))
-                                        .or_default() += 1;
-                                }
-                                quality.push(
-                                    serde_json::json!({"id": key, "type": "Float", "value": value}),
-                                );
+                            let Some(kind) = setting_kind(category, key) else {
                                 continue;
-                            }
-                            if category != "renderSettings" {
+                            };
+                            let Some(value) = kind.accepted(value) else {
+                                ok = false;
+                                break 'categories;
+                            };
+                            let modelled = match category.as_str() {
+                                "qualitySettings" => QUALITY_MODELLED.contains(&key.as_str()),
+                                c => c == "renderSettings",
+                            };
+                            if !modelled {
                                 *show
                                     .unsupported
                                     .entry(format!("SetRenderingSettings.{category}.{key}"))
                                     .or_default() += 1;
-                                continue;
                             }
-                            let kind = match key.as_str() {
-                                "ambientEquatorColor"
-                                | "ambientGroundColor"
-                                | "ambientLight"
-                                | "ambientSkyColor"
-                                | "fogColor"
-                                | "subtractiveShadowColor" => "Vector",
-                                // the sun (a prefab instance's Light by id) and the skybox
-                                "sun" | "skybox" => "Texture",
-                                _ => "Float",
-                            };
-                            list.push(serde_json::json!({"id": key, "type": kind, "value": value}));
+                            let ty = kind.prop_type();
+                            let prop = serde_json::json!({"id": key, "type": ty, "value": value});
+                            match category.as_str() {
+                                "qualitySettings" => quality.push(prop),
+                                "renderSettings" => list.push(prop),
+                                _ => {}
+                            }
                         }
                     }
-                    if !ok {
-                        show.dropped += 1;
-                        continue;
-                    }
+                    let mut events = Vec::new();
                     for (target, list) in [
                         (Target::RenderSettings, list),
                         (Target::QualitySettings, quality),
                     ] {
-                        if list.is_empty() {
+                        if !ok || list.is_empty() {
                             continue;
                         }
                         match show.parse_props(Some(&Value::Array(list))) {
-                            Some(props) => show.props.push(PropEvent {
+                            Some(props) => events.push(PropEvent {
                                 time,
                                 duration: duration(&d),
                                 easing: easing(&d),
@@ -535,9 +521,14 @@ impl VivifyShow {
                                 props,
                                 ord: ord as u32,
                             }),
-                            None => show.dropped += 1,
+                            None => ok = false,
                         }
                     }
+                    if !ok {
+                        show.dropped += 1;
+                        continue;
+                    }
+                    show.props.extend(events);
                 }
                 "SetAnimatorProperty" => match show.parse_animator(&d) {
                     Some((id, props)) => show.animator_events.push(AnimatorEvent {

@@ -253,7 +253,7 @@ fn force_profile_matches_integration() {
         [0.015 * (1.0 - r), 0.2 * r, 0.02 + (-10.02) * r]
     };
     let samples: Vec<[f64; 3]> = (0..240).map(|i| force(i as f64 * step)).collect();
-    let fp = ForceProfile::new(step, samples.clone()).unwrap();
+    let fp = SampledProfile::new(step, samples.clone()).unwrap();
     let lin = |t: f64| -> [f64; 3] {
         if t <= 0.0 {
             return samples[0];
@@ -304,7 +304,7 @@ fn force_profile_matches_integration() {
         }
     }
     // a constant force: v = F t, d = F t² / 2
-    let c = ForceProfile::new(step, vec![[0.0, -10.0, 0.0]; 3]).unwrap();
+    let c = SampledProfile::new(step, vec![[0.0, -10.0, 0.0]; 3]).unwrap();
     let (d, v) = c.effect(0.3, 1.2);
     assert!(
         (d[1] + 7.2).abs() < 1e-9 && (v[1] + 12.0).abs() < 1e-9,

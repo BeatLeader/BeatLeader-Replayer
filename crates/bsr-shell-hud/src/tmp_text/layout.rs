@@ -21,20 +21,20 @@ const SOFT_HYPHEN: u32 = 173;
 const END_OF_TEXT: u32 = 3;
 const SMALL_CAPS_SCALE: f64 = 0.8;
 
-fn is_whitespace(c: u32) -> bool {
+pub(super) fn is_whitespace(c: u32) -> bool {
     matches!(
         c,
         32 | 9 | 10 | 11 | 12 | 13 | 160 | 0x2028 | 0x2029 | 0x1680 | 0x202f | 0x205f | 0x3000
     ) || (0x2000..=0x200a).contains(&c)
 }
 
-fn to_upper(code: u32) -> u32 {
+pub(super) fn to_upper(code: u32) -> u32 {
     char::from_u32(code).map_or(code, |c| {
         c.to_uppercase().next().map_or(code, |upper| upper as u32)
     })
 }
 
-fn to_lower(code: u32) -> u32 {
+pub(super) fn to_lower(code: u32) -> u32 {
     char::from_u32(code).map_or(code, |c| {
         c.to_lowercase().next().map_or(code, |lower| lower as u32)
     })
@@ -55,6 +55,8 @@ pub(super) struct LaidChar {
     /// [TL, BL, TR, BR].
     pub corners: [[f64; 2]; 4],
     pub glyph: Glyph,
+    /// [`TmpFont::face_font`]'s index.
+    pub font: usize,
     pub bold: bool,
     pub scale: f64,
     pub point_size: f64,
@@ -174,8 +176,6 @@ impl Layouter<'_> {
     }
 
     fn place(&mut self, code: u32) -> Option<u32> {
-        let font = self.font;
-        let face = &font.face;
         let tags = &mut self.tags;
         let mut code = code;
         let mut small_caps = 1.0;
@@ -193,10 +193,11 @@ impl Layouter<'_> {
         } else {
             code
         };
-        let (glyph, shown) = match font.glyph(lookup) {
-            Some(glyph) => (glyph, code),
-            None => (font.glyph(SPACE)?, SPACE),
+        let (font_index, font, glyph, shown) = match self.font.find(lookup) {
+            Some((index, font, glyph)) => (index, font, glyph, code),
+            None => (0, self.font, self.font.glyph(SPACE)?, SPACE),
         };
+        let face = &font.face;
         let padding = font.padding;
         let element_scale =
             (tags.current_size * small_caps) / face.point_size * face.scale * WORLD_SCALE;
@@ -267,6 +268,7 @@ impl Layouter<'_> {
             visible: !white && shown != SOFT_HYPHEN && shown != END_OF_TEXT,
             corners,
             glyph,
+            font: font_index,
             bold,
             scale,
             point_size: tags.current_size,

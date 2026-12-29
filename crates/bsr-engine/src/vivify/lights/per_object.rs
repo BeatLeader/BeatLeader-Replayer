@@ -29,7 +29,7 @@ struct ActiveLight {
 }
 
 /// A renderer's world box (center, extent) and, for a mesh, its local box under its matrix.
-type Bounds = (Vec3, Vec3, Option<(Mat4, Vec3, Vec3)>);
+pub(in crate::vivify) type Bounds = (Vec3, Vec3, Option<(Mat4, Vec3, Vec3)>);
 
 fn frustum_planes(clip: Mat4) -> [Vec4; 6] {
     let (r0, r1, r2, r3) = (clip.row(0), clip.row(1), clip.row(2), clip.row(3));
@@ -44,7 +44,7 @@ fn frustum_planes(clip: Mat4) -> [Vec4; 6] {
 }
 
 /// Strict, as Unity's tests.
-fn box_sphere(center: Vec3, extent: Vec3, p: Vec3, r: f32) -> bool {
+pub(in crate::vivify) fn box_sphere(center: Vec3, extent: Vec3, p: Vec3, r: f32) -> bool {
     let d = ((p - center).abs() - extent).max(Vec3::ZERO);
     d.length_squared() < r * r
 }
@@ -120,8 +120,7 @@ impl VivifyRenderer {
                 if n.lights.is_empty() || !inst.active.get(ni).copied().unwrap_or(false) {
                     continue;
                 }
-                let w = inst.world[ni];
-                let pos = w.w_axis.truncate();
+                let (rotation, pos) = (inst.world_rotation(ni), inst.world[ni].w_axis.truncate());
                 for li in 0..n.lights.len() {
                     let l = inst.light(ni, li);
                     if !self.realtime_light(&l) {
@@ -143,11 +142,7 @@ impl VivifyRenderer {
                         ActiveLight {
                             kind: l.kind,
                             pos,
-                            axes: [
-                                w.transform_vector3(Vec3::Z).normalize_or_zero(),
-                                w.transform_vector3(Vec3::X).normalize_or_zero(),
-                                w.transform_vector3(Vec3::Y).normalize_or_zero(),
-                            ],
+                            axes: [rotation * Vec3::Z, rotation * Vec3::X, rotation * Vec3::Y],
                             range: l.range,
                             tan_half: (l.spot_angle.min(179.0) * 0.5).to_radians().tan(),
                             mask: l.culling_mask,
@@ -155,9 +150,9 @@ impl VivifyRenderer {
                             importance: light_importance(&l),
                             shadows: l.shadows != 0,
                             color: linear_light_color(&l),
-                            pixel: v.pixel_ids[..v.pixel_count]
+                            pixel: v.pixel[..v.pixel_count]
                                 .iter()
-                                .position(|&p| p == id)
+                                .position(|p| p.id == id)
                                 .map(|k| k as u8),
                         },
                     ));
@@ -174,7 +169,7 @@ impl VivifyRenderer {
         lights.into_iter().map(|(_, l)| l).collect()
     }
 
-    fn draw_bounds(&self, di: usize) -> Option<Bounds> {
+    pub(in crate::vivify) fn draw_bounds(&self, di: usize) -> Option<Bounds> {
         let d = &self.draws[di];
         let inst = &self.instances[d.instance];
         if let Some(p) = d.particle {
@@ -205,8 +200,7 @@ impl VivifyRenderer {
     }
 
     /// Unity's per-object light culling and FindForwardLightsForObject for every draw, as the main
-    /// camera sees the lights. Not modelled: the pixel lights' cross-fade (pixelLightCount > 0)
-    /// and directional per-pixel lights other than the main one.
+    /// camera sees the lights. Not modelled: the pixel lights' cross-fade (pixelLightCount > 0).
     pub(in crate::vivify) fn update_object_lights(&mut self, inp: &FrameInputs) {
         let active = self.active_lights(inp.proj_gl * inp.view_rh);
         let pixel_count = self.pixel_light_count(self.last_time);

@@ -2,12 +2,25 @@ use super::*;
 
 const SIZE: u32 = 64;
 
-/// Clip space = world; returns the resolved pixels, rows top first.
 fn draw(
     device: &wgpu::Device,
     queue: &wgpu::Queue,
     atlas: (u32, u32, Vec<u8>),
     quads: Vec<HudQuad>,
+) -> Vec<[u8; 4]> {
+    let mut overlay = Overlay::default();
+    overlay.set_atlas(atlas.0, atlas.1, atlas.2);
+    overlay.hud = quads;
+    render(device, queue, overlay, false, Mat4::IDENTITY, Vec3::ZERO)
+}
+
+fn render(
+    device: &wgpu::Device,
+    queue: &wgpu::Queue,
+    mut overlay: Overlay,
+    trails: bool,
+    view_proj: Mat4,
+    eye: Vec3,
 ) -> Vec<[u8; 4]> {
     let samples = 4;
     let formats = (
@@ -15,17 +28,7 @@ fn draw(
         wgpu::TextureFormat::Depth32Float,
         samples,
     );
-    let mut overlay = Overlay::default();
-    overlay.set_atlas(atlas.0, atlas.1, atlas.2);
-    overlay.hud = quads;
-    overlay.prepare(
-        device,
-        queue,
-        formats,
-        Mat4::IDENTITY,
-        Vec3::ZERO,
-        [SIZE, SIZE],
-    );
+    overlay.prepare(device, queue, formats, view_proj, eye, [SIZE, SIZE]);
     let texture = |label, format, samples, usage| {
         device.create_texture(&wgpu::TextureDescriptor {
             label: Some(label),
@@ -93,7 +96,11 @@ fn draw(
             }),
             ..Default::default()
         });
-        overlay.encode_hud(&mut pass);
+        if trails {
+            overlay.encode_trails(&mut pass);
+        } else {
+            overlay.encode_hud(&mut pass);
+        }
     }
     enc.copy_texture_to_buffer(
         resolved.as_image_copy(),
@@ -127,6 +134,20 @@ fn quad(x0: f32, y0: f32, x1: f32, y1: f32, kind: f32, rect: [f32; 4]) -> HudQua
         color2: [0.0; 4],
         params: [0.0; 4],
     }
+}
+
+#[test]
+fn score_quads_draw_in_glowing_and_plain_runs() {
+    let plain = quad(0.0, 0.0, 1.0, 1.0, 0.0, [0.0; 4]);
+    let glowing = HudQuad {
+        v: [0.0, 1.0, 0.0, 1.0],
+        ..plain
+    };
+    assert_eq!(
+        quad_runs(&[plain, glowing, glowing, plain]),
+        [(0, 1, false), (1, 3, true), (3, 4, false)]
+    );
+    assert!(quad_runs(&[]).is_empty());
 }
 
 fn atlas(inner: [u8; 4], outer: [u8; 4]) -> (u32, u32, Vec<u8>) {
@@ -199,4 +220,84 @@ fn quads_sample_their_own_atlas_rectangle() {
         (6 * 100..=6 * 144).contains(&n),
         "the inside cells drew {n} pixels"
     );
+}
+
+fn strip() -> Vec<TrailVertex> {
+    let rows = 16;
+    let row = |i: usize, u: f32| TrailVertex {
+        position: [-0.9, -0.8 + 1.6 * i as f32 / rows as f32, 0.5],
+        data: [1.0, 0.0, 0.0, 0.0],
+        uv: [u, 1.0],
+    };
+    (0..rows)
+        .flat_map(|i| {
+            [
+                row(i, 0.0),
+                row(i, 1.0),
+                row(i + 1, 0.0),
+                row(i, 1.0),
+                row(i + 1, 1.0),
+                row(i + 1, 0.0),
+            ]
+        })
+        .collect()
+}
+
+#[test]
+fn trails_follow_each_blade_length() {
+    let Ok(gpu) = pollster::block_on(crate::Gpu::with_limits(
+        crate::gpu::instance(),
+        None,
+        crate::gpu::LimitsChoice::SpecDefault,
+    )) else {
+        eprintln!("no adapter: skipped");
+        return;
+    };
+    let (device, queue) = (&gpu.device, &gpu.queue);
+    let tip_x = |length: f32| -0.9 + length;
+    let draw = |kinds: [u32; 2], tip: bool, blades: [f32; 2], view_proj: Mat4| {
+        let mut overlay = Overlay::default();
+        overlay.trails = strip();
+        overlay.trail_split = overlay.trails.len();
+        overlay.trails.extend(strip());
+        let style = TrailStyle {
+            kinds,
+            cover: 1.0,
+            tip,
+            blades,
+        };
+        overlay.trail_style = Some((style, [[1.0; 4]; 2], [0.0; 4], [0.0; 4]));
+        let eye = Vec3::new(0.0, 0.0, -100.0);
+        let px = render(device, queue, overlay, true, view_proj, eye);
+        px[(SIZE / 2 * SIZE) as usize..][..SIZE as usize]
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| p[0] > 0)
+            .map(|(x, _)| x)
+            .collect::<Vec<_>>()
+    };
+    let column = |x: f32| ((x + 1.0) / 2.0 * SIZE as f32) as usize;
+    const TIP: u32 = TrailStyle::TIP_ONLY;
+    for length in [1.0, 1.5] {
+        for (kinds, blades) in [([0, TIP], [length, 1.0]), ([TIP, 0], [1.0, length])] {
+            let lit = draw(kinds, false, blades, Mat4::IDENTITY);
+            let (reach, want) = (*lit.last().expect("lit"), column(tip_x(length)));
+            assert!(
+                reach + 2 >= want && reach <= want + 1,
+                "{kinds:?} length {length}: lit to column {reach}, the tip at {want}"
+            );
+        }
+        let zoom = Mat4::from_scale(Vec3::new(8.0, 1.0, 1.0))
+            * Mat4::from_translation(Vec3::new(-tip_x(length), 0.0, 0.0));
+        for blades in [[length, 1.0], [1.0, length]] {
+            let lit = draw([TIP; 2], true, blades, zoom);
+            assert!(
+                !lit.is_empty() && lit.iter().all(|x| x.abs_diff(32) <= 5),
+                "tip trail, blades {blades:?}: lit {lit:?}"
+            );
+        }
+    }
+    let zoom = Mat4::from_scale(Vec3::new(8.0, 1.0, 1.0))
+        * Mat4::from_translation(Vec3::new(-tip_x(1.5), 0.0, 0.0));
+    assert_eq!(draw([TIP; 2], true, [1.0; 2], zoom), Vec::<usize>::new());
 }

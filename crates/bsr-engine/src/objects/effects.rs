@@ -9,12 +9,14 @@ impl ObjectRenderer {
     ) -> Vec<bsr_ext::DebrisInstance> {
         let colors = self.colors;
         let hidden_kinds = self.hidden_objects;
+        let debris_hidden = self.hidden.contains(&Kind::Debris);
         let note_scale = self.viewer.note_scale;
         let scale = (note_scale != 1.0).then(|| Mat4::from_scale(Vec3::splat(note_scale)));
         // CustomModels' InitNote puts its debris on NoteDebris: reducedDebris culls it as the
         // vanilla halves
-        let custom_notes = self.custom[CustomKind::Note as usize]
-            .as_ref()
+        let custom_debris = self
+            .custom
+            .part(CustomParts::DEBRIS)
             .filter(|_| !level.modifiers.ghost_notes && !level.modifiers.disappearing_arrows)
             .filter(|_| self.viewer.debris);
         let sides = [linear(colors.saber_a), linear(colors.saber_b)];
@@ -39,7 +41,9 @@ impl ObjectRenderer {
         ] {
             let start = self.instances.len() as u32;
             for s in self.debris_states.iter().filter(|s| {
-                s.gameplay == gameplay && hidden_kinds & hidden::note_bit(s.gameplay) == 0
+                !debris_hidden
+                    && s.gameplay == gameplay
+                    && hidden_kinds & hidden::note_bit(s.gameplay) == 0
             }) {
                 // as a note whose every part the module replaces
                 if ext_hides_debris(&self.ext_hide, s) {
@@ -54,7 +58,8 @@ impl ObjectRenderer {
                     }
                 }
                 let world = debris_world(s, scale);
-                if let Some(skins) = custom_notes.filter(|_| self.vivify_objects.len() == map_skins)
+                if let Some((k, skins)) =
+                    custom_debris.filter(|_| self.vivify_objects.len() == map_skins)
                 {
                     if skins.custom_debris(
                         level,
@@ -62,7 +67,7 @@ impl ObjectRenderer {
                         world,
                         sides,
                         frame.song_time,
-                        &mut self.custom_objects[CustomKind::Note as usize],
+                        &mut self.custom_objects[k],
                     ) {
                         continue;
                     }

@@ -15,6 +15,9 @@ import type {
 
 // longer than ui.css's 160 ms sink-out transition
 const LEAVE_MS = 260;
+// a quick click seeks while playing: a hold suspends the context, which stops and restarts the audio output
+const HOLD_MS = 200;
+const DRAG_PX = 4;
 
 function groupMarkerLines(markers: PlacedMarker[]): string[] {
   const counts = new Map<string, number>();
@@ -99,6 +102,10 @@ export class Timeline {
   #graph: TimelineGraph | null = null;
   #elements: TimelineElements | null = null;
   #down = false;
+  #holding = false;
+  #holdTimer: ReturnType<typeof setTimeout> | undefined;
+  #downX = 0;
+  #pressedAt = 0;
   #bufferedKey = "";
   #leaveTimer: ReturnType<typeof setTimeout> | undefined;
   #activeTimer: ReturnType<typeof setTimeout> | undefined;
@@ -300,16 +307,32 @@ export class Timeline {
       e.pointerType === "mouse" && gy >= 0 && gy <= GRAPH_H
         ? this.#graph.markersNear(x, gy, 7.5, 7.5)[0]
         : null;
-    this.#actions.hold(true);
-    this.#seek(
-      marker ? (marker.time >= 0.3 ? marker.time - 0.3 : 0) : this.#timeAt(x),
-    );
+    this.#downX = x;
+    this.#pressedAt = marker
+      ? marker.time >= 0.3
+        ? marker.time - 0.3
+        : 0
+      : this.#timeAt(x);
+    clearTimeout(this.#holdTimer);
+    this.#holdTimer = setTimeout(() => {
+      this.#hold();
+      this.#seek(this.#pressedAt);
+    }, HOLD_MS);
+    this.#seek(this.#pressedAt);
     this.#hover(x);
+  }
+
+  #hold() {
+    clearTimeout(this.#holdTimer);
+    if (this.#holding || !this.#down) return;
+    this.#holding = true;
+    this.#actions.hold(true);
   }
 
   pointerMove(e: PointerEvent): void {
     if (!this.#graph) return;
     const x = this.#xOf(e);
+    if (this.#down && Math.abs(x - this.#downX) > DRAG_PX) this.#hold();
     if (this.#down && this.#actions.loaded()) this.#seek(this.#timeAt(x));
     if (e.pointerType === "mouse" || this.#down) this.#hover(x);
   }
@@ -317,7 +340,11 @@ export class Timeline {
   pointerUp(e: PointerEvent): void {
     if (!this.#down) return;
     this.#down = false;
-    this.#actions.hold(false);
+    clearTimeout(this.#holdTimer);
+    if (this.#holding) {
+      this.#holding = false;
+      this.#actions.hold(false);
+    }
     try {
       this.#elements!.timeline.releasePointerCapture(e.pointerId);
     } catch {

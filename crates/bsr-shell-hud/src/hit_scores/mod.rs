@@ -8,10 +8,12 @@ use std::collections::HashMap;
 
 use bsr_shell_core::number::js_number;
 
-use crate::atlas::{AtlasPatch, ATLAS_HEIGHT, ATLAS_WIDTH};
+use crate::atlas::{AtlasPatch, ATLAS_HEIGHT, ATLAS_WIDTH, FALLBACK_ORIGIN, FALLBACK_SIZE};
 use crate::hsv::{self, Details};
 use crate::overlay_quad::{OverlayQuad, QuadKind};
-use crate::tmp_text::{text_quads, Align, TextOptions, TmpFont, TmpQuad, VAlign, BOLD, ITALIC};
+use crate::tmp_text::{
+    text_quads, Align, Fallback, GlyphSource, TextOptions, TmpFont, TmpQuad, VAlign, BOLD, ITALIC,
+};
 use motion::{evaluate, inverse, lerp, rotate, SCORE_FADE, SCORE_MOVE, SPRITE_FADE, SPRITE_MOVE};
 
 pub use arrows::{add_arrow_glyphs, ARROW_BAND};
@@ -137,6 +139,7 @@ pub struct HitScores {
     pub sprites: [Sprite; 3],
     pub look: Look,
     text_cache: HashMap<String, Vec<TmpQuad>>,
+    fallback: Option<Fallback>,
 }
 
 #[derive(Clone, Copy, Debug, Default)]
@@ -144,6 +147,8 @@ pub struct FrameInputs {
     /// 0: NoFloor.
     pub floor_type: i32,
     pub italics_off: bool,
+    /// HitScoreVisualizer's Bloom font: the configs' scores write the bloom mask.
+    pub bloom: bool,
     /// The score's validContexts.
     pub context: Option<f64>,
 }
@@ -184,8 +189,39 @@ impl HitScores {
             sprites,
             look: Look::Master(hsv::master_config()),
             text_cache: HashMap::new(),
+            fallback: None,
         };
         (hit_scores, arrows)
+    }
+
+    /// The fonts for characters Teko-Medium SDF lacks, as BSML's fallbacks.
+    pub fn set_glyph_source(&mut self, source: Box<dyn GlyphSource>) {
+        self.font.fallbacks.clear();
+        self.text_cache.clear();
+        let origin = FALLBACK_ORIGIN.map(|v| v as f64);
+        self.fallback = Some(Fallback::new(source, origin, FALLBACK_SIZE));
+    }
+
+    /// The atlas texels new fallback glyphs need, as the game's SDF is stored.
+    pub fn take_patches(&mut self) -> Vec<AtlasPatch> {
+        let Some(fallback) = &mut self.fallback else {
+            return Vec::new();
+        };
+        fallback
+            .take_patches()
+            .into_iter()
+            .map(|patch| AtlasPatch {
+                x: FALLBACK_ORIGIN[0] + patch.x,
+                y: FALLBACK_ORIGIN[1] + patch.y,
+                width: patch.width,
+                height: patch.height,
+                rgba: patch
+                    .sdf
+                    .iter()
+                    .flat_map(|&a| [255 - a, 255 - a, 255 - a, 255])
+                    .collect(),
+            })
+            .collect()
     }
 
     pub fn set_look(&mut self, look: Look) {
@@ -279,6 +315,7 @@ impl HitScores {
                 record.rotation,
                 [color[0], color[1], color[2]],
                 fade,
+                false,
             );
             return;
         }
@@ -399,7 +436,8 @@ impl HitScores {
             score_text()
         };
         let quads = self.text(&text, &options);
-        self.emit_text(out, &quads, position, record.rotation, rgb, fade);
+        let glow = inputs.bloom && matches!(look, Look::Hsv(_));
+        self.emit_text(out, &quads, position, record.rotation, rgb, fade, glow);
         if line {
             let sprite = self.sprites[LINE_SPRITE];
             let [width, height] = sprite.size;
@@ -431,12 +469,18 @@ impl HitScores {
         if self.text_cache.len() > TEXT_CACHE_LIMIT {
             self.text_cache.clear();
         }
+        if let Some(fallback) = &mut self.fallback {
+            if fallback.ensure(&mut self.font, text) {
+                self.text_cache.clear();
+            }
+        }
         let quads = text_quads(text, &self.font, options);
         self.text_cache.insert(key, quads.clone());
         quads
     }
 
     /// Vertex colours are Unity Color32 (8-bit).
+    #[allow(clippy::too_many_arguments)]
     fn emit_text(
         &self,
         out: &mut Vec<f64>,
@@ -445,8 +489,8 @@ impl HitScores {
         rotation: [f64; 4],
         rgb: [f64; 3],
         fade: f64,
+        glow: bool,
     ) {
-        let font = &self.font;
         let byte = |v: f64| (v.max(0.0).min(1.0) * 255.0 + 0.5).floor();
         let base = [byte(rgb[0]), byte(rgb[1]), byte(rgb[2])];
         let fade_alpha = byte(fade);
@@ -469,11 +513,13 @@ impl HitScores {
                 OverlayQuad {
                     kind: QuadKind::Solid,
                     color,
+                    glow,
                     ..quad
                 }
                 .write(out);
                 continue;
             }
+            let font = self.font.face_font(glyph.font);
             let uv = [
                 (glyph.uv[0] + font.atlas_x) / atlas_width,
                 (glyph.uv[1] + font.atlas_y) / atlas_height,
@@ -490,6 +536,7 @@ impl HitScores {
                 uv,
                 color,
                 params: [weight, 1.0, font.gradient_scale, font.softness],
+                glow,
                 ..quad
             }
             .write(out);

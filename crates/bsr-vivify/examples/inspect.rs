@@ -1,4 +1,5 @@
-//! `--example inspect -- <windows> <android> <prefab> [--material <name>] [--wgsl]`.
+//! `--example inspect -- <windows> <android> <prefab> [--material <name>] [--wgsl]
+//! [--game-version <version>]`.
 use bsr_vivify::pack::{Pack, Request};
 
 fn main() {
@@ -13,6 +14,7 @@ fn main() {
     let req = Request {
         prefabs: vec![prefab.clone()],
         materials: flag("--material"),
+        game_version: flag("--game-version").into_iter().next(),
         ..Default::default()
     };
     let start = std::time::Instant::now();
@@ -128,8 +130,8 @@ fn main() {
             }
             for r in &n.renderers {
                 println!(
-                    "  renderer {} enabled {} mesh {:?}",
-                    r.kind, r.enabled, r.mesh
+                    "  renderer {} enabled {} mesh {:?} canvas {:?} graphic {:?}",
+                    r.kind, r.enabled, r.mesh, r.canvas, r.graphic
                 );
                 for mi in r.materials.iter().flatten() {
                     print_material(*mi);

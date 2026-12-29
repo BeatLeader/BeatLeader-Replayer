@@ -19,7 +19,7 @@ pub fn light_options(
         ..LightOptions::default()
     };
     let (fixed_steps, time_helper) =
-        lights_pcref_clocks(gameclock, &pair.run_dir, options.no_fixed_steps);
+        lights_pcref_clocks(gameclock, &pair.dir, options.no_fixed_steps);
     let freezes: Vec<f32> = if options.no_freeze_rule {
         Vec::new()
     } else {

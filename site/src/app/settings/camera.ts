@@ -8,6 +8,7 @@ export interface CameraView {
   active: boolean;
   preview: boolean;
   saved: boolean;
+  freePose: Required<CameraPose>;
 }
 
 export type CameraPreset = "left" | "center" | "right";
@@ -42,10 +43,16 @@ export class Camera {
   readonly view: CameraView;
   readonly #host: CameraHost;
   fovOverride: number | null = null;
+  #lastDrawnPose: ArrayLike<number> = [];
 
   constructor(host: CameraHost, notify: Notify, reactive: Reactive = asIs) {
     this.#host = host;
-    this.view = reactive({ active: false, preview: false, saved: false });
+    this.view = reactive({
+      active: false,
+      preview: false,
+      saved: false,
+      freePose: this.getPose(),
+    });
     const shell = host.shell;
     const canvas = document.getElementById("view")!;
     const inEditor = () => !!canvas.closest("#editorRoot");
@@ -96,6 +103,11 @@ export class Camera {
     this.view.active = shell.camera_active();
     this.view.preview = preview;
     this.view.saved = this.#host.savedCamera();
+    this.#updateFreePose();
+  }
+
+  #updateFreePose() {
+    Object.assign(this.view.freePose, this.getPose());
   }
 
   #step(result: string): [string, string] | null {
@@ -133,18 +145,19 @@ export class Camera {
   }
 
   restore() {
-    this.#host.shell.camera_restore();
+    this.#step(this.#host.shell.camera_restore());
   }
 
   toHead() {
     this.#host.shell.camera_to_head();
+    this.#updateFreePose();
   }
 
   set rawHead(on: boolean) {
     this.#host.shell.camera_set_raw_head(on);
   }
 
-  getPose(): CameraPose {
+  getPose(): Required<CameraPose> {
     const [px, py, pz, rx, ry] = this.#host.shell.camera_pose();
     return { px, py, pz, rx, ry };
   }
@@ -161,6 +174,7 @@ export class Camera {
         pose.ry ?? yaw,
       ]),
     );
+    this.#updateFreePose();
   }
 
   applyFpv() {
@@ -173,7 +187,7 @@ export class Camera {
 
   update(dt: number) {
     const pose = this.#host.shell.camera_update(dt);
-    if (pose)
+    if (pose) {
       this.#host.player.set_free_camera(
         pose[0],
         pose[1],
@@ -182,6 +196,10 @@ export class Camera {
         pose[4],
         this.fovOverride ?? pose[5],
       );
+      const last = this.#lastDrawnPose;
+      if (pose.some((value, i) => value !== last[i])) this.#updateFreePose();
+      this.#lastDrawnPose = pose;
+    }
   }
 
   // After a seek the first-person camera jumps instead of smoothing.

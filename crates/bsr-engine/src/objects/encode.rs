@@ -40,6 +40,12 @@ impl ObjectRenderer {
         self.grab_bind_group(device, view, "objects grab warm-up")
     }
 
+    pub(super) fn restore_objects_group<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) {
+        if let Some(group) = &self.group {
+            pass.set_bind_group(1, group, &[]);
+        }
+    }
+
     pub(super) fn bind_objects<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>) -> Option<&'a Gpu> {
         let (Some(gpu), Some(group)) = (&self.gpu, &self.group) else {
             return None;
@@ -57,11 +63,12 @@ impl ObjectRenderer {
             return;
         };
         let quad = gpu.meshes[&MeshId::Quad];
-        for (kind, p) in ALL_KINDS
-            .iter()
-            .map(|k| (*k, &self.pipelines[k]))
-            .chain(self.mirror_pipelines.iter().map(|(k, p)| (*k, p)))
-        {
+        for (kind, p) in ALL_KINDS.iter().map(|k| (*k, &self.pipelines[k])).chain(
+            self.mirror_pipelines
+                .iter()
+                .filter(|(k, _)| !CUSTOM_KINDS.contains(k))
+                .map(|(k, p)| (*k, p)),
+        ) {
             pass.set_pipeline(p);
             if grabs(kind) {
                 pass.set_bind_group(2, grab, &[]);
@@ -123,6 +130,7 @@ impl ObjectRenderer {
             queues,
             self.grab_group.as_ref(),
             u32::MAX,
+            true,
         );
     }
 
@@ -133,7 +141,7 @@ impl ObjectRenderer {
         pass: &mut wgpu::RenderPass<'a>,
         queues: Range<i32>,
     ) {
-        self.encode_list(pass, &self.draws, queues, None, u32::MAX);
+        self.encode_list(pass, &self.draws, queues, None, u32::MAX, false);
     }
 
     pub fn encode_queues_layers<'a>(
@@ -142,7 +150,7 @@ impl ObjectRenderer {
         queues: Range<i32>,
         mask: u32,
     ) {
-        self.encode_list(pass, &self.draws, queues, None, mask);
+        self.encode_list(pass, &self.draws, queues, None, mask, false);
     }
 
     pub fn layers(&self) -> u32 {
@@ -154,7 +162,7 @@ impl ObjectRenderer {
 
     pub fn encode_layer<'a>(&'a self, pass: &mut wgpu::RenderPass<'a>, k: usize) {
         if let Some(draws) = self.layer_draws.get(k) {
-            self.encode_list(pass, draws, i32::MIN..i32::MAX, None, u32::MAX);
+            self.encode_list(pass, draws, i32::MIN..i32::MAX, None, u32::MAX, false);
         }
     }
 
@@ -171,11 +179,13 @@ impl ObjectRenderer {
         queues: Range<i32>,
         grab_group: Option<&'a wgpu::BindGroup>,
         mask: u32,
+        main: bool,
     ) {
         let Some(gpu) = self.bind_objects(pass) else {
             return;
         };
         let mut current = None;
+        let mut objects_group = true;
         for d in draws {
             if !queues.contains(&d.kind.queue()) {
                 continue;
@@ -207,6 +217,15 @@ impl ObjectRenderer {
                     None => &self.pipelines[&kind],
                 };
                 if current != Some(kind) {
+                    if classic.is_none() && track_mirror(kind) {
+                        if !self.bind_track_mirror(pass, main) {
+                            continue;
+                        }
+                        objects_group = false;
+                    } else if !objects_group {
+                        self.restore_objects_group(pass);
+                        objects_group = true;
+                    }
                     pass.set_pipeline(pipeline);
                     current = Some(kind);
                     if let (true, None, Some(g)) = (grabs(kind), classic, grab_group) {
@@ -216,8 +235,11 @@ impl ObjectRenderer {
                         pass.set_stencil_reference(SLASH_TRAIL_LW_STENCIL_REF);
                     }
                 }
-                Self::draw_cmd(pass, gpu, d);
+                self.draw_cmd(pass, gpu, d);
             }
+        }
+        if !objects_group {
+            self.restore_objects_group(pass);
         }
         if queues.contains(&Self::GRAB_QUEUE) {
             self.encode_ghost_wall(pass, gpu);
@@ -229,6 +251,7 @@ impl ObjectRenderer {
             return;
         };
         let mut current = None;
+        let mut objects_group = true;
         // the classic style's kinds are not reflected (its environment has no mirror)
         let layers = self.mirror_layers;
         for d in self.draws.iter().filter(|d| {
@@ -241,6 +264,15 @@ impl ObjectRenderer {
                     .is_some_and(|c| c.contains_key(&d.kind))
         }) {
             if current != Some(d.kind) {
+                if track_mirror(d.kind) {
+                    if !self.bind_track_mirror(pass, false) {
+                        continue;
+                    }
+                    objects_group = false;
+                } else if !objects_group {
+                    self.restore_objects_group(pass);
+                    objects_group = true;
+                }
                 pass.set_pipeline(
                     self.mirror_pipelines
                         .get(&d.kind)
@@ -251,7 +283,10 @@ impl ObjectRenderer {
                     pass.set_stencil_reference(SLASH_TRAIL_LW_STENCIL_REF);
                 }
             }
-            Self::draw_cmd(pass, gpu, d);
+            self.draw_cmd(pass, gpu, d);
+        }
+        if !objects_group {
+            self.restore_objects_group(pass);
         }
     }
 
@@ -279,12 +314,24 @@ impl ObjectRenderer {
                 pass.set_pipeline(p);
                 current = Some(d.kind);
             }
-            Self::draw_cmd(pass, gpu, d);
+            self.draw_cmd(pass, gpu, d);
         }
     }
 
-    pub(super) fn draw_cmd(pass: &mut wgpu::RenderPass<'_>, gpu: &Gpu, d: &DrawCmd) {
+    pub(super) fn draw_cmd(&self, pass: &mut wgpu::RenderPass<'_>, gpu: &Gpu, d: &DrawCmd) {
         match d.mesh {
+            Some(MeshId::Custom(k)) => {
+                let m = &self.custom_meshes[k as usize];
+                pass.set_vertex_buffer(0, m.vertices.slice(..));
+                pass.set_index_buffer(m.indices.slice(..), wgpu::IndexFormat::Uint32);
+                pass.draw_indexed(
+                    m.first_index..m.first_index + m.index_count,
+                    m.base_vertex,
+                    d.instances.clone(),
+                );
+                pass.set_vertex_buffer(0, gpu.vertex_buffer.slice(..));
+                pass.set_index_buffer(gpu.index_buffer.slice(..), wgpu::IndexFormat::Uint16);
+            }
             Some(mesh) => {
                 let m = gpu.meshes[&mesh];
                 pass.draw_indexed(

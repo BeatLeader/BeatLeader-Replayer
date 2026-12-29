@@ -259,7 +259,9 @@ impl Renderer {
         list: usize,
         k: usize,
     ) {
-        let Some(b) = &self.bundles else { return };
+        let Some(b) = self.bundles.as_ref().filter(|_| !self.debug_hide_env) else {
+            return;
+        };
         if let Some(rec) = &b.rec {
             let runs = match list {
                 0 => rec.main.get(k),
@@ -301,7 +303,9 @@ impl Renderer {
     }
 
     pub(super) fn draw_soft<'p>(&'p self, pass: &mut wgpu::RenderPass<'p>) {
-        let Some(b) = &self.bundles else { return };
+        let Some(b) = self.bundles.as_ref().filter(|_| !self.debug_hide_env) else {
+            return;
+        };
         match &b.rec {
             Some(rec) => {
                 if let Some(soft) = &rec.soft {
@@ -318,7 +322,9 @@ impl Renderer {
         mirror: bool,
         after: bool,
     ) {
-        let Some(b) = &self.bundles else { return };
+        let Some(b) = self.bundles.as_ref().filter(|_| !self.debug_hide_env) else {
+            return;
+        };
         match (&b.rec, after) {
             (Some(rec), false) => pass.execute_bundles(std::iter::once(if mirror {
                 &rec.mirror_pre

@@ -2,7 +2,9 @@ use super::build::two_constants;
 use super::game_random::BatchTable;
 use super::Sim;
 use crate::curve::curve_at;
-use crate::rng::{generate_random, GAME_HASH_ROTATION, GAME_STREAM_MAX};
+use crate::rng::{
+    generate_random, GAME_HASH_ROTATION, GAME_HASH_ROTATION_BY_SPEED, GAME_STREAM_MAX,
+};
 
 pub(super) const ANCHOR_MIN_PROOF: usize = 4;
 
@@ -17,6 +19,11 @@ impl Sim {
         two_constants(self.initial.start_rotation.as_ref())
             && self.noise.is_none()
             && !(self.rotation_separate_axes || self.rotation_curve_mode)
+            && self.rotation_by_speed.as_ref().is_none_or(|r| {
+                !r.separate_axes
+                    && !self.rotation_by_speed_steps()
+                    && self.animated.rotation_by_speed.is_none()
+            })
     }
 
     pub fn game_checkable(&self) -> bool {
@@ -64,6 +71,9 @@ impl Sim {
                     0.0,
                     generate_random(random_seed, GAME_HASH_ROTATION, 0),
                 )
+            }) + self.rotation_by_speed.as_ref().map_or(0.0, |r| {
+                let random = generate_random(random_seed, GAME_HASH_ROTATION_BY_SPEED, 0);
+                r.angular_velocity(0.0, random, None)[2]
             });
             let r = ((curve_at(
                 self.initial.start_rotation.as_ref(),
@@ -117,7 +127,7 @@ impl Sim {
             return None;
         }
         let seed = sequence.seed;
-        let (plan_count, draws_end) = (sequence.plan.count as i64, sequence.plan.draws_end);
+        let (plan_count, draws_end) = (self.prewarm_index_end(), sequence.plan.draws_end);
         let block_len = self.initial_block_len;
         let base_of = |i: i64| draws_end + (i - plan_count) * block_len;
         let expected = plan_count.max((tau * self.rate_const).floor() as i64 - 1);
@@ -185,7 +195,7 @@ impl Sim {
         let rate = self.rate_const;
         let (sequence_seed, plan_count, draws_end) = (
             sequence.seed,
-            sequence.plan.count as i64,
+            self.prewarm_index_end(),
             sequence.plan.draws_end,
         );
         let a0 = parts[0][0];

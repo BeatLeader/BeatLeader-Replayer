@@ -53,18 +53,27 @@ impl Player {
         self.core.set_colors(json).map_err(js_error)
     }
 
+    #[allow(clippy::too_many_arguments)]
     pub fn set_switches(
         &mut self,
         debris: bool,
         saber_width: f32,
-        game_trail: bool,
+        saber_length: f32,
+        saber_rotation: f32,
         cut_sparks: bool,
+        custom_trail_saber_colors: bool,
+        custom_trail_flip: bool,
+        custom_trail_clamp: bool,
     ) {
         self.core.set_switches(bsr_player::Switches {
             debris,
             saber_width,
-            game_trail,
+            saber_length,
+            saber_rotation,
             cut_sparks,
+            custom_trail_saber_colors,
+            custom_trail_flip,
+            custom_trail_clamp,
         })
     }
 
@@ -170,18 +179,28 @@ impl Player {
         self.core.set_side_view_scale(index, scale)
     }
 
-    /// `kind`: 1 dim, 2 time dependence, 3 slim, 0 none; `good` / `bad`: rgb 0..1.
+    /// Per hand `kind`: 0 bright, 1 dim, 2 time dependence, 3 slim, 4 none, and `length` in frames;
+    /// `good` / `bad`: rgb 0..1.
+    #[allow(clippy::too_many_arguments)]
     pub fn set_trail_style(
         &mut self,
-        kind: u32,
-        length: f32,
+        left_kind: u32,
+        right_kind: u32,
+        left_length: f32,
+        right_length: f32,
         good: &[f32],
         bad: &[f32],
         cover: f32,
         tip: bool,
     ) {
-        self.core
-            .set_trail_style(kind, length, good, bad, cover, tip)
+        self.core.set_trail_style(
+            [left_kind, right_kind].map(bsr_player::HandTrail::from_code),
+            [left_length, right_length],
+            good,
+            bad,
+            cover,
+            tip,
+        )
     }
 
     pub fn set_debug_views(

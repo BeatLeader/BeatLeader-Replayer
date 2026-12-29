@@ -133,9 +133,9 @@ export function state() {
       mapHash: mapHash(entry),
       environment: entry.pack || null,
       score: scoreOf(entry),
-      sabers: entry.customModels.saber.snapshot(),
-      notes: entry.customModels.note.snapshot(),
-      walls: entry.customModels.wall.snapshot(),
+      sabers: entry.customModels.snapshot("saber"),
+      notes: entry.customModels.snapshot("note"),
+      walls: entry.customModels.snapshot("wall"),
     })),
     views: visibleViews().map((v) => ({
       id: v.id,

@@ -112,6 +112,7 @@ const SLOT_SIDE: usize = 4;
 const GROUP_SIDE: usize = 5;
 const SLOT_CAMERA: usize = 5;
 const GROUP_CAMERA: usize = 6;
+const GROUP_LAYER_CAMERA: usize = 7;
 const FRAME_SLOTS: u64 = 6;
 
 struct PackTables {
@@ -135,6 +136,7 @@ pub struct Renderer {
     noise_size: u32,
     line_mask: wgpu::TextureView,
     pub debug_probe_bake: Option<f32>,
+    pub debug_hide_env: bool,
     pub format: wgpu::TextureFormat,
     pub depth_format: wgpu::TextureFormat,
     pub bloom_format: wgpu::TextureFormat,
@@ -163,8 +165,8 @@ pub struct Renderer {
     pipeline_layouts: Vec<wgpu::PipelineLayout>,
     frame_uniforms: wgpu::Buffer,
     scene_uniforms: wgpu::Buffer,
-    /// By slot (SLOT_MAIN, SLOT_PREPASS, SLOT_MIRROR, SLOT_MIRROR_PREPASS, GROUP_SOFT_DEPTH, GROUP_SIDE, GROUP_CAMERA), each in every
-    /// FRAME_VARIANTS layout.
+    /// By slot (SLOT_MAIN, SLOT_PREPASS, SLOT_MIRROR, SLOT_MIRROR_PREPASS, GROUP_SOFT_DEPTH, GROUP_SIDE, GROUP_CAMERA,
+    /// GROUP_LAYER_CAMERA), each in every FRAME_VARIANTS layout.
     frame_groups: Vec<Vec<wgpu::BindGroup>>,
     modules: HashMap<(Family, Vec<String>), wgpu::ShaderModule>,
     pipeline_cache: HashMap<PipelineKey, wgpu::RenderPipeline>,
@@ -196,6 +198,7 @@ pub struct Renderer {
     background: Option<Background>,
     background_tint: Option<[f32; 3]>,
     scheme: Option<bsr_game::lights::LightColorScheme>,
+    local_player: Option<String>,
     fog_params: [f32; 4],
     /// BloomFogEnvironmentParams (attenuation, offset, startY, height) and auto exposure (limit,
     /// legacy): what Chroma's fog customizations start from.
@@ -208,7 +211,7 @@ pub struct Renderer {
     pub overlay: crate::overlay::Overlay,
     pub song_view: crate::song_view::SongView,
     pub vivify: Option<crate::vivify::VivifyRenderer>,
-    pub custom: [Option<crate::vivify::VivifyRenderer>; 3],
+    pub custom: [Option<crate::vivify::VivifyRenderer>; crate::vivify::MAX_CUSTOM_SOURCES],
     pub ext: Option<crate::ext::ExtRenderer>,
     /// The module stays loaded but sits out the session: no frames, draws or hidden parts.
     ext_paused: bool,

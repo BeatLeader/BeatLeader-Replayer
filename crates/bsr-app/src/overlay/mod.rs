@@ -3,12 +3,13 @@
 
 mod assets;
 mod atlas;
+mod glyphs;
 
 use bsr_player::Player;
 use bsr_shell_core::json::Json;
 use bsr_shell_core::query::LightshowMode;
 use bsr_shell_core::settings::Settings;
-use bsr_shell_hud::atlas::Atlas;
+use bsr_shell_hud::atlas::{Atlas, ATLAS_HEIGHT, ATLAS_WIDTH};
 use bsr_shell_hud::hit_scores::{FrameInputs, HitScores, Look};
 use bsr_shell_hud::hsv::Config;
 use bsr_shell_hud::hsvedit::choice::{self, Playing, Plays};
@@ -17,6 +18,7 @@ use crate::app::setting_keys as keys;
 use bsr_shell_hud::hud::{Hud, HudSettings, HudUi};
 
 pub(crate) use self::assets::{HUD_FONT_JSON, HUD_FONT_PNG, SPRITES, TMP_FONT_JSON, TMP_FONT_PNG};
+pub(crate) use self::glyphs::SystemGlyphs;
 
 /// Hit scores in view: those up to this many seconds old.
 const HIT_SCORE_SECONDS: f32 = 3.0;
@@ -105,8 +107,8 @@ impl Overlay {
     pub(crate) fn upload(&mut self, player: &mut Player) {
         if self.atlas.dirty {
             self.atlas.dirty = false;
-            let size = bsr_shell_hud::atlas::ATLAS_WIDTH as u32;
-            player.set_hud_atlas(size, size, self.atlas.rgba.clone());
+            let (width, height) = (ATLAS_WIDTH as u32, ATLAS_HEIGHT as u32);
+            player.set_hud_atlas(width, height, self.atlas.rgba.clone());
         }
     }
 
@@ -159,10 +161,16 @@ impl Overlay {
         let inputs = FrameInputs {
             floor_type: player.floor_type(),
             italics_off: settings.get("hitScoreItalics") == Some(&Json::Bool(false)),
+            bloom: settings.truthy("hitScoreBloom"),
             context,
         };
         let records = player.hit_scores(scene_t as f32, HIT_SCORE_SECONDS);
         let quads = self.hits.quads(&records, scene_t, inputs);
+        for patch in self.hits.take_patches() {
+            self.atlas
+                .put(patch.x, patch.y, patch.width, patch.height, &patch.rgba);
+        }
+        self.upload(player);
         if !quads.is_empty() || self.shown {
             player.set_hit_score_quads(&quads);
         }

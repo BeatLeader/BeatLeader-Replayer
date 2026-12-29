@@ -32,7 +32,7 @@ pub struct Mesh {
     pub skin: Option<Skin>,
 }
 
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
 pub enum TextureFormat {
     Bc1,
     Bc3,
@@ -62,6 +62,23 @@ impl TextureFormat {
     }
 }
 
+const GREY_UNORM: f32 = 127.0 / 255.0;
+
+/// A 2D texture property's default as it samples; a linear player's builtin white, black, red
+/// and grey textures are sRGB.
+pub fn builtin_texture(default: &str) -> Option<[f32; 4]> {
+    let grey = super::srgb_to_linear(GREY_UNORM);
+    Some(match default {
+        "white" => [1.0; 4],
+        "black" => [0.0; 4],
+        "red" => [1.0, 0.0, 0.0, 0.0],
+        "gray" | "grey" => [grey, grey, grey, GREY_UNORM],
+        "linearGray" | "linearGrey" => [GREY_UNORM; 4],
+        "bump" => [GREY_UNORM, GREY_UNORM, 1.0, 1.0],
+        _ => return None,
+    })
+}
+
 /// One level of one face as `write_texture` takes it (block rows for BC).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct TextureLevel {
@@ -84,6 +101,9 @@ pub struct Texture {
     pub faces: u32,
     /// a Texture2DArray's slice count (`faces` 1); 0 for any other texture
     pub layers: u32,
+    /// a Texture3D's depth (`faces` 1, each level one blob of its slices); 0 for any other texture
+    #[serde(default)]
+    pub depth: u32,
     pub mips: u32,
     pub format: TextureFormat,
     pub srgb: bool,
@@ -92,6 +112,8 @@ pub struct Texture {
     pub filter: i64,
     pub wrap_u: i64,
     pub wrap_v: i64,
+    #[serde(default)]
+    pub wrap_w: i64,
     pub aniso: i64,
     pub levels: Vec<TextureLevel>,
     /// a RenderTexture: no levels

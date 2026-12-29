@@ -1,6 +1,7 @@
 mod defaults;
 mod file;
 mod panel;
+pub mod trails;
 
 pub use defaults::{
     defaults, game_settings, highlight_defaults, Device, HighlightCategory, HighlightEffect,
@@ -52,6 +53,14 @@ impl FrameSwitch {
 /// A value as a number, as the page reads a range's: parseFloat of its text (none: NaN).
 pub fn number(value: Option<&Json>) -> f64 {
     value.map_or(f64::NAN, |value| js_parse_float(&value.to_js_string()))
+}
+
+pub fn text(value: Option<&Json>) -> String {
+    match value {
+        Some(Json::Str(text)) => text.clone(),
+        Some(Json::Null) | None => String::new(),
+        Some(other) => other.to_js_string(),
+    }
 }
 
 /// Values are JavaScript's: a range input stores its string, a checkbox a boolean.

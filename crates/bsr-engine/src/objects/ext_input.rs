@@ -22,6 +22,32 @@ pub(super) fn cutout_offset(seed: u32, fixed: Option<f32>) -> [f32; 4] {
     [r * phi.cos() * 10.0, r * phi.sin() * 10.0, z * 10.0, 0.0]
 }
 
+/// CutoutEffect's useRandomCutoutOffset is the post-process setting. Off, the cube's and walls'
+/// prefab _cutoutOffset is 0, and SetArrowTransparency passes the arrow Vector3.zero.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) enum CutoutOffsets {
+    Random(Option<f32>),
+    Zero,
+}
+
+impl ObjectRenderer {
+    pub(super) fn cutout_offsets(&self) -> CutoutOffsets {
+        if self.post_process_enabled {
+            CutoutOffsets::Random(self.fixed_random)
+        } else {
+            CutoutOffsets::Zero
+        }
+    }
+}
+
+/// Vivify's NoteMaterialProperties: not random, it reads NoteArrow's prefab _cutoutOffset.
+pub(super) fn vivify_arrow_cutout(arrow: [f32; 4], offsets: CutoutOffsets) -> [f32; 4] {
+    match offsets {
+        CutoutOffsets::Random(_) => arrow,
+        CutoutOffsets::Zero => [0.0, 0.108, -0.2535, arrow[3]],
+    }
+}
+
 /// GameplayNotesManager.IsLastLink: timeToNextColorNote 1 there, 0.4 on the others.
 pub(super) fn is_last_link(level: &bsr_game::Level, note: u32) -> bool {
     level.notes[note as usize].chain.is_some_and(|c| {
@@ -74,14 +100,19 @@ pub(super) fn ext_hidden_parts(
 
 pub(super) fn note_cutouts(
     n: &bsr_game::NoteState,
-    fixed_random: Option<f32>,
+    offsets: CutoutOffsets,
 ) -> ([f32; 4], [f32; 4]) {
+    let (mut cube, mut arrow) = match offsets {
+        CutoutOffsets::Random(fixed) => (
+            cutout_offset(n.note.wrapping_mul(4), fixed),
+            cutout_offset(n.note.wrapping_mul(4) + 1, fixed),
+        ),
+        CutoutOffsets::Zero => ([0.0; 4], [0.0; 4]),
+    };
     // Noodle dissolve is the cube's _Cutout (1 - dissolve)
-    let mut cube = cutout_offset(n.note.wrapping_mul(4), fixed_random);
     cube[3] = 1.0 - n.dissolve;
     // SetArrowTransparency (DA / GN ramp, Noodle dissolveArrow): the arrow's _Cutout = 1 -
     // transparency, the glows' alpha = transparency
-    let mut arrow = cutout_offset(n.note.wrapping_mul(4) + 1, fixed_random);
     arrow[3] = 1.0 - n.arrow_alpha;
     (cube, arrow)
 }
@@ -152,7 +183,7 @@ pub(super) fn ext_note(
     colors: &ObjectColors,
     bomb_color: [f32; 3],
     scale: Option<Mat4>,
-    fixed_random: Option<f32>,
+    offsets: CutoutOffsets,
     hidden_kinds: u32,
 ) -> bsr_ext::NoteInstance {
     use bsr_ext::note_flag;
@@ -180,7 +211,7 @@ pub(super) fn ext_note(
     if !n.visible || hidden_kinds & hidden::note_bit(n.gameplay) != 0 {
         out.flags |= note_flag::HIDDEN;
     }
-    let (cube, arrow) = note_cutouts(n, fixed_random);
+    let (cube, arrow) = note_cutouts(n, offsets);
     (out.body_cutout, out.body_noise) = (cube[3], [cube[0], cube[1], cube[2]]);
     // RiddenNote.ArrowCutoutBlock: none on a chain link (its dot is the body's part) or a bomb
     if !matches!(

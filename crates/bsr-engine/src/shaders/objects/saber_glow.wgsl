@@ -54,7 +54,8 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     let rel = to_camera(m[3].xyz);
     let det = dot(a, cross(b, c));
     let cam = vec3(dot(cross(b, c), rel), dot(cross(c, a), rel), dot(cross(a, b), rel)) / det;
-    let d = cam.xz / length(cam.xz);
+    let xz_len = length(cam.xz);
+    let d = select(vec2(1.0, 0.0), cam.xz / xz_len, xz_len > 1e-6);
     let cap = abs(uv.y - 0.5) >= 0.49;
     let ly = (p.y - sp.z) * sp.y + select(0.0, (p.y - 0.5) * sp.w, cap);
     let wp = m * vec4(-d.y * off, ly, d.x * off, 1.0);
@@ -62,7 +63,8 @@ fn vs_main(@builtin(vertex_index) vi: u32, @builtin(instance_index) ii: u32) -> 
     o.clip = frame.view_proj * wp;
     o.uvq = vec3(uv.x * w, uv.y + select(sign(uv.y - 0.5) * (0.25 - CAP_UV_SIZE), 0.0, cap), w);
     o.alpha_w = select(ap.x, ap.y, 0.5 - sp.z < ly);
-    let t = clamp((dot(cam.xz / length(vec3(cam.x, cam.z, cam.y - ly)), d) - 0.05) * 2.22222233, 0.0, 1.0);
+    let cam_len = length(vec3(cam.x, cam.z, cam.y - ly));
+    let t = clamp((select(0.0, dot(cam.xz / cam_len, d), cam_len > 1e-6) - 0.05) * 2.22222233, 0.0, 1.0);
     o.angle = t * t * (3.0 - 2.0 * t);
     o.inst = ii;
     return o;

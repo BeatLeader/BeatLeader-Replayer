@@ -105,6 +105,9 @@ fn set_process_switches(switches: &Switches) {
     if switches.video_bgra {
         crate::video::FORCE_BGRA.store(true, Ordering::Relaxed);
     }
+    if switches.url_proof {
+        crate::app::URL_PROOF.store(true, Ordering::Relaxed);
+    }
     if let Some(answers) = &switches.dialog_proof {
         if let Ok(mut proof) = crate::platform::DIALOG_PROOF.lock() {
             *proof = Some(dialog_answers(answers));

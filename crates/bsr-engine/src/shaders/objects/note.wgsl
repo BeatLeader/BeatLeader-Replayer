@@ -91,6 +91,20 @@ fn vs_main(v: MeshIn, @builtin(instance_index) ii: u32) -> VsOut {
     return o;
 }
 
+// ShadowCaster (ENABLE_CUTOUT): the cut plane without the _Cutout advance
+@fragment
+fn fs_cutout_depth(i: VsOut) {
+    let inst = instances[i.inst];
+#ifdef NOTE_DEBRIS
+    if dot(i.object_pos, inst.p[2].xyz) + inst.p[2].w < 0.0 {
+        discard;
+    }
+#endif
+    if cutout_noise_at((i.world_pos - inst.model[3].xyz + inst.p[1].xyz) * CUTOUT_TEX_SCALE) - 1.1 * inst.p[1].w + 0.1 < 0.0 {
+        discard;
+    }
+}
+
 @fragment
 fn fs_main(i: VsOut, @builtin(front_facing) front: bool) -> @location(0) vec4<f32> {
     let inst = instances[i.inst];

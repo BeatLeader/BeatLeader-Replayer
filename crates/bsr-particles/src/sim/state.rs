@@ -72,7 +72,8 @@ impl Sim {
         let loop_time = self.loop_time(birth);
         let entry = self.particle_init(k, birth, loop_time);
         let mut noise_table = std::mem::take(&mut self.entries[entry].noise_table);
-        let in_path = self.noise_in_path();
+        let limited = self.steps_velocity();
+        let in_path = self.noise_in_path() || limited;
         let noise = (self.noise.is_some()
             && !(in_path
                 && self.noise.as_ref().is_some_and(|n| {
@@ -103,6 +104,22 @@ impl Sim {
         } else {
             noise
         };
+        if limited {
+            let mut table = std::mem::take(&mut self.entries[entry].limited_table);
+            let point = self.limited_at(
+                &self.entries[entry],
+                &mut table,
+                loop_time,
+                age,
+                life,
+                system_frame,
+            );
+            self.entries[entry].limited_table = table;
+            self.entries[entry].noise_table = noise_table;
+            let noise_turn = noise.map_or([0.0; 3], |n| [n[3], n[4], n[5]]);
+            let turn = std::array::from_fn(|a| noise_turn[a] + point.turn[a]);
+            return (entry, loop_time, point.position, point.velocity, turn);
+        }
         let orbit = if (self.orbital_on && self.orbital.is_some())
             || self.has_fields()
             || self.collides()
@@ -126,15 +143,23 @@ impl Sim {
         self.entries[entry].noise_table = noise_table;
         let particle: &ParticleInit = &self.entries[entry];
         let (mut pos, mut vel) = ([0.0; 3], [0.0; 3]);
-        self.motion(
+        let terms = self.motion_terms(particle, age, life, system_frame);
+        self.motion_with(
             particle,
             loop_time,
             age,
             life,
             system_frame,
+            &terms,
             &mut pos,
             &mut vel,
         );
+        if orbit.is_none() {
+            let lag = self.linear_left_sum_lag(particle, age, life, system_frame, &terms);
+            for a in 0..3 {
+                pos[a] += lag[a];
+            }
+        }
         if let Some(profile) = &self.force_profile {
             let (mut d, mut v) = profile.effect(birth - self.prewarm_span + self.force_origin, age);
             if self
@@ -236,6 +261,10 @@ impl Sim {
                     ) * life;
             }
         }
+        let [spin_x, spin_y, spin] = self.rotation_by_speed_turn(particle, age);
+        rot_x += spin_x;
+        rot_y += spin_y;
+        rot += spin;
         out.rotation = rot;
         if self.rotation_3d {
             out.rotation_3d = [rot_x, rot_y, rot];
@@ -306,8 +335,14 @@ impl Sim {
         let sheet = self.texture_sheet.as_ref().unwrap();
         let tiles_x = sheet.tiles_x.max(1);
         let tiles_y = sheet.tiles_y.max(1);
-        let single = sheet.animation_type == 1;
-        let n = if single { tiles_x } else { tiles_x * tiles_y };
+        let single = sheet.animation_type == 1 && sheet.sprites == 0;
+        let n = if sheet.sprites > 0 {
+            sheet.sprites
+        } else if single {
+            tiles_x
+        } else {
+            tiles_x * tiles_y
+        };
         let start = curve_at(sheet.start_frame.as_ref(), 0.0, particle.uv_start_random);
         let raw = if sheet.time_mode == 2 {
             start * n as f64 + age * sheet.fps
