@@ -23,12 +23,43 @@ export interface Nv12Frame {
   keyFrame: boolean;
 }
 
+// Firefox reads a buffer's planes packed, whatever its layout says
+let layoutRead: Promise<boolean> | null = null;
+function readsLayout(): Promise<boolean> {
+  layoutRead ??= (async () => {
+    const frame = new VideoFrame(
+      new Uint8Array([0, 0, 0, 0, 1, 1, 0, 0, 2, 2, 0, 0]),
+      {
+        format: "NV12",
+        codedWidth: 2,
+        codedHeight: 2,
+        timestamp: 0,
+        layout: [
+          { offset: 0, stride: 4 },
+          { offset: 8, stride: 4 },
+        ],
+      },
+    );
+    try {
+      const read = new Uint8Array(6);
+      await frame.copyTo(read);
+      return read[2] === 1;
+    } finally {
+      frame.close();
+    }
+  })().catch(() => false);
+  return layoutRead;
+}
+
 export class Nv12Frames {
   readonly #drawn: Drawn[] = [];
   readonly #width: number;
   readonly #height: number;
   readonly #duration: number;
+  readonly #row: number;
   readonly #layout: PlaneLayout[];
+  readonly #packs: Promise<boolean>;
+  #packed: Uint8Array | null = null;
 
   constructor(width: number, height: number, fps: number) {
     page.player.start_video_frames(BUFFERS);
@@ -36,10 +67,27 @@ export class Nv12Frames {
     this.#width = width;
     this.#height = height;
     this.#duration = Math.round(1e6 / fps);
+    this.#row = row;
     this.#layout = [
       { offset: 0, stride: row },
       { offset: row * height, stride: row },
     ];
+    this.#packs =
+      row === width
+        ? Promise.resolve(false)
+        : readsLayout().then((reads) => !reads);
+  }
+
+  #pack(mapped: Uint8Array): Uint8Array {
+    const width = this.#width;
+    const rows = (this.#height * 3) / 2;
+    this.#packed ??= new Uint8Array(width * rows);
+    for (let row = 0; row < rows; row++)
+      this.#packed.set(
+        mapped.subarray(row * this.#row, row * this.#row + width),
+        row * width,
+      );
+    return this.#packed;
   }
 
   get full(): boolean {
@@ -62,25 +110,24 @@ export class Nv12Frames {
   async next(): Promise<Nv12Frame> {
     const drawn = this.#drawn.shift();
     if (!drawn) throw new Error("No frame was drawn.");
+    const packs = await this.#packs;
     await drawn.mapped;
     try {
-      const frame = new VideoFrame(
-        new Uint8Array(drawn.buffer.getMappedRange()),
-        {
-          format: "NV12",
-          codedWidth: this.#width,
-          codedHeight: this.#height,
-          layout: this.#layout,
-          timestamp: drawn.timestamp,
-          duration: this.#duration,
-          colorSpace: {
-            primaries: "bt709",
-            transfer: "bt709",
-            matrix: "bt709",
-            fullRange: false,
-          },
+      const mapped = new Uint8Array(drawn.buffer.getMappedRange());
+      const frame = new VideoFrame(packs ? this.#pack(mapped) : mapped, {
+        format: "NV12",
+        codedWidth: this.#width,
+        codedHeight: this.#height,
+        ...(packs ? {} : { layout: this.#layout }),
+        timestamp: drawn.timestamp,
+        duration: this.#duration,
+        colorSpace: {
+          primaries: "bt709",
+          transfer: "bt709",
+          matrix: "bt709",
+          fullRange: false,
         },
-      );
+      });
       return { frame, keyFrame: drawn.keyFrame };
     } finally {
       drawn.buffer.unmap();

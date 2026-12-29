@@ -123,6 +123,30 @@ fn aac_file_is_fast_start_and_demuxes() {
 }
 
 #[test]
+fn takes_the_audio_specific_config_out_of_an_es_descriptor() {
+    // Safari 27.2's, 48 kHz stereo 192 kb/s
+    let descriptor = [
+        0x03, 0x80, 0x80, 0x80, 0x22, 0x00, 0x00, 0x00, 0x04, 0x80, 0x80, 0x80, 0x14, 0x40, 0x14,
+        0x00, 0x18, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x00, 0x05, 0x80, 0x80, 0x80,
+        0x02, 0x11, 0x90, 0x06, 0x80, 0x80, 0x80, 0x01, 0x02,
+    ];
+    let aac = |config| {
+        write(&Audio::Aac {
+            config,
+            bitrate: 192_000,
+        })
+    };
+    assert!(aac(&descriptor) == aac(&[0x11, 0x90]));
+    assert!(matches!(
+        sample_entry::audio(&Audio::Aac {
+            config: &descriptor[..20],
+            bitrate: 192_000,
+        }),
+        Err(Error::Box(_))
+    ));
+}
+
+#[test]
 fn opus_keeps_pre_skip() {
     let mut head = b"OpusHead".to_vec();
     head.extend_from_slice(&[1, 2, 0x38, 0x01, 0x80, 0xbb, 0, 0, 0, 0, 0]);
