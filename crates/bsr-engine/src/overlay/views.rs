@@ -53,6 +53,7 @@ impl Overlay {
             bytemuck::cast_slice(&texts),
             texts.len(),
         );
+        self.mirror_runs = quad_runs(&texts);
         self.mirror = gpu.mirror_scores.count > 0 || gpu.quads.count > 0;
     }
 
@@ -74,7 +75,7 @@ impl Overlay {
         };
         if gpu.mirror_scores.count > 0 {
             pass.set_bind_group(0, &gpu.mirror_group, &[]);
-            draw_quads(pass, gpu, &gpu.mirror_scores);
+            draw_quad_runs(pass, gpu, &gpu.mirror_scores, &self.mirror_runs);
         }
     }
 

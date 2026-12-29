@@ -2,6 +2,10 @@
 // The SDF becomes coverage as TextMesh Pro's shader makes it (edge at 0.5 - weight), one alpha atlas per weight.
 
 import { TmpText } from "../../../app/pkg/bsr_web.js";
+import {
+  fallbackGlyph,
+  fallbackLines,
+} from "../../../app/hud/fallback-glyphs.ts";
 import { imagePixels, type Pixels } from "../../../app/hud/text-atlas.ts";
 import type { TextOptions } from "../../../app/hud/hit-scores.ts";
 
@@ -13,11 +17,38 @@ export interface PreviewAssets {
   vOffset: number;
   normal: HTMLCanvasElement;
   bold: HTMLCanvasElement;
+  // the characters the font lacks (font 1), their own atlases
+  fallback: { normal: HTMLCanvasElement; bold: HTMLCanvasElement };
   sprites: { missed: HTMLCanvasElement; bad: HTMLCanvasElement };
 }
 
-// TmpText.quads' floats per quad: corners TL, BL, TR, BR, uv, bold, rgb (NaN: the component's), alpha (NaN: 255), solid
-const QUAD = 18;
+// TmpText.quads' floats per quad: corners TL, BL, TR, BR, uv, bold, rgb (NaN: the component's), alpha (NaN: 255), solid,
+// font
+const QUAD = 19;
+
+// TMP's coverage at about one screen pixel per texel: saturate((a - (0.5 - weight)) · 3 + 0.5)
+function coverage(a: number, weight: number): number {
+  return Math.round(
+    Math.min(1, Math.max(0, (a - (0.5 - weight)) * 3 + 0.5)) * 255,
+  );
+}
+
+function putPatches(assets: PreviewAssets) {
+  const { text, fallback } = assets;
+  for (const [x, y, width, height, sdf] of text.take_patches()) {
+    for (const bold of [false, true]) {
+      const canvas = bold ? fallback.bold : fallback.normal;
+      const weight = text.weight(bold, 1);
+      const ctx = canvas.getContext("2d")!;
+      const img = ctx.createImageData(width, height);
+      for (let i = 0; i < width * height; i++) {
+        img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255;
+        img.data[i * 4 + 3] = coverage(sdf[i] / 255, weight);
+      }
+      ctx.putImageData(img, x, y);
+    }
+  }
+}
 
 let loading: Promise<PreviewAssets> | null = null;
 
@@ -40,13 +71,9 @@ export function loadPreviewFont(): Promise<PreviewAssets> {
       c.height = sdf.height + vOffset;
       const ctx = c.getContext("2d")!;
       const img = ctx.createImageData(c.width, c.height);
-      // TMP's coverage at about one screen pixel per texel: saturate((a - (0.5 - weight)) · 3 + 0.5)
-      const edge = 0.5 - weight;
       const put = (i: number, a: number) => {
         img.data[i * 4] = img.data[i * 4 + 1] = img.data[i * 4 + 2] = 255;
-        img.data[i * 4 + 3] = Math.round(
-          Math.min(1, Math.max(0, (a - edge) * 3 + 0.5)) * 255,
-        );
+        img.data[i * 4 + 3] = coverage(a, weight);
       };
       for (let i = 0; i < sdf.width * sdf.height; i++)
         put(i + vOffset * c.width, sdf.data[i * 4 + 3] / 255);
@@ -69,13 +96,24 @@ export function loadPreviewFont(): Promise<PreviewAssets> {
       ctx.putImageData(img, 0, 0);
       return c;
     };
-    return {
+    const [fallbackWidth, fallbackHeight] = text.fallback_size();
+    const fallbackAtlas = () => {
+      const c = document.createElement("canvas");
+      c.width = fallbackWidth;
+      c.height = fallbackHeight;
+      return c;
+    };
+    text.set_glyph_source(fallbackLines, fallbackGlyph);
+    const assets = {
       text,
       vOffset,
-      normal: atlas(text.weight(false)),
-      bold: atlas(text.weight(true)),
+      normal: atlas(text.weight(false, 0)),
+      bold: atlas(text.weight(true, 0)),
+      fallback: { normal: fallbackAtlas(), bold: fallbackAtlas() },
       sprites: { missed: sprite(missed), bad: sprite(bad) },
     };
+    putPatches(assets);
+    return assets;
   })().catch((e) => {
     loading = null;
     throw e;
@@ -116,6 +154,7 @@ export function drawText(
 ): number {
   const ctx = clearCanvas(canvas, background);
   const q = assets.text.quads(text, opts.hsv, opts.richText, opts.style);
+  putPatches(assets);
   if (!q.length) return 0;
   let [x0, y0, x1, y1] = [Infinity, Infinity, -Infinity, -Infinity];
   for (let i = 0; i < q.length; i += QUAD) {
@@ -172,10 +211,12 @@ export function drawText(
     }
     tctx.globalCompositeOperation = "source-over";
     tctx.clearRect(0, 0, sw, sh);
+    const fallback = q[i + 18] > 0;
+    const atlases = fallback ? assets.fallback : assets;
     tctx.drawImage(
-      q[i + 12] ? assets.bold : assets.normal,
+      q[i + 12] ? atlases.bold : atlases.normal,
       u0,
-      v0 + (assets.vOffset || 0),
+      v0 + (fallback ? 0 : assets.vOffset || 0),
       u1 - u0,
       v1 - v0,
       0,

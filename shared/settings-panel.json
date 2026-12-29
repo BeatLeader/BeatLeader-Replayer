@@ -984,6 +984,11 @@
 					"label": "Italic config texts",
 					"title": "Show the configs' texts in italics."
 				},
+				{
+					"switch": "hitScoreBloom",
+					"label": "Glowing config texts",
+					"title": "Let the configs' scores glow, as HitScoreVisualizer's Bloom font does."
+				},
 				{"hint": "", "id": "hsvActive"},
 				{"header": "Configs"},
 				{"special": "hsvConfigs"},

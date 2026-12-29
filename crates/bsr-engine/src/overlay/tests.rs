@@ -136,6 +136,20 @@ fn quad(x0: f32, y0: f32, x1: f32, y1: f32, kind: f32, rect: [f32; 4]) -> HudQua
     }
 }
 
+#[test]
+fn score_quads_draw_in_glowing_and_plain_runs() {
+    let plain = quad(0.0, 0.0, 1.0, 1.0, 0.0, [0.0; 4]);
+    let glowing = HudQuad {
+        v: [0.0, 1.0, 0.0, 1.0],
+        ..plain
+    };
+    assert_eq!(
+        quad_runs(&[plain, glowing, glowing, plain]),
+        [(0, 1, false), (1, 3, true), (3, 4, false)]
+    );
+    assert!(quad_runs(&[]).is_empty());
+}
+
 fn atlas(inner: [u8; 4], outer: [u8; 4]) -> (u32, u32, Vec<u8>) {
     let px = (0..144)
         .flat_map(|i| {

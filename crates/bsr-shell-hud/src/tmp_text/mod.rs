@@ -1,5 +1,6 @@
 //! The tag reader indexes UTF-16 units while the layout loop counts code points, as the page does.
 
+mod fallback;
 mod font;
 mod layout;
 mod mesh;
@@ -8,6 +9,7 @@ mod tag;
 
 use std::str::FromStr;
 
+pub use fallback::{FaceLines, Fallback, GlyphRaster, GlyphSource, SdfPatch};
 pub use font::{Face, Glyph, TmpFont};
 
 /// FontStyles bits.
@@ -84,6 +86,8 @@ pub struct TmpQuad {
     pub color: Option<[f64; 3]>,
     pub alpha: Option<f64>,
     pub solid: bool,
+    /// [`TmpFont::face_font`]'s index: its atlas and SDF parameters.
+    pub font: usize,
 }
 
 pub fn text_quads(text: &str, font: &TmpFont, options: &TextOptions) -> Vec<TmpQuad> {

@@ -52,6 +52,8 @@ notify = "8"
 egui = { version = "0.37", default-features = false }
 egui-winit = { version = "0.37", default-features = false }
 egui-wgpu = { version = "0.37", default-features = false }
+# hit score characters Teko lacks, outlined from the system's fonts: skrifa (MIT OR Apache-2.0), already egui's
+skrifa = { version = "0.44", default-features = false, features = ["std"] }
 # feature libm-math: the C runtime's float math replaced by libm's (what wasm's std uses); always: the spectrogram's cos as V8's
 libm = "0.2"
 # the command line's switches (MIT OR Apache-2.0): derive only, no help or usage text

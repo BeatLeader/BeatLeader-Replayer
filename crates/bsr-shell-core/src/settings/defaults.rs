@@ -255,6 +255,7 @@ pub fn defaults(device: Device) -> Object {
         "hitScoreConfig": "master",
         "hitScoreConfigs": Json::Arr(Vec::new()),
         "hitScoreItalics": true,
+        "hitScoreBloom": false,
         "headsetOpacity": 100.0,
         "reducedDebris": true,
         "cutSparks": false,
