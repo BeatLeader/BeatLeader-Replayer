@@ -22,10 +22,10 @@ import {
   normalizeHash,
   lookupMapFolderUrl,
   mapFolderDifficultyPath,
-  MIRROR_SONG,
   mirrorSongPath,
   preloadMirrorSong,
 } from "./requests.ts";
+import { MIRROR_SONG } from "../audio/aac-song.ts";
 import { zipEntry } from "./zip-entry.ts";
 
 export async function loadMap(

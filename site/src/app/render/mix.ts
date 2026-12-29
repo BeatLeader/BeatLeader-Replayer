@@ -1,6 +1,7 @@
 // A render's sound: the song and the hit sounds mixed offline on the video's clock (not recorded).
 import * as boot from "../boot-pkg.ts";
 import { decodeAudio } from "../audio/decode.ts";
+import { scaleSamples, songGain } from "../audio/aac-song.ts";
 import { HIT_SOUND_GAIN } from "../audio/hit-sounds.ts";
 import { volumeLevels } from "../audio/volume.ts";
 import { page, settings } from "../page/state.ts";
@@ -16,7 +17,7 @@ async function songBuffer(context: BaseAudioContext): Promise<AudioBuffer> {
   if (!bytes && song.src)
     bytes = new Uint8Array(await (await fetch(song.src)).arrayBuffer());
   if (!bytes) throw new Error("the song is not loaded");
-  return decodeAudio(context, bytes);
+  return scaleSamples(await decodeAudio(context, bytes), songGain(song.src));
 }
 
 // Video time v plays the song at from + v * speed.

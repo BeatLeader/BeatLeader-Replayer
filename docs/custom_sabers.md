@@ -19,7 +19,7 @@ The list comes from BeatMods' API (`https://beatmods.com/api/trpc/v3.assets.getA
 
 ## What takes priority
 
-Vivify assignments take priority for each hand, note and debris piece at the current song time. This includes additive models and hidden models. The uploaded model returns when the map returns to the default object. Trails follow the same rule separately. Models do not affect scoring, collisions or recorded poses.
+Vivify assignments take priority for each hand, note and debris piece at the current song time. This includes hidden models, and additive note and debris models. An additive saber model is drawn together with the uploaded saber. The uploaded model returns when the map returns to the default object. The map's trails, additive ones included, take priority over the uploaded trails. Models do not affect scoring, collisions or recorded poses.
 
 Custom models replace the ReeSabers lists of the parts they draw: a left or right saber that draws replaces that hand's ReeSabers sabers, custom notes replace the left and right notes, and a bomb from a note file replaces ReeSabers bombs. If loading fails, the ReeSabers models stay. Other ReeSabers objects keep their settings. Switching custom models off restores the selected setup. Saber width, offset, smoothing, note size and visibility still apply.
 

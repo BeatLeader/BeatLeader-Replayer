@@ -324,3 +324,92 @@ fn each_hand_draws_one_trail() {
         [1.0, 1.5]
     );
 }
+
+#[test]
+fn uploaded_sabers_under_map_sabers() {
+    use crate::vivify::{CustomKind, CustomParts as P, ObjectSkins, SkinnedObject};
+    use std::sync::Arc;
+    let Ok(gpu) = pollster::block_on(crate::Gpu::with_limits(
+        crate::gpu::instance(),
+        None,
+        crate::gpu::LimitsChoice::SpecDefault,
+    )) else {
+        eprintln!("no adapter: skipped");
+        return;
+    };
+    let (level, _) = preview_level(false);
+    let mut game = bsr_game::Game::new(level);
+    let mut r = crate::Renderer::new(&gpu.device, &gpu.queue, wgpu::TextureFormat::Rgba8UnormSrgb);
+    let mut frame = bsr_game::FrameState::default();
+    game.frame(3.5, &mut frame);
+    let skins = saber_skins(2.0);
+    let additive = Arc::new(map_saber_skins(false));
+    let replacing = Arc::new(map_saber_skins(true));
+    let hands = |objects: &[SkinnedObject]| -> Vec<usize> {
+        objects
+            .iter()
+            .filter_map(|o| o.follow.map(|(hand, _)| hand))
+            .collect()
+    };
+    type Case<'a> = (
+        &'a str,
+        Option<&'a Arc<ObjectSkins>>,
+        u32,
+        &'a [usize],
+        &'a [usize],
+        usize,
+    );
+    let cases: [Case; 4] = [
+        ("additive map saber", Some(&additive), 0, &[0], &[], 2),
+        (
+            "additive map saber over uploaded sabers",
+            Some(&additive),
+            P::SABERS,
+            &[0],
+            &[0, 1],
+            0,
+        ),
+        (
+            "replacing map saber over uploaded sabers",
+            Some(&replacing),
+            P::SABERS,
+            &[0],
+            &[1],
+            0,
+        ),
+        ("uploaded sabers", None, P::SABERS, &[], &[0, 1], 0),
+    ];
+    for hd in [true, false] {
+        r.objects.post_process_enabled = hd;
+        for (name, map, parts, map_hands, uploaded_hands, game_sabers) in cases {
+            r.objects.vivify = map.cloned();
+            r.objects
+                .custom
+                .set(0, (parts != 0).then(|| (CustomKind::Saber, skins.clone())));
+            r.objects.custom.set_parts(0, parts);
+            r.objects
+                .update(&gpu.device, &gpu.queue, game.level(), &frame);
+            let count = |kinds: &[Kind]| -> usize {
+                r.objects
+                    .draws
+                    .iter()
+                    .filter(|d| kinds.contains(&d.kind))
+                    .map(|d| d.instances.len())
+                    .sum()
+            };
+            let at = format!("{name}, post process {hd}");
+            assert_eq!(hands(&r.objects.vivify_objects), map_hands, "{at}");
+            assert_eq!(hands(&r.objects.custom_objects[0]), uploaded_hands, "{at}");
+            assert_eq!(
+                count(&[Kind::SaberBlade, Kind::SaberBladeOff]),
+                game_sabers,
+                "{at}"
+            );
+            assert_eq!(
+                count(&[Kind::SaberFakeGlow]),
+                if hd { 0 } else { 2 * game_sabers },
+                "{at}"
+            );
+        }
+    }
+}

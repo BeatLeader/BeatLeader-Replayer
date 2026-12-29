@@ -124,7 +124,7 @@ test("volume: the stored levels show, the popover opens, its sliders and the Mix
   assert.ok(!$("#volumeControl").classList.contains("open"));
 });
 
-test("timeline: a press holds the song where it seeks until the pointer lets go", () => {
+test("timeline: a click seeks while playing; a press holds the song where it seeks until the pointer lets go", async () => {
   const { calls } = startup("production");
   const timeline = $("#timeline");
   timeline.setPointerCapture = () => {};
@@ -141,14 +141,21 @@ test("timeline: a press holds the song where it seeks until the pointer lets go"
   const playback = () =>
     calls.filter((c) => c[0] === "holdForScrub" || c[0] === "seek");
   pointer("pointerdown");
+  pointer("pointermove");
+  pointer("pointerup");
   assert.deepEqual(playback(), [
-    ["holdForScrub", true],
+    ["seek", 0],
     ["seek", 0],
   ]);
+  await new Promise((resolve) => setTimeout(resolve, 250));
+  assert.equal(playback().length, 2);
+  pointer("pointerdown");
+  await new Promise((resolve) => setTimeout(resolve, 250));
   pointer("pointermove");
   pointer("pointerup");
   pointer("lostpointercapture");
-  assert.deepEqual(playback(), [
+  assert.deepEqual(playback().slice(2), [
+    ["seek", 0],
     ["holdForScrub", true],
     ["seek", 0],
     ["seek", 0],

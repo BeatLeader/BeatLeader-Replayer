@@ -311,8 +311,6 @@ impl ObjectSkins {
         hide
     }
 
-    /// Map-owned visuals win over a viewer's replacement of the default model, including additive
-    /// assignments.
     pub fn owns_saber(&self, hand: usize, t: f32) -> bool {
         let (prefabs, hide, _) = self.resolve(
             if hand == 0 {

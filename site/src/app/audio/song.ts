@@ -9,8 +9,8 @@ import {
   mediaNodeOf,
   recycleSongElement,
 } from "./song-elements.ts";
-import { isAacSong } from "./aac-song.ts";
-import { audioMimeType, createSilence } from "./decode.ts";
+import { isAacSong, scaleSamples, songGain } from "./aac-song.ts";
+import { audioMimeType, createSilence, decodeAudio } from "./decode.ts";
 import { MediaCapture, locate } from "./media-capture.ts";
 import { SongClock, SongCommand } from "../pkg/bsr_web.js";
 import * as songCopy from "./song-copy.ts";
@@ -21,6 +21,8 @@ import {
 } from "./streamed-song.ts";
 
 const BASE_VOLUME = 0.35;
+const OUTPUT_DELAY_EASE = 0.5;
+const OUTPUT_DELAY_SETTLE = 0.5;
 
 export interface SongSpectrumSink {
   append(
@@ -70,6 +72,7 @@ export class Song {
   gain: GainNode;
   ownGain: GainNode;
   mediaGain: GainNode;
+  mediaLevel: GainNode;
   volume = BASE_VOLUME;
   // the media session's element when the song has none (Firefox misbehaves at volume 0)
   silentAudio: HTMLAudioElement;
@@ -96,6 +99,9 @@ export class Song {
   metadataAudioLoading = false;
   #clock: SongClock | null = null;
   #contextResumed: Promise<void> = Promise.resolve();
+  #outputDelay = 0;
+  #outputAt = 0;
+  #outputSettlesAt = 0;
 
   constructor(context: AudioContext) {
     this.context = context;
@@ -106,6 +112,8 @@ export class Song {
     this.ownGain.connect(this.gain);
     this.mediaGain = context.createGain();
     this.mediaGain.connect(this.ownGain);
+    this.mediaLevel = context.createGain();
+    this.mediaLevel.connect(this.mediaGain);
     this.silentAudio = this.audio = document.createElement("audio");
     this.silentAudio.volume = IS_FIREFOX ? 0.0001 : 0;
     // an element the browser stopped plays again on the next gesture or context state change
@@ -410,7 +418,8 @@ export class Song {
     });
     audio.addEventListener("seeked", this.#seeked);
     const node = mediaNodeOf(this.context, audio);
-    node.connect(this.mediaGain);
+    this.mediaLevel.gain.value = songGain(src);
+    node.connect(this.mediaLevel);
     const media: Media = (this.media = {
       src,
       audio,
@@ -473,8 +482,15 @@ export class Song {
     }
     if (serial !== this.serial) return null;
     if (this.buffer) return { buffer: this.buffer };
+    const src = this.src;
     const bytes = this.streamed ? await this.streamed.finished : null;
-    return bytes && serial === this.serial ? { bytes } : null;
+    if (!bytes || serial !== this.serial) return null;
+    if (!isAacSong(src)) return { bytes };
+    const buffer = scaleSamples(
+      await decodeAudio(this.context, bytes),
+      songGain(src),
+    );
+    return serial === this.serial ? { buffer } : null;
   }
 
   decodeHeld(bytes: Uint8Array): Promise<number> {
@@ -719,6 +735,27 @@ export class Song {
     const time = this.#observed().current_time();
     this.#run();
     return time;
+  }
+
+  // the context's latency to the speakers in song seconds (Bluetooth: ~0.2 s)
+  outputDelay(): number {
+    const context = this.context;
+    const now = performance.now() / 1000;
+    if (context.state !== "running") {
+      this.#outputSettlesAt = now + OUTPUT_DELAY_SETTLE;
+    } else if (this.playing) {
+      const output = context.outputLatency;
+      if (typeof output !== "number" || output > 0) {
+        const latency = (context.baseLatency || 0) + (output || 0);
+        const ease =
+          now < this.#outputSettlesAt
+            ? 1
+            : 1 - Math.exp((this.#outputAt - now) / OUTPUT_DELAY_EASE);
+        this.#outputDelay += (latency - this.#outputDelay) * ease;
+        this.#outputAt = now;
+      }
+    }
+    return this.#outputDelay * this.speed;
   }
 
   contextTimeAt(time: number): number | null {

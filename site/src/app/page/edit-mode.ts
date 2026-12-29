@@ -12,7 +12,7 @@ import {
   sameMapView,
   youtubeVideoId,
 } from "../load/query.ts";
-import { MIRROR_SONG } from "../load/requests.ts";
+import { MIRROR_SONG } from "../audio/aac-song.ts";
 import { fetchOk } from "../net/net.ts";
 import { backToMapPreview, mapViewOf, stopLocalWatch } from "./map-view.ts";
 import {

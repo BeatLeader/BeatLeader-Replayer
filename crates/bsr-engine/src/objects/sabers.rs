@@ -148,7 +148,6 @@ impl ObjectRenderer {
             });
         }
         for (hand, (pose, color)) in hands.into_iter().enumerate() {
-            let custom_saber = self.custom.part(CustomParts::saber(hand));
             if hidden_kinds & hidden::SABERS != 0
                 || hidden_hand == Some(hand)
                 || self.ext_hides_saber(hand, frame.song_time)
@@ -156,10 +155,6 @@ impl ObjectRenderer {
                 continue;
             }
             let saber = player * Mat4::from_rotation_translation(pose.rotation, pose.position);
-            let map_owned = self
-                .vivify
-                .as_ref()
-                .is_some_and(|s| s.owns_saber(hand, frame.song_time));
             let other = linear(hands[1 - hand].1);
             if let Some(skins) = &self.vivify {
                 if skins.saber(
@@ -174,7 +169,7 @@ impl ObjectRenderer {
                     continue;
                 }
             }
-            if let Some((k, skins)) = custom_saber.filter(|_| !map_owned) {
+            if let Some((k, skins)) = self.custom.part(CustomParts::saber(hand)) {
                 if skins.saber(
                     hand,
                     saber,
@@ -253,9 +248,9 @@ impl ObjectRenderer {
                     || self
                         .vivify
                         .as_deref()
-                        .filter(|s| s.owns_saber(hand, frame.song_time))
-                        .or(custom_saber)
-                        .is_some_and(|s| s.hides_saber(hand, frame.song_time))
+                        .into_iter()
+                        .chain(custom_saber)
+                        .any(|s| s.hides_saber(hand, frame.song_time))
                 {
                     continue;
                 }
