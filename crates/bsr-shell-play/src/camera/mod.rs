@@ -6,7 +6,7 @@ use std::f64::consts::PI;
 
 use bsr_shell_core::json::Json;
 use bsr_shell_core::number::{js_parse_float, js_to_fixed};
-use bsr_shell_core::query::Params;
+use bsr_shell_core::query::{free_camera_fov, Params};
 use bsr_shell_core::settings::Settings;
 
 use crate::js::js_or;
@@ -45,6 +45,10 @@ pub fn fpv_call(settings: &Settings) -> Call {
         fov: settings.num("fov"),
         upright_tilt: js_or(settings.num("cameraUprightTilt"), 0.0),
     }
+}
+
+fn free_fov(settings: &Settings) -> f64 {
+    js_or(settings.num("freeCameraFov"), FOV)
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -114,6 +118,8 @@ pub struct CameraParams {
     pub force_fpv: Option<String>,
     pub raw_head: Option<String>,
     pub pose: [Option<String>; 5],
+    /// The settings' page layer has it (freeCameraFov).
+    pub fov: Option<f64>,
 }
 
 impl CameraParams {
@@ -123,6 +129,7 @@ impl CameraParams {
             force_fpv: value("forceFpv"),
             raw_head: value("rawHead"),
             pose: POSE_PARAMS.map(value),
+            fov: free_camera_fov(params),
         }
     }
 }
@@ -176,7 +183,10 @@ impl Cameras {
             cameras.pitch = pitch;
             cameras.yaw = yaw;
         } else if settings.truthy("savedCameraDefault") && settings.truthy("camera") {
-            cameras.restore_from_settings(settings);
+            cameras.restore_pose(settings);
+            if params.fov.is_none() {
+                cameras.restore_fov(settings);
+            }
         }
         calls.push(fpv_call(settings));
         (cameras, calls)
@@ -271,7 +281,25 @@ impl Cameras {
         self.velocity = [0.0; 3];
     }
 
-    pub fn restore_from_settings(&mut self, settings: &Settings) {
+    pub fn restore(&mut self, settings: &mut Settings) {
+        self.restore_pose(settings);
+        self.velocity = [0.0; 3];
+        self.restore_fov(settings);
+    }
+
+    /// A camera saved before it had a field of view leaves the setting as it is.
+    fn restore_fov(&mut self, settings: &mut Settings) {
+        let saved = settings
+            .get("camera")
+            .and_then(|camera| camera.get("fov"))
+            .and_then(Json::as_f64);
+        if let Some(fov) = saved.filter(|fov| *fov != free_fov(settings)) {
+            settings.set("freeCameraFov", Json::Num(fov));
+            self.changed.push("freeCameraFov");
+        }
+    }
+
+    fn restore_pose(&mut self, settings: &Settings) {
         let Some(camera) = settings.get("camera").filter(|camera| camera.truthy()) else {
             return;
         };
@@ -290,7 +318,7 @@ impl Cameras {
                 self.set_pov(settings, on, true)
             }
             "camera" => {
-                self.restore_from_settings(settings);
+                self.restore_pose(settings);
                 Vec::new()
             }
             _ => Vec::new(),
@@ -305,24 +333,26 @@ impl Cameras {
             ("pz".into(), Json::Num(z)),
             ("rx".into(), Json::Num(self.pitch)),
             ("ry".into(), Json::Num(self.yaw)),
+            ("fov".into(), Json::Num(free_fov(settings))),
         ]);
         settings.set("camera", camera);
         self.changed.push("camera");
         self.setting_changed(settings, "camera");
     }
 
-    pub fn position_query(&self) -> String {
+    pub fn position_query(&self, settings: &Settings) -> String {
         let [x, y, z] = self.position;
-        let values = [x, y, z, self.pitch, self.yaw];
+        let values = [x, y, z, self.pitch, self.yaw, free_fov(settings)];
         POSE_PARAMS
             .iter()
+            .chain(&["cfov"])
             .zip(values)
             .map(|(param, value)| format!("{param}={}", js_to_fixed(value, 3)))
             .collect::<Vec<_>>()
             .join("&")
     }
 
-    pub fn update(&mut self, dt: f64) -> Vec<Call> {
+    pub fn update(&mut self, settings: &Settings, dt: f64) -> Vec<Call> {
         let velocity = &mut self.velocity;
         if dt > MAX_FRAME_SECONDS {
             *velocity = [0.0; 3];
@@ -374,7 +404,7 @@ impl Cameras {
             z: -z,
             yaw: (-self.yaw * 180.0) / PI,
             pitch: (-self.pitch * 180.0) / PI,
-            fov: FOV,
+            fov: free_fov(settings),
         }]
     }
 

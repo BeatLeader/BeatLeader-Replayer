@@ -89,6 +89,15 @@ impl App {
         for (key, value) in bsr_shell_core::query::view_page(&view) {
             bsr_shell_core::json::obj_set(&mut self.settings.page, &key, value);
         }
+        // An earlier link's field of view goes.
+        self.settings.page.retain(|(key, _)| key != "freeCameraFov");
+        if let Some(fov) = camera.fov {
+            bsr_shell_core::json::obj_set(
+                &mut self.settings.page,
+                "freeCameraFov",
+                bsr_shell_core::json::Json::Num(fov),
+            );
+        }
         self.zen = view.zen;
         self.opts.view = view;
         // A new link sets the ReeSabers setup it names.

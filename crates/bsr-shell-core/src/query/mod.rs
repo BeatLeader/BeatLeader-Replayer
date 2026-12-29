@@ -12,7 +12,7 @@ pub use difficulty::{
     DIFFICULTIES,
 };
 pub use fields::{parse_map_query, parse_playlist_id, parse_replay_query, MapQuery, ReplayQuery};
-pub use integration::integration_page;
+pub use integration::{free_camera_fov, integration_page};
 pub use load::{load_of, map_score_query, preview_query, Load, MapSource};
 pub use map_view::{same_map_view, MapViewKey};
 pub use page_json::error_json;

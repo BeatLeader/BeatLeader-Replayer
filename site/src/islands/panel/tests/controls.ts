@@ -82,6 +82,30 @@ test("the camera peek: a camera slider shows its row alone and its view outlined
   );
   fire(dom.window, "pointerup");
   await new Promise((resolve) => setTimeout(resolve, 300));
+  // the free camera's too, a slider at a time
+  for (const id of [
+    "freeCameraFov",
+    "freeCameraX",
+    "freeCameraY",
+    "freeCameraZ",
+    "freeCameraPitch",
+    "freeCameraYaw",
+  ]) {
+    fire(input(id), "pointerdown");
+    await settle();
+    assert.deepEqual(
+      [
+        $$(".peekRow"),
+        container().classList.contains("peek"),
+        frame.classList.contains("shown"),
+      ],
+      [[rowOf(id)], true, false],
+      id,
+    );
+    fire(dom.window, "pointerup");
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    assert.ok(!container().classList.contains("peek"), id);
+  }
   fire(rowOf("orthographicTopFar"), "pointerover");
   await settle();
   assert.ok(frame.classList.contains("shown"));

@@ -211,6 +211,11 @@ export class SettingsPanel {
     return options.length ? options : item.options;
   }
 
+  // A range's value typed: stored as the range stores its own.
+  enter(key: string, value: number) {
+    this.#use().settings.set(key, String(value));
+  }
+
   // A select shows its setting's value as settings.ts showed it (a value no option has selects none).
   selectValue(key: string) {
     return (select: HTMLSelectElement) => {
@@ -224,6 +229,10 @@ export class SettingsPanel {
     return this.mounted
       ? this.#use().rangeLabel(key, this.value(key))
       : initial;
+  }
+
+  rangeUnit(key: string): string {
+    return this.mounted ? this.#use().rangeUnit(key) : "";
   }
 
   optionText(key: string, value: string, text: string): string {

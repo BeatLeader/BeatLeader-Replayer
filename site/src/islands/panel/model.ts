@@ -1,4 +1,8 @@
 // The panel's rows and sections as the island runs them, from the JSON: controls, bound inputs, sub-tabs, conditions.
+import {
+  FREE_CAMERA_POSE_ROWS,
+  type FreeCameraPoseRow,
+} from "./free-camera-pose.ts";
 import type {
   Color,
   Header,
@@ -17,6 +21,7 @@ export interface Control {
   key: string;
   id?: string;
   dataKey?: string;
+  freeCameraPose?: FreeCameraPoseRow;
   row: RowModel | null;
 }
 
@@ -137,6 +142,7 @@ export class PanelModel {
   // the rows a special renders, by the special's item
   readonly specialRows = new Map<Special, RowBase[]>();
   readonly bound = new Map<string, RowModel>();
+  readonly freeCameraPoseRows = new Map<string, RowModel>();
   #labels = 0;
 
   constructor(tabs: Tab[]) {
@@ -239,6 +245,13 @@ export class PanelModel {
         const row = this.#add(rowItem, place, null);
         row.controls.push({ key, dataKey: key, row });
       }
+    } else if (item.special === "freeCameraPose") {
+      for (const freeCameraPose of FREE_CAMERA_POSE_ROWS) {
+        const { inputId: id } = freeCameraPose;
+        const row = this.#add(freeCameraPose, place, null);
+        row.controls.push({ key: id, id, freeCameraPose, row });
+        this.freeCameraPoseRows.set(id, row);
+      }
     } else if (item.special === "jumpDistance") {
       const row: RowBase = {
         label: item.label,
@@ -274,6 +287,8 @@ export class PanelModel {
         return [AUDIO_ROWS.mode, ...AUDIO_KEYS.map(([row]) => row)].flatMap(
           (row) => this.row(row).controls,
         );
+      if (item.special === "freeCameraPose")
+        return FREE_CAMERA_POSE_ROWS.flatMap((row) => this.row(row).controls);
       if (item.special === "schemeColors")
         return item.cells.map((cell) => byId(cell.key));
       return [];

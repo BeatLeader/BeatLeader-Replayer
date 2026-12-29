@@ -1007,6 +1007,19 @@
 					"label": "Saved camera as default",
 					"title": "Start with the saved camera."
 				},
+				{"header": "Free camera", "camera": "free"},
+				{
+					"range": "freeCameraFov",
+					"label": "Field of view",
+					"title": "Free camera field of view.",
+					"min": 30,
+					"max": 150,
+					"step": 1,
+					"value": 80,
+					"output": "80°",
+					"typed": true
+				},
+				{"special": "freeCameraPose"},
 				{"header": "First person", "camera": "fpv"},
 				{
 					"range": "fov",

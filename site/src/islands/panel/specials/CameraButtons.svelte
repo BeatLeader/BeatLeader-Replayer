@@ -37,7 +37,7 @@
   <button
     id="cameraSave"
     class="settingButton"
-    title="Save the camera's position and angle."
+    title="Save the camera's position, angle and field of view."
     disabled={view?.active}
     onclick={() => camera?.save()}
   >

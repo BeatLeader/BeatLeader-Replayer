@@ -1414,6 +1414,33 @@ html.overlay .overlayOnly {
   flex: 0 1 190px;
   min-width: 90px;
 }
+/* a range's value that can be typed */
+.rowValue.typedValue {
+  width: 66px;
+  text-align: left;
+  white-space: nowrap;
+}
+.typedValue input {
+  box-sizing: border-box;
+  width: 52px;
+  margin-right: 2px;
+  border: 1px solid var(--glass-border);
+  border-radius: 6px;
+  padding: 3px 5px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font: inherit;
+  text-align: right;
+  -moz-appearance: textfield;
+  appearance: textfield;
+}
+.typedValue input::-webkit-inner-spin-button {
+  display: none;
+}
+.row.range:has(.typedValue input:disabled) :is(.settingRange, .typedValue) {
+  opacity: 0.5;
+  cursor: default;
+}
 .rowControls {
   display: flex;
   gap: 6px;

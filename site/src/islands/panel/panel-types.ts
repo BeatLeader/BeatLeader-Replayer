@@ -50,6 +50,7 @@ export interface PanelServices {
   unsupported: Readonly<Record<string, string>>;
   // a range's value as its label shows it
   rangeLabel(key: string, value: unknown): string;
+  rangeUnit(key: string): string;
   trails: TrailRules;
   views: PanelViews;
   icons: IconPaths;

@@ -106,7 +106,7 @@ view: {
 transport: {playing: true, time: 12.5, rate: 1, volume: 0.5, hitsoundVolume: 0.2}
 ```
 
-Camera modes are `free`, `pov` and `raw`. Free-camera positions are metres in the existing viewer/Three.js coordinate space; `rx` and `ry` are radians. Camera settings such as FOV and smoothing remain ordinary settings. `zenWalls` selects `none`, `decor`, `all` or `nonInteractable`; `decor` also includes walls outside the four lanes, while `nonInteractable` does not.
+Camera modes are `free`, `pov` and `raw`. Free-camera positions are metres in the existing viewer/Three.js coordinate space; `rx` and `ry` are radians. Camera settings such as FOV (`fov` in first person, `freeCameraFov` for the free camera) and smoothing remain ordinary settings. `zenWalls` selects `none`, `decor`, `all` or `nonInteractable`; `decor` also includes walls outside the four lanes, while `nonInteractable` does not.
 
 All transport times are song seconds. `time` is a one-time seek, not an external clock that must be resent each frame. `rate` is 0.01–2; volumes are 0–1. `volume` is master volume and `hitsoundVolume` is the hit-sound mix, multiplied by the master. An explicit `playing: false` holds startup as well as running playback. Seeking a live replay leaves live following until `go-live`. A click on the viewer can resume playback. Browser audio permission may still require that click; `state.audioBlocked` reports a suspended AudioContext.
 

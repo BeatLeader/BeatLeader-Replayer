@@ -401,6 +401,7 @@ fn composes_the_hand_built_tabs() {
         heads(camera),
         [
             "Camera",
+            "Free camera",
             "First person",
             "Top camera",
             "Right camera",
@@ -414,6 +415,7 @@ fn composes_the_hand_built_tabs() {
     let k = keys(camera);
     for key in [
         "savedCameraDefault",
+        "freeCameraFov",
         "fov",
         "cameraZPosition",
         "cameraXRotation",

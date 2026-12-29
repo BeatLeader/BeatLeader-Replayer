@@ -217,7 +217,7 @@ impl App {
         let calls = if self.shot.is_some() {
             Vec::new()
         } else {
-            self.cameras.update(dt)
+            self.cameras.update(&self.settings, dt)
         };
         self.dispatch(calls);
         if let Some(index) = self.shot.map(|s| s.0) {

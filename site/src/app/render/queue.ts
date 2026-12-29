@@ -49,8 +49,8 @@ const BITRATE_KEY = "bsr.render.bitrate";
 const ICON = "clapperboard";
 
 interface Spec {
-  // what opens the replay in the job's frame: its page query, else its files
-  query: string | null;
+  // what opens the replay in the job's frame: its page query, else its files (the query then the camera's place alone)
+  query: string;
   files: File[] | null;
   height: number;
   fps: number;
@@ -149,8 +149,8 @@ export class RenderQueue {
       return;
     }
     const files = load.loader.files ?? null;
-    const query = files ? null : reopenQuery(load);
-    if (!files && !query) {
+    const query = files ? page.cameras.positionQuery() : reopenQuery(load);
+    if (!query) {
       this.#notify("This replay can't be rendered.", ICON);
       return;
     }
@@ -411,7 +411,7 @@ export class RenderQueue {
       this.#push(
         { title, file, folder: null, status: { kind: "done" } },
         {
-          query: null,
+          query: "",
           files: null,
           height: 0,
           fps: 0,

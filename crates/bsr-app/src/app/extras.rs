@@ -79,7 +79,7 @@ impl App {
             .join("&");
         let mut url = format!("{PAGE_URL}?{query}");
         if with_camera {
-            url += &format!("&{}", self.cameras.position_query());
+            url += &format!("&{}", self.cameras.position_query(&self.settings));
         }
         if with_time {
             url += &format!(
