@@ -1032,6 +1032,26 @@
 					"output": "60°"
 				},
 				{
+					"range": "cameraXPosition",
+					"label": "X position offset",
+					"title": "How far to the right of the head the camera sits.",
+					"min": -5,
+					"max": 5,
+					"step": 0.1,
+					"value": 0,
+					"output": "0m"
+				},
+				{
+					"range": "cameraYPosition",
+					"label": "Y position offset",
+					"title": "How far above the head the camera sits.",
+					"min": -5,
+					"max": 5,
+					"step": 0.1,
+					"value": 0,
+					"output": "0m"
+				},
+				{
 					"range": "cameraZPosition",
 					"label": "Z position offset",
 					"title": "How far behind the head the camera sits.",

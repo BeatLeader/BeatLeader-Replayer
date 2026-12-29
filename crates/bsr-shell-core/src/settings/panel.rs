@@ -13,7 +13,7 @@ pub fn panel_defaults(device: Device) -> Object {
     values
 }
 
-const UNITS: [(&str, &str); 30] = [
+const UNITS: [(&str, &str); 32] = [
     ("headsetOpacity", "%"),
     ("cinemaCornerRoundness", "%"),
     ("saberWidth", "%"),
@@ -22,6 +22,8 @@ const UNITS: [(&str, &str); 30] = [
     ("noteScale", "%"),
     ("hlOutlineWidth", ""),
     ("hlGradientSpeed", " /s"),
+    ("cameraXPosition", "m"),
+    ("cameraYPosition", "m"),
     ("cameraZPosition", "m"),
     ("fov", "°"),
     ("cameraXRotation", "°"),

@@ -10,6 +10,8 @@ pub(crate) enum CameraMode {
 
 #[derive(Clone, Copy)]
 pub(crate) struct Fpv {
+    pub(crate) x_offset: f32,
+    pub(crate) y_offset: f32,
     pub(crate) z_offset: f32,
     pub(crate) x_rotation: f32,
     pub(crate) y_rotation: f32,
@@ -24,6 +26,8 @@ pub(crate) struct Fpv {
 impl Default for Fpv {
     fn default() -> Fpv {
         Fpv {
+            x_offset: 0.0,
+            y_offset: 0.0,
             z_offset: 1.0,
             x_rotation: 0.0,
             y_rotation: 0.0,
@@ -110,6 +114,8 @@ impl Player {
     #[allow(clippy::too_many_arguments)]
     pub fn set_fpv(
         &mut self,
+        x_offset: f32,
+        y_offset: f32,
         z_offset: f32,
         x_rotation: f32,
         y_rotation: f32,
@@ -128,6 +134,8 @@ impl Player {
             }
         };
         self.fpv = Fpv {
+            x_offset,
+            y_offset,
             z_offset,
             x_rotation,
             y_rotation: degrees(y_rotation),
@@ -226,12 +234,15 @@ pub(crate) fn first_person(
     let mut target = Vec3::new(position.x, position.y, -position.z);
     let head = Quat::from_xyzw(rotation.w, rotation.z, rotation.y, rotation.x);
     if rotation_mode {
-        let back = (state.rig * Vec3::Z).normalize_or_zero() * fpv.z_offset;
-        target.x += back.x;
-        target.z += back.z;
+        let back = (state.rig * Vec3::Z).normalize_or_zero();
+        let right = Vec3::new(back.z, 0.0, -back.x);
+        target.x += back.x * fpv.z_offset + right.x * fpv.x_offset;
+        target.z += back.z * fpv.z_offset + right.z * fpv.x_offset;
     } else {
+        target.x += fpv.x_offset;
         target.z += fpv.z_offset;
     }
+    target.y += fpv.y_offset;
     if state.snap {
         state.position = target;
         state.rotation = head;
@@ -453,5 +464,43 @@ mod tests {
         assert!((turned_forward.y - forward.y).abs() < 1e-5);
         assert!((turned_up.y - up.y).abs() < 1e-5);
         assert!(turned_forward.x > 0.5, "{turned_forward}");
+    }
+
+    #[test]
+    fn position_offsets_move_the_camera_right_up_and_back() {
+        let place = |rig: Quat, rotation_mode: bool| {
+            let fpv = Fpv {
+                x_offset: 0.3,
+                y_offset: 0.2,
+                z_offset: 1.0,
+                ..Fpv::default()
+            };
+            let mut state = FpvState {
+                rig,
+                ..FpvState::default()
+            };
+            let mut camera = bsr_engine::Camera::default();
+            first_person(
+                &mut state,
+                &fpv,
+                &mut camera,
+                Vec3::new(0.0, 1.7, 0.0),
+                Quat::IDENTITY,
+                rotation_mode,
+                None,
+                0.0,
+            );
+            camera.position
+        };
+        let near = |a: Vec3, b: Vec3| (a - b).length() < 1e-5;
+        for rotation_mode in [false, true] {
+            let position = place(Quat::IDENTITY, rotation_mode);
+            assert!(near(position, Vec3::new(0.3, 1.9, -1.0)), "{position}");
+        }
+        let facing_left = Quat::from_rotation_y(std::f32::consts::FRAC_PI_2);
+        let position = place(facing_left, false);
+        assert!(near(position, Vec3::new(0.3, 1.9, -1.0)), "{position}");
+        let position = place(facing_left, true);
+        assert!(near(position, Vec3::new(1.0, 1.9, 0.3)), "{position}");
     }
 }

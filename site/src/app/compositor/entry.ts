@@ -221,6 +221,8 @@ export class Entry {
       !!settings.get("highlight115s"),
     );
     player.set_fpv(
+      settings.num("cameraXPosition") || 0,
+      settings.num("cameraYPosition") || 0,
       settings.num("cameraZPosition"),
       settings.num("cameraXRotation"),
       settings.num("cameraYRotation") || 0,

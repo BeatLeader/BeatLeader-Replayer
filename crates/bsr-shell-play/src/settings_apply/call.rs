@@ -3,6 +3,8 @@ use bsr_shell_core::json::Json;
 #[derive(Clone, Debug, PartialEq)]
 pub enum Call {
     SetFpv {
+        x_offset: f64,
+        y_offset: f64,
         z_offset: f64,
         x_rotation: f64,
         y_rotation: f64,
@@ -161,6 +163,8 @@ impl Call {
         use Json::{Bool, Str};
         let (method, arguments): (&str, Vec<Json>) = match self {
             Call::SetFpv {
+                x_offset,
+                y_offset,
                 z_offset,
                 x_rotation,
                 y_rotation,
@@ -173,6 +177,8 @@ impl Call {
             } => (
                 "set_fpv",
                 vec![
+                    number(*x_offset),
+                    number(*y_offset),
                     number(*z_offset),
                     number(*x_rotation),
                     number(*y_rotation),

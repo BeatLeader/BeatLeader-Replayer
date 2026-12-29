@@ -35,6 +35,8 @@ pub fn is_fpv_key(key: &str) -> bool {
 
 pub fn fpv_call(settings: &Settings) -> Call {
     Call::SetFpv {
+        x_offset: js_or(settings.num("cameraXPosition"), 0.0),
+        y_offset: js_or(settings.num("cameraYPosition"), 0.0),
         z_offset: settings.num("cameraZPosition"),
         x_rotation: settings.num("cameraXRotation"),
         y_rotation: js_or(settings.num("cameraYRotation"), 0.0),

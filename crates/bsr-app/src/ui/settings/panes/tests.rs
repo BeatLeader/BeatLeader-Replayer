@@ -417,6 +417,8 @@ fn composes_the_hand_built_tabs() {
         "savedCameraDefault",
         "freeCameraFov",
         "fov",
+        "cameraXPosition",
+        "cameraYPosition",
         "cameraZPosition",
         "cameraXRotation",
         "cameraUprightTilt",

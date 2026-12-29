@@ -143,6 +143,8 @@ impl App {
         let u = bsr_shell_core::number::to_uint32;
         match call {
             Call::SetFpv {
+                x_offset,
+                y_offset,
                 z_offset,
                 x_rotation,
                 y_rotation,
@@ -153,6 +155,8 @@ impl App {
                 fov,
                 upright_tilt,
             } => p.set_fpv(
+                f(x_offset),
+                f(y_offset),
                 f(z_offset),
                 f(x_rotation),
                 f(y_rotation),

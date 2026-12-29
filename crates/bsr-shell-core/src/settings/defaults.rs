@@ -289,6 +289,8 @@ pub fn defaults(device: Device) -> Object {
         obj_set(&mut defaults, key, Json::str(color));
     }
     defaults.extend(object! {
+        "cameraXPosition": 0.0,
+        "cameraYPosition": 0.0,
         "cameraZPosition": 1.0,
         "fov": 60.0,
         "forceForwardLookDirection": false,

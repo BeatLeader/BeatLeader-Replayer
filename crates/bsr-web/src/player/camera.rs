@@ -22,6 +22,8 @@ impl Player {
     #[allow(clippy::too_many_arguments)]
     pub fn set_fpv(
         &mut self,
+        x_offset: f32,
+        y_offset: f32,
         z_offset: f32,
         x_rotation: f32,
         y_rotation: f32,
@@ -33,6 +35,8 @@ impl Player {
         upright_tilt: f32,
     ) {
         self.core.set_fpv(
+            x_offset,
+            y_offset,
             z_offset,
             x_rotation,
             y_rotation,
