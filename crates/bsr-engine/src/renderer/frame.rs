@@ -323,13 +323,9 @@ impl Renderer {
             let Some(v) = slot else { continue };
             v.env_depth = soft_on;
             v.main_effect = self.post_process;
+            v.instantiated = self.objects.custom.instantiates(k);
+            v.set_trail_clamp(device, self.objects.viewer.custom_trail_clamp);
             v.set_bloom_fog(device, bloom_fog, &self.fog_main.published);
-            let trails: &[crate::vivify::SkinnedTrail] =
-                if k == crate::vivify::CustomKind::Saber as usize {
-                    &self.objects.custom_saber_trails
-                } else {
-                    &[]
-                };
             v.prepare_samples(
                 device,
                 queue,
@@ -344,7 +340,7 @@ impl Renderer {
                 height,
                 self.samples,
                 &self.objects.custom_objects[k],
-                trails,
+                &self.objects.custom_saber_trails[k],
                 self.objects.saber_history(),
             );
             v.finish_samples(device, queue, None);
@@ -354,13 +350,13 @@ impl Renderer {
             }
         }
         // CustomNotes puts the notes on the Note layer, SabersCore the sabers on the Saber layer
-        for (kind, layer) in [
-            (crate::vivify::CustomKind::Note, 8),
-            (crate::vivify::CustomKind::Saber, 12),
-        ] {
-            let Some(v) = self.custom[kind as usize].as_mut() else {
-                continue;
+        for (k, slot) in self.custom.iter_mut().enumerate() {
+            let layer = match self.objects.custom.kind(k) {
+                Some(crate::vivify::CustomKind::Note) => 8,
+                Some(crate::vivify::CustomKind::Saber) => 12,
+                _ => continue,
             };
+            let Some(v) = slot else { continue };
             match mirror_camera_view {
                 Some((view_m, gl_proj, eye_m)) if self.mirror_quality.reflects(layer) => {
                     v.prepare_mirror(device, queue, view_m, gl_proj, eye, eye_m, mirror_size)
@@ -368,11 +364,15 @@ impl Renderer {
                 _ => v.clear_mirror(),
             }
         }
-        self.objects.set_game_material_draws(
-            device,
-            queue,
-            self.custom[crate::vivify::CustomKind::Note as usize].as_ref(),
-        );
+        let note_sources: Vec<&crate::vivify::VivifyRenderer> = self
+            .custom
+            .iter()
+            .enumerate()
+            .filter(|&(k, _)| self.objects.custom.kind(k) == Some(crate::vivify::CustomKind::Note))
+            .filter_map(|(_, v)| v.as_ref())
+            .collect();
+        self.objects
+            .set_game_material_draws(device, queue, &note_sources);
         // Theater's CustomBloomPrePass glow of a lone screen
         let mirror_vp = mirror
             .is_some()
@@ -466,12 +466,8 @@ impl Renderer {
             .iter()
             .position(|s| s.0 == GRAB_QUEUE)
             .unwrap();
-        let channels = [
-            &self.vivify,
-            &self.custom[0],
-            &self.custom[1],
-            &self.custom[2],
-        ];
+        let channels: Vec<&Option<crate::vivify::VivifyRenderer>> =
+            std::iter::once(&self.vivify).chain(&self.custom).collect();
         let mut vgrabs: Vec<_> = channels
             .iter()
             .enumerate()
@@ -491,7 +487,8 @@ impl Renderer {
                 .unwrap_or(0)
         };
         // `env_done`: segment `k`'s environment and objects drawn already
-        let (mut k, mut env_done, mut vfrom, mut gi) = (0usize, false, [0usize; 4], 0usize);
+        let (mut k, mut env_done, mut vfrom, mut gi) =
+            (0usize, false, vec![0usize; channels.len()], 0usize);
         // without a reader of the grab the main pass runs as one part (a tile GPU keeps the
         // multisampled targets on chip)
         let own_grab = self.objects.reads_grab();

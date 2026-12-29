@@ -4,13 +4,11 @@ use bsr_shell_core::json::Json;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense};
 
 use super::banner;
-use super::panes::{Control, HintSeg, Item, Only};
+use super::panes::{self, Control, HintSeg, Item, Only};
 use super::reset::{control_keys, reset_changed, reset_value};
 use super::rows::{replay_data_missing, PaneCtx};
 use super::sub_tabs::{scope_of, SubTab};
 use super::{tabs, ResetToast, Tab};
-use crate::app::custom_models::ModelKind;
-use crate::app::reesabers::Scope;
 use crate::ui::focus;
 use crate::ui::style::{self, font, rgba, Weight};
 use crate::ui::widgets::{self, text_width};
@@ -23,14 +21,14 @@ fn linked_tab_shown(tab: Tab, view: &View) -> bool {
 }
 
 /// The keys a section's Reset sets back, selects last: a preset select re-applies what it stands for.
-fn section_keys(section: &[&Item]) -> Vec<String> {
+fn section_keys(section: &[&Item], s: &bsr_shell_core::settings::Settings) -> Vec<String> {
     let mut keys: Vec<(bool, String)> = section
         .iter()
         .flat_map(|i| match i {
             Item::Row { controls, .. } => controls
                 .iter()
                 .flat_map(|c| {
-                    control_keys(c)
+                    control_keys(c, s)
                         .into_iter()
                         .map(move |k| (matches!(c, Control::Select { .. }), k))
                 })
@@ -76,18 +74,8 @@ impl Ui {
                     }
                     items = &[];
                 }
-                SubTab::Custom => {
-                    let kind = match scope {
-                        Scope::Sabers => ModelKind::Saber,
-                        Scope::Notes => ModelKind::Note,
-                    };
-                    self.custom_model(ui, y, cx, kind, actions);
-                    items = &[];
-                }
+                SubTab::Custom => items = panes::custom_items(self.tab),
             }
-        }
-        if self.tab == Tab::Walls {
-            self.custom_model(ui, y, cx, ModelKind::Wall, actions);
         }
         let mut section_hidden = false;
         for (index, item) in items.iter().enumerate() {
@@ -182,7 +170,7 @@ impl Ui {
         actions: &mut Vec<Action>,
     ) {
         let s = cx.s;
-        let todo: Vec<String> = section_keys(section)
+        let todo: Vec<String> = section_keys(section, s)
             .into_iter()
             .filter(|k| {
                 reset_changed(s, k)

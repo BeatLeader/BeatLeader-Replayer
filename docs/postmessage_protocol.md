@@ -4,7 +4,7 @@ Use the [compositor](compositor.md) when you need several replays or several cam
 
 ReplayX can be embedded on any site. A framed viewer accepts commands from its parent window, whatever its origin. Messages from other windows (siblings, openers) are ignored, so a top-level viewer accepts only what its own page posts to itself. Send JavaScript objects, not JSON strings. Files fetched from another host still need CORS headers.
 
-In a frame on another site the browser gives the viewer partitioned storage: the visitor's own ReplayX preferences and uploaded sabers stay with replayer.beatleader.com, and anything changed inside the frame is kept for that embedding site only. Give the iframe `allow="autoplay; fullscreen"` for sound without a click and the fullscreen button.
+In a frame on another site the browser gives the viewer partitioned storage: the visitor's own ReplayX preferences and kept custom models stay with replayer.beatleader.com, and anything changed inside the frame is kept for that embedding site only. Give the iframe `allow="autoplay; fullscreen"` for sound without a click and the fullscreen button.
 
 Wait for `replayx:ready`, then send:
 
@@ -59,7 +59,7 @@ Send `replayx:settings` for changes made in an overlay editor. This keeps the if
  settings: {fpsLimit: 45, pixelRatio: 0.6}}
 // Compositor only: patch one player's overrides and keep the other players untouched.
 {type: 'replayx:settings', version: 1, requestId: 'red-sabers', playerId: 'red',
- settings: {customSaberEnabled: true, customSaberUrl: 'https://assets.example.com/red.saber'}}
+ settings: {customSaberEnabled: true, customSaberLeft: 'https://assets.example.com/red.saber', customSaberRight: 'https://assets.example.com/red.saber'}}
 {type: 'replayx:get-state', version: 1, requestId: 'red-settings', playerId: 'red'}
 ```
 
@@ -151,4 +151,4 @@ Host commands are `ping`, `open`, `collapse`, `expand`, `close` and `host`. `ope
 
 The compositor accepts the ChroViewer compositor and multiview packets listed in [compositor.md](compositor.md#chroviewer-packets). Use `replayx:*` for new integrations. Anticheat report files are not supported.
 
-For uploaded sabers, notes and walls, use `customSaberEnabled` / `customSaberUrl`, `customNoteEnabled` / `customNoteUrl` and `customWallEnabled` / `customWallUrl`. [Custom models](custom_sabers.md) covers storage, conversion and map-assignment priority.
+For custom sabers, notes and walls, use the switches `customSaberEnabled`, `customNoteEnabled` and `customWallEnabled` with the part refs `customSaberLeft` / `customSaberRight`, `customTrailLeft` / `customTrailRight`, `customNote`, `customBomb`, `customDebris` and `customWall` (a kept file's MD5, `beatmods:<id>` or a URL). The state's `sabers`, `notes` and `walls` report each part. [Custom models](custom_sabers.md) covers the keys, storage, conversion and map-assignment priority.

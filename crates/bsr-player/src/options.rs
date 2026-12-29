@@ -7,14 +7,18 @@ use bsr_game::lights::strobe_filter::EffectsFilter;
 use bsr_game::lights::GraphicsQuality;
 use bsr_game::ViewOptions;
 
-/// The viewer's switches; a non-finite or negative `saber_width` is 1.
+/// The viewer's switches; a non-finite or negative `saber_width` is 1, `saber_length` (1: the
+/// game's) and `saber_rotation` (degrees) are clamped to 0.25..2 and -180..180.
 #[derive(Clone, Copy, Debug)]
 pub struct Switches {
     pub debris: bool,
     pub saber_width: f32,
-    pub game_trail: bool,
+    pub saber_length: f32,
+    pub saber_rotation: f32,
     pub cut_sparks: bool,
     pub custom_trail_saber_colors: bool,
+    pub custom_trail_flip: bool,
+    pub custom_trail_clamp: bool,
 }
 
 #[derive(Clone, Copy, Default)]
@@ -137,20 +141,27 @@ impl Player {
         let Switches {
             debris,
             saber_width,
-            game_trail,
+            saber_length,
+            saber_rotation,
             cut_sparks,
             custom_trail_saber_colors,
+            custom_trail_flip,
+            custom_trail_clamp,
         } = switches;
-        self.renderer.objects.viewer.debris = debris;
-        self.renderer.objects.viewer.cut_sparks = cut_sparks;
-        self.renderer.objects.viewer.custom_trail_saber_colors = custom_trail_saber_colors;
-        self.renderer.objects.viewer.saber_width = if saber_width.is_finite() && saber_width >= 0.0
-        {
+        let finite = |v: f32, default: f32| if v.is_finite() { v } else { default };
+        let viewer = &mut self.renderer.objects.viewer;
+        viewer.debris = debris;
+        viewer.cut_sparks = cut_sparks;
+        viewer.custom_trail_saber_colors = custom_trail_saber_colors;
+        viewer.saber_width = if saber_width.is_finite() && saber_width >= 0.0 {
             saber_width
         } else {
             1.0
         };
-        self.renderer.objects.show_trails = game_trail;
+        viewer.saber_length = finite(saber_length, 1.0).clamp(0.25, 2.0);
+        viewer.saber_rotation = finite(saber_rotation, 0.0).clamp(-180.0, 180.0);
+        viewer.custom_trail_flip = custom_trail_flip;
+        viewer.custom_trail_clamp = custom_trail_clamp;
     }
 
     pub fn set_note_style(
@@ -207,12 +218,7 @@ impl Player {
 
     pub fn set_game_trail(&mut self, length: f32, cover: f32) {
         let viewer = &mut self.renderer.objects.viewer;
-        // the game's _trailDuration 0.4 s
-        viewer.trail_duration = if !length.is_finite() || length == 24.0 {
-            bsr_game::objects::saber_trail::TRAIL_DURATION
-        } else {
-            (length / 60.0).clamp(1.0 / 60.0, bsr_game::objects::saber_trail::MAX_DURATION)
-        };
+        (viewer.trail_duration, viewer.custom_trail_length) = game_trail_lengths(length);
         viewer.trail_cover = if cover.is_finite() {
             cover.clamp(0.01, 1.0)
         } else {
@@ -378,5 +384,39 @@ impl Player {
 
     pub fn hidden_objects(&self) -> u32 {
         self.renderer.objects.hidden_objects
+    }
+}
+
+fn game_trail_lengths(frames: f32) -> (f32, f32) {
+    use bsr_game::objects::saber_trail::{MAX_DURATION, TRAIL_DURATION};
+    // the game's _trailDuration 0.4 s
+    const GAME_FRAMES: f32 = 24.0;
+    if !frames.is_finite() {
+        return (TRAIL_DURATION, 1.0);
+    }
+    let duration = if frames == GAME_FRAMES {
+        TRAIL_DURATION
+    } else {
+        (frames / 60.0).clamp(1.0 / 60.0, MAX_DURATION)
+    };
+    (
+        duration,
+        frames.clamp(1.0, MAX_DURATION * 60.0) / GAME_FRAMES,
+    )
+}
+
+#[cfg(test)]
+mod tests {
+    use super::game_trail_lengths;
+    use bsr_game::objects::saber_trail::{MAX_DURATION, TRAIL_DURATION};
+
+    #[test]
+    fn custom_trails_scale_with_the_game_trail_frames() {
+        assert_eq!(game_trail_lengths(24.0), (TRAIL_DURATION, 1.0));
+        assert_eq!(game_trail_lengths(f32::NAN), (TRAIL_DURATION, 1.0));
+        assert_eq!(game_trail_lengths(48.0), (0.8, 2.0));
+        assert_eq!(game_trail_lengths(12.0), (0.2, 0.5));
+        assert_eq!(game_trail_lengths(0.0), (1.0 / 60.0, 1.0 / 24.0));
+        assert_eq!(game_trail_lengths(500.0), (MAX_DURATION, 5.0));
     }
 }

@@ -23,6 +23,10 @@ fn paste_command(event: &winit::event::KeyEvent, modifiers: ModifiersState) -> b
             && event.logical_key == Key::Named(NamedKey::Insert))
 }
 
+pub(crate) fn pointer_on_ui(ctx: &egui::Context) -> bool {
+    ctx.is_pointer_over_egui() || ctx.egui_is_using_pointer()
+}
+
 fn is_function_key(code: KeyCode) -> bool {
     matches!(
         code,
@@ -70,7 +74,7 @@ impl Ui {
     }
 
     pub fn wants_pointer(&self) -> bool {
-        !self.hidden && (self.ctx.is_pointer_over_egui() || self.ctx.egui_is_using_pointer())
+        !self.hidden && pointer_on_ui(&self.ctx)
     }
 
     /// Whether a point is over one of the UI's areas: a touch starting there is the UI's. Touches can't use

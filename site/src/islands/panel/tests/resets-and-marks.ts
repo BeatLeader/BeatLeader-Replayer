@@ -86,7 +86,7 @@ test("resets: a changed row’s ↺ and its section’s Reset, through the contr
 test("the rows and sections the resets cover", () => {
   const rows = $$(".row", host()).filter((row) => $(".rowReset", row));
   const sections = $$("h3", host()).filter((h) => $(".sectionReset", h));
-  assert.deepEqual([rows.length, sections.length], [166, 42]);
+  assert.deepEqual([rows.length, sections.length], [173, 45]);
   const keys = (head: string) =>
     main.panel.resets
       .sectionControls(
@@ -115,6 +115,19 @@ test("the rows and sections the resets cover", () => {
     "soundDelay",
   ]);
   assert.deepEqual(keys("Outline").length, 11);
+  assert.deepEqual(keys("Trails"), [
+    "trailType",
+    "saberTrailIntensity",
+    "gameTrailLength",
+    "trailLength",
+    "trailWidth",
+    "customSaberTrailColor",
+    "customTrailFlip",
+    "customTrailClamp",
+    "tipTrail",
+    "goodTdColor",
+    "badTdColor",
+  ]);
 });
 
 test("a map’s marks: tags before the ↺, its rows held and their controls locked, back as they were", async () => {

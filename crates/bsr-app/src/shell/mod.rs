@@ -28,7 +28,7 @@ use std::time::{Duration, Instant};
 
 use bsr_engine::gpu::{Gpu, LimitsChoice};
 
-use self::script::ScriptStep;
+use self::script::{ScriptPointer, ScriptStep};
 use crate::app::App;
 use crate::cli::Launch;
 use crate::platform;
@@ -95,6 +95,7 @@ struct Shell {
     opened: Instant,
     script: Vec<ScriptStep>,
     script_at: usize,
+    script_pointer: ScriptPointer,
     ui_shot: Option<PathBuf>,
     dropped: Vec<PathBuf>,
     crashed: bool,
@@ -162,6 +163,7 @@ impl Shell {
             opened: now,
             script,
             script_at: 0,
+            script_pointer: ScriptPointer::default(),
             ui_shot: None,
             dropped: Vec::new(),
             crashed: false,

@@ -325,61 +325,68 @@ impl Player {
     }
 
     fn styled_trails(&mut self, session: &Session) {
-        let vivify_trails = self
-            .renderer
-            .objects
-            .vivify
-            .as_ref()
-            .is_some_and(|v| v.sets_trails())
+        use bsr_engine::overlay::TrailStyle;
+        use bsr_engine::viewer::HandTrail;
+        let objects = &self.renderer.objects;
+        let vivify_trails = objects.vivify.as_ref().is_some_and(|v| v.sets_trails())
             || self.preview.is_some()
-            || self.renderer.objects.hidden_objects & bsr_engine::objects::hidden::SABERS != 0;
-        if vivify_trails && self.renderer.overlay.trail_style.is_some() {
-            self.renderer.overlay.trails.clear();
-            self.renderer.overlay.trail_style = None;
+            || objects.hidden_objects & bsr_engine::objects::hidden::SABERS != 0;
+        let styled = [0, 1].map(|hand| objects.styled_trail(hand));
+        let style = self.trail_style;
+        if vivify_trails || (styled == [None, None] && !style.tip) {
+            if self.renderer.overlay.trail_style.is_some() {
+                self.renderer.overlay.trails.clear();
+                self.renderer.overlay.trail_style = None;
+            }
+            return;
         }
-        if (self.trail_style.kind != 0 || self.trail_style.tip) && !vivify_trails {
-            let overlay = &mut self.renderer.overlay;
-            overlay.trails.clear();
-            let level = session.game.level();
-            viewer::styled_trail(
-                &mut overlay.trails,
-                level,
-                bsr_game::Tracked::Left,
-                session.frame.song_time,
-                session.frame.left_saber,
-                session.frame.player,
-                self.trail_style.length,
-            );
-            overlay.trail_split = overlay.trails.len();
-            viewer::styled_trail(
-                &mut overlay.trails,
-                level,
-                bsr_game::Tracked::Right,
-                session.frame.song_time,
-                session.frame.right_saber,
-                session.frame.player,
-                self.trail_style.length,
-            );
-            let scheme = session.object_colors;
-            let blade =
-                |k: usize, c: [f32; 4]| session.frame.saber_colors[k].map_or(c, |v| v.to_array());
-            let (a, b) = (blade(0, scheme.saber_a), blade(1, scheme.saber_b));
-            let style = &self.trail_style;
-            overlay.trail_style = Some((
-                bsr_engine::overlay::TrailStyle {
-                    kind: if style.kind == 0 {
-                        bsr_engine::overlay::TrailStyle::TIP_ONLY
-                    } else {
-                        style.kind
-                    },
-                    cover: style.cover,
-                    tip: style.tip,
-                },
-                [[a[0], a[1], a[2], 1.0], [b[0], b[1], b[2], 1.0]],
-                [style.good[0], style.good[1], style.good[2], 1.0],
-                [style.bad[0], style.bad[1], style.bad[2], 1.0],
-            ));
+        let now = session.frame.song_time;
+        let blades = [0, 1].map(|hand| objects.drawn_saber_length(hand, now));
+        let overlay = &mut self.renderer.overlay;
+        overlay.trails.clear();
+        let level = session.game.level();
+        let hands = [
+            (bsr_game::Tracked::Left, session.frame.left_saber),
+            (bsr_game::Tracked::Right, session.frame.right_saber),
+        ];
+        for (hand, (which, pose)) in hands.into_iter().enumerate() {
+            if styled[hand].is_some() || style.tip {
+                viewer::styled_trail(
+                    &mut overlay.trails,
+                    level,
+                    which,
+                    now,
+                    pose,
+                    session.frame.player,
+                    style.lengths[hand],
+                    blades[hand],
+                );
+            }
+            if hand == 0 {
+                overlay.trail_split = overlay.trails.len();
+            }
         }
+        let scheme = session.object_colors;
+        let blade =
+            |k: usize, c: [f32; 4]| session.frame.saber_colors[k].map_or(c, |v| v.to_array());
+        let (a, b) = (blade(0, scheme.saber_a), blade(1, scheme.saber_b));
+        let kind = |styled: Option<HandTrail>| match styled {
+            Some(HandTrail::Dim) => 1,
+            Some(HandTrail::TimeDependence) => 2,
+            Some(HandTrail::Slim) => 3,
+            _ => TrailStyle::TIP_ONLY,
+        };
+        overlay.trail_style = Some((
+            TrailStyle {
+                kinds: styled.map(kind),
+                cover: style.cover,
+                tip: style.tip,
+                blades,
+            },
+            [[a[0], a[1], a[2], 1.0], [b[0], b[1], b[2], 1.0]],
+            [style.good[0], style.good[1], style.good[2], 1.0],
+            [style.bad[0], style.bad[1], style.bad[2], 1.0],
+        ));
     }
 
     /// Noodle's player track draws the room-space HMD pose at player × room; a Unity camera ignores

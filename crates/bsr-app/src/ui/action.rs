@@ -63,6 +63,7 @@ pub enum Action {
     /// Clamped, stored as its string.
     Volume(VolumeKey, f64),
     Set(String, Json),
+    TrailType(String),
     Open {
         text: String,
         maps: bool,
@@ -174,6 +175,7 @@ pub enum Action {
     ReloadNoCustomModels,
     MapsRefresh,
     Ree(crate::app::reesabers::ReeAction),
+    Custom(crate::app::custom_models::CustomAction),
     /// The live pill: back to the stream's edge.
     LiveGo,
     /// The live chat shown or hidden.

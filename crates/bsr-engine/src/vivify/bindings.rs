@@ -78,7 +78,7 @@ impl VivifyRenderer {
         {
             if let Some(Some(g)) = self.textures.get(ti) {
                 if g.dim == *dim {
-                    return (&g.view, &g.sampler);
+                    return (&g.view, self.clamped.get(&ti).unwrap_or(&g.sampler));
                 }
             }
         }
@@ -91,7 +91,7 @@ impl VivifyRenderer {
             {
                 if let Some(Some(g)) = self.textures.get(t) {
                     if g.dim == *dim {
-                        return (&g.view, &g.sampler);
+                        return (&g.view, self.clamped.get(&t).unwrap_or(&g.sampler));
                     }
                 }
             }

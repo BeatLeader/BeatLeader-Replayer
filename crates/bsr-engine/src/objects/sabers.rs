@@ -1,5 +1,6 @@
 use super::update::push_draw;
 use super::*;
+use crate::viewer::HandTrail;
 
 /// SlashTrail _MainTex: 128² RGB24 sRGB, one level, texels in Unity's storage order.
 pub(super) const FULL_TRAIL: &[u8] = include_bytes!("full_trail.rgb");
@@ -31,6 +32,35 @@ pub(super) fn stage_trail(staging: &mut Vec<[f32; 8]>, rows: &[TrailVertex]) -> 
         ]);
     }
     true
+}
+
+pub(super) fn ext_hides_saber(
+    custom: &crate::vivify::CustomSources,
+    ext_hide: &bsr_ext::HideVanilla,
+    hand: usize,
+    song_time: f32,
+) -> bool {
+    custom
+        .part(CustomParts::saber(hand))
+        .is_none_or(|(_, s)| !s.owns_saber(hand, song_time))
+        && ext_hide.sabers[hand]
+}
+
+pub(super) fn drawn_saber_length(
+    vivify: Option<&crate::vivify::ObjectSkins>,
+    custom: &crate::vivify::CustomSources,
+    ext_hide: &bsr_ext::HideVanilla,
+    length: f32,
+    hand: usize,
+    song_time: f32,
+) -> f32 {
+    let map_replaced = vivify.is_some_and(|s| s.hides_saber(hand, song_time));
+    let ext_owned = ext_hides_saber(custom, ext_hide, hand, song_time);
+    if map_replaced || ext_owned {
+        1.0
+    } else {
+        length
+    }
 }
 
 impl ObjectRenderer {
@@ -118,11 +148,10 @@ impl ObjectRenderer {
             });
         }
         for (hand, (pose, color)) in hands.into_iter().enumerate() {
-            let custom_sabers = self.custom[CustomKind::Saber as usize].as_ref();
+            let custom_saber = self.custom.part(CustomParts::saber(hand));
             if hidden_kinds & hidden::SABERS != 0
                 || hidden_hand == Some(hand)
-                || (custom_sabers.is_none_or(|s| !s.owns_saber(hand, frame.song_time))
-                    && self.ext_hide.sabers[hand])
+                || self.ext_hides_saber(hand, frame.song_time)
             {
                 continue;
             }
@@ -145,25 +174,21 @@ impl ObjectRenderer {
                     continue;
                 }
             }
-            if let Some(skins) = custom_sabers.filter(|_| !map_owned) {
-                let w = self.viewer.saber_width;
+            if let Some((k, skins)) = custom_saber.filter(|_| !map_owned) {
                 if skins.saber(
                     hand,
                     saber,
-                    Mat4::from_scale(Vec3::new(w, w, 1.0)),
+                    self.viewer.hand(hand),
                     linear(color),
                     other,
                     frame.song_time,
-                    &mut self.custom_objects[CustomKind::Saber as usize],
+                    &mut self.custom_objects[k],
                 ) {
                     continue;
                 }
             }
-            let model = if self.viewer.saber_width != 1.0 {
-                let w = self.viewer.saber_width;
-                saber
-                    * Mat4::from_scale(Vec3::new(w, w, 1.0))
-                    * Mat4::from_quat(SABER_CHILD_ROTATION)
+            let model = if self.viewer.reshapes_sabers() {
+                saber * self.viewer.hand(hand) * Mat4::from_quat(SABER_CHILD_ROTATION)
             } else {
                 saber * Mat4::from_quat(SABER_CHILD_ROTATION)
             };
@@ -221,24 +246,22 @@ impl ObjectRenderer {
         if !hd {
             let start = self.instances.len() as u32;
             for (hand, (pose, color)) in hands.into_iter().enumerate() {
-                let custom_sabers = self.custom[CustomKind::Saber as usize].as_ref();
+                let custom_saber = self.custom.part(CustomParts::saber(hand)).map(|(_, s)| s);
                 if hidden_kinds & hidden::SABERS != 0
                     || hidden_hand == Some(hand)
-                    || (custom_sabers.is_none_or(|s| !s.owns_saber(hand, frame.song_time))
-                        && self.ext_hide.sabers[hand])
+                    || self.ext_hides_saber(hand, frame.song_time)
                     || self
                         .vivify
-                        .as_ref()
+                        .as_deref()
                         .filter(|s| s.owns_saber(hand, frame.song_time))
-                        .or(custom_sabers)
+                        .or(custom_saber)
                         .is_some_and(|s| s.hides_saber(hand, frame.song_time))
                 {
                     continue;
                 }
-                let w = self.viewer.saber_width;
                 let base = player
                     * Mat4::from_rotation_translation(pose.rotation, pose.position)
-                    * Mat4::from_scale(Vec3::new(w, w, 1.0));
+                    * self.viewer.hand(hand);
                 let c = linear([
                     color[0],
                     color[1],
@@ -296,28 +319,40 @@ impl ObjectRenderer {
         // writes a Chroma recolor as the gamma color with the old alpha; the intended linear color
         // is kept here.
         let mut trail_bytes = 0;
-        let custom_trails = self.custom[CustomKind::Saber as usize]
-            .as_ref()
-            .and_then(|s| s.custom_trails.as_ref());
-        // a Vivify map that sets the saber trails, or a custom saber, wins over the viewer's trail
-        // styles
-        let vivify_trails =
-            self.vivify.as_ref().is_some_and(|s| s.sets_trails()) || custom_trails.is_some();
-        let (trail_duration, trail_cover) = if vivify_trails {
+        let map_trails = self.vivify.as_ref().is_some_and(|s| s.sets_trails());
+        let models = map_trails || self.custom.any(CustomParts::SABERS | CustomParts::TRAILS);
+        let (trail_duration, trail_cover) = if map_trails {
             (bsr_game::objects::saber_trail::TRAIL_DURATION, 1.0)
         } else {
             (self.viewer.trail_duration, self.viewer.trail_cover)
         };
-        self.line_trails_shown = (self.show_trails || (vivify_trails && self.trail_styled))
-            && hidden_kinds & hidden::SABERS == 0;
+        let styles = self.viewer.trails;
+        // a styled hand draws the game's trail under a Vivify map that sets the saber trails
+        let own_trails = styles.map(|style| match style {
+            HandTrail::None => false,
+            HandTrail::Bright => true,
+            _ => map_trails,
+        });
+        let sabers_shown = hidden_kinds & hidden::SABERS == 0;
+        self.line_trails_shown = std::array::from_fn(|hand| {
+            sabers_shown
+                && (own_trails[hand]
+                    || (styles[hand].styled() && models)
+                    || self.custom.trails(hand).is_some())
+        });
         self.line_trail_time = frame.song_time;
-        if let Some(t) = self.trails.as_ref().filter(|_| self.line_trails_shown) {
+        let blade_lengths = [0, 1].map(|hand| self.drawn_saber_length(hand, frame.song_time));
+        if let Some(t) = self
+            .trails
+            .as_ref()
+            .filter(|_| self.line_trails_shown.contains(&true))
+        {
             self.trail_staging.clear();
             let (now, player) = (frame.song_time, frame.player);
             let game_kind = self.trail_kind();
             let mut game_trails: Vec<(Kind, usize)> = Vec::new();
             for (hand, (pose, color)) in hands.into_iter().enumerate() {
-                if hidden_hand == Some(hand) {
+                if hidden_hand == Some(hand) || !self.line_trails_shown[hand] {
                     continue;
                 }
                 let mut c = linear(color);
@@ -349,12 +384,11 @@ impl ObjectRenderer {
                             });
                         }
                     }
-                } else if let Some(list) = custom_trails {
+                } else if let Some((owner, list)) = self.custom.trails(hand) {
                     own = false;
-                    let w = self.viewer.saber_width;
-                    let scale = Vec3::new(w, w, 1.0);
-                    for (slot, trail) in list[hand].iter().enumerate() {
-                        let (bottom, top) = (trail.bottom * scale, trail.top * scale);
+                    for (slot, trail) in list.iter().enumerate() {
+                        let (bottom, top) =
+                            self.viewer.custom_trail_points(trail.bottom, trail.top);
                         let mut rows = Vec::new();
                         let mut mpb = Vec::new();
                         // the trail color (gamma) is the vertex color and the material's color;
@@ -379,7 +413,7 @@ impl ObjectRenderer {
                             mpb.push(("_OtherColor", linear(pick(1).to_array())));
                         }
                         let p = TrailParams {
-                            duration: k.duration,
+                            duration: k.duration * self.viewer.custom_trail_length,
                             sampling_frequency: bsr_game::objects::saber_trail::SAMPLING_FREQUENCY,
                             granularity: bsr_game::objects::saber_trail::GRANULARITY,
                             white_section: k.white_section,
@@ -404,7 +438,7 @@ impl ObjectRenderer {
                         }
                         match trail.material {
                             Some(material) => {
-                                self.custom_saber_trails.push(crate::vivify::SkinnedTrail {
+                                self.custom_saber_trails[owner].push(crate::vivify::SkinnedTrail {
                                     hand,
                                     slot,
                                     material,
@@ -424,6 +458,7 @@ impl ObjectRenderer {
                     }
                 }
                 if own
+                    && own_trails[hand]
                     && !self.ext_hide.trails[hand]
                     && t.frame_styled(
                         hand,
@@ -433,6 +468,7 @@ impl ObjectRenderer {
                         Vec4::from_array(c),
                         trail_duration,
                         trail_cover,
+                        blade_lengths[hand],
                         &mut self.trail_rows,
                     )
                     && stage_trail(&mut self.trail_staging, &self.trail_rows)

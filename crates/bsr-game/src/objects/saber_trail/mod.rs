@@ -296,7 +296,17 @@ impl SaberTrails {
         color: Vec4,
         out: &mut Vec<TrailVertex>,
     ) -> bool {
-        self.frame_styled(hand, now, pose, player, color, TRAIL_DURATION, 1.0, out)
+        self.frame_styled(
+            hand,
+            now,
+            pose,
+            player,
+            color,
+            TRAIL_DURATION,
+            1.0,
+            1.0,
+            out,
+        )
     }
 
     #[allow(clippy::too_many_arguments)]
@@ -309,6 +319,7 @@ impl SaberTrails {
         color: Vec4,
         duration: f32,
         cover: f32,
+        blade_length: f32,
         out: &mut Vec<TrailVertex>,
     ) -> bool {
         out.clear();
@@ -338,13 +349,20 @@ impl SaberTrails {
             white_section: WHITE_SECTION_MAX_DURATION,
             cover,
         };
+        let modify = |f: &[Vec3; 3]| {
+            if blade_length == 1.0 || !blade_length.is_finite() {
+                blade(f)
+            } else {
+                [f[0], f[0] + (f[1] - f[0]) * blade_length]
+            }
+        };
         self.build(
             hand,
             now,
-            blade(&axes(pose, player)),
+            modify(&axes(pose, player)),
             color,
             &shape,
-            blade,
+            modify,
             out,
         );
         true

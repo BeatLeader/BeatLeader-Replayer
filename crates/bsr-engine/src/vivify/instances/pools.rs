@@ -275,6 +275,52 @@ impl VivifyRenderer {
         (instance, mesh)
     }
 
+    pub(crate) fn set_trail_clamp(&mut self, device: &wgpu::Device, on: bool) {
+        let want: Vec<usize> = match self.skins.as_ref().filter(|_| on) {
+            Some(skins) => skins
+                .custom_trails
+                .iter()
+                .flatten()
+                .flatten()
+                .filter_map(|t| t.material)
+                .filter_map(|m| {
+                    self.pack.tables.materials[m]
+                        .textures
+                        .iter()
+                        .find(|t| t.name == "_MainTex")
+                        .and_then(|t| t.texture)
+                })
+                .collect(),
+            None => Vec::new(),
+        };
+        if want.iter().all(|t| self.clamped.contains_key(t))
+            && self.clamped.keys().all(|t| want.contains(t))
+        {
+            return;
+        }
+        let changed: Vec<usize> = self.clamped.keys().copied().chain(want.clone()).collect();
+        self.clamped = want
+            .into_iter()
+            .filter_map(|t| {
+                let texture = self.pack.tables.textures.get(t)?;
+                Some((
+                    t,
+                    crate::vivify::resources::sampler_with_wrap(device, texture, [1; 3]),
+                ))
+            })
+            .collect();
+        for i in 0..self.draws.len() {
+            let m = self.draws[i].material;
+            if self.pack.tables.materials[m]
+                .textures
+                .iter()
+                .any(|t| t.texture.is_some_and(|t| changed.contains(&t)))
+            {
+                self.regroup(device, i);
+            }
+        }
+    }
+
     pub(in crate::vivify) fn assign_trails(
         &mut self,
         device: &wgpu::Device,

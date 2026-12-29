@@ -495,9 +495,7 @@ impl Player {
                     duration: duration.max(0.01),
                 })
             }
-            [kind, c, b0, x0, y0, d0, mu0, b1, x1, y1, d1, mu1, m]
-                if kind.round() as i32 == 4 =>
-            {
+            [kind, c, b0, x0, y0, d0, mu0, b1, x1, y1, d1, mu1, m] if kind.round() as i32 == 4 => {
                 Some(Ghost::Arc {
                     color: if c.round() as i32 == 1 {
                         ColorType::B

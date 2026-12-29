@@ -90,8 +90,10 @@ impl VivifyRenderer {
         self.ensure_layer_cams(device, width, height, time);
         self.update_textures(device, time);
         let mut active = vec![false; self.instances.len()];
-        for i in self.show.active_prefabs(time) {
-            active[i] = true;
+        if self.instantiated {
+            for i in self.show.active_prefabs(time) {
+                active[i] = true;
+            }
         }
         self.assign_objects(device, objects, &mut active);
         self.assign_trails(device, queue, trails, &mut active);

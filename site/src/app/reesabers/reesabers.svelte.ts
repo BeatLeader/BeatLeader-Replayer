@@ -438,7 +438,7 @@ export class ReeSabers {
       if (setup && uploads.length) {
         setup = this.rs!.normalizeSetup(setup);
         for (const id of uploads)
-          for (const k of this.rs!.categoryOf(id)!.lists)
+          for (const k of this.rs!.categoryOf(id)?.lists ?? [id])
             setup.equipped[k] = [];
       }
       const result: Applied | null = await this.adapter.apply(

@@ -1,34 +1,63 @@
-// Models uploaded from the mods (sabers, notes, walls), kept in IndexedDB and converted again on each load.
 import {
   pageModels,
-  type CustomModelView,
+  type BrowseState,
+  type CustomModelsView,
+  type Kind,
+  type KindInfo,
+  type KindView,
+  type ProfilesView,
 } from "../../islands/panel/custom-model-views.svelte.ts";
 import {
   CustomModelError,
-  CustomModelStatus,
-  custom_model_error,
-  custom_model_fetches,
+  CustomSession,
   custom_model_max_bytes,
-  custom_model_unnamed,
-  custom_uploads,
+  custom_model_md5,
+  custom_profile_apply,
+  custom_profile_check,
+  custom_profile_options,
+  custom_profile_remove,
+  custom_profile_rename,
+  custom_profile_save,
+  custom_choice_settings,
+  custom_url_name,
+  custom_use_settings,
 } from "../pkg/bsr_web.js";
-
-export type ModelState =
-  "default" | "loading" | "converting" | "active" | "error";
-
-export type ModelKind = "saber" | "note" | "wall";
-
-interface Selection {
-  name: string;
-  pack: ArrayBuffer;
-}
+import { defaults } from "../settings/settings.ts";
+import { beatModsList, type BeatModsCard } from "./beatmods.ts";
+import {
+  LIBRARY_EVENT,
+  addFile,
+  findEntry,
+  libraryEntries,
+  loadLibrary,
+  nameEntry,
+  removeFile,
+  type LibraryEntry,
+} from "./library.ts";
+import {
+  acquire,
+  convert,
+  failure,
+  fetchUrl,
+  messageOf,
+  release,
+} from "./packs.ts";
+import {
+  sourceBytes,
+  sourceOf,
+  type Progress,
+  type Source,
+  type Stage,
+} from "./sources.ts";
+import { PROFILE, PROFILES, wasmTables } from "./tables.ts";
 
 interface ModelPlayer {
-  custom_begin(kind: string, pack: Uint8Array): void;
-  custom_step(kind: string, budget: number): number;
-  custom_report(kind: string): string;
-  custom_cancel(kind: string): void;
-  custom_clear(kind: string): void;
+  custom_begin(source: number, kind: string, pack: Uint8Array): void;
+  custom_step(source: number, budget: number): number;
+  custom_parts(source: number, mask: number): void;
+  custom_report(source: number): string;
+  custom_cancel(source: number): void;
+  custom_clear(source: number): void;
 }
 
 interface ModelSettings {
@@ -37,342 +66,473 @@ interface ModelSettings {
   onChange(listener: (settings: unknown, key: string | null) => void): void;
 }
 
-const selections: Partial<Record<ModelKind, Promise<Selection | null> | null>> =
-  {};
-const remote = new Map<string, Promise<Selection>>();
+type Command =
+  | { op: "load"; file: number; kind: Kind; source: Source }
+  | { op: "forget"; file: number }
+  | { op: "begin"; slot: number; file: number; kind: Kind }
+  | { op: "parts"; slot: number; mask: number }
+  | { op: "clear"; slot: number };
+
+interface SlotFile {
+  kind: Kind;
+  source: Source;
+  name: string;
+  author: string;
+}
+
+const STEP_MS = 6;
+const SETUP_MS = 120000;
+const STEP_DRAWS = 2;
+
 const pause = () => new Promise((resolve) => setTimeout(resolve, 0));
-const failure = (kind: ModelKind, error: CustomModelError, status?: number) =>
-  new Error(custom_model_error(kind, error, status));
-const messageOf = (error: unknown) =>
-  String((error as Error)?.message || error);
 
-function database(
-  kind: ModelKind,
-  write?: { name: string; bytes: ArrayBuffer },
-): Promise<{ name: string; bytes: ArrayBuffer } | undefined> {
-  return new Promise((resolve, reject) => {
-    const open = indexedDB.open("replayx-custom-models", 1);
-    open.onupgradeneeded = () => open.result.createObjectStore("selection");
-    open.onerror = () => reject(open.error);
-    open.onsuccess = () => {
-      const database = open.result;
-      const tx = database.transaction(
-        "selection",
-        write ? "readwrite" : "readonly",
-      );
-      const store = tx.objectStore("selection");
-      const request = write ? store.put(write, kind) : store.get(kind);
-      tx.oncomplete = () => {
-        database.close();
-        resolve(
-          request.result as { name: string; bytes: ArrayBuffer } | undefined,
-        );
-      };
-      tx.onerror = () => {
-        database.close();
-        reject(tx.error);
-      };
-      tx.onabort = tx.onerror;
-    };
-  });
+function newBrowse(): BrowseState {
+  return {
+    query: { search: "", platform: 0, tags: [], sort: "newest", page: 1 },
+    page: null,
+    loading: false,
+    error: "",
+  };
 }
 
-function convert(
-  kind: ModelKind,
-  bytes: ArrayBuffer,
-  signal?: AbortSignal,
-): Promise<ArrayBuffer> {
-  if (signal?.aborted)
-    return Promise.reject(failure(kind, CustomModelError.Cancelled));
-  if (!bytes.byteLength || bytes.byteLength > custom_model_max_bytes())
-    return Promise.reject(failure(kind, CustomModelError.Unconvertible));
-  return new Promise((resolve, reject) => {
-    const worker = new Worker(
-      new URL("./custom-model-worker.ts", import.meta.url),
-      { type: "module" },
-    );
-    const finish = (error: string | null, pack?: ArrayBuffer) => {
-      clearTimeout(timer);
-      worker.terminate();
-      signal?.removeEventListener("abort", abort);
-      if (error) reject(new Error(error));
-      else resolve(pack!);
-    };
-    const abort = () =>
-      finish(custom_model_error(kind, CustomModelError.Cancelled));
-    signal?.addEventListener("abort", abort, { once: true });
-    const timer = setTimeout(
-      () =>
-        finish(custom_model_error(kind, CustomModelError.ConversionTimeout)),
-      90000,
-    );
-    worker.onerror = (event) =>
-      finish(
-        event.message ||
-          custom_model_error(kind, CustomModelError.ConverterFailed),
-      );
-    worker.onmessage = ({ data }) => finish(data.error, data.pack);
-    worker.postMessage({ kind, bytes }, [bytes]);
-  });
-}
-
-function saved(kind: ModelKind): Promise<Selection | null> {
-  if (!selections[kind]) {
-    const pending = database(kind)
-      .catch(() => null)
-      .then(async (stored) =>
-        stored
-          ? {
-              name: stored.name,
-              pack: await convert(kind, stored.bytes.slice(0)),
-            }
-          : null,
-      );
-    pending.catch(
-      () => selections[kind] === pending && (selections[kind] = null),
-    );
-    selections[kind] = pending;
-  }
-  return selections[kind]!;
-}
-
-function fromUrl(kind: ModelKind, source: string): Promise<Selection> {
-  const url = new URL(source, location.href);
-  if (!custom_model_fetches(url.protocol))
-    return Promise.reject(failure(kind, CustomModelError.Scheme));
-  const key = `${kind} ${url.href}`;
-  if (!remote.has(key))
-    remote.set(
-      key,
-      (async () => {
-        const response = await fetch(url, {
-          signal: AbortSignal.timeout(60000),
-        });
-        if (!response.ok)
-          throw failure(kind, CustomModelError.Download, response.status);
-        if (
-          Number(response.headers.get("content-length")) >
-          custom_model_max_bytes()
-        )
-          throw failure(kind, CustomModelError.TooBig);
-        const bytes = await response.arrayBuffer();
-        return {
-          name:
-            decodeURIComponent(url.pathname.split("/").pop() || "") ||
-            custom_model_unnamed(kind),
-          pack: await convert(kind, bytes),
-        };
-      })().catch((error) => {
-        remote.delete(key);
-        throw error;
-      }),
-    );
-  return remote.get(key)!;
-}
-
-export class CustomModel implements CustomModelView {
-  readonly kind: ModelKind;
-  active = $state.raw<Selection | null>(null);
+export class CustomModels implements CustomModelsView {
   readonly #player: ModelPlayer;
   readonly #settings: ModelSettings;
-  readonly #onActiveChange: (kind: ModelKind) => void;
-  readonly #status: CustomModelStatus;
-  readonly #enabledKey: string;
-  readonly #urlKey: string;
-  #version = $state(0);
-  #enabled = $state(false);
-  #serial = 0;
+  readonly #session = new CustomSession();
+  readonly #onActiveChange: () => void;
+  readonly #packs = new Map<number, ArrayBuffer>();
+  readonly #loads = new Map<number, symbol>();
+  readonly #keys = new Map<number, string>();
+  readonly #since = new Map<number, number>();
+  readonly #browses: Record<Kind, number> = { saber: 0, note: 0, wall: 0 };
+  #stepping = false;
   #gone = false;
-  #quiet = false;
-  #desired = "";
-  #conversion: AbortController | null = null;
-  readonly #changed = () => this.restore();
+  #version = $state(0);
+  #library = $state.raw<LibraryEntry[]>(libraryEntries());
+  readonly browsing = $state<Record<Kind, BrowseState>>({
+    saber: newBrowse(),
+    note: newBrowse(),
+    wall: newBrowse(),
+  });
+  readonly adding = $state<Record<Kind, { line: string; error: boolean }>>({
+    saber: { line: "", error: false },
+    note: { line: "", error: false },
+    wall: { line: "", error: false },
+  });
+  readonly #libraryChanged = () => {
+    this.#library = libraryEntries();
+    this.#session.retry();
+    this.#run();
+  };
 
   constructor(
-    kind: ModelKind,
     player: ModelPlayer,
     settings: ModelSettings,
-    {
-      onActiveChange = () => {},
-    }: { onActiveChange?: (kind: ModelKind) => void } = {},
+    { onActiveChange = () => {} }: { onActiveChange?: () => void } = {},
   ) {
-    this.kind = kind;
-    this.#status = new CustomModelStatus(kind);
-    this.#enabledKey = this.#status.enabledKey;
-    this.#urlKey = this.#status.urlKey;
     this.#player = player;
     this.#settings = settings;
     this.#onActiveChange = onActiveChange;
-    this.#enabled = !!settings.get(this.#enabledKey);
-    window.addEventListener(`replayx-custom-${kind}`, this.#changed);
     settings.onChange((_, key) => {
-      if (key === null || key === this.#enabledKey)
-        this.#enabled = !!settings.get(this.#enabledKey);
-      if (
-        !this.#quiet &&
-        (key === null || key === this.#enabledKey || key === this.#urlKey) &&
-        this.#desired !== this.#intent()
-      )
-        this.restore();
+      if (key === null || wasmTables().watchedKeys.has(key)) this.#select();
     });
-    this.restore();
+    window.addEventListener(LIBRARY_EVENT, this.#libraryChanged);
+    loadLibrary().then(() => this.#select());
   }
 
-  #intent(): string {
-    return JSON.stringify([
-      !!this.#settings.get(this.#enabledKey),
-      this.#settings.get(this.#urlKey),
-    ]);
+  info(kind: Kind): KindInfo {
+    return wasmTables().info[kind];
   }
 
-  #change(transition: (status: CustomModelStatus) => void) {
-    transition(this.#status);
+  #values(): Record<string, unknown> {
+    return Object.fromEntries(
+      wasmTables().profileKeys.map((key) => [key, this.#settings.get(key)]),
+    );
+  }
+
+  #profilesText(): string {
+    return JSON.stringify(this.#settings.get(PROFILES) ?? {});
+  }
+
+  #select() {
+    if (this.#gone) return;
+    this.#session.select(JSON.stringify(this.#values()));
+    this.#run();
+  }
+
+  #run() {
+    if (this.#gone) return;
+    let drawn = false;
+    for (;;) {
+      const commands: Command[] = JSON.parse(this.#session.commands());
+      if (!commands.length) break;
+      for (const command of commands) {
+        try {
+          switch (command.op) {
+            case "load":
+              this.#load(command.file, command.kind, command.source);
+              break;
+            case "forget":
+              this.#forget(command.file);
+              break;
+            case "begin":
+              this.#player.custom_begin(
+                command.slot,
+                command.kind,
+                new Uint8Array(this.#packs.get(command.file)!),
+              );
+              this.#since.set(command.slot, performance.now());
+              break;
+            case "parts":
+              this.#player.custom_parts(command.slot, command.mask);
+              drawn = true;
+              break;
+            case "clear":
+              this.#player.custom_clear(command.slot);
+              drawn = true;
+              break;
+          }
+        } catch (error) {
+          if (command.op === "begin")
+            this.#session.installFailed(command.slot, messageOf(error));
+          else console.warn("custom models", command, error);
+        }
+      }
+    }
+    this.#version++;
+    if (drawn) this.#onActiveChange();
+    if (this.#session.installing().length) this.#step();
+  }
+
+  #forget(file: number) {
+    this.#loads.delete(file);
+    this.#packs.delete(file);
+    const key = this.#keys.get(file);
+    this.#keys.delete(file);
+    if (key) release(key);
+  }
+
+  async #load(file: number, kind: Kind, source: Source) {
+    const load = Symbol();
+    this.#loads.set(file, load);
+    const live = () => !this.#gone && this.#loads.get(file) === load;
+    const key = `${kind}|${source.text}`;
+    this.#keys.set(file, key);
+    const progress: Progress = (stage, name, author, icon) =>
+      this.#progress(file, stage, name, author, icon);
+    try {
+      const pack = await acquire(key, async () =>
+        convert(kind, await sourceBytes(kind, source, progress)),
+      );
+      if (!live()) return;
+      this.#loads.delete(file);
+      this.#packs.set(file, pack);
+      this.#session.converted(file);
+    } catch (error) {
+      if (!live()) return;
+      this.#loads.delete(file);
+      this.#keys.delete(file);
+      release(key);
+      this.#session.failed(file, messageOf(error));
+    }
+    this.#run();
+  }
+
+  #progress(file: number, stage: Stage, name: string, author = "", icon = "") {
+    this.#session.progress(file, stage, name, author, icon);
     this.#version++;
   }
 
-  #activate(record: Selection | null) {
-    if (this.active === record) return;
-    this.active = record;
-    this.#onActiveChange(this.kind);
-  }
-
-  get state(): ModelState {
-    void this.#version;
-    return this.#status.state as ModelState;
-  }
-
-  get error(): string {
-    void this.#version;
-    return this.#status.error;
-  }
-
-  get status(): string {
-    void this.#version;
-    return this.#status.text;
-  }
-
-  get failed(): boolean {
-    void this.#version;
-    return this.#status.failed;
-  }
-
-  get enabled(): boolean {
-    return this.#enabled;
-  }
-
-  setEnabled(on: boolean) {
-    this.#settings.set(this.#enabledKey, on);
-  }
-
-  async #install(record: Selection, token: number): Promise<boolean> {
-    if (this.#gone || token !== this.#serial) return false;
-    this.#change((s) => s.preparing(record.name));
-    this.#player.custom_begin(this.kind, new Uint8Array(record.pack));
-    const deadline = performance.now() + 120000;
-    for (;;) {
-      if (this.#gone || token !== this.#serial) return false;
-      if (performance.now() > deadline)
-        throw failure(this.kind, CustomModelError.GpuTimeout);
-      if (this.#player.custom_step(this.kind, 6) === 2) break;
-      await pause();
+  async #step() {
+    if (this.#stepping) return;
+    this.#stepping = true;
+    try {
+      for (;;) {
+        if (this.#gone) return;
+        const slots = [...this.#session.installing()];
+        if (!slots.length) return;
+        for (const slot of slots) {
+          try {
+            if (performance.now() - (this.#since.get(slot) ?? 0) > SETUP_MS)
+              throw failure(this.#slotKind(slot), CustomModelError.GpuTimeout);
+            if (this.#player.custom_step(slot, STEP_MS) === STEP_DRAWS) {
+              this.#session.installed(slot, this.#player.custom_report(slot));
+              this.#named(slot);
+              this.#run();
+            }
+          } catch (error) {
+            this.#session.installFailed(slot, messageOf(error));
+            this.#run();
+          }
+        }
+        await pause();
+      }
+    } finally {
+      this.#stepping = false;
     }
-    const report = this.#player.custom_report(this.kind);
-    this.#change((s) => s.ready(record.name, report));
-    this.#activate(record);
-    return true;
   }
 
-  #failed(error: unknown, token: number) {
-    if (this.#gone || token !== this.#serial) return;
-    this.#player.custom_cancel(this.kind);
-    this.#change((s) => s.fail(messageOf(error)));
+  #slotFile(slot: number): SlotFile | null {
+    return JSON.parse(this.#session.slotFile(slot));
   }
 
-  async upload(file: File) {
-    const token = ++this.#serial;
-    this.#conversion?.abort();
-    const controller = new AbortController();
-    this.#conversion = controller;
-    this.#player.custom_cancel(this.kind);
-    this.#change((s) => s.converting(file.name));
+  #slotKind(slot: number): Kind {
+    return this.#slotFile(slot)?.kind ?? "saber";
+  }
+
+  #named(slot: number) {
+    const file = this.#slotFile(slot);
+    if (!file || !file.name) return;
+    const entry = findEntry(file.kind, file.source.text);
+    if (entry) nameEntry(entry.md5, file.name, file.author);
+  }
+
+  view(kind: Kind): KindView {
+    void this.#version;
+    return JSON.parse(
+      this.#session.view(kind, JSON.stringify(this.#library)),
+    ) as KindView;
+  }
+
+  enabled(kind: Kind): boolean {
+    void this.#version;
+    return !!this.#settings.get(wasmTables().info[kind].enabledKey);
+  }
+
+  choose(part: string, value: string) {
+    this.#apply(JSON.parse(custom_choice_settings(part, value)));
+  }
+
+  use(kind: Kind, button: number, source: string) {
+    this.#apply(JSON.parse(custom_use_settings(kind, button, source)));
+  }
+
+  #apply(pairs: [string, unknown][]) {
+    for (const [key, value] of pairs) this.#settings.set(key, value);
+    this.#session.retry();
+    this.#run();
+  }
+
+  cardActive(kind: Kind, source: string): boolean[] {
+    void this.#version;
+    return [...this.#session.active(kind, source)].map(Boolean);
+  }
+
+  async add(kind: Kind, file: File) {
+    const add = this.#addStart(kind, `Adding ${file.name}…`);
     try {
       if (file.size > custom_model_max_bytes())
-        throw failure(this.kind, CustomModelError.TooBig);
-      const bytes = await file.arrayBuffer();
-      const record = {
-        name: file.name,
-        pack: await convert(this.kind, bytes.slice(0), controller.signal),
-      };
-      if (!(await this.#install(record, token))) return;
-      selections[this.kind] = Promise.resolve(record);
-      this.#quiet = true;
-      try {
-        this.#settings.set(this.#urlKey, "");
-        this.#settings.set(this.#enabledKey, true);
-      } finally {
-        this.#quiet = false;
-      }
-      try {
-        await database(this.kind, { name: file.name, bytes });
-      } catch {
-        this.#change((s) => s.notKept(record.name));
-      }
-      if (!this.#gone && token === this.#serial)
-        window.dispatchEvent(new Event(`replayx-custom-${this.kind}`));
+        throw failure(kind, CustomModelError.TooBig);
+      if (!file.size) throw failure(kind, CustomModelError.Unconvertible);
+      await this.#keep(kind, add, file.name, await file.arrayBuffer());
     } catch (error) {
-      this.#failed(error, token);
+      this.#addFailed(kind, messageOf(error));
     }
   }
 
-  async restore() {
+  async addUrl(kind: Kind, url: string) {
+    const name = custom_url_name(url) || wasmTables().info[kind].unnamed;
+    const add = this.#addStart(kind, `Downloading ${name}…`);
+    try {
+      await this.#keep(kind, add, name, await fetchUrl(kind, url.trim()));
+    } catch (error) {
+      this.#addFailed(kind, messageOf(error));
+    }
+  }
+
+  #addStart(kind: Kind, line: string): number {
+    if (this.#gone) return 0;
+    const add = this.#session.addStart(kind, line);
+    this.#addLine(kind);
+    return add;
+  }
+
+  #addFailed(kind: Kind, error: string) {
     if (this.#gone) return;
-    this.#desired = this.#intent();
-    const token = ++this.#serial;
-    this.#conversion?.abort();
-    this.#player.custom_cancel(this.kind);
-    if (!this.#settings.get(this.#enabledKey)) {
-      this.#player.custom_clear(this.kind);
-      this.#change((s) => s.clear());
-      this.#activate(null);
+    this.#session.addFailed(kind, error);
+    this.#addLine(kind);
+  }
+
+  #addLine(kind: Kind) {
+    const { line, error } = JSON.parse(this.#session.addLine(kind));
+    const state = this.adding[kind];
+    state.line = line;
+    state.error = error;
+  }
+
+  async #keep(kind: Kind, add: number, name: string, bytes: ArrayBuffer) {
+    const md5 = custom_model_md5(new Uint8Array(bytes));
+    const kept = await addFile(
+      {
+        md5,
+        kind,
+        file: name,
+        name: "",
+        author: "",
+        size: bytes.byteLength,
+        added: Date.now(),
+      },
+      bytes,
+    );
+    if (!this.#gone) {
+      const used = this.#session.addKept(kind, add, kept);
+      this.#addLine(kind);
+      if (!used) return;
+    }
+    const entry = findEntry(kind, md5);
+    this.use(
+      kind,
+      wasmTables().info[kind].addButton,
+      entry ? sourceOf(entry) : md5,
+    );
+  }
+
+  async remove(kind: Kind, md5: string) {
+    const entry = libraryEntries().find((e) => e.md5 === md5);
+    if (!entry) return;
+    const refs = new Set([md5, sourceOf(entry)]);
+    for (const part of wasmTables().info[kind].parts)
+      if (refs.has(String(this.#settings.get(part.key) ?? "")))
+        this.#settings.set(part.key, "");
+    await removeFile(md5);
+  }
+
+  async browse(kind: Kind) {
+    const state = this.browsing[kind];
+    const platforms = wasmTables().info[kind].platforms;
+    const type = (platforms[state.query.platform] ?? platforms[0]).type;
+    const request = ++this.#browses[kind];
+    const latest = () => request === this.#browses[kind];
+    state.loading = true;
+    try {
+      const list = await beatModsList(type);
+      if (!latest()) return;
+      state.page = JSON.parse(list.browse(JSON.stringify(state.query)));
+      state.query.page = state.page!.page;
+      state.error = "";
+    } catch (error) {
+      if (!latest()) return;
+      state.error = messageOf(error);
+      state.page = null;
+    } finally {
+      if (latest()) state.loading = false;
+    }
+  }
+
+  useCard(kind: Kind, button: number, card: BeatModsCard) {
+    this.use(kind, button, card.source);
+  }
+
+  profiles(): ProfilesView {
+    void this.#version;
+    const current = String(this.#settings.get(PROFILE) ?? "");
+    const options: [string, string][] = JSON.parse(
+      custom_profile_options(
+        this.#profilesText(),
+        current,
+        JSON.stringify(this.#values()),
+        JSON.stringify(profileDefaults()),
+      ),
+    );
+    return {
+      options,
+      current: options.some(([name]) => name === current) ? current : "",
+    };
+  }
+
+  checkProfile(
+    name: string,
+    renaming?: string,
+  ): { name?: string; error?: string } {
+    return JSON.parse(
+      custom_profile_check(this.#profilesText(), name, renaming),
+    );
+  }
+
+  applyProfile(name: string) {
+    if (!name) {
+      this.#settings.set(PROFILE, "");
       return;
     }
-    this.#change((s) => s.loading());
-    try {
-      const source = this.#settings.get(this.#urlKey) as string;
-      const record = source
-        ? await fromUrl(this.kind, source)
-        : await saved(this.kind);
-      if (!record) throw failure(this.kind, CustomModelError.NoUpload);
-      if (this.#gone || token !== this.#serial) return;
-      if (this.active === record) {
-        this.#change((s) => s.drawn());
-        return;
-      }
-      await this.#install(record, token);
-    } catch (error) {
-      this.#failed(error, token);
-    }
+    const pairs: [string, unknown][] | null = JSON.parse(
+      custom_profile_apply(
+        this.#profilesText(),
+        name,
+        JSON.stringify(profileDefaults()),
+      ),
+    );
+    if (pairs) this.#apply(pairs);
   }
 
-  snapshot() {
+  saveProfile(name: string) {
+    const profiles = custom_profile_save(
+      this.#profilesText(),
+      name,
+      JSON.stringify(this.#values()),
+    );
+    this.#settings.set(PROFILES, JSON.parse(profiles));
+    this.#settings.set(PROFILE, name);
+  }
+
+  renameProfile(from: string, to: string) {
+    const profiles = custom_profile_rename(this.#profilesText(), from, to);
+    this.#settings.set(PROFILES, JSON.parse(profiles));
+    if (this.#settings.get(PROFILE) === from) this.#settings.set(PROFILE, to);
+  }
+
+  deleteProfile(name: string) {
+    const profiles = custom_profile_remove(this.#profilesText(), name);
+    this.#settings.set(PROFILES, JSON.parse(profiles));
+    if (this.#settings.get(PROFILE) === name) this.#settings.set(PROFILE, "");
+  }
+
+  snapshot(kind: Kind) {
     void this.#version;
-    const url = this.#settings.get(this.#urlKey);
-    return JSON.parse(this.#status.snapshot(url ? String(url) : undefined));
+    return JSON.parse(this.#session.snapshot(kind));
+  }
+
+  slots(): { slot: number; kind: Kind; source: string; name: string }[] {
+    void this.#version;
+    const out = [];
+    for (let slot = 0; slot < 8; slot++) {
+      const file = this.#slotFile(slot);
+      if (file)
+        out.push({
+          slot,
+          kind: file.kind,
+          source: file.source.text,
+          name: file.name,
+        });
+    }
+    return out;
+  }
+
+  uploads(): string[] {
+    void this.#version;
+    return this.#session.uploads();
+  }
+
+  get settled(): boolean {
+    void this.#version;
+    return this.#session.settled();
   }
 
   dispose() {
     this.#gone = true;
-    this.#serial++;
-    this.#conversion?.abort();
-    window.removeEventListener(`replayx-custom-${this.kind}`, this.#changed);
-    if (pageModels[this.kind] === this) delete pageModels[this.kind];
+    for (const file of [...this.#keys.keys(), ...this.#loads.keys()])
+      this.#forget(file);
+    this.#packs.clear();
+    window.removeEventListener(LIBRARY_EVENT, this.#libraryChanged);
+    if (pageModels.models === this) delete pageModels.models;
+    this.#session.free();
   }
+}
 
-  static uploads(saber: CustomModel, note: CustomModel): string[] {
-    void saber.#version;
-    void note.#version;
-    return custom_uploads(saber.#status, note.#status);
-  }
+function profileDefaults(): Record<string, unknown> {
+  const all = defaults();
+  return Object.fromEntries(
+    wasmTables().profileKeys.map((key) => [key, all[key]]),
+  );
 }
 
 export function customModels(
@@ -381,13 +541,9 @@ export function customModels(
   {
     headless = false,
     onActiveChange,
-  }: { headless?: boolean; onActiveChange?: (kind: ModelKind) => void } = {},
-) {
-  const models = {
-    saber: new CustomModel("saber", player, settings, { onActiveChange }),
-    note: new CustomModel("note", player, settings, { onActiveChange }),
-    wall: new CustomModel("wall", player, settings, { onActiveChange }),
-  };
-  if (!headless) Object.assign(pageModels, models);
+  }: { headless?: boolean; onActiveChange?: () => void } = {},
+): CustomModels {
+  const models = new CustomModels(player, settings, { onActiveChange });
+  if (!headless) pageModels.models = models;
   return models;
 }

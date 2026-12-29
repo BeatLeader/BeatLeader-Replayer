@@ -44,17 +44,20 @@ pub enum Call {
     SetSwitches {
         debris: bool,
         saber_width: f64,
-        game_trail: bool,
+        saber_length: f64,
+        saber_rotation: f64,
         cut_sparks: bool,
         custom_trail_saber_colors: bool,
+        custom_trail_flip: bool,
+        custom_trail_clamp: bool,
     },
     SetGameTrail {
         length: f64,
         cover: f64,
     },
     SetTrailStyle {
-        kind: f64,
-        length: f64,
+        kinds: [f64; 2],
+        lengths: [f64; 2],
         good: [f64; 3],
         bad: [f64; 3],
         cover: f64,
@@ -229,25 +232,31 @@ impl Call {
             Call::SetSwitches {
                 debris,
                 saber_width,
-                game_trail,
+                saber_length,
+                saber_rotation,
                 cut_sparks,
                 custom_trail_saber_colors,
+                custom_trail_flip,
+                custom_trail_clamp,
             } => (
                 "set_switches",
                 vec![
                     Bool(*debris),
                     number(*saber_width),
-                    Bool(*game_trail),
+                    number(*saber_length),
+                    number(*saber_rotation),
                     Bool(*cut_sparks),
                     Bool(*custom_trail_saber_colors),
+                    Bool(*custom_trail_flip),
+                    Bool(*custom_trail_clamp),
                 ],
             ),
             Call::SetGameTrail { length, cover } => {
                 ("set_game_trail", vec![number(*length), number(*cover)])
             }
             Call::SetTrailStyle {
-                kind,
-                length,
+                kinds,
+                lengths,
                 good,
                 bad,
                 cover,
@@ -255,8 +264,10 @@ impl Call {
             } => (
                 "set_trail_style",
                 vec![
-                    number(*kind),
-                    number(*length),
+                    number(kinds[0]),
+                    number(kinds[1]),
+                    number(lengths[0]),
+                    number(lengths[1]),
                     numbers(good),
                     numbers(bad),
                     number(*cover),

@@ -93,6 +93,7 @@ impl VivifyRenderer {
             captures: (f32::NAN, Vec::new()),
             texture_events: Vec::new(),
             texture_overrides: HashMap::new(),
+            clamped: HashMap::new(),
             inputs: None,
             staged: None,
             last_time: f32::NEG_INFINITY,
@@ -146,6 +147,7 @@ impl VivifyRenderer {
             depth_used: false,
             depth_now: false,
             env_depth: false,
+            instantiated: true,
             main_layers: u32::MAX,
             depth_copy: None,
             depth_sampler: device.create_sampler(&wgpu::SamplerDescriptor {

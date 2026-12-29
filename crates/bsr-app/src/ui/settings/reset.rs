@@ -1,4 +1,5 @@
 use bsr_shell_core::json::Json;
+use bsr_shell_core::settings::trails::{trail_type_row, TRAIL_TYPE};
 use bsr_shell_core::settings::Settings;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense};
 
@@ -54,7 +55,7 @@ pub(super) fn reset_value(key: &str) -> Json {
         .unwrap_or(Json::Null);
     let range = panes::panes()
         .iter()
-        .flat_map(|p| p.items.iter())
+        .flat_map(|p| p.items.iter().chain(&p.custom))
         .any(|i| matches!(i, Item::Row { controls, .. } if controls.iter().any(|c| matches!(c, Control::Range { key: k, .. } if *k == key))));
     match (&d, range) {
         (Json::Num(n), true) => Json::Str(bsr_shell_core::number::js_number(*n)),
@@ -62,8 +63,15 @@ pub(super) fn reset_value(key: &str) -> Json {
     }
 }
 
-pub(super) fn control_keys(c: &Control) -> Vec<String> {
+pub(super) fn control_keys(c: &Control, s: &Settings) -> Vec<String> {
     match c {
+        Control::Select {
+            key: TRAIL_TYPE, ..
+        } => trail_type_row(&|k| s.get(k).cloned())
+            .keys
+            .iter()
+            .map(|k| (*k).to_owned())
+            .collect(),
         Control::Check(k) | Control::Color(k) => vec![(*k).to_owned()],
         Control::Range { key, .. } | Control::Select { key, .. } => {
             vec![(*key).to_owned()]
@@ -87,6 +95,17 @@ pub(super) fn row_reset(
     s: &Settings,
     actions: &mut Vec<Action>,
 ) {
+    row_reset_to(ui, label, keys, None, s, actions);
+}
+
+pub(super) fn row_reset_to(
+    ui: &egui::Ui,
+    label: Rect,
+    keys: &[&str],
+    shown: Option<&str>,
+    s: &Settings,
+    actions: &mut Vec<Action>,
+) {
     let changed: Vec<&str> = keys
         .iter()
         .copied()
@@ -103,9 +122,10 @@ pub(super) fn row_reset(
         .iter()
         .map(|k| reset_value(k).to_js_string())
         .collect();
+    let shown = shown.map_or_else(|| defaults.join(", "), str::to_owned);
     let resp = ui
         .interact(r, Id::unique(("row-reset", changed[0])), Sense::CLICK)
-        .on_hover_text(format!("Reset to default ({})", defaults.join(", ")));
+        .on_hover_text(format!("Reset to default ({shown})"));
     if resp.hovered() {
         ui.painter().rect_filled(r, 6.0, rgba(232, 49, 125, 0.3));
     }

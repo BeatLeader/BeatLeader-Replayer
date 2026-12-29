@@ -23,7 +23,7 @@ pub struct GameMaterialDraw {
     /// a skinned mesh's vertices are in its root bone's space
     pub world: Mat4,
     pub linear_color: [f32; 4],
-    pub batch_key: (usize, usize, i64),
+    pub batch_key: (usize, usize, usize, i64),
 }
 
 impl VivifyRenderer {
@@ -39,7 +39,6 @@ impl VivifyRenderer {
     }
 
     pub fn game_material_draws(&self, out: &mut Vec<GameMaterialDraw>) {
-        out.clear();
         for g in &self.game_slots {
             let inst = &self.instances[g.instance];
             if !self.active.get(g.instance).copied().unwrap_or(false)
@@ -102,7 +101,7 @@ impl VivifyRenderer {
                 base_vertex,
                 world,
                 linear_color: self.game_color(inst, g),
-                batch_key: (g.mesh, g.submesh, skin_base),
+                batch_key: (0, g.mesh, g.submesh, skin_base),
             });
         }
     }

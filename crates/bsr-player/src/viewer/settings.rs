@@ -1,5 +1,5 @@
 use crate::session::eye_tracking;
-use crate::{viewer, Player};
+use crate::{viewer, HandTrail, Player};
 
 impl Player {
     pub fn set_side_view(
@@ -45,8 +45,8 @@ impl Player {
 
     pub fn set_trail_style(
         &mut self,
-        kind: u32,
-        length: f32,
+        kinds: [HandTrail; 2],
+        lengths: [f32; 2],
         good: &[f32],
         bad: &[f32],
         cover: f32,
@@ -65,18 +65,13 @@ impl Player {
             1.0
         };
         self.trail_style = viewer::TrailStyle {
-            kind: if kind <= 3 { kind } else { 0 },
-            length: if length.is_finite() { length } else { 20.0 },
+            lengths: lengths.map(|length| if length.is_finite() { length } else { 20.0 }),
             good: c(good),
             bad: c(bad),
             cover,
             tip,
         };
-        self.renderer.objects.trail_styled = self.trail_style.kind != 0;
-        if self.trail_style.kind == 0 && !tip {
-            self.renderer.overlay.trails.clear();
-            self.renderer.overlay.trail_style = None;
-        }
+        self.renderer.objects.viewer.trails = kinds;
     }
 
     pub fn set_debug_views(

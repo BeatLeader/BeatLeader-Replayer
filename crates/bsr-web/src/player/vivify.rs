@@ -82,23 +82,31 @@ impl Player {
             .map_or(JsValue::NULL, |t| JsValue::from(t.clone()))
     }
 
-    pub fn custom_begin(&mut self, kind: &str, bytes: Vec<u8>) -> Result<(), JsValue> {
-        self.core.custom_begin(kind, bytes).map_err(js_error)
+    pub fn custom_begin(&mut self, source: u32, kind: &str, bytes: Vec<u8>) -> Result<(), JsValue> {
+        self.core
+            .custom_begin(source as usize, kind, bytes)
+            .map_err(js_error)
     }
 
-    pub fn custom_step(&mut self, kind: &str, ms: f64) -> Result<u32, JsValue> {
-        self.core.custom_step(kind, ms).map_err(js_error)
+    pub fn custom_step(&mut self, source: u32, ms: f64) -> Result<u32, JsValue> {
+        self.core.custom_step(source as usize, ms).map_err(js_error)
     }
 
-    pub fn custom_cancel(&mut self, kind: &str) -> Result<(), JsValue> {
-        self.core.custom_cancel(kind).map_err(js_error)
+    pub fn custom_cancel(&mut self, source: u32) -> Result<(), JsValue> {
+        self.core.custom_cancel(source as usize).map_err(js_error)
     }
 
-    pub fn custom_clear(&mut self, kind: &str) -> Result<(), JsValue> {
-        self.core.custom_clear(kind).map_err(js_error)
+    pub fn custom_clear(&mut self, source: u32) -> Result<(), JsValue> {
+        self.core.custom_clear(source as usize).map_err(js_error)
     }
 
-    pub fn custom_report(&self, kind: &str) -> Result<String, JsValue> {
-        self.core.custom_report(kind).map_err(js_error)
+    pub fn custom_parts(&mut self, source: u32, mask: u32) -> Result<(), JsValue> {
+        self.core
+            .custom_parts(source as usize, mask)
+            .map_err(js_error)
+    }
+
+    pub fn custom_report(&self, source: u32) -> Result<String, JsValue> {
+        self.core.custom_report(source as usize).map_err(js_error)
     }
 }

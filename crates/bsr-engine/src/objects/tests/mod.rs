@@ -5,6 +5,8 @@ use super::update::paint_instance;
 use super::walls::sort_wall_cores;
 use super::*;
 
+mod trails;
+
 #[test]
 fn wall_core_order() {
     let tie = 1e-5;
@@ -117,17 +119,17 @@ fn object_shaders_read_only_their_frame_bindings() {
     for (name, own, defs) in [
         (
             "classic_note",
-            include_str!("../shaders/objects/classic_note.wgsl"),
+            include_str!("../../shaders/objects/classic_note.wgsl"),
             &[][..],
         ),
         (
             "classic_note debris",
-            include_str!("../shaders/objects/classic_note.wgsl"),
+            include_str!("../../shaders/objects/classic_note.wgsl"),
             &["NOTE_DEBRIS"][..],
         ),
         (
             "classic_wall",
-            include_str!("../shaders/objects/classic_wall.wgsl"),
+            include_str!("../../shaders/objects/classic_wall.wgsl"),
             &[][..],
         ),
     ] {

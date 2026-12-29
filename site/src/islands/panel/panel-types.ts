@@ -20,6 +20,27 @@ export interface SettingsStore {
   onLayers(listener: () => void): void;
 }
 
+export interface TrailRows {
+  bright: boolean;
+  styled: boolean;
+  any: boolean;
+  timeDependence: boolean;
+  customSabers: boolean;
+}
+
+export interface TrailTypeRow {
+  options: [value: string, text: string][];
+  value: string;
+  keys: string[];
+  reset: string | null;
+}
+
+export interface TrailRules {
+  rows(get: (key: string) => unknown): TrailRows;
+  typeRow(get: (key: string) => unknown): TrailTypeRow;
+  pick(get: (key: string) => unknown, value: string): [string, unknown][];
+}
+
 // The page's modules the panel uses, passed in by ./lazy.ts.
 export interface PanelServices {
   settings: SettingsStore;
@@ -29,8 +50,7 @@ export interface PanelServices {
   unsupported: Readonly<Record<string, string>>;
   // a range's value as its label shows it
   rangeLabel(key: string, value: unknown): string;
-  // the trail types the engine draws as the JS player's styles
-  trailStyles: readonly string[];
+  trails: TrailRules;
   views: PanelViews;
   icons: IconPaths;
 }

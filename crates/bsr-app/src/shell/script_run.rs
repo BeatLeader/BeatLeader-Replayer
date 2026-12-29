@@ -1,12 +1,14 @@
 use std::sync::atomic::Ordering;
 
-use winit::event::{Touch, TouchPhase, WindowEvent};
+use winit::event::{ElementState, MouseButton, Touch, TouchPhase, WindowEvent};
 use winit::event_loop::ActiveEventLoop;
 
-use super::script::{DeviceAction, DialogButton, ScriptStep, UiAction, WindowChange};
+use super::script::{
+    DeviceAction, DialogButton, PointerStep, ScriptPointer, ScriptStep, UiAction, WindowChange,
+};
 use super::Shell;
 use crate::platform;
-use crate::ui;
+use crate::ui::{self, CustomScript};
 
 const GESTURE_STEPS_PER_SECOND: f64 = 30.0;
 
@@ -39,9 +41,22 @@ impl Shell {
         }
     }
 
-    pub(super) fn run_ui_script(&mut self, el: &ActiveEventLoop) {
+    pub(super) fn run_ui_script(&mut self, el: &ActiveEventLoop, ui_runs: bool) {
         let wall = self.opened.elapsed().as_secs_f64();
         while let Some(step) = self.take_due_step(wall) {
+            let pointer = match step.action {
+                UiAction::Wheel(Some([x, y, _])) => Some((x, y, true)),
+                UiAction::Click(Some([x, y])) | UiAction::Release(Some([x, y])) => {
+                    Some((x, y, false))
+                }
+                _ => None,
+            };
+            if let Some((x, y, system_cursor)) = pointer {
+                if !self.pointer_ready(el, x, y, system_cursor, ui_runs) {
+                    self.script_at -= 1;
+                    return;
+                }
+            }
             match step.action {
                 UiAction::Key(code) => {
                     Shell::log_step(wall, &step.text);
@@ -68,6 +83,17 @@ impl Shell {
                     Shell::log_step(wall, &step.text);
                     if let Some([x, y]) = at {
                         self.move_cursor(el, f64::from(x), f64::from(y));
+                    }
+                    continue;
+                }
+                UiAction::Click(at) | UiAction::Release(at) => {
+                    Shell::log_step(wall, &step.text);
+                    if let Some([x, y]) = at {
+                        let pressed = matches!(step.action, UiAction::Click(_));
+                        self.mouse_button(el, x, y, pressed);
+                        if pressed {
+                            self.insert_follow_ups(vec![(wall + 0.1, format!("release:{x},{y}"))]);
+                        }
                     }
                     continue;
                 }
@@ -138,12 +164,25 @@ impl Shell {
                         app.set(&key, value);
                     }
                 }
+                UiAction::TrailType(value) => {
+                    app.apply(ui::Action::TrailType(value));
+                }
                 UiAction::UiShot(path) => self.ui_shot = Some(path),
                 UiAction::ReeSabers(script) => {
                     if let Some(script) = script {
                         ui.ree_script(script);
                     }
                 }
+                UiAction::Custom(script) => match script {
+                    Some(CustomScript::Action(action)) => {
+                        app.apply(ui::Action::Custom(action));
+                    }
+                    Some(CustomScript::View(view)) => ui.custom_script(view),
+                    None => eprintln!(
+                        "ui-script: unknown custom step {}",
+                        step.text.split_once(':').map_or("", |(_, arg)| arg)
+                    ),
+                },
                 UiAction::LeaderboardOpen(open) => ui.leaderboard_open = open,
                 UiAction::Score(id) => {
                     app.apply(ui::Action::OpenScore(id));
@@ -223,8 +262,40 @@ impl Shell {
                 UiAction::Unknown => eprintln!("ui-script: unknown action {}", step.text),
                 UiAction::Key(_)
                 | UiAction::Wheel(_)
+                | UiAction::Click(_)
+                | UiAction::Release(_)
                 | UiAction::MoveCursor(_)
                 | UiAction::Device(_) => {}
+            }
+        }
+    }
+
+    fn ui_passes(&self) -> Option<u64> {
+        self.ui
+            .as_ref()
+            .filter(|ui| !ui.hidden)
+            .map(|ui| ui.ctx.cumulative_pass_nr())
+    }
+
+    fn pointer_ready(
+        &mut self,
+        el: &ActiveEventLoop,
+        x: f64,
+        y: f64,
+        system_cursor: bool,
+        ui_runs: bool,
+    ) -> bool {
+        let passes = self.ui_passes().filter(|_| ui_runs);
+        match self.script_pointer.step([x, y], passes) {
+            PointerStep::Act => true,
+            PointerStep::Wait => false,
+            PointerStep::MoveFirst => {
+                if system_cursor {
+                    self.move_cursor(el, x, y);
+                } else {
+                    self.inject_cursor(el, x, y);
+                }
+                false
             }
         }
     }
@@ -311,11 +382,32 @@ impl Shell {
         if let Some(window) = &self.window {
             let _ = window.set_cursor_position(winit::dpi::LogicalPosition::new(x, y));
         }
+        self.inject_cursor(el, x, y);
+    }
+
+    fn inject_cursor(&mut self, el: &ActiveEventLoop, x: f64, y: f64) {
         self.inject_window_event(
             el,
             WindowEvent::CursorMoved {
                 device_id: winit::event::DeviceId::dummy(),
                 position: winit::dpi::PhysicalPosition::new(x * self.scale, y * self.scale),
+            },
+        );
+        self.script_pointer = ScriptPointer::moved([x, y], self.ui_passes());
+    }
+
+    fn mouse_button(&mut self, el: &ActiveEventLoop, x: f64, y: f64, pressed: bool) {
+        self.inject_cursor(el, x, y);
+        self.inject_window_event(
+            el,
+            WindowEvent::MouseInput {
+                device_id: winit::event::DeviceId::dummy(),
+                state: if pressed {
+                    ElementState::Pressed
+                } else {
+                    ElementState::Released
+                },
+                button: MouseButton::Left,
             },
         );
     }

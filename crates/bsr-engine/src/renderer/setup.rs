@@ -264,7 +264,7 @@ impl Renderer {
                 v
             },
             vivify: None,
-            custom: [None, None, None],
+            custom: std::array::from_fn(|_| None),
             ext: None,
             ext_paused: false,
             ext_game: Default::default(),

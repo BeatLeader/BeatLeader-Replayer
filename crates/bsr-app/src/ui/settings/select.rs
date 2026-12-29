@@ -1,9 +1,10 @@
 use bsr_shell_core::json::Json;
+use bsr_shell_core::settings::trails::{trail_type_row, TRAIL_TYPE};
 use bsr_shell_core::settings::Settings;
 use egui::{pos2, vec2, Align2, Color32, Id, Rect, Sense, Stroke, StrokeKind};
 
 use super::banner;
-use super::reset::row_reset;
+use super::reset::{row_reset, row_reset_to};
 use crate::ui::focus;
 use crate::ui::style::{self, font, rgba, Weight};
 use crate::ui::widgets::{self, glass, row, text_width};
@@ -26,6 +27,40 @@ pub(super) fn option_text<'a>(
         Some(name) if key == ENVIRONMENT_KEY && *value == MAP_ENVIRONMENT => name,
         _ => text,
     }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn select_row(
+    ui: &egui::Ui,
+    y: &mut f32,
+    left: f32,
+    width: f32,
+    key: &str,
+    label: &str,
+    tip: &str,
+    options: &[(&str, &str)],
+) -> (Rect, Rect) {
+    let r = Rect::from_min_size(pos2(left, *y), vec2(width, 36.0));
+    *y += 38.0;
+    if !tip.is_empty() {
+        let _ = ui
+            .interact(r, Id::unique("select-row").with(key), Sense::hover())
+            .on_hover_text(tip);
+    }
+    let lr = row(ui, r, label);
+    let f = font(12.5, Weight::Regular);
+    let w = (options
+        .iter()
+        .map(|o| text_width(ui, o.1, &f))
+        .fold(0.0, f32::max)
+        + 8.0
+        + 26.0)
+        .min(190.0);
+    let br = Rect::from_min_size(
+        pos2(r.right() - 10.0 - w, r.center().y - 13.0),
+        vec2(w, 26.0),
+    );
+    (lr, br)
 }
 
 impl Ui {
@@ -139,31 +174,52 @@ impl Ui {
         options: &[(&str, &str)],
         actions: &mut Vec<Action>,
     ) {
-        let r = Rect::from_min_size(pos2(left, *y), vec2(width, 36.0));
-        *y += 38.0;
-        if !tip.is_empty() {
-            let _ = ui
-                .interact(r, Id::unique("select-row").with(key), Sense::hover())
-                .on_hover_text(tip);
-        }
-        let lr = row(ui, r, label);
+        let (lr, br) = select_row(ui, y, left, width, key, label, tip, options);
         let locked = self.held(ui, s, key, lr) || self.needs_login(key);
         if !locked {
             row_reset(ui, lr, &[key], s, actions);
         }
-        let f = font(12.5, Weight::Regular);
-        let w = (options
-            .iter()
-            .map(|o| text_width(ui, o.1, &f))
-            .fold(0.0, f32::max)
-            + 8.0
-            + 26.0)
-            .min(190.0);
-        let br = Rect::from_min_size(
-            pos2(r.right() - 10.0 - w, r.center().y - 13.0),
-            vec2(w, 26.0),
-        );
         self.select_box(ui, br, s, key, options, locked, actions);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn trail_type_select(
+        &mut self,
+        ui: &egui::Ui,
+        y: &mut f32,
+        left: f32,
+        width: f32,
+        s: &Settings,
+        label: &str,
+        tip: &str,
+        options: &[(&str, &str)],
+        actions: &mut Vec<Action>,
+    ) {
+        let key = TRAIL_TYPE;
+        let trail = trail_type_row(&|k| s.get(k).cloned());
+        let options: &[(&str, &str)] = if trail.options.is_empty() {
+            options
+        } else {
+            &trail.options
+        };
+        let (lr, br) = select_row(ui, y, left, width, key, label, tip, options);
+        let locked = self.held(ui, s, key, lr);
+        if !locked {
+            let shown = trail
+                .reset
+                .and_then(|value| options.iter().find(|o| o.0 == value))
+                .map(|o| o.1);
+            row_reset_to(ui, lr, trail.keys, shown, s, actions);
+        }
+        let start = actions.len();
+        self.select_list(ui, br, &trail.value, key, options, locked, actions);
+        for action in &mut actions[start..] {
+            if let Action::Set(k, Json::Str(value)) = action {
+                if k == key {
+                    *action = Action::TrailType(std::mem::take(value));
+                }
+            }
+        }
     }
 
     fn needs_login(&self, key: &str) -> bool {
@@ -190,6 +246,21 @@ impl Ui {
         actions: &mut Vec<Action>,
     ) {
         let current = s.get(key).map(|j| j.to_js_string()).unwrap_or_default();
+        self.select_list(ui, br, &current, key, options, locked, actions);
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn select_list(
+        &mut self,
+        ui: &egui::Ui,
+        br: Rect,
+        current: &str,
+        key: &'static str,
+        options: &[(&str, &str)],
+        locked: bool,
+        actions: &mut Vec<Action>,
+    ) {
+        let current = current.to_owned();
         let shown = options
             .iter()
             .find(|o| o.0 == current)

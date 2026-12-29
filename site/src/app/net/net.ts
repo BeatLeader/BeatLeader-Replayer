@@ -1,4 +1,4 @@
-// Network helpers; on localhost BeatLeader / BeatSaver go through the dev server's proxy (the API sends no CORS headers).
+// Network helpers; on localhost BeatLeader / BeatSaver / BeatMods go through the dev server's proxy (no CORS headers).
 
 import * as boot from "../boot-pkg.ts";
 import { SERVER_PROXY } from "./runtime.ts";
@@ -6,7 +6,7 @@ import { SERVER_PROXY } from "./runtime.ts";
 const LOCAL =
   SERVER_PROXY || /^(localhost|127\.0\.0\.1|\[::1\])$/.test(location.hostname);
 const PROXIED_HOSTS =
-  /(^|\.)(beatleader\.(com|xyz|net|pro)|beatsaver\.com|totalbs\.dev)$/;
+  /(^|\.)(beatleader\.(com|xyz|net|pro)|beatsaver\.com|beatmods\.com|totalbs\.dev)$/;
 
 export function getApiUrl(): string {
   return boot.api_url(location.host);

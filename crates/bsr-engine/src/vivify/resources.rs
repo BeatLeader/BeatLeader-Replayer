@@ -480,6 +480,14 @@ pub(super) fn texture_sampler(
     device: &wgpu::Device,
     t: &bsr_vivify::pack::Texture,
 ) -> wgpu::Sampler {
+    sampler_with_wrap(device, t, [t.wrap_u, t.wrap_v, t.wrap_w])
+}
+
+pub(super) fn sampler_with_wrap(
+    device: &wgpu::Device,
+    t: &bsr_vivify::pack::Texture,
+    wrap: [i64; 3],
+) -> wgpu::Sampler {
     let address = |m: i64| match m {
         1 => wgpu::AddressMode::ClampToEdge,
         2 | 3 => wgpu::AddressMode::MirrorRepeat,
@@ -493,9 +501,9 @@ pub(super) fn texture_sampler(
     };
     device.create_sampler(&wgpu::SamplerDescriptor {
         label: Some("vivify sampler"),
-        address_mode_u: address(t.wrap_u),
-        address_mode_v: address(t.wrap_v),
-        address_mode_w: address(t.wrap_w),
+        address_mode_u: address(wrap[0]),
+        address_mode_v: address(wrap[1]),
+        address_mode_w: address(wrap[2]),
         mag_filter: filter,
         min_filter: filter,
         mipmap_filter: if t.filter >= 2 {

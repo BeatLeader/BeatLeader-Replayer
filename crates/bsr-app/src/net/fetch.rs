@@ -7,7 +7,7 @@ use std::time::Instant;
 
 use super::eviction::evict;
 use super::shared::Shared;
-use super::{Cache, Failure, Job, Target, MAX_BODY, MUTABLE_TTL};
+use super::{Cache, Failure, Job, Target, MUTABLE_TTL};
 use crate::account::{self, HttpRequest, HttpResponse, Method};
 
 /// An eviction pass after this many bytes written.
@@ -107,6 +107,7 @@ fn inflate(bytes: Vec<u8>) -> Result<Vec<u8>, Failure> {
             status: None,
             message: format!("gzip: {e}"),
             body: Vec::new(),
+            too_big: false,
         })?;
     Ok(out)
 }
@@ -116,34 +117,57 @@ fn answer_of(url: &str, sent: Result<HttpResponse, String>) -> Result<(u16, Vec<
         status: None,
         message,
         body: Vec::new(),
+        too_big: false,
     })?;
     if !response.is_success() {
         return Err(Failure {
             status: Some(response.status),
             message: url.to_owned(),
             body: response.body,
+            too_big: false,
         });
     }
     Ok((response.status, response.body))
 }
 
+fn too_big(status: u16, limit: u64) -> Failure {
+    Failure {
+        status: Some(status),
+        message: ureq::Error::BodyExceedsLimit(limit).to_string(),
+        body: Vec::new(),
+        too_big: true,
+    }
+}
+
+fn exceeds(e: &std::io::Error) -> bool {
+    e.get_ref()
+        .and_then(|inner| inner.downcast_ref::<ureq::Error>())
+        .is_some_and(|inner| matches!(inner, ureq::Error::BodyExceedsLimit(_)))
+}
+
 /// The body and its 2xx status.
-fn fetch(shared: &Shared, url: &str) -> Result<(u16, Vec<u8>), Failure> {
+fn fetch(shared: &Shared, url: &str, limit: u64) -> Result<(u16, Vec<u8>), Failure> {
     if let Some(why) = shared.test_failure(url) {
         return Err(Failure {
             status: None,
             message: why.into(),
             body: Vec::new(),
+            too_big: false,
         });
     }
     if account::takes_bearer(Method::Get, url) {
         let request = HttpRequest::new(Method::Get, url, None);
-        return answer_of(url, account::send(shared, &request));
+        let (status, body) = answer_of(url, account::send(shared, &request))?;
+        if body.len() as u64 > limit {
+            return Err(too_big(status, limit));
+        }
+        return Ok((status, body));
     }
     let mut response = shared.agent.get(url).call().map_err(|e| Failure {
         status: None,
         message: e.to_string(),
         body: Vec::new(),
+        too_big: false,
     })?;
     let status = response.status().as_u16();
     if !(200..300).contains(&status) {
@@ -151,19 +175,23 @@ fn fetch(shared: &Shared, url: &str) -> Result<(u16, Vec<u8>), Failure> {
             status: Some(status),
             message: url.to_owned(),
             body: Vec::new(),
+            too_big: false,
         });
+    }
+    if response.body().content_length().is_some_and(|n| n > limit) {
+        return Err(too_big(status, limit));
     }
     let body = if shared.throttled() {
         read_paced(
             shared,
-            &mut response.body_mut().with_config().limit(MAX_BODY).reader(),
-            MAX_BODY as usize,
+            &mut response.body_mut().with_config().limit(limit).reader(),
+            limit as usize,
         )
     } else {
         response
             .body_mut()
             .with_config()
-            .limit(MAX_BODY)
+            .limit(limit)
             .read_to_vec()
             .map_err(std::io::Error::other)
     }
@@ -171,6 +199,7 @@ fn fetch(shared: &Shared, url: &str) -> Result<(u16, Vec<u8>), Failure> {
         status: Some(status),
         message: e.to_string(),
         body: Vec::new(),
+        too_big: exceeds(&e),
     })?;
     Ok((status, body))
 }
@@ -181,6 +210,7 @@ fn api_call(shared: &Shared, request: &HttpRequest) -> Outcome {
             status: None,
             message: why.into(),
             body: Vec::new(),
+            too_big: false,
         }),
         None => answer_of(&request.url, account::send(shared, request)),
     };
@@ -201,6 +231,7 @@ pub(super) fn run(shared: &Shared, job: &Job) -> Outcome {
                 status: None,
                 message: format!("{}: {e}", path.display()),
                 body: Vec::new(),
+                too_big: false,
             });
             (bytes, "file", None)
         }
@@ -235,7 +266,7 @@ fn get_url(shared: &Shared, job: &Job, url: &str) -> Outcome {
             return (Ok(bytes), "memory", None);
         }
     }
-    let fetched = fetch(shared, url);
+    let fetched = fetch(shared, url, job.limit);
     let status = match &fetched {
         Ok((status, _)) => Some(*status),
         Err(failure) => failure.status,

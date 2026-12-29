@@ -66,8 +66,7 @@ impl ViewerColors {
 
 #[derive(Clone, Copy, Debug, Default, PartialEq)]
 pub struct TrailStyle {
-    pub kind: u32,
-    pub length: f32,
+    pub lengths: [f32; 2],
     pub good: [f32; 3],
     pub bad: [f32; 3],
     pub cover: f32,

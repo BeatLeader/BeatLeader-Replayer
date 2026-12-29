@@ -64,7 +64,7 @@ impl Shell {
         }
         self.loop_counts[0] += 1;
         if !self.crashed {
-            self.run_ui_script(el);
+            self.run_ui_script(el, true);
         }
         let panel_scale = self.panel_scale();
         let fullscreen = self
@@ -447,7 +447,7 @@ impl Shell {
             return;
         }
         self.hidden_next = now + Duration::from_millis(10);
-        self.run_ui_script(el);
+        self.run_ui_script(el, false);
         self.open_dropped();
         let (Some(app), Some(config)) = (&mut self.app, &self.config) else {
             return;

@@ -217,6 +217,205 @@ fn custom_saber_trail_color_switch() {
     assert_eq!(set("model"), Some(false));
 }
 
+fn trail_style(calls: Vec<Call>) -> Option<([f64; 2], [f64; 2], bool)> {
+    calls.into_iter().find_map(|c| match c {
+        Call::SetTrailStyle {
+            kinds,
+            lengths,
+            good,
+            ..
+        } => Some((kinds, lengths, good != [0.0; 3])),
+        _ => None,
+    })
+}
+
+#[test]
+fn trails_per_hand() {
+    let (bright, dim, td, slim, none) = (0.0, 1.0, 2.0, 3.0, 4.0);
+    let mut s = Settings::new(None, Vec::new(), Device::DESKTOP);
+    let mut a = Applier::new(false);
+    assert_eq!(
+        trail_style(a.init(&s)),
+        Some(([bright; 2], [24.0; 2], false))
+    );
+    let mut set = |key: &str, value: Json| {
+        s.set(key, value);
+        trail_style(a.changed(&s, Some(key)))
+    };
+    assert_eq!(
+        set("trailType", Json::str("timeDependence")),
+        Some(([td; 2], [20.0; 2], true))
+    );
+    assert_eq!(
+        set("trailType", Json::str("none")),
+        Some(([none; 2], [20.0; 2], false))
+    );
+    assert_eq!(
+        set("customTrailLeft", Json::str("slim")),
+        Some(([none; 2], [20.0; 2], false)),
+        "the hands' choices wait for the custom sabers"
+    );
+    assert_eq!(
+        set("customSaberEnabled", Json::Bool(true)),
+        Some(([slim, bright], [20.0, 24.0], true)),
+        "trailType none hides no custom trail: the right hand's model draws its own"
+    );
+    for (value, kind) in [
+        ("timeDependence", td),
+        ("dim", dim),
+        ("none", none),
+        ("bright", bright),
+        ("beatmods:7976", bright),
+        ("0123456789abcdef0123456789abcdef", bright),
+        ("", bright),
+    ] {
+        let lengths = [20.0, if kind == bright { 24.0 } else { 20.0 }];
+        assert_eq!(
+            set("customTrailRight", Json::str(value)),
+            Some(([slim, kind], lengths, true)),
+            "{value:?}"
+        );
+    }
+    set("gameTrailLength", Json::Num(48.0));
+    assert_eq!(
+        set("customTrailLeft", Json::str("")),
+        Some(([bright; 2], [48.0; 2], false))
+    );
+    assert_eq!(
+        set("customSaberEnabled", Json::Bool(false)),
+        Some(([none; 2], [20.0; 2], false)),
+        "trailType drives both hands again"
+    );
+}
+
+#[test]
+fn trail_types_read_like_object_keys() {
+    let mut s = Settings::new(None, Vec::new(), Device::DESKTOP);
+    let mut a = Applier::new(false);
+    a.init(&s);
+    for (value, kind, length, styled) in [
+        (Json::str("constructor"), 4.0, 20.0, false),
+        (Json::str("toString"), 4.0, 20.0, false),
+        (Json::Arr(vec![Json::str("bright")]), 0.0, 24.0, false),
+        (Json::Arr(vec![Json::str("dim")]), 1.0, 20.0, true),
+        (Json::str(" slim\n"), 3.0, 20.0, true),
+        (Json::str(" bright"), 0.0, 24.0, false),
+    ] {
+        s.set("trailType", value.clone());
+        assert_eq!(
+            trail_style(a.changed(&s, Some("trailType"))),
+            Some(([kind; 2], [length; 2], styled)),
+            "{value:?}"
+        );
+    }
+}
+
+#[test]
+fn stored_trail_values_read_alike() {
+    use bsr_shell_core::settings::trails::{trail_rows, TrailStyle};
+    use bsr_shell_play::custom_models::{Choice, Part, Selection};
+    let codes = [
+        (TrailStyle::Bright, 0.0),
+        (TrailStyle::Dim, 1.0),
+        (TrailStyle::TimeDependence, 2.0),
+        (TrailStyle::Slim, 3.0),
+        (TrailStyle::None, 4.0),
+    ];
+    let mut s = Settings::new(None, Vec::new(), Device::DESKTOP);
+    let mut a = Applier::new(false);
+    s.set("customSaberEnabled", Json::Bool(true));
+    a.init(&s);
+    for value in [
+        Json::str(" dim"),
+        Json::str("slim\t"),
+        Json::str("\ntimeDependence "),
+        Json::str(" none "),
+        Json::Arr(vec![Json::str("dim")]),
+        Json::str("Dim"),
+        Json::Num(2.0),
+    ] {
+        s.set("customTrailLeft", value.clone());
+        let kinds = trail_style(a.changed(&s, Some("customTrailLeft"))).map(|t| t.0);
+        let get = |key: &str| s.get(key).cloned();
+        let session = match Selection::read(&get).choice(Part::TrailLeft) {
+            Choice::Style(style) => Some(*style),
+            _ => None,
+        };
+        let drawn = session.unwrap_or(TrailStyle::Bright);
+        let code = codes.iter().find(|(style, _)| *style == drawn).unwrap().1;
+        assert_eq!(kinds, Some([code, 0.0]), "{value:?}");
+        let rows = trail_rows(&get);
+        assert_eq!(
+            rows.styled,
+            drawn != TrailStyle::Bright && drawn != TrailStyle::None,
+            "{value:?}"
+        );
+        assert_eq!(
+            rows.time_dependence,
+            drawn == TrailStyle::TimeDependence,
+            "{value:?}"
+        );
+    }
+}
+
+#[test]
+fn saber_shape_and_custom_trail_switches() {
+    let mut s = Settings::new(None, Vec::new(), Device::DESKTOP);
+    let mut a = Applier::new(false);
+    let switches = |calls: Vec<Call>| {
+        calls.into_iter().find_map(|c| match c {
+            Call::SetSwitches {
+                saber_width,
+                saber_length,
+                saber_rotation,
+                custom_trail_flip,
+                custom_trail_clamp,
+                ..
+            } => Some((
+                saber_width,
+                saber_length,
+                saber_rotation,
+                custom_trail_flip,
+                custom_trail_clamp,
+            )),
+            _ => None,
+        })
+    };
+    let game_trail = |calls: Vec<Call>| {
+        calls.into_iter().find_map(|c| match c {
+            Call::SetGameTrail { length, cover } => Some((length, cover)),
+            _ => None,
+        })
+    };
+    assert_eq!(switches(a.init(&s)), Some((1.0, 1.0, 0.0, false, false)));
+    s.set("saberLength", Json::Num(150.0));
+    assert_eq!(
+        switches(a.changed(&s, Some("saberLength"))),
+        Some((1.0, 1.5, 0.0, false, false))
+    );
+    s.set("saberRotation", Json::Num(-30.0));
+    s.set("customTrailFlip", Json::Bool(true));
+    s.set("customTrailClamp", Json::Bool(true));
+    assert_eq!(
+        switches(a.changed(&s, Some("customTrailClamp"))),
+        Some((1.0, 1.5, -30.0, true, true))
+    );
+    s.set("gameTrailLength", Json::Num(48.0));
+    s.set("trailWidth", Json::Num(50.0));
+    assert_eq!(
+        game_trail(a.changed(&s, Some("trailWidth"))),
+        Some((48.0, 0.5))
+    );
+    for key in [
+        "customSaberLength",
+        "customSaberRotation",
+        "customTrailLength",
+        "customTrailWidth",
+    ] {
+        assert_eq!(s.get(key), None, "{key} is gone");
+    }
+}
+
 #[test]
 fn setting_modules_calls() {
     let fx = fixture();

@@ -149,7 +149,7 @@ impl App {
         let stream = self.opts.view.stream;
         let switching = self.pending.is_some();
         let reesabers = self.reesabers_view();
-        let custom_models = self.custom_models_view().to_vec();
+        let custom_models = Some(self.custom_models_view());
         let env_bg = self.env_shots.view();
         let environment = self.environment_label();
         let rotation_mode = self.player.is_rotation_mode();

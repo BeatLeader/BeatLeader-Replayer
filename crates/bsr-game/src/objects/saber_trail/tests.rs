@@ -41,7 +41,17 @@ fn viewer_length_and_cover() {
     let (mut a, mut b) = (Vec::new(), Vec::new());
     // the game's options are `frame` exactly
     assert!(t.frame(0, now, pose, None, Vec4::ONE, &mut a));
-    assert!(t.frame_styled(0, now, pose, None, Vec4::ONE, TRAIL_DURATION, 1.0, &mut b));
+    assert!(t.frame_styled(
+        0,
+        now,
+        pose,
+        None,
+        Vec4::ONE,
+        TRAIL_DURATION,
+        1.0,
+        1.0,
+        &mut b
+    ));
     assert_eq!(a, b);
     let extent = |v: &[TrailVertex]| {
         v.iter().map(|p| p.position.x).fold(f32::MIN, f32::max)
@@ -53,17 +63,69 @@ fn viewer_length_and_cover() {
         "{}",
         extent(&a)
     );
-    t.frame_styled(0, now, pose, None, Vec4::ONE, 0.8, 1.0, &mut b);
+    t.frame_styled(0, now, pose, None, Vec4::ONE, 0.8, 1.0, 1.0, &mut b);
     assert!(
         (extent(&b) - 98.0 / 120.0 * rows).abs() < 0.002,
         "{}",
         extent(&b)
     );
     assert!((b.last().unwrap().uv.y - 1.0).abs() < 0.05);
-    t.frame_styled(0, now, pose, None, Vec4::ONE, TRAIL_DURATION, 0.25, &mut b);
+    t.frame_styled(
+        0,
+        now,
+        pose,
+        None,
+        Vec4::ONE,
+        TRAIL_DURATION,
+        0.25,
+        1.0,
+        &mut b,
+    );
     for (ra, rb) in a.chunks(3).zip(b.chunks(3)) {
         assert!((ra[0].position - rb[0].position).length() < 1e-6);
         assert!(((rb[0].position - rb[2].position).length() - 0.25).abs() < 1e-4);
+    }
+}
+
+#[test]
+fn blade_length_moves_the_tip_only() {
+    let t = sweep();
+    let now = 1.5;
+    let pose = crate::replay::Pose {
+        position: Vec3::new(now, 1.0, 0.0),
+        rotation: glam::Quat::IDENTITY,
+    };
+    let (mut a, mut b) = (Vec::new(), Vec::new());
+    assert!(t.frame_styled(
+        0,
+        now,
+        pose,
+        None,
+        Vec4::ONE,
+        TRAIL_DURATION,
+        1.0,
+        1.0,
+        &mut a
+    ));
+    assert!(t.frame_styled(
+        0,
+        now,
+        pose,
+        None,
+        Vec4::ONE,
+        TRAIL_DURATION,
+        1.0,
+        1.5,
+        &mut b
+    ));
+    assert_eq!(a.len(), b.len());
+    for (ra, rb) in a.chunks(3).zip(b.chunks(3)) {
+        assert!(
+            (ra[2].position - rb[2].position).length() < 1e-5,
+            "the hilt row stays"
+        );
+        assert!((rb[0].position.z - 1.5).abs() < 1e-5, "{}", rb[0].position);
+        assert!((ra[0].position.z - 1.0).abs() < 1e-5, "{}", ra[0].position);
     }
 }
 

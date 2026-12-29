@@ -288,11 +288,22 @@ impl Renderer {
 
     pub fn set_custom(
         &mut self,
-        kind: crate::vivify::CustomKind,
-        model: Option<crate::vivify::VivifyRenderer>,
+        source: usize,
+        model: Option<(crate::vivify::CustomKind, crate::vivify::VivifyRenderer)>,
     ) {
-        self.objects.custom[kind as usize] = model.as_ref().and_then(|v| v.skins.clone());
-        self.custom[kind as usize] = model;
+        let Some(slot) = self.custom.get_mut(source) else {
+            return;
+        };
+        let (kind, model) = model.unzip();
+        self.objects.custom.set(
+            source,
+            kind.zip(model.as_ref().and_then(|v| v.skins.clone())),
+        );
+        *slot = model;
+    }
+
+    pub fn set_custom_parts(&mut self, source: usize, mask: u32) {
+        self.objects.custom.set_parts(source, mask);
     }
 
     pub fn set_vivify(&mut self, vivify: Option<crate::vivify::VivifyRenderer>) {

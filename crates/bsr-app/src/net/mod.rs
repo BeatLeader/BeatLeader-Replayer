@@ -51,6 +51,7 @@ struct Job {
     target: Target,
     cache: Cache,
     gunzip: bool,
+    limit: u64,
     /// An API call with its method and body; its target is the URL.
     call: Option<HttpRequest>,
 }
@@ -73,6 +74,7 @@ pub struct Failure {
     pub message: String,
     /// An API call's error answer.
     pub body: Vec<u8>,
+    pub too_big: bool,
 }
 
 impl std::fmt::Display for Failure {
@@ -188,6 +190,7 @@ impl Net {
             target: Target::Url(url.to_owned()),
             cache,
             gunzip: false,
+            limit: MAX_BODY,
             call: None,
         };
         Task::spawn(move || Reply::of(&shared, job))
@@ -222,17 +225,27 @@ impl Net {
     }
 
     pub fn get(&mut self, url: &str, cache: Cache, gunzip: bool) -> u64 {
-        self.send(Target::Url(url.to_owned()), cache, gunzip, None)
+        self.send(Target::Url(url.to_owned()), cache, gunzip, MAX_BODY, None)
+    }
+
+    pub fn get_limited(&mut self, url: &str, limit: u64) -> u64 {
+        self.send(Target::Url(url.to_owned()), Cache::None, false, limit, None)
     }
 
     pub fn file(&mut self, path: &Path, gunzip: bool) -> u64 {
-        self.send(Target::File(path.to_owned()), Cache::None, gunzip, None)
+        self.send(
+            Target::File(path.to_owned()),
+            Cache::None,
+            gunzip,
+            MAX_BODY,
+            None,
+        )
     }
 
     /// An API call, never cached; BeatLeader's login endpoints get the access token.
     pub(crate) fn call(&mut self, request: HttpRequest) -> u64 {
         let target = Target::Url(request.url.clone());
-        let id = self.send(target, Cache::None, false, Some(request));
+        let id = self.send(target, Cache::None, false, MAX_BODY, Some(request));
         self.calls.insert(id);
         id
     }
@@ -247,6 +260,7 @@ impl Net {
         target: Target,
         cache: Cache,
         gunzip: bool,
+        limit: u64,
         call: Option<HttpRequest>,
     ) -> u64 {
         let id = self.next;
@@ -257,6 +271,7 @@ impl Net {
                 target,
                 cache,
                 gunzip,
+                limit,
                 call,
             });
         }
@@ -272,3 +287,6 @@ impl Net {
         replies
     }
 }
+
+#[cfg(test)]
+pub(crate) mod tests;

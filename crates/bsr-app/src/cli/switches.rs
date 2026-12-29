@@ -152,6 +152,8 @@ pub(super) struct Switches {
     #[arg(long)]
     pub(super) dialog_proof: Option<String>,
     #[arg(long)]
+    pub(super) url_proof: bool,
+    #[arg(long)]
     pub(super) map: Option<String>,
     #[arg(long)]
     pub(super) bsor: Option<String>,

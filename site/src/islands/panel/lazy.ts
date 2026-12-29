@@ -5,6 +5,7 @@ import {
   rangeLabel,
   UNSUPPORTED,
 } from "../../app/settings/settings.ts";
+import { trailRules } from "../../app/settings/trails.ts";
 import type { IconPaths } from "#lib/icons.ts";
 import type {
   HintState,
@@ -63,8 +64,7 @@ export class LazySettingsPanel {
       },
       unsupported: UNSUPPORTED,
       rangeLabel,
-      // the trail types the engine draws as the JS player's styles (crates/bsr-shell-play settings_apply)
-      trailStyles: ["dim", "timeDependence", "slim"],
+      trails: trailRules,
       views: this.views,
       icons,
     };

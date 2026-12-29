@@ -46,14 +46,15 @@ export class Resets {
 
   rowChanged(row: RowModel): boolean {
     return this.rowControls(row).some((control) =>
-      this.#panel.changed(control.key),
+      this.#panel.controlChanged(control),
     );
   }
 
   // rows locked by a map's settings request don't count
   sectionChanged(header: Header): boolean {
     return this.sectionControls(header).some(
-      (control) => this.#panel.changed(control.key) && !this.#disabled(control),
+      (control) =>
+        this.#panel.controlChanged(control) && !this.#disabled(control),
     );
   }
 
@@ -81,7 +82,7 @@ export class Resets {
   }
 
   #describe(control: Control): string {
-    const value = this.#services().defaults[control.key];
+    const value = this.#panel.controlDefault(control);
     const el = this.#panel.controlElement(control);
     if (el?.type === "checkbox") return value ? "on" : "off";
     if (el?.tagName === "SELECT") {
@@ -123,27 +124,35 @@ export class Resets {
     const { settings, defaults } = this.#services();
     const todo = controls.flatMap((control) => {
       const el = this.#panel.controlElement(control);
-      return el && this.#panel.changed(control.key) && !el.disabled
-        ? [{ control, el }]
+      return el && this.#panel.controlChanged(control) && !el.disabled
+        ? [{ control, el, value: this.#panel.controlDefault(control) }]
         : [];
     });
     if (!todo.length) return;
     const before = todo.map(({ control, el }) => ({
       control,
       el,
-      value: settings.get(control.key),
+      values: this.#panel
+        .controlKeys(control)
+        .map((key): [string, unknown] => [key, settings.get(key)]),
     }));
     const order = [...todo].sort(
       (a, b) =>
         Number(a.el.tagName === "SELECT") - Number(b.el.tagName === "SELECT"),
     );
-    for (const { control, el } of order)
-      this.#set(control, el, defaults[control.key]);
+    for (const { control, el, value } of order) {
+      const keys = this.#panel.controlKeys(control);
+      if (keys.length === 1 && keys[0] === control.key)
+        this.#set(control, el, value);
+      else for (const key of keys) settings.set(key, defaults[key]);
+    }
     if (title) {
       const count = `${todo.length} setting${todo.length > 1 ? "s" : ""}`;
       this.#notify(`"${title}" back to its defaults (${count}).`, () => {
-        for (const { control, el, value } of before)
-          this.#set(control, el, value);
+        for (const { control, el, values } of before)
+          if (values.length === 1 && values[0][0] === control.key)
+            this.#set(control, el, values[0][1]);
+          else for (const [key, value] of values) settings.set(key, value);
       });
     }
   }

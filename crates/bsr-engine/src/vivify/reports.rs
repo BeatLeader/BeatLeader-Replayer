@@ -137,8 +137,12 @@ impl VivifyRenderer {
             (.., Some(w)) => serde_json::json!(w),
             _ => serde_json::Value::Null,
         };
+        let (trails, supplies) = self
+            .skins
+            .as_ref()
+            .map_or(([0, 0], 0), |s| (s.trail_counts(), s.supplies(&self.pack)));
         serde_json::json!({"model": model, "stats": t.stats, "warnings": t.log, "runtimeWarnings": self.log, "load": self.load_report,
-            "draws": self.draws.len(), "frame": self.frame_report()})
+            "draws": self.draws.len(), "frame": self.frame_report(), "trails": trails, "supplies": supplies})
     }
 
     pub fn has_model_draws(&self) -> bool {
@@ -161,6 +165,9 @@ impl VivifyRenderer {
                 })
         };
         if let Some(info) = &t.saber {
+            if info.sides.iter().all(Option::is_none) {
+                return skins.trail_counts().iter().any(|&n| n > 0);
+            }
             // a hand of trails alone, or one its Animators turn on later
             return info.sides.iter().enumerate().all(|(side, asset)| {
                 asset.as_ref().is_none_or(|asset| {

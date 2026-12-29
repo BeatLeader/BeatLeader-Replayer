@@ -809,6 +809,7 @@ name = "bsr-shell-play"
 version = "0.1.0"
 dependencies = [
  "bsr-shell-core",
+ "percent-encoding",
  "serde_json",
 ]
 

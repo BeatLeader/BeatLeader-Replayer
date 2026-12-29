@@ -123,13 +123,13 @@ Use a scoped settings packet to change one person without rebuilding the player 
 
 ```js
 {type: 'replayx:settings', version: 1, requestId: 'red-quality', playerId: 'red',
- settings: {pixelRatio: 0.5, customSaberEnabled: true, customSaberUrl: '/sabers/red.saber'}}
+ settings: {pixelRatio: 0.5, customSaberEnabled: true, customSaberLeft: '/sabers/red.saber', customSaberRight: '/sabers/red.saber'}}
 {type: 'replayx:get-state', version: 1, requestId: 'red-settings', playerId: 'red'}
 ```
 
 These patch existing overrides. Players, sources, camera targets and the song stay in place. A global `settings` packet has no `playerId`; per-player overrides continue to win. To replace or clear all of a player's overrides, use `configure` with the full membership list and `settings: {}` for that player.
 
-Two players using the same resolved saber URL share the download and conversion. Different URLs can choose different sabers. Each player's `sabers` state reports `{status, name, author, url, error}`; a failed replacement keeps the old model and reports the error. A successful command reply arrives before asset loading finishes.
+Two players using the same file (the same URL, kept file or BeatMods asset) share the download and conversion. Different refs can choose different sabers. Each player's `sabers` state reports `{status, name, author, error, parts}` with each part's `{status, choice, name, author, error}`; a failed replacement keeps the old model and reports the error. A successful command reply arrives before asset loading finishes.
 
 ## Configuration file
 
@@ -179,4 +179,4 @@ Default compositor quality disables MSAA, reflections and screen displacement, r
 
 See [browser_testing.md](browser_testing.md) for replay, live-stream and compositor tests, including transparency, camera sharing, transport and eight players.
 
-Sabers, notes and walls can be selected globally or per player with `customSaberEnabled` / `customSaberUrl`, `customNoteEnabled` / `customNoteUrl` and `customWallEnabled` / `customWallUrl`. Players using the same resolved URL share its download and converted bundle. Their immutable mesh buffers are shared; poses and mutable effects remain separate. Map-defined Vivify models and trails take priority. See [custom_sabers.md](custom_sabers.md).
+Sabers, notes and walls can be selected globally or per player with the switches `customSaberEnabled`, `customNoteEnabled` and `customWallEnabled` and the part refs `customSaberLeft` / `customSaberRight`, `customTrailLeft` / `customTrailRight`, `customNote`, `customBomb`, `customDebris` and `customWall`. Players using the same file share its download and converted bundle. Their immutable mesh buffers are shared; poses and mutable effects remain separate. Map-defined Vivify models and trails take priority. See [custom_sabers.md](custom_sabers.md).

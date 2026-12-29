@@ -106,6 +106,7 @@ icon_names! {
     Trophy => "trophy",
     User => "user",
     UpRight => "up-right",
+    UpRightFromSquare => "up-right-from-square",
     Bomb => "bomb",
     Clapperboard => "clapperboard",
     Scissors => "scissors",

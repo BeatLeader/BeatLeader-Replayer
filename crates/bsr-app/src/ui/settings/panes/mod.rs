@@ -1,5 +1,8 @@
 use std::sync::OnceLock;
 
+use bsr_shell_core::json::Json;
+use bsr_shell_core::settings::trails::{trail_rows, TrailRows};
+
 use super::Tab;
 use crate::ui::icons::Icon;
 use panel::{ControlDef, HintDef, ItemDef, PartDef, RowDef, SpecialDef, TextDef};
@@ -43,6 +46,27 @@ pub(in crate::ui) enum Control {
     },
 }
 
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(in crate::ui) enum TrailRow {
+    Bright,
+    Styled,
+    Any,
+    TimeDependence,
+    CustomSabers,
+}
+
+impl TrailRow {
+    fn of(self, rows: &TrailRows) -> bool {
+        match self {
+            TrailRow::Bright => rows.bright,
+            TrailRow::Styled => rows.styled,
+            TrailRow::Any => rows.any,
+            TrailRow::TimeDependence => rows.time_dependence,
+            TrailRow::CustomSabers => rows.custom_sabers,
+        }
+    }
+}
+
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub(in crate::ui) enum When {
     Switch(&'static str, bool),
@@ -52,18 +76,22 @@ pub(in crate::ui) enum When {
         among: bool,
     },
     All(&'static [When]),
+    Trails(TrailRow),
 }
 
 impl When {
-    pub(in crate::ui) fn shows(
-        &self,
-        truthy: &dyn Fn(&str) -> bool,
-        is: &dyn Fn(&str, &str) -> bool,
-    ) -> bool {
+    pub(in crate::ui) fn shows(&self, get: &dyn Fn(&str) -> Option<Json>) -> bool {
         match *self {
-            When::Switch(key, on) => truthy(key) == on,
-            When::Value { key, values, among } => values.iter().any(|v| is(key, v)) == among,
-            When::All(all) => all.iter().all(|when| when.shows(truthy, is)),
+            When::Switch(key, on) => get(key).is_some_and(|v| v.truthy()) == on,
+            When::Value { key, values, among } => {
+                let value = get(key);
+                values
+                    .iter()
+                    .any(|v| value.as_ref().and_then(Json::as_str) == Some(v))
+                    == among
+            }
+            When::All(all) => all.iter().all(|when| when.shows(get)),
+            When::Trails(row) => row.of(&trail_rows(get)),
         }
     }
 }
@@ -98,9 +126,6 @@ impl Only {
     }
 }
 
-/// The trail types whose "Trail length" is trailLength (the game trail's is gameTrailLength).
-const TRAIL_STYLES: [&str; 3] = ["dim", "timeDependence", "slim"];
-
 const PREVIEW_STATIC: When = When::Value {
     key: "timelinePreviewLane",
     values: &["animated"],
@@ -121,23 +146,13 @@ fn when_of_class(class: &str) -> Option<When> {
             When::Switch("timelinePreviewAccurate", false),
         ]))
     } else if has("trailGame") {
-        Some(When::Value {
-            key: "trailType",
-            values: &["bright"],
-            among: true,
-        })
+        Some(When::Trails(TrailRow::Bright))
     } else if has("trailStyled") {
-        Some(When::Value {
-            key: "trailType",
-            values: &TRAIL_STYLES,
-            among: true,
-        })
+        Some(When::Trails(TrailRow::Styled))
     } else if has("trailAny") {
-        Some(When::Value {
-            key: "trailType",
-            values: &["none"],
-            among: false,
-        })
+        Some(When::Trails(TrailRow::Any))
+    } else if has("customSabers") {
+        Some(When::Trails(TrailRow::CustomSabers))
     } else {
         None
     }
@@ -154,6 +169,10 @@ pub(in crate::ui) enum Special {
     ColorsScheme,
     ColorsProfile,
     ColorsReset,
+    CustomModel {
+        kind: crate::app::custom_models::ModelKind,
+        text: &'static str,
+    },
 }
 
 impl Special {
@@ -204,6 +223,7 @@ pub(in crate::ui) struct Pane {
     pub(in crate::ui) label: &'static str,
     pub(in crate::ui) icon: Option<Icon>,
     pub(in crate::ui) items: Vec<Item>,
+    pub(in crate::ui) custom: Vec<Item>,
 }
 
 pub(in crate::ui) fn panes() -> &'static [Pane] {
@@ -212,14 +232,18 @@ pub(in crate::ui) fn panes() -> &'static [Pane] {
         let mut panes: Vec<Pane> = panel::panel()
             .tabs
             .iter()
-            .map(|tab| Pane {
-                tab: tab.id.0,
-                label: &tab.label,
-                icon: Some(tab.icon.0),
-                items: items(
+            .map(|tab| {
+                let [items, custom] = items(
                     &tab.items,
                     matches!(tab.id.0, Tab::Colors | Tab::Environment),
-                ),
+                );
+                Pane {
+                    tab: tab.id.0,
+                    label: &tab.label,
+                    icon: Some(tab.icon.0),
+                    items,
+                    custom,
+                }
             })
             .collect();
         // The app's own: the page has the website's login.
@@ -228,15 +252,24 @@ pub(in crate::ui) fn panes() -> &'static [Pane] {
             label: "Account",
             icon: Some(Icon::User),
             items: Vec::new(),
+            custom: Vec::new(),
         });
         panes.push(Pane {
             tab: Tab::Rendering,
             label: "Rendering",
             icon: Some(Icon::Clapperboard),
             items: Vec::new(),
+            custom: Vec::new(),
         });
         panes
     })
+}
+
+pub(in crate::ui) fn custom_items(tab: Tab) -> &'static [Item] {
+    panes()
+        .iter()
+        .find(|p| p.tab == tab)
+        .map_or(&[], |p| p.custom.as_slice())
 }
 
 pub(in crate::ui) fn hand_built(tab: Tab) -> &'static [Item] {
@@ -254,15 +287,22 @@ pub(in crate::ui) fn hand_built(tab: Tab) -> &'static [Item] {
             .tabs
             .iter()
             .find(|t| t.id.0 == tab)
-            .map_or_else(Vec::new, |t| items(&t.items, true))
+            .map_or_else(Vec::new, |t| {
+                let [items, _] = items(&t.items, true);
+                items
+            })
     })
 }
 
 /// A tab's items with the app's own widgets at their blocks, or without them and without the sections that have
 /// neither a row nor a map mod's hint.
-fn items(defs: &'static [ItemDef], with_specials: bool) -> Vec<Item> {
-    let mut out = Vec::new();
-    push_items(defs, with_specials, &mut out);
+fn items(defs: &'static [ItemDef], with_specials: bool) -> [Vec<Item>; 2] {
+    let mut out = [Vec::new(), Vec::new()];
+    push_items(defs, with_specials, &mut out, 0);
+    out.map(|items| shown_items(items, with_specials))
+}
+
+fn shown_items(out: Vec<Item>, with_specials: bool) -> Vec<Item> {
     if with_specials {
         return out;
     }
@@ -293,8 +333,14 @@ fn items(defs: &'static [ItemDef], with_specials: bool) -> Vec<Item> {
         .collect()
 }
 
-fn push_items(defs: &'static [ItemDef], with_specials: bool, out: &mut Vec<Item>) {
+fn push_items(
+    defs: &'static [ItemDef],
+    with_specials: bool,
+    lists: &mut [Vec<Item>; 2],
+    into: usize,
+) {
     for def in defs {
+        let out = &mut lists[into];
         match def {
             ItemDef::Special(special) => push_special(special, with_specials, out),
             ItemDef::Header { header } => out.push(Item::Header(header)),
@@ -317,7 +363,14 @@ fn push_items(defs: &'static [ItemDef], with_specials: bool, out: &mut Vec<Item>
                     });
                 }
             }
-            ItemDef::Group { items, .. } => push_items(items, with_specials, out),
+            ItemDef::Group { items, group } => {
+                let into = if group.sub.as_deref() == Some("custom") {
+                    1
+                } else {
+                    into
+                };
+                push_items(items, with_specials, lists, into);
+            }
         }
     }
 }
@@ -348,8 +401,11 @@ fn push_special(def: &'static SpecialDef, with_specials: bool, out: &mut Vec<Ite
         SpecialDef::SchemeColors { .. } => Special::ColorsScheme,
         SpecialDef::ProfileColors { .. } => Special::ColorsProfile,
         SpecialDef::ResetColors => Special::ColorsReset,
+        SpecialDef::CustomModel { kind, text } => {
+            out.push(Item::Special(Special::CustomModel { kind: kind.0, text }));
+            return;
+        }
         SpecialDef::SubTabs
-        | SpecialDef::CustomModel
         | SpecialDef::CinemaOffset
         | SpecialDef::AnalyzeSong
         | SpecialDef::HsvConfigs
@@ -466,11 +522,8 @@ fn row_item(def: &'static RowDef) -> Option<Item> {
     }?;
     // The time dependence trail's colours only with that trail type (by the keys: their rows have no class).
     let when = when.or_else(|| {
-        matches!(control, Control::Color("goodTdColor" | "badTdColor")).then_some(When::Value {
-            key: "trailType",
-            values: &["timeDependence"],
-            among: true,
-        })
+        matches!(control, Control::Color("goodTdColor" | "badTdColor"))
+            .then_some(When::Trails(TrailRow::TimeDependence))
     });
     Some(Item::Row {
         label: &def.label,

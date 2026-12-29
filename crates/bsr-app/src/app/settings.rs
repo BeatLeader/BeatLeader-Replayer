@@ -1,4 +1,5 @@
 use bsr_shell_core::json::Json;
+use bsr_shell_core::settings::trails::trail_type_pick;
 use bsr_shell_play::settings_apply::{brighten, Call, SCHEME_KEYS};
 
 use super::colors::color_schemes;
@@ -19,6 +20,13 @@ fn bright_variant(key: &str) -> Option<String> {
 }
 
 impl App {
+    pub fn pick_trail_type(&mut self, value: &str) {
+        let picks = trail_type_pick(&|k| self.settings.get(k).cloned(), value);
+        for (key, value) in picks {
+            self.set(key, value);
+        }
+    }
+
     pub fn set(&mut self, key: &str, value: Json) {
         if key == keys::HIT_SOUND_CHOICE {
             self.hit_sound_choice_changing(&value);
@@ -192,25 +200,38 @@ impl App {
             Call::SetSwitches {
                 debris,
                 saber_width,
-                game_trail,
+                saber_length,
+                saber_rotation,
                 cut_sparks,
                 custom_trail_saber_colors,
+                custom_trail_flip,
+                custom_trail_clamp,
             } => p.set_switches(bsr_player::Switches {
                 debris,
                 saber_width: f(saber_width),
-                game_trail,
+                saber_length: f(saber_length),
+                saber_rotation: f(saber_rotation),
                 cut_sparks,
                 custom_trail_saber_colors,
+                custom_trail_flip,
+                custom_trail_clamp,
             }),
             Call::SetGameTrail { length, cover } => p.set_game_trail(f(length), f(cover)),
             Call::SetTrailStyle {
-                kind,
-                length,
+                kinds,
+                lengths,
                 good,
                 bad,
                 cover,
                 tip,
-            } => p.set_trail_style(u(kind), f(length), &rgb(good), &rgb(bad), f(cover), tip),
+            } => p.set_trail_style(
+                kinds.map(|kind| bsr_player::HandTrail::from_code(u(kind))),
+                lengths.map(f),
+                &rgb(good),
+                &rgb(bad),
+                f(cover),
+                tip,
+            ),
             Call::LoadHeadsetModel => {
                 let obj = include_str!("../../../../web/assets/models/quest.obj");
                 p.set_headset_model(obj);

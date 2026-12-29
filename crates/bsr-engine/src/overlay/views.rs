@@ -101,17 +101,16 @@ impl Overlay {
         let (main, tip) = self
             .trail_style
             .as_ref()
-            .map_or((true, false), |(s, ..)| (s.kind <= 3, s.tip));
+            .map_or(([true; 2], false), |(s, ..)| {
+                (s.kinds.map(|k| k <= 3), s.tip)
+            });
         // the left strip as instance 0, the right as 1; the tip trail as 2 / 3
-        for (draw, base) in [(main, 0u32), (tip, 2u32)] {
-            if !draw {
-                continue;
-            }
-            if split > 0 {
+        for (draw, base) in [(main, 0u32), ([tip; 2], 2u32)] {
+            if split > 0 && draw[0] {
                 pass.set_vertex_buffer(0, buffer.slice(..split as u64 * stride));
                 pass.draw(0..split, base..base + 1);
             }
-            if gpu.trails.count > split {
+            if gpu.trails.count > split && draw[1] {
                 pass.set_vertex_buffer(
                     0,
                     buffer.slice(split as u64 * stride..gpu.trails.count as u64 * stride),

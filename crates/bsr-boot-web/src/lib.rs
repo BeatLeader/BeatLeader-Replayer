@@ -6,6 +6,7 @@ mod loading;
 mod query;
 mod settings;
 mod sources;
+mod trails;
 mod volume;
 
 use bsr_shell_core::json::{parse_or_null, Json, Object};

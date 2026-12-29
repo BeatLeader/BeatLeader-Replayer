@@ -7,6 +7,17 @@ pub(crate) fn custom_kind(kind: &str) -> Result<bsr_engine::vivify::CustomKind, 
         .ok_or_else(|| Error::new(&format!("unknown custom model kind {kind:?}")))
 }
 
+fn custom_source(source: usize) -> Result<usize, Error> {
+    if source < bsr_engine::vivify::MAX_CUSTOM_SOURCES {
+        Ok(source)
+    } else {
+        Err(Error::new(&format!(
+            "custom model source {source} is not below {}",
+            bsr_engine::vivify::MAX_CUSTOM_SOURCES
+        )))
+    }
+}
+
 impl Player {
     pub(crate) fn vivify_captures(&mut self, time: f64, width: u32, height: u32) {
         let Some(session) = self.session.as_mut() else {
@@ -82,9 +93,9 @@ impl Player {
         self.vivify = bsr_engine::vivify::request(&session.map);
     }
 
-    pub fn custom_begin(&mut self, kind: &str, bytes: Vec<u8>) -> Result<(), Error> {
+    pub fn custom_begin(&mut self, source: usize, kind: &str, bytes: Vec<u8>) -> Result<(), Error> {
         use bsr_engine::vivify::CustomKind;
-        use bsr_game::vivify::{AssignEvent, PrefabSlot, VivifyShow};
+        let source = custom_source(source)?;
         let kind = custom_kind(kind)?;
         let pack = bsr_engine::vivify::Pack::from_vec(bytes).map_err(|e| Error::new(&e))?;
         let t = &pack.tables;
@@ -96,35 +107,7 @@ impl Player {
         if !held {
             return Err(Error::new(&format!("pack is not a custom {}", kind.noun())));
         }
-        let mut show = VivifyShow::default();
-        if let Some(info) = &t.saber {
-            for asset in &info.auxiliary {
-                show.prefabs.push(bsr_game::vivify::PrefabEvent {
-                    time: 0.0,
-                    asset: asset.clone(),
-                    id: None,
-                    tracks: Vec::new(),
-                    transform: Default::default(),
-                    destroyed: None,
-                });
-            }
-            for (hand, slot) in [PrefabSlot::SaberA, PrefabSlot::SaberB]
-                .into_iter()
-                .enumerate()
-            {
-                if let Some(side) = &info.sides[hand] {
-                    show.assigns.push(AssignEvent {
-                        time: 0.0,
-                        ord: hand as u32,
-                        slot,
-                        tracks: Vec::new(),
-                        asset: Some(side.clone()),
-                        single: true,
-                        trail: None,
-                    });
-                }
-            }
-        }
+        let show = bsr_engine::vivify::custom_show(&pack);
         let mut load = bsr_engine::vivify::VivifyLoad::new(
             &self.gpu.device,
             &self.gpu.queue,
@@ -133,15 +116,15 @@ impl Player {
             &self.renderer,
         );
         load.prime_first_frame(true);
-        self.custom_load[kind as usize] = Some(Box::new(load));
+        self.custom_load[source] = Some((kind, Box::new(load)));
         Ok(())
     }
 
-    pub fn custom_step(&mut self, kind: &str, ms: f64) -> Result<u32, Error> {
-        let kind = custom_kind(kind)?;
-        let load = self.custom_load[kind as usize]
+    pub fn custom_step(&mut self, source: usize, ms: f64) -> Result<u32, Error> {
+        let source = custom_source(source)?;
+        let (_, load) = self.custom_load[source]
             .as_mut()
-            .ok_or_else(|| Error::new(&format!("no custom {} loading", kind.noun())))?;
+            .ok_or_else(|| Error::new(&format!("no custom model loading in source {source}")))?;
         load.set_time(self.vivify_time);
         let clock = Clock::new();
         if !load.step(
@@ -153,7 +136,8 @@ impl Player {
         ) {
             return Ok(if load.waiting() { 1 } else { 0 });
         }
-        let mut renderer = self.custom_load[kind as usize].take().unwrap().finish();
+        let (kind, load) = self.custom_load[source].take().unwrap();
+        let mut renderer = load.finish();
         renderer.keep_game_parts_without_draws();
         if !renderer.has_model_draws() {
             return Err(Error::new(&format!(
@@ -162,25 +146,29 @@ impl Player {
                 renderer.report
             )));
         }
-        self.renderer.set_custom(kind, Some(renderer));
+        self.renderer.set_custom(source, Some((kind, renderer)));
         Ok(2)
     }
 
-    pub fn custom_cancel(&mut self, kind: &str) -> Result<(), Error> {
-        self.custom_load[custom_kind(kind)? as usize] = None;
+    pub fn custom_cancel(&mut self, source: usize) -> Result<(), Error> {
+        self.custom_load[custom_source(source)?] = None;
         Ok(())
     }
 
-    pub fn custom_clear(&mut self, kind: &str) -> Result<(), Error> {
-        let kind = custom_kind(kind)?;
-        self.custom_load[kind as usize] = None;
-        self.renderer.set_custom(kind, None);
+    pub fn custom_clear(&mut self, source: usize) -> Result<(), Error> {
+        let source = custom_source(source)?;
+        self.custom_load[source] = None;
+        self.renderer.set_custom(source, None);
         Ok(())
     }
 
-    pub fn custom_report(&self, kind: &str) -> Result<String, Error> {
-        let kind = custom_kind(kind)?;
-        Ok(self.renderer.custom[kind as usize]
+    pub fn custom_parts(&mut self, source: usize, mask: u32) -> Result<(), Error> {
+        self.renderer.set_custom_parts(custom_source(source)?, mask);
+        Ok(())
+    }
+
+    pub fn custom_report(&self, source: usize) -> Result<String, Error> {
+        Ok(self.renderer.custom[custom_source(source)?]
             .as_ref()
             .map_or_else(|| "null".into(), |v| v.model_report().to_string()))
     }

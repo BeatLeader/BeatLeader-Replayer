@@ -313,11 +313,9 @@ impl App {
         });
     }
 
-    /// The setup without the lists of the categories uploaded models draw instead.
     fn without_uploads(&self, mut setup: Setup) -> Setup {
-        for id in self.custom_uploads() {
-            let lists = rs::category_of(id).map_or(&[][..], |c| c.lists);
-            for i in lists.iter().filter_map(|k| rs::list_index(k)) {
+        for list in self.custom_uploads() {
+            if let Some(i) = rs::list_index(list) {
                 setup.lists[i].clear();
             }
         }

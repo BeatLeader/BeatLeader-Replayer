@@ -85,6 +85,7 @@ mod startup;
 mod view;
 mod vivify_video;
 
+pub(crate) use actions::URL_PROOF;
 pub(crate) use colors::color_preset_options;
 pub use options::Options;
 pub(crate) use render::RenderLoad;

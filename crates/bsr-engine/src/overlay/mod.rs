@@ -65,13 +65,15 @@ pub struct TrailVertex {
 }
 
 /// `cover`: the part of the blade a style spans from the tip (slim: its ribbon's thickness); `tip`:
-/// a thin ribbon along the tip's path drawn as well.
+/// a thin ribbon along the tip's path drawn as well; `blades`: each saber's blade length.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct TrailStyle {
-    /// 0 bright, 1 dim, 2 time dependence, 3 slim; [`TrailStyle::TIP_ONLY`]: the tip trail alone.
-    pub kind: u32,
+    /// Per saber 0 bright, 1 dim, 2 time dependence, 3 slim; [`TrailStyle::TIP_ONLY`]: the tip
+    /// trail alone.
+    pub kinds: [u32; 2],
     pub cover: f32,
     pub tip: bool,
+    pub blades: [f32; 2],
 }
 
 impl TrailStyle {
@@ -211,11 +213,12 @@ impl Overlay {
                     good: *good,
                     bad: *bad,
                     params: [
-                        style.kind as f32,
-                        self.trail_split as f32,
+                        style.kinds[0] as f32,
+                        style.kinds[1] as f32,
                         style.cover,
                         if style.tip { 1.0 } else { 0.0 },
                     ],
+                    lengths: [style.blades[0], style.blades[1], 0.0, 0.0],
                 };
                 queue.write_buffer(&gpu.trail_uniforms, 0, bytemuck::bytes_of(&u));
             }

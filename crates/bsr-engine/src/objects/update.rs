@@ -69,7 +69,7 @@ impl ObjectRenderer {
         self.instances.clear();
         self.vivify_objects.clear();
         self.custom_objects.iter_mut().for_each(Vec::clear);
-        self.custom_saber_trails.clear();
+        self.custom_saber_trails.iter_mut().for_each(Vec::clear);
         self.vivify_trails.clear();
         self.wall_spawn.clear();
         self.wall_range = 0..0;
@@ -250,19 +250,17 @@ impl ObjectRenderer {
         let hidden_kinds = self.hidden_objects;
         // CustomModels leaves GN and DA notes to the game (integrity); its colors are the scheme's
         // sabers', not Chroma's
-        let custom_notes = self.custom[CustomKind::Note as usize]
-            .as_ref()
-            .filter(|_| !level.modifiers.ghost_notes && !level.modifiers.disappearing_arrows);
-        let show_arrows = custom_notes
-            .and_then(|s| s.custom_notes.as_ref())
-            .is_none_or(|c| c.show_arrows);
+        let custom_notes = !level.modifiers.ghost_notes && !level.modifiers.disappearing_arrows;
         let sides = [linear(colors.saber_a), linear(colors.saber_b)];
-        let note_sides = custom_notes
-            .and_then(|s| s.custom_notes.as_ref())
-            .and_then(|c| c.color_strength)
-            .map_or(sides, |s| {
-                [colors.saber_a, colors.saber_b].map(|c| linear(c.map(|v| v * s)))
-            });
+        let note_sides = |skins: &crate::vivify::ObjectSkins| {
+            skins
+                .custom_notes
+                .as_ref()
+                .and_then(|c| c.color_strength)
+                .map_or(sides, |s| {
+                    [colors.saber_a, colors.saber_b].map(|c| linear(c.map(|v| v * s)))
+                })
+        };
         for n in frame.notes.iter().rev() {
             if !n.visible || hidden_kinds & hidden::note_bit(n.gameplay) != 0 {
                 continue;
@@ -323,18 +321,22 @@ impl ObjectRenderer {
                 }
             }
             let passed = passed_before.is_some_and(|t| level.notes[n.note as usize].time < t);
-            if let Some(skins) = custom_notes.filter(|_| {
-                main_shown && !ext_cube && !passed && self.vivify_objects.len() == map_skins
+            if let Some((k, skins)) = self.custom.note(n.gameplay).filter(|_| {
+                custom_notes
+                    && main_shown
+                    && !ext_cube
+                    && !passed
+                    && self.vivify_objects.len() == map_skins
             }) {
                 if skins.custom_note(
                     level,
                     n,
                     model,
-                    note_sides,
-                    &mut self.custom_objects[CustomKind::Note as usize],
+                    note_sides(skins),
+                    &mut self.custom_objects[k],
                 ) {
                     flags &= !FLAG_CUBE;
-                    if !show_arrows {
+                    if skins.custom_notes.as_ref().is_some_and(|c| !c.show_arrows) {
                         flags &= !FLAG_DECALS;
                     }
                 }

@@ -1,7 +1,9 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_core::query::Params;
 use bsr_shell_core::volume::{stored_volume, VolumeKey};
+use bsr_shell_play::custom_models::beatmods;
 use serde_json::json;
+use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::{App, CACHE_CAP_KEY, UI_ZOOM_KEY, VSYNC_KEY};
 use crate::load::{PreviewMap, Source};
@@ -23,6 +25,7 @@ impl App {
             A::Speed(rate) => self.set_speed(rate),
             A::Volume(key, value) => self.set_volume(key, value),
             A::Set(key, value) => self.set(&key, value),
+            A::TrailType(value) => self.pick_trail_type(&value),
             A::Open { text, maps } => self.open_text(&text, maps),
             A::PassThrough(on) => self.set_pass_through(on),
             A::Notes(choice) => self.set_notes(choice),
@@ -75,7 +78,10 @@ impl App {
             A::OpenScore(id) => self.open_map_score(id),
             A::BackToPreview => self.back_to_preview(),
             A::Prefetch(id) => self.prefetch(id),
-            A::OpenUrl(url) => open_site_url(&url),
+            A::OpenUrl(url) => {
+                let allowed = open_site_url(&url);
+                self.event("openUrl", json!({"url": url, "allowed": allowed}));
+            }
             A::Cards(song) => self.cards_wanted = Some(song || self.cards_wanted == Some(true)),
             A::Skip => self.skip_now(),
             A::MapSettingsApply(on) => self.map_settings_apply(on),
@@ -146,6 +152,7 @@ impl App {
             A::CopyAppLink => self.copy_app_link(),
             A::Assoc(action) => self.assoc_action(action),
             A::Ree(action) => self.reesabers_action(action),
+            A::Custom(action) => self.custom_action(action),
             A::OpenMap(dir) => {
                 self.open_query(Source::preview(PreviewMap::Folder(dir)), &Params::default())
             }
@@ -232,10 +239,14 @@ impl App {
     }
 }
 
-/// BeatLeader and BeatSaver pages only.
-fn open_site_url(url: &str) {
-    if url.starts_with("https://beatleader.com/") || url.starts_with("https://beatsaver.com/maps/")
-    {
+pub(crate) static URL_PROOF: AtomicBool = AtomicBool::new(false);
+
+fn open_site_url(url: &str) -> bool {
+    let allowed = url.starts_with("https://beatleader.com/")
+        || url.starts_with("https://beatsaver.com/maps/")
+        || url.starts_with(beatmods::PAGE);
+    if allowed && !URL_PROOF.load(Ordering::Relaxed) {
         crate::platform::open_url(url);
     }
+    allowed
 }

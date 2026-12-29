@@ -10,6 +10,7 @@ use bsr_particles::trail_renderer::{TrailParams, TrailState};
 pub struct SaberHistory<'a> {
     pub trails: &'a bsr_game::objects::saber_trail::SaberTrails,
     pub song_time: f32,
+    pub hands: [bool; 2],
 }
 
 /// Points a trail's mesh holds: its time at 240 frames a second.
@@ -239,6 +240,7 @@ impl VivifyRenderer {
             let shown = self.active.get(owner).copied().unwrap_or(false)
                 && inst.active.get(node).copied().unwrap_or(false)
                 && enabled;
+            let history = history.filter(|h| follow.is_some_and(|(hand, _)| h.hands[hand]));
             let (Some(history), Some((hand, offset)), true) = (history, follow, shown) else {
                 if let Some((ii, _)) = self.line_trails[k].built {
                     self.active[ii] = false;

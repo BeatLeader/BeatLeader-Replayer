@@ -664,7 +664,7 @@ export class Entry {
   }
   dispose() {
     this.gone = true;
-    for (const model of Object.values(this.customModels)) model.dispose();
+    this.customModels.dispose();
     this.live?.stop();
     this.videoTick?.();
     this.videoTick = null;

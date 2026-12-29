@@ -2,6 +2,9 @@ use super::*;
 
 mod lookup;
 mod objects;
+mod sources;
+
+pub use sources::{custom_show, CustomParts, CustomSources, MAX_CUSTOM_SOURCES};
 
 /// Vivify's PrefabPool.
 #[derive(Clone, Debug)]
@@ -195,7 +198,7 @@ fn undrawable(pack: &Pack, nodes: &[bsr_vivify::pack::Node]) -> Option<String> {
 }
 
 impl ObjectSkins {
-    pub(super) fn new(
+    pub(crate) fn new(
         show: &VivifyShow,
         pack: &Pack,
         log: &mut Vec<String>,
@@ -215,6 +218,7 @@ impl ObjectSkins {
         if show.assigns.is_empty()
             && !main_culling
             && cameras.is_empty()
+            && t.saber.is_none()
             && t.note.is_none()
             && t.wall.is_none()
         {

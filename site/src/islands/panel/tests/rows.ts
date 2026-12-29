@@ -4,6 +4,7 @@ import {
   $,
   $$,
   dom,
+  fire,
   firstPaint,
   host,
   input,
@@ -62,6 +63,97 @@ test("the rows shown for some settings: note jump, upright, trails, time depende
   main.settings.set("trailType", "none");
   await settle();
   assert.deepEqual(trails(), [false, false, false, false, false, false]);
+});
+
+test("custom sabers: the Trail type row stands for the hands' trails, their rows show", async () => {
+  const settings = main.settings;
+  const trailType = select("trailType");
+  const options = () => [...trailType.options].map((o) => o.value);
+  const shown = (...ids: string[]) => ids.map((id) => !rowOf(id).hidden);
+  const hands = () =>
+    ["customTrailLeft", "customTrailRight", "trailType"].map((key) =>
+      settings.get(key),
+    );
+  const pick = async (value: string) => {
+    trailType.value = value;
+    fire(trailType, "change");
+    await settle();
+  };
+  const custom = [
+    "customSaberTrailColor",
+    "customTrailFlip",
+    "customTrailClamp",
+  ] as const;
+  settings.set("trailType", "bright");
+  await settle();
+  assert.deepEqual(options(), [
+    "bright",
+    "dim",
+    "timeDependence",
+    "slim",
+    "none",
+  ]);
+  assert.deepEqual(shown(...custom), [false, false, false]);
+  settings.set("customSaberEnabled", true);
+  await settle();
+  assert.deepEqual(options(), [
+    "custom",
+    "bright",
+    "dim",
+    "timeDependence",
+    "slim",
+    "none",
+  ]);
+  assert.equal(trailType.value, "custom");
+  assert.deepEqual(
+    shown(...custom, "saberTrailIntensity", "gameTrailLength", "trailLength"),
+    [true, true, true, true, true, false],
+  );
+  assert.ok(!rowOf("trailType").classList.contains("changed"));
+  await pick("timeDependence");
+  assert.deepEqual(hands(), [
+    "timeDependence",
+    "timeDependence",
+    "timeDependence",
+  ]);
+  assert.equal(trailType.value, "timeDependence");
+  assert.deepEqual(shown("gameTrailLength", "trailLength", "goodTdColor"), [
+    false,
+    true,
+    true,
+  ]);
+  settings.set("customTrailLeft", "slim");
+  await settle();
+  assert.equal(trailType.value, "custom");
+  settings.set("customTrailRight", "");
+  await settle();
+  assert.deepEqual(shown("gameTrailLength", "trailLength", "goodTdColor"), [
+    true,
+    true,
+    false,
+  ]);
+  const reset = $(".rowReset", rowOf("trailType"));
+  assert.equal(reset.title, "Reset to default (Custom selection)");
+  reset.click();
+  await settle();
+  assert.deepEqual(hands(), ["", "", "timeDependence"]);
+  assert.ok(!rowOf("trailType").classList.contains("changed"));
+  await pick("none");
+  assert.deepEqual(hands(), ["none", "none", "none"]);
+  assert.deepEqual(shown("trailWidth", ...custom), [false, true, true, true]);
+  await pick("custom");
+  assert.deepEqual(hands(), ["", "", "none"]);
+  settings.set("customSaberEnabled", false);
+  await settle();
+  assert.equal(trailType.value, "none");
+  assert.deepEqual(shown("trailWidth", ...custom), [
+    false,
+    false,
+    false,
+    false,
+  ]);
+  await pick("bright");
+  assert.deepEqual(hands(), ["", "", "bright"]);
 });
 
 test("the timeline preview’s lane rows follow the lane", async () => {
@@ -199,5 +291,5 @@ test("a switch row toggles from anywhere on it, not from its controls", async ()
     input("showFps").getAttribute("aria-labelledby")!,
   )!;
   assert.equal(label, $(".rowLabel", row));
-  assert.equal($$("[aria-labelledby]", host()).length, 78);
+  assert.equal($$("[aria-labelledby]", host()).length, 80);
 });

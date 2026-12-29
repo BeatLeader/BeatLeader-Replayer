@@ -387,11 +387,17 @@
 				{
 					"group": {"class": "subTabPane", "data-sub": "custom", "hidden": true},
 					"items": [
+						{"header": "Custom notes"},
+						{
+							"switch": "customNoteEnabled",
+							"label": "Use custom notes",
+							"title": "Draw the notes, bombs and debris chosen below instead of the game's."
+						},
 						{
 							"special": "customModel",
 							"kind": "note",
 							"accept": ".bloq,.cyoob,.qbloq,application/octet-stream,application/zip",
-							"text": "CustomNotes .bloq, CustomModels .cyoob or legacy Quest .qbloq files. A note file with its own bomb replaces the bombs too."
+							"text": "CustomNotes .bloq, CustomModels .cyoob or legacy Quest .qbloq files."
 						}
 					]
 				}
@@ -402,6 +408,12 @@
 			"label": "Walls",
 			"icon": "wall",
 			"items": [
+				{"header": "Custom walls"},
+				{
+					"switch": "customWallEnabled",
+					"label": "Use custom walls",
+					"title": "Draw the walls chosen below instead of the game's."
+				},
 				{
 					"special": "customModel",
 					"kind": "wall",
@@ -427,7 +439,7 @@
 						{
 							"select": "trailType",
 							"label": "Trail type",
-							"title": "How the saber trails look.",
+							"title": "How the saber trails look. With custom sabers, Custom selection keeps each hand's trail from Custom model > In use.",
 							"options": [
 								["bright", "Bright (default)"],
 								["dim", "Dim"],
@@ -451,7 +463,7 @@
 						{
 							"range": "gameTrailLength",
 							"label": "Trail length",
-							"title": "Trail length in frames at 60 FPS (default is 24).",
+							"title": "Trail length in frames at 60 FPS (default is 24). Custom trails scale from their own length: 24 keeps it.",
 							"class": "trailGame",
 							"min": 1,
 							"max": 100,
@@ -473,13 +485,36 @@
 						{
 							"range": "trailWidth",
 							"label": "Trail width",
-							"title": "How much of the blade the trail covers, from the tip.",
+							"title": "How much of the blade each trail covers, from the tip, custom trails included.",
 							"class": "trailAny",
 							"min": 5,
 							"max": 100,
 							"step": 1,
 							"value": 100,
 							"output": "100"
+						},
+						{
+							"select": "customSaberTrailColor",
+							"label": "Custom trail color",
+							"title": "For custom trails the saber gives their own color: keep it, as in the game, or use the saber colors.",
+							"class": "customSabers",
+							"options": [
+								["model", "As the saber sets (default)"],
+								["saber", "Saber colors"]
+							],
+							"selected": "model"
+						},
+						{
+							"switch": "customTrailFlip",
+							"label": "Flip trail",
+							"title": "Swaps the tip and the base of custom trails.",
+							"class": "customSabers"
+						},
+						{
+							"switch": "customTrailClamp",
+							"label": "Clamp trail texture",
+							"title": "Stops custom trail textures from repeating past their edges.",
+							"class": "customSabers"
 						},
 						{
 							"switch": "tipTrail",
@@ -510,6 +545,26 @@
 							"output": "100"
 						},
 						{
+							"range": "saberLength",
+							"label": "Saber length",
+							"title": "Stretches the sabers along the blade, 100% being their own length. Their trails stretch with them.",
+							"min": 25,
+							"max": 200,
+							"step": 5,
+							"value": 100,
+							"output": "100"
+						},
+						{
+							"range": "saberRotation",
+							"label": "Saber rotation",
+							"title": "Turns the sabers about the blade; the right one turns the other way.",
+							"min": -180,
+							"max": 180,
+							"step": 5,
+							"value": 0,
+							"output": "0"
+						},
+						{
 							"range": "saberOffset",
 							"label": "Saber z offset",
 							"title": "Moves the sabers along their blades (looks only).",
@@ -536,21 +591,17 @@
 				{
 					"group": {"class": "subTabPane", "data-sub": "custom", "hidden": true},
 					"items": [
+						{"header": "Custom sabers"},
+						{
+							"switch": "customSaberEnabled",
+							"label": "Use custom sabers",
+							"title": "Draw the sabers and trails chosen below instead of the game's."
+						},
 						{
 							"special": "customModel",
 							"kind": "saber",
 							"accept": ".saber,.whacker,.qsaber,application/octet-stream,application/zip",
 							"text": "CustomSabersLite .saber, CustomModels .whacker or legacy Quest .qsaber files."
-						},
-						{
-							"select": "customSaberTrailColor",
-							"label": "Trail color",
-							"title": "For trails the saber gives their own color: keep it, as in the game, or use the saber colors.",
-							"options": [
-								["model", "As the saber sets (default)"],
-								["saber", "Saber colors"]
-							],
-							"selected": "model"
 						}
 					]
 				}

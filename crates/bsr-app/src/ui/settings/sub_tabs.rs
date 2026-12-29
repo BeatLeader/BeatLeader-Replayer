@@ -2,8 +2,10 @@ use std::str::FromStr;
 
 use egui::{pos2, Id};
 
+use super::custom_model::CustomView;
 use super::rows::PaneCtx;
 use super::Tab;
+use crate::app::custom_models::ModelKind;
 use crate::app::reesabers::Scope;
 use crate::ui::widgets;
 use crate::ui::{ReeScript, Ui};
@@ -131,6 +133,17 @@ impl Ui {
                 self.reesabers.script(step, scope);
             }
         }
+    }
+
+    pub(crate) fn custom_script(&mut self, view: CustomView) {
+        let scope = match self.custom.script(view) {
+            ModelKind::Saber => Scope::Sabers,
+            ModelKind::Note => Scope::Notes,
+            ModelKind::Wall => return,
+        };
+        let tabs = &mut self.sub_tabs[scope.index()];
+        tabs.current = SubTab::Custom;
+        tabs.picked = true;
     }
 }
 

@@ -13,7 +13,7 @@ pub mod glass;
 mod hsv;
 mod hsvpreview;
 mod icons;
-mod input;
+pub(crate) mod input;
 pub mod links;
 mod live;
 mod loadtext;
@@ -46,6 +46,7 @@ use icons::Icons;
 pub(crate) use live::LiveScript;
 pub use reesabers::ReeScript;
 pub use settings::banner::MapSettingsView;
+pub(crate) use settings::CustomScript;
 pub use settings::Tab;
 pub use view::{CinemaView, SkipKind, SongInfo, StartItem, StartList, View};
 
@@ -122,6 +123,7 @@ pub struct Ui {
     zoom_known: Option<f32>,
     hsv: hsv::HsvUi,
     pub reesabers: reesabers::ReeUi,
+    custom: settings::CustomUi,
     sub_tabs: [settings::SubTabs; 2],
     gradient_open: Option<&'static str>,
     playlist_picker: Option<playlist_picker::PickerTarget>,
@@ -249,6 +251,7 @@ impl Ui {
             zoom_known: None,
             hsv: hsv::HsvUi::default(),
             reesabers: reesabers::ReeUi::default(),
+            custom: settings::CustomUi::default(),
             sub_tabs: Default::default(),
             gradient_open: None,
             playlist_picker: None,

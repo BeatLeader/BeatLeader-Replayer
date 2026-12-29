@@ -5,7 +5,7 @@
 use std::str::FromStr;
 use std::sync::OnceLock;
 
-use serde::de::{Error, IgnoredAny};
+use serde::de::Error;
 use serde::{Deserialize, Deserializer};
 
 use crate::ui::icons::Icon;
@@ -56,9 +56,14 @@ pub(super) enum ItemDef {
     Row(RowDef),
     Group {
         items: Vec<ItemDef>,
-        #[serde(rename = "group")]
-        _attributes: IgnoredAny,
+        group: GroupDef,
     },
+}
+
+#[derive(Deserialize)]
+pub(super) struct GroupDef {
+    #[serde(rename = "data-sub")]
+    pub(super) sub: Option<String>,
 }
 
 #[derive(Deserialize)]
@@ -137,7 +142,10 @@ pub(super) enum SpecialDef {
         jump: String,
     },
     SubTabs,
-    CustomModel,
+    CustomModel {
+        kind: Named<crate::app::custom_models::ModelKind>,
+        text: String,
+    },
     EnvironmentParts {
         label: String,
     },

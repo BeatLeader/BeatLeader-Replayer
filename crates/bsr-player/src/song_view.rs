@@ -393,11 +393,14 @@ impl Player {
                 .has_waveform()
                 .then_some(SpectrogramStyle::Waveform)
         } else {
-            self.renderer.song_view.has_spectrogram().then_some(if s.relief {
-                SpectrogramStyle::Relief
-            } else {
-                SpectrogramStyle::Flat
-            })
+            self.renderer
+                .song_view
+                .has_spectrogram()
+                .then_some(if s.relief {
+                    SpectrogramStyle::Relief
+                } else {
+                    SpectrogramStyle::Flat
+                })
         };
         let channels = shown_channels > 0;
         let icons_at = channels.then_some(time + ICONS_LEAD * (last.time - time).max(0.0));

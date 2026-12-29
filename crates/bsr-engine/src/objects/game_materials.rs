@@ -19,7 +19,7 @@ impl ObjectRenderer {
         &mut self,
         device: &wgpu::Device,
         queue: &wgpu::Queue,
-        notes: Option<&crate::vivify::VivifyRenderer>,
+        notes: &[&crate::vivify::VivifyRenderer],
     ) {
         let (base_instances, base_draws) = self.custom_base;
         self.instances.truncate(base_instances);
@@ -27,8 +27,12 @@ impl ObjectRenderer {
         self.custom_meshes.clear();
         let mut draws = std::mem::take(&mut self.game_draws);
         draws.clear();
-        if let Some(v) = notes {
+        for (i, v) in notes.iter().enumerate() {
+            let from = draws.len();
             v.game_material_draws(&mut draws);
+            for d in &mut draws[from..] {
+                d.batch_key.0 = i;
+            }
         }
         if draws.is_empty() {
             self.game_draws = draws;

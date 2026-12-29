@@ -36,6 +36,7 @@ export type Condition =
   | "trailStyled"
   | "trailAny"
   | "tdColor"
+  | "customSabers"
   | "previewStatic"
   | "previewSpeed"
   | "zen";
@@ -116,6 +117,7 @@ export function conditionOf(item: {
   if (classes.includes("trailGame")) return "trailGame";
   if (classes.includes("trailStyled")) return "trailStyled";
   if (classes.includes("trailAny")) return "trailAny";
+  if (classes.includes("customSabers")) return "customSabers";
   if (classes.includes("previewStatic")) return "previewStatic";
   if (classes.includes("previewSpeed")) return "previewSpeed";
   if (item.color === "goodTdColor" || item.color === "badTdColor")
@@ -246,12 +248,6 @@ export class PanelModel {
       };
       this.specialRows.set(item, [row]);
       this.#add(row, place, null);
-    } else if (item.special === "customModel") {
-      const file: RowBase = { label: `Custom ${item.kind} file` };
-      const use: RowBase = { label: `Use uploaded ${item.kind}s` };
-      this.specialRows.set(item, [file, use]);
-      this.#add(file, place, null);
-      this.#add(use, place, null).labelId = "rowLabel" + this.#labels++;
     }
   }
 
@@ -289,9 +285,6 @@ export class PanelModel {
 function holdsHeading(item: Item): boolean {
   if ("group" in item)
     return item.items.some((child) => "header" in child || holdsHeading(child));
-  if ("special" in item)
-    return (
-      item.special === "customModel" || item.special === "environmentParts"
-    );
+  if ("special" in item) return item.special === "environmentParts";
   return false;
 }

@@ -102,8 +102,8 @@ use shadows::{LOCAL_SHADOW_FACE, SHADOW_FACE, SHADOW_MASK_NAME};
 use skinning::SkinnedSlot;
 use skins::bound_values;
 pub use skins::{
-    CustomKind, CustomNotes, CustomTrail, CustomWalls, ObjectSkins, SkinnedObject, SkinnedTrail,
-    WallValues, MAX_LAYER_CAMERAS,
+    custom_show, CustomKind, CustomNotes, CustomParts, CustomSources, CustomTrail, CustomWalls,
+    ObjectSkins, SkinnedObject, SkinnedTrail, WallValues, MAX_CUSTOM_SOURCES, MAX_LAYER_CAMERAS,
 };
 use texel_readback::{half_le, read_texels};
 use uniforms::{
@@ -170,6 +170,7 @@ pub struct VivifyRenderer {
     captures: (f32, Vec<f32>),
     texture_events: Vec<(usize, String)>,
     texture_overrides: HashMap<(usize, String), usize>,
+    clamped: HashMap<usize, wgpu::Sampler>,
     inputs: Option<FrameInputs>,
     staged: Option<frame::StagedFrame>,
     last_time: f32,
@@ -251,6 +252,7 @@ pub struct VivifyRenderer {
     depth_used: bool,
     depth_now: bool,
     pub env_depth: bool,
+    pub(crate) instantiated: bool,
     /// The main camera's culling mask: its draws of nodes on other layers stay out of the main and
     /// side views.
     pub(crate) main_layers: u32,

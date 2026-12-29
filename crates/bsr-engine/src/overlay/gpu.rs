@@ -13,12 +13,13 @@ pub(super) struct Globals {
 #[repr(C)]
 #[derive(Clone, Copy, Pod, Zeroable)]
 pub(super) struct TrailUniforms {
-    /// Per saber its linear blade color; params: the style kind, the left strip's vertex count, the
-    /// cover, the tip trail (1 / 0).
+    /// Per saber its linear blade color; params: the left and right style kinds, the cover, the tip
+    /// trail (1 / 0); lengths: the left and right blade lengths.
     pub(super) blade: [[f32; 4]; 2],
     pub(super) good: [f32; 4],
     pub(super) bad: [f32; 4],
     pub(super) params: [f32; 4],
+    pub(super) lengths: [f32; 4],
 }
 
 pub(super) const EDITOR_GRID_STENCIL: u32 = 0x80;

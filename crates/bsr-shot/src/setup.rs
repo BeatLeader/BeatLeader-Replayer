@@ -293,7 +293,11 @@ pub fn objects(
         p["localPlayers"][0]["playerSpecificSettings"]["reduceDebris"] == Value::Bool(false)
     });
     // the captures hide the saber trails (BSQBenchmark Capture.HideTrails)
-    renderer.objects.show_trails = options.trails;
+    renderer.objects.viewer.trails = [if options.trails {
+        bsr_engine::viewer::HandTrail::Bright
+    } else {
+        bsr_engine::viewer::HandTrail::None
+    }; 2];
     if let Some(v) = options.trail_intensity {
         renderer.objects.viewer.trail_alpha = v;
     }

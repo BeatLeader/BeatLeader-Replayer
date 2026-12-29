@@ -38,7 +38,6 @@ const OUT_BANNER = path.join(fixtures('bsr-shell-play'), 'js-banner.json');
 const OUT_CARDS = path.join(fixtures('bsr-shell-library'), 'js-cards.json');
 const OUT_LISTS = path.join(fixtures('bsr-shell-library'), 'js-lists.json');
 const OUT_TEXTS = path.join(fixtures('bsr-shell-reesabers'), 'js-texts.json');
-const OUT_CUSTOM = path.join(fixtures('bsr-shell-play'), 'js-custommodels.json');
 const OUT_VIVIFYKEEP = path.join(fixtures('bsr-vivify'), 'js-vivifykeep.json');
 const OUT_VOLUME = path.join(fixtures('bsr-shell-core'), 'js-volume.json');
 const OUT_ENVIRONMENT = path.join(fixtures('bsr-shell-core'), 'js-environment.json');
@@ -78,7 +77,7 @@ const {deeplink, deeplinkCounts} = await deeplinkFixtures();
 const {reesabers, reesabersCounts} = await reesabersFixtures();
 const {boot, bootCounts} = bootFixtures();
 const playback = playbackFixtures();
-const {texts, textsCounts, custom, customCounts, vivifyKeep, vivifyKeepCounts} = shareFixtures();
+const {texts, textsCounts, vivifyKeep, vivifyKeepCounts} = shareFixtures();
 const leftovers = leftoverFixtures();
 const loader = loaderFixtures();
 const outputs = [
@@ -97,7 +96,6 @@ const outputs = [
 	[OUT_REESABERS, compact(reesabers) + '\n', reesabersCounts],
 	...playback,
 	[OUT_TEXTS, compact(texts) + '\n', textsCounts],
-	[OUT_CUSTOM, compact(custom) + '\n', customCounts],
 	[OUT_VIVIFYKEEP, compact(vivifyKeep) + '\n', vivifyKeepCounts],
 	...leftovers,
 	tarfFixture(),
@@ -296,21 +294,16 @@ async function reesabersFixtures() {
 	};
 }
 
-// js-texts.json, js-custommodels.json and js-vivifykeep.json are frozen: site/src/islands/reesabers/texts.ts with the
-// ReeSabers panes' template lines and reesabers-adapter.ts's portal errors, site/src/app/custom-models/custom-models.svelte.ts's states
-// and texts (a stand-in player, worker, network and storage) and site/src/app/vivify-keep.ts computed them before the page
-// ran crates/bsr-shell-reesabers' status / portal, crates/bsr-shell-play's custom_models and bsr_vivify::pack's Content;
-// they stay the Rust tests' reference.
+// js-texts.json and js-vivifykeep.json are frozen: site/src/islands/reesabers/texts.ts with the ReeSabers panes' template
+// lines and reesabers-adapter.ts's portal errors, and site/src/app/vivify-keep.ts computed them before the page ran
+// crates/bsr-shell-reesabers' status / portal and bsr_vivify::pack's Content; they stay the Rust tests' reference.
 function shareFixtures() {
 	const read = file => JSON.parse(fs.readFileSync(file, 'utf8'));
 	const texts = read(OUT_TEXTS);
-	const custom = read(OUT_CUSTOM);
 	const vivifyKeep = read(OUT_VIVIFYKEEP);
 	return {
 		texts,
 		textsCounts: `${texts.hands.length + texts.drawn.length} drawn texts, ${texts.summaries.length} summaries, ${texts.lines.length} status lines, ${texts.playerLines.length} player lines, ${texts.mineNotes.length} notes, ${texts.profileLines.length} profile lines (frozen)`,
-		custom,
-		customCounts: `${custom.cases.length} custom model cases of ${custom.cases.reduce((n, c) => n + c.steps.length, 0)} steps (frozen)`,
 		vivifyKeep,
 		vivifyKeepCounts: `${vivifyKeep.textDrawn.length} versions, ${vivifyKeep.packHasText.length} packs, ${vivifyKeep.contentFits.length} contents (frozen)`,
 	};
