@@ -3,7 +3,7 @@ use std::collections::HashMap;
 use super::builder::Builder;
 use super::components::{camera, light, probe};
 use crate::assets::text::Font;
-use crate::assets::{MeshData, Prefab, RendererKind};
+use crate::assets::{MaterialData, MeshData, Prefab, RendererKind};
 use crate::pack::{Animator, Graphic, MeshRef, Node, Renderer};
 use crate::{class, pack, AssetBundle, ObjRef, Value};
 
@@ -94,6 +94,30 @@ impl<'a> Builder<'a> {
         s
     }
 
+    /// A material whose _MainTex isn't the font asset's atlas can't show its glyphs: the text draws
+    /// with the font asset's material (inferred: map 50b1ex's text reads in the game).
+    fn text_material(&mut self, shared: Option<ObjRef>, font: &Font, node: &str) -> Option<ObjRef> {
+        if font.atlas_textures.is_empty() || font.material.is_none() || font.material == shared {
+            return shared;
+        }
+        let main = shared
+            .and_then(|m| MaterialData::load(self.win, m).ok())
+            .and_then(|m| {
+                m.textures
+                    .into_iter()
+                    .find(|(name, _)| name == "_MainTex")
+                    .and_then(|(_, t)| t.texture)
+            });
+        if main.is_some_and(|t| font.atlas_textures.contains(&t)) {
+            return shared;
+        }
+        self.out.log.push(format!(
+            "text {node:?}: its material samples another atlas than {}; drawn with the font's material",
+            font.name
+        ));
+        font.material
+    }
+
     /// `linear`: the vertex colours as a Canvas passes them
     pub(super) fn text_mesh(
         &mut self,
@@ -146,9 +170,10 @@ impl<'a> Builder<'a> {
             }
         }
         let mesh = self.push_mesh(&mesh);
-        let mut materials = vec![tmp
+        let shared = tmp
             .get("m_sharedMaterial")
-            .and_then(|p| self.win.resolve(file, p))];
+            .and_then(|p| self.win.resolve(file, p));
+        let mut materials = vec![self.text_material(shared, &fonts[0], node)];
         materials.extend(fonts[1..].iter().map(|f| f.material));
         self.out.stats.texts += 1;
         self.text_ms += (self.now)() - t0;

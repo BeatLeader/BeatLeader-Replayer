@@ -19,6 +19,7 @@ pub struct Font {
     pub r: ObjRef,
     pub name: String,
     pub material: Option<ObjRef>,
+    pub atlas_textures: Vec<ObjRef>,
     pub(super) point_size: f32,
     pub(super) face_scale: f32,
     pub(super) line_height: f32,
@@ -118,6 +119,11 @@ impl Font {
             r,
             name: v.string("m_Name").to_string(),
             material: v.get("material").and_then(|p| ab.resolve(r.0, p)),
+            atlas_textures: v
+                .array("m_AtlasTextures")
+                .iter()
+                .filter_map(|p| ab.resolve(r.0, p))
+                .collect(),
             point_size: fi.float("m_PointSize").max(1e-3),
             face_scale: fi.get("m_Scale").map_or(1.0, |s| s.as_f64() as f32),
             line_height: fi.float("m_LineHeight"),

@@ -371,6 +371,7 @@ mod tests {
             r: (0, 1),
             name: "t".into(),
             material: None,
+            atlas_textures: Vec::new(),
             point_size: 100.0,
             face_scale: 1.0,
             line_height: 120.0,
