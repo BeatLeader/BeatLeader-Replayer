@@ -91,6 +91,13 @@ fn read_settings(opts: &Options, file: Option<&PathBuf>) -> Settings {
     for (key, value) in bsr_shell_core::query::view_page(&opts.view) {
         bsr_shell_core::json::obj_set(&mut page, &key, value);
     }
+    if let Some(fov) = opts.camera.fov {
+        bsr_shell_core::json::obj_set(
+            &mut page,
+            "freeCameraFov",
+            bsr_shell_core::json::Json::Num(fov),
+        );
+    }
     for (key, value) in &opts.set {
         bsr_shell_core::json::obj_set(&mut page, key, value.clone());
     }

@@ -10,6 +10,7 @@
   import CustomLevelsFolder from "../specials/CustomLevelsFolder.svelte";
   import CustomModel from "../specials/CustomModel.svelte";
   import EnvironmentParts from "../specials/EnvironmentParts.svelte";
+  import FreeCameraPlace from "../specials/FreeCameraPlace.svelte";
   import HsvConfigs from "../specials/HsvConfigs.svelte";
   import JumpDistance from "../specials/JumpDistance.svelte";
   import MapViewFolder from "../specials/MapViewFolder.svelte";
@@ -60,6 +61,8 @@
   <CameraModes />
 {:else if item.special === "cameraButtons"}
   <CameraButtons />
+{:else if item.special === "freeCameraPlace"}
+  <FreeCameraPlace />
 {:else if item.special === "audioVolume"}
   <AudioVolume />
 {:else if item.special === "customHitSound"}

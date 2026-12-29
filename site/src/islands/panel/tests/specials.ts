@@ -71,9 +71,15 @@ test("the specials draw the page’s states: hints, Cinema, CustomLevels, the ju
       pickDefault: call("pickDefault"),
     },
     camera: {
-      view: { active: true, preview: true, saved: false },
+      view: {
+        active: true,
+        preview: true,
+        saved: false,
+        place: { x: 1.5, y: 2, z: -3.25, pitch: 10, yaw: -45.5 },
+      },
       togglePov: call("togglePov"),
       mode: call("mode"),
+      move: call("move"),
       preset: call("preset"),
       save: call("save"),
       restore: call("restore"),
@@ -193,6 +199,34 @@ test("the specials draw the page’s states: hints, Cinema, CustomLevels, the ju
     ],
     [true, true],
   );
+  const places = ["X", "Y", "Z", "Pitch", "Yaw"].map((part) => [
+    input("freeCamera" + part),
+    input(`freeCamera${part}Typed`),
+  ]);
+  assert.deepEqual(
+    places.map(([, typed]) => typed.value),
+    ["1.5", "2", "-3.25", "10", "-45.5"],
+  );
+  assert.ok(places.flat().every((el) => el.disabled));
+  places.flat().forEach((el) => (el.disabled = false));
+  places[2][0].value = "2.5";
+  fire(places[2][0], "input");
+  places[0][1].value = "12.345";
+  fire(places[0][1], "change");
+  places[3][1].value = "-100";
+  fire(places[3][1], "change");
+  await settle();
+  assert.deepEqual(calls.splice(2), [
+    ["move", "z", 2.5],
+    ["move", "x", 12.345],
+    ["move", "pitch", -90],
+  ]);
+  // in first person nothing to reset
+  assert.ok(
+    places.every(
+      ([range]) => !range.closest(".row")!.classList.contains("changed"),
+    ),
+  );
   ($('#cameraMode [data-mode="free"]') as HTMLButtonElement).click();
   (
     dom.window.document.getElementById("cameraToLeft") as HTMLButtonElement
@@ -272,5 +306,64 @@ test("the specials draw the page’s states: hints, Cinema, CustomLevels, the ju
     ["profile", 8, null],
     ["playlist", "12"],
     ["playlist", "nothing"],
+  ]);
+});
+
+test("the free camera's place: a moved part's ↺, a double-click, the section's Reset and its Undo", async () => {
+  freshHost(firstPaint);
+  const calls: unknown[][] = [];
+  const lazy = new LazySettingsPanel(
+    host(),
+    new modules.Settings(),
+    icons,
+    async () => islands,
+  );
+  Object.assign(lazy.views, {
+    camera: {
+      view: {
+        active: false,
+        preview: false,
+        saved: false,
+        place: { x: 0, y: 1.2, z: 7.5, pitch: 10, yaw: -45.5 },
+      },
+      move: (...args: unknown[]) => void calls.push(args),
+    },
+  });
+  await lazy.load();
+  await settle();
+  const row = (part: string) =>
+    input("freeCamera" + part).closest(".row") as HTMLElement;
+  assert.deepEqual(
+    ["X", "Y", "Z", "Pitch", "Yaw"].map((part) =>
+      row(part).classList.contains("changed"),
+    ),
+    [false, true, true, true, true],
+  );
+  assert.equal($(".rowReset", row("Z")).title, "Reset to default (2)");
+  $(".rowReset", row("Z")).click();
+  fire(input("freeCameraYaw"), "dblclick");
+  assert.deepEqual(calls.splice(0), [
+    ["z", 2],
+    ["yaw", 0],
+  ]);
+  const head = $$('.settings-tab-pane[data-tab="camera"] h3').find(
+    (h) => h.firstChild!.textContent === "Free camera",
+  )!;
+  assert.ok(head.classList.contains("changed"));
+  $(".sectionReset", head).click();
+  await settle();
+  assert.deepEqual(calls.splice(0), [
+    ["y", 1.75],
+    ["z", 2],
+    ["pitch", 0],
+    ["yaw", 0],
+  ]);
+  // back past the slider's end too
+  $(".panelToast button").click();
+  assert.deepEqual(calls, [
+    ["y", 1.2],
+    ["z", 7.5],
+    ["pitch", 10],
+    ["yaw", -45.5],
   ]);
 });

@@ -1,4 +1,5 @@
 // The panel's rows and sections as the island runs them, from the JSON: controls, bound inputs, sub-tabs, conditions.
+import type { CameraPlace } from "../../app/settings/camera.ts";
 import type {
   Color,
   Header,
@@ -17,6 +18,8 @@ export interface Control {
   key: string;
   id?: string;
   dataKey?: string;
+  // the free camera's: no setting, its value is the camera's own
+  place?: PlaceRow;
   row: RowModel | null;
 }
 
@@ -84,6 +87,74 @@ export const AUDIO_ROWS = {
   },
 } satisfies Record<string, RowBase>;
 
+export interface PlaceRow extends RowBase {
+  part: keyof CameraPlace;
+  // the slider's; a typed position may lie past them
+  min: number;
+  max: number;
+  step: number;
+  // the Center view's, the default
+  value: number;
+  unit: "m" | "°";
+}
+
+// The free camera's place (src/app/settings/camera.ts): no settings, Save keeps them.
+export const PLACE_ROWS: PlaceRow[] = [
+  {
+    part: "x",
+    label: "X position",
+    title: "How far left (-) or right (+) of the middle the camera sits.",
+    min: -5,
+    max: 5,
+    step: 0.05,
+    value: 0,
+    unit: "m",
+  },
+  {
+    part: "y",
+    label: "Y position",
+    title: "How high above the floor the camera sits.",
+    min: 0,
+    max: 5,
+    step: 0.05,
+    value: 1.75,
+    unit: "m",
+  },
+  {
+    part: "z",
+    label: "Z position",
+    title: "How far behind (+) or in front of (-) the player the camera sits.",
+    min: -5,
+    max: 5,
+    step: 0.05,
+    value: 2,
+    unit: "m",
+  },
+  {
+    part: "pitch",
+    label: "X rotation",
+    title: "Tilt the camera up or down.",
+    min: -90,
+    max: 90,
+    step: 1,
+    value: 0,
+    unit: "°",
+  },
+  {
+    part: "yaw",
+    label: "Y rotation",
+    title: "Turn the camera left or right.",
+    min: -180,
+    max: 180,
+    step: 1,
+    value: 0,
+    unit: "°",
+  },
+];
+
+export const placeId = ({ part }: PlaceRow) =>
+  "freeCamera" + part[0].toUpperCase() + part.slice(1);
+
 const AUDIO_KEYS: [RowBase, string][] = [
   [AUDIO_ROWS.master, "volume"],
   [AUDIO_ROWS.music, "musicMix"],
@@ -137,6 +208,8 @@ export class PanelModel {
   // the rows a special renders, by the special's item
   readonly specialRows = new Map<Special, RowBase[]>();
   readonly bound = new Map<string, RowModel>();
+  // the free camera's place, by its sliders' ids
+  readonly placed = new Map<string, RowModel>();
   #labels = 0;
 
   constructor(tabs: Tab[]) {
@@ -239,6 +312,13 @@ export class PanelModel {
         const row = this.#add(rowItem, place, null);
         row.controls.push({ key, dataKey: key, row });
       }
+    } else if (item.special === "freeCameraPlace") {
+      for (const rowItem of PLACE_ROWS) {
+        const row = this.#add(rowItem, place, null);
+        const id = placeId(rowItem);
+        row.controls.push({ key: id, id, place: rowItem, row });
+        this.placed.set(id, row);
+      }
     } else if (item.special === "jumpDistance") {
       const row: RowBase = {
         label: item.label,
@@ -274,6 +354,8 @@ export class PanelModel {
         return [AUDIO_ROWS.mode, ...AUDIO_KEYS.map(([row]) => row)].flatMap(
           (row) => this.row(row).controls,
         );
+      if (item.special === "freeCameraPlace")
+        return PLACE_ROWS.flatMap((row) => this.row(row).controls);
       if (item.special === "schemeColors")
         return item.cells.map((cell) => byId(cell.key));
       return [];

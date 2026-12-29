@@ -160,6 +160,7 @@ pub(super) enum SpecialDef {
     HsvConfigs,
     CameraModes,
     CameraButtons,
+    FreeCameraPlace,
     AudioVolume,
     CustomHitSound,
     AnalyzeSong,

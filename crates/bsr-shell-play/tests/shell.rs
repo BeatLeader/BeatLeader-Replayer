@@ -598,7 +598,7 @@ fn camera_events() {
                     }
                     Vec::new()
                 }
-                "update" => c.update(num("dt")),
+                "update" => c.update(&s, num("dt")),
                 "preset" => {
                     let which = text(step.get("which").unwrap());
                     let preset =
@@ -614,7 +614,7 @@ fn camera_events() {
                     Vec::new()
                 }
                 "query" => {
-                    query = Json::Str(c.position_query());
+                    query = Json::Str(c.position_query(&s));
                     Vec::new()
                 }
                 "preview" => c.set_preview(&mut s, flag("on")),
@@ -787,6 +787,36 @@ fn song_clock_runs(page: bool) {
             );
         }
     }
+}
+
+#[test]
+fn free_camera_field_of_view_is_a_setting() {
+    let mut s = Settings::new(None, Vec::new(), Device::DESKTOP);
+    let params = CameraParams::from_query(&Params::parse("cpy=1&cfov=55.5"));
+    assert_eq!(params.fov, Some(55.5));
+    for bad in ["cfov=", "cfov=9", "cfov=151", "cfov=wide"] {
+        assert_eq!(CameraParams::from_query(&Params::parse(bad)).fov, None);
+    }
+    let (mut c, _) = Cameras::new(&mut s, &params);
+    let fov = |calls: Vec<Call>| match calls.as_slice() {
+        [Call::SetFreeCamera { fov, .. }] => *fov,
+        _ => panic!("{calls:?}"),
+    };
+    assert_eq!(fov(c.update(&s, 0.0)), 80.0);
+    // a range stores its input's text
+    s.set("freeCameraFov", Json::str("55.5"));
+    assert_eq!(fov(c.update(&s, 0.0)), 55.5);
+    assert!(c.position_query(&s).ends_with("&cry=0.000&cfov=55.500"));
+    s.set("freeCameraFov", Json::str("abc"));
+    assert_eq!(fov(c.update(&s, 0.0)), 80.0);
+    // a map preview's "Player" keeps its own
+    s.set("freeCameraFov", Json::str("55.5"));
+    c.set_preview(&mut s, true);
+    let calls = c.set_pov(&mut s, true, true);
+    assert!(
+        matches!(calls.first(), Some(Call::SetFreeCamera { fov, .. }) if *fov == 80.0),
+        "{calls:?}"
+    );
 }
 
 #[test]

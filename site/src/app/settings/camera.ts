@@ -8,6 +8,17 @@ export interface CameraView {
   active: boolean;
   preview: boolean;
   saved: boolean;
+  // the free camera's
+  place: CameraPlace;
+}
+
+// Where the free camera is as the settings panel shows it: metres in the pose's own axes, degrees up and to the right.
+export interface CameraPlace {
+  x: number;
+  y: number;
+  z: number;
+  pitch: number;
+  yaw: number;
 }
 
 export type CameraPreset = "left" | "center" | "right";
@@ -38,6 +49,28 @@ interface CameraHost {
   previewHint?(shown: boolean): void;
 }
 
+const DEGREES = 180 / Math.PI;
+const CENTIMETRES = 100;
+const TENTHS = 10;
+
+const rounded = (value: number, parts: number) =>
+  Math.round(value * parts) / parts;
+
+// Turned past the back, a yaw goes on from the other side.
+function placeOf([x, y, z, pitch, yaw]: Float64Array): CameraPlace {
+  const right = rounded(-yaw * DEGREES, TENTHS);
+  return {
+    x: rounded(x, CENTIMETRES),
+    y: rounded(y, CENTIMETRES),
+    z: rounded(z, CENTIMETRES),
+    pitch: rounded(pitch * DEGREES, TENTHS),
+    yaw:
+      Math.abs(right) > 180
+        ? rounded(right - 360 * Math.round(right / 360), TENTHS)
+        : right,
+  };
+}
+
 export class Camera {
   readonly view: CameraView;
   readonly #host: CameraHost;
@@ -45,7 +78,12 @@ export class Camera {
 
   constructor(host: CameraHost, notify: Notify, reactive: Reactive = asIs) {
     this.#host = host;
-    this.view = reactive({ active: false, preview: false, saved: false });
+    this.view = reactive({
+      active: false,
+      preview: false,
+      saved: false,
+      place: placeOf(host.shell.camera_pose() as Float64Array),
+    });
     const shell = host.shell;
     const canvas = document.getElementById("view")!;
     const inEditor = () => !!canvas.closest("#editorRoot");
@@ -96,6 +134,11 @@ export class Camera {
     this.view.active = shell.camera_active();
     this.view.preview = preview;
     this.view.saved = this.#host.savedCamera();
+    this.#showPlace();
+  }
+
+  #showPlace() {
+    Object.assign(this.view.place, placeOf(this.#host.shell.camera_pose()));
   }
 
   #step(result: string): [string, string] | null {
@@ -163,6 +206,18 @@ export class Camera {
     );
   }
 
+  // one part of the place, as the settings panel sets it
+  move(part: keyof CameraPlace, value: number) {
+    this.setPose(
+      part === "pitch"
+        ? { rx: value / DEGREES }
+        : part === "yaw"
+          ? { ry: -value / DEGREES }
+          : { [`p${part}`]: value },
+    );
+    this.#showPlace();
+  }
+
   applyFpv() {
     this.#host.run(this.#host.shell.camera_fpv());
   }
@@ -173,7 +228,7 @@ export class Camera {
 
   update(dt: number) {
     const pose = this.#host.shell.camera_update(dt);
-    if (pose)
+    if (pose) {
       this.#host.player.set_free_camera(
         pose[0],
         pose[1],
@@ -182,6 +237,8 @@ export class Camera {
         pose[4],
         this.fovOverride ?? pose[5],
       );
+      this.#showPlace();
+    }
   }
 
   // After a seek the first-person camera jumps instead of smoothing.

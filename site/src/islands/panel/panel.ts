@@ -67,6 +67,8 @@ export interface Range extends RowBase {
   step: number;
   value: number;
   output: string;
+  // its value can be typed too
+  typed?: true;
 }
 
 export interface Select extends RowBase {
@@ -127,6 +129,7 @@ export type Special = Commented &
       >
     | Markup<
         | "cameraButtons"
+        | "freeCameraPlace"
         | "audioVolume"
         | "customHitSound"
         | "analyzeSong"

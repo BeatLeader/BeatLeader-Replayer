@@ -410,6 +410,7 @@ fn push_special(def: &'static SpecialDef, with_specials: bool, out: &mut Vec<Ite
         | SpecialDef::AnalyzeSong
         | SpecialDef::HsvConfigs
         | SpecialDef::CameraButtons
+        | SpecialDef::FreeCameraPlace
         | SpecialDef::PhoneSpeed
         | SpecialDef::AutoplayWarning
         | SpecialDef::OpenReplayFiles

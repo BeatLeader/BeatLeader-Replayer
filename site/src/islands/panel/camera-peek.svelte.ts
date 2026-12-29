@@ -15,6 +15,7 @@ const KEY_PEEK_MS = 900;
 const POINTER_PEEK_END_MS = 250;
 // bsr_engine::side_views: a quarter of the canvas wide, this wide per high
 const SIDE_VIEW_ASPECT = 1.333;
+const SIDE_VIEWS = new Set(["top", "right", "back"]);
 
 interface PeekTarget {
   row: RowModel;
@@ -24,10 +25,10 @@ interface PeekTarget {
 const capitalized = (text: string) => text[0].toUpperCase() + text.slice(1);
 
 // The side view's place on the canvas, in its corner (the whole canvas while fullscreen); null for the first person
-// view.
+// and the free camera.
 function viewRect(camera: string): Rect | null {
   const canvas = document.getElementById("view") as HTMLCanvasElement | null;
-  if (!canvas || camera === "fpv") return null;
+  if (!canvas || !SIDE_VIEWS.has(camera)) return null;
   const bounds = canvas.getBoundingClientRect();
   const fullscreen = document.getElementById(
     "orthographic" + capitalized(camera) + "Fullscreen",
@@ -122,10 +123,9 @@ export class CameraPeek {
   }
 
   #showFrame(camera: string) {
-    const key =
-      camera !== "fpv"
-        ? "orthographic" + capitalized(camera) + "Enabled"
-        : null;
+    const key = SIDE_VIEWS.has(camera)
+      ? "orthographic" + capitalized(camera) + "Enabled"
+      : null;
     this.frame = key && this.#setting(key) ? viewRect(camera) : null;
   }
 }

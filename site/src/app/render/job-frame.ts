@@ -13,8 +13,8 @@ const CHECK_MS = 1000;
 const STOP_MS = 3000;
 
 export interface FrameJob {
-  // the replay's page query (src/app/page/navigation.ts reopenQuery), else its files
-  query: string | null;
+  // the replay's page query (src/app/page/navigation.ts reopenQuery), else its files and the camera's place
+  query: string;
   files: File[] | null;
   height: number;
   fps: number;
@@ -63,7 +63,7 @@ export function renderInFrame(
     frame.setAttribute("aria-hidden", "true");
     frame.setAttribute("inert", "");
     frame.tabIndex = -1;
-    frame.src = `${location.pathname}?${job.query ? job.query + "&" : ""}renderFrame`;
+    frame.src = `${location.pathname}?${job.query}&renderFrame`;
     let heard = performance.now();
     let ready = false;
     let settled = false;

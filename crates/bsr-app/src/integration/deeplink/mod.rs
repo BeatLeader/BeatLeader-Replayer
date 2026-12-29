@@ -281,7 +281,9 @@ fn check(
                 .map(|_| v.to_owned())
                 .ok_or_else(|| "not a jump distance (5-50)".into()),
         ),
-        "cpx" | "cpy" | "cpz" | "crx" | "cry" => (Kind::Viewer, number(v).map(|_| v.to_owned())),
+        "cpx" | "cpy" | "cpz" | "crx" | "cry" | "cfov" => {
+            (Kind::Viewer, number(v).map(|_| v.to_owned()))
+        }
         "forceFpv" => (
             Kind::Viewer,
             (v == "1" || v == "true")
@@ -564,8 +566,8 @@ mod tests {
         );
         let p = ok("beatleader-replays://open?id=3f2a1&playerID=76561198&difficulty=Hard&mode=Lawless&context=nomods").load();
         assert!(matches!(p, Some(Load::PlayerScore { .. })), "{p:?}");
-        let v = ok("beatleader-replays://open?scoreId=5&time=61250&speed=150&jd=18.5&cpx=0.000&cpy=1.750&cpz=-2.5&crx=0.1&cry=-0.2&forceFpv=true&env=bts&hsvConfig=12&whole=1&mirror=0");
-        assert_eq!(v.params.0.len(), 14, "{v:?}");
+        let v = ok("beatleader-replays://open?scoreId=5&time=61250&speed=150&jd=18.5&cpx=0.000&cpy=1.750&cpz=-2.5&crx=0.1&cry=-0.2&cfov=60&forceFpv=true&env=bts&hsvConfig=12&whole=1&mirror=0");
+        assert_eq!(v.params.0.len(), 15, "{v:?}");
         assert!(
             ok("beatleader-replays://open?link=https://cdn.replays.beatleader.xyz:443/a.bsor")
                 .load()

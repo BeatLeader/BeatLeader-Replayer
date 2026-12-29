@@ -298,6 +298,7 @@ pub fn defaults(device: Device) -> Object {
         "cameraPositionSmoothing": 10.0,
         "cameraRotationSmoothing": 4.0,
         "cameraUprightTilt": 0.0,
+        "freeCameraFov": 80.0,
         "orthographicBackEnabled": device.wide,
         "orthographicBackFrustum": 1.4,
         "orthographicBackFar": 25.0,

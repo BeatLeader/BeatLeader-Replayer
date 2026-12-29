@@ -31,7 +31,31 @@ export class Resets {
 
   #settingControls(controls: Control[]): Control[] {
     const { defaults } = this.#services();
-    return controls.filter((control) => control.key in defaults);
+    return controls.filter(
+      (control) => control.place || control.key in defaults,
+    );
+  }
+
+  #default(control: Control): unknown {
+    return control.place?.value ?? this.#panel.controlDefault(control);
+  }
+
+  #values(control: Control): [string, unknown][] {
+    const { place } = control;
+    if (place)
+      return [[control.key, this.#panel.views.camera?.view.place[place.part]]];
+    const { settings } = this.#services();
+    return this.#panel
+      .controlKeys(control)
+      .map((key) => [key, settings.get(key)]);
+  }
+
+  // the free camera stays as it is while in first person
+  #changed(control: Control): boolean {
+    const { place } = control;
+    if (!place) return this.#panel.controlChanged(control);
+    const view = this.#panel.views.camera?.view;
+    return !!view && !view.active && view.place[place.part] !== place.value;
   }
 
   rowControls(row: RowModel): Control[] {
@@ -45,16 +69,13 @@ export class Resets {
   }
 
   rowChanged(row: RowModel): boolean {
-    return this.rowControls(row).some((control) =>
-      this.#panel.controlChanged(control),
-    );
+    return this.rowControls(row).some((control) => this.#changed(control));
   }
 
   // rows locked by a map's settings request don't count
   sectionChanged(header: Header): boolean {
     return this.sectionControls(header).some(
-      (control) =>
-        this.#panel.controlChanged(control) && !this.#disabled(control),
+      (control) => this.#changed(control) && !this.#disabled(control),
     );
   }
 
@@ -82,7 +103,7 @@ export class Resets {
   }
 
   #describe(control: Control): string {
-    const value = this.#panel.controlDefault(control);
+    const value = this.#default(control);
     const el = this.#panel.controlElement(control);
     if (el?.type === "checkbox") return value ? "on" : "off";
     if (el?.tagName === "SELECT") {
@@ -112,7 +133,8 @@ export class Resets {
     const el = (event.target as Element).closest<HTMLInputElement>(
       "input[type=range]",
     );
-    const row = el?.id ? this.#panel.model.bound.get(el.id) : undefined;
+    const { bound, placed } = this.#panel.model;
+    const row = el?.id ? (bound.get(el.id) ?? placed.get(el.id)) : undefined;
     if (!el || !row || el.disabled || el.dataset.key) return;
     const control = row.controls.find((control) => control.key === el.id);
     if (control) this.#apply(this.#settingControls([control]));
@@ -124,17 +146,15 @@ export class Resets {
     const { settings, defaults } = this.#services();
     const todo = controls.flatMap((control) => {
       const el = this.#panel.controlElement(control);
-      return el && this.#panel.controlChanged(control) && !el.disabled
-        ? [{ control, el, value: this.#panel.controlDefault(control) }]
+      return el && this.#changed(control) && !el.disabled
+        ? [{ control, el, value: this.#default(control) }]
         : [];
     });
     if (!todo.length) return;
     const before = todo.map(({ control, el }) => ({
       control,
       el,
-      values: this.#panel
-        .controlKeys(control)
-        .map((key): [string, unknown] => [key, settings.get(key)]),
+      values: this.#values(control),
     }));
     const order = [...todo].sort(
       (a, b) =>
@@ -158,7 +178,10 @@ export class Resets {
   }
 
   #set(control: Control, el: HTMLInputElement, value: unknown) {
-    if (control.key === "volumeMixed") {
+    if (control.place) {
+      // a typed position may lie past the slider's ends
+      this.#panel.views.camera?.move(control.place.part, Number(value));
+    } else if (control.key === "volumeMixed") {
       el.querySelector<HTMLButtonElement>(
         `button[data-mixed="${!!value}"]`,
       )?.click();

@@ -252,7 +252,7 @@ impl ViewerSettings {
     pub fn camera_query(&self) -> String {
         self.cameras
             .as_ref()
-            .map_or_else(String::new, Cameras::position_query)
+            .map_or_else(String::new, |c| c.position_query(&self.settings))
     }
 
     pub fn camera_key_down(
@@ -325,7 +325,7 @@ impl ViewerSettings {
     }
 
     pub fn camera_update(&mut self, dt: f64) -> Option<Vec<f64>> {
-        let calls = self.cameras.as_mut()?.update(dt);
+        let calls = self.cameras.as_mut()?.update(&self.settings, dt);
         calls.into_iter().find_map(|call| match call {
             Call::SetFreeCamera {
                 x,

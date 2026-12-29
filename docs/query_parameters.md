@@ -67,6 +67,7 @@ Player IDs in examples do not identify an active stream. When several sources ar
 | `cpz` | Free-camera Z position in viewer/Three.js space, in metres. | `?id=3f2a1&cpz=2&cpy=1.75` |
 | `crx` | Free-camera pitch in radians. | `?id=3f2a1&cpy=1.75&cpz=2&crx=0.1` |
 | `cry` | Free-camera yaw in radians. | `?id=3f2a1&cpy=1.75&cpz=2&cry=0.2` |
+| `cfov` | Free-camera vertical field of view in degrees, 10–150. Without it, the viewer's own setting (80 by default). | `?id=3f2a1&cpy=1.75&cpz=2&cfov=60` |
 | `jd` | First replay's jump distance, 5–50 metres. | `?scoreId=35645648&jd=18` |
 | `hsvConfig` | Shared BeatLeader HitScoreVisualizer config ID. | `?scoreId=35645648&hsvConfig=12` |
 | `reesaber` | ReeSabers preset IDs, optionally `.fileId`, comma-separated. | `?scoreId=35645648&reesaber=12.34` |
