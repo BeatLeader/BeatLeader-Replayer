@@ -97,7 +97,7 @@ impl Player {
     }
 
     /// `arc_intensity`: None 0, Low 0.5, Standard 1, High 1.5; `mirror`: 0 Off, 1 Medium, 2 High; `bloom` false:
-    /// NoPostProcessMainEffectSO.
+    /// NoPostProcessMainEffectSO; `precise_particles` false: the fast particle noise.
     #[allow(clippy::too_many_arguments)]
     pub fn set_game_options(
         &mut self,
@@ -109,6 +109,7 @@ impl Player {
         shockwaves: bool,
         mirror: u32,
         bloom: bool,
+        precise_particles: bool,
     ) {
         self.core.set_game_options(
             hide_spawn_effect,
@@ -119,6 +120,7 @@ impl Player {
             shockwaves,
             mirror,
             bloom,
+            precise_particles,
         )
     }
 

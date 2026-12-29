@@ -53,6 +53,9 @@ pub struct Options {
     pub no_screen_displacement: bool,
     #[arg(long)]
     pub no_smoke: bool,
+    /// The viewer's fast particle noise instead of the game's paths.
+    #[arg(long)]
+    pub fast_particles: bool,
     #[arg(long)]
     pub no_effects: bool,
     #[arg(long = "arc-visibility", value_parser = arc_intensity, default_value = "standard")]

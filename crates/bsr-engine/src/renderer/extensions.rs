@@ -306,9 +306,22 @@ impl Renderer {
         self.objects.custom.set_parts(source, mask);
     }
 
+    pub fn set_precise_particles(&mut self, on: bool) {
+        self.precise_particles = on;
+        if let Some(particles) = self.env.as_mut().and_then(|e| e.particles.as_mut()) {
+            particles.scene.set_precise(on);
+        }
+        if let Some(v) = self.vivify.as_mut() {
+            v.set_precise_particles(on);
+        }
+    }
+
     pub fn set_vivify(&mut self, vivify: Option<crate::vivify::VivifyRenderer>) {
         self.objects.vivify = vivify.as_ref().and_then(|v| v.skins.clone());
         self.vivify = vivify;
+        if let Some(v) = self.vivify.as_mut() {
+            v.set_precise_particles(self.precise_particles);
+        }
         // the AudioLink stand-in's theme colours follow the light scheme
         if let (Some(v), Some(s)) = (self.vivify.as_mut(), self.scheme.as_ref()) {
             v.set_audio_link_scheme(s);

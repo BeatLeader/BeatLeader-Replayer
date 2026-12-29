@@ -248,6 +248,7 @@ impl Renderer {
             spectrum: [[0.0; 4]; 16],
             particle_harness: false,
             particle_seed: 0x2545_f491,
+            precise_particles: true,
             dummy_particles: device.create_buffer(&wgpu::BufferDescriptor {
                 label: Some("no particles"),
                 size: 512,

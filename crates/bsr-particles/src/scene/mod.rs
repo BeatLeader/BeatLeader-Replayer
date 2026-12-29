@@ -25,7 +25,9 @@ use serde_json::Value;
 use std::collections::HashMap;
 use std::rc::Rc;
 
-pub const MAX_CAPACITY: usize = 4096;
+/// The viewer's limits on the particles drawn per system; a mesh particle draws its whole mesh.
+pub const MAX_CAPACITY: usize = 65536;
+pub const MESH_MAX_CAPACITY: usize = 4096;
 
 pub struct NodeView<'a> {
     pub name: &'a str,
@@ -171,10 +173,7 @@ impl ParticleScene {
             }
         }
         scene.link_sub_emitters(nodes, &by_link);
-        for i in 0..scene.systems.len() {
-            let capacity = scene.capacity_of(i).clamp(1, MAX_CAPACITY);
-            scene.systems[i].capacity = capacity;
-        }
+        scene.update_capacities();
         for (i, system) in scene.systems.iter().enumerate() {
             scene
                 .systems_by_node

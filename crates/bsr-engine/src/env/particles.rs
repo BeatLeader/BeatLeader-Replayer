@@ -257,6 +257,7 @@ impl EnvScene {
         queue: &wgpu::Queue,
         harness: bool,
         session_seed: u32,
+        precise: bool,
     ) {
         let views: Vec<bsr_particles::NodeView> = self
             .nodes
@@ -269,6 +270,7 @@ impl EnvScene {
             })
             .collect();
         let mut scene = bsr_particles::ParticleScene::new(&views, harness, session_seed);
+        scene.set_precise(precise);
         drop(views);
         let mut draws = Vec::new();
         for si in 0..scene.systems.len() {

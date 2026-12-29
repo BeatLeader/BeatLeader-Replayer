@@ -149,3 +149,72 @@ fn low_quality_noise_is_one_dimensional() {
     let scrolled = noise::field(&params, 0.3, 0.5, 4.5, 0.5);
     assert_eq!([scrolled[0], scrolled[1]], [base[0], base[1]]);
 }
+
+#[test]
+fn fast_noise_is_seek_pure_and_keeps_the_spread() {
+    let frame = SystemFrame::identity([0.0; 3]);
+    let fast = || {
+        let mut s = noisy(100.0);
+        s.set_precise(false);
+        s
+    };
+    let ages = [0.003, 0.5, 4.444, 13.0];
+    let mut walker = fast();
+    for k in 0..8u64 {
+        let jumped: Vec<Vector3> = ages
+            .iter()
+            .map(|&age| fast().state(k, 0.25, age, 20.0, &frame).position)
+            .collect();
+        let mut walked = Vec::new();
+        let mut a = 0.0;
+        for &age in &ages {
+            while a < age {
+                walker.state(k, 0.25, a, 20.0, &frame);
+                a += 1.0 / 60.0;
+            }
+            walked.push(walker.state(k, 0.25, age, 20.0, &frame).position);
+        }
+        assert_eq!(walked, jumped, "k {k}: walked");
+        for (i, &age) in ages.iter().enumerate().rev() {
+            let back = walker.state(k, 0.25, age, 20.0, &frame).position;
+            assert_eq!(back, jumped[i], "k {k}: back to {age}");
+        }
+    }
+    let spread_out = || {
+        let mut t = tag(0.0, 1.0, 100.0, 20.0, 5.0);
+        t["modules"]["InitialModule"]["startSpeed"] = json!({"m": 0, "s": 0.8});
+        t["modules"]["ShapeModule"] = json!({"enabled": true, "type": 0, "radius": {"mode": 0, "spread": 0.0, "value": 6.0, "speed": {"m": 0, "s": 1.0}}, "radiusThickness": 1.0, "arc": {"mode": 0, "spread": 0.0, "value": 360.0, "speed": {"m": 0, "s": 1.0}}});
+        t["modules"]["NoiseModule"] = json!({"enabled": true, "strength": {"m": 3, "n": 0.5, "s": 1.5},
+            "frequency": 0.5, "damping": true, "quality": 2, "octaves": 1,
+            "positionAmount": {"m": 0, "s": 1.0}, "rotationAmount": {"m": 0, "s": 0.0}, "scrollSpeed": {"m": 0, "s": 0.0}});
+        Sim::new(&t, 3, Rc::new(GameStreams::default()))
+    };
+    let (mut precise, mut quick, mut plain) = (spread_out(), spread_out(), spread_out());
+    quick.set_precise(false);
+    assert!(quick
+        .fast_noise_step
+        .is_some_and(|step| step > 2.0 * quick.field_step));
+    plain.noise = None;
+    let mut moved = |s: &mut Sim, k: u64| {
+        let p = s.state(k, 0.25, 4.444, 20.0, &frame).position;
+        let base = plain.state(k, 0.25, 4.444, 20.0, &frame).position;
+        [0, 1, 2]
+            .map(|i| (p[i] - base[i]).powi(2))
+            .iter()
+            .sum::<f64>()
+            .sqrt()
+    };
+    let (mut spread, mut quick_spread) = (0.0, 0.0);
+    for k in 0..2000u64 {
+        spread += moved(&mut precise, k);
+        quick_spread += moved(&mut quick, k);
+    }
+    assert!(
+        spread > 2.0 * 2000.0,
+        "the noise moves the particles: {spread}"
+    );
+    assert!(
+        (quick_spread / spread - 1.0).abs() < 0.03,
+        "spread {quick_spread} vs {spread}"
+    );
+}

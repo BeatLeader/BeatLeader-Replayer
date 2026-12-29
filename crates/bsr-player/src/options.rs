@@ -237,7 +237,9 @@ impl Player {
         shockwaves: bool,
         mirror: u32,
         bloom: bool,
+        precise_particles: bool,
     ) {
+        self.renderer.set_precise_particles(precise_particles);
         self.arc_intensity = if arc_intensity.is_finite() {
             arc_intensity.max(0.0)
         } else {

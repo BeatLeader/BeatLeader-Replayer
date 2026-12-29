@@ -185,6 +185,7 @@ pub struct Sim {
     pub orbital_on: bool,
     noise_stepped: bool,
     noise_origin: Option<f64>,
+    fast_noise_step: Option<f64>,
     pub externals: Option<Externals>,
     fields: Vec<ActingField>,
     field_ids: Vec<u64>,

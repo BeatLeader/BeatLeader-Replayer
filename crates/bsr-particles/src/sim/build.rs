@@ -422,6 +422,7 @@ impl Sim {
             orbital_on: false,
             noise_stepped: false,
             noise_origin: None,
+            fast_noise_step: None,
             externals: Externals::parse(&m["ExternalForcesModule"]),
             fields: Vec::new(),
             field_ids: Vec::new(),

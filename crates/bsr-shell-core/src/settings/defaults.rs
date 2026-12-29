@@ -223,6 +223,7 @@ pub fn defaults(device: Device) -> Object {
         "maxShockwaveParticles": "1",
         "mainEffect": true,
         "antiAliasing": "4",
+        "preciseParticles": false,
         "firefoxCanvas": "auto",
         "environment": "map",
         "hidePlatform": false,

@@ -35,7 +35,7 @@ pub(super) const SWITCH_KEYS: [&str; 23] = [
     "showEyeTracking",
     "eyeTrackingSmoothing",
 ];
-pub(super) const GAME_KEYS: [&str; 8] = [
+pub(super) const GAME_KEYS: [&str; 9] = [
     "hideNoteSpawnEffect",
     "arcVisibility",
     "saberTrailIntensity",
@@ -44,6 +44,7 @@ pub(super) const GAME_KEYS: [&str; 8] = [
     "maxShockwaveParticles",
     "mirrorQuality",
     "mainEffect",
+    "preciseParticles",
 ];
 pub(super) const CHROMA_KEYS: [&str; 3] = [
     "chromaEventsDisabled",
@@ -222,6 +223,7 @@ pub(super) fn game_options(settings: &Settings) -> Call {
         shockwaves: settings.num("maxShockwaveParticles") > 0.0,
         mirror: lookup_setting(settings, "mirrorQuality", &MIRROR_QUALITIES).unwrap_or(2.0),
         bloom: not_false(settings, "mainEffect"),
+        precise_particles: settings.truthy("preciseParticles"),
     }
 }
 

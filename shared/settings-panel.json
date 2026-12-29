@@ -657,6 +657,11 @@
 				},
 				{"switch": "smokeGraphics", "label": "Smoke", "title": "The environments' smoke, as in the game."},
 				{
+					"switch": "preciseParticles",
+					"label": "Precise particles",
+					"title": "Particles move exactly as in the game. Off: faster, the same look."
+				},
+				{
 					"select": "antiAliasing",
 					"label": "Anti-aliasing",
 					"title": "Smooths jagged edges (MSAA): Off or 4x.",

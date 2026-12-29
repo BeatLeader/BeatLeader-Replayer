@@ -114,6 +114,7 @@ fn main() {
     // random
     renderer.objects.fixed_random = Some(0.25);
     renderer.particle_harness = true;
+    renderer.set_precise_particles(!options.fast_particles);
     let freezes = clocks::probe_freezes(&pair.dir);
     let probe_clocks = clocks::probe_clocks(&freezes);
     if options.shader_clock.is_none() && probe_clocks.is_empty() {

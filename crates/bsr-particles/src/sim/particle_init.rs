@@ -1,4 +1,5 @@
 use super::limited_path::LimitedTable;
+use super::noise_path::FastNoise;
 use super::step_store::StepStore;
 use super::stepped_path::{OrbitRandoms, StepTable};
 use super::Sim;
@@ -36,6 +37,7 @@ pub(super) struct ParticleInit {
     pub(super) random_seed: u32,
     pub(super) index: u64,
     pub(super) noise_table: StepStore,
+    pub(super) fast_noise: FastNoise,
     pub(super) orbit_table: StepTable,
     pub(super) limited_table: LimitedTable,
 }
@@ -272,6 +274,7 @@ impl Sim {
             random_seed: particle_seed,
             index: k,
             noise_table: StepStore::default(),
+            fast_noise: FastNoise::default(),
             orbit_table: StepTable::default(),
             limited_table: LimitedTable::default(),
         };
