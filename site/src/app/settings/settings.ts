@@ -31,8 +31,10 @@ export function defaults(): Values {
   return JSON.parse(boot.settings_defaults(wide(), phone()));
 }
 
+export const rangeUnit = (key: string): string => boot.setting_unit(key);
+
 export function rangeLabel(key: string, value: unknown): string {
-  return String(value) + boot.setting_unit(key);
+  return String(value) + rangeUnit(key);
 }
 
 export class Settings {

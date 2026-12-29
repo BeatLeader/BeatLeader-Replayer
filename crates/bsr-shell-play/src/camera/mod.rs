@@ -183,7 +183,10 @@ impl Cameras {
             cameras.pitch = pitch;
             cameras.yaw = yaw;
         } else if settings.truthy("savedCameraDefault") && settings.truthy("camera") {
-            cameras.restore_from_settings(settings);
+            cameras.restore_pose(settings);
+            if params.fov.is_none() {
+                cameras.restore_fov(settings);
+            }
         }
         calls.push(fpv_call(settings));
         (cameras, calls)
@@ -278,7 +281,25 @@ impl Cameras {
         self.velocity = [0.0; 3];
     }
 
-    pub fn restore_from_settings(&mut self, settings: &Settings) {
+    pub fn restore(&mut self, settings: &mut Settings) {
+        self.restore_pose(settings);
+        self.velocity = [0.0; 3];
+        self.restore_fov(settings);
+    }
+
+    /// A camera saved before it had a field of view leaves the setting as it is.
+    fn restore_fov(&mut self, settings: &mut Settings) {
+        let saved = settings
+            .get("camera")
+            .and_then(|camera| camera.get("fov"))
+            .and_then(Json::as_f64);
+        if let Some(fov) = saved.filter(|fov| *fov != free_fov(settings)) {
+            settings.set("freeCameraFov", Json::Num(fov));
+            self.changed.push("freeCameraFov");
+        }
+    }
+
+    fn restore_pose(&mut self, settings: &Settings) {
         let Some(camera) = settings.get("camera").filter(|camera| camera.truthy()) else {
             return;
         };
@@ -297,7 +318,7 @@ impl Cameras {
                 self.set_pov(settings, on, true)
             }
             "camera" => {
-                self.restore_from_settings(settings);
+                self.restore_pose(settings);
                 Vec::new()
             }
             _ => Vec::new(),
@@ -312,6 +333,7 @@ impl Cameras {
             ("pz".into(), Json::Num(z)),
             ("rx".into(), Json::Num(self.pitch)),
             ("ry".into(), Json::Num(self.yaw)),
+            ("fov".into(), Json::Num(free_fov(settings))),
         ]);
         settings.set("camera", camera);
         self.changed.push("camera");

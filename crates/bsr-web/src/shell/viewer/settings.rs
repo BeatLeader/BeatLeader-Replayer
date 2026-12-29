@@ -212,10 +212,11 @@ impl ViewerSettings {
         })
     }
 
-    pub fn camera_restore(&mut self) {
-        if let Some(cameras) = self.cameras.as_mut() {
-            cameras.restore_from_settings(&self.settings);
-        }
+    pub fn camera_restore(&mut self) -> String {
+        self.camera(|c, s| {
+            c.restore(s);
+            Vec::new()
+        })
     }
 
     pub fn camera_to_head(&mut self) {

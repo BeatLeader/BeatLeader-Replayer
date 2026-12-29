@@ -8,17 +8,7 @@ export interface CameraView {
   active: boolean;
   preview: boolean;
   saved: boolean;
-  // the free camera's
-  place: CameraPlace;
-}
-
-// Where the free camera is as the settings panel shows it: metres in the pose's own axes, degrees up and to the right.
-export interface CameraPlace {
-  x: number;
-  y: number;
-  z: number;
-  pitch: number;
-  yaw: number;
+  freePose: Required<CameraPose>;
 }
 
 export type CameraPreset = "left" | "center" | "right";
@@ -49,32 +39,11 @@ interface CameraHost {
   previewHint?(shown: boolean): void;
 }
 
-const DEGREES = 180 / Math.PI;
-const CENTIMETRES = 100;
-const TENTHS = 10;
-
-const rounded = (value: number, parts: number) =>
-  Math.round(value * parts) / parts;
-
-// Turned past the back, a yaw goes on from the other side.
-function placeOf([x, y, z, pitch, yaw]: Float64Array): CameraPlace {
-  const right = rounded(-yaw * DEGREES, TENTHS);
-  return {
-    x: rounded(x, CENTIMETRES),
-    y: rounded(y, CENTIMETRES),
-    z: rounded(z, CENTIMETRES),
-    pitch: rounded(pitch * DEGREES, TENTHS),
-    yaw:
-      Math.abs(right) > 180
-        ? rounded(right - 360 * Math.round(right / 360), TENTHS)
-        : right,
-  };
-}
-
 export class Camera {
   readonly view: CameraView;
   readonly #host: CameraHost;
   fovOverride: number | null = null;
+  #lastDrawnPose: ArrayLike<number> = [];
 
   constructor(host: CameraHost, notify: Notify, reactive: Reactive = asIs) {
     this.#host = host;
@@ -82,7 +51,7 @@ export class Camera {
       active: false,
       preview: false,
       saved: false,
-      place: placeOf(host.shell.camera_pose() as Float64Array),
+      freePose: this.getPose(),
     });
     const shell = host.shell;
     const canvas = document.getElementById("view")!;
@@ -134,11 +103,11 @@ export class Camera {
     this.view.active = shell.camera_active();
     this.view.preview = preview;
     this.view.saved = this.#host.savedCamera();
-    this.#showPlace();
+    this.#updateFreePose();
   }
 
-  #showPlace() {
-    Object.assign(this.view.place, placeOf(this.#host.shell.camera_pose()));
+  #updateFreePose() {
+    Object.assign(this.view.freePose, this.getPose());
   }
 
   #step(result: string): [string, string] | null {
@@ -176,18 +145,19 @@ export class Camera {
   }
 
   restore() {
-    this.#host.shell.camera_restore();
+    this.#step(this.#host.shell.camera_restore());
   }
 
   toHead() {
     this.#host.shell.camera_to_head();
+    this.#updateFreePose();
   }
 
   set rawHead(on: boolean) {
     this.#host.shell.camera_set_raw_head(on);
   }
 
-  getPose(): CameraPose {
+  getPose(): Required<CameraPose> {
     const [px, py, pz, rx, ry] = this.#host.shell.camera_pose();
     return { px, py, pz, rx, ry };
   }
@@ -204,18 +174,7 @@ export class Camera {
         pose.ry ?? yaw,
       ]),
     );
-  }
-
-  // one part of the place, as the settings panel sets it
-  move(part: keyof CameraPlace, value: number) {
-    this.setPose(
-      part === "pitch"
-        ? { rx: value / DEGREES }
-        : part === "yaw"
-          ? { ry: -value / DEGREES }
-          : { [`p${part}`]: value },
-    );
-    this.#showPlace();
+    this.#updateFreePose();
   }
 
   applyFpv() {
@@ -237,7 +196,9 @@ export class Camera {
         pose[4],
         this.fovOverride ?? pose[5],
       );
-      this.#showPlace();
+      const last = this.#lastDrawnPose;
+      if (pose.some((value, i) => value !== last[i])) this.#updateFreePose();
+      this.#lastDrawnPose = pose;
     }
   }
 

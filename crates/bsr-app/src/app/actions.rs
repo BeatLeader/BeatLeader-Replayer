@@ -209,11 +209,13 @@ impl App {
     }
 
     fn restore_camera(&mut self) {
-        self.cameras.restore_from_settings(&self.settings);
-        if self.cameras.active() {
-            let calls = self.cameras.set_pov(&mut self.settings, false, false);
-            self.dispatch(calls);
-        }
+        self.cameras.restore(&mut self.settings);
+        let calls = if self.cameras.active() {
+            self.cameras.set_pov(&mut self.settings, false, false)
+        } else {
+            Vec::new()
+        };
+        self.dispatch(calls);
     }
 
     fn open_file_dialog(&mut self, kind: FileDialog) {

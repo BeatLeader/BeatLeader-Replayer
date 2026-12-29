@@ -1,5 +1,6 @@
 // The rows' and sections' resets to the defaults, with an Undo toast for a section's.
 import { pickOption } from "#lib/controls.ts";
+import { displayedPoseValue, poseFromDisplayed } from "./free-camera-pose.ts";
 import type { Control, RowModel } from "./model.ts";
 import type { Header } from "./panel.ts";
 import type { PanelServices } from "./panel-types.ts";
@@ -32,30 +33,46 @@ export class Resets {
   #settingControls(controls: Control[]): Control[] {
     const { defaults } = this.#services();
     return controls.filter(
-      (control) => control.place || control.key in defaults,
+      (control) => control.freeCameraPose || control.key in defaults,
     );
   }
 
   #default(control: Control): unknown {
-    return control.place?.value ?? this.#panel.controlDefault(control);
+    return (
+      control.freeCameraPose?.defaultValue ??
+      this.#panel.controlDefault(control)
+    );
   }
 
-  #values(control: Control): [string, unknown][] {
-    const { place } = control;
-    if (place)
-      return [[control.key, this.#panel.views.camera?.view.place[place.part]]];
+  // Sets the control back to what it is now.
+  #restorer(control: Control, el: HTMLInputElement): () => void {
+    const row = control.freeCameraPose;
+    const camera = this.#panel.views.camera;
+    if (row && camera) {
+      const pose = { [row.part]: camera.view.freePose[row.part] };
+      return () => camera.setPose(pose);
+    }
     const { settings } = this.#services();
-    return this.#panel
+    const values = this.#panel
       .controlKeys(control)
-      .map((key) => [key, settings.get(key)]);
+      .map((key): [string, unknown] => [key, settings.get(key)]);
+    return () => {
+      if (values.length === 1 && values[0][0] === control.key)
+        this.#set(control, el, values[0][1]);
+      else for (const [key, value] of values) settings.set(key, value);
+    };
   }
 
   // the free camera stays as it is while in first person
   #changed(control: Control): boolean {
-    const { place } = control;
-    if (!place) return this.#panel.controlChanged(control);
+    const row = control.freeCameraPose;
+    if (!row) return this.#panel.controlChanged(control);
     const view = this.#panel.views.camera?.view;
-    return !!view && !view.active && view.place[place.part] !== place.value;
+    return (
+      !!view &&
+      !view.active &&
+      displayedPoseValue(row.part, view.freePose[row.part]) !== row.defaultValue
+    );
   }
 
   rowControls(row: RowModel): Control[] {
@@ -133,8 +150,10 @@ export class Resets {
     const el = (event.target as Element).closest<HTMLInputElement>(
       "input[type=range]",
     );
-    const { bound, placed } = this.#panel.model;
-    const row = el?.id ? (bound.get(el.id) ?? placed.get(el.id)) : undefined;
+    const { bound, freeCameraPoseRows } = this.#panel.model;
+    const row = el?.id
+      ? (bound.get(el.id) ?? freeCameraPoseRows.get(el.id))
+      : undefined;
     if (!el || !row || el.disabled || el.dataset.key) return;
     const control = row.controls.find((control) => control.key === el.id);
     if (control) this.#apply(this.#settingControls([control]));
@@ -151,11 +170,9 @@ export class Resets {
         : [];
     });
     if (!todo.length) return;
-    const before = todo.map(({ control, el }) => ({
-      control,
-      el,
-      values: this.#values(control),
-    }));
+    const restorers = todo.map(({ control, el }) =>
+      this.#restorer(control, el),
+    );
     const order = [...todo].sort(
       (a, b) =>
         Number(a.el.tagName === "SELECT") - Number(b.el.tagName === "SELECT"),
@@ -169,18 +186,16 @@ export class Resets {
     if (title) {
       const count = `${todo.length} setting${todo.length > 1 ? "s" : ""}`;
       this.#notify(`"${title}" back to its defaults (${count}).`, () => {
-        for (const { control, el, values } of before)
-          if (values.length === 1 && values[0][0] === control.key)
-            this.#set(control, el, values[0][1]);
-          else for (const [key, value] of values) settings.set(key, value);
+        for (const restore of restorers) restore();
       });
     }
   }
 
   #set(control: Control, el: HTMLInputElement, value: unknown) {
-    if (control.place) {
-      // a typed position may lie past the slider's ends
-      this.#panel.views.camera?.move(control.place.part, Number(value));
+    if (control.freeCameraPose) {
+      this.#panel.views.camera?.setPose(
+        poseFromDisplayed(control.freeCameraPose.part, Number(value)),
+      );
     } else if (control.key === "volumeMixed") {
       el.querySelector<HTMLButtonElement>(
         `button[data-mixed="${!!value}"]`,

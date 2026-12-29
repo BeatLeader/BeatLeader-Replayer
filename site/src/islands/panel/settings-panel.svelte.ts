@@ -231,6 +231,10 @@ export class SettingsPanel {
       : initial;
   }
 
+  rangeUnit(key: string): string {
+    return this.mounted ? this.#use().rangeUnit(key) : "";
+  }
+
   optionText(key: string, value: string, text: string): string {
     return this.optionTexts[key + "\n" + value] ?? text;
   }

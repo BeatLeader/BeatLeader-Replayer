@@ -610,7 +610,7 @@ fn camera_events() {
                     Vec::new()
                 }
                 "restore" => {
-                    c.restore_from_settings(&s);
+                    c.restore(&mut s);
                     Vec::new()
                 }
                 "query" => {
@@ -817,6 +817,40 @@ fn free_camera_field_of_view_is_a_setting() {
         matches!(calls.first(), Some(Call::SetFreeCamera { fov, .. }) if *fov == 80.0),
         "{calls:?}"
     );
+}
+
+#[test]
+fn the_saved_camera_has_its_field_of_view_and_restores_at_rest() {
+    let mut s = Settings::new(None, Vec::new(), Device::DESKTOP);
+    let (mut c, _) = Cameras::new(&mut s, &CameraParams::default());
+    s.set("freeCameraFov", Json::str("70"));
+    c.save(&mut s);
+    let saved = c.position;
+    s.set("freeCameraFov", Json::str("120"));
+    c.velocity = [1.0, 0.0, -2.0];
+    c.update(&s, 0.01);
+    assert_ne!(c.position, saved);
+    c.take_changed();
+    c.restore(&mut s);
+    assert_eq!(c.take_changed(), ["freeCameraFov"]);
+    assert_eq!(s.num("freeCameraFov"), 70.0);
+    c.update(&s, 0.01);
+    assert_eq!(c.position, saved);
+
+    s.set("savedCameraDefault", Json::Bool(true));
+    let fov_of_new = |s: &Settings, query: &str| {
+        let mut s = s.clone();
+        s.set("freeCameraFov", Json::str("120"));
+        Cameras::new(&mut s, &CameraParams::from_query(&Params::parse(query)));
+        s.num("freeCameraFov")
+    };
+    assert_eq!(fov_of_new(&s, ""), 70.0);
+    assert_eq!(fov_of_new(&s, "cfov=120"), 120.0, "the link's stays");
+
+    s.set("camera", Json::Obj(vec![("px".to_owned(), Json::Num(1.0))]));
+    s.set("freeCameraFov", Json::str("95"));
+    c.restore(&mut s);
+    assert_eq!(s.num("freeCameraFov"), 95.0, "saved without one");
 }
 
 #[test]

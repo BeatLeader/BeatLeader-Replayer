@@ -11,8 +11,6 @@
   let { item }: Props = $props();
 
   const panel = usePanel();
-  // "80°" of 80
-  const unit = $derived(item.output.slice(String(item.value).length));
 </script>
 
 <Row {item} kind="range">
@@ -30,7 +28,7 @@
       id="{item.range}Typed"
       label={item.label}
       value={panel.mounted ? panel.text(item.range) : String(item.value)}
-      {unit}
+      unit={panel.rangeUnit(item.range)}
       min={item.min}
       max={item.max}
       step={item.step}

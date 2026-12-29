@@ -129,7 +129,7 @@ export type Special = Commented &
       >
     | Markup<
         | "cameraButtons"
-        | "freeCameraPlace"
+        | "freeCameraPose"
         | "audioVolume"
         | "customHitSound"
         | "analyzeSong"

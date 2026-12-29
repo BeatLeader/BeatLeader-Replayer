@@ -1019,7 +1019,7 @@
 					"output": "80°",
 					"typed": true
 				},
-				{"special": "freeCameraPlace"},
+				{"special": "freeCameraPose"},
 				{"header": "First person", "camera": "fpv"},
 				{
 					"range": "fov",
