@@ -114,18 +114,26 @@ pub(super) fn row_reset_to(
     if changed.is_empty() {
         return;
     }
-    let r = Rect::from_min_size(
-        pos2(label.right() + 2.0, label.center().y - 10.0),
-        vec2(20.0, 20.0),
-    );
     let defaults: Vec<String> = changed
         .iter()
         .map(|k| reset_value(k).to_js_string())
         .collect();
     let shown = shown.map_or_else(|| defaults.join(", "), str::to_owned);
+    if reset_button(ui, label, changed[0], &shown) {
+        for k in changed {
+            actions.push(Action::Set(k.to_owned(), reset_value(k)));
+        }
+    }
+}
+
+pub(super) fn reset_button(ui: &egui::Ui, label: Rect, name: &str, default: &str) -> bool {
+    let r = Rect::from_min_size(
+        pos2(label.right() + 2.0, label.center().y - 10.0),
+        vec2(20.0, 20.0),
+    );
     let resp = ui
-        .interact(r, Id::unique(("row-reset", changed[0])), Sense::CLICK)
-        .on_hover_text(format!("Reset to default ({shown})"));
+        .interact(r, Id::unique(("row-reset", name)), Sense::CLICK)
+        .on_hover_text(format!("Reset to default ({default})"));
     if resp.hovered() {
         ui.painter().rect_filled(r, 6.0, rgba(232, 49, 125, 0.3));
     }
@@ -140,11 +148,7 @@ pub(super) fn row_reset_to(
             style::FAINT
         },
     );
-    widgets::probe(ui, || format!("reset:{}", changed[0]), r, None);
+    widgets::probe(ui, || format!("reset:{name}"), r, None);
     let keys = focus::item(ui, resp.id, r, 6.0, resp.clicked());
-    if resp.clicked() || keys.activate() {
-        for k in changed {
-            actions.push(Action::Set(k.to_owned(), reset_value(k)));
-        }
-    }
+    resp.clicked() || keys.activate()
 }

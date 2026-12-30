@@ -12,6 +12,7 @@ import {
 import {
   panel as data,
   type Group,
+  type Header,
   type Option,
   type RowBase,
   type Select,
@@ -27,6 +28,7 @@ import {
   type PanelServices,
 } from "./panel-types.ts";
 import { Resets } from "./resets.svelte.ts";
+import { findHits, type SearchHits } from "./search.ts";
 import type { PanelViews } from "./views.ts";
 
 const PITCH_KEYS = new Set(["pitchCompensation", "pitchCompensationTreshold"]);
@@ -88,6 +90,7 @@ export class SettingsPanel {
   marks = $state.raw<Mark[]>([]);
   content: HTMLElement | undefined;
   tabButtons = $state<Record<string, HTMLButtonElement>>({});
+  search = $state("");
 
   readonly #services: PanelServices | null;
   readonly #subTabNames: Record<string, string[]>;
@@ -103,6 +106,14 @@ export class SettingsPanel {
   #scroll: Record<string, number> = {};
   #pickedSubTabs = new Set<string>();
   #wheelAt = 0;
+  #tabBeforeSearch: string | null = null;
+  #hits = $derived.by((): SearchHits | null => {
+    if (!this.mounted) return null;
+    const { isSearch, searchMatches } = this.#use();
+    const query = this.search;
+    if (!isSearch(query)) return null;
+    return findHits(this.tabs, (text) => searchMatches(query, text));
+  });
 
   constructor(services: PanelServices | null = null) {
     this.#services = services;
@@ -458,7 +469,9 @@ export class SettingsPanel {
   }
 
   tabHidden(tab: Tab): boolean | undefined {
-    return this.mounted ? this.hiddenTabs[tab.id] : tab.hidden;
+    if (!this.mounted) return tab.hidden;
+    const hits = this.#hits;
+    return this.hiddenTabs[tab.id] || (!!hits && !hits.tabs.has(tab.id));
   }
 
   showTab(name: string) {
@@ -471,6 +484,7 @@ export class SettingsPanel {
 
   // A tab chosen by the user (its button, a link): the next Cinema or Chroma map or map view does not take it over.
   selectTab(id: string) {
+    this.#tabBeforeSearch = null;
     this.showTab(id);
     this.#use().settings.set("settingsTab", id);
     this.#pendingLoadTabs = {};
@@ -517,6 +531,55 @@ export class SettingsPanel {
     return this.tabs.some((tab) => tab.id === id);
   }
 
+  // ---- the search: the tabs with a match and, unless a tab's label matches, only the matching rows and sections
+
+  setSearch(text: string) {
+    this.search = text;
+    const back = this.#tabBeforeSearch;
+    if (!this.#hits) {
+      this.#tabBeforeSearch = null;
+      if (back && !this.hiddenTabs[back]) {
+        this.showTab(back);
+        return;
+      }
+    } else if (!this.#tabShown(this.tab)) {
+      const first = this.tabs.find((tab) => !this.tabHidden(tab));
+      if (first) {
+        this.#tabBeforeSearch ??= this.tab;
+        this.showTab(first.id);
+      }
+    }
+    if (this.content) this.content.scrollTop = 0;
+  }
+
+  searchKey(event: KeyboardEvent) {
+    if (event.key !== "Escape" || !this.search) return;
+    event.preventDefault();
+    event.stopPropagation();
+    this.setSearch("");
+  }
+
+  get searchEmpty(): boolean {
+    return !!this.#hits && this.tabs.every((tab) => this.tabHidden(tab));
+  }
+
+  searchHides(item: object): boolean {
+    return !!this.#hits?.hidden.has(item);
+  }
+
+  searchFilters(tab: string): boolean {
+    return !!this.#hits?.filtered.has(tab);
+  }
+
+  searchFirst(item: Header): boolean {
+    return !!this.#hits?.first.has(item);
+  }
+
+  #tabShown(id: string): boolean {
+    const tab = this.tabs.find((t) => t.id === id);
+    return !!tab && !this.tabHidden(tab);
+  }
+
   // A mod's hint shows with its tab (on Cinema / Chroma maps), a group of them while one shows.
   modHidden(mods: string[], initial: boolean | undefined): boolean | undefined {
     if (!this.mounted) return initial;
@@ -545,6 +608,9 @@ export class SettingsPanel {
     if (sub !== undefined) view.hidden = this.subTabs[tab] !== sub;
     else if (mods.length)
       view.hidden = !mods.some((mod) => !this.hiddenTabs[mod]);
+    if (this.searchFilters(tab))
+      view.hidden =
+        (sub === undefined && view.hidden) || this.searchHides(item);
     if (id === undefined) return view;
     if (id in this.shown)
       view.style = this.shown[id] ? undefined : "display: none";

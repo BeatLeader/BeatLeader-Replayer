@@ -48,7 +48,7 @@ pub(super) struct TabDef {
 #[serde(untagged)]
 pub(super) enum ItemDef {
     // first: a special's data may use the other kinds' keys
-    Special(SpecialDef),
+    Special(SpecialItem),
     Header {
         header: String,
     },
@@ -129,6 +129,14 @@ pub(super) enum ControlDef {
         highlight: String,
         options: Vec<(String, String)>,
     },
+}
+
+#[derive(Deserialize)]
+pub(super) struct SpecialItem {
+    #[serde(flatten)]
+    pub(super) def: SpecialDef,
+    #[serde(default)]
+    pub(super) search: String,
 }
 
 #[derive(Deserialize)]

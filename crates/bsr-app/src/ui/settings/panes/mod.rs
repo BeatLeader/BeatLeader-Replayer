@@ -5,7 +5,7 @@ use bsr_shell_core::settings::trails::{trail_rows, TrailRows};
 
 use super::Tab;
 use crate::ui::icons::Icon;
-use panel::{ControlDef, HintDef, ItemDef, PartDef, RowDef, SpecialDef, TextDef};
+use panel::{ControlDef, HintDef, ItemDef, PartDef, RowDef, SpecialDef, SpecialItem, TextDef};
 
 mod colour_cells;
 mod panel;
@@ -163,8 +163,10 @@ pub(in crate::ui) enum Special {
     MapViewNotes,
     MapViewFolder,
     CameraModes,
+    FreeCameraPose,
     AudioVolume,
     AudioCustomSound,
+    CinemaOffset,
     EnvironmentParts,
     ColorsScheme,
     ColorsProfile,
@@ -201,7 +203,10 @@ pub(in crate::ui) enum Item {
         only: Option<Only>,
         controls: Vec<Control>,
     },
-    Special(Special),
+    Special {
+        special: Special,
+        search: &'static str,
+    },
     /// A hint without an id (those with one are filled by the page's scripts).
     Hint {
         segs: Vec<HintSeg>,
@@ -375,8 +380,9 @@ fn push_items(
     }
 }
 
-fn push_special(def: &'static SpecialDef, with_specials: bool, out: &mut Vec<Item>) {
-    let special = match def {
+fn push_special(item: &'static SpecialItem, with_specials: bool, out: &mut Vec<Item>) {
+    let search = item.search.as_str();
+    let special = match &item.def {
         SpecialDef::JumpDistance { label, title, jump } => {
             out.push(Item::Row {
                 label,
@@ -396,21 +402,30 @@ fn push_special(def: &'static SpecialDef, with_specials: bool, out: &mut Vec<Ite
         SpecialDef::MapViewNotes => Special::MapViewNotes,
         SpecialDef::MapViewFolder => Special::MapViewFolder,
         SpecialDef::CameraModes => Special::CameraModes,
+        SpecialDef::FreeCameraPose => Special::FreeCameraPose,
         SpecialDef::AudioVolume => Special::AudioVolume,
         SpecialDef::CustomHitSound => Special::AudioCustomSound,
         SpecialDef::SchemeColors { .. } => Special::ColorsScheme,
         SpecialDef::ProfileColors { .. } => Special::ColorsProfile,
         SpecialDef::ResetColors => Special::ColorsReset,
         SpecialDef::CustomModel { kind, text } => {
-            out.push(Item::Special(Special::CustomModel { kind: kind.0, text }));
+            out.push(Item::Special {
+                special: Special::CustomModel { kind: kind.0, text },
+                search,
+            });
+            return;
+        }
+        SpecialDef::CinemaOffset => {
+            out.push(Item::Special {
+                special: Special::CinemaOffset,
+                search,
+            });
             return;
         }
         SpecialDef::SubTabs
-        | SpecialDef::CinemaOffset
         | SpecialDef::AnalyzeSong
         | SpecialDef::HsvConfigs
         | SpecialDef::CameraButtons
-        | SpecialDef::FreeCameraPose
         | SpecialDef::PhoneSpeed
         | SpecialDef::AutoplayWarning
         | SpecialDef::OpenReplayFiles
@@ -420,7 +435,7 @@ fn push_special(def: &'static SpecialDef, with_specials: bool, out: &mut Vec<Ite
         | SpecialDef::SettingsFile => return,
     };
     if with_specials {
-        out.push(Item::Special(special));
+        out.push(Item::Special { special, search });
     }
 }
 

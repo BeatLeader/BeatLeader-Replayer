@@ -25,6 +25,7 @@
   import SchemeColors from "../specials/SchemeColors.svelte";
   import SettingsFile from "../specials/SettingsFile.svelte";
   import SubTabs from "../specials/SubTabs.svelte";
+  import { usePanel } from "../context.ts";
 
   interface Props {
     item: Special;
@@ -33,58 +34,62 @@
 
   // `tab`: the pane's
   let { item, tab }: Props = $props();
+
+  const panel = usePanel();
 </script>
 
-{#if item.special === "mapViewNotes"}
-  <MapViewNotes />
-{:else if item.special === "mapViewFolder"}
-  <MapViewFolder />
-{:else if item.special === "jumpDistance"}
-  <JumpDistance {item} />
-{:else if item.special === "subTabs"}
-  <SubTabs {item} {tab} />
-{:else if item.special === "customModel"}
-  <CustomModel {item} />
-{:else if item.special === "environmentParts"}
-  <EnvironmentParts {item} />
-{:else if item.special === "cinemaOffset"}
-  <CinemaOffset />
-{:else if item.special === "schemeColors"}
-  <SchemeColors {item} />
-{:else if item.special === "profileColors"}
-  <ProfileColors {item} />
-{:else if item.special === "resetColors"}
-  <ResetColors />
-{:else if item.special === "hsvConfigs"}
-  <HsvConfigs />
-{:else if item.special === "cameraModes"}
-  <CameraModes />
-{:else if item.special === "cameraButtons"}
-  <CameraButtons />
-{:else if item.special === "freeCameraPose"}
-  <FreeCameraPose />
-{:else if item.special === "audioVolume"}
-  <AudioVolume />
-{:else if item.special === "customHitSound"}
-  <CustomHitSound />
-{:else if item.special === "analyzeSong"}
-  <AnalyzeSong />
-{:else if item.special === "phoneSpeed"}
-  <PhoneSpeed />
-{:else if item.special === "autoplayWarning"}
-  <AutoplayWarning />
-{:else if item.special === "openReplayFiles"}
-  <OpenReplayFiles />
-{:else if item.special === "openInApp"}
-  <OpenInApp />
-{:else if item.special === "customLevelsFolder"}
-  <CustomLevelsFolder />
-{:else if item.special === "openPlaylist"}
-  <OpenPlaylist />
-{:else if item.special === "settingsFile"}
-  <SettingsFile />
-{:else if item.special === "renderQueue"}
-  <RenderQueue />
-{:else}
-  {unknownItem(item)}
-{/if}
+<div class="searchItem" hidden={panel.searchHides(item)}>
+  {#if item.special === "mapViewNotes"}
+    <MapViewNotes />
+  {:else if item.special === "mapViewFolder"}
+    <MapViewFolder />
+  {:else if item.special === "jumpDistance"}
+    <JumpDistance {item} />
+  {:else if item.special === "subTabs"}
+    <SubTabs {item} {tab} />
+  {:else if item.special === "customModel"}
+    <CustomModel {item} />
+  {:else if item.special === "environmentParts"}
+    <EnvironmentParts {item} />
+  {:else if item.special === "cinemaOffset"}
+    <CinemaOffset />
+  {:else if item.special === "schemeColors"}
+    <SchemeColors {item} />
+  {:else if item.special === "profileColors"}
+    <ProfileColors {item} />
+  {:else if item.special === "resetColors"}
+    <ResetColors />
+  {:else if item.special === "hsvConfigs"}
+    <HsvConfigs />
+  {:else if item.special === "cameraModes"}
+    <CameraModes />
+  {:else if item.special === "cameraButtons"}
+    <CameraButtons />
+  {:else if item.special === "freeCameraPose"}
+    <FreeCameraPose />
+  {:else if item.special === "audioVolume"}
+    <AudioVolume />
+  {:else if item.special === "customHitSound"}
+    <CustomHitSound />
+  {:else if item.special === "analyzeSong"}
+    <AnalyzeSong />
+  {:else if item.special === "phoneSpeed"}
+    <PhoneSpeed />
+  {:else if item.special === "autoplayWarning"}
+    <AutoplayWarning />
+  {:else if item.special === "openReplayFiles"}
+    <OpenReplayFiles />
+  {:else if item.special === "openInApp"}
+    <OpenInApp />
+  {:else if item.special === "customLevelsFolder"}
+    <CustomLevelsFolder />
+  {:else if item.special === "openPlaylist"}
+    <OpenPlaylist />
+  {:else if item.special === "settingsFile"}
+    <SettingsFile />
+  {:else if item.special === "renderQueue"}
+    <RenderQueue />
+  {:else}
+    {unknownItem(item)}
+  {/if}
+</div>

@@ -32,6 +32,10 @@ export function defaults(): Values {
 }
 
 export const rangeUnit = (key: string): string => boot.setting_unit(key);
+export const isSettingsQuery = (query: string): boolean =>
+  boot.settings_search_is_query(query);
+export const settingsSearchMatches = (query: string, text: string): boolean =>
+  boot.settings_search_matches(query, text);
 
 export class Settings {
   // the effective values; always the same object: modules keep `settings.settings`

@@ -156,6 +156,13 @@ impl App {
         let follow_360 = self.follow_360 && rotation_mode;
         let common = View {
             pov,
+            free_camera: [
+                self.cameras.position[0],
+                self.cameras.position[1],
+                self.cameras.position[2],
+                self.cameras.pitch,
+                self.cameras.yaw,
+            ],
             rotation_mode,
             follow_360,
             fullscreen,

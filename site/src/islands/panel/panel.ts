@@ -114,8 +114,9 @@ type Markup<Name extends string> = Name extends string
   ? { special: Name }
   : never;
 
-export type Special = Commented &
-  (
+export type Special = Commented & {
+  search?: string;
+} & (
     | Markup<
         | "mapViewNotes"
         | "mapViewFolder"

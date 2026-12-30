@@ -8,7 +8,7 @@ use super::banner;
 use super::colors::profile_colours;
 use super::panes::Special;
 use super::reset::row_reset;
-use super::rows::{slider_rect, typed_rect, typed_value, PaneCtx, TYPED_VALUE_W};
+use super::rows::{row_tip, slider_rect, typed_rect, typed_value, PaneCtx, TYPED_VALUE_W};
 use crate::platform::FileDialog;
 use crate::ui::format::finite;
 use crate::ui::style::{self, font, Weight};
@@ -42,6 +42,34 @@ const CINEMA_OFFSET_STEPS: [(&str, f64); 7] = [
     ("+100", 100.0),
     ("+1 s", 1000.0),
 ];
+/// (key, label, title)
+pub(super) const VOLUME_ROWS: [(&str, &str, &str); 5] = [
+    (
+        "volumeMixed",
+        "Volume popover",
+        "The bar's volume: the master alone, or the master, its parts and the delay.",
+    ),
+    (
+        "volume",
+        "Master",
+        "Everything you hear: music and hit sounds (\u{2191} / \u{2193}, M mutes)",
+    ),
+    (
+        "musicMix",
+        "Music",
+        "The music, relative to the master (100%: the master's level)",
+    ),
+    (
+        "hitSoundMix",
+        "Hit sounds",
+        "The hit sounds, relative to the master (100%: the master's level)",
+    ),
+    (
+        "soundDelay",
+        "Sound delay",
+        "How far the picture runs ahead of the sound.",
+    ),
+];
 const CUSTOM_SOUND_TIP: &str = "A sound file (.mp3, .wav, .ogg) with its hit at 0.185 s.";
 
 fn text_button(ui: &egui::Ui, x: f32, y: f32, id: Id, label: &str) -> (f32, bool) {
@@ -58,12 +86,14 @@ fn text_button(ui: &egui::Ui, x: f32, y: f32, id: Id, label: &str) -> (f32, bool
 }
 
 impl Ui {
+    #[allow(clippy::too_many_arguments)]
     pub(super) fn special(
         &mut self,
         ui: &mut egui::Ui,
         y: &mut f32,
         special: Special,
         cx: PaneCtx,
+        shown_rows: &dyn Fn(usize) -> bool,
         actions: &mut Vec<Action>,
     ) {
         match special {
@@ -74,7 +104,9 @@ impl Ui {
             }
             Special::MapViewFolder => self.my_maps_folder(ui, y, cx, actions),
             Special::CameraModes => camera_modes(ui, y, cx, actions),
-            Special::AudioVolume => self.volume_rows(ui, y, cx, actions),
+            Special::FreeCameraPose => self.free_camera_pose(ui, y, cx, shown_rows, actions),
+            Special::AudioVolume => self.volume_rows(ui, y, cx, shown_rows, actions),
+            Special::CinemaOffset => self.cinema_offset_row(ui, y, cx, actions),
             Special::AudioCustomSound => {
                 if cx.s.is("hitSoundChoice", "custom") {
                     custom_sound_row(ui, y, cx, actions);
@@ -90,7 +122,13 @@ impl Ui {
         }
     }
 
-    pub(super) fn cinema_extras(
+    pub(super) fn cinema_status(&self, ui: &egui::Ui, y: &mut f32, cx: PaneCtx) {
+        if let Some(c) = cx.view.cinema.as_ref().filter(|c| !c.status.is_empty()) {
+            cx.status_hint(ui, y, &c.status, "cinema:status");
+        }
+    }
+
+    fn cinema_offset_row(
         &mut self,
         ui: &mut egui::Ui,
         y: &mut f32,
@@ -99,9 +137,6 @@ impl Ui {
     ) {
         let (left, width) = (cx.left, cx.width);
         let c = cx.view.cinema.clone().unwrap_or_default();
-        if !c.status.is_empty() {
-            cx.status_hint(ui, y, &c.status, "cinema:status");
-        }
         let r = Rect::from_min_size(pos2(left, *y), vec2(width, 36.0));
         *y += 38.0;
         let lr = row(ui, r, "Video offset");
@@ -185,37 +220,30 @@ impl Ui {
         *y += 38.0;
     }
 
-    fn volume_rows(&self, ui: &mut egui::Ui, y: &mut f32, cx: PaneCtx, actions: &mut Vec<Action>) {
+    fn volume_rows(
+        &self,
+        ui: &mut egui::Ui,
+        y: &mut f32,
+        cx: PaneCtx,
+        shown_rows: &dyn Fn(usize) -> bool,
+        actions: &mut Vec<Action>,
+    ) {
         let s = cx.s;
-        let r = cx.row_rect(y);
-        let lr = row(ui, r, "Volume popover");
-        row_reset(ui, lr, &["volumeMixed"], s, actions);
-        let labels = ["Simple", "Mixer"];
-        let seg_w = labels
-            .iter()
-            .map(|l| text_width(ui, l, &font(13.0, Weight::Semibold)) + 24.0)
-            .sum::<f32>()
-            + 6.0;
-        let (_, clicked) = segmented(
-            ui,
-            pos2(r.right() - 10.0 - seg_w, r.center().y - 16.0),
-            Id::unique("volume-mode-tab"),
-            &labels,
-            s.truthy("volumeMixed") as usize,
-            false,
-            13.0,
-        );
-        if let Some(i) = clicked {
-            actions.push(Action::Set("volumeMixed".into(), Json::Bool(i == 1)));
-        }
         let levels = volume_levels(s);
-        for (volume, label, value) in [
-            (VolumeKey::Master, "Master", levels.master),
-            (VolumeKey::Music, "Music", levels.music),
-            (VolumeKey::HitSounds, "Hit sounds", levels.hits),
+        if shown_rows(0) {
+            self.volume_mode_row(ui, y, cx, actions);
+        }
+        for (k, volume, value) in [
+            (1, VolumeKey::Master, levels.master),
+            (2, VolumeKey::Music, levels.music),
+            (3, VolumeKey::HitSounds, levels.hits),
         ] {
-            let key = volume.setting();
+            if !shown_rows(k) {
+                continue;
+            }
+            let (key, label, tip) = VOLUME_ROWS[k];
             let r = cx.row_rect(y);
+            row_tip(ui, r, Id::unique("volume-row").with(key), tip);
             let (lr, sw) = range_row(ui, r, label, TYPED_VALUE_W);
             // A map's request may hold the hit sounds' part (_sfxVolume).
             let locked = self.held(ui, s, key, lr);
@@ -250,25 +278,61 @@ impl Ui {
                 actions.push(Action::Volume(volume, x));
             }
         }
-        let r = cx.row_rect(y);
-        let (lr, sw) = range_row(ui, r, "Sound delay", TYPED_VALUE_W);
-        row_reset(ui, lr, &["soundDelay"], s, actions);
-        let delay = finite(s.num("soundDelay"));
-        let shown = delay_label(delay);
-        let typed = typed_value(
-            ui,
-            r,
-            Id::unique("audio-delay-typed"),
-            Some(shown.trim_end_matches('s')),
-            "s",
-            true,
-        );
-        widgets::probe(ui, || "typed:soundDelay".to_owned(), typed_rect(r), None);
-        let sr = slider_rect(r, sw, TYPED_VALUE_W);
-        let moved = range(ui, sr, Id::unique("audio-delay"), delay, -1.0, 1.0, 0.01);
-        if let Some(v) = moved.or(typed.map(|v| v.clamp(-1.0, 1.0))) {
-            actions.push(Action::Set("soundDelay".into(), Json::Num(v)));
+        if shown_rows(4) {
+            sound_delay_row(ui, y, cx, actions);
         }
+    }
+
+    fn volume_mode_row(&self, ui: &egui::Ui, y: &mut f32, cx: PaneCtx, actions: &mut Vec<Action>) {
+        let s = cx.s;
+        let (key, label, tip) = VOLUME_ROWS[0];
+        let r = cx.row_rect(y);
+        row_tip(ui, r, Id::unique("volume-row").with(key), tip);
+        let lr = row(ui, r, label);
+        row_reset(ui, lr, &[key], s, actions);
+        let labels = ["Simple", "Mixer"];
+        let seg_w = labels
+            .iter()
+            .map(|l| text_width(ui, l, &font(13.0, Weight::Semibold)) + 24.0)
+            .sum::<f32>()
+            + 6.0;
+        let (_, clicked) = segmented(
+            ui,
+            pos2(r.right() - 10.0 - seg_w, r.center().y - 16.0),
+            Id::unique("volume-mode-tab"),
+            &labels,
+            s.truthy("volumeMixed") as usize,
+            false,
+            13.0,
+        );
+        if let Some(i) = clicked {
+            actions.push(Action::Set("volumeMixed".into(), Json::Bool(i == 1)));
+        }
+    }
+}
+
+fn sound_delay_row(ui: &mut egui::Ui, y: &mut f32, cx: PaneCtx, actions: &mut Vec<Action>) {
+    let s = cx.s;
+    let (key, label, tip) = VOLUME_ROWS[4];
+    let r = cx.row_rect(y);
+    row_tip(ui, r, Id::unique("volume-row").with(key), tip);
+    let (lr, sw) = range_row(ui, r, label, TYPED_VALUE_W);
+    row_reset(ui, lr, &[key], s, actions);
+    let delay = finite(s.num(key));
+    let shown = delay_label(delay);
+    let typed = typed_value(
+        ui,
+        r,
+        Id::unique("audio-delay-typed"),
+        Some(shown.trim_end_matches('s')),
+        "s",
+        true,
+    );
+    widgets::probe(ui, || "typed:soundDelay".to_owned(), typed_rect(r), None);
+    let sr = slider_rect(r, sw, TYPED_VALUE_W);
+    let moved = range(ui, sr, Id::unique("audio-delay"), delay, -1.0, 1.0, 0.01);
+    if let Some(v) = moved.or(typed.map(|v| v.clamp(-1.0, 1.0))) {
+        actions.push(Action::Set(key.into(), Json::Num(v)));
     }
 }
 

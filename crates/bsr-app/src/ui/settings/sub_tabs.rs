@@ -63,7 +63,7 @@ pub(in crate::ui) fn scope_of(tab: Tab) -> Option<Scope> {
     }
 }
 
-fn labels(scope: Scope) -> [&'static str; 3] {
+pub(super) fn labels(scope: Scope) -> [&'static str; 3] {
     match scope {
         Scope::Sabers => ["Saber settings", "ReeSabers", "Custom model"],
         Scope::Notes => ["Note settings", "ReeSabers", "Custom model"],

@@ -61,7 +61,7 @@ test("the server markup is the island’s, whole in .tab-container; the dev mark
   const paint = new JSDOM(`<div>${firstPaint}</div>`).window.document;
   assert.deepEqual(
     [...paint.body.firstElementChild!.children].map((el) => el.className),
-    ["tab-buttons", "tab-content"],
+    ["tabColumn", "tab-content"],
   );
   assert.equal(paint.querySelectorAll(".settings-tab-pane").length, 17);
   assert.match(

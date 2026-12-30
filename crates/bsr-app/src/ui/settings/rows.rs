@@ -24,6 +24,9 @@ const SWITCH_W: f32 = 38.0;
 const TYPED_W: f32 = 52.0;
 const UNIT_W: f32 = 18.0;
 pub(super) const TYPED_VALUE_W: f32 = TYPED_W + 2.0 + UNIT_W;
+pub(super) const DISPLAY_HEADING: &str = "Display (this app)";
+pub(super) const VSYNC_LABEL: &str = "VSync";
+pub(super) const VSYNC_TIP: &str = "On syncs frames to the display; Off draws more frames.";
 const JD_MIN: f64 = 5.0;
 const JD_MAX: f64 = 50.0;
 const VNJS_RED: Color32 = Color32::from_rgb(0xff, 0x6b, 0x6b);
@@ -280,7 +283,7 @@ impl Ui {
                 .iter()
                 .any(|c| matches!(c, Control::Check("cinemaVideos")))
         {
-            self.cinema_extras(ui, y, cx, actions);
+            self.cinema_status(ui, y, cx);
         }
     }
 
@@ -566,11 +569,10 @@ impl Ui {
         actions: &mut Vec<Action>,
     ) {
         let view = cx.view;
-        cx.heading(ui, y, "Display (this app)");
+        cx.heading(ui, y, DISPLAY_HEADING);
         let r = cx.row_rect(y);
-        let lr = row(ui, r, "VSync");
-        let tip = "On syncs frames to the display; Off draws more frames.";
-        if row_switch(ui, r, lr, "appVsync", view.vsync, tip) {
+        let lr = row(ui, r, VSYNC_LABEL);
+        if row_switch(ui, r, lr, "appVsync", view.vsync, VSYNC_TIP) {
             actions.push(Action::Vsync(!view.vsync));
         }
         if !view.present.is_empty() {

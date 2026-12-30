@@ -49,6 +49,8 @@ export interface PanelServices {
   // the settings without a feature yet and what each needs
   unsupported: Readonly<Record<string, string>>;
   rangeUnit(key: string): string;
+  isSearch(query: string): boolean;
+  searchMatches(query: string, text: string): boolean;
   trails: TrailRules;
   views: PanelViews;
   icons: IconPaths;

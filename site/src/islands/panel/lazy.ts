@@ -2,7 +2,9 @@
 import { OBJECT_KINDS } from "../../app/load/query.ts";
 import {
   defaults,
+  isSettingsQuery,
   rangeUnit,
+  settingsSearchMatches,
   UNSUPPORTED,
 } from "../../app/settings/settings.ts";
 import { trailRules } from "../../app/settings/trails.ts";
@@ -64,6 +66,8 @@ export class LazySettingsPanel {
       },
       unsupported: UNSUPPORTED,
       rangeUnit,
+      isSearch: isSettingsQuery,
+      searchMatches: settingsSearchMatches,
       trails: trailRules,
       views: this.views,
       icons,

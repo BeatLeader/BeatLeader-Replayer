@@ -48,7 +48,15 @@ fn reads_the_panel_panes() {
         .items;
     let at = colors
         .iter()
-        .position(|i| matches!(i, super::Item::Special(super::Special::ColorsProfile)))
+        .position(|i| {
+            matches!(
+                i,
+                super::Item::Special {
+                    special: super::Special::ColorsProfile,
+                    ..
+                }
+            )
+        })
         .unwrap();
     assert!(
         matches!(colors[at - 1], super::Item::Hint { .. })
@@ -56,11 +64,18 @@ fn reads_the_panel_panes() {
     );
     assert!(matches!(
         colors.last(),
-        Some(super::Item::Special(super::Special::ColorsReset))
+        Some(super::Item::Special {
+            special: super::Special::ColorsReset,
+            ..
+        })
     ));
-    assert!(colors
-        .iter()
-        .any(|i| matches!(i, super::Item::Special(super::Special::ColorsScheme))));
+    assert!(colors.iter().any(|i| matches!(
+        i,
+        super::Item::Special {
+            special: super::Special::ColorsScheme,
+            ..
+        }
+    )));
     let scheme = super::scheme_cells();
     assert_eq!(
         scheme.iter().map(|c| (c.key, c.lights)).collect::<Vec<_>>(),
@@ -308,7 +323,7 @@ fn zen_rows_and_objects() {
     let kinds: Vec<String> = notes
         .iter()
         .map(|i| match i {
-            Item::Special(n) => format!("special {n:?}"),
+            Item::Special { special, .. } => format!("special {special:?}"),
             Item::Hint { only, .. } => format!("hint {only:?}"),
             Item::Row { only, controls, .. } => format!(
                 "row {only:?} {:?}",
@@ -410,7 +425,10 @@ fn composes_the_hand_built_tabs() {
     );
     assert!(matches!(
         camera[1],
-        Item::Special(super::Special::CameraModes)
+        Item::Special {
+            special: super::Special::CameraModes,
+            ..
+        }
     ));
     let k = keys(camera);
     for key in [
@@ -444,7 +462,10 @@ fn composes_the_hand_built_tabs() {
     );
     assert!(matches!(
         audio[1],
-        Item::Special(super::Special::AudioVolume)
+        Item::Special {
+            special: super::Special::AudioVolume,
+            ..
+        }
     ));
     let choice = audio
         .iter()
@@ -473,17 +494,28 @@ fn composes_the_hand_built_tabs() {
     let at = audio.iter().position(|i| matches!(i, Item::Row { controls, .. } if controls.iter().any(|c| matches!(c, Control::Select { key: "hitSoundChoice", .. })))).unwrap();
     assert!(matches!(
         audio[at + 1],
-        Item::Special(super::Special::AudioCustomSound)
+        Item::Special {
+            special: super::Special::AudioCustomSound,
+            ..
+        }
     ));
     assert!(keys(audio).contains("\"realHitsounds\""));
     let map = super::hand_built(super::Tab::MapView);
     assert_eq!(heads(map), ["Notes", "Seeking", "Bookmarks", "Your maps"]);
     assert!(
-        matches!(map[1], Item::Special(super::Special::MapViewNotes))
-            && matches!(
-                map.last(),
-                Some(Item::Special(super::Special::MapViewFolder))
-            )
+        matches!(
+            map[1],
+            Item::Special {
+                special: super::Special::MapViewNotes,
+                ..
+            }
+        ) && matches!(
+            map.last(),
+            Some(Item::Special {
+                special: super::Special::MapViewFolder,
+                ..
+            })
+        )
     );
     assert!(
         map.iter().any(|i| matches!(i, Item::Hint { .. }))

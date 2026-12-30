@@ -7,7 +7,7 @@
 			"hidden": true,
 			"items": [
 				{"header": "Notes"},
-				{"special": "mapViewNotes"},
+				{"special": "mapViewNotes", "search": "Notes Auto-cut Pass-through Zen Mode"},
 				{
 					"hint": "Auto-cut slices notes on beat, Pass-through leaves them uncut, and Zen Mode hides all gameplay objects to show only the light show (?zen=1).",
 					"class": "mapViewPreviewOnly"
@@ -54,7 +54,7 @@
 					"title": "Automatically reload the map when saved in your editor."
 				},
 				{"hint": "", "id": "mapViewWatch"},
-				{"special": "mapViewFolder"}
+				{"special": "mapViewFolder", "search": "My maps folder"}
 			]
 		},
 		{
@@ -746,7 +746,7 @@
 					"title": "The video's highest resolution; higher uses more data.",
 					"options": [["1080", "1080p"], ["720", "720p"], ["480", "480p"]]
 				},
-				{"special": "cinemaOffset"},
+				{"special": "cinemaOffset", "search": "Video offset"},
 				{"header": "Screen"},
 				{
 					"switch": "cinemaCurvedScreen",
@@ -952,7 +952,7 @@
 				},
 				{"color": "bombColor", "label": "Bombs", "title": "The bombs' color."},
 				{"color": "backgroundColor", "label": "Page background", "title": "The color behind the scene."},
-				{"special": "resetColors"}
+				{"special": "resetColors", "search": "Reset colors"}
 			]
 		},
 		{
@@ -978,7 +978,7 @@
 				},
 				{"hint": "", "id": "hsvActive"},
 				{"header": "Configs"},
-				{"special": "hsvConfigs"},
+				{"special": "hsvConfigs", "search": "Hit score configs"},
 				{"hint": "", "id": "hsvMessage", "class": "hsvMessage", "role": "status"},
 				{"header": "BeatLeader"},
 				{"group": {"id": "hsvServer", "class": "hsvServer"}, "items": []},
@@ -992,8 +992,8 @@
 			"icon": "video",
 			"items": [
 				{"header": "Camera"},
-				{"special": "cameraModes"},
-				{"special": "cameraButtons"},
+				{"special": "cameraModes", "search": "Free camera First person"},
+				{"special": "cameraButtons", "search": "Left Center Right Save Restore"},
 				{
 					"switch": "savedCameraDefault",
 					"label": "Saved camera as default",
@@ -1271,7 +1271,7 @@
 						["custom", "Custom"]
 					]
 				},
-				{"special": "customHitSound"},
+				{"special": "customHitSound", "search": "Custom sound"},
 				{
 					"select": "badCutSound",
 					"label": "Bad cut sound",
@@ -1320,7 +1320,7 @@
 					"label": "Sound channels",
 					"title": "The analyzed song's hits (kick, snare, ...) as lines right of the lanes, one column per channel."
 				},
-				{"special": "analyzeSong"}
+				{"special": "analyzeSong", "search": "Sound analysis Track Sound channels"}
 			]
 		},
 		{
@@ -1329,7 +1329,7 @@
 			"icon": "playback",
 			"items": [
 				{"header": "Playback"},
-				{"special": "phoneSpeed"},
+				{"special": "phoneSpeed", "search": "Speed"},
 				{
 					"switch": "autoplayOnLoad",
 					"label": "Autoplay on load",
@@ -1547,18 +1547,18 @@
 			"icon": "folder-open",
 			"items": [
 				{"header": "Replays"},
-				{"special": "openReplayFiles"},
+				{"special": "openReplayFiles", "search": "Open replay files"},
 				{
 					"group": {"id": "appRow"},
-					"items": [{"header": "Beat Saber Replayer app"}, {"special": "openInApp"}],
+					"items": [{"header": "Beat Saber Replayer app"}, {"special": "openInApp", "search": "Open in app"}],
 					"comment": "hidden on iOS / iPadOS and in the overlay"
 				},
 				{"header": "Local maps"},
-				{"special": "customLevelsFolder"},
+				{"special": "customLevelsFolder", "search": "CustomLevels folder"},
 				{"header": "Playlists"},
-				{"special": "openPlaylist"},
+				{"special": "openPlaylist", "search": "Open playlist"},
 				{"header": "Settings"},
-				{"special": "settingsFile"}
+				{"special": "settingsFile", "search": "Export Import settings file"}
 			]
 		}
 	]
