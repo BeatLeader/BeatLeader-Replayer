@@ -130,7 +130,7 @@ impl Default for LookState {
 }
 
 impl LookState {
-    fn with_checkpoints() -> LookState {
+    pub(crate) fn with_checkpoints() -> LookState {
         LookState {
             checkpoints: Some(Vec::new()),
             ..LookState::default()
@@ -324,16 +324,21 @@ fn pose(level: &Level, n: &NoteDef, song_time: f32, head: Vec3, up: Vec3) -> Pos
     let hz = level.head_z(sm);
     let hjd = mvm.half_jump_duration;
     let gravity = mvm.gravity(sp.gravity_base);
+    let num = st(d(song_time) - (d(n.time) - d(hjd)));
+    let num2 = st(d(num) / d(mvm.jump_duration));
+    let start_hz = if sp.ramped_head {
+        hz * (2.0 * num2).clamp(0.0, 1.0)
+    } else {
+        hz
+    };
     let start = add3(
-        Vec3::new(0.0, 0.0, st(d(hz) + d(mvm.move_end_z()))),
+        Vec3::new(0.0, 0.0, st(d(start_hz) + d(mvm.move_end_z()))),
         sp.move_offset,
     );
     let end = add3(
         Vec3::new(0.0, 0.0, st(d(hz) + d(mvm.jump_end_z()))),
         sp.jump_end_offset,
     );
-    let num = st(d(song_time) - (d(n.time) - d(hjd)));
-    let num2 = st(d(num) / d(mvm.jump_duration));
     let mut local = Vec3::ZERO;
     local.x = jump_x(start.x, end.x, num2);
     local.z = lerp_unclamped(start.z, end.z, num2);
@@ -467,6 +472,18 @@ pub(crate) fn evaluate_uncut_note(
     out: &mut NoteState,
 ) -> bool {
     let n = &level.notes[index as usize];
+    evaluate_spawned_note(level, n, index, song_time, look, out)
+}
+
+/// `n` in place of the level's own note `index`: the same note spawned another way.
+pub(crate) fn evaluate_spawned_note(
+    level: &Level,
+    n: &NoteDef,
+    index: u32,
+    song_time: f32,
+    look: &mut LookState,
+    out: &mut NoteState,
+) -> bool {
     let sp = &n.spawn;
     let head = level.replay.head_position(song_time);
     let looks = sp.rotate_towards_player && !level.view.options.no_note_look;
