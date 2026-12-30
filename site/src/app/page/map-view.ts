@@ -4,6 +4,7 @@ import {
   readMapFile,
 } from "../library/custom-levels.ts";
 import { LocalWatch, watchNames } from "../library/local-watch.ts";
+import { officialMap } from "../load/map-files.ts";
 import { stepBeat } from "../map-view/map-view.ts";
 import { mapScoreQuery, sameMapView } from "../load/query.ts";
 import { newLoad } from "./loads.ts";
@@ -35,7 +36,7 @@ export function mapViewLoad(load: Load | null, keepSong = false, same = false) {
   ui.setMapView(on);
   mapTools.effects.show(!!load);
   page.mapLeaderboard.show(on, same);
-  page.mapEdit.show(on);
+  showMapEdit(load);
   ui.showBackToPreview(on && !load!.preview);
   mapTools.bookmarks.set([], false);
   page.bpmOrigins = [0];
@@ -43,6 +44,15 @@ export function mapViewLoad(load: Load | null, keepSong = false, same = false) {
 
 export function inMapView(l: Load | null = page.load): boolean {
   return !!(l && l.mapView);
+}
+
+export function officialMapView(load: Load | null): boolean {
+  const view = mapViewOf(load);
+  return !!view && officialMap(view.hash, view.source.zip);
+}
+
+export function showMapEdit(load: Load | null) {
+  page.mapEdit.show(inMapView(load) && !officialMapView(load));
 }
 
 export function mapViewSession() {

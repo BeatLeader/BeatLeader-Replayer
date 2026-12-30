@@ -9,7 +9,7 @@ import type { ScoreData } from "../../islands/chrome/details/info-types.ts";
 import { embedCamera } from "./embed.ts";
 import { crashed, fail, failPreview } from "./errors.ts";
 import { loadEnvironment } from "./environment.ts";
-import { mapViewSession, startLocalWatch } from "./map-view.ts";
+import { mapViewSession, showMapEdit, startLocalWatch } from "./map-view.ts";
 import { showStartPage } from "./navigation.ts";
 import { syncPassThrough, zenWallsCode } from "./preview.ts";
 import {
@@ -78,6 +78,7 @@ export function loaderHooks({
         later(() => {
           info.preview({ name: i.song, mapper: i.mapper, hash: i.hash });
           previewUi.map(i);
+          if (load === page.load) showMapEdit(load);
         });
       }
       const replay = i.replay;

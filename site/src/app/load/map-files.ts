@@ -28,6 +28,19 @@ import {
 import { MIRROR_SONG } from "../audio/aac-song.ts";
 import { zipEntry } from "./zip-entry.ts";
 
+const SONGS_CDN_ZIP =
+  /^https:\/\/cdn\.songs\.beatleader\.(?:xyz|com)\/([^/?#]+)\.zip(?:[?#].*)?$/i;
+
+export function officialMap(
+  hash: string | null | undefined,
+  zip?: string | null,
+): boolean {
+  const id = hash || (zip && SONGS_CDN_ZIP.exec(zip)?.[1]);
+  if (!id) return false;
+  const sources: MapSources = JSON.parse(map_sources(id));
+  return !sources.key;
+}
+
 export async function loadMap(
   loader: Loader,
   {
