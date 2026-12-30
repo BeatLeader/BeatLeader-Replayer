@@ -246,7 +246,7 @@ async function reloadLocal(load: Load) {
 export function mapViewOf(load: Load | null = page.load): MapView | null {
   if (!load || !inMapView(load)) return null;
   const mapView = { ...load.mapView! };
-  if (load.preview) {
+  if (load.preview && load.loader) {
     const preview = load.loader.preview;
     mapView.hash = (preview && preview.hash) || mapView.hash || null;
     mapView.difficulty = load.loader.difficulty || mapView.difficulty;
