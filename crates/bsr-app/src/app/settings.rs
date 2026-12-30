@@ -168,6 +168,11 @@ impl App {
                 f(upright_tilt),
             ),
             Call::SetCameraMode(m) => p.set_camera_mode(u(m)),
+            Call::SetPreviewPlayer {
+                fov,
+                z_offset,
+                x_rotation,
+            } => p.set_preview_player(f(fov), f(z_offset), f(x_rotation)),
             Call::SetFreeCamera {
                 x,
                 y,

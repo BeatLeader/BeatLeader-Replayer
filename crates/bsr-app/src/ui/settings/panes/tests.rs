@@ -418,6 +418,7 @@ fn composes_the_hand_built_tabs() {
             "Camera",
             "Free camera",
             "First person",
+            "Player",
             "Top camera",
             "Right camera",
             "Back camera"
@@ -444,6 +445,9 @@ fn composes_the_hand_built_tabs() {
         "cameraZRotation",
         "forceForwardLookDirection",
         "saveFpvToggle",
+        "playerFov",
+        "playerZPosition",
+        "playerXRotation",
         "orthographicBackPanY",
     ] {
         assert!(k.contains(&format!("\"{key}\"")), "{key}: {k}");

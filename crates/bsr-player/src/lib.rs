@@ -32,7 +32,7 @@ use bsr_format::package::LoadedMap;
 use bsr_game::lights::strobe_filter::EffectsFilter;
 use bsr_game::lights::GraphicsQuality;
 use bsr_game::{JumpSetting, LightShowSetup, ViewOptions};
-use camera::{CameraMode, Fpv, FpvState};
+use camera::{CameraMode, Fpv, FpvState, PreviewPlayer};
 use environment::EnvStream;
 use hooks::{set_hooks, Clock};
 use incoming::Incoming;
@@ -73,6 +73,7 @@ pub struct Player {
     follow_360_state: Option<(f32, f64, f64)>,
     fpv: Fpv,
     fpv_state: FpvState,
+    preview_player: PreviewPlayer,
     head_euler_sum: (f64, f64, u32),
     spectrogram: bsr_game::audio::spectrogram::Spectrogram,
     song_right: Option<Vec<f32>>,
@@ -162,6 +163,7 @@ impl Player {
             follow_360_state: None,
             fpv: Fpv::default(),
             fpv_state: FpvState::default(),
+            preview_player: PreviewPlayer::default(),
             head_euler_sum: (0.0, 0.0, 0),
             spectrogram: bsr_game::audio::spectrogram::Spectrogram::new(),
             song_right: None,
