@@ -13,6 +13,8 @@ Examples below are relative to the viewer root. `/fixtures/ta-captured.tarf` is 
 | `config` | JSON configuration URL/path. Replaces initial source selection from other parameters; relative references inside it use the file's URL. | `?config=/examples/tarf.json` |
 | `bkmc` | [Moment compilation](bkmc.md) URL/path: its clips one after another. `clip` picks the first clip, `loop=false` stops after the last. `link` also accepts URLs ending in `.bkmc`. | `?bkmc=/moments/match-12.bkmc&clip=2` |
 | `clip` | First clip of a `bkmc` compilation, from 0. | `?bkmc=/moments/match-12.bkmc&clip=2` |
+| `acFile` | [Anticheat file](anticheat.md) URL/path (`.bkacr`, `.bkaccmp` or `.bkacf`), opened in the Inspect tool. `link` also accepts URLs ending in these. | `?acFile=/reports/play.bkacr` |
+| `acMark` | With `acFile`: the song second to open at, in the finding it belongs to. | `?acFile=/reports/play.bkacr&acMark=61.25` |
 | `tarfPath` | TARF replay URL/path. Uses its embedded map or downloads the map by hash. Optional `map` supplies a ZIP override. | `?tarfPath=/fixtures/ta-captured.tarf` |
 | `tarfpath` | Lowercase alias of `tarfPath`. | `?tarfpath=/recordings/play.tarf` |
 | `taLive` | Watch a TournamentAssistant player. | `?taLive=76561198000000000` |
@@ -38,7 +40,7 @@ Examples below are relative to the viewer root. `/fixtures/ta-captured.tarf` is 
 | `context` | BeatLeader score context for a `playerID` lookup; default `general`. | `?id=3f2a1&playerID=76561198000000000&context=general` |
 | `playlist` | BeatLeader playlist numeric ID or GUID. Can also accompany a score/link. | `?playlist=96124` |
 
-With any of these sources, `config` or the compositor in the URL, the page never shows its start page: only the loading text until the source plays. Player IDs in examples do not identify an active stream. When several sources are supplied, a configuration file wins. Otherwise precedence is a compilation, TARF, TA/CompCube, BeatLeader live, score, replay link, map+BSOR, player score lookup, preview, then playlist. A playlist may accompany a selected score or link.
+With any of these sources, `config` or the compositor in the URL, the page never shows its start page: only the loading text until the source plays. Player IDs in examples do not identify an active stream. When several sources are supplied, a configuration file wins. Otherwise precedence is a compilation, an anticheat file, TARF, TA/CompCube, BeatLeader live, score, replay link, map+BSOR, player score lookup, preview, then playlist. A playlist may accompany a selected score or link.
 
 ## Playback and appearance
 

@@ -69,6 +69,7 @@ Open TARF recordings with `?tarfPath=<URL>` or the file picker, and TA live stre
 - [Query parameters](docs/query_parameters.md)
 - [TARF files](docs/tarf.md) and [TA live streams](docs/ta_live.md)
 - [Moment compilations (.bkmc)](docs/bkmc.md): highlight clips played one after another
+- [Anticheat files and the Inspect tool](docs/anticheat.md): every cut against its hitbox, recordings compared, flat views
 - [Real-data browser tests](docs/browser_testing.md)
 
 ## Layout

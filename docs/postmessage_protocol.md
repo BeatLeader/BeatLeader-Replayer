@@ -40,6 +40,7 @@ Include `version: 1` in every command. An optional `requestId` ties the reply to
 | `replayx:go-live` | None | Returns an active live viewer to its buffered live edge. |
 | `replayx:stop` | None | Stops the socket/showcase, unloads the replay and hides its canvas. Page settings remain. |
 | `replayx:clip` | `index`, optional `time` | Jumps to a clip of the playing compilation, `time` seconds into it. |
+| `replayx:inspect` | Optional `open` | Opens the [Inspect tool](anticheat.md#the-inspect-tool) on the loaded replay; `open: false` closes it. |
 
 A successful acknowledgement looks like this:
 
@@ -95,6 +96,7 @@ Useful graphics settings include `fpsLimit` (0 follows the display, otherwise up
  difficulty: 'ExpertPlus', mode: 'Standard'}
 {kind: 'playlist', playlist: '96124'}
 {kind: 'compilation', path: '/moments/match-12.bkmc', clip: 0, loop: true} // clip and loop are optional
+{kind: 'anticheat', path: '/reports/play.bkacr', mark: 61.25}             // mark is optional
 ```
 
 A preview source contains exactly one of `hash`, `key` (BeatSaver code), `zip` or `leaderboard` (BeatLeader leaderboard ID). Difficulty and characteristic are optional. `replay: 'beatleader'` plays the best BeatLeader score of that map and difficulty whose replay file exists (of the top five) instead of the auto-cut preview, from `transport.time`; without one, the preview plays. `taLive.socket` is a `ws:` or `wss:` server base; the viewer appends `/live/u/<player ID>`. Its `delay` is 0.1–30 song seconds, default 1.5. Example player IDs do not imply that a player is currently streaming. See [TARF](tarf.md) and [TA live](ta_live.md) for format support.
@@ -111,6 +113,10 @@ While one plays:
 * `transport.time` seeks in song seconds within the current clip; past its end the next clip starts. Send `replayx:clip` to change clips.
 
 `ready.features` contains `compilation` when the viewer can play them, and `playerEnvironment` when `environment` accepts `player`.
+
+### Anticheat files
+
+An `anticheat` source opens an [anticheat file](anticheat.md) (`.bkacr`, `.bkaccmp` or `.bkacf`) in the Inspect tool. `mark` is the song second to open at. `state.inspection` is null while the tool is closed and no such file is open, otherwise `{open, kind, recording, checked, counts}`: `kind` is `report`, `comparison`, `cut` or null for an ordinary replay, `recording` the index of the playing recording, and `counts` the cuts per flag (`outside`, `direction`, `slow`, `saber`, `unmatched`) once `checked` is true. `ready.features` contains `anticheat` when the viewer can open them.
 
 ### View and transport
 
@@ -152,8 +158,8 @@ Working development examples are [tarf.json](../web/examples/tarf.json) and [map
 
 All replies/events include `version: 1`.
 
-* `replayx:ready`: emitted after browser-control startup, and on ping. Includes `commands`, the settings defaults in `settings` and the optional protocol additions in `features` (the single viewer's `compilation`, the compositor's `scoreBase`, `viewLabels` and `liveStart`, and both viewers' `playerEnvironment`). It means the control API is ready, not that a replay is loaded.
-* `replayx:state`: emitted every 250 ms to the parent. Fields are `status` (`idle`, `loading`, `ready` or `error`, or a live waiting state), `source`, `ready`, `playing`, `time`, `duration`, `rate`, `audioBlocked`, `error`, `live`, `showcase`, `preview` and `compilation`. `live` is null or `{playerId, status}`. `showcase` is null or `{index, count, mode}`; indexes start at zero, and `time`/`duration` are the current map's. `preview` is null or `{replay, replayAvailable}` for a preview source; `replayAvailable` is null while the replay is looked up. `compilation` is null or the [playing clip](#compilations).
+* `replayx:ready`: emitted after browser-control startup, and on ping. Includes `commands`, the settings defaults in `settings` and the optional protocol additions in `features` (the single viewer's `compilation` and `anticheat`, the compositor's `scoreBase`, `viewLabels` and `liveStart`, and both viewers' `playerEnvironment`). It means the control API is ready, not that a replay is loaded.
+* `replayx:state`: emitted every 250 ms to the parent. Fields are `status` (`idle`, `loading`, `ready` or `error`, or a live waiting state), `source`, `ready`, `playing`, `time`, `duration`, `rate`, `audioBlocked`, `error`, `live`, `showcase`, `preview`, `compilation` and `inspection`. `live` is null or `{playerId, status}`. `showcase` is null or `{index, count, mode}`; indexes start at zero, and `time`/`duration` are the current map's. `preview` is null or `{replay, replayAvailable}` for a preview source; `replayAvailable` is null while the replay is looked up. `compilation` is null or the [playing clip](#compilations), `inspection` null or what the [Inspect tool](#anticheat-files) shows.
 * `replayx:showcase-map`: emitted when a map is selected, before its download finishes. Includes `index`, `count` and `map`. An entry with `replay` sends it again with `replayAvailable` once the lookup answers.
 * `replayx:clip` and `replayx:compilation-end`: see [compilations](#compilations).
 * `replayx:error`: an initial configuration-file failure, with `error`.
@@ -167,6 +173,6 @@ The BeatLeader website's overlay API is available with `?overlay=1` in an iframe
 
 Host commands are `ping`, `open`, `collapse`, `expand`, `close` and `host`. `open` accepts `scoreId`, `link`, `playlist`, `live`, or `preview: {id | hash, difficulty?, mode?}`, plus optional `time` **in milliseconds** and `mode: 'expanded' | 'collapsed'`. Entering/leaving BeatLeader live mode can reload the page. `host.capabilities: ['glass']` enables the shared backdrop effect. Replies are `ready`, `layout`, `score`, `navigate`, `closeRequest` and `closed`. Layout regions contain CSS-pixel `{id, x, y, w, h, r}` boxes, viewport dimensions and optional glass data. The messages' full fields are typed in [site/src/islands/chrome/overlay/protocol.ts](../site/src/islands/chrome/overlay/protocol.ts).
 
-The compositor accepts the ChroViewer compositor and multiview packets listed in [compositor.md](compositor.md#chroviewer-packets). Use `replayx:*` for new integrations. Anticheat report files are not supported.
+The compositor accepts the ChroViewer compositor and multiview packets listed in [compositor.md](compositor.md#chroviewer-packets). Use `replayx:*` for new integrations. Anticheat files open in the single viewer, not in the compositor.
 
 For custom sabers, notes and walls, use the switches `customSaberEnabled`, `customNoteEnabled` and `customWallEnabled` with the part refs `customSaberLeft` / `customSaberRight`, `customTrailLeft` / `customTrailRight`, `customNote`, `customBomb`, `customDebris` and `customWall` (a kept file's MD5, `beatmods:<id>` or a URL). The state's `sabers`, `notes` and `walls` report each part. [Custom models](custom_sabers.md) covers the keys, storage, conversion and map-assignment priority.
