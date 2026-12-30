@@ -218,7 +218,7 @@ pub struct Renderer {
     pub ext_game: bsr_ext::GameState,
     pub ext_eye: bsr_ext::Eye,
     /// Per side view, its position in the module's frame views this frame (its own camera).
-    ext_side: [Option<usize>; crate::side_views::VIEW_COUNT],
+    ext_side: [Option<usize>; crate::side_views::SLOTS],
     /// The canvas the side views are placed on (the main view may render into a quarter).
     side_canvas: [u32; 2],
     pub stats_draws: usize,

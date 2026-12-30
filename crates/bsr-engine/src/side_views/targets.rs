@@ -62,6 +62,7 @@ impl SideViews {
         self.main_quarter.as_ref().unwrap().view.clone()
     }
 
+    /// The free view covers the canvas: only its black ground is drawn then.
     pub fn place_main(
         &self,
         encoder: &mut wgpu::CommandEncoder,
@@ -84,6 +85,9 @@ impl SideViews {
             })],
             ..Default::default()
         });
+        if self.free.is_some() {
+            return;
+        }
         pass.set_viewport(
             rect[0] as f32,
             rect[1] as f32,

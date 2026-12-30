@@ -42,6 +42,7 @@ pub(super) struct Gpu {
     pub(super) editor_grid_draw: Option<wgpu::RenderPipeline>,
     pub(super) quad_pipeline: wgpu::RenderPipeline,
     pub(super) quad_glow_pipeline: wgpu::RenderPipeline,
+    pub(super) stroke_pipelines: StrokePipelines,
     pub(super) trail_pipeline: wgpu::RenderPipeline,
     pub(super) trail_uniforms: wgpu::Buffer,
     pub(super) trail_group: wgpu::BindGroup,
@@ -51,6 +52,7 @@ pub(super) struct Gpu {
     pub(super) quads: Grow,
     pub(super) score_quads: Grow,
     pub(super) song_quads: Grow,
+    pub(super) strokes: Grow,
     /// Their sprites left out.
     pub(super) mirror_scores: Grow,
     pub(super) trails: Grow,
@@ -194,7 +196,7 @@ impl Gpu {
         });
         let (atlas_view, atlas_size) = atlas_texture(device, None, 1, 1);
         let group = bind_group(device, &layout, &globals, &atlas_view, &sampler);
-        let side_globals: Vec<wgpu::Buffer> = (0..crate::side_views::VIEW_COUNT)
+        let side_globals: Vec<wgpu::Buffer> = (0..crate::side_views::SLOTS)
             .map(|_| uniform("overlay side globals", std::mem::size_of::<Globals>()))
             .collect();
         let side_groups = side_globals
@@ -443,6 +445,8 @@ impl Gpu {
             glow,
             false,
         );
+        let stroke_pipelines =
+            StrokePipelines::new(device, &pipeline_layout, &module, formats, over);
         let trail_pipeline = make(
             "overlay trails",
             &trail_pipeline_layout,
@@ -475,6 +479,7 @@ impl Gpu {
             editor_grid_draw,
             quad_pipeline,
             quad_glow_pipeline,
+            stroke_pipelines,
             trail_pipeline,
             trail_uniforms,
             trail_group,
@@ -484,6 +489,7 @@ impl Gpu {
             quads: Grow::default(),
             score_quads: Grow::default(),
             song_quads: Grow::default(),
+            strokes: Grow::default(),
             mirror_scores: Grow::default(),
             trails: Grow::default(),
             formats,

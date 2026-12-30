@@ -82,7 +82,7 @@ impl Renderer {
             Some(x) => x.hide(),
             None => Default::default(),
         };
-        self.ext_side = [None; crate::side_views::VIEW_COUNT];
+        self.ext_side = [None; crate::side_views::SLOTS];
     }
 
     pub fn ext_paused(&self) -> bool {
@@ -185,7 +185,7 @@ impl Renderer {
         }
         // each side view a camera of its own (the blur blades' per-camera reduction), with the
         // main view's layers
-        self.ext_side = [None; crate::side_views::VIEW_COUNT];
+        self.ext_side = [None; crate::side_views::SLOTS];
         let [w, h] = self.side_canvas;
         for index in self.side_views.order() {
             let Some(cam) = self.side_views.camera(index, w, h) else {

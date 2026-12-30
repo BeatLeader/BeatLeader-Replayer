@@ -369,3 +369,51 @@ fn composite_cost() {
         }
     }
 }
+
+#[test]
+fn the_free_view_covers_the_canvas_around_its_target() {
+    let mut s = SideViews::default();
+    s.set(
+        0,
+        SideView {
+            enabled: true,
+            ..SideView::BACK
+        },
+    );
+    let front = FreeView {
+        target: Vec3::new(0.3, 1.2, 1.0),
+        yaw: 0.0,
+        pitch: 0.0,
+        half_height: 0.5,
+        depth: 2.0,
+        objects_only: true,
+    };
+    s.free = Some(front);
+    assert_eq!(
+        (s.order(), s.fullscreen_view()),
+        (vec![FREE_VIEW], Some(FREE_VIEW))
+    );
+    let camera = s.camera(FREE_VIEW, 1920, 1080).unwrap();
+    assert_eq!(camera.rect, [0, 0, 1920, 1080]);
+    assert!(ndc(&camera, front.target).truncate().length() < 1e-5);
+    assert!((ndc(&camera, front.target + Vec3::Y * 0.5).y - 1.0).abs() < 1e-5);
+    assert!((ndc(&camera, front.target + Vec3::X * 0.25).x * 1920.0 / 1080.0 - 0.5).abs() < 1e-4);
+    // reversed Z: the slab reaches as far behind the target as in front of it
+    assert!(ndc(&camera, front.target - Vec3::Z * 1.99).z > 0.99);
+    assert!(ndc(&camera, front.target + Vec3::Z * 1.99).z < 0.01);
+
+    s.free = Some(FreeView {
+        pitch: 90.0,
+        ..front
+    });
+    let top = s.camera(FREE_VIEW, 1000, 1000).unwrap();
+    assert!(
+        ndc(&top, front.target + Vec3::Z * 0.1).y > 0.0
+            && ndc(&top, front.target + Vec3::X * 0.1).x > 0.0
+    );
+    s.free = Some(FreeView { yaw: 90.0, ..front });
+    let right = s.camera(FREE_VIEW, 1000, 1000).unwrap();
+    assert!(ndc(&right, front.target - Vec3::Z * 0.1).x > 0.0);
+    s.free = None;
+    assert_eq!(s.order(), [0, 1, 2]);
+}
