@@ -1,4 +1,5 @@
 use super::{normalize_difficulty, Params};
+use crate::loading::level_hash;
 use crate::number::js_trim;
 use crate::sources::encode_component;
 use std::ops::RangeInclusive;
@@ -77,6 +78,15 @@ fn is_hex(text: &str, lengths: RangeInclusive<usize>) -> bool {
     lengths.contains(&text.len()) && text.bytes().all(|b| b.is_ascii_hexdigit())
 }
 
+fn map_source(hash: Option<&str>, id: Option<&str>) -> Option<MapSource> {
+    match (hash, id) {
+        (Some(hash), _) => Some(MapSource::Hash(level_hash(hash))),
+        (None, Some(key)) if is_hex(key, 1..=8) => Some(MapSource::Key(key.to_lowercase())),
+        (None, Some(level)) => Some(MapSource::Hash(level_hash(level))),
+        (None, None) => None,
+    }
+}
+
 /// Other players' names for a key.
 fn alias(key: &str) -> Option<&'static str> {
     match key {
@@ -126,11 +136,8 @@ pub fn load_of(params: &Params) -> Option<Load> {
         return Some(Load::Live { player_id });
     }
     let (id, hash) = (get("id"), get("hash"));
-    let map = hash
-        .as_ref()
-        .map(|hash| MapSource::Hash(hash.to_lowercase()))
-        .or_else(|| id.as_ref().map(|key| MapSource::Key(key.to_lowercase())));
-    let map_view = map.filter(|_| get("playerID").is_none() && get("playlist").is_none());
+    let map_view = map_source(hash.as_deref(), id.as_deref())
+        .filter(|_| get("playerID").is_none() && get("playlist").is_none());
     if let (Some(score_id), Some(source)) = (get("scoreId"), map_view) {
         return Some(Load::MapScore {
             score_id,
@@ -169,11 +176,8 @@ pub fn load_of(params: &Params) -> Option<Load> {
         });
     }
     if id.is_some() || hash.is_some() || get("mapLink").is_some() {
-        let source = match (hash, id) {
-            (Some(hash), _) => MapSource::Hash(hash.to_lowercase()),
-            (None, Some(key)) => MapSource::Key(key.to_lowercase()),
-            (None, None) => MapSource::Zip(get("mapLink").unwrap()),
-        };
+        let source = map_source(hash.as_deref(), id.as_deref())
+            .unwrap_or_else(|| MapSource::Zip(get("mapLink").unwrap()));
         return Some(Load::Preview {
             source,
             difficulty: get("difficulty"),

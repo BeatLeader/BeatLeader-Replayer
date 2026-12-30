@@ -23,12 +23,30 @@ fn page_url() {
         })
     );
     assert_eq!(
-        l("?hash=ABC"),
+        l("?hash=0123456789ABCDEF0123456789ABCDEF01234567"),
         Some(Load::Preview {
-            source: MapSource::Hash("abc".into()),
+            source: MapSource::Hash("0123456789abcdef0123456789abcdef01234567".into()),
             difficulty: None,
             mode: None
         })
+    );
+    assert_eq!(
+        l("?hash=KILLSHOT"),
+        Some(Load::Preview {
+            source: MapSource::Hash("KILLSHOT".into()),
+            difficulty: None,
+            mode: None
+        }),
+        "an official level's id keeps its case"
+    );
+    assert_eq!(
+        l("?id=KILLSHOT&difficulty=ExpertPlus&mode=Standard"),
+        Some(Load::Preview {
+            source: MapSource::Hash("KILLSHOT".into()),
+            difficulty: Some("ExpertPlus".into()),
+            mode: Some("Standard".into())
+        }),
+        "an id that is no BeatSaver key is an official level's id"
     );
     assert_eq!(
         l("?mapLink=https%3A%2F%2Fr2cdn.beatsaver.com%2Fx.zip"),
@@ -96,10 +114,10 @@ fn map_view_replay() {
         })
     };
     assert_eq!(
-        l("?hash=ABC&difficulty=ExpertPlus&mode=Standard&scoreId=42"),
+        l("?hash=KILLSHOT&difficulty=ExpertPlus&mode=Standard&scoreId=42"),
         ms(
             "42",
-            MapSource::Hash("abc".into()),
+            MapSource::Hash("KILLSHOT".into()),
             Some("ExpertPlus"),
             Some("Standard")
         ),
