@@ -66,9 +66,6 @@ export interface Range extends RowBase {
   max: number;
   step: number;
   value: number;
-  output: string;
-  // its value can be typed too
-  typed?: true;
 }
 
 export interface Select extends RowBase {

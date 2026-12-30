@@ -104,7 +104,7 @@ for (const mode of ["production", "development"] as const) {
         $$("#previewNotes", host()).length,
       ],
       volume: [
-        $(".volumeMasterLabel", host()).textContent,
+        ($('input[data-typed="volume"]', host()) as HTMLInputElement).value,
         $('.volumeMode button[data-mixed="true"]', host()).className,
       ],
       icons: $$(".settings-tab-button > svg.icon", host()).length,

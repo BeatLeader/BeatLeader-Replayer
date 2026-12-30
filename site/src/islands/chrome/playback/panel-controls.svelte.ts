@@ -17,6 +17,19 @@ const LABELS: Record<VolumeKey, string> = {
   hitSoundMix: ".volumeHitsLabel",
 };
 
+function bindTyped(
+  el: HTMLInputElement,
+  [min, max]: [number, number],
+  enter: (value: number) => void,
+  shown: () => string,
+) {
+  el.addEventListener("change", () => {
+    const typed = el.valueAsNumber;
+    if (Number.isFinite(typed)) enter(Math.min(max, Math.max(min, typed)));
+    el.value = shown();
+  });
+}
+
 export function bindPanelControls(
   root: Element,
   settings: ChromeSettings,
@@ -47,13 +60,27 @@ export function bindPanelControls(
 
   const inputs = (key: string) =>
     all<HTMLInputElement>(`input[data-key="${key}"]`);
-  for (const key of VOLUME_KEYS)
+  const typed = (key: string) =>
+    all<HTMLInputElement>(`input[data-typed="${key}"]`);
+  const percent = (key: VolumeKey) => volume.labels[key].replace(/%$/, "");
+  const seconds = () => volume.delayLabel.replace(/s$/, "");
+  for (const key of VOLUME_KEYS) {
     for (const el of inputs(key))
       el.addEventListener("input", () => volume.set(key, parseFloat(el.value)));
+    for (const el of typed(key))
+      bindTyped(
+        el,
+        [0, 100],
+        (value) => volume.set(key, value / 100),
+        () => percent(key),
+      );
+  }
   for (const el of inputs("soundDelay")) {
     el.addEventListener("input", () => volume.setDelay(el.value));
     el.addEventListener("dblclick", () => volume.setDelay(0));
   }
+  for (const el of typed("soundDelay"))
+    bindTyped(el, [-1, 1], (value) => volume.setDelay(value), seconds);
   const modeButtons = all<HTMLButtonElement>(".volumeMode button");
   for (const button of modeButtons) {
     button.addEventListener("click", () => {
@@ -71,12 +98,14 @@ export function bindPanelControls(
       for (const key of VOLUME_KEYS) {
         for (const el of inputs(key)) el.value = String(volume.values[key]);
         for (const el of all(LABELS[key])) el.textContent = volume.labels[key];
+        for (const el of typed(key)) el.value = percent(key);
       }
     });
     $effect(() => {
       for (const el of inputs("soundDelay")) el.value = String(volume.delay);
       for (const el of all(".songDelayPercent"))
         el.textContent = volume.delayLabel;
+      for (const el of typed("soundDelay")) el.value = seconds();
     });
     $effect(() => {
       for (const button of modeButtons) {

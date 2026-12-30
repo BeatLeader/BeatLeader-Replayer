@@ -41,6 +41,7 @@
     type="number"
     aria-label={label}
     {value}
+    placeholder={Number.isFinite(parseFloat(value)) ? undefined : value}
     {step}
     {disabled}
     onchange={(event) => change(event.currentTarget)}

@@ -1,13 +1,14 @@
 use bsr_shell_core::json::Json;
+use bsr_shell_core::number::js_number;
 use bsr_shell_core::volume::{delay_label, volume_label, volume_levels, VolumeKey};
 use bsr_shell_play::camera::CameraPreset;
-use egui::{pos2, vec2, Id, Rect, Sense};
+use egui::{pos2, vec2, Align2, Id, Rect, Sense};
 
 use super::banner;
 use super::colors::profile_colours;
 use super::panes::Special;
 use super::reset::row_reset;
-use super::rows::{paint_range_value, slider_rect, PaneCtx};
+use super::rows::{slider_rect, typed_rect, typed_value, PaneCtx, TYPED_VALUE_W};
 use crate::platform::FileDialog;
 use crate::ui::format::finite;
 use crate::ui::style::{self, font, Weight};
@@ -91,7 +92,7 @@ impl Ui {
 
     pub(super) fn cinema_extras(
         &mut self,
-        ui: &egui::Ui,
+        ui: &mut egui::Ui,
         y: &mut f32,
         cx: PaneCtx,
         actions: &mut Vec<Action>,
@@ -103,9 +104,34 @@ impl Ui {
         }
         let r = Rect::from_min_size(pos2(left, *y), vec2(width, 36.0));
         *y += 38.0;
-        row(ui, r, "Video offset");
-        paint_range_value(ui, r, &c.offset);
-        widgets::probe(ui, || format!("cinema:offset:{}", c.offset), r, None);
+        let lr = row(ui, r, "Video offset");
+        let field = typed_rect(r);
+        let note_room = field.left() - 12.0 - (lr.right() + 12.0);
+        ui.painter().text(
+            pos2(field.left() - 8.0, r.center().y),
+            Align2::RIGHT_CENTER,
+            widgets::ellipsize(ui, &c.offset_note, &font(12.0, Weight::Regular), note_room),
+            font(12.0, Weight::Regular),
+            style::DIM,
+        );
+        let shown = js_number(c.offset_ms);
+        if let Some(ms) = typed_value(
+            ui,
+            r,
+            Id::unique("cinema-offset-typed"),
+            Some(&shown),
+            "ms",
+            true,
+        ) {
+            actions.push(Action::CinemaTotalOffset(ms));
+        }
+        widgets::probe(
+            ui,
+            || format!("cinema:offset:{shown}:{}", c.offset_note),
+            r,
+            None,
+        );
+        widgets::probe(ui, || "typed:cinemaOffset".to_owned(), field, None);
         let labels: Vec<&str> = CINEMA_OFFSET_STEPS.iter().map(|s| s.0).collect();
         let (seg, clicked) = widgets::segmented_wrap(
             ui,
@@ -159,7 +185,7 @@ impl Ui {
         *y += 38.0;
     }
 
-    fn volume_rows(&self, ui: &egui::Ui, y: &mut f32, cx: PaneCtx, actions: &mut Vec<Action>) {
+    fn volume_rows(&self, ui: &mut egui::Ui, y: &mut f32, cx: PaneCtx, actions: &mut Vec<Action>) {
         let s = cx.s;
         let r = cx.row_rect(y);
         let lr = row(ui, r, "Volume popover");
@@ -190,14 +216,23 @@ impl Ui {
         ] {
             let key = volume.setting();
             let r = cx.row_rect(y);
-            let (lr, sw) = range_row(ui, r, label);
+            let (lr, sw) = range_row(ui, r, label, TYPED_VALUE_W);
             // A map's request may hold the hit sounds' part (_sfxVolume).
             let locked = self.held(ui, s, key, lr);
             if !locked {
                 row_reset(ui, lr, &[key], s, actions);
             }
-            paint_range_value(ui, r, volume_label(value));
-            let sr = slider_rect(r, sw);
+            let shown = volume_label(value);
+            let typed = typed_value(
+                ui,
+                r,
+                Id::unique("audio-typed").with(key),
+                Some(shown.trim_end_matches('%')),
+                "%",
+                !locked,
+            );
+            widgets::probe(ui, || format!("typed:{key}"), typed_rect(r), None);
+            let sr = slider_rect(r, sw, TYPED_VALUE_W);
             widgets::probe(ui, || format!("range:{key}"), sr, None);
             let moved = range(
                 ui,
@@ -210,17 +245,28 @@ impl Ui {
             );
             if locked {
                 banner::dim(ui, sr);
-            } else if let Some(x) = moved {
+                banner::dim(ui, typed_rect(r));
+            } else if let Some(x) = moved.or(typed.map(|v| (v / 100.0).clamp(0.0, 1.0))) {
                 actions.push(Action::Volume(volume, x));
             }
         }
         let r = cx.row_rect(y);
-        let (lr, sw) = range_row(ui, r, "Sound delay");
+        let (lr, sw) = range_row(ui, r, "Sound delay", TYPED_VALUE_W);
         row_reset(ui, lr, &["soundDelay"], s, actions);
         let delay = finite(s.num("soundDelay"));
-        paint_range_value(ui, r, delay_label(delay));
-        let sr = slider_rect(r, sw);
-        if let Some(v) = range(ui, sr, Id::unique("audio-delay"), delay, -1.0, 1.0, 0.01) {
+        let shown = delay_label(delay);
+        let typed = typed_value(
+            ui,
+            r,
+            Id::unique("audio-delay-typed"),
+            Some(shown.trim_end_matches('s')),
+            "s",
+            true,
+        );
+        widgets::probe(ui, || "typed:soundDelay".to_owned(), typed_rect(r), None);
+        let sr = slider_rect(r, sw, TYPED_VALUE_W);
+        let moved = range(ui, sr, Id::unique("audio-delay"), delay, -1.0, 1.0, 0.01);
+        if let Some(v) = moved.or(typed.map(|v| v.clamp(-1.0, 1.0))) {
             actions.push(Action::Set("soundDelay".into(), Json::Num(v)));
         }
     }

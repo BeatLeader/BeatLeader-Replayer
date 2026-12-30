@@ -33,10 +33,6 @@ export function defaults(): Values {
 
 export const rangeUnit = (key: string): string => boot.setting_unit(key);
 
-export function rangeLabel(key: string, value: unknown): string {
-  return String(value) + rangeUnit(key);
-}
-
 export class Settings {
   // the effective values; always the same object: modules keep `settings.settings`
   readonly settings: Values = {};

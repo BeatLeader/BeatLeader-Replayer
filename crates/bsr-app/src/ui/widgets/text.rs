@@ -6,6 +6,7 @@ const ELLIPSIS: &str = "\u{2026}";
 const HAIR_SPACE: char = '\u{200a}';
 const RANGE_W: f32 = 190.0;
 const RANGE_MIN_W: f32 = 90.0;
+pub(in crate::ui) const RANGE_VALUE_W: f32 = 42.0;
 
 pub(in crate::ui) fn text_width(ui: &Ui, text: &str, f: &egui::FontId) -> f32 {
     ui.painter()
@@ -50,8 +51,8 @@ pub(in crate::ui) fn row(ui: &Ui, rect: Rect, label: &str) -> Rect {
     )
 }
 
-pub(in crate::ui) fn range_row(ui: &Ui, rect: Rect, label: &str) -> (Rect, f32) {
-    let room = rect.width() - 10.0 - 12.0 - 12.0 - 42.0 - 10.0;
+pub(in crate::ui) fn range_row(ui: &Ui, rect: Rect, label: &str, value_w: f32) -> (Rect, f32) {
+    let room = rect.width() - 10.0 - 12.0 - 12.0 - value_w - 10.0;
     let f = font(13.0, Weight::Regular);
     let label_w = text_width(ui, label, &f);
     let range_w = if label_w + RANGE_W <= room {

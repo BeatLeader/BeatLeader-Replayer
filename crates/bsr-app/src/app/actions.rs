@@ -16,6 +16,7 @@ impl App {
         use Action as A;
         match action {
             A::CinemaOffset(delta) => self.cinema_offset(delta),
+            A::CinemaTotalOffset(ms) => self.cinema_total_offset(ms),
             A::SideViewFullscreen(view) => self.toggle_side_view_fullscreen(view),
             A::TogglePlay => self.toggle_play(),
             A::Home => self.go_home(),

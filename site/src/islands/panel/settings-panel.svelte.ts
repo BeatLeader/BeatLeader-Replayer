@@ -225,12 +225,6 @@ export class SettingsPanel {
     };
   }
 
-  rangeText(key: string, initial: string): string {
-    return this.mounted
-      ? this.#use().rangeLabel(key, this.value(key))
-      : initial;
-  }
-
   rangeUnit(key: string): string {
     return this.mounted ? this.#use().rangeUnit(key) : "";
   }

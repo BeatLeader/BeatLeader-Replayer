@@ -204,7 +204,7 @@ fn choice_row(
 fn bitrate_row(ui: &egui::Ui, y: &mut f32, cx: PaneCtx, render: &RenderView) -> Option<u32> {
     let r = Rect::from_min_size(pos2(cx.left, *y), vec2(cx.width, 36.0));
     *y += 38.0;
-    let (_, range_w) = range_row(ui, r, "Bitrate");
+    let (_, range_w) = range_row(ui, r, "Bitrate", widgets::RANGE_VALUE_W);
     let value_w = text_width(ui, WIDEST_BITRATE, &font(12.0, Weight::Regular)).max(42.0);
     let slider = Rect::from_min_size(
         pos2(

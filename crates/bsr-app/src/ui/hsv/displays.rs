@@ -490,7 +490,7 @@ impl HsvUi {
             let labels = ["Left / right (x)", "Down / up (y)", "Near / far (z)"];
             for a in 0..3 {
                 let r = Rect::from_min_size(pos2(x, *y), vec2(w, 34.0));
-                let (_, sw) = widgets::range_row(ui, r, labels[a]);
+                let (_, sw) = widgets::range_row(ui, r, labels[a], widgets::RANGE_VALUE_W);
                 ui.painter().text(
                     pos2(r.right() - 10.0, r.center().y),
                     Align2::RIGHT_CENTER,

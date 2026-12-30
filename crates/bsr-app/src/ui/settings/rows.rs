@@ -10,7 +10,9 @@ use super::select::{option_text, ENVIRONMENT_KEY};
 use super::Tab;
 use crate::ui::focus;
 use crate::ui::style::{self, font, Weight};
-use crate::ui::widgets::{self, range, range_row, row, section, switch, text_width};
+use crate::ui::widgets::{
+    self, range, range_row, row, section, switch, text_width, typed_number, RANGE_VALUE_W,
+};
 use crate::ui::{Action, NotesChoice, Ui, View};
 
 pub(super) const ROW_H: f32 = if crate::platform::TRAITS.touch_screen {
@@ -19,6 +21,9 @@ pub(super) const ROW_H: f32 = if crate::platform::TRAITS.touch_screen {
     36.0
 };
 const SWITCH_W: f32 = 38.0;
+const TYPED_W: f32 = 52.0;
+const UNIT_W: f32 = 18.0;
+pub(super) const TYPED_VALUE_W: f32 = TYPED_W + 2.0 + UNIT_W;
 const JD_MIN: f64 = 5.0;
 const JD_MAX: f64 = 50.0;
 const VNJS_RED: Color32 = Color32::from_rgb(0xff, 0x6b, 0x6b);
@@ -77,13 +82,49 @@ pub(super) fn control_rect(r: Rect, w: f32) -> Rect {
     )
 }
 
-pub(super) fn slider_rect(r: Rect, range_w: f32) -> Rect {
+pub(super) fn slider_rect(r: Rect, range_w: f32, value_w: f32) -> Rect {
     Rect::from_min_size(
         pos2(
-            r.right() - 10.0 - 42.0 - 12.0 - range_w,
+            r.right() - 10.0 - value_w - 12.0 - range_w,
             r.center().y - 12.0,
         ),
         vec2(range_w, 24.0),
+    )
+}
+
+pub(super) fn typed_rect(r: Rect) -> Rect {
+    Rect::from_min_size(
+        pos2(
+            r.right() - 10.0 - UNIT_W - 2.0 - TYPED_W,
+            r.center().y - 12.0,
+        ),
+        vec2(TYPED_W, 24.0),
+    )
+}
+
+pub(super) fn typed_value(
+    ui: &mut egui::Ui,
+    r: Rect,
+    id: Id,
+    shown: Option<&str>,
+    unit: &str,
+    enabled: bool,
+) -> Option<f64> {
+    let field = typed_rect(r);
+    ui.painter().text(
+        pos2(field.right() + 2.0, r.center().y),
+        Align2::LEFT_CENTER,
+        unit,
+        font(12.0, Weight::Regular),
+        style::DIM,
+    );
+    typed_number(
+        ui,
+        field,
+        id,
+        shown.unwrap_or(""),
+        "-",
+        enabled && shown.is_some(),
     )
 }
 
@@ -320,7 +361,7 @@ impl Ui {
     #[allow(clippy::too_many_arguments)]
     fn range_setting_row(
         &self,
-        ui: &egui::Ui,
+        ui: &mut egui::Ui,
         y: &mut f32,
         cx: PaneCtx,
         key: &str,
@@ -332,19 +373,23 @@ impl Ui {
         let s = cx.s;
         let r = cx.row_rect(y);
         row_tip(ui, r, Id::unique("range-row").with(key), tip);
-        let (lr, sw) = range_row(ui, r, label);
+        let (lr, sw) = range_row(ui, r, label, TYPED_VALUE_W);
         let locked = self.held(ui, s, key, lr);
         if !locked {
             row_reset(ui, lr, &[key], s, actions);
         }
         let v = s.num(key);
-        let text = format!(
-            "{}{}",
-            s.get(key).map_or_else(String::new, |j| j.to_js_string()),
-            bsr_shell_core::settings::unit(key)
+        let shown = s.get(key).map_or_else(String::new, |j| j.to_js_string());
+        let typed = typed_value(
+            ui,
+            r,
+            Id::unique("typed").with(key),
+            Some(&shown),
+            bsr_shell_core::settings::unit(key),
+            !locked,
         );
-        paint_range_value(ui, r, text);
-        let sr = slider_rect(r, sw);
+        widgets::probe(ui, || format!("typed:{key}"), typed_rect(r), None);
+        let sr = slider_rect(r, sw, TYPED_VALUE_W);
         widgets::probe(ui, || format!("range:{key}"), sr, None);
         let moved = range(
             ui,
@@ -357,7 +402,8 @@ impl Ui {
         );
         if locked {
             banner::dim(ui, sr);
-        } else if let Some(nv) = moved {
+            banner::dim(ui, typed_rect(r));
+        } else if let Some(nv) = moved.or(typed.map(|v| v.clamp(min, max))) {
             actions.push(Action::Set(key.into(), Json::str(&format!("{nv}"))));
         }
     }
@@ -392,7 +438,7 @@ impl Ui {
 
     fn jump_distance_row(
         &self,
-        ui: &egui::Ui,
+        ui: &mut egui::Ui,
         y: &mut f32,
         cx: PaneCtx,
         label: &str,
@@ -402,19 +448,25 @@ impl Ui {
         let view = cx.view;
         let r = cx.row_rect(y);
         row_tip(ui, r, Id::unique("range-row").with("jd"), tip);
-        let (_, sw) = range_row(ui, r, label);
+        let (_, sw) = range_row(ui, r, label, TYPED_VALUE_W);
         let jd = view.jump_distance.clone().unwrap_or_default();
-        paint_range_value(
+        let known = view.jump_distance.is_some();
+        if let Some(v) = typed_value(
             ui,
             r,
-            if view.jump_distance.is_some() {
-                jd.label.as_str()
-            } else {
-                "-"
-            },
-        );
+            Id::unique("jd-typed"),
+            known.then_some(jd.label.as_str()),
+            "",
+            true,
+        ) {
+            actions.push(Action::JumpDistanceInput(v.clamp(JD_MIN, JD_MAX)));
+        }
+        widgets::probe(ui, || "typed:jd".to_owned(), typed_rect(r), None);
         let sr = Rect::from_min_size(
-            pos2(r.right() - 10.0 - 42.0 - 12.0 - sw, r.center().y - 15.0),
+            pos2(
+                r.right() - 10.0 - TYPED_VALUE_W - 12.0 - sw,
+                r.center().y - 15.0,
+            ),
             vec2(sw, 22.0),
         );
         widgets::probe(ui, || "range:jd".to_owned(), sr, None);
@@ -489,9 +541,9 @@ impl Ui {
     ) {
         let view = cx.view;
         let r = cx.row_rect(y);
-        let (_, sw) = range_row(ui, r, "Speed");
+        let (_, sw) = range_row(ui, r, "Speed", RANGE_VALUE_W);
         paint_range_value(ui, r, view.speed_texts.label.clone());
-        let sr = slider_rect(r, sw);
+        let sr = slider_rect(r, sw, RANGE_VALUE_W);
         widgets::probe(ui, || "range:phoneSpeed".to_owned(), sr, None);
         if let Some(nv) = range(
             ui,

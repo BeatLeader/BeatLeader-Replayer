@@ -11,6 +11,7 @@ mod still;
 mod tick;
 
 use bsr_shell_core::json::{self as sj, Json};
+use bsr_shell_core::number::{js_number, js_round};
 use bsr_shell_play::cinema::{self as c, ScreenOptions, VideoSync};
 use serde_json::json;
 
@@ -143,32 +144,42 @@ impl App {
         )
     }
 
-    fn cinema_offset_text(&self) -> String {
-        let user = self.cinema_user_offset();
-        let text = |ms: f64| {
-            format!(
-                "{}{} ms",
-                if ms > 0.0 { "+" } else { "" },
-                bsr_shell_core::number::js_number(ms.round())
-            )
-        };
-        let map_offset = self.cinema.config.as_ref().map(|config| {
+    fn cinema_map_offset(&self) -> Option<f64> {
+        self.cinema.config.as_ref().map(|config| {
             config
                 .get("offset")
                 .and_then(Json::as_f64)
                 .filter(|v| v.is_finite())
                 .unwrap_or(0.0)
-        });
-        match map_offset {
-            None if user != 0.0 => format!("{} (yours)", text(user)),
-            None => text(0.0),
-            Some(map) if user != 0.0 => format!("{} (map {})", text(map + user), text(map)),
-            Some(map) => text(map),
+        })
+    }
+
+    fn cinema_offset_note(&self) -> String {
+        if self.cinema_user_offset() == 0.0 {
+            return String::new();
+        }
+        match self.cinema_map_offset() {
+            None => "yours".to_owned(),
+            Some(map) => format!(
+                "map {}{} ms",
+                if map > 0.0 { "+" } else { "" },
+                js_number(js_round(map))
+            ),
         }
     }
 
-    /// The viewer's offset in ms by the upper-case map hash; 0 resets.
+    /// 0 resets.
     pub(super) fn cinema_offset(&mut self, delta: f64) {
+        self.set_cinema_user_offset(|stored| if delta == 0.0 { 0.0 } else { stored + delta });
+    }
+
+    pub(super) fn cinema_total_offset(&mut self, ms: f64) {
+        let map = self.cinema_map_offset().unwrap_or(0.0);
+        self.set_cinema_user_offset(|_| js_round(ms) - map);
+    }
+
+    /// The viewer's offset in ms by the upper-case map hash.
+    fn set_cinema_user_offset(&mut self, next: impl FnOnce(f64) -> f64) {
         let Some(hash) = self.cinema_hash() else {
             return;
         };
@@ -177,10 +188,11 @@ impl App {
             Some(Json::Obj(o)) => o.clone(),
             _ => Vec::new(),
         };
-        let current = sj::obj_get(&all, &key)
-            .and_then(Json::as_f64)
-            .unwrap_or(0.0);
-        let next = if delta == 0.0 { 0.0 } else { current + delta };
+        let next = next(
+            sj::obj_get(&all, &key)
+                .and_then(Json::as_f64)
+                .unwrap_or(0.0),
+        );
         if next == 0.0 {
             sj::obj_remove(&mut all, &key);
         } else {
@@ -199,7 +211,10 @@ impl App {
             self.cinema.map,
             Some(crate::ui::CinemaView {
                 status,
-                offset: self.cinema_offset_text(),
+                offset_ms: js_round(
+                    self.cinema_map_offset().unwrap_or(0.0) + self.cinema_user_offset(),
+                ),
+                offset_note: self.cinema_offset_note(),
             }),
         )
     }

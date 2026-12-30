@@ -165,6 +165,44 @@ pub(in crate::ui) fn range(
     key_value
 }
 
+pub(in crate::ui) fn typed_number(
+    ui: &mut Ui,
+    rect: Rect,
+    id: Id,
+    shown: &str,
+    placeholder: &str,
+    enabled: bool,
+) -> Option<f64> {
+    let typing = id.with("typing");
+    let mut text = if ui.memory(|m| m.has_focus(id)) {
+        ui.data(|d| d.get_temp::<String>(typing))
+            .unwrap_or_else(|| shown.to_owned())
+    } else {
+        shown.to_owned()
+    };
+    let edit = egui::TextEdit::singleline(&mut text)
+        .id(id)
+        .font(font(12.0, Weight::Regular))
+        .text_color(style::TEXT)
+        .hint_text(placeholder)
+        .margin(vec2(5.0, 3.0))
+        .align(Align2::RIGHT_CENTER)
+        .interactive(enabled);
+    let r = ui.put(rect, edit);
+    if r.has_focus() {
+        ui.data_mut(|d| d.insert_temp(typing, text));
+        return None;
+    }
+    if !r.lost_focus() {
+        return None;
+    }
+    ui.data_mut(|d| d.remove::<String>(typing));
+    if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+        return None;
+    }
+    text.trim().parse::<f64>().ok().filter(|v| v.is_finite())
+}
+
 pub(in crate::ui) fn colour_input(ui: &mut Ui, rect: Rect, rgb: &mut [u8; 3]) -> bool {
     ui.scope_builder(egui::UiBuilder::new().max_rect(rect), |ui| {
         colour_button_keyed(ui, rgb)

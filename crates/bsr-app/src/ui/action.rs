@@ -52,6 +52,7 @@ pub enum RandomAction {
 pub enum Action {
     /// The Cinema tab's offset step (ms; 0: reset).
     CinemaOffset(f64),
+    CinemaTotalOffset(f64),
     /// A side view's fullscreen button (Back / Right / Top; None: Main's).
     SideViewFullscreen(Option<usize>),
     TogglePlay,

@@ -98,8 +98,7 @@
 					"min": 0.2,
 					"max": 1.5,
 					"step": 0.01,
-					"value": 0.5,
-					"output": "0.5"
+					"value": 0.5
 				},
 				{
 					"special": "jumpDistance",
@@ -200,8 +199,7 @@
 					"min": 0,
 					"max": 100,
 					"step": 1,
-					"value": 100,
-					"output": "100"
+					"value": 100
 				},
 				{
 					"group": {"id": "replayExtras", "style": "display: none"},
@@ -229,8 +227,7 @@
 									"min": 0,
 									"max": 100,
 									"step": 5,
-									"value": 40,
-									"output": "40"
+									"value": 40
 								}
 							]
 						},
@@ -266,8 +263,7 @@
 							"min": 50,
 							"max": 150,
 							"step": 5,
-							"value": 100,
-							"output": "100"
+							"value": 100
 						},
 						{"header": "Highlights"},
 						{
@@ -287,8 +283,7 @@
 							"min": 0,
 							"max": 2,
 							"step": 0.1,
-							"value": 0.5,
-							"output": "0.5"
+							"value": 0.5
 						},
 						{"header": "Outline"},
 						{
@@ -322,8 +317,7 @@
 							"min": 1,
 							"max": 8,
 							"step": 0.5,
-							"value": 3,
-							"output": "3"
+							"value": 3
 						},
 						{
 							"switch": "hlOutlineGlow",
@@ -457,8 +451,7 @@
 							"min": 0,
 							"max": 1,
 							"step": 0.05,
-							"value": 1,
-							"output": "1"
+							"value": 1
 						},
 						{
 							"range": "gameTrailLength",
@@ -468,8 +461,7 @@
 							"min": 1,
 							"max": 100,
 							"step": 1,
-							"value": 24,
-							"output": "24"
+							"value": 24
 						},
 						{
 							"range": "trailLength",
@@ -479,8 +471,7 @@
 							"min": 0,
 							"max": 100,
 							"step": 1,
-							"value": 20,
-							"output": "20"
+							"value": 20
 						},
 						{
 							"range": "trailWidth",
@@ -490,8 +481,7 @@
 							"min": 5,
 							"max": 100,
 							"step": 1,
-							"value": 100,
-							"output": "100"
+							"value": 100
 						},
 						{
 							"select": "customSaberTrailColor",
@@ -541,8 +531,7 @@
 							"min": 0,
 							"max": 200,
 							"step": 1,
-							"value": 100,
-							"output": "100"
+							"value": 100
 						},
 						{
 							"range": "saberLength",
@@ -551,8 +540,7 @@
 							"min": 25,
 							"max": 200,
 							"step": 5,
-							"value": 100,
-							"output": "100"
+							"value": 100
 						},
 						{
 							"range": "saberRotation",
@@ -561,8 +549,7 @@
 							"min": -180,
 							"max": 180,
 							"step": 5,
-							"value": 0,
-							"output": "0"
+							"value": 0
 						},
 						{
 							"range": "saberOffset",
@@ -571,8 +558,7 @@
 							"min": -0.5,
 							"max": 0.5,
 							"step": 0.05,
-							"value": 0,
-							"output": "0"
+							"value": 0
 						},
 						{
 							"range": "movementSmoothing",
@@ -581,8 +567,7 @@
 							"min": 0,
 							"max": 200,
 							"step": 5,
-							"value": 0,
-							"output": "0"
+							"value": 0
 						},
 						{"switch": "showSaberAxes", "label": "Saber axes", "title": "Show saber axes."}
 					]
@@ -620,8 +605,7 @@
 					"min": 0,
 					"max": 240,
 					"step": 1,
-					"value": 0,
-					"output": "0"
+					"value": 0
 				},
 				{
 					"range": "pixelRatio",
@@ -630,8 +614,7 @@
 					"min": 0.1,
 					"max": 3,
 					"step": 0.1,
-					"value": 1,
-					"output": "1"
+					"value": 1
 				},
 				{
 					"switch": "screenDisplacementEffects",
@@ -782,8 +765,7 @@
 					"min": 0,
 					"max": 100,
 					"step": 1,
-					"value": 0,
-					"output": "0"
+					"value": 0
 				},
 				{"header": "Environment"},
 				{
@@ -1025,9 +1007,7 @@
 					"min": 30,
 					"max": 150,
 					"step": 1,
-					"value": 80,
-					"output": "80°",
-					"typed": true
+					"value": 80
 				},
 				{"special": "freeCameraPose"},
 				{"header": "First person", "camera": "fpv"},
@@ -1038,8 +1018,7 @@
 					"min": 30,
 					"max": 150,
 					"step": 1,
-					"value": 60,
-					"output": "60°"
+					"value": 60
 				},
 				{
 					"range": "cameraXPosition",
@@ -1048,8 +1027,7 @@
 					"min": -5,
 					"max": 5,
 					"step": 0.1,
-					"value": 0,
-					"output": "0m"
+					"value": 0
 				},
 				{
 					"range": "cameraYPosition",
@@ -1058,8 +1036,7 @@
 					"min": -5,
 					"max": 5,
 					"step": 0.1,
-					"value": 0,
-					"output": "0m"
+					"value": 0
 				},
 				{
 					"range": "cameraZPosition",
@@ -1068,8 +1045,7 @@
 					"min": -5,
 					"max": 5,
 					"step": 0.1,
-					"value": 1,
-					"output": "1m"
+					"value": 1
 				},
 				{
 					"range": "cameraXRotation",
@@ -1079,8 +1055,7 @@
 					"min": -100,
 					"max": 100,
 					"step": 1,
-					"value": 0,
-					"output": "0°"
+					"value": 0
 				},
 				{
 					"range": "cameraUprightTilt",
@@ -1091,8 +1066,7 @@
 					"min": -100,
 					"max": 100,
 					"step": 1,
-					"value": 0,
-					"output": "0°"
+					"value": 0
 				},
 				{
 					"range": "cameraYRotation",
@@ -1101,8 +1075,7 @@
 					"min": -180,
 					"max": 180,
 					"step": 1,
-					"value": 0,
-					"output": "0°"
+					"value": 0
 				},
 				{
 					"range": "cameraZRotation",
@@ -1111,8 +1084,7 @@
 					"min": -90,
 					"max": 90,
 					"step": 1,
-					"value": 0,
-					"output": "0°"
+					"value": 0
 				},
 				{
 					"range": "cameraPositionSmoothing",
@@ -1121,8 +1093,7 @@
 					"min": 0.1,
 					"max": 50,
 					"step": 0.1,
-					"value": 10,
-					"output": "10"
+					"value": 10
 				},
 				{
 					"range": "cameraRotationSmoothing",
@@ -1131,8 +1102,7 @@
 					"min": 0.1,
 					"max": 50,
 					"step": 0.1,
-					"value": 4,
-					"output": "4"
+					"value": 4
 				},
 				{
 					"switch": "forceForwardLookDirection",
@@ -1157,8 +1127,7 @@
 					"min": 0.5,
 					"max": 5,
 					"step": 0.01,
-					"value": 1.8,
-					"output": "1.8"
+					"value": 1.8
 				},
 				{
 					"range": "orthographicTopFar",
@@ -1167,8 +1136,7 @@
 					"min": 0.1,
 					"max": 50,
 					"step": 0.1,
-					"value": 10,
-					"output": "10"
+					"value": 10
 				},
 				{
 					"range": "orthographicTopPanX",
@@ -1177,8 +1145,7 @@
 					"min": -3,
 					"max": 3,
 					"step": 0.05,
-					"value": 0,
-					"output": "0 m"
+					"value": 0
 				},
 				{
 					"range": "orthographicTopPanY",
@@ -1187,8 +1154,7 @@
 					"min": -3,
 					"max": 3,
 					"step": 0.05,
-					"value": 0,
-					"output": "0 m"
+					"value": 0
 				},
 				{"header": "Right camera", "camera": "right"},
 				{
@@ -1203,8 +1169,7 @@
 					"min": 0.5,
 					"max": 5,
 					"step": 0.01,
-					"value": 1.8,
-					"output": "1.8"
+					"value": 1.8
 				},
 				{
 					"range": "orthographicRightFar",
@@ -1213,8 +1178,7 @@
 					"min": 0.1,
 					"max": 50,
 					"step": 0.1,
-					"value": 10,
-					"output": "10"
+					"value": 10
 				},
 				{
 					"range": "orthographicRightPanX",
@@ -1223,8 +1187,7 @@
 					"min": -3,
 					"max": 3,
 					"step": 0.05,
-					"value": 0,
-					"output": "0 m"
+					"value": 0
 				},
 				{
 					"range": "orthographicRightPanY",
@@ -1233,8 +1196,7 @@
 					"min": -3,
 					"max": 3,
 					"step": 0.05,
-					"value": 0,
-					"output": "0 m"
+					"value": 0
 				},
 				{"header": "Back camera", "camera": "back"},
 				{
@@ -1249,8 +1211,7 @@
 					"min": 0.5,
 					"max": 5,
 					"step": 0.01,
-					"value": 1.8,
-					"output": "1.8"
+					"value": 1.8
 				},
 				{
 					"range": "orthographicBackFar",
@@ -1259,8 +1220,7 @@
 					"min": 0.1,
 					"max": 50,
 					"step": 0.1,
-					"value": 10,
-					"output": "10"
+					"value": 10
 				},
 				{
 					"range": "orthographicBackPanX",
@@ -1269,8 +1229,7 @@
 					"min": -3,
 					"max": 3,
 					"step": 0.05,
-					"value": 0,
-					"output": "0 m"
+					"value": 0
 				},
 				{
 					"range": "orthographicBackPanY",
@@ -1279,8 +1238,7 @@
 					"min": -3,
 					"max": 3,
 					"step": 0.05,
-					"value": 0,
-					"output": "0 m"
+					"value": 0
 				}
 			]
 		},
@@ -1335,8 +1293,7 @@
 					"min": 0.07,
 					"max": 0.5,
 					"step": 0.01,
-					"value": 0.1,
-					"output": "0.1"
+					"value": 0.1
 				},
 				{"header": "Song in 3D"},
 				{
@@ -1409,8 +1366,7 @@
 					"min": 0.5,
 					"max": 30,
 					"step": 0.5,
-					"value": 5,
-					"output": "5 s"
+					"value": 5
 				},
 				{
 					"range": "skipSecondsShift",
@@ -1419,8 +1375,7 @@
 					"min": 0.05,
 					"max": 5,
 					"step": 0.05,
-					"value": 0.5,
-					"output": "0.5 s"
+					"value": 0.5
 				},
 				{
 					"switch": "wheelSeek",
@@ -1440,8 +1395,7 @@
 					"min": 0.01,
 					"max": 2,
 					"step": 0.01,
-					"value": 0.2,
-					"output": "0.2"
+					"value": 0.2
 				},
 				{
 					"range": "offsetSlowBeginning",
@@ -1450,8 +1404,7 @@
 					"min": -1,
 					"max": 1,
 					"step": 0.01,
-					"value": -0.3,
-					"output": "-0.3"
+					"value": -0.3
 				},
 				{
 					"range": "offsetSlowEnding",
@@ -1460,8 +1413,7 @@
 					"min": -1,
 					"max": 1,
 					"step": 0.01,
-					"value": 0,
-					"output": "0"
+					"value": 0
 				},
 				{"switch": "slowOnMiss", "label": "On misses", "title": "Slow down around misses."},
 				{"switch": "slowOnBadCut", "label": "On bad cuts", "title": "Slow down around bad cuts."},
@@ -1525,8 +1477,7 @@
 					"min": 0.5,
 					"max": 40,
 					"step": 0.5,
-					"value": 4,
-					"output": "4"
+					"value": 4
 				},
 				{
 					"select": "timelinePreviewUnit",
@@ -1543,8 +1494,7 @@
 					"min": 0.1,
 					"max": 2,
 					"step": 0.1,
-					"value": 1,
-					"output": "1"
+					"value": 1
 				},
 				{"header": "Markers"},
 				{

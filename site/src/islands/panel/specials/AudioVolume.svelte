@@ -23,7 +23,15 @@
     step="0.005"
     value="0.3"
   />
-  <output class="volumeMasterLabel rowValue">30%</output>
+  <span class="rowValue typedValue">
+    <input
+      data-typed="volume"
+      type="number"
+      aria-label="Master"
+      value="30"
+      step="1"
+    />%
+  </span>
 </Row>
 <Row item={AUDIO_ROWS.music} kind="range">
   <input
@@ -36,7 +44,15 @@
     step="0.005"
     value="1"
   />
-  <output class="volumeMusicLabel rowValue">100%</output>
+  <span class="rowValue typedValue">
+    <input
+      data-typed="musicMix"
+      type="number"
+      aria-label="Music"
+      value="100"
+      step="1"
+    />%
+  </span>
 </Row>
 <Row item={AUDIO_ROWS.hits} kind="range">
   <input
@@ -49,7 +65,15 @@
     step="0.005"
     value="0.5"
   />
-  <output class="volumeHitsLabel rowValue">50%</output>
+  <span class="rowValue typedValue">
+    <input
+      data-typed="hitSoundMix"
+      type="number"
+      aria-label="Hit sounds"
+      value="50"
+      step="1"
+    />%
+  </span>
 </Row>
 <Row item={AUDIO_ROWS.delay} kind="range">
   <input
@@ -62,5 +86,13 @@
     step="0.01"
     value="0"
   />
-  <output class="songDelayPercent rowValue">0s</output>
+  <span class="rowValue typedValue">
+    <input
+      data-typed="soundDelay"
+      type="number"
+      aria-label="Sound delay"
+      value="0"
+      step="0.01"
+    />s
+  </span>
 </Row>

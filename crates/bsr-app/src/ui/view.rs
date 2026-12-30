@@ -17,7 +17,8 @@ pub struct SongInfo {
 #[derive(Clone, Debug, Default)]
 pub struct CinemaView {
     pub status: String,
-    pub offset: String,
+    pub offset_ms: f64,
+    pub offset_note: String,
 }
 
 #[derive(Clone, Debug, Default)]

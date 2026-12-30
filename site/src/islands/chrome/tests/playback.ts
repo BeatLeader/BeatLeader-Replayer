@@ -106,6 +106,27 @@ test("volume: the stored levels show, the popover opens, its sliders and the Mix
   assert.equal(settings.get("volumeMixed"), true);
   // the Audio tab's rows show the same
   assert.equal(($("#masterSettingsSlider") as HTMLInputElement).value, "0.02");
+  const typed = (key: string) =>
+    $(`#settingsContainer input[data-typed="${key}"]`) as HTMLInputElement;
+  assert.deepEqual(
+    [typed("volume").value, typed("soundDelay").value],
+    ["2", "0.25"],
+  );
+  const enter = async (key: string, value: string) => {
+    typed(key).value = value;
+    typed(key).dispatchEvent(new dom.window.Event("change", { bubbles: true }));
+    await settle();
+    return typed(key).value;
+  };
+  assert.equal(await enter("musicMix", "45"), "45");
+  assert.equal(settings.get("musicMix"), "0.45");
+  assert.equal(await enter("soundDelay", "-3"), "-1.00");
+  assert.equal(settings.get("soundDelay"), -1);
+  assert.equal(await enter("soundDelay", ""), "-1.00");
+  assert.equal(
+    $("#volumeSliderContainer .songDelayPercent").textContent,
+    "-1.00s",
+  );
   assert.equal(
     $('#settingsContainer .volumeMode button[data-mixed="true"]').getAttribute(
       "aria-pressed",
