@@ -104,7 +104,7 @@ pub fn environment_label(scene: Option<&str>) -> EnvironmentLabel {
             title: format!(
                 "The map’s environment ({name}), or Classic: a light stage that loads fast."
             ),
-            option: name,
+            option: format!("Map: {name}"),
         },
         None => EnvironmentLabel {
             option: UNNAMED_OPTION.to_owned(),

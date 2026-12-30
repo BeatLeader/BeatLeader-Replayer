@@ -675,8 +675,8 @@
 				{
 					"select": "environment",
 					"label": "Environment",
-					"title": "The map's environment, or Classic: a light stage that loads fast.",
-					"options": [["map", "Map's environment"], ["classic", "Classic"]]
+					"title": "The map's environment, or override it with any environment, or BeatLeader Classic: a light stage that loads fast.",
+					"options": [["map", "Map's environment"], ["bigmirror", "Big Mirror"], ["billie", "Billie Eilish"], ["britney", "Britney Spears"], ["bts", "BTS"], ["coldplay", "Coldplay"], ["collider", "Collider"], ["crabrave", "Crab Rave"], ["daftpunk", "Daft Punk"], ["dragons", "Dragons"], ["dragons2", "Dragons 2.0"], ["edm", "EDM"], ["fitbeat", "FitBeat"], ["gaga", "Lady Gaga"], ["glassdesert", "Glass Desert"], ["greenday", "Green Day"], ["greendaygrenade", "Green Day Grenade"], ["grid", "Cube"], ["halloween", "Spooky"], ["halloween2", "Spoooky"], ["halloween2026", "Ghastly"], ["hiphop", "Hip Hop Mixtape"], ["hiphopmixtape2", "Hip Hop Mixtape 2.0"], ["interscope", "Interscope"], ["kaleidoscope", "Kaleidoscope"], ["kda", "K/DA"], ["lattice", "Lattice"], ["linkinpark", "Linkin Park"], ["linkinpark2", "Linkin Park 2.0"], ["lizzo", "Lizzo"], ["metallica", "Metallica"], ["monstercat", "Monstercat"], ["monstercat2", "Monstercat 2.0"], ["multiplayer", "Multiplayer"], ["nice", "Nice"], ["origins", "Origins"], ["panic", "Panic! at the Disco"], ["panic2", "Panic 2.0"], ["prism", "Prism"], ["prodigy", "Prodigy"], ["pyro", "Fall Out Boy"], ["queen", "Queen"], ["rockmixtape", "Rock Mixtape"], ["rocket", "Rocket"], ["skrillex", "Skrillex"], ["thefirst", "The First"], ["therollingstones", "The Rolling Stones"], ["thesecond", "The Second"], ["theweeknd", "The Weeknd"], ["timbaland", "Timbaland"], ["triangle", "Triangle"], ["tutorial", "Tutorial"], ["weave", "Weave"], ["classic", "BeatLeader Classic"]]
 				},
 				{"header": "Light show"},
 				{
