@@ -6,8 +6,8 @@ use crate::heck::Heck;
 use crate::level::mapping_extensions::{self as mx};
 use crate::level::movement::Movement;
 use crate::level::time_rows::{
-    feed_order, process_noodle, process_with, GameplayType, NoodleRowNote, NoodleRowSlider,
-    RowItem, RowNote, RowSlider, CUT_ANY,
+    feed_order, process_noodle, process_with, realign_dots, GameplayType, NoodleRowNote,
+    NoodleRowSlider, RowItem, RowNote, RowSlider, CUT_ANY,
 };
 use crate::unity_math::{d, st};
 use bsr_format::beatmap::{ColorType, MapVersion, NoteKind};
@@ -382,6 +382,13 @@ impl Layout {
                 .filter(|n| n.row.gameplay != GameplayType::Bomb)
             {
                 n.row.cut_direction = CUT_ANY;
+            }
+            if !mods.noodle {
+                let mut rows: Vec<RowNote> = notes.iter().map(|n| n.row.clone()).collect();
+                realign_dots(&mut rows, me);
+                for (n, r) in notes.iter_mut().zip(rows) {
+                    n.row = r;
+                }
             }
         }
         if zen.is_some() {

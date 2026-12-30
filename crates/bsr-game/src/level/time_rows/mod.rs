@@ -654,6 +654,34 @@ pub(crate) fn process_with(
     p.finish();
 }
 
+/// No Arrows feeds the dots it made of the arrows to a fresh processor it never finishes: the pairs
+/// line up again as dots, but for the last row of each colour.
+pub(crate) fn realign_dots(notes: &mut [RowNote], me: Me) {
+    let mut order: Vec<u32> = (0..notes.len() as u32)
+        .filter(|&n| notes[n as usize].color != ColorType::None)
+        .collect();
+    order.sort_by(|&a, &b| notes[a as usize].time.total_cmp(&notes[b as usize].time));
+    let mut p = Processor {
+        notes,
+        sliders: &mut [],
+        color_notes: Slice::default(),
+        by_color: Default::default(),
+        all: Slice::default(),
+        unprocessed_tails: Vec::new(),
+        vanilla_sliders: false,
+        me,
+    };
+    for n in order {
+        let note = &p.notes[n as usize];
+        let (slot, time) = (color_slot(note.color), note.time);
+        if p.by_color[slot].starts_new(time) {
+            p.finish_by_color(slot);
+            p.by_color[slot].time = Some(time);
+        }
+        p.by_color[slot].items.push(SliceItem::Note(n));
+    }
+}
+
 /// MultipleSortedBeatmapObjectsListsEnumerator
 pub(crate) fn feed_order(lists: &[(Vec<f32>, Vec<RowItem>)]) -> Vec<RowItem> {
     struct Node<'a> {
