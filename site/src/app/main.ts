@@ -23,6 +23,7 @@ import { startLoop } from "./page/loop.ts";
 import { openMapScore } from "./page/map-view.ts";
 import { openPreview } from "./page/navigation.ts";
 import { openCompilation } from "./page/compilation.ts";
+import { openInspection } from "./page/inspection.ts";
 import type { RenderOptions } from "./render/render.ts";
 import {
   bsr,
@@ -64,6 +65,9 @@ function openFirst(configPath: string | null, configError: string | null) {
   const link = params.get("link") || params.get("replayUrl") || "";
   const compilation =
     params.get("bkmc") || (/\.bkmc(?:[?#]|$)/i.test(link) ? link : null);
+  const anticheat =
+    params.get("acFile") ||
+    (/\.(bkacr|bkaccmp|bkacf)(?:[?#]|$)/i.test(link) ? link : null);
   if (!configPath) page.embeddedSource = target as typeof page.embeddedSource;
   if (configPath) {
     // the configuration (or the page that sent it) chooses what plays
@@ -74,6 +78,13 @@ function openFirst(configPath: string | null, configError: string | null) {
       path: new URL(compilation, location.href).href,
       clip: Number.isFinite(clip) ? clip : undefined,
       loop: params.get("loop") !== "false",
+    });
+  } else if (anticheat) {
+    const at = parseFloat(params.get("acMark") || "");
+    page.embeddedSource = { kind: "anticheat", path: anticheat };
+    openInspection({
+      path: new URL(anticheat, location.href).href,
+      mark: Number.isFinite(at) ? at : null,
     });
   } else if (target && target.kind === "taLive") {
     startLive(target.playerId, { socket: target.socket || undefined });

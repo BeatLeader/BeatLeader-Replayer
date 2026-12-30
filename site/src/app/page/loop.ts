@@ -279,6 +279,7 @@ export function startLoop() {
         !(load && load.finished) &&
         !(load && load.waitingGesture) &&
         !liveHold &&
+        !page.inspect.still &&
         !page.editing,
       finished: !!(load && load.finished && !load.live),
       gesture: !!(
@@ -286,6 +287,7 @@ export function startLoop() {
         load.ready &&
         !load.started &&
         load.waitingGesture &&
+        !page.inspect.still &&
         !page.editing
       ),
       loadingText,
@@ -299,6 +301,7 @@ export function startLoop() {
       buffered: session ? buffered(load!, total) : null,
     });
     page.clip.update();
+    page.inspect.update(now);
     if (mapTools.bookmarks.on && total !== mapTools.bookmarks.laidOutFor)
       mapTools.bookmarks.layout();
     if (load && load.session) page.gameView.update(time, now);

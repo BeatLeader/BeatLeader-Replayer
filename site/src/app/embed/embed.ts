@@ -17,6 +17,7 @@ const commands = new Set([
   "go-live",
   "stop",
   "clip",
+  "inspect",
 ]);
 const object = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === "object" && !Array.isArray(value);
@@ -33,6 +34,7 @@ export interface PreviewSourceSpec {
 export type Source =
   | { kind: "tarf"; path: string; map?: string }
   | { kind: "compilation"; path: string; clip?: number; loop?: boolean }
+  | { kind: "anticheat"; path: string; mark?: number }
   | { kind: "link"; link: string }
   | { kind: "files"; map: string; bsor: string }
   | { kind: "score"; scoreId: string }
@@ -107,6 +109,8 @@ export interface EmbedActions {
   stop(): void;
   // a compilation's clip by index, `time` seconds into it
   clip?(index: number, time?: number): Promise<void> | void;
+  // opens or closes the Inspect tool
+  inspect?(open: boolean): void;
   // the first command from the parent window
   controlled?(): void;
 }
@@ -228,6 +232,14 @@ export function validateSource(value: unknown, base: string): Source | null {
         throw new Error("compilation.clip must be a clip index");
       if (out.loop !== undefined && typeof out.loop !== "boolean")
         throw new Error("compilation.loop must be a boolean");
+      break;
+    case "anticheat":
+      out.path = urlAt(out.path, base);
+      if (
+        out.mark !== undefined &&
+        !(Number.isFinite(out.mark) && (out.mark as number) >= 0)
+      )
+        throw new Error("anticheat.mark must be seconds into the song");
       break;
     case "link":
       out.link = urlAt(out.link, base);
@@ -555,6 +567,13 @@ export class EmbedControl {
         message.index as number,
         message.time as number | undefined,
       );
+    }
+    if (command === "inspect") {
+      if (!this.actions.inspect)
+        throw new Error("inspect is only supported by the single viewer");
+      if (own(message, "open") && typeof message.open !== "boolean")
+        throw new Error("open must be a boolean");
+      this.actions.inspect(message.open !== false);
     }
     if (command === "get-state") {
       if (own(message, "playerId")) this.requirePlayer(message.playerId);

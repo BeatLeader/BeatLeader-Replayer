@@ -5,6 +5,7 @@ import type { MapLeaderboard } from "../../islands/chrome/map-view/leaderboard.s
 import type { MapEdit } from "../../islands/chrome/map-view/map-edit.svelte.ts";
 import type { MapTools } from "../../islands/chrome/map-view/map-tools.ts";
 import type { ClipTool } from "../../islands/clip/clip.svelte.ts";
+import type { InspectTool } from "../../islands/inspect/inspect.svelte.ts";
 import type { Overlay } from "../../islands/chrome/overlay/overlay.svelte.ts";
 import type { PreviewUi } from "../../islands/chrome/preview/preview.svelte.ts";
 import type { Ui } from "../../islands/chrome/ui/ui.svelte.ts";
@@ -78,10 +79,12 @@ function randomReplayPage(): Record<string, boolean> {
       "liveSource",
       "livesource",
       "bkmc",
+      "acFile",
       "config",
       "compositor",
       "multiview",
-    ].some((name) => params.has(name)) || /\.(tarf|bkmc)(?:[?#]|$)/i.test(link);
+    ].some((name) => params.has(name)) ||
+    /\.(tarf|bkmc|bkacr|bkaccmp|bkacf)(?:[?#]|$)/i.test(link);
   return window.parent !== window || integration
     ? { autoplayRandomScore: false }
     : {};
@@ -293,6 +296,7 @@ class PageState {
   loadBg!: LoadingBackground;
   mapTools!: MapTools;
   clip!: ClipTool;
+  inspect!: InspectTool;
   songSpectrum!: SongSpectrum;
   mapLeaderboard!: MapLeaderboard;
   mapEdit!: MapEdit;

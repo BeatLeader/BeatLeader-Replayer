@@ -662,6 +662,7 @@ export class Ui extends ChromeView {
     const show =
       this.keepShown ||
       !!this.clip?.open ||
+      !!this.inspect?.open ||
       (this.#controlsHidden
         ? false
         : this.#userActive ||

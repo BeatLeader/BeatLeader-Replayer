@@ -12,6 +12,7 @@ import { fetchOk } from "../net/net.ts";
 import { defaults, type Values } from "../settings/settings.ts";
 import { fail } from "./errors.ts";
 import { newLoad } from "./loads.ts";
+import { replaceSettings } from "./replaced-settings.ts";
 import { bsr, currentTime, page, settings } from "./state.ts";
 
 export interface CompilationSource {
@@ -23,29 +24,17 @@ export interface CompilationSource {
 
 const recordings = new WeakMap<Clip, Tarf>();
 // the page settings a clip replaced, put back when it is over
-let replaced: [string, unknown][] | null = null;
+let putBack: (() => void) | null = null;
 let opens = 0;
 
 function restoreSettings() {
-  if (!replaced) return;
-  const values = settings.page;
-  for (const [key, value] of replaced) {
-    if (value === undefined) delete values[key];
-    else values[key] = value;
-  }
-  replaced = null;
-  settings.replacePage(values);
+  putBack?.();
+  putBack = null;
 }
 
 function applySettings(values: Values | null) {
   restoreSettings();
-  if (!values || !Object.keys(values).length) return;
-  const before = settings.page;
-  replaced = Object.keys(values).map((key) => [
-    key,
-    Object.prototype.hasOwnProperty.call(before, key) ? before[key] : undefined,
-  ]);
-  settings.setPage(values);
+  if (values && Object.keys(values).length) putBack = replaceSettings(values);
 }
 
 // Settings this build doesn't know are left out, so a compilation made for a newer viewer still plays.
@@ -93,7 +82,9 @@ async function read(bytes: Uint8Array): Promise<Compilation> {
   return compilation;
 }
 
-export async function openCompilation(source: CompilationSource): Promise<void> {
+export async function openCompilation(
+  source: CompilationSource,
+): Promise<void> {
   const open = ++opens;
   page.showcase.stop();
   page.compilation.stop();
@@ -172,5 +163,8 @@ export function startCompilations() {
 export function compilationState() {
   const state = page.compilation.state();
   if (!state) return null;
-  return { ...state, clip: page.compilation.compilation!.clips[state.index].info };
+  return {
+    ...state,
+    clip: page.compilation.compilation!.clips[state.index].info,
+  };
 }

@@ -13,6 +13,7 @@ import {
   startCompilations,
   stopCompilation,
 } from "./compilation.ts";
+import { inspectionState, openInspection } from "./inspection.ts";
 import { startLive, leaveLive } from "./live-view.ts";
 import { newLoad, seek, userGesture } from "./loads.ts";
 import { openPlaylist, openPreview, showStartPage } from "./navigation.ts";
@@ -59,6 +60,7 @@ function embedState() {
       : null,
     showcase: showcase ? showcase.state() : null,
     compilation: compilationState(),
+    inspection: inspectionState(),
     preview: page.embeddedPreview,
     sabers: models?.snapshot("saber") || null,
     notes: models?.snapshot("note") || null,
@@ -164,6 +166,11 @@ function embedLoad(source: Source | null, startTime = 0): Promise<void> | void {
         path: source.path,
         clip: source.clip,
         loop: source.loop,
+      }).then(embedCamera);
+    case "anticheat":
+      return openInspection({
+        path: source.path,
+        mark: source.mark ?? null,
       }).then(embedCamera);
     case "tarf":
       newLoad((loader) => loader.loadTarfUrl(source.path, source.map), {
@@ -282,7 +289,7 @@ export function startEmbed(initialConfig: Config | null): EmbedControl {
     transport: embedTransport,
     state: embedState,
     initialConfig,
-    features: ["compilation", "playerEnvironment"],
+    features: ["compilation", "playerEnvironment", "anticheat"],
     settings: () => ({ ...settings.settings }),
     goLive: () => {
       embedTransport({ playing: true });
@@ -296,6 +303,12 @@ export function startEmbed(initialConfig: Config | null): EmbedControl {
       if (!page.compilation.active)
         throw new Error("no compilation is playing");
       page.compilation.go(index, time);
+    },
+    inspect: (open) => {
+      if (!open) page.inspect.close();
+      else if (!page.inspect.available)
+        throw new Error("no replay to inspect is loaded");
+      else page.inspect.start();
     },
     controlled: () => {
       // The page in charge decides what shows: no start page, no random replay at the end.
