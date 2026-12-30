@@ -30,6 +30,7 @@ registerProcessor('media-capture', MediaCaptureProcessor);
 `;
 
 const COARSE = 16;
+const AS_GOOD = 0.02;
 const CAPTURE_TIMEOUT = 2000;
 
 const processors = new WeakMap<BaseAudioContext, Promise<void>>();
@@ -97,16 +98,16 @@ function average(samples: Float32Array, factor: number): Float32Array {
   return out;
 }
 
-function bestLag(
+function correlations(
   reference: Float32Array,
   probe: Float32Array,
   from: number,
   to: number,
-): { lag: number; match: number } {
+): Float64Array {
   const probeNorm = Math.sqrt(
     probe.reduce((sum, value) => sum + value * value, 0),
   );
-  let best = { lag: from, match: -Infinity };
+  const out = new Float64Array(to - from + 1);
   for (let lag = from; lag <= to; lag++) {
     let dot = 0;
     let energy = 0;
@@ -115,28 +116,54 @@ function bestLag(
       dot += value * probe[i];
       energy += value * value;
     }
-    const match = dot / (Math.sqrt(energy) * probeNorm + 1e-9);
-    if (match > best.match) best = { lag, match };
+    out[lag - from] = dot / (Math.sqrt(energy) * probeNorm + 1e-9);
   }
+  return out;
+}
+
+function bestOf(matches: Float64Array): number {
+  let best = 0;
+  for (let i = 1; i < matches.length; i++)
+    if (matches[i] > matches[best]) best = i;
   return best;
+}
+
+function nearestGoodPeak(matches: Float64Array, expected: number): number {
+  const best = bestOf(matches);
+  let pick = best;
+  for (let i = 0; i < matches.length; i++) {
+    const peak =
+      (i === 0 || matches[i] >= matches[i - 1]) &&
+      (i === matches.length - 1 || matches[i] >= matches[i + 1]);
+    if (
+      peak &&
+      matches[i] >= matches[best] - AS_GOOD &&
+      Math.abs(i - expected) < Math.abs(pick - expected)
+    )
+      pick = i;
+  }
+  return pick;
 }
 
 export function locate(
   reference: Float32Array,
   probe: Float32Array,
+  expected: number,
 ): { lag: number; match: number } {
   const coarseReference = average(reference, COARSE);
   const coarseProbe = average(probe, COARSE);
-  const coarse = bestLag(
-    coarseReference,
-    coarseProbe,
-    0,
-    coarseReference.length - coarseProbe.length,
+  const coarse = nearestGoodPeak(
+    correlations(
+      coarseReference,
+      coarseProbe,
+      0,
+      coarseReference.length - coarseProbe.length,
+    ),
+    expected / COARSE,
   );
-  const from = Math.max(0, (coarse.lag - 1) * COARSE);
-  const to = Math.min(
-    reference.length - probe.length,
-    (coarse.lag + 1) * COARSE,
-  );
-  return bestLag(reference, probe, from, to);
+  const from = Math.max(0, (coarse - 1) * COARSE);
+  const to = Math.min(reference.length - probe.length, (coarse + 1) * COARSE);
+  const fine = correlations(reference, probe, from, to);
+  const lag = bestOf(fine);
+  return { lag: from + lag, match: fine[lag] };
 }

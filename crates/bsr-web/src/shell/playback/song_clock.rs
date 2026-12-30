@@ -172,7 +172,7 @@ impl WebSongClock {
     pub fn check_window(&mut self, capture: Option<f64>, sample_rate: f64) -> Option<Vec<f64>> {
         self.clock
             .check_window(capture, sample_rate)
-            .map(|(from, length)| vec![from, length])
+            .map(|(from, length, expected)| vec![from, length, expected])
     }
 
     pub fn check_located(&mut self, lag: Option<f64>, matched: f64) {
@@ -216,16 +216,15 @@ impl WebSongClock {
                 Measured::Located {
                     song,
                     real,
-                    element,
                     matched,
                 } => fields.extend([
                     ("song".to_owned(), num(song)),
                     ("real".to_owned(), num(real)),
-                    ("element".to_owned(), num(element)),
                     ("match".to_owned(), num(matched)),
                 ]),
             }
             fields.push(("lead".to_owned(), num(record.lead)));
+            fields.push(("step".to_owned(), num(record.step)));
             Json::Obj(fields)
         });
         Json::Arr(records.collect()).stringify()

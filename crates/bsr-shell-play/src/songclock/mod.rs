@@ -16,6 +16,10 @@ const BUFFER_START_AHEAD: f64 = 0.04;
 const DEFAULT_THRESHOLD: f64 = 0.1;
 const MIN_SPEED: f64 = 0.01;
 const SAME_READING: f64 = 1e-6;
+/// In Firefox the carried clock can end up ahead of every later reading (15-66 ms seen): ahead of all of them for
+/// CARRY_WINDOW (s), it goes back to them while the song carries on.
+const CARRY_WINDOW: f64 = 1.0;
+const CARRY_TOLERANCE: f64 = 0.003;
 
 #[derive(Clone, Debug)]
 pub struct SongClock {
@@ -42,6 +46,9 @@ pub struct SongClock {
     last_current_time: Option<f64>,
     last_context_time: Option<f64>,
     last_frame_now: Option<f64>,
+    last_reading: Option<f64>,
+    carried_ahead: f64,
+    carry_window_end: f64,
     still_clock_time: Option<f64>,
     stalled_at: Option<f64>,
     resume: Option<(f64, f64)>,
@@ -83,6 +90,9 @@ impl SongClock {
             last_current_time: None,
             last_context_time: None,
             last_frame_now: None,
+            last_reading: None,
+            carried_ahead: f64::INFINITY,
+            carry_window_end: 0.0,
             still_clock_time: None,
             stalled_at: None,
             resume: None,
@@ -206,10 +216,7 @@ impl SongClock {
         } else {
             true
         };
-        // Back at 1x the copy plays on until the next start: the element would hold song time back by its seek lag.
-        let fixed_rate = page.quirks.fixed_rate_element
-            && (self.speed != 1.0 || (self.source.is_some() && !self.is_media_source()));
-        can_use_buffer && (buffer_source || self.speed < self.threshold || fixed_rate)
+        can_use_buffer && (buffer_source || self.speed < self.threshold || page.quirks.copy_first)
     }
 
     pub fn picks_media(&self) -> bool {
@@ -296,6 +303,8 @@ impl SongClock {
         self.last_current_time = Some(if self.speed > MIN_SPEED { 0.0 } else { time });
         self.last_context_time = None;
         self.last_frame_now = None;
+        self.carried_ahead = f64::INFINITY;
+        self.carry_window_end = 0.0;
         if self.page.is_some() {
             self.start_element(time, now);
         }
@@ -383,30 +392,46 @@ impl SongClock {
             .last_frame_now
             .map_or(0.0, |last_now| (now - last_now).max(0.0));
         let clock_moving = self.is_clock_moving(current);
+        let fresh = self.last_reading != Some(context_time);
+        self.last_reading = Some(context_time);
+        let met = fresh && clock_moving && truthy(self.last_context_time).is_some();
         // The context clock moves in render quanta; between updates the frame time carries it on.
         if let Some(previous_context_time) = truthy(self.last_context_time) {
-            if current - previous_context_time < SAME_READING {
-                current = (previous_context_time + if clock_moving { frame_delta } else { 0.0 })
-                    .min(current + MAX_CLOCK_LEAD);
+            let carried = (previous_context_time + if clock_moving { frame_delta } else { 0.0 })
+                .min(current + MAX_CLOCK_LEAD);
+            if carried - current > SAME_READING {
+                current = carried;
+            }
+            if fresh && clock_moving {
+                self.carried_ahead = self.carried_ahead.min(current - context_time);
+            }
+        }
+        let mut since = self.last_context_time.unwrap_or(0.0);
+        let mut song_start = song_start;
+        if now >= self.carry_window_end {
+            let ahead = std::mem::replace(&mut self.carried_ahead, f64::INFINITY);
+            self.carry_window_end = now + CARRY_WINDOW;
+            if ahead > CARRY_TOLERANCE && ahead.is_finite() {
+                current -= ahead;
+                since -= ahead;
+                song_start -= ahead;
+                self.song_start_time = Some(song_start);
+                self.clock_moved_back();
             }
         }
         let mut new_current = match truthy(last_current_time) {
             // JS x - null = x: a start at speed <= 0.01 keeps its time before any context reading.
-            Some(last) => last + (current - self.last_context_time.unwrap_or(0.0)) * self.speed,
+            Some(last) => last + (current - since) * self.speed,
             None => (current - song_start) * self.speed,
         };
         if let Some(position) = self.stream_position(current, new_current, now) {
             new_current = position;
             self.song_start_time = Some(current - new_current / self.speed_floor());
-            if let Some(page) = &mut self.page {
-                page.sync.pending = 0.0;
-            }
             self.hold_media_sync(now);
         } else {
-            let advanced = new_current - truthy(last_current_time).unwrap_or(0.0);
-            new_current = self.sync_to_media(new_current, advanced, now);
+            new_current = self.sync_to_media(new_current, now);
         }
-        self.record_row(current, new_current);
+        self.record_row(current, new_current, met.then_some(current - context_time));
         self.check_media(now);
         self.last_current_time = Some(new_current);
         self.last_context_time = Some(current);
@@ -441,8 +466,8 @@ impl SongClock {
         Some(position + (context_time - time).max(0.0) * self.speed)
     }
 
-    /// The context time at which the music reaches song time `time` as the clock runs now, the element's pending
-    /// correction slewed in as it is (the hit sounds start there). None while the clock is held or not on the context.
+    /// The context time at which the music reaches song time `time` as the clock runs now (the hit sounds start there).
+    /// None while the clock is held or not on the context.
     pub fn context_time_at(&self, time: f64) -> Option<f64> {
         if !self.playing
             || self.source.is_none()
@@ -457,11 +482,7 @@ impl SongClock {
             return None;
         }
         let advance = time - self.last_current_time.unwrap_or(0.0);
-        let pending = match &self.page {
-            Some(page) if self.is_media_source() => page.sync.pending,
-            _ => 0.0,
-        };
-        Some(previous_context_time + page::slewed(advance, pending) / self.speed)
+        Some(previous_context_time + advance / self.speed)
     }
 
     /// Where the copy decodes first.

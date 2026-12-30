@@ -1,4 +1,4 @@
-// The song on the page's AudioContext: its <audio> element above the pitch compensation threshold, the decoded copy below.
+// The song on the page's AudioContext: its <audio> element above the pitch compensation threshold, the decoded copy below (Safari: the copy once decoded, the element muted beside it).
 
 import { IS_FIREFOX, BROWSER, IS_SAFARI } from "./browser.ts";
 import {
@@ -785,7 +785,7 @@ export class Song {
     if (!capture || !span) return;
     const reference = await this.readSong(span[0], span[1]);
     if (!reference) return clock.check_located(undefined, 0);
-    const { lag, match } = locate(reference, capture.samples);
+    const { lag, match } = locate(reference, capture.samples, span[2]);
     clock.check_located(lag, match);
   }
 
