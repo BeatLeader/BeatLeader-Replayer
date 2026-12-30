@@ -132,6 +132,7 @@ impl Player {
         clock: &Clock,
         split: &mut [f64; 7],
     ) {
+        self.inspect_frame(session);
         session.game.frame(time, &mut session.frame);
         // arcVisibility: SliderIntensityEffect's sliderColorIntensity
         if self.arc_intensity != 1.0 {
@@ -236,6 +237,7 @@ impl Player {
         }
         self.draw_editor_grid(session);
         self.styled_trails(session);
+        self.inspect_draw(session);
         split[5] = clock.lap();
         if self.camera_mode != CameraMode::Free {
             self.place_head_camera(session);
@@ -301,17 +303,7 @@ impl Player {
             .as_ref()
             .and_then(|e| e.as_ref())
             .filter(|_| self.debug.gaze);
-        // old dots: OD, an OldDots mode, or a game version x.y.z with y < 20 (none given: '0.0.0')
         let info = &session.replay.info;
-        let version = if info.game_version.is_empty() {
-            "0.0.0"
-        } else {
-            info.game_version.as_str()
-        };
-        let parts: Vec<&str> = version.split('.').collect();
-        let old_dots = info.modifiers.contains("OD")
-            || info.mode.contains("OldDots")
-            || (parts.len() == 3 && parts[1].parse::<i32>().is_ok_and(|m| m < 20));
         viewer::debug_overlay(
             &mut self.renderer.overlay,
             &self.debug,
@@ -319,7 +311,7 @@ impl Player {
             session.game.level(),
             gaze,
             &info.modifiers,
-            old_dots,
+            bsr_game::inspect::BoxRules::of(info).old_dots,
             self.renderer.objects.hidden_objects,
         );
     }

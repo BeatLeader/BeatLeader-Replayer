@@ -199,6 +199,7 @@ impl Player {
                             light_preset: EffectsFilter::AllEffects,
                             cinema_env: self.cinema_env.clone(),
                             song_view: None,
+                            cut_report: None,
                         };
                         apply_effects_filter(&mut session, self.effects_filter);
                         if !self.staging {

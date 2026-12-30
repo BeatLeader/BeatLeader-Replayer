@@ -374,16 +374,12 @@ impl Player {
     }
 
     pub fn set_hidden_objects(&mut self, hidden: u32) {
-        let hidden = hidden & bsr_engine::objects::hidden::ALL;
-        self.renderer.objects.hidden_objects = hidden;
-        if hidden & bsr_engine::objects::hidden::SABERS != 0 {
-            self.renderer.overlay.trails.clear();
-            self.renderer.overlay.trail_style = None;
-        }
+        self.hidden_objects = hidden & bsr_engine::objects::hidden::ALL;
+        self.apply_hidden_objects();
     }
 
     pub fn hidden_objects(&self) -> u32 {
-        self.renderer.objects.hidden_objects
+        self.hidden_objects
     }
 }
 

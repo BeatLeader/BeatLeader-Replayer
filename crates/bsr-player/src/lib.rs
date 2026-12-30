@@ -9,6 +9,7 @@ mod frame;
 mod hooks;
 mod hud;
 mod incoming;
+mod inspect;
 mod lights;
 mod options;
 mod session;
@@ -109,6 +110,9 @@ pub struct Player {
     preview: Option<bool>,
     preview_zen: Option<u32>,
     hidden_groups: HiddenGroups,
+    /// Before what the inspection hides on top.
+    hidden_objects: u32,
+    inspect: inspect::Inspection,
     frame_pending: Option<(Clock, [f64; 7])>,
     /// From the presented frames: the page can't read the display's refresh rate.
     target_fps: bsr_engine::ext::TargetFpsProbe,
@@ -195,6 +199,8 @@ impl Player {
             preview: None,
             preview_zen: None,
             hidden_groups: HiddenGroups::default(),
+            hidden_objects: 0,
+            inspect: inspect::Inspection::default(),
             frame_pending: None,
             target_fps: Default::default(),
             frame_clock: None,
