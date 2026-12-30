@@ -626,6 +626,7 @@ export class Ui extends ChromeView {
   }
 
   override copyLink(withTime: boolean, withCamera: boolean): void {
+    this.#closeMenu();
     const text = this.actions.copyUrl(withTime, withCamera);
     if (navigator.clipboard)
       navigator.clipboard.writeText(text).catch(() => {});
@@ -633,16 +634,19 @@ export class Ui extends ChromeView {
   }
 
   override menuOpenInApp(): void {
-    this.menuOpen = false;
-    this.emitPanels();
+    this.#closeMenu();
     this.actions.openInApp();
   }
 
   // the menu gives way to the "Add to playlist" dialog
   override menuAddToPlaylist(): void {
+    this.#closeMenu();
+    this.playlistMenu?.open();
+  }
+
+  #closeMenu() {
     this.menuOpen = false;
     this.emitPanels();
-    this.playlistMenu?.open();
   }
 
   // the H key; returns whether the controls are hidden now
