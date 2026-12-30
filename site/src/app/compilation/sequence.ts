@@ -55,7 +55,11 @@ export class Sequence {
   go(index: number, time = 0) {
     const compilation = this.compilation;
     if (!compilation) throw new Error("no compilation is playing");
-    if (!Number.isInteger(index) || index < 0 || index >= compilation.clips.length)
+    if (
+      !Number.isInteger(index) ||
+      index < 0 ||
+      index >= compilation.clips.length
+    )
       throw new Error(`clip must be 0..${compilation.clips.length - 1}`);
     const clip = compilation.clips[index];
     this.index = index;
@@ -87,7 +91,8 @@ export class Sequence {
     }
     if (!load.started) return;
     const clip = compilation.clips[this.index];
-    if (load.finished || this.actions.time() >= clip.info.end - 0.01) this.next();
+    if (load.finished || this.actions.time() >= clip.info.end - 0.01)
+      this.next();
   }
 
   stop() {

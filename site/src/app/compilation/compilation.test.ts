@@ -31,7 +31,11 @@ test("reads the manifest and each clip's recording", () => {
   assert.deepEqual(compilation.meta, { beatkhana: { matchId: "m" } });
   assert.equal(compilation.clips.length, 3);
   assert.deepEqual(
-    compilation.clips.map((clip) => [clip.info.id, clip.info.kind, clip.tarf[4]]),
+    compilation.clips.map((clip) => [
+      clip.info.id,
+      clip.info.kind,
+      clip.tarf[4],
+    ]),
     [
       ["c0", "miss", 0],
       ["c1", "badCut", 1],
@@ -40,18 +44,30 @@ test("reads the manifest and each clip's recording", () => {
   );
   assert.equal("replay" in compilation.clips[0].info, false);
   assert.deepEqual(compilation.clips[2].settings, { hidePlatform: true });
-  assert.deepEqual(compilation.clips[0].info.player, { id: "7656", name: "Player" });
+  assert.deepEqual(compilation.clips[0].info.player, {
+    id: "7656",
+    name: "Player",
+  });
 });
 
 test("refuses broken files", () => {
   const bytes = sample();
   assert.throws(() => parseCompilation(bytes.subarray(0, 8)), /cut off/);
-  assert.throws(() => parseCompilation(new Uint8Array([1, 2, 3, 4, 5])), /not a moment compilation/);
+  assert.throws(
+    () => parseCompilation(new Uint8Array([1, 2, 3, 4, 5])),
+    /not a moment compilation/,
+  );
   const newer = bytes.slice();
   newer[4] = 2;
   assert.throws(() => parseCompilation(newer), /version 2/);
-  assert.throws(() => parseCompilation(bytes.subarray(0, bytes.length - 1)), /outside the file/);
-  const backwards = buildCompilation({ clips: [{ id: "a", time: 5, start: 8, end: 4 }] }, [recording(0)]);
+  assert.throws(
+    () => parseCompilation(bytes.subarray(0, bytes.length - 1)),
+    /outside the file/,
+  );
+  const backwards = buildCompilation(
+    { clips: [{ id: "a", time: 5, start: 8, end: 4 }] },
+    [recording(0)],
+  );
   assert.throws(() => parseCompilation(backwards), /ends before it starts/);
   const twice = buildCompilation(
     {

@@ -112,7 +112,9 @@ export function parseCompilation(bytes: Uint8Array): Compilation {
     const end = rest.end as number;
     if (end <= start) throw new Error(`${at} ends before it starts`);
     if (!object(replay) || !finite(replay.offset) || !finite(replay.length))
-      throw new Error(`${at}.replay must give the recording's offset and length`);
+      throw new Error(
+        `${at}.replay must give the recording's offset and length`,
+      );
     const { offset, length } = replay as { offset: number; length: number };
     if (
       !Number.isInteger(offset) ||
