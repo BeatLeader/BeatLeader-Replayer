@@ -272,7 +272,7 @@ impl Cameras {
             return Vec::new();
         }
         self.preview = on;
-        self.preview_pov = on && self.raw_head;
+        self.preview_pov = on;
         let pov = self.active();
         let mut calls = self.set_pov(settings, pov, true);
         if on {
