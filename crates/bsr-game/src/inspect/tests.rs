@@ -174,6 +174,25 @@ fn an_honest_play_has_nothing_flagged() {
 }
 
 #[test]
+fn a_cut_on_a_frame_that_repeats_the_song_time_is_measured() {
+    let mut replay = play(1.7, |_| 0.0);
+    let frame = frame_of(7);
+    let cut = replay.frames[frame].clone();
+    let before = replay.frames[frame - 1].clone();
+    replay.frames[frame] = Frame {
+        time: cut.time,
+        ..before
+    };
+    let report = check_cuts(&level_of(&replay), &replay);
+    assert_eq!(flagged(&report), [7]);
+
+    replay.repeated_frames.push(cut);
+    let report = check_cuts(&level_of(&replay), &replay);
+    assert!(flagged(&report).is_empty(), "{:?}", flagged(&report));
+    assert!(report.cuts[7].blade.is_some());
+}
+
+#[test]
 fn a_blade_past_the_box_is_outside() {
     let replay = play(1.7, |note| if note == 7 { 0.9 } else { 0.0 });
     let report = check_cuts(&level_of(&replay), &replay);
@@ -231,4 +250,64 @@ fn slow_cuts_and_the_wrong_saber_are_flagged() {
     assert_eq!(report.cuts[3].flags, flags::SLOW);
     assert_eq!(report.cuts[4].flags, flags::SABER);
     assert_eq!(flagged(&report), [3, 4]);
+}
+
+#[test]
+fn angles_that_would_put_good_swings_outside_are_wrong_themselves() {
+    // on the side of each note that turns towards the player, just past the box of an upright note
+    let mut replay = play(1.7, |note| if note % 2 == 0 { 0.43 } else { -0.43 });
+    for note in 0..NOTES {
+        let tip = |frame: usize| {
+            let frame = &replay.frames[frame];
+            let saber = [&frame.left, &frame.right][note % 2];
+            let (at, turn) = (saber.position, saber.rotation);
+            let turn = Quat::from_xyzw(turn.x, turn.y, turn.z, turn.w);
+            Vec3::new(at.x, at.y, at.z) + turn * Vec3::Z
+        };
+        let way = tip(frame_of(note)) - tip(frame_of(note) - 1);
+        replay.notes[note].cut.as_mut().unwrap().cut_dir_deviation =
+            way.y.atan2(way.x).to_degrees() + 90.0;
+    }
+    replay.notes[9].cut.as_mut().unwrap().cut_dir_deviation = 75.0;
+    let report = check_cuts(&level_of(&replay), &replay);
+    assert_eq!(report.placement.turn, NoteTurn::Head);
+    assert!(report.placement.contradicted > 0);
+    assert!(flagged(&report).is_empty(), "{:?}", flagged(&report));
+}
+
+#[test]
+fn a_recorded_angle_past_the_tolerance_is_flagged() {
+    let mut replay = play(1.7, |_| 0.0);
+    replay.notes[5].cut.as_mut().unwrap().cut_dir_deviation = 59.9;
+    replay.notes[6].cut.as_mut().unwrap().cut_dir_deviation = -61.0;
+    let report = check_cuts(&level_of(&replay), &replay);
+    assert_eq!(flagged(&report), [6]);
+    assert_eq!(report.cuts[6].flags, flags::DIRECTION);
+
+    replay.info.modifiers = "SA".into();
+    let report = check_cuts(&level_of(&replay), &replay);
+    assert_eq!(flagged(&report), [5, 6]);
+}
+
+#[test]
+fn pro_mode_notes_are_narrower() {
+    let mut replay = play(1.7, |note| if note == 7 { 0.38 } else { 0.0 });
+    assert!(flagged(&check_cuts(&level_of(&replay), &replay)).is_empty());
+    replay.info.modifiers = "PM".into();
+    let report = check_cuts(&level_of(&replay), &replay);
+    assert_eq!(flagged(&report), [7]);
+    assert_eq!(report.cuts[7].flags, flags::OUTSIDE);
+}
+
+#[test]
+fn a_chain_link_reaches_back_to_the_one_before() {
+    let link = |reach: f32| {
+        BoxRules::default()
+            .good(crate::GameplayType::BurstSliderElement, 8, reach)
+            .place(glam::Mat4::IDENTITY)
+    };
+    let front = |target: OrientedBox| target.center.z - target.half[2];
+    let back = |target: OrientedBox| target.center.z + target.half[2];
+    assert!((front(link(0.0)) - front(link(0.6)) - 0.6).abs() < 1e-6);
+    assert!((back(link(0.0)) - back(link(0.6))).abs() < 1e-6);
 }

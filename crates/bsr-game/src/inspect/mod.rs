@@ -10,6 +10,7 @@ mod tests;
 pub use boxes::{has_modifier, BoxRules, NoteBox, BOMB_RADIUS};
 pub(crate) use cuts::PlacedLevel;
 pub use cuts::{
-    check_cuts, flags, BladeCheck, CutCheck, CutReport, CutRules, NotePlacement, NoteTurn,
+    check_cuts, flags, link_reach, BladeCheck, CutCheck, CutReport, CutRules, NotePlacement,
+    NoteTurn,
 };
 pub use geometry::{Blade, OrientedBox};

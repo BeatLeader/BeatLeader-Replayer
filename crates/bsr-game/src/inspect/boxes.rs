@@ -17,6 +17,7 @@ pub const BOMB_RADIUS: f32 = 0.18;
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
 pub struct BoxRules {
     pub pro_mode: bool,
+    pub small_notes: bool,
     /// Dots with the arrows' box: games before 1.20, Old Dots, an OldDots mode.
     pub old_dots: bool,
 }
@@ -32,15 +33,28 @@ impl BoxRules {
         let parts: Vec<&str> = version.split('.').collect();
         BoxRules {
             pro_mode: has_modifier(&info.modifiers, "PM"),
+            small_notes: has_modifier(&info.modifiers, "SC"),
             old_dots: info.modifiers.contains("OD")
                 || info.mode.contains("OldDots")
                 || (parts.len() == 3 && parts[1].parse::<i32>().is_ok_and(|minor| minor < 20)),
         }
     }
 
-    /// The box a good cut has to reach. Pro Mode keeps it: its prefab's 0.5 m heading cube is too
-    /// small for the cuts the game counted (35 Pro Mode replays, games 1.21 to 1.40).
-    pub fn good(&self, gameplay: GameplayType, cut_direction: i32) -> NoteBox {
+    /// The box a good cut has to reach. A Pro Mode note has a 0.5 m cube on it and another right
+    /// before it, one box together, and trailing cubes when it is fast (`trailing_cube`): 56,000 good
+    /// cuts of 210 Pro Mode replays all reach those. Chain heads keep the plain box.
+    ///
+    /// `link_reach`: how far (m) a chain link's box is drawn out towards the link before it, which is
+    /// as far as the notes travel between the two.
+    pub fn good(&self, gameplay: GameplayType, cut_direction: i32, link_reach: f32) -> NoteBox {
+        if self.trails(gameplay) {
+            // Small Notes shrinks the cubes like every box but halves the distance between them
+            let ahead = if self.small_notes { 1.0 / 3.0 } else { 0.5 };
+            return NoteBox {
+                center: Vec3::new(0.0, 0.0, -0.5 * ahead),
+                size: Vec3::new(0.5, 0.5, 0.5 + ahead),
+            };
+        }
         let height = if gameplay == GameplayType::BurstSliderElement {
             0.2
         } else if cut_direction == CUT_ANY && !self.old_dots {
@@ -48,10 +62,16 @@ impl BoxRules {
         } else {
             0.5
         };
+        // the reach isn't scaled with the note's box
+        let reach = link_reach / if self.small_notes { 0.75 } else { 1.0 };
         NoteBox {
-            center: Vec3::new(0.0, 0.0, -0.25),
-            size: Vec3::new(0.8, height, 1.0),
+            center: Vec3::new(0.0, 0.0, -0.25 - 0.5 * reach),
+            size: Vec3::new(0.8, height, 1.0 + reach),
         }
+    }
+
+    pub(super) fn trails(&self, gameplay: GameplayType) -> bool {
+        self.pro_mode && gameplay == GameplayType::Normal
     }
 
     /// The box that counts a bad cut.

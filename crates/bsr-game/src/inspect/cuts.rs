@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use bsr_format::bsor::{NoteCutInfo, NoteEvent, NoteEventType, Replay};
 use glam::{Mat4, Vec3};
 
@@ -35,8 +37,8 @@ const HITBOX_LIMIT: f32 = 0.02;
 const NOODLE_HITBOX_LIMIT: f32 = 0.05;
 /// The most an unknown place or turn of the note adds to the limit.
 const MAX_ALLOWANCE: f32 = 0.3;
-/// Degrees past the game's tolerance: the note's turn is known to a frame.
-const DIRECTION_MARGIN: f32 = 20.0;
+/// Degrees past the tolerance that are no rounding: the game's own verdicts turn within 0.05° of it.
+const DIRECTION_ROUNDING: f32 = 0.5;
 const DIRECTION_TOLERANCE: f32 = 60.0;
 const STRICT_DIRECTION_TOLERANCE: f32 = 40.0;
 /// NoteBasicCutInfoHelper's minimum saber speed.
@@ -44,12 +46,17 @@ const MIN_SPEED: f32 = 2.0;
 /// A sweep across a longer gap in the recording says nothing about the blade's way.
 const MAX_SWEEP_SECONDS: f32 = 0.1;
 /// The blade the game cut with lies in the cut plane it recorded, to rounding. One further off is
-/// another frame's: the recording may miss the frame of the cut (the decoder keeps one frame of each
-/// song time).
+/// another frame's: the recording may miss the frame of the cut.
 const PLANE_LIMIT: f32 = 0.001;
+/// Frames this much further off than the closest are only looked at when that one misses the note:
+/// a recording may round its poses.
 const PLANE_MATCH: f32 = 0.0001;
+const PLANE_NEAR: f32 = 0.001;
 /// Recorded note centres further than this from the level's.
 const PLACE_LIMIT: f32 = 0.1;
+/// Cubes a Pro Mode note leaves behind it, and the length of one.
+const TRAILING_CUBES: usize = 4;
+const PRO_CUBE: f32 = 0.5;
 const NOTE_FRAMES_BEFORE: usize = 1;
 const NOTE_FRAMES_AFTER: usize = 2;
 /// Over a frame this long the game still tests the note where it stood on the frame before.
@@ -91,6 +98,9 @@ pub struct NotePlacement {
     pub turn_spread: f32,
     /// The game was older than 1.40, where the head's z only counts fully from the beat on.
     pub ramped_head: bool,
+    /// Good cuts that would only miss with the turn the recorded angles ask for. Above 0 the angles
+    /// are wrong, not the cuts, and the notes keep the game's own turn.
+    pub contradicted: u32,
 }
 
 impl NotePlacement {
@@ -154,7 +164,6 @@ pub struct CutRules {
     pub boxes: BoxRules,
     /// Degrees either side of the arrow the game accepts.
     pub direction_tolerance: f32,
-    pub direction_margin: f32,
     pub hitbox_limit: f32,
     pub min_speed: f32,
 }
@@ -168,7 +177,6 @@ impl CutRules {
             } else {
                 DIRECTION_TOLERANCE
             },
-            direction_margin: DIRECTION_MARGIN,
             hitbox_limit: if noodle {
                 NOODLE_HITBOX_LIMIT
             } else {
@@ -239,7 +247,8 @@ pub struct CutReport {
 /// The level must be in the game's own view (no jumps removed, no changed look).
 pub fn check_cuts(level: &Level, replay: &Replay) -> CutReport {
     let rules = CutRules::of(replay, level.mods.noodle);
-    let placement = settle(level, &rules, replay);
+    let track = whole_track(level, replay);
+    let placement = settle(level, &track, &rules, replay);
     let mut report = CutReport {
         rules,
         placement,
@@ -252,7 +261,7 @@ pub fn check_cuts(level: &Level, replay: &Replay) -> CutReport {
     let mut placed = 0;
     let mut misplaced = 0;
     for (event, recorded) in replay.notes.iter().enumerate() {
-        let check = check_event(level, &rules, &placement, event, recorded);
+        let check = check_event(level, &track, &rules, &placement, event, recorded);
         if let Some(error) = check.blade.and_then(|blade| blade.place_error) {
             placed += 1;
             misplaced += u32::from(error > PLACE_LIMIT);
@@ -268,14 +277,28 @@ pub fn check_cuts(level: &Level, replay: &Replay) -> CutReport {
     report.other_sabers = unmatched >= 20 && unmatched * 2 > planed;
     report.other_places = misplaced >= 5 && misplaced * 20 > placed;
     for check in &mut report.cuts {
-        judge(check, &rules, report.other_places);
+        judge(check, &rules, &placement, report.other_places);
         report.measured += u32::from(check.kind == NoteEventType::Good && check.blade.is_some());
     }
     report
 }
 
+/// The level's frames and those that repeat a song time: the game cut on any of them.
+fn whole_track<'a>(level: &'a Level, replay: &Replay) -> Cow<'a, ReplayTrack> {
+    if replay.repeated_frames.is_empty() {
+        return Cow::Borrowed(&level.replay);
+    }
+    let frames = replay.frames.iter().chain(&replay.repeated_frames);
+    Cow::Owned(ReplayTrack::new(&Replay {
+        info: replay.info.clone(),
+        frames: frames.cloned().collect(),
+        ..Replay::default()
+    }))
+}
+
 fn check_event(
     level: &Level,
+    track: &ReplayTrack,
     rules: &CutRules,
     placement: &NotePlacement,
     event: usize,
@@ -293,12 +316,12 @@ fn check_event(
         flags: 0,
     };
     if let Some(note) = check.note {
-        check_note(level, rules, placement, note, &mut check);
+        check_note(level, track, rules, placement, note, &mut check);
     }
     check
 }
 
-fn settle(level: &Level, rules: &CutRules, replay: &Replay) -> NotePlacement {
+fn settle(level: &Level, track: &ReplayTrack, rules: &CutRules, replay: &Replay) -> NotePlacement {
     let mut placement = NotePlacement {
         ramped_head: level.replay.game_minor_version < 40,
         ..NotePlacement::default()
@@ -326,7 +349,7 @@ fn settle(level: &Level, rules: &CutRules, replay: &Replay) -> NotePlacement {
             .iter()
             .step_by(step)
             .filter_map(|&event| {
-                check_event(level, rules, &tried, event, &replay.notes[event])
+                check_event(level, track, rules, &tried, event, &replay.notes[event])
                     .blade?
                     .turn_error
             })
@@ -348,6 +371,33 @@ fn settle(level: &Level, rules: &CutRules, replay: &Replay) -> NotePlacement {
     }
     if median(&best) > TURN_KNOWN {
         placement.turn_spread = best[(best.len() - 1) * 9 / 10];
+    }
+    if placement.turn != NoteTurn::Head {
+        // Angles a tool wrote for notes that never turn would move the boxes off swings that went
+        // right through them. A modified hitbox misses about as often with either turn.
+        let own = NotePlacement {
+            turn: NoteTurn::Head,
+            turn_spread: 0.0,
+            ..placement
+        };
+        let misses = |tried: &NotePlacement| {
+            good.iter()
+                .filter_map(|&event| {
+                    check_event(level, track, rules, tried, event, &replay.notes[event]).blade
+                })
+                .filter(|blade| {
+                    let error = blade.place_error.unwrap_or(0.0);
+                    error <= PLACE_LIMIT && blade.gap > rules.hitbox_limit + error
+                })
+                .count() as u32
+        };
+        let (turned, kept) = (misses(&placement), misses(&own));
+        if turned > 2 * kept {
+            return NotePlacement {
+                contradicted: turned - kept,
+                ..own
+            };
+        }
     }
     placement
 }
@@ -457,17 +507,23 @@ fn vec3(v: bsr_format::bsor::Vec3) -> Vec3 {
     Vec3::new(v.x, v.y, v.z)
 }
 
-fn judge(check: &mut CutCheck, rules: &CutRules, other_places: bool) {
+fn judge(check: &mut CutCheck, rules: &CutRules, placement: &NotePlacement, other_places: bool) {
     let (NoteEventType::Good, Some(cut)) = (check.kind, check.cut.filter(recorded)) else {
         return;
     };
-    if let Some(blade) = check.blade.filter(|_| !other_places) {
+    if let Some(blade) = check.blade.as_mut().filter(|_| !other_places) {
         if blade.gap > blade.limit {
             check.flags |= flags::OUTSIDE;
         }
-        let allowed =
-            rules.direction_tolerance + rules.direction_margin + blade.turn_error.unwrap_or(0.0);
-        if blade.direction.is_some_and(|angle| angle.abs() > allowed) {
+        // The recorded angle is the game's own. The swing's says less, as the recording may lack the
+        // frame before the cut, so it only counts where the recorded angles are known to be wrong.
+        if blade.direction.is_some() && placement.contradicted == 0 {
+            blade.direction = Some(cut.cut_dir_deviation);
+        }
+        if blade
+            .direction
+            .is_some_and(|angle| angle.abs() > rules.direction_tolerance + DIRECTION_ROUNDING)
+        {
             check.flags |= flags::DIRECTION;
         }
     }
@@ -481,12 +537,12 @@ fn judge(check: &mut CutCheck, rules: &CutRules, other_places: bool) {
 
 fn check_note(
     level: &Level,
+    track: &ReplayTrack,
     rules: &CutRules,
     placement: &NotePlacement,
     note: u32,
     check: &mut CutCheck,
 ) {
-    let track = &level.replay;
     if track.times.len() < 3 {
         return;
     }
@@ -560,16 +616,21 @@ fn check_note(
         if nearest > PLANE_LIMIT && check.kind == NoteEventType::Good {
             check.flags |= flags::UNMATCHED;
         }
-        sweeps.retain(|s| s.distance <= nearest + PLANE_MATCH);
+        sweeps.retain(|s| s.distance <= nearest + PLANE_NEAR);
+        sweeps.sort_by(|a, b| a.distance.total_cmp(&b.distance));
     }
 
     let target = if check.kind == NoteEventType::Good {
-        rules.boxes.good(def.gameplay, def.cut_direction)
+        rules
+            .boxes
+            .good(def.gameplay, def.cut_direction, link_reach(level, note))
     } else {
         rules.boxes.bad(def.gameplay)
     };
     let centres = centres(&cut);
     let mut place_error: Option<f32> = None;
+    // The swing turns from frame to frame, so its angle is the one on the closest frame
+    let mut swung: Option<Option<f32>> = None;
     for Sweep {
         before,
         frame,
@@ -578,6 +639,10 @@ fn check_note(
         distance,
     } in sweeps
     {
+        let reached = check.blade.is_some_and(|best| best.gap <= 0.0);
+        if plane.is_some() && distance > nearest + PLANE_MATCH && reached {
+            break;
+        }
         let middle = plane.map_or(previous.middle(), |(normal, point)| {
             let middle = previous.middle();
             middle - normal * normal.dot(middle - point)
@@ -604,15 +669,27 @@ fn check_note(
         if track.times[frame] - track.times[before] > HITCH_SECONDS {
             times.push(track.times[before]);
         }
-        let notes: Vec<NoteState> = times
+        let notes: Vec<(f32, NoteState)> = times
             .into_iter()
-            .flat_map(|time| [place(time), turned(time)])
+            .flat_map(|time| [place(time), turned(time)].map(|state| Some((time, state?))))
             .flatten()
             .collect();
-        for state in notes {
-            let world = state.world;
-            let target = target.place(world);
+        let trails = check.kind == NoteEventType::Good && rules.boxes.trails(def.gameplay);
+        let boxes = notes.into_iter().flat_map(|(time, state)| {
+            let placed = target.place(state.world);
+            let trail = trails
+                .then(|| trailing_cubes(track, &mut place, time, &state, &placed))
+                .into_iter()
+                .flatten();
+            std::iter::once((state.world, placed))
+                .chain(trail.map(|cube| (state.world, cube)))
+                .collect::<Vec<_>>()
+        });
+        for (world, target) in boxes {
             let gap = sweep.gap(&target);
+            let direction = *swung.get_or_insert_with(|| {
+                direction(def.gameplay, def.cut_direction, &world, previous, current)
+            });
             if check.blade.is_some_and(|best| best.gap <= gap) {
                 continue;
             }
@@ -632,7 +709,7 @@ fn check_note(
                 place_error: None,
                 turn_error: turn_error(&world, current.tip - previous.tip, cut.cut_dir_deviation),
                 limit: rules.hitbox_limit,
-                direction: direction(def.gameplay, def.cut_direction, &world, previous, current),
+                direction,
             });
         }
     }
@@ -642,13 +719,23 @@ fn check_note(
         let centre = blade.target.center.distance(world.w_axis.truncate());
         let [x, y, z] = blade.target.half;
         let reach = Vec3::new(x, y, z + centre).length();
-        let turned = blade
-            .turn_error
-            .unwrap_or(0.0)
-            .max(placement.turn_spread)
-            .min(90.0);
+        let turned = if placement.contradicted > 0 {
+            0.0
+        } else {
+            blade
+                .turn_error
+                .unwrap_or(0.0)
+                .max(placement.turn_spread)
+                .min(90.0)
+        };
         let allowance = place_error.unwrap_or(0.0) + reach * turned.to_radians().sin();
-        blade.limit += allowance.min(MAX_ALLOWANCE);
+        // a chain link's box follows from the link before it, which no cut confirms: a few honest
+        // cuts lie up to 11 cm off it
+        blade.limit += if def.gameplay == GameplayType::BurstSliderElement {
+            MAX_ALLOWANCE
+        } else {
+            allowance.min(MAX_ALLOWANCE)
+        };
     }
     if check.flags & flags::UNMATCHED != 0 {
         check.blade = None;
@@ -656,6 +743,44 @@ fn check_note(
     if check.place.is_none() {
         check.place = place(check.time.min(def.time)).map(|state| state.world);
     }
+}
+
+/// How far a chain link's box reaches back towards the link before it.
+pub fn link_reach(level: &Level, note: u32) -> f32 {
+    let note = &level.notes[note as usize];
+    if note.gameplay != GameplayType::BurstSliderElement {
+        return 0.0;
+    }
+    level.movement.at(note.time).njs * note.time_to_prev_color_note.max(0.0)
+}
+
+/// Pro Mode's trailing cubes at a time: the game spreads them over the way the note came since the
+/// last frame, past the length of one cube, so that a fast note leaves no gap between two frames.
+fn trailing_cubes(
+    track: &ReplayTrack,
+    place: &mut impl FnMut(f32) -> Option<NoteState>,
+    time: f32,
+    note: &NoteState,
+    target: &OrientedBox,
+) -> Vec<OrientedBox> {
+    let Some(before) = track.times.partition_point(|&t| t < time).checked_sub(1) else {
+        return Vec::new();
+    };
+    let Some(earlier) = place(track.times[before]) else {
+        return Vec::new();
+    };
+    let way = earlier.position.z - note.position.z - PRO_CUBE;
+    if way < 0.0 {
+        return Vec::new();
+    }
+    let [half, ..] = target.half;
+    (1..=TRAILING_CUBES)
+        .map(|cube| OrientedBox {
+            center: note.position + Vec3::Z * (way * cube as f32 / TRAILING_CUBES as f32),
+            axes: target.axes,
+            half: [half; 3],
+        })
+        .collect()
 }
 
 /// The note with the turn it has when a frame on its beat falls on the other side of it: the game

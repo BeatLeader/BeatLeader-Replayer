@@ -1,7 +1,9 @@
 use bsr_engine::overlay::Stroke;
 use bsr_engine::side_views::FreeView;
 use bsr_format::bsor::{NoteEventType, ReplayInfo};
-use bsr_game::inspect::{flags, Blade, BoxRules, CutCheck, CutReport, OrientedBox, BOMB_RADIUS};
+use bsr_game::inspect::{
+    flags, link_reach, Blade, BoxRules, CutCheck, CutReport, OrientedBox, BOMB_RADIUS,
+};
 use bsr_game::replay::{Pose, ReplayTrack};
 use bsr_game::{FrameState, GameplayType, Level, Tracked};
 use glam::{Mat4, Vec3};
@@ -134,7 +136,7 @@ impl Scene<'_> {
     }
 
     /// `strength`: 1, less beside a picked cut.
-    pub fn boxes(&mut self, frame: &FrameState, info: &ReplayInfo, strength: f32) {
+    pub fn boxes(&mut self, frame: &FrameState, level: &Level, info: &ReplayInfo, strength: f32) {
         let rules = BoxRules::of(info);
         for note in frame.notes.iter().filter(|note| note.visible) {
             if note.gameplay == GameplayType::Bomb {
@@ -142,7 +144,11 @@ impl Scene<'_> {
                 continue;
             }
             let good = rules
-                .good(note.gameplay, note.cut_direction)
+                .good(
+                    note.gameplay,
+                    note.cut_direction,
+                    link_reach(level, note.note),
+                )
                 .place(note.world);
             let bad = rules.bad(note.gameplay).place(note.world);
             self.wire(&good, 1.5, PLAIN, 0.7 * strength);

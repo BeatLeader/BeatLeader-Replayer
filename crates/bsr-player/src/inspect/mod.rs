@@ -109,6 +109,10 @@ impl Player {
         if session.cut_report.is_none() {
             session.game.place_notes(None);
             session.game.set_view(ViewOptions::default());
+            session
+                .replay
+                .repeated_frames
+                .clone_from(&self.incoming.reader.repeated);
             session.cut_report = Some(check_cuts(session.game.level(), &session.replay));
             session.game.set_view(self.view);
         }
@@ -251,7 +255,12 @@ impl Player {
         }
         if options.boxes {
             let strength = scene.beside_picked(session.cut_report.as_ref(), self.inspect.picked);
-            scene.boxes(&session.frame, &session.replay.info, strength);
+            scene.boxes(
+                &session.frame,
+                session.game.level(),
+                &session.replay.info,
+                strength,
+            );
         }
         if let Some(report) = &session.cut_report {
             scene.cuts(session.game.level(), report, options, self.inspect.picked);

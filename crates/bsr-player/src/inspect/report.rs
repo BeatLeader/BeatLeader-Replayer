@@ -33,10 +33,11 @@ pub(super) fn cuts_json(level: &Level, report: &CutReport) -> Value {
     json!({
         "rules": {
             "proMode": rules.boxes.pro_mode, "oldDots": rules.boxes.old_dots, "directionTolerance": rules.direction_tolerance,
-            "directionMargin": rules.direction_margin, "hitboxLimit": millimetres(rules.hitbox_limit), "minSpeed": rules.min_speed,
+            "hitboxLimit": millimetres(rules.hitbox_limit), "minSpeed": rules.min_speed,
         },
         "placement": {
             "heightShift": millimetres(placement.height_shift), "turnSpread": rounded(placement.turn_spread, 100.0),
+            "contradicted": placement.contradicted,
             "turn": match placement.turn {
                 NoteTurn::Head => "head",
                 NoteTurn::Own => "own",
