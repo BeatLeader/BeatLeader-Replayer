@@ -5753,10 +5753,6 @@ html.overlay #loadBg {
 body.previewMode #playerChip {
   display: none;
 }
-/* the preview's player camera stays reachable through the Camera tab and Shift+F */
-body.previewMode #barRight .povswitch {
-  display: none;
-}
 .previewChip {
   gap: 8px;
 }

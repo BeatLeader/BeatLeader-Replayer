@@ -294,19 +294,21 @@ impl Ui {
         {
             actions.push(Action::Fullscreen);
         }
-        // the preview's player camera stays reachable through the Camera tab and Shift+F
-        if !view.preview
-            && self
-                .right_button(
-                    ui,
-                    row,
-                    rx,
-                    Icon::VrCardboard,
-                    "pov",
-                    view.pov,
-                    "First person view (shift+f)",
-                )
-                .1
+        if self
+            .right_button(
+                ui,
+                row,
+                rx,
+                Icon::VrCardboard,
+                "pov",
+                view.pov,
+                if view.preview {
+                    "Player camera (shift+f)"
+                } else {
+                    "First person view (shift+f)"
+                },
+            )
+            .1
         {
             actions.push(Action::Pov(!view.pov));
         }
