@@ -53,8 +53,10 @@ pub fn decode(bytes: &[u8]) -> Result<Replay, BsorError> {
                     (count.max(0) as usize).min(reader.remaining() / FRAME_SIZE + 1),
                 );
                 replay.dropped_frames = 0;
+                replay.repeated_frames.clear();
                 for _ in 0..count.max(0) {
-                    if !push_frame(&mut replay.frames, read_frame(&mut reader)?) {
+                    let frame = read_frame(&mut reader)?;
+                    if !push_frame(&mut replay.frames, &mut replay.repeated_frames, frame) {
                         replay.dropped_frames += 1;
                     }
                 }
@@ -126,6 +128,7 @@ pub fn decode_head(bytes: &[u8]) -> Result<Option<(ReplayInfo, FramesLayout)>, B
 pub struct FrameReader {
     pending: Vec<u8>,
     pub dropped: usize,
+    pub repeated: Vec<Frame>,
 }
 
 impl FrameReader {
@@ -135,10 +138,11 @@ impl FrameReader {
 
     pub fn push(&mut self, bytes: &[u8], frames: &mut Vec<Frame>) -> usize {
         let before = frames.len();
-        let feed = |chunk: &[u8], frames: &mut Vec<Frame>, dropped: &mut usize| {
+        let (dropped, repeated) = (&mut self.dropped, &mut self.repeated);
+        let mut feed = |chunk: &[u8], frames: &mut Vec<Frame>| {
             for record in chunk.as_chunks::<FRAME_SIZE>().0 {
                 let frame = read_frame(&mut Reader::new(record)).unwrap();
-                if !push_frame(frames, frame) {
+                if !push_frame(frames, repeated, frame) {
                     *dropped += 1;
                 }
             }
@@ -153,10 +157,10 @@ impl FrameReader {
                 return 0;
             }
             let rec = std::mem::take(&mut self.pending);
-            feed(&rec, frames, &mut self.dropped);
+            feed(&rec, frames);
         }
         let whole = bytes.len() - bytes.len() % FRAME_SIZE;
-        feed(&bytes[..whole], frames, &mut self.dropped);
+        feed(&bytes[..whole], frames);
         self.pending.extend_from_slice(&bytes[whole..]);
         frames.len() - before
     }

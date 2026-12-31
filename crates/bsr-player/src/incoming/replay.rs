@@ -119,6 +119,7 @@ impl Player {
         incoming.last_frame_time = incoming.replay_end;
         incoming.frames_received = replay.frames.len();
         incoming.frames = replay.frames;
+        incoming.reader.repeated = replay.repeated_frames;
         incoming.frames_complete = true;
         incoming.info = Some(replay.info);
         incoming.custom_data = replay.custom_data;

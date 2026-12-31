@@ -272,6 +272,7 @@ mod tests {
                 },
             ],
             dropped_frames: 0,
+            repeated_frames: Vec::new(),
             notes: vec![
                 NoteEvent {
                     note_id: 31234,

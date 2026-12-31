@@ -79,7 +79,7 @@ fn whole_decode() {
     assert_eq!(r.info.score, 123456);
     assert_eq!(r.info.height, 1.8);
     assert_eq!(r.frames.len(), 1);
-    assert_eq!(r.dropped_frames, 2);
+    assert_eq!((r.dropped_frames, r.repeated_frames.len()), (2, 1));
     assert_eq!(r.notes.len(), 2);
     assert!(r.notes[0].cut.is_some() && r.notes[1].cut.is_none());
     assert_eq!(

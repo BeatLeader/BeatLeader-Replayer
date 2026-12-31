@@ -184,6 +184,8 @@ pub struct Replay {
     pub info: ReplayInfo,
     pub frames: Vec<Frame>,
     pub dropped_frames: usize,
+    /// The dropped frames that repeat a song time: the game goes on cutting while its song clock stalls.
+    pub repeated_frames: Vec<Frame>,
     pub notes: Vec<NoteEvent>,
     pub walls: Vec<WallEvent>,
     pub heights: Vec<HeightEvent>,
@@ -480,13 +482,16 @@ fn read_custom_entry(reader: &mut Reader) -> Result<CustomDataEntry, Eof> {
 
 /// Drops frames at time 0 (recorded before the song started) and frames repeating the previous time (the replayer
 /// pairs frames by time).
-pub(crate) fn push_frame(frames: &mut Vec<Frame>, frame: Frame) -> bool {
-    if frame.time != 0.0 && frames.last().is_none_or(|last| frame.time != last.time) {
-        frames.push(frame);
-        true
-    } else {
-        false
+pub(crate) fn push_frame(frames: &mut Vec<Frame>, repeated: &mut Vec<Frame>, frame: Frame) -> bool {
+    if frame.time == 0.0 {
+        return false;
     }
+    if frames.last().is_some_and(|last| frame.time == last.time) {
+        repeated.push(frame);
+        return false;
+    }
+    frames.push(frame);
+    true
 }
 
 #[cfg(test)]

@@ -40,6 +40,7 @@ impl Player {
             info: info.clone(),
             frames: std::mem::take(&mut incoming.frames),
             dropped_frames: incoming.reader.dropped,
+            repeated_frames: Vec::new(),
             notes: sections.notes.clone(),
             walls: sections.walls.clone(),
             heights: sections.heights.clone(),
