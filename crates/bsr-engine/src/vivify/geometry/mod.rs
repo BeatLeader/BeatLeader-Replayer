@@ -18,6 +18,7 @@ pub(super) struct GeometryOutput {
     pub(super) tess: bool,
     pub(super) patches: u32,
     pub(super) sizing: Option<Readback>,
+    pub(super) source: u64,
 }
 
 pub(super) const GEO_IDLE: f32 = 2.0;
@@ -43,6 +44,9 @@ impl VivifyRenderer {
         };
         if !g.inline && !self.geo_pipeline(device, program) {
             return false;
+        }
+        if self.draws[di].particle.is_some() {
+            return self.ensure_particle_geo(device, queue, di, &g);
         }
         if let Some(o) = self.geo_out.get(&di) {
             if o.sizing.is_none() {
@@ -92,9 +96,74 @@ impl VivifyRenderer {
                 tess: false,
                 patches: prims,
                 sizing: None,
+                source: 0,
             },
         );
         self.regroup(device, di);
+        true
+    }
+
+    fn ensure_particle_geo(
+        &mut self,
+        device: &wgpu::Device,
+        queue: &wgpu::Queue,
+        di: usize,
+        g: &pack::GeometryProgram,
+    ) -> bool {
+        let Some(slot) = self.draws[di].particle else {
+            return false;
+        };
+        let (first, count) = self.particle_slots[slot].range;
+        let prims = count / 3;
+        let lim = device.limits();
+        let cap = (lim.max_storage_buffer_binding_size as u64).min(lim.max_buffer_size);
+        let need = (4 + prims as u64 * g.record_words as u64) * 4;
+        let source = self.particle_expander.as_ref().and_then(|x| {
+            let (v, i) = (x.vertices.as_ref()?, x.indices.as_ref()?);
+            (v.size() <= cap && i.size() <= cap).then_some(x.generation)
+        });
+        let (Some(source), true, true) = (
+            source,
+            g.primitive_vertices == 3 && g.tess.is_none() && !g.inline,
+            prims > 0 && need <= cap,
+        ) else {
+            if let Some(o) = self.geo_out.get_mut(&di) {
+                o.prims = 0;
+            }
+            return false;
+        };
+        if self.geo_out.get(&di).is_none_or(|o| o.buf.size() < need) {
+            let bytes = need.next_power_of_two().min(cap);
+            let buf = device.create_buffer(&wgpu::BufferDescriptor {
+                label: Some("vivify geometry records"),
+                size: bytes,
+                usage: wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::COPY_DST,
+                mapped_at_creation: false,
+            });
+            if let Some(o) = self.geo_out.remove(&di) {
+                self.geo_bytes = self.geo_bytes.saturating_sub(o.buf.size());
+            }
+            self.geo_bytes += bytes;
+            self.geo_out.insert(
+                di,
+                GeometryOutput {
+                    buf,
+                    prims,
+                    group: None,
+                    tess: false,
+                    patches: prims,
+                    sizing: None,
+                    source: u64::MAX,
+                },
+            );
+        }
+        let o = self.geo_out.get_mut(&di).unwrap();
+        o.prims = prims;
+        o.patches = prims;
+        queue.write_buffer(&o.buf, 0, bytemuck::cast_slice(&[first, prims, 0, 0]));
+        if std::mem::replace(&mut o.source, source) != source {
+            self.regroup(device, di);
+        }
         true
     }
 
@@ -208,7 +277,6 @@ impl VivifyRenderer {
         for &di in sel {
             let d = &self.draws[di];
             if d.caster
-                || d.particle.is_some()
                 || self.pack.tables.programs[d.program]
                     .reflection
                     .geometry

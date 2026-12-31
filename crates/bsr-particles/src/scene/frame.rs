@@ -10,6 +10,7 @@ pub(super) struct Placement {
     pub(super) rotation: Quaternion,
     pub(super) scale: Vector3,
     pub(super) size_scale: Vector3,
+    pub(super) emitter_scale: Vector3,
     pub(super) frame: SystemFrame,
 }
 
@@ -22,6 +23,9 @@ impl Placement {
             scale: frame.scale,
             size_scale: std::array::from_fn(|a| {
                 self.size_scale[a] + (b.size_scale[a] - self.size_scale[a]) * f
+            }),
+            emitter_scale: std::array::from_fn(|a| {
+                self.emitter_scale[a] + (b.emitter_scale[a] - self.emitter_scale[a]) * f
             }),
             frame,
         }
@@ -142,17 +146,13 @@ impl ParticleScene {
             node_pose.local_scale.y as f64,
             node_pose.local_scale.z as f64,
         ];
-        // Local: the system's own scale only; Hierarchy / Shape: lossy
-        let scale = if system.sim.scaling_mode == 1 {
-            local
-        } else {
-            lossy
+        // Local: the system's own scale only; Hierarchy: lossy; Shape: the emitter's shape only
+        let (scale, emitter_scale) = match system.sim.scaling_mode {
+            1 => (local, [1.0; 3]),
+            2 => ([1.0; 3], lossy),
+            _ => (lossy, [1.0; 3]),
         };
-        let size_scale = if system.sim.scaling_mode == 2 {
-            [1.0; 3]
-        } else {
-            scale
-        };
+        let size_scale = scale;
         let mut gravity = [0.0, -GRAVITY, 0.0];
         quat_rotate(&quat_conjugate(&rotation), &mut gravity);
         for a in 0..3 {
@@ -163,6 +163,7 @@ impl ParticleScene {
             rotation,
             scale,
             size_scale,
+            emitter_scale,
             frame: SystemFrame {
                 gravity_local: gravity,
                 rotation,
@@ -345,5 +346,41 @@ mod tests {
             let frames = scene.orbit_frames(0, song, song, 3.0, history);
             assert_eq!(frames.is_some(), moves);
         }
+    }
+
+    #[test]
+    fn shape_scaling_scales_the_emitter_shape_not_the_motion() {
+        let tag = json!({"psys": {"lengthInSec": 5.0, "looping": false, "playOnAwake": true, "moveWithTransform": 0, "scalingMode": 2,
+            "modules": {"InitialModule": {"maxNumParticles": 10.0, "startLifetime": {"m": 0, "s": 3.0}, "startSpeed": {"m": 0, "s": 10.0}},
+            "ShapeModule": {"enabled": true, "type": 4, "radius": {"value": 0.0}, "angle": 0.0, "arc": {"value": 360.0}, "m_Position": [2.0, 0.0, 0.0]},
+            "EmissionModule": {"enabled": true, "rateOverTime": {"m": 0, "s": 0.0}, "m_Bursts": [{"countCurve": {"m": 0, "s": 1.0}, "cycleCount": 1, "probability": 1.0, "repeatInterval": 0.01, "time": 0.0}]}}}});
+        let views = [NodeView {
+            name: "Whatevenisthisnoise",
+            parent: None,
+            extras: &tag,
+        }];
+        let mut scene = ParticleScene::new(&views, false, 1);
+        scene.set_drawn(0, true);
+        scene.debug = Some(Vec::new());
+        let pose = |_: u32| NodePose {
+            world: Mat4::from_scale_rotation_translation(
+                Vec3::splat(0.5),
+                Quat::IDENTITY,
+                Vec3::new(0.0, 0.0, 40.0),
+            ),
+            local_scale: Vec3::splat(0.5),
+            visible: true,
+        };
+        let (mut out, mut ranges) = (Vec::new(), Vec::new());
+        scene.frame(1.0, &pose, &mut out, &mut ranges);
+        let listed = scene.debug.take().unwrap();
+        assert_eq!(listed.len(), 1);
+        let (_, a, _, world) = &listed[0];
+        assert!(a.age > 0.5, "{a:?}");
+        let want = [1.0, 0.0, 40.0 + 10.0 * a.age];
+        assert!(
+            (0..3).all(|k| (world[k] - want[k]).abs() < 1e-4),
+            "{world:?} vs {want:?}"
+        );
     }
 }

@@ -96,6 +96,9 @@ impl Sim {
             shape_draws.then_some(&shape_values),
             self.batch_slot(k, birth),
         );
+        for a in 0..3 {
+            pos[a] *= self.emitter_scale[a];
+        }
         if let Some(m) = &self.emission_rotation {
             let turn =
                 |v: &Vector3| [0, 1, 2].map(|r| m[0][r] * v[0] + m[1][r] * v[1] + m[2][r] * v[2]);

@@ -276,14 +276,6 @@ impl VivifyRenderer {
                     if self.programs.get(program).is_none_or(|p| p.is_none()) {
                         continue;
                     }
-                    // a geometry program on a particle system draws nothing
-                    if self.pack.tables.programs[program]
-                        .reflection
-                        .geometry
-                        .is_some()
-                    {
-                        continue;
-                    }
                     let (blocks, group) = self.make_draw(device, program, mat, None);
                     let queue = self.pack.tables.materials[mat].queue;
                     let sk = state_key(&pass.state);

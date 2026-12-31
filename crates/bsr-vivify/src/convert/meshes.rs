@@ -13,9 +13,15 @@ pub fn mesh_vertices(m: &MeshData) -> Vec<u8> {
         // a mesh without colors reads white
         f[10..14].copy_from_slice(&m.colors.get(i).copied().unwrap_or([1.0; 4]));
         for k in 0..8 {
+            // a mesh without uv1 feeds TEXCOORD1 its uv0 (built-in Quad 5577f, Nhelv 45051's dissolve terrain)
+            let set = if k == 1 && m.uvs.get(1).is_none_or(|u| u.is_empty()) {
+                0
+            } else {
+                k
+            };
             let uv = m
                 .uvs
-                .get(k)
+                .get(set)
                 .and_then(|u| u.get(i))
                 .copied()
                 .unwrap_or([0.0, 0.0, 0.0, 1.0]);
@@ -133,5 +139,31 @@ impl<'a> Builder<'a> {
             skin,
         });
         self.out.meshes.len() - 1
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn vertex(m: &MeshData) -> Vec<f32> {
+        mesh_vertices(m)
+            .chunks_exact(4)
+            .map(|b| f32::from_le_bytes([b[0], b[1], b[2], b[3]]))
+            .collect()
+    }
+
+    #[test]
+    fn a_missing_uv1_reads_uv0() {
+        let mut m = MeshData {
+            vertex_count: 1,
+            positions: vec![[0.0; 3]],
+            uvs: vec![vec![[0.25, 0.75, 0.0, 0.0]], Vec::new()],
+            ..Default::default()
+        };
+        assert_eq!(vertex(&m)[18..22], [0.25, 0.75, 0.0, 0.0]);
+        m.uvs[1] = vec![[0.5, 0.5, 0.0, 0.0]];
+        assert_eq!(vertex(&m)[18..22], [0.5, 0.5, 0.0, 0.0]);
+        assert_eq!(vertex(&m)[22..26], [0.0, 0.0, 0.0, 1.0]);
     }
 }

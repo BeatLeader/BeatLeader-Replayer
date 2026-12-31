@@ -37,6 +37,7 @@ pub(crate) struct ParticleExpander {
     recs_cpu: Vec<[f32; 4]>,
     pub vertex_count: u32,
     pub index_count: u32,
+    pub generation: u64,
 }
 
 fn stream_words(streams: Option<&[u8]>) -> [u32; 3] {
@@ -153,6 +154,7 @@ impl ParticleExpander {
             recs_cpu: Vec::new(),
             vertex_count: 0,
             index_count: 0,
+            generation: 0,
         }
     }
 
@@ -439,20 +441,23 @@ impl ParticleExpander {
             wgpu::BufferUsages::STORAGE,
             "vivify particle records",
         );
-        changed |= grow(
+        let remade = grow(
             device,
             &mut self.vertices,
             self.vertex_count as u64 * 184,
             wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::VERTEX,
             "vivify particle vertices",
-        );
-        changed |= grow(
+        ) | grow(
             device,
             &mut self.indices,
             self.index_count as u64 * 4,
             wgpu::BufferUsages::STORAGE | wgpu::BufferUsages::INDEX,
             "vivify particle indices",
         );
+        if remade {
+            self.generation += 1;
+        }
+        changed |= remade;
         if changed || self.group.is_none() {
             fn b(binding: u32, buf: &wgpu::Buffer) -> wgpu::BindGroupEntry<'_> {
                 wgpu::BindGroupEntry {

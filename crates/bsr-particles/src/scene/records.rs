@@ -203,8 +203,9 @@ impl ParticleScene {
     ) -> ParticleInstance {
         let system = &self.systems[i];
         let align = system.render.align;
-        // Local alignment: the system's scale per axis after the rotation (a Chroma scale flattens)
-        let local_scale = (align == 2 && system.sim.scaling_mode != 2).then_some(*size_scale);
+        // View and Local alignment: the system's scale per axis after the particle's rotation, before the camera's (5129a shards; a Chroma scale flattens)
+        let local_scale =
+            (matches!(align, 0 | 2 | 3) && system.sim.scaling_mode != 2).then_some(*size_scale);
         let factor = if local_scale.is_some() {
             1.0
         } else {
@@ -338,6 +339,35 @@ mod tests {
             for c in 0..4 {
                 let want = crate::rng::generate_random(rs, 0x3fb0_9a55 + c, 0) as f32;
                 assert_eq!(record[drawn + 1][c as usize], want, "{k} {c}");
+            }
+        }
+    }
+
+    #[test]
+    fn view_aligned_meshes_scale_after_the_particle_rotation() {
+        let tag = json!({"psys": {"lengthInSec": 5.0, "looping": true, "playOnAwake": true, "scalingMode": 1, "moveWithTransform": 0, "renderer": {"m_RenderMode": 4, "m_RenderAlignment": 0}, "modules": {"InitialModule": {"maxNumParticles": 10.0, "startLifetime": {"m": 0, "s": 5.0}, "startSize": {"m": 0, "s": 2.0}}, "EmissionModule": {"enabled": true, "rateOverTime": {"m": 0, "s": 10.0}}}}});
+        let views = [NodeView {
+            name: "Tvs Particles",
+            parent: None,
+            extras: &tag,
+        }];
+        let mut scene = ParticleScene::new(&views, false, 1);
+        scene.set_drawn(0, true);
+        let scale = Vec3::new(1.0, 1.0, 4.0);
+        let pose = |_: u32| NodePose {
+            world: Mat4::from_rotation_x(std::f32::consts::FRAC_PI_2) * Mat4::from_scale(scale),
+            local_scale: scale,
+            visible: true,
+        };
+        let (mut out, mut ranges) = (Vec::new(), Vec::new());
+        scene.frame(1.0, &pose, &mut out, &mut ranges);
+        let (first, count) = ranges[0];
+        assert!(count > 0);
+        let record = &out[first as usize..][..scene.systems[0].stride as usize];
+        let want = [[2.0, 0.0, 0.0], [0.0, 2.0, 0.0], [0.0, 0.0, 8.0]];
+        for (column, want) in record[1..4].iter().zip(want) {
+            for a in 0..3 {
+                assert!((column[a] - want[a]).abs() < 1e-5, "{record:?}");
             }
         }
     }

@@ -145,7 +145,7 @@ impl VivifyRenderer {
             res,
             mv.frame.as_ref().unwrap(),
             None,
-            d.particle.is_none().then_some(d.mesh),
+            self.geometry_input(d),
             d.probe,
             None,
             false,

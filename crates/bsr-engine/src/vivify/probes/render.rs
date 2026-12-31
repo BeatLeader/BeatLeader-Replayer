@@ -331,7 +331,7 @@ impl VivifyRenderer {
             res,
             &self.frame_main,
             None,
-            d.particle.is_none().then_some(d.mesh),
+            self.geometry_input(d),
             probe,
             self.geo_out.get(&di).map(|g| &g.buf),
             compute,
@@ -353,10 +353,10 @@ impl VivifyRenderer {
         let mut overrides: Vec<&Override> = Vec::new();
         for (k, inp) in inps.iter().enumerate() {
             let face = first_face as usize + k;
-            face_lighting(&mut lighting, k);
             let fv = FrameValues::new(inp);
             for &di in sel {
                 self.light_object(di, &mut lighting);
+                face_lighting(&mut lighting, k);
                 let d = &self.draws[di];
                 let inst = &self.instances[d.instance];
                 let object = match (d.particle, d.skin) {

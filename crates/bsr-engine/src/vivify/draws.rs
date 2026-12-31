@@ -100,6 +100,65 @@ impl SortKey {
                 }
             })
     }
+
+    fn tied(&self, other: &SortKey) -> bool {
+        self.queue > 2500
+            && (self.sorting_order, self.queue, &self.canvas)
+                == (other.sorting_order, other.queue, &other.canvas)
+            && self.dist.total_cmp(&other.dist).is_eq()
+    }
+}
+
+struct SlotOf {
+    mesh_renderer: Option<(usize, usize)>,
+    material: usize,
+    slot: usize,
+}
+
+/// UnityPlayer RenderObjectSorter<0>: at an equal distance, one renderer's different materials go by
+/// material index before the first-pass bit; pairwise only, so applied per renderer within a tie.
+fn order_renderer_slots(keys: &[SortKey], order: &mut [usize], slot_of: impl Fn(usize) -> SlotOf) {
+    let same_renderer = |a: usize, b: usize| {
+        let (ra, rb) = (slot_of(a).mesh_renderer, slot_of(b).mesh_renderer);
+        ra.is_some() && ra == rb
+    };
+    let slot_before = |a: usize, b: usize| {
+        let (a, b) = (slot_of(a), slot_of(b));
+        a.material != b.material && a.slot < b.slot
+    };
+    let mut start = 0;
+    while start < keys.len() {
+        let end = (start + 1..keys.len())
+            .find(|&j| !keys[start].tied(&keys[j]))
+            .unwrap_or(keys.len());
+        let mut grouped = vec![false; end - start];
+        for i in start..end {
+            if grouped[i - start] {
+                continue;
+            }
+            let places: Vec<usize> = (i..end)
+                .filter(|&j| !grouped[j - start] && same_renderer(order[i], order[j]))
+                .collect();
+            for &j in &places {
+                grouped[j - start] = true;
+            }
+            if places.len() < 2 {
+                continue;
+            }
+            let mut members: Vec<usize> = places.iter().map(|&j| order[j]).collect();
+            for a in 1..members.len() {
+                let mut b = a;
+                while b > 0 && slot_before(members[b], members[b - 1]) {
+                    members.swap(b, b - 1);
+                    b -= 1;
+                }
+            }
+            for (&j, di) in places.iter().zip(members) {
+                order[j] = di;
+            }
+        }
+        start = end;
+    }
 }
 
 pub(super) struct DrawBlock {
@@ -115,7 +174,14 @@ impl VivifyRenderer {
         if let Some(&origin) = self.sort_origins.get(&d.instance) {
             return origin;
         }
-        let node = self.canvas_place(di).map_or(d.node, |(_, root, _)| root);
+        let canvas = self.canvas_place(di);
+        // UnityPlayer sorts by the renderer's world AABB center (RenderNode +0x80)
+        if canvas.is_none() {
+            if let Some((center, _, _)) = self.draw_bounds(di) {
+                return center;
+            }
+        }
+        let node = canvas.map_or(d.node, |(_, root, _)| root);
         self.instances[d.instance]
             .world
             .get(node)
@@ -131,9 +197,16 @@ impl VivifyRenderer {
             .map(|&di| (self.sort_key(di, dist(di)), di))
             .collect();
         keyed.sort_by(|a, b| a.0.order(&b.0));
-        for (slot, (_, di)) in sel.iter_mut().zip(keyed) {
-            *slot = di;
-        }
+        let (keys, mut order): (Vec<SortKey>, Vec<usize>) = keyed.into_iter().unzip();
+        order_renderer_slots(&keys, &mut order, |di| {
+            let d = &self.draws[di];
+            SlotOf {
+                mesh_renderer: d.particle.is_none().then_some((d.instance, d.renderer)),
+                material: d.material,
+                slot: d.slot,
+            }
+        });
+        sel.copy_from_slice(&order);
     }
 
     fn sort_key(&self, di: usize, dist: f32) -> SortKey {
@@ -226,7 +299,7 @@ impl VivifyRenderer {
             res,
             &self.frame_main,
             None,
-            d.particle.is_none().then_some(d.mesh),
+            self.geometry_input(d),
             d.probe,
             self.geo_out.get(&i).map(|g| &g.buf),
             compute,
@@ -254,7 +327,7 @@ impl VivifyRenderer {
             res,
             &self.frame_main,
             None,
-            mesh,
+            mesh.map(|i| (&self.meshes[i].vertex_buffer, &self.meshes[i].index_buffer)),
             None,
             None,
             false,
@@ -303,7 +376,7 @@ fn opaque_bucket(dist: f32) -> u32 {
 
 #[cfg(test)]
 mod tests {
-    use super::{opaque_bucket, SortKey};
+    use super::{opaque_bucket, order_renderer_slots, SlotOf, SortKey};
     use std::cmp::Ordering;
 
     fn key(queue: i64, dist: f32, material: u32, pass: usize) -> SortKey {
@@ -317,6 +390,40 @@ mod tests {
             material,
             pass,
         }
+    }
+
+    #[test]
+    fn one_renderers_materials_go_by_slot_at_a_tie() {
+        // Nhelv "Terrain (4)": [0] Terrain (DissolveVRReady), [1] Wireframe (QuadFrame, loaded first, 2 passes)
+        let draws = [
+            (Some((0, 6)), 2, 0, 9, 0),
+            (Some((0, 6)), 3, 1, 4, 0),
+            (Some((0, 6)), 3, 1, 4, 1),
+            (Some((0, 9)), 5, 0, 1, 0),
+        ];
+        let key_of = |&(_, material, _, shader, pass): &(
+            Option<(usize, usize)>,
+            usize,
+            usize,
+            u32,
+            usize,
+        )| SortKey {
+            shader,
+            ..key(3000, 4.0, material as u32, pass)
+        };
+        let mut keyed: Vec<(SortKey, usize)> = draws.iter().map(key_of).zip(0..).collect();
+        keyed.sort_by(|a, b| a.0.order(&b.0));
+        let (keys, mut order): (Vec<SortKey>, Vec<usize>) = keyed.into_iter().unzip();
+        assert_eq!(order, [3, 1, 0, 2]);
+        order_renderer_slots(&keys, &mut order, |di| {
+            let (mesh_renderer, material, slot, _, _) = draws[di];
+            SlotOf {
+                mesh_renderer,
+                material,
+                slot,
+            }
+        });
+        assert_eq!(order, [3, 0, 1, 2]);
     }
 
     #[test]

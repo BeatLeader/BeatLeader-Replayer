@@ -322,8 +322,11 @@ impl VivifyRenderer {
             let l0: Vec<f32> = (0..3).map(|c| o.sh[c][3]).collect();
             let up: Vec<f32> = (0..3).map(|c| o.sh[c][3] + o.sh[c][1]).collect();
             let inst = &self.instances[d.instance];
+            let main = o
+                .main
+                .map_or("none".to_string(), |m| format!("{:.4?}", &m.1[..3]));
             s.push_str(&format!(
-                "object lights draw {di} node {:?} material {:?}: pixel {:#x}, vertex {vertex:?}, sh l0 {l0:.4?} up {up:.4?}\n",
+                "object lights draw {di} node {:?} material {:?}: main {main}, pixel {:#x}, vertex {vertex:?}, sh l0 {l0:.4?} up {up:.4?}\n",
                 inst.nodes[d.node].name,
                 self.pack.tables.materials[d.material].name,
                 o.pixel
@@ -356,7 +359,7 @@ impl VivifyRenderer {
                 .filter(|(di, d)| {
                     d.instance == ii && self.visible.get(*di).copied().unwrap_or(false)
                 })
-                .take(12)
+                .take(64)
             {
                 let w = inst
                     .world
@@ -416,11 +419,14 @@ impl VivifyRenderer {
             let Some(g) = &self.pack.tables.programs[d.program].reflection.geometry else {
                 continue;
             };
-            let prims = self
-                .meshes
-                .get(d.mesh)
-                .and_then(|m| m.submeshes.get(d.submesh))
-                .map_or(0, |s| s.1 / g.primitive_vertices.max(1));
+            let prims = match d.particle {
+                Some(_) => self.geo_out.get(&di).map_or(0, |o| o.prims),
+                None => self
+                    .meshes
+                    .get(d.mesh)
+                    .and_then(|m| m.submeshes.get(d.submesh))
+                    .map_or(0, |s| s.1 / g.primitive_vertices.max(1)),
+            };
             if let Some(o) = self.geo_out.get(&di).filter(|o| o.tess) {
                 s.push_str(&format!(
                     "tessellation draw {di} instance {} material {:?} queue {} pass {}: {} patches, {} triangle slots, drawn up to {} vertices, buffer {} bytes{}\n",

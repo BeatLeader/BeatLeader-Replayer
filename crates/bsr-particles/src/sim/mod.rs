@@ -198,6 +198,8 @@ pub struct Sim {
     collider_epoch: u64,
     collision_frame: SystemFrame,
     pub emission_rotation: Option<[Vector3; 3]>,
+    /// The transform's scale on the shape's positions (ParticleSystemScalingMode.Shape)
+    emitter_scale: Vector3,
     velocity_over_lifetime: Option<VelocityOverLifetime>,
     speed_modifier: Option<(MinMaxCurve, Option<SpeedTables>)>,
     force_over_lifetime: Option<ForceOverLifetime>,
@@ -254,7 +256,7 @@ impl Sim {
         lt / self.duration
     }
 
-    pub fn twin_key(&self) -> (u32, i64, u64, String, Option<u32>, bool, bool) {
+    pub fn twin_key(&self) -> (u32, i64, u64, String, Option<u32>, bool, bool, [u64; 3]) {
         let g = self.game_sequence.as_ref();
         (
             g.map_or(0, |g| g.seed),
@@ -272,7 +274,15 @@ impl Sim {
             self.burst_seed,
             self.game_sequence.is_some(),
             self.fast_anchored,
+            self.emitter_scale.map(f64::to_bits),
         )
+    }
+
+    pub fn set_emitter_scale(&mut self, scale: Vector3) {
+        if scale != self.emitter_scale {
+            self.emitter_scale = scale;
+            self.clear_cache();
+        }
     }
 
     fn clear_cache(&mut self) {
