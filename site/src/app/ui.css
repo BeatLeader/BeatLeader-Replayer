@@ -6196,8 +6196,9 @@ body.previewMode #barRight .povswitch {
   background: rgba(255, 255, 255, 0.09);
   outline: none;
 }
-body.mapViewReplay .mapViewPreviewOnly,
-body:not(.mapViewReplay) .mapViewReplayOnly {
+/* the app hides preview rows in every replay and replay rows in every preview (only: the load's `preview`) */
+body.previewMode .mapViewReplayOnly,
+body:not(.previewMode) .mapViewPreviewOnly {
   display: none;
 }
 /* a phone's bar in the map view's replay: the song is the preview's */

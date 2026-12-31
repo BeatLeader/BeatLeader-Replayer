@@ -29,6 +29,8 @@ export interface Header extends Commented {
   id?: string;
   // data-camera: the section's view for the panel's camera peek
   camera?: string;
+  // the page's classes hide the section's rows by mode
+  class?: string;
 }
 
 export interface Hint extends Commented {
