@@ -3,6 +3,7 @@
 
 use std::path::PathBuf;
 use std::sync::mpsc::{Receiver, TryRecvError};
+use std::time::{Duration, Instant};
 
 use bsr_shell_core::json::Json;
 use serde_json::json;
@@ -25,6 +26,7 @@ const CODEC_KEY: &str = "bsr.render.codec";
 const BITRATE_KEY: &str = "bsr.render.bitrate";
 const DEFAULT_HEIGHT: u32 = 1080;
 const DEFAULT_FPS: u32 = 60;
+const PROBE_EMPTY_AGAIN: Duration = Duration::from_secs(5);
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(crate) enum RenderAction {
@@ -101,6 +103,7 @@ pub(super) struct RenderQueueState {
     picking: Option<Receiver<Option<PathBuf>>>,
     codecs: Option<Vec<CodecSupport>>,
     probing: Option<Task<Vec<CodecSupport>>>,
+    probed: Option<Instant>,
 }
 
 impl App {
@@ -227,7 +230,16 @@ impl App {
             RenderAction::Codec(codec) => self.store.set(CODEC_KEY, Json::str(codec.id())),
             RenderAction::ProbeCodecs => {
                 let state = &mut self.render_queue;
-                if state.codecs.is_none() && state.probing.is_none() {
+                let due = match &state.codecs {
+                    None => true,
+                    Some(codecs) => {
+                        codecs.is_empty()
+                            && state
+                                .probed
+                                .is_none_or(|t| t.elapsed() >= PROBE_EMPTY_AGAIN)
+                    }
+                };
+                if due && state.probing.is_none() {
                     state.probing = Some(Task::spawn(crate::platform::probe_video_codecs));
                 }
             }
@@ -263,6 +275,7 @@ impl App {
     pub(super) fn render_queue_tick(&mut self) {
         if let Some(found) = self.render_queue.probing.as_mut().and_then(Task::poll) {
             self.render_queue.probing = None;
+            self.render_queue.probed = Some(Instant::now());
             let codecs = found.unwrap_or_default();
             let listed: Vec<_> = codecs
                 .iter()

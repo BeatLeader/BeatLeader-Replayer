@@ -26,6 +26,10 @@ use crate::render::{CodecSupport, VideoCodec};
 
 pub(crate) const NO_VIDEO_ENCODER: Option<&str> = None;
 
+pub(crate) fn no_codecs_found() -> &'static str {
+    "Media Foundation encodes no video here: Windows N editions need the Media Feature Pack."
+}
+
 const TICKS_PER_SECOND: f64 = 1e7;
 /// The AAC encoder's highest rate: 192 kbps.
 const AAC_BYTES_PER_SECOND: u32 = 24000;

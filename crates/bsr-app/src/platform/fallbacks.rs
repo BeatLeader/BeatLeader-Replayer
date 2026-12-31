@@ -171,26 +171,32 @@ impl SystemGpu {
 
 /// Not yet here: the Rendering tab shows only where videos encode, and the Clip tool's Open GIF and Show folder do
 /// nothing.
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg_attr(any(windows, target_os = "linux"), allow(dead_code))]
 pub(crate) fn open_path(_path: &std::path::Path) {}
 
-#[cfg_attr(windows, allow(dead_code))]
-pub(crate) const NO_VIDEO_ENCODER: Option<&str> =
-    Some("Rendering videos needs the Windows app for now.");
+const NO_ENCODER_YET: &str = "Rendering videos needs the Windows or Linux app for now.";
+
+#[cfg_attr(any(windows, target_os = "linux"), allow(dead_code))]
+pub(crate) const NO_VIDEO_ENCODER: Option<&str> = Some(NO_ENCODER_YET);
+
+#[cfg_attr(any(windows, target_os = "linux"), allow(dead_code))]
+pub(crate) fn no_codecs_found() -> &'static str {
+    NO_ENCODER_YET
+}
 
 /// The codecs this system encodes: none yet.
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg_attr(any(windows, target_os = "linux"), allow(dead_code))]
 pub(crate) fn probe_video_codecs() -> Vec<crate::render::CodecSupport> {
     Vec::new()
 }
 
 /// No encoder on this system yet.
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg_attr(any(windows, target_os = "linux"), allow(dead_code))]
 pub(crate) struct VideoEncoder {
     pub(crate) hardware: bool,
 }
 
-#[cfg_attr(windows, allow(dead_code))]
+#[cfg_attr(any(windows, target_os = "linux"), allow(dead_code))]
 impl VideoEncoder {
     pub(crate) fn create(_spec: &super::EncoderSpec) -> Result<VideoEncoder, String> {
         Err(NO_VIDEO_ENCODER.unwrap_or_default().into())

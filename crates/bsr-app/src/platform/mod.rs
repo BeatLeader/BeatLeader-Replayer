@@ -47,8 +47,8 @@ pub(crate) use backend::{
     claim_instance, clipboard_text, corner_safe_insets, delete_login_secret, dismiss_picker,
     event_loop, event_loop_ended, fallback_fonts, file_dialog, file_types, find_game_install,
     inject_x11_keys, install_launch_handlers, is_reparse_point, keyboard_height,
-    link_after_url_switch, load_login_secret, memory_footprint_mb, open_own_link, open_path,
-    open_url, panel_scale, pick_folder, post_memory_warning, prepare_audio_output,
+    link_after_url_switch, load_login_secret, memory_footprint_mb, no_codecs_found, open_own_link,
+    open_path, open_url, panel_scale, pick_folder, post_memory_warning, prepare_audio_output,
     probe_video_codecs, process_cpu_seconds, reduced_motion, relaunch, request_orientation,
     save_login_secret, set_clipboard_text, surface_size, system_fonts, take_audio_pause_request,
     take_opened_files, take_opened_urls, thread_cpu, tls_config, tls_stream, type_text, user_dirs,
@@ -71,7 +71,7 @@ impl TlsStream for std::net::TcpStream {
 
 /// A rendered video: `codec` + AAC in an MP4.
 #[derive(Clone, Debug)]
-#[cfg_attr(not(windows), allow(dead_code))]
+#[cfg_attr(not(any(windows, target_os = "linux")), allow(dead_code))]
 pub(crate) struct EncoderSpec {
     pub(crate) path: PathBuf,
     /// Even.

@@ -276,12 +276,16 @@ impl Ui {
     ) {
         let render = &cx.view.render;
         let (x, w) = (cx.left + 10.0, cx.width - 20.0);
-        if render.codecs.is_none() {
+        let encodes = render.codecs.as_ref().is_none_or(|c| !c.is_empty());
+        if render.codecs.is_none() || !encodes {
             actions.push(Action::Render(RenderAction::ProbeCodecs));
         }
         let mut push = |action| actions.push(Action::Render(action));
         cx.heading(ui, y, "Queue");
-        if render.jobs.is_empty() {
+        if !encodes {
+            let text = crate::platform::no_codecs_found();
+            *y += hint(ui, pos2(x, *y), w, text, ERROR) + 8.0;
+        } else if render.jobs.is_empty() {
             *y += hint(ui, pos2(x, *y), w, EMPTY, style::DIM) + 8.0;
         }
         for job in &render.jobs {
@@ -289,7 +293,7 @@ impl Ui {
                 push(action);
             }
         }
-        if !render.can_add {
+        if encodes && !render.can_add {
             *y += hint(ui, pos2(x, *y + 4.0), w, NO_REPLAY, style::FAINT) + 8.0;
         }
         let waiting = render.jobs.iter().any(|j| j.status == Status::Waiting);
@@ -299,7 +303,7 @@ impl Ui {
             .any(|j| matches!(j.status, Status::Done | Status::Failed(_)));
         let mut bx = x;
         let mut buttons = Vec::new();
-        if render.can_add {
+        if encodes && render.can_add {
             buttons.push(("Add this replay", true, "add", RenderAction::Add));
         }
         if render.running {
