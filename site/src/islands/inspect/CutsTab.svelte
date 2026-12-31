@@ -62,7 +62,9 @@
       : `${measured} cuts measured, all inside the hitbox`;
   }
 
-  function placement({ placement: { heightShift, turn } }: CutReport) {
+  function placement({
+    placement: { heightShift, turn, contradicted },
+  }: CutReport) {
     const notes: string[] = [];
     if (Math.abs(heightShift) >= 5)
       notes.push(
@@ -72,6 +74,10 @@
       notes.push("The notes didn't tilt towards the player (a mod).");
     else if (turn === "own")
       notes.push("The notes kept their own tilt (a mod).");
+    if (contradicted > 0)
+      notes.push(
+        `The angles in this file don't fit its swings: ${contradicted} good ${contradicted === 1 ? "cut" : "cuts"} would only be outside the hitbox if they were right. The swings' own angles are shown.`,
+      );
     return notes.join(" ");
   }
 </script>

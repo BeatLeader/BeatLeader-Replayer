@@ -317,7 +317,7 @@ export class InspectTool {
       this.tab =
         motions.length > 1
           ? "compare"
-          : this.findings.some((finding) => !finding.aid)
+          : this.findings.length > 0
             ? "findings"
             : "cuts";
       this.start();

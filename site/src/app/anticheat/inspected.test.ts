@@ -118,3 +118,14 @@ test("reads files with fields missing or of another type", () => {
   assert.equal(finding.title, "Finding");
   assert.deepEqual(finding.marks, []);
 });
+
+test("leaves out the cuts that only came close to a limit", () => {
+  const findings = findingsOf([
+    { title: "Slowest cuts", aid: true, marks: [] },
+    { title: "Cuts outside the hitbox", marks: [] },
+  ]);
+  assert.deepEqual(
+    findings.map(({ title }) => title),
+    ["Cuts outside the hitbox"],
+  );
+});

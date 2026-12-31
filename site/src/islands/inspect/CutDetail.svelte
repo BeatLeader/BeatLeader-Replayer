@@ -31,6 +31,12 @@
           value: `${degrees(Math.abs(blade.direction))} of ${report.rules.directionTolerance}°`,
           bad: flags.includes("direction"),
         });
+      if (blade.direction !== null && recorded && report.placement.contradicted)
+        out.push({
+          label: "Angle in the file",
+          value: degrees(Math.abs(recorded.deviation)),
+          title: "What the file says the swing was off the arrow",
+        });
     }
     if (recorded) {
       out.push(

@@ -49,7 +49,6 @@ export interface CutReport {
     proMode: boolean;
     oldDots: boolean;
     directionTolerance: number;
-    directionMargin: number;
     hitboxLimit: number;
     minSpeed: number;
   };
@@ -57,6 +56,8 @@ export interface CutReport {
     heightShift: number;
     turnSpread: number;
     turn: "head" | "own" | "upright";
+    // good cuts only the recorded angles would put outside: above 0 the angles are wrong
+    contradicted: number;
   };
   measured: number;
   otherSabers: boolean;

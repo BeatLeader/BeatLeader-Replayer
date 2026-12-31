@@ -31,8 +31,6 @@ export interface Finding {
   marks: Mark[];
   // how many places there were: the file keeps the first of them
   total: number;
-  // no finding: the cuts closest to the game's limits, a place to start looking
-  aid: boolean;
 }
 
 export interface Recording {
@@ -121,8 +119,11 @@ function markOf(value: unknown): Mark | null {
 }
 
 export function findingsOf(value: unknown): Finding[] {
-  return list(value).map((entry, i) => {
-    const finding = fields(entry);
+  // older reports also list the cuts closest to the game's limits, which break no rule
+  const findings = list(value)
+    .map(fields)
+    .filter((finding) => finding.aid !== true);
+  return findings.map((finding, i) => {
     const marks = list(finding.marks)
       .map(markOf)
       .filter((mark) => mark !== null);
@@ -134,7 +135,6 @@ export function findingsOf(value: unknown): Finding[] {
       detail: text(finding.detail),
       marks,
       total: Math.max(marks.length, number(finding.markTotal) ?? 0),
-      aid: finding.aid === true,
     };
   });
 }
