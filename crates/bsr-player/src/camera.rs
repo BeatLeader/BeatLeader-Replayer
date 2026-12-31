@@ -52,7 +52,7 @@ impl Default for PreviewPlayer {
     fn default() -> PreviewPlayer {
         PreviewPlayer {
             fov: 75.0,
-            z_offset: 0.7,
+            z_offset: 1.0,
             x_rotation: 0.0,
         }
     }
@@ -568,7 +568,7 @@ mod tests {
     fn preview_player_defaults_match_the_head_camera() {
         let player = PreviewPlayer::default();
         assert_eq!(player.fov, 75.0);
-        assert_eq!(player.z_offset, 0.7);
+        assert_eq!(player.z_offset, 1.0);
         assert_eq!(player.x_rotation, 0.0);
     }
 }
