@@ -42,11 +42,14 @@ Type 1 is the report or the comparison as UTF-8 JSON, type 2 an embedded [TARF](
 
 ## How cuts are measured
 
-The game cuts a note when the box the blade swept between two frames overlaps the note's box. The check does the same with the recorded frames: it finds the frame of the cut from the recorded cut plane, moves the note to where the game had it on that frame, and measures the distance between the swept box and the note's. Chain links, dots, Pro Mode, Strict Angles and Small Notes have boxes or angles of their own, and before game version 1.20 (or with Old Dots) a dot had the box of an arrow.
+The game cuts a note when the box the blade swept between two frames overlaps the note's box. The check does the same with the recorded frames: it finds the frame of the cut from the recorded cut plane, moves the note to where the game had it on that frame, and measures the distance between the swept box and the note's. Chain links, dots, Pro Mode, Strict Angles and Small Notes have boxes or angles of their own, and before game version 1.20 (or with Old Dots) a dot had the box of an arrow. A Pro Mode note is a cube with a second one in front of it, and a fast one leaves more behind it. A chain link's box reaches back towards the link before it.
 
-A cut is flagged from 20 mm outside the box, which leaves room for what the recording rounds off. More is allowed where the recorded cut shows that the note stood somewhere else than the map says.
+A cut is flagged from 20 mm outside the box, which leaves room for what the recording rounds off. More is allowed where the recorded cut shows that the note stood somewhere else than the map says, and on chain links, whose place follows from the link before them.
+
+A cut is flagged as against the arrow when its angle is more than 60° off it, or 40° with Strict Angles. That is the angle the game recorded, or the swing's own when the recorded ones are wrong (below).
 
 - When a recording has no player height or a wrong one, all its notes sit too high or too low. The cuts themselves say where the notes were, so they are drawn there and the panel says by how much. **Notes where they were cut** turns that off.
+- The recorded angles also tell whether a mod changed how the notes tilt. When that tilt would put many good cuts outside the box and the game's own puts them inside, the angles are wrong, not the cuts. The panel says so and goes by the swings.
 - ScoreSaber and TournamentAssistant record the hands, BeatLeader the sabers. Where the two differ, a cut has no matching frame and is listed as **No frame** instead of being measured.
 - Maps that move notes with Noodle Extensions are measured where the viewer places the notes.
 
