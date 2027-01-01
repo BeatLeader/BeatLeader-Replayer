@@ -87,7 +87,7 @@ impl Loader {
             colors: recording.colors_json(),
             hsv: recording.hsv_json(),
             effects: recording.effects_preset(),
-            saber: recording.saber().map(|saber| saber.url),
+            saber: recording.saber().map(|saber| saber.source()),
         });
         match (origin, &recording.map_files) {
             (Origin::Link(Some(zip)), _) => {

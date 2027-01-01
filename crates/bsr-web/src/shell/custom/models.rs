@@ -36,6 +36,7 @@ fn source_json(source: &ModelRef) -> Json {
         ModelRef::Library(md5) => ("library", text(md5)),
         ModelRef::BeatMods(id) => ("beatmods", Json::Num(*id as f64)),
         ModelRef::Url(url) => ("url", text(url)),
+        ModelRef::Sealed(url) => ("sealed", text(url)),
     };
     object(vec![
         ("type", text(kind)),
@@ -57,6 +58,7 @@ pub enum CustomModelError {
     GpuTimeout = 7,
     Missing = 8,
     NotKept = 9,
+    Sealed = 10,
 }
 
 #[wasm_bindgen]
@@ -76,6 +78,7 @@ pub fn custom_model_error(
         CustomModelError::GpuTimeout => ModelError::GpuTimeout,
         CustomModelError::Missing => ModelError::Missing,
         CustomModelError::NotKept => ModelError::NotKept,
+        CustomModelError::Sealed => ModelError::Sealed,
     };
     Ok(error.text(kind_of(kind)?, Host::Browser))
 }
@@ -83,6 +86,12 @@ pub fn custom_model_error(
 #[wasm_bindgen]
 pub fn custom_model_max_bytes() -> f64 {
     MAX_BYTES as f64
+}
+
+/// The version of the converted models this viewer draws, for a site that converts them itself.
+#[wasm_bindgen]
+pub fn custom_model_pack_version() -> u32 {
+    bsr_vivify::pack::VERSION
 }
 
 #[wasm_bindgen]
@@ -309,7 +318,7 @@ pub fn custom_player_saber_keys() -> Vec<String> {
 pub struct CustomSession {
     models: Models,
     adds: Adds,
-    /// The URL of the replay's own saber, while it is the one in use.
+    /// The ref of the replay's own saber, while it is the one in use.
     player_saber: Option<String>,
 }
 
@@ -324,7 +333,7 @@ impl CustomSession {
         }
     }
 
-    /// `recorded`: the URL of the saber the replay names for its player.
+    /// `recorded`: the ref of the saber the replay names for its player.
     pub fn select(&mut self, values: &str, recorded: Option<String>) {
         let values = parse(values);
         let (selection, used) =

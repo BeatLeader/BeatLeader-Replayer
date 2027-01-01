@@ -22,7 +22,7 @@ import { failure, fetchUrl } from "./packs.ts";
 import { wasmTables } from "./tables.ts";
 
 export interface Source {
-  type: "none" | "library" | "beatmods" | "url";
+  type: "none" | "library" | "beatmods" | "url" | "sealed";
   value: string | number | null;
   text: string;
 }

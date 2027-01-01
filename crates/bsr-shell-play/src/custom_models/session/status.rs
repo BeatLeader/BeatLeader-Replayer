@@ -69,6 +69,7 @@ pub fn default_name(key: &FileKey) -> String {
         ModelRef::Library(_) => format!("a kept {}", key.kind.id()),
         ModelRef::BeatMods(id) => format!("BeatMods {} {id}", key.kind.id()),
         ModelRef::Url(url) => url_name(url).unwrap_or_else(|| key.kind.unnamed()),
+        ModelRef::Sealed(_) => key.kind.unnamed(),
     }
 }
 

@@ -23,7 +23,7 @@ TA 1.6.0 sends the player's settings as start packet extensions:
 | --- | --- | --- |
 | `ta.play-settings` | Little-endian play settings: version 1, jump distance, nine optional colors, then environment and effect settings | The player's color scheme, preferred over the metadata's saber colors, and their environment effects for the played difficulty (`environmentEffects: 'player'`) |
 | `ta.hsv-profile` | The player's HitScoreVisualizer profile, as JSON | The recorded hit score config, at most 256 KiB |
-| `ta:saber` | `{guid, fileName, url, endpoint}` | The player's custom saber |
+| `ta:saber` | `{guid, fileName, url, endpoint}`, and `format: "sealed"` for a [sealed saber](custom_sabers.md#sealed-sabers) | The player's custom saber |
 
 Released TA plugins before 1.6.0 send the same play settings as `scoresaber.play-settings`, and the HSV profile as `scoresaber.hsv-config` in ScoreSaber's binary codec, which the adapter turns back into the profile's JSON. The `ta.*` extensions win when a packet has both. A TARF recording without its own HSV profile uses a `scoresaber.hsv-config` source extension the same way. The captured start packet below is from such a plugin.
 

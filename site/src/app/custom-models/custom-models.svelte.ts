@@ -42,6 +42,7 @@ import {
   messageOf,
   release,
 } from "./packs.ts";
+import { sealedPack } from "./sealed.ts";
 import {
   sourceBytes,
   sourceOf,
@@ -53,7 +54,8 @@ import { PROFILE, PROFILES, wasmTables } from "./tables.ts";
 
 // The model a replay names for its player, such as a TournamentAssistant player's shared saber.
 export interface RecordedModel {
-  url: string;
+  // a ref as the saber settings take it: a file's URL or a sealed one
+  source: string;
   fileName?: string;
 }
 
@@ -168,7 +170,7 @@ export class CustomModels implements CustomModelsView {
     const { profileKeys, playerSaberKeys } = wasmTables();
     this.#session.select(
       JSON.stringify(this.#values([...profileKeys, ...playerSaberKeys])),
-      this.#recorded?.url,
+      this.#recorded?.source,
     );
     this.#run();
   }
@@ -176,7 +178,7 @@ export class CustomModels implements CustomModelsView {
   // The saber the replay names for its player: drawn while the viewer uses no custom sabers and the player's settings
   // and saber apply.
   recordedSaber(saber: RecordedModel | null) {
-    if (this.#recorded?.url === saber?.url) return;
+    if (this.#recorded?.source === saber?.source) return;
     this.#recorded = saber;
     this.#select();
   }
@@ -243,10 +245,17 @@ export class CustomModels implements CustomModelsView {
       this.#progress(file, stage, name, author, icon);
     try {
       const pack = await acquire(key, async () =>
-        convert(
-          kind,
-          await sourceBytes(kind, source, progress, this.#recordedName(source)),
-        ),
+        source.type === "sealed"
+          ? sealedPack(kind, String(source.value), progress)
+          : convert(
+              kind,
+              await sourceBytes(
+                kind,
+                source,
+                progress,
+                this.#recordedName(source),
+              ),
+            ),
       );
       if (!live()) return;
       this.#loads.delete(file);
@@ -264,7 +273,7 @@ export class CustomModels implements CustomModelsView {
   }
 
   #recordedName(source: Source): string | undefined {
-    return source.type === "url" && source.value === this.#recorded?.url
+    return source.type === "url" && source.value === this.#recorded?.source
       ? this.#recorded.fileName
       : undefined;
   }

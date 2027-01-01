@@ -1,7 +1,7 @@
 // TournamentAssistant players' shared sabers over WebGPU: the TARF header's `sabers` fields and the live stream's
 // `ta:saber` extension, with the captured TA replay and production packets and original saber files. The saber
-// server is the intercepted host ta.test; bk.test answers like a per-replay saber endpoint; unreachable.test refuses
-// every connection.
+// server is the intercepted host ta.test; bk.test answers like a per-replay saber endpoint and serves sealed sabers;
+// unreachable.test refuses every connection.
 //
 //   node tools/ta-saber-browser-tests.mjs http://127.0.0.1:3020/ ../chroviewer/public/sabers/source
 import assert from 'node:assert/strict';
@@ -103,12 +103,80 @@ function stampTarf(tarf, fields) {
 	return Buffer.concat([tarf.subarray(0, 8), head, packed, tarf.subarray(24 + stored)]);
 }
 
+// A site with sealed sabers in miniature. Its opener keeps the ticket as the key request's body and, as the "cipher",
+// skips as many bytes of the data as the key's answer is long.
+const code = (...bytes) => [bytes.length, ...bytes];
+const section = (id, ...bytes) => [id, ...varint(bytes.length), ...bytes];
+const exported = (name, kind, index) => [name.length, ...Buffer.from(name), kind, index];
+const [I32, I64] = [0x7f, 0x7e];
+const packed = (at, length) => [...at, 0xad, 0x42, 32, 0x86, ...length, 0xad, 0x84];
+const openerWasm = (imports = []) =>
+	Buffer.from([
+		...[0x00, 0x61, 0x73, 0x6d, 1, 0, 0, 0],
+		...section(1, 3, 0x60, 1, I32, 1, I32, 0x60, 4, I32, I32, I32, I32, 1, I64, 0x60, 0, 0),
+		...imports,
+		...section(3, 3, 0, 1, 1),
+		...section(5, 1, 0, 1),
+		...section(6, 1, I32, 1, 0x41, 16, 0x0b),
+		...section(7, 4, ...exported('memory', 2, 0), ...exported('alloc', 0, 0), ...exported('request', 0, 1), ...exported('open', 0, 2)),
+		...section(
+			10,
+			3,
+			// alloc: the next free address, after growing the memory by the pages that are missing
+			...code(
+				...[1, 1, I32, 0x23, 0, 0x21, 1, 0x23, 0, 0x20, 0, 0x6a, 0x24, 0],
+				...[0x23, 0, 0x41, 0xff, 0xff, 0x03, 0x6a, 0x41, 16, 0x76, 0x3f, 0, 0x6b, 0x22, 0, 0x41, 0, 0x4a],
+				...[0x04, 0x40, 0x20, 0, 0x40, 0, 0x1a, 0x0b, 0x20, 1, 0x0b]
+			),
+			...code(0, ...packed([0x20, 0], [0x20, 1]), 0x0b),
+			...code(0, ...packed([0x20, 2, 0x20, 1, 0x6a], [0x20, 3, 0x20, 1, 0x6b]), 0x0b)
+		)
+	]);
+
+const vivify = await import('../site/src/app/pkg-vivify/bsr_vivify_web.js');
+vivify.initSync({module: await readFile(new URL('../site/src/app/pkg-vivify/bsr_vivify_web_bg.wasm', import.meta.url))});
+const SEALED = 'https://bk.test/sabers/';
+const ANSWER = Buffer.from('an answer of some length');
+const sealedFiles = {
+	'opener.wasm': openerWasm(),
+	// the same module asking for a function of the page's
+	'nosy.wasm': openerWasm(section(2, 1, 3, ...Buffer.from('env'), 1, ...Buffer.from('f'), 0, 2)),
+	'1.bin': Buffer.concat([Buffer.alloc(ANSWER.length, 1), vivify.convert_custom('saber', saberFiles[BLUE])])
+};
+const SEALED_NAME = 'BeatKhana! Sabers';
+const sealedAnswer = {sealed: 1, name: SEALED_NAME, author: 'bk.test', opener: '/files/opener.wasm', data: '/files/1.bin', key: '/keys', ticket: 'for saber 1'};
+const sealedAnswers = {
+	1: sealedAnswer,
+	nosy: {...sealedAnswer, opener: '/files/nosy.wasm'},
+	refused: {...sealedAnswer, ticket: 'for nobody'},
+	newer: {...sealedAnswer, sealed: 2}
+};
+const keyRequests = [];
+
+function sealedSite(request, url) {
+	const cors = {'Access-Control-Allow-Origin': '*'};
+	const file = url.pathname.startsWith('/files/') && sealedFiles[path.basename(url.pathname)];
+	if (file) return request.respond({status: 200, headers: cors, contentType: 'application/octet-stream', body: file});
+	const described = url.pathname.startsWith('/sabers/') && sealedAnswers[path.basename(url.pathname)];
+	if (described) {
+		assert.match(url.searchParams.get('pack'), /^\d+$/, 'the viewer says which pack version it draws');
+		return request.respond({status: 200, headers: cors, contentType: 'application/json', body: JSON.stringify(described)});
+	}
+	if (url.pathname !== '/keys') return false;
+	assert.equal(request.method(), 'POST', 'the key request needs no preflight');
+	keyRequests.push(request.postData());
+	const known = request.postData() === sealedAnswer.ticket;
+	request.respond({status: known ? 200 : 403, headers: cors, contentType: 'application/octet-stream', body: known ? ANSWER : ''});
+}
+
 const captured = await readFile(new URL('./fixtures/ta-captured.tarf', import.meta.url));
 const replays = {
 	plain: captured,
 	red: stampTarf(captured, {sabers: RED, sabers_url: SABERS + RED, sabers_endpoint: SABERS}),
 	blue: stampTarf(captured, {sabers: BLUE, sabers_endpoint: SABERS}),
 	missing: stampTarf(captured, {sabers: MISSING, sabers_url: SABERS + MISSING, sabers_endpoint: SABERS}),
+	sealed: stampTarf(captured, {sabers: MISSING, sabers_url: `${SEALED}1`, sabers_format: 'sealed'}),
+	future: stampTarf(captured, {sabers: RED, sabers_url: SABERS + RED, sabers_format: 'something newer'}),
 	unreachable: stampTarf(captured, {sabers: RED, sabers_url: `https://unreachable.test/api/sabers/${RED}`})
 };
 
@@ -121,6 +189,7 @@ async function intercept(page) {
 		if (url.hostname === 'unreachable.test') return request.abort('connectionrefused');
 		// a per-replay saber endpoint like BeatKhana's: a redirect to the file while it is shared, else 404
 		if (url.hostname === 'bk.test') {
+			if (sealedSite(request, url) !== false) return;
 			requests.set(url.pathname, (requests.get(url.pathname) || 0) + 1);
 			if (url.pathname === '/api/replays/shared/saber')
 				return request.respond({status: 302, headers: {...cors, Location: SABERS + BLUE, 'Cache-Control': 'no-store'}, body: ''});
@@ -213,6 +282,7 @@ const timers = new Set();
 const streams = {
 	red: liveStart('red', {saber: {guid: RED, fileName: 'EUC.saber', url: SABERS + RED, endpoint: SABERS}, hsv: HSV, leftHanded: true}),
 	blue: liveStart('blue', {saber: {guid: MISSING, endpoint: SABERS}}),
+	sealed: liveStart('sealed', {saber: {guid: MISSING, url: `${SEALED}1`, format: 'sealed'}}),
 	solo: liveStart('solo', {saber: {guid: BLUE, endpoint: SABERS}})
 };
 server.on('connection', (client, request) => {
@@ -281,7 +351,7 @@ try {
 
 	for (const name of ['missing', 'unreachable']) {
 		await load(name);
-		await settle(() => __bsr.customModels.snapshot('saber').player?.error && __bsr.customModels.snapshot('saber').status === 'default');
+		await settle(() => __bsr.customModels.snapshot('saber').player?.error && __bsr.customModels.snapshot('saber').status === 'error');
 		assert.equal(await drawn(page), 0, `${name}: falls back to the defaults`);
 	}
 
@@ -319,6 +389,40 @@ try {
 	assert.equal((await command(page, 'settings', {settings: {customSaberEnabled: false, ...bothSabers('')}})).ok, true);
 	await settle(() => __bsr.customModels.snapshot('saber').player?.active);
 	assert.equal(requests.get(`/api/sabers/${RED}`), 1, 'a saber URL downloads once per page');
+
+	console.log('single viewer: sealed sabers, recorded and as a setting');
+	await load('sealed');
+	await settle(() => __bsr.customModels.snapshot('saber').status === 'active' && __bsr.customModels.snapshot('saber').player?.active);
+	saber = await saberOf(page);
+	assert.equal(saber.snapshot.player.url, `sealed:${SEALED}1`);
+	assert.equal(saber.name, SEALED_NAME, 'the site names a sealed saber');
+	assert(saber.draws > 0, 'the sealed saber draws');
+	assert.deepEqual(keyRequests, [sealedAnswer.ticket], 'one key request, made by the opener');
+	await page.screenshot({path: path.join(output, 'single-sealed.png')});
+
+	await load('future');
+	await settle(() => __bsr.customModels.snapshot('saber').status === 'default');
+	assert.equal(await drawn(page), 0, 'an unknown saber format shows the defaults');
+
+	assert.equal((await command(page, 'settings', {settings: {customSaberEnabled: true}})).ok, true);
+	for (const [name, message] of Object.entries({
+		nosy: "The sealed saber couldn't be opened.",
+		newer: "The sealed saber couldn't be opened.",
+		refused: 'Saber download: HTTP 403',
+		gone: 'Saber download: HTTP 404'
+	})) {
+		assert.equal((await command(page, 'settings', {settings: bothSabers(`sealed:${SEALED}${name}`)})).ok, true);
+		await settle(
+			(source) => __bsr.customModels.snapshot('saber').parts.saberLeft.choice === source && __bsr.customModels.snapshot('saber').status === 'error',
+			`sealed:${SEALED}${name}`
+		);
+		assert.equal(await page.evaluate(() => __bsr.customModels.snapshot('saber').parts.saberLeft.error), message);
+		assert.equal(await drawn(page), 0, `${name}: a sealed saber that fails draws the defaults`);
+	}
+	assert.equal((await command(page, 'settings', {settings: bothSabers(`sealed:${SEALED}1`)})).ok, true);
+	await settle(() => __bsr.customModels.snapshot('saber').status === 'active');
+	assert.equal((await saberOf(page)).name, SEALED_NAME, 'a sealed saber as the setting');
+	assert.equal((await command(page, 'settings', {settings: {customSaberEnabled: false, ...bothSabers('')}})).ok, true);
 	await page.close();
 
 	console.log('compositor: a saber per player');
@@ -345,7 +449,8 @@ try {
 	const [red, blue, green] = await Promise.all(['red', 'blue', 'green'].map((id) => saberOf(compositor, id)));
 	assert(red.draws > 0 && blue.draws > 0, 'both players draw their own saber');
 	assert.notEqual(red.name, blue.name, 'each player has their own saber');
-	assert.equal(green.state, 'default', 'a player whose saber fails keeps the defaults');
+	assert.equal(green.state, 'error', 'a player whose saber fails reports it');
+	assert.equal(green.draws, 0, 'and keeps the defaults');
 	const reported = (await command(compositor, 'get-state', {})).state.players;
 	assert.deepEqual(
 		reported.map((p) => [p.id, p.sabers.player.url, p.sabers.player.active]),
@@ -364,7 +469,8 @@ try {
 			compositor: {
 				players: [
 					{id: 'red', source: {kind: 'taLive', playerId: 'red', socket}},
-					{id: 'blue', source: {kind: 'taLive', playerId: 'blue', socket}}
+					{id: 'blue', source: {kind: 'taLive', playerId: 'blue', socket}},
+					{id: 'sealed', source: {kind: 'taLive', playerId: 'sealed', socket}}
 				],
 				settings: {fpsLimit: 30, pixelRatio: 0.4, customSaberEnabled: false, hitScores: true},
 				transport: {playing: true, volume: 0.2}
@@ -376,8 +482,8 @@ try {
 		() =>
 			__bsr.state?.ready &&
 			__bsr.state.playing &&
-			['red', 'blue'].every((id) => __bsr.players.get(id).ready) &&
-			__bsr.players.get('red').customModels.snapshot('saber').status === 'active',
+			['red', 'blue', 'sealed'].every((id) => __bsr.players.get(id).ready) &&
+			['red', 'sealed'].every((id) => __bsr.players.get(id).customModels.snapshot('saber').status === 'active'),
 		{timeout: 240000}
 	);
 	const live = await compositor.evaluate(() =>
@@ -394,7 +500,8 @@ try {
 	);
 	assert.equal(live[0].saber.player.url, SABERS + RED, 'the live start packet shares the saber');
 	assert.equal(live[0].name, redName);
-	assert.equal(live[1].state, 'default', 'a live saber that fails keeps the defaults');
+	assert.equal(live[1].state, 'error', 'a live saber that fails is reported');
+	assert.equal((await saberOf(compositor, 'sealed')).name, SEALED_NAME, 'a live start packet can name a sealed saber');
 	assert.deepEqual(live.map((p) => p.mirrored), [true, false], 'each player has their own left-handed setting');
 	// red shares its profile as TA's own extension, blue's start packet is a released plugin's (ScoreSaber's codec)
 	const recorded = "The replay's recorded HitScoreVisualizer profile";
@@ -426,7 +533,7 @@ try {
 	console.log('single viewer: live saber');
 	const solo = await newPage(new URL(`?taLive=solo&taSocket=${encodeURIComponent(socket)}`, base).href);
 	// the upload from the first page is still this browser's own choice
-	await solo.waitForFunction(() => window.__bsr?.customModels?.saber.state === 'active', {timeout: 240000});
+	await solo.waitForFunction(() => window.__bsr?.customModels?.snapshot('saber').status === 'active', {timeout: 240000});
 	assert.equal((await saberOf(solo)).name, uploaded, "the viewer's kept upload wins over a live player's saber");
 	assert.equal((await command(solo, 'settings', {settings: {customSaberEnabled: false}})).ok, true);
 	await solo.waitForFunction(() => __bsr.customModels.snapshot('saber').player?.active, {timeout: 120000});
@@ -435,7 +542,7 @@ try {
 
 	assert.equal(errors.length, 0, errors.join('\n'));
 	console.log(
-		'ta-saber-browser-tests: TARF and live sabers, fallbacks, uploads, per-player sabers, HSV and handedness, live buffering pass'
+		'ta-saber-browser-tests: TARF and live sabers, sealed sabers, fallbacks, uploads, per-player sabers, HSV and handedness, live buffering pass'
 	);
 } finally {
 	await browser.close();

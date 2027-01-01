@@ -156,6 +156,7 @@ pub enum ModelError {
     GpuTimeout,
     Missing,
     NotKept,
+    Sealed,
 }
 
 impl ModelError {
@@ -181,6 +182,10 @@ impl ModelError {
                     "Browser storage is unavailable: this file lasts until the page closes.".into()
                 }
                 Host::Native => "The file couldn't be kept: it lasts until the app closes.".into(),
+            },
+            ModelError::Sealed => match host {
+                Host::Browser => format!("The sealed {} couldn't be opened.", kind.id()),
+                Host::Native => format!("Sealed {} files only open on the website.", kind.id()),
             },
         }
     }

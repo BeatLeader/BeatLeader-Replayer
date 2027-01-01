@@ -117,6 +117,7 @@ impl App {
                     ),
                 );
             }
+            ModelRef::Sealed(_) => self.custom_failed(file, &error_text(kind, ModelError::Sealed)),
             ModelRef::Library(_) | ModelRef::None => {
                 self.custom_failed(file, &error_text(kind, ModelError::Missing))
             }

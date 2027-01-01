@@ -29,11 +29,42 @@ Custom notes are not used in replays with Ghost Notes or Disappearing Arrows. Cu
 
 TournamentAssistant 1.6.0 lets a player share their saber. A TARF file names it in its header and a live stream in its start packet. The viewer draws it when it has no custom saber of its own (an upload or a URL), **Apply player's settings** is on and **Player's saber** (`playerSaber`, on by default) is on. A saber the viewer chose always wins, so an integration that knows which saber to show sets `customSaberEnabled`, `customSaberLeft` and `customSaberRight`, and the stream's saber no longer matters. Turning **Player's saber** off draws the default sabers while the player's colors still apply.
 
-The saber is downloaded from the reference's URL, or from its endpoint followed by its guid. TA's server serves uploaded sabers at `https://<server>/api/sabers/<guid>` with CORS access. The URL must be HTTP or HTTPS. A guid without a URL or an endpoint is ignored, since there is nowhere to fetch it from. Any `.saber`, `.saber2`, `.whacker` or `.qsaber` file works, converted like an upload.
+The saber is downloaded from the reference's URL, or from its endpoint followed by its guid. TA's server serves uploaded sabers at `https://<server>/api/sabers/<guid>` with CORS access. The URL must be HTTP or HTTPS. A guid without a URL or an endpoint is ignored, since there is nowhere to fetch it from. Any `.saber`, `.saber2`, `.whacker` or `.qsaber` file works, converted like an upload. A site that serves recordings with [sealed sabers](#sealed-sabers) says so next to the URL: `sabers_format` `sealed` in the TARF header, `"format": "sealed"` in the live extension. Any other value of it draws the default sabers.
 
-If the download or conversion fails (a dead host, a 404, a file that does not convert), the viewer draws the default sabers. The error is logged in the console and reported in the saber state as `player: {url, active, error}`. With a player's saber in use, `url` is that saber's URL and `player.active` is `true`. Each compositor player has its own.
+If the download or conversion fails (a dead host, a 404, a file that does not convert), the viewer draws the default sabers. The error is logged in the console and reported in the saber state as `player: {url, active, error}`. With a player's saber in use, `url` is that saber's ref (its URL, with `sealed:` in front for a sealed one) and `player.active` is `true`. Each compositor player has its own.
 
-The same goes for a saber URL the viewer chose: when it answers 404 or its file does not convert, the default sabers are drawn instead of the previous model, and the state reports the error. A URL is downloaded and converted once per page, so a server that changes what one URL serves (a redirect to another file) should add a query, such as a version, to have a running page load the new saber. A failed URL is tried again the next time it is set.
+The same goes for a saber URL the viewer chose: when it answers 404 or its file does not convert, the default sabers are drawn instead of the previous model, and the state reports the error. A URL in use is downloaded and converted once, so a server that changes what one URL serves (a redirect to another file) should add a query, such as a version, to have a running page load the new saber. A failed URL is tried again the next time it is set.
+
+## Sealed sabers
+
+A `.saber` behind a plain URL can be downloaded by anyone who reads the page's requests and dropped into the game. A site that promises players their sabers stay theirs can serve a sealed one instead. The site converts the file once with `bsr-saber-gif --pack` (see [Previews](#previews)), encrypts the result in whatever way it likes, and ships the code that opens it. The viewer knows nothing about the encryption; it runs the site's module and draws what comes out. Plain URLs work as before, and nothing here is needed for them.
+
+The ref is `sealed:` followed by an HTTP or HTTPS URL, in `customSaberLeft` and `customSaberRight` or in a recording as above. The viewer makes these requests, all without credentials or custom headers, so none needs a CORS preflight:
+
+1. `GET <url>?pack=<version>`, where the version is the pack version this viewer draws (`bsr-saber-gif --pack-version`). Redirects are followed. The answer is JSON:
+
+   ```json
+   {"sealed": 1, "name": "EUC", "author": "Someone", "opener": "https://…/opener.wasm", "data": "https://…/1.bin", "key": "https://…/keys", "ticket": "…"}
+   ```
+
+   The three URLs may be relative to the answer's own. `name` and `author` are what the settings panel shows when the converted saber has no names in it. `ticket` is an opaque string for the site's own use. Anything but a 2xx answer draws the default sabers, which is how a site stops serving a saber.
+2. `GET opener` and `GET data`. Both can be cached for as long as the site likes: keep `data` the same for everyone and put a hash in the opener's address.
+3. `POST key`, with the bytes the opener made from the ticket as the body.
+
+The opener is a WebAssembly module of at most 8 MiB. It runs in its own worker, which is thrown away afterwards. A module with any import is refused, so it has no way to reach the page, the network or a clock. It exports:
+
+| Export | |
+| --- | --- |
+| `memory` | Its memory. |
+| `alloc(length: i32) -> i32` | Room for that many bytes. |
+| `request(ticket, ticketLength, random, randomLength: i32) -> i64` | The body of the key request, from the UTF-8 ticket and 64 random bytes. |
+| `open(answer, answerLength, data, dataLength: i32) -> i64` | The converted saber, from the key request's answer and the data. |
+
+`request` and `open` return the address of their result in the upper 32 bits and its length in the lower 32; 0 means they failed. The result of `open` has to be a pack of the version the viewer asked for, or the saber is reported as failed.
+
+What this protects: the original file never leaves the site, the names inside it are gone, and a copy of the data is worthless without the site's answer, which it can refuse, limit and log. What it can't do is hide what ends up on the screen: the viewer has to hold the meshes, textures and shaders to draw them, and the person at the computer controls the viewer. Serve only what you can live with someone redrawing by hand.
+
+`tools/ta-saber-browser-tests.mjs` has a working site in miniature. The native apps don't run openers, so a sealed saber draws as the default one there.
 
 ## Formats
 
@@ -166,7 +197,7 @@ The keys:
 | `saberLength`, `saberRotation` | `100`, `0` | Every saber's length (%) and turn about the blade (degrees). |
 | `customProfiles`, `customProfile` | `{}`, `""` | The saved profiles (name → their values) and the applied one. |
 
-A ref is one of: the MD5 (32 hex digits) of a kept file; `beatmods:<id>`, a BeatMods asset (downloaded into the kept files when none is kept yet); or an HTTP, HTTPS or blob URL. Relative URLs resolve against the viewer page, and remote hosts must permit browser CORS. The earlier `customSaberUrl`, `customNoteUrl` and `customWallUrl` keys are gone.
+A ref is one of: the MD5 (32 hex digits) of a kept file; `beatmods:<id>`, a BeatMods asset (downloaded into the kept files when none is kept yet); an HTTP, HTTPS or blob URL; or `sealed:<url>`, a [sealed saber](#sealed-sabers). Relative URLs resolve against the viewer page, and remote hosts must permit browser CORS. The earlier `customSaberUrl`, `customNoteUrl` and `customWallUrl` keys are gone.
 
 Set a ref in global settings for a shared default, or in a player's settings for an individual choice. The same file is fetched and converted once per page while a player uses it. All cameras for that player use the selected models. Kept files are scoped to browser origin and storage policy; hosted files work across separate viewer pages when CORS permits.
 
@@ -204,7 +235,7 @@ node tools/custom-saber-browser-tests.mjs http://127.0.0.1:3020/ \
 
 Screenshots and JSON reports go to `/tmp/replayx-saber-browser` (override with `SABER_TEST_OUTPUT`). The original bundles are not copied into this repository.
 
-`tools/ta-saber-browser-tests.mjs` takes the same arguments and checks players' own sabers. It adds TA 1.6.0 saber fields to the captured TARF, serves sabers from an intercepted host and streams the captured live packets with the `ta:saber` extension. It covers the URL and endpoint forms, a 404 and an unreachable host, overriding an upload, **Apply player's settings**, a saber per compositor player and live sabers in both views. Its screenshots go to `/tmp/replayx-ta-saber-browser`.
+`tools/ta-saber-browser-tests.mjs` takes the same arguments and checks players' own sabers. It adds TA 1.6.0 saber fields to the captured TARF, serves sabers from an intercepted host and streams the captured live packets with the `ta:saber` extension. It covers the URL and endpoint forms, sealed sabers, a 404 and an unreachable host, overriding an upload, **Apply player's settings**, a saber per compositor player and live sabers in both views. Its screenshots go to `/tmp/replayx-ta-saber-browser`.
 
 The tested saber files are `BeatKhana.saber`, `CG5 Saber-Trail.saber`, `CubeCommunityNew.saber`, `CubeCommunityV1`, `EUC.saber`, `SC Saber CC.saber`, `SC Saber.saber` and `SpiderSliderSticks.saber`. All eight produce visible WebGPU draws with no failed shader conversions. `CubeCommunityV1` is an older extensionless bundle; its render texture uses an RGBA8 fallback. Sweet Memories (`512ea`) is used to check that map-defined sabers and trails keep priority.
 

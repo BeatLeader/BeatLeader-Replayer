@@ -1,6 +1,7 @@
 //! The custom saber a player shared through TA (TournamentAssistantShared/Sabers/SaberFiles.cs): a TARF header's
 //! `sabers` custom fields, or the `ta:saber` extension of a live stream's start packet. Either names the file by its
-//! content guid and says where to download it: a full URL, or an endpoint the guid is appended to.
+//! content guid and says where to download it: a full URL, or an endpoint the guid is appended to. A site that serves
+//! recordings with sealed sabers adds `sabers_format` (`format` in the extension).
 
 use std::collections::BTreeMap;
 
@@ -9,6 +10,9 @@ use bsr_shell_core::json::{self, Json};
 const GUID_FIELD: &str = "sabers";
 const URL_FIELD: &str = "sabers_url";
 const ENDPOINT_FIELD: &str = "sabers_endpoint";
+const FORMAT_FIELD: &str = "sabers_format";
+
+const SEALED: &str = "sealed";
 
 pub const LIVE_EXTENSION: &str = "ta:saber";
 
@@ -22,6 +26,8 @@ pub struct SaberReference {
     pub guid: String,
     pub url: String,
     pub file_name: Option<String>,
+    /// The URL describes a sealed saber rather than being a saber file (docs/custom_sabers.md).
+    pub sealed: bool,
 }
 
 impl SaberReference {
@@ -32,6 +38,7 @@ impl SaberReference {
             field(URL_FIELD),
             field(ENDPOINT_FIELD),
             None,
+            field(FORMAT_FIELD),
         )
     }
 
@@ -46,13 +53,23 @@ impl SaberReference {
             text("url"),
             text("endpoint"),
             text("fileName"),
+            text("format"),
         )
+    }
+
+    /// The ref the custom saber settings take for it.
+    pub fn source(&self) -> String {
+        if self.sealed {
+            format!("{SEALED}:{}", self.url)
+        } else {
+            self.url.clone()
+        }
     }
 
     pub fn to_json(&self) -> String {
         let mut object = vec![
             ("guid".to_owned(), Json::str(&self.guid)),
-            ("url".to_owned(), Json::str(&self.url)),
+            ("source".to_owned(), Json::str(&self.source())),
         ];
         if let Some(name) = &self.file_name {
             object.push(("fileName".to_owned(), Json::str(name)));
@@ -61,14 +78,21 @@ impl SaberReference {
     }
 }
 
-/// The URL when it is one, else the endpoint followed by the guid; None when neither can be fetched.
+/// The URL when it is one, else the endpoint followed by the guid; None when neither can be fetched or the format is
+/// one this version doesn't know.
 fn resolve(
     guid: &str,
     url: Option<&str>,
     endpoint: Option<&str>,
     file_name: Option<&str>,
+    format: Option<&str>,
 ) -> Option<SaberReference> {
     let guid = normalize_guid(guid)?;
+    let sealed = match format.map(str::trim).unwrap_or_default() {
+        "" => false,
+        SEALED => true,
+        _ => return None,
+    };
 
     let url = url
         .map(str::trim)
@@ -89,6 +113,7 @@ fn resolve(
         guid,
         url,
         file_name,
+        sealed,
     })
 }
 
@@ -204,6 +229,32 @@ mod tests {
         assert_eq!(
             reference.url,
             format!("http://localhost:8675/api/sabers/{GUID}")
+        );
+    }
+
+    #[test]
+    fn the_format_says_whether_the_url_is_a_sealed_saber() {
+        let of = |format: &str| {
+            SaberReference::from_fields(&fields(&[
+                ("sabers", GUID),
+                ("sabers_url", "https://bk.example/sabers/1"),
+                ("sabers_format", format),
+            ]))
+        };
+        assert_eq!(of("").unwrap().source(), "https://bk.example/sabers/1");
+        assert_eq!(
+            of("sealed").unwrap().source(),
+            "sealed:https://bk.example/sabers/1"
+        );
+        assert_eq!(of("something newer"), None);
+
+        let live =
+            format!(r#"{{"guid":"{GUID}","url":"https://bk.example/sabers/1","format":"sealed"}}"#);
+        let live = SaberReference::from_extension(live.as_bytes()).unwrap();
+        assert!(live.sealed);
+        assert_eq!(
+            live.to_json(),
+            format!(r#"{{"guid":"{GUID}","source":"sealed:https://bk.example/sabers/1"}}"#)
         );
     }
 
