@@ -106,6 +106,7 @@ fn vector_value(
             (st / 2.0).cos(),
             st.cos(),
         ],
+        ValueSource::TimeParameters => [st, st.sin(), st.cos(), 0.0],
         ValueSource::DeltaTime => [
             inp.dt,
             1.0 / inp.dt.max(1e-4),

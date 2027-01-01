@@ -14,6 +14,7 @@ fn trail(z: f32) -> SaberTrail {
             multiplier: [1.0; 4],
             uv_crop: None,
         },
+        tints: None,
     }
 }
 

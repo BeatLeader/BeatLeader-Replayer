@@ -325,6 +325,7 @@ impl Renderer {
             v.main_effect = self.post_process;
             v.instantiated = self.objects.custom.instantiates(k);
             v.set_trail_clamp(device, self.objects.viewer.custom_trail_clamp);
+            v.set_tints(&self.objects.scheme_colors());
             v.set_bloom_fog(device, bloom_fog, &self.fog_main.published);
             v.prepare_samples(
                 device,

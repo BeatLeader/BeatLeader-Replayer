@@ -400,6 +400,11 @@ impl LightShow {
         &self.scheme
     }
 
+    /// Whether the last color boost event switched the boost colors on.
+    pub fn boost_at(&self, t: f32) -> bool {
+        self.boost.active_at(t)
+    }
+
     /// Whether a node is active at `t`
     pub(super) fn node_active_at(
         &self,

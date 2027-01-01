@@ -600,8 +600,8 @@
 						{
 							"special": "customModel",
 							"kind": "saber",
-							"accept": ".saber,.whacker,.qsaber,application/octet-stream,application/zip",
-							"text": "CustomSabersLite .saber, CustomModels .whacker or legacy Quest .qsaber files."
+							"accept": ".saber,.saber2,.whacker,.qsaber,application/octet-stream,application/zip",
+							"text": "CustomSabersLite .saber and .saber2, CustomModels .whacker or legacy Quest .qsaber files."
 						}
 					]
 				}

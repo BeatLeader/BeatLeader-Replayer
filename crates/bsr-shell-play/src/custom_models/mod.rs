@@ -76,7 +76,7 @@ impl ModelKind {
 
     pub fn extensions(self) -> &'static [&'static str] {
         match self {
-            ModelKind::Saber => &["saber", "whacker", "qsaber"],
+            ModelKind::Saber => &["saber", "saber2", "whacker", "qsaber"],
             ModelKind::Note => &["bloq", "cyoob", "qbloq"],
             ModelKind::Wall => &["box", "qwall"],
         }
@@ -85,7 +85,7 @@ impl ModelKind {
     pub fn formats(self) -> &'static str {
         match self {
             ModelKind::Saber => {
-                "CustomSabersLite .saber, CustomModels .whacker or legacy Quest .qsaber files."
+                "CustomSabersLite .saber and .saber2, CustomModels .whacker or legacy Quest .qsaber files."
             }
             ModelKind::Note => {
                 "CustomNotes .bloq, CustomModels .cyoob or legacy Quest .qbloq files."

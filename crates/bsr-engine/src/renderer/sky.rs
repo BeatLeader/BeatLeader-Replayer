@@ -140,6 +140,7 @@ impl Renderer {
         scheme: &bsr_game::lights::LightColorScheme,
     ) {
         self.scheme = Some(scheme.clone());
+        self.objects.light_scheme = self.scheme;
         if let Some(v) = self.vivify.as_mut() {
             v.set_audio_link_scheme(scheme);
         }

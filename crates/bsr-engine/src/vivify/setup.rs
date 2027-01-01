@@ -47,6 +47,7 @@ impl VivifyRenderer {
             game_meshes: HashMap::new(),
             game_mesh_data: Vec::new(),
             bound: Vec::new(),
+            tints: HashMap::new(),
             textures: Vec::new(),
             texture_arrays: Vec::new(),
             array_slots: HashMap::new(),

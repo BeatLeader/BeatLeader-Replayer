@@ -140,6 +140,7 @@ impl Renderer {
         if let (Some(v), Some(s)) = (self.vivify.as_mut(), self.scheme.as_ref()) {
             v.set_audio_link_scheme(s);
         }
+        self.objects.light_scheme = self.scheme;
         self.env = Some(env);
         self.env_pipelines.clear();
         self.bundles = None;

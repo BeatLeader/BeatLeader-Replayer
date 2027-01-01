@@ -10,6 +10,9 @@ pub struct SaberInfo {
     pub auxiliary: Vec<String>,
     /// `_Color` the hand's color, `_OtherColor` the other hand's
     pub color_bindings: Vec<(usize, String)>,
+    /// MaterialColorers: each material they color is one renderer slot's own copy
+    #[serde(default)]
+    pub tints: Vec<(usize, SchemeTint)>,
     pub trails: [Vec<SaberTrail>; 2],
     pub scripts_ignored: usize,
 }
@@ -101,6 +104,9 @@ pub struct SaberTrail {
     pub bottom: [f32; 3],
     pub top: [f32; 3],
     pub kind: SaberTrailKind,
+    /// a .saber2 trail: the only properties set on its material
+    #[serde(default)]
+    pub tints: Option<Vec<SchemeTint>>,
 }
 
 /// The game's SaberTrail as CustomSabersLite and CustomModels set it up: the trail color times the
@@ -121,4 +127,61 @@ pub enum TrailColor {
     /// saber A's (0) or B's (1) color, whichever hand the trail is on
     Saber(usize),
     Fixed([f32; 4]),
+    /// with the color boost
+    Scheme(SchemeColor),
+}
+
+/// AssetComponents' ColorSchemeType.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub enum SchemeColor {
+    LeftSaber,
+    RightSaber,
+    Environment0,
+    Environment1,
+    EnvironmentW,
+    Environment0Boost,
+    Environment1Boost,
+    EnvironmentWBoost,
+    Obstacles,
+}
+
+impl SchemeColor {
+    pub fn from_index(index: i64) -> Option<SchemeColor> {
+        Some(match index {
+            0 => SchemeColor::LeftSaber,
+            1 => SchemeColor::RightSaber,
+            2 => SchemeColor::Environment0,
+            3 => SchemeColor::Environment1,
+            4 => SchemeColor::EnvironmentW,
+            5 => SchemeColor::Environment0Boost,
+            6 => SchemeColor::Environment1Boost,
+            7 => SchemeColor::EnvironmentWBoost,
+            8 => SchemeColor::Obstacles,
+            _ => return None,
+        })
+    }
+
+    /// The opposite hand's counterpart.
+    pub fn mirrored(self) -> SchemeColor {
+        match self {
+            SchemeColor::LeftSaber => SchemeColor::RightSaber,
+            SchemeColor::RightSaber => SchemeColor::LeftSaber,
+            SchemeColor::Environment0 => SchemeColor::Environment1,
+            SchemeColor::Environment1 => SchemeColor::Environment0,
+            SchemeColor::Environment0Boost => SchemeColor::Environment1Boost,
+            SchemeColor::Environment1Boost => SchemeColor::Environment0Boost,
+            other => other,
+        }
+    }
+}
+
+/// A material property in a color of the player's scheme.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct SchemeTint {
+    pub property: String,
+    pub color: SchemeColor,
+    /// an environment color follows the color boost
+    pub boost: bool,
+    /// gamma, alpha included
+    pub multiplier: [f32; 4],
 }

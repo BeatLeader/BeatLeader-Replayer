@@ -27,9 +27,9 @@ Custom notes are not used in replays with Ghost Notes or Disappearing Arrows. Cu
 
 ## The player's own saber
 
-TournamentAssistant 1.6.0 lets a player share their saber. A TARF file names it in its header and a live stream in its start packet. The viewer draws it when it has no custom saber of its own (an upload or a URL), **Apply player's settings** is on and **Player's saber** (`playerSaber`, on by default) is on. A saber the viewer chose always wins, so an integration that knows which saber to show sets `customSaberEnabled` and `customSaberUrl` and the stream's saber no longer matters. Turning **Player's saber** off draws the default sabers while the player's colors still apply.
+TournamentAssistant 1.6.0 lets a player share their saber. A TARF file names it in its header and a live stream in its start packet. The viewer draws it when it has no custom saber of its own (an upload or a URL), **Apply player's settings** is on and **Player's saber** (`playerSaber`, on by default) is on. A saber the viewer chose always wins, so an integration that knows which saber to show sets `customSaberEnabled`, `customSaberLeft` and `customSaberRight`, and the stream's saber no longer matters. Turning **Player's saber** off draws the default sabers while the player's colors still apply.
 
-The saber is downloaded from the reference's URL, or from its endpoint followed by its guid. TA's server serves uploaded sabers at `https://<server>/api/sabers/<guid>` with CORS access. The URL must be HTTP or HTTPS. A guid without a URL or an endpoint is ignored, since there is nowhere to fetch it from. Any `.saber`, `.whacker` or `.qsaber` file works, converted like an upload.
+The saber is downloaded from the reference's URL, or from its endpoint followed by its guid. TA's server serves uploaded sabers at `https://<server>/api/sabers/<guid>` with CORS access. The URL must be HTTP or HTTPS. A guid without a URL or an endpoint is ignored, since there is nowhere to fetch it from. Any `.saber`, `.saber2`, `.whacker` or `.qsaber` file works, converted like an upload.
 
 If the download or conversion fails (a dead host, a 404, a file that does not convert), the viewer draws the default sabers. The error is logged in the console and reported in the saber state as `player: {url, active, error}`. With a player's saber in use, `url` is that saber's URL and `player.active` is `true`. Each compositor player has its own.
 
@@ -44,20 +44,23 @@ The importer uses Vivify's Unity bundle reader and DXBC/GLES-to-WGSL converter. 
 - **CustomSabersLite `.saber`** (PC). The `_CustomSaber` prefab must have a `LeftSaber` and a `RightSaber`; CustomSabersLite cannot load a saber without both. Each hand draws at the saber's origin with its own scale. The name and author come from `SaberDescriptor`. The rest of the prefab stays where the prefab places it, as CustomSabersLite leaves it in the scene, so objects and cameras outside the hands still draw. The `SetActive` calls in each hand's `EventManager.OnLevelStart` are applied when the saber loads.
 - **CustomModels `.whacker`** (Quest). This is a zip whose `package.json` names the Android bundle and holds the descriptor. The `_Whacker` prefab supplies `LeftSaber` and `RightSaber` at unit scale; legacy files use `_CustomSaber`. A missing hand keeps the game's saber, without a trail.
 - **Legacy `.qsaber`** (Qosmetics, Quest). This is an Android bundle with `descriptor` and `config` text assets. It is converted the way CustomModels converts it.
+- **SabersCore `.saber2`** (PC, CustomSabersLite on the newest game versions). This is a zip whose `metadata.json` names a bundle per platform; the `PC` one is read. The `CustomSaber` prefab's `SaberDescriptor` names the left and the right saber. Without a right one the left is drawn again, its left and right colors swapped. Its shaders are written for the universal render pipeline, so the passes that pipeline draws are used (`UniversalForward`, `UniversalForwardOnly`, `SRPDefaultUnlit` and untagged ones). `EventManager.levelStarted` is applied like `OnLevelStart`.
 
 Colors follow each mod's rule. A material needs `_Color`.
 
 - CustomSabersLite colors the hands' materials when `_CustomColors` is above 0. Without that property, it colors the material when `_Glow` or `_Bloom` is above 0.
 - CustomModels checks the first of `_CustomColors`, `_Glow` and `_Bloom` that the shader has, and colors the material when it is above 0. It also sets `_OtherColor` to the other hand's color.
+- A `.saber2` is colored by its components only. Each `MaterialColorer` gives one property of one material slot a color of the scheme (either saber, the three light colors, their boost colors or the walls) times its multiplier, and follows the map's color boosts when it is set to.
 
 A hand's trail is its saber file's own by default; a hand whose file has no trail for it draws none, as in CustomSabersLite, and a hand with the game's saber draws Bright. The In use rows can instead give a hand one of the viewer's trail types, no trail, or the trail of another saber file (that file's trail for the same hand). Each hand draws one trail; the two hands may differ (left Time dependence, right the model's own). Trail intensity and the tip trail apply to custom trails too.
 
 - **CustomSabersLite** uses every active `CustomTrail` with both points. Each lasts `Length / 30 × 0.4` seconds, with no white section and 45 rows.
-  - The color is the hand's saber color, or the trail's own color with the custom color type, times its multiplier.
+  - The color is the left or the right saber's, as the trail's color type says, or the trail's own color with the custom color type, times its multiplier.
   - A trail without a material uses the game's trail material. A saber without a `CustomTrail` draws no trail, as with CustomSabersLite's default trail setting.
 - **CustomModels** reads the trail descriptions in the hands' `Text` components. Legacy files instead use the config's `leftTrails` and `rightTrails`. Each trail lasts `length / 45` seconds, with no white section, 45 rows and the texture cropped at 0.98.
   - The color comes from the trail's color type (left saber, right saber or its own color), times its multiplier.
   - A trail whose renderer has no material uses the game's trail material.
+- A **`.saber2`** trail lasts `length` seconds and is drawn once per material in its list. Its `TrailColorer`s set the materials' properties and, where they say so, the vertex color, which is white otherwise. SabersCore reads neither the trail's own color nor the multipliers, so they have no effect here either.
 
 The Saber settings tab's **Custom trail color** row (`customSaberTrailColor`) can override that: `saber` gives trails set to their own color the hand's saber color, as if their color type were the hand's. The default, `model`, keeps each trail's own color as the mods draw it.
 
@@ -207,15 +210,17 @@ The tested saber files are `BeatKhana.saber`, `CG5 Saber-Trail.saber`, `CubeComm
 
 The Quest formats follow CustomModels' source. Two `.whacker`, two `.cyoob` and two `.box` files from the community convert and draw in Chrome's WebGPU with no failed shader translations. One `.cyoob`'s debris uses a Poiyomi shader with 21 samplers, more than WebGPU's 16, so that mesh is skipped while the debris' particles still draw. No `.qsaber`, `.qbloq` or `.qwall` file has been tested.
 
-## Preview GIFs
+`.saber2` follows SabersCore's source. No published `.saber2` was available, so it was tested with `.saber` files rewritten into its prefab layout: meshes, trails, colors and the mirrored right saber draw like the originals. A file built by Unity 6 with its own shaders is still to be tried.
 
-`bsr-saber-gif` renders a custom saber as a looping GIF or animated WebP for a saber list or a profile. It converts the file as the page does, so a `.saber`, `.qsaber` or `.whacker` that draws in the viewer draws here. Both sabers stand upright in the player's colours in front of a fixed camera, each turning once about its own length, so the hilt and every side of the blade show. The background is a flat colour that replaces the environment's sky; the environment is loaded only for its lighting and all of its parts are hidden. Trails stay off because they follow the replay's hands.
+## Previews
+
+`bsr-saber-gif` renders a custom saber as a still PNG, a looping GIF or an animated WebP for a saber list or a profile. It converts the file as the page does, so a saber that draws in the viewer draws here. Both sabers stand upright in the player's colours in front of a fixed camera, each turning once about its own length, so the hilt and every side of the blade show. The background is a flat colour that replaces the environment's sky; the environment is loaded only for its lighting and all of its parts are hidden. Trails stay off because they follow the replay's hands.
 
 ```sh
 cargo run --release -p bsr-saber-gif -- --saber ../chroviewer/public/sabers/source/BeatKhana.saber \
   --objects path/to/objects.<hash>.bsobj.gz --out /tmp/beatkhana.gif
 ```
 
-`--objects` is the object file the page loads (its name is `objects` in `shared/data.json`, served by the data CDN). Options: `--size` (square side, 360), `--fps` (25), `--seconds` (one turn and the loop, 4), `--background` (`RRGGBB`, `101218`) and `--environment` (a `.bsenv.gz` pack whose reflections light metallic parts; the Classic stage otherwise). An `--out` ending in `.webp` writes an animated WebP instead of a GIF. On an Apple M2 the 100 frames take about a second per saber (three with WebP). At the defaults the GIFs are 2.5 to 4.4 MB and a WebP is about 0.5 MB, so prefer WebP for a page.
+`--objects` is the object file the page loads (its name is `objects` in `shared/data.json`, served by the data CDN). Options: `--size` (square side, 360), `--fps` (25), `--seconds` (one turn and the loop, 4), `--background` (`RRGGBB`, `101218`) and `--environment` (a `.bsenv.gz` pack whose reflections light metallic parts; the Classic stage otherwise). An `--out` ending in `.webp` writes an animated WebP instead of a GIF, one ending in `.png` a still of the first frame. The camera moves back until the whole saber fits; `--camera <height>,<distance>` (metres) places it by hand. On an Apple M2 the 100 frames take about a second per saber (three with WebP). At the defaults the GIFs are 2.5 to 4.4 MB and a WebP is about 0.5 MB, so prefer WebP for a page.
 
 The showcase itself is `Player::set_saber_showcase` in `bsr-player`, so the page or the app can use the same poses and backdrop.

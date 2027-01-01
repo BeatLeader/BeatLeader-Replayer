@@ -1,33 +1,45 @@
 use super::*;
-use crate::pack::{SaberInfo, SaberTrail, SaberTrailKind, TrailColor};
+use crate::pack::{SaberInfo, SaberTrail, SaberTrailKind, SchemeTint, TrailColor};
 
-const HANDS: [&str; 2] = ["LeftSaber", "RightSaber"];
+pub(super) const HANDS: [&str; 2] = ["LeftSaber", "RightSaber"];
 
-struct Hand {
-    object: ObjRef,
-    root: (Vec3, Quat, Vec3),
+pub(super) struct Hand {
+    pub object: ObjRef,
+    pub root: (Vec3, Quat, Vec3),
+    /// the tints of a renderer's material slots
+    pub tints: Vec<SlotTint>,
 }
 
-struct Trail {
-    material: Option<ObjRef>,
-    bottom: Vec3,
-    top: Vec3,
-    kind: SaberTrailKind,
+pub(super) struct SlotTint {
+    pub renderer: ObjRef,
+    pub slot: usize,
+    pub tint: SchemeTint,
 }
 
-struct Saber {
-    loader: Loader,
-    name: String,
-    author: String,
-    hands: [Option<Hand>; 2],
-    trails: [Vec<Trail>; 2],
-    auxiliary: Option<ObjRef>,
+pub(super) struct Trail {
+    pub material: Option<ObjRef>,
+    pub bottom: Vec3,
+    pub top: Vec3,
+    pub kind: SaberTrailKind,
+    pub tints: Option<Vec<SchemeTint>>,
+}
+
+pub(super) struct Saber {
+    pub loader: Loader,
+    pub name: String,
+    pub author: String,
+    pub hands: [Option<Hand>; 2],
+    pub trails: [Vec<Trail>; 2],
+    pub auxiliary: Option<ObjRef>,
     /// OnLevelStart's SetActive calls in order
-    level_start: Vec<(ObjRef, bool)>,
+    pub level_start: Vec<(ObjRef, bool)>,
 }
 
 pub(super) fn convert(bytes: &[u8], now: &dyn Fn() -> f64) -> Result<Vec<u8>, String> {
     let model = if is_zip(bytes) {
+        if let Some(package) = saber2::open(bytes)? {
+            return build(bytes, &package.bundle_bytes, &package.bundle, package.saber, now);
+        }
         package(bytes, ModelKind::Saber)?
     } else {
         let bundle = parse(bytes, ModelKind::Saber)?;
@@ -73,10 +85,11 @@ fn custom_sabers_lite(bundle: &AssetBundle) -> Result<Saber, String> {
         saber.trails[side] = lite_trails(bundle, &prefab, &world, n, scale);
         saber
             .level_start
-            .extend(level_start(bundle, &prefab.nodes[n]));
+            .extend(level_start(bundle, &prefab.nodes[n], "OnLevelStart"));
         saber.hands[side] = Some(Hand {
             object: prefab.nodes[n].game_object,
             root: (Vec3::ZERO, Quat::IDENTITY, scale),
+            tints: Vec::new(),
         });
     }
     Ok(saber)
@@ -137,6 +150,7 @@ fn lite_trails(
                     multiplier: color("MultiplierColor"),
                     uv_crop: None,
                 },
+                tints: None,
             });
         }
     }
@@ -145,7 +159,11 @@ fn lite_trails(
 
 /// SaberEventService.InitializeEventManager invokes the hand's OnLevelStart; only its
 /// GameObject.SetActive calls are kept.
-fn level_start(bundle: &AssetBundle, hand: &crate::assets::PrefabNode) -> Vec<(ObjRef, bool)> {
+pub(super) fn level_start(
+    bundle: &AssetBundle,
+    hand: &crate::assets::PrefabNode,
+    event: &str,
+) -> Vec<(ObjRef, bool)> {
     let mut out = Vec::new();
     for &(kind, reference) in &hand.components {
         let Some((name, value)) = script(bundle, kind, reference) else {
@@ -154,7 +172,7 @@ fn level_start(bundle: &AssetBundle, hand: &crate::assets::PrefabNode) -> Vec<(O
         if name != "EventManager" {
             continue;
         }
-        let Some(calls) = value.path("OnLevelStart.m_PersistentCalls.m_Calls") else {
+        let Some(calls) = value.path(&format!("{event}.m_PersistentCalls.m_Calls")) else {
             continue;
         };
         for call in calls.as_array() {
@@ -202,6 +220,7 @@ fn custom_models(model: &Model) -> Result<Saber, String> {
         n.map(|n| Hand {
             object: prefab.nodes[n].game_object,
             root: (Vec3::ZERO, Quat::IDENTITY, Vec3::ONE),
+            tints: Vec::new(),
         })
     });
     Ok(Saber {
@@ -283,7 +302,7 @@ fn timed(color_type: i64, color: RgbaJson, multiplier: RgbaJson, length: i64) ->
     }
 }
 
-fn offset(world: &[Mat4], hand: usize, point: usize) -> Vec3 {
+pub(super) fn offset(world: &[Mat4], hand: usize, point: usize) -> Vec3 {
     world[point].w_axis.truncate() - world[hand].w_axis.truncate()
 }
 
@@ -357,6 +376,7 @@ fn text_trails(
                             bottom: offset(world, hand, bottom),
                             top: offset(world, hand, top),
                             kind: timed(info.color_type, info.color, info.multiplier, info.length),
+                            tints: None,
                         });
                     }
                 }
@@ -409,6 +429,7 @@ fn legacy_trails(
                 bottom: offset(world, hand, bottom),
                 top: offset(world, hand, top),
                 kind: timed(i.color_type, i.color, i.multiplier, i.length),
+                tints: None,
             });
         }
     }
@@ -430,6 +451,7 @@ fn build(
     // Android bundles hold GLES programs only; Windows bundles fall back to GLES programs they also
     // carry.
     let mut builder = Builder::new(bundle, Some(bundle_bytes), now);
+    builder.universal = saber.loader == Loader::Saber2;
     for (side, hand) in saber.hands.iter().enumerate() {
         let Some(hand) = hand else { continue };
         let mut nodes = builder.prefab(hand.object);
@@ -441,6 +463,7 @@ fn build(
         root.rotation = hand.root.1.to_array();
         root.scale = hand.root.2.to_array();
         visual_only(&mut nodes);
+        tint_slots(&mut builder, hand, &mut nodes, &mut info.tints);
         if saber.trails[side].is_empty() && !can_draw(&nodes) {
             return Err(format!("{} has nothing to draw", HANDS[side]));
         }
@@ -466,17 +489,21 @@ fn build(
                 bottom: trail.bottom.to_array(),
                 top: trail.top.to_array(),
                 kind: trail.kind,
+                tints: trail.tints,
             });
         }
     }
     if let Some(root) = saber.auxiliary {
         let mut auxiliary = builder.prefab(root);
         set_active(bundle, root, &mut auxiliary, &saber.level_start);
+        let hands = nodes_of(
+            bundle,
+            root,
+            saber.hands.iter().flatten().map(|hand| hand.object),
+        );
         for i in 0..auxiliary.len() {
             let parent = auxiliary[i].parent;
-            if parent == Some(0) && HANDS.contains(&auxiliary[i].name.as_str())
-                || parent.is_some_and(|p| !auxiliary[p].active)
-            {
+            if hands.contains(&i) || parent.is_some_and(|p| !auxiliary[p].active) {
                 auxiliary[i].active = false;
             }
         }
@@ -496,7 +523,9 @@ fn build(
             continue;
         }
         match saber.loader {
-            Loader::CustomSabersLite => info.color_bindings.push((m, "_Color".into())),
+            Loader::CustomSabersLite | Loader::Saber2 => {
+                info.color_bindings.push((m, "_Color".into()))
+            }
             Loader::CustomModels => color_bindings(&builder.out, m, &mut info.color_bindings),
         }
     }
@@ -530,5 +559,68 @@ fn set_active(bundle: &AssetBundle, object: ObjRef, nodes: &mut [Node], calls: &
                 node.active = on;
             }
         }
+    }
+}
+
+/// Where `objects` are in the nodes converted from `root`.
+fn nodes_of(
+    bundle: &AssetBundle,
+    root: ObjRef,
+    objects: impl Iterator<Item = ObjRef> + Clone,
+) -> Vec<usize> {
+    let Ok(source) = Prefab::load(bundle, root) else {
+        return Vec::new();
+    };
+    source
+        .nodes
+        .iter()
+        .enumerate()
+        .filter(|(_, n)| objects.clone().any(|o| o == n.game_object))
+        .map(|(i, _)| i)
+        .collect()
+}
+
+/// A MaterialPropertyBlock belongs to one renderer slot, a pack's values to a material: the slot
+/// gets a copy of its material.
+fn tint_slots(
+    builder: &mut Builder,
+    hand: &Hand,
+    nodes: &mut [Node],
+    out: &mut Vec<(usize, SchemeTint)>,
+) {
+    if hand.tints.is_empty() {
+        return;
+    }
+    let Ok(source) = Prefab::load(builder.win, hand.object) else {
+        return;
+    };
+    let mut copies: std::collections::HashMap<(ObjRef, usize), usize> = Default::default();
+    for SlotTint {
+        renderer,
+        slot,
+        tint,
+    } in &hand.tints
+    {
+        let Some((n, r)) = source.nodes.iter().enumerate().find_map(|(n, node)| {
+            let r = node.renderers.iter().position(|r| r.reference == *renderer)?;
+            Some((n, r))
+        }) else {
+            continue;
+        };
+        let Some(material) = nodes
+            .get_mut(n)
+            .and_then(|n| n.renderers.get_mut(r))
+            .and_then(|r| r.materials.get_mut(*slot))
+        else {
+            continue;
+        };
+        let Some(original) = *material else { continue };
+        let copy = *copies.entry((*renderer, *slot)).or_insert_with(|| {
+            let entry = builder.out.materials[original].clone();
+            builder.out.materials.push(entry);
+            builder.out.materials.len() - 1
+        });
+        *material = Some(copy);
+        out.push((copy, tint.clone()));
     }
 }

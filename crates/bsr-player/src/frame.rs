@@ -169,6 +169,7 @@ impl Player {
         if let Some((show, lf)) = &mut session.lights {
             show.set_spectrum(self.spectrogram.bands());
             show.frame(time, lf);
+            self.renderer.objects.color_boost = show.boost_at(time as f32);
             split[2] = clock.lap();
             if let Some(heck) = session.game.level().heck.as_deref() {
                 show.frame_tracks(heck, session.game.track_frame(), lf);

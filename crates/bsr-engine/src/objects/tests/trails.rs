@@ -21,6 +21,7 @@ fn saber_skins(trail_top: f32) -> std::sync::Arc<crate::vivify::ObjectSkins> {
             multiplier: [1.0; 4],
             uv_crop: None,
         },
+        tints: None,
     };
     tables.saber = Some(SaberInfo {
         name: "s".into(),
