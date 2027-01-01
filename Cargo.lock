@@ -781,6 +781,7 @@ dependencies = [
  "flate2",
  "image",
  "pollster",
+ "serde_json",
  "wgpu",
 ]
 

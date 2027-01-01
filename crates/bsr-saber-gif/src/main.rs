@@ -1,9 +1,11 @@
-//! bsr-saber-gif --saber <file> --objects <objects.bsobj.gz> --out <file.gif|.webp> [--environment <pack.bsenv.gz>]
-//! [--size 360] [--fps 25] [--seconds 4] [--background 101218]: a custom saber (a .saber or .saber2, or a Quest .qsaber /
+//! bsr-saber-gif --saber <file> --objects <objects.bsobj.gz> --out <file.gif|.webp|.png>... [--environment <pack.bsenv.gz>]
+//! [--size 360] [--fps 25] [--seconds 4] [--background 101218] [--pack <file>] [--info <file>]: a custom saber (a .saber or .saber2, or a Quest .qsaber /
 //! .whacker package) converted as the page converts it, shown by the player's saber showcase over an empty map with
 //! the environment's parts hidden (the backdrop is the scene's clear colour), and written as a GIF (or an animated WebP,
 //! about a twelfth of the size, for an `--out` ending in .webp) that loops after one turn. The objects file is the one the page loads (its name is `objects` in shared/data.json, served by the data CDN);
 //! without `--environment` the Classic stage is built from its assets, and another pack lends its reflections.
+//! `--pack` keeps the converted saber without its source's names, which the player loads like the file itself, and
+//! `--info` its name, author and pack version as JSON. `--pack-version` alone prints the version this build writes.
 
 use std::fs::File;
 use std::io::BufWriter;
@@ -32,13 +34,21 @@ const HOLD_LIMIT: Duration = Duration::from_secs(60);
 #[command(about = "A custom saber turning on a dark background, as a looping GIF or animated WebP")]
 struct Options {
     #[arg(long)]
+    /// The saber file, or a pack `--pack` wrote.
     saber: PathBuf,
     /// The game's object meshes and materials, gzipped as the data CDN serves them.
     #[arg(long)]
     objects: PathBuf,
-    /// The GIF to write; a name ending in .webp writes an animated WebP instead, one ending in .png a still.
+    /// The GIF to write; a name ending in .webp writes an animated WebP instead, one ending in .png a still. Can be
+    /// given more than once.
     #[arg(long)]
-    out: PathBuf,
+    out: Vec<PathBuf>,
+    /// Keeps the converted saber here.
+    #[arg(long)]
+    pack: Option<PathBuf>,
+    /// Keeps the saber's name, author and pack version here, as JSON.
+    #[arg(long)]
+    info: Option<PathBuf>,
     /// An environment pack whose reflections light the saber; the Classic stage when left out.
     #[arg(long)]
     environment: Option<PathBuf>,
@@ -80,6 +90,49 @@ fn read_gzip(path: &PathBuf) -> Vec<u8> {
     std::io::Read::read_to_end(&mut flate2::read::GzDecoder::new(&bytes[..]), &mut raw)
         .unwrap_or_else(|e| fail(format!("{}: {e}", path.display())));
     raw
+}
+
+fn write(path: &PathBuf, bytes: &[u8]) {
+    std::fs::write(path, bytes).unwrap_or_else(|e| fail(format!("{}: {e}", path.display())));
+}
+
+/// A saber's name without the rich text tags some carry for the game's menus.
+fn plain(text: &str) -> String {
+    let mut out = String::new();
+    let mut rest = text;
+    while let Some(open) = rest.find('<') {
+        let Some(close) = rest[open..].find('>') else {
+            break;
+        };
+        out.push_str(&rest[..open]);
+        rest = &rest[open + close + 1..];
+    }
+    out.push_str(rest);
+    out.trim().to_owned()
+}
+
+/// The saber converted as the page converts it, unnamed.
+fn converted(bytes: Vec<u8>, now: &dyn Fn() -> f64) -> Result<Vec<u8>, String> {
+    if bytes.starts_with(bsr_vivify::pack::MAGIC) {
+        return Ok(bytes);
+    }
+    let pack = bsr_vivify::custom::convert(bsr_vivify::custom::ModelKind::Saber, &bytes, now)?;
+    bsr_vivify::pack::anonymous(pack)
+}
+
+fn info(pack: &[u8]) -> Result<Vec<u8>, String> {
+    let pack = bsr_vivify::pack::Pack::from_vec(pack.to_vec())?;
+    let saber = pack.tables.saber.as_ref().ok_or("not a saber")?;
+    let stats = &pack.tables.stats;
+    let info = serde_json::json!({
+        "name": plain(&saber.name),
+        "author": plain(&saber.author),
+        "packVersion": bsr_vivify::pack::VERSION,
+        "trails": [saber.trails[0].len(), saber.trails[1].len()],
+        "materials": stats.materials,
+        "undrawnMaterials": stats.materials - stats.materials_drawn.min(stats.materials),
+    });
+    serde_json::to_vec(&info).map_err(|e| e.to_string())
 }
 
 fn fail(message: impl std::fmt::Display) -> ! {
@@ -221,19 +274,91 @@ fn fitted_camera(
     (height, distance.clamp(0.8, FAR))
 }
 
+/// One written file of the showcase.
+struct Output<'a> {
+    path: &'a PathBuf,
+    writer: Writer,
+}
+
+impl Output<'_> {
+    fn create(path: &PathBuf, size: u32) -> Output<'_> {
+        let file = File::create(path).unwrap_or_else(|e| fail(format!("{}: {e}", path.display())));
+        let out = BufWriter::new(file);
+        let is = |extension: &str| {
+            path.extension()
+                .is_some_and(|e| e.eq_ignore_ascii_case(extension))
+        };
+        let writer = if is("png") {
+            Writer::Png(out)
+        } else if is("webp") {
+            let options = bsr_webp::Options::default();
+            Writer::Webp(
+                bsr_webp::WebpWriter::new(out, size, size, &options).unwrap_or_else(|e| fail(e)),
+            )
+        } else {
+            let (options, side) = (bsr_gif::Options::default(), size as u16);
+            Writer::Gif(
+                bsr_gif::GifWriter::new(out, side, side, &options).unwrap_or_else(|e| fail(e)),
+            )
+        };
+        Output { path, writer }
+    }
+
+    fn still(&self) -> bool {
+        matches!(self.writer, Writer::Png(_))
+    }
+
+    fn frame(&mut self, rgba: &[u8], size: u32, index: u64, fps: f64) {
+        match &mut self.writer {
+            Writer::Gif(gif) => gif
+                .frame(rgba, bsr_gif::delay(index, fps))
+                .unwrap_or_else(|e| fail(e)),
+            Writer::Webp(webp) => webp
+                .frame(rgba, bsr_webp::delay(index, fps))
+                .unwrap_or_else(|e| fail(e)),
+            Writer::Png(out) => {
+                let encoder = image::codecs::png::PngEncoder::new(out);
+                let color = image::ExtendedColorType::Rgba8;
+                image::ImageEncoder::write_image(encoder, rgba, size, size, color)
+                    .unwrap_or_else(|e| fail(e))
+            }
+        }
+    }
+
+    fn finish(self) {
+        match self.writer {
+            Writer::Gif(gif) => drop(gif.finish().unwrap_or_else(|e| fail(e))),
+            Writer::Webp(webp) => drop(webp.finish().unwrap_or_else(|e| fail(e))),
+            Writer::Png(out) => drop(out.into_inner().unwrap_or_else(|e| fail(e))),
+        }
+    }
+}
+
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("--pack-version") {
+        println!("{}", bsr_vivify::pack::VERSION);
+        return;
+    }
     let options = Options::parse();
     let bytes = std::fs::read(&options.saber)
         .unwrap_or_else(|e| fail(format!("{}: {e}", options.saber.display())));
     let started = Instant::now();
     let now = move || started.elapsed().as_secs_f64() * 1000.0;
-    let pack = bsr_vivify::custom::convert(bsr_vivify::custom::ModelKind::Saber, &bytes, &now)
-        .unwrap_or_else(|e| fail(e));
+    let pack = converted(bytes, &now).unwrap_or_else(|e| fail(e));
     eprintln!(
         "converted in {:.0} ms ({} bytes as a pack)",
         now(),
         pack.len()
     );
+    if let Some(path) = &options.pack {
+        write(path, &pack);
+    }
+    if let Some(path) = &options.info {
+        write(path, &info(&pack).unwrap_or_else(|e| fail(e)));
+    }
+    if options.out.is_empty() {
+        return;
+    }
 
     let gpu = pollster::block_on(Gpu::with_limits(
         gpu::instance(),
@@ -293,66 +418,34 @@ fn main() {
 
     let size = options.size.clamp(64, 4096);
     let texture = target(&gpu, format, size);
-    let out = BufWriter::new(
-        File::create(&options.out)
-            .unwrap_or_else(|e| fail(format!("{}: {e}", options.out.display()))),
-    );
-    let is = |extension: &str| {
-        options
-            .out
-            .extension()
-            .is_some_and(|e| e.eq_ignore_ascii_case(extension))
-    };
-    let mut writer = if is("png") {
-        Writer::Png(out)
-    } else if is("webp") {
-        Writer::Webp(
-            bsr_webp::WebpWriter::new(out, size, size, &bsr_webp::Options::default())
-                .unwrap_or_else(|e| fail(e)),
-        )
-    } else {
-        Writer::Gif(
-            bsr_gif::GifWriter::new(out, size as u16, size as u16, &bsr_gif::Options::default())
-                .unwrap_or_else(|e| fail(e)),
-        )
-    };
+    let mut outputs: Vec<Output> = options
+        .out
+        .iter()
+        .map(|path| Output::create(path, size))
+        .collect();
     // a still is taken where both sabers' animations and particles have run for a while
-    let (first, frames) = match &writer {
-        Writer::Png(_) => ((options.seconds * options.fps / 2.0) as u64, 1),
-        _ => (0, (options.seconds * options.fps).round().max(1.0) as u64),
+    let still = (options.seconds * options.fps / 2.0) as u64;
+    let turn = (options.seconds * options.fps).round().max(1.0) as u64;
+    let frames = if outputs.iter().all(Output::still) {
+        still..still + 1
+    } else {
+        0..turn.max(still + 1)
     };
-    for index in first..first + frames {
-        let time = index as f64 / options.fps;
-        let rgba = draw(&gpu, &mut player, &texture, time);
-        match &mut writer {
-            Writer::Gif(gif) => gif
-                .frame(&rgba, bsr_gif::delay(index, options.fps))
-                .unwrap_or_else(|e| fail(e)),
-            Writer::Webp(webp) => webp
-                .frame(&rgba, bsr_webp::delay(index, options.fps))
-                .unwrap_or_else(|e| fail(e)),
-            Writer::Png(out) => {
-                let encoder = image::codecs::png::PngEncoder::new(out);
-                image::ImageEncoder::write_image(
-                    encoder,
-                    &rgba,
-                    size,
-                    size,
-                    image::ExtendedColorType::Rgba8,
-                )
-                .unwrap_or_else(|e| fail(e))
+    for index in frames {
+        let rgba = draw(&gpu, &mut player, &texture, index as f64 / options.fps);
+        for output in &mut outputs {
+            let wanted = if output.still() {
+                index == still
+            } else {
+                index < turn
+            };
+            if wanted {
+                output.frame(&rgba, size, index, options.fps);
             }
         }
     }
-    match writer {
-        Writer::Gif(gif) => drop(gif.finish().unwrap_or_else(|e| fail(e))),
-        Writer::Webp(webp) => drop(webp.finish().unwrap_or_else(|e| fail(e))),
-        Writer::Png(out) => drop(out.into_inner().unwrap_or_else(|e| fail(e))),
+    for output in outputs {
+        eprintln!("{} at {:.0} ms", output.path.display(), now());
+        output.finish();
     }
-    eprintln!(
-        "{} frames in {:.0} ms: {}",
-        frames,
-        now(),
-        options.out.display()
-    );
 }

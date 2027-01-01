@@ -17,6 +17,7 @@ bsr-vivify = { path = "../bsr-vivify" }
 bsr-webp = { path = "../bsr-webp" }
 flate2 = "1.1"
 pollster.workspace = true
+serde_json.workspace = true
 wgpu = { version = "30", default-features = false, features = ["std", "parking_lot", "wgsl", "dx12", "vulkan"] }
 
 [target.'cfg(target_vendor = "apple")'.dependencies]
