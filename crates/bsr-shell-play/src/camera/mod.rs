@@ -9,7 +9,7 @@ use bsr_shell_core::number::{js_parse_float, js_to_fixed};
 use bsr_shell_core::query::{free_camera_fov, Params};
 use bsr_shell_core::settings::Settings;
 
-use crate::js::js_or;
+use crate::js::{if_nan, js_or};
 use crate::settings_apply::Call;
 use input::{MoveKey, Touches};
 
@@ -43,10 +43,13 @@ pub fn is_player_key(key: &str) -> bool {
 
 pub fn player_call(settings: &Settings) -> Call {
     Call::SetPreviewPlayer {
-        fov: js_or(settings.num("playerFov"), 75.0),
-        z_offset: settings.num("playerZPosition"),
-        x_rotation: settings.num("playerXRotation"),
-        height: js_or(settings.num("playerHeight"), 1.8),
+        fov: if_nan(settings.num("playerFov"), settings.default_num("playerFov")),
+        z_offset: if_nan(settings.num("playerZPosition"), settings.default_num("playerZPosition")),
+        x_rotation: if_nan(
+            settings.num("playerXRotation"),
+            settings.default_num("playerXRotation"),
+        ),
+        height: if_nan(settings.num("playerHeight"), settings.default_num("playerHeight")),
     }
 }
 

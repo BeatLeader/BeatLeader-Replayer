@@ -168,17 +168,18 @@ impl Player {
     }
 
     pub fn set_preview_player(&mut self, fov: f32, z_offset: f32, x_rotation: f32, height: f32) {
+        let default = PreviewPlayer::default();
         let degrees = |angle: f32| {
             if angle.is_finite() {
                 angle.clamp(-180.0, 180.0)
             } else {
-                0.0
+                default.x_rotation
             }
         };
         let height = if height.is_finite() {
             height.clamp(1.2, 2.4)
         } else {
-            1.8
+            default.height
         };
         let changed = self.preview_player.height != height;
         self.preview_player = PreviewPlayer {
@@ -577,11 +578,17 @@ mod tests {
     }
 
     #[test]
-    fn preview_player_defaults_match_the_head_camera() {
+    fn preview_player_defaults_match_the_settings_defaults() {
         let player = PreviewPlayer::default();
-        assert_eq!(player.fov, 75.0);
-        assert_eq!(player.z_offset, 1.0);
-        assert_eq!(player.x_rotation, 0.0);
-        assert_eq!(player.height, 1.8);
+        let defaults = bsr_shell_core::settings::defaults(bsr_shell_core::settings::Device::DESKTOP);
+        let num = |key: &str| {
+            bsr_shell_core::json::obj_get(&defaults, key)
+                .and_then(bsr_shell_core::json::Json::as_f64)
+                .unwrap_or_else(|| panic!("defaults.rs has no {key}"))
+        };
+        assert_eq!(player.fov, num("playerFov") as f32);
+        assert_eq!(player.z_offset, num("playerZPosition") as f32);
+        assert_eq!(player.x_rotation, num("playerXRotation") as f32);
+        assert_eq!(player.height, num("playerHeight") as f32);
     }
 }
