@@ -49,6 +49,13 @@ impl Player {
         )
     }
 
+    /// The map preview's Player camera: fov (degrees), z position offset (m), x rotation (degrees),
+    /// player height (m).
+    pub fn set_preview_player(&mut self, fov: f32, z_offset: f32, x_rotation: f32, height: f32) {
+        self.core
+            .set_preview_player(fov, z_offset, x_rotation, height)
+    }
+
     pub fn snap_camera(&mut self) {
         self.core.snap_camera()
     }

@@ -60,7 +60,13 @@ fn reads_the_panel_panes() {
         .unwrap();
     assert!(
         matches!(colors[at - 1], super::Item::Hint { .. })
-            && matches!(colors[at - 2], super::Item::Header("Player's colors"))
+            && matches!(
+                colors[at - 2],
+                super::Item::Header {
+                    header: "Player's colors",
+                    ..
+                }
+            )
     );
     assert!(matches!(
         colors.last(),
@@ -318,7 +324,7 @@ fn zen_rows_and_objects() {
     let notes: Vec<&Item> = map
         .iter()
         .skip(1)
-        .take_while(|i| !matches!(i, Item::Header(_)))
+        .take_while(|i| !matches!(i, Item::Header { .. }))
         .collect();
     let kinds: Vec<String> = notes
         .iter()
@@ -335,7 +341,7 @@ fn zen_rows_and_objects() {
                     }
                 ))
             ),
-            Item::Header(h) => format!("header {h}"),
+            Item::Header { header, .. } => format!("header {header}"),
         })
         .collect();
     assert_eq!(
@@ -364,11 +370,19 @@ fn zen_rows_and_objects() {
         .items;
     let at = player
         .iter()
-        .position(|i| matches!(i, Item::Header("Objects")))
+        .position(|i| {
+            matches!(
+                i,
+                Item::Header {
+                    header: "Objects",
+                    ..
+                }
+            )
+        })
         .expect("the Objects section");
     let keys: Vec<&str> = player[at + 1..]
         .iter()
-        .take_while(|i| !matches!(i, Item::Header(_)))
+        .take_while(|i| !matches!(i, Item::Header { .. }))
         .filter_map(|i| match i {
             Item::Row { controls, .. } => match controls.as_slice() {
                 [Control::Check(k)] => Some(*k),
@@ -390,8 +404,8 @@ fn composes_the_hand_built_tabs() {
         items
             .iter()
             .filter_map(|i| {
-                if let Item::Header(t) = i {
-                    Some(*t)
+                if let Item::Header { header, .. } = i {
+                    Some(*header)
                 } else {
                     None
                 }
@@ -418,6 +432,7 @@ fn composes_the_hand_built_tabs() {
             "Camera",
             "Free camera",
             "First person",
+            "Player",
             "Top camera",
             "Right camera",
             "Back camera"
@@ -444,6 +459,10 @@ fn composes_the_hand_built_tabs() {
         "cameraZRotation",
         "forceForwardLookDirection",
         "saveFpvToggle",
+        "playerFov",
+        "playerZPosition",
+        "playerXRotation",
+        "playerHeight",
         "orthographicBackPanY",
     ] {
         assert!(k.contains(&format!("\"{key}\"")), "{key}: {k}");

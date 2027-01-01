@@ -131,14 +131,26 @@ impl Ui {
         for (index, item) in items.iter().enumerate() {
             let searched_out = filter.is_some_and(|hits| !hits.shows(item));
             match item {
-                Item::Header(title) => {
+                Item::Header { header, only } => {
                     let section: Vec<&Item> = items[index + 1..]
                         .iter()
-                        .take_while(|i| !matches!(i, Item::Header(_)))
+                        .take_while(|i| !matches!(i, Item::Header { .. }))
                         .collect();
-                    section_hidden = searched_out || !self.section_shown(&section, cx.view);
+                    section_hidden = searched_out
+                        || only.is_some_and(|o| {
+                            !o.shows(cx.view.preview, cx.view.notes == NotesChoice::Zen)
+                        })
+                        || !self.section_shown(&section, cx.view);
                     if !section_hidden {
-                        self.section_heading(ui, y, cx, title, &section, filter.is_none(), actions);
+                        self.section_heading(
+                            ui,
+                            y,
+                            cx,
+                            header,
+                            &section,
+                            filter.is_none(),
+                            actions,
+                        );
                     }
                 }
                 _ if section_hidden || searched_out => {}

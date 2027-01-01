@@ -394,13 +394,19 @@ impl Player {
     fn place_head_camera(&mut self, session: &Session) {
         let head = session.frame.head;
         if self.camera_mode == CameraMode::Head {
-            let (position, rotation) = match session.frame.player {
+            let (mut position, mut rotation) = match session.frame.player {
                 Some(p) => (
                     p.transform_point3(head.position),
                     bsr_game::heck::noodle::matrix_rotation(&p) * head.rotation,
                 ),
                 None => (head.position, head.rotation),
             };
+            if self.preview.is_some() {
+                let p = &self.preview_player;
+                position -= rotation * glam::Vec3::Z * p.z_offset;
+                rotation *= glam::Quat::from_rotation_x(-p.x_rotation.to_radians());
+                self.renderer.camera.fov_y = p.fov;
+            }
             self.renderer.camera.position = position;
             self.renderer.camera.rotation = rotation;
         } else {

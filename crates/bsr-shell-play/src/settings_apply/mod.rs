@@ -23,7 +23,7 @@ use bsr_shell_core::query::{hidden_mask, LightshowMode, ObjectKind};
 use bsr_shell_core::settings::Settings;
 use bsr_shell_core::volume::volume_levels;
 
-use crate::camera::{fpv_call, is_fpv_key};
+use crate::camera::{fpv_call, is_fpv_key, is_player_key, player_call};
 
 const PITCH_COMPENSATION_PREFIX: &str = "pitchCompensation";
 const HIT_SOUND_LEVEL_KEYS: [&str; 3] = ["volume", "hitSoundMix", LightshowMode::KEY];
@@ -99,6 +99,9 @@ impl Applier {
         let mut calls = Vec::new();
         if changed.matches(is_fpv_key) {
             calls.push(fpv_call(settings));
+        }
+        if changed.matches(is_player_key) {
+            calls.push(player_call(settings));
         }
         if changed.matches(|key| key.starts_with(PITCH_COMPENSATION_PREFIX)) {
             calls.push(Call::PitchCompensation {
