@@ -105,7 +105,7 @@ assert.equal(decoded.hash, liveInfo.hash);
 // the live package's struct writer agrees with the TARF package's
 assert.deepEqual([...encodeInfo(liveInfo)], [...encoded]);
 // The capture is from a released plugin, which streams its play settings under ScoreSaber's id: the player's whole
-// scheme applies
+// scheme applies, as it does under TA's own id
 const gold = {r: 0.7506498098373413, g: 0.6591382622718811, b: 0.37254902720451355, a: 1};
 const blue = {r: 0.6666666865348816, g: 0.7254902124404907, b: 0.9372549057006836, a: 1};
 const capturedColors = JSON.parse(start.colors);
@@ -114,10 +114,13 @@ assert.deepEqual([capturedColors.environment0, capturedColors.environment1, capt
 assert.equal(capturedColors.supportsEnvironmentBoost, true);
 // the player plays with no effects (the game's preset 10), the viewer's filter 2
 assert.equal(start.effects, 2);
+assert.equal(start.saber, undefined);
 // and its HitScoreVisualizer profile in ScoreSaber's codec
 const capturedHsv = JSON.parse(start.hsv);
 assert.deepEqual([capturedHsv.majorVersion, capturedHsv.displayMode, capturedHsv.judgments.length], [3, 'Format', 17]);
 assert.deepEqual(capturedHsv.judgments[0], {threshold: 115, text: '<size=500%>115</size>', color: [1, 1, 1, 1], fade: false});
+const renamed = decodeTaPacket(renameExtension(startBytes, 'scoresaber.play-settings', 'ta.play-settings')).start(player);
+assert.deepEqual(JSON.parse(renamed.colors), capturedColors);
 // Without play settings the metadata's saber colors apply
 const bare = decodeTaPacket(renameExtension(startBytes, 'scoresaber.play-settings', 'other.play-settings')).start(player);
 assert.deepEqual(JSON.parse(bare.colors), {saberA: gold, saberB: blue});

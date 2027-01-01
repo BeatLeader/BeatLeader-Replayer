@@ -25,8 +25,8 @@ message ReplayStreamStart {
   int64 server_start_time_unix_ms = 10;
   string game_session_id = 11;
   StreamReplayMetadata replay_metadata = 13;
-  // Optional, bounded start-of-stream data, by id: released plugins send scoresaber.play-settings and
-  // scoresaber.hsv-config. Viewers ignore ids they don't know.
+  // Optional, bounded start-of-stream data, by id: ta.play-settings, ta.hsv-profile and ta:saber (released
+  // plugins send scoresaber.play-settings and scoresaber.hsv-config). Viewers ignore ids they don't know.
   repeated ReplayExtension replay_extensions = 14;
 }
 

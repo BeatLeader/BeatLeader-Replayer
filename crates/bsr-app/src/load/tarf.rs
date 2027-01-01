@@ -17,6 +17,8 @@ pub struct Recorded {
     pub colors: Option<String>,
     pub hsv: Option<String>,
     pub effects: Option<i32>,
+    /// The URL of the saber the player shares.
+    pub saber: Option<String>,
 }
 
 /// Where a recording came from.
@@ -85,6 +87,7 @@ impl Loader {
             colors: recording.colors_json(),
             hsv: recording.hsv_json(),
             effects: recording.effects_preset(),
+            saber: recording.saber().map(|saber| saber.url),
         });
         match (origin, &recording.map_files) {
             (Origin::Link(Some(zip)), _) => {

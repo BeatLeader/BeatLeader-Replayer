@@ -12,7 +12,9 @@ mod views;
 
 pub use library::{library_line, size_text, BeatModsInfo, Library, LibraryEntry};
 pub use md5::md5_hex;
-pub use selection::{Choice, FileKey, ModelRef, Part, Selection, GAME};
+pub use selection::{
+    Choice, FileKey, ModelRef, Part, Selection, APPLY_PLAYER_SETTINGS, GAME, PLAYER_SABER,
+};
 pub use session::{
     default_name, report_names, url_name, Adds, Command, FileInfo, Models, PartView, Progress,
     MAX_SOURCES,

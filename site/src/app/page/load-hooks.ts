@@ -19,6 +19,7 @@ import {
   held,
   mark,
   page,
+  recordedSaber,
   settings,
   vivifyOff,
   type Load,
@@ -144,6 +145,7 @@ export function loaderHooks({
         page.colors.recordedColors(header.colors);
         page.hitScoresUi.recordedProfile(header.hsv);
         page.switches.recordedEffects(header.effects);
+        recordedSaber(header.saber);
       }),
     score: (value: unknown) => {
       const data = value as ScoreData;

@@ -25,6 +25,16 @@ Custom models replace the ReeSabers lists of the parts they draw: a left or righ
 
 Custom notes are not used in replays with Ghost Notes or Disappearing Arrows. CustomModels turns itself off for them, and CustomNotes does not submit those scores.
 
+## The player's own saber
+
+TournamentAssistant 1.6.0 lets a player share their saber. A TARF file names it in its header and a live stream in its start packet. The viewer draws it when it has no custom saber of its own (an upload or a URL), **Apply player's settings** is on and **Player's saber** (`playerSaber`, on by default) is on. A saber the viewer chose always wins, so an integration that knows which saber to show sets `customSaberEnabled` and `customSaberUrl` and the stream's saber no longer matters. Turning **Player's saber** off draws the default sabers while the player's colors still apply.
+
+The saber is downloaded from the reference's URL, or from its endpoint followed by its guid. TA's server serves uploaded sabers at `https://<server>/api/sabers/<guid>` with CORS access. The URL must be HTTP or HTTPS. A guid without a URL or an endpoint is ignored, since there is nowhere to fetch it from. Any `.saber`, `.whacker` or `.qsaber` file works, converted like an upload.
+
+If the download or conversion fails (a dead host, a 404, a file that does not convert), the viewer draws the default sabers. The error is logged in the console and reported in the saber state as `player: {url, active, error}`. With a player's saber in use, `url` is that saber's URL and `player.active` is `true`. Each compositor player has its own.
+
+The same goes for a saber URL the viewer chose: when it answers 404 or its file does not convert, the default sabers are drawn instead of the previous model, and the state reports the error. A URL is downloaded and converted once per page, so a server that changes what one URL serves (a redirect to another file) should add a query, such as a version, to have a running page load the new saber. A failed URL is tried again the next time it is set.
+
 ## Formats
 
 The importer uses Vivify's Unity bundle reader and DXBC/GLES-to-WGSL converter. Quest bundles' ETC, EAC, ASTC and Crunch textures are decoded during conversion. The file contents decide the format; the extensions are only a picker filter. Shaders are never chosen by model name.
@@ -191,6 +201,21 @@ node tools/custom-saber-browser-tests.mjs http://127.0.0.1:3020/ \
 
 Screenshots and JSON reports go to `/tmp/replayx-saber-browser` (override with `SABER_TEST_OUTPUT`). The original bundles are not copied into this repository.
 
+`tools/ta-saber-browser-tests.mjs` takes the same arguments and checks players' own sabers. It adds TA 1.6.0 saber fields to the captured TARF, serves sabers from an intercepted host and streams the captured live packets with the `ta:saber` extension. It covers the URL and endpoint forms, a 404 and an unreachable host, overriding an upload, **Apply player's settings**, a saber per compositor player and live sabers in both views. Its screenshots go to `/tmp/replayx-ta-saber-browser`.
+
 The tested saber files are `BeatKhana.saber`, `CG5 Saber-Trail.saber`, `CubeCommunityNew.saber`, `CubeCommunityV1`, `EUC.saber`, `SC Saber CC.saber`, `SC Saber.saber` and `SpiderSliderSticks.saber`. All eight produce visible WebGPU draws with no failed shader conversions. `CubeCommunityV1` is an older extensionless bundle; its render texture uses an RGBA8 fallback. Sweet Memories (`512ea`) is used to check that map-defined sabers and trails keep priority.
 
 The Quest formats follow CustomModels' source. Two `.whacker`, two `.cyoob` and two `.box` files from the community convert and draw in Chrome's WebGPU with no failed shader translations. One `.cyoob`'s debris uses a Poiyomi shader with 21 samplers, more than WebGPU's 16, so that mesh is skipped while the debris' particles still draw. No `.qsaber`, `.qbloq` or `.qwall` file has been tested.
+
+## Preview GIFs
+
+`bsr-saber-gif` renders a custom saber as a looping GIF or animated WebP for a saber list or a profile. It converts the file as the page does, so a `.saber`, `.qsaber` or `.whacker` that draws in the viewer draws here. Both sabers stand upright in the player's colours in front of a fixed camera, each turning once about its own length, so the hilt and every side of the blade show. The background is a flat colour that replaces the environment's sky; the environment is loaded only for its lighting and all of its parts are hidden. Trails stay off because they follow the replay's hands.
+
+```sh
+cargo run --release -p bsr-saber-gif -- --saber ../chroviewer/public/sabers/source/BeatKhana.saber \
+  --objects path/to/objects.<hash>.bsobj.gz --out /tmp/beatkhana.gif
+```
+
+`--objects` is the object file the page loads (its name is `objects` in `shared/data.json`, served by the data CDN). Options: `--size` (square side, 360), `--fps` (25), `--seconds` (one turn and the loop, 4), `--background` (`RRGGBB`, `101218`) and `--environment` (a `.bsenv.gz` pack whose reflections light metallic parts; the Classic stage otherwise). An `--out` ending in `.webp` writes an animated WebP instead of a GIF. On an Apple M2 the 100 frames take about a second per saber (three with WebP). At the defaults the GIFs are 2.5 to 4.4 MB and a WebP is about 0.5 MB, so prefer WebP for a page.
+
+The showcase itself is `Player::set_saber_showcase` in `bsr-player`, so the page or the app can use the same poses and backdrop.

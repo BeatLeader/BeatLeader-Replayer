@@ -13,7 +13,8 @@ use std::time::{Duration, Instant};
 use bsr_shell_core::json::{self, Json, Object};
 use bsr_shell_play::custom_models::beatmods::{self, Asset, Failure};
 use bsr_shell_play::custom_models::{
-    profiles, report_names, Adds, Command, Host, ModelError, Models, Selection, MAX_BYTES,
+    profiles, report_names, Adds, Command, Host, ModelError, Models, Selection,
+    APPLY_PLAYER_SETTINGS, MAX_BYTES, PLAYER_SABER,
 };
 
 use super::App;
@@ -71,7 +72,12 @@ fn watched_keys() -> &'static [&'static str] {
     KEYS.get_or_init(|| {
         profiles::profile_keys()
             .into_iter()
-            .chain([profiles::PROFILES_KEY, profiles::PROFILE_KEY])
+            .chain([
+                profiles::PROFILES_KEY,
+                profiles::PROFILE_KEY,
+                APPLY_PLAYER_SETTINGS,
+                PLAYER_SABER,
+            ])
             .collect()
     })
 }
@@ -130,6 +136,8 @@ fn read_file(kind: ModelKind, path: PathBuf) -> Task<Result<Vec<u8>, String>> {
 pub(super) struct CustomModels {
     models: Models,
     values: Option<Vec<Option<Json>>>,
+    /// The URL of the saber the replay names for its player.
+    recorded_saber: Option<String>,
     kept: kept::Kept,
     loads: HashMap<u32, (ModelKind, loads::Load)>,
     packs: HashMap<u32, Arc<Vec<u8>>>,
@@ -162,7 +170,10 @@ impl App {
                     .map(|key| self.settings.get(key).cloned())
                     .collect(),
             );
-            let selection = Selection::read(&|key| self.settings.get(key).cloned());
+            let (selection, _) = Selection::read_recorded(
+                &|key| self.settings.get(key).cloned(),
+                self.custom.recorded_saber.as_deref(),
+            );
             if *self.custom.models.selection() != selection {
                 self.custom.models.select(selection);
             }
@@ -173,6 +184,13 @@ impl App {
         self.custom_poll_adds();
         self.custom_step();
         self.custom_events();
+    }
+
+    pub(super) fn custom_recorded_saber(&mut self, url: Option<String>) {
+        if self.custom.recorded_saber != url {
+            self.custom.recorded_saber = url;
+            self.custom.values = None;
+        }
     }
 
     pub fn custom_models_off(&mut self) {

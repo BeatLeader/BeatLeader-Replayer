@@ -51,6 +51,12 @@ import {
 } from "./sources.ts";
 import { PROFILE, PROFILES, wasmTables } from "./tables.ts";
 
+// The model a replay names for its player, such as a TournamentAssistant player's shared saber.
+export interface RecordedModel {
+  url: string;
+  fileName?: string;
+}
+
 interface ModelPlayer {
   custom_begin(source: number, kind: string, pack: Uint8Array): void;
   custom_step(source: number, budget: number): number;
@@ -105,6 +111,7 @@ export class CustomModels implements CustomModelsView {
   readonly #keys = new Map<number, string>();
   readonly #since = new Map<number, number>();
   readonly #browses: Record<Kind, number> = { saber: 0, note: 0, wall: 0 };
+  #recorded: RecordedModel | null = null;
   #stepping = false;
   #gone = false;
   #version = $state(0);
@@ -144,9 +151,11 @@ export class CustomModels implements CustomModelsView {
     return wasmTables().info[kind];
   }
 
-  #values(): Record<string, unknown> {
+  #values(
+    keys: string[] = wasmTables().profileKeys,
+  ): Record<string, unknown> {
     return Object.fromEntries(
-      wasmTables().profileKeys.map((key) => [key, this.#settings.get(key)]),
+      keys.map((key) => [key, this.#settings.get(key)]),
     );
   }
 
@@ -156,8 +165,20 @@ export class CustomModels implements CustomModelsView {
 
   #select() {
     if (this.#gone) return;
-    this.#session.select(JSON.stringify(this.#values()));
+    const { profileKeys, playerSaberKeys } = wasmTables();
+    this.#session.select(
+      JSON.stringify(this.#values([...profileKeys, ...playerSaberKeys])),
+      this.#recorded?.url,
+    );
     this.#run();
+  }
+
+  // The saber the replay names for its player: drawn while the viewer uses no custom sabers and the player's settings
+  // and saber apply.
+  recordedSaber(saber: RecordedModel | null) {
+    if (this.#recorded?.url === saber?.url) return;
+    this.#recorded = saber;
+    this.#select();
   }
 
   #run() {
@@ -222,7 +243,10 @@ export class CustomModels implements CustomModelsView {
       this.#progress(file, stage, name, author, icon);
     try {
       const pack = await acquire(key, async () =>
-        convert(kind, await sourceBytes(kind, source, progress)),
+        convert(
+          kind,
+          await sourceBytes(kind, source, progress, this.#recordedName(source)),
+        ),
       );
       if (!live()) return;
       this.#loads.delete(file);
@@ -233,9 +257,16 @@ export class CustomModels implements CustomModelsView {
       this.#loads.delete(file);
       this.#keys.delete(file);
       release(key);
+      console.warn(`${kind} from ${source.text}:`, error);
       this.#session.failed(file, messageOf(error));
     }
     this.#run();
+  }
+
+  #recordedName(source: Source): string | undefined {
+    return source.type === "url" && source.value === this.#recorded?.url
+      ? this.#recorded.fileName
+      : undefined;
   }
 
   #progress(file: number, stage: Stage, name: string, author = "", icon = "") {

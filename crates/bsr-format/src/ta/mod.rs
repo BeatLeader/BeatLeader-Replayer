@@ -3,6 +3,7 @@
 
 pub mod live;
 pub mod packed_json;
+pub mod saber;
 pub mod schema;
 pub mod scoresaber_hsv;
 pub mod tarf;

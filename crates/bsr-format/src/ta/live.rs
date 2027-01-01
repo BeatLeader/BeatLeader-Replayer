@@ -2,9 +2,10 @@
 
 use std::fmt;
 
-use bsr_shell_core::json::Json;
+use bsr_shell_core::json::{self, Json};
 use bsr_shell_core::number::{js_number, to_int32};
 
+use super::saber::{self, SaberReference};
 use super::schema::live::{
     ReplayChunk, ReplayColor, ReplayCompletion, ReplayNoteEvent, ReplayPlatform, ReplayPose,
     ReplayStreamEnd, ReplayStreamPacket, ReplayStreamStart, ReplayVector3,
@@ -17,8 +18,11 @@ use crate::bsor::{self, NoteCutInfo, NoteEventType, Pose, ReplayInfo};
 const PROTOCOL_VERSION: u32 = 1;
 const HASH_LENGTH: usize = 40;
 const LEVEL_PREFIX: &str = "custom_level_";
-// Released TA plugins stream their play settings under ScoreSaber's id
-const PLAY_SETTINGS: &str = "scoresaber.play-settings";
+const PLAY_SETTINGS: &str = "ta.play-settings";
+// Released TA plugins stream the same payload under ScoreSaber's id
+const SCORESABER_PLAY_SETTINGS: &str = "scoresaber.play-settings";
+const HSV_PROFILE: &str = "ta.hsv-profile";
+const MAX_HSV_PROFILE: usize = 256 << 10;
 
 pub fn decode_packet(bytes: &[u8]) -> Result<ReplayStreamPacket, WireError> {
     wire::decode(bytes)
@@ -230,7 +234,11 @@ impl ReplayStreamStart {
 
     /// The player's whole color scheme from the play settings extension, else the saber colors of the metadata.
     pub fn colors_json(&self) -> Option<String> {
-        if let Some(scheme) = self.extension(PLAY_SETTINGS).and_then(play_settings_colors) {
+        let settings = [PLAY_SETTINGS, SCORESABER_PLAY_SETTINGS];
+        if let Some(scheme) = settings
+            .iter()
+            .find_map(|id| self.extension(id).and_then(play_settings_colors))
+        {
             return Some(scheme);
         }
         let metadata = self.replay_metadata.as_ref()?;
@@ -247,14 +255,30 @@ impl ReplayStreamStart {
     /// The player's environment effects for this difficulty from the play settings extension, as the viewer's
     /// filter: all effects 0, strobe filter 1, none 2.
     pub fn effects_preset(&self) -> Option<i32> {
-        self.extension(PLAY_SETTINGS)
-            .and_then(play_settings_effects)
+        [PLAY_SETTINGS, SCORESABER_PLAY_SETTINGS]
+            .iter()
+            .find_map(|id| self.extension(id).and_then(play_settings_effects))
             .and_then(effects_filter)
     }
 
-    /// The HitScoreVisualizer profile the player shares, which released TA plugins encode in ScoreSaber's codec.
+    /// The HitScoreVisualizer profile the player shares, as it is on disk, else as a released TA plugin encodes it.
     pub fn hsv_json(&self) -> Option<String> {
-        scoresaber_hsv::profile_json(self.extension(scoresaber_hsv::EXTENSION)?)
+        self.hsv_profile()
+            .or_else(|| scoresaber_hsv::profile_json(self.extension(scoresaber_hsv::EXTENSION)?))
+    }
+
+    fn hsv_profile(&self) -> Option<String> {
+        let bytes = self
+            .extension(HSV_PROFILE)
+            .filter(|b| b.len() <= MAX_HSV_PROFILE)?;
+        let text = std::str::from_utf8(bytes).ok()?;
+        let text = text.strip_prefix('\u{feff}').unwrap_or(text);
+        json::parse(text).ok()?.as_object()?;
+        Some(text.to_owned())
+    }
+
+    pub fn saber(&self) -> Option<SaberReference> {
+        SaberReference::from_extension(self.extension(saber::LIVE_EXTENSION)?)
     }
 
     /// The payload of the last extension with this id.
@@ -518,7 +542,6 @@ impl ReplayStreamEnd {
 mod tests {
     use super::*;
     use crate::ta::schema::live::ReplayExtension;
-    use bsr_shell_core::json;
 
     fn start(extensions: &[(&str, Vec<u8>)]) -> ReplayStreamStart {
         ReplayStreamStart {
@@ -603,7 +626,38 @@ mod tests {
     }
 
     #[test]
-    fn released_plugin_hsv_profile() {
+    fn hsv_profile() {
+        let profile = br#"{"majorVersion":3,"judgments":[]}"#.to_vec();
+        let start_with = |payload: &[u8]| start(&[(HSV_PROFILE, payload.to_vec())]).hsv_json();
+
+        assert_eq!(
+            start_with(&profile).as_deref(),
+            Some(r#"{"majorVersion":3,"judgments":[]}"#)
+        );
+        assert_eq!(start_with(b"[1, 2]"), None);
+        assert_eq!(start_with(b"\x01\x02 not JSON"), None);
+        assert_eq!(start(&[]).hsv_json(), None);
+    }
+
+    #[test]
+    fn released_plugin_extensions() {
+        let red = Some([1.0, 0.0, 0.0, 1.0]);
+        let blue = Some([0.0, 0.0, 1.0, 1.0]);
+        let green = Some([0.0, 1.0, 0.0, 1.0]);
+        let scheme = |left| [left, blue, None, red, blue, None, red, blue, None];
+        let colors = |start: ReplayStreamStart| json::parse(&start.colors_json().unwrap()).unwrap();
+
+        let legacy = colors(start(&[(
+            SCORESABER_PLAY_SETTINGS,
+            play_settings(&scheme(red)),
+        )]));
+        assert_eq!(legacy.get("environment0"), legacy.get("saberA"));
+        let both = colors(start(&[
+            (SCORESABER_PLAY_SETTINGS, play_settings(&scheme(red))),
+            (PLAY_SETTINGS, play_settings(&scheme(green))),
+        ]));
+        assert_ne!(both.get("saberA"), both.get("environment0"));
+
         // ScoreSaber's codec: version 3.4.0, Format, no flags, precision 1 and offset 2, one judgment, nothing else
         let mut codec = vec![3, 4, 0, 1, 0, 1, 2, 1];
         codec.extend(115u16.to_le_bytes());
@@ -611,10 +665,33 @@ mod tests {
         codec.extend(b"%s");
         codec.extend([255, 255, 255, 255, 0]);
         codec.extend([0; 7]);
-        let encoded = start(&[(scoresaber_hsv::EXTENSION, codec)])
+        let profile = br#"{"majorVersion":3,"judgments":[]}"#.to_vec();
+        let encoded = start(&[(scoresaber_hsv::EXTENSION, codec.clone())])
             .hsv_json()
             .unwrap();
         assert!(encoded.contains(r#""threshold":115"#));
-        assert_eq!(start(&[]).hsv_json(), None);
+        assert_eq!(
+            start(&[
+                (scoresaber_hsv::EXTENSION, codec),
+                (HSV_PROFILE, profile.clone())
+            ])
+            .hsv_json()
+            .as_deref(),
+            Some(r#"{"majorVersion":3,"judgments":[]}"#)
+        );
+    }
+
+    #[test]
+    fn saber_extension() {
+        let payload = br#"{"guid":"d1945aaa-1a84-88ff-b612-89092f0e0cc2","endpoint":"https://ta.example/api/sabers/"}"#;
+        let saber = start(&[(saber::LIVE_EXTENSION, payload.to_vec())])
+            .saber()
+            .unwrap();
+
+        assert_eq!(
+            saber.url,
+            "https://ta.example/api/sabers/d1945aaa-1a84-88ff-b612-89092f0e0cc2"
+        );
+        assert_eq!(start(&[]).saber(), None);
     }
 }

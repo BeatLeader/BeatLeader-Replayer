@@ -392,3 +392,58 @@ fn quick_adds_keep_every_file_and_use_the_last_started() {
     assert!(adds.kept(ModelKind::Wall, b, true, Host::Native));
     assert_eq!(line(&adds, ModelKind::Wall), None);
 }
+
+fn player_saber(own: bool, apply: bool, shared: bool) -> (Selection, bool) {
+    let values = [
+        ("customSaberEnabled", Json::Bool(own)),
+        ("customSaberLeft", s(A)),
+        ("customTrailLeft", s("slim")),
+        ("applyPlayerSettings", Json::Bool(apply)),
+        ("playerSaber", Json::Bool(shared)),
+    ];
+    let get = |key: &str| {
+        let value = values.iter().find(|(k, _)| *k == key)?;
+        Some(value.1.clone())
+    };
+    Selection::read_recorded(&get, Some("https://ta.test/api/sabers/1"))
+}
+
+#[test]
+fn the_players_saber_draws_in_both_hands_unless_the_viewer_chose_one() {
+    let (selection, used) = player_saber(false, true, true);
+    assert!(used);
+    let url = ModelRef::Url("https://ta.test/api/sabers/1".into());
+    let wanted = selection.wanted();
+    for part in Part::of(ModelKind::Saber) {
+        assert_eq!(wanted[*part as usize].as_ref().unwrap().source, url);
+    }
+
+    for (own, apply, shared) in [(true, true, true), (false, false, true), (false, true, false)] {
+        let (selection, used) = player_saber(own, apply, shared);
+        assert!(!used);
+        assert_eq!(selection.enabled(ModelKind::Saber), own);
+    }
+}
+
+#[test]
+fn a_saber_url_that_fails_draws_the_games_sabers() {
+    let url = "https://bk.test/saber";
+    let mut run = Run::new(settings(&[
+        on(ModelKind::Saber),
+        ("customSaberLeft", s(A)),
+        ("customSaberRight", s(A)),
+    ]));
+    run.land(&lib(A), SABER);
+    run.take();
+    run.models.select(settings(&[
+        on(ModelKind::Saber),
+        ("customSaberLeft", s(url)),
+        ("customSaberRight", s(url)),
+    ]));
+    run.take();
+    assert_eq!(run.models.masks()[0], 15);
+    let file = run.file(&ModelRef::Url(url.into()));
+    run.models.failed(file, "Saber download: HTTP 404");
+    assert_eq!(run.models.masks()[0], 0);
+    assert_eq!(run.models.part(Part::SaberLeft).state, ModelState::Error);
+}

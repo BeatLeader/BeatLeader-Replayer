@@ -134,6 +134,7 @@ impl Player {
     ) {
         self.inspect_frame(session);
         session.game.frame(time, &mut session.frame);
+        self.showcase_frame(&mut session.frame);
         // arcVisibility: SliderIntensityEffect's sliderColorIntensity
         if self.arc_intensity != 1.0 {
             session

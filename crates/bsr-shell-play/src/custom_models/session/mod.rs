@@ -281,11 +281,12 @@ impl Models {
             let p = part as usize;
             match &self.wanted[p] {
                 None => self.drawn[p] = None,
-                Some(key) => {
-                    if let Some(Stage::Ready(slot)) = self.file_of(key).map(|f| f.stage) {
-                        self.drawn[p] = Some(slot);
-                    }
-                }
+                Some(key) => match self.file_of(key).map(|f| f.stage) {
+                    Some(Stage::Ready(slot)) => self.drawn[p] = Some(slot),
+                    // A saber URL that answers 404 or doesn't convert draws the game's sabers, not the previous player's
+                    Some(Stage::Failed) if key.is_saber_url() => self.drawn[p] = None,
+                    _ => {}
+                },
             }
         }
         let mut masks = [0u32; MAX_SOURCES];

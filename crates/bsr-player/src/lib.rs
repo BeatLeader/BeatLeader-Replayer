@@ -14,6 +14,7 @@ mod lights;
 mod options;
 mod session;
 mod setup;
+mod showcase;
 mod song_view;
 mod timeline;
 mod viewer;
@@ -24,6 +25,10 @@ pub use hooks::Hooks;
 pub use hud::msdf_alpha;
 pub use options::Switches;
 pub use session::map_environment;
+pub use showcase::{
+    SaberShowcase, SHOWCASE_FOV, SHOWCASE_DIFFICULTY, SHOWCASE_DIFFICULTY_NAME, SHOWCASE_INFO,
+    SHOWCASE_MODE,
+};
 pub use song_view::{SongViewSwitches, SoundChannel};
 pub use timeline::PreviewLane;
 
@@ -130,6 +135,7 @@ pub struct Player {
     timeline_preview: Option<timeline::TimelinePreview>,
     preview_cache: Option<timeline::PreviewCache>,
     preview_frame: bsr_game::FrameState,
+    saber_showcase: Option<SaberShowcase>,
 }
 
 fn to_err(e: impl std::fmt::Display) -> Error {
@@ -217,6 +223,7 @@ impl Player {
             timeline_preview: None,
             preview_cache: None,
             preview_frame: bsr_game::FrameState::default(),
+            saber_showcase: None,
         }
     }
 

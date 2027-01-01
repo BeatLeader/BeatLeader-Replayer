@@ -57,6 +57,7 @@ impl App {
         let effects = recorded.and_then(|r| r.effects).map(f64::from);
         let calls = self.applier.recorded_effects(&self.settings, effects);
         self.dispatch(calls);
+        self.custom_recorded_saber(recorded.and_then(|r| r.saber.clone()));
         let Some(overlay) = &mut self.overlay else {
             return;
         };

@@ -282,6 +282,7 @@ impl Renderer {
             line_mask,
             debug_probe_bake: None,
             debug_hide_env: false,
+            flat_backdrop: None,
             format,
             stencil_ref_pipeline,
             depth_format,
