@@ -289,7 +289,7 @@ export function startEmbed(initialConfig: Config | null): EmbedControl {
     transport: embedTransport,
     state: embedState,
     initialConfig,
-    features: ["compilation", "playerEnvironment", "anticheat"],
+    features: ["compilation", "playerEnvironment", "anticheat", "sealedSabers"],
     settings: () => ({ ...settings.settings }),
     goLive: () => {
       embedTransport({ playing: true });

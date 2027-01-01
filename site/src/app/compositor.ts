@@ -153,7 +153,7 @@ try {
   }
   compositor.control = new EmbedControl({
     initialConfig,
-    features: ["scoreBase", "viewLabels", "liveStart", "playerEnvironment"],
+    features: ["scoreBase", "viewLabels", "liveStart", "playerEnvironment", "sealedSabers"],
     configure,
     transport,
     state,
