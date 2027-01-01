@@ -194,7 +194,10 @@ impl Special {
 
 #[derive(Clone, Debug)]
 pub(in crate::ui) enum Item {
-    Header(&'static str),
+    Header {
+        header: &'static str,
+        only: Option<Only>,
+    },
     Row {
         label: &'static str,
         tip: &'static str,
@@ -314,10 +317,10 @@ fn shown_items(out: Vec<Item>, with_specials: bool) -> Vec<Item> {
     let mut keep = true;
     let kept: Vec<bool> = (0..out.len())
         .map(|k| {
-            if let Item::Header(_) = out[k] {
+            if let Item::Header { .. } = out[k] {
                 keep = out[k + 1..]
                     .iter()
-                    .take_while(|i| !matches!(i, Item::Header(_)))
+                    .take_while(|i| !matches!(i, Item::Header { .. }))
                     .any(|i| {
                         matches!(
                             i,
@@ -348,7 +351,10 @@ fn push_items(
         let out = &mut lists[into];
         match def {
             ItemDef::Special(special) => push_special(special, with_specials, out),
-            ItemDef::Header { header } => out.push(Item::Header(header)),
+            ItemDef::Header { header, class } => out.push(Item::Header {
+                header,
+                only: Only::of_class(&class),
+            }),
             ItemDef::Hint(hint) => out.extend(hint_item(hint)),
             ItemDef::Row(row) => {
                 out.extend(row_item(row));
@@ -396,7 +402,10 @@ fn push_special(item: &'static SpecialItem, with_specials: bool, out: &mut Vec<I
         }
         // The page's block starts with the section's heading.
         SpecialDef::EnvironmentParts { label } => {
-            out.push(Item::Header(label));
+            out.push(Item::Header {
+                header: label,
+                only: None,
+            });
             Special::EnvironmentParts
         }
         SpecialDef::MapViewNotes => Special::MapViewNotes,

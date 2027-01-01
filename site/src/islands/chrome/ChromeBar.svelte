@@ -262,7 +262,9 @@
       </button>
       <button
         class={["povswitch barButton", ui.camera?.view.active && "active"]}
-        title="First person view (shift+f)"
+        title={ui.camera?.view.preview
+          ? "Player camera (shift+f)"
+          : "First person view (shift+f)"}
         onclick={(event) => {
           event.preventDefault();
           ui.camera?.togglePov();

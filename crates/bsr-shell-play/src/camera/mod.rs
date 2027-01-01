@@ -33,6 +33,23 @@ pub fn is_fpv_key(key: &str) -> bool {
     key.starts_with("camera") || key == "fov" || key.starts_with("force")
 }
 
+/// The map preview's "Player" camera; only these keys drive it, so syncs (None) stay quiet.
+pub fn is_player_key(key: &str) -> bool {
+    matches!(
+        key,
+        "playerFov" | "playerZPosition" | "playerXRotation" | "playerHeight"
+    )
+}
+
+pub fn player_call(settings: &Settings) -> Call {
+    Call::SetPreviewPlayer {
+        fov: js_or(settings.num("playerFov"), 75.0),
+        z_offset: settings.num("playerZPosition"),
+        x_rotation: settings.num("playerXRotation"),
+        height: js_or(settings.num("playerHeight"), 1.8),
+    }
+}
+
 pub fn fpv_call(settings: &Settings) -> Call {
     Call::SetFpv {
         x_offset: js_or(settings.num("cameraXPosition"), 0.0),
@@ -191,6 +208,7 @@ impl Cameras {
             }
         }
         calls.push(fpv_call(settings));
+        calls.push(player_call(settings));
         (cameras, calls)
     }
 
@@ -258,9 +276,13 @@ impl Cameras {
             return Vec::new();
         }
         self.preview = on;
-        self.preview_pov = on && self.raw_head;
+        self.preview_pov = on;
         let pov = self.active();
-        self.set_pov(settings, pov, true)
+        let mut calls = self.set_pov(settings, pov, true);
+        if on {
+            calls.push(player_call(settings));
+        }
+        calls
     }
 
     pub fn preset(&mut self, settings: &mut Settings, preset: CameraPreset) -> Vec<Call> {

@@ -15,6 +15,7 @@
   );
   const className = $derived(
     [
+      item.class,
       resettable && panel.resets.sectionChanged(item) && "changed",
       panel.searchFirst(item) && "searchFirst",
     ]

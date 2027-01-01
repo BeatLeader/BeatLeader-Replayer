@@ -82,7 +82,7 @@ fn texts(item: &Item) -> Texts {
             Special::CustomModel { text, .. } => Texts::One(joined(&[search, text])),
             _ => Texts::One((*search).to_owned()),
         },
-        Item::Header(_) | Item::Hint { .. } => Texts::None,
+        Item::Header { .. } | Item::Hint { .. } => Texts::None,
     }
 }
 
@@ -142,7 +142,7 @@ impl Hits {
         let mut heading: Option<(&'static Item, &str)> = None;
         let mut whole_section = false;
         for item in items {
-            if let Item::Header(title) = item {
+            if let Item::Header { header: title, .. } = item {
                 heading = Some((item, title));
                 whole_section = search.matches(&joined(&[tab, sub, title]));
                 if whole_section {
@@ -244,7 +244,7 @@ mod tests {
         tab_items(tab)
             .unwrap()
             .iter()
-            .find(|item| matches!(item, Item::Header(t) if *t == title))
+            .find(|item| matches!(item, Item::Header { header: t, .. } if *t == title))
             .unwrap()
     }
 

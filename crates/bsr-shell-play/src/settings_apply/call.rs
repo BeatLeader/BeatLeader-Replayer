@@ -25,6 +25,12 @@ pub enum Call {
         fov: f64,
     },
     SnapCamera,
+    SetPreviewPlayer {
+        fov: f64,
+        z_offset: f64,
+        x_rotation: f64,
+        height: f64,
+    },
     SetView {
         no_jumps: bool,
         modifier_visuals: bool,
@@ -211,6 +217,20 @@ impl Call {
                 ],
             ),
             Call::SnapCamera => ("snap_camera", vec![]),
+            Call::SetPreviewPlayer {
+                fov,
+                z_offset,
+                x_rotation,
+                height,
+            } => (
+                "set_preview_player",
+                vec![
+                    number(*fov),
+                    number(*z_offset),
+                    number(*x_rotation),
+                    number(*height),
+                ],
+            ),
             Call::SetView {
                 no_jumps,
                 modifier_visuals,

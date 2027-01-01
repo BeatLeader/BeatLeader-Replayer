@@ -51,6 +51,8 @@ pub(super) enum ItemDef {
     Special(SpecialItem),
     Header {
         header: String,
+        #[serde(default)]
+        class: String,
     },
     Hint(HintDef),
     Row(RowDef),
