@@ -70,7 +70,7 @@ fn custom_sabers_lite(bundle: &AssetBundle) -> Result<Saber, String> {
     for (side, name) in HANDS.iter().enumerate() {
         let n = found[side].ok_or_else(|| format!("the _CustomSaber prefab has no {name}"))?;
         let scale = Vec3::from(prefab.nodes[n].scale);
-        saber.trails[side] = lite_trails(bundle, &prefab, &world, n, side, scale);
+        saber.trails[side] = lite_trails(bundle, &prefab, &world, n, scale);
         saber
             .level_start
             .extend(level_start(bundle, &prefab.nodes[n]));
@@ -83,14 +83,13 @@ fn custom_sabers_lite(bundle: &AssetBundle) -> Result<Saber, String> {
 }
 
 /// GetTrailsFromCustomSaber: every active CustomTrail with both points, Length / 30 · 0.4 s, no
-/// white section (DisableWhiteTrail), the hand's color unless CustomColor; the points' prefab
-/// offsets from the hand become positions under the scaled hand.
+/// white section (DisableWhiteTrail), saber A's or B's color unless CustomColor; the points'
+/// prefab offsets from the hand become positions under the scaled hand.
 fn lite_trails(
     bundle: &AssetBundle,
     prefab: &Prefab,
     world: &[Mat4],
     hand: usize,
-    side: usize,
     scale: Vec3,
 ) -> Vec<Trail> {
     let mut trails = Vec::new();
@@ -131,8 +130,9 @@ fn lite_trails(
                     duration,
                     white_section: 0.0,
                     color: match value.get("colorType").map_or(2, Value::as_i64) {
-                        2 => TrailColor::Fixed(color("TrailColor")),
-                        _ => TrailColor::Saber(side),
+                        0 => TrailColor::Saber(0),
+                        1 => TrailColor::Saber(1),
+                        _ => TrailColor::Fixed(color("TrailColor")),
                     },
                     multiplier: color("MultiplierColor"),
                     uv_crop: None,
