@@ -73,11 +73,29 @@ pub struct Settings {
     pub map: Option<MapLayer>,
     effective: Object,
     dirty: bool,
+    /// The screen these settings are for: some defaults depend on it.
+    device: Device,
     /// The keys an embedder's configuration set (set_page), in their first setting's order.
     configured: Vec<String>,
 }
 
 impl Settings {
+    /// The screen these settings are for: some defaults depend on it.
+    pub fn device(&self) -> Device {
+        self.device
+    }
+
+    /// A key's default for this device as a number (NaN when the key has no default).
+    pub fn default_num(&self, key: &str) -> f64 {
+        number(obj_get(&defaults(self.device), key))
+    }
+
+    /// A key's default for this device as text (empty when the key has no default).
+    pub fn default_str(&self, key: &str) -> String {
+        obj_get(&defaults(self.device), key)
+            .map_or_else(String::new, Json::to_js_string)
+    }
+
     pub fn new(stored: Option<&str>, page: Object, device: Device) -> Settings {
         let user = file::user_values(stored, device);
         let mut settings = Settings {
@@ -86,6 +104,7 @@ impl Settings {
             map: None,
             effective: Object::new(),
             dirty: false,
+            device,
             configured: Vec::new(),
         };
         settings.compose();

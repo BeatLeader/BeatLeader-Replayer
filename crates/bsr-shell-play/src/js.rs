@@ -47,8 +47,12 @@ pub(crate) fn lookup(value: Option<&Json>, table: &[(&str, f64)]) -> Option<f64>
         .or_else(|| PROTOTYPE_NAMES.contains(&name.as_str()).then_some(f64::NAN))
 }
 
-pub(crate) fn lookup_setting(settings: &Settings, key: &str, table: &[(&str, f64)]) -> Option<f64> {
+/// A setting's value as a number from a lookup table. An unknown value (missing, or a prototype name) falls back to
+/// the setting's default value, which every table lists.
+pub(crate) fn lookup_setting(settings: &Settings, key: &str, table: &[(&str, f64)]) -> f64 {
     lookup(settings.get(key), table)
+        .or_else(|| lookup(Some(&Json::str(&settings.default_str(key))), table))
+        .expect("the setting's default is in the table")
 }
 
 pub(crate) fn text_or_empty(value: Option<&Json>) -> String {

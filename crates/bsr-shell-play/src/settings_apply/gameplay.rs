@@ -21,7 +21,6 @@ pub(super) const JUMP_KEYS: [&str; 3] = [
 
 const MIN_QUERY_JD: f64 = 5.0;
 const MAX_QUERY_JD: f64 = 50.0;
-const DEFAULT_FIXED_DURATION: f64 = 0.5;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum JumpKind {
@@ -57,8 +56,8 @@ impl Applier {
         Call::SetView {
             no_jumps: settings.truthy("disableJumps"),
             modifier_visuals: not_false(settings, "showNoteModifierVisuals"),
-            smoothing_ms: js_or(settings.num("movementSmoothing"), 0.0),
-            saber_offset: js_or(settings.num("saberOffset"), 0.0),
+            smoothing_ms: js_or(settings.num("movementSmoothing"), settings.default_num("movementSmoothing")),
+            saber_offset: js_or(settings.num("saberOffset"), settings.default_num("saberOffset")),
             tricks: settings.truthy("showTreecks"),
             highlight_errors: highlight && settings.truthy("highlightErrors"),
             highlight_perfect: highlight && settings.truthy("highlight115s"),
@@ -81,10 +80,10 @@ impl Applier {
         );
         let value = match kind {
             JumpKind::Replay => 0.0,
-            JumpKind::Dynamic => js_or(settings.num("noteJumpStartBeatOffset"), 0.0),
+            JumpKind::Dynamic => js_or(settings.num("noteJumpStartBeatOffset"), settings.default_num("noteJumpStartBeatOffset")),
             JumpKind::Static => js_or(
                 settings.num("noteJumpFixedDuration"),
-                DEFAULT_FIXED_DURATION,
+                settings.default_num("noteJumpFixedDuration"),
             ),
             JumpKind::Distance => js_or(self.slider_jd, 0.0),
         };

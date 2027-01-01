@@ -397,7 +397,7 @@ pub fn defaults(device: Device) -> Object {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::json::obj_get;
+    use crate::json::{obj_get, Json};
 
     #[test]
     fn phone_defaults() {
@@ -418,5 +418,61 @@ mod tests {
             obj_get(&desktop, "screenDisplacementEffects"),
             Some(&Json::Bool(true))
         );
+    }
+
+    /// Every control the panel shows must have its default here: with the duplicated values removed from
+    /// shared/settings-panel.json, this.rs is the only place they are written.
+    #[test]
+    fn panel_rows_have_defaults() {
+        // shared/settings-panel.json sits four directories above this file: crates/bsr-shell-core/src/settings.
+        let panel = crate::json::parse(include_str!("../../../../shared/settings-panel.json"))
+            .expect("shared/settings-panel.json");
+        let defaults = super::super::panel::panel_defaults(Device::DESKTOP);
+
+        // Groups whose controls are no settings, as site/src/islands/panel/model.ts's NOT_SETTINGS.
+        const NOT_SETTINGS: [&str; 2] = ["profileColors", "hsvEditor"];
+        fn collect(items: &[Json], keys: &mut Vec<String>) {
+            for item in items {
+                let Some(object) = item.as_object() else { continue };
+                if let Some((_, group)) = object.iter().find(|(key, _)| key == "group") {
+                    if let Json::Obj(fields) = group {
+                        let id = fields
+                            .iter()
+                            .find(|(key, _)| key == "id")
+                            .and_then(|(_, value)| value.as_str());
+                        if id.is_some_and(|id| NOT_SETTINGS.contains(&id)) {
+                            continue;
+                        }
+                    }
+                    if let Some(Json::Arr(children)) =
+                        object.iter().find(|(key, _)| key == "items").map(|(_, value)| value)
+                    {
+                        collect(children, keys);
+                    }
+                    continue;
+                }
+                for kind in ["switch", "range", "select", "color", "highlight"] {
+                    let Some(key) = object.iter().find(|(k, _)| k == kind).and_then(|(_, v)| v.as_str()) else { continue };
+                    keys.push(key.to_owned());
+                    if kind == "highlight" {
+                        keys.push(format!("{key}Color"));
+                        keys.push(format!("{key}Gradient"));
+                    }
+                }
+            }
+        }
+
+        let mut keys = Vec::new();
+        for tab in panel.get("tabs").and_then(Json::as_array).unwrap_or_default() {
+            collect(tab.get("items").and_then(Json::as_array).unwrap_or_default(), &mut keys);
+        }
+        assert!(!keys.is_empty());
+        // Forward-only: every row key has a default. The reverse would need an exclusion list that rots.
+        for key in keys {
+            assert!(
+                obj_get(&defaults, &key).is_some(),
+                "shared/settings-panel.json's {key} has no default"
+            );
+        }
     }
 }

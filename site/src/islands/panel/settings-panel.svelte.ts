@@ -191,6 +191,14 @@ export class SettingsPanel {
     return String(this.value(key));
   }
 
+  // The value an input shows before hydration: the wasm defaults (client) or empty (server); the panel is hidden until the island is in, and hydration replaces the values at once.
+  initial(key: string): string {
+    if (this.mounted) return this.text(key);
+    return this.#services
+      ? String(this.#services.defaults[key] ?? "")
+      : "";
+  }
+
   // A bound input's change, as the user made it (capture: the store has it before the page's own listeners run).
   write(event: Event) {
     const input = event.target as HTMLInputElement;

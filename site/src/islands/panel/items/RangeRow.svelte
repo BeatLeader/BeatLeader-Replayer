@@ -21,12 +21,12 @@
     min={item.min}
     max={item.max}
     step={item.step}
-    value={panel.mounted ? panel.text(item.range) : item.value}
+    value={panel.initial(item.range)}
   />
   <TypedValue
     id="{item.range}Typed"
     label={item.label}
-    value={panel.mounted ? panel.text(item.range) : String(item.value)}
+    value={panel.initial(item.range)}
     unit={panel.rangeUnit(item.range)}
     min={item.min}
     max={item.max}

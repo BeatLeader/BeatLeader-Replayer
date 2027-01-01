@@ -136,9 +136,13 @@ pub(super) fn note_style(settings: &Settings) -> Call {
     }
     let scale = settings.num("noteScale");
     Call::SetNoteStyle {
-        scale: if scale.is_nan() { 1.0 } else { scale / 100.0 },
-        outline_width: if_nan(settings.num("hlOutlineWidth"), 3.0),
-        gradient_speed: if_nan(settings.num("hlGradientSpeed"), 0.5),
+        scale: if scale.is_nan() {
+            settings.default_num("noteScale") / 100.0
+        } else {
+            scale / 100.0
+        },
+        outline_width: if_nan(settings.num("hlOutlineWidth"), settings.default_num("hlOutlineWidth")),
+        gradient_speed: if_nan(settings.num("hlGradientSpeed"), settings.default_num("hlGradientSpeed")),
         outline_glow: settings.truthy("hlOutlineGlow"),
         paints,
     }

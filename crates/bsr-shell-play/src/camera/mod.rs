@@ -50,7 +50,7 @@ pub fn fpv_call(settings: &Settings) -> Call {
 }
 
 fn free_fov(settings: &Settings) -> f64 {
-    js_or(settings.num("freeCameraFov"), FOV)
+    js_or(settings.num("freeCameraFov"), settings.default_num("freeCameraFov"))
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
