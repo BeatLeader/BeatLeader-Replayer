@@ -18,7 +18,7 @@ Examples below are relative to the viewer root. `/fixtures/ta-captured.tarf` is 
 | `tarfPath` | TARF replay URL/path. Uses its embedded map or downloads the map by hash. Optional `map` supplies a ZIP override. | `?tarfPath=/fixtures/ta-captured.tarf` |
 | `tarfpath` | Lowercase alias of `tarfPath`. | `?tarfpath=/recordings/play.tarf` |
 | `taLive` | Watch a TournamentAssistant player. | `?taLive=76561198000000000` |
-| `taSocket` | TA server base; appends `/live/u/<player ID>`. Defaults to `wss://server.tournamentassistant.net:8676`. | `?taLive=76561198000000000&taSocket=ws%3A%2F%2Flocalhost%3A8676` |
+| `taSocket` | TA server base; appends `/live/u/<player ID>`. Defaults to `wss://server.tournamentassistant.net`. | `?taLive=76561198000000000&taSocket=ws%3A%2F%2Flocalhost%3A8676` |
 | `liveSource` | `ta` selects TournamentAssistant; `cocu` selects the compatible CompCube server. Use with `playerId` or `live`. | `?liveSource=ta&playerId=76561198000000000` |
 | `livesource` | Alias of `liveSource`. | `?livesource=ta&playerid=76561198000000000` |
 | `playerId` | TA/CompCube player ID with `liveSource`. Distinct from BeatLeader's `playerID`. | `?liveSource=ta&playerId=76561198000000000` |

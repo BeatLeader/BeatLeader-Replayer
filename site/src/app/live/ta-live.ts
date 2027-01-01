@@ -4,7 +4,7 @@ import { decodeTaPacket, type TaPacket, type TaStart } from "./tarf-shell.ts";
 import { LiveBuffer } from "./live-buffer.ts";
 import { liveStep, backoffMs, type ReplayInfo } from "./shell/index.ts";
 
-export const TA_SOCKET = "wss://server.tournamentassistant.net:8676";
+export const TA_SOCKET = "wss://server.tournamentassistant.net";
 
 export interface TaLoad {
   loader: Loader;

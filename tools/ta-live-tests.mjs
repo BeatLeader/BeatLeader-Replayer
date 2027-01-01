@@ -14,7 +14,7 @@ const {decodeTaPacket} = await import('../site/src/app/live/tarf-shell.ts');
 const {walkSections, playerCalls, readInfo, encodeInfo} = await import('../site/src/app/live/shell/index.ts');
 
 const player = '76561198373666538';
-assert.equal(taSocketUrl(player), `wss://server.tournamentassistant.net:8676/live/u/${player}`);
+assert.equal(taSocketUrl(player), `wss://server.tournamentassistant.net/live/u/${player}`);
 assert.equal(taSocketUrl('player one', 'ws://localhost:8676'), 'ws://localhost:8676/live/u/player%20one');
 assert.throws(() => taSocketUrl('player', 'https://example.com'), /ws:/);
 

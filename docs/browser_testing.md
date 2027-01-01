@@ -62,7 +62,7 @@ Use an actively streaming TA player for a real network check:
 
 ```sh
 node tools/ta-live-check.mjs <player-id>
-node tools/ta-live-check.mjs <player-id> wss://server.tournamentassistant.net:8676 /tmp/ta-packets
+node tools/ta-live-check.mjs <player-id> wss://server.tournamentassistant.net /tmp/ta-packets
 ```
 
 The optional directory stores received binary packets. Exit 0 requires a real start packet and motion frames; exit 2 means no replay arrived during the 15-second window. An idle-channel connection is not a playback pass. Active production playback was verified on 2026-12-04 for player `76561198373666538` through Chromium/WebGPU: the rendered clock, packet sequences and received frame counts advanced without replay errors. The captured start-packet regression test covers the `PC` platform-label issue that prevented info decoding.
