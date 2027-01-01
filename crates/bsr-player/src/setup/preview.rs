@@ -83,6 +83,48 @@ impl Player {
         }
     }
 
+    /// The stand-in replay at a player height: its info carries the height (the objects' jump
+    /// offsets follow it through the replay track) and every frame's head sits 0.1 below it
+    /// (PlayerHeightDetector's headPosToPlayerHeightOffset), which is the preview camera's Y.
+    pub(crate) fn set_replay_height(replay: &mut bsr_format::bsor::Replay, height: f32) {
+        replay.info.height = height;
+        for frame in &mut replay.frames {
+            frame.head.position.y = height - 0.1;
+        }
+    }
+
+    /// Re-assemble the preview's level at the player's height: the objects move with it (the same
+    /// jump-offset logic a replay's height track drives), the stand-in's cut points are recomputed
+    /// against the new level, and its note events re-attached.
+    pub(crate) fn apply_preview_height(&mut self) {
+        let Some(session) = &mut self.session else {
+            return;
+        };
+        let Some(pass_through) = self.preview else {
+            return;
+        };
+        let height = self.preview_player.height;
+        Self::set_replay_height(&mut session.replay, height);
+        let mut level = session
+            .game
+            .level()
+            .with_jump(&session.map, &session.replay, self.jump);
+        session.replay.notes = bsr_game::replay::preview::cut_events(&level, pass_through);
+        level.rematch(&session.replay);
+        session.scoring = bsr_game::scoring::Scoring::new(&level, &session.replay);
+        session.hit_scores = None;
+        set_game(session, level, &self.view);
+        self.renderer
+            .objects
+            .set_level_for_jump(session.game.level());
+        self.renderer
+            .objects
+            .set_cut_infos(session.game.level(), &session.replay.notes);
+        if let Some((show, _)) = &mut session.lights {
+            show.set_level(session.game.level());
+        }
+    }
+
     pub fn preview_mode(&self) -> Option<bool> {
         self.preview
     }

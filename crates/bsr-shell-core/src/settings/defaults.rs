@@ -305,6 +305,7 @@ pub fn defaults(device: Device) -> Object {
         "playerFov": 75.0,
         "playerZPosition": 1.0,
         "playerXRotation": 0.0,
+        "playerHeight": 1.8,
         "freeCameraFov": 80.0,
         "orthographicBackEnabled": device.wide,
         "orthographicBackFrustum": 1.4,

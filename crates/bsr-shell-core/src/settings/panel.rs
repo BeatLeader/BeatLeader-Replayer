@@ -13,7 +13,7 @@ pub fn panel_defaults(device: Device) -> Object {
     values
 }
 
-const UNITS: [(&str, &str); 35] = [
+const UNITS: [(&str, &str); 36] = [
     ("headsetOpacity", "%"),
     ("cinemaCornerRoundness", "%"),
     ("saberWidth", "%"),
@@ -34,6 +34,7 @@ const UNITS: [(&str, &str); 35] = [
     ("playerFov", "°"),
     ("playerZPosition", "m"),
     ("playerXRotation", "°"),
+    ("playerHeight", "m"),
     (GAME_TRAIL_LENGTH, " f"),
     (TRAIL_WIDTH, "%"),
     ("orthographicBackPanX", " m"),

@@ -462,6 +462,7 @@ fn composes_the_hand_built_tabs() {
         "playerFov",
         "playerZPosition",
         "playerXRotation",
+        "playerHeight",
         "orthographicBackPanY",
     ] {
         assert!(k.contains(&format!("\"{key}\"")), "{key}: {k}");

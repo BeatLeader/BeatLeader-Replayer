@@ -46,6 +46,7 @@ pub(crate) struct PreviewPlayer {
     pub(crate) fov: f32,
     pub(crate) z_offset: f32,
     pub(crate) x_rotation: f32,
+    pub(crate) height: f32,
 }
 
 impl Default for PreviewPlayer {
@@ -54,6 +55,7 @@ impl Default for PreviewPlayer {
             fov: 75.0,
             z_offset: 1.0,
             x_rotation: 0.0,
+            height: 1.8,
         }
     }
 }
@@ -165,7 +167,7 @@ impl Player {
         };
     }
 
-    pub fn set_preview_player(&mut self, fov: f32, z_offset: f32, x_rotation: f32) {
+    pub fn set_preview_player(&mut self, fov: f32, z_offset: f32, x_rotation: f32, height: f32) {
         let degrees = |angle: f32| {
             if angle.is_finite() {
                 angle.clamp(-180.0, 180.0)
@@ -173,11 +175,21 @@ impl Player {
                 0.0
             }
         };
+        let height = if height.is_finite() {
+            height.clamp(1.2, 2.4)
+        } else {
+            1.8
+        };
+        let changed = self.preview_player.height != height;
         self.preview_player = PreviewPlayer {
             fov: fov.clamp(10.0, 150.0),
             z_offset,
             x_rotation: degrees(x_rotation),
+            height,
         };
+        if changed {
+            self.apply_preview_height();
+        }
     }
 
     pub fn snap_camera(&mut self) {
@@ -570,5 +582,6 @@ mod tests {
         assert_eq!(player.fov, 75.0);
         assert_eq!(player.z_offset, 1.0);
         assert_eq!(player.x_rotation, 0.0);
+        assert_eq!(player.height, 1.8);
     }
 }

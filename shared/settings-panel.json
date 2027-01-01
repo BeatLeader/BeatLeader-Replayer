@@ -1155,6 +1155,16 @@
 					"step": 1,
 					"value": 0
 				},
+				{
+					"range": "playerHeight",
+					"label": "Player height",
+					"title": "The player's height: the camera sits 0.1 m below it and the map's objects move with it.",
+					"class": "mapViewPreviewOnly",
+					"min": 1.2,
+					"max": 2.4,
+					"step": 0.1,
+					"value": 1.8
+				},
 				{"header": "Top camera", "camera": "top"},
 				{
 					"switch": "orthographicTopEnabled",

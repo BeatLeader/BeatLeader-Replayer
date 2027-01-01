@@ -35,7 +35,10 @@ pub fn is_fpv_key(key: &str) -> bool {
 
 /// The map preview's "Player" camera; only these keys drive it, so syncs (None) stay quiet.
 pub fn is_player_key(key: &str) -> bool {
-    matches!(key, "playerFov" | "playerZPosition" | "playerXRotation")
+    matches!(
+        key,
+        "playerFov" | "playerZPosition" | "playerXRotation" | "playerHeight"
+    )
 }
 
 pub fn player_call(settings: &Settings) -> Call {
@@ -43,6 +46,7 @@ pub fn player_call(settings: &Settings) -> Call {
         fov: js_or(settings.num("playerFov"), 75.0),
         z_offset: settings.num("playerZPosition"),
         x_rotation: settings.num("playerXRotation"),
+        height: js_or(settings.num("playerHeight"), 1.8),
     }
 }
 

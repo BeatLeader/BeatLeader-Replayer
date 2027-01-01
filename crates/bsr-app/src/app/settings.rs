@@ -172,7 +172,8 @@ impl App {
                 fov,
                 z_offset,
                 x_rotation,
-            } => p.set_preview_player(f(fov), f(z_offset), f(x_rotation)),
+                height,
+            } => p.set_preview_player(f(fov), f(z_offset), f(x_rotation), f(height)),
             Call::SetFreeCamera {
                 x,
                 y,
