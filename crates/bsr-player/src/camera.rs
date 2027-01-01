@@ -357,6 +357,15 @@ pub(crate) fn first_person_on_track(
 mod tests {
     use super::*;
 
+    /// A settings default as f32, from defaults.rs (the single source of truth).
+    fn setting_default(key: &str) -> f32 {
+        let defaults =
+            bsr_shell_core::settings::defaults(bsr_shell_core::settings::Device::DESKTOP);
+        bsr_shell_core::json::obj_get(&defaults, key)
+            .and_then(bsr_shell_core::json::Json::as_f64)
+            .unwrap_or_else(|| panic!("defaults.rs has no {key}")) as f32
+    }
+
     #[test]
     fn first_person_follows_a_track_jump_at_once() {
         let fpv = Fpv::default();
@@ -580,15 +589,32 @@ mod tests {
     #[test]
     fn preview_player_defaults_match_the_settings_defaults() {
         let player = PreviewPlayer::default();
-        let defaults = bsr_shell_core::settings::defaults(bsr_shell_core::settings::Device::DESKTOP);
-        let num = |key: &str| {
-            bsr_shell_core::json::obj_get(&defaults, key)
-                .and_then(bsr_shell_core::json::Json::as_f64)
-                .unwrap_or_else(|| panic!("defaults.rs has no {key}"))
-        };
-        assert_eq!(player.fov, num("playerFov") as f32);
-        assert_eq!(player.z_offset, num("playerZPosition") as f32);
-        assert_eq!(player.x_rotation, num("playerXRotation") as f32);
-        assert_eq!(player.height, num("playerHeight") as f32);
+        assert_eq!(player.fov, setting_default("playerFov"));
+        assert_eq!(player.z_offset, setting_default("playerZPosition"));
+        assert_eq!(player.x_rotation, setting_default("playerXRotation"));
+        assert_eq!(player.height, setting_default("playerHeight"));
+    }
+
+    #[test]
+    fn fpv_defaults_match_the_settings_defaults() {
+        let fpv = Fpv::default();
+        assert_eq!(fpv.x_offset, setting_default("cameraXPosition"));
+        assert_eq!(fpv.y_offset, setting_default("cameraYPosition"));
+        assert_eq!(fpv.z_offset, setting_default("cameraZPosition"));
+        assert_eq!(fpv.x_rotation, setting_default("cameraXRotation"));
+        assert_eq!(fpv.y_rotation, setting_default("cameraYRotation"));
+        assert_eq!(fpv.z_rotation, setting_default("cameraZRotation"));
+        assert_eq!(fpv.position_smoothing, setting_default("cameraPositionSmoothing"));
+        assert_eq!(fpv.rotation_smoothing, setting_default("cameraRotationSmoothing"));
+        assert_eq!(
+            fpv.force_upright,
+            bsr_shell_core::json::obj_get(
+                &bsr_shell_core::settings::defaults(bsr_shell_core::settings::Device::DESKTOP),
+                "forceForwardLookDirection",
+            )
+            .is_some_and(bsr_shell_core::json::Json::truthy)
+        );
+        assert_eq!(fpv.fov, setting_default("fov"));
+        assert_eq!(fpv.upright_tilt, setting_default("cameraUprightTilt"));
     }
 }
