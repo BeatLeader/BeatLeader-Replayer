@@ -2,7 +2,7 @@ use bsr_shell_core::number::js_parse_float;
 use bsr_shell_core::settings::Settings;
 
 use super::{Applier, Call};
-use crate::js::{js_or, not_false};
+use crate::js::not_false;
 
 pub(super) const VIEW_KEYS: [&str; 7] = [
     "disableJumps",
@@ -56,8 +56,8 @@ impl Applier {
         Call::SetView {
             no_jumps: settings.truthy("disableJumps"),
             modifier_visuals: not_false(settings, "showNoteModifierVisuals"),
-            smoothing_ms: js_or(settings.num("movementSmoothing"), settings.default_num("movementSmoothing")),
-            saber_offset: js_or(settings.num("saberOffset"), settings.default_num("saberOffset")),
+            smoothing_ms: settings.num("movementSmoothing"),
+            saber_offset: settings.num("saberOffset"),
             tricks: settings.truthy("showTreecks"),
             highlight_errors: highlight && settings.truthy("highlightErrors"),
             highlight_perfect: highlight && settings.truthy("highlight115s"),
@@ -80,12 +80,9 @@ impl Applier {
         );
         let value = match kind {
             JumpKind::Replay => 0.0,
-            JumpKind::Dynamic => js_or(settings.num("noteJumpStartBeatOffset"), settings.default_num("noteJumpStartBeatOffset")),
-            JumpKind::Static => js_or(
-                settings.num("noteJumpFixedDuration"),
-                settings.default_num("noteJumpFixedDuration"),
-            ),
-            JumpKind::Distance => js_or(self.slider_jd, 0.0),
+            JumpKind::Dynamic => settings.num("noteJumpStartBeatOffset"),
+            JumpKind::Static => settings.num("noteJumpFixedDuration"),
+            JumpKind::Distance => self.slider_jd,
         };
         (kind, value)
     }

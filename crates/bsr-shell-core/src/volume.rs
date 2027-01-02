@@ -1,6 +1,6 @@
 //! The volume settings: a master and two parts relative to it, as the game's mixer has them (AudioManager's main volume
 //! over the SFX channel's sfxVolume): the song plays at master x musicMix, hit sounds at master x hitSoundMix (a map's
-//! _sfxVolume sets it). A value that is not a number counts as 0.
+//! _sfxVolume sets it). A value that is not a number falls back to the key's default (as Settings::num does).
 
 use crate::number::{js_max, js_min, js_number, js_round, js_to_fixed};
 use crate::settings::Settings;

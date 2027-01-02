@@ -123,8 +123,15 @@ impl Settings {
         obj_get(&self.user, key)
     }
 
+    /// A key's number: the effective value, or its default for this device when it is missing or unparseable
+    /// (NaN when the key has no default).
     pub fn num(&self, key: &str) -> f64 {
-        number(self.get(key))
+        let value = obj_get(&self.effective, key).map_or(f64::NAN, |value| number(Some(value)));
+        if value.is_nan() {
+            self.default_num(key)
+        } else {
+            value
+        }
     }
 
     pub fn truthy(&self, key: &str) -> bool {

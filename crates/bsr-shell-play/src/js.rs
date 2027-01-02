@@ -1,23 +1,6 @@
 use bsr_shell_core::json::Json;
 use bsr_shell_core::settings::Settings;
 
-/// JS `value || fallback` on a number.
-pub(crate) fn js_or(value: f64, fallback: f64) -> f64 {
-    if value.is_nan() || value == 0.0 {
-        fallback
-    } else {
-        value
-    }
-}
-
-pub(crate) fn if_nan(value: f64, fallback: f64) -> f64 {
-    if value.is_nan() {
-        fallback
-    } else {
-        value
-    }
-}
-
 pub(crate) fn not_false(settings: &Settings, key: &str) -> bool {
     settings.get(key) != Some(&Json::Bool(false))
 }

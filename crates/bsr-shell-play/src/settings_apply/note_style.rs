@@ -5,7 +5,7 @@ use bsr_shell_core::settings::{
 };
 
 use super::Call;
-use crate::js::{if_nan, is_hex_color, text_or_empty};
+use crate::js::{is_hex_color, text_or_empty};
 
 pub const MAX_GRADIENT_STOPS: usize = 8;
 pub const MIN_GRADIENT_STOPS: usize = 2;
@@ -136,13 +136,9 @@ pub(super) fn note_style(settings: &Settings) -> Call {
     }
     let scale = settings.num("noteScale");
     Call::SetNoteStyle {
-        scale: if scale.is_nan() {
-            settings.default_num("noteScale") / 100.0
-        } else {
-            scale / 100.0
-        },
-        outline_width: if_nan(settings.num("hlOutlineWidth"), settings.default_num("hlOutlineWidth")),
-        gradient_speed: if_nan(settings.num("hlGradientSpeed"), settings.default_num("hlGradientSpeed")),
+        scale: scale / 100.0,
+        outline_width: settings.num("hlOutlineWidth"),
+        gradient_speed: settings.num("hlGradientSpeed"),
         outline_glow: settings.truthy("hlOutlineGlow"),
         paints,
     }

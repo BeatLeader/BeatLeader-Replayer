@@ -45,9 +45,9 @@
    "levels": {
     "master": 1,
     "music": 0,
-    "hits": 0,
+    "hits": 0.5,
     "song": 0,
-    "hit": 0
+    "hit": 0.5
    }
   },
   {
@@ -57,11 +57,11 @@
     "hitSoundMix": "0.25"
    },
    "levels": {
-    "master": 0,
+    "master": 0.3,
     "music": 1,
     "hits": 0.25,
-    "song": 0,
-    "hit": 0
+    "song": 0.3,
+    "hit": 0.075
    }
   },
   {
