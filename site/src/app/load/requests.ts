@@ -85,6 +85,10 @@ export function normalizeHash(hash: string | null | undefined): string {
   return boot.normalize_hash(hash || "");
 }
 
+export function levelHash(hash: string): string {
+  return boot.level_hash(hash);
+}
+
 export function requestScore(
   scoreId: string,
   signal?: AbortSignal,

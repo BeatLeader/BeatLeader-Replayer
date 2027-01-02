@@ -47,7 +47,7 @@ pub(crate) use live::LiveScript;
 pub use reesabers::ReeScript;
 pub use settings::banner::MapSettingsView;
 pub(crate) use settings::CustomScript;
-pub use settings::Tab;
+pub use settings::{PosePart, Tab};
 pub use view::{CinemaView, SkipKind, SongInfo, StartItem, StartList, View};
 
 pub struct Ui {
@@ -62,6 +62,10 @@ pub struct Ui {
     pub tab: Tab,
     tab_chosen: bool,
     tab_to_reopen: Option<Tab>,
+    settings_search: String,
+    searched: String,
+    search_hits: Option<std::sync::Arc<settings::Hits>>,
+    tab_before_search: Option<Tab>,
     pub picker_open: bool,
     picker_serial: u32,
     pub open_box: bool,
@@ -193,6 +197,10 @@ impl Ui {
             tab: Tab::Player,
             tab_chosen: false,
             tab_to_reopen: None,
+            settings_search: String::new(),
+            searched: String::new(),
+            search_hits: None,
+            tab_before_search: None,
             picker_open: false,
             picker_serial: 0,
             open_box: false,

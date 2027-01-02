@@ -80,7 +80,9 @@ eq('empty URL', L(''), null);
 eq('empty values', L('?scoreId=&id='), null);
 has('scoreId', L('?scoreId=12'), {kind: 'score', scoreId: '12'});
 eq('preview by key', L('?id=3F2A1&difficulty=expert%2B&mode=Standard'), {kind: 'preview', source: {key: '3f2a1'}, difficulty: 'expert+', mode: 'Standard'});
-eq('preview by hash', L('?hash=ABC'), {kind: 'preview', source: {hash: 'abc'}, difficulty: null, mode: null});
+eq('preview by hash', L('?hash=0123456789ABCDEF0123456789ABCDEF01234567'), {kind: 'preview', source: {hash: '0123456789abcdef0123456789abcdef01234567'}, difficulty: null, mode: null});
+eq('an official level keeps its case', L('?hash=KILLSHOT'), {kind: 'preview', source: {hash: 'KILLSHOT'}, difficulty: null, mode: null});
+eq('an id that is no BeatSaver key is an official level', L('?id=KILLSHOT&difficulty=ExpertPlus&mode=Standard'), {kind: 'preview', source: {hash: 'KILLSHOT'}, difficulty: 'ExpertPlus', mode: 'Standard'});
 eq('preview by zip', L('?mapLink=https%3A%2F%2Fr2cdn.beatsaver.com%2Fx.zip'), {kind: 'preview', source: {zip: 'https://r2cdn.beatsaver.com/x.zip'}, difficulty: null, mode: null});
 eq('old player id + playerID defaults', L('?id=3f2a1&playerID=7'), {kind: 'playerScore', id: '3f2a1', hash: null, playerID: '7', difficulty: 'ExpertPlus', mode: 'Standard', context: 'general'});
 has('playlist alone', L('?playlist=5'), {kind: 'playlist', playlist: '5'});
@@ -89,7 +91,7 @@ eq('preview query zip', q.previewQuery({zip: 'https://a.b/c d.zip'}), 'mapLink=h
 eq('preview query round trip', L('?' + q.previewQuery({hash: 'abc'}, 'Hard', 'OneSaber')), {kind: 'preview', source: {hash: 'abc'}, difficulty: 'Hard', mode: 'OneSaber'});
 
 // a replay inside the map view: the preview's query + scoreId
-eq('map view replay by hash', L('?hash=ABC&difficulty=ExpertPlus&mode=Standard&scoreId=42'), {kind: 'mapScore', scoreId: '42', source: {hash: 'abc'}, difficulty: 'ExpertPlus', mode: 'Standard'});
+eq('map view replay by hash', L('?hash=KILLSHOT&difficulty=ExpertPlus&mode=Standard&scoreId=42'), {kind: 'mapScore', scoreId: '42', source: {hash: 'KILLSHOT'}, difficulty: 'ExpertPlus', mode: 'Standard'});
 eq('map view replay by key', L('?id=F91E&scoreId=7'), {kind: 'mapScore', scoreId: '7', source: {key: 'f91e'}, difficulty: null, mode: null});
 has('scoreId + playerID stays the old player', L('?id=f91e&playerID=7&scoreId=9'), {kind: 'score', scoreId: '9'});
 has('scoreId + playlist stays a playlist replay', L('?hash=abc&scoreId=9&playlist=5'), {kind: 'score', scoreId: '9', playlist: '5'});

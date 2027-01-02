@@ -7,7 +7,7 @@
 			"hidden": true,
 			"items": [
 				{"header": "Notes"},
-				{"special": "mapViewNotes"},
+				{"special": "mapViewNotes", "search": "Notes Auto-cut Pass-through Zen Mode"},
 				{
 					"hint": "Auto-cut slices notes on beat, Pass-through leaves them uncut, and Zen Mode hides all gameplay objects to show only the light show (?zen=1).",
 					"class": "mapViewPreviewOnly"
@@ -54,7 +54,7 @@
 					"title": "Automatically reload the map when saved in your editor."
 				},
 				{"hint": "", "id": "mapViewWatch"},
-				{"special": "mapViewFolder"}
+				{"special": "mapViewFolder", "search": "My maps folder"}
 			]
 		},
 		{
@@ -98,8 +98,7 @@
 					"min": 0.2,
 					"max": 1.5,
 					"step": 0.01,
-					"value": 0.5,
-					"output": "0.5"
+					"value": 0.5
 				},
 				{
 					"special": "jumpDistance",
@@ -200,8 +199,7 @@
 					"min": 0,
 					"max": 100,
 					"step": 1,
-					"value": 100,
-					"output": "100"
+					"value": 100
 				},
 				{
 					"group": {"id": "replayExtras", "style": "display: none"},
@@ -229,8 +227,7 @@
 									"min": 0,
 									"max": 100,
 									"step": 5,
-									"value": 40,
-									"output": "40"
+									"value": 40
 								}
 							]
 						},
@@ -266,8 +263,7 @@
 							"min": 50,
 							"max": 150,
 							"step": 5,
-							"value": 100,
-							"output": "100"
+							"value": 100
 						},
 						{"header": "Highlights"},
 						{
@@ -287,8 +283,7 @@
 							"min": 0,
 							"max": 2,
 							"step": 0.1,
-							"value": 0.5,
-							"output": "0.5"
+							"value": 0.5
 						},
 						{"header": "Outline"},
 						{
@@ -322,8 +317,7 @@
 							"min": 1,
 							"max": 8,
 							"step": 0.5,
-							"value": 3,
-							"output": "3"
+							"value": 3
 						},
 						{
 							"switch": "hlOutlineGlow",
@@ -457,8 +451,7 @@
 							"min": 0,
 							"max": 1,
 							"step": 0.05,
-							"value": 1,
-							"output": "1"
+							"value": 1
 						},
 						{
 							"range": "gameTrailLength",
@@ -468,8 +461,7 @@
 							"min": 1,
 							"max": 100,
 							"step": 1,
-							"value": 24,
-							"output": "24"
+							"value": 24
 						},
 						{
 							"range": "trailLength",
@@ -479,8 +471,7 @@
 							"min": 0,
 							"max": 100,
 							"step": 1,
-							"value": 20,
-							"output": "20"
+							"value": 20
 						},
 						{
 							"range": "trailWidth",
@@ -490,8 +481,7 @@
 							"min": 5,
 							"max": 100,
 							"step": 1,
-							"value": 100,
-							"output": "100"
+							"value": 100
 						},
 						{
 							"select": "customSaberTrailColor",
@@ -541,8 +531,7 @@
 							"min": 0,
 							"max": 200,
 							"step": 1,
-							"value": 100,
-							"output": "100"
+							"value": 100
 						},
 						{
 							"range": "saberLength",
@@ -551,8 +540,7 @@
 							"min": 25,
 							"max": 200,
 							"step": 5,
-							"value": 100,
-							"output": "100"
+							"value": 100
 						},
 						{
 							"range": "saberRotation",
@@ -561,8 +549,7 @@
 							"min": -180,
 							"max": 180,
 							"step": 5,
-							"value": 0,
-							"output": "0"
+							"value": 0
 						},
 						{
 							"range": "saberOffset",
@@ -571,8 +558,7 @@
 							"min": -0.5,
 							"max": 0.5,
 							"step": 0.05,
-							"value": 0,
-							"output": "0"
+							"value": 0
 						},
 						{
 							"range": "movementSmoothing",
@@ -581,8 +567,7 @@
 							"min": 0,
 							"max": 200,
 							"step": 5,
-							"value": 0,
-							"output": "0"
+							"value": 0
 						},
 						{"switch": "showSaberAxes", "label": "Saber axes", "title": "Show saber axes."}
 					]
@@ -620,8 +605,7 @@
 					"min": 0,
 					"max": 240,
 					"step": 1,
-					"value": 0,
-					"output": "0"
+					"value": 0
 				},
 				{
 					"range": "pixelRatio",
@@ -630,8 +614,7 @@
 					"min": 0.1,
 					"max": 3,
 					"step": 0.1,
-					"value": 1,
-					"output": "1"
+					"value": 1
 				},
 				{
 					"switch": "screenDisplacementEffects",
@@ -656,6 +639,11 @@
 					"options": [["off", "Off"], ["medium", "Medium"], ["high", "High"]]
 				},
 				{"switch": "smokeGraphics", "label": "Smoke", "title": "The environments' smoke, as in the game."},
+				{
+					"switch": "preciseParticles",
+					"label": "Precise particles",
+					"title": "Particles move exactly as in the game. Off: faster, the same look."
+				},
 				{
 					"select": "antiAliasing",
 					"label": "Anti-aliasing",
@@ -687,8 +675,8 @@
 				{
 					"select": "environment",
 					"label": "Environment",
-					"title": "The map's environment, the player's own, or Classic: a light stage that loads fast.",
-					"options": [["map", "Map's environment"], ["player", "Player's environment"], ["classic", "Classic"]]
+					"title": "The map's environment, the player's own, any other environment, or BeatLeader Classic: a light stage that loads fast.",
+					"options": [["map", "Map's environment"], ["player", "Player's environment"], ["bigmirror", "Big Mirror"], ["billie", "Billie Eilish"], ["britney", "Britney Spears"], ["bts", "BTS"], ["coldplay", "Coldplay"], ["collider", "Collider"], ["crabrave", "Crab Rave"], ["daftpunk", "Daft Punk"], ["dragons", "Dragons"], ["dragons2", "Dragons 2.0"], ["edm", "EDM"], ["fitbeat", "FitBeat"], ["gaga", "Lady Gaga"], ["glassdesert", "Glass Desert"], ["greenday", "Green Day"], ["greendaygrenade", "Green Day Grenade"], ["grid", "Cube"], ["halloween", "Spooky"], ["halloween2", "Spoooky"], ["halloween2026", "Ghastly"], ["hiphop", "Hip Hop Mixtape"], ["hiphopmixtape2", "Hip Hop Mixtape 2.0"], ["interscope", "Interscope"], ["kaleidoscope", "Kaleidoscope"], ["kda", "K/DA"], ["lattice", "Lattice"], ["linkinpark", "Linkin Park"], ["linkinpark2", "Linkin Park 2.0"], ["lizzo", "Lizzo"], ["metallica", "Metallica"], ["monstercat", "Monstercat"], ["monstercat2", "Monstercat 2.0"], ["multiplayer", "Multiplayer"], ["nice", "Nice"], ["origins", "Origins"], ["panic", "Panic! at the Disco"], ["panic2", "Panic 2.0"], ["prism", "Prism"], ["prodigy", "Prodigy"], ["pyro", "Fall Out Boy"], ["queen", "Queen"], ["rockmixtape", "Rock Mixtape"], ["rocket", "Rocket"], ["skrillex", "Skrillex"], ["thefirst", "The First"], ["therollingstones", "The Rolling Stones"], ["thesecond", "The Second"], ["theweeknd", "The Weeknd"], ["timbaland", "Timbaland"], ["triangle", "Triangle"], ["tutorial", "Tutorial"], ["weave", "Weave"], ["classic", "BeatLeader Classic"]]
 				},
 				{"header": "Light show"},
 				{
@@ -759,7 +747,7 @@
 					"title": "The video's highest resolution; higher uses more data.",
 					"options": [["1080", "1080p"], ["720", "720p"], ["480", "480p"]]
 				},
-				{"special": "cinemaOffset"},
+				{"special": "cinemaOffset", "search": "Video offset"},
 				{"header": "Screen"},
 				{
 					"switch": "cinemaCurvedScreen",
@@ -778,8 +766,7 @@
 					"min": 0,
 					"max": 100,
 					"step": 1,
-					"value": 0,
-					"output": "0"
+					"value": 0
 				},
 				{"header": "Environment"},
 				{
@@ -971,7 +958,7 @@
 				},
 				{"color": "bombColor", "label": "Bombs", "title": "The bombs' color."},
 				{"color": "backgroundColor", "label": "Page background", "title": "The color behind the scene."},
-				{"special": "resetColors"}
+				{"special": "resetColors", "search": "Reset colors"}
 			]
 		},
 		{
@@ -997,7 +984,7 @@
 				},
 				{"hint": "", "id": "hsvActive"},
 				{"header": "Configs"},
-				{"special": "hsvConfigs"},
+				{"special": "hsvConfigs", "search": "Hit score configs"},
 				{"hint": "", "id": "hsvMessage", "class": "hsvMessage", "role": "status"},
 				{"header": "BeatLeader"},
 				{"group": {"id": "hsvServer", "class": "hsvServer"}, "items": []},
@@ -1011,8 +998,8 @@
 			"icon": "video",
 			"items": [
 				{"header": "Camera"},
-				{"special": "cameraModes"},
-				{"special": "cameraButtons"},
+				{"special": "cameraModes", "search": "Free camera First person"},
+				{"special": "cameraButtons", "search": "Left Center Right Save Restore"},
 				{
 					"switch": "savedCameraDefault",
 					"label": "Saved camera as default",
@@ -1026,124 +1013,163 @@
 					"min": 30,
 					"max": 150,
 					"step": 1,
-					"value": 80,
-					"output": "80°",
-					"typed": true
+					"value": 80
 				},
 				{"special": "freeCameraPose"},
-				{"header": "First person", "camera": "fpv"},
+				{"header": "First person", "camera": "fpv", "class": "mapViewReplayOnly"},
 				{
 					"range": "fov",
 					"label": "Field of view",
 					"title": "First person field of view.",
+					"class": "mapViewReplayOnly",
 					"min": 30,
 					"max": 150,
 					"step": 1,
-					"value": 60,
-					"output": "60°"
+					"value": 60
 				},
 				{
 					"range": "cameraXPosition",
 					"label": "X position offset",
 					"title": "How far to the right of the head the camera sits.",
+					"class": "mapViewReplayOnly",
 					"min": -5,
 					"max": 5,
 					"step": 0.1,
-					"value": 0,
-					"output": "0m"
+					"value": 0
 				},
 				{
 					"range": "cameraYPosition",
 					"label": "Y position offset",
 					"title": "How far above the head the camera sits.",
+					"class": "mapViewReplayOnly",
 					"min": -5,
 					"max": 5,
 					"step": 0.1,
-					"value": 0,
-					"output": "0m"
+					"value": 0
 				},
 				{
 					"range": "cameraZPosition",
 					"label": "Z position offset",
 					"title": "How far behind the head the camera sits.",
+					"class": "mapViewReplayOnly",
 					"min": -5,
 					"max": 5,
 					"step": 0.1,
-					"value": 1,
-					"output": "1m"
+					"value": 1
 				},
 				{
 					"range": "cameraXRotation",
 					"label": "X rotation offset",
 					"title": "Tilt the camera up or down.",
-					"class": "uprightOff",
+					"class": "uprightOff mapViewReplayOnly",
 					"min": -100,
 					"max": 100,
 					"step": 1,
-					"value": 0,
-					"output": "0°"
+					"value": 0
 				},
 				{
 					"range": "cameraUprightTilt",
 					"label": "X rotation offset",
 					"title": "Tilt the levelled camera up or down.",
-					"class": "uprightOn",
+					"class": "uprightOn mapViewReplayOnly",
 					"hidden": true,
 					"min": -100,
 					"max": 100,
 					"step": 1,
-					"value": 0,
-					"output": "0°"
+					"value": 0
 				},
 				{
 					"range": "cameraYRotation",
 					"label": "Y rotation offset",
 					"title": "Turn the camera left or right.",
+					"class": "mapViewReplayOnly",
 					"min": -180,
 					"max": 180,
 					"step": 1,
-					"value": 0,
-					"output": "0°"
+					"value": 0
 				},
 				{
 					"range": "cameraZRotation",
 					"label": "Z rotation offset",
 					"title": "Tilt the camera to the left or right.",
+					"class": "mapViewReplayOnly",
 					"min": -90,
 					"max": 90,
 					"step": 1,
-					"value": 0,
-					"output": "0°"
+					"value": 0
 				},
 				{
 					"range": "cameraPositionSmoothing",
 					"label": "Position smoothing",
 					"title": "How fast the camera follows head movement; lower is smoother.",
+					"class": "mapViewReplayOnly",
 					"min": 0.1,
 					"max": 50,
 					"step": 0.1,
-					"value": 10,
-					"output": "10"
+					"value": 10
 				},
 				{
 					"range": "cameraRotationSmoothing",
 					"label": "Rotation smoothing",
 					"title": "How fast the camera follows head turns; lower is smoother.",
+					"class": "mapViewReplayOnly",
 					"min": 0.1,
 					"max": 50,
 					"step": 0.1,
-					"value": 4,
-					"output": "4"
+					"value": 4
 				},
 				{
 					"switch": "forceForwardLookDirection",
 					"label": "Force look upright",
+					"class": "mapViewReplayOnly",
 					"title": "Keep the camera level, ignoring the player's average head tilt."
 				},
 				{
 					"switch": "saveFpvToggle",
 					"label": "Remember first person",
+					"class": "mapViewReplayOnly",
 					"title": "Remember whether first person was on."
+				},
+				{"header": "Player", "camera": "player", "class": "mapViewPreviewOnly"},
+				{
+					"range": "playerFov",
+					"label": "Field of view",
+					"title": "Player camera field of view.",
+					"class": "mapViewPreviewOnly",
+					"min": 30,
+					"max": 150,
+					"step": 1,
+					"value": 75
+				},
+				{
+					"range": "playerZPosition",
+					"label": "Z position offset",
+					"title": "How far behind the player's head the camera sits.",
+					"class": "mapViewPreviewOnly",
+					"min": -5,
+					"max": 5,
+					"step": 0.1,
+					"value": 1
+				},
+				{
+					"range": "playerXRotation",
+					"label": "X rotation offset",
+					"title": "Tilt the player camera up or down.",
+					"class": "mapViewPreviewOnly",
+					"min": -100,
+					"max": 100,
+					"step": 1,
+					"value": 0
+				},
+				{
+					"range": "playerHeight",
+					"label": "Player height",
+					"title": "The player's height: the camera sits 0.1 m below it and the map's objects move with it.",
+					"class": "mapViewPreviewOnly",
+					"min": 1.2,
+					"max": 2.4,
+					"step": 0.1,
+					"value": 1.8
 				},
 				{"header": "Top camera", "camera": "top"},
 				{
@@ -1158,8 +1184,7 @@
 					"min": 0.5,
 					"max": 5,
 					"step": 0.01,
-					"value": 1.8,
-					"output": "1.8"
+					"value": 1.8
 				},
 				{
 					"range": "orthographicTopFar",
@@ -1168,8 +1193,7 @@
 					"min": 0.1,
 					"max": 50,
 					"step": 0.1,
-					"value": 10,
-					"output": "10"
+					"value": 10
 				},
 				{
 					"range": "orthographicTopPanX",
@@ -1178,8 +1202,7 @@
 					"min": -3,
 					"max": 3,
 					"step": 0.05,
-					"value": 0,
-					"output": "0 m"
+					"value": 0
 				},
 				{
 					"range": "orthographicTopPanY",
@@ -1188,8 +1211,7 @@
 					"min": -3,
 					"max": 3,
 					"step": 0.05,
-					"value": 0,
-					"output": "0 m"
+					"value": 0
 				},
 				{"header": "Right camera", "camera": "right"},
 				{
@@ -1204,8 +1226,7 @@
 					"min": 0.5,
 					"max": 5,
 					"step": 0.01,
-					"value": 1.8,
-					"output": "1.8"
+					"value": 1.8
 				},
 				{
 					"range": "orthographicRightFar",
@@ -1214,8 +1235,7 @@
 					"min": 0.1,
 					"max": 50,
 					"step": 0.1,
-					"value": 10,
-					"output": "10"
+					"value": 10
 				},
 				{
 					"range": "orthographicRightPanX",
@@ -1224,8 +1244,7 @@
 					"min": -3,
 					"max": 3,
 					"step": 0.05,
-					"value": 0,
-					"output": "0 m"
+					"value": 0
 				},
 				{
 					"range": "orthographicRightPanY",
@@ -1234,8 +1253,7 @@
 					"min": -3,
 					"max": 3,
 					"step": 0.05,
-					"value": 0,
-					"output": "0 m"
+					"value": 0
 				},
 				{"header": "Back camera", "camera": "back"},
 				{
@@ -1250,8 +1268,7 @@
 					"min": 0.5,
 					"max": 5,
 					"step": 0.01,
-					"value": 1.8,
-					"output": "1.8"
+					"value": 1.8
 				},
 				{
 					"range": "orthographicBackFar",
@@ -1260,8 +1277,7 @@
 					"min": 0.1,
 					"max": 50,
 					"step": 0.1,
-					"value": 10,
-					"output": "10"
+					"value": 10
 				},
 				{
 					"range": "orthographicBackPanX",
@@ -1270,8 +1286,7 @@
 					"min": -3,
 					"max": 3,
 					"step": 0.05,
-					"value": 0,
-					"output": "0 m"
+					"value": 0
 				},
 				{
 					"range": "orthographicBackPanY",
@@ -1280,8 +1295,7 @@
 					"min": -3,
 					"max": 3,
 					"step": 0.05,
-					"value": 0,
-					"output": "0 m"
+					"value": 0
 				}
 			]
 		},
@@ -1314,7 +1328,7 @@
 						["custom", "Custom"]
 					]
 				},
-				{"special": "customHitSound"},
+				{"special": "customHitSound", "search": "Custom sound"},
 				{
 					"select": "badCutSound",
 					"label": "Bad cut sound",
@@ -1336,8 +1350,7 @@
 					"min": 0.07,
 					"max": 0.5,
 					"step": 0.01,
-					"value": 0.1,
-					"output": "0.1"
+					"value": 0.1
 				},
 				{"header": "Song in 3D"},
 				{
@@ -1364,7 +1377,7 @@
 					"label": "Sound channels",
 					"title": "The analyzed song's hits (kick, snare, ...) as lines right of the lanes, one column per channel."
 				},
-				{"special": "analyzeSong"}
+				{"special": "analyzeSong", "search": "Sound analysis Track Sound channels"}
 			]
 		},
 		{
@@ -1373,7 +1386,7 @@
 			"icon": "playback",
 			"items": [
 				{"header": "Playback"},
-				{"special": "phoneSpeed"},
+				{"special": "phoneSpeed", "search": "Speed"},
 				{
 					"switch": "autoplayOnLoad",
 					"label": "Autoplay on load",
@@ -1410,8 +1423,7 @@
 					"min": 0.5,
 					"max": 30,
 					"step": 0.5,
-					"value": 5,
-					"output": "5 s"
+					"value": 5
 				},
 				{
 					"range": "skipSecondsShift",
@@ -1420,8 +1432,7 @@
 					"min": 0.05,
 					"max": 5,
 					"step": 0.05,
-					"value": 0.5,
-					"output": "0.5 s"
+					"value": 0.5
 				},
 				{
 					"switch": "wheelSeek",
@@ -1441,8 +1452,7 @@
 					"min": 0.01,
 					"max": 2,
 					"step": 0.01,
-					"value": 0.2,
-					"output": "0.2"
+					"value": 0.2
 				},
 				{
 					"range": "offsetSlowBeginning",
@@ -1451,8 +1461,7 @@
 					"min": -1,
 					"max": 1,
 					"step": 0.01,
-					"value": -0.3,
-					"output": "-0.3"
+					"value": -0.3
 				},
 				{
 					"range": "offsetSlowEnding",
@@ -1461,8 +1470,7 @@
 					"min": -1,
 					"max": 1,
 					"step": 0.01,
-					"value": 0,
-					"output": "0"
+					"value": 0
 				},
 				{"switch": "slowOnMiss", "label": "On misses", "title": "Slow down around misses."},
 				{"switch": "slowOnBadCut", "label": "On bad cuts", "title": "Slow down around bad cuts."},
@@ -1526,8 +1534,7 @@
 					"min": 0.5,
 					"max": 40,
 					"step": 0.5,
-					"value": 4,
-					"output": "4"
+					"value": 4
 				},
 				{
 					"select": "timelinePreviewUnit",
@@ -1544,8 +1551,7 @@
 					"min": 0.1,
 					"max": 2,
 					"step": 0.1,
-					"value": 1,
-					"output": "1"
+					"value": 1
 				},
 				{"header": "Markers"},
 				{
@@ -1598,18 +1604,18 @@
 			"icon": "folder-open",
 			"items": [
 				{"header": "Replays"},
-				{"special": "openReplayFiles"},
+				{"special": "openReplayFiles", "search": "Open replay files"},
 				{
 					"group": {"id": "appRow"},
-					"items": [{"header": "Beat Saber Replayer app"}, {"special": "openInApp"}],
+					"items": [{"header": "Beat Saber Replayer app"}, {"special": "openInApp", "search": "Open in app"}],
 					"comment": "hidden on iOS / iPadOS and in the overlay"
 				},
 				{"header": "Local maps"},
-				{"special": "customLevelsFolder"},
+				{"special": "customLevelsFolder", "search": "CustomLevels folder"},
 				{"header": "Playlists"},
-				{"special": "openPlaylist"},
+				{"special": "openPlaylist", "search": "Open playlist"},
 				{"header": "Settings"},
-				{"special": "settingsFile"}
+				{"special": "settingsFile", "search": "Export Import settings file"}
 			]
 		}
 	]

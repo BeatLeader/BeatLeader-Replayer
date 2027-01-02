@@ -2,8 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { $, click, dom, settle, startup } from "./harness.ts";
 
-test("the context menu opens on the scene and copies links; a click elsewhere closes it", async () => {
-  const { calls } = startup("production");
+const openMenu = async () => {
   $("#view").dispatchEvent(
     new dom.window.MouseEvent("contextmenu", {
       bubbles: true,
@@ -13,6 +12,11 @@ test("the context menu opens on the scene and copies links; a click elsewhere cl
     }),
   );
   await settle();
+};
+
+test("the context menu opens on the scene and closes once a link is copied", async () => {
+  const { calls } = startup("production");
+  await openMenu();
   assert.ok($("#ctxMenu").classList.contains("open"));
   assert.equal($("#ctxMenu").style.top, "90px");
   click($("#copyURLtime"));
@@ -21,11 +25,17 @@ test("the context menu opens on the scene and copies links; a click elsewhere cl
     calls.filter((c) => c[0] === "copyUrl"),
     [["copyUrl", true, false]],
   );
-  assert.ok($("#ctxMenu").classList.contains("open"));
+  assert.ok(!$("#ctxMenu").classList.contains("open"));
   assert.equal(
     $(".hotkey-notification .hotkey-text").textContent,
     "Link copied",
   );
+});
+
+test("a click elsewhere closes the context menu", async () => {
+  startup("production");
+  await openMenu();
+  assert.ok($("#ctxMenu").classList.contains("open"));
   click($("#hud"));
   await settle();
   assert.ok(!$("#ctxMenu").classList.contains("open"));
@@ -39,21 +49,10 @@ test('the context menu offers "Add to playlist" as the playlists answer, and giv
     available: () => available,
     open: () => opened.push("picker"),
   };
-  const open = async () => {
-    $("#view").dispatchEvent(
-      new dom.window.MouseEvent("contextmenu", {
-        bubbles: true,
-        cancelable: true,
-        clientX: 200,
-        clientY: 100,
-      }),
-    );
-    await settle();
-  };
-  await open();
+  await openMenu();
   assert.equal($("#addToPlaylist").style.display, "none");
   available = true;
-  await open();
+  await openMenu();
   assert.equal($("#addToPlaylist").style.display, "");
   click($("#addToPlaylist"));
   await settle();

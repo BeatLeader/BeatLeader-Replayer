@@ -13,7 +13,7 @@ type Pick = fn(&'static SpecialDef) -> Option<&'static [CellDef]>;
 
 fn find(items: &'static [ItemDef], pick: Pick) -> Option<&'static [CellDef]> {
     items.iter().find_map(|item| match item {
-        ItemDef::Special(special) => pick(special),
+        ItemDef::Special(special) => pick(&special.def),
         ItemDef::Group { items, .. } => find(items, pick),
         _ => None,
     })

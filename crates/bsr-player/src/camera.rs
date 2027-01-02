@@ -41,6 +41,25 @@ impl Default for Fpv {
     }
 }
 
+#[derive(Clone, Copy)]
+pub(crate) struct PreviewPlayer {
+    pub(crate) fov: f32,
+    pub(crate) z_offset: f32,
+    pub(crate) x_rotation: f32,
+    pub(crate) height: f32,
+}
+
+impl Default for PreviewPlayer {
+    fn default() -> PreviewPlayer {
+        PreviewPlayer {
+            fov: 75.0,
+            z_offset: 1.0,
+            x_rotation: 0.0,
+            height: 1.8,
+        }
+    }
+}
+
 /// Smoothed in three.js space, as the web player does.
 pub(crate) struct FpvState {
     pub(crate) position: Vec3,
@@ -146,6 +165,31 @@ impl Player {
             fov: fov.clamp(10.0, 150.0),
             upright_tilt: degrees(upright_tilt),
         };
+    }
+
+    pub fn set_preview_player(&mut self, fov: f32, z_offset: f32, x_rotation: f32, height: f32) {
+        let degrees = |angle: f32| {
+            if angle.is_finite() {
+                angle.clamp(-180.0, 180.0)
+            } else {
+                0.0
+            }
+        };
+        let height = if height.is_finite() {
+            height.clamp(1.2, 2.4)
+        } else {
+            1.8
+        };
+        let changed = self.preview_player.height != height;
+        self.preview_player = PreviewPlayer {
+            fov: fov.clamp(10.0, 150.0),
+            z_offset,
+            x_rotation: degrees(x_rotation),
+            height,
+        };
+        if changed {
+            self.apply_preview_height();
+        }
     }
 
     pub fn snap_camera(&mut self) {
@@ -502,5 +546,42 @@ mod tests {
         assert!(near(position, Vec3::new(0.3, 1.9, -1.0)), "{position}");
         let position = place(facing_left, true);
         assert!(near(position, Vec3::new(1.0, 1.9, 0.3)), "{position}");
+    }
+
+    /// The preview's Player camera offsets, as place_head_camera applies them: behind the head
+    /// along its facing, and x rotation tilting up (the FPV convention).
+    #[test]
+    fn preview_player_offsets_move_behind_and_tilt_up() {
+        let head = Vec3::new(0.0, 1.7, 0.0);
+        let facing = Quat::from_rotation_y(1.0);
+        let player = PreviewPlayer {
+            z_offset: 2.0,
+            x_rotation: 30.0,
+            ..PreviewPlayer::default()
+        };
+        let mut position = head;
+        let mut rotation = facing;
+        position -= rotation * Vec3::Z * player.z_offset;
+        rotation *= Quat::from_rotation_x(-player.x_rotation.to_radians());
+        let near = |a: Vec3, b: Vec3| (a - b).length() < 1e-5;
+        let expected = head - facing * Vec3::Z * 2.0;
+        assert!(near(position, expected), "{position} {expected}");
+        let forward = rotation * Vec3::Z;
+        let back = facing * Vec3::Z;
+        let (sin, cos) = 30f32.to_radians().sin_cos();
+        assert!(near(forward, back * cos + Vec3::Y * sin), "{forward}");
+        assert!(
+            forward.y > 0.0,
+            "positive x rotation should look up: {forward}"
+        );
+    }
+
+    #[test]
+    fn preview_player_defaults_match_the_head_camera() {
+        let player = PreviewPlayer::default();
+        assert_eq!(player.fov, 75.0);
+        assert_eq!(player.z_offset, 1.0);
+        assert_eq!(player.x_rotation, 0.0);
+        assert_eq!(player.height, 1.8);
     }
 }

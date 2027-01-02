@@ -1,4 +1,5 @@
 <script lang="ts">
+  import TypedValue from "../items/TypedValue.svelte";
   import { usePanel } from "../context.ts";
 
   const panel = usePanel();
@@ -21,9 +22,15 @@
   title="Shift this map's video: + starts it earlier, - later."
 >
   <span class="rowLabel">Video offset</span>
-  <output id="cinemaOffsetValue" class="rowValue">
-    {cinema?.view.offset ?? "0 ms"}
-  </output>
+  <span id="cinemaOffsetNote" class="rowValue">{cinema?.view.offsetNote}</span>
+  <TypedValue
+    id="cinemaOffsetTyped"
+    label="Video offset"
+    value={String(cinema?.view.offsetMs ?? 0)}
+    unit=" ms"
+    step={1}
+    enter={(ms) => cinema?.setTotalOffset(ms)}
+  />
 </div>
 <div class="segmented cinemaOffset" role="group" aria-label="Video offset">
   {#each STEPS as [delta, text, title] (delta)}

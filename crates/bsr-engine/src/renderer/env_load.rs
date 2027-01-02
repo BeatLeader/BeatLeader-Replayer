@@ -71,7 +71,13 @@ impl Renderer {
             texels,
             texels_next,
         });
-        env.setup_particles(device, queue, self.particle_harness, self.particle_seed);
+        env.setup_particles(
+            device,
+            queue,
+            self.particle_harness,
+            self.particle_seed,
+            self.precise_particles,
+        );
         // BloomFogEnvironmentParams (lighting.json fog) and the fog chains' auto exposure
         let fog = &env.lighting["fog"];
         let g = |k: &str, d: f64| fog[k].as_f64().unwrap_or(d) as f32;

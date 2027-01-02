@@ -84,6 +84,11 @@ export class Jump {
     if (!this.#slow) this.apply(kind, value);
   }
 
+  enter(jd: number) {
+    this.slide(jd, false);
+    this.slide(jd, true);
+  }
+
   pickDefault() {
     if (!this.#defaultJd) return;
     this.view.value = this.#defaultJd;

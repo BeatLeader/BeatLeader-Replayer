@@ -5,11 +5,12 @@ import type { Loader } from "../load/loader.ts";
 import type { LoaderHooks } from "../load/loader-types.ts";
 import { net } from "../net/net.ts";
 import { previewQuery } from "../load/query.ts";
+import { levelHash } from "../load/requests.ts";
 import type { ScoreData } from "../../islands/chrome/details/info-types.ts";
 import { embedCamera } from "./embed.ts";
 import { crashed, fail, failPreview } from "./errors.ts";
 import { loadEnvironment } from "./environment.ts";
-import { mapViewSession, startLocalWatch } from "./map-view.ts";
+import { mapViewSession, showMapEdit, startLocalWatch } from "./map-view.ts";
 import { showStartPage } from "./navigation.ts";
 import { syncPassThrough, zenWallsCode } from "./preview.ts";
 import {
@@ -119,6 +120,7 @@ export function loaderHooks({
         later(() => {
           info.preview({ name: i.song, mapper: i.mapper, hash: i.hash });
           previewUi.map(i);
+          if (load === page.load) showMapEdit(load);
         });
       }
       const replay = i.replay;
@@ -157,7 +159,7 @@ export function loaderHooks({
         data.song.hash &&
         !load.mapView.hash
       )
-        load.mapView.hash = data.song.hash.toLowerCase();
+        load.mapView.hash = levelHash(data.song.hash);
     },
     mapSource: (url) => later(() => info.mapSource(url)),
     difficulties: (sets, pick) =>

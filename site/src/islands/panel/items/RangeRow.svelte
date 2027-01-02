@@ -23,20 +23,14 @@
     step={item.step}
     value={panel.mounted ? panel.text(item.range) : item.value}
   />
-  {#if item.typed}
-    <TypedValue
-      id="{item.range}Typed"
-      label={item.label}
-      value={panel.mounted ? panel.text(item.range) : String(item.value)}
-      unit={panel.rangeUnit(item.range)}
-      min={item.min}
-      max={item.max}
-      step={item.step}
-      enter={(value) => panel.enter(item.range, value)}
-    />
-  {:else}
-    <output id="{item.range}Label" class="rowValue">
-      {panel.rangeText(item.range, item.output)}
-    </output>
-  {/if}
+  <TypedValue
+    id="{item.range}Typed"
+    label={item.label}
+    value={panel.mounted ? panel.text(item.range) : String(item.value)}
+    unit={panel.rangeUnit(item.range)}
+    min={item.min}
+    max={item.max}
+    step={item.step}
+    enter={(value) => panel.enter(item.range, value)}
+  />
 </Row>

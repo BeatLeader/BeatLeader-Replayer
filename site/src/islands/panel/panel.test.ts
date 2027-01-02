@@ -8,3 +8,4 @@ import "./tests/resets-and-marks.ts";
 import "./tests/controls.ts";
 import "./tests/lazy.ts";
 import "./tests/specials.ts";
+import "./tests/search.ts";

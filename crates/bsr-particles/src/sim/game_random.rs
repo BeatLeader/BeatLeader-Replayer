@@ -405,9 +405,21 @@ impl Sim {
         self.burst_seed
     }
 
+    /// The stream index of burst particle k.
     pub(super) fn burst_index(&self, k: u64) -> Option<u64> {
         self.burst_seed?;
+        let burst = &self.bursts[0];
         let q = k.checked_sub(BURST_INDEX_BASE)?;
-        (q < self.bursts[0].count).then_some(q)
+        let (cycle, within) = (q / burst.count.max(1), q % burst.count.max(1));
+        let accepted = burst.count.min(self.max_particles as u64);
+        if within >= accepted {
+            return None;
+        }
+        if cycle == 0 {
+            return Some(within);
+        }
+        // a batch takes whole blocks of four and the streams run on across cycles, prewarm included (5129a Tvs Particles)
+        (self.life_max <= self.duration && burst.probability >= 1.0)
+            .then(|| cycle * 4 * accepted.div_ceil(4) + within)
     }
 }

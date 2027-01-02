@@ -1,10 +1,12 @@
 use super::*;
 use glam::Mat3;
 
-/// One renderer's ForwardBase lights: up to four vertex lights, the SH of the other lights (in the
-/// shader constants' layout, added to the ambient's), and the per-pixel table entries reaching it.
+/// One renderer's ForwardBase lights: its main light (_WorldSpaceLightPos0, _LightColor0 linear),
+/// up to four vertex lights, the SH of the other lights (in the shader constants' layout, added to
+/// the ambient's), and the per-pixel table entries reaching it.
 #[derive(Clone, Copy, Default, Debug, PartialEq)]
 pub(in crate::vivify) struct ObjectLights {
+    pub(in crate::vivify) main: Option<([f32; 4], [f32; 4])>,
     pub(in crate::vivify) vertex: VertexLights,
     pub(in crate::vivify) sh: [[f32; 4]; 7],
     pub(in crate::vivify) pixel: u8,
@@ -88,13 +90,15 @@ pub(super) fn add_sh(sh: &mut [[f32; 4]; 7], d: Vec3, c: [f32; 4]) {
 }
 
 impl VivifyRenderer {
-    /// `l` with the draw's own vertex lights and its SH lights over the ambient.
+    /// `l` with the draw's own main light, vertex lights and SH lights over the ambient.
     pub(in crate::vivify) fn light_object(&self, di: usize, l: &mut Lighting) {
         let Some(o) = self.object_lights.get(di) else {
+            l.light = self.light;
             l.vertex = VertexLights::default();
             l.ambient.sh = self.ambient.sh;
             return;
         };
+        l.light = o.main;
         l.vertex = o.vertex;
         for (out, (a, b)) in l
             .ambient
@@ -207,7 +211,11 @@ impl VivifyRenderer {
         let has_main = active
             .first()
             .is_some_and(|l| l.kind == 1 && self.light.is_some());
-        let mut out = vec![ObjectLights::default(); self.draws.len()];
+        let frame = ObjectLights {
+            main: self.light,
+            ..Default::default()
+        };
+        let mut out = vec![frame; self.draws.len()];
         let mut culled: Vec<(usize, f32)> = Vec::with_capacity(active.len());
         for (di, o) in out.iter_mut().enumerate() {
             let d = &self.draws[di];
@@ -218,6 +226,7 @@ impl VivifyRenderer {
                 continue;
             };
             let layer = 1u32 << self.instances[d.instance].nodes[d.node].layer.min(31);
+            let sky = self.is_sky_instance(d.instance);
             culled.clear();
             for (k, l) in active.iter().enumerate() {
                 if l.mask & layer == 0 {
@@ -284,12 +293,16 @@ impl VivifyRenderer {
             culled.sort_by(|a, b| b.1.total_cmp(&a.1));
             let (mut pixel, mut vertex) = (0usize, 0usize);
             let mut slots = [0usize; 4];
+            // outside the main light's culling mask the first directional (not NotImportant) is
+            // the main light, else none (_LightColor0 0)
+            let mut main = (has_main && active[0].mask & layer != 0).then_some(0);
             for &(k, _) in culled.iter() {
                 let l = &active[k];
-                if has_main && k == 0 {
+                if main.is_some() && k == 0 {
                     continue;
                 }
-                if !has_main && l.kind == 1 && l.mode != 2 {
+                if main.is_none() && l.kind == 1 && l.mode != 2 {
+                    main = Some(k);
                     continue;
                 }
                 let per_pixel = match l.mode {
@@ -344,6 +357,12 @@ impl VivifyRenderer {
                 v.colors[j] = l.color.map(|c| c * f);
             }
             v.count = vertex;
+            if !sky {
+                o.main = main.map(|k| {
+                    let f = active[k].axes[0];
+                    ([-f.x, -f.y, -f.z, 0.0], active[k].color)
+                });
+            }
         }
         self.object_lights = out;
     }

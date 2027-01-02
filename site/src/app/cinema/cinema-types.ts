@@ -50,7 +50,8 @@ export interface CinemaHooks {
 }
 
 export interface CinemaView {
-  offset: string;
+  offsetMs: number;
+  offsetNote: string;
 }
 
 // The video elements' hidden holder: detached elements stop presenting frames.

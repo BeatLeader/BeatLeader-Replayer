@@ -160,7 +160,7 @@ impl VivifyRenderer {
         blocks: Vec<(u32, wgpu::BindingResource<'a>)>,
         frame: &'a wgpu::Buffer,
         main_tex: Option<&'a wgpu::TextureView>,
-        geometry_mesh: Option<usize>,
+        geometry_input: Option<(&'a wgpu::Buffer, &'a wgpu::Buffer)>,
         probe: Option<usize>,
         geo_out: Option<&'a wgpu::Buffer>,
         compute: bool,
@@ -226,15 +226,16 @@ impl VivifyRenderer {
             });
         }
         if let Some(g) = &c.reflection.geometry {
-            let m = geometry_mesh.map_or(&self.quad, |i| &self.meshes[i]);
+            let (vertices, indices) =
+                geometry_input.unwrap_or((&self.quad.vertex_buffer, &self.quad.index_buffer));
             let out = geo_out.unwrap_or(&self.geo_placeholder);
             entries.push(wgpu::BindGroupEntry {
                 binding: g.vertex_binding,
-                resource: m.vertex_buffer.as_entire_binding(),
+                resource: vertices.as_entire_binding(),
             });
             entries.push(wgpu::BindGroupEntry {
                 binding: g.index_binding,
-                resource: m.index_buffer.as_entire_binding(),
+                resource: indices.as_entire_binding(),
             });
             entries.push(wgpu::BindGroupEntry {
                 binding: g.out_binding,
@@ -259,6 +260,19 @@ impl VivifyRenderer {
             layout,
             entries: &entries,
         })
+    }
+
+    pub(super) fn geometry_input(&self, d: &Draw) -> Option<(&wgpu::Buffer, &wgpu::Buffer)> {
+        match d.particle {
+            Some(_) => self
+                .particle_expander
+                .as_ref()
+                .and_then(|x| x.vertices.as_ref().zip(x.indices.as_ref())),
+            None => self
+                .meshes
+                .get(d.mesh)
+                .map(|m| (&m.vertex_buffer, &m.index_buffer)),
+        }
     }
 
     pub(super) fn make_inline_samplers(&mut self, device: &wgpu::Device, program: usize) {

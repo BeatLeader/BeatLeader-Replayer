@@ -236,6 +236,8 @@ pub struct Renderer {
     /// (Environment.TickCount, autoRandomSeed).
     pub particle_harness: bool,
     pub particle_seed: u32,
+    /// The game's particle paths, else the viewer's fast noise.
+    precise_particles: bool,
     dummy_particles: wgpu::Buffer,
     dummy_depth: wgpu::TextureView,
     soft_on: bool,

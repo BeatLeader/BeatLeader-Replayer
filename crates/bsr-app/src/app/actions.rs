@@ -8,7 +8,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 use super::{App, CACHE_CAP_KEY, UI_ZOOM_KEY, VSYNC_KEY};
 use crate::load::{PreviewMap, Source};
 use crate::platform::FileDialog;
-use crate::ui::{Action, Icon};
+use crate::ui::{Action, Icon, PosePart};
 
 impl App {
     /// False: the window's action (Fullscreen).
@@ -16,6 +16,7 @@ impl App {
         use Action as A;
         match action {
             A::CinemaOffset(delta) => self.cinema_offset(delta),
+            A::CinemaTotalOffset(ms) => self.cinema_total_offset(ms),
             A::SideViewFullscreen(view) => self.toggle_side_view_fullscreen(view),
             A::TogglePlay => self.toggle_play(),
             A::Home => self.go_home(),
@@ -67,6 +68,13 @@ impl App {
                 self.dispatch(Vec::new());
             }
             A::CameraRestore => self.restore_camera(),
+            A::FreeCameraPose(part, value) => match part {
+                PosePart::X => self.cameras.position[0] = value,
+                PosePart::Y => self.cameras.position[1] = value,
+                PosePart::Z => self.cameras.position[2] = value,
+                PosePart::Pitch => self.cameras.pitch = value,
+                PosePart::Yaw => self.cameras.yaw = value,
+            },
             A::Fullscreen => return false,
             A::LoadList(which) => self.load_start_list(which.min(1)),
             A::Precision(precision) => self.set_precision(precision),

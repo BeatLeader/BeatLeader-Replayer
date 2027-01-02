@@ -158,6 +158,16 @@ impl VivifyRenderer {
         }
     }
 
+    /// Off: the particles' fast noise (bsr_particles::Sim::set_precise).
+    pub fn set_precise_particles(&mut self, on: bool) {
+        self.precise_particles = on;
+        for instance in &mut self.instances {
+            if let Some(scene) = instance.particles.as_mut() {
+                scene.set_precise(on);
+            }
+        }
+    }
+
     pub(super) fn build_particles(
         &mut self,
         device: &wgpu::Device,
@@ -171,6 +181,7 @@ impl VivifyRenderer {
             return None;
         }
         let mut scene = particle_scene(nodes, asset, instance);
+        scene.set_precise(self.precise_particles);
         for (ni, n) in nodes.iter().enumerate() {
             let Some(p) = &n.particle else { continue };
             let r = &p.tag["renderer"];
@@ -263,14 +274,6 @@ impl VivifyRenderer {
                 let vl = !pass.variants.is_empty() && self.vertex_light_reachable();
                 for (program, variant) in self.pass_programs(mat, &pass, vl) {
                     if self.programs.get(program).is_none_or(|p| p.is_none()) {
-                        continue;
-                    }
-                    // a geometry program on a particle system draws nothing
-                    if self.pack.tables.programs[program]
-                        .reflection
-                        .geometry
-                        .is_some()
-                    {
                         continue;
                     }
                     let (blocks, group) = self.make_draw(device, program, mat, None);

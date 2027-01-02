@@ -1,6 +1,7 @@
 <script lang="ts">
   import type { Special } from "../panel.ts";
   import Row from "../items/Row.svelte";
+  import TypedValue from "../items/TypedValue.svelte";
   import { usePanel } from "../context.ts";
 
   interface Props {
@@ -52,5 +53,14 @@
       </span>
     </span>
   </span>
-  <output id="jdLabel" class="rowValue">{view?.label ?? "-"}</output>
+  <TypedValue
+    id="jdTyped"
+    label={row.label}
+    value={view?.label ?? "-"}
+    unit=""
+    min={5}
+    max={50}
+    step={0.01}
+    enter={(value) => jump?.enter(value)}
+  />
 </Row>

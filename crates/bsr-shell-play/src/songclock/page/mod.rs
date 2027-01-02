@@ -1,8 +1,9 @@
 //! The page's part of the clock: its stretched voice is the song's `<audio>` element, played through Web Audio. The
 //! clock holds while the element seeks, starts, buffers or was stopped; it follows the context, its offset to the
-//! element kept at the element's lead (corrections slewed in); an element far from the song without a seek of ours is
+//! element kept at the element's lead (corrections at once); an element far from the song without a seek of ours is
 //! sent where the song is; at 1x a capture of what Web Audio receives, located in the copy, measures where the element
-//! really plays (the first check after a (re)start corrects the song time, later ones learn the lead).
+//! really plays: it corrects the song time and the window after it takes the element's lead; while checks locate it,
+//! the element's offset leaving the lead only asks for one.
 
 mod check;
 
@@ -14,11 +15,7 @@ pub use check::{CheckFailure, CheckRecord, Measured};
 
 const MEDIA_SEEK_TIMEOUT: f64 = 3.0;
 const MEDIA_RESUME_RETRY: f64 = 1.0;
-/// s of song time averaged over: Firefox moves the element's currentTime in ~40 ms steps.
-const MEDIA_SYNC_WINDOW: f64 = 0.5;
 const MEDIA_SYNC_TOLERANCE: f64 = 0.005;
-/// The largest share of the song's progress used to absorb a correction.
-const MEDIA_SYNC_SLEW: f64 = 0.25;
 const MEDIA_CHECK_DELAY: f64 = 0.4;
 /// A seek has landed once its 'seeked' came or (without a seeked lag) once the element stopped seeking this close to
 /// its target.
@@ -27,7 +24,7 @@ const MEDIA_SEEK_RANGE: f64 = 0.25;
 const MEDIA_TRUST_RANGE: f64 = 1.0;
 /// Longer songs play from the element only (no copy).
 const MAX_COPY_DURATION: f64 = 1800.0;
-/// The longest copy decoded beside a playing element where the element's rate is fixed.
+/// The longest copy decoded beside a playing element where the copy plays first.
 const MAX_SPARE_DECODE: f64 = 600.0;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -49,8 +46,11 @@ pub struct Quirks {
     pub media_lead: f64,
     /// How long (s) the element's position is unreliable after a (re)start or a rate change.
     pub sync_settle: f64,
-    /// The element ignores playbackRate once routed through Web Audio: other speeds play the copy.
-    pub fixed_rate_element: bool,
+    /// The song time (s) the element's offset is taken over: Firefox moves its currentTime in 40 ms steps.
+    pub sync_window: f64,
+    /// The copy plays the song once decoded, the element following it muted: routed through Web Audio the element
+    /// ignores playbackRate, and after some seeks and resumes its sound comes ~1.2 s late for 1-7 s (Safari 27.2).
+    pub copy_first: bool,
     /// Zero rates misbehave: the context suspends at speed 0.
     pub zero_rate_suspends: bool,
 }
@@ -59,15 +59,19 @@ impl Quirks {
     pub fn of(browser: Browser) -> Quirks {
         let safari = browser == Browser::Safari;
         Quirks {
-            seeked_lag: if safari { 0.25 } else { 0.0 },
-            start_lag: if safari { 0.3 } else { 0.0 },
-            media_lead: match browser {
-                Browser::Safari => 0.095,
-                Browser::Firefox => 0.02,
-                Browser::Other => 0.0,
-            },
+            // Safari 27.2 on macOS: the target's sound 0.220-0.227 s after 'seeked'; a start's sound 0.385-0.413 s
+            // (mostly 0.388-0.391) after the element can play, its currentTime running from there, then stopping
+            // ~0.3 s at ~0.4
+            seeked_lag: if safari { 0.225 } else { 0.0 },
+            start_lag: if safari { 0.39 } else { 0.0 },
+            media_lead: if safari { 0.026 } else { 0.0 },
             sync_settle: if safari { 1.0 } else { 0.3 },
-            fixed_rate_element: safari,
+            sync_window: if browser == Browser::Firefox {
+                1.0
+            } else {
+                0.5
+            },
+            copy_first: safari,
             zero_rate_suspends: browser == Browser::Firefox,
         }
     }
@@ -113,14 +117,18 @@ struct MediaSeek {
 pub(super) struct MediaSync {
     /// Bumped by each reset: a check of an earlier one no longer counts.
     generation: u64,
-    pub(super) pending: f64,
     holds: u64,
     next_check_at: f64,
-    sum: f64,
+    least: f64,
     count: u32,
     settle_at: f64,
     check_at: Option<f64>,
     window_start: f64,
+    adopt_lead: bool,
+    stepped: f64,
+    /// A large correction's checks that found no other to agree with, newest first.
+    unconfirmed: [Option<f64>; 3],
+    checked_until: f64,
 }
 
 #[derive(Clone, Debug)]
@@ -132,7 +140,6 @@ pub(super) struct Page {
     seek_lag: f64,
     seek_lag_samples: Vec<f64>,
     lead: f64,
-    lead_samples: Vec<f64>,
     resume_retry_at: f64,
     pub(super) sync: MediaSync,
     pub(super) awaiting_copy: bool,
@@ -148,9 +155,10 @@ impl Page {
             seek: None,
             seek_held: false,
             seek_lag: quirks.seeked_lag,
-            seek_lag_samples: vec![quirks.seeked_lag],
+            // the prior counts twice: a seek in Safari's first ~0.5 s of playback leaves its sound up to 0.7 s
+            // behind, which is no other seek's lag
+            seek_lag_samples: vec![quirks.seeked_lag; 2],
             lead: quirks.media_lead,
-            lead_samples: vec![quirks.media_lead],
             resume_retry_at: 0.0,
             sync: MediaSync::default(),
             awaiting_copy: false,
@@ -186,43 +194,19 @@ impl Page {
     }
 }
 
-/// JS Math.sign.
-fn js_sign(x: f64) -> f64 {
-    if x > 0.0 {
-        1.0
-    } else if x < 0.0 {
-        -1.0
-    } else {
-        x
-    }
-}
-
 /// JS Number.isInteger.
 pub(super) fn is_whole(x: f64) -> bool {
     x.is_finite() && x.trunc() == x
 }
 
-/// `advance` of song time in raw clock time with `pending` slewed in as [`SongClock::sync_to_media`] slews it.
-pub(super) fn slewed(advance: f64, pending: f64) -> f64 {
-    if pending == 0.0 || pending.is_nan() {
-        return advance;
-    }
-    let slewed = advance / (1.0 - js_sign(pending) * MEDIA_SYNC_SLEW);
-    if slewed <= pending.abs() / MEDIA_SYNC_SLEW {
-        slewed
-    } else {
-        advance + pending
-    }
-}
-
 impl SongClock {
     /// The longest song the copy plays; `beside_element`: decoded while the element plays.
     pub fn copy_limit(&self, beside_element: bool) -> f64 {
-        let fixed_rate = self
+        let copy_first = self
             .page
             .as_ref()
-            .is_some_and(|page| page.quirks.fixed_rate_element);
-        if beside_element && fixed_rate {
+            .is_some_and(|page| page.quirks.copy_first);
+        if beside_element && copy_first {
             MAX_SPARE_DECODE
         } else {
             MAX_COPY_DURATION
@@ -256,11 +240,11 @@ impl SongClock {
     pub fn hold_media_sync(&mut self, now: f64) {
         if let Some(page) = &mut self.page {
             let sync = &mut page.sync;
-            sync.sum = 0.0;
             sync.count = 0;
             sync.settle_at = now + page.quirks.sync_settle;
             sync.check_at = Some(now + MEDIA_CHECK_DELAY);
             sync.holds += 1;
+            sync.unconfirmed = [None; 3];
         }
     }
 
@@ -294,10 +278,12 @@ impl SongClock {
         }
     }
 
-    /// start's element: its seek, rate and play, the media session and the copy's decode from `time`.
+    /// start's element: its seek, rate and play, the media session and the copy's decode from `time`; the lead taken
+    /// before is the browser's again (a seek in Safari's first ~0.5 s of playback leaves its sound up to 0.7 s behind
+    /// its currentTime, until the next seek).
     pub(super) fn start_element(&mut self, time: f64, now: f64) {
         if let Some(page) = &mut self.page {
-            page.sync.pending = 0.0;
+            page.lead = page.quirks.media_lead;
         }
         self.hold_media_sync(now);
         self.seek_element(time, now);
@@ -351,47 +337,63 @@ impl SongClock {
     }
 
     /// The element loses a bit of position on starts, seeks, rate changes and resumes while the song time follows the
-    /// context clock: their offset is kept at the element's lead, corrections slewed in.
-    pub(super) fn sync_to_media(&mut self, current: f64, advanced: f64, now: f64) -> f64 {
+    /// context clock: their offset is kept at the element's lead. Firefox's currentTime also moves against its sound,
+    /// so while checks locate the sound a change asks for a check instead.
+    pub(super) fn sync_to_media(&mut self, current: f64, now: f64) -> f64 {
         if !self.playing || !self.media_voice() {
             return current;
         }
+        let checks_run = self.speed == 1.0;
         let Some(page) = self.page.as_mut() else {
             return current;
         };
-        if page.observed.element.paused {
+        if page.observed.element.paused || now < page.sync.settle_at {
             return current;
         }
-        let lead = page.lead;
-        let sync = &mut page.sync;
-        let step =
-            js_sign(sync.pending) * sync.pending.abs().min(advanced.max(0.0) * MEDIA_SYNC_SLEW);
-        sync.pending -= step;
-        let current = current - step;
-        if now < sync.settle_at {
-            return current;
-        }
-        // too far to slew toward (that took a minute): the element is sent where the song is
         let position = page.observed.element.time;
-        if (current - sync.pending - position - lead).abs() > MEDIA_TRUST_RANGE {
+        if (current - position - page.lead).abs() > MEDIA_TRUST_RANGE {
             self.recover_media(position, current, now);
             return current;
         }
+        let window = page.quirks.sync_window;
+        let sync = &mut page.sync;
         if sync.count == 0 {
             sync.window_start = current;
+            sync.least = f64::INFINITY;
         }
-        sync.sum += current - sync.pending - position;
+        sync.least = sync.least.min(current - position);
         sync.count += 1;
-        if current - sync.window_start < MEDIA_SYNC_WINDOW {
+        if current - sync.window_start < window {
             return current;
         }
-        let offset = sync.sum / f64::from(sync.count);
-        sync.sum = 0.0;
+        let offset = sync.least;
         sync.count = 0;
-        if (offset - lead).abs() > MEDIA_SYNC_TOLERANCE {
-            sync.pending += offset - lead;
+        if std::mem::take(&mut sync.adopt_lead) {
+            page.lead = offset;
+            return current;
         }
-        current
+        let error = offset - page.lead;
+        if error.abs() <= MEDIA_SYNC_TOLERANCE {
+            return current;
+        }
+        if checks_run && now < page.sync.checked_until {
+            if page.check.is_none() {
+                page.sync.check_at.get_or_insert(now);
+            }
+            return current;
+        }
+        self.step_song(-error);
+        current - error
+    }
+
+    pub(super) fn step_song(&mut self, by: f64) {
+        if let Some(start) = self.song_start_time {
+            self.song_start_time = Some(start - by / self.speed_floor());
+        }
+        if let Some(page) = &mut self.page {
+            page.sync.stepped += by;
+            page.sync.count = 0;
+        }
     }
 
     /// The element plays the song and is held (seeking, starting, stopped or buffering), or the copy stalled.

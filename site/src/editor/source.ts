@@ -114,21 +114,6 @@ interface Version {
 const newest = (answer: unknown): Version | null =>
   ((answer as { versions?: Version[] } | null)?.versions ?? [])[0] ?? null;
 
-const isHash = (hash: string) => /^[0-9a-f]{40}$/i.test(hash);
-
-export function zipsOfHash(hash: string, answer: unknown): string[] {
-  const h = hash.toLowerCase();
-  if (!isHash(h)) return [`https://cdn.songs.beatleader.xyz/${h}.zip`];
-  const list = ["r2cdn", "cdn"].map(
-    (host) => `https://${host}.beatsaver.com/${h}.zip`,
-  );
-  const version = newest(answer);
-  if (version?.downloadURL)
-    if (version.hash?.toLowerCase() === h) list.unshift(version.downloadURL);
-    else list.push(version.downloadURL);
-  return list;
-}
-
 export function hashOfKey(answer: unknown): string | null {
   return newest(answer)?.hash?.toLowerCase() ?? null;
 }

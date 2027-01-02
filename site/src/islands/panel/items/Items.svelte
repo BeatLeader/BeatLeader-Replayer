@@ -23,7 +23,7 @@
   {#if "special" in item}
     <Special {item} {tab} />
   {:else if "header" in item}
-    <Header {item} />
+    <Header {item} {tab} />
   {:else if "hint" in item}
     <Hint {item} />
   {:else if "switch" in item}

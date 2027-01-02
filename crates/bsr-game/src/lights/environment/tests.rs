@@ -268,3 +268,130 @@ fn perl_regex_lookups() {
     assert_eq!(cache.get(&objs, 6, re, "Regex"), Some(&[4][..]));
     assert_eq!(lookup(&objs, objs.len(), r"(?<!", "Regex"), None);
 }
+
+/// Bimbo Limbo (35742): a FrontLights copy's tubes are moved, then duplicated inside the copy
+#[test]
+fn duplicates_inside_a_copy() {
+    let node = |name: &str, parent: Option<u32>, children: Vec<u32>| bsr_pack::Node {
+        name: name.into(),
+        parent,
+        children,
+        translation: [0.0; 3],
+        rotation: [0.0, 0.0, 0.0, 1.0],
+        scale: [1.0; 3],
+        mesh: None,
+        extras: Value::Null,
+    };
+    let nodes = vec![
+        node("Environment", None, vec![1]),
+        node("FrontLights", Some(0), vec![2, 3]),
+        node("NeonTube", Some(1), vec![]),
+        node("NeonTube (1)", Some(1), vec![]),
+    ];
+    let lighting = Value::Null;
+    let tables = super::super::env::EnvTables {
+        nodes: &nodes,
+        extras: None,
+        meshes: &[],
+        materials: &[],
+        lighting: &lighting,
+        light_id_table: None,
+    };
+    let entries = serde_json::json!([
+        {"_id": "FrontLights", "_lookupMethod": "EndsWith", "_duplicate": 1},
+        {"_id": "[1]FrontLights(Clone).[0]NeonTube", "_lookupMethod": "EndsWith", "_lightID": 100, "_localPosition": [-2, 2, 0]},
+        {"_id": "[1]FrontLights(Clone).[0]NeonTube", "_lookupMethod": "EndsWith", "_lightID": 102, "_duplicate": 1, "_localPosition": [-2, -2, 0]},
+        {"_id": "[1]FrontLights(Clone).[1]NeonTube (1)", "_lookupMethod": "EndsWith", "_lightID": 103, "_duplicate": 1, "_localPosition": [2, -2, 0]}
+    ]);
+    let mut env =
+        super::super::env::Env::with_quality(&tables, &super::super::GraphicsQuality::default());
+    let mut b = PlanBuilder::new(
+        &mut env,
+        Some(entries),
+        None,
+        None,
+        true,
+        "DefaultEnvironment",
+        None,
+        0,
+    );
+    while !b.step(&mut env, &mut || true) {}
+    let p = b.finish();
+    assert!(p.errors.is_empty(), "{:?}", p.errors);
+    let copies: Vec<(u32, Option<u32>, u32)> = env
+        .instances
+        .iter()
+        .map(|i| (i.template, i.parent, i.parent_instance))
+        .collect();
+    assert_eq!(copies, [(1, Some(0), 0), (2, Some(1), 1), (3, Some(1), 1)]);
+    for (suffix, r) in [
+        (
+            "[1]FrontLights(Clone).[2]NeonTube(Clone)",
+            NodeRef {
+                instance: 2,
+                node: 2,
+            },
+        ),
+        (
+            "[1]FrontLights(Clone).[3]NeonTube (1)(Clone)",
+            NodeRef {
+                instance: 3,
+                node: 3,
+            },
+        ),
+    ] {
+        assert!(
+            p.objects
+                .iter()
+                .any(|o| o.id.ends_with(suffix) && o.node == r),
+            "{suffix}: {:?}",
+            p.objects.iter().map(|o| &o.id).collect::<Vec<_>>()
+        );
+    }
+    let ids: Vec<(NodeRef, Option<i32>)> = p
+        .light_custom
+        .iter()
+        .map(|c| (c.target, c.light_id))
+        .collect();
+    assert_eq!(
+        ids,
+        [
+            (
+                NodeRef {
+                    instance: 1,
+                    node: 2
+                },
+                Some(100)
+            ),
+            (
+                NodeRef {
+                    instance: 2,
+                    node: 2
+                },
+                Some(102)
+            ),
+            (
+                NodeRef {
+                    instance: 3,
+                    node: 3
+                },
+                Some(103)
+            ),
+        ]
+    );
+    let moved = p.rest[&NodeRef {
+        instance: 1,
+        node: 2,
+    }]
+        .translation;
+    let copy = p.rest[&NodeRef {
+        instance: 2,
+        node: 2,
+    }]
+        .translation;
+    assert!(moved.x < 0.0 && moved.y > 0.0);
+    assert!(
+        (copy - Vec3::new(moved.x, -moved.y, 0.0)).length() < 1e-6,
+        "{copy}"
+    );
+}

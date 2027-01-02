@@ -345,26 +345,38 @@ fn death_sub_emitter_and_grace() {
 }
 
 #[test]
-fn looping_burst_draws_the_game_lanes_in_its_first_cycle() {
+fn looping_bursts_run_on_through_the_game_lanes_in_whole_blocks() {
     let streams = Rc::new(GameStreams::default());
-    let mut s = Sim::new(&tag(12.0, 0.0, 100.0, 5.0, 5.0), 1, streams.clone());
+    let mut s = Sim::new(&tag(30.0, 0.0, 15.0, 5.0, 5.0), 1, streams.clone());
     let seed = 4_128_673_998u32;
     assert!(s.set_game_burst(Some(seed)));
     let block_len = s.initial_block_len;
     let mut out = Vec::new();
-    s.alive(0.5, &mut out);
-    assert_eq!(out.len(), 12);
-    for a in &out {
-        let q = a.index - BURST_INDEX_BASE;
-        let i = s.particle_init(a.index, a.birth, 0.0);
-        let lane = seed.wrapping_add(367 * (q & 3) as u32);
-        let draw = streams.raw(lane, block_len * (q >> 2) as i64).unwrap();
-        assert_eq!(s.entries[i].random_seed, draw);
+    for (t, first) in [(0.5, 0), (5.5, 16), (10.5, 32)] {
+        out.clear();
+        s.alive(t, &mut out);
+        assert_eq!(out.len(), 15);
+        let mut drawn: Vec<u64> = out
+            .iter()
+            .map(|a| s.burst_index(a.index).expect("a game draw"))
+            .collect();
+        drawn.sort();
+        assert_eq!(drawn, (first..first + 15).collect::<Vec<_>>());
+        for a in &out {
+            let q = s.burst_index(a.index).unwrap();
+            let i = s.particle_init(a.index, a.birth, 0.0);
+            let lane = seed.wrapping_add(367 * (q & 3) as u32);
+            let draw = streams.raw(lane, block_len * (q >> 2) as i64).unwrap();
+            assert_eq!(s.entries[i].random_seed, draw);
+        }
     }
+    let mut s = Sim::new(&tag(12.0, 0.0, 100.0, 8.0, 5.0), 1, streams);
+    assert!(s.set_game_burst(Some(seed)));
     out.clear();
     s.alive(5.5, &mut out);
-    assert_eq!(out.len(), 12);
-    assert!(out.iter().all(|a| s.burst_index(a.index).is_none()));
+    let later: Vec<_> = out.iter().filter(|a| a.birth > 1.0).collect();
+    assert_eq!(later.len(), 12);
+    assert!(later.iter().all(|a| s.burst_index(a.index).is_none()));
 }
 
 #[test]

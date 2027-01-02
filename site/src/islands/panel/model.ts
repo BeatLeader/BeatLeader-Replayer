@@ -89,7 +89,7 @@ export const AUDIO_ROWS = {
   },
 } satisfies Record<string, RowBase>;
 
-const AUDIO_KEYS: [RowBase, string][] = [
+export const AUDIO_KEYS: [RowBase, string][] = [
   [AUDIO_ROWS.master, "volume"],
   [AUDIO_ROWS.music, "musicMix"],
   [AUDIO_ROWS.hits, "hitSoundMix"],

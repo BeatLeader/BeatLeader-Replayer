@@ -47,8 +47,9 @@ test("the specials draw the page’s states: hints, Cinema, CustomLevels, the ju
   );
   Object.assign(lazy.views, {
     cinema: {
-      view: { offset: "+20 ms (yours)" },
+      view: { offsetMs: 20, offsetNote: "yours" },
       adjustOffset: call("offset"),
+      setTotalOffset: call("totalOffset"),
     },
     customLevels: {
       view: {
@@ -70,6 +71,7 @@ test("the specials draw the page’s states: hints, Cinema, CustomLevels, the ju
         speedText: "0",
       },
       slide: call("slide"),
+      enter: call("enter"),
       pickDefault: call("pickDefault"),
     },
     camera: {
@@ -169,8 +171,13 @@ test("the specials draw the page’s states: hints, Cinema, CustomLevels, the ju
     text("cinemaStatus"),
     "YouTube video abc (config: map: cinema-video.json).",
   );
-  assert.equal(text("cinemaOffsetValue"), "+20 ms (yours)");
+  assert.deepEqual(
+    [text("cinemaOffsetNote"), input("cinemaOffsetTyped").value],
+    ["yours", "20"],
+  );
   ($('.cinemaOffset [data-offset="-100"]') as HTMLButtonElement).click();
+  input("cinemaOffsetTyped").value = "-35";
+  fire(input("cinemaOffsetTyped"), "change");
   assert.equal(text("customLevelsFolderStatus"), "Using: CustomLevels");
   assert.equal(
     (
@@ -183,7 +190,7 @@ test("the specials draw the page’s states: hints, Cinema, CustomLevels, the ju
   assert.deepEqual(
     [
       input("jd").value,
-      text("jdLabel"),
+      input("jdTyped").value,
       text("jdPoint"),
       $("#jdTick").style.left,
       $("#vnjsjdTick").style.display,
@@ -191,6 +198,8 @@ test("the specials draw the page’s states: hints, Cinema, CustomLevels, the ju
     ["18.5", "18.50", "17.00", "30%", "none"],
   );
   $("#jdPoint").click();
+  input("jdTyped").value = "99";
+  fire(input("jdTyped"), "change");
   assert.deepEqual(
     $$("#cameraMode button").map((b) => [b.className, b.textContent]),
     [
@@ -224,7 +233,7 @@ test("the specials draw the page’s states: hints, Cinema, CustomLevels, the ju
   places[3][1].value = "-100";
   fire(places[3][1], "change");
   await settle();
-  assert.deepEqual(calls.splice(2), [
+  assert.deepEqual(calls.splice(4), [
     ["setPose", { pz: 2.5 }],
     ["setPose", { px: 12.345 }],
     ["setPose", { rx: -Math.PI / 2 }],
@@ -306,7 +315,9 @@ test("the specials draw the page’s states: hints, Cinema, CustomLevels, the ju
   );
   assert.deepEqual(calls, [
     ["offset", -100],
+    ["totalOffset", -35],
     ["pickDefault"],
+    ["enter", 50],
     ["mode", false],
     ["preset", "left"],
     ["hideAll", true],

@@ -7,6 +7,9 @@
   const panel = usePanel();
 </script>
 
+{#if panel.searchEmpty}
+  <p class="hint searchEmpty">No settings match “{panel.search.trim()}”.</p>
+{/if}
 {#each panel.tabs as tab}
   <section
     class={[

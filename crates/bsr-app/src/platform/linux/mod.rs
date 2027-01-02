@@ -10,6 +10,7 @@ mod portal;
 mod secret_service;
 mod shell;
 mod tls;
+mod video_encoder;
 mod x11_keys;
 
 use std::path::PathBuf;
@@ -27,17 +28,20 @@ pub(crate) use self::instance::claim_instance;
 pub(crate) use self::mpris::MediaControls;
 pub(crate) use self::portal::{file_dialog, pick_folder};
 pub(crate) use self::secret_service::{delete_login_secret, load_login_secret, save_login_secret};
-pub(crate) use self::shell::open_url;
+pub(crate) use self::shell::{open_path, open_url};
 pub(crate) use self::tls::{tls_config, tls_stream};
+pub(crate) use self::video_encoder::{
+    no_codecs_found, probe_video_codecs, VideoEncoder, NO_VIDEO_ENCODER,
+};
 #[cfg(test)]
 pub(crate) use super::fallbacks::make_directory_junction;
 pub(crate) use super::fallbacks::{
     add_loop_event_fields, attach_parent_console, available_memory_mb, corner_safe_insets,
     dismiss_picker, event_loop, install_launch_handlers, is_reparse_point, keyboard_height,
-    link_after_url_switch, memory_footprint_mb, open_own_link, open_path, panel_scale,
-    post_memory_warning, prepare_audio_output, probe_video_codecs, reduced_motion,
-    request_orientation, surface_size, take_audio_pause_request, take_opened_files,
-    take_opened_urls, type_text, SystemGpu, VideoEncoder, NO_VIDEO_ENCODER, OPENED_LINKS_VIA,
+    link_after_url_switch, memory_footprint_mb, open_own_link, panel_scale, post_memory_warning,
+    prepare_audio_output, reduced_motion, request_orientation, surface_size,
+    take_audio_pause_request, take_opened_files, take_opened_urls, type_text, SystemGpu,
+    OPENED_LINKS_VIA,
 };
 
 pub(crate) const TRAITS: Traits = Traits {

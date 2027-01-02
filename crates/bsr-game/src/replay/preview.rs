@@ -109,12 +109,19 @@ pub fn map_end(map: &LoadedMap) -> f32 {
 }
 
 pub fn replay(map: &LoadedMap, mode: &str) -> Replay {
+    replay_at_height(map, mode, PLAYER_HEIGHT)
+}
+
+/// The stand-in replay at a player height: its info carries the height (the objects' jump offsets
+/// follow it through the replay track) and every frame's head sits 0.1 below it
+/// (PlayerHeightDetector's headPosToPlayerHeightOffset).
+pub fn replay_at_height(map: &LoadedMap, mode: &str, height: f32) -> Replay {
     let end = map_end(map) + TAIL;
     let count = (end * FRAME_RATE).ceil().max(2.0) as usize;
     let frame = |k: usize| Frame {
         time: (k as f64 / FRAME_RATE as f64) as f32,
         fps: FRAME_RATE as i32,
-        head: pose(HEAD),
+        head: pose(Vec3::new(HEAD.x, height - 0.1, HEAD.z)),
         left: pose(LEFT_HAND),
         right: pose(RIGHT_HAND),
     };
@@ -125,7 +132,7 @@ pub fn replay(map: &LoadedMap, mode: &str) -> Replay {
         mapper: map.info.level_author_name.clone(),
         difficulty: map.difficulty.difficulty.clone(),
         mode: mode.to_owned(),
-        height: PLAYER_HEIGHT,
+        height,
         ..ReplayInfo::default()
     };
     Replay {

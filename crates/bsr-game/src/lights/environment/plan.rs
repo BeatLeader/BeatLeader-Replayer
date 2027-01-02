@@ -545,10 +545,13 @@ impl PlanBuilder {
                     (env.nodes[o.node as usize].parent, 0)
                 } else {
                     let inst = &env.instances[o.instance as usize - 1];
-                    if inst.manager != u32::MAX || o.node != inst.template {
+                    if o.node != inst.template {
+                        (env.nodes[o.node as usize].parent, o.instance)
+                    } else if inst.manager != u32::MAX {
                         continue;
+                    } else {
+                        (inst.parent, inst.parent_instance)
                     }
-                    (inst.parent, inst.parent_instance)
                 };
                 for _ in 0..count.max(0) {
                     env.instances.push(RingInstance {

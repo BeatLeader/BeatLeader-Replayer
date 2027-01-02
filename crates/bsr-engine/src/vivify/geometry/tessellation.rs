@@ -96,6 +96,7 @@ impl VivifyRenderer {
                 tess: true,
                 patches,
                 sizing: None,
+                source: 0,
             },
         );
         self.regroup(device, di);

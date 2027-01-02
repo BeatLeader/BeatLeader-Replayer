@@ -1,13 +1,14 @@
 use bsr_shell_core::settings::Settings;
-use egui::vec2;
+use egui::{pos2, vec2};
 
 use super::panes::{self, Item};
 use super::rows::PaneCtx;
 use super::{tabs, Tab};
+use crate::ui::style;
 use crate::ui::widgets;
 use crate::ui::{Action, Ui, View};
 
-fn tab_items(tab: Tab) -> Option<&'static [Item]> {
+pub(super) fn tab_items(tab: Tab) -> Option<&'static [Item]> {
     if tab.is_hand_built() {
         return Some(panes::hand_built(tab));
     }
@@ -36,7 +37,22 @@ impl Ui {
         self.pane_ms = view.map_settings.clone();
         self.pane_tab = self.tab;
         self.pane_logged_in = view.account.player.is_some();
-        if self.tab == Tab::Files {
+        if self
+            .search_hits
+            .as_ref()
+            .is_some_and(|hits| !hits.has_tab(self.tab))
+        {
+            y += widgets::hint(
+                ui,
+                pos2(cx.left + 10.0, y + 8.0),
+                cx.width - 20.0,
+                &format!(
+                    "No settings match \u{201c}{}\u{201d}.",
+                    self.settings_search.trim()
+                ),
+                style::FAINT,
+            ) + 14.0;
+        } else if self.tab == Tab::Files {
             self.files_tab(ui, &mut y, cx, actions);
         } else if self.tab == Tab::Account {
             self.account_tab(ui, &mut y, cx, actions);

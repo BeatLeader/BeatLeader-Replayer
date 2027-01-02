@@ -13,8 +13,14 @@ import {
   youtubeVideoId,
 } from "../load/query.ts";
 import { MIRROR_SONG } from "../audio/aac-song.ts";
+import { officialMap } from "../load/map-files.ts";
 import { fetchOk } from "../net/net.ts";
-import { backToMapPreview, mapViewOf, stopLocalWatch } from "./map-view.ts";
+import {
+  backToMapPreview,
+  mapViewOf,
+  officialMapView,
+  stopLocalWatch,
+} from "./map-view.ts";
 import {
   openPreview,
   pushHistory,
@@ -178,6 +184,17 @@ export function leaveEditMode(push = true) {
   if (push) pushHistory(previewUrlOf(page.load), false);
 }
 
+const OFFICIAL = "Official maps can't be edited";
+
+const officialSource = (s: MapSource) =>
+  officialMap("hash" in s ? s.hash : null, "zip" in s ? s.zip : null);
+
+function viewOnly(load: Load, replace: boolean) {
+  leaveEditMode(false);
+  pushHistory(previewUrlOf(load), replace);
+  page.ui.notify(OFFICIAL, "pen");
+}
+
 function mayReplace(key: unknown): boolean {
   const s = loaded?.editorState();
   if (!s || !s.editor || s.holds(key) || !s.unsaved) return true;
@@ -292,6 +309,7 @@ function mapRead(load: Load): Promise<boolean> {
 }
 
 async function editLoad(load: Load) {
+  if (officialMapView(load)) return viewOnly(load, true);
   const s = await show();
   if (!s) return;
   if (s.holds(mapKeyOf(load))) {
@@ -301,9 +319,19 @@ async function editLoad(load: Load) {
   }
   const current = () =>
     page.editing && (page.load === load || page.pending === load);
-  const opened = await s.openShown(async () =>
-    (await mapRead(load)) && current() ? shownOf(load) : null,
-  );
+  let official = false;
+  const opened = await s.openShown(async () => {
+    if (!(await mapRead(load)) || !current()) return null;
+    if (officialMapView(load)) {
+      official = true;
+      throw new Error(OFFICIAL);
+    }
+    return shownOf(load);
+  });
+  if (official) {
+    if (current()) viewOnly(load, true);
+    return;
+  }
   if (opened || !current()) return;
   const view = mapViewOf(load);
   const source = view && sourceOf(view);
@@ -321,7 +349,12 @@ async function editLoad(load: Load) {
 
 export function editShown() {
   const current = page.load;
-  if (!current || !mapViewOf(current) || !mayReplace(mapKeyOf(current))) return;
+  if (!current || !mapViewOf(current)) return;
+  if (officialMapView(current)) {
+    page.ui.notify(OFFICIAL, "pen");
+    return;
+  }
+  if (!mayReplace(mapKeyOf(current))) return;
   const load = current.preview ? current : backToMapPreview() || current;
   pushHistory(editorUrlOf(load, true), false);
   void editLoad(load);
@@ -333,6 +366,20 @@ export function editSource(
 ) {
   const load = page.load;
   const shown = !!load && sameMap(mapViewOf(load), opening);
+  if (officialSource(opening.source)) {
+    leaveEditMode(false);
+    const viewed = shown
+      ? load!
+      : openPreview(opening.source, {
+          difficulty: opening.difficulty,
+          mode: opening.mode,
+          startTime: (opening.time ?? 0) / 1000,
+          updateUrl: false,
+          gesture: history !== "none",
+        });
+    viewOnly(viewed, history !== "push");
+    return;
+  }
   if (!mayReplace(shown ? mapKeyOf(load) : undefined)) return;
   if (history !== "none")
     pushHistory(url(true, editorQuery(opening)), history === "replace");

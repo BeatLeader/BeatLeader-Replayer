@@ -44,6 +44,14 @@ impl MapSources {
     }
 }
 
+// The songs CDN's official level ids are case-sensitive.
+pub fn level_hash(hash: &str) -> String {
+    match MapSources::of(hash) {
+        MapSources::Mirror { .. } => hash.to_lowercase(),
+        MapSources::SongsCdn { .. } => hash.to_owned(),
+    }
+}
+
 /// The zips of a 40-character `key` in the order they are tried, from BeatSaver's /maps/hash/<key> answer (Null when
 /// it failed): the newest version's download first when it is this hash, else last.
 pub fn zip_fallbacks(key: &str, versions: &Json) -> Vec<String> {

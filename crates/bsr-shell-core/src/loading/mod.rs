@@ -16,6 +16,6 @@ pub use failure::{
     player_score_error, preview_failure, preview_map_failure, replay_failure, replay_map_failure,
     LoadFailure, ScoreFailure, MAP_NOT_FOUND,
 };
-pub use map::{zip_fallbacks, MapSources};
+pub use map::{level_hash, zip_fallbacks, MapSources};
 pub use page_json::{failure_json, sets_json};
 pub use replay::{frames_until, is_other_replay, ready_at, PREFETCH_FRAMES};

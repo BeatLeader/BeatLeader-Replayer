@@ -71,8 +71,34 @@ impl Sim {
     ) -> (usize, f64, Vector3, Vector3, [f64; 3]) {
         let loop_time = self.loop_time(birth);
         let entry = self.particle_init(k, birth, loop_time);
-        let mut noise_table = std::mem::take(&mut self.entries[entry].noise_table);
         let limited = self.steps_velocity();
+        let orbits =
+            (self.orbital_on && self.orbital.is_some()) || self.has_fields() || self.collides();
+        if self.fast_noise_step.is_some() && !limited && !orbits {
+            let mut current = self.entries[entry].fast_noise;
+            let noise = self.fast_noise_at(
+                birth,
+                &self.entries[entry],
+                &mut current,
+                loop_time,
+                age,
+                life,
+                system_frame,
+            );
+            self.entries[entry].fast_noise = current;
+            let (pos, vel, turn) = self.path_end(
+                entry,
+                loop_time,
+                birth,
+                age,
+                life,
+                system_frame,
+                Some(noise),
+                None,
+            );
+            return (entry, loop_time, pos, vel, turn);
+        }
+        let mut noise_table = std::mem::take(&mut self.entries[entry].noise_table);
         let in_path = self.noise_in_path() || limited;
         let noise = (self.noise.is_some()
             && !(in_path
@@ -120,10 +146,7 @@ impl Sim {
             let turn = std::array::from_fn(|a| noise_turn[a] + point.turn[a]);
             return (entry, loop_time, point.position, point.velocity, turn);
         }
-        let orbit = if (self.orbital_on && self.orbital.is_some())
-            || self.has_fields()
-            || self.collides()
-        {
+        let orbit = if orbits {
             let mut orbit_table = std::mem::take(&mut self.entries[entry].orbit_table);
             let offset = self.orbit_at(
                 k,
@@ -141,6 +164,31 @@ impl Sim {
             None
         };
         self.entries[entry].noise_table = noise_table;
+        let (pos, vel, turn) = self.path_end(
+            entry,
+            loop_time,
+            birth,
+            age,
+            life,
+            system_frame,
+            noise,
+            orbit,
+        );
+        (entry, loop_time, pos, vel, turn)
+    }
+
+    #[allow(clippy::too_many_arguments)]
+    fn path_end(
+        &self,
+        entry: usize,
+        loop_time: f64,
+        birth: f64,
+        age: f64,
+        life: f64,
+        system_frame: &SystemFrame,
+        noise: Option<[f64; 6]>,
+        orbit: Option<[f64; 6]>,
+    ) -> (Vector3, Vector3, [f64; 3]) {
         let particle: &ParticleInit = &self.entries[entry];
         let (mut pos, mut vel) = ([0.0; 3], [0.0; 3]);
         let terms = self.motion_terms(particle, age, life, system_frame);
@@ -189,7 +237,7 @@ impl Sim {
                 vel[a] += stepped[3 + a];
             }
         }
-        (entry, loop_time, pos, vel, turn)
+        (pos, vel, turn)
     }
 
     #[allow(clippy::too_many_arguments)]

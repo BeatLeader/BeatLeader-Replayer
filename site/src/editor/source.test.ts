@@ -5,7 +5,6 @@ import {
   hashOfKey,
   openingOf,
   readLeaderboard,
-  zipsOfHash,
 } from "./source.ts";
 import { clampSide, clampTimeline, SIDE_MIN } from "./panes.svelte.ts";
 
@@ -75,27 +74,6 @@ test("no map, no opening; a bad time is none", () => {
     openingOf(new URLSearchParams("id=1&time=soon"), loadOf)!.time,
     null,
   );
-});
-
-test("a hash's zips: BeatSaver's newest version first when it is this one", () => {
-  const newest = {
-    versions: [
-      { hash: HASH.toUpperCase(), downloadURL: "https://d.test/a.zip" },
-    ],
-  };
-  assert.deepEqual(zipsOfHash(HASH, newest), [
-    "https://d.test/a.zip",
-    `https://r2cdn.beatsaver.com/${HASH}.zip`,
-    `https://cdn.beatsaver.com/${HASH}.zip`,
-  ]);
-  const older = {
-    versions: [{ hash: "f".repeat(40), downloadURL: "https://d.test/b.zip" }],
-  };
-  assert.equal(zipsOfHash(HASH, older).at(-1), "https://d.test/b.zip");
-  assert.deepEqual(zipsOfHash(HASH, null).length, 2);
-  assert.deepEqual(zipsOfHash("abc", null), [
-    "https://cdn.songs.beatleader.xyz/abc.zip",
-  ]);
 });
 
 test("BeatSaver's and BeatLeader's answers", () => {

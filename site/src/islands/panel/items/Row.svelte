@@ -25,7 +25,7 @@
   data-cat={cat}
   data-mode={cat ? panel.paintMode(row) : undefined}
   style={panel.rowStyle(row)}
-  hidden={panel.hidden(item, row.condition)}
+  hidden={panel.hidden(item, row.condition) || panel.searchHides(item)}
   title={panel.rowTitle(row)}
   {@attach panel.attachRow(row)}
   {@attach panel.lockRow(row)}

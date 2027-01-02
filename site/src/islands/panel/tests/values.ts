@@ -23,7 +23,8 @@ test("the store’s values in the inputs", async () => {
     }),
   );
   assert.equal(input("headsetOpacity").value, "40");
-  assert.equal(input("headsetOpacityLabel").textContent, "40%");
+  assert.equal(input("headsetOpacityTyped").value, "40");
+  assert.equal(input("headsetOpacityTyped").parentElement!.textContent, "%");
   assert.equal(input("reducedDebris").checked, false);
   assert.equal(input("showHud").checked, true);
   assert.equal(select("arcVisibility").value, "high");
@@ -50,7 +51,7 @@ test("a change by the user is in the store before the page’s own listeners run
     ["uiAnimations", "never"],
   ]);
   await settle();
-  assert.equal(input("fovLabel").textContent, "75°");
+  assert.equal(input("fovTyped").value, "75");
   // a typed value: kept within the range, no number changes nothing
   const typed = input("freeCameraFovTyped");
   const enter = async (value: string) => {

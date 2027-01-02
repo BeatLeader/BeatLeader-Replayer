@@ -168,6 +168,12 @@ impl App {
                 f(upright_tilt),
             ),
             Call::SetCameraMode(m) => p.set_camera_mode(u(m)),
+            Call::SetPreviewPlayer {
+                fov,
+                z_offset,
+                x_rotation,
+                height,
+            } => p.set_preview_player(f(fov), f(z_offset), f(x_rotation), f(height)),
             Call::SetFreeCamera {
                 x,
                 y,
@@ -262,6 +268,7 @@ impl App {
                 shockwaves,
                 mirror,
                 bloom,
+                precise_particles,
             } => p.set_game_options(
                 hide_spawn_effect,
                 f(arc_intensity),
@@ -271,6 +278,7 @@ impl App {
                 shockwaves,
                 u(mirror),
                 bloom,
+                precise_particles,
             ),
             Call::SetAntiAliasing(l) => p.set_anti_aliasing(u(l)),
             Call::SetEffectsFilter(x) => p.set_effects_filter(u(x)),

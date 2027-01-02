@@ -244,7 +244,7 @@ export class ViewerSettings {
   recordedEnvironment(scene: string | null = null) {
     if (!this.#panel) return;
     const name = scene
-      ? (JSON.parse(environment_names(scene)) as { option: string }).option
+      ? (JSON.parse(environment_names(scene)) as { name: string | null }).name
       : null;
     this.#panel.setOptionText(
       "environment",

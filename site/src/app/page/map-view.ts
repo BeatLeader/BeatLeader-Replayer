@@ -4,6 +4,7 @@ import {
   readMapFile,
 } from "../library/custom-levels.ts";
 import { LocalWatch, watchNames } from "../library/local-watch.ts";
+import { officialMap } from "../load/map-files.ts";
 import { stepBeat } from "../map-view/map-view.ts";
 import { mapScoreQuery, sameMapView } from "../load/query.ts";
 import { newLoad } from "./loads.ts";
@@ -35,7 +36,7 @@ export function mapViewLoad(load: Load | null, keepSong = false, same = false) {
   ui.setMapView(on);
   mapTools.effects.show(!!load);
   page.mapLeaderboard.show(on, same);
-  page.mapEdit.show(on);
+  showMapEdit(load);
   ui.showBackToPreview(on && !load!.preview);
   mapTools.bookmarks.set([], false);
   page.bpmOrigins = [0];
@@ -43,6 +44,15 @@ export function mapViewLoad(load: Load | null, keepSong = false, same = false) {
 
 export function inMapView(l: Load | null = page.load): boolean {
   return !!(l && l.mapView);
+}
+
+export function officialMapView(load: Load | null): boolean {
+  const view = mapViewOf(load);
+  return !!view && officialMap(view.hash, view.source.zip);
+}
+
+export function showMapEdit(load: Load | null) {
+  page.mapEdit.show(inMapView(load) && !officialMapView(load));
 }
 
 export function mapViewSession() {
@@ -236,7 +246,7 @@ async function reloadLocal(load: Load) {
 export function mapViewOf(load: Load | null = page.load): MapView | null {
   if (!load || !inMapView(load)) return null;
   const mapView = { ...load.mapView! };
-  if (load.preview) {
+  if (load.preview && load.loader) {
     const preview = load.loader.preview;
     mapView.hash = (preview && preview.hash) || mapView.hash || null;
     mapView.difficulty = load.loader.difficulty || mapView.difficulty;

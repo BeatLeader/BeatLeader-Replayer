@@ -30,7 +30,7 @@ import type {
 import { pushZipStream, loadMap, feedLocalFiles } from "./map-files.ts";
 import { takePrefetchedAnswer } from "./prefetch.ts";
 import type { DifficultySet } from "./query.ts";
-import { okText } from "./requests.ts";
+import { levelHash, okText } from "./requests.ts";
 
 export interface PreviewOptions {
   mode?: string | null;
@@ -64,7 +64,7 @@ export async function loadPreview(
       difficulty: difficulty || prev.difficulty || null,
       chosen: null,
       sets: null,
-      hash: prev.mapHash || "",
+      hash: source.hash || prev.mapHash || "",
     };
     loader.replayReady = true;
     loader.meta = prev.meta;
@@ -174,8 +174,8 @@ export async function loadPreview(
       }
     }
     if (loader.signal.aborted) return;
-    preview.hash = (hash || "").toLowerCase();
-    loader.mapHash = preview.hash || null;
+    preview.hash = levelHash(hash || "");
+    loader.mapHash = preview.hash.toLowerCase() || null;
     loader.meta = meta;
     if (sets) loader.choose(sets);
     if (source.leaderboard && loader.hooks.previewResolved)

@@ -107,7 +107,11 @@ impl VivifyRenderer {
             })
             .collect();
         let bias: Vec<[f32; 4]> = sf.cascades.iter().map(|c| c.bias).collect();
-        let face_lighting = |l: &mut Lighting, k: usize| l.shadow[0] = bias[k];
+        let light = self.light;
+        let face_lighting = |l: &mut Lighting, k: usize| {
+            l.light = light;
+            l.shadow[0] = bias[k];
+        };
         self.fill_probe_faces(
             queue,
             &drawn,

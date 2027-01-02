@@ -41,6 +41,11 @@ pub fn normalize_hash(hash: &str) -> String {
     sources::normalize_hash(hash)
 }
 
+#[wasm_bindgen]
+pub fn level_hash(hash: &str) -> String {
+    bsr_shell_core::loading::level_hash(hash)
+}
+
 /// A YouTube or YouTube Music link's video id (or the id itself); undefined when the text is neither.
 #[wasm_bindgen]
 pub fn youtube_video_id(text: &str) -> Option<String> {

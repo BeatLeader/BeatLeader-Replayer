@@ -18,6 +18,7 @@
   );
   const className = $derived(["hint", item.class].filter(Boolean).join(" "));
   const state = $derived(panel.hint(item.id));
+  const searchHidden = $derived(panel.searchHides(item));
 </script>
 
 <!-- One with an id is a page script's (setHint). An empty one stays empty (.hint:empty): a page script fills it. -->
@@ -27,24 +28,31 @@
     class={className}
     data-mod={item.mod}
     role={item.role}
-    hidden={state.hidden ?? item.hidden}
+    hidden={(state.hidden ?? item.hidden) || searchHidden}
   >
     {state.text ?? item.hint}
   </p>
 {:else if item.id && typeof item.hint === "string"}
-  {@html scriptOwned(
-    "p",
-    {
-      id: item.id,
-      class: className,
-      "data-mod": item.mod,
-      role: item.role,
-      hidden: item.hidden,
-    },
-    item.hint,
-  )}
+  <div class="searchItem" hidden={searchHidden}>
+    {@html scriptOwned(
+      "p",
+      {
+        id: item.id,
+        class: className,
+        "data-mod": item.mod,
+        role: item.role,
+        hidden: item.hidden,
+      },
+      item.hint,
+    )}
+  </div>
 {:else if typeof item.hint === "string"}
-  <p class={className} data-mod={item.mod} role={item.role} {hidden}>
+  <p
+    class={className}
+    data-mod={item.mod}
+    role={item.role}
+    hidden={hidden || searchHidden}
+  >
     {item.hint}
   </p>
 {:else}
@@ -53,7 +61,7 @@
     class={className}
     data-mod={item.mod}
     role={item.role}
-    {hidden}
+    hidden={hidden || searchHidden}
   >
     {#each item.hint as part}
       {#if typeof part === "string"}

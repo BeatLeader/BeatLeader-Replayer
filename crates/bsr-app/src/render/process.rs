@@ -10,6 +10,8 @@ use crate::background::Task;
 /// Below normal: the app's own window stays smooth while a video renders.
 #[cfg(windows)]
 const RENDER_PRIORITY: u32 = 0x0000_4000;
+#[cfg(target_os = "linux")]
+const RENDER_NICENESS: i32 = 10;
 #[cfg(windows)]
 const CREATE_NO_WINDOW: u32 = 0x0800_0000;
 
@@ -38,6 +40,17 @@ impl RenderProcess {
         {
             use std::os::windows::process::CommandExt;
             command.creation_flags(CREATE_NO_WINDOW | RENDER_PRIORITY);
+        }
+        #[cfg(target_os = "linux")]
+        {
+            use std::os::unix::process::CommandExt;
+            // SAFETY: nice is async-signal-safe
+            unsafe {
+                command.pre_exec(|| {
+                    libc::nice(RENDER_NICENESS);
+                    Ok(())
+                });
+            }
         }
         let mut child = command
             .spawn()

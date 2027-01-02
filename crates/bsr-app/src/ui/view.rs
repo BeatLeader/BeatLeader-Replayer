@@ -17,7 +17,8 @@ pub struct SongInfo {
 #[derive(Clone, Debug, Default)]
 pub struct CinemaView {
     pub status: String,
-    pub offset: String,
+    pub offset_ms: f64,
+    pub offset_note: String,
 }
 
 #[derive(Clone, Debug, Default)]
@@ -47,6 +48,7 @@ pub struct View {
     pub status: String,
     pub error: Option<String>,
     pub pov: bool,
+    pub free_camera: [f64; 5],
     pub rotation_mode: bool,
     pub follow_360: bool,
     pub fullscreen: bool,

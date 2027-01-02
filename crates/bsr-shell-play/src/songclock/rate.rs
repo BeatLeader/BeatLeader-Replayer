@@ -100,10 +100,25 @@ impl SongClock {
             self.stop_voice();
             self.source = Some(voice);
             let start_at = voice.start_at(context_time);
-            let position = (truthy(self.last_current_time).unwrap_or(0.0)
-                + (start_at - context_time) * rate)
-                .max(0.0);
-            self.start_voice(voice, start_at, position);
+            let at =
+                truthy(self.last_current_time).unwrap_or(0.0) + (start_at - context_time) * rate;
+            let position = at.max(0.0);
+            // before the song's start (the element's start lag held it back) the copy starts as the song does
+            let when = if voice == Voice::Resampled && at < 0.0 {
+                start_at - at / self.speed_floor()
+            } else {
+                start_at
+            };
+            self.start_voice(voice, when, position);
+            // the new voice starts on the context's reading: a carried clock ahead of it moves back to it
+            if self
+                .last_context_time
+                .is_some_and(|carried| carried > context_time)
+            {
+                self.last_context_time = Some(context_time);
+            }
+            self.carried_ahead = f64::INFINITY;
+            self.carry_window_end = 0.0;
             if self.page.is_some() {
                 if self.media_voice() {
                     self.hold_seek(position, now);

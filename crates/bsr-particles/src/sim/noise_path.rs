@@ -1,7 +1,7 @@
 use super::particle_init::ParticleInit;
 use super::step_store::{StepStore, STORE_MARK_SPACING};
 use super::{Sim, SystemFrame, PREWARM_FIXED_DT};
-use crate::curve::{curve_at, curve_is_zero};
+use crate::curve::{curve_at, curve_is_zero, curve_max_abs};
 use crate::noise;
 use crate::rng::{
     generate_random, GAME_HASH_NOISE_POSITION, GAME_HASH_NOISE_ROTATION, GAME_HASH_NOISE_STRENGTH,
@@ -17,6 +17,12 @@ const NOISE_SYSTEM_STORED: usize = 1 << 21;
 
 const NOISE_MAX_STORED: usize = 8192;
 
+/// Fast particles, not the game's: noise steps of at most this long, crossing at most
+/// FAST_NOISE_CELLS of the finest octave, instead of one per game frame.
+const FAST_NOISE_MAX_STEP: f64 = 1.0 / 20.0;
+
+const FAST_NOISE_CELLS: f64 = 0.25;
+
 struct NoiseDraws {
     offset: Vector3,
     strength: Vector3,
@@ -30,6 +36,41 @@ impl Sim {
         self.noise_stepped = on && self.noise.is_some();
         self.noise_origin = self.noise_stepped.then(|| self.noise_scroll_origin());
         self.clear_cache();
+    }
+
+    /// Off: noise in steps sized to the field (FAST_NOISE_*); the particles keep their spread, not
+    /// the game's paths.
+    pub fn set_precise(&mut self, on: bool) {
+        let step = if on { None } else { self.fast_noise_step() };
+        if step != self.fast_noise_step {
+            self.fast_noise_step = step;
+            self.clear_cache();
+        }
+    }
+
+    fn fast_noise_step(&self) -> Option<f64> {
+        let n = self.noise.as_ref()?;
+        let p = &n.params;
+        let frequency = p.frequency.max(1e-6);
+        let finest = frequency
+            * p.octave_scale
+                .max(1.0)
+                .powi(p.octaves.clamp(1, 8) as i32 - 1);
+        let damp = if n.damping { 1.0 / frequency } else { 1.0 };
+        let strength = [&n.strength, &n.strength_y, &n.strength_z]
+            .map(|c| curve_max_abs(c.as_ref()))
+            .into_iter()
+            .fold(0.0, f64::max);
+        let amount = if n.position_amount.is_some() {
+            curve_max_abs(n.position_amount.as_ref())
+        } else {
+            0.0
+        };
+        let speed = curve_max_abs(self.initial.start_speed.as_ref())
+            + strength * damp * amount
+            + curve_max_abs(n.scroll_speed.as_ref());
+        let longest = FAST_NOISE_MAX_STEP.max(self.field_step);
+        Some((FAST_NOISE_CELLS / (finest * speed).max(1e-9)).clamp(self.field_step, longest))
     }
 
     pub(super) fn noise_in_path(&self) -> bool {
@@ -203,8 +244,14 @@ impl Sim {
         } else {
             6
         };
-        let schedule = self.step_schedule.active().then_some(&self.step_schedule);
-        let epoch = self.step_schedule.epoch();
+        let fast = self.fast_noise_step;
+        let schedule =
+            (self.step_schedule.active() && fast.is_none()).then_some(&self.step_schedule);
+        let epoch = if fast.is_some() {
+            0
+        } else {
+            self.step_schedule.epoch()
+        };
         if table.is_empty()
             || table.stride() != stride
             || table.key != epoch
@@ -220,10 +267,11 @@ impl Sim {
         let exact = (NOISE_SYSTEM_STEPS / self.max_particles.max(1)).max(NOISE_MIN_STEPS);
         let h = self.field_step;
         let late = if life.is_finite() {
-            h.max(life / exact as f64)
+            fast.unwrap_or(h).max(life / exact as f64)
         } else {
-            h
+            fast.unwrap_or(h)
         };
+        let exact = if fast.is_some() { 0 } else { exact };
         let draws = self.noise_draws(particle);
         let r_s = if self.speed_modifier.is_some() {
             particle.speed_modifier_random
@@ -237,24 +285,138 @@ impl Sim {
                 .map_or((a + h, true), |end| (end, false)),
             None => (a + h, false),
         };
+        let run = NoiseRun {
+            particle,
+            draws: &draws,
+            birth,
+            loop_time,
+            life,
+            frame,
+            r_s,
+        };
         let bracket = table.bracket(age.max(0.0), next, |a0, a1, s, out| {
-            let (mut p, mut v) = ([0.0; 3], [0.0; 3]);
-            self.motion(particle, loop_time, a0, life, frame, &mut p, &mut v);
-            let q = [p[0] + s[0], p[1] + s[1], p[2] + s[2]];
-            let xm = if life > 0.0 {
-                (a0 / life).min(1.0)
-            } else {
-                0.0
-            };
-            let (moves, push) = self.noise_push(&draws, &q, birth, a1, xm, frame);
-            let (position, rotation) = self.noise_amounts(&draws, xm);
-            let smv = self.speed_modifier_at(xm, r_s, birth + a0);
-            let (kp, kr) = (position * smv * (a1 - a0), rotation * (a1 - a0));
-            for i in 0..3 {
-                out[i] = s[i] + moves[i] * kp;
-                out[3 + i] = s[3 + i] + push[i] * kr;
-            }
+            self.noise_euler(&run, a0, a1, s, out)
         });
         std::array::from_fn(|i| if i < stride { bracket.at(age, i) } else { 0.0 })
     }
+
+    /// noise_at in fast steps from the particle's birth, keeping only the step it is in.
+    #[allow(clippy::too_many_arguments)]
+    pub(super) fn fast_noise_at(
+        &self,
+        birth: f64,
+        particle: &ParticleInit,
+        current: &mut FastNoise,
+        loop_time: f64,
+        age: f64,
+        life: f64,
+        frame: &SystemFrame,
+    ) -> [f64; 6] {
+        let settings = self.noise.as_ref().unwrap();
+        let stride = if curve_is_zero(settings.rotation_amount.as_ref()) {
+            3
+        } else {
+            6
+        };
+        let step = self.fast_noise_step.unwrap_or(self.field_step);
+        let exact = (NOISE_SYSTEM_STEPS / self.max_particles.max(1)).max(NOISE_MIN_STEPS);
+        let late = if life.is_finite() {
+            step.max(life / exact as f64)
+        } else {
+            step
+        };
+        let draws = self.noise_draws(particle);
+        let r_s = if self.speed_modifier.is_some() {
+            particle.speed_modifier_random
+        } else {
+            0.0
+        };
+        let run = NoiseRun {
+            particle,
+            draws: &draws,
+            birth,
+            loop_time,
+            life,
+            frame,
+            r_s,
+        };
+        let next = |j: u32, s: &[f32; 6]| {
+            let mut out = [0.0; 6];
+            let start = std::array::from_fn(|i| s[i] as f64);
+            self.noise_euler(
+                &run,
+                j as f64 * late,
+                (j + 1) as f64 * late,
+                &start,
+                &mut out,
+            );
+            std::array::from_fn(|i| if i < stride { out[i] as f32 } else { 0.0 })
+        };
+        let age = age.max(0.0);
+        if !current.started || current.step as f64 * late > age {
+            *current = FastNoise {
+                started: true,
+                step: 0,
+                s0: [0.0; 6],
+                s1: next(0, &[0.0; 6]),
+            };
+        }
+        while (current.step + 1) as f64 * late <= age {
+            current.s0 = current.s1;
+            current.step += 1;
+            current.s1 = next(current.step, &current.s0);
+        }
+        let f = ((age - current.step as f64 * late) / late).clamp(0.0, 1.0);
+        std::array::from_fn(|i| {
+            let (s0, s1) = (current.s0[i] as f64, current.s1[i] as f64);
+            s0 + (s1 - s0) * f
+        })
+    }
+
+    #[inline(always)]
+    fn noise_euler(&self, run: &NoiseRun, a0: f64, a1: f64, s: &[f64; 6], out: &mut [f64; 6]) {
+        let (mut p, mut v) = ([0.0; 3], [0.0; 3]);
+        self.motion(
+            run.particle,
+            run.loop_time,
+            a0,
+            run.life,
+            run.frame,
+            &mut p,
+            &mut v,
+        );
+        let q = [p[0] + s[0], p[1] + s[1], p[2] + s[2]];
+        let xm = if run.life > 0.0 {
+            (a0 / run.life).min(1.0)
+        } else {
+            0.0
+        };
+        let (moves, push) = self.noise_push(run.draws, &q, run.birth, a1, xm, run.frame);
+        let (position, rotation) = self.noise_amounts(run.draws, xm);
+        let smv = self.speed_modifier_at(xm, run.r_s, run.birth + a0);
+        let (kp, kr) = (position * smv * (a1 - a0), rotation * (a1 - a0));
+        for i in 0..3 {
+            out[i] = s[i] + moves[i] * kp;
+            out[3 + i] = s[3 + i] + push[i] * kr;
+        }
+    }
+}
+
+struct NoiseRun<'a> {
+    particle: &'a ParticleInit,
+    draws: &'a NoiseDraws,
+    birth: f64,
+    loop_time: f64,
+    life: f64,
+    frame: &'a SystemFrame,
+    r_s: f64,
+}
+
+/// A fast noise run's step (index) and its start and end values, f32 as stored.
+#[derive(Clone, Copy, Default)]
+pub(super) struct FastNoise {
+    started: bool,
+    step: u32,
+    s0: [f32; 6],
+    s1: [f32; 6],
 }

@@ -1,6 +1,7 @@
 mod defaults;
 mod file;
 mod panel;
+mod search;
 pub mod trails;
 
 pub use defaults::{
@@ -9,6 +10,7 @@ pub use defaults::{
 };
 pub use file::{IMPORT_CORRUPTED, REMOVED};
 pub use panel::{panel_defaults, unit, UNSUPPORTED};
+pub use search::SettingsSearch;
 
 use crate::json::{obj_get, obj_set, Json, Object};
 use crate::number::js_parse_float;

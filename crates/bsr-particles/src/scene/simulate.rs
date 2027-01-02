@@ -9,7 +9,7 @@ pub(super) type TwinKey = (
     u64,
     [u64; 3],
     [u64; 4],
-    (u32, i64, u64, String, Option<u32>, bool, bool),
+    (u32, i64, u64, String, Option<u32>, bool, bool, [u64; 3]),
 );
 
 fn twin_key(tau: f64, frame: &SystemFrame, sim: &Sim) -> TwinKey {
@@ -102,6 +102,7 @@ impl ParticleScene {
         let owner = self.systems[i].parent.unwrap_or(i);
         let tau = clock + self.systems[owner].sim.prewarm_span + self.systems[owner].sim.tau_shift;
         let here = self.placement(i, node_pose);
+        self.systems[i].sim.set_emitter_scale(here.emitter_scale);
         self.prepare_collisions(i, &here.frame, pose);
         let key = (self.systems[i].has_twins || self.systems[i].twin_of.is_some())
             .then(|| twin_key(tau, &here.frame, &self.systems[i].sim));

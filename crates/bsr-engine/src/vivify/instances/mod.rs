@@ -97,7 +97,7 @@ impl VivifyRenderer {
         start: f32,
         transform: Option<&bsr_game::vivify::TransformData>,
     ) -> usize {
-        let Some(nodes) = self.pack.tables.prefabs.get(asset).cloned() else {
+        let Some(mut nodes) = self.pack.tables.prefabs.get(asset).cloned() else {
             self.instances.push(Instance {
                 nodes: Vec::new(),
                 start,
@@ -123,6 +123,10 @@ impl VivifyRenderer {
             });
             return self.instances.len() - 1;
         };
+        // InstantiatePrefab.Callback SetActive(true)s the clone, whatever its prefab root saved
+        if let (Some(_), Some(root)) = (transform, nodes.first_mut()) {
+            root.active = true;
+        }
         let mut local = Vec::with_capacity(nodes.len());
         for (i, n) in nodes.iter().enumerate() {
             let (mut p, mut r, mut s) = (

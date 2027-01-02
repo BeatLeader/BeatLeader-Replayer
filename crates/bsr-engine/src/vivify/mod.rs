@@ -193,6 +193,7 @@ pub struct VivifyRenderer {
     pub(crate) main_effect: bool,
     game: GameGlobals,
     particle_slots: Vec<ParticleSlot>,
+    precise_particles: bool,
     /// (instance, node, parameters)
     field_nodes: Vec<(usize, usize, std::rc::Rc<bsr_particles::field::FieldParams>)>,
     /// (instance, node, collider index, shape in the node's space)

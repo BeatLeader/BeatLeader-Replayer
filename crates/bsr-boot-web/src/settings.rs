@@ -27,6 +27,16 @@ pub fn setting_unit(key: &str) -> String {
 }
 
 #[wasm_bindgen]
+pub fn settings_search_is_query(query: &str) -> bool {
+    settings::SettingsSearch::new(query).is_some()
+}
+
+#[wasm_bindgen]
+pub fn settings_search_matches(query: &str, text: &str) -> bool {
+    settings::SettingsSearch::new(query).is_some_and(|search| search.matches(text))
+}
+
+#[wasm_bindgen]
 pub struct SettingsStore(Settings);
 
 fn difference(before: &Object, after: &Object) -> Json {

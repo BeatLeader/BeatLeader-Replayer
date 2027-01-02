@@ -281,6 +281,17 @@ impl ParticleScene {
         }
     }
 
+    pub(super) fn update_capacities(&mut self) {
+        for i in 0..self.systems.len() {
+            let limit = if self.systems[i].render.mode == 4 {
+                super::MESH_MAX_CAPACITY
+            } else {
+                super::MAX_CAPACITY
+            };
+            self.systems[i].capacity = self.capacity_of(i).clamp(1, limit);
+        }
+    }
+
     pub(super) fn capacity_of(&self, i: usize) -> usize {
         let system = &self.systems[i];
         let sim = &system.sim;

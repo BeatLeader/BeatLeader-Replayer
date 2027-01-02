@@ -334,7 +334,7 @@ export function scriptWrites() {
   select("randomScoreSource").disabled = true;
   document.getElementById("customHitSoundRow")!.style.display = "none";
   input("masterSettingsSlider").value = "0.5";
-  $(".volumeMasterLabel", host()).textContent = "50%";
+  ($('input[data-typed="volume"]', host()) as HTMLInputElement).value = "50";
   $('.volumeMode button[data-mixed="true"]', host()).classList.add("active");
   input("noteScale").style.setProperty("--fill", "50%");
 }

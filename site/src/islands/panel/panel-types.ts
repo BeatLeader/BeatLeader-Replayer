@@ -48,9 +48,9 @@ export interface PanelServices {
   defaults: Readonly<Record<string, unknown>>;
   // the settings without a feature yet and what each needs
   unsupported: Readonly<Record<string, string>>;
-  // a range's value as its label shows it
-  rangeLabel(key: string, value: unknown): string;
   rangeUnit(key: string): string;
+  isSearch(query: string): boolean;
+  searchMatches(query: string, text: string): boolean;
   trails: TrailRules;
   views: PanelViews;
   icons: IconPaths;

@@ -70,6 +70,12 @@ impl ParticleScene {
         }
     }
 
+    pub fn set_precise(&mut self, on: bool) {
+        for system in self.systems.iter_mut() {
+            system.sim.set_precise(on);
+        }
+    }
+
     fn child_life_chain(&self, i: usize, depth: usize) -> f64 {
         if depth > 8 {
             return 0.0;
@@ -181,9 +187,7 @@ impl ParticleScene {
             self.systems[i].animator_inputs.rate = Some((times.to_vec(), rates.to_vec()));
             self.apply_rate(i);
         }
-        for i in 0..self.systems.len() {
-            self.systems[i].capacity = self.capacity_of(i).clamp(1, super::MAX_CAPACITY);
-        }
+        self.update_capacities();
     }
 
     fn apply_rate(&mut self, i: usize) {
@@ -267,9 +271,7 @@ impl ParticleScene {
             out = out.and(self.apply_animated(i, k));
         }
         if property == AnimatedProperty::StartLifetime {
-            for i in 0..self.systems.len() {
-                self.systems[i].capacity = self.capacity_of(i).clamp(1, super::MAX_CAPACITY);
-            }
+            self.update_capacities();
         }
         out
     }
@@ -332,9 +334,7 @@ impl ParticleScene {
                 let _ = self.apply_animated(i, k);
             }
         }
-        for i in 0..self.systems.len() {
-            self.systems[i].capacity = self.capacity_of(i).clamp(1, super::MAX_CAPACITY);
-        }
+        self.update_capacities();
     }
 
     pub fn set_force_origin(&mut self, node: u32, origin: f64) {

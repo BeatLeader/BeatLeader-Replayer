@@ -111,6 +111,7 @@ impl VivifyRenderer {
             main_effect: true,
             game: Default::default(),
             particle_slots: Vec::new(),
+            precise_particles: true,
             field_nodes: Vec::new(),
             collider_nodes: Vec::new(),
             collider_geoms: HashMap::new(),

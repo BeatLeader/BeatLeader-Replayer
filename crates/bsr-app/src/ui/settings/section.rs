@@ -8,7 +8,8 @@ use super::panes::{self, Control, HintSeg, Item, Only};
 use super::reset::{control_keys, reset_changed, reset_value};
 use super::rows::{replay_data_missing, PaneCtx};
 use super::sub_tabs::{scope_of, SubTab};
-use super::{tabs, ResetToast, Tab};
+use super::{tabs, Hits, ResetToast, Tab};
+use crate::app::reesabers::Scope;
 use crate::ui::focus;
 use crate::ui::style::{self, font, rgba, Weight};
 use crate::ui::widgets::{self, text_width};
@@ -33,7 +34,7 @@ fn section_keys(section: &[&Item], s: &bsr_shell_core::settings::Settings) -> Ve
                         .map(move |k| (matches!(c, Control::Select { .. }), k))
                 })
                 .collect::<Vec<_>>(),
-            Item::Special(special) => special
+            Item::Special { special, .. } => special
                 .keys()
                 .iter()
                 .map(|k| (false, (*k).to_owned()))
@@ -54,53 +55,22 @@ impl Ui {
         items: &'static [Item],
         actions: &mut Vec<Action>,
     ) {
-        let mut items = items;
+        let filter = self
+            .search_hits
+            .clone()
+            .filter(|hits| hits.filters(self.tab));
+        let mut lists = vec![items];
         if let Some(scope) = scope_of(self.tab) {
-            match self.sub_tab_strip(ui, y, cx, scope) {
-                SubTab::Settings => {}
-                SubTab::ReeSabers => {
-                    if let Some(v) = cx.view.reesabers.clone() {
-                        self.reesabers.tab(
-                            ui,
-                            &mut self.icons,
-                            &mut self.hsv.open_select,
-                            y,
-                            cx.left,
-                            cx.width,
-                            &v,
-                            scope,
-                            actions,
-                        );
-                    }
-                    items = &[];
-                }
-                SubTab::Custom => items = panes::custom_items(self.tab),
+            if filter.is_some() {
+                lists.push(panes::custom_items(self.tab));
+            } else {
+                self.sub_tab_lists(ui, y, cx, scope, &mut lists, actions);
             }
         }
-        let mut section_hidden = false;
-        for (index, item) in items.iter().enumerate() {
-            match item {
-                Item::Header(title) => {
-                    let section: Vec<&Item> = items[index + 1..]
-                        .iter()
-                        .take_while(|i| !matches!(i, Item::Header(_)))
-                        .collect();
-                    section_hidden = !self.section_shown(&section, cx.view);
-                    if !section_hidden {
-                        self.section_heading(ui, y, cx, title, &section, actions);
-                    }
-                }
-                _ if section_hidden => {}
-                Item::Special(special) => self.special(ui, y, *special, cx, actions),
-                Item::Hint {
-                    segs,
-                    mod_tab,
-                    only,
-                } => self.markup_hint(ui, y, cx, segs, *mod_tab, *only),
-                Item::Row { .. } => self.markup_row(ui, y, cx, item, actions),
-            }
+        for items in lists {
+            self.markup_items(ui, y, cx, items, filter.as_deref(), actions);
         }
-        if self.tab == Tab::HitScores {
+        if self.tab == Tab::HitScores && filter.is_none() {
             self.hsv.tab(
                 ui,
                 &mut self.icons,
@@ -112,15 +82,96 @@ impl Ui {
                 actions,
             );
         }
-        if self.tab == Tab::Graphics {
+        if self.tab == Tab::Graphics && filter.as_ref().is_none_or(|hits| hits.display_rows()) {
             self.app_display_rows(ui, y, cx, actions);
+        }
+    }
+
+    fn sub_tab_lists(
+        &mut self,
+        ui: &mut egui::Ui,
+        y: &mut f32,
+        cx: PaneCtx,
+        scope: Scope,
+        lists: &mut Vec<&'static [Item]>,
+        actions: &mut Vec<Action>,
+    ) {
+        match self.sub_tab_strip(ui, y, cx, scope) {
+            SubTab::Settings => {}
+            SubTab::ReeSabers => {
+                if let Some(v) = cx.view.reesabers.clone() {
+                    self.reesabers.tab(
+                        ui,
+                        &mut self.icons,
+                        &mut self.hsv.open_select,
+                        y,
+                        cx.left,
+                        cx.width,
+                        &v,
+                        scope,
+                        actions,
+                    );
+                }
+                lists.clear();
+            }
+            SubTab::Custom => *lists = vec![panes::custom_items(self.tab)],
+        }
+    }
+
+    fn markup_items(
+        &mut self,
+        ui: &mut egui::Ui,
+        y: &mut f32,
+        cx: PaneCtx,
+        items: &'static [Item],
+        filter: Option<&Hits>,
+        actions: &mut Vec<Action>,
+    ) {
+        let mut section_hidden = false;
+        for (index, item) in items.iter().enumerate() {
+            let searched_out = filter.is_some_and(|hits| !hits.shows(item));
+            match item {
+                Item::Header { header, only } => {
+                    let section: Vec<&Item> = items[index + 1..]
+                        .iter()
+                        .take_while(|i| !matches!(i, Item::Header { .. }))
+                        .collect();
+                    section_hidden = searched_out
+                        || only.is_some_and(|o| {
+                            !o.shows(cx.view.preview, cx.view.notes == NotesChoice::Zen)
+                        })
+                        || !self.section_shown(&section, cx.view);
+                    if !section_hidden {
+                        self.section_heading(
+                            ui,
+                            y,
+                            cx,
+                            header,
+                            &section,
+                            filter.is_none(),
+                            actions,
+                        );
+                    }
+                }
+                _ if section_hidden || searched_out => {}
+                Item::Special { special, .. } => {
+                    let shown_rows = |k: usize| filter.is_none_or(|hits| hits.shows_row(item, k));
+                    self.special(ui, y, *special, cx, &shown_rows, actions)
+                }
+                Item::Hint {
+                    segs,
+                    mod_tab,
+                    only,
+                } => self.markup_hint(ui, y, cx, segs, *mod_tab, *only),
+                Item::Row { .. } => self.markup_row(ui, y, cx, item, actions),
+            }
         }
     }
 
     fn section_shown(&self, section: &[&Item], view: &View) -> bool {
         section.iter().any(|i| match i {
             Item::Row { controls, .. } => !replay_data_missing(controls, view),
-            Item::Special(_) => true,
+            Item::Special { .. } => true,
             Item::Hint {
                 mod_tab: Some(tab), ..
             } => linked_tab_shown(*tab, view),
@@ -129,6 +180,7 @@ impl Ui {
         })
     }
 
+    #[allow(clippy::too_many_arguments)]
     fn section_heading(
         &mut self,
         ui: &mut egui::Ui,
@@ -136,6 +188,7 @@ impl Ui {
         cx: PaneCtx,
         title: &'static str,
         section: &[&Item],
+        resettable: bool,
         actions: &mut Vec<Action>,
     ) {
         let view = cx.view;
@@ -157,7 +210,9 @@ impl Ui {
         if self.tab == Tab::Chroma && title == "Chroma" && !view.chroma_status.is_empty() {
             cx.status_hint(ui, y, &view.chroma_status, "chroma:status");
         }
-        self.section_reset(ui, cx, heading_top, title, section, actions);
+        if resettable {
+            self.section_reset(ui, cx, heading_top, title, section, actions);
+        }
     }
 
     fn section_reset(

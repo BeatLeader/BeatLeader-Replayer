@@ -128,7 +128,11 @@ impl Player {
                             .map_err(to_err)?
                             .ok_or_else(|| Error::new("the map's files went missing"))?,
                     };
-                    let replay = bsr_game::replay::preview::replay(&map, &incoming.mode);
+                    let replay = bsr_game::replay::preview::replay_at_height(
+                        &map,
+                        &incoming.mode,
+                        self.preview_player.height,
+                    );
                     let fps =
                         take_frame_stats(&replay.frames, &mut self.head_euler_sum, Vec::new());
                     let level = LevelSetup::new(&map, &replay, &options);

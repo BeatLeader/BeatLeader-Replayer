@@ -78,7 +78,7 @@ export class Cinema {
     this.#player = player;
     this.#settings = settings;
     this.#hooks = hooks;
-    this.view = reactive({ offset: "0 ms" });
+    this.view = reactive({ offsetMs: 0, offsetNote: "" });
     this.layer = reactive({ holder: null, notice: null });
     const bsr = ((
       window as unknown as { __bsr?: Record<string, unknown> }
@@ -231,31 +231,37 @@ export class Cinema {
   }
 
   adjustOffset(delta: number) {
+    this.#setUserOffset((stored) => (delta === 0 ? 0 : stored + delta));
+  }
+
+  setTotalOffset(ms: number) {
+    const config = this.#configOffset() ?? 0;
+    this.#setUserOffset(() => Math.round(ms) - config);
+  }
+
+  #setUserOffset(next: (stored: number) => number) {
     const key = this.#offsetKey();
     if (!key) return;
     const all: Record<string, unknown> = {
       ...((this.#settings.get("cinemaOffsets") as Record<string, unknown>) ||
         {}),
     };
-    const next = delta === 0 ? 0 : num(all[key], 0) + delta;
-    if (next === 0) delete all[key];
-    else all[key] = next;
+    const offset = next(num(all[key], 0));
+    if (offset === 0) delete all[key];
+    else all[key] = offset;
     this.#settings.set("cinemaOffsets", all);
+  }
+
+  #configOffset(): number | null {
+    return this.#state?.config ? num(this.#state.config.offset, 0) : null;
   }
 
   #showOffset() {
     const user = this.#userOffset();
-    const config = this.#state?.config
-      ? num(this.#state.config.offset, 0)
-      : null;
-    this.view.offset =
-      config === null
-        ? user
-          ? `${offsetText(user)} (yours)`
-          : offsetText(0)
-        : user
-          ? `${offsetText(config + user)} (map ${offsetText(config)})`
-          : offsetText(config);
+    const config = this.#configOffset();
+    this.view.offsetMs = Math.round((config ?? 0) + user);
+    this.view.offsetNote =
+      user === 0 ? "" : config === null ? "yours" : `map ${offsetText(config)}`;
   }
 
   async #sourceOf(state: State, load: CinemaLoad): Promise<VideoSource | null> {
