@@ -119,9 +119,12 @@ pub enum ModelRef {
     Library(String),
     BeatMods(u64),
     Url(String),
+    /// A converted model behind a site's own key (docs/custom_sabers.md, Sealed sabers): the URL that describes it.
+    Sealed(String),
 }
 
 const BEATMODS_PREFIX: &str = "beatmods:";
+const SEALED_PREFIX: &str = "sealed:";
 
 fn is_md5(text: &str) -> bool {
     text.len() == 32 && text.bytes().all(|b| b.is_ascii_hexdigit())
@@ -143,6 +146,9 @@ impl ModelRef {
                 }
             }
         }
+        if let Some(url) = text.strip_prefix(SEALED_PREFIX) {
+            return ModelRef::Sealed(url.to_owned());
+        }
         ModelRef::Url(text.to_owned())
     }
 
@@ -152,6 +158,7 @@ impl ModelRef {
             ModelRef::Library(md5) => md5.clone(),
             ModelRef::BeatMods(id) => format!("{BEATMODS_PREFIX}{id}"),
             ModelRef::Url(url) => url.clone(),
+            ModelRef::Sealed(url) => format!("{SEALED_PREFIX}{url}"),
         }
     }
 
@@ -208,6 +215,16 @@ pub struct FileKey {
     pub source: ModelRef,
 }
 
+impl FileKey {
+    pub(super) fn is_saber_url(&self) -> bool {
+        self.kind == ModelKind::Saber
+            && matches!(self.source, ModelRef::Url(_) | ModelRef::Sealed(_))
+    }
+}
+
+pub const APPLY_PLAYER_SETTINGS: &str = "applyPlayerSettings";
+pub const PLAYER_SABER: &str = "playerSaber";
+
 #[derive(Clone, Debug, PartialEq)]
 pub struct Selection {
     pub enabled: [bool; 3],
@@ -220,6 +237,30 @@ impl Selection {
             enabled: ModelKind::ALL.map(|kind| get(kind.enabled_key()).is_some_and(|v| v.truthy())),
             choices: Part::ALL.map(|part| Choice::parse(part, &text(get(part.key()).as_ref()))),
         }
+    }
+
+    /// As `read`, with the saber a replay names for its player (a TournamentAssistant player's shared one) in both hands
+    /// while the viewer uses no custom sabers of their own and lets the player's settings and saber apply.
+    pub fn read_recorded(
+        get: &dyn Fn(&str) -> Option<Json>,
+        recorded: Option<&str>,
+    ) -> (Selection, bool) {
+        let mut selection = Selection::read(get);
+        let on = |key: &str| get(key).is_some_and(|v| v.truthy());
+        let applies =
+            !selection.enabled(ModelKind::Saber) && on(APPLY_PLAYER_SETTINGS) && on(PLAYER_SABER);
+        let Some(source) = recorded.filter(|source| applies && !source.is_empty()) else {
+            return (selection, false);
+        };
+
+        selection.enabled[ModelKind::Saber as usize] = true;
+        for part in Part::of(ModelKind::Saber) {
+            selection.choices[*part as usize] = match part.owner() {
+                Some(_) => Choice::Own,
+                None => Choice::Model(ModelRef::parse(source)),
+            };
+        }
+        (selection, true)
     }
 
     pub fn enabled(&self, kind: ModelKind) -> bool {

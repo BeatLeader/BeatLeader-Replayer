@@ -585,8 +585,8 @@
 						{
 							"special": "customModel",
 							"kind": "saber",
-							"accept": ".saber,.whacker,.qsaber,application/octet-stream,application/zip",
-							"text": "CustomSabersLite .saber, CustomModels .whacker or legacy Quest .qsaber files."
+							"accept": ".saber,.saber2,.whacker,.qsaber,application/octet-stream,application/zip",
+							"text": "CustomSabersLite .saber and .saber2, CustomModels .whacker or legacy Quest .qsaber files."
 						}
 					]
 				}
@@ -675,19 +675,20 @@
 				{
 					"select": "environment",
 					"label": "Environment",
-					"title": "The map's environment, or override it with any environment, or BeatLeader Classic: a light stage that loads fast.",
-					"options": [["map", "Map's environment"], ["bigmirror", "Big Mirror"], ["billie", "Billie Eilish"], ["britney", "Britney Spears"], ["bts", "BTS"], ["coldplay", "Coldplay"], ["collider", "Collider"], ["crabrave", "Crab Rave"], ["daftpunk", "Daft Punk"], ["dragons", "Dragons"], ["dragons2", "Dragons 2.0"], ["edm", "EDM"], ["fitbeat", "FitBeat"], ["gaga", "Lady Gaga"], ["glassdesert", "Glass Desert"], ["greenday", "Green Day"], ["greendaygrenade", "Green Day Grenade"], ["grid", "Cube"], ["halloween", "Spooky"], ["halloween2", "Spoooky"], ["halloween2026", "Ghastly"], ["hiphop", "Hip Hop Mixtape"], ["hiphopmixtape2", "Hip Hop Mixtape 2.0"], ["interscope", "Interscope"], ["kaleidoscope", "Kaleidoscope"], ["kda", "K/DA"], ["lattice", "Lattice"], ["linkinpark", "Linkin Park"], ["linkinpark2", "Linkin Park 2.0"], ["lizzo", "Lizzo"], ["metallica", "Metallica"], ["monstercat", "Monstercat"], ["monstercat2", "Monstercat 2.0"], ["multiplayer", "Multiplayer"], ["nice", "Nice"], ["origins", "Origins"], ["panic", "Panic! at the Disco"], ["panic2", "Panic 2.0"], ["prism", "Prism"], ["prodigy", "Prodigy"], ["pyro", "Fall Out Boy"], ["queen", "Queen"], ["rockmixtape", "Rock Mixtape"], ["rocket", "Rocket"], ["skrillex", "Skrillex"], ["thefirst", "The First"], ["therollingstones", "The Rolling Stones"], ["thesecond", "The Second"], ["theweeknd", "The Weeknd"], ["timbaland", "Timbaland"], ["triangle", "Triangle"], ["tutorial", "Tutorial"], ["weave", "Weave"], ["classic", "BeatLeader Classic"]]
+					"title": "The map's environment, the player's own, any other environment, or BeatLeader Classic: a light stage that loads fast.",
+					"options": [["map", "Map's environment"], ["player", "Player's environment"], ["bigmirror", "Big Mirror"], ["billie", "Billie Eilish"], ["britney", "Britney Spears"], ["bts", "BTS"], ["coldplay", "Coldplay"], ["collider", "Collider"], ["crabrave", "Crab Rave"], ["daftpunk", "Daft Punk"], ["dragons", "Dragons"], ["dragons2", "Dragons 2.0"], ["edm", "EDM"], ["fitbeat", "FitBeat"], ["gaga", "Lady Gaga"], ["glassdesert", "Glass Desert"], ["greenday", "Green Day"], ["greendaygrenade", "Green Day Grenade"], ["grid", "Cube"], ["halloween", "Spooky"], ["halloween2", "Spoooky"], ["halloween2026", "Ghastly"], ["hiphop", "Hip Hop Mixtape"], ["hiphopmixtape2", "Hip Hop Mixtape 2.0"], ["interscope", "Interscope"], ["kaleidoscope", "Kaleidoscope"], ["kda", "K/DA"], ["lattice", "Lattice"], ["linkinpark", "Linkin Park"], ["linkinpark2", "Linkin Park 2.0"], ["lizzo", "Lizzo"], ["metallica", "Metallica"], ["monstercat", "Monstercat"], ["monstercat2", "Monstercat 2.0"], ["multiplayer", "Multiplayer"], ["nice", "Nice"], ["origins", "Origins"], ["panic", "Panic! at the Disco"], ["panic2", "Panic 2.0"], ["prism", "Prism"], ["prodigy", "Prodigy"], ["pyro", "Fall Out Boy"], ["queen", "Queen"], ["rockmixtape", "Rock Mixtape"], ["rocket", "Rocket"], ["skrillex", "Skrillex"], ["thefirst", "The First"], ["therollingstones", "The Rolling Stones"], ["thesecond", "The Second"], ["theweeknd", "The Weeknd"], ["timbaland", "Timbaland"], ["triangle", "Triangle"], ["tutorial", "Tutorial"], ["weave", "Weave"], ["classic", "BeatLeader Classic"]]
 				},
 				{"header": "Light show"},
 				{
 					"select": "environmentEffects",
 					"label": "Environment effects",
-					"title": "The map's light show: all effects, fewer strobes, or none.",
+					"title": "The map's light show: all effects, fewer strobes, or none. Player's setting: what the player chose in the game, from a TournamentAssistant stream or recording.",
 					"options": [
 						["all", "All effects"],
 						["strobeFilter", "Strobe filter"],
 						["none", "No effects"],
-						["off", "Lights off"]
+						["off", "Lights off"],
+						["player", "Player's setting"]
 					]
 				},
 				{
@@ -819,6 +820,11 @@
 					"switch": "applyPlayerSettings",
 					"label": "Apply player's settings",
 					"title": "Use the player's own colors and hit score config."
+				},
+				{
+					"switch": "playerSaber",
+					"label": "Player's saber",
+					"title": "Draw the saber the player shares in a TournamentAssistant stream or recording, unless you chose a custom saber."
 				},
 				{"header": "Override colors"},
 				{

@@ -477,7 +477,7 @@ impl<'a> Builder<'a> {
                         );
                         continue;
                     }
-                    if disabled || !forward_drawn(&light_mode) {
+                    if disabled || !forward_drawn(&light_mode, self.universal) {
                         continue;
                     }
                     let dxbc = if glsl_only {

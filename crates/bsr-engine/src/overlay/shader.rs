@@ -244,4 +244,83 @@ fn slim_fade(x: f32, y: f32) -> f32 {
     let a = clamp(col.a, 0.0, 1.0);
     return vec4(to_linear(max(col.rgb, vec3(0.0))), a);
 }
+
+struct StrokeOut {
+    @builtin(position) pos: vec4<f32>,
+    // pixels from the first end: along the stroke, across it
+    @location(0) at: vec2<f32>,
+    // its length, the half widths at both ends, the outline (pixels)
+    @location(1) @interpolate(flat) shape: vec4<f32>,
+    @location(2) @interpolate(flat) from_color: vec4<f32>,
+    @location(3) @interpolate(flat) to_color: vec4<f32>,
+    @location(4) @interpolate(flat) behind: f32,
+};
+
+@vertex fn vs_stroke(
+    @builtin(vertex_index) vi: u32,
+    @location(0) from_width: vec4<f32>,
+    @location(1) to_radius: vec4<f32>,
+    @location(2) from_color: vec4<f32>,
+    @location(3) to_color: vec4<f32>,
+    @location(4) style: vec4<f32>,
+) -> StrokeOut {
+    var o: StrokeOut;
+    o.from_color = from_color;
+    o.to_color = to_color;
+    o.behind = style.x;
+    var a = g.view_proj * vec4(from_width.xyz, 1.0);
+    var b = g.view_proj * vec4(to_radius.xyz, 1.0);
+    // reversed Z: w - z is 0 on the near plane
+    let da = a.w - a.z;
+    let db = b.w - b.z;
+    if (da <= 0.0 && db <= 0.0) {
+        o.pos = vec4(0.0, 0.0, -1.0, 1.0);
+        return o;
+    }
+    let full_a = a;
+    if (da < 0.0) { a = mix(a, b, da / (da - db)); }
+    if (db < 0.0) { b = mix(full_a, b, da / (da - db)); }
+    let half_view = g.viewport.xy * 0.5;
+    let pa = a.xy / a.w * half_view;
+    let pb = b.xy / b.w * half_view;
+    let scale = max(g.viewport.y / 1080.0, 1.0);
+    let row = vec3(g.view_proj[0].y, g.view_proj[1].y, g.view_proj[2].y);
+    let metre = length(row) * half_view.y;
+    let ra = max(from_width.w * 0.5 * scale, to_radius.w * metre / a.w);
+    let rb = max(from_width.w * 0.5 * scale, to_radius.w * metre / b.w);
+    let len = length(pb - pa);
+    let along = select(vec2(1.0, 0.0), (pb - pa) / max(len, 1e-6), len > 1e-3);
+    let across = vec2(-along.y, along.x);
+    let edge = max(ra, rb) + 1.0;
+    let end = vi == 1u || vi == 2u || vi == 4u;
+    let side = select(-1.0, 1.0, vi == 2u || vi == 4u || vi == 5u);
+    o.at = vec2(select(-edge, len + edge, end), side * edge);
+    let p = pa + along * o.at.x + across * o.at.y;
+    o.pos = vec4(p / half_view, select(a.z / a.w, b.z / b.w, end), 1.0);
+    o.shape = vec4(len, ra, rb, style.y * scale);
+    return o;
+}
+
+fn stroke_color(i: StrokeOut) -> vec4<f32> {
+    let along = clamp(i.at.x, 0.0, i.shape.x);
+    let t = along / max(i.shape.x, 1e-6);
+    let inside = mix(i.shape.y, i.shape.z, t) - distance(i.at, vec2(along, 0.0));
+    let color = mix(i.from_color, i.to_color, t);
+    let alpha = color.a * clamp(inside + 0.5, 0.0, 1.0);
+    let outline = 1.0 - clamp(inside - i.shape.w + 0.5, 0.0, 1.0);
+    let shade = select(1.0, 1.0 - 0.85 * outline, i.shape.w > 0.0);
+    return vec4(to_linear(color.rgb) * shade, alpha);
+}
+
+@fragment fn fs_stroke(i: StrokeOut) -> @location(0) vec4<f32> {
+    let c = stroke_color(i);
+    if (c.a < 0.02) { discard; }
+    return c;
+}
+
+@fragment fn fs_stroke_behind(i: StrokeOut) -> @location(0) vec4<f32> {
+    let c = stroke_color(i);
+    if (c.a * i.behind < 0.01) { discard; }
+    return vec4(c.rgb, c.a * i.behind);
+}
 "#;

@@ -10,6 +10,9 @@ impl VivifyRenderer {
         if let Some(bound) = self.bound.get(d.material).filter(|b| !b.is_empty()) {
             out.extend(inst.values.iter().filter(|v| bound.contains(&v.0)));
         }
+        if let Some(tints) = self.tints.get(&d.material) {
+            out.extend(tints);
+        }
     }
 
     pub(in crate::vivify) fn block_plan(

@@ -1,5 +1,7 @@
 // What the page opens and the URL and history that follow it (its own history navigation: no SvelteKit router).
 import { mountAppLinkFrame } from "../../islands/page/page-view.svelte.ts";
+import { openCompilation } from "./compilation.ts";
+import { openInspection } from "./inspection.ts";
 import { pageMeta } from "../chrome/info.ts";
 import {
   loadOf,
@@ -23,6 +25,7 @@ import {
   gameSettings,
   page,
   params,
+  recordedSaber,
   type CurrentSource,
   type Load,
   type PreviewSource,
@@ -60,6 +63,8 @@ export const REPLAY_URL_PARAMS = [
   "scoreIdBL",
   "replayUrl",
   "characteristic",
+  "acFile",
+  "acMark",
 ];
 
 const inFrame = () => window.location !== window.parent.location;
@@ -272,6 +277,9 @@ export function showStartPage() {
   page.info.reset();
   page.colors.recordedColors();
   page.hitScoresUi.recordedProfile();
+  page.switches.recordedEffects();
+  page.switches.recordedEnvironment();
+  recordedSaber(null);
   page.introSkip.reset();
   page.random.reset();
   page.hitSounds.reset();
@@ -287,10 +295,26 @@ export function showStartPage() {
   bsr.error = undefined;
   hideError();
   pageMeta();
-  page.startPage.show();
+  if (!page.embedControl?.controlled) page.startPage.show();
 }
 
 export function openFiles(files: File[]) {
+  const compilation = files.find((f) => /\.bkmc$/i.test(f.name));
+  if (compilation) {
+    page.hadGesture = true;
+    compilation
+      .arrayBuffer()
+      .then((buffer) => openCompilation({ bytes: new Uint8Array(buffer) }));
+    return;
+  }
+  const anticheat = files.find((f) => /\.(bkacr|bkaccmp|bkacf)$/i.test(f.name));
+  if (anticheat) {
+    page.hadGesture = true;
+    anticheat
+      .arrayBuffer()
+      .then((buffer) => openInspection({ bytes: new Uint8Array(buffer) }));
+    return;
+  }
   const bsor = files.find((f) => /\.(bsor(temp)?|tarf)$/i.test(f.name));
   const zip = files.find((f) => /\.zip$/i.test(f.name));
   const bplist = files.find((f) => /\.(bplist|bsorlist)$/i.test(f.name));
@@ -306,7 +330,7 @@ export function openFiles(files: File[]) {
   }
   if (!bsor) {
     fail(
-      "Drop a .bsor or .tarf replay, a map .zip or a .bplist / .bsorlist playlist",
+      "Drop a .bsor or .tarf replay, a .bkmc compilation, a .bkacr, .bkaccmp or .bkacf anticheat file, a map .zip or a .bplist / .bsorlist playlist",
     );
     return;
   }

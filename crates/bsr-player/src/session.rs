@@ -31,6 +31,7 @@ pub(crate) struct Session {
     pub(crate) cinema_env: Option<bsr_game::lights::cinema::CinemaEnv>,
     /// The song view's lane rotations, made at its first frame.
     pub(crate) song_view: Option<bsr_game::song_view::Rotations>,
+    pub(crate) cut_report: Option<bsr_game::inspect::CutReport>,
 }
 
 pub(crate) struct Setup {

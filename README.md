@@ -68,6 +68,8 @@ Open TARF recordings with `?tarfPath=<URL>` or the file picker, and TA live stre
 - [Browser messages and configuration](docs/postmessage_protocol.md)
 - [Query parameters](docs/query_parameters.md)
 - [TARF files](docs/tarf.md) and [TA live streams](docs/ta_live.md)
+- [Moment compilations (.bkmc)](docs/bkmc.md): highlight clips played one after another
+- [Anticheat files and the Inspect tool](docs/anticheat.md): every cut against its hitbox, recordings compared, flat views
 - [Real-data browser tests](docs/browser_testing.md)
 
 ## Layout
@@ -85,6 +87,7 @@ Open TARF recordings with `?tarfPath=<URL>` or the file picker, and TA live stre
 | `crates/bsr-format`, `crates/bsr-pack`    | File formats: replays, maps, environment packs                           |
 | `crates/bsr-classic`                      | The classic stage's pack                                                 |
 | `crates/bsr-shot`, `crates/bsr-native`    | Headless rendering for comparisons with the game                         |
+| `crates/bsr-saber-gif`                    | A custom saber turning on a dark background, as a looping GIF or WebP    |
 | `site/`                                   | The page: SvelteKit (TypeScript) and its Cloudflare Worker               |
 | `site/src/app/`                           | The page's scripts and their wasm packages (`pkg*`, built)               |
 | `web/`                                    | The page's static files: assets, the overlay host script, test pages     |
@@ -108,4 +111,4 @@ Some parts come from other projects; their notices are kept in the source files:
 - The project began as a rewrite of [BeatSaber-Web-Replays](https://github.com/BeatLeader/BeatSaber-Web-Replays)
   (MIT, © 2018 Supermedium), which the classic stage's models and textures come from.
 
-Custom sabers (CustomSabersLite `.saber`, CustomModels `.whacker`, legacy Quest `.qsaber`), notes (`.bloq`, `.cyoob`, `.qbloq`) and walls (`.box`, `.qwall`) can be uploaded in Settings → Sabers, Notes and Walls, on the page and in the native apps. See [custom models](docs/custom_sabers.md) for conversion, Vivify map priority, configuration and real-bundle tests.
+Custom sabers (CustomSabersLite `.saber`, CustomModels `.whacker`, SabersCore `.saber2`, legacy Quest `.qsaber`), notes (`.bloq`, `.cyoob`, `.qbloq`) and walls (`.box`, `.qwall`) can be uploaded in Settings → Sabers, Notes and Walls, on the page and in the native apps. See [custom models](docs/custom_sabers.md) for conversion, Vivify map priority, configuration and real-bundle tests.

@@ -21,6 +21,7 @@ import {
   mark,
   page,
   params,
+  recordedSaber,
   settings,
   timeParam,
   type Load,
@@ -42,6 +43,7 @@ export function status() {
     const song = page.song;
     if (song.copyLimited && song.loadedSeconds < song.duration - 1)
       lines.push(`song ${song.loadedSeconds.toFixed(0)} s decoded`);
+    if (load.env && !load.envDone) lines.push(`environment ${load.env}…`);
     load.loadedFrames = s.framesComplete ? Infinity : s.lastFrameTime || 0;
   } else {
     if (load.preview) {
@@ -482,6 +484,9 @@ function resetPage(load: Load) {
   page.info.reset();
   page.colors.recordedColors();
   page.hitScoresUi.recordedProfile();
+  page.switches.recordedEffects();
+  page.switches.recordedEnvironment();
+  recordedSaber(null);
   page.introSkip.reset();
   page.random.reset();
   page.gameView.reset(load.first);

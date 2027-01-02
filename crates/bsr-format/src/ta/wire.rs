@@ -240,6 +240,31 @@ impl<'a> Field<'_, 'a> {
         read(bytes, self.depth + 1, self.values, &mut out)?;
         Ok(out)
     }
+
+    /// An entry of a `map<string, string>`: a message with the key in field 1 and the value in field 2.
+    pub(crate) fn string_entry(self, name: &'static str) -> Result<(String, String), WireError> {
+        let entry: StringEntry = self.message(name, true)?;
+        Ok((entry.key, entry.value))
+    }
+}
+
+#[derive(Default)]
+struct StringEntry {
+    key: String,
+    value: String,
+}
+
+impl Message for StringEntry {
+    const NAME: &'static str = "MapEntry";
+
+    fn field(&mut self, number: u32, f: Field<'_, '_>) -> Result<bool, WireError> {
+        match number {
+            1 => self.key = f.string("key", false)?,
+            2 => self.value = f.string("value", false)?,
+            _ => return Ok(false),
+        }
+        Ok(true)
+    }
 }
 
 /// [`Message`] for one reading loop of all messages (a loop per message type made the browser's module larger).

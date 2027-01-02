@@ -6,7 +6,7 @@ import { onPopState, openFiles } from "./navigation.ts";
 import { page } from "./state.ts";
 
 const CONTROLS =
-  "#controls, #corner, #ctxMenu, #randomReplay, #playlistPanel, #playlistPicker, #settingsContainer, #miniChrome, #startPage, #previewPicker, a, button, input, select, label, .hotkey-help-overlay";
+  "#controls, #corner, #ctxMenu, #randomReplay, #playlistPanel, #playlistPicker, #settingsContainer, #miniChrome, #startPage, #previewPicker, .inspectPanel, .inspectLayer, a, button, input, select, label, .hotkey-help-overlay";
 
 export function listenToInput() {
   document.addEventListener("keydown", mapViewKey);

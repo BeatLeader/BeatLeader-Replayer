@@ -1,3 +1,4 @@
+import type { RecordedModel } from "../custom-models/custom-models.svelte.ts";
 import type {
   CustomLevels,
   DirEntry,
@@ -104,7 +105,12 @@ export interface LoaderHooks {
   now?: (() => number) | null;
   zenWalls(): number;
   info(info: unknown): void;
-  recorded?(header: { colors?: unknown; hsv?: { json: unknown } | null }): void;
+  recorded?(header: {
+    colors?: unknown;
+    hsv?: { json: unknown } | null;
+    effects?: number | null;
+    saber?: RecordedModel | null;
+  }): void;
   score?(data: unknown): void;
   mapSource?(url: string): void;
   difficulties?(

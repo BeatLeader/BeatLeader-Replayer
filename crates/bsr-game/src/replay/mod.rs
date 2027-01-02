@@ -340,16 +340,7 @@ impl ReplayTrack {
         }
         let i = self.frame_index(t);
         let n = (i + 1).min(self.frames.len() - 1);
-        let pick = |k: usize| {
-            replaced(self.times[k]).unwrap_or_else(|| {
-                let f = &self.frames[k];
-                match which {
-                    Tracked::Head => f.head,
-                    Tracked::Left => f.left,
-                    Tracked::Right => f.right,
-                }
-            })
-        };
+        let pick = |k: usize| replaced(self.times[k]).unwrap_or_else(|| self.frame_pose(k, which));
         let a = pick(i);
         if n == i {
             return Some(a);
@@ -373,6 +364,17 @@ impl ReplayTrack {
     #[inline]
     pub fn frame_head_position(&self, k: usize) -> Vec3 {
         self.frames[k].head.position
+    }
+
+    /// The pose as recorded on frame `k`, one of several with the same time too.
+    #[inline]
+    pub fn frame_pose(&self, k: usize, which: Tracked) -> Pose {
+        let frame = &self.frames[k];
+        match which {
+            Tracked::Head => frame.head,
+            Tracked::Left => frame.left,
+            Tracked::Right => frame.right,
+        }
     }
 
     pub fn saber_pose(&self, t: f32, left: bool) -> Option<Pose> {

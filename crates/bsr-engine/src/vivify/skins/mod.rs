@@ -115,6 +115,8 @@ pub struct CustomTrail {
     pub kind: bsr_vivify::pack::SaberTrailKind,
     /// CustomModels sets the material's _OtherColor too
     pub other_color: bool,
+    /// a .saber2's: the only properties set on the material
+    pub tints: Option<Vec<bsr_vivify::pack::SchemeTint>>,
 }
 
 /// Vivify's FollowedSaberTrail or a custom saber's.
@@ -125,7 +127,7 @@ pub struct SkinnedTrail {
     pub material: usize,
     pub granularity: usize,
     pub rows: Vec<bsr_game::objects::saber_trail::TrailVertex>,
-    pub mpb: Vec<(&'static str, [f32; 4])>,
+    pub mpb: Vec<(std::borrow::Cow<'static, str>, [f32; 4])>,
 }
 
 /// ColorVisuals' colors, DebrisVisuals' slice.
@@ -401,6 +403,7 @@ fn custom_trails(pack: &Pack, log: &mut Vec<String>) -> Option<[Vec<CustomTrail>
                         top: Vec3::from(t.top),
                         kind: t.kind,
                         other_color,
+                        tints: t.tints,
                     })
                 })
                 .collect()

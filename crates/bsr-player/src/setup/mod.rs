@@ -40,6 +40,7 @@ impl Player {
             info: info.clone(),
             frames: std::mem::take(&mut incoming.frames),
             dropped_frames: incoming.reader.dropped,
+            repeated_frames: Vec::new(),
             notes: sections.notes.clone(),
             walls: sections.walls.clone(),
             heights: sections.heights.clone(),
@@ -203,6 +204,7 @@ impl Player {
                             light_preset: EffectsFilter::AllEffects,
                             cinema_env: self.cinema_env.clone(),
                             song_view: None,
+                            cut_report: None,
                         };
                         apply_effects_filter(&mut session, self.effects_filter);
                         if !self.staging {

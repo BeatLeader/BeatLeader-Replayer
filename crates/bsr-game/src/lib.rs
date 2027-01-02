@@ -4,6 +4,7 @@ pub mod audio;
 pub mod editor;
 pub mod game;
 pub mod heck;
+pub mod inspect;
 pub mod level;
 pub mod lights;
 pub mod objects;

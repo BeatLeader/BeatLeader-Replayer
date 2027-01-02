@@ -3,6 +3,7 @@
 mod bloq;
 mod note;
 mod saber;
+mod saber2;
 mod wall;
 
 use glam::{Mat4, Quat, Vec3};
@@ -61,6 +62,8 @@ pub fn convert(kind: ModelKind, bytes: &[u8], now: &dyn Fn() -> f64) -> Result<V
 #[derive(Clone, Copy, PartialEq)]
 enum Loader {
     CustomSabersLite,
+    /// SabersCore's .saber2
+    Saber2,
     CustomModels,
 }
 
@@ -272,6 +275,8 @@ fn colorable(t: &PackTables, m: usize, loader: Loader) -> bool {
                 float("_Glow").is_some_and(|v| v > 0.0) || float("_Bloom").is_some_and(|v| v > 0.0)
             }
         },
+        // only its MaterialColorers color it
+        Loader::Saber2 => false,
         Loader::CustomModels => ["_CustomColors", "_Glow", "_Bloom"]
             .iter()
             .find_map(|p| float(p))

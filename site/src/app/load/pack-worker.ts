@@ -1,5 +1,6 @@
 // Gzip downloads inflated off the main thread (Chrome runs a DecompressionStream on the thread that reads it).
 const CHUNK = 1 << 20;
+const PROGRESS_BYTES = 1 << 18;
 
 export interface PackRequest {
   id: number;
@@ -8,6 +9,7 @@ export interface PackRequest {
 
 export type PackMessage =
   | { id: number; chunk: ArrayBuffer }
+  | { id: number; received: number; total: number }
   | { id: number; done: true }
   | { id: number; error: string };
 
@@ -19,8 +21,28 @@ self.onmessage = async (event: MessageEvent<PackRequest>) => {
   try {
     const response = await fetch(url);
     if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
+    // the compressed bytes, as the loading text's progress: a server that gzips the pack again sends no usable length
+    const total = response.headers.get("content-encoding")
+      ? 0
+      : Number(response.headers.get("content-length")) || 0;
+    let received = 0;
+    let reported = 0;
+    const counted = new TransformStream<
+      Uint8Array<ArrayBuffer>,
+      Uint8Array<ArrayBuffer>
+    >({
+      transform(chunk, controller) {
+        received += chunk.length;
+        if (received - reported >= PROGRESS_BYTES) {
+          reported = received;
+          post({ id, received, total });
+        }
+        controller.enqueue(chunk);
+      },
+    });
     const reader = response
-      .body!.pipeThrough(new DecompressionStream("gzip"))
+      .body!.pipeThrough(counted)
+      .pipeThrough(new DecompressionStream("gzip"))
       .getReader();
     let parts: Uint8Array<ArrayBuffer>[] = [];
     let size = 0;

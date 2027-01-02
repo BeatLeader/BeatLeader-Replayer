@@ -54,6 +54,7 @@ class CompositorState {
     settings: {},
     scores: { rateHz: 10 },
     enabled: true,
+    liveStart: { waitForAll: false, waitSeconds: 30 },
   };
   gpu: GpuCompositor | undefined;
   control!: EmbedControl;
@@ -65,6 +66,8 @@ class CompositorState {
   loadingAudio = false;
   wantedPlaying = true;
   held = false;
+  // a live map's song waits for the other players to load it
+  gathering = false;
   liveAnchored = false;
   following = true;
   disposed = false;

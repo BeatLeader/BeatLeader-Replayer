@@ -21,7 +21,14 @@ impl Renderer {
             let Some(cam) = self.side_views.camera(index, width, height) else {
                 continue;
             };
-            let editor = self.side_views.editor[index];
+            let editor = self
+                .side_views
+                .editor
+                .get(index)
+                .copied()
+                .unwrap_or_default();
+            let objects_only = index == crate::side_views::FREE_VIEW
+                && self.side_views.free.is_some_and(|v| v.objects_only);
             if editor.hide_spawn_glow != beat_effects_cleared {
                 if let Some(env) = &mut self.env {
                     let lights: &[_] = if editor.hide_spawn_glow {
@@ -142,7 +149,9 @@ impl Renderer {
                         // Cinema at the screens' queue (3000)
                         self.cinema.encode_side(&mut pass);
                     }
-                    self.draw_segment(&mut pass, 2, k);
+                    if !objects_only {
+                        self.draw_segment(&mut pass, 2, k);
+                    }
                     pass.set_bind_group(0, &self.frame_groups[GROUP_SIDE][VARIANT_OBJECTS], &[]);
                     let (lo, hi) = MAIN_SEGMENTS[k];
                     self.objects.encode_queues_no_grab(&mut pass, lo..hi);
@@ -167,6 +176,7 @@ impl Renderer {
                         );
                     }
                 }
+                self.overlay.encode_side_strokes(&mut pass, index);
             }
             self.side_views
                 .composite(&mut encoder, target, index, cam.rect, self.post_process);

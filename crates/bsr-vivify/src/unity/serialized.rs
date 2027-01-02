@@ -1,8 +1,12 @@
 //! Player bundles keep their type trees: every object reads generically into a [`Value`] tree.
 
+use std::collections::HashMap;
+
 use crate::unity::reader::Reader;
 use crate::unity::value::Value;
 use crate::Error;
+
+type Hash = [u8; 16];
 
 #[derive(Debug, Clone)]
 pub struct TypeNode {
@@ -235,8 +239,11 @@ impl SerializedFile {
 
         let type_count = r.i32()?;
         let mut types = Vec::with_capacity(type_count.max(0) as usize);
+        let mut trees = Vec::with_capacity(types.capacity());
         for _ in 0..type_count {
-            types.push(read_type(&mut r, version, type_tree, false)?);
+            let (t, tree) = read_type(&mut r, version, type_tree, false)?;
+            types.push(t);
+            trees.push(tree);
         }
         let mut big_id = 0;
         if (7..14).contains(&version) {
@@ -311,6 +318,18 @@ impl SerializedFile {
                 read_type(&mut r, version, type_tree, true)?;
             }
         }
+        let mut shared = HashMap::new();
+        if version >= 26 {
+            let count = r.i32()?;
+            for _ in 0..count {
+                let (hash, tree) = read_hashed_tree(&mut r)?;
+                shared.insert(hash, tree);
+            }
+        }
+        for (t, tree) in types.iter_mut().zip(&trees) {
+            tree.expand(&shared, 0, &mut t.nodes)?;
+            t.end = subtree_ends(&t.nodes);
+        }
         Ok(SerializedFile {
             version,
             unity_version,
@@ -380,7 +399,7 @@ fn read_type(
     version: u32,
     type_tree: bool,
     is_ref: bool,
-) -> Result<SerializedType, Error> {
+) -> Result<(SerializedType, TypeTree), Error> {
     let mut t = SerializedType {
         class_id: r.i32()?,
         ..Default::default()
@@ -401,43 +420,12 @@ fn read_type(
         }
         t.hash.copy_from_slice(r.bytes(16)?);
     }
+    let mut tree = TypeTree::default();
     if type_tree {
-        if version >= 12 || version == 10 {
-            let n = r.i32()?;
-            let sbuf_len = r.i32()?;
-            let mut raw = Vec::with_capacity(n.max(0) as usize);
-            for _ in 0..n {
-                let version_ = r.u16()?;
-                let level = r.u8()?;
-                let type_flags = r.u8()?;
-                let type_off = r.u32()?;
-                let name_off = r.u32()?;
-                let byte_size = r.i32()?;
-                let index = r.i32()?;
-                let meta_flag = r.i32()?;
-                if version >= 19 {
-                    r.u64()?;
-                }
-                raw.push((
-                    version_, level, type_flags, type_off, name_off, byte_size, index, meta_flag,
-                ));
-            }
-            let sbuf = r.bytes(sbuf_len.max(0) as usize)?;
-            t.nodes = raw
-                .into_iter()
-                .map(
-                    |(v, level, type_flags, to, no, byte_size, index, meta_flag)| TypeNode {
-                        version: v,
-                        level,
-                        type_flags,
-                        type_name: buffer_string(sbuf, to),
-                        name: buffer_string(sbuf, no),
-                        byte_size,
-                        index,
-                        meta_flag,
-                    },
-                )
-                .collect();
+        if version >= 23 {
+            tree = read_hashed_tree(r)?.1;
+        } else if version >= 12 || version == 10 {
+            tree = read_tree(r, version)?;
         } else {
             return Err(Error::Format("old-style type trees not supported".into()));
         }
@@ -452,8 +440,119 @@ fn read_type(
             }
         }
     }
-    t.end = subtree_ends(&t.nodes);
-    Ok(t)
+    Ok((t, tree))
+}
+
+/// A node's children are in the file's shared trees.
+const SHARED: u8 = 32;
+const MAX_SHARED_DEPTH: usize = 32;
+
+#[derive(Default)]
+struct TypeTree {
+    nodes: Vec<TypeNode>,
+    /// per node, its index into `hashes` when [`SHARED`]
+    shared: Vec<u64>,
+    hashes: Vec<Hash>,
+}
+
+impl TypeTree {
+    fn expand(
+        &self,
+        shared: &HashMap<Hash, TypeTree>,
+        depth: usize,
+        out: &mut Vec<TypeNode>,
+    ) -> Result<(), Error> {
+        for (node, &index) in self.nodes.iter().zip(&self.shared) {
+            out.push(node.clone());
+            if node.type_flags & SHARED == 0 || self.hashes.is_empty() {
+                continue;
+            }
+            let tree = self
+                .hashes
+                .get(index as usize)
+                .and_then(|hash| shared.get(hash))
+                .filter(|_| depth < MAX_SHARED_DEPTH)
+                .ok_or_else(|| {
+                    Error::Format(format!("the type tree of {} is missing", node.name))
+                })?;
+            let at = out.len();
+            tree.expand(shared, depth + 1, out)?;
+            if at < out.len() {
+                // the shared tree's root is the node itself
+                out.remove(at);
+            }
+            for child in &mut out[at..] {
+                child.level = child.level.saturating_add(node.level);
+            }
+        }
+        Ok(())
+    }
+}
+
+/// Unity 6's: a hash and the tree's size, which leaves out a tree stored elsewhere.
+fn read_hashed_tree(r: &mut Reader) -> Result<(Hash, TypeTree), Error> {
+    let mut hash = Hash::default();
+    hash.copy_from_slice(r.bytes(16)?);
+    let size = r.u32()? as usize;
+    let data = r.bytes(size)?;
+    if size < 8 {
+        return Ok((hash, TypeTree::default()));
+    }
+    let mut r = Reader::new(data, r.big_endian);
+    if r.bytes(4)? != b"mhtt" {
+        return Err(Error::Format("not a type tree".into()));
+    }
+    let version = r.u32()?;
+    let mut tree = read_tree(&mut r, version)?;
+    let count = r.u32()?;
+    for _ in 0..count {
+        let mut shared = Hash::default();
+        shared.copy_from_slice(r.bytes(16)?);
+        tree.hashes.push(shared);
+    }
+    Ok((hash, tree))
+}
+
+fn read_tree(r: &mut Reader, version: u32) -> Result<TypeTree, Error> {
+    let n = r.i32()?;
+    let sbuf_len = r.i32()?;
+    let mut raw = Vec::with_capacity(n.clamp(0, 1 << 16) as usize);
+    let mut shared = Vec::with_capacity(raw.capacity());
+    for _ in 0..n {
+        let version_ = r.u16()?;
+        let level = r.u8()?;
+        let type_flags = r.u8()?;
+        let type_off = r.u32()?;
+        let name_off = r.u32()?;
+        let byte_size = r.i32()?;
+        let index = r.i32()?;
+        let meta_flag = r.i32()?;
+        shared.push(if version >= 19 { r.u64()? } else { 0 });
+        raw.push((
+            version_, level, type_flags, type_off, name_off, byte_size, index, meta_flag,
+        ));
+    }
+    let sbuf = r.bytes(sbuf_len.max(0) as usize)?;
+    let nodes = raw
+        .into_iter()
+        .map(
+            |(v, level, type_flags, to, no, byte_size, index, meta_flag)| TypeNode {
+                version: v,
+                level,
+                type_flags,
+                type_name: buffer_string(sbuf, to),
+                name: buffer_string(sbuf, no),
+                byte_size,
+                index,
+                meta_flag,
+            },
+        )
+        .collect();
+    Ok(TypeTree {
+        nodes,
+        shared,
+        hashes: Vec::new(),
+    })
 }
 
 const ALIGN: i32 = 0x4000;
@@ -565,4 +664,56 @@ fn read_value(nodes: &[TypeNode], end: &[usize], r: &mut Reader, i: usize) -> Re
         r.align(4);
     }
     Ok(v)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn node(level: u8, name: &str, flags: u8) -> TypeNode {
+        TypeNode {
+            version: 1,
+            level,
+            type_flags: flags,
+            type_name: "int".into(),
+            name: name.into(),
+            byte_size: 4,
+            index: 0,
+            meta_flag: 0,
+        }
+    }
+
+    #[test]
+    fn shared_type_trees_take_their_place_below_the_node() {
+        let color = [7; 16];
+        let inner = TypeTree {
+            nodes: vec![node(0, "Base", 0), node(1, "r", 0), node(1, "g", 0)],
+            shared: vec![0; 3],
+            hashes: Vec::new(),
+        };
+        let tree = TypeTree {
+            nodes: vec![
+                node(0, "Base", 0),
+                node(1, "color", SHARED),
+                node(1, "after", 0),
+            ],
+            shared: vec![0; 3],
+            hashes: vec![color],
+        };
+        let mut out = Vec::new();
+        let shared = HashMap::from([(color, inner)]);
+        tree.expand(&shared, 0, &mut out).unwrap();
+        let listed: Vec<_> = out.iter().map(|n| (n.level, n.name.as_str())).collect();
+        assert_eq!(
+            listed,
+            [
+                (0, "Base"),
+                (1, "color"),
+                (2, "r"),
+                (2, "g"),
+                (1, "after")
+            ]
+        );
+        assert!(tree.expand(&HashMap::new(), 0, &mut Vec::new()).is_err());
+    }
 }

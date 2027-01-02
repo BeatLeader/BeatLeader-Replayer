@@ -1,4 +1,5 @@
 mod animation;
+mod anonymous;
 mod custom;
 mod forward_add;
 mod material;
@@ -12,6 +13,7 @@ use std::collections::BTreeMap;
 use serde::{Deserialize, Serialize};
 
 pub use animation::*;
+pub use anonymous::anonymous;
 pub use custom::*;
 pub use forward_add::*;
 pub use material::*;
@@ -373,6 +375,44 @@ mod tests {
         let p = Pack::from_vec(w.finish(&tables)).unwrap();
         assert_eq!(p.tables.videos.len(), 1);
         assert_eq!(p.blob(p.tables.videos[0].data), b"webm bytes");
+    }
+
+    #[test]
+    fn an_anonymous_pack_keeps_its_data_and_loses_its_names() {
+        let mut w = PackWriter::default();
+        let (vertices, indices) = (w.blob(b"vertices"), w.blob(b"indices!"));
+        let mut tables = PackTables {
+            version: VERSION,
+            log: vec!["SecretShader: no fallback".into()],
+            meshes: vec![Mesh {
+                name: "SecretBlade".into(),
+                vertex_count: 1,
+                vertices,
+                indices,
+                submeshes: vec![(0, 2, 0)],
+                points: Vec::new(),
+                skin: None,
+            }],
+            shaders: vec![Shader {
+                name: "Secret/Shader".into(),
+                props: Vec::new(),
+                load_order: 0,
+            }],
+            ..Default::default()
+        };
+        tables.saber = Some(SaberInfo {
+            name: "Shown".into(),
+            ..Default::default()
+        });
+        let bytes = anonymous(w.finish(&tables)).unwrap();
+        assert!(!bytes.windows(6).any(|b| b == b"Secret"));
+        let mut pack = Pack::from_vec(bytes).unwrap();
+        pack.load_all().unwrap();
+        assert_eq!(pack.tables.saber.as_ref().unwrap().name, "Shown");
+        let mesh = &pack.tables.meshes[0];
+        assert_eq!(mesh.submeshes, [(0, 2, 0)]);
+        assert_eq!(pack.blob(mesh.vertices), b"vertices");
+        assert_eq!(pack.blob(mesh.indices), b"indices!");
     }
 
     #[test]

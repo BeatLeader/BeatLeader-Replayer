@@ -52,6 +52,8 @@ node tools/probe.js --url 'http://127.0.0.1:3020/?config=/examples/tarf.json' \
   --seek 10 --pause --secs 3 --shot /tmp/replayx-tarf.png
 ```
 
+`node tools/map-stall-browser-tests.mjs` previews a real map while one request is never answered: the mirror's `info.dat` (the map must play from the zip) and the AAC probe (it must play the folder's `song`). Each must be ready within the stall limit plus the fallback's download.
+
 The browser tools enable Chromium's autoplay test policy. A normal browser may still need a user click to start audio. Unauthenticated BeatLeader profile requests can return 401/404 without failing replay playback.
 
 ## Live streams
@@ -60,7 +62,7 @@ Use an actively streaming TA player for a real network check:
 
 ```sh
 node tools/ta-live-check.mjs <player-id>
-node tools/ta-live-check.mjs <player-id> wss://server.tournamentassistant.net:8676 /tmp/ta-packets
+node tools/ta-live-check.mjs <player-id> wss://server.tournamentassistant.net /tmp/ta-packets
 ```
 
 The optional directory stores received binary packets. Exit 0 requires a real start packet and motion frames; exit 2 means no replay arrived during the 15-second window. An idle-channel connection is not a playback pass. Active production playback was verified on 2026-12-04 for player `76561198373666538` through Chromium/WebGPU: the rendered clock, packet sequences and received frame counts advanced without replay errors. The captured start-packet regression test covers the `PC` platform-label issue that prevented info decoding.
@@ -89,4 +91,4 @@ The embed suite uses different parent/viewer origins and checks that an opaque-o
 
 `tools/compositor-source-browser-tests.mjs` also runs against the same viewer URL. It checks real missing-file HTTP failures and retry isolation, recovery to the captured TARF, a player joining the running common clock without restarting audio, and a real map lightshow preview with strict non-interactable walls.
 
-The [saber suite](custom_sabers.md#testing-original-files) needs the sibling ChroViewer source bundles, or a supplied directory of `.saber`, `.whacker` or `.qsaber` files. It checks rendering, live settings, per-player choices, URL sharing, failed replacements and persistence.
+The [saber suite](custom_sabers.md#testing-original-files) needs the sibling ChroViewer source bundles, or a supplied directory of `.saber`, `.saber2`, `.whacker` or `.qsaber` files. It checks rendering, live settings, per-player choices, URL sharing, failed replacements and persistence. `tools/ta-saber-browser-tests.mjs` checks the sabers TA players share, in TARF files and live streams, and live buffering in the compositor.

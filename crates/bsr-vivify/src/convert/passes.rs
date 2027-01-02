@@ -29,12 +29,15 @@ impl PassSlot {
     }
 }
 
-/// Unity's forward loop also draws ForwardAdd and Vertex passes, never any other LightMode.
-pub(super) fn forward_drawn(light_mode: &str) -> bool {
-    light_mode.is_empty()
-        || ["Always", "ForwardBase"]
-            .iter()
-            .any(|m| m.eq_ignore_ascii_case(light_mode))
+/// Unity's forward loop also draws ForwardAdd and Vertex passes, never any other LightMode; the
+/// universal pipeline's draws its own.
+pub(super) fn forward_drawn(light_mode: &str, universal: bool) -> bool {
+    let drawn: &[&str] = if universal {
+        &["SRPDefaultUnlit", "UniversalForward", "UniversalForwardOnly"]
+    } else {
+        &["Always", "ForwardBase"]
+    };
+    light_mode.is_empty() || drawn.iter().any(|m| m.eq_ignore_ascii_case(light_mode))
 }
 
 const MAX_USE_PASS_DEPTH: usize = 8;

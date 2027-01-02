@@ -4,7 +4,8 @@ use bsr_shell_play::custom_models::profiles;
 use bsr_shell_play::custom_models::{
     add_button, choice_settings, entry_views, library_line, md5_hex, part_rows, report_names,
     url_name, use_buttons, Adds, Command, FileInfo, Host, Library, LibraryEntry, ModelError,
-    ModelKind, ModelRef, Models, Part, Progress, Selection, MAX_BYTES,
+    ModelKind, ModelRef, ModelState, Models, Part, Progress, Selection, APPLY_PLAYER_SETTINGS,
+    MAX_BYTES, PLAYER_SABER,
 };
 use wasm_bindgen::prelude::*;
 
@@ -35,6 +36,7 @@ fn source_json(source: &ModelRef) -> Json {
         ModelRef::Library(md5) => ("library", text(md5)),
         ModelRef::BeatMods(id) => ("beatmods", Json::Num(*id as f64)),
         ModelRef::Url(url) => ("url", text(url)),
+        ModelRef::Sealed(url) => ("sealed", text(url)),
     };
     object(vec![
         ("type", text(kind)),
@@ -56,6 +58,7 @@ pub enum CustomModelError {
     GpuTimeout = 7,
     Missing = 8,
     NotKept = 9,
+    Sealed = 10,
 }
 
 #[wasm_bindgen]
@@ -75,6 +78,7 @@ pub fn custom_model_error(
         CustomModelError::GpuTimeout => ModelError::GpuTimeout,
         CustomModelError::Missing => ModelError::Missing,
         CustomModelError::NotKept => ModelError::NotKept,
+        CustomModelError::Sealed => ModelError::Sealed,
     };
     Ok(error.text(kind_of(kind)?, Host::Browser))
 }
@@ -82,6 +86,12 @@ pub fn custom_model_error(
 #[wasm_bindgen]
 pub fn custom_model_max_bytes() -> f64 {
     MAX_BYTES as f64
+}
+
+/// The version of the converted models this viewer draws, for a site that converts them itself.
+#[wasm_bindgen]
+pub fn custom_model_pack_version() -> u32 {
+    bsr_vivify::pack::VERSION
 }
 
 #[wasm_bindgen]
@@ -298,10 +308,18 @@ pub fn custom_url_name(url: &str) -> Option<String> {
     url_name(url)
 }
 
+/// The settings that say whether the saber a replay names for its player is drawn.
+#[wasm_bindgen]
+pub fn custom_player_saber_keys() -> Vec<String> {
+    vec![APPLY_PLAYER_SETTINGS.to_owned(), PLAYER_SABER.to_owned()]
+}
+
 #[wasm_bindgen]
 pub struct CustomSession {
     models: Models,
     adds: Adds,
+    /// The ref of the replay's own saber, while it is the one in use.
+    player_saber: Option<String>,
 }
 
 #[wasm_bindgen]
@@ -311,13 +329,17 @@ impl CustomSession {
         CustomSession {
             models: Models::new(),
             adds: Adds::default(),
+            player_saber: None,
         }
     }
 
-    pub fn select(&mut self, values: &str) {
+    /// `recorded`: the ref of the saber the replay names for its player.
+    pub fn select(&mut self, values: &str, recorded: Option<String>) {
         let values = parse(values);
-        self.models
-            .select(Selection::read(&|key| values.get(key).cloned()));
+        let (selection, used) =
+            Selection::read_recorded(&|key| values.get(key).cloned(), recorded.as_deref());
+        self.player_saber = recorded.filter(|_| used);
+        self.models.select(selection);
     }
 
     pub fn retry(&mut self) {
@@ -491,8 +513,32 @@ impl CustomSession {
             .collect())
     }
 
+    /// With the replay's own saber in use, `player: {url, active, error}` too.
     pub fn snapshot(&self, kind: &str) -> Result<String, JsValue> {
-        Ok(self.models.snapshot(kind_of(kind)?).stringify())
+        let kind = kind_of(kind)?;
+        let mut snapshot = self.models.snapshot(kind);
+        if let (ModelKind::Saber, Some(url), Json::Obj(fields)) =
+            (kind, &self.player_saber, &mut snapshot)
+        {
+            let view = self.models.part(Part::SaberLeft);
+            let player = object(vec![
+                ("url", text(url)),
+                (
+                    "active",
+                    Json::Bool(view.state == ModelState::Active && !view.error),
+                ),
+                (
+                    "error",
+                    if view.error {
+                        text(&view.line)
+                    } else {
+                        Json::Null
+                    },
+                ),
+            ]);
+            fields.push(("player".to_owned(), player));
+        }
+        Ok(snapshot.stringify())
     }
 
     #[wasm_bindgen(js_name = addStart)]

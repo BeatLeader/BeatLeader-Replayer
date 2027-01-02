@@ -3,6 +3,7 @@
   import { parseBeat } from "../../lib/beat-parse.ts";
   import { setIcons } from "#lib/icons.ts";
   import ClipRange from "../clip/ClipRange.svelte";
+  import InspectMarks from "../inspect/InspectMarks.svelte";
   import Bookmarks from "./map-view/Bookmarks.svelte";
   import LeaderboardButton from "./map-view/LeaderboardButton.svelte";
   import MapEditButton from "./map-view/MapEditButton.svelte";
@@ -84,6 +85,7 @@
       timeline={ui.timeline.element}
     />{/if}
   {#if ui.clip?.open}<ClipRange clip={ui.clip} />{/if}
+  {#if ui.inspect?.open}<InspectMarks tool={ui.inspect} />{/if}
   <div id="barRow" class:centered={ui.timeCentered} bind:this={ui.els.barRow}>
     <div id="barLeft" bind:this={ui.els.barLeft}>
       <button
@@ -97,7 +99,11 @@
       <button
         id="controlsPause"
         class="barButton playButton {ui.playing ? 'pause' : 'play'}"
-        title="Play / pause (space)"
+        class:waiting={ui.waiting}
+        aria-busy={ui.waiting}
+        title={ui.waiting
+          ? "Loading: plays when ready (space)"
+          : "Play / pause (space)"}
         onclick={(event) => {
           event.preventDefault();
           ui.togglePlayback();
@@ -237,6 +243,17 @@
           onclick={stopped(() => ui.clip?.toggle())}
         >
           <Icon name="scissors" />
+        </button>{/if}
+      {#if ui.inspect}<button
+          id="inspectButton"
+          class="barButton"
+          class:active={ui.inspect.open}
+          type="button"
+          hidden={!ui.inspect.available}
+          title="Inspect: every cut against its hitbox, dots for the sabers, a flat view"
+          onclick={stopped(() => ui.inspect?.toggle())}
+        >
+          <Icon name="arrow-pointer" />
         </button>{/if}
       <button
         id="settingsButton"

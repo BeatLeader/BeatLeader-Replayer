@@ -13,8 +13,8 @@ const TEXT_COLOR = "#FAFAFA";
 const NEAR = 0.05;
 const LOADING = {
   position: [0, 1.7, 0.999] as Vec3,
-  width: 0.65,
-  wrapCount: 16,
+  width: 1,
+  wrapCount: 12,
   letterSpacing: 1,
 };
 const GESTURE = {

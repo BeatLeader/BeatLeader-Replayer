@@ -94,6 +94,7 @@ impl ObjectRenderer {
             (frame.left_saber, saber_color(0, colors.saber_a)),
             (frame.right_saber, saber_color(1, colors.saber_b)),
         ];
+        self.saber_colors = hands.map(|(_, color)| color);
         if self.ext_on {
             let world = |p: &bsr_game::Pose| {
                 let (_, rotation, position) = (player
@@ -346,6 +347,7 @@ impl ObjectRenderer {
             let (now, player) = (frame.song_time, frame.player);
             let game_kind = self.trail_kind();
             let mut game_trails: Vec<(Kind, usize)> = Vec::new();
+            let scheme = self.scheme_colors();
             for (hand, (pose, color)) in hands.into_iter().enumerate() {
                 if hidden_hand == Some(hand) || !self.line_trails_shown[hand] {
                     continue;
@@ -375,7 +377,7 @@ impl ObjectRenderer {
                                 material,
                                 granularity: params.granularity,
                                 rows,
-                                mpb: vec![("_Color", c)],
+                                mpb: vec![("_Color".into(), c)],
                             });
                         }
                     }
@@ -399,13 +401,22 @@ impl ObjectRenderer {
                             let base = match source {
                                 TrailColor::Saber(s) => hands[(s ^ swap) & 1].1,
                                 TrailColor::Fixed(f) => f,
+                                TrailColor::Scheme(c) => scheme.of(c, true),
                             };
                             Vec4::from_array(base) * Vec4::from_array(k.multiplier)
                         };
                         let own_color = pick(0);
-                        mpb.push(("_Color", linear(own_color.to_array())));
-                        if trail.other_color {
-                            mpb.push(("_OtherColor", linear(pick(1).to_array())));
+                        if let Some(tints) = &trail.tints {
+                            mpb.extend(
+                                tints
+                                    .iter()
+                                    .map(|t| (t.property.clone().into(), scheme.tint(t))),
+                            );
+                        } else {
+                            mpb.push(("_Color".into(), linear(own_color.to_array())));
+                            if trail.other_color {
+                                mpb.push(("_OtherColor".into(), linear(pick(1).to_array())));
+                            }
                         }
                         let p = TrailParams {
                             duration: k.duration * self.viewer.custom_trail_length,

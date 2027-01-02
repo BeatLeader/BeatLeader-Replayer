@@ -6,4 +6,4 @@ Lightshow-only replay visibility keeps fake walls and permanently non-interactab
 
 Map previews also have Zen wall choices: `none`, `decor`, `all` and `nonInteractable`. `decor` additionally retains walls wholly outside the four lanes; `nonInteractable` uses the stricter lightshow rule. `all` is still available for maps designed around Chroma's Force Zen Mode Walls.
 
-Lighting is separate from object visibility: `environmentEffects` selects `all`, `strobeFilter`, `none` (the game's default/static lightshow) or `off` (no mapped lighting events).
+Lighting is separate from object visibility: `environmentEffects` selects `all`, `strobeFilter`, `none` (the game's default/static lightshow) or `off` (no mapped lighting events). `player` uses the setting the player played with, which TournamentAssistant streams ([ta_live.md](ta_live.md)) and TARF recordings carry; without one it is `all`. A map's own request still wins.

@@ -25,6 +25,47 @@ Custom models replace the ReeSabers lists of the parts they draw: a left or righ
 
 Custom notes are not used in replays with Ghost Notes or Disappearing Arrows. CustomModels turns itself off for them, and CustomNotes does not submit those scores.
 
+## The player's own saber
+
+TournamentAssistant 1.6.0 lets a player share their saber. A TARF file names it in its header and a live stream in its start packet. The viewer draws it when it has no custom saber of its own (an upload or a URL), **Apply player's settings** is on and **Player's saber** (`playerSaber`, on by default) is on. A saber the viewer chose always wins, so an integration that knows which saber to show sets `customSaberEnabled`, `customSaberLeft` and `customSaberRight`, and the stream's saber no longer matters. Turning **Player's saber** off draws the default sabers while the player's colors still apply.
+
+The saber is downloaded from the reference's URL, or from its endpoint followed by its guid. TA's server serves uploaded sabers at `https://<server>/api/sabers/<guid>` with CORS access. The URL must be HTTP or HTTPS. A guid without a URL or an endpoint is ignored, since there is nowhere to fetch it from. Any `.saber`, `.saber2`, `.whacker` or `.qsaber` file works, converted like an upload. A site that serves recordings with [sealed sabers](#sealed-sabers) says so next to the URL: `sabers_format` `sealed` in the TARF header, `"format": "sealed"` in the live extension. Any other value of it draws the default sabers.
+
+If the download or conversion fails (a dead host, a 404, a file that does not convert), the viewer draws the default sabers. The error is logged in the console and reported in the saber state as `player: {url, active, error}`. With a player's saber in use, `url` is that saber's ref (its URL, with `sealed:` in front for a sealed one) and `player.active` is `true`. Each compositor player has its own.
+
+The same goes for a saber URL the viewer chose: when it answers 404 or its file does not convert, the default sabers are drawn instead of the previous model, and the state reports the error. A URL in use is downloaded and converted once, so a server that changes what one URL serves (a redirect to another file) should add a query, such as a version, to have a running page load the new saber. A failed URL is tried again the next time it is set.
+
+## Sealed sabers
+
+A `.saber` behind a plain URL can be downloaded by anyone who reads the page's requests and dropped into the game. A site that promises players their sabers stay theirs can serve a sealed one instead. The site converts the file once with `bsr-saber-gif --pack` (see [Previews](#previews)), encrypts the result in whatever way it likes, and ships the code that opens it. The viewer knows nothing about the encryption; it runs the site's module and draws what comes out. Plain URLs work as before, and nothing here is needed for them.
+
+The ref is `sealed:` followed by an HTTP or HTTPS URL, in `customSaberLeft` and `customSaberRight` or in a recording as above. The viewer makes these requests, all without credentials or custom headers, so none needs a CORS preflight:
+
+1. `GET <url>?pack=<version>`, where the version is the pack version this viewer draws (`bsr-saber-gif --pack-version`). Redirects are followed. The answer is JSON:
+
+   ```json
+   {"sealed": 1, "name": "EUC", "author": "Someone", "opener": "https://…/opener.wasm", "data": "https://…/1.bin", "key": "https://…/keys", "ticket": "…"}
+   ```
+
+   The three URLs may be relative to the answer's own. `name` and `author` are what the settings panel shows when the converted saber has no names in it. `ticket` is an opaque string for the site's own use. Anything but a 2xx answer draws the default sabers, which is how a site stops serving a saber.
+2. `GET opener` and `GET data`. Both can be cached for as long as the site likes: keep `data` the same for everyone and put a hash in the opener's address.
+3. `POST key`, with the bytes the opener made from the ticket as the body.
+
+The opener is a WebAssembly module of at most 8 MiB. It runs in its own worker, which is thrown away afterwards. A module with any import is refused, so it has no way to reach the page, the network or a clock. It exports:
+
+| Export | |
+| --- | --- |
+| `memory` | Its memory. |
+| `alloc(length: i32) -> i32` | Room for that many bytes. |
+| `request(ticket, ticketLength, random, randomLength: i32) -> i64` | The body of the key request, from the UTF-8 ticket and 64 random bytes. |
+| `open(answer, answerLength, data, dataLength: i32) -> i64` | The converted saber, from the key request's answer and the data. |
+
+`request` and `open` return the address of their result in the upper 32 bits and its length in the lower 32; 0 means they failed. The result of `open` has to be a pack of the version the viewer asked for, or the saber is reported as failed.
+
+What this protects: the original file never leaves the site, the names inside it are gone, and a copy of the data is worthless without the site's answer, which it can refuse, limit and log. What it can't do is hide what ends up on the screen: the viewer has to hold the meshes, textures and shaders to draw them, and the person at the computer controls the viewer. Serve only what you can live with someone redrawing by hand.
+
+`tools/ta-saber-browser-tests.mjs` has a working site in miniature. The native apps don't run openers, so a sealed saber draws as the default one there.
+
 ## Formats
 
 The importer uses Vivify's Unity bundle reader and DXBC/GLES-to-WGSL converter. Quest bundles' ETC, EAC, ASTC and Crunch textures are decoded during conversion. The file contents decide the format; the extensions are only a picker filter. Shaders are never chosen by model name.
@@ -34,20 +75,23 @@ The importer uses Vivify's Unity bundle reader and DXBC/GLES-to-WGSL converter. 
 - **CustomSabersLite `.saber`** (PC). The `_CustomSaber` prefab must have a `LeftSaber` and a `RightSaber`; CustomSabersLite cannot load a saber without both. Each hand draws at the saber's origin with its own scale. The name and author come from `SaberDescriptor`. The rest of the prefab stays where the prefab places it, as CustomSabersLite leaves it in the scene, so objects and cameras outside the hands still draw. The `SetActive` calls in each hand's `EventManager.OnLevelStart` are applied when the saber loads.
 - **CustomModels `.whacker`** (Quest). This is a zip whose `package.json` names the Android bundle and holds the descriptor. The `_Whacker` prefab supplies `LeftSaber` and `RightSaber` at unit scale; legacy files use `_CustomSaber`. A missing hand keeps the game's saber, without a trail.
 - **Legacy `.qsaber`** (Qosmetics, Quest). This is an Android bundle with `descriptor` and `config` text assets. It is converted the way CustomModels converts it.
+- **SabersCore `.saber2`** (PC, CustomSabersLite on the newest game versions). This is a zip whose `metadata.json` names a bundle per platform; the `PC` one is read. The `CustomSaber` prefab's `SaberDescriptor` names the left and the right saber. Without a right one the left is drawn again, its left and right colors swapped. Its shaders are written for the universal render pipeline, so the passes that pipeline draws are used (`UniversalForward`, `UniversalForwardOnly`, `SRPDefaultUnlit` and untagged ones). `EventManager.levelStarted` is applied like `OnLevelStart`.
 
 Colors follow each mod's rule. A material needs `_Color`.
 
 - CustomSabersLite colors the hands' materials when `_CustomColors` is above 0. Without that property, it colors the material when `_Glow` or `_Bloom` is above 0.
 - CustomModels checks the first of `_CustomColors`, `_Glow` and `_Bloom` that the shader has, and colors the material when it is above 0. It also sets `_OtherColor` to the other hand's color.
+- A `.saber2` is colored by its components only. Each `MaterialColorer` gives one property of one material slot a color of the scheme (either saber, the three light colors, their boost colors or the walls) times its multiplier, and follows the map's color boosts when it is set to.
 
 A hand's trail is its saber file's own by default; a hand whose file has no trail for it draws none, as in CustomSabersLite, and a hand with the game's saber draws Bright. The In use rows can instead give a hand one of the viewer's trail types, no trail, or the trail of another saber file (that file's trail for the same hand). Each hand draws one trail; the two hands may differ (left Time dependence, right the model's own). Trail intensity and the tip trail apply to custom trails too.
 
 - **CustomSabersLite** uses every active `CustomTrail` with both points. Each lasts `Length / 30 × 0.4` seconds, with no white section and 45 rows.
-  - The color is the hand's saber color, or the trail's own color with the custom color type, times its multiplier.
+  - The color is the left or the right saber's, as the trail's color type says, or the trail's own color with the custom color type, times its multiplier.
   - A trail without a material uses the game's trail material. A saber without a `CustomTrail` draws no trail, as with CustomSabersLite's default trail setting.
 - **CustomModels** reads the trail descriptions in the hands' `Text` components. Legacy files instead use the config's `leftTrails` and `rightTrails`. Each trail lasts `length / 45` seconds, with no white section, 45 rows and the texture cropped at 0.98.
   - The color comes from the trail's color type (left saber, right saber or its own color), times its multiplier.
   - A trail whose renderer has no material uses the game's trail material.
+- A **`.saber2`** trail lasts `length` seconds and is drawn once per material in its list. Its `TrailColorer`s set the materials' properties and, where they say so, the vertex color, which is white otherwise. SabersCore reads neither the trail's own color nor the multipliers, so they have no effect here either.
 
 The Saber settings tab's **Custom trail color** row (`customSaberTrailColor`) can override that: `saber` gives trails set to their own color the hand's saber color, as if their color type were the hand's. The default, `model`, keeps each trail's own color as the mods draw it.
 
@@ -153,7 +197,7 @@ The keys:
 | `saberLength`, `saberRotation` | `100`, `0` | Every saber's length (%) and turn about the blade (degrees). |
 | `customProfiles`, `customProfile` | `{}`, `""` | The saved profiles (name → their values) and the applied one. |
 
-A ref is one of: the MD5 (32 hex digits) of a kept file; `beatmods:<id>`, a BeatMods asset (downloaded into the kept files when none is kept yet); or an HTTP, HTTPS or blob URL. Relative URLs resolve against the viewer page, and remote hosts must permit browser CORS. The earlier `customSaberUrl`, `customNoteUrl` and `customWallUrl` keys are gone.
+A ref is one of: the MD5 (32 hex digits) of a kept file; `beatmods:<id>`, a BeatMods asset (downloaded into the kept files when none is kept yet); an HTTP, HTTPS or blob URL; or `sealed:<url>`, a [sealed saber](#sealed-sabers). Relative URLs resolve against the viewer page, and remote hosts must permit browser CORS. The earlier `customSaberUrl`, `customNoteUrl` and `customWallUrl` keys are gone.
 
 Set a ref in global settings for a shared default, or in a player's settings for an individual choice. The same file is fetched and converted once per page while a player uses it. All cameras for that player use the selected models. Kept files are scoped to browser origin and storage policy; hosted files work across separate viewer pages when CORS permits.
 
@@ -191,6 +235,25 @@ node tools/custom-saber-browser-tests.mjs http://127.0.0.1:3020/ \
 
 Screenshots and JSON reports go to `/tmp/replayx-saber-browser` (override with `SABER_TEST_OUTPUT`). The original bundles are not copied into this repository.
 
+`tools/ta-saber-browser-tests.mjs` takes the same arguments and checks players' own sabers. It adds TA 1.6.0 saber fields to the captured TARF, serves sabers from an intercepted host and streams the captured live packets with the `ta:saber` extension. It covers the URL and endpoint forms, sealed sabers, a 404 and an unreachable host, overriding an upload, **Apply player's settings**, a saber per compositor player and live sabers in both views. Its screenshots go to `/tmp/replayx-ta-saber-browser`.
+
 The tested saber files are `BeatKhana.saber`, `CG5 Saber-Trail.saber`, `CubeCommunityNew.saber`, `CubeCommunityV1`, `EUC.saber`, `SC Saber CC.saber`, `SC Saber.saber` and `SpiderSliderSticks.saber`. All eight produce visible WebGPU draws with no failed shader conversions. `CubeCommunityV1` is an older extensionless bundle; its render texture uses an RGBA8 fallback. Sweet Memories (`512ea`) is used to check that map-defined sabers and trails keep priority.
 
 The Quest formats follow CustomModels' source. Two `.whacker`, two `.cyoob` and two `.box` files from the community convert and draw in Chrome's WebGPU with no failed shader translations. One `.cyoob`'s debris uses a Poiyomi shader with 21 samplers, more than WebGPU's 16, so that mesh is skipped while the debris' particles still draw. No `.qsaber`, `.qbloq` or `.qwall` file has been tested.
+
+`.saber2` follows SabersCore's source. No published `.saber2` was available, so it was tested with `.saber` files rewritten into its prefab layout: meshes, trails, colors and the mirrored right saber draw like the originals. A file built by Unity 6 with its own shaders is still to be tried.
+
+## Previews
+
+`bsr-saber-gif` renders a custom saber as a still PNG, a looping GIF or an animated WebP for a saber list or a profile. It converts the file as the page does, so a saber that draws in the viewer draws here. Both sabers stand upright in the player's colours in front of a fixed camera, each turning once about its own length, so the hilt and every side of the blade show. The background is a flat colour that replaces the environment's sky; the environment is loaded only for its lighting and all of its parts are hidden. Trails stay off because they follow the replay's hands.
+
+```sh
+cargo run --release -p bsr-saber-gif -- --saber ../chroviewer/public/sabers/source/BeatKhana.saber \
+  --objects path/to/objects.<hash>.bsobj.gz --out /tmp/beatkhana.gif
+```
+
+`--objects` is the object file the page loads (its name is `objects` in `shared/data.json`, served by the data CDN). Options: `--size` (square side, 360), `--fps` (25), `--seconds` (one turn and the loop, 4), `--background` (`RRGGBB`, `101218`) and `--environment` (a `.bsenv.gz` pack whose reflections light metallic parts; the Classic stage otherwise). An `--out` ending in `.webp` writes an animated WebP instead of a GIF, one ending in `.png` a still of the first frame. The camera moves back until the whole saber fits; `--camera <height>,<distance>` (metres) places it by hand. On an Apple M2 the 100 frames take about a second per saber (three with WebP). At the defaults the GIFs are 2.5 to 4.4 MB and a WebP is about 0.5 MB, so prefer WebP for a page.
+
+`--out` can be given several times, so one run writes a still and a loop of the same saber. `--info <file>` writes a JSON file with the name and author stored in the saber (rich text tags removed), its trail count and any material that can't be drawn. `--pack <file>` writes the converted saber the viewer draws from, with its object, material, shader and author names left out, for a site that serves converted sabers instead of the original file (see [Sealed sabers](#sealed-sabers)); `--saber` also accepts such a pack. `--pack-version` prints the pack version this build writes and reads: a pack of another version has to be converted again.
+
+The showcase itself is `Player::set_saber_showcase` in `bsr-player`, so the page or the app can use the same poses and backdrop.

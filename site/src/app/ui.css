@@ -1847,6 +1847,544 @@ iframe.renderFrame {
   cursor: default;
   opacity: 0.6;
 }
+/* the Inspect tool (src/islands/inspect): its panel, the flat view's pointer layer and the places on the timeline */
+#inspectButton[hidden] {
+  display: none;
+}
+.inspectLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 28;
+  cursor: grab;
+  touch-action: none;
+}
+.inspectLayer:active {
+  cursor: grabbing;
+}
+.inspectPanel {
+  position: absolute;
+  top: calc(env(safe-area-inset-top, 0px) + 12px);
+  right: var(--bar-pad-r);
+  bottom: calc(var(--bar-h) + var(--safe-bottom) + 12px);
+  z-index: 29;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 340px;
+  max-width: calc(100vw - var(--bar-pad-l) - var(--bar-pad-r));
+  box-sizing: border-box;
+  padding: 10px 12px 12px;
+  border: 1px solid var(--glass-border);
+  border-radius: 14px;
+  background: var(--glass-strong);
+  -webkit-backdrop-filter: var(--blur);
+  backdrop-filter: var(--blur);
+  color: var(--text);
+  font-size: 13px;
+}
+.inspectPanel.collapsed {
+  bottom: auto;
+  width: auto;
+  padding: 4px 6px 4px 12px;
+}
+.inspectPanel header {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+.inspectPanel h2 {
+  display: inline-flex;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: 6px;
+  margin: 0 8px 0 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.inspectPanel .iconButton {
+  width: 30px;
+  height: 30px;
+  color: var(--text);
+  font-size: 14px;
+}
+.inspectPanel button:focus-visible,
+.inspectPanel select:focus-visible,
+.inspectPanel input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+:where(.inspectPanel) p,
+:where(.inspectPanel) dl,
+:where(.inspectPanel) dd,
+:where(.inspectPanel) ul {
+  margin: 0;
+  padding: 0;
+}
+:where(.inspectPanel) ul {
+  list-style: none;
+}
+.inspectTitle {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.segmented.renderChoice.inspectTabs {
+  display: flex;
+}
+.segmented.renderChoice.inspectTabs button {
+  flex: 1 1 0;
+}
+.inspectScroll {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  gap: 10px;
+  min-height: 0;
+  margin-right: -6px;
+  padding-right: 6px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.inspectNote {
+  line-height: 1.4;
+}
+.inspectNote.dim {
+  color: var(--dim);
+  font-size: 12px;
+}
+.inspectNote.bad,
+.inspectFlags,
+.inspectPanel dd.bad {
+  color: #ff8a8a;
+}
+.inspectHeading {
+  padding-top: 8px;
+  border-top: 1px solid var(--glass-border);
+  font-weight: 700;
+}
+
+.inspectFilters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+.inspectFilters button {
+  padding: 4px 8px;
+  border: 1px solid var(--glass-border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--dim);
+  font-size: 12px;
+  cursor: pointer;
+}
+.inspectFilters button:hover {
+  color: var(--text);
+  background: rgba(255, 255, 255, 0.08);
+}
+.inspectFilters button.active {
+  background: rgba(255, 255, 255, 0.14);
+  color: var(--text);
+}
+.inspectFilters button > span {
+  color: var(--dim);
+  font-variant-numeric: tabular-nums;
+}
+.inspectSort {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.inspectSort .settingSelect {
+  flex: 0 1 auto;
+  min-width: 0;
+}
+
+.inspectList {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 90px;
+  margin: 0 -6px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.inspectEmpty {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  color: var(--dim);
+}
+.inspectRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  height: 30px;
+  box-sizing: border-box;
+  padding: 0 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: left;
+  cursor: pointer;
+}
+.inspectRow:hover {
+  background: rgba(255, 255, 255, 0.07);
+}
+.inspectRow.active {
+  background: rgba(255, 255, 255, 0.14);
+}
+.inspectTime {
+  flex: none;
+  width: 52px;
+}
+.inspectGap {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--dim);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inspectRow.warn .inspectGap {
+  color: #ffc56b;
+}
+.inspectRow.bad .inspectGap {
+  color: #ff8a8a;
+}
+.inspectAngle {
+  flex: none;
+  color: var(--dim);
+}
+.inspectGlyph {
+  flex: none;
+  width: 18px;
+  height: 18px;
+  fill: #6d6d78;
+}
+.inspectGlyph.left {
+  fill: #d4363f;
+}
+.inspectGlyph.right {
+  fill: #2c79dd;
+}
+.inspectGlyph .inspectArrow {
+  fill: #fff;
+}
+
+.inspectDetail {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 10px;
+  border-top: 1px solid var(--glass-border);
+}
+.inspectDetailHead {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+}
+.inspectDetailHead > span {
+  color: var(--dim);
+}
+.inspectDetail dl > div,
+.inspectFacts > div {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 2px 0;
+  font-size: 12.5px;
+}
+.inspectPanel dt {
+  color: var(--dim);
+}
+.inspectPanel dd {
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.inspectSteps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.inspectSteps .settingButton {
+  flex: 1 1 auto;
+  justify-content: center;
+}
+
+.inspectFinding > button {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: baseline;
+  gap: 8px;
+  width: 100%;
+  padding: 7px 8px;
+  border: 0;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--text);
+  text-align: left;
+  cursor: pointer;
+}
+.inspectFinding > button:hover,
+.inspectFinding.open > button {
+  background: rgba(255, 255, 255, 0.07);
+}
+.inspectFinding > p {
+  padding: 4px 8px 8px 24px;
+  color: var(--dim);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.inspectFindingState {
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.inspectDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.4);
+}
+.inspectDot.critical {
+  background: #ff5a5a;
+}
+.inspectDot.warning {
+  background: #ffb02e;
+}
+.inspectDot.notice {
+  background: #ffe45c;
+}
+.inspectMarks .inspectRow {
+  height: auto;
+  min-height: 30px;
+  padding: 4px 8px;
+}
+.inspectMarks .inspectRow.active .inspectGap {
+  white-space: normal;
+}
+.inspectMarks {
+  max-height: 210px;
+  margin: 0 0 6px 16px;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+.inspectRecordings li {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+}
+.inspectSwatch {
+  flex: none;
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border: 1.5px solid rgba(255, 255, 255, 0.5);
+  border-radius: 50%;
+}
+.inspectRecording {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  min-width: 0;
+}
+.inspectRecording > * {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.inspectRecording > span,
+.inspectPlaying,
+.inspectOffset {
+  color: var(--dim);
+  font-size: 12px;
+}
+.inspectOffset {
+  flex: none;
+  white-space: nowrap;
+}
+.inspectOffset input {
+  width: 44px;
+  margin-right: 3px;
+  padding: 4px 5px;
+  border: 1px solid var(--glass-border);
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.35);
+  color: var(--text);
+  font-size: 12px;
+}
+.inspectChartTitle {
+  margin-bottom: 4px;
+  font-weight: 600;
+}
+.inspectChart svg {
+  display: block;
+  width: 100%;
+  height: 84px;
+  cursor: crosshair;
+}
+.inspectChart path {
+  fill: none;
+  vector-effect: non-scaling-stroke;
+}
+.inspectChart .grid {
+  stroke: rgba(255, 255, 255, 0.1);
+}
+.inspectChart .now,
+.inspectChart .cursor {
+  stroke: rgba(255, 255, 255, 0.55);
+}
+.inspectChart .cursor {
+  stroke-dasharray: 3 3;
+}
+.inspectChart .line {
+  stroke-width: 1.5px;
+}
+.inspectChart .line.left {
+  stroke: #ff7a7a;
+}
+.inspectChart .line.right {
+  stroke: #4ea1ff;
+}
+.inspectChart .line.head {
+  stroke: #ffe45c;
+}
+.inspectLegend,
+.inspectScale {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+.inspectLegend {
+  margin-bottom: 6px;
+}
+.inspectScale {
+  margin-top: 4px;
+}
+.inspectLegend b {
+  color: var(--text);
+  font-weight: 600;
+}
+.inspectLegend i {
+  display: inline-block;
+  width: 10px;
+  height: 3px;
+  margin-right: 5px;
+  border-radius: 2px;
+  vertical-align: middle;
+}
+.inspectLegend i.left {
+  background: #ff7a7a;
+}
+.inspectLegend i.right {
+  background: #4ea1ff;
+}
+.inspectLegend i.head {
+  background: #ffe45c;
+}
+.inspectNow > div {
+  display: grid;
+  grid-template-columns: 1fr 84px 84px;
+  gap: 8px;
+  padding: 2px 0;
+  font-size: 12.5px;
+}
+
+.inspectChoice {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+.inspectRange {
+  display: grid;
+  grid-template-columns: 96px 1fr 44px;
+  align-items: center;
+  gap: 8px;
+}
+.inspectRange input {
+  min-width: 0;
+}
+.inspectRange output {
+  color: var(--dim);
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.inspectSwitch {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  cursor: pointer;
+}
+.inspectSides {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.inspectSides .settingButton {
+  justify-content: center;
+}
+
+.inspectTimeline {
+  position: absolute;
+  left: calc(var(--bar-pad-l) + 2px);
+  z-index: 3;
+  width: calc(100% - var(--bar-pad-l) - var(--bar-pad-r) - 4px);
+  top: 4px;
+  height: 10px;
+  pointer-events: none;
+}
+.inspectTimeline path {
+  fill: none;
+  stroke: #ffb02e;
+  stroke-width: 2px;
+  vector-effect: non-scaling-stroke;
+}
+
+/* one more button than the smallest phones have room for */
+@media (max-width: 350px) {
+  #songDuration,
+  .timeSep {
+    display: none;
+  }
+}
+@media (max-width: 400px) {
+  .inspectRecordings li {
+    flex-wrap: wrap;
+  }
+  .inspectRecording {
+    flex-basis: calc(100% - 18px);
+  }
+  .inspectOffset {
+    margin-left: 18px;
+  }
+}
+@media (max-width: 640px) {
+  .inspectPanel {
+    top: auto;
+    left: var(--bar-pad-l);
+    width: auto;
+    height: 46vh;
+  }
+  .inspectPanel.collapsed {
+    left: auto;
+    bottom: calc(var(--bar-h) + var(--safe-bottom) + 12px);
+    height: auto;
+  }
+}
 /* a tab's inner tabs (the settings panel island's SubTabs) */
 .subTabs {
   flex-wrap: wrap;

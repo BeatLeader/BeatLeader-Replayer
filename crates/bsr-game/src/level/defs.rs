@@ -46,6 +46,8 @@ pub struct NoteSpawn {
     pub world_rotation: Quat,
     pub inverse_world_rotation: Quat,
     pub rotate_towards_player: bool,
+    /// MoveTowardsHead before game 1.40: the head's z counts more and more until the beat.
+    pub ramped_head: bool,
     pub uniform_scale: f32,
     pub visual: VisualModifier,
     /// DisappearingArrowControllerBase min / max distance (DA, GN).

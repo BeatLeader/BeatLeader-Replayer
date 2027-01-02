@@ -208,6 +208,7 @@ pub fn defaults(device: Device) -> Object {
         "customTrailLeft": "",
         "customTrailRight": "",
         CUSTOM_TRAIL_COLOR: "model",
+        "playerSaber": true,
         "customNoteEnabled": false,
         "customNote": "",
         "customBomb": "",

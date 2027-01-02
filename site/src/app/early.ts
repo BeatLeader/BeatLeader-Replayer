@@ -29,6 +29,16 @@ export function envOverride(settings: Settings): string | null {
   );
 }
 
+// The scene of the environment a replay recorded, when the index has its pack.
+export const recordedScene = (recorded: unknown): string | null =>
+  typeof recorded === "string"
+    ? (scenes.recorded_scene(recorded) ?? null)
+    : null;
+
+// The Environment setting's "player": the recorded scene, else (null) the map's.
+export const playerScene = (settings: Settings, recorded: unknown) =>
+  settings.get("environment") === "player" ? recordedScene(recorded) : null;
+
 export const wasm = init({
   module_or_path: (window as unknown as { __bsrWasm: Promise<Response> })
     .__bsrWasm,

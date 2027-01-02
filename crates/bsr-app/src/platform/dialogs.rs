@@ -108,7 +108,7 @@ pub(super) fn panel_spec(kind: FileDialog, name: &str) -> PanelSpec {
         FileDialog::OpenReplays => open("Open replay files (a .bsor or .tarf and its map's .zip)", "Replays and maps (.bsor, .bsortemp, .tarf, .zip)", &["bsor", "bsortemp", "tarf", "zip"], false, true),
         FileDialog::ImportSettings => open("Import settings", "Settings (.json)", &["json"], false, false),
         FileDialog::EmoteImage => open("Choose an emote image", "Images (.png, .gif, .webp)", &["png", "gif", "webp"], false, false),
-        FileDialog::CustomSaber => open("Add a saber", "Sabers (.saber, .whacker, .qsaber)", crate::app::custom_models::ModelKind::Saber.extensions(), false, false),
+        FileDialog::CustomSaber => open("Add a saber", "Sabers (.saber, .saber2, .whacker, .qsaber)", crate::app::custom_models::ModelKind::Saber.extensions(), false, false),
         FileDialog::CustomNote => open("Add a note", "Notes (.bloq, .cyoob, .qbloq)", crate::app::custom_models::ModelKind::Note.extensions(), false, false),
         FileDialog::CustomWall => open("Add a wall", "Walls (.box, .qwall)", crate::app::custom_models::ModelKind::Wall.extensions(), false, false),
         FileDialog::ReesaberPreset => open("Load a ReeSabers preset", "ReeSabers presets (.reesaber, .json)", &["reesaber", "json"], false, false),

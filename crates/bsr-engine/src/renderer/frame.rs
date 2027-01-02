@@ -325,6 +325,7 @@ impl Renderer {
             v.main_effect = self.post_process;
             v.instantiated = self.objects.custom.instantiates(k);
             v.set_trail_clamp(device, self.objects.viewer.custom_trail_clamp);
+            v.set_tints(&self.objects.scheme_colors());
             v.set_bloom_fog(device, bloom_fog, &self.fog_main.published);
             v.prepare_samples(
                 device,
@@ -509,7 +510,14 @@ impl Renderer {
             // 0: the frame's end, 1: the frame's own grab, 2: a Vivify grab
             let ending;
             {
-                let mut pass = main_pass(&mut encoder, t, first, last, ext_screen.is_some());
+                let mut pass = main_pass(
+                    &mut encoder,
+                    t,
+                    first,
+                    last,
+                    ext_screen.is_some(),
+                    self.flat_backdrop.unwrap_or([0.0; 3]),
+                );
                 if first {
                     if let Some(b) = self.backdrop.as_ref().filter(|_| !self.debug_hide_env) {
                         b.encode(&mut pass);

@@ -12,7 +12,9 @@ mod views;
 
 pub use library::{library_line, size_text, BeatModsInfo, Library, LibraryEntry};
 pub use md5::md5_hex;
-pub use selection::{Choice, FileKey, ModelRef, Part, Selection, GAME};
+pub use selection::{
+    Choice, FileKey, ModelRef, Part, Selection, APPLY_PLAYER_SETTINGS, GAME, PLAYER_SABER,
+};
 pub use session::{
     default_name, report_names, url_name, Adds, Command, FileInfo, Models, PartView, Progress,
     MAX_SOURCES,
@@ -74,7 +76,7 @@ impl ModelKind {
 
     pub fn extensions(self) -> &'static [&'static str] {
         match self {
-            ModelKind::Saber => &["saber", "whacker", "qsaber"],
+            ModelKind::Saber => &["saber", "saber2", "whacker", "qsaber"],
             ModelKind::Note => &["bloq", "cyoob", "qbloq"],
             ModelKind::Wall => &["box", "qwall"],
         }
@@ -83,7 +85,7 @@ impl ModelKind {
     pub fn formats(self) -> &'static str {
         match self {
             ModelKind::Saber => {
-                "CustomSabersLite .saber, CustomModels .whacker or legacy Quest .qsaber files."
+                "CustomSabersLite .saber and .saber2, CustomModels .whacker or legacy Quest .qsaber files."
             }
             ModelKind::Note => {
                 "CustomNotes .bloq, CustomModels .cyoob or legacy Quest .qbloq files."
@@ -154,6 +156,7 @@ pub enum ModelError {
     GpuTimeout,
     Missing,
     NotKept,
+    Sealed,
 }
 
 impl ModelError {
@@ -179,6 +182,10 @@ impl ModelError {
                     "Browser storage is unavailable: this file lasts until the page closes.".into()
                 }
                 Host::Native => "The file couldn't be kept: it lasts until the app closes.".into(),
+            },
+            ModelError::Sealed => match host {
+                Host::Browser => format!("The sealed {} couldn't be opened.", kind.id()),
+                Host::Native => format!("Sealed {} files only open on the website.", kind.id()),
             },
         }
     }

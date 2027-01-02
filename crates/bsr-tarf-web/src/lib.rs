@@ -53,7 +53,19 @@ impl Tarf {
 
     #[wasm_bindgen(getter)]
     pub fn hsv(&self) -> Option<String> {
-        self.0.hsv_json().map(str::to_owned)
+        self.0.hsv_json()
+    }
+
+    /// The player's environment effects as the viewer's filter (0 all, 1 strobe filter, 2 none).
+    #[wasm_bindgen(getter)]
+    pub fn effects(&self) -> Option<i32> {
+        self.0.effects_preset()
+    }
+
+    /// The shared custom saber as `{guid, url}` JSON.
+    #[wasm_bindgen(getter)]
+    pub fn saber(&self) -> Option<String> {
+        self.0.saber().map(|s| s.to_json())
     }
 
     #[wasm_bindgen(getter, js_name = mapFileNames)]
@@ -125,6 +137,9 @@ impl TaPacket {
         Ok(TaStart {
             info: start.info(player_id).map_err(error)?,
             colors: start.colors_json(),
+            hsv: start.hsv_json(),
+            effects: start.effects_preset(),
+            saber: start.saber().map(|s| s.to_json()),
         })
     }
 
@@ -146,6 +161,9 @@ pub fn decode_ta_packet(bytes: &[u8]) -> Result<TaPacket, JsError> {
 pub struct TaStart {
     info: StartInfo,
     colors: Option<String>,
+    hsv: Option<String>,
+    effects: Option<i32>,
+    saber: Option<String>,
 }
 
 #[wasm_bindgen]
@@ -158,6 +176,23 @@ impl TaStart {
     #[wasm_bindgen(getter)]
     pub fn colors(&self) -> Option<String> {
         self.colors.clone()
+    }
+
+    #[wasm_bindgen(getter)]
+    pub fn hsv(&self) -> Option<String> {
+        self.hsv.clone()
+    }
+
+    /// The player's environment effects as the viewer's filter (0 all, 1 strobe filter, 2 none).
+    #[wasm_bindgen(getter)]
+    pub fn effects(&self) -> Option<i32> {
+        self.effects
+    }
+
+    /// The shared custom saber as `{guid, url, fileName?}` JSON.
+    #[wasm_bindgen(getter)]
+    pub fn saber(&self) -> Option<String> {
+        self.saber.clone()
     }
 
     pub fn bytes(&self, score: f64, fail_time: f64) -> Vec<u8> {
@@ -183,6 +218,11 @@ impl TaChunk {
     #[wasm_bindgen(getter, js_name = firstTime)]
     pub fn first_time(&self) -> Option<f32> {
         self.0.first_time
+    }
+
+    #[wasm_bindgen(getter, js_name = earliestNote)]
+    pub fn earliest_note(&self) -> Option<f32> {
+        self.0.earliest_note
     }
 
     #[wasm_bindgen(getter)]

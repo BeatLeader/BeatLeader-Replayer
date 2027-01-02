@@ -137,6 +137,9 @@ pub struct Renderer {
     line_mask: wgpu::TextureView,
     pub debug_probe_bake: Option<f32>,
     pub debug_hide_env: bool,
+    /// A flat colour (linear) in place of the environment's sky, for a showcase; None clears black and draws the sky as
+    /// the game does.
+    flat_backdrop: Option<[f64; 3]>,
     pub format: wgpu::TextureFormat,
     pub depth_format: wgpu::TextureFormat,
     pub bloom_format: wgpu::TextureFormat,
@@ -218,7 +221,7 @@ pub struct Renderer {
     pub ext_game: bsr_ext::GameState,
     pub ext_eye: bsr_ext::Eye,
     /// Per side view, its position in the module's frame views this frame (its own camera).
-    ext_side: [Option<usize>; crate::side_views::VIEW_COUNT],
+    ext_side: [Option<usize>; crate::side_views::SLOTS],
     /// The canvas the side views are placed on (the main view may render into a quarter).
     side_canvas: [u32; 2],
     pub stats_draws: usize,

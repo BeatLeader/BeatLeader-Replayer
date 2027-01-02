@@ -75,6 +75,8 @@ pub(crate) struct Builder<'a> {
     pub engine_switches: Vec<String>,
     pub forward_adds: Vec<(AddLight, AddShadow)>,
     pub soft_particles: bool,
+    /// its shaders were written for the universal render pipeline
+    pub universal: bool,
     pub(super) caster_pending: Vec<(
         usize,
         ObjRef,
@@ -240,6 +242,7 @@ impl<'a> Builder<'a> {
             engine_switches: Vec::new(),
             forward_adds: Vec::new(),
             soft_particles: false,
+            universal: false,
             caster_pending: Vec::new(),
             override_copies: Vec::new(),
             sprite_meshes: HashMap::new(),

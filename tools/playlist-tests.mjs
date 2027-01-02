@@ -216,16 +216,19 @@ settings.set('hidePlatform', true);
 eq('hidePlatform: the loaded pack\'s platform', JSON.parse(calls.pop()).thefirst, ['obj:platform']);
 viewer.environment(null, null);
 eq('no environment: no parts', viewer.parts.list, []);
-for (const [scene, want] of [
+for (const [scene, name] of [
 	['DefaultEnvironment', 'The First'],
 	['GridEnvironment', 'Cube'],
 	['PyroEnvironment', 'Fall Out Boy'],
 	['Halloween2026Environment', 'Ghastly'],
 	['PrismEnvironment', 'Prism'],
 	['SomeNewEnvironment', 'Some New'],
-	[null, 'Map’s environment'],
-])
-	eq(`environment name ${scene}`, JSON.parse(engine.environment_names(scene)).option, want);
+	[null, null],
+]) {
+	const names = JSON.parse(engine.environment_names(scene));
+	eq(`environment name ${scene}`, names.name, name);
+	eq(`environment option ${scene}`, names.option, name ? `Map: ${name}` : 'Map’s environment');
+}
 
 console.log(`playlist-tests: ${passed} passed, ${failed} failed`);
 process.exit(failed ? 1 : 0);

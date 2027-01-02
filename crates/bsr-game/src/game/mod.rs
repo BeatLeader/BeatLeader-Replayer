@@ -229,6 +229,7 @@ pub struct Game {
     tracks: crate::heck::TrackFrame,
     sabers: SaberColorizer,
     track: Option<crate::editor::TrackLayout>,
+    placed: Option<crate::inspect::PlacedLevel>,
     aside: Aside,
 }
 
@@ -254,6 +255,7 @@ impl Game {
             tracks: crate::heck::TrackFrame::default(),
             sabers: SaberColorizer::default(),
             track: None,
+            placed: None,
             aside,
         }
     }
@@ -291,6 +293,26 @@ impl Game {
             self.aside = Aside::new(&self.level);
         }
         self.level.view = self.level.view.with_options(options);
+    }
+
+    /// Notes and arcs drawn where the cuts say they stood; None: where the recording's header puts them.
+    pub fn place_notes(&mut self, placement: Option<&crate::inspect::NotePlacement>) {
+        if let Some(placed) = self.placed.take() {
+            placed.restore(&mut self.level);
+        } else if placement.is_none() {
+            return;
+        }
+        self.placed = placement
+            .map(|placement| crate::inspect::PlacedLevel::place(&mut self.level, placement));
+        self.notes = LiveSet::default();
+        self.looks.clear();
+        self.arcs = LiveSet::default();
+        self.attraction = AttractionCache::default();
+        self.aside = Aside::new(&self.level);
+    }
+
+    pub fn notes_placed(&self) -> bool {
+        self.placed.is_some()
     }
 
     pub fn set_chroma(&mut self, chroma: crate::ChromaSettings) -> bool {

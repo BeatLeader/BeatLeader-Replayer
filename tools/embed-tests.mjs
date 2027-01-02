@@ -14,6 +14,10 @@ assert.throws(() => validateSettings({fpsLimit: -1}), /fpsLimit/);
 assert.throws(() => validateSettings({inventedSetting: true}), /unknown setting/);
 assert.throws(() => validateConfig({source: {kind: 'tarf', path: 'javascript:alert(1)'}}, 'https://viewer.example'), /source URL/);
 assert.throws(() => validateTransport({rate: 0}), /rate/);
+const reportSource = {kind: 'anticheat', path: '/reports/play.bkacr', mark: 61.25};
+assert.equal(validateConfig({source: reportSource}, 'https://viewer.example').source.path, 'https://viewer.example/reports/play.bkacr');
+assert.throws(() => validateConfig({source: {...reportSource, mark: -1}}, 'https://viewer.example'), /mark must be/);
+assert.throws(() => validateConfig({source: {...reportSource, path: 'javascript:alert(1)'}}, 'https://viewer.example'), /source URL/);
 const settings = new Settings();
 const before = settings.user.pixelRatio;
 settings.setPage({pixelRatio: 0.5});
@@ -33,6 +37,21 @@ const pool = validateConfig({showcase: {maps: [{source: {key: '3f2a1'}, replay: 
 assert.equal(pool.showcase.maps[0].replay, 'beatleader');
 assert.throws(() => validateConfig({showcase: {maps: [{source: {key: '3f2a1'}, replay: 'scoresaber'}]}}), /replay must be beatleader/);
 assert.equal(defaults().hidePlatform, false);
+async function inspected(messages, actions = {}) {
+	const replies = [];
+	let listener = null;
+	const parent = {postMessage: message => replies.push(message)};
+	const host = {location: {href: 'https://viewer.example/'}, parent, addEventListener: (_, fn) => (listener = fn), removeEventListener() {}};
+	const embed = new EmbedControl({state: () => ({}), configure: async () => {}, settings: () => ({}), features: [], ...actions}, host);
+	for (const message of messages) listener({source: parent, origin: 'https://site.example', data: {version: 1, type: 'replayx:inspect', requestId: 'inspect', ...message}});
+	await embed.queue;
+	return replies.filter(m => m.requestId === 'inspect');
+}
+const opened = [];
+const inspectReplies = await inspected([{}, {open: false}, {open: 'yes'}], {inspect: open => opened.push(open)});
+assert.deepEqual(inspectReplies.map(m => m.ok), [true, true, false]);
+assert.deepEqual(opened, [true, false]);
+assert.match((await inspected([{}]))[0].error, /single viewer/, 'the compositor has no Inspect tool');
 async function control(framed) {
 	const posted = [];
 	const parent = {postMessage: message => posted.push({to: 'parent', ...message})};

@@ -15,7 +15,7 @@
   <input
     id="file"
     type="file"
-    accept=".bsor,.bsortemp,.zip,.bplist,.bsorlist"
+    accept=".bsor,.bsortemp,.tarf,.bkmc,.bkacr,.bkaccmp,.bkacf,.zip,.bplist,.bsorlist"
     multiple
     hidden
   />

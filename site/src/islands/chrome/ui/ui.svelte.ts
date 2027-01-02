@@ -666,6 +666,7 @@ export class Ui extends ChromeView {
     const show =
       this.keepShown ||
       !!this.clip?.open ||
+      !!this.inspect?.open ||
       (this.#controlsHidden
         ? false
         : this.#userActive ||
@@ -685,15 +686,18 @@ export class Ui extends ChromeView {
     {
       duration,
       playing,
+      waiting = false,
       buffered,
     }: {
       duration: number;
       playing: boolean;
+      waiting?: boolean;
       buffered: { fraction: number; title: string } | null;
     },
   ): void {
     const now = performance.now();
     this.#duration = duration || 0;
+    if (waiting !== this.waiting) this.waiting = waiting;
     if (playing !== this.playing) {
       this.playing = playing;
       this.updateShowControls();

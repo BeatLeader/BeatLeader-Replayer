@@ -46,7 +46,12 @@ fn refs_and_choices() {
     );
     let url = "https://example.com/a.saber";
     assert_eq!(ModelRef::parse(url), ModelRef::Url(url.into()));
-    for text in ["", A, "beatmods:12", url, "blob:https://x/1"] {
+    let sealed = "sealed:https://example.com/sabers/1";
+    assert_eq!(
+        ModelRef::parse(sealed),
+        ModelRef::Sealed("https://example.com/sabers/1".into())
+    );
+    for text in ["", A, "beatmods:12", url, "blob:https://x/1", sealed] {
         assert_eq!(ModelRef::parse(text).text(), text);
     }
     assert_eq!(Choice::parse(Part::TrailLeft, ""), Choice::Own);

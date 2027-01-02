@@ -3,6 +3,8 @@ import { mount } from "svelte";
 import ICON_PATHS from "../../../../shared/icons.json" with { type: "json" };
 import ClipLayer from "../../islands/clip/ClipLayer.svelte";
 import type { ClipTool } from "../../islands/clip/clip.svelte.ts";
+import InspectLayer from "../../islands/inspect/InspectLayer.svelte";
+import type { InspectTool } from "../../islands/inspect/inspect.svelte.ts";
 import MapSettingsBannerView from "../../islands/panel/MapSettingsBanner.svelte";
 import CinemaLayer from "../../islands/stage/CinemaLayer.svelte";
 import SideViewButtons from "../../islands/stage/SideViewButtons.svelte";
@@ -31,6 +33,10 @@ export function mountCinemaLayer(stage: HTMLElement, cinema: Cinema) {
 
 export function mountClipLayer(stage: HTMLElement, clip: ClipTool) {
   mount(ClipLayer, { target: stage, props: { clip, icons: ICON_PATHS } });
+}
+
+export function mountInspectLayer(stage: HTMLElement, tool: InspectTool) {
+  mount(InspectLayer, { target: stage, props: { tool, icons: ICON_PATHS } });
 }
 
 export function mountSideViews(stage: HTMLElement, viewer: ViewerSettings) {

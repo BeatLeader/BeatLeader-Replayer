@@ -22,7 +22,7 @@ import { failure, fetchUrl } from "./packs.ts";
 import { wasmTables } from "./tables.ts";
 
 export interface Source {
-  type: "none" | "library" | "beatmods" | "url";
+  type: "none" | "library" | "beatmods" | "url" | "sealed";
   value: string | number | null;
   text: string;
 }
@@ -44,6 +44,7 @@ export async function sourceBytes(
   kind: Kind,
   source: Source,
   progress: Progress,
+  urlName?: string,
 ): Promise<ArrayBuffer> {
   await loadLibrary();
   const entry = findEntry(kind, source.text);
@@ -85,7 +86,10 @@ export async function sourceBytes(
     progress("converting", asset.name, asset.uploader, asset.icon);
     return bytes;
   }
-  const name = custom_url_name(source.text) || wasmTables().info[kind].unnamed;
+  const name =
+    urlName ||
+    custom_url_name(source.text) ||
+    wasmTables().info[kind].unnamed;
   progress("downloading", name);
   const bytes = await fetchUrl(kind, source.text);
   progress("converting", name);

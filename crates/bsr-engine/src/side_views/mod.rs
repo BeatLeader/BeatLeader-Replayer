@@ -49,6 +49,9 @@ impl SideView {
 
 /// Back, Right, Top: also the draw order.
 pub const VIEW_COUNT: usize = 3;
+/// The free view's slot, after them.
+pub const FREE_VIEW: usize = VIEW_COUNT;
+pub(crate) const SLOTS: usize = VIEW_COUNT + 1;
 const ASPECT: f32 = 1.333;
 const NEAR: f32 = 0.005;
 
@@ -70,6 +73,48 @@ fn placement(view: usize) -> (Vec3, Quat, u32) {
             Quat::from_rotation_x(std::f32::consts::FRAC_PI_2),
             3,
         ),
+    }
+}
+
+/// An orthographic view over the whole canvas, turned freely around what it looks at.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub struct FreeView {
+    pub target: Vec3,
+    /// Degrees: 0 looks the way the player does (+Z), 90 to their right (+X).
+    pub yaw: f32,
+    /// Degrees: 90 looks straight down.
+    pub pitch: f32,
+    /// Metres from the middle of the canvas to its top.
+    pub half_height: f32,
+    /// Metres drawn in front of the target and behind it.
+    pub depth: f32,
+    /// Leaves the environment out.
+    pub objects_only: bool,
+}
+
+impl FreeView {
+    pub fn rotation(&self) -> Quat {
+        Quat::from_rotation_y(self.yaw.to_radians())
+            * Quat::from_rotation_x(self.pitch.to_radians())
+    }
+
+    fn camera(&self, width: u32, height: u32) -> Option<ViewCamera> {
+        if width < 2 || height < 2 {
+            return None;
+        }
+        let rotation = self.rotation();
+        let depth = self.depth.clamp(0.05, 500.0);
+        let position = self.target - rotation * Vec3::Z * (depth + NEAR);
+        let half = self.half_height.clamp(0.005, 100.0);
+        let far = 2.0 * depth + NEAR;
+        Some(ViewCamera {
+            view: Mat4::from_rotation_translation(rotation, position).inverse(),
+            proj: ortho_projection(half * width as f32 / height as f32, half, NEAR, far),
+            position,
+            near: NEAR,
+            far,
+            rect: [0, 0, width, height],
+        })
     }
 }
 
@@ -127,9 +172,11 @@ pub struct PreviewCamera {
 pub struct SideViews {
     pub views: [Option<SideView>; VIEW_COUNT],
     pub fullscreen: Option<usize>,
+    /// Drawn alone while it is on.
+    pub free: Option<FreeView>,
     pub widths: [f32; VIEW_COUNT],
     pub editor: [EditorOverrides; VIEW_COUNT],
-    targets: [Option<ViewTargets>; VIEW_COUNT],
+    targets: [Option<ViewTargets>; SLOTS],
     preview_target: Option<ViewTargets>,
     composite: Option<Composite>,
     main_quarter: Option<MainQuarter>,
@@ -141,6 +188,7 @@ impl Default for SideViews {
         Self {
             views: [None; VIEW_COUNT],
             fullscreen: None,
+            free: None,
             widths: [0.25; VIEW_COUNT],
             editor: Default::default(),
             targets: Default::default(),
@@ -168,10 +216,13 @@ impl SideViews {
     }
 
     pub fn any(&self) -> bool {
-        self.views.iter().any(Option::is_some)
+        self.free.is_some() || self.views.iter().any(Option::is_some)
     }
 
     pub fn fullscreen_view(&self) -> Option<usize> {
+        if self.free.is_some() {
+            return Some(FREE_VIEW);
+        }
         self.fullscreen
             .filter(|&i| self.views.get(i).is_some_and(Option::is_some))
     }
@@ -188,6 +239,9 @@ impl SideViews {
     }
 
     pub fn order(&self) -> Vec<usize> {
+        if self.free.is_some() {
+            return vec![FREE_VIEW];
+        }
         let full = self.fullscreen_view();
         full.into_iter()
             .chain((0..VIEW_COUNT).filter(|&i| Some(i) != full))
@@ -196,6 +250,9 @@ impl SideViews {
 
     /// None: off or too small.
     pub fn camera(&self, index: usize, width: u32, height: u32) -> Option<ViewCamera> {
+        if index == FREE_VIEW {
+            return self.free?.camera(width, height);
+        }
         let v = self.views.get(index).copied().flatten()?;
         let (mut position, rotation, corner) = placement(index);
         if v.pan != [0.0; 2] {

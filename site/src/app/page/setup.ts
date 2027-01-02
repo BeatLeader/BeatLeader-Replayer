@@ -10,6 +10,7 @@ import { Overlay } from "../../islands/chrome/overlay/overlay.svelte.ts";
 import { PreviewUi } from "../../islands/chrome/preview/preview.svelte.ts";
 import { Ui } from "../../islands/chrome/ui/ui.svelte.ts";
 import { ClipTool } from "../../islands/clip/clip.svelte.ts";
+import { InspectTool } from "../../islands/inspect/inspect.svelte.ts";
 import { mountHitScores } from "../../islands/hitscores/mount.ts";
 import { LoadingBackground } from "../../islands/page/loading-background.svelte.ts";
 import { LazyPlaylist } from "../../islands/playlist/lazy.ts";
@@ -27,6 +28,7 @@ import {
   envOverride,
   objects as objectsFile,
   packOf,
+  playerScene,
   sceneOfPack,
 } from "../early.ts";
 import { randomShot, showShot } from "../start/env-shots.ts";
@@ -60,6 +62,7 @@ import { ViewerSettings } from "../settings/viewer.ts";
 import {
   mountCinemaLayer,
   mountClipLayer,
+  mountInspectLayer,
   mountMapSettingsBanner,
   mountSideViews,
   reactive,
@@ -75,6 +78,7 @@ import {
   prefetchEditor,
 } from "./edit-mode.ts";
 import { listenToInput } from "./input.ts";
+import { inspectActions } from "./inspection.ts";
 import { holdForScrub, restart, seek, togglePlay } from "./loads.ts";
 import {
   backToMapPreview,
@@ -262,7 +266,9 @@ export function setUp(player: Player) {
       load.scene === undefined
     )
       return;
-    const env = envOverride(settings) || packOf(load.scene);
+    const env =
+      envOverride(settings) ||
+      packOf(playerScene(settings, load.replayInfo?.environment) || load.scene);
     if (
       env === page.loadedEnv ||
       (page.envLoading && page.envLoading.env === env)
@@ -306,7 +312,12 @@ export function setUp(player: Player) {
     hooks: {
       environment: (scene) => {
         const load = page.load;
-        if (!load || load.scene === undefined || envOverride(settings))
+        if (
+          !load ||
+          load.scene === undefined ||
+          envOverride(settings) ||
+          playerScene(settings, load.replayInfo?.environment)
+        )
           return false;
         load.cinemaScene = scene;
         const env = packOf(scene || load.scene);
@@ -500,6 +511,11 @@ export function setUp(player: Player) {
   ui.clip = clip;
   bsr.clip = clip;
   mountClipLayer(document.getElementById("stage")!, clip);
+  const inspect = new InspectTool(player, inspectActions);
+  page.inspect = inspect;
+  ui.inspect = inspect;
+  bsr.inspect = inspect;
+  mountInspectLayer(document.getElementById("stage")!, inspect);
   settings.onChange((values, key) => {
     if (key !== null && key !== "mapHotReload") return;
     const load = page.load;

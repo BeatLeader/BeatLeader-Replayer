@@ -165,7 +165,7 @@ fn check_tarf(name: &str, bytes: &[u8], case: &Json) {
     );
     let hsv = get(expected, "hsv");
     assert_eq!(
-        parsed.hsv_json(),
+        parsed.hsv_json().as_deref(),
         hsv.get("json").and_then(Json::as_str),
         "{name}: hsv"
     );
@@ -388,10 +388,10 @@ fn check_packet(name: &str, bytes: &[u8], case: &Json, player_id: &str, start: &
                     b64(text(expected, "infoBytes")),
                     "{name}: info bytes"
                 );
-                assert_eq!(
+                assert_colors_extend(
                     s.colors_json().as_deref(),
                     recorded_color_names(get(expected, "colors").as_str()).as_deref(),
-                    "{name}: colors"
+                    name,
                 );
             }
             Err(e) => assert_eq!(e.to_string(), text(expected, "error"), "{name}"),
@@ -542,6 +542,20 @@ fn ta_live_packets() {
 
 /// The old page kept the schema's field names (`environment_0`), which the color settings never read: a recording's
 /// environment colors didn't apply. The fixture's colors under the names they are emitted with now.
+/// The frozen adapter read only the saber colors; the play settings extension now adds the rest of the scheme.
+fn assert_colors_extend(actual: Option<&str>, frozen: Option<&str>, name: &str) {
+    let parse = |text: Option<&str>| text.map(|t| json::parse(t).unwrap());
+    let (actual, frozen) = (parse(actual), parse(frozen));
+    let Some(frozen) = frozen else {
+        assert_eq!(actual, None, "{name}: colors");
+        return;
+    };
+    let actual = actual.unwrap_or_else(|| panic!("{name}: colors missing"));
+    for (key, value) in frozen.as_object().unwrap() {
+        assert_eq!(actual.get(key), Some(value), "{name}: colors {key}");
+    }
+}
+
 fn recorded_color_names(colors: Option<&str>) -> Option<String> {
     colors.map(|text| {
         text.replace("\"environment_0", "\"environment0")

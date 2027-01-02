@@ -10,11 +10,15 @@ use super::map::MapInfo;
 use super::{get_or_file, Loader, Song, Want};
 use crate::net::{json, Cache, Net};
 
-/// A recording's own colors (its color scheme as the page's JSON) and the JSON text of its HitScoreVisualizer config.
+/// A recording's own colors (its color scheme as the page's JSON), the JSON text of its HitScoreVisualizer config and
+/// the player's environment effects preset.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Recorded {
     pub colors: Option<String>,
     pub hsv: Option<String>,
+    pub effects: Option<i32>,
+    /// The URL of the saber the player shares.
+    pub saber: Option<String>,
 }
 
 /// Where a recording came from.
@@ -81,7 +85,9 @@ impl Loader {
         };
         self.recorded = Some(Recorded {
             colors: recording.colors_json(),
-            hsv: recording.hsv_json().map(str::to_owned),
+            hsv: recording.hsv_json(),
+            effects: recording.effects_preset(),
+            saber: recording.saber().map(|saber| saber.source()),
         });
         match (origin, &recording.map_files) {
             (Origin::Link(Some(zip)), _) => {

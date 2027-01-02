@@ -1,5 +1,5 @@
 use bsr_shell_core::json::{parse_or_null, texts, Json};
-use bsr_shell_play::environment::environment_label;
+use bsr_shell_play::environment::{environment_label, environment_name};
 use bsr_shell_play::settings_apply::{
     brighten, colors_reset_values, gradient_css_stops, gradient_name, has_profile_role,
     parse_stops, preset_of, profile_unset_shows, GRADIENT_PRESETS, MAX_GRADIENT_STOPS,
@@ -9,8 +9,15 @@ use wasm_bindgen::prelude::*;
 
 #[wasm_bindgen]
 pub fn environment_names(scene: Option<String>) -> String {
-    let label = environment_label(scene.as_deref().filter(|scene| !scene.is_empty()));
+    let scene = scene.as_deref().filter(|scene| !scene.is_empty());
+    let label = environment_label(scene);
     Json::Obj(vec![
+        (
+            "name".into(),
+            scene
+                .and_then(environment_name)
+                .map_or(Json::Null, Json::Str),
+        ),
         ("option".into(), Json::Str(label.option)),
         ("title".into(), Json::Str(label.title)),
     ])

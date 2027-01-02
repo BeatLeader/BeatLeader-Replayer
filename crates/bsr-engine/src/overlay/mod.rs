@@ -8,12 +8,15 @@ use glam::{Mat4, Vec3};
 
 mod gpu;
 mod shader;
+mod strokes;
 #[cfg(test)]
 mod tests;
 mod views;
 
 use gpu::{Gpu, Grow, TrailUniforms};
 pub(crate) use shader::SHADER;
+pub use strokes::Stroke;
+use strokes::StrokePipelines;
 
 #[repr(C)]
 #[derive(Clone, Copy, Debug, Default, Pod, Zeroable)]
@@ -86,6 +89,8 @@ pub struct Overlay {
     pub lines: Vec<LineVertex>,
     pub tris: Vec<TriVertex>,
     pub editor_grid: Vec<TriVertex>,
+    /// In the side views too.
+    pub strokes: Vec<Stroke>,
     pub hud: Vec<HudQuad>,
     pub scores: Vec<HudQuad>,
     /// The song view's numbers and icons (after it).
@@ -122,6 +127,7 @@ impl Overlay {
         self.lines.is_empty()
             && self.tris.is_empty()
             && self.editor_grid.is_empty()
+            && self.strokes.is_empty()
             && self.hud.is_empty()
             && self.scores.is_empty()
             && self.song.is_empty()
@@ -180,6 +186,13 @@ impl Overlay {
             "overlay editor grid",
             bytemuck::cast_slice(&self.editor_grid),
             self.editor_grid.len(),
+        );
+        gpu.strokes.write(
+            device,
+            queue,
+            "overlay strokes",
+            bytemuck::cast_slice(&self.strokes),
+            self.strokes.len(),
         );
         gpu.quads.write(
             device,
@@ -271,6 +284,7 @@ impl Overlay {
             pass.set_vertex_buffer(0, gpu.lines.buffer.as_ref().unwrap().slice(..));
             pass.draw(0..gpu.lines.count, 0..1);
         }
+        self.draw_strokes(pass, gpu);
         draw_quad_runs(pass, gpu, &gpu.score_quads, &self.score_runs);
     }
 

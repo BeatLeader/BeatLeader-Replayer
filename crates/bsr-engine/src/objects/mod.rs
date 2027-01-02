@@ -56,7 +56,7 @@ use bsr_game::objects::saber_trail::{SaberTrails, TrailParams, TrailVertex};
 use bsr_game::{ArcMesh, ArcPath, FrameState, GameplayType};
 use bsr_vivify::pack::TrailColor;
 use bytemuck::{Pod, Zeroable};
-use colors::ObjectColors;
+use colors::{ObjectColors, SchemeColors};
 use glam::{Mat4, Quat, Vec3, Vec4};
 use std::collections::{BTreeSet, HashMap};
 use std::ops::Range;
@@ -290,6 +290,11 @@ pub struct ObjectRenderer {
     arc_scratch: Vec<ArcPointGpu>,
     /// Global _TrackLaneYPosition: -100 for a TrackLaneType.None environment, else 0.
     pub track_lane_y: f32,
+    /// the light show's scheme, for .saber2 colorers
+    pub light_scheme: Option<bsr_game::lights::LightColorScheme>,
+    pub color_boost: bool,
+    /// this frame's, Chroma's recolors included
+    saber_colors: [[f32; 4]; 2],
     /// SliderMeshHeightUncapper runs.
     noodle_features: bool,
     /// MainEffectContainer.PostProcessEnabled.
@@ -464,6 +469,15 @@ impl ObjectRenderer {
     /// Gamma space.
     pub fn set_colors(&mut self, colors: ObjectColors) {
         self.colors = colors;
+    }
+
+    pub(crate) fn scheme_colors(&self) -> SchemeColors {
+        SchemeColors {
+            sabers: self.saber_colors,
+            obstacle: self.colors.obstacle,
+            lights: self.light_scheme,
+            boost: self.color_boost,
+        }
     }
 
     /// The recorded saber frames while a hand's saber trails show.

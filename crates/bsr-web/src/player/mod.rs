@@ -5,6 +5,7 @@ mod editor;
 mod extension;
 mod frame;
 mod hud;
+mod inspect;
 mod map;
 mod options;
 mod replay;

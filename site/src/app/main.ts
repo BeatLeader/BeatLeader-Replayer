@@ -22,6 +22,8 @@ import { renderFrame } from "./page/no-frames.ts";
 import { startLoop } from "./page/loop.ts";
 import { openMapScore } from "./page/map-view.ts";
 import { openPreview } from "./page/navigation.ts";
+import { openCompilation } from "./page/compilation.ts";
+import { openInspection } from "./page/inspection.ts";
 import type { RenderOptions } from "./render/render.ts";
 import {
   bsr,
@@ -43,6 +45,8 @@ if (["1", "true"].includes(params.get("hideUI")!))
   document.documentElement.classList.add("embed-hide-ui");
 page.view = new PageView();
 
+const FRAME_START_PAGE_DELAY_MS = 3000;
+
 function openFirst(configPath: string | null, configError: string | null) {
   const startTime = timeParam || 0;
   const playlistId = parsePlaylistId(params.get("playlist") || "");
@@ -58,9 +62,30 @@ function openFirst(configPath: string | null, configError: string | null) {
   }
   if (playlistId && !configPath) page.playlist.open(playlistId);
   const target = loadOf(params);
+  const link = params.get("link") || params.get("replayUrl") || "";
+  const compilation =
+    params.get("bkmc") || (/\.bkmc(?:[?#]|$)/i.test(link) ? link : null);
+  const anticheat =
+    params.get("acFile") ||
+    (/\.(bkacr|bkaccmp|bkacf)(?:[?#]|$)/i.test(link) ? link : null);
   if (!configPath) page.embeddedSource = target as typeof page.embeddedSource;
   if (configPath) {
-    if (!page.load && !page.liveView && !configError) page.startPage.show();
+    // the configuration (or the page that sent it) chooses what plays
+  } else if (compilation) {
+    const clip = parseInt(params.get("clip") || "", 10);
+    page.embeddedSource = { kind: "compilation", path: compilation };
+    openCompilation({
+      path: new URL(compilation, location.href).href,
+      clip: Number.isFinite(clip) ? clip : undefined,
+      loop: params.get("loop") !== "false",
+    });
+  } else if (anticheat) {
+    const at = parseFloat(params.get("acMark") || "");
+    page.embeddedSource = { kind: "anticheat", path: anticheat };
+    openInspection({
+      path: new URL(anticheat, location.href).href,
+      mark: Number.isFinite(at) ? at : null,
+    });
   } else if (target && target.kind === "taLive") {
     startLive(target.playerId, { socket: target.socket || undefined });
   } else if (target && target.kind === "tarf") {
@@ -117,7 +142,15 @@ function openFirst(configPath: string | null, configError: string | null) {
         () => mark("envLoaded"),
         (e) => fail(String(e)),
       );
-    else if (!playlistId && !page.overlay.enabled) page.startPage.show();
+    else if (!playlistId && !page.overlay.enabled) {
+      // In a frame the parent usually sends its source right away: the start page only if it never does.
+      if (window.parent === window) page.startPage.show();
+      else
+        setTimeout(() => {
+          if (!page.embedControl?.controlled && !page.load && !page.liveView)
+            page.startPage.show();
+        }, FRAME_START_PAGE_DELAY_MS);
+    }
   }
 }
 

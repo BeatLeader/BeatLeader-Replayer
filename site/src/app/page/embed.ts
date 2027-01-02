@@ -7,6 +7,13 @@ import {
 } from "../embed/embed.ts";
 import { Showcase } from "../embed/showcase.ts";
 import { topScoreId } from "../embed/top-replay.ts";
+import {
+  compilationState,
+  openCompilation,
+  startCompilations,
+  stopCompilation,
+} from "./compilation.ts";
+import { inspectionState, openInspection } from "./inspection.ts";
 import { startLive, leaveLive } from "./live-view.ts";
 import { newLoad, seek, userGesture } from "./loads.ts";
 import { openPlaylist, openPreview, showStartPage } from "./navigation.ts";
@@ -16,6 +23,7 @@ import {
   currentTime,
   duration,
   page,
+  params,
   settings,
   type Load,
 } from "./state.ts";
@@ -34,9 +42,11 @@ function embedState() {
         ? load.ready
           ? "ready"
           : "loading"
-        : liveView
-          ? liveView.status || "waiting"
-          : "idle",
+        : page.compilationLoading
+          ? "loading"
+          : liveView
+            ? liveView.status || "waiting"
+            : "idle",
     source: page.embeddedSource,
     ready: !!(load && load.ready),
     playing: !!(load && load.started && song && song.playing),
@@ -49,6 +59,8 @@ function embedState() {
       ? { playerId: liveView.playerId, status: liveView.status || null }
       : null,
     showcase: showcase ? showcase.state() : null,
+    compilation: compilationState(),
+    inspection: inspectionState(),
     preview: page.embeddedPreview,
     sabers: models?.snapshot("saber") || null,
     notes: models?.snapshot("note") || null,
@@ -135,6 +147,7 @@ function embedLoad(source: Source | null, startTime = 0): Promise<void> | void {
     page.previewLookups++;
     page.embeddedPreview = null;
   }
+  if (source?.kind !== "compilation") stopCompilation();
   if (source === null) {
     leaveLive();
     showStartPage();
@@ -148,6 +161,17 @@ function embedLoad(source: Source | null, startTime = 0): Promise<void> | void {
         ? { link: source.link }
         : null;
   switch (source.kind) {
+    case "compilation":
+      return openCompilation({
+        path: source.path,
+        clip: source.clip,
+        loop: source.loop,
+      }).then(embedCamera);
+    case "anticheat":
+      return openInspection({
+        path: source.path,
+        mark: source.mark ?? null,
+      }).then(embedCamera);
     case "tarf":
       newLoad((loader) => loader.loadTarfUrl(source.path, source.map), {
         startTime,
@@ -208,6 +232,7 @@ async function embedConfigure(config: Config) {
   }
   if ("showcase" in config) {
     if (config.showcase) {
+      stopCompilation();
       settings.setPage({ loopReplays: false });
       page.showcase.configure(config.showcase);
     } else page.showcase.stop();
@@ -217,6 +242,7 @@ async function embedConfigure(config: Config) {
 }
 
 export function startEmbed(initialConfig: Config | null): EmbedControl {
+  startCompilations();
   page.showcase = new Showcase({
     open: async (
       map: {
@@ -263,6 +289,7 @@ export function startEmbed(initialConfig: Config | null): EmbedControl {
     transport: embedTransport,
     state: embedState,
     initialConfig,
+    features: ["compilation", "playerEnvironment", "anticheat", "sealedSabers"],
     settings: () => ({ ...settings.settings }),
     goLive: () => {
       embedTransport({ playing: true });
@@ -271,6 +298,23 @@ export function startEmbed(initialConfig: Config | null): EmbedControl {
     stop: () => {
       page.showcase.stop();
       embedLoad(null);
+    },
+    clip: (index, time) => {
+      if (!page.compilation.active)
+        throw new Error("no compilation is playing");
+      page.compilation.go(index, time);
+    },
+    inspect: (open) => {
+      if (!open) page.inspect.close();
+      else if (!page.inspect.available)
+        throw new Error("no replay to inspect is loaded");
+      else page.inspect.start();
+    },
+    controlled: () => {
+      // The page in charge decides what shows: no start page, no random replay at the end.
+      if (page.startPage.visible) page.startPage.hide();
+      if (params.get("random") !== "1")
+        settings.setPage({ autoplayRandomScore: false });
     },
   });
   page.embedControl = control;

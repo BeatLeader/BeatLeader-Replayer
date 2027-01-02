@@ -120,6 +120,8 @@ pub struct VivifyRenderer {
     game_meshes: HashMap<String, usize>,
     game_mesh_data: Vec<(String, Vec<u8>, Vec<u8>)>,
     bound: Vec<Vec<String>>,
+    /// this frame's colors of a .saber2's MaterialColorers, by material
+    tints: HashMap<usize, Vec<Override>>,
     textures: Vec<Option<GpuTexture>>,
     texture_arrays: Vec<GpuTexture>,
     array_slots: HashMap<usize, Vec<(Vec<String>, usize)>>,

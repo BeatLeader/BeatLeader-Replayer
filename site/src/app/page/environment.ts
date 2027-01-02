@@ -31,12 +31,18 @@ export async function loadEnvironment(env: string): Promise<void> {
   const previous = page.envLoading
     ? page.envLoading.promise.catch(() => {})
     : null;
+  const loading: NonNullable<typeof page.envLoading> = {
+    env,
+    promise: Promise.resolve(),
+    stream: null,
+  };
   const promise = (async () => {
     if (previous) await previous;
     if (page.loadedEnv === env) return;
     const time = performance.now();
     // the first step_env starts every pipeline's compile while the texture levels keep arriving
     const stream = takePack(env);
+    loading.stream = stream;
     player.env_stream_begin();
     let begun: number | null = null;
     let pushMs = 0;
@@ -70,7 +76,8 @@ export async function loadEnvironment(env: string): Promise<void> {
       bytes: stream.bytes,
     };
   })();
-  page.envLoading = { env, promise };
+  loading.promise = promise;
+  page.envLoading = loading;
   try {
     await promise;
   } finally {

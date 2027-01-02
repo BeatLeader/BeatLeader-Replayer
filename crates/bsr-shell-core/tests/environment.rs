@@ -75,3 +75,44 @@ fn packs_and_scenes() {
     }
     assert_eq!(Scenes::default().pack_of(Some("BTSEnvironment")), "weave");
 }
+
+#[test]
+fn the_players_environment_is_no_pack_override() {
+    let scenes = scenes(&fixture());
+    let player = Json::str("player");
+    assert_eq!(scenes.env_override(Some(&player), false, None), None);
+    assert_eq!(
+        scenes.env_override(Some(&player), true, Some("billie")),
+        None
+    );
+    assert_eq!(
+        scenes
+            .env_override(Some(&player), false, Some("billie"))
+            .as_deref(),
+        Some("billie")
+    );
+}
+
+#[test]
+fn recorded_environments() {
+    let scenes = scenes(&fixture());
+    // as BeatLeader's and TA's recordings hold them: the scene, or the game's name for it
+    for (recorded, scene) in [
+        ("DefaultEnvironment", Some("DefaultEnvironment")),
+        ("PanicEnvironment", Some("PanicEnvironment")),
+        ("Big Mirror", Some("BigMirrorEnvironment")),
+        ("The First", Some("DefaultEnvironment")),
+        ("Fall Out Boy", Some("PyroEnvironment")),
+        ("Dragons 2.0", Some("Dragons2Environment")),
+        (" Linkin Park ", Some("LinkinParkEnvironment")),
+        ("BigMirror", Some("BigMirrorEnvironment")),
+        ("", None),
+        ("Somewhere Else", None),
+    ] {
+        assert_eq!(
+            scenes.recorded_scene(recorded).as_deref(),
+            scene,
+            "{recorded:?}"
+        );
+    }
+}

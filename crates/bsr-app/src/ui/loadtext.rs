@@ -170,7 +170,7 @@ impl Ui {
         let dpr = painter.ctx().pixels_per_point() as f64;
         let ctx = painter.ctx().clone();
         let specs: [(&str, [f64; 3], f64, f64, bool); 2] = [
-            (loading, [0.0, 1.7, 0.999], 0.65, 16.0, true),
+            (loading, [0.0, 1.7, 0.999], 1.0, 12.0, true),
             (
                 "CLICK ANYWHERE TO PLAY",
                 [0.0, 1.68081, 0.99],
@@ -274,7 +274,7 @@ mod tests {
     #[test]
     fn placed_and_drawn_as_the_page() {
         let font = bsr_shell_hud::hud::MsdfFont::from_json(crate::overlay::HUD_FONT_JSON).unwrap();
-        let t = font.dom_text("Downloading replay...", 0.65, 16.0, 1.0);
+        let t = font.dom_text("Downloading replay...", 1.0, 12.0, 1.0);
         assert!(t.quads.len() >= 18 && t.unit > 0.0);
         let cam = [0.0, 1.7, -1.0, 0.0, 0.0, 0.0, 1.0, 60.0, 0.0];
         let (k, c) = place(&cam, [0.0, 1.7, 0.999], &t, 1066.0, 666.0, 1.5, None).unwrap();

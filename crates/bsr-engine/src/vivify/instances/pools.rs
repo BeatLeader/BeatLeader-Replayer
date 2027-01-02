@@ -275,6 +275,21 @@ impl VivifyRenderer {
         (instance, mesh)
     }
 
+    /// MaterialColorer.SetColor for every colorer of a .saber2.
+    pub(crate) fn set_tints(&mut self, scheme: &crate::objects::colors::SchemeColors) {
+        let Some(info) = self.pack.tables.saber.as_ref() else {
+            return;
+        };
+        for (material, tint) in &info.tints {
+            let value = (tint.property.clone(), scheme.tint(tint), 0xf, false);
+            let list = self.tints.entry(*material).or_default();
+            match list.iter_mut().find(|o| o.0 == tint.property) {
+                Some(slot) => *slot = value,
+                None => list.push(value),
+            }
+        }
+    }
+
     pub(crate) fn set_trail_clamp(&mut self, device: &wgpu::Device, on: bool) {
         let want: Vec<usize> = match self.skins.as_ref().filter(|_| on) {
             Some(skins) => skins
@@ -355,7 +370,7 @@ impl VivifyRenderer {
             inst.mpb.extend(
                 tr.mpb
                     .iter()
-                    .map(|&(name, value)| (name.to_string(), value, 0xf, false)),
+                    .map(|(name, value)| (name.to_string(), *value, 0xf, false)),
             );
             active[ii] = true;
         }

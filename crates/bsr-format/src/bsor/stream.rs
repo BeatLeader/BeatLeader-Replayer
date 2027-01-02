@@ -33,6 +33,7 @@ pub struct BsorStream {
     info: Option<ReplayInfo>,
     frames: Vec<Frame>,
     dropped_frames: usize,
+    repeated_frames: Vec<Frame>,
     sections: ReplaySections,
     error: Option<BsorError>,
 }
@@ -54,6 +55,7 @@ impl BsorStream {
             info: None,
             frames: Vec::new(),
             dropped_frames: 0,
+            repeated_frames: Vec::new(),
             sections: ReplaySections::default(),
             error: None,
         }
@@ -101,6 +103,7 @@ impl BsorStream {
             info,
             frames: self.frames,
             dropped_frames: self.dropped_frames,
+            repeated_frames: self.repeated_frames,
             ..Default::default()
         };
         replay.apply_sections(self.sections);
@@ -165,6 +168,7 @@ impl BsorStream {
                     let count = count.max(0) as usize;
                     self.frames.clear();
                     self.dropped_frames = 0;
+                    self.repeated_frames.clear();
                     self.frames.reserve(count.min(1 << 20));
                     self.state = StreamState::Frames { remaining: count };
                 }
@@ -173,7 +177,8 @@ impl BsorStream {
                     let n = avail.min(remaining);
                     let mut r = Reader::new(&self.pending[self.pos..self.pos + n * FRAME_SIZE]);
                     for _ in 0..n {
-                        if !push_frame(&mut self.frames, read_frame(&mut r).unwrap()) {
+                        let frame = read_frame(&mut r).unwrap();
+                        if !push_frame(&mut self.frames, &mut self.repeated_frames, frame) {
                             self.dropped_frames += 1;
                         }
                     }

@@ -77,6 +77,8 @@ try {
 	assert.equal(first.diagnostics.audioTracks, 1);
 	assert.equal(connections, 1, 'two perspectives use one source socket');
 	await page.waitForFunction((time) => __bsr.state.time > time + 1, {timeout: 60000}, first.time);
+	// a live song's rate leans most of the time: it resamples the decoded copy rather than the element's time stretch
+	await page.waitForFunction(() => !__bsr.song.isMediaSource(), {timeout: 30000});
 	await page.waitForFunction(() => __bsr.state.buffering, {timeout: 60000});
 	const held = await page.evaluate(() => __bsr.state.time);
 	await page.waitForFunction((t) => performance.now() > t + 400, {}, await page.evaluate(() => performance.now()));
@@ -103,7 +105,7 @@ try {
 	await page.evaluate(() => window.postMessage({type: 'replayx:stop', version: 1}, '*'));
 	await page.waitForFunction(() => __bsr.state.players.length === 0);
 	console.log(
-		'compositor-live-browser-tests: real TA packets/map/audio, two cameras, single socket/audio, live advance, starvation hold and cleanup pass'
+		'compositor-live-browser-tests: real TA packets/map/audio, two cameras, single socket/audio, live advance on the decoded song, starvation hold and cleanup pass'
 	);
 } finally {
 	await browser.close();

@@ -11,6 +11,7 @@ pub enum RendererKind {
 
 #[derive(Debug, Clone)]
 pub struct RendererRef {
+    pub reference: ObjRef,
     pub kind: RendererKind,
     pub enabled: bool,
     pub mesh: Option<ObjRef>,
@@ -185,6 +186,7 @@ impl Prefab {
                             r.get("m_Mesh").and_then(|p| ab.resolve(cref.0, p))
                         };
                         node.renderers.push(RendererRef {
+                            reference: cref,
                             kind,
                             enabled: r.get("m_Enabled").map(|v| v.as_i64() != 0).unwrap_or(true),
                             mesh,

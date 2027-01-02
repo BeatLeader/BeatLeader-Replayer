@@ -1,7 +1,7 @@
 // Requests made ahead of a load, taken over by the load that asks for the same files.
 
 import * as boot from "../boot-pkg.ts";
-import { fetchRangeBytes, fetchRange, fetchOk, net } from "../net/net.ts";
+import { fetchRangeBytes, fetchRange, fetchOkActive, net } from "../net/net.ts";
 import { map_sources } from "../pkg/bsr_web.js";
 import type {
   ScoreJson,
@@ -100,7 +100,7 @@ export function takePrefetchedBSOR(
 function prefetchFile(url: string): Promise<ArrayBuffer> {
   const known = prefetchedFiles.get(url);
   if (known) return known;
-  const request = fetchOk(url).then((r) => r.arrayBuffer());
+  const request = fetchOkActive(url).then((r) => r.arrayBuffer());
   request.catch(() => {});
   prefetchedFiles.set(url, request);
   if (prefetchedFiles.size > MAX_PREFETCHED_FILES)
@@ -113,7 +113,13 @@ export function takePrefetchedFile(
 ): Promise<ArrayBuffer | null> | null {
   const request = prefetchedFiles.get(url);
   prefetchedFiles.delete(url);
-  return request ? request.catch(() => null) : null;
+  // a mirror that stopped answering would only stall the second request too: the load goes on to the zip
+  return request
+    ? request.catch((error) => {
+        if ((error as Error)?.name === "TimeoutError") throw error;
+        return null;
+      })
+    : null;
 }
 
 function prefetchFolder(

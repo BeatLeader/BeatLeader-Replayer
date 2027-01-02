@@ -9,10 +9,12 @@ mod frame;
 mod hooks;
 mod hud;
 mod incoming;
+mod inspect;
 mod lights;
 mod options;
 mod session;
 mod setup;
+mod showcase;
 mod song_view;
 mod timeline;
 mod viewer;
@@ -23,6 +25,10 @@ pub use hooks::Hooks;
 pub use hud::msdf_alpha;
 pub use options::Switches;
 pub use session::map_environment;
+pub use showcase::{
+    SaberShowcase, SHOWCASE_FOV, SHOWCASE_DIFFICULTY, SHOWCASE_DIFFICULTY_NAME, SHOWCASE_INFO,
+    SHOWCASE_MODE,
+};
 pub use song_view::{SongViewSwitches, SoundChannel};
 pub use timeline::PreviewLane;
 
@@ -110,6 +116,9 @@ pub struct Player {
     preview: Option<bool>,
     preview_zen: Option<u32>,
     hidden_groups: HiddenGroups,
+    /// Before what the inspection hides on top.
+    hidden_objects: u32,
+    inspect: inspect::Inspection,
     frame_pending: Option<(Clock, [f64; 7])>,
     /// From the presented frames: the page can't read the display's refresh rate.
     target_fps: bsr_engine::ext::TargetFpsProbe,
@@ -127,6 +136,7 @@ pub struct Player {
     timeline_preview: Option<timeline::TimelinePreview>,
     preview_cache: Option<timeline::PreviewCache>,
     preview_frame: bsr_game::FrameState,
+    saber_showcase: Option<SaberShowcase>,
 }
 
 fn to_err(e: impl std::fmt::Display) -> Error {
@@ -197,6 +207,8 @@ impl Player {
             preview: None,
             preview_zen: None,
             hidden_groups: HiddenGroups::default(),
+            hidden_objects: 0,
+            inspect: inspect::Inspection::default(),
             frame_pending: None,
             target_fps: Default::default(),
             frame_clock: None,
@@ -213,6 +225,7 @@ impl Player {
             timeline_preview: None,
             preview_cache: None,
             preview_frame: bsr_game::FrameState::default(),
+            saber_showcase: None,
         }
     }
 

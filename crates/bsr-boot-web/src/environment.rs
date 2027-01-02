@@ -20,6 +20,10 @@ impl SceneIndex {
         self.0.scene_of(pack).map(str::to_owned)
     }
 
+    pub fn recorded_scene(&self, recorded: &str) -> Option<String> {
+        self.0.recorded_scene(recorded)
+    }
+
     pub fn env_override(
         &self,
         setting: &str,

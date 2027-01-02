@@ -2,7 +2,11 @@ import type {
   Kind,
   KindInfo,
 } from "../../islands/panel/custom-model-views.svelte.ts";
-import { custom_model_kind, custom_profile_keys } from "../pkg/bsr_web.js";
+import {
+  custom_model_kind,
+  custom_player_saber_keys,
+  custom_profile_keys,
+} from "../pkg/bsr_web.js";
 
 export const PROFILES = "customProfiles";
 export const PROFILE = "customProfile";
@@ -11,6 +15,7 @@ const KINDS: Kind[] = ["saber", "note", "wall"];
 let tables:
   | {
       profileKeys: string[];
+      playerSaberKeys: string[];
       watchedKeys: Set<string>;
       info: Record<Kind, KindInfo>;
     }
@@ -19,9 +24,16 @@ let tables:
 export function wasmTables() {
   if (!tables) {
     const profileKeys = custom_profile_keys();
+    const playerSaberKeys = custom_player_saber_keys();
     tables = {
       profileKeys,
-      watchedKeys: new Set([...profileKeys, PROFILES, PROFILE]),
+      playerSaberKeys,
+      watchedKeys: new Set([
+        ...profileKeys,
+        ...playerSaberKeys,
+        PROFILES,
+        PROFILE,
+      ]),
       info: Object.fromEntries(
         KINDS.map((kind) => [
           kind,

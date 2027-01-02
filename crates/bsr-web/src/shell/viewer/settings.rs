@@ -141,6 +141,14 @@ impl ViewerSettings {
         self.done(Done::calls(calls))
     }
 
+    /// The replay's own environment effects preset, for environmentEffects `player`; None between replays.
+    pub fn recorded_effects(&mut self, preset: Option<i32>) -> String {
+        let calls = self
+            .applier
+            .recorded_effects(&self.settings, preset.map(f64::from));
+        self.done(Done::calls(calls))
+    }
+
     pub fn replay_player(&mut self, profile: Option<String>) -> String {
         let profile = profile.map(|profile| parse_or_null(&profile));
         let calls = self.applier.replay_player(&self.settings, profile.as_ref());
