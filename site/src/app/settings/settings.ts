@@ -79,9 +79,11 @@ export class Settings {
     return value === undefined ? undefined : JSON.parse(value);
   }
 
-  // Ranges store their input's string value, as the JS player does.
+  // Ranges store their input's string value, as the JS player does. A missing or unparseable value
+  // falls back to the key's default for this device (as the Rust Settings::num does).
   num(key: string): number {
-    return parseFloat(this.settings[key] as string);
+    const value = parseFloat(this.settings[key] as string);
+    return Number.isNaN(value) ? parseFloat(defaults()[key] as string) : value;
   }
 
   onChange(listener: Listener) {

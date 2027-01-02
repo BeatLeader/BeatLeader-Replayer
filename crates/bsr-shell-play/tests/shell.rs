@@ -809,12 +809,12 @@ fn free_camera_field_of_view_is_a_setting() {
     assert!(c.position_query(&s).ends_with("&cry=0.000&cfov=55.500"));
     s.set("freeCameraFov", Json::str("abc"));
     assert_eq!(fov(c.update(&s, 0.0)), 80.0);
-    // a map preview's "Player" keeps its own
+    // entering a map preview's POV keeps the free camera's setting
     s.set("freeCameraFov", Json::str("55.5"));
     c.set_preview(&mut s, true);
     let calls = c.set_pov(&mut s, true, true);
     assert!(
-        matches!(calls.first(), Some(Call::SetFreeCamera { fov, .. }) if *fov == 80.0),
+        matches!(calls.first(), Some(Call::SetFreeCamera { fov, .. }) if *fov == 55.5),
         "{calls:?}"
     );
 }

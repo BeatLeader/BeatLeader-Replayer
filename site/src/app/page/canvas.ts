@@ -12,7 +12,7 @@ let canvasPending: { w: number; h: number; since: number } | null = null;
 export function fitCanvas(now = performance.now()): [number, number] {
   const player = page.player;
   const ratio =
-    (settings.num("pixelRatio") || 1) * (window.devicePixelRatio || 1);
+    settings.num("pixelRatio") * (window.devicePixelRatio || 1);
   let w = Math.max(1, Math.round(canvas.clientWidth * ratio));
   let h = Math.max(1, Math.round(canvas.clientHeight * ratio));
   const max = player ? player.max_texture_size() : 8192;

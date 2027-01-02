@@ -26,7 +26,7 @@
       {@attach panel.selectValue(item.select)}
     >
       {#each panel.selectOptions(item) as [value, text]}
-        <option {value} selected={value === item.selected}>
+        <option {value} selected={value === panel.initial(item.select)}>
           {panel.optionText(item.select, value, text)}
         </option>
       {/each}

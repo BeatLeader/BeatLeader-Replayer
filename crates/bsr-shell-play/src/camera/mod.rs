@@ -9,7 +9,6 @@ use bsr_shell_core::number::{js_parse_float, js_to_fixed};
 use bsr_shell_core::query::{free_camera_fov, Params};
 use bsr_shell_core::settings::Settings;
 
-use crate::js::js_or;
 use crate::settings_apply::Call;
 use input::{MoveKey, Touches};
 
@@ -18,7 +17,6 @@ const ACCELERATION: f64 = 65.0;
 const EASING: f64 = 20.0;
 const MAX_FRAME_SECONDS: f64 = 0.2;
 const STILL_SPEED: f64 = 0.00001;
-const FOV: f64 = 80.0;
 const HEAD: [f64; 3] = [0.0, 1.7, 0.0];
 const POSE_PARAMS: [&str; 5] = ["cpx", "cpy", "cpz", "crx", "cry"];
 
@@ -43,31 +41,41 @@ pub fn is_player_key(key: &str) -> bool {
 
 pub fn player_call(settings: &Settings) -> Call {
     Call::SetPreviewPlayer {
-        fov: js_or(settings.num("playerFov"), 75.0),
+        fov: settings.num("playerFov"),
         z_offset: settings.num("playerZPosition"),
         x_rotation: settings.num("playerXRotation"),
-        height: js_or(settings.num("playerHeight"), 1.8),
+        height: settings.num("playerHeight"),
     }
 }
 
 pub fn fpv_call(settings: &Settings) -> Call {
     Call::SetFpv {
-        x_offset: js_or(settings.num("cameraXPosition"), 0.0),
-        y_offset: js_or(settings.num("cameraYPosition"), 0.0),
+        x_offset: settings.num("cameraXPosition"),
+        y_offset: settings.num("cameraYPosition"),
         z_offset: settings.num("cameraZPosition"),
         x_rotation: settings.num("cameraXRotation"),
-        y_rotation: js_or(settings.num("cameraYRotation"), 0.0),
-        z_rotation: js_or(settings.num("cameraZRotation"), 0.0),
+        y_rotation: settings.num("cameraYRotation"),
+        z_rotation: settings.num("cameraZRotation"),
         position_smoothing: settings.num("cameraPositionSmoothing"),
         rotation_smoothing: settings.num("cameraRotationSmoothing"),
         force_upright: settings.truthy("forceForwardLookDirection"),
         fov: settings.num("fov"),
-        upright_tilt: js_or(settings.num("cameraUprightTilt"), 0.0),
+        upright_tilt: settings.num("cameraUprightTilt"),
     }
 }
 
 fn free_fov(settings: &Settings) -> f64 {
-    js_or(settings.num("freeCameraFov"), FOV)
+    settings.num("freeCameraFov")
+}
+
+/// The link's pose fields as JavaScript's `|| 0` reads them: NaN and -0 become +0.
+fn query_pose(value: Option<String>) -> f64 {
+    let value = value.map_or(f64::NAN, |value| js_parse_float(&value));
+    if value.is_nan() || value == 0.0 {
+        0.0
+    } else {
+        value
+    }
 }
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
@@ -194,10 +202,7 @@ impl Cameras {
             .iter()
             .any(|value| value.as_deref().is_some_and(|value| !value.is_empty()))
         {
-            let [x, y, z, pitch, yaw] = params
-                .pose
-                .clone()
-                .map(|value| js_or(value.map_or(f64::NAN, |value| js_parse_float(&value)), 0.0));
+            let [x, y, z, pitch, yaw] = params.pose.clone().map(query_pose);
             cameras.position = [x, y, z];
             cameras.pitch = pitch;
             cameras.yaw = yaw;
@@ -254,7 +259,7 @@ impl Cameras {
                 z,
                 yaw: 0.0,
                 pitch: 0.0,
-                fov: FOV,
+                fov: free_fov(settings),
             });
         }
         let mode = match (on, self.raw_head || self.preview) {

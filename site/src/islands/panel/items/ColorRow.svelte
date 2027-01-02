@@ -18,7 +18,7 @@
   <input
     type="color"
     id={item.color}
-    value={colors ? panel.text(item.color) : item.value}
+    value={colors ? panel.text(item.color) : panel.initial(item.color)}
     oninput={(event) => colors?.input(item.color, event.currentTarget.value)}
   />
 </Row>

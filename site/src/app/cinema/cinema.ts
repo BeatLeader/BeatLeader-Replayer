@@ -379,8 +379,7 @@ export class Cinema {
       state.cc ?? "null",
       settings.get("cinemaCurvedScreen") !== false,
       settings.get("cinemaTransparency") !== false,
-      Math.min(100, Math.max(0, settings.num("cinemaCornerRoundness") || 0)) /
-        100,
+      Math.min(100, Math.max(0, settings.num("cinemaCornerRoundness"))) / 100,
     );
     state.screen = JSON.parse(screen);
     this.#player.set_cinema_screen(screen);

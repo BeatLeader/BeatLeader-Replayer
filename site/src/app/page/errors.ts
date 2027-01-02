@@ -106,7 +106,7 @@ export function deviceLostNow(reason: string) {
   gpuLost = true;
   bsr.error = "device lost: " + deviceLost;
   console.error("[gpu] device lost: " + deviceLost);
-  const scaled = (settings.num("pixelRatio") || 1) > 1;
+  const scaled = settings.num("pixelRatio") > 1;
   if (!scaled) {
     crashBox("The graphics device was lost:", deviceLost);
     return;

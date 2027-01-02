@@ -858,11 +858,11 @@
   },
   {
    "value": true,
-   "num": "NaN"
+   "num": "0.3"
   },
   {
    "value": null,
-   "num": "NaN"
+   "num": "0.3"
   },
   {
    "value": [1,2],
@@ -870,11 +870,11 @@
   },
   {
    "value": {},
-   "num": "NaN"
+   "num": "0.3"
   },
   {
    "value": "",
-   "num": "NaN"
+   "num": "0.3"
   },
   {
    "value": "Infinity",
@@ -910,11 +910,11 @@
   },
   {
    "value": [],
-   "num": "NaN"
+   "num": "0.3"
   },
   {
    "value": "abc",
-   "num": "NaN"
+   "num": "0.3"
   }
  ],
  "apply": [

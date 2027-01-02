@@ -214,24 +214,24 @@ export class Entry {
     player.set_view(
       !!settings.get("disableJumps"),
       settings.get("showNoteModifierVisuals") !== false,
-      settings.num("movementSmoothing") || 0,
-      settings.num("saberOffset") || 0,
+      settings.num("movementSmoothing"),
+      settings.num("saberOffset"),
       !!settings.get("showTreecks"),
       !!settings.get("highlightErrors"),
       !!settings.get("highlight115s"),
     );
     player.set_fpv(
-      settings.num("cameraXPosition") || 0,
-      settings.num("cameraYPosition") || 0,
+      settings.num("cameraXPosition"),
+      settings.num("cameraYPosition"),
       settings.num("cameraZPosition"),
       settings.num("cameraXRotation"),
-      settings.num("cameraYRotation") || 0,
-      settings.num("cameraZRotation") || 0,
+      settings.num("cameraYRotation"),
+      settings.num("cameraZRotation"),
       settings.num("cameraPositionSmoothing"),
       settings.num("cameraRotationSmoothing"),
       !!settings.get("forceForwardLookDirection"),
       settings.num("fov"),
-      settings.num("cameraUprightTilt") || 0,
+      settings.num("cameraUprightTilt"),
     );
     player.set_camera_mode(1);
     const jump =
@@ -244,8 +244,8 @@ export class Entry {
         : jump === 2
           ? settings.num("noteJumpFixedDuration")
           : 0;
-    player.set_start_jump(jump, value || 0);
-    if (this.ready) player.set_jump(jump, value || 0);
+    player.set_start_jump(jump, value);
+    if (this.ready) player.set_jump(jump, value);
   }
   // TA's counts before the stream was joined: the latest base sent up to the first frame drawn, kept once found.
   scoreBase(): ScoreBase | null {

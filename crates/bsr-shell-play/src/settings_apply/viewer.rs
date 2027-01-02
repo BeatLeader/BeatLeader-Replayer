@@ -8,7 +8,7 @@ use bsr_shell_core::settings::trails::{
 use bsr_shell_core::settings::Settings;
 
 use super::{Applier, Call};
-use crate::js::{if_nan, js_or, lookup_setting, not_false, text_or_empty};
+use crate::js::{lookup_setting, not_false, text_or_empty};
 
 pub(super) const SWITCH_KEYS: [&str; 23] = [
     "reducedDebris",
@@ -75,9 +75,6 @@ const EFFECTS_FILTERS: [(&str, f64); 4] = [
 ];
 const PLATFORM_PART: &str = "obj:platform";
 
-const DEFAULT_TRAIL_LENGTH: f64 = 20.0;
-const DEFAULT_GAME_TRAIL_LENGTH: f64 = 24.0;
-const DEFAULT_ANTI_ALIASING: f64 = 4.0;
 const NO_FULLSCREEN_VIEW: f64 = -1.0;
 
 fn rgb_loose(value: Option<&Json>) -> [f64; 3] {
@@ -85,7 +82,9 @@ fn rgb_loose(value: Option<&Json>) -> [f64; 3] {
     let chars: Vec<char> = text.chars().collect();
     [0, 2, 4].map(|i| {
         let pair: String = chars.iter().skip(i).take(2).collect();
-        js_or(js_parse_int(&pair, 16) / 255.0, 0.0)
+        // A pair that is not hex reads as black, as the page's `|| 0` did.
+        let channel = js_parse_int(&pair, 16);
+        (if channel.is_nan() { 0.0 } else { channel }) / 255.0
     })
 }
 
@@ -105,19 +104,11 @@ fn trail_code(style: TrailStyle) -> f64 {
 
 impl Applier {
     pub(super) fn switches(&mut self, settings: &Settings) -> Vec<Call> {
-        let percent = |key: &str, default: f64| {
-            let value = settings.num(key);
-            if value.is_nan() {
-                default
-            } else {
-                value / 100.0
-            }
-        };
         let mut calls = vec![Call::SetSwitches {
             debris: !settings.truthy("reducedDebris"),
-            saber_width: percent("saberWidth", 1.0),
-            saber_length: percent(SABER_LENGTH, 1.0),
-            saber_rotation: if_nan(settings.num(SABER_ROTATION), 0.0),
+            saber_width: settings.num("saberWidth") / 100.0,
+            saber_length: settings.num(SABER_LENGTH) / 100.0,
+            saber_rotation: settings.num(SABER_ROTATION),
             cut_sparks: settings.truthy("cutSparks"),
             custom_trail_saber_colors: settings.get(CUSTOM_TRAIL_COLOR).and_then(Json::as_str)
                 == Some("saber"),
@@ -128,14 +119,10 @@ impl Applier {
         let length = settings.num("trailLength");
         let game_length = settings.num(GAME_TRAIL_LENGTH);
         let trail_width = settings.num(TRAIL_WIDTH);
-        let cover = if trail_width.is_nan() {
-            1.0
-        } else {
-            trail_width.min(100.0).max(1.0) / 100.0
-        };
+        let cover = trail_width.min(100.0).max(1.0) / 100.0;
         let tip = settings.truthy("tipTrail");
         calls.push(Call::SetGameTrail {
-            length: if_nan(game_length, DEFAULT_GAME_TRAIL_LENGTH),
+            length: game_length,
             cover,
         });
         let styled = styles
@@ -145,9 +132,9 @@ impl Applier {
             kinds: styles.map(trail_code),
             lengths: styles.map(|style| {
                 if style == TrailStyle::Bright {
-                    if_nan(game_length, DEFAULT_GAME_TRAIL_LENGTH)
+                    game_length
                 } else {
-                    if_nan(length, DEFAULT_TRAIL_LENGTH)
+                    length
                 }
             }),
             good: if styled {
@@ -163,7 +150,7 @@ impl Applier {
             cover,
             tip,
         });
-        let headset = js_or(settings.num("headsetOpacity"), 0.0) / 100.0;
+        let headset = settings.num("headsetOpacity") / 100.0;
         if headset > 0.0 && !self.headset_requested {
             self.headset_requested = true;
             calls.push(Call::LoadHeadsetModel);
@@ -173,7 +160,7 @@ impl Applier {
             axes: settings.truthy("showSaberAxes"),
             headset,
             gaze: settings.truthy("showEyeTracking"),
-            gaze_smoothing_ms: js_or(settings.num("eyeTrackingSmoothing"), 0.0),
+            gaze_smoothing_ms: settings.num("eyeTrackingSmoothing"),
         });
         calls
     }
@@ -187,8 +174,8 @@ impl Applier {
                 enabled: settings.truthy(&side_view_key(view, "Enabled")),
                 frustum: settings.num(&side_view_key(view, "Frustum")),
                 far: settings.num(&side_view_key(view, "Far")),
-                pan_x: js_or(settings.num(&side_view_key(view, "PanX")), 0.0),
-                pan_y: js_or(settings.num(&side_view_key(view, "PanY")), 0.0),
+                pan_x: settings.num(&side_view_key(view, "PanX")),
+                pan_y: settings.num(&side_view_key(view, "PanY")),
             })
             .collect();
         calls.push(self.fullscreen_call(settings));
@@ -216,12 +203,12 @@ impl Applier {
 pub(super) fn game_options(settings: &Settings) -> Call {
     Call::SetGameOptions {
         hide_spawn_effect: settings.truthy("hideNoteSpawnEffect"),
-        arc_intensity: lookup_setting(settings, "arcVisibility", &ARC_INTENSITIES).unwrap_or(1.0),
-        trail_intensity: if_nan(settings.num("saberTrailIntensity"), 0.5),
+        arc_intensity: lookup_setting(settings, "arcVisibility", &ARC_INTENSITIES),
+        trail_intensity: settings.num("saberTrailIntensity"),
         smoke: not_false(settings, "smokeGraphics"),
         screen_displacement: not_false(settings, "screenDisplacementEffects"),
         shockwaves: settings.num("maxShockwaveParticles") > 0.0,
-        mirror: lookup_setting(settings, "mirrorQuality", &MIRROR_QUALITIES).unwrap_or(2.0),
+        mirror: lookup_setting(settings, "mirrorQuality", &MIRROR_QUALITIES),
         bloom: not_false(settings, "mainEffect"),
         precise_particles: settings.truthy("preciseParticles"),
     }
@@ -242,13 +229,12 @@ pub(super) fn anti_aliasing(settings: &Settings) -> Call {
     let level = settings
         .get("antiAliasing")
         .map_or(f64::NAN, |value| js_parse_int(&value.to_js_string(), 10));
-    Call::SetAntiAliasing(if_nan(level, DEFAULT_ANTI_ALIASING))
+    let default = js_parse_int(&settings.default_str("antiAliasing"), 10);
+    Call::SetAntiAliasing(if level.is_nan() { default } else { level })
 }
 
 pub(super) fn effects_filter(settings: &Settings) -> Call {
-    Call::SetEffectsFilter(
-        lookup_setting(settings, "environmentEffects", &EFFECTS_FILTERS).unwrap_or(0.0),
-    )
+    Call::SetEffectsFilter(lookup_setting(settings, "environmentEffects", &EFFECTS_FILTERS))
 }
 
 /// The stored parts, and with hidePlatform the platform of the loaded environment (`pack`).

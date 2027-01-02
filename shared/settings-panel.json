@@ -97,8 +97,7 @@
 					"jump": "static",
 					"min": 0.2,
 					"max": 1.5,
-					"step": 0.01,
-					"value": 0.5
+					"step": 0.01
 				},
 				{
 					"special": "jumpDistance",
@@ -198,8 +197,7 @@
 					"title": "How visible the player's headset model is (0: hidden).",
 					"min": 0,
 					"max": 100,
-					"step": 1,
-					"value": 100
+					"step": 1
 				},
 				{
 					"group": {"id": "replayExtras", "style": "display: none"},
@@ -226,8 +224,7 @@
 									"title": "Smooths the gaze over this time; 0 shows every sample.",
 									"min": 0,
 									"max": 100,
-									"step": 5,
-									"value": 40
+									"step": 5
 								}
 							]
 						},
@@ -262,8 +259,7 @@
 							"title": "Note and bomb size (visual only; 100% is default).",
 							"min": 50,
 							"max": 150,
-							"step": 5,
-							"value": 100
+							"step": 5
 						},
 						{"header": "Highlights"},
 						{
@@ -282,8 +278,7 @@
 							"title": "How fast the gradients move (cycles per second; 0: still).",
 							"min": 0,
 							"max": 2,
-							"step": 0.1,
-							"value": 0.5
+							"step": 0.1
 						},
 						{"header": "Outline"},
 						{
@@ -316,8 +311,7 @@
 							"title": "Outline thickness; each step adds 6 mm around the note.",
 							"min": 1,
 							"max": 8,
-							"step": 0.5,
-							"value": 3
+							"step": 0.5
 						},
 						{
 							"switch": "hlOutlineGlow",
@@ -440,8 +434,7 @@
 								["timeDependence", "Time dependence"],
 								["slim", "Slim"],
 								["none", "None"]
-							],
-							"selected": "bright"
+							]
 						},
 						{
 							"range": "saberTrailIntensity",
@@ -450,8 +443,7 @@
 							"class": "trailGame",
 							"min": 0,
 							"max": 1,
-							"step": 0.05,
-							"value": 1
+							"step": 0.05
 						},
 						{
 							"range": "gameTrailLength",
@@ -460,8 +452,7 @@
 							"class": "trailGame",
 							"min": 1,
 							"max": 100,
-							"step": 1,
-							"value": 24
+							"step": 1
 						},
 						{
 							"range": "trailLength",
@@ -470,8 +461,7 @@
 							"class": "trailStyled",
 							"min": 0,
 							"max": 100,
-							"step": 1,
-							"value": 20
+							"step": 1
 						},
 						{
 							"range": "trailWidth",
@@ -480,8 +470,7 @@
 							"class": "trailAny",
 							"min": 5,
 							"max": 100,
-							"step": 1,
-							"value": 100
+							"step": 1
 						},
 						{
 							"select": "customSaberTrailColor",
@@ -491,8 +480,7 @@
 							"options": [
 								["model", "As the saber sets (default)"],
 								["saber", "Saber colors"]
-							],
-							"selected": "model"
+							]
 						},
 						{
 							"switch": "customTrailFlip",
@@ -514,14 +502,12 @@
 						{
 							"color": "goodTdColor",
 							"label": "Good TD color",
-							"title": "The time dependence trail's color for good values.",
-							"value": "#00FF00"
+							"title": "The time dependence trail's color for good values."
 						},
 						{
 							"color": "badTdColor",
 							"label": "Bad TD color",
-							"title": "The time dependence trail's color for bad values.",
-							"value": "#FF0000"
+							"title": "The time dependence trail's color for bad values."
 						},
 						{"header": "Sabers"},
 						{
@@ -530,8 +516,7 @@
 							"title": "How thick the sabers are, 100% being normal.",
 							"min": 0,
 							"max": 200,
-							"step": 1,
-							"value": 100
+							"step": 1
 						},
 						{
 							"range": "saberLength",
@@ -539,8 +524,7 @@
 							"title": "Stretches the sabers along the blade, 100% being their own length. Their trails stretch with them.",
 							"min": 25,
 							"max": 200,
-							"step": 5,
-							"value": 100
+							"step": 5
 						},
 						{
 							"range": "saberRotation",
@@ -548,8 +532,7 @@
 							"title": "Turns the sabers about the blade; the right one turns the other way.",
 							"min": -180,
 							"max": 180,
-							"step": 5,
-							"value": 0
+							"step": 5
 						},
 						{
 							"range": "saberOffset",
@@ -557,8 +540,7 @@
 							"title": "Moves the sabers along their blades (looks only).",
 							"min": -0.5,
 							"max": 0.5,
-							"step": 0.05,
-							"value": 0
+							"step": 0.05
 						},
 						{
 							"range": "movementSmoothing",
@@ -566,8 +548,7 @@
 							"title": "Smooths head and saber motion over this time (looks only).",
 							"min": 0,
 							"max": 200,
-							"step": 5,
-							"value": 0
+							"step": 5
 						},
 						{"switch": "showSaberAxes", "label": "Saber axes", "title": "Show saber axes."}
 					]
@@ -604,8 +585,7 @@
 					"title": "0 follows the display. Limits rendering without changing the song clock.",
 					"min": 0,
 					"max": 240,
-					"step": 1,
-					"value": 0
+					"step": 1
 				},
 				{
 					"range": "pixelRatio",
@@ -613,8 +593,7 @@
 					"title": "Render resolution: 1 matches the screen, lower is faster.",
 					"min": 0.1,
 					"max": 3,
-					"step": 0.1,
-					"value": 1
+					"step": 0.1
 				},
 				{
 					"switch": "screenDisplacementEffects",
@@ -764,8 +743,7 @@
 					"title": "Round the screen's corners (a map's own setting wins).",
 					"min": 0,
 					"max": 100,
-					"step": 1,
-					"value": 0
+					"step": 1
 				},
 				{"header": "Environment"},
 				{
@@ -1006,8 +984,7 @@
 					"title": "Free camera field of view.",
 					"min": 30,
 					"max": 150,
-					"step": 1,
-					"value": 80
+					"step": 1
 				},
 				{"special": "freeCameraPose"},
 				{"header": "First person", "camera": "fpv", "class": "mapViewReplayOnly"},
@@ -1018,8 +995,7 @@
 					"class": "mapViewReplayOnly",
 					"min": 30,
 					"max": 150,
-					"step": 1,
-					"value": 60
+					"step": 1
 				},
 				{
 					"range": "cameraXPosition",
@@ -1028,8 +1004,7 @@
 					"class": "mapViewReplayOnly",
 					"min": -5,
 					"max": 5,
-					"step": 0.1,
-					"value": 0
+					"step": 0.1
 				},
 				{
 					"range": "cameraYPosition",
@@ -1038,8 +1013,7 @@
 					"class": "mapViewReplayOnly",
 					"min": -5,
 					"max": 5,
-					"step": 0.1,
-					"value": 0
+					"step": 0.1
 				},
 				{
 					"range": "cameraZPosition",
@@ -1048,8 +1022,7 @@
 					"class": "mapViewReplayOnly",
 					"min": -5,
 					"max": 5,
-					"step": 0.1,
-					"value": 1
+					"step": 0.1
 				},
 				{
 					"range": "cameraXRotation",
@@ -1058,8 +1031,7 @@
 					"class": "uprightOff mapViewReplayOnly",
 					"min": -100,
 					"max": 100,
-					"step": 1,
-					"value": 0
+					"step": 1
 				},
 				{
 					"range": "cameraUprightTilt",
@@ -1069,8 +1041,7 @@
 					"hidden": true,
 					"min": -100,
 					"max": 100,
-					"step": 1,
-					"value": 0
+					"step": 1
 				},
 				{
 					"range": "cameraYRotation",
@@ -1079,8 +1050,7 @@
 					"class": "mapViewReplayOnly",
 					"min": -180,
 					"max": 180,
-					"step": 1,
-					"value": 0
+					"step": 1
 				},
 				{
 					"range": "cameraZRotation",
@@ -1089,8 +1059,7 @@
 					"class": "mapViewReplayOnly",
 					"min": -90,
 					"max": 90,
-					"step": 1,
-					"value": 0
+					"step": 1
 				},
 				{
 					"range": "cameraPositionSmoothing",
@@ -1099,8 +1068,7 @@
 					"class": "mapViewReplayOnly",
 					"min": 0.1,
 					"max": 50,
-					"step": 0.1,
-					"value": 10
+					"step": 0.1
 				},
 				{
 					"range": "cameraRotationSmoothing",
@@ -1109,8 +1077,7 @@
 					"class": "mapViewReplayOnly",
 					"min": 0.1,
 					"max": 50,
-					"step": 0.1,
-					"value": 4
+					"step": 0.1
 				},
 				{
 					"switch": "forceForwardLookDirection",
@@ -1132,8 +1099,7 @@
 					"class": "mapViewPreviewOnly",
 					"min": 30,
 					"max": 150,
-					"step": 1,
-					"value": 75
+					"step": 1
 				},
 				{
 					"range": "playerZPosition",
@@ -1142,8 +1108,7 @@
 					"class": "mapViewPreviewOnly",
 					"min": -5,
 					"max": 5,
-					"step": 0.1,
-					"value": 1
+					"step": 0.1
 				},
 				{
 					"range": "playerXRotation",
@@ -1152,8 +1117,7 @@
 					"class": "mapViewPreviewOnly",
 					"min": -100,
 					"max": 100,
-					"step": 1,
-					"value": 0
+					"step": 1
 				},
 				{
 					"range": "playerHeight",
@@ -1162,8 +1126,7 @@
 					"class": "mapViewPreviewOnly",
 					"min": 1.2,
 					"max": 2.4,
-					"step": 0.1,
-					"value": 1.8
+					"step": 0.1
 				},
 				{"header": "Top camera", "camera": "top"},
 				{
@@ -1177,8 +1140,7 @@
 					"title": "How much the view shows; higher shows more.",
 					"min": 0.5,
 					"max": 5,
-					"step": 0.01,
-					"value": 1.8
+					"step": 0.01
 				},
 				{
 					"range": "orthographicTopFar",
@@ -1186,8 +1148,7 @@
 					"title": "How far the view draws.",
 					"min": 0.1,
 					"max": 50,
-					"step": 0.1,
-					"value": 10
+					"step": 0.1
 				},
 				{
 					"range": "orthographicTopPanX",
@@ -1195,8 +1156,7 @@
 					"title": "Moves the view left / right (metres; double-click: 0)",
 					"min": -3,
 					"max": 3,
-					"step": 0.05,
-					"value": 0
+					"step": 0.05
 				},
 				{
 					"range": "orthographicTopPanY",
@@ -1204,8 +1164,7 @@
 					"title": "Moves the view back / forward along the track (metres; double-click: 0)",
 					"min": -3,
 					"max": 3,
-					"step": 0.05,
-					"value": 0
+					"step": 0.05
 				},
 				{"header": "Right camera", "camera": "right"},
 				{
@@ -1219,8 +1178,7 @@
 					"title": "How much the view shows; higher shows more.",
 					"min": 0.5,
 					"max": 5,
-					"step": 0.01,
-					"value": 1.8
+					"step": 0.01
 				},
 				{
 					"range": "orthographicRightFar",
@@ -1228,8 +1186,7 @@
 					"title": "How far the view draws.",
 					"min": 0.1,
 					"max": 50,
-					"step": 0.1,
-					"value": 10
+					"step": 0.1
 				},
 				{
 					"range": "orthographicRightPanX",
@@ -1237,8 +1194,7 @@
 					"title": "Moves the view back / forward along the track (metres; double-click: 0)",
 					"min": -3,
 					"max": 3,
-					"step": 0.05,
-					"value": 0
+					"step": 0.05
 				},
 				{
 					"range": "orthographicRightPanY",
@@ -1246,8 +1202,7 @@
 					"title": "Moves the view down / up (metres; double-click: 0)",
 					"min": -3,
 					"max": 3,
-					"step": 0.05,
-					"value": 0
+					"step": 0.05
 				},
 				{"header": "Back camera", "camera": "back"},
 				{
@@ -1261,8 +1216,7 @@
 					"title": "How much the view shows; higher shows more.",
 					"min": 0.5,
 					"max": 5,
-					"step": 0.01,
-					"value": 1.8
+					"step": 0.01
 				},
 				{
 					"range": "orthographicBackFar",
@@ -1270,8 +1224,7 @@
 					"title": "How far the view draws.",
 					"min": 0.1,
 					"max": 50,
-					"step": 0.1,
-					"value": 10
+					"step": 0.1
 				},
 				{
 					"range": "orthographicBackPanX",
@@ -1279,8 +1232,7 @@
 					"title": "Moves the view left / right (metres; double-click: 0)",
 					"min": -3,
 					"max": 3,
-					"step": 0.05,
-					"value": 0
+					"step": 0.05
 				},
 				{
 					"range": "orthographicBackPanY",
@@ -1288,8 +1240,7 @@
 					"title": "Moves the view down / up (metres; double-click: 0)",
 					"min": -3,
 					"max": 3,
-					"step": 0.05,
-					"value": 0
+					"step": 0.05
 				}
 			]
 		},
@@ -1343,8 +1294,7 @@
 					"id": "pitchCompensationTresholdContainer",
 					"min": 0.07,
 					"max": 0.5,
-					"step": 0.01,
-					"value": 0.1
+					"step": 0.01
 				},
 				{"header": "Song in 3D"},
 				{
@@ -1416,8 +1366,7 @@
 					"title": "How far ← / → and J / L skip, in seconds at 1x.",
 					"min": 0.5,
 					"max": 30,
-					"step": 0.5,
-					"value": 5
+					"step": 0.5
 				},
 				{
 					"range": "skipSecondsShift",
@@ -1425,8 +1374,7 @@
 					"title": "How far Shift + ← / → skip, in seconds at 1x.",
 					"min": 0.05,
 					"max": 5,
-					"step": 0.05,
-					"value": 0.5
+					"step": 0.05
 				},
 				{
 					"switch": "wheelSeek",
@@ -1445,8 +1393,7 @@
 					"title": "The playback speed around mistakes.",
 					"min": 0.01,
 					"max": 2,
-					"step": 0.01,
-					"value": 0.2
+					"step": 0.01
 				},
 				{
 					"range": "offsetSlowBeginning",
@@ -1454,8 +1401,7 @@
 					"title": "When slow motion starts, in seconds from the mistake.",
 					"min": -1,
 					"max": 1,
-					"step": 0.01,
-					"value": -0.3
+					"step": 0.01
 				},
 				{
 					"range": "offsetSlowEnding",
@@ -1463,8 +1409,7 @@
 					"title": "When slow motion ends, in seconds after the mistake.",
 					"min": -1,
 					"max": 1,
-					"step": 0.01,
-					"value": 0
+					"step": 0.01
 				},
 				{"switch": "slowOnMiss", "label": "On misses", "title": "Slow down around misses."},
 				{"switch": "slowOnBadCut", "label": "On bad cuts", "title": "Slow down around bad cuts."},
@@ -1527,8 +1472,7 @@
 					"hidden": true,
 					"min": 0.5,
 					"max": 40,
-					"step": 0.5,
-					"value": 4
+					"step": 0.5
 				},
 				{
 					"select": "timelinePreviewUnit",
@@ -1544,8 +1488,7 @@
 					"title": "Preview render resolution, lower is faster",
 					"min": 0.1,
 					"max": 2,
-					"step": 0.1,
-					"value": 1
+					"step": 0.1
 				},
 				{"header": "Markers"},
 				{

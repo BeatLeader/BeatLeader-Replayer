@@ -67,13 +67,11 @@ export interface Range extends RowBase {
   min: number;
   max: number;
   step: number;
-  value: number;
 }
 
 export interface Select extends RowBase {
   select: string;
   options: Option[];
-  selected?: string;
   // the ‹ / › buttons' titles
   stepper?: [previous: string, next: string];
   stepSkip?: string;
@@ -81,7 +79,6 @@ export interface Select extends RowBase {
 
 export interface Color extends RowBase {
   color: string;
-  value?: string;
 }
 
 // The mode select, its colour, the gradient's swatch and the gradient's hidden input.

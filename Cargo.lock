@@ -729,6 +729,7 @@ dependencies = [
  "bsr-format",
  "bsr-game",
  "bsr-pack",
+ "bsr-shell-core",
  "bsr-timing",
  "flate2",
  "glam",
