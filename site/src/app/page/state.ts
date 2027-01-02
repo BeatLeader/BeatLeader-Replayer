@@ -343,7 +343,7 @@ export function currentTime(): number {
   const time = Math.max(
     0,
     page.song.currentTime() +
-      (settings.num("soundDelay") || 0) -
+      settings.num("soundDelay") -
       page.song.outputDelay(),
   );
   // The pauser stops a finished replay up to a second late in a hidden tab (Chrome throttles its timers).

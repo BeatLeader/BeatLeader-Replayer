@@ -129,7 +129,7 @@ export class Timeline {
         ? 0
         : settings.num("timelinePreviewSpeed");
       this.#lanePerSecond = settings.get("timelinePreviewUnit") === "second";
-      this.previewResolution = settings.num("timelinePreviewResolution") || 1;
+      this.previewResolution = settings.num("timelinePreviewResolution");
       if (!this.previewShown) this.previewTarget?.clearTimelinePreview();
     };
     readMode();

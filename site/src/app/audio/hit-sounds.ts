@@ -340,7 +340,7 @@ export class HitSounds {
   }
 
   #soundDelay(): number {
-    return this.settings.num("soundDelay") || 0;
+    return this.settings.num("soundDelay");
   }
 
   #soundTime(i: number, speed: number): number {

@@ -42,8 +42,8 @@ export function frame(now: number) {
     const views = compositor.config.enabled ? visibleViews() : [];
     const visiblePlayers = new Set(views.map((v) => v.player));
     const caps = [...visiblePlayers]
-      .map((id) => compositor.players.get(id)?.settings.num("fpsLimit") || 0)
-      .filter((n) => n > 0);
+      .map((id) => compositor.players.get(id)?.settings.num("fpsLimit"))
+      .filter((n): n is number => n !== undefined && n > 0);
     const fps = caps.length ? Math.min(...caps) : 0;
     const interval = fps ? 1000 / fps : 0;
     if (interval) due = compositor.lastFrame + interval;
@@ -153,7 +153,7 @@ export function frame(now: number) {
           y,
           w,
           h,
-          view.renderScale || entry.settings.num("pixelRatio") || 1,
+          view.renderScale || entry.settings.num("pixelRatio"),
           camera.mode === "free",
           camera.mode === "raw",
           camera.px || 0,
