@@ -117,10 +117,25 @@ mod tests {
     const A: &str = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
     const B: &str = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 
+    /// Removes the test's directory on drop: a failed assertion still cleans up, so no
+    /// later run inherits this one's files.
+    struct Root(PathBuf);
+
+    impl Drop for Root {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
     #[test]
     fn keeps_files_beside_the_settings() {
-        let dir = std::env::temp_dir().join(format!("bsr-kept-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&dir);
+        // The random suffix keeps two runs apart even when a PID is reused.
+        let dir = std::env::temp_dir().join(format!(
+            "bsr-kept-{}-{}",
+            std::process::id(),
+            fastrand::u64(..)
+        ));
+        let _root = Root(dir.clone());
         let mut kept = Kept::default();
         kept.load(Some(dir.clone()));
         assert!(kept.add(entry(A, 1.0), Arc::new(vec![1, 2, 3])));
@@ -149,7 +164,6 @@ mod tests {
         let mut fourth = Kept::default();
         fourth.load(Some(dir.clone()));
         assert!(fourth.library.entries().is_empty());
-        let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]

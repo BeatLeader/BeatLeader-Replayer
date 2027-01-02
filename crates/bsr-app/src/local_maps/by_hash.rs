@@ -118,14 +118,32 @@ fn find(root: &Path, hash: &str, cache_file: Option<&Path>) -> Found {
 
 #[cfg(test)]
 mod tests {
+    use std::path::PathBuf;
+
+    /// Removes the test's root on drop: a failed assertion still cleans up, so no
+    /// later run inherits this one's folders or cache.
+    struct Root(PathBuf);
+
+    impl Drop for Root {
+        fn drop(&mut self) {
+            let _ = std::fs::remove_dir_all(&self.0);
+        }
+    }
+
     #[test]
     fn finds_maps_by_hash() {
-        // Beside the test binary, in the target folder.
+        // Beside the test binary, in the target folder; the random suffix keeps two
+        // runs apart even when a PID is reused while an earlier run's folder lingers.
         let root = std::env::current_exe()
             .unwrap()
             .parent()
             .unwrap()
-            .join(format!("bsr-customlevels-test-{}", std::process::id()));
+            .join(format!(
+                "bsr-customlevels-test-{}-{}",
+                std::process::id(),
+                fastrand::u64(..)
+            ));
+        let _root = Root(root.clone());
         let cache = root.join("local-hashes.json");
         let levels = root.join("CustomLevels");
         let map = |name: &str, song: &str| {
